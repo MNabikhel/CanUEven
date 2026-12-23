@@ -344,7 +344,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       id = picked.id;
       // Not in memory (never loaded, or LM Studio put it away after an idle hour): load it the
       // way load() does, so that it gets its room again. Asking would load it with less.
-      if (picked.loaded === false) await load();
+      if (picked.loaded === false) await load().catch((e) => { throw Object.assign(new Error(e.message), { code: e.code, slow: e.slow, noLoad: true }); });
       const quick = modelFacts(native, id)?.quickEffort || '';
       effort = think ? '' : quick;
       canThinkLess = Boolean(quick);                                     // so a note can say whether switching the thinking off would help

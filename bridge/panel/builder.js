@@ -163,13 +163,15 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   }
   /** The app a change is for, as far as the page knows it: a version of one's own is made of one with the same name. */
   const changed = (j) => apps.find((a) => a.id === j.id) ?? apps.find((a) => a.name === j.name);
+  /** To the field for a wish. While the chat's line stands for it, it is not on the screen and takes no keyboard: then to the title. */
+  const toWant = () => { const want = $('app-want'); want.focus(); if (document.activeElement !== want) $('apps').querySelector('h1')?.focus(); };
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
     if (watching === j.id) { watching = ''; seen = null; }
     if (!await act('own-apps-drop', { id: j.id })) return false;
     const at = back && j.change && !one && changed(j);
     if (at) { open(at.id); part = 'ask'; draft = j.request; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
-    if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else if (!j.change) $('app-want').focus();
+    if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
     return true;
   }
   // ---- the sketch: the first screen of an app that is still being written, as the glasses show it (builder/sketch.mjs) ----
@@ -279,7 +281,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   function left(byHand) { if (byHand) back(); else if (here()) begin(); }
   $('app-back').onclick = () => back();
   $('app-one').addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.isComposing) return;           // it only shuts an input method's list of characters
     if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
@@ -501,7 +503,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   }
   function shut(focus = false) { formOpen = false; $('build-key').value = ''; note2(''); if (builder) drawForm(); if (focus) ($('app-want').value.trim() ? $('app-build-glasses') : $('build-choose')).focus(); }
   $('build-choose').onclick = () => choose();
-  $('build-form').addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(true); });
+  $('build-form').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) shut(true); });
   for (const r of document.getElementsByName('build')) r.onchange = () => { pick = r.value; note2(''); drawForm(); };
   $('build-model').onchange = () => { price(); $('build-name-row').hidden = $('build-model').value !== OTHER; if (!$('build-name-row').hidden) $('build-model-name').focus(); };
   $('build-other').onclick = () => { service = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-key').value = ''; note2(''); drawForm(); };

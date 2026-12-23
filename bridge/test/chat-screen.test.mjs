@@ -176,7 +176,8 @@ test('what needs a press is only opened; a choice goes to chat/do; did() writes 
   await rest(); s.pointer(s.marks['answers.cloud']); assert.ok(s.marks['answers.cloud'].className.includes('chat-here'));
   s.pointer(s.main); assert.equal(s.marks['answers.cloud'].className.includes('chat-here'), false, 'the mark goes when the page is touched elsewhere');
   await s.say('slow'); await until(() => s.button('Think first')); assert.equal(s.said().filter(([a]) => a === 'POST chat/do').length, 0);
-  s.button('Think first').press(); await until(() => s.big() === 'answers.think yes'); assert.equal(s.button('Think first'), undefined);
+  s.button('Think first').focus(); s.button('Think first').press(); await until(() => s.big() === 'answers.think yes'); assert.equal(s.button('Think first'), undefined);
+  await until(() => s.page.activeElement === s.field, 'the keyboard goes to the field, the pressed button is gone');
   await rest(); const before = s.big(); await s.chat.did('answers.cloud'); await rest(); assert.equal(s.big(), before);
   computer.does['chat/done'] = () => ({ id: 'e', said: '', text: 'Claude answers your questions now.' });
   await s.chat.did('answers.cloud'); assert.equal(s.big(), 'Claude answers your questions now.'); assert.equal(s.went.length, 0, 'the screen did not move');

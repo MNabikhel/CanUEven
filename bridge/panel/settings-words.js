@@ -26,7 +26,7 @@ export const ZH = {
   // a cloud service
   'A key is a long password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。', 'It is saved on this computer only and is never shown again.': '它只保存在这台电脑上，以后不会再显示。', 'Create a key': '创建密钥',
   'To save, add your key and tick the box.': '要保存，请填写密钥并勾选。', 'To save, add your key.': '要保存，请填写密钥。', 'To save, tick the box.': '要保存，请勾选。',
-  'Check the key': '检查密钥', 'Remove this key': '移除这个密钥', 'Paste the token here': '把令牌粘贴到这里',
+  'Check the key': '检查密钥', 'Really remove it?': '真的移除？', 'Remove this key': '移除这个密钥', 'Paste the token here': '把令牌粘贴到这里',
   "The model's name": '模型的名称', "The model's name, as the service writes it": '模型的名称，照服务网站上的写法',
   'The usual one': '常用的那个', 'Another model: type its name': '别的模型：输入它的名称',
   'The key works.': '密钥可以用。', 'Choose ChatGPT or Claude first.': '请先选择 ChatGPT 或 Claude。',
@@ -248,6 +248,9 @@ Object.assign(ZH, {
   'Say "remember that I parked on level 3, row F" to the glasses. Later ask "where did I park?"': '对眼镜说“记住我的车停在三楼 F 排”。之后可以问“我的车停在哪里？”', 'On ordinary Wi-Fi, what you ask to see again travels to the phone unencrypted, as answers do. With this ticked, the glasses show it only when the phone is connected "From anywhere".': '在普通 Wi-Fi 下，你要再看的内容和回答一样，会不加密地传到手机。勾选后，只有手机通过“在任何地方”连接时，眼镜才会显示。',
   'My locker is number 112': '我的储物柜是 112 号', 'Write something to keep': '写下要记住的内容', 'Keep it': '保留', 'A name or a word': '名字或词语', 'Search what is kept': '查找记下的内容', 'You asked:': '你问的是：', 'Change the words': '更改文字', 'Changed.': '已更改。', 'Deleted.': '已删除。', "Delete it for good? It can't be brought back.": '要永久删除吗？删除后无法恢复。',
   'Nothing here has those words.': '没有包含这些词的内容。', 'Nothing is kept yet.': '还没有记下任何内容。', 'Delete 1 thing for good?': '要永久删除这 1 条吗？',  'Delete all notes': '删除全部记事', 'Everything is deleted.': '已全部删除。', 'Switched off. What was kept is still here until you delete it.': '已关闭。记下的内容还在这里，直到你删除。', 'What is kept is shown only over an encrypted connection.': '记下的内容只在加密连接下显示。', 'What is kept is shown over any connection.': '记下的内容在任何连接下都显示。', 'Kept.': '已记下。',
+  'This talk was changed somewhere else, so it was not saved. Your words are still here. Press Save again to put them in its place, or Cancel to keep the other one.': '这篇讲稿在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存”，用你的版本替换它；或按“取消”，保留那个版本。',
+  'These cards were changed somewhere else, so they were not saved. What you wrote is still here. Press Save cards again to put it in their place, or Cancel to keep the others.': '这些卡片在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存卡片”，用你的版本替换；或按“取消”，保留那个版本。',
+  'What you saw is deleted. Something was kept since then, and it is still here.': '你看到的那些已删除。之后又记下了内容，它们还在这里。',
   'Write something first.': '请先写点内容。',
   // talks
   Talks: '演讲', 'Speak without notes': '不用看稿', 'Your points or your script move along as you talk. Say "open my talk" to the glasses.': '你讲话时，要点或讲稿会跟着移动。对眼镜说“打开我的演讲”。', Points: '要点', Script: '讲稿', 'One on each line. Any order, in your own words.': '每行一个。顺序不限，用自己的话说。', 'The whole text, word for word.': '完整的文字，一字不差。', 'What kind of talk': '哪种演讲',
@@ -379,6 +382,7 @@ Object.assign(ZH, {
   'What you give the glasses. It stays on this computer.': '你给眼镜的内容，只留在这台电脑上。', 'What you ask it to remember is kept in a file on this computer.': '你让它记住的内容保存在这台电脑的一个文件里。',
   'I understand. Switch notes on.': '我明白，开启记事。', 'Write cards': '写卡片', 'Write a talk': '写讲稿', 'A text to read on the glasses': '要在眼镜上读的文字',
   'Delete this set of cards?': '删除这组卡片？', 'Delete all cards?': '删除所有卡片？', 'Remove all of them?': '全部移除吗？',
+  'Lose what you typed?': '丢掉刚输入的内容？', 'Lose your other change?': '丢掉另一处的修改？',
 });
 // short ones, which would also fit the beginning or the end of a longer line: after all the others
 Object.assign(FORMS, { 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });

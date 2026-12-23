@@ -32,7 +32,7 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, writeText, fitsMemory, savedKey,
+  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -45,7 +45,7 @@ import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource, proxyInWay } from './update.mjs';
 import {
-  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
+  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
@@ -626,6 +626,7 @@ const pageStays = (page) => page.stays === true || (page.stays !== false && work
 markPages();
 
 /** Start building an app, or changing the app with this id. Returns at once. */
+const CANNOT_START = 'The new version had a mistake in its code and could not start. Ask again, or ask for something smaller.';
 function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}) {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
   if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
@@ -661,6 +662,10 @@ function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}
       if (refused) throw new Error(DECLINED);
       if (message?.stopped === 'length') throw new Error(RAN_OUT);
       let html = extractHtml(message?.content, { local });
+      // A change to a whole page comes back as a whole page: a sentence with a tag in it, or one
+      // button, would take the app's place.
+      const WHOLE = /<!doctype html|<html\b/i;
+      if (before && WHOLE.test(current) && !WHOLE.test(html)) throw new Error(NOT_AN_APP);
       const slip = codeProblem(html) || appProblem(html);
       if (slip) {
         // E.g. a missing bracket, or a library from the internet. The model gets one go at correcting
@@ -677,6 +682,8 @@ function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}
           else log('the correction has a mistake in it too; the first version is kept');
         } catch (e) { log('the correction did not work out; the first version is kept', job.stays ? '' : `| ${e.message}`); }
       }
+      // A new app is kept with its mistake, and offers the fix. A change does not replace what worked.
+      if (before && codeProblem(html)) throw new Error(CANNOT_START);
       const now = Date.now();
       appStore.save(job.id, {
         name: appName(html, before?.name || want), request: before?.request || want,
@@ -803,7 +810,7 @@ async function lmStudioView() {
   const is = lmStudioNow(seen.server), missing = !seen.server && is === 'none', unopened = !seen.server && is === 'unopened';
   const offer = lmOffer(seen), free = offer && freeSpace();
   return {
-    inUse: true, ...seen, missing, unopened, get: missing || unopened ? await lmStudioForHere() : null, loading: Boolean(seen.model && loading === seen.model.id),
+    inUse: true, ...seen, missing, unopened, get: missing || unopened ? (tooSmallForAModel(memoryHere()) ? { can: false, why: 'small' } : await lmStudioForHere()) : null, loading: Boolean(seen.model && loading === seen.model.id),
     memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
     suggestion: offer?.usual ?? null, smaller: offer?.smaller ?? null,
     // too little room for one of them: how much there is, and for which. CanUEven cannot know whether the models are
@@ -1136,9 +1143,13 @@ async function inChosenScript(text, chinese) {
 
 const oneRecording = oneAtATime();        // one recording at a time
 let recordingsWaiting = 0;
-function transcribe(pcm) {
+/** cancel: the question was given up; a recording still waiting its turn is then not listened to. */
+function transcribe(pcm, cancel = null) {
   recordingsWaiting++;
-  return oneRecording(() => transcribeNow(pcm, cfg)).finally(() => { recordingsWaiting--; });
+  return oneRecording(async () => {
+    if (cancel?.aborted) throw new Error('The phone has gone away.');
+    return transcribeNow(pcm, cfg);
+  }).finally(() => { recordingsWaiting--; });
 }
 // Listening along (listening.mjs). No look at the sound so far starts while a question is being
 // read, and the computer rests as long as the last one took.
@@ -1797,6 +1808,8 @@ async function api(req, res, route, query) {
       ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
       : await readBody(req);
     const cameIn = forgotten;
+    const gone = new AbortController();                                  // the phone left: stop the model
+    res.on('close', () => { if (!res.writableEnded) gone.abort(); });    // before anything that waits: a close is told once
     if (route === 'ask-audio' && query.has('id')) {                       // the computer listened along: this is only the last piece
       const { id, from } = recordingPart(query);
       const all = await listening.take(id, from, body);
@@ -1826,8 +1839,6 @@ async function api(req, res, route, query) {
     const open = () => (page && cfg.workIq ? { source: 'open' } : {});
     const progress = live && ((p) => { if (!page || p.answer || cfg.showThinking) live.progress(p); });
     const finish = (obj) => (live ? live.end({ done: true, ...obj }) : json(res, 200, obj));
-    const gone = new AbortController();                                  // the phone left: stop the model
-    res.on('close', () => { if (!res.writableEnded) gone.abort(); });
     if (refused) {
       log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
       return finish({ heard: '', reply: NEEDS_ENCRYPTION, refused: true });
@@ -1837,7 +1848,8 @@ async function api(req, res, route, query) {
       how = `audio ${seconds.toFixed(1)}s, level ${peak.toFixed(3)}`;
       const heardNothing = (why) => { log(`${how}: ${why}`); return finish({ heard: '', reply: "I didn't hear anything.", ...(page ? { silent: true } : {}) }); };
       if (!speech) return heardNothing('no speech');
-      text = known || cleanTranscript(await transcribe(body).catch(fromQuestion));
+      text = known || cleanTranscript(await transcribe(body, gone.signal).catch((e) => { if (gone.signal.aborted) return ''; return fromQuestion(e); }));
+      if (gone.signal.aborted) return res.end();
       if (!text) return heardNothing('no words recognised');
     }
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
@@ -1987,7 +1999,16 @@ const LM_STARTING = 'LM Studio is starting its server on the computer. This can 
 const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
 
 /** Marks an error from answering a question, so the window does not print what it says. */
-const fromQuestion = (e) => { throw Object.assign(e, { question: true }); };
+const fromQuestion = (e) => {
+  // The question found the model put away, and it would not load: the screens' own sentence rather than
+  // LM Studio's words, and the health answer agrees until a load works (the reason goes to the window).
+  if (e.noLoad && !e.code && !e.slow) {
+    log(`LM Studio could not load the model (${e.message})`);
+    loadFailed = true; autoLoadFailedAt = Date.now();
+    e = new Error(NOT_LOADED);
+  }
+  throw Object.assign(e, { question: true });
+};
 
 // Someone who opened the bridge by the computer's name (my-mac.local) or a name not added in
 // Settings sees this in the browser. Names are refused so that web pages cannot reach the bridge.

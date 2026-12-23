@@ -178,6 +178,8 @@ export function appProblem(html) {
   return '';
 }
 
+export const NOT_AN_APP = "The model's reply was not an app. Try again, or use a model that is better at writing code.";
+
 /** The HTML file out of the model's reply. Throws a sentence a person can act on.
  *  local: the model runs in LM Studio, whose context length is then worth raising. */
 export function extractHtml(reply, { local = true } = {}) {
@@ -196,7 +198,7 @@ export function extractHtml(reply, { local = true } = {}) {
   if (end !== -1) text = text.slice(0, end + 7);
   text = text.trim();
   if (!/<(?:script|canvas|body|button|svg)\b/i.test(text)) {
-    throw new Error("The model's reply was not an app. Try again, or use a model that is better at writing code.");
+    throw new Error(NOT_AN_APP);
   }
   const opened = (text.match(/<script\b/gi) || []).length, closed = (text.match(/<\/script>/gi) || []).length;
   if (opened !== closed) {

@@ -191,9 +191,9 @@ function drawStatus() {
     const words = offerWords();
     news($('get-model'), words.button); news($('get-smaller'), words.smaller);
     $('get-smaller-row').hidden = !words.smaller;
-    const help = words.low
+    const help = (lmErrorFor === 'model' && lmError) || words.low
       || `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it, and CanUEven loads it by itself.`;
-    modelHelp(help, Boolean(words.low));
+    modelHelp(help, Boolean(words.low) || help === lmError);
   }
   for (const [id, of] of [['local-only', 'blocked'], ['no-safe-way', 'no safe way']]) $(id).hidden = state !== of;
   $('cannot-settings').hidden = state !== 'no safe way';
@@ -273,7 +273,7 @@ function buildFromHome() {
 $('home-build-go').onclick = buildFromHome;
 $('home-want').onkeydown = (e) => { if (typedEnter(e)) buildFromHome(); };
 // ---- Home: where the answers come from ----
-const CANNOT = { intel: 'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.', macos: 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.' };
+const CANNOT = { intel: 'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.', macos: 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.', small: 'This computer has too little memory to run a model itself. Use Claude or ChatGPT with your own key.' };
 function drawWaysToAnswer() {
   const cannot = lm.get?.can === false, open = !cannot && Boolean(lm.unopened), url = cannot || open ? '' : lm.get?.url ?? '';
   $('lm-cannot').hidden = !cannot;
@@ -930,7 +930,12 @@ async function removeApp(a) {
   askingDelete = '';
   await refreshApps();
   drawApps();                                     // the question goes away, also when the delete was refused
-  if (gone) { note('app-note', t('"{n}" is deleted.', { n: a.name }), 'good'); $('app-want').focus(); }
+  if (gone) { note('app-note', t('"{n}" is deleted.', { n: a.name }), 'good'); toWant(); }
+}
+/** The field for a wish is not on the screen while the chat's line stands for it: then the keyboard goes to the title. */
+function toWant() {
+  $('app-want').focus();
+  if (document.activeElement !== $('app-want')) $('apps').querySelector('h1').focus();
 }
 
 // ---- Settings -----------------------------------------------------------------------
@@ -1225,9 +1230,19 @@ $('cloud-model').addEventListener('change', () => {
   $('model-name-part').hidden = $('cloud-model').value !== OTHER;
   if (!$('model-name-part').hidden) $('model-name').focus();
 });
-for (const r of form.elements.provider) r.addEventListener('change', () => { drawProviderPart(); drawLm(); });
-$('key-remove').addEventListener('click', async () => {
+for (const r of form.elements.provider) r.addEventListener('change', () => { askToRemove(); drawProviderPart(); drawLm(); });
+let removeAsked = '', removeTimer;                             // whose key waits for a second press: it cannot be brought back
+function askToRemove(p = '') {
+  clearTimeout(removeTimer);
+  removeAsked = p;
+  $('key-remove').textContent = p ? 'Really remove it?' : 'Remove this key';
+  if (p) removeTimer = setTimeout(askToRemove, 5000);
+}
+$('key-remove').addEventListener('click', async (e) => {
   const p = chosen(), { keysAt } = SERVICES[p];
+  if (e?.detail > 1) return;                                   // the second click of a double click is no yes
+  if (removeAsked !== p) { askToRemove(p); return; }
+  askToRemove();
   $('key-remove').disabled = true;
   try {
     const { keys } = await post('settings', { removeKey: p });

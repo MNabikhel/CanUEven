@@ -227,9 +227,16 @@ async function speak(g) {
 async function sayAgain(g, dish) {
   const text = await listen(g, w.hintOne), n = plan.dishes.indexOf(dish), found = understand(text, ms(g)).dishes[0], numbers = plainMinutes(noise(plainNumbers(text))).match(/\d+/g);
   if (!text && n >= 0) { again = () => sayAgain(g, dish); heard = ''; view = 'none'; return draw(g); }
-  if (n >= 0 && found) plan.dishes[n] = found;
-  else if (n >= 0 && numbers) plan.dishes[n].min = Math.max(1, Math.min(1440, Number(numbers.at(-1))));
-  else if (n >= 0 && /\b(remove|delete|take it (?:off|away)|leave it out|without it|no)\b|去掉|删|刪|不要/i.test(text)) plan.dishes.splice(n, 1);
+  const said = plainMinutes(noise(plainNumbers(text))), set = (min) => { plan.dishes[n].min = Math.max(1, Math.min(1440, Number(min))); };
+  const gone = /\b(?:remove|delete)\b|\btake (?:it|this|that)(?: (?:one|1))? (?:off|away|out)\b|\bleave (?:it|this|that)(?: (?:one|1))? out\b|\bwithout it\b|去掉|删|刪|不要/i.test(said) && !/\d+ ?min|\d+ ?分/.test(said);
+  const more = /(\d+)\s*(?:min(?:ute)?s?\s+)?(?:more|extra|longer)\b|\b(?:add|plus)\s+(\d+)|(?:再加|多加|多|加)\s*(\d+)/i.exec(said), less = /(\d+)\s*(?:min(?:ute)?s?\s+)?(?:less|fewer|shorter)\b|\btake off (\d+)|(?:少|减|減)\s*(\d+)/i.exec(said);
+  const notThat = /(\d+)(?:\s*min(?:ute)?s?|\s*分[钟鐘]?)?\s*,?\s*(?:and )?not \d+/i.exec(said);
+  if (n >= 0 && gone) plan.dishes.splice(n, 1);
+  else if (n >= 0 && (more || less)) set(plan.dishes[n].min + Number((more ?? less).slice(1).find(Boolean)) * (more ? 1 : -1));
+  else if (n >= 0 && notThat) set(notThat[1]);
+  else if (n >= 0 && found) plan.dishes[n] = found;
+  else if (n >= 0 && numbers) set(numbers.at(-1));
+  else if (n >= 0 && /\bno\b/i.test(text)) plan.dishes.splice(n, 1);
   if (!plan.dishes.length) { plan = blank(); view = 'hello'; keep(g); } else take(g, [], 0);
   return draw(g);
 }

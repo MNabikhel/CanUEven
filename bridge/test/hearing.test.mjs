@@ -414,6 +414,19 @@ test('bridge: the words come back while the person speaks, the text is ready at 
   assert.equal((await b.call('POST', `hear?id=${OTHER}&from=0`, Buffer.alloc(32000 * 32))).status, 413);
 });
 
+test('bridge: a question called off while the computer was still looking at the sound is not asked', async () => {
+  const b = await bridge({ FAKE_SPEECH: 'what is the secret', FAKE_SPEECH_SLOW: '1500' });
+  const all = sound(2), before = b.looks().length;
+  const look = b.call('POST', `hear?id=${ID}&from=0`, all.subarray(0, 64000)).catch(() => {});
+  await sleep(300);
+  const stop = new AbortController();
+  const asking = fetch(`http://127.0.0.1:${b.port}/k/${KEY}/ask-audio?id=${ID}&from=64000&stream=live`, { method: 'POST', body: all.subarray(64000), signal: stop.signal }).then((r) => r.text()).catch(() => {});
+  await sleep(300); stop.abort(); await asking; await look;
+  await sleep(4000);
+  assert.ok(b.looks().length > before, 'it was listened to');
+  assert.doesNotMatch(b.log, /gemma-3-1b ->/, 'and nothing was asked of the model');
+});
+
 test('bridge: with "send when I stop speaking" the pause is told, and My words are used', async () => {
   const b = await bridge({ FAKE_SPEECH: 'call shivawn', SEND_AFTER_PAUSE: '1' });
   assert.equal((await b.call('GET', 'health')).json.stt.sendAfterPause, true);

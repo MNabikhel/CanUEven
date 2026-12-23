@@ -1,6 +1,6 @@
 // Papers, on the screen My things: add files or paste text, try a question, read what was
 // taken out of a file, delete.
-import { make as el, dateOf, press } from './rows.js';
+import { make as el, dateOf, press, askBeforeLeaving } from './rows.js';
 const KIND = { pdf: 'PDF', word: 'Word', markdown: 'Markdown', text: 'Text', pasted: 'Pasted text', damaged: 'Damaged: cannot be searched' };
 const TYPES = '.pdf,.docx,.txt,.md,.markdown,.text,.doc';
 
@@ -73,6 +73,8 @@ export default {
       setBusy(false);
     };
 
+    askBeforeLeaving(() => Boolean(name.value.trim() || words.value.trim()));
+
     // ---- trying a question ----
     const q = el('input', { type: 'text', placeholder: 'How long is the notice period?', autocomplete: 'off', maxLength: 600 }), ask = press('Find it'), answer = el('div', {});
     q.setAttribute('aria-label', 'A question about your papers');
@@ -130,7 +132,7 @@ export default {
           field.setAttribute('aria-label', `New name: ${p.name}`); field.dataset.renaming = '1';
           const save = async () => { try { const { name } = await post('papers-rename', { id: p.id, name: field.value }); note(`It is called “${name}” now.`, 'good'); naming = ''; await load(); draw(`renamed ${p.id}`); } catch (e) { note(e.message, 'bad'); } };
           field.oninput = () => { typed = field.value; };
-          field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) save(); else if (e.key === 'Escape') back(); };
+          field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) save(); else if (e.key === 'Escape' && !e.isComposing) back(); };
           does.append(el('div', { className: 'field plain' }, field), button('Save the name', save), button('Cancel', back));
           if (focus === `name ${p.id}`) setTimeout(() => { field.focus(); field.select(); });
           // drawn again while the name was being typed (a file was finished): the keyboard goes back where it was
