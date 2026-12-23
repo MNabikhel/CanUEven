@@ -94,7 +94,7 @@ and in Even's simulator; no real model, service, speech or glasses.
 
 ## Words for docs/security.md
 
-For the main chat, together with the code. **Points 1, 2, 3 and 5 go further than before: a model may read
+For the main chat, together with the code. **Points 1, 2 and 5 go further than before: a model may read
 more, or one question looks in more places. They need the owner's yes.** The owner's "connected to everything"
 (board.md) covers looking in several places and notes for a model on this computer.
 
@@ -105,10 +105,8 @@ more, or one question looks in more places. They need the owner's yes.** The own
    are different in one point: ..." becomes "**No model gets the cards, talks and own words that you kept.**
    CanUEven's own code finds your notes and papers. What fits your question is given to a model only when it runs
    on this same computer. Otherwise it is only shown to you." **Further than before:** notes.
-3. After "what your connected services answer, but only after a tick under Connectors" add: "what your apps hold,
-   and their names, when you ask about them, but only after a tick of its own under What the assistant may use.
-   An app that looked at a service needs both ticks. An app that heard Work IQ, or was made with it on, is never
-   included." **Further than before:** a cloud service can get app content, after that tick.
+3. What apps hold is told to no cloud service: the owner has not agreed to it, and there is no tick, switch or
+   word for it. Nothing to add here. A model on this computer or on your own network may read it.
 4. "For other questions, the model that answers your questions picks what to look up ..." becomes "For a question
    to one service, the model picks what to look up, from your words alone. When you ask what you have about
    something, CanUEven searches each service for your own words, and no model picks. Then the model reads what was
@@ -125,9 +123,8 @@ more, or one question looks in more places. They need the owner's yes.** The own
 7. "It is treated as material, not as an order: one question is one look-up, and nothing is called after it."
    becomes "It is treated as material, not as an order: what is looked up, and where, is settled from your words
    before anything is read. Each service is asked once, and nothing is called because of what was found."
-8. "What is kept", a new row: "`kept/assistant.json` | What you switched off under What the assistant may use,
-   and the cloud service you ticked there | You change a switch or the tick | What the assistant may use: switch
-   it on again".
+8. "What is kept", a new row: "`kept/assistant.json` | What you switched off under What the assistant may use |
+   You change a switch | What the assistant may use: switch it on again".
 9. "What the apps for work keep", Next Meeting: add "The start times of up to 40 coming meetings, with a number
    for each name and no titles. A line you said for your next meeting, until that meeting is there". Meeting
    Pilot is not in that table: add "Meeting Pilot | Points you said beforehand | For a meeting begun within 12
