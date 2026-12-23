@@ -787,7 +787,7 @@ test('from Work IQ to a cloud service: what a practice talk, steps or a quiz on 
     w.cloud.sent.length = 0;
     const all = async (mark) => {
       const x = { since: mark };
-      const step = await fetch(w.url('ask-text'), { method: 'POST', headers: { 'content-type': 'application/json', 'X-Tools': Buffer.from(JSON.stringify({ about: { ...sends.step, ...x } })).toString('base64') }, body: JSON.stringify({ text: 'how long does this take?' }) }).then((r) => r.json());
+      const step = await fetch(w.url('ask-text'), { method: 'POST', headers: { 'content-type': 'application/json', 'x-canueven-shown': 'OpenAI', 'X-Tools': Buffer.from(JSON.stringify({ about: { ...sends.step, ...x } })).toString('base64') }, body: JSON.stringify({ text: 'how long does this take?' }) }).then((r) => r.json());
       return [step.reply, (await w.call('do/practice-reply', { ...sends.talk, ...x })).over, (await w.call('do/practice-end', { about: OLD, lines: [OLD], lang: 'en', ...x })).over, (await w.call('do/quiz-more', { ...sends.quiz, ...x })).over];
     };
     for (const mark of [since, undefined, '']) for (const said of await all(mark)) assert.match(said ?? '', /settings were changed/, `mark ${mark}`);
@@ -795,7 +795,7 @@ test('from Work IQ to a cloud service: what a practice talk, steps or a quiz on 
     talk.typed('That is all I know.'); await until(() => /settings were changed/.test(on));
     assert.ok(!w.cloud.sent.join().includes('ORCHID'), 'none of it reached the cloud service');
     assert.deepEqual(w.cloud.sent.filter((s) => !/"max_tokens":1,/.test(s)), [], 'only the greeting that tries the service');
-    const now = (await w.call('ask-text', { text: 'Let me practise ordering a coffee' })).tool.since; assert.ok(now && now !== since);
+    const now = (await fetch(w.url('ask-text'), { method: 'POST', headers: { 'content-type': 'application/json', 'x-canueven-shown': 'OpenAI' }, body: JSON.stringify({ text: 'Let me practise ordering a coffee' }) }).then((r) => r.json())).tool.since; assert.ok(now && now !== since);
     assert.ok(!(await w.call('do/practice-reply', { ...sends.talk, about: 'coffee', talk: [{ me: 'Hello' }], since: now })).over, 'a new talk goes on');
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
