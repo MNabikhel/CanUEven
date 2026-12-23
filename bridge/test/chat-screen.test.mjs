@@ -214,7 +214,7 @@ test('what waits for a yes is shown whole and runs only on its own press', async
   assert.match(s.big(), /Tasks: add a task[\s\S]*buy milk/); assert.equal(s.confirmed.length, 0);
   s.button('Do this').press(); await until(() => s.big() === 'Done.'); assert.deepEqual(s.confirmed, [offer]);
   computer.says.again = { line: { id: 'm2', text: 'Do this?', next: [offer] } }; s.yes = false;
-  await s.say('again'); await until(() => s.button('Do this')); s.button('Do this').press(); await until(() => s.big() === 'That did not work. Nothing was changed.');
+  await s.say('again'); await until(() => s.button('Do this')); s.button('Do this').press(); await until(() => s.big() === 'That may not have been done. Check in the service before you try it again.');
   computer.says.timer = { line: { id: 'm3', text: 'A timer.', tool: { kind: 'timer', seconds: 60 } } };
   await s.say('timer'); await until(() => s.tools.length); assert.deepEqual(s.tools, [{ kind: 'timer', seconds: 60 }]);
 });
