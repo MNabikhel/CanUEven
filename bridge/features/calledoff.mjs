@@ -1,6 +1,8 @@
-// "算了", "不要了", "取消", "never mind", "cancel that" right after an order takes that order back: a timer or a
-// reminder, lines for the list, "Keep this?". Only when the order was the very last thing said; else the words mean
-// what they always did. "三点提醒我开会，算了" in one breath sets nothing.
+// One rule for both languages. "算了", "never mind", "cancel that" close an offer that is not confirmed yet
+// ("Keep this?") and change nothing that is already done: somebody who says it to themselves loses no list line.
+// Only clear words ("take that back", "undo", "撤回", "撤销刚才的") take back the order just carried out: a timer
+// or a reminder, lines for the list, and only when that order was the very last thing said.
+// "三点提醒我开会，算了" in one breath sets nothing, as nothing is done yet.
 import kept, { readKept, keptRequest } from './kept.mjs';
 import { toolRequest } from './basics.mjs';
 import { inPlainChinese } from './chinese.mjs';
@@ -8,9 +10,13 @@ import { inPlainChinese } from './chinese.mjs';
 const SOON_MS = 2 * 60000;                 // "right after": later the word is not about that order
 // the whole of what was said, without its commas and full stops. A question (吗, ？, ?) is none of these
 const WORD = /^(?:啊|哎呀?|唉|呃|嗯+|哦|噢|那个|那個|那|还是|還是|好吧|好了)*(?:(?:帮我|幫我)?取消(?:掉|它|吧)?|算(?:了|啦)|不要(?:了|啦)|不用(?:了|啦)|当我没说|當我沒說)+(?:啊|呀|啦|吧|了|喔|哦|噢|咯|囉)*$/u;
-const EN_WORD = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|wait|sorry|actually|please) )*(?:never ?mind(?: that)?|(?:cancel|scratch|forget|delete|remove|undo) (?:that|this|it)|forget about (?:that|it))(?: (?:please|thanks|thank you|then|actually))*$/i;
+const EN_WORD = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|wait|sorry|actually|please) )*(?:never ?mind(?: that)?|(?:cancel|scratch|forget|delete|remove) (?:that|this|it)|forget about (?:that|it))(?: (?:please|thanks|thank you|then|actually))*$/i;
+const UNDO = /^(?:帮我|幫我|请|請)?(?:撤回|撤销|撤銷|撤消)(?:一下)?(?:(?:刚才|剛才|刚刚|剛剛|上一步)(?:的|那个|那個|那条|那條|那一步|操作)?|那个|那個|操作)?(?:吧)?$/u;
+const EN_UNDO = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|wait|sorry|actually|please) )*(?:take (?:that|it) back|take back (?:that|it)|undo(?: (?:that|this|it|the last one))?)(?: (?:please|thanks|thank you))*$/i;
+const plain = (text) => String(text ?? '').replace(/[\s，,。.、！!…~～]+/gu, ' ').trim();
+export const undoWord = (text) => UNDO.test(plain(text).replace(/ /g, '')) || EN_UNDO.test(plain(text));
 export function cancelWord(text) {
-  const said = String(text ?? '').replace(/[\s，,。.、！!…~～]+/gu, ' ').trim();
+  const said = plain(text);
   return WORD.test(said.replace(/ /g, '')) || EN_WORD.test(said);
 }
 
@@ -41,7 +47,7 @@ export default {
   comesNext(text) { before = last && last.until > Date.now() ? { ...last, said: text } : null; last = null; },
   forget(why) { if (why !== 'idle') last = before = null; },
   match(text, ctx) {
-    if (!ctx.tools || !before || before.said !== text || !cancelWord(text)) return null;
+    if (!ctx.tools || !before || before.said !== text || !(undoWord(text) || (before.offer && cancelWord(text)))) return null;
     return before.offer && accepted(ctx, before.offer) ? null : { do: 'undo', what: before };   // tapped yes meanwhile: nothing to drop
   },
   async run({ what }, ctx) {

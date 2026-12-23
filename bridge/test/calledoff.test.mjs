@@ -1,11 +1,11 @@
-// "算了" or "never mind" right after an order takes it back, and at any other time it is a question like any other.
+// "算了" or "never mind" closes an offer and undoes nothing that is done; "撤回" or "take that back" right after an order does.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { featureFor } from '../features/index.mjs';
-import feature, { carriedOut, cancelWord } from '../features/calledoff.mjs';
+import feature, { carriedOut, cancelWord, undoWord } from '../features/calledoff.mjs';
 import kept from '../features/kept.mjs';
 import list from '../glasses/list.js';
 
@@ -33,10 +33,12 @@ test('the words, and sentences that only hold them', () => {
 test('right after a timer: that one is taken away', async () => {
   const set = await say('五分钟计时');
   assert.equal(set.tool.do, 'start');
-  const got = await say('算了');
+  for (const s of ['算了', '不要了', '取消', 'never mind', 'cancel that']) { await say('五分钟计时'); assert.notEqual((await say(s)).who, 'calledoff', s); }
+  await say('五分钟计时');
+  const got = await say('撤回');
   assert.equal(got.who, 'calledoff');
   assert.deepEqual(got.tool, { kind: 'timer', do: 'stop', instead: [{ seconds: 300, label: set.tool.label }] });
-  assert.notEqual((await say('算了')).who, 'calledoff', 'only once');
+  assert.notEqual((await say('撤回')).who, 'calledoff', 'only once');
 });
 
 test('nothing older, not without the tools, not for another screen', async () => {
@@ -53,7 +55,9 @@ test('nothing older, not without the tools, not for another screen', async () =>
 
 test('lines just added, and "要记下这个吗？"', async () => {
   await say('把牛奶加到清单里');
-  assert.deepEqual((await say('不要了')).tool, { kind: 'list', do: 'drop', items: ['牛奶'], was: 'add' });
+  assert.notEqual((await say('算了')).who, 'calledoff', 'a word said to oneself loses no list line');
+  await say('把牛奶加到清单里');
+  assert.deepEqual((await say('撤销刚才的')).tool, { kind: 'list', do: 'drop', items: ['牛奶'], was: 'add' });
 
   const offer = await say('记住我的车停在三楼');
   assert.equal(offer.tool.do, 'keep');
@@ -92,12 +96,13 @@ test('the same in English', async () => {
   for (const s of ['never mind?', 'never mind the weather', 'cancel my subscription', 'how do I cancel that', 'forget that I said anything about Tom', 'scratch that itch', 'cancel', 'what does never mind mean', 'forget about the meeting']) assert.ok(!cancelWord(s), s);
 
   const set = await say('set a timer for five minutes');
-  const got = await say('never mind');
+  assert.notEqual((await say('never mind')).who, 'calledoff');
+  await say('set a timer for five minutes');
+  const got = await say('take that back');
   assert.equal(got.reply, 'OK, that timer is cancelled.');
   assert.deepEqual(got.tool.instead, [{ seconds: 300, label: set.tool.label }]);
-  assert.notEqual((await say('never mind')).who, 'calledoff', 'only once');
   await say('add milk to the list');
-  assert.equal((await say('scratch that')).tool.do, 'drop');
+  assert.notEqual((await say('scratch that')).who, 'calledoff');
   await say('remember that I parked on level 3');
   assert.equal((await say('forget that')).reply, 'OK, not kept.');
   await say('set a timer for five minutes');
@@ -115,4 +120,12 @@ test('the same in English', async () => {
     assert.equal(none.tool, undefined, s);
   }
   for (const s of ['it is raining, never mind', 'set a timer for five minutes, never mind?', 'how do I cancel a timer, never mind the alarm']) assert.notEqual((await say(s)).who, 'calledoff', s);
+});
+
+test('the same rule in English', async () => {
+  for (const s of ['never mind', 'cancel that', 'forget that', 'scratch that']) { await say('add milk to my shopping list'); assert.notEqual((await say(s)).who, 'calledoff', s); }
+  for (const s of ['take that back', 'undo', 'undo that', '撤回', '撤銷剛才的']) { await say('add milk to my shopping list'); assert.equal((await say(s)).who, 'calledoff', s); assert.ok(undoWord(s), s); }
+  await say('remember that my car is in row f');
+  assert.equal((await say('never mind')).reply, 'OK, not kept.');
+  for (const s of ['undo the last change to the app', 'how do I undo a commit', '撤回微信消息怎么弄']) assert.ok(!undoWord(s), s);
 });
