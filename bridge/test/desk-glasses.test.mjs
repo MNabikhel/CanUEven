@@ -205,7 +205,7 @@ test('what it holds: a draft for Priya, and nothing once it is closed or forgott
 test('every screen fits, says that nothing was sent, and has its touches in the last line, in all three languages', async () => {
   const names = ['', 'Priya', 'Alexandra-Wilhelmina Featherstonehaugh-Cholmondeley and the whole housing committee', '海淀区第三小学家长委员会的全体老师和家长朋友们还有校长'];
   const texts = { en: [DRAFT.text, LONG, 'W'.repeat(1200)], zh: ['可以，但要从三月开始。', '我想过来看看，三月以后都可以。'.repeat(80)] }; texts['zh-Hant'] = texts.zh.map(convert);
-  const why = 'Not done: Work IQ is on, so only your own words can be put on the computer. Say "Put on my computer:" and then what you want to find there.', none = { en: /[Nn]othing (?:is|was) sent|[Nn]ot sent|sent nothing/, zh: /没有发送|不会发送/, 'zh-Hant': /沒有傳送|不會傳送/ };
+  const why = 'Not done: Work IQ is on, so no drafts or answers go to the computer. Switch Work IQ off in Settings to have them back. Your own words still go: say "Put on my computer:" and the words.', none = { en: /[Nn]othing (?:is|was) sent|[Nn]ot sent|sent nothing/, zh: /没有发送|不会发送/, 'zh-Hant': /沒有傳送|不會傳送/ };
   let n = 0;
   const looks = (g, lang) => { for (const s of g.drawn.splice(0)) { if (s === 'HOME') continue; const lines = s.split('\n'); n++;
     assert.ok(lines.length <= LINES, `${lines.length} lines:\n${s}`); for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH, `${widthOf(l)}: ${l}`);

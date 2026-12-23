@@ -141,7 +141,7 @@ cloud services, Microsoft's program and connected services.
 - **A proxy sees names, not words.** Where the computer has a proxy set, updates, the speech
   model and a chosen cloud service go through it, each only over an encrypted connection that
   the proxy passes on: it sees the name of the computer asked, not your question, your key or
-  what comes back. A certificate that is not trusted is refused, also when a company's proxy is
+  what comes back. A speech server you set yourself (`STT_URL`) is asked directly. A certificate that is not trusted is refused, also when a company's proxy is
   the reason. LM Studio, addresses in your home network, the phone, Work IQ, connected services
   and apps never go through it. A proxy that says no is not gone around. Its address and
   password are not shown or logged; a name and password that you put into `HTTPS_PROXY`

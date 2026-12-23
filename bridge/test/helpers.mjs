@@ -76,3 +76,11 @@ export function fullDisk(t, code = 'ENOSPC') {
 }
 /** What Windows calls "Unicode": UTF-16 with its mark. */
 export const utf16 = (text) => Buffer.from(`\ufeff${text}`, 'utf16le');
+
+/** Reads a folder that a running program still writes in. A file that is gone between being listed and being read (one
+ *  that got its real name just then) has the whole folder looked at once more, so no file is left unread. */
+export function lookAgain(read) {
+  for (let again = 50; ; again--) {
+    try { return read(); } catch (e) { if (e.code !== 'ENOENT' || !again) throw e; }
+  }
+}

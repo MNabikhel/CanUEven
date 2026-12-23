@@ -65,6 +65,7 @@ const ORDER = [
   '^(?:掐|按|计)(?:一)?(?:个|下)?(?:表|时)(?:间)?(?:~)?(?:吗)?$',
   '^~(?:的)?(?:计时|倒数|倒计时|timer)(?:一下|开始)?$',
   '^(?:定|设|设定|设置)(?:一)?(?:个|下)?\\s*~$',                                              // "定五分钟"
+  '^(?:再)?(?:定|设|设定|设置)(?:一)?个\\s*~的$',                                             // "定个五分钟的": one more
 ].map(re);
 const SETS = re('^(?:set|start|来|弄|开)(?:一)?(?:个|下)?\\s*(?:~)?$');                        // "开个五分钟": only with a correction
 const WATCH = re('^(?:你)?(?:看着点儿?|看着|看着时间|看(?:一下|下)?时间|盯着(?:点儿?|时间)?|记(?:一下|着)?时间|掐(?:一下|个)?表|计(?:一下)?时|计时(?:一下)?|(?:count|数)(?:一下|着)?)$');
@@ -158,6 +159,9 @@ const DOES = [
   ['暂停', shapes(`(?:先)?${PAUSE}(?:一下|一会儿?)?`, `(?:先)?${PAUSE}(?:一下|一会儿?)?(?:先)?`), null],
   ['继续', shapes(`(?:可以)?${GO}(?:走|跑|数)?`, `(?:可以)?${GO}(?:走|跑|计时|数|倒数)?(?:了)?`), null],
 ];
+// "把十分钟那个停掉": a timer called by its length alone
+const BY_LENGTH = '(?:那个~(?:钟)?的?(?:那个)?|~(?:钟)?(?:的那个|那个|的))';
+const STOPS = [re(`^(?:把)?${STOP}(?:掉|了)?\\s*${BY_LENGTH}(?:吧)?$`), re(`^(?:把)?${BY_LENGTH}\\s*(?:给我|帮我|给|都)?(?:${STOP}|关了|停了|不要了|不用了|可以停了)(?:掉|了)?$`)];
 // with no timer named: only when nothing else is on the glasses
 const BARE = [
   ['停止', /^(?:cancel|stop)掉?(?:它|他)$/u],
@@ -191,6 +195,9 @@ export function means(said, ctx) {
   const { s } = said;
   if (/什么|怎么|怎样|如何|为何|为什|哪(?![儿里]?了)|谁|是不是|有没有|难道|如果|要是|的话|昨天|明天|每天|手机/u.test(s)) return null;
   if (/[用花等跑睡煮蒸走做坐]了[^，,。]{0,3}?(?:分|小时|钟头|秒)/u.test(s)) return null;    // it says how long something took
+  // "别忘了二十分钟后叫我关火" is a timer, not something to note
+  const lead = s.match(/^(?:记得|记住|别忘了?|别忘记|不要忘了|不要忘记)(?:要)?[，, ]*(?=[^，。]{1,10}?(?:分钟?|小时|钟头|秒钟?)钟?(?:以后|之后|后)(?:记得|要)?(?:提醒|叫|喊)(?:一下)?我)/u)?.[0].length;
+  if (lead) return means({ raw: said.raw.slice(lead), s: s.slice(lead), cut: (a, b) => said.cut(a + lead, b + lead) }, ctx);
   const list = parts(s);
   if (!list.length) return null;
   const free = !ctx?.about || ctx.about.kind === 'timer';
@@ -198,6 +205,10 @@ export function means(said, ctx) {
   if (begun) return begun;
   // "吵死了，停": a bare "停" only with the noise it is about
   if (free && list.length === 2 && /^吵死了?$/u.test(list[0].m) && /^停+$/u.test(list[1].m)) return '停止计时器';
+  if (free || ctx.has?.includes('timer')) {
+    const one = only(list, (p) => (p.times.length === 1 && STOPS.some((r) => r.test(p.m)) ? `停止${plain(p.times[0].seconds)}的计时器` : null));
+    if (one) return one;
+  }
   for (const [word, forms, alone] of DOES) {
     const got = only(list, (p) => {
       for (const form of forms) { const m = p.m.match(form); if (m) return `${word}${which(said, p, m)}计时器`; }

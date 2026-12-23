@@ -146,6 +146,10 @@ Otherwise it says that it runs only while the page is open. The glasses make no 
 phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
 for anything that matters.
 
+**Lists.** A list, like a timer, lives on the screen it was made on: CanUEven on your phone, or the
+page on your computer. Close or reload that and it is gone, whether or not keeping things is on.
+Only a reminder for another day (or one typed on the computer) is kept, with keeping switched on.
+
 **Taking it back.** Right after a timer, a list, a stopwatch or a count, say "take that back" or "undo"
 (撤销). "Never mind" or "cancel that" (算了) changes nothing that is done: it only drops what still waits
 for your tap, such as "Keep this?".
@@ -226,7 +230,8 @@ you answer, and no longer when you close it. With a cloud service they come all 
 **Sums.** Answers end with "(worked out)". Cups and gallons are American ones unless it says
 otherwise. It knows no exchange rates.
 
-**Forget everything.** The conversation, timers, lists and steps are gone at once. An app for the
+**Forget everything.** The conversation, timers, lists and steps are gone at once, and cannot be
+brought back. An app for the
 glasses that is still being built is stopped, and your wish for it is dropped. Things you asked
 CanUEven to keep, and your finished apps, stay; the display says where to delete them.
 

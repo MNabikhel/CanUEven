@@ -117,6 +117,10 @@ test('a download cut off in the middle is an error, not a short file', { skip },
 test('the cloud services and the update say what the proxy did, once, and never go around it', { skip }, async (t) => {
   const p = await standIn(t, 403);
   env(t, { HTTPS_PROXY: p.url });
+  // nothing may leave but by the proxy: a request made directly is written down here and fails, as on a network that only has the proxy
+  const direct = [], real = globalThis.fetch;
+  globalThis.fetch = (to) => { direct.push(String(to)); return Promise.reject(new TypeError('fetch failed')); };
+  t.after(() => { globalThis.fetch = real; });
   const openai = (await openAiCompatible({ name: 'OpenAI', cloud: true, url: 'https://api.openai.com/v1', apiKey: 'sk-test', wanted: 'gpt-x', maxTokens: 100 }).look()).problem;
   assert.equal(openai, proxyWords('refused', 'OpenAI'));
   const before = p.asked.length;
@@ -127,6 +131,7 @@ test('the cloud services and the update say what the proxy did, once, and never 
   assert.equal(p.asked.length - asked, 1, 'one question, one try');
   await assert.rejects(checkForUpdate({ current: '0.5.0' }), { message: proxyWords('refused', 'GitHub') });
   assert.ok(p.asked.every((a) => !a.startsWith('plain')));
+  assert.deepEqual(direct, [], 'no request went around the proxy');
 });
 
 test('LM Studio is asked directly while a proxy is set', async (t) => {

@@ -271,7 +271,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     input.value = '';
     say(text);
   }
-  async function say(text) {
+  async function say(text, anyway = false) {          // anyway: held back as something to keep, and its button was pressed
     if (busy) return;
     const stopper = new AbortController();
     const mine = { said: text, words: '', stopped: false };
@@ -283,7 +283,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     toField();
     let line = null, error = null;
     try {
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: at() ?? {} }, stopper.signal);
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: at() ?? {}, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();
@@ -411,7 +411,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function actions(line, style) {
     if (line.back) return [button(style, t('back'), () => takeBack(line.id))];
     if (line.open) return [button(style, t('open'), () => { open(line.open.place, line.show?.values).then(() => { draw(); toField(); }); })];
-    const some = (line.choose ?? []).slice(0, 3).map((c) => button(line.also ? 'chat-link chat-also' : style, c.label, () => { answered(line.id); if (c.anyway) ask('do/kept-ask', { text: c.anyway }).then(() => say(c.anyway), failed); else if (c.say) say(c.say); else change(c.do.action, c.do.values); }));
+    const some = (line.choose ?? []).slice(0, 3).map((c) => button(line.also ? 'chat-link chat-also' : style, c.label, () => { answered(line.id); if (c.anyway) ask('do/kept-ask', { text: c.anyway, company: c.company }).then((res) => res.json()).then((r) => (r.ok === false ? Promise.reject(Object.assign(new Error(language() === 'en' ? r.en : r.zh), { said: true })) : say(c.anyway, true))).catch(failed); else if (c.say) say(c.say); else change(c.do.action, c.do.values); }));
     // under an AI's answer: a small line, not a question
     return line.also && some.length ? [make('span', 'chat-inapp', t('inApp')), ...some] : some;
   }

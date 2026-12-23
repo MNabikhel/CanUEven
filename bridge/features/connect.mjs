@@ -472,7 +472,7 @@ async function calendarAnswer(c, asked, ctx) {
   if (!all.length) {
     const part = hours && (ctx.zh ? { 0: '上午', 12: '下午', 11: '中午', 17: '晚上' } : { 0: 'in the morning', 12: 'in the afternoon', 17: 'in the evening' })[hours[0]];
     const what = part ? (ctx.zh ? `${dayName(first, true).split('，')[0]}${part}` : first === dayText(now) ? `${part.replace('in the', 'this')}` : /^Tomorrow/.test(dayName(first, false)) ? part.replace('in the', 'tomorrow') : `on ${dayName(first, false)} ${part}`) : days > 1 ? (ctx.zh ? '这段时间' : 'for those days') : first === dayText(now) ? (ctx.zh ? '今天接下来' : 'for the rest of today') : dayName(first, ctx.zh).replace(/^Tomorrow/, 'tomorrow').replace(/^(?=[A-Z])/, 'on ');
-    return [say.free(what), ...(others.length ? ['', say.elsewhen, ...others.slice(0, 8).map((e) => `${timeOf(e, say, ctx.zh, first)}  ${cut(e.title, 70)}`)] : []), ...tail(got)].join('\n');
+    return [say.free(what), ...(others.length ? ['', say.elsewhen, ...others.slice(0, 8).map((e) => `${timeOf(e, say, ctx.zh, first)}  ${cut(e.title, 70)}`), ...(others.length > 8 ? [say.more(others.length - 8)] : [])] : []), ...tail(got)].join('\n');
   }
   const lines = [], shown = all.slice(0, 12);
   let day = '';

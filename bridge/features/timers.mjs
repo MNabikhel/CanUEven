@@ -347,7 +347,7 @@ const zhOrder = ({ s, said }) => { const n = s.match(/^(?:[记記]得|别忘了?
 function zhTimer(text) {
   const { s, said } = zhOrder(bareZh(text));
   // as "what reminders do I have" is answered (above, in enTimer)
-  if (/^(?:我)?(?:都)?(?:有|设了|設了|定了)?(?:什么|什麼|哪些)提醒$|^(?:我)?有(?:什么|什麼|哪些)提醒$|^我的提醒(?:有哪些|有什么|有什麼)?$/u.test(s)) return { kind: 'timer', do: 'show' };
+  if (/^(?:今天)?(?:我)?(?:今天)?(?:还|還)?(?:都)?(?:有|设了|設了|定了)?(?:什么|什麼|哪些)提醒$|^(?:今天)?(?:我)?(?:今天)?有(?:什么|什麼|哪些)提醒$|^我的提醒(?:有哪些|有什么|有什麼)?$/u.test(s)) return { kind: 'timer', do: 'show' };
   const asSaid = (got, n) => (got[n] === undefined ? '' : said.slice(got.indices[n][0], got.indices[n][1]));
   const meant = (got) => zhWhich(/^(?:所有|全部|我|那个|这个)/u.test(got[1]) ? got[1] : asSaid(got, 1));
   const less = s.match(new RegExp(`^(?:从|把|给|将)?${ZH_WHICH}${ZH_TIMER}(?:里面?|上)?(?:再)?(?:减(?:去|掉|少)?|去掉|扣[掉除去]?|删[掉除去]|缩短|少)(.+)$`, 'du')), off = less && lengthOfTime(less[2]);
