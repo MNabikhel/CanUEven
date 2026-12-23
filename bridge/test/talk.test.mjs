@@ -723,7 +723,7 @@ test('retest: "stop all the timers" keeps today\'s reminder behind the screen, a
 
 test('retest again: a word beside "put it back" takes nothing, the sentence the app tells stops everything, 下班前 is asked', async () => {
   const soap = { kind: 'timer', timers: [{ seconds: 600, label: 'soap', left: 500 }], last: { kind: 'timer', did: 'start' } };
-  const now = { about: soap, has: ['timer'], timers: soap.timers, apps: [], last: { text: 'tell me about squid' } };
+  const now = { about: soap, has: ['timer'], timers: soap.timers, apps: [], last: { text: 'tell me about squid', answered: true } };
   for (const said of ['actually no, put it back', 'no, change it back', 'no, put it back']) assert.equal(meaning(said, now)?.tool, undefined, said);
   assert.deepEqual(timerRequest('stop all timers and reminders'), { kind: 'timer', do: 'stop', all: true });
   const ctx = { text: '明天下班前提醒我锁门', zh: true, lang: 'zh', typed: true, about: null, has: [], apps: [], cfg: {}, folder: 'none', zone: 'UTC', script: (t) => t };
@@ -814,4 +814,17 @@ test('round four: "start another one … for tea" is a new timer, and a list spe
   const washing = { about: { kind: 'timer', timers: [{ seconds: 1800, label: 'washing' }] }, has: ['timer', 'list'], apps: [] };
   assert.deepEqual(meaning('start another one, five minutes, for tea', washing)?.tool, { kind: 'timer', do: 'start', seconds: 300, label: 'tea' });
   assert.deepEqual(meaning('make a to do list: call dentist, pay rent', washing)?.tool?.items, ['call dentist', 'pay rent']);
+});
+
+test('through the bridge: "put it back" undoes a stopped timer, and after a note it takes nothing from a list', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'Fine.' });
+  const timers = [{ seconds: 600, label: 'soap', left: 500 }];
+  const headers = (about) => ({ 'x-tools': Buffer.from(JSON.stringify({ about, has: ['timer', 'list'], timers })).toString('base64') });
+  const list = headers({ kind: 'list', title: 'Shopping', items: [{ text: 'bread' }, { text: 'milk' }], last: { kind: 'list', did: 'add', at: 1 } });
+  for (const said of ['add milk', 'I just watered the plants']) await w.ask(said, { headers: list });
+  assert.equal((await w.ask('put it back', { headers: list })).tool, undefined);
+  const stopped = headers({ kind: 'timer', timers, last: { kind: 'timer', did: 'stop', at: 2 } });
+  await w.ask('stop the timer', { headers: stopped });
+  assert.equal((await w.ask('put it back', { headers: stopped })).tool?.do, 'undo');
 });

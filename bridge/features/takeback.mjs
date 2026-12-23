@@ -90,13 +90,16 @@ function match(text, ctx) {
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1];
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
   if (ctx.lastDeed === null && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
-  const undo = undoWord(said) || /^撤/u.test(phrase ?? '');
+  // "put it back" right after a note or a reminder is that one's, not the list's or the timer's behind it
+  const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || Boolean(just && Date.now() - just.at <= JUST_NOW_MS && asksBack(said) && !just.tools.some((t) => MINE.includes(t.kind)));
   if (!phrase && !undo && !cancelWord(said)) return null;
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
   // an app's question, and a timer that rings, come first
   if (ctx.maker?.answering?.() || about?.kind === 'builder' || about?.last?.did === 'rang') return null;
   if (just?.tools.some((t) => t.kind === 'reminders' && t.do === 'set' && reminderDone(t.id))) return null;
+  // the sentence before changed something these words cannot take back (an app's note): nothing older is taken for it
+  if (fresh && asksBack(said) && just.feature !== 'takeback' && !just.tools.some((t) => MINE.includes(t.kind) || t.kind === about?.kind) && !just.tools.every(reversible)) return { phrase: said, undo: true, nothing: true, cannot: true };
   // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
   if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
   const asked = { phrase: phrase ?? said, undo };
@@ -119,6 +122,7 @@ export default {
   async run(asked, ctx) {
     const said = (say) => say[ctx.zh ? 1 : 0];
     const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx));
+    if (asked.cannot) return { reply: said(SAY.cannot) };
     if (asked.gone) {
       // lines of a list went a little earlier: offered back by a tap, never by itself
       const last = ctx.about?.last;
