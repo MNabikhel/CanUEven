@@ -370,6 +370,12 @@ export function means(heard, now) {
   if (heard.zh && /^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉)(?:所有|全部)的?(?:计时器?和提醒|計時器?和提醒|提醒和计时器?)(?:吧)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, say: '取消所有计时器' };
   // "cancel all the timers, no wait, just the bath one": which one is meant is asked, never all of them
   if (/\b(?:stop|cancel|clear|delete|remove|kill)\b[^.]*\b(?:all|every)\b[^.]*\btimers?\b.*(?:,|\.\.\.|…)\s*(?:(?:no|wait|sorry|actually|i mean)[, ]+)*(?:just|only|not) /i.test(heard.raw) || /(?:停|取消|删|关)[^。]*(?:所有|全部)[^。]*(?:计时|定时)[^。]*(?:不对|不是|等等|算了)[^。]*只/u.test(heard.raw)) return { sure: true, whole: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
+  // "start another one, five minutes, for tea" is a new timer, never more time on the old one
+  const more = /^(?:(?:and|then|please|ok(?:ay)?)[, ]+)*(?:start|set|put on) another(?: one| timer)?(?:[, ]+for)?[, ]+(\d{1,3}|[a-z]+(?:-[a-z]+)?)[ -](minutes?|hours?|seconds?)(?:[, ]+for (?:the )?([\w' ]{2,20}?))?[.!]*$/i.exec(heard.raw.trim());
+  if (more) {
+    const n = /^\d+$/.test(more[1]) ? Number(more[1]) : number(more[1].toLowerCase()), seconds = n * (/^h/i.test(more[2]) ? 3600 : /^s/i.test(more[2]) ? 1 : 60);
+    if (seconds > 0 && seconds <= 86400) return { sure: true, whole: true, tool: { kind: 'timer', do: 'start', seconds, ...(more[3] ? { label: more[3] } : {}) }, reply: `Timer: ${n} ${more[2].toLowerCase().replace(/s?$/, n === 1 ? '' : 's')}${more[3] ? ` for ${more[3]}` : ''}.` };
+  }
   // half said: nothing is picked for the rest of it
   if (now.has.includes('timer') && /^(?:please )?(?:stop|delete|cancel|remove|clear|pause) the(?:[ ,]+(?:um+|uh+|er+))?[\s.…,-]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed. Say the whole sentence, for example: stop the pasta timer.' };
   // "forget it" after half a reminder is about that reminder, not the timer that runs

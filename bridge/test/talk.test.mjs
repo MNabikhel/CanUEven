@@ -809,3 +809,9 @@ test('fresh readers: a name after "not" or "before" is not stopped, and an order
   const none = { about: null, has: ['timer'], apps: [] };
   for (const [said, seconds] of [['set a timer, we have ten minutes', 600], ['start a timer, 40 minutes should do', 2400], ['put the timer on, ten minutes should do it', 600], ['洗衣机定时三十分钟', 1800], ['给热水器定时二十分钟', 1200]]) assert.equal(meaning(said, none)?.tool?.seconds, seconds, said);
 });
+
+test('round four: "start another one … for tea" is a new timer, and a list spelt out after a colon keeps every line', () => {
+  const washing = { about: { kind: 'timer', timers: [{ seconds: 1800, label: 'washing' }] }, has: ['timer', 'list'], apps: [] };
+  assert.deepEqual(meaning('start another one, five minutes, for tea', washing)?.tool, { kind: 'timer', do: 'start', seconds: 300, label: 'tea' });
+  assert.deepEqual(meaning('make a to do list: call dentist, pay rent', washing)?.tool?.items, ['call dentist', 'pay rent']);
+});
