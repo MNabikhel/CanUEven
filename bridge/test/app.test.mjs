@@ -1339,6 +1339,28 @@ test('an app that draws: when the glasses take no picture, the same screen comes
   assert.equal(pages.at(-1).data.imageObject, undefined); assert.match(pages.at(-1).data.textObject.find((t) => t.containerName === 'main').content, /17 minutes left/);
 });
 
+test('phone: an app that listens can be answered in the box, and what is half typed stays there', async () => {
+  const view = { id: 's', n: 1, lines: ['Money'], asks: false, hear: '', reminders: [] };
+  const hears = { ...view, n: 2, hear: 'h1', voice: { on: true, text: 'Say the amount', bottom: 'Tap: done' } };
+  const r = await runPage({ tool: { kind: 'app', do: 'run', app: { id: 'a', name: 'Money' }, lang: 'en', view }, do: { 'app-touch': hears, 'app-sound': { ...view, n: 3, lines: ['Noted'] } }, steps: async (page) => {
+    const q = document.getElementById('q');
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('open Money');
+    await page.until('the app', () => page.drawn().at(-1).includes('Money'));
+    q.value = 'twel';                                        // begun before the box was the app's
+    page.tap();
+    await page.until('the box is the app\'s', () => q.placeholder === 'Type what you would say');
+    if (q.value !== 'twel') throw new Error('what was half typed is gone');
+    q.value = 'twelve'; q.oninput();
+    q.onkeydown({ key: 'Enter' });
+    await page.until('the app went on', () => page.drawn().at(-1).includes('Noted'));
+  } });
+  assert.deepEqual(mic(r), [true, false]);
+  const sent = r.fetches.filter((f) => f.route.startsWith('do/app-sound')).map((f) => JSON.parse(f.body));
+  assert.equal(sent.at(-1).words, 'twelve'); assert.equal(sent.some((b) => b.sound), false, 'no sound is sent');
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).length, 1, 'the typed words were not asked as a question');
+});
+
 // a tool that listens: a talk (glasses/stage.js), with the stand-in's answer to a piece of its sound
 const MY_TALK = { kind: 'stage', do: 'open', lang: 'en', talk: { id: 'aaaaaaaaaaaa', title: 'Update', kind: 'points', minutes: 0, text: 'Welcome everyone\nNext steps' } };
 const openTalk = `await page.until('ready', () => page.drawn().length > 0);

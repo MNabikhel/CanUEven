@@ -729,12 +729,12 @@ const tools = makeTools({
 let pictured = false;                      // the computer holds a picture: questions are about it
 addEventListener('page-language', () => tools.take({ kind: 'photo', do: 'language' }));
 // The box says what typing does: while the interpreter is open it is translated, not asked, and an app that
-// waits for words is told them on a page without a microphone.
+// listens can be told them there. What is half typed stays in the box.
 let sheetBox = null, boxNow = 'Type a question';
 function typeBox() {
   const [box, send] = tools.wantsWords ? ['Type what you would say', 'Say it'] : sheetBox ?? ['Type a question', 'Ask'];
   if (box === boxNow) return;
-  boxNow = box; if (tools.wantsWords) $('q').value = '';
+  boxNow = box;
   $('typed').setAttribute('data-for', box === 'Type a question' ? '' : 'tool');   // then the box stands under the touches
   $('q').placeholder = box; $('s').textContent = send;
   $('q').setAttribute('aria-label', box === 'Type a question' ? 'Your question' : box);
@@ -1400,6 +1400,7 @@ $('s').onclick = sendTyped;
 // browsers mark it isComposing, and Safari sends it with keyCode 229 just after.
 const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 $('q').onkeydown = (e) => { if (typedEnter(e)) sendTyped(); };
+$('q').oninput = () => { tools.typing(); };       // an app that listens: the microphone goes off, and there is time to type
 window.askText = askText; window.tryIt = tryIt; window.toggleMic = toggle;
 // The page is closed or loaded again: the microphone of the glasses must not stay on without it.
 window.addEventListener('pagehide', () => { if (onSound || micWanted()) micOff(); });

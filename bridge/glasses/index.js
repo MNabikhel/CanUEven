@@ -29,6 +29,7 @@
 //   typed(text, side) a sentence typed on the phone while the tool is open, or covered by one that took
 //                     over: true when it was taken, false for not now, null when it is a question after all.
 //   wantsWords()      true while what is typed on the page is taken as said to this tool, so the page's box says so
+//   typing()          typing has begun in that box
 //   hold() letGo()    holding the touchpad and letting go, for a tool that listens. Without them a hold
 //                     asks a question, which closes the tool.
 //   talk()            the phone's Talk button, for the same tool: never more than starting and ending a turn
@@ -223,6 +224,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get listens() { return Boolean(tools[open]?.listens?.()); },
     /** Is what is typed on the page said to the open tool? */
     get wantsWords() { return Boolean(tools[open]?.wantsWords?.()); },
+    /** Words are being typed on the page for the open tool. */
+    typing() { tools[open]?.typing?.(); show(); },
     /** A tap on the glasses, before anybody has a use for it: a hold after it takes back this one, not an older one. */
     clicked() { tapped = ''; },
     /** The last tap was the first half of Even's own menu: what it did on a tool is taken back. */

@@ -368,12 +368,21 @@ export default {
         it = passing ? under : null; under = null;
         return undefined;
       },
-      /** Does the open app wait for words that are typed? Then the box on the page is for them. */
-      wantsWords: () => Boolean(it?.mode === 'run' && it.hearing?.types),
+      /** Does the open app listen? Then the box on the page answers it too: not everybody can speak. */
+      wantsWords: () => Boolean(it?.mode === 'run' && it.hearing),
+      /** Typing has begun: the microphone goes off, what it heard is thrown away, and the app waits as long as for typed words. */
+      typing() {
+        const h = it?.mode === 'run' && it.hearing;
+        if (!h || h.types) return;
+        clearTimeout(h.timer); deaf(); it.hearing = { id: h.id, types: true };
+        sound(it, { hear: h.id, why: 'types' });
+      },
       typed(text) {
         if (!this.wantsWords()) return null;
-        const { id } = it.hearing;
-        it.hearing = null; sound(it, { hear: id, words: text });
+        const h = it.hearing;
+        it.hearing = null;
+        if (!h.types) { clearTimeout(h.timer); deaf(); }
+        sound(it, { hear: h.id, words: text });
         return true;
       },
       covered() { if (it?.mode === 'visit') endVisit(); const run = session(); if (run) { run.drawn = ''; if (run.hearing) stopHearing(run, false, true); } },
