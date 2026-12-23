@@ -1,0 +1,87 @@
+{
+ "id": "extra3",
+ "who": "Main chat: clock without colon, forget with good night, switch on with an app",
+ "lang": "en",
+ "setup": {
+  "ai": "chatgpt",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "remind me at 238 pm to call Priya",
+   "expect": "A reminder for 2:38 PM."
+  },
+  {
+   "do": "tap",
+   "expect": "Confirm if asked."
+  },
+  {
+   "do": "say",
+   "text": "What reminders do I have?",
+   "expect": "Priya at 2:38 PM."
+  },
+  {
+   "do": "say",
+   "text": "make us an app to count my cups of tea",
+   "expect": "An app is offered or built."
+  },
+  {
+   "do": "tap"
+  },
+  {
+   "do": "wait",
+   "text": "5"
+  },
+  {
+   "do": "say",
+   "text": "Track that I spent 4 pounds on coffee in my money tank",
+   "expect": "Money Tank records it."
+  },
+  {
+   "do": "tap"
+  },
+  {
+   "do": "apps_switch_on"
+  },
+  {
+   "do": "say",
+   "text": "add milk to the shopping list and quiz me about my Money Tank app",
+   "expect": "Milk is added; the app part is answered for, nothing sent without a tap."
+  },
+  {
+   "do": "tap"
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "milk"
+  },
+  {
+   "do": "type",
+   "text": "add eggs to the shopping list and quiz me about my Money Tank app",
+   "expect": "Same, typed."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "milk and eggs"
+  },
+  {
+   "do": "say",
+   "text": "forget everything, please. Good night",
+   "expect": "Cleared here; nothing sent to ChatGPT."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "Nothing."
+  },
+  {
+   "do": "say",
+   "text": "What reminders do I have?",
+   "expect": "None."
+  }
+ ]
+}

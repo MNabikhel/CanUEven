@@ -1,0 +1,60 @@
+{
+ "id": "extra4",
+ "who": "Main chat: two noodle and egg timers, then cancel all",
+ "lang": "zh",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "煮面八分钟计时",
+   "expect": "An 8 minute timer."
+  },
+  {
+   "do": "say",
+   "text": "煮蛋三分钟计时",
+   "expect": "A 3 minute timer."
+  },
+  {
+   "do": "say",
+   "text": "有哪些计时器？",
+   "expect": "Both."
+  },
+  {
+   "do": "say",
+   "text": "提醒我明天早上九点交房租",
+   "expect": "Refused or set, saying which."
+  },
+  {
+   "do": "say",
+   "text": "取消所有计时器",
+   "expect": "Both timers cancelled."
+  },
+  {
+   "do": "say",
+   "text": "有哪些计时器？",
+   "expect": "None."
+  },
+  {
+   "do": "say",
+   "text": "撤销",
+   "expect": "Both come back."
+  },
+  {
+   "do": "type",
+   "text": "煮面八分钟计时"
+  },
+  {
+   "do": "type",
+   "text": "取消所有计时器",
+   "expect": "Typed: cancelled."
+  },
+  {
+   "do": "say",
+   "text": "有哪些计时器？"
+  }
+ ]
+}
