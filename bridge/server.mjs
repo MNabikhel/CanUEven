@@ -383,7 +383,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offers(text, mayUse(paths.kept)))].filter(Boolean).join('\n\n') : reply;
     const said = scriptNow(withSource(whole, tools, Boolean(workIq)), chinese);
     // bare: without the line under it, which is CanUEven's own and no claim of the model's
-    return { reply: first?.under ? `${said}\n${first.under}` : said, ...(first?.under ? { bare: said } : {}), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
+    // the line about an empty app stands under an ordinary answer only, not under a failure or "nothing was done"
+    const under = !refused && !noAnswer(message) && !kind ? first?.under : '';
+    return { reply: under ? `${said}\n${under}` : said, ...(under ? { bare: said } : {}), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
   } catch (thrown) {
     const e = until.end(thrown);
     // Stopped with a tap (or the phone went away) while the answer was being written: what the

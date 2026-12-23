@@ -58,6 +58,14 @@ test('an app with nothing saved: what CanUEven does with the sentence is done as
   }
 });
 
+test('the line about an empty app stands under an ordinary answer only', async (t) => {
+  const far = await fakeModel(''); t.after(() => far.close());
+  const w = await watched(t, { env: cloud(far), before: (dir) => { makeGlassStore(path.join(dir, 'apps')).save('', { name: 'Garden Log', stays: false }, CODE); } });
+  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
+  const got = await w.ask('What is in my Garden Log app?');
+  assert.ok(far.asked.length > 0 && !/Nothing from your/.test(got.reply), got.reply);
+});
+
 // one data folder for both: the apps of a process are opened once
 const d = fs.mkdtempSync(path.join(os.tmpdir(), 'second-'));
 test.after(() => fs.rmSync(d, { recursive: true, force: true }));
