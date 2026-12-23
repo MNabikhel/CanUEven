@@ -172,12 +172,12 @@ export default {
         if (!all) return [cut(line?.text || list.title || t.list, LINE_WIDTH), '', ...t.empty.split('\n')];
         const count = `  ${done}/${all}${done === all ? `  ${t.allDone}` : ''}`, top = line?.text || list.title || t.list, head = cut(top, LINE_WIDTH - widthOf(count)) + count;
         // the lines around the one the wearer is on; that one in full, over two lines if it needs them
-        const room = LINES - 4, from = Math.max(0, Math.min(list.at - 2, all - room));
+        // as many rows as it needs, the other lines make way for it
+        const full = wrap(list.items[list.at].text, LINE_WIDTH - 8, 6), room = Math.max(1, LINES - 4 - Math.max(0, full.length - 2)), from = Math.max(0, Math.min(list.at - 2, all - room));
         const words = [head, ...list.items.slice(from, from + room).flatMap((item, i) => {
           const here = from + i === list.at, mark = `${here ? '>' : '  '} ${item.done ? '[x]' : '[  ]'} `;
           if (!here) return [`${mark}${cut(item.text, LINE_WIDTH - 8)}`];
-          const [first, second] = wrap(item.text, LINE_WIDTH - 8, 2);
-          return second ? [`${mark}${first}`, `          ${second}`] : [`${mark}${first}`];
+          return full.map((row, k) => `${k ? '          ' : mark}${row}`);
         }), list.mark || '', t.listKeys];
         if (!canPaint()) return words;
         return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note: [done === all && !(line && list.mark) ? t.allDone : '', list.mark].filter(Boolean).join('   '), clock: timeText(now(), { lang: list.lang }), before: list.items[list.at - 1], chosen: list.items[list.at],

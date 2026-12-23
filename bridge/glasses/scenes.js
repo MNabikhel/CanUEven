@@ -81,11 +81,14 @@ export function clockScene({ title, clock = '', time, lines = [], foot, words })
  *  it: what a timer still has. more(n): "and 2 more". note: words that have to be there. */
 export function listScene({ title, count, clock, before, chosen, after, more, note, keys, words }) {
   const x = chosen.lead ? L.sign : L.mark, room = L.right - x, lead = (i, y, more) => (i.lead ? (more.lit ? T : quiet)(i.lead, L.left, y, Z.text, { bold: Boolean(more.lit), room: 104 }) : spot(y, { done: i.done, ...more }));
-  const now = fitted(chosen.text, room, [[Z.title, 1], [Z.text, 2], [Z.small, 2]]), rest = after.length > 3 ? [...after.slice(0, 2), { more: more(after.length - 2) }] : after;
+  const now = fitted(chosen.text, room, [[Z.title, 1], [Z.text, 2], [Z.small, 2], [Z.small, 6]]);
+  // a long line has the rows it needs: fewer of the next ones then stand under it
+  const extra = Math.max(0, now.rows - 2) * lineOf(now.size), places = Math.max(0, 3 - Math.ceil(extra / 36));
+  const rest = after.length <= places ? after : places ? [...after.slice(0, places - 1), { more: more(after.length - places + 1) }] : [];
   const cut = (i) => cutDots(i.text ?? i.more, room - 16), row = (i, y) => [...(i.more ? [] : [lead(i, y, {})]), quiet(i.text ?? i.more, x, y, Z.text, { room })];
   return scene({
-    title, count: [count, note].filter(Boolean).join('   '), clock, words, foot: [keys], under: [x, 44, [before ? cut(before) : ' ', cut(chosen), ...rest.map(cut)]],
-    shapes: [...(before ? row(before, 58) : []), lead(chosen, 106, { lit: true }), T(chosen.text, x, 106, now.size, { bold: true, room, lines: now.lines }), ...rest.flatMap((i, n) => row(i, 154 + n * 36))],
+    title, count: [count, note].filter(Boolean).join('   '), clock, words, foot: [keys], under: [x, 44, [before ? cut(before) : ' ', ...wrapDots(chosen.text, room - 16, 6), ...rest.map(cut)]],
+    shapes: [...(before ? row(before, 58) : []), lead(chosen, 106, { lit: true }), T(chosen.text, x, 106, now.size, { bold: true, room, lines: now.lines }), ...rest.flatMap((i, n) => row(i, 154 + extra + n * 36))],
   });
 }
 

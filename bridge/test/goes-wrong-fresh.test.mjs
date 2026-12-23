@@ -404,3 +404,20 @@ test('with a step on the display, every way of saying undo names the gesture tha
     assert.match((await takeback.run(asked, ctx)).reply, /swipe up/);
   }
 });
+test('a written list of fourteen long lines loses nothing: every line arrives, and the one you are on is shown in full', async () => {
+  const { readList, enough } = await import('../features/basics.mjs'), { makeTools } = await import('../glasses/index.js');
+  const en = (i) => `Ask finance to confirm the budget of $125,000 for item ${i} before the next meeting on Monday`;
+  const zh = (i) => `请财务在周一下一次指导委员会会议之前确认第${i}项的十二万五千美元预算`;
+  for (const [lang, line] of [['en', en], ['zh', zh]]) {
+    const raw = `${Array.from({ length: 14 }, (_, i) => `- ${line(i + 1)}`).join('\n')}\n`, items = readList(raw);
+    assert.equal(items.length, 14, lang); assert.equal(items[13], line(14));
+    assert.equal(enough('list', raw), false, 'the model is not cut off at twelve');
+    let shown = '';
+    const tools = makeTools({ confirms: true, now: () => 1e6, say: () => {}, current: () => shown, draw: (text) => { shown = text; }, home: () => {}, get: async () => ({}), post: async () => ({}) });
+    tools.take({ kind: 'list', do: 'start', title: 'Actions', items, lang });
+    for (const n of [1, 14]) {
+      for (let i = 1; i < n; i++) tools.down();
+      assert.ok(shown.replace(/\s/g, '').includes(line(n).replace(/\s/g, '')), `${lang} line ${n}:\n${shown}`);
+    }
+  }
+});
