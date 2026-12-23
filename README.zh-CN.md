@@ -110,6 +110,7 @@
 | `bridge/kept/talks/` | 你的演讲稿 |
 | `bridge/kept/cards/` | 记忆卡片 |
 | `bridge/kept/my-words.txt` | 需要听准的名字 |
+| `bridge/kept/assistant.json` | 你为助手关掉的项目 |
 | `bridge/kept/connectors.json` | 你连接过的服务及其登录信息 |
 
 </details>

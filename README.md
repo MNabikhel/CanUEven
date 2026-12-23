@@ -110,6 +110,7 @@ To remove CanUEven, disconnect your services, press **Remove it** in **Settings*
 | `bridge/kept/talks/` | Your talks |
 | `bridge/kept/cards/` | Flash cards |
 | `bridge/kept/my-words.txt` | Names it should hear correctly |
+| `bridge/kept/assistant.json` | What you switched off for the assistant |
 | `bridge/kept/connectors.json` | What you connected, with its sign-in |
 
 </details>

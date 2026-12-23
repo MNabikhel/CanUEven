@@ -12,12 +12,12 @@ change something. The right column says what you would have to choose first.
 | --- | --- | --- |
 | **Your voice** | From the glasses to the phone, then to CanUEven on this computer, which turns it into text here. | A speech server or speech program of your own, set by hand. |
 | **A question, and its answer** | To the model in LM Studio on this computer. | Choosing ChatGPT or Claude, in Settings or with a key on Home: then questions go to OpenAI or Anthropic. |
-| **A question about your work** | Like any other question. Nothing is looked up, unless a service you connected holds the answer: then words of the question go to it. | Switching on Work IQ: then a look-up goes to Microsoft. The answer is written on this computer and never goes to a cloud AI service. |
+| **A question about your work** | Like any other question. Nothing is looked up, unless a service you connected holds the answer: then words of the question go to it. When you ask what you have about something, the words you look for go to every connected service that can be searched. | Switching on Work IQ: then a look-up goes to Microsoft. The answer is written on this computer and never goes to a cloud AI service. |
 | **A wish for an app** ("make me an app that ...") | To the model that answers your questions. | Choosing a cloud service under "The model that builds": then wishes and the apps' code go there, and your questions do not. While Work IQ is on, they stay here. |
 | **A picture** | To the model on this computer. It is never saved. | Only an LM Studio on another computer in your own network. Pictures never go to a cloud service. |
 | **A paper you added** | Its text is kept on this computer. When you ask about it, the sentences that answer go to your phone and glasses. A model reads parts of it only when it runs on this computer too. | Nothing. |
 | **A calendar entry** | From your calendar's address to this computer, then to the glasses. No AI is needed for "What is on my calendar today?". | An app you allowed to look at your calendar can keep what it saw, on this computer. With a cloud service, that app can pass it on only after you tick that under Connectors. |
-| **Notes, flash cards, talks, your own words** | In files on this computer, and only if you asked for it. | Nothing. No AI that answers gets the files. The names under **Names** on My things are told to the speech model on this computer. |
+| **Notes, flash cards, talks, your own words** | In files on this computer, and only if you asked for it. | Nothing. No cloud service gets the files. When you ask what you have about something, a model reads the notes that fit, but only if it runs on this computer. The names under **Names** on My things are told to the speech model on this computer. |
 
 Three more things to know:
 
@@ -66,7 +66,13 @@ Anthropic over an encrypted connection, with your API key. They get:
   a quiz, a list or flash cards that it writes;
 - what an app asks the AI;
 - what you and the other person say through the interpreter, but only after your yes on the glasses;
-- what your connected services answer, but only after a tick under Connectors.
+- what your connected services answer, but only after a tick under Connectors;
+- what your apps hold, when you ask about it, but only after a tick of its own under **What the
+  assistant may use**. An app that uses or has looked at a connected service needs both ticks. After
+  that first tick, the names of your apps and the sentences they listen for also go to the service,
+  when what you say could be meant for one. What an app that heard Work IQ, or was made or changed
+  with it on, holds is never sent. (What an app itself asks the AI is the line "what an app asks"
+  above; it does not wait for this tick.)
 
 The sound does not go to them. While its screen or the phone page is open, CanUEven also asks
 the service about once a minute whether the model is available. That sends the key and the
@@ -106,6 +112,7 @@ cloud services, Microsoft's program and connected services.
 - **The chat on the computer.** The line at the foot of CanUEven's screens works on this computer
   only: not from the phone, and not from another web page. Its lines are not saved and are
   forgotten like your questions; what you ask it to keep or change is saved, as from the glasses.
+  An order or a look-up typed there is carried out as from the glasses, with the same ticks.
   It can change settings and tell you what is wrong. A key, a tick, signing in, deleting apps or
   notes, paying to build an app and anything that changes a connected service wait for your own
   press. A key it recognises is not sent or kept. To work out what you mean, a cloud service or a
@@ -162,9 +169,11 @@ cloud services, Microsoft's program and connected services.
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
+| `kept/assistant.json` | What you switched off under **What the assistant may use**, and the cloud service you ticked there | You change a switch or the tick | What the assistant may use: switch it on again, or take the tick away |
 
-- **No model that answers gets the notes, cards and talks that you kept.** CanUEven's own code
-  finds them. Your list under **Names** is given to the speech model on this computer, so that it
+- **No model that answers gets the cards and talks that you kept.** CanUEven's own code finds
+  your notes and papers. When you ask what you have about something, the notes that fit are given
+  to a model, but only when it runs on this same computer. Otherwise they are only shown to you. Your list under **Names** is given to the speech model on this computer, so that it
   hears those names. Papers are different in one point: a passage that answers your question is given
   to a model, but only when that model runs on this same computer.
 - **While Work IQ is on, less can be kept.** No answer, and no cards made on the glasses. Your own
@@ -253,10 +262,14 @@ Nothing is connected until you do it, one at a time.
   is one.
 - **To a model:** calendars need no model, nor does asking what is on your Todoist list or adding a
   simple line to it. With TickTick or Any.do a model picks the look-up for that too. For other
-  questions, the model that answers your questions picks what to look up, from your words alone,
-  and then reads what was found. If that is a cloud service, nothing goes to it until you tick
-  that under Connectors; the tick counts for that one cloud service, and for everything you
-  connected. If it is an LM Studio on another computer of yours, it goes there.
+  questions to one service, the model that answers your questions picks what to look up, from your
+  words alone. When you ask what you have about something, CanUEven searches your calendar, to-do
+  list and each service that can be searched for those words, and no model picks. Then the model
+  reads what was found. If that is a cloud service, nothing that was found goes to it, and it picks
+  no look-up in a service, until you tick that under Connectors; without the tick, CanUEven shows you
+  what it found where it can. The tick counts for that one cloud service, and for everything you
+  connected. If the model is in an LM Studio on another computer of yours, what was found goes there,
+  and so does what your apps hold, without a tick.
 - **To the disk:** nothing of what the service answers, from CanUEven. A calendar is held in
   memory for up to a day. It does not become part of the conversation or the log. LM Studio may
   write what its model read into its own log files. An app that you allowed can keep what it saw. The titles and numbers of what was
@@ -268,8 +281,20 @@ Nothing is connected until you do it, one at a time.
 - Connecting is done by you, on the computer. You sign in at the service itself, in your browser.
 - Looking something up needs your question, or an app that you allowed to look: it can look
   whenever it is open.
-- Adding, changing, sending or deleting needs a tap for each single time, on a screen that shows
-  exactly what will be sent. If the service changed anything meanwhile, nothing is sent.
+- One question can look in several connected services, your notes, papers and apps. Under **What
+  the assistant may use** you switch off what it should leave alone. That holds for connected
+  services, for "Brief me", for "what do I have about ..." when it looks in more than your notes,
+  for several orders in one sentence and for what a model picks: what is off is then not looked in
+  and not changed, also not through an app that works with it. **The switches do not yet hold
+  everywhere.** One order said on its own on the glasses or the phone still reaches your notes,
+  papers, timers and checklists, and still opens an app. An app that is switched off still listens
+  for its sentences. An app you open still uses its service.
+- Adding, changing, sending or deleting in a service needs a tap for each single time, on a screen
+  that shows exactly what will be sent. If the service changed anything meanwhile, nothing is sent.
+  Two changes in one sentence are two questions.
+- Your own lists, timers and apps are changed without a tap. What an order with several parts, or
+  one a model picked, changed there can be taken back for ten minutes. Taking something away from
+  what an app keeps waits for a tap; an app can remove its own reminders without one.
 - For each service there is a list of what it can do, with a switch for each. What a service
   adds later stays off until you switch it on.
 
@@ -285,7 +310,8 @@ Nothing is connected until you do it, one at a time.
 **What to be careful with**
 
 - A service's answer can hold text written by strangers. It is treated as material, not as an
-  order: nothing that is found starts another look-up or change.
+  order: what is looked up, and where, is settled from your words before anything is read, and
+  nothing that is found starts another look-up or change.
 - One question can use more than one look-up. An order that names a thing, such as "in Linear,
   move the offer to Friday", first finds that thing by its title: CanUEven's own code compares
   the titles, no model does. Then you see the title and the change, and only your tap sends it.
@@ -350,7 +376,7 @@ else. The box is made so that:
 
 ### What the apps for work keep
 
-Everything an app keeps is in `bridge/apps/`, on this computer. These six are about your work and can hold
+Everything an app keeps is in `bridge/apps/`, on this computer. These seven are about your work and can hold
 names. The other apps keep what you told them too.
 
 | App | What it keeps | How long |
@@ -359,7 +385,8 @@ names. The other apps keep what you told them too.
 | Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
 | Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |
 | Day Board | Of your to-do list only numbers: one for each to-do, where it lies (Now, Later or Not today), and how many you finished. None of its words. Cards you said yourself, with their words | The numbers until the app next looks at your list. A card of your own until you finish or delete it; a finished one goes when you next open the app on another day. How many you finished: about a week |
-| Next Meeting | The lines you said about a meeting, two at most for each name. The name itself only as a number | Until you say "delete it", or 60 newer names have come |
+| Next Meeting | The lines you said about a meeting, two at most for each name. The name itself only as a number. The start times of up to 40 coming meetings, with a number for each name and no titles. A line you said for your next meeting | Lines: until you say "delete it", or 60 newer names have come. Start times: until the app next looks at your calendar. A line for your next meeting: until the app sees that meeting |
+| Meeting Pilot | Points you said for a meeting. For the meeting you started: its times and when you ticked each point. Its name only as a number | Points said beforehand: until you next start a meeting, and used only if that is within 12 hours. The meeting: until the next one takes its place |
 | My Week | Nothing. It looks in your calendar each time | |
 
 An app deletes what is too old when you next open it. A meeting you did not finish is deleted then too,

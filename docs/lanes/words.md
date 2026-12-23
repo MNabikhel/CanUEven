@@ -74,3 +74,34 @@ Nobody has tried real glasses, a real Microsoft sign-in or a real cloud key.
   on github.com itself. On a phone the text inside the first picture is small.
 - The download link gives the default branch, so it matches this page only once this version is released.
 - Waits: lane-chinese's reading of README.zh-CN.md; pictures again when assistant, apps and memory are joined.
+
+## Promises changed by the assistant
+
+Checked against the code of 994ff401, and the switches also by trying them against a stand-in model.
+"Goes further" means a model may read more, or one question looks in more places: it needs the owner's yes.
+
+| old | new |
+| --- | --- |
+| **Goes further.** "No model that answers gets the notes, cards and talks that you kept." and "No AI that answers gets the files." | "No model ... gets the cards and talks." Notes that fit "what do I have about ..." are read by a model, only one on this computer. No cloud service gets them. |
+| **Goes further.** The cloud list ends at connected services. | Adds what apps hold, after a tick of its own (both ticks for an app with a service). After that tick also app names and the sentences they listen for, whenever a request could be meant for one, not only "when you ask about them". Never what an app that heard or was made with Work IQ holds. What an app itself asks the AI does not wait for this tick. |
+| **Goes further.** (nothing about app content on another computer) | An LM Studio on another computer of yours gets what apps hold without a tick. Not in the lane's words. |
+| **Goes further.** "Nothing is looked up, unless a service you connected holds the answer." | "What do I have about ..." sends the words looked for to every connected service that can be searched. |
+| **Goes further.** One question was one look-up. | One question can look in several services, notes, papers and apps. |
+| "If that is a cloud service, nothing goes to it until you tick that" | "nothing that was found goes to it, and it picks no look-up in a service, until you tick". Narrower words: the sentence itself and the menu (which can name a to-do service) do go. |
+| "Adding, changing, sending or deleting needs a tap" | "... in a service needs a tap". Own lists, timers and apps change without one. Narrower words. |
+| "what you ask it to keep or change is saved, as from the glasses" (chat) | Adds: an order or look-up typed there is carried out as from the glasses, with the same ticks. |
+| "nothing that is found starts another look-up or change" | Stronger: also what and where is settled from your words before anything is read. The lane's "Each service is asked once" was left out: a thing named without its number is looked up first. |
+| (nothing) | New row `kept/assistant.json`; Next Meeting's start times and waiting line; a row for Meeting Pilot (also the started meeting's times, not only the points). |
+
+Faults in code (the page says what happens now; lines in it can go once they are repaired):
+
+1. "What the assistant may use" does not hold for one order said on its own on the glasses or phone. Tried with
+   notes, papers, timers, lists and an app switched off: the note and the paper's sentence were shown, the timer
+   and list were made, the app opened. The proposed words "that is then not looked in and not changed" were
+   not true. `features/kept.mjs`, `papers.mjs`, `basics.mjs`, `glassapps.mjs` never ask `mayUse`.
+2. An app that is switched off still listens and writes (`features/hears.mjs`; tried with Last Time:
+   "I watered the roses" was noted). `chatOff` in `server.mjs` does not cover it on the computer either.
+3. By reading, not tried: an app opened by hand still uses a switched-off service (`glassapps/runner.mjs`,
+   `useConnector`).
+4. With checklists off, "add eggs to my list and set a timer for five minutes" got the model's ordinary answer
+   (nothing done, and no word that lists are off).
