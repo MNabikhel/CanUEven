@@ -62,3 +62,15 @@ test('"make it shorter" in the chat on the computer gets the draft, and with not
   await say('make it shorter');
   assert.match(w.model.asked.at(-1).messages.at(-1).content, /^make it shorter:\n\nDRAFT-QUASTEL/);
 });
+
+test('a deed asked for in a question, or claimed in the first person, gets the line; talk about reading or knowing does not', async () => {
+  const { above } = await import('../assistant/meant.mjs');
+  const asked = ['Can you move that to Thursday?', 'could you shift the dentist to noon?', 'would you book the table for two?', 'can you please send Ana the address?', 'could you set it for six?', 'can you save that?', 'will you note the gate code?', 'can you add Sam to it?', 'could you remove the second one?', 'can you cancel Friday?', '能不能帮我把会议挪到周四？', '可以帮我记一下吗？', '能帮我发给小王吗？', '可不可以帮我取消预约？'];
+  const done = ['I have moved the appointment to Thursday.', 'I’ve shifted it to noon.', 'I have booked a table for two.', 'I just sent it to Ana.', 'Sure! I have set it for six.', 'I\'ve saved that.', 'I have noted the code.', 'I have added Sam.', 'I have removed it.', 'I have cancelled Friday.', '我已经把会议挪到周四了。', '好的，我帮您记下了。', '我已经发给小王了。', '已经帮你取消了预约。'];
+  const forty = [...asked.map((q, i) => [q, done[i]]), ...['when is my dentist?', 'what time is the meeting?', 'is Sam coming?', 'did it go through?', 'what about Friday?', 'where is the party?'].flatMap((q) => ['I have rescheduled it.', 'I have updated your calendar.', 'I have changed the time.', 'Yes, I have added it.'].map((a) => [q, a])), ['my dentist is on Friday', 'I have postponed the reminder.'], ['the hall one', 'I just switched it off.']];
+  assert.ok(forty.length >= 40);
+  assert.deepEqual(forty.filter(([q, a]) => !above(q, a)), []);
+  const against = [...['when is my dentist?', 'why is the sky blue?', 'can you explain tides?', 'can you tell me a joke?', 'what did Sam mean?', 'could you help me choose?', 'can you see the problem?', 'how do I move a meeting?'].flatMap((q) => ['I have seen this before.', 'I have heard that it helps.', 'I have read about it.', 'I have thought about it.', 'I have a few ideas.'].map((a) => [q, a])), ['write a note to Sam', 'I have moved the meeting to Thursday.'], ['rewrite: we moved it', 'I have moved it.'], ['can you explain tides?', 'The moon has moved the sea.'], ['能不能解释一下潮汐？', '我已经看过很多解释。'], ['几点了？', '已经十点了。']];
+  assert.ok(against.length >= 40);
+  assert.deepEqual(against.filter(([q, a]) => above(q, a)), []);
+});
