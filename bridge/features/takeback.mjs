@@ -127,6 +127,8 @@ function match(text, ctx) {
     // nothing changed with that sentence: said so, and no other rule may then take an older one
     return ctx.about?.last?.at === just?.before ? { phrase: said, undo: true, nothing: true, gone: true } : { phrase: said, undo: true, nothing: true, back: did };
   }
+  // a timer stopped a moment ago and nothing done since: still taken back after a sentence that only asked something
+  if (ctx.lastDeed === null && asksBack(said) && ctx.about?.last?.kind === 'timer' && ctx.about.last.did === 'stop' && Date.now() - ctx.about.last.at < JUST_NOW_MS) return { phrase: said, undo: true, nothing: true, back: 'timer' };
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
   // (not after an app was given a sentence: "never mind" kept it, and "take that back" is still about it)
   // after only a question, with nothing touched since, the rule further down says that there is nothing to take back
