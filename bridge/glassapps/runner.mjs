@@ -600,7 +600,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const out = await hearOut(s, words, found).catch(() => null);
       letGo(app);
       if (!out) return null;
-      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && ([...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v), !store.get(app).included))
+      // an app made without a model begins a new day empty: what that day leaves behind is nothing the sentence takes away
+      const newDay = (was, is) => Boolean(info.recipe && typeof was?.day === 'string' && typeof is?.day === 'string' && is.day > was.day);
+      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && ([...out.saves].some(([k, v]) => !newDay(before.data[k], JSON.parse(v)) && isLess(before.data[k], JSON.parse(v), !store.get(app).included))
         // an app a model wrote takes back what it was going to remind of: that waits for a tap too
         || (!store.get(app).included && out.asked.some(([what, x]) => what === 'remind' && x.none) && before.reminders.some((r) => !r.given))), view = visitView(s, out.screen, less ? w.visitAsk : changes ? w.visit : w.visitLook);
       const noted = less ? visitView(s, out.screen, w.visit) : view;   // after the tap the question is gone

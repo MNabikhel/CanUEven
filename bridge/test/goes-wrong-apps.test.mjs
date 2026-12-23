@@ -22,7 +22,7 @@ after(() => { for (const r of runners) r.end(); for (const d of dirs) fs.rmSync(
 const full = new Set(), keep = store.keep;
 store.keep = (id, data) => { if (full.has(id)) throw Object.assign(new Error('The disk is full. Free some space, then try again.'), { status: 500 }); return keep(id, data); };
 const LIST = `app({ start(g) { g.show('start'); }, said(g, words, found) { g.save('list', g.load('list', []).concat(found.text)); g.show('Noted: ' + found.text); return true; } });`;
-const make = (name, verb) => store.save('', { name, stays: false, hears: { en: [`I ${verb} {text}`] }, recipe: 'daily' }, LIST);
+const make = (name, verb) => store.save('', { name, stays: false, hears: { en: [`I ${verb} {text}`] }, recipe: { kind: 'daily', fields: {} } }, LIST);
 test.afterEach(() => { full.clear(); for (const a of store.list()) if (!a.included) store.remove(a.id); });
 const order = async (text) => { const c = { ...ctx, text }; return run(await planEarly(text, c), c); };
 
@@ -58,7 +58,7 @@ test('what an open app could not save yet is not thrown away by an order that ca
   let broken = true;
   const r = makeRunner({ store: { ...own, keep: (id, data) => { if (broken) throw Object.assign(new Error('The disk is full.'), { status: 500 }); own.keep(id, data); } }, log: () => {} });
   runners.push(r);
-  const id = own.save('', { name: 'Eats', stays: false, hears: { en: ['I ate {text}'] }, recipe: 'daily' }, `app({ start(g) { g.show('start'); }, tap(g) { g.save('list', g.load('list', []).concat('egg')); g.show('egg'); }, said(g, words, found) { g.save('list', g.load('list', []).concat(found.text)); g.show('Noted'); return true; } });`);
+  const id = own.save('', { name: 'Eats', stays: false, hears: { en: ['I ate {text}'] }, recipe: { kind: 'daily', fields: {} } }, `app({ start(g) { g.show('start'); }, tap(g) { g.save('list', g.load('list', []).concat('egg')); g.show('egg'); }, said(g, words, found) { g.save('list', g.load('list', []).concat(found.text)); g.show('Noted'); return true; } });`);
   const c = ctxOf(dir), { view } = await r.open(id, { ctx: c });
   await r.touch(view.id, { what: 'tap', n: view.n, seen: 1000 }, c);
   const it = await r.say(id, 'I ate bread', { line: 0, text: 'bread', ask: false }, { ctx: c });
