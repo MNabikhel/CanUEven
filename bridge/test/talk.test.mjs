@@ -1041,3 +1041,20 @@ test('third readers, with the glasses\' own tools: "keep that" after a question,
   assert.doesNotMatch((await after('set a timer for 20 minutes for pasta', 'make a shopping list: milk, eggs', 'no, make it two')).got.reply, /make it 2 minutes/);
   assert.deepEqual((await after('set a fish timer for eight')).timers, ['fish']);
 });
+
+test('round six, with the glasses\' own tools: words at "Delete the list?" answer it, and "scratch that" says nothing about a timer', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [said, left] of [[['clear the list', 'put it back'], 'milk,rice,butter'], [['clear the list', 'no'], 'milk,rice,butter'], [['clear the list', 'yes'], ''], [['scratch that'], 'milk,rice,butter']]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of ['thanks', 'set a timer for 10 minutes', 'make a shopping list: milk, rice', 'add butter to my list', ...said]) {
+      tools.away();
+      const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer', 'list'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+      assert.ok(text !== 'scratch that' || !/timer/.test(got.reply), got.reply);
+    }
+    assert.equal((tools.list?.items ?? []).map((i) => i.text).join(), left, said.join(' / '));
+  }
+});
