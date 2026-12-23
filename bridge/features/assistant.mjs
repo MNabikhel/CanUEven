@@ -8,6 +8,7 @@ import takeback from './takeback.mjs';
 import { planEarly, planWide, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
 import { planNamed, byService } from '../assistant/services.mjs';
 import { rows, setUse, mayUse } from '../assistant/allowed.mjs';
+import { sightOn, setSight } from '../assistant/sight.mjs';
 import { ways } from '../assistant/split.mjs';
 import { byRule } from '../assistant/own.mjs';
 import { isOff, offSaid, toolOff } from './off.mjs';
@@ -19,7 +20,8 @@ import { glassApps, lasting } from './glassapps.mjs';
 
 const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|收回|复原|復原|取消刚才的|取消剛才的)[。！]*$/iu;
 const backs = (text) => BACK.test(text.trim());           // "never mind" takes nothing back (takeback.mjs)
-const list = (ctx) => rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() });
+// cloud: the service the switch would name, or none (a model of one's own needs no switch)
+const list = (ctx) => ({ ...rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() }), ...(ctx.cfg?.provider?.cloud ? { cloud: ctx.cfg.provider.name, appsSeen: sightOn(ctx.folder, ctx.cfg) } : {}) });
 
 // "提醒我下午两点和四点喝水" is two reminders (several.mjs): never cut in two, where an app could take "四点喝水" for itself
 const twoTimes = (text) => isChinese(text) && toolRequest(text)?.do === 'several';
@@ -39,11 +41,14 @@ export const several = {
     /** A swipe up on the result. What the page itself started (a timer, lines of a list) it takes back itself. */
     'POST did-undo': (ctx, { body }) => undo(String(body?.id ?? ''), ctx),
     'POST did-seen': (ctx, { body }) => { seen(String(body?.id ?? '')); return {}; },
+    /** The tap on "Send" or "Don't" under "Send what your app holds?" (assistant/sight.mjs). Never a sentence. */
+    'POST sight-send': (ctx, { body }) => ctx.sendSight(body),
   },
   pc: {
     'GET assistant-may': (ctx) => list(ctx),
     'POST assistant-may': (ctx, { body }) => {
-      setUse(ctx.folder, String(body?.id ?? ''), body?.on === true);
+      if (typeof body?.appsSeen === 'boolean') setSight(ctx.folder, ctx.cfg, body.appsSeen, body.company);
+      else setUse(ctx.folder, String(body?.id ?? ''), body?.on === true);
       return list(ctx);
     },
   },

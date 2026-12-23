@@ -296,7 +296,7 @@ test('the real server with a cloud stand-in: every body that leaves, the phone\'
   try {
     for (let i = 0; ; i++) { try { if ((await at('health')).status === 200) break; } catch { /* not up yet */ } if (i > 100) throw new Error(`it did not start:\n${log}`); await new Promise((r) => setTimeout(r, 100)); }
     for (const body of [null, { id: 'own:notes', on: false }]) assert.ok([403, 404].includes((await at('do/assistant-may', body, true)).status));
-    const list = await (await at('pc/assistant-may')).json(); assert.equal(list.cloud, undefined); assert.ok(list.rows.every((r) => r.on));
+    const list = await (await at('pc/assistant-may')).json(); assert.deepEqual([list.cloud, list.appsSeen], ['OpenAI', false]); assert.ok(list.rows.every((r) => r.on));
     const r = await (await at('ask-text', { text: 'What do I have about the Zanzibar offer?' })).json();
     assert.match(r.reply, /900 euros/, JSON.stringify(r)); assert.equal(s.calls.length, 1); assert.ok(bodies.every((b) => !/Zanzibar|900 euros|Notion/.test(b)), bodies.join('\n'));
     const gone = new AbortController(); s.twist.call = () => { gone.abort(); };

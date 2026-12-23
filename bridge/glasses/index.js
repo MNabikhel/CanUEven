@@ -114,6 +114,7 @@ import app from './app.js';
 import write from './write.js';
 import bars from './bars.js';
 import shape from './shape.js';
+import sight from './sight.js';
 import words from './words.js';
 import face from './clock.js';
 import stopwatch from './stopwatch.js';
@@ -124,7 +125,7 @@ import { PASS, STAY } from './text.js';
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight];
 export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
@@ -269,6 +270,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** Does holding the touchpad talk here, or has the open tool a use of its own for it? */
     get holdTalks() { return Boolean(open) && !meant()?.hold; },
     /** Is a timer ringing on the display? */
+    /** Is "Send what your app holds?" on the display, waiting for a tap? */
+    get asking() { return open === 'sight' && tools.sight.asking(); },
     get rings() { return Boolean(tools[open]?.holds?.()); },
     /** Would a tap switch the microphone on for a tool? */
     get listens() { return Boolean(tools[open]?.listens?.()); },

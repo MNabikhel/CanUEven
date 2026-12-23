@@ -290,7 +290,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // the glasses' own rules: timers, notes, the calendar, apps
     const answer = async (question) => {
-      try { return (await hands.ask(question, { signal, onWords, language, came: came.mark })).text; } catch (e) { return sentence(e, language); }
+      try { return (await hands.ask(question, { signal, onWords, language, came: came.mark, joined: true })).text; } catch (e) { return sentence(e, language); }
     };
     const looked = LOOKUPS.map(([re, to]) => [re.exec(text.trim()), to]).find(([m]) => m);
     const part = await assistant.order(looked ? looked[1](looked[0]) : text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
@@ -393,7 +393,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
 
     // a small AI on this computer is asked to pick nothing: it picked wrongly. A cloud service may name an action
-    const chosen = state.ai === 'here' ? { none: true } : await modelPick(text, state, signal, came.mark);
+    // with the apps switch on, a sentence that names an app is sent to nobody, not even to be sorted (assistant/sight.mjs)
+    const chosen = state.ai === 'here' || hands.namesApp?.(text) ? { none: true } : await modelPick(text, state, signal, came.mark);
     // "New conversation" while it was being sorted: nothing more is done with it, and it is not kept
     if (forgets !== came.era) return newLine({ said: text, text: pick(language, FIXED.dropped) });
     if (chosen.action) {
@@ -431,6 +432,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
     // the answer arrives whole (assistant/meant.mjs); while it may still get the line above, it is not streamed
     const got = await hands.ask(text, { signal, onWords: nothingDone(text) ? undefined : onWords, language, came: came.mark });
+    // "Send what your app holds?": nothing has gone anywhere, and only the buttons under the line send it
+    if (got.unsent) return add({ said: text, text: got.text, ...(got.send ? { send: got.send } : {}) });
     const answered = got.raw ?? got.text, kind = got.usedWorkIq ? '' : above(text, answered);
     const order = Boolean(got.order) || kind === 'all', meant = got.meant ?? [];
     const taps = meant.map((o) => ({ label: o.say, say: o.say }));
@@ -469,6 +472,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (anyway === true) {
         let got;
         try { got = await hands.ask(said, { signal, onWords, language, came: came.mark }); } catch (e) { return add({ said, text: sentence(e, language) }); }
+        if (got.unsent) return add({ said, text: got.text, ...(got.send ? { send: got.send } : {}) });
         const line = newLine({ said, text: got.text });
         return forgets === came.era ? keep(line) : line;
       }

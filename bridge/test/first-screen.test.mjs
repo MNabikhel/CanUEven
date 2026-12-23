@@ -224,6 +224,7 @@ const OWN = {
   practice: 'Up: say it again | Down: finish | Tap: how did it go? | Tap: next | 上滑：重说 | 下滑：结束 | 轻点：看看表现如何 | 轻点：继续 | 上滑：重說 | 下滑：結束 | 輕點：看看表現如何 | 輕點：繼續',
   quiz: 'Tap: answer | Tap: next | 轻点：回答 | 轻点：下一题 | 輕點：回答 | 輕點：下一題',
   reminders: "Tap: set | Double tap: don't | Tap: remove | Tap: OK | 轻点：设置 | 点两下：不设 | 轻点：取消提醒 | 点两下：保留 | 轻点：知道了 | 輕點：設定 | 點兩下：不設 | 輕點：取消提醒 | 點兩下：保留 | 輕點：知道了",
+  sight: "Tap: send | Double tap: don't | Swipe: more | 滑动：更多 | 滑動：更多 | 轻点：发送 | 点两下：不发 | 輕點：傳送 | 點兩下：不傳送",
   speak: 'Tap: send again | Up: say it again | 轻点：再发一次 | 上滑：重说 | 輕點：再傳一次 | 上滑：重說',
   stage: 'Double tap: pause | 点两下：暂停 | 點兩下：暫停 | Tap or swipe: move | 轻点或滑动：移动 | 輕點或滑動：移動 | Tap: start | Tap: tick | Swipe: more | Swipe: turn the page | 轻点：开始 | 轻点：打勾 | 滑动：更多 | 滑动：翻页 | 輕點：開始 | 輕點：打勾 | 滑動：更多 | 滑動：翻頁',
   desk: 'Up: say it again | Tap: put on computer | Double tap: drop | Down: take it off | 上滑：重说 | 轻点：放到电脑 | 点两下：丢弃 | 下滑：拿掉 | 上滑：重說 | 輕點：放到電腦 | 點兩下：丟棄',
