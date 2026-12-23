@@ -81,9 +81,14 @@ const DIGITS = String.raw`(0?[1-9]|1\d|2[0-3]|00)([0-5]\d)`;
 const TIME_PLACE = new RegExp(String.raw`(\b(?:remind me (?:(?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day) )?at|(?:alarm|reminder) (?:at|for(?! (?:19|20)\d\d(?! ?[ap]\.? ?m\b)))|wake me (?:up )?at)) ` + DIGITS
   + String.raw`(?=$|[.!?,]*$|,? (?:[ap]\.? ?m\b|to\b|about\b|that\b|and\b|today\b|tonight\b|tomorrow\b|on (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|please\b))`, 'gi');
 const BEFORE_AM = new RegExp(String.raw`(\b(?:at|for)) ` + DIGITS + String.raw`(?=,? ?[ap]\.? ?m\b)`, 'gi');
+// "remind me to call mum at 1530": the time said last. Four figures after "at" only, and not in a sentence that has
+// another time, or whose thing has numbers of its own ("the oven at 2000", "the flood at 1953").
+const TIME_LAST = new RegExp(String.raw`^(\s*(?:(?:please|oh|and|also)[, ]+)*(?:remind me|(?:set|add|make) (?:a )?reminder)(?: (?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day))? to [^.!?]*?\S at) ([01]\d|2[0-3])([0-5]\d)`
+  + String.raw`(?=(?:,? (?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|please))*[.!?\s]*$)`, 'i');
+const OWN_NUMBER = /\b(?:oven|heat|preheat|bake|roast|cook|microwave|watts?|temperature|degrees|thermostat|set|turn|sell|buy|bid|price|shares|pay|page|read|year|flood|fire|war|flat|room|house|door|extension|number|code|pin|score|weight|rpm|psi|pressure|volume|channel|bus|flight)\b|\bin (?:\d+|an?|half|one|two|three|four|five|ten|fifteen|twenty|thirty) ?(?:an )?(?:sec|min|hour|day|week)|\b\d{1,2}[:.]\d\d\b|\d ?[ap]\.? ?m\b|o'clock|\bnoon\b|\bmidnight\b/i;
 // "cancel my alarm for 930" names one by what it says: nothing in it is rewritten
 const CALLS_OFF = /^\s*(?:(?:ok|okay|please|hey|can you|could you|would you)[,. ]+)*(?:cancel|stop|delete|remove|clear|turn off|switch off)\b/i;
-export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) && !CALLS_OFF.test(String(text)) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3') : text);
+export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) && !CALLS_OFF.test(String(text)) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3').replace(TIME_LAST, (all, before, h, m) => (OWN_NUMBER.test(all.replace(/ \d{4}$/, '')) ? all : `${before} ${h}:${m}`)) : text);
 
 export function timerRequest(text) {
   text = withColon(text);
