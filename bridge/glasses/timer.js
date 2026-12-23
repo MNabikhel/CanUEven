@@ -196,11 +196,13 @@ export default {
         if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
         misheard(tool.instead);                                            // misheard: just those, not another one like it
         if (tool.do === 'stop' && tool.instead) return false;              // the page shows the reply: "Please say it again"
-        if (tool.do === 'tooLong') return tell(t.tooLong);
+        // tool.refused: for the chat on the computer (panel/chat.js), which must not say done what was not
+        const no = (text) => tell((tool.refused = text));
+        if (tool.do === 'tooLong') return no(t.tooLong);
         if (tool.do === 'start') {
           const wanted = tool.timers ?? [tool];
           asked = [];
-          if (timers.length + wanted.length > MOST) return tell(fill(t.tooMany, { n: MOST }));
+          if (timers.length + wanted.length > MOST) return no(fill(t.tooMany, { n: MOST }));
           const made = asked = wanted.map(({ seconds, label, at, clock }) => start(seconds, label, '', at && onThisClock(at, clock)));
           changes('start', made);
           for (const it of done.was.values()) it.as = null;
@@ -228,7 +230,7 @@ export default {
           if (!meant(tool).includes(late)) remove(late);
           else { late.rang = 0; if (tool.do === 'add') late.end = now(); if (!tool.all && !tool.name && !tool.length && !tool.order) return act(tool.do, late, tool.seconds); }
         }
-        if (!timers.length) return tell(t.noTimer);
+        if (!timers.length) return no(t.noTimer);
         if (tool.all) {
           if (tool.do !== 'show') changes(tool.do, timers, tool.seconds);
           if (tool.do === 'stop') { timers = []; return tell(t.allOff); }
@@ -238,7 +240,11 @@ export default {
         // it: the one that is looked at, or was just started or changed
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
         const found = same ? [same] : meant(tool);
-        if (!found.length) return showAll({ head: fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? `#${tool.order}` })}"` }) });
+        if (!found.length) {
+          const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? `#${tool.order}` })}"` });
+          tool.refused = head.split(/[.。]/)[0];
+          return showAll({ head });
+        }
         if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },

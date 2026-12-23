@@ -902,6 +902,12 @@ async function fetchSpeech(name, force, started, get) {
     throw plain;
   }
 }
+let stillComing = false;                                                   // the start window said a part was on its way
+function sayHeard() {
+  console.log('Speech-to-text: ready.');
+  if (stillComing) console.log(say('The speech model is here. CanUEven is ready.'));
+  stillComing = false;
+}
 /** The model's files are right, but it does not open (too little memory, for example): another
  *  download would not help. e: the library's own error, for this window only. */
 function notOpened(e) {
@@ -926,7 +932,7 @@ async function betterSpeech(name, force, started) {
   }
   await speech.hear(new Float32Array(16000));                             // warm up so the first question is not slow
   speechRetry.clear(name);
-  if (fetched) console.log('Speech-to-text: ready.');
+  if (fetched) sayHeard();
   return { hear: speech.hear, live: true };
 }
 // "My words" for Whisper: it is told the names as if they had just been said, and then hears them
@@ -1051,7 +1057,7 @@ async function whisper(name, force, started) {
     if (fetched) console.log(`Speech-to-text: NOT READY. ${plain.message}`);   // this window said it would tell
     throw plain;
   }
-  if (fetched) console.log('Speech-to-text: ready.');
+  if (fetched) sayHeard();
   return {
     live: false,                                                          // it takes a second or more for each look at the sound
     async hear(audio, { languages = [], words = [] } = {}) {
@@ -2119,7 +2125,11 @@ export const ready = new Promise((resolve) => {
     const ways = await targets();
     const { provider, llmUrl, workIq } = cfg;
     const opened = Boolean(openScreen?.(startPage));
-    console.log(runningText({ opened, screen: startPage, ways, localOnly: LOCAL_ONLY, workIq }));
+    // the built-in speech model that is not on this computer yet (the standard one does the work while a chosen one comes)
+    const coming = cfg.sttMode === 'built-in' && [WHISPER, MODEL.name].includes(cfg.sttModel) && !standardHere()
+      && !(cfg.sttModel === MODEL.name && modelHere(path.join(paths.models, MODEL.folder), MODEL)) ? megabytes(cfg.sttModel) : 0;
+    stillComing = coming > 0;
+    console.log(runningText({ opened, screen: startPage, ways, localOnly: LOCAL_ONLY, workIq, coming }));
     const h = await health();
     // LM Studio being asked to start its server just now (by start.mjs) is not something to press a button for
     const lmComing = !provider.cloud && h.llm.code === 'unreachable' && lmStudioStarting(llmUrl);
