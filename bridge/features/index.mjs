@@ -118,6 +118,7 @@ import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import takeback from './takeback.mjs';
+import memory from './memory.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
@@ -162,6 +163,7 @@ export const FEATURES = [
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
+  memory,                                  // "forget that" and the other orders to the memory
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */

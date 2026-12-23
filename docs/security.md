@@ -162,6 +162,20 @@ cloud services, Microsoft's program and connected services.
   It deletes no files, and says which are still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 
+### What you said (the memory)
+
+Off until you answer yes to "Shall I remember what you say?". Then your own sentences to the glasses are written to
+`bridge/kept/memory.json` on your computer. No answers are kept, nothing from apps where others speak, nothing while
+Work IQ is on.
+
+- **Only a model on this computer gets them.** A few sentences that fit a question are put beside it. ChatGPT, Claude,
+  a model on another computer, apps and the program that builds apps get nothing from the memory.
+- **A sentence that takes something back is not kept**, nor a note, a password or a code. This goes by wording, so an
+  unusual way of saying it can be missed. Look under My things when it matters.
+- **Nothing is deleted by itself.** "Forget that" shows the sentence just said, if it is short, and a tap deletes it.
+  Everything else you delete under My things. Deleting also starts a new conversation. A sentence that was heard wrong
+  stays until you delete it.
+
 ### When the microphone is on
 
 The display says so for as long as it is on. No sound is saved. The one exception is the

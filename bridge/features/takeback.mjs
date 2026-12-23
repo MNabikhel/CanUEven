@@ -6,6 +6,8 @@
 // just ordered: noteOrder. "…，算了" in one breath is calledoff.mjs.
 // After a sentence an app was given without being opened (hears.mjs), these do what "Up: undo" does.
 // After a question, "take that back" and "undo" remove nothing.
+import { order } from '../memory/words.mjs';
+import { read } from '../memory/store.mjs';
 import kept, { noteKept, withdrawNote } from './kept.mjs';
 import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
@@ -77,6 +79,8 @@ function match(text, ctx) {
   if (!phrase && !undo && !cancelWord(said)) return null;
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
+  // "forget that" with the memory on: the memory answers it (features/memory.mjs), unless something waits for a tap
+  if (ctx.saidBefore !== undefined && read(ctx.folder).on && order(said) === 'forgetLast' && !['timer', 'steps', 'list', 'app'].includes(about?.kind) && !(fresh && just.tools.some(offer))) return null;
   // an app's question, and a timer that rings, come first
   if (ctx.maker?.answering?.() || about?.kind === 'builder' || about?.last?.did === 'rang') return null;
   if (just?.tools.some((t) => t.kind === 'reminders' && t.do === 'set' && reminderDone(t.id))) return null;

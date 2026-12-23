@@ -13,6 +13,7 @@ export const FILE = 'assistant.json';
 export const OWN = [
   { id: 'own:timers', en: 'Timers', zh: '计时' }, { id: 'own:lists', en: 'Checklists', zh: '清单' },
   { id: 'own:notes', en: 'Notes', zh: '笔记' }, { id: 'own:papers', en: 'Papers', zh: '文件' },
+  { id: 'own:memory', en: 'Memory: what you said', zh: '记忆：你说过的话' },
 ];
 const ID = /^(?:own|app|service):[\w.-]{1,80}$/;
 /** tries: 0 where a question waits. held: the file is there and cannot be opened just now; it may hold all that was switched off. */

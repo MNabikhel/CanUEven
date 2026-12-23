@@ -6,6 +6,7 @@
 // Off until the owner switches it on under My things (panel/kept.js). Kept in one plain file,
 // remembered.json, in ctx.folder:
 // { on, encryptedOnly?, items: [{ id, at, kind: 'said' | 'answer', text, question?, changed? }] }
+import { forgetOffered } from './memory.mjs';      // used only when called: each loads the other
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -575,6 +576,7 @@ export default {
       return { ok: true };
     },
     'POST kept-forget': (ctx, { body }) => {
+      if (String(body?.id ?? '').startsWith('mem:')) return forgetOffered(ctx.folder, body.id);      // "Forget this?" from the memory
       const off = ownOff(ctx, 'own:notes');
       if (off) return tapOff(ctx, off);
       const id = String(body?.id ?? '');
