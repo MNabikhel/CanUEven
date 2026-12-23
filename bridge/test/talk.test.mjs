@@ -27,9 +27,11 @@ test('"at three", said in the evening, is the next three that is not at night, a
   assert.equal(new Date(next(3, '2026-12-22T11:00:00Z').at).toISOString().slice(11, 16), '15:00');
   assert.equal(new Date(next(7, '2026-12-22T22:00:00Z').at).toISOString().slice(11, 16), '07:00', 'seven, said at ten, is the morning');
   const say = (text, zh, hour12 = !zh) => clockAnswer(timerRequest(text), { zone: 'UTC', zh, hour12, cfg: { workIq: true } }, now('2026-12-22T20:00:00Z'));
-  assert.equal(say('remind me at three to call home').tool.seconds, 19 * 3600);
-  assert.match(say('remind me at three to call home').reply, /^3:00 PM tomorrow\nCall home\n.*CanUEven closes.*3:00 AM/);
-  assert.match(say('三点提醒我打电话回家', true).reply, /^明天15:00\n.*\n.*凌晨3点/);
+  for (const [text, zh] of [['remind me at three to call home', false], ['三点提醒我打电话回家', true]]) {        // another day: which three is asked
+    const got = say(text, zh);
+    assert.equal(got.tool, undefined, text);
+    assert.match(got.reply, zh ? /上午3还是下午3/ : /3 AM or 3 PM/);
+  }
   assert.match(say('remind me at 3 am to call home').reply, /3:00 AM/);
   assert.equal(say('remind me at 3 am to call home').tool.do, 'start');
 });
@@ -308,7 +310,7 @@ test('several reminders or timers in one sentence: all set and listed, or none a
   set('提醒我两点给小王打电话，四点锁门', [840, '给小王打电话'], [960, '锁门']);
   set('两点提醒我打电话，四点提醒我锁门', [840, '打电话'], [960, '锁门']);
   assert.match(say('remind me at two to call Sam and at four to lock up').reply, /14:00 Call Sam\n16:00 Lock up\n/);
-  assert.match(say('remind me at two to call Sam and at four to lock up', Date.parse('2026-12-22T20:00:00Z')).reply, /14:00 tomorrow Call Sam\n[^]*CanUEven closes/);
+  assert.match(say('remind me at two to call Sam and at four to lock up', Date.parse('2026-12-22T20:00:00Z')).reply, /^Nothing set[^]*2 AM or 2 PM/);
 
   for (const [text, part] of [['remind me at two to call Sam and after lunch to lock up', 'after lunch to lock up'], ['remind me to call Sam at two, lock up at four and feed the cat', 'feed the cat'],
     ['remind me tomorrow at two to call Sam and at four to lock up', 'tomorrow at two to call Sam'], ['timers for pasta nine minutes and eggs', 'eggs'], ['计时器：面九分钟，鸡蛋', '鸡蛋']]) {
@@ -663,4 +665,16 @@ test('"stop all the timers, but not the rice" stops none, and a take-back is not
   for (const t of ['stop all the timers, no, leave the rice', 'cancel all timers, actually not the rice one', 'clear all the timers but keep the rice going', '除了米饭都停掉']) assert.deepEqual([said(t)?.tool, said(t)?.say], [undefined, undefined], t);
   assert.equal(meaning('take that back', { about: { ...about, last: { kind: 'timer', did: 'undo' } }, has: ['timer'], timers: about.timers, apps: [], last: { text: 'stop all the timers but not the rice' } })?.tool, undefined);
   assert.equal(said('stop all timers')?.say, 'Stop all timers');
+});
+
+test('round two: "leave it" stops nothing, "stop all" keeps the reminders, undo touches nothing older, a late bare hour is asked', async () => {
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 3600, label: 'ring Bo', left: 3000, at: 1, clock: 900 }], last: { kind: 'timer', did: 'start', at: Date.now() } };
+  const said = (t, more = {}) => meaning(t, { about, has: ['timer'], timers: about.timers, apps: [], ...more });
+  for (const t of ['leave it', 'no just leave it']) assert.equal(said(t)?.say, undefined, t);
+  for (const t of ['stop all the timers', '停掉所有计时器']) assert.deepEqual([said(t)?.say, said(t)?.tool], [undefined, undefined], t);
+  const after = said('put them back', { last: { text: 'add soap to the list', ordered: false } });
+  assert.deepEqual([after?.tool, after?.say], [undefined, undefined], JSON.stringify(after));
+  assert.equal(meaning('remind me at nine to water the basil, make it half nine', { about: null, has: [], apps: [] })?.say, 'remind me at half past nine to water the basil');
+  const got = clockAnswer(timerRequest('remind me at five to lock the shed'), { zone: 'UTC', cfg: { workIq: true } }, Date.parse('2026-12-22T23:50:00Z'));
+  assert.deepEqual([got.tool, /5 AM or 5 PM/.test(got.reply)], [undefined, true], got.reply);
 });
