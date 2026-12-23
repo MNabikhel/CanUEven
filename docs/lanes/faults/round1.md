@@ -26,3 +26,14 @@ own file on its branch. "Twice" = a second agent saw it too. Updated by lane-peo
 Little and the rest: each chat's own file under `docs/lanes/faults/round1/`. Simpler: no "a lot". Commits tested:
 941d1a52 (most), 0c02a36a (lane-everybody, t3's chat, t8's repeats). Stand-in model and speech throughout; the
 simulator for t7 only; nothing on real glasses.
+
+## Retests at 04:55 (files round1/retest-*.md; stand-ins)
+
+| repair | verdict |
+|---|---|
+| chat 14e5f375 (+bddaa533, not retested) | passes |
+| voice, timers: lane-talk 638e3f49 (+88d18c75, not retested) | passes; "bin milk" reported fixed in 88d18c75 |
+| Home By 27e193fa (newer 608e4990, not retested) | main faults gone; leftovers sent back |
+| assistant d94c8ae0 | take-back gone; promises half; NEW: removes good answers. Sent back |
+| privacy d1f11787 | half: one path still sends Work IQ words to the cloud. Sent back |
+| lane-goes-wrong, lane-everybody, lane-screens | not retested |
