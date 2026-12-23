@@ -12,6 +12,7 @@ import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { makeTools } from '../glasses/index.js';
 import { calendarDriver } from '../connectors/calendar.mjs';
+import { exampleDriver } from '../connectors/example.mjs';
 import { makeConnectors } from '../connectors/index.mjs';
 import { fakeCalendar } from './fixtures/connect-servers.mjs';
 import { openAiCompatible } from '../providers.mjs';
@@ -201,4 +202,18 @@ test('a clock set back does not keep the conversation past its idle time', async
   await post('ask-text', { text: 'What is my dog called?' });
   assert.match(sent.at(-1), /dog called\?/);
   assert.doesNotMatch(sent.at(-1), /Rex/);
+});
+
+test('the example calendar has something just ahead late at night, and still after a week of running', async () => {
+  let now = new Date(2027, 0, 15, 23, 50).getTime();
+  const d = exampleDriver({ now: () => now });
+  const events = async (days) => (await d.call('events', { days })).data.events;
+  const [late] = await events(1);
+  assert.ok(late && late.start > now && new Date(late.start).getDate() === 15, 'one that is still today');
+  await d.call('add_event', { title: 'Mine', start: '2027-01-25T10:00' });
+  now = new Date(2027, 0, 23, 9, 0).getTime();                             // the same program, more than a week on
+  const [soon] = await events(1);
+  assert.ok(soon && soon.start > now, 'still one just ahead');
+  const week = (await events(7)).map((e) => e.title);
+  assert.ok(week.includes('Team lunch') && week.includes('Mine'));
 });
