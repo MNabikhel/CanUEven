@@ -130,3 +130,10 @@ test('lines taken back with 撤销 are said to be taken back, not restored', asy
   assert.equal((await takeback.run(takeback.match('撤销', ctx), ctx)).reply, '已撤回。');
   takeback.forget();
 });
+
+test('half an hour is half an hour, also after the measure word; Cantonese 個半鐘 stays an hour and a half', async () => {
+  const long = async (text) => (await say(text, { has: ['timer'] }))?.tool?.seconds;
+  for (const words of ['定个半小时的计时器', '过个半小时叫我', '过个半小时提醒我', '半小时后提醒我', '过个半个小时叫我', '加个半小时']) for (const [text] of both(words)) assert.equal(await long(text), 1800, text);
+  for (const text of ['過個半鐘叫我', '过个半钟叫我', '加個半鐘', '加个半钟', '过一个半小时叫我', '定個一個半小時的計時器', '個半鐘後叫我', '个半小时后叫我']) assert.equal(await long(text), 5400, text);
+  for (const [text] of both('好几个半小时后叫我')) assert.notEqual(await long(text), 1800, text);
+});
