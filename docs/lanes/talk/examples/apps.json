@@ -1,0 +1,372 @@
+{
+ "yes": [
+  [
+   "I need my, uh, habits thing",
+   null,
+   "Open the app My Habits"
+  ],
+  [
+   "Where's that Friend Sky one",
+   null,
+   "Open the app Friend Sky"
+  ],
+  [
+   "Mind Reader, love, if you would",
+   null,
+   "Open the app Mind Reader"
+  ],
+  [
+   "Get the score app up",
+   null,
+   "Open the app Score"
+  ],
+  [
+   "Open the Promise app please",
+   null,
+   "Open the app Promises"
+  ],
+  [
+   "Open day board, no, sorry, Focus Tree",
+   null,
+   "Open the app Focus Tree"
+  ],
+  [
+   "My wife told me about that Friend Sky app, can you open it",
+   null,
+   "Open the app Friend Sky"
+  ],
+  [
+   "Show me the drawing game",
+   null,
+   "Open the app Draw This"
+  ],
+  [
+   "I would like you to start Mind Reader",
+   null,
+   "Open the app Mind Reader"
+  ],
+  [
+   "Three Cards, let's go",
+   null,
+   "Open the app Three Cards"
+  ],
+  [
+   "Open the meeting one",
+   null,
+   "Which app: Meeting Pilot / Next Meeting"
+  ],
+  [
+   "Open the day for peace",
+   null,
+   "Which app: Day Board"
+  ],
+  [
+   "Start the Focus Tree or the Work Time",
+   null,
+   "Which app: Focus Tree / Work Time"
+  ],
+  [
+   "我想看一下那个专注树",
+   null,
+   "打开应用专注树"
+  ],
+  [
+   "帮我把专注树打开",
+   null,
+   "打开应用专注树"
+  ],
+  [
+   "我们来玩你说我画吧",
+   null,
+   "打开应用你说我画"
+  ],
+  [
+   "老公说有个叫会议管家的，帮我打开一下",
+   null,
+   "打开应用会议管家"
+  ],
+  [
+   "打开 Day Board 那个",
+   null,
+   "打开应用今日卡片"
+  ],
+  [
+   "打开那个习惯的应用",
+   null,
+   "打开应用我的习惯"
+  ],
+  [
+   "What have you got on here, apps I mean",
+   null,
+   "Show my apps"
+  ],
+  [
+   "Do you have any other apps?",
+   null,
+   "Show my apps"
+  ],
+  [
+   "Can you list out your apps for me",
+   null,
+   "Show my apps"
+  ],
+  [
+   "What else can I play on this thing?",
+   null,
+   "Show my apps"
+  ],
+  [
+   "你这眼镜里有什么好玩的",
+   null,
+   "我有哪些应用"
+  ],
+  [
+   "把所有应用列出来",
+   null,
+   "我有哪些应用"
+  ],
+  [
+   "这里面还有别的小程序吗",
+   null,
+   "我有哪些应用"
+  ],
+  [
+   "Get rid of this app, it's dead",
+   "Open My Habits",
+   "Close the app My Habits"
+  ],
+  [
+   "Okay I'm finished, close it please",
+   "Open My Habits",
+   "Close the app My Habits"
+  ],
+  [
+   "I don't need this app anymore",
+   "Open My Habits",
+   "Close the app My Habits"
+  ],
+  [
+   "I'm done with my habits",
+   "Open My Habits",
+   "Close the app My Habits"
+  ],
+  [
+   "Can you make this go away",
+   "Open My Habits",
+   "Close the app My Habits"
+  ],
+  [
+   "看完了，关了吧",
+   "打开我的习惯",
+   "关闭应用我的习惯"
+  ],
+  [
+   "先关了，我有事",
+   "打开我的习惯",
+   "关闭应用我的习惯"
+  ],
+  [
+   "把它关掉",
+   "打开我的习惯",
+   "关闭应用我的习惯"
+  ],
+  [
+   "No, the other one",
+   "Open Score",
+   "Show my apps"
+  ],
+  [
+   "Uh, no. I wanted the, uh, focus one",
+   "Open Score",
+   "Open the app Focus Tree"
+  ],
+  [
+   "Why did you open Score? I said Friend Sky",
+   "Open Score",
+   "Open the app Friend Sky"
+  ],
+  [
+   "No no no, I wanted Look Up",
+   "Open Score",
+   "Open the app Look Up"
+  ],
+  [
+   "Sorry, not Score, Speaking Time",
+   "Open Score",
+   "Open the app Speaking Time"
+  ],
+  [
+   "我没说记分板，我说的是三张牌",
+   "打开记分板",
+   "打开应用三张牌"
+  ],
+  [
+   "怎么是这个，我要会议管家",
+   "打开记分板",
+   "打开应用会议管家"
+  ],
+  [
+   "不是这个",
+   "打开记分板",
+   "我有哪些应用"
+  ]
+ ],
+ "no": [
+  {
+   "say": "What's the score?",
+   "about": null
+  },
+  {
+   "say": "Look up the height of Everest",
+   "about": null
+  },
+  {
+   "say": "How was my week?",
+   "about": null
+  },
+  {
+   "say": "When was the last time Germany won the world cup?",
+   "about": null
+  },
+  {
+   "say": "Three cards are drawn from a deck, what are the odds of a pair?",
+   "about": null
+  },
+  {
+   "say": "What apps are good for learning Spanish?",
+   "about": null
+  },
+  {
+   "say": "What games are there for two people?",
+   "about": null
+  },
+  {
+   "say": "Tell me about work time regulations in Germany",
+   "about": null
+  },
+  {
+   "say": "Open the window and tell me if it rains",
+   "about": null
+  },
+  {
+   "say": "I'm done with him",
+   "about": null
+  },
+  {
+   "say": "How long does it take to build a habit?",
+   "about": {
+    "kind": "app",
+    "id": "habits",
+    "name": "My Habits"
+   }
+  },
+  {
+   "say": "How do I get rid of this rash?",
+   "about": {
+    "kind": "app",
+    "id": "habits",
+    "name": "My Habits"
+   }
+  },
+  {
+   "say": "I'm done with work, what should I cook?",
+   "about": {
+    "kind": "app",
+    "id": "habits",
+    "name": "My Habits"
+   }
+  },
+  {
+   "say": "What does this app do?",
+   "about": {
+    "kind": "app",
+    "id": "habits",
+    "name": "My Habits"
+   }
+  },
+  {
+   "say": "What's wrong with my knee?",
+   "about": {
+    "kind": "app",
+    "id": "score",
+    "name": "Score"
+   }
+  },
+  {
+   "say": "How do you keep score in tennis?",
+   "about": {
+    "kind": "app",
+    "id": "score",
+    "name": "Score"
+   }
+  },
+  {
+   "say": "No, it was out",
+   "about": {
+    "kind": "app",
+    "id": "score",
+    "name": "Score"
+   }
+  },
+  {
+   "say": "Different question, how tall is Everest?",
+   "about": {
+    "kind": "app",
+    "id": "score",
+    "name": "Score"
+   }
+  },
+  {
+   "say": "人工智能有哪些应用",
+   "about": null
+  },
+  {
+   "say": "附近有什么好玩的",
+   "about": null
+  },
+  {
+   "say": "上一次世界杯是谁赢的",
+   "about": null
+  },
+  {
+   "say": "我的一周应该怎么安排",
+   "about": null
+  },
+  {
+   "say": "三张牌怎么玩",
+   "about": null
+  },
+  {
+   "say": "怎么退出微信群",
+   "about": {
+    "kind": "app",
+    "id": "habits",
+    "name": "My Habits"
+   }
+  },
+  {
+   "say": "结束一段关系怎么开口",
+   "about": {
+    "kind": "app",
+    "id": "habits",
+    "name": "My Habits"
+   }
+  },
+  {
+   "say": "平行宇宙里真的有另一个我吗",
+   "about": {
+    "kind": "app",
+    "id": "score",
+    "name": "Score"
+   }
+  },
+  {
+   "say": "错了，是我的分",
+   "about": {
+    "kind": "app",
+    "id": "score",
+    "name": "Score"
+   }
+  }
+ ]
+}

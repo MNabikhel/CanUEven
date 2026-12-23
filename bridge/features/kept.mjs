@@ -88,6 +88,8 @@ function sweep() {
 }
 const until = () => Date.now() + WAITS_MS;
 const meant = (id) => { last = id ? { id, until: until() } : null; sweep(); };
+/** Only to try whether a sentence is for this feature (assistant/own.mjs): afterwards "forget that" means what it meant before. */
+export const tried = async (look) => { const was = [last, passOn]; try { return await look(); } finally { [last, passOn] = was; sweep(); } };
 function offer(o) {
   const id = crypto.randomBytes(8).toString('hex');
   offers.set(id, { ...o, until: until() });
