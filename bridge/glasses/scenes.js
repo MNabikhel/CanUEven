@@ -3,7 +3,7 @@
 // four pieces, of which only those that changed are sent. The words of the picture lie under it as ordinary
 // text, so that a new page says something before its pictures are there. Where nothing can be painted
 // (canPaint in pick.js) a tool shows its words instead.
-import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, SIGN, RING, MARK } from './lens.js';
+import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, SIGN, RING } from './lens.js';
 import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
 import { picture, region, linesOfBold, wideOf } from './pick.js';
@@ -181,13 +181,9 @@ export function yesScene({ icon, title, head, note = '', fields = [], all, foot,
 
 // ---- lane-overheard: askedScene and what only it uses, from here to the end of the file ----------------------
 import { linesThatFit } from './paint.js';
-/** What somebody asked the wearer, in the words that were heard, and under it the sentence out of the wearer's own
- *  papers, word for word (captions.js). Two arrangements:
- *    with place   the question small in a place of its own, the sentence under it in another. The question comes first,
- *                 bright, with nothing under it; the sentence then fills the second place, and the question does not move
- *    without      nothing in the papers: the question large, with what followed it
- *  A question that is too long shows its last lines, a sentence that is too long comes in parts (askedParts): "..." says
- *  so each time. Every line is broken here, once, for the text and for the picture that lies over it. */
+/** What somebody asked the wearer, in the words that were heard, large, and under it what followed it (captions.js). A
+ *  question that is too long shows its last lines: "..." says so. Every line is broken here, once, for the text and for the
+ *  picture that lies over it. */
 const SUPPORT = L.quiet;                         // the light of supporting words; 5 if that is too dark on real glasses (docs/lanes/design/spec.md)
 const ASKED_WIDE = 544, DOTS = 28, high = (size) => size * 1.22;   // from edge to edge; the room of "..."; from one line to the next
 const linesAt = (words, size, room = ASKED_WIDE) => linesThatFit(words, (t) => linesOfBold(t, size, room) === 1).flatMap((line) => {
@@ -198,28 +194,10 @@ const linesAt = (words, size, room = ASKED_WIDE) => linesThatFit(words, (t) => l
 });
 const lastOf = (words, size, most) => { const all = linesAt(words, size); if (all.length <= most) return all; const some = linesAt(words, size, ASKED_WIDE - DOTS).slice(-most); return [`...${some[0]}`, ...some.slice(1)]; };
 const firstOf = (words, size, most) => { const all = linesAt(words, size); if (all.length <= most) return all; const some = linesAt(words, size, ASKED_WIDE - DOTS).slice(0, most); return [...some.slice(0, -1), `${some.at(-1)}...`]; };
-/** A sentence as what fits under the question at once: [{ size, lines, whole }]. Nothing of it is left out. */
-export function askedParts(sentence) {
-  for (const [size, most] of [[36, 2], [24, 3]]) { const lines = linesAt(sentence, size); if (lines.length <= most) return [{ size, lines, whole: true }]; }
-  const all = linesAt(sentence, 24, ASKED_WIDE - DOTS), parts = [];
-  while (all.length) parts.push(all.splice(0, 3));
-  return parts.map((lines, n) => ({ size: 24, lines: lines.map((l, i) => `${n && !i ? '...' : ''}${l}${n < parts.length - 1 && i === lines.length - 1 ? '...' : ''}`), whole: false }));
-}
-/** The last two lines of a question, as they stand over a sentence. */
-export const askedLines = (words) => lastOf(words, 24, 2);
-/** place: the arrangement with room for a sentence. part: one of askedParts, or null. source, also: a line each, or ''. */
-export function askedScene({ top, asked, after = '', place, part = null, source = '', also = '', keys, words }) {
+export function askedScene({ top, asked, after = '', keys, words }) {
   const block = (lines, size, y, light, bold) => lines.map((l, i) => ({ text: l, at: [0, y + high(size) * (i + 0.5)], size, light, ...(bold ? { bold } : {}) }));
   const box = (y, lines, most, dim = false) => text(16, y, 552, [...lines, ...Array(most - lines.length).fill(' ')], { dim }), head = text(16, 4, 552, [cutDots(top)], { dim: false }), foot = text(16, L.foot, 552, [keys]);
-  if (!place) {
-    const large = linesAt(asked, 36), size = large.length <= 3 ? 36 : 24, lines = size === 36 ? large : lastOf(asked, 24, 5), more = after ? firstOf(after, 24, 2) : [];
-    return { words, page: 'asked alone', texts: [head, box(36, lines, 5), box(180, more, 2, true), foot],
-      pictures: [picture(16, 36, ASKED_WIDE, 214, [...block(lines, size, 0, 15, true), ...block(more, 24, high(size) * lines.length + 8, SUPPORT)])] };
-  }
-  const said = part?.lines ?? (after ? firstOf(after, 24, 3) : []), under = (part && !part.whole ? 3 : said.length) * high(part?.size ?? 24) + 6;   // the parts of one sentence have the name at the same height
-  return { words, page: 'asked', texts: [head, box(36, askedLines(asked), 2, true), box(106, said, 3), box(194, [source, also].filter(Boolean), 2, true), foot],
-    pictures: [picture(16, 38, ASKED_WIDE, 62, block(askedLines(asked), 24, 0, part ? SUPPORT : 15)),
-      picture(16, 106, ASKED_WIDE, 144, [...block(said, part?.size ?? 24, 0, part ? 15 : SUPPORT, Boolean(part)),
-        ...(source ? [{ icon: 'list', at: [MARK - L.left, under + 12], size: L.icon.mark, width: L.line, light: SUPPORT }, { text: source, at: [L.mark - L.left, under + 12], size: 20, light: SUPPORT, room: L.right - L.mark }] : []),
-        ...(also ? [{ text: also, at: [L.mark - L.left, under + 37], size: 20, light: SUPPORT, room: L.right - L.mark }] : [])])] };
+  const large = linesAt(asked, 36), size = large.length <= 3 ? 36 : 24, lines = size === 36 ? large : lastOf(asked, 24, 5), more = after ? firstOf(after, 24, 2) : [];
+  return { words, page: 'asked', texts: [head, box(36, lines, 5), box(180, more, 2, true), foot],
+    pictures: [picture(16, 36, ASKED_WIDE, 214, [...block(lines, size, 0, 15, true), ...block(more, 24, high(size) * lines.length + 8, SUPPORT)])] };
 }

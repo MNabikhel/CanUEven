@@ -7,9 +7,6 @@
 // of it goes to a model or a speech service on the internet, whatever the settings say: the
 // wearer agreed to send their own questions there, not what others say.
 import { isChinese, isLocalUrl, cleanTranscript } from '../lib.mjs';
-import { bestPlaces, modelIsHere as onThisComputer } from './papers.mjs';
-import { confirmed } from '../papers/confirm.mjs';
-import { asksAloud } from '../papers/overheard.mjs';
 
 const MOST_SOUND = 32000 * 30;             // the speech model takes 30 seconds at most
 const MOST_TEXT = 6000;                    // characters of what was said that the model gets: the newest
@@ -135,6 +132,22 @@ const MISSED = {
 };
 const tidyLine = (l) => l.replace(/\*\*/g, '').replace(/^\s*(?:[-*•·–—]|\(?\d{1,2}[.):、](?!\d))\s*/u, '').replace(/\s+/g, ' ').trim();
 
+const plain = (s) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+const WRITTEN_HAN = /[\u3400-\u9fff]/;
+// How a question begins. The speech models often write none of its question mark, least of all in a noisy room, and join it to
+// the sentence before with a comma: "I'm booking for the fair, what's the limit for a hotel room, the cheap one is full."
+const HELPS = "(?:is|are|was|were|do|does|did|can|could|will|would|should|shall|may|must|has|have|had)\\b(?:n't)?", OWNER = "(?:the|a|an|we|i|you|they|he|she|it|there|this|that|these|those|our|my|your|their|his|her|any|anyone|anybody|someone|somebody|everyone|all|\\p{Lu}\\p{Ll}+)\\b";
+const WHICH = `(?:(?:up to|until|till|by|from|since|for|at|on|in|with) )?(?:(?:what|who|whom|when|where|why|how)(?:'s|'re|'ll|'d)\\b|(?:what|who|whom|when|where|why|how) (?!(?:i|we|you|he|she|it|they)\\b)(?:[a-z]+ )?${HELPS}|(?:what|which|whose) (?!(?:i|we|you|he|she|it|they|the|this|that)\\b)(?:[\\w-]+ ){1,3}${HELPS}|how (?:many|much|long|often|big|far|high|late|early|soon|old|large|quickly|fast|heavy)\\b(?! (?:i|we|you|he|she|it|they|the|this|that)\\b))`, WHETHER = `${HELPS} (?:even )?(?!(?:what|why|how|which|who)\\b)${OWNER}`;
+const TALK = "(?:(?:so|and|but|okay|ok|well|sorry|hey|then|now|right|oh|um|uh|remind me|tell me)[, ]+)*";
+const OPENS = { which: new RegExp(`^${TALK}${WHICH}`, 'iu'), whether: new RegExp(`^${TALK}(?:${WHETHER})`, 'iu') };
+const OPENS_ZH = /多少|多久|多[大长長高重宽寬远遠快]|[几幾哪谁誰](?!乎)|什[么麼]|怎[么麼]|[为為]何|[吗嗎呢]$|能不能|可不可以|是不是|有[没沒]有|[会會]不[会會]|要不要/u;
+/** Is a sentence a question, though it has no question mark? Not "What we need is time", "Which is fine" or "没什么". */
+function asksAloud(sentence) {
+  if (WRITTEN_HAN.test(sentence)) { return sentence.replace(/[。.!！\s]+$/u, '').split(/[，,]/u).some((c) => OPENS_ZH.test(c) && !/再(?:说|說|聊|看|定)|[他她][问問]我|[没沒](?:什[么麼]|多少|[几幾])|[几幾多什哪谁誰怎].{0,6}[都也]|不知道|不管|[无無][论論]|好[几幾]|有[几幾]个|有[几幾]個|多少有|[哪那][里裡]哪|[几幾]乎|十[几幾]|[几幾]十/u.test(c)); }
+  return !/^\W*(?:so |and |but )?which (?:is|was) (?:why|what|how|where|when)\b/i.test(sentence) && !/^\W*(?:is|was) (?:that|this|it) (?:right|so|ok|okay|true|correct)\W*$/i.test(sentence) && clausesOf(plain(sentence).trim()).some((c) => OPENS.which.test(c) || OPENS.whether.test(c)) && !/!\s*$/.test(sentence);
+}
+const clausesOf = (s) => s.split(/[,;]\s+|\s(?=(?:then|so|and|but) (?:are|is|do|does|can|what|when|how|who|which) )/i);
+
 // The numbers in a text, however they are written: "3:30", "half past three", "三点半". Used to tell a
 // number the model made up from the same number in another form.
 const VALUE = Object.fromEntries([
@@ -250,27 +263,6 @@ async function model(ctx, rules, text, enough) {
   return ctx.write({ system: zh ? rules.zh : rules.en, want: `${zh ? '说的话：' : 'What was said:'}\n${text}`, enough, most: 300 }).catch(() => '');
 }
 
-const PLACES_MS = 300;                      // the question is shown at once: the papers may not hold it up for longer
-// A sentence is shown only when the model on this computer has confirmed it (papers/confirm.mjs): never a cloud model,
-// nor one elsewhere on the network, and none with Work IQ, so nothing of a paper or of what was heard goes there.
-const mayConfirm = (ctx) => !ctx.cfg.workIq && onThisComputer(ctx.cfg);
-/** What counting words proposes for a question that was heard: [] for most, and when no model may confirm it. */
-const proposed = (ctx, words) => Promise.resolve().then(() => (words && mayConfirm(ctx) ? bestPlaces(ctx, words) : [])).catch(() => []);
-/** The question is shown at once: with something to confirm, late: true makes the page ask once more, with captions-places. */
-const placesLater = async (ctx, words) => ((await soon(proposed(ctx, words))).length ? { places: [], late: true } : { places: [] });
-/** The proposals that were confirmed: { places }. Whatever goes wrong, the question stands alone. */
-const placesFor = async (ctx, words) => {
-  const places = await confirmed(ctx.write, words, await proposed(ctx, words)).catch(() => []);
-  // the model took its time: a paper that was deleted or switched off meanwhile is not shown after all
-  const still = places.length ? await proposed(ctx, words) : [];
-  return { places: places.filter((p) => still.some((s) => s.name === p.name && s.key === p.key)) };
-};
-/** The proposals, or a made-up one when opening the papers takes longer: whether there are any is then found out later. */
-async function soon(found) {
-  let timer;
-  return Promise.race([found, new Promise((r) => { timer = setTimeout(r, PLACES_MS, [null]); })]).finally(() => clearTimeout(timer));
-}
-
 const REPLY = {
   captions: { en: 'Captions open on the glasses.', zh: '字幕会在眼镜上打开。' },
   listen: { en: 'Listening along opens on the glasses.', zh: '旁听会在眼镜上打开。' },
@@ -307,14 +299,11 @@ export default {
      *  ([] when it has nothing to use). here: is there such a model? */
     async 'POST captions-missed'(ctx, { body }) {
       const text = textOf(body), here = modelIsHere(ctx.cfg), words = lastAsked(newest(text));
-      if (!text) return { lines: [], words, here, places: [] };
+      if (!text) return { lines: [], words, here };
       const reply = await model(ctx, MISSED, text, (sofar) => sofar.split('\n').slice(0, -1).filter((l) => l.trim()).length >= 4);
-      return { lines: readMissed(reply, text), words, here, mark: ctx.mark, ...await placesLater(ctx, words) };
+      return { lines: readMissed(reply, text), words, here, mark: ctx.mark };
     },
-    /** What was said -> { words, after, places }: the last request as it was said, what followed it ('' when there is no
-     *  plain one). The sentence of the owner's papers comes with captions-places. */
-    async 'POST captions-asked'(ctx, { body }) { const asked = findAsked(textOf(body)); return { ...asked, ...await placesLater(ctx, asked.words) }; },
-    /** The confirmed places for a question the page has already. */
-    'POST captions-places': (ctx, { body }) => placesFor(ctx, String(body?.words ?? '').slice(0, 600).trim()),
+    /** What was said -> { words, after }: the last request as it was said, and what followed it. '' when there is no plain one. */
+    'POST captions-asked': (ctx, { body }) => findAsked(textOf(body)),
   },
 };

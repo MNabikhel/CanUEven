@@ -1,15 +1,15 @@
 // Captions: what people around the wearer say, as text, phrase by phrase, with the numbers, times
 // and dates held on the top line. And listening along: an almost empty display, and the last half
-// minute as text at a tap, and by itself the last question in it with the sentence out of the wearer's own
-// papers that answers it. (features/captions.mjs turns the sound into text on the computer and looks both up.)
+// minute as text at a tap, and by itself the last question in it.
+// (features/captions.mjs turns the sound into text on the computer and finds the question.)
 //
 // The microphone is started by a tap, each time, on a screen that says to ask the others first.
 // It is on exactly while the top line says so, and goes off by itself. Sound and text are held in
 // this page's memory only and forgotten when the tool closes.
-import { cut, wrap, widthOf, cutDots, pixelsOf, clock, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, widthOf, clock, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { makePhrases, BYTES_A_SECOND, PAUSE } from './phrases.js';
 import { canPaint } from './pick.js';
-import { askedScene, askedParts, askedLines } from './scenes.js';
+import { askedScene } from './scenes.js';
 
 const MINUTE = 60000;
 export const LONGEST_ON = 30 * MINUTE;     // the microphone goes off after this, whatever happens
@@ -28,8 +28,6 @@ const GONE = 12000;                        // ms: a connection that is away for 
 /** Did the words not get there or back (app.html)? Anything else is the computer's own no: waiting does not change that. */
 const onTheWay = (e) => /^(?:Can't reach the computer|The computer took too long|The connection to the computer was lost)/.test(e?.message ?? '');
 const TEXT_LINES = LINES - 2;              // between the top line and the one that says what a tap does
-const NAME_DOTS = 414;                     // a paper's name with its page, in dots of the ordinary text: as wide as the drawn line has room for
-
 // What a tap brings up is one column. A swipe down goes one place further down in it, a swipe up one further up; the line
 // at the bottom names each touch that does something, and nothing happens at an end of the column.
 //
@@ -42,14 +40,10 @@ const NAME_DOTS = 414;                     // a paper's name with its page, in d
 //   all words, at their end     back                    older words                     the question; without one: -
 //   the same, and looking for   look for it again       older words                     back (almost empty)
 //     the question failed
-//   the question alone          back                    all words                       -
-//   question and sentence       back                    all words                       the rest; else the other paper; else -
-//   the rest of the sentence    back                    the part before                 the next part; else the other paper; else -
-//   the other paper             back                    the first one (its last part)   its rest; else -
+//   the question                back                    all words                       -
 //
 //   CAPTIONS                    tap                     swipe up                        swipe down
-//   what was missed             back (the captions)     -                               the sentence; without one: -
-//   question and sentence       back (the captions)     what was missed                 as above
+//   what was missed             back (the captions)     -                               -
 //
 // A double tap ends it everywhere. With the microphone off none of these are there any more: the end screen is.
 
@@ -58,13 +52,13 @@ const WORDS = {
     captions: 'Captions', along: 'Listen along',
     ask: 'Ask the people around you first if this is all right.', what: 'What they say appears here as text. CanUEven saves nothing.',
     whatAlong: 'This display stays almost empty. Only the last minute is held.', begin: 'Tap: start   Double tap: close',
-    starting: 'Starting the microphone...', on: '● MIC ON', perhaps: 'Perhaps: ', waiting: 'Listening. Swipe up to read back.',
+    starting: 'Starting the microphone...', on: '● MIC ON', waiting: 'Listening. Swipe up to read back.',
     keys: 'Tap: what did I miss?   Double tap: end', older: 'Down: back to now', behind: 'some words left out', ends: 'ends in {t}', reaching: 'computer not answering',
     alongKeys: 'Tap: what was I asked?   Double tap: end', writing: 'Writing out the last 30 seconds...', nothing: 'No speech was heard in the last minute.', move: 'Tap: back   Swipe: move', moveRetry: 'Tap: try again   Swipe: move',
     missed: 'What you missed', thinking: 'Looking for what mattered...', lastSaid: 'The last things said:', needsModel: '(Summing up needs a model on this computer.)', back: 'Tap: back', byAi: '(AI, can be wrong)',
     asked: 'What you were asked', noSummary: '(No summary this time.)', heard: 'heard: ', askedIt: 'Asked: ', noWords: 'Nothing has been said yet.',
-    upWords: 'Up: all words', upMissed: 'Up: what you missed', upPart: 'Up: the part before', upFirst: 'Up: first paper', upMore: 'Up: more',
-    downRest: 'Down: the rest', downOther: 'Down: other paper', downAsked: 'Down: the question', downSentence: 'Down: the sentence', page: ', page {n}', also: 'Also in: ', colon: ': ',
+    upWords: 'Up: all words', upMore: 'Up: more',
+    downAsked: 'Down: the question',
     noAnswer: 'The computer did not answer.', retry: 'Tap: try again   Down: back', olderLost: '(What was said before this is missing.)',
     off: 'Microphone off', again: 'Tap: start again   Double tap: close',
     why: { time: 'It stops by itself after 30 minutes.', quiet: 'No speech was heard for 5 minutes.', sound: 'The glasses stopped sending sound.', lost: "Can't reach the computer. Is CanUEven running there?",
@@ -73,13 +67,13 @@ const WORDS = {
   zh: {
     captions: '字幕', along: '旁听',
     ask: '请先问问身边的人是否同意。', what: '他们说的话会变成文字显示在这里。CanUEven 不会保存。', whatAlong: '屏幕几乎是空的，只保留最近一分钟。', begin: '轻点：开始   点两下：关闭',
-    starting: '正在打开麦克风……', on: '● 麦克风已开', perhaps: '也许：', waiting: '正在听。上滑可以看前面说过的。',
+    starting: '正在打开麦克风……', on: '● 麦克风已开', waiting: '正在听。上滑可以看前面说过的。',
     keys: '轻点：我错过了什么？   点两下：结束', older: '下滑：回到现在', behind: '漏了几句', ends: '{t} 后结束', reaching: '电脑没有回应',
     alongKeys: '轻点：问了我什么？   点两下：结束', writing: '正在写出最近 30 秒……', nothing: '最近一分钟没有听到有人说话。', move: '轻点：返回   滑动：移动', moveRetry: '轻点：再试一次   滑动：移动',
     missed: '刚才错过了什么', thinking: '正在找重点……', lastSaid: '刚才说的话：', needsModel: '（总结需要本机上的模型。）', back: '轻点：返回', byAi: '（AI 写的，可能有错）',
     asked: '别人问了你什么', noSummary: '（这次没有总结。）', heard: '听到：', askedIt: '有人问：', noWords: '还没有人说话。',
-    upWords: '上滑：所有原话', upMissed: '上滑：错过的内容', upPart: '上滑：前一段', upFirst: '上滑：第一份', upMore: '上滑：更多',
-    downRest: '下滑：后面的话', downOther: '下滑：另一份', downAsked: '下滑：看问题', downSentence: '下滑：看原句', page: '，第 {n} 页', also: '另见：', colon: '：',
+    upWords: '上滑：所有原话', upMore: '上滑：更多',
+    downAsked: '下滑：看问题',
     noAnswer: '电脑没有回答。', retry: '轻点：再试一次   下滑：返回', olderLost: '（再前面的话没有写出来。）',
     off: '麦克风已关', again: '轻点：重新开始   点两下：关闭',
     why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '眼镜不再传来声音。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', timer: '计时器响了，所以麦克风关了。', left: '你离开了这个画面。', worn: '眼镜被摘下了。', display: '眼镜没有显示出麦克风已开。' },
@@ -87,13 +81,13 @@ const WORDS = {
   'zh-Hant': {
     captions: '字幕', along: '旁聽',
     ask: '請先問問身邊的人是否同意。', what: '他們說的話會變成文字顯示在這裡。CanUEven 不會儲存。', whatAlong: '螢幕幾乎是空的，只保留最近一分鐘。', begin: '輕點：開始   點兩下：關閉',
-    starting: '正在打開麥克風……', on: '● 麥克風已開', perhaps: '也許：', waiting: '正在聽。上滑可以看前面說過的。',
+    starting: '正在打開麥克風……', on: '● 麥克風已開', waiting: '正在聽。上滑可以看前面說過的。',
     keys: '輕點：我錯過了什麼？   點兩下：結束', older: '下滑：回到現在', behind: '漏了幾句', ends: '{t} 後結束', reaching: '電腦沒有回應',
     alongKeys: '輕點：問了我什麼？   點兩下：結束', writing: '正在寫出最近 30 秒……', nothing: '最近一分鐘沒有聽到有人說話。', move: '輕點：返回   滑動：移動', moveRetry: '輕點：再試一次   滑動：移動',
     missed: '剛才錯過了什麼', thinking: '正在找重點……', lastSaid: '剛才說的話：', needsModel: '（總結需要本機上的模型。）', back: '輕點：返回', byAi: '（AI 寫的，可能有錯）',
     asked: '別人問了你什麼', noSummary: '（這次沒有總結。）', heard: '聽到：', askedIt: '有人問：', noWords: '還沒有人說話。',
-    upWords: '上滑：所有原話', upMissed: '上滑：錯過的內容', upPart: '上滑：前一段', upFirst: '上滑：第一份', upMore: '上滑：更多',
-    downRest: '下滑：後面的話', downOther: '下滑：另一份', downAsked: '下滑：看問題', downSentence: '下滑：看原句', page: '，第 {n} 頁', also: '另見：', colon: '：',
+    upWords: '上滑：所有原話', upMore: '上滑：更多',
+    downAsked: '下滑：看問題',
     noAnswer: '電腦沒有回答。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
     off: '麥克風已關', again: '輕點：重新開始   點兩下：關閉',
     why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '眼鏡不再傳來聲音。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', timer: '計時器響了，所以麥克風關了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒有顯示出麥克風已開。' },
@@ -233,7 +227,7 @@ export default {
     function panelScreen() {
       const t = w(), p = s.panel;
       if (p.busy) return [titled(t.missed), ...filled(['', t.thinking]), t.back];
-      return [titled(t.missed), ...filled(p.lines.slice(0, TEXT_LINES)), p.q?.places.length ? `${t.back}   ${t.downSentence}` : t.back];
+      return [titled(t.missed), ...filled(p.lines.slice(0, TEXT_LINES)), t.back];
     }
     /** All that was written out, the newest at the bottom, where it stays; and what the touches do there. */
     function heardScreen() {
@@ -244,25 +238,15 @@ export default {
       return [top(), ...(p.unasked ? [t.noAnswer] : []), ...Array(room - now.length).fill(''), ...now, keys];
     }
 
-    // ---- the question, and the sentence out of the wearer's own papers
-    /** A paper as it is named on the display: without the ending of its file, and with its page. Only the name is cut. */
-    const named = (p, before = '', dots = NAME_DOTS) => { const page = p.page ? w().page.replace('{n}', p.page) : ''; return `${before}${cutDots(String(p.name ?? '').replace(/\s+/g, ' ').replace(/\.(?:pdf|docx|txt|md|markdown)$/i, ''), dots - pixelsOf(before + page))}${page}`; };
-    const placesIn = (r) => (Array.isArray(r?.places) ? r.places.filter((p) => p?.key && typeof p.key === 'string').slice(0, 2) : []);
-    /** What the computer found. stops: what there is to swipe through under the question, a sentence in as many parts as it needs. */
-    const question = (words, after, places, more = {}) => ({ words, after, places, stops: places.length ? places.flatMap((p, n) => askedParts(w().perhaps + p.key).map((part, i) => ({ n, i, part }))) : [null], screens: [], ...more });
+    // ---- the question
     function askedScreen() {
-      const t = w(), p = s.panel, q = p.q;
-      if (q.screens[p.stop]) return q.screens[p.stop];                     // the lines are broken once, not every second
-      const at = q.stops[p.stop], before = q.stops[p.stop - 1], next = q.stops[p.stop + 1], title = titled(t.asked), after = q.waiting ? '' : q.after;
-      const up = before ? (before.n === at.n ? t.upPart : t.upFirst) : s.view === 'missed' ? t.upMissed : t.upWords, down = next && (next.n === at.n ? t.downRest : t.downOther);
-      const keys = [t.back, up, ...(down ? [down] : [])].join('   ');
-      const source = at ? named(q.places[at.n]) : '', other = at && q.places[1 - at.n], also = other ? named(other, t.also) : '';
-      const all = wrap(q.words, LINE_WIDTH, Infinity), most = after ? 5 : TEXT_LINES;
-      const over = at || q.late ? askedLines(q.words) : all.length > most ? ['...', ...all.slice(1 - most)] : all;
-      const under = at ? [...at.part.lines, source, ...(also ? [also] : [])] : wrap(after, LINE_WIDTH, q.late ? 3 : 2);
+      const t = w(), q = s.panel.q;
+      if (q.screen) return q.screen;                                       // the lines are broken once, not every second
+      const title = titled(t.asked), keys = `${t.back}   ${t.upWords}`, all = wrap(q.words, LINE_WIDTH, Infinity), most = q.after ? 5 : TEXT_LINES;
+      const over = all.length > most ? ['...', ...all.slice(1 - most)] : all, under = wrap(q.after, LINE_WIDTH, 2);
       const body = [...over, ...(under.length && over.length + under.length < TEXT_LINES ? [''] : []), ...under];
       const words = [title, ...filled(body), keys];
-      return (q.screens[p.stop] = canPaint() ? askedScene({ top: title, asked: q.words, after, place: Boolean(at) || q.late, part: at?.part, source, also, keys, words }) : words);
+      return (q.screen = canPaint() ? askedScene({ top: title, asked: q.words, after: q.after, keys, words }) : words);
     }
     /** Letters and digits only: the computer gives a question back with other apostrophes and spaces than it was written with. */
     const bare = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -286,29 +270,15 @@ export default {
     /** The first question is shown, and a later one or the same one with more of its words takes its place; an earlier one never does.
      *  Somebody who is reading in all the words stays there: the question waits under them. */
     function take(panel, r, text) {
-      const was = panel.q, places = placesIn(r), end = (words) => { const i = text.lastIndexOf(bare(words)); return i < 0 ? -1 : i + bare(words).length; };
+      const was = panel.q, end = (words) => { const i = text.lastIndexOf(bare(words)); return i < 0 ? -1 : i + bare(words).length; };
       if (was) {
         const later = end(r.words) > end(was.words), fuller = end(r.words) >= 0 && end(r.words) === end(was.words) && bare(r.words).length > bare(was.words).length;
-        // more of the same one is worth a change when it was cut in the middle of a sentence, or when only the whole of it is found in a paper
+        // more of the same one is worth a change when it was cut in the middle of a sentence
         const cutOff = !/[.!?。！？]$/.test(r.words.slice(0, Math.max(0, r.words.length - was.words.length)).trim());
-        // the whole of it is found in no paper, though its end was: what stands there answers half a question, and goes
-        const some = places.length || r.late;      // late: there are sentences the computer is still looking at
-        const half = fuller && was.places.length && !some;
-        if (!later && !half && !(fuller && panel.stop <= 0 && (some ? cutOff || !was.places.length : cutOff && !was.places.length))) return;
+        if (!later && !(fuller && panel.stop <= 0 && cutOff)) return;
       }
-      panel.q = question(r.words, r.after ?? '', places, { late: Boolean(r.late), waiting: Boolean(r.late) });
+      panel.q = { words: r.words, after: r.after ?? '', screen: null };
       if (!panel.reading && !(panel.stop < 0 && s.up)) Object.assign(panel, { stop: 0, at: now() });
-      if (r.late) placesLater(panel);
-    }
-    /** The papers took longer than the question could wait: they are asked for once more. What comes stands under the question, which stays put. */
-    async function placesLater(panel) {
-      const mine = round, q = panel.q;
-      const r = await post('captions-places', { words: q.words }, panel.off.signal, WORDS_WAIT).catch(() => null);
-      if (mine !== round || s.panel !== panel || panel.q !== q) return;    // closed meanwhile, or another question took its place
-      const places = placesIn(r);
-      // no sentence after all: a question too long for the two lines over a sentence gets the whole display back
-      panel.q = question(q.words, q.after, places, { late: places.length > 0 || !askedLines(q.words)[0].startsWith('...') });
-      redraw();
     }
 
     /** The answer of the model, or what there is without it. */
@@ -319,7 +289,6 @@ export default {
       try { r = await post(name, { text }, panel.off.signal, WORDS_WAIT); } catch { /* the words themselves are shown */ }
       if (mine !== round || s.panel !== panel) return;                     // closed, or gone back meanwhile
       Object.assign(panel, { busy: false, lines: read(r), at: now() });
-      if (r?.words && (r.late || placesIn(r).length)) { panel.q = question(r.words, '', placesIn(r), { late: Boolean(r.late) }); panel.stop = -1; if (r.late) placesLater(panel); }
       redraw();
     }
     const whole = () => [...s.said, ...(s.early ? [s.early] : [])].map((p) => p.text).join('\n');
@@ -327,9 +296,7 @@ export default {
       const t = w(), text = whole();
       if (!text) { s.view = 'missed'; s.panel = { lines: ['', t.noWords], empty: true, at: now() }; return; }
       look('missed', 'captions-missed', text, (r) => {
-        // the sentence out of the papers stands under the question, two lines with the paper's name before it; a swipe down shows all of it
-        const place = r?.words ? placesIn(r)[0] : null, found = place ? wrap(t.perhaps + named(place, '', 270) + t.colon + place.key, LINE_WIDTH, 2) : [];
-        const q = r?.words ? [...wrap(t.askedIt + r.words, LINE_WIDTH, place ? 1 : 3), ...found] : [], room = TEXT_LINES - q.length;
+        const q = r?.words ? wrap(t.askedIt + r.words, LINE_WIDTH, 3) : [], room = TEXT_LINES - q.length;
         if (r?.lines?.length) { const end = [cut(t.byAi), ...(r.mark ? [cut(r.mark)] : [])]; const most = room - end.length, some = []; let left = r.lines.length;
           for (const l of r.lines) { const more = wrap(`- ${l}`, LINE_WIDTH, Math.min(2, most - some.length)); if (some.length + more.length > most || most - some.length < 1) break; some.push(...more); left--; }
           if (left && some.length) some.push(cut(`${some.pop().replace(/\.{3}$/, '')}...`));                // a line that did not fit is not left out in silence
@@ -444,10 +411,10 @@ export default {
         if (s.stage !== 'on' || p?.busy) return;
         if (p?.failed) return backToLive();
         if (!s.view) return swiped(2 - TEXT_LINES, lines());
-        if (p.stop >= 0) { if (p.stop < p.q.stops.length - 1) p.stop++; return; }
+        if (p.stop >= 0) return;
         if (s.view === 'heard' && s.up) return swiped(2 - TEXT_LINES, heardLines(), heardRoom());
         if (p.unasked) return backToLive();
-        if (p.q && (s.view === 'heard' || p.q.places.length)) { p.stop = 0; p.reading = false; }
+        if (p.q) { p.stop = 0; p.reading = false; }
       },
       /** For a screen reader on the phone: the signs and keys, not what others said. It would stay in the page. */
       words() { const on = this.screen(), all = on.words ?? on; return s?.stage === 'on' ? `${all[0].split('   ')[0]}\n${all.at(-1)}` : s?.stage === 'off' ? w().off : all.join('\n'); },

@@ -200,16 +200,7 @@ const answerOf = (turn) => (turn ? history.find((m) => m.turn === turn && m.role
 const forModel = (talk) => talk.map(({ role, content }) => ({ role, content }));
 /** Takes a question that was misheard, and its answer, out of the conversation. */
 const dropTurn = (turn) => inTurn(() => { for (let i = history.length - 1; i >= 0; i--) if (history[i].turn === turn) history.splice(i, 1); });
-// One request to the model at a time. The wearer comes first: what is only done on the side (ctx.write with aside) is
-// stopped the moment anything of the wearer's wants the model, and never stands in front of it.
-const oneByOne = oneAtATime(), sideWork = new Set();
-let wanted = 0;
-function inTurn(fn) { wanted++; for (const side of sideWork) side.abort(); return oneByOne(fn).finally(() => { wanted--; }); }
-function onTheSide(fn) {
-  if (wanted) return Promise.reject(new Error('The model is busy.'));
-  const stop = new AbortController(); sideWork.add(stop);
-  return oneByOne(() => fn(stop.signal)).finally(() => sideWork.delete(stop));
-}
+const inTurn = oneAtATime();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
 // the conversation leaves memory when the idle time after the last answer runs out
 const forgetting = makeForgetting(() => forgetAll('idle'));
@@ -444,13 +435,13 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     hear: (pcm, languages) => hearIn(pcm, languages, cancel),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null, aside = false }) => (aside ? onTheSide : inTurn)(async (giveWay = null) => {
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => inTurn(async () => {
       // the settings can have changed while it waited: nothing goes to a service on the internet that is no longer chosen.
       // The model of now takes over when it is nearer; what was asked of a near one never moves to the internet.
       notElsewhere(cameWith, zh);
       notElsewhere(now, zh);
       const use = far(now) && !sameService(now, cfg) ? cfg : now;
-      const off = AbortSignal.any([cancel, unless, giveWay].filter(Boolean)); // the phone has gone away, or the feature no longer wants it, or the wearer asks
+      const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
       if (off.aborted) throw new Error('The question was cancelled.');
       if (picture && far(use)) throw new Error('A picture is not sent to a cloud service.');
       const messages = [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }];
