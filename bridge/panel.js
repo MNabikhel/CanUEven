@@ -598,7 +598,7 @@ const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look 
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
 const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
-const heldList = () => lookFile().then((l) => l.list()).catch(() => null);
+const held = () => lookFile().then((l) => l.held()).catch(() => null);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
@@ -1440,7 +1440,7 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), heldList, post,
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), held, post,
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });

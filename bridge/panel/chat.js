@@ -33,7 +33,7 @@ const PLACES = { timer: ['Timers', '计时', '計時'], focus: ['Timers', '计�
 
 /** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), shows(words) -> the screen says those words itself, confirm(tool) -> boolean or { again: tool },
  *  changed(). Gives back { did, change, look, close }. */
-export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {}, heldList = async () => null }) {
+export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {}, held = async () => null }) {
   const t = (key) => {
     const lang = language();
     if (lang === 'en') return WORDS.en[key];
@@ -113,10 +113,19 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     clearTimeout(forgetting);
   }
 
+  /** A sentence about a timer or a list that has to be there already. */
+  const onPage = (tool) => (tool?.kind === 'timer' && tool.do !== 'start') || (tool?.kind === 'list' && !['start', 'add'].includes(tool.do));
+  function lacks(before, tool) {
+    if (tool.kind === 'list') return !before?.list?.items.length;
+    const name = String(tool.name ?? '').toLowerCase();
+    return !before?.timers?.some((x) => !name || String(x.label ?? '').toLowerCase().includes(name));
+  }
   /** A line as it may be said. A timer or a list line is the screen's to start or stop: until its tool has said
    *  so (this page reloaded, or Stop was pressed and the line came later), and when it could not, it is not done. */
   function checked(line) {
     const tool = line.tool, one = tool?.kind === 'timer';
+    // "show", "stop", "take off": only what is on this page is known here
+    if (onPage(tool) && (!screened.has(line.id) || screened.get(line.id).none)) return { ...line, text: t('noneHere') };
     // a list lives only in this page: the card shows all of it, and after a reload says that it is gone
     if (tool?.kind === 'list') {
       const list = screened.get(line.id)?.list;
@@ -217,11 +226,13 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   async function arrived(line, { move = true } = {}) {
     version += 1;
     if (move && line.tool) {
+      // what this page had before, for a sentence about a timer or a list: it may run on the glasses, which this page cannot see
+      const before = onPage(line.tool) ? await held() : null;
       let done;
       opening = true;
       try { done = tool(line.tool); } finally { opening = false; }
       screenWas = where();
-      if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused, list: line.tool.kind === 'list' ? await heldList() : null });
+      if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused, none: onPage(line.tool) && lacks(before, line.tool), list: line.tool.kind === 'list' ? (await held())?.list : null });
       if (gone) return;
     }
     upsert(line);

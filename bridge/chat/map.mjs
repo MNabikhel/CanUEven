@@ -139,8 +139,12 @@ export function nearest(text, n = 3, least = 4) {
   // badly typed words too: this only offers. A question that names no control as it stands is left to be one,
   // or "why is the sky blue" would be read as "say" and be offered buttons
   const typed = near(text, n, least);
-  return !typed.length && /^\s*(?:why|what|how|where|who|when)\b/i.test(text) ? typed : near(mend(text), n, least);
+  const got = !typed.length && /^\s*(?:why|what|how|where|who|when)\b/i.test(text) ? typed : near(mend(text), n, least);
+  return got.filter((e) => mayOffer(e.place, text));
 }
+// what takes something away is offered only when the sentence asks to take away, and names that thing
+const TAKES_AWAY = /\b(?:remove|delete|erase|wipe|forget|take (?:out|away)|get rid)\b|删|移除|清除|抹掉|去掉|忘掉/i;
+export const mayOffer = (place, text) => place !== 'answers.key-remove' || (TAKES_AWAY.test(text) && /\bkey\b|\bpassword\b|密钥|密匙|密码/i.test(text));
 function near(text, n, least) {
   const said = parts(text);
   const scored = KNOWN.map((k) => {

@@ -595,6 +595,9 @@ A line at the foot of every screen takes anything you want: a question, a timer,
 settings, or what is wrong. It asks for your own press before anything that spends, deletes or
 changes a connected service.
 
+With an AI chosen, the chat answers first; if it is about a setting, a button stands under the
+answer.
+
 | Screen | What it is for |
 | --- | --- |
 | **Home** | One thing at a time: what to set up, then the code for the phone, then a field to say which app you want. If something is missing it says what, with a button where one helps. |
