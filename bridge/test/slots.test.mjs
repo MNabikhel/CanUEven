@@ -496,3 +496,9 @@ test('the same on a computer in Los Angeles, Berlin and Shanghai', { skip: ELSEW
     assert.equal(code, 0, `${zone}:\n${out.split('\n').filter((l) => /^\s*not ok|^\s+error:/.test(l)).join('\n')}`);
   }));
 });
+
+test('many notes under "no free time" get a third line, and what is above moves up', () => {
+  const shapes = (notes) => slotShapes({ slots: [], at: 0, title: '', big: 'No hour free', under: '', notes }), note = (s) => s.at(-1);
+  const long = 'Family calendar did not answer, so check first. As of yesterday 11:00 PM. Only two weeks were looked at. Only your own calendar was looked at.';
+  assert.equal(note(shapes(long)).lines, 3); assert.equal(note(shapes('Only two weeks were looked at.')).lines, 2); assert.ok(shapes(long)[0].at[1] < shapes('x')[0].at[1]);
+});

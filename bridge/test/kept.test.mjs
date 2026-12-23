@@ -399,3 +399,13 @@ test('while Work IQ is on an answer is not kept, not even one offered before; ow
     assert.equal((await run('When is my meeting with Priya?', ctx(null))).tool.ask, undefined);
   } finally { fs.rmSync(own, { recursive: true, force: true }); }
 });
+
+test('"One moment..." with nothing kept stands on the lowest line, and forgetting is not drawn as a failure', async () => {
+  const { default: tool } = await import('../glasses/kept.js'), { parted } = await import('../glasses/text.js');
+  const make = (more) => { const t = { now: 0 }; t.it = tool.create({ now: () => t.now, open: () => true, isOpen: () => true, leave() {}, redraw() {}, ask() {}, sure: () => true, post: () => new Promise(() => {}) }); t.it.take({ kind: 'kept', lang: 'en', ...more }); return t; };
+  const none = make({ do: 'show', items: [], ask: 'x' }); none.now = 1000; none.it.tap();
+  assert.match(parted(none.it.lines().join('\n'))?.foot ?? '', /^One moment\.\.\./);
+  const pen = { font: '', measureText: (t) => ({ width: (t.length * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 2 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  try { assert.doesNotMatch(make({ do: 'forget', items: [{ id: 'n', at: 0, text: 'I parked on level 5' }] }).it.screen().pictures.map((p) => p.key).join(''), /"icon":"cross"/); } finally { delete globalThis.document; }
+});

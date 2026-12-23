@@ -335,3 +335,10 @@ test('the same on a computer in Los Angeles, Berlin and Shanghai', { skip: ELSEW
     assert.equal(code, 0, `${zone}:\n${out.split('\n').filter((l) => /^\s*not ok|^\s+error:/.test(l)).join('\n')}`);
   }));
 });
+
+test('what did not answer gets a second line where one is not enough, and the rows keep their places', async () => {
+  const { briefShapes } = await import('../glasses/brief.js'), base = { title: 'Priya', sub: 'today', rows: [{ icon: 'pin', line: 'Oat milk' }], more: '' };
+  const at = (notes) => briefShapes({ ...base, notes }, null, 'min'), foot = (s) => s.at(-1), row = (s) => s.find((x) => x.text === 'Oat milk').at;
+  const long = at('Still looking: papers. Calendar did not answer. Notes need the encrypted way.');
+  assert.equal(foot(long).lines, 2); assert.equal(foot(at('Still looking: papers.')).lines, undefined); assert.deepEqual(row(long), row(at('')));
+});

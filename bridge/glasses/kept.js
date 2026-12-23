@@ -120,14 +120,15 @@ export default {
         const words = this.lines();
         if (!canPaint() || !it.pages.length || it.pages.length > 1 && it.pages.some((p) => p.item === it.pages[0].item && p !== it.pages[0]) || !['ask', 'busy', 'done', 'not'].includes(it.step)) return words;
         const { item } = here(), done = it.step === 'done' || it.step === 'not', top = words[0];
-        const icon = done ? (it.step === 'done' && it.mode === 'keep' ? 'check' : it.step === 'not' && it.mode !== 'keep' ? 'check' : 'cross') : it.mode === 'keep' ? 'pin' : it.mode === 'forget' ? 'cross' : 'speech';
+        // a tick: done. A cross: not kept. A pin: something that is kept, or is asked about; a cross there would look like a failure
+        const icon = it.step === 'done' ? 'check' : it.step === 'not' && it.mode === 'keep' ? 'cross' : it.mode === 'show' ? 'speech' : 'pin';
         return saidScene({ icon, light: icon === 'cross' ? 9 : 15, top, said: item.text, note: done ? (it.task && it.step === 'done' ? words[1] : '') : item.question ? `${w().asked}${item.question}` : '', keys: words.at(-1), page: `${it.mode} ${it.step === 'busy' ? 'ask' : it.step} ${it.page}`, words }) ?? words;
       },
       /** The same in lines: for a screen reader, for the phone, and where nothing can be painted. */
       lines() {
         if (it.hidden) { it.hidden = false; it.at = now(); }              // back after a timer: a tap for that is not a yes
         const t = w(), talk = touches(it.lang, 'talk', 'close');
-        if (!it.pages.length) return [t.none, '', it.step === 'busy' ? t.busy : it.step === 'ask' ? touches(it.lang, 'askAi', 'close') : it.why, ...(it.step === 'over' ? [talk] : [])];
+        if (!it.pages.length) return [t.none, '', it.step === 'busy' ? `${t.busy}   ${touches(it.lang, 'close')}` : it.step === 'ask' ? touches(it.lang, 'askAi', 'close') : it.why, ...(it.step === 'over' ? [talk] : [])];
         const { item, lines } = here(), many = it.pages.length > 1, count = many ? `   ${it.page + 1}/${it.pages.length}` : '';
         if (it.step === 'over' || it.step === 'failed') return [...wrap(it.why, LINE_WIDTH, 6), '', it.step === 'over' ? talk : touches(it.lang, 'again', 'close')];
         if (it.step === 'not') return [it.mode === 'keep' ? t.no : t.stays, '', ...wrap(item.text, LINE_WIDTH, 3), '', talk];
