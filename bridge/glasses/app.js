@@ -32,7 +32,7 @@ function entries(list) {
 const WORDS = {
   en: {
     apps: 'Your apps', yours: 'Yours', work: 'Work', day: 'Your day', friends: 'Friends and fun', many: '{n} apps', opening: 'Opening...', gone: 'The computer does not answer.', again: 'Tap: try again   Double tap: close',
-    remove: 'Delete this app?', removeAll: 'Everything it kept goes too. This cannot be undone.', removeKeys: "Tap: delete   Double tap: don't", removed: '"{n}" is deleted.', putAway: 'Put this app away?', putAwayAll: 'What it kept is deleted. The app came with CanUEven and can be brought back on the computer.', putAwayKeys: "Tap: put away   Double tap: don't", isAway: '"{n}" is put away.', stays: '"{n}" stays.', late: 'That took too long. Say it again.',
+    remove: 'Delete this app?', removeAll: 'Everything it kept goes too. This cannot be undone.', removeKeys: "Tap: delete   Double tap: don't", removed: '"{n}" is deleted.', putAway: 'Put this app away?', putAwayAll: 'What it kept is deleted. You can bring the app back on the computer.', putAwayKeys: "Tap: put away   Double tap: don't", isAway: '"{n}" is put away.', stays: '"{n}" stays.', late: 'That took too long. Say it again.',
     ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', notBack: 'Not taken back. Open the app to see.', holds: 'the app "{n}"', fun: 'With friends, and for fun', close: 'Double tap: close',
   },
   zh: {
@@ -70,7 +70,7 @@ export default {
   kind: 'app',
   create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'visit' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
-    let reminders = [], asked = 0, under = null;   // under: the app that a reminder or a visit has covered
+    let reminders = [], asked = 0, homed = false, under = null;   // under: the app that a reminder or a visit has covered
     let line = null;                       // what an app left for the first screen: { app, name, text, lang, until, then }
     let passing = false, passingAt = 0;    // a visit, or the list "Which one?" before it: what was there before comes back after it
     let since = 0;                         // counts "forget everything": an answer to something from before it brings nothing back
@@ -115,7 +115,8 @@ export default {
     }
     /** What an answer about an app says of its line on the first screen, and of its reminders. */
     function homeOf(app, view) { if (view.home !== undefined) { if (view.home) line = view.home; else if (line?.app === app) line = null; } }
-    function remindersOf(view) { for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r }); }
+    // "in": how long from now, so that a computer with a wrong date does not move a reminder by years
+    function remindersOf(view) { for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r, at: Number.isFinite(r.in) ? now() + r.in : r.at }); }
     function arrived(run, view, asked) {
       remindersOf(view ?? {});                                                       // also of one that is closed by now
       if (run.over) { if (run.over !== 'there' && view?.id && !view.closed && !view.gone) quietly('app-close', { s: view.id }); return; }
@@ -258,7 +259,8 @@ export default {
         due.busy = false;
         if (!text.text) { reminders = reminders.filter((r) => r !== due); return; }     // called off meanwhile
         due.text = text; due.when = due.first ? due.was : due.at; show();
-      }, () => { due.busy = false; due.was ??= due.at; due.at = now() + 10000; if (now() > (due.first ??= now()) + 10 * 60000) reminders = reminders.filter((r) => r !== due); });
+        // The computer can sleep for hours: it is asked less often then, never given up on, so that the reminder is not lost.
+      }, () => { due.busy = false; due.was ??= due.at; due.at = now() + (now() > (due.first ??= now()) + 10 * 60000 ? 60000 : 10000); });
     }
 
     /** The list: a picture where there can be one, and always the same in lines. */
@@ -285,7 +287,11 @@ export default {
       due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when, { lang: r.text.lang })} ${r.text.text.replace(/\s+/g, ' ')}` })),
       take(tool) {
         const lang = tool.lang ?? 'en';
-        if (tool.do === 'run') { begin(tool.app, lang, tool.view); if (tool.said) it.said = { text: tool.said, until: now() + SAID_MS }; return open(); }
+        if (tool.do === 'run') {
+          begin(tool.app, lang, tool.view); if (tool.said && it) it.said = { text: tool.said, until: now() + SAID_MS };
+          // closed before it got here (too many apps at once): the page's own screen takes its place
+          const shown = open(); if (shown && !it) leave(); return shown;
+        }
         if (tool.do === 'visit') { visit(tool); return open(); }
         passing = tool.do === 'list' && tool.apps.some((a) => a.ticket); passingAt = now();
         if (passing) under = behind(tool.apps.map((a) => a.id)); else { drop(session()); under = null; }
@@ -409,9 +415,9 @@ export default {
       note: () => (lineNow() && !(it?.mode === 'run' && isOpen()) ? `${cut(line.name, 20)}: ${line.text}` : ''),
       swipes: () => Boolean(lineNow()),
       tick() {
-        // what is still to come is asked for when the page is opened, and then once a minute: a reminder may be
-        // made somewhere else meanwhile (typed on the computer, another page). Lines for the first screen: once.
-        if (!asked || now() - asked >= 60000) { const first = !asked; asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (first && r.home && !line) line = r.home; }).catch(() => {}); }
+        // what is still to come is asked for when the page is opened, and then once a minute: a reminder may be made
+        // somewhere else meanwhile, and the computer can be asleep just now. Lines for the first screen: once.
+        if (!asked || Math.abs(now() - asked) >= 60000) { asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { remindersOf(r); if (!homed && r.home && !line) line = r.home; homed = true; }).catch(() => {}); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
         if (it?.said && now() >= it.said.until) { it.said = null; if (isOpen()) redraw(); }
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }

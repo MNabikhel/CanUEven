@@ -5,6 +5,7 @@
 //
 //   { kind: 'timer', do: 'start', seconds, label }            one timer
 //   { kind: 'timer', do: 'start', timers: [{ seconds, label }] }   two or more, said in one sentence
+//       remind: true on one that was asked for as a reminder ("remind me in half an hour")
 //   { kind: 'timer', do: 'tooLong' }
 //   { kind: 'timer', do: 'clock', h, m, half, day, label }    "remind me at three to call home": a timer until the clock
 //       shows that time. half: 'am', 'pm', 'exact' (15:30) or '' (the next one that comes); day: 'today' or ''
@@ -62,11 +63,16 @@ export function timerRequest(text) {
   const s = isChinese(String(text ?? '')) ? String(text) : asSpoken(String(text ?? ''));
   if (!s.trim() || s.length > 300) return null;
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
-  if (many) return many.timers?.some((t) => t.seconds > LONGEST_TIMER) ? { kind: 'timer', do: 'tooLong' } : many;
-  const asked = cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));
+  if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
+  const found = many ?? cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));
   // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
-  const two = asked && !/remind|提醒/i.test(s) && [asked, ...(asked.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? '') || SWALLOWED.test(t.label ?? t.name ?? ''));
-  return two ? null : asked;
+  const two = found && !/remind|提醒/i.test(s) && [found, ...(found.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? '') || SWALLOWED.test(t.label ?? t.name ?? ''));
+  if (two) return null;
+  // asked for as a reminder and not as a timer: the page counts it in whole minutes until the last one
+  const reminded = /\bremind me\b|提醒我/i.test(s) || (/\breminders?\b|\btell me\b|提醒/i.test(s) && !/\btimers?\b|\bcount ?down|计时|計時|定时|定時|倒数|倒數/i.test(s));
+  if (found?.do !== 'start' || !reminded) return found;
+  const marked = (t) => ({ ...t, remind: true });
+  return found.timers ? { ...found, timers: found.timers.map(marked) } : marked(found);
 }
 // nor another order, a question, a second length or a take-back: "pasta, and what is on ...", "pasta no twelve"
 const SWALLOWED = /(?:^|[\s,])(?:and|then)(?:\s+(?:then|also))?\s+(?:move|clear|remove|tick|cross|delete|stop|cancel|send|email|reply|what|when|where|who|why|how|is|are|(?:\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty)\s+(?:for|minutes?)\b)\b|\b(?:sorry|i mean|no wait|forget|don't)\b|\bno,? (?:\d+|five|ten|twelve|fifteen|twenty|thirty)\b|不对|不對|别|別/i;

@@ -12,7 +12,7 @@ import { spokenAgain } from '../answers.mjs';
 import { randomUUID } from 'node:crypto';
 import { isChinese, tidyForGlasses } from '../lib.mjs';
 import { papersWant, modelIsHere } from './papers.mjs';
-import { aroundStep, saidThere } from './walk.mjs';
+import { aroundStep, saidThere, aiStepsBegun } from './walk.mjs';
 import { leadThrough, doing } from '../talk/steps.mjs';
 import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh, settingsChanged } from './said.mjs';
 import { toolOff, ownOff, offSaid } from './off.mjs';
@@ -249,7 +249,7 @@ const KEEP_MS = 5 * 60 * 1000;
 
 /** Asks the model for the steps. first: answers as soon as the first step is whole, with a job that goes on. */
 function writeSteps(ctx, first) {
-  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: Date.now() };
+  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: performance.now(), at: Date.now() };
   return new Promise((resolve, reject) => {
     let shown = false, cut = false;        // cut: stopped here before the model was done
     const enough = (sofar) => {
@@ -258,14 +258,15 @@ function writeSteps(ctx, first) {
       job.steps = whole.steps.slice(0, -1);                                // the newest can still get another line
       if (first && !shown && job.steps.length) {
         shown = true;
-        for (const [id, old] of jobs) if (Date.now() - old.asked > KEEP_MS) jobs.delete(id);
+        // the second clock is for a computer that slept, when the first one stands still
+        for (const [id, old] of jobs) if (performance.now() - old.asked > KEEP_MS || (old.done && Date.now() - old.at > KEEP_MS)) jobs.delete(id);
         jobs.set(job.id, job);
         setTimeout(() => jobs.delete(job.id), KEEP_MS).unref();
-        job.asked = Date.now();
+        job.asked = performance.now(); job.at = Date.now();
         resolve({ ...job, need: [...job.need], steps: [...job.steps] });
       }
       // a line without an end is a model that repeats itself
-      return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && Date.now() - job.asked > GONE_MS));
+      return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && performance.now() - job.asked > GONE_MS));
     };
     ctx.write({ system: STEPS_RULES, want: ctx.text, enough }).then((reply) => {
       const { need, steps, more } = readSteps(reply);
@@ -303,18 +304,19 @@ export default {
     }
     let job = await writeSteps(ctx, ctx.tools);
     if (!job.steps.length && !ctx.cancel?.aborted) job = await writeSteps(ctx, ctx.tools);     // a small model often does it the second time
-    if (!job.steps.length) return { reply: ctx.zh ? '模型没有写出步骤，请换个说法再试一次。' : 'The model did not come up with steps. Say it another way and try again.' };
+    if (!job.steps.length) return { reply: ctx.zh ? '模型没有写出步骤，请换个说法。' : 'The model did not come up with steps. Say it another way.' };
+    aiStepsBegun();
     const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? { broken: job.broken } : { id: job.id }) };
     return { reply: `${stepsText(asked.topic, job.need, job.steps, ctx.zh)}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool };
   },
   /** Steps that are still being written go with "forget everything" and with other settings (asked: 0 stops the model).
    *  A new conversation and the idle time leave them, as they leave the steps on the glasses: KEEP_MS ends them. */
-  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = 0; jobs.clear(); },
+  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = -Infinity; jobs.clear(); },
   phone: {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
       if (!job) return { need: [], steps: [], done: true, broken: true };
-      job.asked = Date.now();
+      job.asked = performance.now(); job.at = Date.now();
       if (job.done) setTimeout(() => jobs.delete(job.id), 30000).unref();  // not at once: this answer can get lost on the way
       return { need: job.need, steps: job.steps, done: job.done, broken: job.broken };
     },

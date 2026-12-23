@@ -13,6 +13,8 @@ import { featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { dayOf, pagesOf } from '../glasses/kept.js';
 import { LINES, LINE_WIDTH, widthOf, timeText } from '../glasses/text.js';
+import part from '../panel/kept.js';
+import { fakePage } from './fixtures/dom.mjs';
 import { cleanEnv } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -398,4 +400,39 @@ test('while Work IQ is on an answer is not kept, not even one offered before; ow
     assert.equal((await run('When is my meeting with Priya?', ctx({}))).tool.ask, 'When is my meeting with Priya?', 'a tap still asks Work IQ');
     assert.equal((await run('When is my meeting with Priya?', ctx(null))).tool.ask, undefined);
   } finally { fs.rmSync(own, { recursive: true, force: true }); }
+});
+
+/** A window of the screen My things: the part's own file, on a page of stand-ins, with the feature itself as the computer. */
+function thingsWindow(part, feature, ctx) {
+  globalThis.addEventListener ??= () => {};                                // the part asks before the page is left
+  const page = fakePage(), box = (globalThis.document = page).createElement('div');
+  let open;
+  const run = async (method, name, body) => { const [route, query] = name.split('?'); return structuredClone(await feature.pc[`${method} ${route}`](ctx, { body, query: new URLSearchParams(query) })); };
+  part.mount(box, { get: (name) => run('GET', name), post: (name, body) => run('POST', name, body), say() {}, count() {}, call() {}, shown: (fn) => { open = fn; } });
+  const settle = () => new Promise((r) => { setTimeout(r, 20); });
+  return { box, open: async () => { globalThis.document = page; await open(); await settle(); }, press: async (words) => { globalThis.document = page; box.querySelectorAll('button').find((b) => b.textContent === words).press(); await settle(); } };
+}
+
+test('"Delete everything" deletes what the window showed, not what was kept since', async (t) => {
+  t.after(() => { delete globalThis.document; });
+  const ctx = { folder: fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-all-')) }, stored = async () => (await kept.pc['GET kept'](ctx)).items.map((i) => i.text).sort();
+  const keep = (text) => kept.pc['POST kept-save'](ctx, { body: { text } });
+  kept.pc['POST kept-switch'](ctx, { body: { on: true } }); await keep('one'); await keep('two');
+  const a = thingsWindow(part, kept, ctx); await a.open();
+  await keep('three');
+  await a.press('Delete all notes'); await a.press('Delete all');
+  assert.deepEqual(await stored(), ['three']); assert.match(a.box.textContent, /kept since then/); assert.doesNotMatch(a.box.textContent, /Everything is deleted/);
+  await keep('four'); await a.open();                       // with one note there is no "all" to delete
+  await a.press('Delete all notes'); await a.press('Delete all'); assert.deepEqual(await stored(), []); assert.match(a.box.textContent, /Everything is deleted/);
+  fs.rmSync(ctx.folder, { recursive: true });
+});
+
+test('"One moment..." with nothing kept stands on the lowest line, and forgetting is not drawn as a failure', async () => {
+  const { default: tool } = await import('../glasses/kept.js'), { parted } = await import('../glasses/text.js');
+  const make = (more) => { const t = { now: 0 }; t.it = tool.create({ now: () => t.now, open: () => true, isOpen: () => true, leave() {}, redraw() {}, ask() {}, sure: () => true, post: () => new Promise(() => {}) }); t.it.take({ kind: 'kept', lang: 'en', ...more }); return t; };
+  const none = make({ do: 'show', items: [], ask: 'x' }); none.now = 1000; none.it.tap();
+  assert.match(parted(none.it.lines().join('\n'))?.foot ?? '', /^One moment\.\.\./);
+  const pen = { font: '', measureText: (t) => ({ width: (t.length * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 2 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  try { assert.doesNotMatch(make({ do: 'forget', items: [{ id: 'n', at: 0, text: 'I parked on level 5' }] }).it.screen().pictures.map((p) => p.key).join(''), /"icon":"cross"/); } finally { delete globalThis.document; }
 });

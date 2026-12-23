@@ -1,7 +1,7 @@
 // "Do this?": something a connected service is asked to change (features/connect.mjs). The display
 // shows every word that will be sent, over as many pages as it takes. Only on the last page does a
 // tap send it, so nothing is agreed to unseen; a double tap is a no.
-import { wrap, inLanguage, LINE_WIDTH, PASS } from './text.js';
+import { cut, wrap, inLanguage, LINE_WIDTH, PASS } from './text.js';
 import { pagesOf } from './kept.js';
 import { yesScene, saidScene } from './scenes.js';
 import { canPaint } from './pick.js';
@@ -52,7 +52,11 @@ export default {
         // why it did not end well may be that nobody knows yet: the picture claims no more than those words
         if (it.step === 'over') { const words = [...wrap(it.why, LINE_WIDTH, 7), '', t.talk]; return (paint && saidScene({ icon: 'flag', lit: false, top: '', said: it.why, keys: t.talk, page: 'over', words })) || words; }
         if (it.step === 'done' || it.step === 'not') {
-          const ok = it.step === 'done', said = ok && todo ? t[todo.do === 'add' ? 'added' : 'ticked'].replace('{t}', () => todo.text) : ok ? t.done : t.no, note = ok && todo ? it.where : `${it.where}: ${it.title}`;
+          const ok = it.step === 'done', fact = (name) => t[todo.do === 'add' ? 'added' : 'ticked'].replace('{t}', () => name);
+          // a long to-do is shortened, never what became of it
+          let name = todo?.text;
+          for (let n = 3 * LINE_WIDTH; ok && todo && n > 8 && wrap(fact(name), LINE_WIDTH, Infinity).length > 4; n -= 8) name = cut(todo.text, n);
+          const said = ok && todo ? fact(name) : ok ? t.done : t.no, note = ok && todo ? it.where : `${it.where}: ${it.title}`;
           const words = ok && todo ? [...wrap(said, LINE_WIDTH, 4), '', t.talk] : [said, '', ...it.pages[0].slice(0, 5), '', t.talk];
           return (paint && saidScene({ icon: ok ? 'check' : 'cross', lit: ok, top: '', said: said.replace(/[.。]$/, ''), note, keys: t.talk, page: it.step, words })) || words;
         }

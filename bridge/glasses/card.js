@@ -100,7 +100,8 @@ export const WORDS = {
       stopped: 'Recording stopped.\nTap to talk.', nothing: 'I heard nothing', short: 'Hold, speak, then let go', noAnswer: 'No answer yet' },
     thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', source: '(source not known yet)',
     again: 'Say it again.\nTap to send.', fresh: 'New conversation.\nTap to talk.', problem: 'Up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
-    talk: 'Tap to talk.', retry: 'Tap to try again.', gone: 'That conversation has been forgotten. Ask the question again.',
+    talk: 'Tap to talk.', retry: 'Tap to try again.', gone: 'That conversation is forgotten. Ask again.',
+    broken: 'That answer was cut off. Ask the question again.',
     notThis: "The menu can't change this screen.\nAsk for it in your own words.",
     menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English', 'Close this', 'My apps', 'Close this app'],
   },
@@ -111,6 +112,7 @@ export const WORDS = {
     thinking: '正在想……', stopped: '已停止', cut: '没有说完', source: '（来源还不清楚）',
     again: '请再说一遍。\n轻点发送。', fresh: '新对话。\n轻点说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n轻点说话。',
     talk: '轻点说话。', retry: '轻点再试一次。', gone: '这段对话已清除，请再问一次。',
+    broken: '这个回答没有说完，请再问一次。',
     notThis: '菜单不能修改这个画面。\n请直接说出你想要的。',
     menu: ['短一点', '说简单点', '用中文说', '我说的不是这个', '新对话', '帮助', '用英文说', '关闭这个', '我的应用', '关闭这个应用'],
   },
@@ -121,6 +123,7 @@ export const WORDS = {
     thinking: '正在想……', stopped: '已停止', cut: '沒有說完', source: '（來源還不清楚）',
     again: '請再說一遍。\n輕點傳送。', fresh: '新對話。\n輕點說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n輕點說話。',
     talk: '輕點說話。', retry: '輕點再試一次。', gone: '這段對話已清除，請再問一次。',
+    broken: '這個回答沒有說完，請再問一次。',
     notThis: '選單不能修改這個畫面。\n請直接說出你想要的。',
     menu: ['短一點', '說簡單點', '用中文說', '我說的不是這個', '新對話', '幫助', '用英文說', '關閉這個', '我的應用', '關閉這個應用'],
   },
@@ -177,12 +180,24 @@ const line = (parts) => parts.filter(Boolean).join('   ');
 export function cardScreen(card, { back = false, wait = '' } = {}) {
   const w = wordsFor(card.lang), t = w.voice, pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last)), ends = at === last;
   const does = card.writing ? [t.stop] : !ends ? [back ? t.goBack : '', t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
-  const parts = [last > 0 ? `${at + 1}/${last + 1}` : '', card.mark, ends || card.writing ? card.note : '', !pages.length ? wait : ''], bottom = line([...parts, ...does]);
+  const count = last > 0 ? `${at + 1}/${last + 1}` : '', note = ends || card.writing ? card.note : '', waited = !pages.length ? wait : '';
+  let bottom = line([count, card.mark, note, waited, ...does]);
+  if (widthOf(bottom) > PAGE_WIDTH) {
+    // where an answer came from is never cut, nor what became of it: what a tap always does gives way first
+    const hint = does.at(-1) || does[0], others = widthOf(line([count, card.mark, 'x', waited, hint])) - widthOf('x'), room = PAGE_WIDTH - others;
+    bottom = line([count, card.mark, note, waited, hint]);
+    // a remark says what did not happen: it is read to the end before the hint is
+    // the page count goes before the end of the remark does: it is the last page, where the remark stands
+    if (widthOf(bottom) > PAGE_WIDTH && note) {
+      const whole = line([card.mark, note, waited]);
+      bottom = widthOf(line([count, whole])) <= PAGE_WIDTH ? line([count, whole]) : widthOf(whole) <= PAGE_WIDTH ? whole : line([count, card.mark, oneLine(note, Math.max(80, room + widthOf(`   ${hint}`))), waited]);
+    }
+    else if (widthOf(bottom) > PAGE_WIDTH) bottom = line([count, card.mark, waited, hint]);
+  }
   return {
     top: oneLine(card.q),
     main: pages.length ? pages[at] : card.thinking ? `${w.thinking}\n${card.thinking}` : w.thinking,
     tip: card.tip && ends && linesOf(pages[at] ?? '').length <= TIP_LINES ? oneLine(card.tip) : '',
-    // where an answer came from and what became of it are never cut: what a tap always does gives way first
-    bottom: widthOf(bottom) <= PAGE_WIDTH ? bottom : oneLine(line([...parts, does.at(-1) || does[0]])),
+    bottom: widthOf(bottom) <= PAGE_WIDTH ? bottom : oneLine(bottom),
   };
 }

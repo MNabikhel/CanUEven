@@ -42,6 +42,7 @@ function answer(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
       for (const words of say.words ?? []) res.write(`${JSON.stringify({ t: 'words', text: words })}\n`);
       if (say.waits) return undefined;                                  // until the page breaks off
+      if (say.drops) return setTimeout(() => res.destroy(), 20);       // CanUEven is closed in the middle
       if (say.error) return res.end(`${JSON.stringify({ t: 'error', error: say.error })}\n`);
       const line = { said: body.text, ...say.line };
       c.lines.push(line);
@@ -175,7 +176,8 @@ test('what needs a press is only opened; a choice goes to chat/do; did() writes 
   await rest(); s.pointer(s.marks['answers.cloud']); assert.ok(s.marks['answers.cloud'].className.includes('chat-here'));
   s.pointer(s.main); assert.equal(s.marks['answers.cloud'].className.includes('chat-here'), false, 'the mark goes when the page is touched elsewhere');
   await s.say('slow'); await until(() => s.button('Think first')); assert.equal(s.said().filter(([a]) => a === 'POST chat/do').length, 0);
-  s.button('Think first').press(); await until(() => s.big() === 'answers.think yes'); assert.equal(s.button('Think first'), undefined);
+  s.button('Think first').focus(); s.button('Think first').press(); await until(() => s.big() === 'answers.think yes'); assert.equal(s.button('Think first'), undefined);
+  await until(() => s.page.activeElement === s.field, 'the keyboard goes to the field, the pressed button is gone');
   await rest(); const before = s.big(); await s.chat.did('answers.cloud'); await rest(); assert.equal(s.big(), before);
   computer.does['chat/done'] = () => ({ id: 'e', said: '', text: 'Claude answers your questions now.' });
   await s.chat.did('answers.cloud'); assert.equal(s.big(), 'Claude answers your questions now.'); assert.equal(s.went.length, 0, 'the screen did not move');
@@ -352,4 +354,11 @@ test('Stop was pressed, and the line comes later: its timer was never started, s
   await s.chat.look(); await rest();
   assert.ok(s.big().includes('Not done: Timer 5:00') && s.big().includes('Not done: Milk'), s.big());
   assert.deepEqual(s.tools, [], 'and it is not started behind the back of the person');
+});
+
+test('the connection lost in the middle: nobody is told that nothing was changed, since that is not known', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says.go = { words: ['Working'], drops: true };
+  await s.say('go');
+  await until(() => s.big() === 'CanUEven did not answer, so it is not known whether that was done. Look, before you try it again.', 'the true sentence');
 });

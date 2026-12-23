@@ -166,7 +166,7 @@ export default {
           return second ? [`${mark}${first}`, `          ${second}`] : [`${mark}${first}`];
         }), list.mark || '', t.listKeys];
         if (!canPaint()) return words;
-        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note: list.mark || (done === all ? t.allDone : ''), clock: timeText(now(), { lang: list.lang }), before: list.items[list.at - 1], chosen: list.items[list.at],
+        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note: [done === all && !(line && list.mark) ? t.allDone : '', list.mark].filter(Boolean).join('   '), clock: timeText(now(), { lang: list.lang }), before: list.items[list.at - 1], chosen: list.items[list.at],
           after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: t.listKeys, words });
       },
       tap() {

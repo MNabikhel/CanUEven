@@ -25,7 +25,8 @@
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
-import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords } from './lib.mjs';
+import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
+import { proxyInWay, PROXY } from './update.mjs';
 import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
@@ -37,6 +38,11 @@ const MINUTE = 60000;
 const TOO_LONG = /context[ _-]?(?:length|size|window|limit|overflow)|tokens to keep|n_keep[^\n]*n_ctx|(?:prompt|input) is too long/i;
 // a model that could not be loaded "for a context length of 32768" is not a question that is too long
 const NOT_LOADED = /(?:fail(?:ed)?|unable|could ?n[o']t|cannot|can't|error)[^.\n]{0,40}\bload/i;
+// Said for LM Studio, or another server on this computer or in the own network, in place of its own words.
+const NOT_THERE_YET = 'is not answering yet. It may be starting or updating. Wait a minute, then try again.';
+const PUT_AWAY = 'LM Studio put the model away before the answer was finished. Try again: CanUEven loads it again.';
+const CRASHED = 'The model in LM Studio stopped working. Try again. If it happens again, choose a smaller model in Settings.';
+const inPlainWords = (said) => (/model (?:was |has been )?unloaded/i.test(said) ? PUT_AWAY : /model has crashed/i.test(said) ? CRASHED : '');
 /** Marks an error that says so. said: the server's own words. */
 const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) && !NOT_LOADED.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
 
@@ -89,6 +95,9 @@ async function asFits({ history, needs = 0, onProgress, plain }, ask) {
   }
 }
 
+// A web page (the sign-in page of a hotel's Wi-Fi, say), nothing at all, or something else in place of an answer.
+const notAnAnswer = (who) => `${who} sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.`;
+
 /** Remember a check, so a cloud service isn't asked on every status poll: a success for a
  *  minute, a failure for half that (a wrong key or a blocked network would otherwise be tried
  *  again every few seconds; a fixed key is checked at once, as saving the settings starts
@@ -96,23 +105,28 @@ async function asFits({ history, needs = 0, onProgress, plain }, ask) {
  *  retry: skip a remembered failure. A question checks again, as the blip the status poll
  *  saw may be over, and a question should never fail with an old error. */
 function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
-  let value = null, error = null, at = 0, pending = null;
-  return async ({ retry = false } = {}) => {
-    if (value && Date.now() - at < okMs) return value;
-    if (!retry && error && Date.now() - at < failMs) throw error;
+  let value = null, error = null, at = 0, atClock = 0, pending = null;
+  // The longer of two: the computer's clock set back would keep an old failure for as long as it was set back,
+  // and performance.now stands still on some computers while they sleep.
+  const young = (ms) => Math.max(performance.now() - at, Math.abs(Date.now() - atClock)) < ms;
+  const get = async ({ retry = false } = {}) => {
+    if (value && young(okMs)) return value;
+    if (!retry && error && young(failMs)) throw error;
     pending ??= (async () => {
       try { value = await check(); error = null; return value; }
       catch (e) { value = null; error = e; throw e; }
-      finally { at = Date.now(); pending = null; }
+      finally { at = performance.now(); atClock = Date.now(); pending = null; }
     })();
     return pending;
   };
+  get.forget = () => { value = null; };                                   // a question found it is no longer so
+  return get;
 }
 
 /** An account with no credit still passes the check, which asks nothing: only a question, which
  *  costs money, shows it. So a question that failed for that is remembered, the status says so,
  *  and the next question that is answered forgets it. check: the status check; ask: a question. */
-function creditAware(company, check, ask, isOut) {
+function creditAware(company, check, ask, isOut, forget = check.forget) {
   let out = false;
   return {
     model: async (opts) => {
@@ -121,7 +135,7 @@ function creditAware(company, check, ask, isOut) {
     },
     ask: async (question) => {
       try { const reply = await ask(question); out = false; return reply; }
-      catch (e) { if (isOut(e)) out = true; throw e; }
+      catch (e) { if (isOut(e)) out = true; else if (e.code === 'token') forget(); throw e; }
     },
   };
 }
@@ -139,6 +153,9 @@ const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]
 /** Said on the computer, the phone and the glasses while neither LM Studio nor a company's model was set up. */
 const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開「主頁」，選擇由誰來回答。' };
 
+/** A company's service on a network whose proxy CanUEven cannot go through (update.mjs). */
+const behindProxy = (url) => !isLocalUrl(url) && proxyInWay(url);
+const proxyCloud = (name) => `${PROXY} To use ${name}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.`;
 /** A service's own words are passed on. Should they repeat the key or token it was sent, that is taken out. */
 const keyHidden = (key) => (said) => (key && key.length >= 8 ? String(said).replaceAll(key, '(the key)') : String(said));
 
@@ -149,6 +166,12 @@ const keyHidden = (key) => (said) => (key && key.length >= 8 ? String(said).repl
 // Models that were in memory since CanUEven started: whatever their size says, this computer can load them (a graphics
 // card has memory of its own), so nobody is told that they are too big once LM Studio has put them away.
 const didLoad = new Set();
+// A hotel or company network that has not let the person in answers in the service's place: with its own page, by
+// sending the request on to it, or with a certificate of its own. Said as that, not as the service's fault.
+const NETWORK_PAGE = (name) => `This network sent a web page of its own in place of ${name}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.`;
+const NOT_PROVEN = (name) => `${name} could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.`;
+const badCertificate = (e) => { for (let x = e; x; x = x.cause) if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(x.code ?? '')) return true; return false; };
+
 export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const hide = keyHidden(apiKey);                                        // a server's words are shown and, here and there, printed
@@ -173,12 +196,15 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     passedOn: `The model server at ${url} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`,
   };
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
-  const brokeOff = (e) => `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${hide(e.said).slice(0, 300)}` : '.'}`;
+  // The Wi-Fi advice is for a company: a model server of your own is on this computer or your own network.
+  const brokeOff = (e) => (e instanceof SyntaxError ? (cloud ? notAnAnswer(name) : 'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.') : (!cloud && inPlainWords(e?.said ?? '')) || `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${hide(e.said).slice(0, 300)}` : '.'}`);
+
+  const notThereYet = () => new Error(`${onThisComputer(url) ? 'LM Studio' : 'The model server'} ${NOT_THERE_YET}`);
 
   /** No answer from the server. The screen offers to start LM Studio on this code; none: there is no LM Studio to start, so nothing was chosen yet; its words in each language. */
   function unreachable() {
     const none = !cloud && onThisComputer(url) && !here();
-    return Object.assign(new Error(none ? NO_AI.en : says.unreachable), { code: 'unreachable', ...(none ? { none: NO_AI } : {}) });
+    return Object.assign(new Error(none ? NO_AI.en : cloud && behindProxy(url) ? proxyCloud(name) : says.unreachable), { code: 'unreachable', ...(none ? { none: NO_AI } : {}) });
   }
 
   /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself.
@@ -194,11 +220,20 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     } catch (e) {
       if (e.name === 'TimeoutError') throw tooSlow(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
+      if (cloud && looksOutOfDate(e)) throw Object.assign(new Error(outOfDateWords(name)), { code: 'unreachable' });
+      if (cloud && badCertificate(e)) throw Object.assign(new Error(NOT_PROVEN(name)), { code: 'unreachable' });
       throw unreachable();
     }
     if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
       await r.body?.cancel().catch(() => {});
-      throw new Error(says.passedOn);
+      // OpenAI's own address never sends a request on: that is the network. Another address may be set wrongly.
+      throw cloud && url === 'https://api.openai.com/v1' ? Object.assign(new Error(NETWORK_PAGE(name)), { code: 'unreachable' }) : new Error(says.passedOn);
+    }
+    // an address of your own may be set wrongly, or label its answers oddly: it is read as it is
+    // a refusal that is a web page is the network's (a company's block page, say), not a word about the key
+    if (cloud && url === 'https://api.openai.com/v1' && (r.ok || [401, 403, 511].includes(r.status)) && /^text\/html/i.test(r.headers.get('content-type') ?? '')) {
+      await r.body?.cancel().catch(() => {});
+      throw Object.assign(new Error(NETWORK_PAGE(name)), { code: 'unreachable' });
     }
     if (!plain && (r.status === 401 || r.status === 403)) throw Object.assign(new Error(says.denied), { code: 'token' });
     return r;
@@ -213,6 +248,12 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     if (/^\s*</.test(detail)) {                                          // an error page: keep its words, not its markup
       detail = (detail.match(/<pre>([^<]*)<\/pre>/i)?.[1] || detail.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim() || r.statusText;
     }
+    // a company's account codes and error pages mean nothing on the glasses
+    if (r.status === 429 && cloud && /request too large/i.test(detail)) return `That is too much for this ${name} account to take at once. Ask something shorter.`;   // waiting does not help
+    if (r.status === 429 && cloud) return `${name} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at ${name}.`;
+    if (cloud && r.status >= 500 && /^\s*</.test(text)) return `${name} had a problem answering (error ${r.status}). Try again in a minute.`;
+    if (!cloud && r.status === 503) return notThereYet().message;
+    if (!cloud && inPlainWords(detail)) return inPlainWords(detail);
     if (r.status === 429) return `${name} says: too many requests, or the account is out of credit. ${detail}`.slice(0, 300);
     return `${cloud ? name : 'The model server'} answered ${r.status}: ${detail}`.slice(0, 300);
   }
@@ -224,7 +265,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   /** A reply that says it went well and holds an error in place of the answer: the server's reason is kept. */
   const inPlace = (error) => {
     const said = hide((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
-    return Object.assign(new Error(`${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said });
+    return Object.assign(new Error((!cloud && inPlainWords(said)) || `${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said });
   };
   /** Why no whole reply came. */
   const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.reason ? mark(e, e.reason) : e.name === 'TimeoutError' ? tooSlow(says.slow) : mark(new Error(brokeOff(e)), e.said));
@@ -233,19 +274,23 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const r = await call(`${url}/models/${encodeURIComponent(wanted)}`, {}, 15000);
     if (r.status === 404) throw new Error(`${name} has no model called "${wanted}". Check the model name in the settings.`);
     if (!r.ok) throw new Error(await problem(r));
+    const found = await r.json().catch(() => null);
+    if (!found || typeof found !== 'object') throw new Error(notAnAnswer(name));
     return { id: wanted, loaded: null, note: `cloud: ${name}` };
   });
 
   /** LM Studio's own list: it tells chat models from others, and which are loaded. */
   async function nativeList() {
-    const r = await call(`${nativeBase}/api/v1/models`);
+    // nothing back, or "not available": it is starting or updating, which is not the same as having no model
+    const r = await call(`${nativeBase}/api/v1/models`).catch((e) => { throw e.message === says.slow && !cloud ? notThereYet() : e; });
+    if (r.status === 503) { await r.body?.cancel().catch(() => {}); throw notThereYet(); }
     const list = r.ok ? await r.json().catch(() => null) : null;
     return Array.isArray(list?.models) ? list : null;
   }
 
   /** The model to ask, with LM Studio's list it was picked from (null for another kind of server). */
-  async function chosen() {
-    const native = await nativeList();
+  async function chosen(listed = null) {
+    const native = listed ?? await nativeList();
     let openai = null;
     if (!native && !wanted) {
       const r = await call(`${url}/models`);                            // any OpenAI-compatible server
@@ -270,7 +315,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const r = await call(`${url}/models`, {}, 20000);
     if (!r.ok) throw new Error(await problem(r));
     const found = (await r.json().catch(() => null))?.data;
-    if (!Array.isArray(found)) throw new Error(`${name} did not send a list of models.`);
+    if (!Array.isArray(found)) throw new Error(notAnAnswer(name));
     return found.filter((m) => typeof m?.id === 'string' && isChatModel(m.id))
       .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0))
       .map((m) => ({ id: m.id, name: m.id }));
@@ -303,7 +348,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       id = picked.id;
       // Not in memory (never loaded, or LM Studio put it away after an idle hour): load it the
       // way load() does, so that it gets its room again. Asking would load it with less.
-      if (picked.loaded === false) await load();
+      if (picked.loaded === false) await load().catch((e) => { throw Object.assign(new Error(e.message), { code: e.code, slow: e.slow, noLoad: true }); });
       const quick = modelFacts(native, id)?.quickEffort || '';
       effort = think ? '' : quick;
       canThinkLess = Boolean(quick);                                     // so a note can say whether switching the thinking off would help
@@ -348,13 +393,16 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const streamed = onProgress && (r.headers.get('content-type') || '').includes('text/event-stream');
     try {
       let message, spent;
-      if (streamed) { ({ usage: spent, ...message } = await readChatStream(r.body, onProgress)); }
-      else {
-        const said = await r.json(), choice = said.choices?.[0];
+      if (streamed) {
+        ({ usage: spent, ...message } = await readChatStream(r.body, onProgress));
+      } else {
+        const said = await r.json(), choice = said?.choices?.[0];
+        if (said?.error?.message || (!choice && said?.error)) throw inPlace(said.error);
+        const declined = choice?.message?.refusal || choice?.finish_reason === 'content_filter';
+        if (!declined && !choice?.message) throw new SyntaxError('no reply in it');
         spent = said.usage;
-        if (!choice && said.error) throw inPlace(said.error);
-        message = choice?.finish_reason === 'length' && choice.message ? { ...choice.message, stopped: 'length' } : choice?.message;
-        if (choice?.message?.refusal || choice?.finish_reason === 'content_filter') message = { declined: true };
+        message = choice?.finish_reason === 'length' ? { ...choice.message, stopped: 'length' } : choice?.message;
+        if (declined) message = { declined: true };
       }
       // OpenAI declined, or its filter left the answer out: said the way Claude's refusal is
       if (cloud && message?.declined) return { refused: true, message: { content: `(${name} declined to answer that.)` }, model: id, ...(count && spent ? { usage: { in: Number(spent.prompt_tokens) || 0, out: Number(spent.completion_tokens) || 0 } } : {}) };
@@ -542,11 +590,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
    *  and which model would answer. Never throws. */
   async function look() {
     const out = { server: false, token: 'none', models: 0, model: null, problem: '', code: '' };
+    let listed = null;                                                  // the list, when the first request brought it: not asked for twice
     try {
       // asked without a token first: LM Studio only wants one when Require Authentication is on
       const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
-      await bare.arrayBuffer().catch(() => {});
+      const said = await bare.json().catch(() => null);
       out.server = true;
+      if (bare.ok && Array.isArray(said?.models) && !(apiKey && oddKey(apiKey))) listed = said;
       if (bare.status === 401 || bare.status === 403) {
         out.token = 'needed';
         if (apiKey) {
@@ -557,7 +607,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       }
     } catch { out.problem = unreachable().message; out.code = 'unreachable'; return out; }
     try {
-      const { native, picked } = await chosen();
+      const { native, picked } = await chosen(listed);
       out.models = chatModels(native).length;
       const facts = modelFacts(native, picked.id);
       out.model = { id: picked.id, loaded: picked.loaded, name: facts?.name ?? picked.id, context: facts?.context ?? 0, maxContext: facts?.maxContext ?? 0,
@@ -600,7 +650,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return { state: String(said.status || 'failed'), got: Number(said.downloaded_bytes) || 0, total: Number(said.total_size_bytes) || 0, perSecond: Number(said.bytes_per_second) || 0 };
   }
 
-  return { name, cloud, model, ask, load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit) : {}) };
+  return { name, cloud, model, ask, load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit, cloudModel.forget) : {}) };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
@@ -609,8 +659,18 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   const name = 'Anthropic', BROKE_OFF = 'Anthropic stopped in the middle of its reply.';
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
+  const A_PAGE = 'canueven: a web page';
   const hide = keyHidden(apiKey);
 
+  /** fetch, with a network's page turned into an answer the library passes on: it would otherwise try to read it. */
+  const seen = async (input, init) => {
+    const r = await fetch(input, init);
+    if (baseURL) return r;                                                // an address of your own is read as it is
+    const redirected = r.status >= 300 && r.status < 400;
+    if (!redirected && !(r.status === 511 || ((r.ok || r.status === 401 || r.status === 403) && /^text\/html/i.test(r.headers.get('content-type') ?? '')))) return r;
+    await r.body?.cancel().catch(() => {});
+    return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: A_PAGE } }), { status: 400, headers: { 'content-type': 'application/json' } });
+  };
   async function start() {
     if (apiKey && oddKey(apiKey)) throw new Error(oddKeyWords());           // see lib.mjs
     if (client) return;
@@ -623,20 +683,21 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // that fetch keeps across sites) to an address nobody chose. explain() says so.
     // logLevel: the SDK otherwise listens to ANTHROPIC_LOG, which a person may have set for other programs, and
     // then prints requests and replies in CanUEven's window
-    client = new sdk({ logLevel: 'off', timeout: 180000, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
+    client = new sdk({ logLevel: 'off', timeout: 180000, fetch: seen, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
   }
 
   /** A message a person can act on, from the SDK's error classes. */
-  function explain(e, cancel, deadline) {
+  function explain(e, cancel, deadline, began = false) {
     // Before the cancel line: when our own deadline aborts the request, the SDK reports it as
     // a user abort. A time-out is a connection error to the SDK, but nothing is wrong with
     // the internet connection, so it is not called one.
     if (deadline?.aborted || e instanceof sdk.APIConnectionTimeoutError) return tooSlow('Anthropic took too long to answer.');
     if (cancel?.aborted || e instanceof sdk.APIUserAbortError) return new Error('The question was cancelled.');
-    if (e instanceof sdk.AuthenticationError) return new Error('Anthropic did not accept the API key. Check it in the settings.');
+    if (e instanceof sdk.AuthenticationError) return Object.assign(new Error('Anthropic did not accept the API key. Check it in the settings.'), { code: 'token' });
     if (e instanceof sdk.APIError && e.status >= 300 && e.status < 400) return new Error("Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.");
     // Only the service's own sentence is shown: the SDK's message adds the status, request id
     // and address, which mean nothing on the glasses.
+    if (reasonOf(e) === A_PAGE) return notReached(NETWORK_PAGE(name));
     const reason = (reasonOf(e) || 'no reason given').slice(0, 200);
     if (outOfCredit(e)) return Object.assign(new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.'), { noCredit: true });
     // A streamed answer that breaks off reports the trouble without a status, only its type.
@@ -645,13 +706,16 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.PermissionDeniedError) return new Error(`This Anthropic account may not use "${id}". ${reason}`.slice(0, 300));
     if (e instanceof sdk.NotFoundError) return new Error(`Anthropic has no model called "${id}". Check the model name in the settings.`);
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
-    if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
+    if (e instanceof sdk.APIConnectionError && looksOutOfDate(e)) return notReached(outOfDateWords('Anthropic'));   // before: the clock is the likelier cause
+    if (e instanceof sdk.APIConnectionError && badCertificate(e)) return notReached(NOT_PROVEN(name));
+    if (e instanceof sdk.APIConnectionError) return notReached(behindProxy(baseURL || 'https://api.anthropic.com') ? proxyCloud(name) : "Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     // the SDK's own words for a stream that ended with nothing whole in it
-    if (e instanceof sdk.AnthropicError && /stream ended|without sending any chunks|message_stop/i.test(e.message)) return new Error(BROKE_OFF);
+    if (e instanceof sdk.AnthropicError && !e.noStream && /stream ended|without sending any chunks|message_stop/i.test(e.message)) return new Error(BROKE_OFF);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
-    return e;
+    return new Error(began ? `${name} stopped in the middle of its reply.` : notAnAnswer(name));   // what is left comes from reading what arrived
   }
+  const notReached = (message) => Object.assign(new Error(message), { code: 'unreachable' });   // as for the other services
   const reasonOf = (e) => hide(e?.error?.error?.message ?? '');
   /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
   const outOfCredit = (e) => e instanceof sdk.PaymentRequiredError
@@ -664,6 +728,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // otherwise keep each check open for minutes, with the SDK's retries on top.
     let m;
     try { m = await client.models.retrieve(id, {}, { timeout: checkMs, maxRetries: 0 }); } catch (e) { throw explain(e); }
+    if (!m || typeof m !== 'object') throw new Error(notAnAnswer(name));
     // A retired model is still listed, but every question naming it fails.
     if (m?.lifecycle === 'retired') throw new Error(`Anthropic has retired "${id}". Choose another Claude model in Settings.`);
     if (m?.lifecycle === 'deprecated') return { id, loaded: null, note: 'cloud: Anthropic; this model is being retired, choose another in Settings soon' };
@@ -680,6 +745,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
         if (found.length >= 300) break;
       }
     } catch (e) { throw explain(e); }
+    if (!found.length) throw new Error(notAnAnswer(name));
     return found.filter((m) => m.lifecycle !== 'retired')
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
       .map((m) => ({ id: m.id, name: m.display_name || m.id }));
@@ -708,28 +774,38 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       ...(onProgress ? { thinking: { type: 'adaptive', display: 'summarized' } } : {}),
     };
+    let began = false;                                                   // some of the answer arrived
     const run = async (params) => {
       if (!onProgress) return client.beta.messages.create(params, how);
       const stream = client.beta.messages.stream(params, how);
       let thinking = '', answer = '';
-      for await (const event of stream) {
-        if (event.type !== 'content_block_delta') continue;
-        if (event.delta.type === 'thinking_delta') thinking += event.delta.thinking;
-        else if (event.delta.type === 'text_delta') answer += event.delta.text;
-        else continue;
-        time.piece();
-        onProgress(splitReply(answer, thinking, { partial: true }));      // without the marks, like the finished answer
+      try {
+        for await (const event of stream) {
+          if (event.type !== 'content_block_delta') continue;
+          if (event.delta.type === 'thinking_delta') thinking += event.delta.thinking;
+          else if (event.delta.type === 'text_delta') answer += event.delta.text;
+          else continue;
+          time.piece();
+          began = true;
+          onProgress(splitReply(answer, thinking, { partial: true }));      // without the marks, like the finished answer
+        }
+        return await stream.finalMessage();
+      } catch (e) {
+        // what came was no stream at all (a page, say): that is not a reply that stopped in the middle
+        const type = stream.response?.headers.get('content-type');
+        if (type && !type.includes('text/event-stream') && e && typeof e === 'object') e.noStream = true;
+        throw e;
       }
-      return stream.finalMessage();
     };
     let reply;
     try {
       try { reply = await run(full); } catch (e) {
         // An older Claude model can reject the extras above; ask again without them.
-        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e))) throw e;
+        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e)) || reasonOf(e) === A_PAGE) throw e;
         reply = await run(base);
       }
-    } catch (e) { throw explain(e, cancel, deadline); }
+      if (!Array.isArray(reply?.content)) throw new Error('not a reply');
+    } catch (e) { throw explain(e, cancel, deadline, began); }
     // a stream that ends early hands back what it had, with no reason to stop: that is not the whole answer
     if (onProgress && !reply.stop_reason) throw new Error(BROKE_OFF);
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');

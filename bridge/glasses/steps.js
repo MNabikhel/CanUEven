@@ -6,9 +6,12 @@ import { canPaint } from './pick.js';
 import { cut, wrap, clock, timeText, page, STAY, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { labelled } from './language.js';
 
+/** A title short enough for a timer's name: it ends between two words where the language has spaces, never inside one. */
+const shortName = (title) => { const short = cut(title, 24), end = short.lastIndexOf(' '); return short !== title && end > 8 ? `${short.slice(0, end)}...` : short; };
+
 const WORDS = {
   en: {
-    of: '{n} of {k}', step: 'Step {n}', need: 'You need:', caution: 'The AI wrote these steps and can be wrong.',
+    of: '{n}/{k}', step: 'Step {n}', need: 'You need:', caution: 'The AI wrote these steps and can be wrong.',
     urgent: 'In an emergency, call for help first (112, 911 or your local number).', next: 'Down: next', finish: 'Down: finish', timed: 'Down: {t} timer', upBack: 'Up: back', ask: 'Tap: ask', firstKeys: 'Tap: ask   Down: start',
     writing: 'Step {n} is still being written...', broken: 'The rest of the steps did not arrive.\nAsk for them again.',
     offer: 'Start a timer for {t}?', offerKeys: 'Tap: yes   Down: no, next step', runs: 'Timer: {t} left', others: 'Step {n} timer: {t} left', named: '{n}, step {k}', h: 'h', m: 'min', s: 'sec', over: 'Timer: done', full: 'Too many timers are running.',
@@ -17,7 +20,7 @@ const WORDS = {
     before: 'Before step 1', after: 'After the last step', rest: 'Down: rest of it',
   },
   zh: {
-    of: '第 {n} 步，共 {k} 步', step: '第 {n} 步', need: '需要：', caution: '步骤由 AI 编写，可能有错。',
+    of: '{n}/{k}', step: '第 {n} 步', need: '需要：', caution: '步骤由 AI 编写，可能有错。',
     urgent: '紧急情况请先打急救电话（120、112 或当地号码）。', next: '下滑：下一步', finish: '下滑：完成', timed: '下滑：{t}计时', upBack: '上滑：上一步', ask: '轻点：提问', firstKeys: '轻点：提问   下滑：开始',
     writing: '第 {n} 步还在写……', broken: '后面的步骤没有收到。\n请再说一次。',
     offer: '开始{t}计时吗？', offerKeys: '轻点：开始   下滑：不用，下一步', runs: '计时：还剩 {t}', others: '第 {n} 步计时：还剩 {t}', named: '{n}，第 {k} 步', h: '小时', m: '分钟', s: '秒', over: '计时：时间到', full: '计时太多了。',
@@ -26,7 +29,7 @@ const WORDS = {
     before: '第 1 步之前', after: '最后一步之后', rest: '下滑：这一步还有',
   },
   'zh-Hant': {
-    of: '第 {n} 步，共 {k} 步', step: '第 {n} 步', need: '需要：', caution: '步驟由 AI 編寫，可能有錯。',
+    of: '{n}/{k}', step: '第 {n} 步', need: '需要：', caution: '步驟由 AI 編寫，可能有錯。',
     urgent: '緊急情況請先打急救電話（119、112 或當地號碼）。', next: '下滑：下一步', finish: '下滑：完成', timed: '下滑：{t}計時', upBack: '上滑：上一步', ask: '輕點：提問', firstKeys: '輕點：提問   下滑：開始',
     writing: '第 {n} 步還在寫……', broken: '後面的步驟沒有收到。\n請再說一次。',
     offer: '開始{t}計時嗎？', offerKeys: '輕點：開始   下滑：不用，下一步', runs: '計時：還剩 {t}', others: '第 {n} 步計時：還剩 {t}', named: '{n}，第 {k} 步', h: '小時', m: '分鐘', s: '秒', over: '計時：時間到', full: '計時太多了。',
@@ -69,7 +72,7 @@ export default {
       return out;
     }
     function startTimer() {
-      const id = other('timer').start(step().seconds, fill(w().named, { n: cut(it.title, 24), k: noOf(it.at) }), it.lang, step().text);
+      const id = other('timer').start(step().seconds, fill(w().named, { n: shortName(it.title), k: noOf(it.at) }), it.lang, step().text);
       it.offer = false;
       if (id) it.timers[it.at] = id; else it.said = w().full;
     }
@@ -98,6 +101,10 @@ export default {
       take(tool) {
         const words = inLanguage(WORDS, tool.lang);
         if (tool.do === 'again' && it?.walk === tool.walk) return open();     // the page still has it, with its timers
+        // "where was I?" with steps of the AI's still here and not at their end: they are newer than the paper's
+        if (tool.where && it && !it.walk && (it.writing || it.at <= it.steps.length)) return open();
+        // the paper these were cut from is gone or was changed: they go, and no other steps with them
+        if (tool.do === 'stop' && tool.walk) { if (it?.walk === tool.walk) it = null; return tell(tool.text); }
         if (tool.do === 'start' || tool.do === 'again') {
           it = { walk: tool.walk, of: tool.of, lang: tool.lang, since: tool.since, mark: tool.mark || '', title: tool.title, urgent: tool.urgent, need: tool.need ?? [], steps: tool.steps, id: tool.id, writing: Boolean(tool.id), broken: Boolean(tool.broken), misses: 0,
             at: 0, offer: false, answer: null, timers: {}, asked: null, used: now() };
@@ -135,18 +142,18 @@ export default {
           return page([cut(it.title), '', '', t.done], [t.doneKeys]);
         }
         const { n = it.at, part, more, where } = it.walk ? step() : {};
-        const count = (it.writing ? fill(t.step, { n }) : where ? t[where] : fill(t.of, { n, k: it.of ?? many })) + (part ? ` (${part})` : ''), head = `${count}   ${cut(it.title, LINE_WIDTH - widthOf(count) - 3)}`;
+        const open = it.writing || it.broken, count = (open ? fill(t.step, { n }) : where ? t[where] : fill(t.of, { n, k: it.of ?? many })) + (part ? ` (${part})` : ''), head = `${count}   ${cut(it.title, LINE_WIDTH - widthOf(count) - 3)}`;
         if (it.offer) return page([head, '', fill(t.offer, { t: long(step().seconds) })], [t.offerKeys]);
         const down = more ? t.rest : offers() ? fill(t.timed, { t: long(step().seconds) }) : it.at === many && !it.writing && !it.broken ? t.finish : t.next;
         const keys = [t.ask, ...(it.at > first() ? [t.upBack] : []), down].join('   ');
         // the step itself comes first: a long one takes the room of the hints
-        const wrapped = (most) => String(step().text ?? '').split('\n').flatMap((l) => wrap(l, LINE_WIDTH, LINES)).slice(0, most), tall = wrapped(LINES).length, hints = [...(it.at === 1 && first() === 1 && !it.walk ? [t.caution] : []), ...timerLines()];
+        const wrapped = (most) => String(step().text ?? '').split('\n').flatMap((l) => wrap(l, LINE_WIDTH, LINES)).slice(0, most), tall = wrapped(LINES).length, hints = [...(it.at === 1 && first() === 1 && !it.walk ? [t.caution] : []), ...timerLines(), ...(it.broken && it.at === many ? [t.broken.split('\n')[0]] : [])];
         while (hints.length && tall > LINES - 2 - hints.length - (it.mark ? 1 : 0)) hints.shift();
         const foot = [...(it.mark ? [it.mark] : []), ...hints, keys];
         const text = it.walk ? wrapped(LINES - 1 - foot.length) : wrap(step().text, LINE_WIDTH, LINES - 1 - foot.length);
         const words = page([head, ...(text.length < LINES - 1 - foot.length ? [''] : []), ...text], foot);
-        // while the others are still being written nobody knows how many dots there are
-        return (canPaint() && !where && stepScene({ at: n, of: it.writing ? 0 : it.of ?? many, title: part ? `${it.title} (${part})` : it.title, clock: timeText(now(), { lang: it.lang }), step: step().text, foot, words })) || words;
+        // nobody knows how many dots there are while they are being written, or when the rest did not arrive
+        return (canPaint() && !where && stepScene({ at: n, of: open ? 0 : it.of ?? many, title: part ? `${it.title} (${part})` : it.title, clock: timeText(now(), { lang: it.lang }), step: step().text, foot, words })) || words;
       },
       /** Closed at the end; everywhere else a tap asks. */
       tap() {
@@ -174,7 +181,7 @@ export default {
       comesBack: () => Boolean(it),
       // it travels in a header, so it is kept under 8,000 letters
       about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', since: it.since, title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), ...(it.walk ? { walk: it.walk } : {}), steps: it.walk ? [] : it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),
-      note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 26), k: Math.max(1, noOf(it.at)) }), LINE_WIDTH + 4) : ''),
+      note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 26), k: Math.max(1, it.walk ? noOf(it.at) : it.writing ? it.at : Math.min(it.at, it.steps.length)) }), LINE_WIDTH + 4) : ''),
       swipes: () => Boolean(it),
       keeps: () => (it ? `${it.title} (${it.of ?? it.steps.length})` : ''),
       forget() { it = null; },

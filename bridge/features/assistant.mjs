@@ -25,8 +25,9 @@ export const several = {
   match: async (text, ctx) => (ctx.about?.kind === 'did' && backs(text) ? { back: String(ctx.about.id ?? '') } : reminderRequest(text)?.second ? null : await planEarly(text, ctx) ?? planNamed(text, ctx)),     // two reminders, one for another day: reminders.mjs sets neither and says so
   async run(plan, ctx) {
     if (plan.back === undefined) { const { reply, tool } = await run(plan, ctx); return { reply, ...(ctx.tools && tool ? { tool } : {}) }; }
-    const { ok, own } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
-    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back } } : {}) };
+    const { ok, own, again } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
+    if (again) return { reply: await ctx.script(say.notBack), ...(ctx.tools ? { tool: { kind: 'did', do: 'again', id: plan.back } } : {}) };
+    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back, ...(ok ? {} : { late: true }) } } : {}) };
   },
   forget,
   phone: {

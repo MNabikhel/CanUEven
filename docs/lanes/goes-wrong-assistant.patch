@@ -1,0 +1,357 @@
+From e029edce6ec879d76ce2f2ec2e4e597b38999a0d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 02:32:59 +0000
+Subject: [PATCH] The assistant: a save or a take-back that fails is said for
+ what it is
+
+When one of several orders could not be written (full disk, a file held), the
+whole answer failed although the orders before it were done. Taking back stopped
+at the first app that could not be written and could not be asked again. After a
+restart, a spoken undo removed the page's timer and said only that nothing could
+be taken back.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2K1MN3DWFxAF6XtxEN
+---
+ bridge/assistant/api.md                   |   4 +-
+ bridge/assistant/index.mjs                |  16 +++-
+ bridge/assistant/run.mjs                  |   8 +-
+ bridge/assistant/say.mjs                  |   6 +-
+ bridge/chat/assistant.mjs                 |   2 +
+ bridge/features/assistant.mjs             |   5 +-
+ bridge/glassapps/runner.mjs               |   2 +-
+ bridge/glasses/did.js                     |  17 +++-
+ bridge/package.json                       |   2 +-
+ bridge/test/goes-wrong-assistant.test.mjs | 112 ++++++++++++++++++++++
+ 10 files changed, 158 insertions(+), 16 deletions(-)
+ create mode 100644 bridge/test/goes-wrong-assistant.test.mjs
+
+diff --git a/bridge/assistant/api.md b/bridge/assistant/api.md
+index f088a47f..c86faeb2 100644
+--- a/bridge/assistant/api.md
++++ b/bridge/assistant/api.md
+@@ -27,7 +27,7 @@ For whoever builds on it (the glasses, the chat on the computer, the screen Sett
+ | `await planWide(text, ctx)` | a plan for "what do I have about ...", or `null`. Looks everywhere at once. Ask before the notes |
+ | `await planLate(text, ctx)` | a plan, or `null` for an ordinary question. Ask when no feature wants the sentence. May ask the model once (twice when its reply cannot be read) |
+ | `await run(plan, ctx)` | `{ reply, tool, lines, next }` |
+-| `await undo(id, ctx)` | `{ ok }`. Twice is once. `false`: too late, or an app kept something else since |
++| `await undo(id, ctx)` | `{ ok }`. Twice is once. `false`: too late, or an app kept something else since. With `again: true`: it could not be saved just now, asking once more takes back the rest |
+ | `seen(id)` | the result was shown. Until then the same words again within two minutes get the first result, and nothing is done twice |
+ | `forget(why)` | the conversation is forgotten |
+ 
+@@ -41,7 +41,7 @@ The features are in `features/assistant.mjs`: `several` stands early, the other
+ 
+ - `also`: timers and lists the page starts **quietly**. `next`: questions that need a tap (`kind: 'connect'` or `'kept'`), shown one after another
+   after the lines. `open`: an app or tool to open last. `undo`: something here can be taken back.
+-- `{ kind: 'did', do: 'undone', id }`: it was taken back by voice; the page takes back what `also` started.
++- `{ kind: 'did', do: 'undone', id }`: it was taken back by voice; the page takes back what `also` started. `late: true`: the computer's part could not be taken back; the card says what the page took back. `do: 'again'`: not all of it could be saved; the card stays for another try.
+ - The page says with a question what is on the display: `about()` answers `{ kind: 'did', id }`.
+ - Addresses: `POST do/did-undo { id }` answers `{ ok }`, `POST do/did-seen { id }`.
+ 
+diff --git a/bridge/assistant/index.mjs b/bridge/assistant/index.mjs
+index 1a34046f..a83e11fc 100644
+--- a/bridge/assistant/index.mjs
++++ b/bridge/assistant/index.mjs
+@@ -186,11 +186,23 @@ export async function run(plan, ctx) {
+ }
+ /** The page has shown the result of this order: the same words are a new order from now on. */
+ export function seen(id) { if (last?.result.tool?.id === id) last.seen = true; }
+-/** Takes back what an order changed in apps: { ok }. Twice is once. ok: false when it is too late, or something changed since; own: the page had a part of its own in it. */
++/** Takes back what an order changed in apps: { ok }. Twice is once. ok: false when it is too late, or something changed since; own: the page had a part of its own in it.
++ *  again: something could not be written just now; it is kept, and asking once more takes back the rest. */
+ export function undo(id, ctx) {
+   const d = done.get(String(id));
+   if (!d || d.until < Date.now()) return Promise.resolve({ ok: false });
+-  return d.undone ??= (async () => { let ok = true; for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok, ...(d.own ? { own: true } : {}) }; })();
++  return d.undone ??= takeBack(d, String(id), ctx);
++}
++async function takeBack(d, id, ctx) {
++  const left = [], stuck = new Set(), before = d.undos.length;              // the newest first: what is under one that is stuck waits for it
++  for (const u of d.undos) {
++    if (stuck.has(u.name)) { left.push(u); continue; }
++    try { if (!(await u.undo(ctx)).ok) d.late = true; } catch { left.push(u); stuck.add(u.name); }
++  }
++  d.undos = left;
++  if (left.length < before && last?.result.tool?.id === id) last = null;
++  if (left.length) d.undone = null;
++  return { ok: !left.length && !d.late, ...(d.own ? { own: true } : {}), ...(left.length ? { again: true } : {}) };
+ }
+ export function forget(why) { if (why === 'idle') return; done.clear(); last = null; }
+ export { mayUse, near, isNamed };
+diff --git a/bridge/assistant/run.mjs b/bridge/assistant/run.mjs
+index 02ffc0b5..6c932990 100644
+--- a/bridge/assistant/run.mjs
++++ b/bridge/assistant/run.mjs
+@@ -50,8 +50,12 @@ export async function carryOut(planned, ctx) {
+       r.reply = say.tap;
+       return;
+     }
+-    let done = await r.commit();
+-    if (!done.ok) { const again = await r.way.go().catch(() => null); done = again?.commit ? await again.commit() : { ok: false }; if (done.ok) Object.assign(r, again); }
++    let done;
++    // a disk that is full, a file another program holds: this one is not done, and the others are still answered for
++    try {
++      done = await r.commit();
++      if (!done.ok) { const again = await r.way.go().catch(() => null); done = again?.commit ? await again.commit() : { ok: false }; if (done.ok) Object.assign(r, again); }
++    } catch { delete r.reply; r.trouble = say.unsaved(nameOf(r.of, ctx)); return; }
+     if (done.ok) out.undos.unshift({ name: nameOf(r.of, ctx), undo: r.undo }); else { delete r.reply; r.trouble = say.newer(nameOf(r.of, ctx)); }
+   };
+   for (const i of first) await write(i);
+diff --git a/bridge/assistant/say.mjs b/bridge/assistant/say.mjs
+index 3bfca0bd..4551e2b0 100644
+--- a/bridge/assistant/say.mjs
++++ b/bridge/assistant/say.mjs
+@@ -3,7 +3,8 @@ import { OFF } from '../features/off.mjs';
+ export const SAY = {
+   en: {
+     none: (x) => `Not found: ${x}. Nothing was changed there.`, over: 'It would not do that. Nothing was changed there.', late: (n) => `${n} did not answer.`,
+-    failed: (n) => `${n}: that did not work.`, unclear: 'I could not work that out. Say one thing at a time.\nNothing was changed.',
++    failed: (n) => `${n}: that did not work.`, unsaved: (n) => `${n}: not done, it could not be saved. The disk on the computer may be full, or another program has the file open. Say it again in a moment.`,
++    notBack: 'Not all of it was taken back: the computer could not save. Say "undo that" again in a moment, or open the app to check.', unclear: 'I could not work that out. Say one thing at a time.\nNothing was changed.',
+     left: (x) => `Not done: ${x}.`, silent: 'The AI did not answer, so nothing was done. Say it again.',
+     already: 'Already done:', from: (n) => `From ${n}`, cloud: (p) => `${p} would have to read this to answer. Allow it on the computer, under Connectors.`,
+     sealed: 'What is connected is shown only over an encrypted connection. On the computer, open Home and scan the code for "From anywhere".', off: OFF.en,
+@@ -13,7 +14,8 @@ export const SAY = {
+   },
+   zh: {
+     none: (x) => `没有找到：${x}。那里什么都没有改。`, over: '没有做成。那里什么都没有改。', late: (n) => `${n}没有回应。`,
+-    failed: (n) => `${n}：没有成功。`, unclear: '没听明白。请一次说一件事。\n什么都没有改。',
++    failed: (n) => `${n}：没有成功。`, unsaved: (n) => `${n}：没有做成，无法保存。电脑的磁盘可能已满，或文件正被另一个程序占用。请稍后再说一次。`,
++    notBack: '没有全部撤回：电脑无法保存。请稍后再说一次“撤回”，或打开应用看看。', unclear: '没听明白。请一次说一件事。\n什么都没有改。',
+     left: (x) => `没有做：${x}。`, silent: 'AI 没有回答，什么都没有做。请再说一次。',
+     already: '已经做过了：', from: (n) => `来自${n}`, cloud: (p) => `要回答这个，${p} 需要读取这些内容。请在电脑上的“连接”里允许。`,
+     sealed: '你连接的内容只在加密连接下显示。请在电脑上打开“主页”，扫描“在任何地方”的二维码。', off: OFF.zh,
+diff --git a/bridge/chat/assistant.mjs b/bridge/chat/assistant.mjs
+index 4c454976..a16016d9 100644
+--- a/bridge/chat/assistant.mjs
++++ b/bridge/chat/assistant.mjs
+@@ -19,6 +19,8 @@ export function makeAssistant(hands) {
+     },
+     async undo(id) {
+       const got = await hands.feature('POST', 'did-undo', { id });
++      // some of it is taken back: "nothing was changed" would not be true
++      if (got?.again) throw Object.assign(new Error('Not all of it was taken back: the computer could not save. Open the app to check.'), { said: true, none: { zh: '没有全部撤回：电脑无法保存。请打开应用看看。' } });
+       return got?.ok !== false;                                             // these answer 200 also with { ok: false }
+     },
+   };
+diff --git a/bridge/features/assistant.mjs b/bridge/features/assistant.mjs
+index 2e623966..6dc9c39e 100644
+--- a/bridge/features/assistant.mjs
++++ b/bridge/features/assistant.mjs
+@@ -21,8 +21,9 @@ export const several = {
+   match: async (text, ctx) => (ctx.about?.kind === 'did' && BACK.test(text.trim()) ? { back: String(ctx.about.id ?? '') } : await planEarly(text, ctx) ?? planNamed(text, ctx)),
+   async run(plan, ctx) {
+     if (plan.back === undefined) { const { reply, tool } = await run(plan, ctx); return { reply, ...(ctx.tools && tool ? { tool } : {}) }; }
+-    const { ok, own } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
+-    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back } } : {}) };
++    const { ok, own, again } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
++    if (again) return { reply: await ctx.script(say.notBack), ...(ctx.tools ? { tool: { kind: 'did', do: 'again', id: plan.back } } : {}) };
++    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back, ...(ok ? {} : { late: true }) } } : {}) };
+   },
+   forget,
+   phone: {
+diff --git a/bridge/glassapps/runner.mjs b/bridge/glassapps/runner.mjs
+index 3596d052..4202da0c 100644
+--- a/bridge/glassapps/runner.mjs
++++ b/bridge/glassapps/runner.mjs
+@@ -627,7 +627,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
+         letGo(app);
+         return { ok: true, view: { ...(was ? visitView(s, was.screen, w.takenBack) : { lines: layout({ top: s.about.name, body: w.takenBack, bottom: null }, { close: w.close }).lines }), ...news(s) } };
+       };
+-      return { ...it, changes, less, said: out.said, sealed: false, view, commit: (over) => (done ??= commit(over)), undo: (over) => (done ? undone ??= undo(over) : Promise.resolve({ ok: false })) };
++      return { ...it, changes, less, said: out.said, sealed: false, view, commit: (over) => (done ??= commit(over)), undo: (over) => (done ? undone ??= undo(over).catch((e) => { undone = null; throw e; }) : Promise.resolve({ ok: false })) };
+     },
+     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
+     async open(app, { lang = 'en', hour12, ctx }) {
+diff --git a/bridge/glasses/did.js b/bridge/glasses/did.js
+index f11cb70f..dca48529 100644
+--- a/bridge/glasses/did.js
++++ b/bridge/glasses/did.js
+@@ -13,21 +13,21 @@ import { keys as touches } from './menu.js';
+ const WORDS = {
+   en: {
+     go: 'Tap: go on', undo: 'Up: take back', more: 'Down: read on', up: 'Up: back', busy: 'One moment...',
+-    back: 'Taken back.', late: 'That can not be taken back any more.', part: 'Only the timer, focus session or list was taken back.', lost: 'The computer does not answer. Swipe up to try again.',
++    back: 'Taken back.', unsaved: 'Not all of it was taken back: the computer could not save. Swipe up to try again.', late: 'That can not be taken back any more.', part: 'Only the timer, focus session or list was taken back.', lost: 'The computer does not answer. Swipe up to try again.',
+     yes: 'Done. {x}', no: 'Not done. {x}', unsure: 'No answer yet. It may have been done: {x}', waits: 'This waits for your tap.',
+     timer: 'Timer {t} {n}, running', plain: 'Timer {t}, running', at: 'Reminder at {t}: {n}', bare: 'Reminder at {t}', many: 'Timer {t} {n}: not started, too many are running', list: 'On your list: {x}', named: '{l}: {x}',
+     stop: '{n}: stopped', pause: '{n}: paused', resume: '{n}: goes on', restart: '{n}: from the start', add: '{n}: {t} more', which: 'Timer: not clear which one. Nothing was changed there.', focus: 'Focus session', noFocus: 'Focus session: none is running that this could be done to.', cannot: 'One part can not be done here.', colon: ': ', comma: ', ',
+   },
+   zh: {
+     go: '轻点：继续', undo: '上滑：撤回', more: '下滑：继续看', up: '上滑：返回', busy: '请稍等……',
+-    back: '已撤回。', late: '已经不能撤回了。', part: '只撤回了计时、专注或清单。', lost: '电脑没有回复。上滑再试一次。',
++    back: '已撤回。', unsaved: '没有全部撤回：电脑无法保存。上滑再试一次。', late: '已经不能撤回了。', part: '只撤回了计时、专注或清单。', lost: '电脑没有回复。上滑再试一次。',
+     yes: '完成了。{x}', no: '没有执行。{x}', unsure: '还没有回应，可能已经执行：{x}', waits: '等你轻点确认。',
+     timer: '计时 {t} {n}，已开始', plain: '计时 {t}，已开始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '计时 {t} {n}：没有开始，计时太多了', list: '清单加上了：{x}', named: '{l}：{x}',
+     stop: '{n}：已停止', pause: '{n}：已暂停', resume: '{n}：继续', restart: '{n}：重新开始', add: '{n}：加 {t}', which: '计时：不清楚是哪一个。那里什么都没有改。', focus: '专注', noFocus: '专注：现在没有可以这样做的专注时段。', cannot: '有一部分在这里做不了。', colon: '：', comma: '、',
+   },
+   'zh-Hant': {
+     go: '輕點：繼續', undo: '上滑：撤回', more: '下滑：繼續看', up: '上滑：返回', busy: '請稍等……',
+-    back: '已撤回。', late: '已經不能撤回了。', part: '只撤回了計時、專注或清單。', lost: '電腦沒有回覆。上滑再試一次。',
++    back: '已撤回。', unsaved: '沒有全部撤回：電腦無法儲存。上滑再試一次。', late: '已經不能撤回了。', part: '只撤回了計時、專注或清單。', lost: '電腦沒有回覆。上滑再試一次。',
+     yes: '完成了。{x}', no: '沒有執行。{x}', unsure: '還沒有回應，可能已經執行：{x}', waits: '等你輕點確認。',
+     timer: '計時 {t} {n}，已開始', plain: '計時 {t}，已開始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '計時 {t} {n}：沒有開始，計時太多了', list: '清單加上了：{x}', named: '{l}：{x}',
+     stop: '{n}：已停止', pause: '{n}：已暫停', resume: '{n}：繼續', restart: '{n}：重新開始', add: '{n}：加 {t}', which: '計時：不清楚是哪一個。那裡什麼都沒有改。', focus: '專注', noFocus: '專注：現在沒有可以這樣做的專注時段。', cannot: '有一部分在這裡做不了。', colon: '：', comma: '、',
+@@ -133,7 +133,7 @@ export default {
+       if (!rec.computer) return over(w().back);
+       was.busy = true; was.page = 0;
+       const t = w();
+-      send('did-undo', { id: was.id }, UNDO_WAIT).then((r) => over(r.ok ? t.back : rec.own ? t.part : t.late), () => { was.note = t.lost; ended(); });
++      send('did-undo', { id: was.id }, UNDO_WAIT).then((r) => (r.again ? (was.note = t.unsaved, ended()) : over(r.ok ? t.back : rec.own ? t.part : t.late)), () => { was.note = t.lost; ended(); });
+       return undefined;
+     }
+ 
+@@ -179,10 +179,19 @@ export default {
+     return {
+       take(tool) {
+         const lang = tool.lang ?? 'en', id = String(tool.id ?? '');
++        if (tool.do === 'again') {                                         // said, and not all of it could be saved: the card stays, to try again
++          const rec = cards.get(id);
++          if (!rec) return false;
++          takeBack(rec); drop();
++          it = { id, lang, rec, page: 0, at: 0, next: [], open: null, q: null, note: w(lang).unsaved, busy: false, seen: true };
++          mark(); return open();
++        }
+         if (tool.do === 'undone') {
+           const rec = cards.get(id);
+           if (!rec) return false;                                          // the page shows the reply
+           takeBack(rec); rec.over = true; rec.main = [{ from: '', text: w(lang).back }];
++          // too late for the computer's part (also after a restart, when it no longer knows that the page had one): what went here is said
++          if (tool.late && rec.own) { rec.main = [{ from: '', text: w(lang).part }]; drop(); it = { id, lang, rec, page: 0, at: 0, next: [], open: null, q: null, note: '', busy: false, seen: true }; mark(); return open(); }
+           if (rec.computer) return false;                                  // only the reply knows how that went
+           drop(); it = { id, lang, rec, page: 0, at: 0, next: [], open: null, q: null, note: '', busy: false, seen: true };
+           mark(); return open();
+diff --git a/bridge/package.json b/bridge/package.json
+index 6b35bbba..ecd17ee5 100644
+--- a/bridge/package.json
++++ b/bridge/package.json
+@@ -13,7 +13,7 @@
+     "qr": "node tools.mjs qr",
+     "sim": "node tools.mjs sim",
+     "url": "node tools.mjs url",
+-    "test": "node --test --test-timeout=420000 test/lib.test.mjs test/privacy.test.mjs test/window.test.mjs test/update.test.mjs test/server.test.mjs test/cloud.test.mjs test/settings.test.mjs test/apps.test.mjs test/providers.test.mjs test/lmstudio.test.mjs test/workiq.test.mjs test/workiq-program.test.mjs test/start-files.test.mjs test/speech.test.mjs test/start-runs.test.mjs test/fetch-parts.test.mjs test/panel-connect.test.mjs test/orders.test.mjs test/first-screen.test.mjs test/parts.test.mjs test/hearing.test.mjs test/app.test.mjs test/tools.test.mjs test/drawn.test.mjs test/scenes.test.mjs test/captions.test.mjs test/sure.test.mjs test/kept.test.mjs test/look.test.mjs test/screens.test.mjs test/photo.test.mjs test/touch.test.mjs test/interpreter.test.mjs test/stage.test.mjs test/practice.test.mjs test/papers.test.mjs test/answers.test.mjs test/steps.test.mjs test/connectors.test.mjs test/connectors-web.test.mjs test/connect.test.mjs test/glassapps.test.mjs test/showcase.test.mjs test/builder.test.mjs test/showcase-work.test.mjs test/showcase-social.test.mjs test/showcase-plan.test.mjs test/taps.test.mjs test/voice.test.mjs test/print.test.mjs test/assistant-nothing.test.mjs test/promises-assistant.test.mjs test/promises-off.test.mjs test/assistant-off.test.mjs test/shortcut.test.mjs test/hears.test.mjs test/hears-care.test.mjs test/hears-people.test.mjs test/hears-visit.test.mjs test/hears-all.test.mjs test/connect-parts.test.mjs test/connect-days.test.mjs test/connect-signin.test.mjs test/connect-faults.test.mjs test/connect-together.test.mjs test/shape.test.mjs test/promises.test.mjs test/promises-reach.test.mjs test/promises-leaves.test.mjs test/promises-kept.test.mjs test/promises-services.test.mjs test/promises-apps.test.mjs test/promises-mic.test.mjs test/promises-start.test.mjs test/chat.test.mjs test/chat-words.test.mjs test/chat-screen.test.mjs test/chat-promises.test.mjs test/damaged-habits.test.mjs test/damaged-kept.test.mjs test/damaged-plan.test.mjs test/connect-slow.test.mjs test/slots.test.mjs test/brief.test.mjs test/panel-parts.test.mjs test/long.test.mjs test/connect-hunt.test.mjs test/connect-said.test.mjs test/repairs.test.mjs test/promises-heard.test.mjs test/promises-taps.test.mjs test/memory-ask.test.mjs test/talk.test.mjs test/talk-said.test.mjs test/assistant.test.mjs test/assistant-own.test.mjs test/assistant-services.test.mjs test/assistant-kit.test.mjs test/assistant-watched.test.mjs test/assistant-apps-work.test.mjs test/did.test.mjs test/assistant-pick.test.mjs test/assistant-orders.test.mjs test/connect-waiting.test.mjs test/newapp-far-windows.test.mjs test/newapp-fair-split.test.mjs test/newapp-paper-kites.test.mjs test/newapp-big-climb.test.mjs test/newapp-door-run.test.mjs test/newapp-money-tank.test.mjs test/newapp-fridge-shelf.test.mjs test/newapp-coffee-round.test.mjs test/newapps-kept.test.mjs"
++    "test": "node --test --test-timeout=420000 test/lib.test.mjs test/privacy.test.mjs test/window.test.mjs test/update.test.mjs test/server.test.mjs test/cloud.test.mjs test/settings.test.mjs test/apps.test.mjs test/providers.test.mjs test/lmstudio.test.mjs test/workiq.test.mjs test/workiq-program.test.mjs test/start-files.test.mjs test/speech.test.mjs test/start-runs.test.mjs test/fetch-parts.test.mjs test/panel-connect.test.mjs test/orders.test.mjs test/first-screen.test.mjs test/parts.test.mjs test/hearing.test.mjs test/app.test.mjs test/tools.test.mjs test/drawn.test.mjs test/scenes.test.mjs test/captions.test.mjs test/sure.test.mjs test/kept.test.mjs test/look.test.mjs test/screens.test.mjs test/photo.test.mjs test/touch.test.mjs test/interpreter.test.mjs test/stage.test.mjs test/practice.test.mjs test/papers.test.mjs test/answers.test.mjs test/steps.test.mjs test/connectors.test.mjs test/connectors-web.test.mjs test/connect.test.mjs test/glassapps.test.mjs test/showcase.test.mjs test/builder.test.mjs test/showcase-work.test.mjs test/showcase-social.test.mjs test/showcase-plan.test.mjs test/taps.test.mjs test/voice.test.mjs test/print.test.mjs test/assistant-nothing.test.mjs test/promises-assistant.test.mjs test/promises-off.test.mjs test/assistant-off.test.mjs test/shortcut.test.mjs test/hears.test.mjs test/hears-care.test.mjs test/hears-people.test.mjs test/hears-visit.test.mjs test/hears-all.test.mjs test/connect-parts.test.mjs test/connect-days.test.mjs test/connect-signin.test.mjs test/connect-faults.test.mjs test/connect-together.test.mjs test/shape.test.mjs test/promises.test.mjs test/promises-reach.test.mjs test/promises-leaves.test.mjs test/promises-kept.test.mjs test/promises-services.test.mjs test/promises-apps.test.mjs test/promises-mic.test.mjs test/promises-start.test.mjs test/chat.test.mjs test/chat-words.test.mjs test/chat-screen.test.mjs test/chat-promises.test.mjs test/damaged-habits.test.mjs test/damaged-kept.test.mjs test/damaged-plan.test.mjs test/connect-slow.test.mjs test/slots.test.mjs test/brief.test.mjs test/panel-parts.test.mjs test/long.test.mjs test/connect-hunt.test.mjs test/connect-said.test.mjs test/repairs.test.mjs test/promises-heard.test.mjs test/promises-taps.test.mjs test/memory-ask.test.mjs test/talk.test.mjs test/talk-said.test.mjs test/assistant.test.mjs test/assistant-own.test.mjs test/assistant-services.test.mjs test/assistant-kit.test.mjs test/assistant-watched.test.mjs test/assistant-apps-work.test.mjs test/did.test.mjs test/assistant-pick.test.mjs test/assistant-orders.test.mjs test/connect-waiting.test.mjs test/newapp-far-windows.test.mjs test/newapp-fair-split.test.mjs test/newapp-paper-kites.test.mjs test/newapp-big-climb.test.mjs test/newapp-door-run.test.mjs test/newapp-money-tank.test.mjs test/newapp-fridge-shelf.test.mjs test/newapp-coffee-round.test.mjs test/newapps-kept.test.mjs test/goes-wrong-assistant.test.mjs"
+   },
+   "engines": {
+     "node": ">=20.17"
+diff --git a/bridge/test/goes-wrong-assistant.test.mjs b/bridge/test/goes-wrong-assistant.test.mjs
+new file mode 100644
+index 00000000..9e2972cd
+--- /dev/null
++++ b/bridge/test/goes-wrong-assistant.test.mjs
+@@ -0,0 +1,112 @@
++// The assistant when something goes wrong between the orders of one sentence, and afterwards: what was done and what
++// was not is said as it is, and what was done can still be taken back.
++import test, { after } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { FEATURES, featureFor, featureRoute } from '../features/index.mjs';
++import { glassApps } from '../features/glassapps.mjs';
++import { connectorsFor } from '../connectors/index.mjs';
++import * as assistant from '../assistant/index.mjs';
++import { makeAssistant } from '../chat/assistant.mjs';
++import { makeTools } from '../glasses/index.js';
++import did from '../glasses/did.js';
++
++const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-wrong-'));
++const NEAR = { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: { questionsHere: true } };
++const ctxOf = (text, more = {}) => {
++  const zh = /\p{Script=Han}/u.test(text), c = { text, zh, lang: zh ? 'zh' : 'en', cfg: NEAR, script: async (t) => t, encrypted: true, tools: true, typed: true, about: null, mark: '', zone: '', folder, appsFolder: folder,
++    talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) },
++    write: async () => 'NONE', ...more };
++  c.later = () => c; return c;
++};
++const COUNT = `app({ start(g) { g.show('start'); }, said(g, words, found) { let n = g.load('n', 0); if (!found.ask) { n += (found.number ?? 1); g.save('n', n); } g.show({ top: 'x', body: n + ' today' }); } });`;
++const { store, runner } = glassApps(ctxOf('x'));
++const make = (name) => store.save('', { name, stays: false, hears: { en: ['add {number}'], zh: ['加{number}(个|次)'] } }, COUNT);
++const pushups = make('Push-ups'), situps = make('Sit-ups'), squats = make('Step-ups');
++after(() => { runner.end(); connectorsFor(folder).stop(); fs.rmSync(folder, { recursive: true, force: true }); });
++const say = async (text, more) => { const ctx = ctxOf(text, more), hit = await featureFor(text, ctx); return hit && { by: hit.feature.name, ...(await hit.feature.run(hit.asked, ctx)) }; };
++const clear = () => { assistant.forget('new'); for (const id of [pushups, situps, squats]) { runner.drop(id); store.forgetKept(id); } };
++/** Until restored, nothing of this app can be written: a full disk, or a file that another program holds. */
++function cannotWrite(t, app) {
++  const real = fs.writeFileSync;
++  const m = t.mock.method(fs, 'writeFileSync', function (file, ...rest) {
++    if (String(file).includes(`${path.sep}${app}${path.sep}`)) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
++    return real.call(this, file, ...rest);
++  });
++  return () => m.mock.restore();
++}
++const THREE = 'Add 10 to Push-ups and add 5 to Sit-ups and add 2 to Step-ups';
++
++test('the second of three cannot be saved: the other two are done, it is said as not done, and they can be taken back', async (t) => {
++  clear();
++  const free = cannotWrite(t, situps);
++  const r = await say(THREE);
++  free();
++  assert.deepEqual([store.kept(pushups), store.kept(situps), store.kept(squats)], [{ n: 10 }, {}, { n: 2 }]);
++  const of = (name) => r.tool.lines.filter((l) => l.from === name || l.text.includes(name));
++  assert.equal(of('Push-ups')[0].done, true); assert.equal(of('Step-ups')[0].done, true);
++  assert.equal(of('Sit-ups')[0].no, true, r.reply); assert.match(of('Sit-ups')[0].text, /could not be saved/);
++  assert.equal(r.tool.undo, true);
++  assert.equal((await featureRoute('phone', 'POST', 'did-undo')(ctxOf(''), { body: { id: r.tool.id } })).ok, true);
++  assert.deepEqual([store.kept(pushups), store.kept(squats)], [{}, {}]);
++});
++
++test('taking back while one app cannot be written: said so, the rest is taken back, and it can be tried again', async (t) => {
++  clear();
++  assistant.seen((await say(THREE)).tool.id);
++  const r = await say(THREE);
++  const did = featureRoute('phone', 'POST', 'did-undo'), free = cannotWrite(t, squats);
++  const first = await did(ctxOf(''), { body: { id: r.tool.id } });
++  free();
++  assert.deepEqual(first, { ok: false, again: true });
++  assert.deepEqual([store.kept(pushups), store.kept(situps), store.kept(squats)], [{ n: 10 }, { n: 5 }, { n: 4 }]);
++  assert.equal((await did(ctxOf(''), { body: { id: r.tool.id } })).ok, true);
++  assert.deepEqual(store.kept(squats), { n: 2 });
++});
++
++test('"undo that", said, while the disk is full: not "too late", and said once more it works', async (t) => {
++  clear();
++  assistant.seen((await say(THREE)).tool.id);
++  const r = await say(THREE), about = { kind: 'did', id: r.tool.id }, free = cannotWrite(t, pushups);
++  const no = await say('undo that', { about });
++  free();
++  assert.match(no.reply, /could not save[\s\S]*again/i, no.reply);
++  assert.deepEqual(no.tool, { kind: 'did', do: 'again', id: r.tool.id });
++  assert.equal((await say('undo that', { about })).reply, 'Taken back.');
++  assert.deepEqual(store.kept(pushups), { n: 10 });
++});
++
++
++test('the card: not all of it could be taken back, so it says that and stays for another try', async () => {
++  let text = '', answer = { ok: false, again: true };
++  const tools = makeTools({ confirms: false, sure: () => true, kinds: [did], now: (() => { let t = 0; return () => (t += 1000); })(), current: () => text, home() {},
++    draw(said) { text = said; }, post: async (name) => (name === 'did-undo' ? answer : {}) });
++  const settle = () => new Promise((r) => { setTimeout(r, 5); });
++  tools.take({ kind: 'did', id: 'a1', lines: [{ from: 'Push-ups', text: '10 today', done: true }], also: [], next: [], open: null, undo: true, lang: 'en' });
++  tools.up(); await settle();
++  assert.match(text, /Not all of it was taken back/); assert.match(text, /Up: take back/);
++  answer = { ok: true }; tools.up(); await settle();
++  assert.match(text, /^Taken back\./);
++  // said instead of swiped: the same card, with the same words
++  tools.take({ kind: 'did', id: 'b2', lines: [{ from: 'Push-ups', text: '10 today', done: true }], also: [], next: [], open: null, undo: true, lang: 'zh' });
++  tools.take({ kind: 'did', do: 'again', id: 'b2', lang: 'zh' });
++  assert.match(text.replace(/\n/g, ''), /没有全部撤回/); assert.match(text, /上滑：撤回/);
++});
++
++test('the chat on the computer never says "nothing was changed" when part was taken back', async () => {
++  const chat = makeAssistant({ feature: async () => ({ ok: false, again: true }) });
++  await assert.rejects(chat.undo('a1'), (e) => e.said === true && /Not all of it/.test(e.message) && /没有全部撤回/.test(e.none.zh));
++});
++
++test('"undo that" after a restart: the timer that this takes back is not left unsaid behind "can not be taken back"', async () => {
++  // the computer no longer knows the card
++  const r = await say('undo that', { about: { kind: 'did', id: 'from-before-the-restart' } });
++  assert.equal(r.tool.late, true);
++  let text = '';
++  const tools = makeTools({ confirms: false, sure: () => true, kinds: [did, ...await Promise.all(['timer', 'list'].map(async (f) => (await import(`../glasses/${f}.js`)).default))], now: () => 0, current: () => text, home() {}, draw(said) { text = said; }, post: async () => ({}) });
++  tools.take({ kind: 'did', id: r.tool.id, lines: [{ from: 'Push-ups', text: '10 today', done: true }], also: [{ kind: 'timer', do: 'start', seconds: 60 }], next: [], open: null, undo: true, lang: 'en' });
++  tools.take({ ...r.tool, lang: 'en' });
++  assert.match(text.replace(/\n/g, ' '), /Only the timer, focus session or list was taken back/);
++});
+-- 
+2.43.0
+

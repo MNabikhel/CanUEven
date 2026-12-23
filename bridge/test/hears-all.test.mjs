@@ -380,7 +380,8 @@ Can I see Jupiter tonight
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
 const TAKEN = {
-  ...Object.fromEntries(['Can I call Tokyo now', '现在可以给东京打电话吗'].map((t) => [`far-windows: ${t}`, ['sure', 'CanUEven answers it itself, from the time there']])),
+  'far-windows: Can I call Tokyo now': ['sure', 'the computer works out the hours itself and says them; Far Windows still opens by its name'],
+  'far-windows: 现在可以给东京打电话吗': ['sure', 'the same in Chinese'],
   ...Object.fromEntries(['start focus tree', 'start a focus tree', 'start the focus tree', 'start my focus tree', '启动专注树'].map((t) => [`focus-tree: ${t}`, ['app', 'it opens Focus Tree, as "start" and a name does with every app']])),
   'two-hour-plan: start my time plan': ['app', 'it opens Time Plan, as "start" and a name does with every app'] };
 /** What stands in the gaps when a line is only tried against the other features. */
@@ -427,7 +428,7 @@ test('with everything written in traditional characters it is the same', async (
   for (const [id, data] of Object.entries(KEPT)) store.keep(id, JSON.parse(convert(JSON.stringify(data()))));
   for (const { id } of listening()) {
     const plain = sentences(id).find((t) => /\p{Script=Han}/u.test(t)), text = convert(plain ?? '');
-    if (plain) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
+    if (plain && !TAKEN[`${id}: ${plain}`]) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
   }
 });
 

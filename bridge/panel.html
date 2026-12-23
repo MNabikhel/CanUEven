@@ -100,6 +100,7 @@
   .field.wrong { border-color: var(--stop); }
   .field input { flex: 1; width: 100%; min-width: 0; height: 54px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; font: 400 20px/28px var(--display); letter-spacing: -.01em; }
   .field.plain { padding-right: 16px; }
+  #home-key-use { scroll-margin-bottom: 220px; }                    /* brought into view above the chat's box, which stands over the foot */
   label.above { display: block; margin-bottom: 12px; }
   ::placeholder { color: var(--soft); opacity: 1; text-overflow: ellipsis; }
   .pick { position: relative; display: block; }
@@ -208,8 +209,11 @@
   .save:not(:has(> :not([hidden]))), #unsaved:has(~ #saved:not([hidden])) { display: none; }
   #save-bar span { overflow-wrap: anywhere; min-width: 0; } #saved { flex: 1 1 280px; } #saved.busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--edge); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
   @media (prefers-reduced-motion: reduce) { #saved.busy::before { animation: none; border: 2px dotted var(--ink); } }
-  html:has(#settings:not([hidden])) { scroll-padding-bottom: 120px; }   /* a field reached with Tab stays clear of the Save bar */
-  @media (max-height: 560px) { .save { position: static; } html:has(#settings:not([hidden])) { scroll-padding-bottom: 0; } }
+  /* what is reached with Tab stays clear of the chat's line at the foot (--chat-h: panel/chat-page.js), in Settings also of the Save bar.
+     On the things themselves, not as the page's scroll padding: with that, the page jumps when the chat's own field is used. */
+  .screen :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 16px); }
+  #settings :is(a, button, input, select, textarea, summary):not(.save *) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 120px); }
+  @media (max-height: 560px) { .save { position: static; } #settings :is(a, button, input, select, textarea, summary):not(.save *) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 16px); } }
 
   /* closed lines of My things and Connectors: on the first, what a line is about stands on the second edge; on the other, under its name */
   .closed .about { margin-right: auto; }
@@ -458,14 +462,14 @@
         <h2>This computer</h2>
         <div>
           <p id="lm-cannot" hidden></p>
-          <p id="lm-about">Free and private. The AI runs in a free program called LM Studio, and nothing you ask leaves this computer.</p>
+          <p id="lm-about">Free and private: nothing you ask leaves this computer. It needs LM Studio.</p>
           <p id="lm-unopened" hidden>LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.</p>
-          <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Already opened it, and this stays here? In LM Studio, go to the Developer tab and switch the server on.</p>
+          <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Opened it already? In LM Studio, go to the Developer tab and switch the server on.</p>
           <div id="lm-direct" hidden>
             <p style="margin-top:16px"><a class="btn next" id="lm-get" target="_blank" rel="noopener">Download LM Studio</a></p>
-            <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it, open it once, and come back here.</p>
+            <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it and open it once.</p>
           </div>
-          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li><li><span>Come back here. This screen notices it, and says what is next.</span></li></ol>
+          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li></ol>
         </div>
       </div>
       <div class="gap pair" id="way-key">
@@ -474,7 +478,7 @@
           <p>Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.</p>
           <div id="home-key-box" style="margin-top:16px">
             <label class="sr-only" for="home-key">Paste your key</label>
-            <div class="field" id="home-key-field"><input type="password" id="home-key" autocomplete="new-password" spellcheck="false" placeholder="Paste your key"><button type="button" class="btn" id="home-key-next">Next</button></div>
+            <div class="field plain" id="home-key-field"><input type="password" id="home-key" autocomplete="new-password" spellcheck="false" placeholder="Paste your key"></div>
             <p class="small" id="home-key-note" role="status" style="margin-top:12px" hidden></p>
             <div class="arrive" id="home-key-part" style="margin-top:16px" hidden>
               <div class="care">
@@ -483,10 +487,10 @@
               </div>
               <p style="margin-top:16px"><button type="button" class="btn" id="home-key-use" aria-disabled="true"></button></p>
             </div>
-            <p class="small soft" style="margin-top:12px">A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.</p>
-            <p class="small soft buttons" style="margin-top:8px"><span>Make one:</span><a class="text" id="keys-anthropic" target="_blank" rel="noopener">platform.claude.com</a><a class="text" id="keys-openai" target="_blank" rel="noopener">platform.openai.com</a></p>
+            <p class="small soft" id="home-key-help" style="margin-top:12px">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
+            <p class="small soft buttons" id="home-key-make" style="margin-top:8px"><span>Make one:</span><a class="text" id="keys-anthropic" target="_blank" rel="noopener">platform.claude.com</a><a class="text" id="keys-openai" target="_blank" rel="noopener">platform.openai.com</a></p>
           </div>
-          <p class="small soft" style="margin-top:12px"><button type="button" class="text" id="use-cloud">More choices in Settings</button></p>
+          <p class="small soft" id="use-cloud-line" style="margin-top:12px" hidden><button type="button" class="text" id="use-cloud">More choices in Settings</button></p>
         </div>
       </div>
     </div>
@@ -498,11 +502,13 @@
     </div>
     <!-- no way in for the phone: why, and what can be done -->
     <div class="gap" id="cannot" style="max-width:34em" hidden>
-      <p id="local-only" hidden>Try it and the simulator work. For the glasses, use another computer, or ask IT to allow CanUEven through the firewall.</p>
-      <p id="no-net" hidden>Try it works without a network, as long as the AI runs on this computer.</p>
+      <p id="local-only" hidden>For the glasses, take the HOST line out of the settings file (.env), then start CanUEven again. If it is there because of a firewall, ask your IT team to allow CanUEven first.</p>
       <p id="no-safe-way" hidden>Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. <a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">The guide</a> explains both. The code appears by itself.</p>
       <p class="buttons" style="margin-top:24px"><button type="button" class="btn" data-go="try">Try it</button><button type="button" class="btn" id="cannot-settings" data-go="settings" hidden>Open Settings</button></p>
     </div>
+    <!-- "From your glasses": texts put on this computer, in every state in which one waits (panel/desk.js fills and shows it;
+         not a section: screens.test.mjs reads Home up to the first closing one) -->
+    <div class="gap" id="desk" hidden></div>
     <!-- the phone is there: what the glasses show, until the first question is answered -->
     <div class="stage" id="home-glass" hidden><div><div class="lens"><canvas id="home-lens" role="img" aria-label="What the glasses show"></canvas></div><p style="margin-top:20px"><button type="button" class="text show-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div></div>
     <!-- all is well: a wish for an app, how some look, and what is running -->
@@ -524,8 +530,7 @@
         <div>
           <ol class="numbers big">
             <li><span id="step1">Put the phone on the same Wi-Fi as this computer.</span></li>
-            <li><span>In the Even app, open <b>Even Hub</b> and tap <b>Scan QR</b>.</span></li>
-            <li><span>Scan this code.</span></li>
+            <li><span>In the Even app, open <b>Even Hub</b>, tap <b>Scan QR</b> and scan this code.</span></li>
           </ol>
           <div class="near" id="way-row" hidden>
             <label class="small soft" for="way" style="display:block; margin-bottom:6px">How the phone reaches this computer</label>
@@ -570,7 +575,7 @@
         <div class="in"><div id="sayings-list"></div>
           <h3 style="margin-top:16px">The touchpad</h3>
           <dl class="facts" style="margin-top:10px"><dt>Tap</dt><dd>Talk, then send</dd><dt>Swipe</dt><dd>Move in a list or a quiz</dd><dt>Double tap</dt><dd>Close what is open, or leave CanUEven</dd></dl></div></details>
-      <details name="line"><summary><span>Try it by voice</span><span><span>With Even's simulator, in its own window</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+      <details name="line"><summary><span>Try it by voice</span><span><span>With Even's simulator</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
         <div class="in"><button type="button" class="btn" id="sim">Open the simulator</button>
           <p class="small soft" id="sim-note" style="margin-top:12px" hidden></p>
           <div id="sim-help" style="margin-top:12px; max-width:34em" hidden><p>Press <b>Click</b>, ask out loud into this computer's microphone, and press <b>Click</b> again.</p>
@@ -588,13 +593,12 @@
       <div class="near" id="player" hidden>
         <div class="ends"><h2 id="player-name"></h2><button type="button" class="btn" id="player-close">Close</button></div>
         <div id="frame-holder"></div>
-        <p class="small soft">Press Esc to leave the app with the keyboard.</p>
+        <p class="small soft">Click inside the app to use the keyboard. Press Esc to leave the app. It has no internet and can't see your files.</p>
         <p class="note" id="player-note" hidden></p>
         <p id="player-fix-row" hidden><button type="button" class="btn" id="player-fix">Ask the AI to fix it</button></p>
         <label class="above" for="app-change" style="margin-top:16px">Change something</label>
         <div class="field"><input type="text" id="app-change" maxlength="600" placeholder="Make the ball faster" autocomplete="off"><button type="button" class="btn" id="app-change-go">Change it</button></div>
         <p id="player-undo-row" style="margin-top:12px" hidden><button type="button" class="text" id="player-undo">Undo the last change</button></p>
-        <p class="small soft" style="margin-top:12px">Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see your files, your settings or anything else on this computer.</p>
       </div>
 
       <div class="near" id="app-place">
@@ -612,13 +616,13 @@
           <p class="small bad" id="build-start-note" hidden></p>
         </div>
         <p class="care small" id="build-problem" style="margin-top:16px" hidden></p>
-        <p class="small soft ends" id="build-line" style="margin-top:12px" hidden><span><span id="build-now"></span> <button type="button" class="text" id="build-choose" aria-expanded="false" aria-controls="build-form">Want better apps?</button></span><span id="app-here" hidden><button type="button" class="text" id="app-build">I want it on this computer instead</button></span></p>
+        <p class="small soft ends" id="build-line" style="margin-top:12px" hidden><span id="build-by"><span id="build-now"></span> <button type="button" class="text" id="build-choose" aria-expanded="false" aria-controls="build-form" aria-describedby="build-now">Change</button></span><span id="app-here" hidden><button type="button" class="text" id="app-build">For this computer instead</button></span></p>
 
         <form class="arrive" id="build-form" style="margin-top:24px" hidden>
           <div role="radiogroup" aria-label="The model that builds">
-            <label class="option" id="build-same"><input type="radio" name="build" value=""><span><span id="build-same-name"></span><small>It answers your questions too.</small></span></label>
+            <label class="option" id="build-same"><input type="radio" name="build" value=""><span><span id="build-same-name"></span><small id="build-same-also">It answers your questions too.</small></span></label>
             <label class="option"><input type="radio" name="build" value="lmstudio"><span>On this computer<small>Free and private. Good for simple apps.</small></span></label>
-            <label class="option"><input type="radio" name="build" value="cloud"><span>Claude or ChatGPT<small id="build-about"></small></span></label>
+            <label class="option"><input type="radio" name="build" value="cloud"><span>Claude or ChatGPT<small>Better apps. Paid, with your own key.</small></span></label>
           </div>
           <div class="arrive" id="build-cloud" style="margin-top:16px" hidden>
             <label class="small soft" id="build-key-name" for="build-key" style="display:block; margin-bottom:6px"></label>
@@ -655,10 +659,10 @@
         <h2 style="margin-bottom:24px">With friends, and for fun</h2>
         <ul class="three cards" id="fun-list"></ul>
       </div>
-      <div class="ends" id="came-end" hidden style="margin-top:40px; align-items:center"><button type="button" class="btn" id="came-all"></button><span class="small soft" id="came-needs"><span id="came-needs-text"></span> <button type="button" class="text" id="came-connect">Connect them</button></span></div>
+      <p id="came-end" style="margin-top:40px" hidden><button type="button" class="btn" id="came-all"></button></p>
       <p id="own-back" style="margin-top:24px" hidden><button type="button" class="text">Bring back the ones you put away</button></p>
       <details class="short gap" id="page-apps" hidden><summary><span>Games and apps for this computer</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
-        <div class="in"><ul id="app-list"></ul><p class="soft" id="app-none">Nothing has been built yet.</p></div></details>
+        <div class="in"><ul id="app-list"></ul></div></details>
     </div>
 
     <!-- one app: the display and the touchpad of Try it (#glasses) stand here meanwhile, so it is the app itself that runs -->
@@ -692,8 +696,8 @@
       <div class="pair gap"><h2 id="from-title">Where the answers come from</h2><div>
         <div role="radiogroup" aria-labelledby="from-title">
           <label class="option"><input type="radio" name="provider" value="lmstudio"><span>LM Studio on this computer<small>Private. Questions and answers never leave this computer.</small></span></label>
-          <label class="option"><input type="radio" name="provider" value="openai"><span>ChatGPT<small>Needs the internet and your own key from OpenAI.</small></span></label>
-          <label class="option"><input type="radio" name="provider" value="anthropic"><span>Claude<small>Needs the internet and your own key from Anthropic.</small></span></label>
+          <label class="option"><input type="radio" name="provider" value="openai"><span>ChatGPT<small>Needs your own key from OpenAI.</small></span></label>
+          <label class="option"><input type="radio" name="provider" value="anthropic"><span>Claude<small>Needs your own key from Anthropic.</small></span></label>
         </div>
 
         <div class="more" id="local-part">
@@ -704,7 +708,7 @@
             <li id="lm-server"><b>LM Studio's server</b><span class="detail small"></span>
               <span id="lm-server-fix" hidden><button class="btn" type="button" id="lm-start">Start LM Studio's server</button></span></li>
             <li id="lm-key" hidden><b>API token</b><span class="detail small"></span></li>
-            <li id="lm-model"><b>Model in memory</b><span class="detail small"></span>
+            <li id="lm-model"><b>The model</b><span class="detail small"></span>
               <span id="lm-model-fix" hidden><button class="btn" type="button" id="lm-do"></button></span></li>
           </ul>
           <div id="lm-token-part" hidden>
@@ -717,7 +721,7 @@
         <div class="more arrive" id="cloud-part" hidden>
           <label class="small soft over" for="api-key" id="key-label"></label>
           <div class="field plain"><input type="password" id="api-key" autocomplete="new-password" spellcheck="false" aria-describedby="key-help"></div>
-          <p class="small soft" id="key-help">A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.</p>
+          <p class="small soft" id="key-help">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
           <p class="small soft" id="key-stays">It is saved on this computer only and is never shown again. <a class="text" id="key-at" target="_blank" rel="noopener">Create a key</a></p>
           <p class="small" id="key-note" role="status" hidden></p>
           <p class="small links" id="key-does" hidden><button class="text" type="button" id="key-check">Check the key</button> <button class="text" type="button" id="key-remove" hidden>Remove this key</button></p>
@@ -725,7 +729,6 @@
             <label class="small soft over" for="cloud-model">The model that answers</label>
             <span class="pick"><select id="cloud-model"></select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
             <div class="field plain" id="model-name-part" hidden><input type="text" id="model-name" spellcheck="false" aria-label="The model's name" placeholder="The model's name, as the service writes it"></div>
-            <p class="small soft" id="cloud-model-help"></p>
           </div>
           <div class="care" id="cloud-warn">
             <div id="cloud-warn-text"></div>
@@ -751,8 +754,7 @@
             <p>It also shows your words while you speak: for that, the sound goes to this computer as you speak.</p>
             <p>Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.
               <a class="text" href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">Read the licence</a></p>
-            <p class="small"><a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a>
-              <a class="text" href="https://huggingface.co/istupakov/sensevoice-small-onnx" target="_blank" rel="noopener">Its files</a></p>
+            <p class="small"><a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a></p>
           </div>
           <label class="option"><input type="checkbox" id="after-pause"><span>Send by itself<small>After two seconds of quiet. It can cut you off if you pause to think.</small><small id="after-pause-note">Needs "Hears better".</small></span></label>
         </div>
@@ -766,24 +768,24 @@
         <div class="buttons" id="update-does" hidden>
           <button class="btn next" type="button" id="update-get" hidden></button>
           <button class="btn" type="button" id="update-forget" hidden>Don't install it</button>
-          <a class="text small" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/CHANGELOG.md" target="_blank" rel="noopener">What changed in each version</a>
+          <a class="text small" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/CHANGELOG.md" target="_blank" rel="noopener">What changed</a>
         </div>
-        <p class="small soft" id="update-asks" hidden>CanUEven asks GitHub only when you press a button here. An update keeps your settings, keys, apps and speech model.</p>
+        <p class="small soft" id="update-asks" hidden>CanUEven asks GitHub only when you press a button here. An update keeps your settings, keys and apps.</p>
       </div></div>
 
       <!-- rare choices: a line each, with what is saved; one that is on is open the first time -->
       <div class="gap" id="lines">
         <details id="line-workiq"><summary><span>Work IQ</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
           <div class="in">
-            <label class="option"><input type="checkbox" id="workiq"><span>Let questions use Work IQ<small>Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
-              The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.</small></span></label>
+            <label class="option"><input type="checkbox" id="workiq"><span>Let questions use Work IQ<small>Answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
+              CanUEven never sees your Microsoft sign-in.</small></span></label>
             <p class="small"><a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">The Work IQ guide</a></p>
             <p class="small soft" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.</p>
             <div id="workiq-part" hidden>
               <div class="care" id="workiq-warn" hidden>
                 <p>With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:</p>
                 <ul>
-                  <li>Answers reach the phone only over an encrypted connection. Home offers only those.</li>
+                  <li>Answers reach the phone only over an encrypted connection.</li>
                   <li>They pass through the Even app on their way to the glasses.</li>
                   <li>Microsoft bills Work IQ use to your company, in Copilot Credits.</li>
                   <li>LM Studio's own log files on this computer keep the questions and what Work IQ answered.</li>
@@ -792,19 +794,19 @@
               </div>
               <p class="small soft over" id="workiq-via-label">How CanUEven reaches Work IQ</p>
               <div role="radiogroup" aria-labelledby="workiq-via-label">
-                <label class="option"><input type="radio" name="workiqVia" value="program"><span>Microsoft's Work IQ program on this computer<small>The program Microsoft provides for GitHub Copilot and other AI apps. Nothing to set up in LM Studio.</small></span></label>
-                <label class="option"><input type="radio" name="workiqVia" value="lmstudio"><span>Through LM Studio<small>Work IQ is in LM Studio's mcp.json. Needs LM Studio's API token and two switches there.</small></span></label>
+                <label class="option"><input type="radio" name="workiqVia" value="program"><span>Microsoft's Work IQ program on this computer<small>Nothing to set up in LM Studio.</small></span></label>
+                <label class="option"><input type="radio" name="workiqVia" value="lmstudio"><span>Through LM Studio<small>For when Work IQ is already set up there. Needs LM Studio's API token.</small></span></label>
               </div>
               <div id="workiq-program-part">
                 <p class="small soft">Do this once in a terminal on this computer, so that the program is signed in to Microsoft:</p>
                 <pre class="small" translate="no" tabindex="0" aria-label="Two lines for the terminal">npx -y @microsoft/workiq accept-eula
 npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
-                <p class="small soft">If the second line answers, it will work here too. Saving starts the program. The first time it is downloaded, which can take a few minutes.</p>
+                <p class="small soft">If the second line answers, it works here too.</p>
               </div>
               <div id="workiq-lmstudio-part" hidden>
                 <label class="small soft over" for="workiq-server">Its name in LM Studio's mcp.json</label>
                 <div class="field plain"><input type="text" id="workiq-server" placeholder="workiq" spellcheck="false"></div>
-                <p class="small soft">Leave empty if it is called workiq there. Saving asks LM Studio whether it allows this, and tells you what to switch on if not.</p>
+                <p class="small soft">Leave empty if it is called workiq.</p>
               </div>
             </div>
           </div>
@@ -815,13 +817,13 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
             <div role="radiogroup" aria-label="Thinking">
               <label class="option"><input type="radio" name="thinks" value="off"><span>Off</span></label>
               <label class="option"><input type="radio" name="thinks" value="first"><span>Think first: slower, can help with hard questions</span></label>
-              <label class="option"><input type="radio" name="thinks" value="shown"><span>Think first, and show it</span></label>
+              <label class="option"><input type="radio" name="thinks" value="shown"><span>Think first, and show the thinking</span></label>
             </div>
           </div>
         </details>
         <details id="line-remote"><summary><span>Away from this Wi-Fi&#8203;</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
           <div class="in">
-            <label for="remote">An https:// address for this computer, for example from Tailscale. Leave empty on the same Wi-Fi.</label>
+            <label for="remote">An https:// address for this computer, for example from Tailscale.</label>
             <div class="field plain"><input type="text" id="remote" placeholder="https://" spellcheck="false"></div>
             <p class="small"><a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">How to get one</a></p>
           </div>
@@ -830,8 +832,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
           <div class="in">
             <div role="radiogroup" aria-label="A window of its own">
               <label class="option"><input type="radio" name="ownWindow" id="own-window-off"><span>Off</span></label>
-              <label class="option"><input type="radio" name="ownWindow" id="own-window"><span>On<small>Uses a program called Electron, about 100 MB, downloaded at the next start. Company computers often block it.</small>
-                <small>Used from the next start</small></span></label>
+              <label class="option"><input type="radio" name="ownWindow" id="own-window"><span>On<small>Used from the next start. Downloads Electron, about 100 MB. Company computers often block it.</small></span></label>
             </div>
             <p class="small soft" id="window-note" role="status" hidden></p>
           </div>
