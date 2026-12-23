@@ -73,7 +73,7 @@ The first start takes a few minutes. Leave the small start window open. CanUEven
 **Connect the phone,** on the same Wi-Fi:
 1. Once: sign in at [hub.evenrealities.com](https://hub.evenrealities.com) with your Even app account, then close the app fully and open it again.
 2. In the Even app: **Even Hub**, **Scan QR**, scan the code on the computer, and allow the microphone.
-3. The glasses show `Local AI ready.` Tap, ask, tap again. A double tap goes back.
+3. The glasses show **Tap and ask**. Tap, ask, tap again. A double tap goes back.
 
 Each day: double-click the start file and scan the code. Keep the computer awake, and the phone unlocked with the Even app open.
 
