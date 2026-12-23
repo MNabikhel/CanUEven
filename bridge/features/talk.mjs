@@ -30,6 +30,7 @@ import * as calendar from '../talk/calendar.mjs';
 import * as answers from '../talk/answers.mjs';
 import * as more from '../talk/more.mjs';
 import { orderAndQuestion, twoOrders } from '../talk/two.mjs';
+import { REMARK } from '../talk/answers.mjs';
 import { calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
 
@@ -66,7 +67,7 @@ async function wanted(text, ctx, sure) {
   const there = now(ctx), order = async (part) => {
     const its = { ...ctx, text: part };
     for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept' && f.name !== 'hears')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
-    const got = meaning(part, there);
+    const got = !REMARK.test(part.trim()) && meaning(part, there);        // "never mind, tell me ..." waves a thing off
     return got && !got.leave ? doer(got, ctx) : null;
   };
   if (sure && !BUSY.includes(there.about?.kind)) { const two = await orderAndQuestion(text, order); if (two) return { two }; }

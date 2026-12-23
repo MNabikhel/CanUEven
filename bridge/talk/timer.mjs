@@ -176,6 +176,10 @@ function still(said, timers) {
 const SHUT = /^(?:(?:ok|okay|now|just|please|and|then) )*(?:close|shut)(?: (?:it|that|this|down|now|please))*$/, ZH_SHUT = /^(?:帮我|请|把它|把这个|现在|先|就)*(?:关闭|关上|close)(?:它|这个|那个|了|吧)*$/u;
 
 const BARE_STOP = /^(?:okay |ok )?(?:stop|enough)(?: it| that| now| please)*$/, ABOUT_DONE = /\b(?:done|finished|finish|ready|cooked|timer|alarm|beeping|ringing|counting|need|want|thanks|thank you|enough|off|cancel|out of the oven)\b/;
+/** Is every part of the sentence about this, or nothing but a "well" or a "thanks"? */
+const FILLER = /^(?:okay|ok|oh|ah|no|nah|yes|yeah|actually|sorry|please|thanks?|thank you|lah|好了|行了|好的?|嗯|不|哎|谢谢.{0,2})$/u;
+const meantWhole = (each, { far, here }) => { const is = (c) => [...far, ...here].some((r) => r.test(c)); return is(each.join(' ')) || each.every((c) => FILLER.test(c) || is(c)); };
+
 /** Everything said to a timer that is there. here: it is what the sentence is about, on the display or just now changed. */
 function running(said, now, here) {
   const { zh } = said, last = now.about?.last, timers = now.about?.timers ?? now.timers ?? [], was = timers.map((t) => t.seconds);
@@ -222,7 +226,7 @@ function running(said, now, here) {
   if (waits || (does('resume') && (!here || timers.some((t) => t.paused)))) return { say: zh ? '继续计时器' : 'Resume the timer' };
   // "stop, I'm serious" is said to a person: a bare "stop" with something else beside it has to be about being done
   const elsewise = !zh && each.some((c) => BARE_STOP.test(c)) && !each.every((c) => BARE_STOP.test(c) || THIS.test(c) || weak.test(c) || ABOUT_DONE.test(c) || [...talk.stop.far, ...talk.stop.here].some((r) => r.test(c)));
-  if (does('stop') && !elsewise) {
+  if (does('stop') && !elsewise && (got(talk.stop.far) || meantWhole(each, talk.stop))) {
     // after an answer, "never mind" is about the answer: the timer behind it stays
     if (now.last?.answered && last?.did !== 'rang' && REMARK.test(said.raw.trim())) return null;
     // right after a second one was started, it is that one
@@ -251,7 +255,7 @@ const SAYS = {
     here: [rx(`^(?:you (?:may|can|could) |just |and |then |actually |no |nah )*(?:stop|cancel|kill|bin|scrap|ditch|drop|end|finish|close|clear|delete|remove|turn off|switch off|forget|forgett|scratch|leave|skip|allow|abort|get rid of|quit|turn it|switch it|shut it)${IT}$`), /^(?:turn|switch|shut|take) (?:it|that|this|the thing) (?:off|down|away)(?: (?:now|again|already))*$/,
       /^(?:(?:oh|ah|no|nah|actually|ain't) )*(?:never ?mind|forget it) (?:i'll|i|we|we'll|he|she|my|the|your) [\w' -]{2,60}$/, /^(?:stop|cancel|enough)(?: it| that| please)? (?:i'm|i am|i've|it's|it is|we're|we are|we've|the food is|dinner is|dinner's) (?:(?:all|got it) )?(?:done|finished|ready|cooked|good|fine|here|served|eating)(?: (?:cooking|now|already|it))*$/, /^(?:okay )?enough (?:of|with) (?:it|that|this)$/, /^let's not(?: do (?:it|that|this))?$/, /^stop (?:it )?(?:counting|timing|running|beeping|ringing|now)$/,
       /^(?:(?:oh|ah|no|nah|actually|ain't) )*never ?mind(?: (?:it|that|lah|law|then|about (?:it|that|the timer)))*$/, /^(?:no |it's |that's |is )*(?:no longer (?:needed|required|necessary)|not (?:needed|required|necessary)|no need|unnecessary)(?: (?:any ?more|now|already|for (?:it|that)))*$/,
-      /^(?:i |we )?(?:do not|don't|dont|no longer|didn't) (?:need|want|bother|mean)(?: (?:it|that|this|to|do|say|start|set|one|with it))*(?: (?:any ?more|now|after all|already|more))*$/, /^(?:no )?(?:that's|that is|it's|it is|i'm|i am|we're|all|okay|enough|that'll)(?: (?:enough|it|all|done|good|fine|ready|finished|out|cooked|do|already|now|set))+$/, /^(?:done|enough|no thanks|no thank you|changed my mind|i changed my mind|i've changed my mind|my mistake|by mistake|that was (?:a mistake|an accident|by accident)|wrong button|call it off|done already)$/] },
+      /^(?:i |we )?(?:do not|don't|dont|no longer|didn't) (?:need|want|bother|mean)(?: (?:it|that|this|to|do|say|start|set|one|with it))*(?: (?:any ?more|now|after all|already|more))*$/, /^(?:no )?(?:that's|that is|it's|it is|i'm|i am|we're|all|okay|enough|that'll)(?: (?:enough|it|all|done|ready|finished|out|cooked|do|already|now|set))+$/, /^(?:done|enough|no thanks|no thank you|changed my mind|i changed my mind|i've changed my mind|my mistake|by mistake|that was (?:a mistake|an accident|by accident)|wrong button|call it off|done already)$/] },
 };
 const ZT = '(?:计时器?|定时器?|倒计时|timers?|tear|闹钟|表|时间)';
 const ZH_SAYS = {
@@ -262,7 +266,7 @@ const ZH_SAYS = {
   restart: { far: [rx(`^(?:重新|重)(?:开始|来|启动)?${ZT}$`), rx(`^${ZT}(?:重新|重)(?:开始|来|计).{0,2}$`)], here: [/^(?:重新|从头|重头|从新)(?:再)?(?:开始|来|计时?|算|数|走)?(?:一?[遍次下])?$/u, /^重来(?:一?[遍次])?$/u] },
   resume: { far: [rx(`^(?:继续|恢复|接着)${ZT}$`), rx(`^${ZT}(?:继续|恢复|接着).{0,2}$`)], here: [/^(?:可以|我回来了|好了|接着|\s)*(?:继续|接着|恢复|resume|go on)(?:走|计|计时|数|吧|了|来)*$/iu, /^我回来了$/u, /^(?:开始|走)$/u] },
   stop: { far: [rx(`(?:关|停|取消|不要|不用|别|删|结束|cancel|stop|不需要|用不着|去掉|撤|算了|不想).{0,4}(?:计时器?|定时器?|倒计时|timers?|闹钟)(?:了|器|现在|掉|啦|\\s)*$`, 'iu'), rx(`(?:计时器?|定时器?|倒计时|timers?|tear|闹钟)(?:我|可以|就|也|给我|帮我|都|已经|\\s)*(?:关|停|取消|不要|不用|不需要|删|结束|cancel|stop|off|撤|算了|没用|别).{0,4}$`, 'iu')],
-    here: [/^(?:算了|好了|行了|搞错了|我|你|那|就|都|可以|这个|那个|现在|啊|先|帮我|把它|给我|全|\s)*(?:停|停止|停下|停了|停掉|取消|关掉|关了?|关闭|不要|不用|不需要|用不着|算了|别|删掉|结束|cancel|never ?mind|stop|forget it|撤掉|不必|作罢|不弄|不搞)(?:它|这个|那个|了|吧|掉|定|计|数|记|弄|管|设|算了|麻烦|提醒|我|时|\s|现在|it|吵|响|啦)*$/iu, /^(?:好了|行了|可以了|够了|完了|搞定了?|熟了|已经好了)+$/u] },
+    here: [/^(?:算了|好了|行了|搞错了|我|你|那|就|都|可以|这个|那个|现在|啊|先|帮我|把它|给我|全|\s)*(?:停|停止|停下|停了|停掉|取消|关掉|关了?|关闭|不要|不用|不需要|用不着|算了|别|删掉|结束|cancel|never ?mind|stop|forget it|撤掉|不必|作罢|不弄|不搞)(?:它|这个|那个|了|吧|掉|定|计|数|记|弄|管|设|算了|麻烦|提醒|我|时|\s|现在|it|吵|响|啦)*$/iu, /^(?:行了|可以了|够了|搞定了?|熟了|已经好了)+$/u] },
 };
 
 // ---- the last change ----------------------------------------------------------------------
@@ -282,6 +286,8 @@ const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]
 export function means(heard, now) {
   // "给我一分钟" asks a person to wait, and "得一分还是两分" asks about points: neither starts a timer
   if (/^给我一分钟[。.！!]*$|[得给扣][一二两三四五六七八九十\d]+分还是/u.test(heard.raw.trim())) return null;
+  // "give me a minute (to think)" asks a person to wait as well
+  if (/^(?:(?:just|please|hang on|wait)[, ]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|moment|second|sec)(?:$|[.!]|,? to \b)/i.test(heard.raw.trim())) return null;
   // what is to be kept running is left out; "不要停，加五分钟" still adds
   let all = heard;
   if (ZH_KEEP.test(heard.s)) {

@@ -3,7 +3,7 @@
 // the way "undo" does it (tool do: 'undo'), and so are a stopwatch and a count that were just started; what still waits for
 // its tap (a note, a reminder for another day) is dropped. server.mjs says what was just ordered: noteOrder.
 import kept, { noteKept, withdrawNote } from './kept.mjs';
-import { withdrawReminder } from './reminders.mjs';
+import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 
 const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤销|撤銷|撤消|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
@@ -61,6 +61,7 @@ function match(text, ctx) {
   const about = ctx.about, undo = /^撤/u.test(phrase);
   // an app's question, and a timer that rings, come first
   if (ctx.maker?.answering?.() || about?.kind === 'builder' || about?.last?.did === 'rang') return null;
+  if (just?.tools.some((t) => t.kind === 'reminders' && t.do === 'set' && reminderDone(t.id))) return null;
   if (just && Date.now() - just.at <= JUST_NOW_MS) return just.feature === 'builder' || just.tools.every((tool) => itsOwn(tool, ctx, phrase)) ? null : {};
   // nothing was just ordered
   if (pictureHeld() || kept.claims(text, ctx)) return null;                // "forget that" about a note just shown

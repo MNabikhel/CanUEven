@@ -376,6 +376,7 @@ function offer(o) {
 }
 
 /** For "never mind" (takeback.mjs): what waits for its tap is dropped. 'done' when the tap came first. */
+export const reminderDone = (id) => Boolean(offers.get(id)?.done);   // already tapped: "cancel that" is then for this file, which asks first
 export function withdrawReminder(id) {
   if (offers.get(id)?.done) return 'done';
   offers.delete(id);
