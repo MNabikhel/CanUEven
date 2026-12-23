@@ -691,7 +691,7 @@ test('an AI on this computer may name a control, from the list only', async () =
 
 test('"yes" while something waits to be kept points at its button', async () => {
   const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?', tool: { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' } }) } });
-  await s.engine.say({ text: 'note: my locker is 112' }, {});
+  await s.engine.say({ text: 'remember my locker is 112' }, {});
   s.world.rule = null;
   for (const word of ['yes', 'ok']) assert.equal((await s.engine.say({ text: word }, {})).text, FIXED.pressKeep.en, word);
 });
@@ -715,5 +715,25 @@ test('"put it back how it was" never reaches the model', async () => {
     const line = await s.engine.say({ text: said }, {});
     assert.equal(line.text, /\p{Script=Han}/u.test(said) ? FIXED.noBack.zh : FIXED.noBack.en, said);
     assert.deepEqual([s.did.asked, s.did.written, s.did.saved], [[], [], []], said);
+  }
+});
+
+test('"add to notes" shows the words on a card, and only its button keeps them', async () => {
+  const s = standIn();
+  const card = await s.engine.say({ text: 'add to notes bed 4 dressing not done' }, {});
+  assert.equal(card.text, `${FIXED.notesOff.en}\n“bed 4 dressing not done”`);
+  assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), []);
+  assert.equal(card.choose[0].label, FIXED.turnAndKeep.en);
+  await s.engine.act(card.choose[0].do);
+  assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), [['POST kept-switch', { on: true }], ['POST kept-save', { text: 'bed 4 dressing not done' }]]);
+});
+
+test('a look-up is answered by the glasses\' own rules, never by the model', async () => {
+  for (const [said, asked] of [['whats on the shopping list', 'show my shopping list'], ['what timers are running', 'show my timers'], ['what do I have to do today', 'show my to-do list']]) {
+    let got = '';
+    const s = standIn();
+    s.hands.rules = async (text) => { got = text; return { name: 'own', run: async () => ({ reply: '(Opens on the glasses.)', tool: { kind: 'list', do: 'show' } }) }; };
+    const line = await s.engine.say({ text: said }, {});
+    assert.deepEqual([got, line.text, s.did.asked], [asked, FIXED.onScreen.en, []], said);
   }
 });

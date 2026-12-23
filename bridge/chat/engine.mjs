@@ -51,6 +51,11 @@ export const FIXED = {
   stillOn: say('Not taken back. To stop a timer, say: stop the timer.', '没有撤回。要停止计时器，请说“停止计时器”。'),
   stillListed: say('Not taken back. Say what to take off the list.', '没有撤回。请说要从清单里去掉什么。'),
   noBack: say('Nothing was changed just now.', '刚才没有改动任何东西。'),
+  onScreen: say('It is on the glasses drawn under Try it.', '在“试一试”里画出的眼镜上。'),
+  keepNote: say('Keep this note?', '要保存这条记事吗？'),
+  notesOff: say('Notes are off. Turn them on and keep this? Notes stay on this computer.', '记事功能没有打开。要打开并保存这条吗？记事只存在这台电脑上。'),
+  keep: say('Keep', '保存'), turnAndKeep: say('Turn on and keep', '打开并保存'),
+  noteKept: say('Kept. It is in My things.', '已保存，在“我的内容”里。'),
   notBack: say('That cannot be taken back from here. Nothing was changed just now.', '这个在这里撤回不了。刚才没有改动任何东西。'),
   noYes: say('Nothing is waiting for a yes.', '现在没有等你确认的事。'),
   pressKeep: say('Press the button above to keep it.', '请按上面的按钮来保存。'),
@@ -73,6 +78,15 @@ const NOT_HEAR = /^(?:please )?(?:i (?:don'?t|do not) want (?:it|you) to (?:hear
 const BARE_OFF = /^(?:please )?(?:(?:turn|switch) (?:it|that|everything) off|(?:turn|switch) off (?:it|that|everything)|close the whole thing|throw that (?:thing )?(?:out|away)|get rid of (?:it|that))(?: please)?[\s.!]*$|^(?:把它)?(?:关掉|关了|扔掉)(?:它|吧)?[\s。！]*$/i;
 /** "Change it back", in words: what the "Take back" button does, for the newest change. */
 const BACK = /^(?:(?:never ?mind|no|oh|oops|please|pls|can you|could you)[,. ]+)*(?:(?:change|put|set|switch|turn) (?:it|that|them|things) back|(?:take|change) (?:it|that) back|undo(?: that| it| this| the last (?:one|change|thing))?|revert(?: that| it)?|scrap (?:that|what i (?:just )?(?:did|changed|fiddled with))|go back to how it was)(?: (?:to )?(?:how|the way|as|like) (?:it|things) (?:was|were)(?: before)?| (?:like|as) before)?(?: please)?[\s.!?]*$|^(?:请|帮我)?(?:把它)?(?:改回去|撤回|撤销|撤銷|改回来|改回來|变回去|恢复原样|恢复原来的样子|改回原来的样子)(?:一下)?(?:吧)?[\s.!。！]*$/i;
+
+/** "add to notes …": the words are shown on a card, and kept by its button. */
+const NOTE = /^(?:please )?(?:(?:add|write|put|jot|save) (?:this )?(?:down )?(?:to|in|into) (?:my |the )?notes?|add a note|make a note|new note|note(?: that)?(?=\s*:))\s*[:,，：]?\s+([\s\S]{2,})$|^(?:记到笔记|记一条笔记|添加笔记|加到笔记)[:,，：\s]*([\s\S]{2,})$/i;
+/** Questions about what the glasses hold, asked in the words the glasses' rules know. */
+const LOOKUPS = [
+  [/^what(?:'?s| is| do i have)? on (?:the|my) (?:(shopping|grocery|packing|to-?do) )?list\s*\??$/i, (m) => `show my ${m[1] ? `${m[1]} ` : ''}list`],
+  [/^(?:what'?s|what are)? ?my timers\s*\??$|^what timers (?:are|do i have)\b.{0,20}$/i, () => 'show my timers'],
+  [/^what do i (?:have|need) to do (?:today)?\s*\??$/i, () => 'show my to-do list'],
+];
 
 /** A bare yes: nothing is ever done by it. */
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;
@@ -133,6 +147,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   function helpButton(id, language) {
     const ask = help.book.passages?.get(id), title = TITLES[id]?.[language === 'en' ? 0 : 1] ?? (language === 'en' ? ask?.ask[0] : ask?.askZh[0]) ?? id;
     return { label: script(language, language === 'en' ? `Help with setting up: ${title}` : `查看帮助：${title}`), do: { action: 'help.show', values: { id } } };
+  }
+  async function noteCard(said, words_, state, language) {
+    if (state.off?.includes('own:notes')) return keep(newLine({ said, text: pick(language, offSaid('Notes', '记事')), open: { place: 'assistant.may' } }));
+    const on = (await hands.feature('GET', 'kept'))?.on === true;
+    return keep(newLine({ said, text: `${pick(language, on ? FIXED.keepNote : FIXED.notesOff)}\n“${words_}”`,
+      choose: [{ label: pick(language, on ? FIXED.keep : FIXED.turnAndKeep), do: { action: 'note.keep', values: { text: words_ } } }] }));
   }
   const placeButton = (e, language) => ({ label: script(language, language === 'en' ? e.does : e.zh[0]), do: { action: 'map.show', values: { id: e.place } } });
   /** A passage that may not be what was meant: asked, with two more to press. */
@@ -219,6 +239,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (line) return keep(newLine(line));
     }
 
+    const noted = !at.app && NOTE.exec(text.trim());
+    if (noted) return noteCard(text, (noted[1] ?? noted[2]).trim(), state, language);
+
     // said here, these would get a bare "OK." from the glasses' rules and nothing would happen
     if (!at.app && NOT_HEAR.test(text)) return add({ said: text, text: pick(language, FIXED.listens) });
     if (!at.app && BARE_OFF.test(text)) return add({ said: text, text: pick(language, FIXED.whatOff) });
@@ -227,7 +250,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const answer = async (question) => {
       try { return (await hands.ask(question, { signal, onWords, language, came: came.mark })).text; } catch (e) { return sentence(e, language); }
     };
-    const part = await assistant.order(text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
+    const looked = LOOKUPS.map(([re, to]) => [re.exec(text.trim()), to]).find(([m]) => m);
+    const part = await assistant.order(looked ? looked[1](looked[0]) : text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
     if (part?.off) return keep(newLine({ said: text, text: pick(language, offSaid(part.off.en, part.off.zh)), open: { place: 'assistant.may' } }));
     // an answer to the builder's own question is typed where the question stands, and makes no new app
     if (part?.spends === 'answer') return keep(newLine({ said: text, text: pick(language, FIXED.answerThere), show: { place: 'apps.building' } }));
@@ -242,6 +266,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       // what the rules wrote for the phone or the glasses is read here, at the computer: the screen it names opens
       const said = [part.text, ...(part.parts ?? []).map((p) => p.text)].map((x) => here(script(language, x)));
       const place = said.find((x) => x.place)?.place;
+      if (['timer', 'list'].includes(part.tool?.kind) && part.tool.do === 'show') said[0] = { text: pick(language, FIXED.onScreen) };
       const line = newLine({
         said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
@@ -437,6 +462,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     /** A button of the chat, or a control in Settings. Only what the chat may run. */
     async act({ action, values, language = 'en' }) {
       const state = await look(hands, { language, now: now() });
+      if (action === 'note.keep') {                                        // the press on the card: the person's own
+        if ((await hands.feature('GET', 'kept'))?.on !== true) await hands.feature('POST', 'kept-switch', { on: true });
+        await hands.feature('POST', 'kept-save', { text: String(values?.text ?? '') });
+        const line = newLine({ said: '', text: pick(language, FIXED.noteKept), show: { place: 'things.notes' } });
+        line.did = true;
+        return keep(line);
+      }
       if (action === 'map.show' && entryAt(values?.id)) return keep(newLine({ said: '', text: pick(language, FIXED.there), show: { place: values.id } }));
       if (action === 'help.show') {                                        // one passage of the written help: nothing is done
         const line = help.book.passages?.has(values?.id) && helpLine('', values.id, state, language);
