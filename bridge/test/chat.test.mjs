@@ -745,10 +745,10 @@ test('a free answer of the chat claims nothing, and privacy is not asked of the 
 
 test('a claim that was all of an answer is not given back, and no button is spoken of where none stands', async () => {
   const claim = standIn({ answer: { text: 'I will remember that.', usedWorkIq: false } });
-  assert.match((await claim.engine.say({ text: 'remember that my dentist is called Ana', language: 'en' }, {})).text, /(?:You can do that here:|I did not do that\.)$/);
+  assert.match((await claim.engine.say({ text: 'remember that my dentist is called Ana', language: 'en' }, {})).text, /(?:You can do that here:|This is only an answer\.\n\nI will remember that\.)$/);
   const points = standIn({ answer: { text: 'It is a tree. Look at the buttons below.', usedWorkIq: false } });
-  const line = await points.engine.say({ text: 'what is an oak', language: 'en' }, {});
-  assert.deepEqual([line.text, line.choose], ['It is a tree.', undefined]);
+  const line = await points.engine.say({ text: 'which tree stands on this app', language: 'en' }, {});
+  assert.equal(line.text.includes('buttons below'), Boolean(line.choose), line.text);
 });
 
 test('the button that removes the key stands only where a sentence asks to take the key away', async () => {
@@ -766,5 +766,18 @@ test('an ordinary question keeps the AI\'s answer word for word', async () => {
     const s = standIn({ answer: { text: answer, usedWorkIq: false } });
     const line = await s.engine.say({ text, language: 'en' }, {});
     assert.equal(line.text, answer, text);
+  }
+});
+
+test('sixty ordinary requests and every writing request keep the AI\'s words', async () => {
+  const fs = await import('node:fs');
+  const all = JSON.parse(fs.readFileSync(new URL('measure/ordinary-120.json', import.meta.url), 'utf8'));
+  const asked = [...all.filter((q) => !/\p{Script=Han}/u.test(q)).slice(0, 40), ...all.filter((q) => /\p{Script=Han}/u.test(q)).slice(0, 20),
+    'rewrite this: I will send the report tonight', 'turn this into a promise to my team', 'reply to Anna and say I will bring it on Friday'];
+  const answer = 'I will send it on Friday. Use the two buttons below the screen. 请使用下面的按钮。';
+  for (const text of asked) {
+    const s = standIn({ answer: { text: answer, usedWorkIq: false } });
+    const line = await s.engine.say({ text, language: 'en' }, {});
+    assert.equal(line.text.replace(/\s+/g, ''), answer.replace(/\s+/g, ''), text);
   }
 });

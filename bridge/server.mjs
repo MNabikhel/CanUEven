@@ -684,7 +684,7 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
     throw Object.assign(e, { said: true, question: true });
   });
   const meant = got.order || got.offered ? offers(text, mayUse(paths.kept)) : [];
-  return { text: got.order ? meantLine(text, meant) : got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
+  return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
 const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
 const chatMark = () => ({ forgotten, where: chatWhere() });
