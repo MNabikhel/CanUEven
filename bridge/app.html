@@ -268,6 +268,8 @@ const MAY_BE_DONE = "Can't reach the computer. It may have been done: look befor
 const STOPPED = 'Stopped.';                // the person stopped it with a tap
 let asking = null;                         // stops the question that is on its way: an AbortController
 
+// a name for this page, made once: what waits for a tap and "take that back" are this phone's alone (phonePage in lib.mjs)
+const PAGE = Math.random().toString(36).slice(2, 12).padEnd(4, '0');
 async function send(route, init, timeoutMs, read, stop = null) {
   const ctl = new AbortController(), halt = () => ctl.abort();
   if (stop?.aborted) throw new Error(STOPPED);
@@ -277,7 +279,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let r;
-    try { r = await fetch(route, { ...init, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
+    try { r = await fetch(route, { ...init, headers: { ...init?.headers, 'X-Page': PAGE }, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
     // The time limit can also run out while the answer is coming in: then the reply was cut off.

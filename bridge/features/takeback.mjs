@@ -6,6 +6,7 @@
 // just ordered: noteOrder. "…，算了" in one breath is calledoff.mjs.
 // After a sentence an app was given without being opened (hears.mjs), the clear words (and "scrap that") do what
 // "Up: undo" does, and the others drop only what still waits for its tap. After only a question nothing is removed.
+import { phonePage } from '../lib.mjs';
 import kept, { noteKept, withdrawNote } from './kept.mjs';
 import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
@@ -19,14 +20,23 @@ const CLOSES = /^(?:never ?mind|不用了|算了)$/i;          // these may clos
 const MINE = ['timer', 'list', 'stopwatch', 'counter'];
 const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other'], list: ['start', 'add', 'change'] };
 
-let just = null;                           // what the last sentence ordered: { at, feature, tools, before, has }, or null
-let lastAsked;                             // when the last sentence was a question: the tools' last change as it was then
+// Each phone has its own (phonePage in lib.mjs), the last few of them:
+//   just: what its last sentence ordered: { at, feature, tools, before, has }, or null
+//   lastAsked: when its last sentence was a question: the tools' last change as it was then
+const PHONES = 8, phones = new Map();
+const mine = () => phones.get(phonePage()) ?? { just: null };
+function keep(more) {
+  const now = { ...mine(), ...more };
+  phones.delete(phonePage());                                              // the one used longest ago goes first
+  phones.set(phonePage(), now);
+  if (phones.size > PHONES) phones.delete(phones.keys().next().value);
+}
 
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
-  lastAsked = done ? undefined : ctx?.about?.last?.at;
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
-  just = done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null;
+  keep({ lastAsked: done ? undefined : ctx?.about?.last?.at,
+    just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null });
 }
 
 // the orders that only a tap makes real: every word that calls something off drops these
@@ -47,7 +57,7 @@ const SAY = {
 const itsOwn = (tool, ctx, phrase) => (tool.kind === 'kept' ? tool.do === 'keep' && /^forget/i.test(phrase) && noteKept(ctx, tool.id) : !MINE.includes(tool.kind) && tool.kind !== 'reminders' && ctx.about?.kind === tool.kind);
 
 /** What to do about one tool of the last order: { say, tool? }. */
-function reverse(tool, ctx) {
+function reverse(tool, ctx, just, phrase) {
   const { kind } = tool, last = ctx.about?.last;
   if (kind === 'reminders') {
     const was = withdrawReminder(tool.id);
@@ -56,7 +66,7 @@ function reverse(tool, ctx) {
   if (kind === 'kept' && tool.do === 'keep') {
     return { say: withdrawNote(ctx, tool.id) === 'gone' ? SAY.notKept : SAY.kept };
   }
-  if (kind === 'kept') return { say: SAY.ok };                               // only shown, or "Forget this?" which is left
+  if (kind === 'kept') return { say: /^forget/i.test(phrase) ? SAY.unchanged : SAY.ok };   // only shown, or "Forget this?" which is left: nothing was forgotten
   if (CHANGES[kind]) {
     if (tool.do === 'show') return { say: SAY.ok };
     // the page says what it did last: nothing new there means that the order changed nothing
@@ -75,6 +85,7 @@ function reverse(tool, ctx) {
 
 function match(text, ctx) {
   if (!ctx.tools) return null;
+  const { just, lastAsked } = mine();
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1], scrap = BACK.test(said);
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
@@ -97,6 +108,8 @@ function match(text, ctx) {
   if (scrap && fresh && just.tools.every((t) => t.kind === 'list' && t.do !== 'show')) return { ...asked, undo: true };
   // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
   if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
+  // "forget that" after a note was only shown is about that note: kept.mjs asks before it removes it
+  if (fresh && /^forget/i.test(asked.phrase) && just.tools.length && just.tools.every((t) => t.kind === 'kept' && t.do === 'show') && kept.claims(text, ctx)) return null;
   if (fresh && just.feature === 'takeback') return { ...asked, nothing: true };     // said twice: nothing older
   if (fresh) return just.feature === 'builder' || just.tools.every((tool) => itsOwn(tool, ctx, asked.phrase)) ? null : asked;
   // nothing was just ordered
@@ -112,9 +125,10 @@ export default {
   name: 'takeback',
   match,
   onDisplay: (text, ctx) => Boolean(match(text, ctx)),                     // before the tool on the display, whose own "cancel" would take an older one
-  forget() { just = null; },
+  forget(why) { if (why === 'new' && phonePage()) phones.delete(phonePage()); else phones.clear(); },
   async run(asked, ctx) {
-    const said = (say) => say[ctx.zh ? 1 : 0];
+    const said = (say) => say[ctx.zh ? 1 : 0], { just } = mine();
+    const done = () => keep({ just: { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] } });
     if (asked.heard) {
       // "never mind" and the like keep what the app has done: only what still waits for its tap is dropped
       if (!asked.undo) {
@@ -122,26 +136,26 @@ export default {
         return CLOSES.test(asked.phrase) ? { reply: said(SAY.ok), leave: true } : { reply: said(SAY.unchanged), leave: true };
       }
       const got = asked.late ? { ok: false } : await takeHeard(ctx);
-      just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };
+      done();
       if (!got.ok) return { reply: said(got.nothing ? SAY.unchanged : SAY.notBack) };
       return { reply: said(SAY.taken), tool: { kind: 'app', do: 'visit', app: got.app, view: got.view, changed: true } };
     }
     if (asked.none) {
-      just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };     // said twice: still nothing
+      done();                                                            // said twice: still nothing
       return { reply: said(SAY.none) };
     }
-    const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx));
+    const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx, just, asked.phrase));
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone
     if (nothing && !CLOSES.test(asked.phrase)) {
       // "undo" said once more after this reaches nothing older either
-      if (asked.undo) just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };
+      if (asked.undo) done();
       return { reply: said((ctx.about?.timers ?? ctx.timers ?? []).length ? SAY.timer : SAY.unchanged) };
     }
     const reply = nothing ? said(SAY.ok) : [...new Set(real.map((d) => said(d.say)))].join(' ');
     // once taken back, the same words again must not bring it back, nor reach an older one
-    just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };
+    done();
     if (!first) return { reply, ...(nothing || real.every((d) => d.say === SAY.ok) ? { leave: true } : {}) };
     return { reply, tool: first.tool, ...(rest.length ? { also: rest.map((d) => ({ reply, tool: { ...d.tool, lang: ctx.lang } })) } : {}) };
   },

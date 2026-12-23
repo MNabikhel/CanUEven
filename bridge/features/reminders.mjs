@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese, plainSaveError, readText } from '../lib.mjs';
+import { isChinese, plainSaveError, readText, othersWait, phonePage } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, bare, bareZh, simplified, tidy, short } from './said.mjs';
 import { T, ZH_HOUR, clockOf, zhClockOf, timeIn, halfPast } from './hours.mjs';
@@ -389,7 +389,7 @@ const offers = new Map();                  // id -> { item } or { ids }, until: 
 function offer(o) {
   const id = crypto.randomBytes(8).toString('hex');
   for (const [key, was] of offers) if (was.until < Date.now() || offers.size > 19) offers.delete(key);
-  offers.set(id, { ...o, until: Date.now() + WAITS_MS });
+  offers.set(id, { ...o, until: Date.now() + WAITS_MS, page: phonePage() });
   return id;
 }
 
@@ -496,7 +496,7 @@ export default {
       zh: `磁盘上：${n} 个其他日子的提醒。说“忘掉一切”就会清除。`,
     } : null;
   },
-  forget(why) { latest = null; if (why !== 'idle') offers.clear(); },
+  forget(why) { latest = null; if (why !== 'idle') for (const [id, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(id); },
 
   phone: {
     /** What is due now. The page asks every few seconds while it is open. */
