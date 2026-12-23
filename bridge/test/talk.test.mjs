@@ -853,3 +853,7 @@ test('"show my shopping list" finds the lines that were added with no list named
   tool.take({ kind: 'list', do: 'show', name: 'shopping', lang: 'en' });
   assert.deepEqual(tool.about().items.map((i) => i.text), ['milk']);
 });
+
+test('"tomorrow morning at eight" answers "When?"', () => {
+  assert.equal(meaning('tomorrow morning at eight', { about: null, has: ['timer'], apps: [], last: { text: 'remind me the bins' } })?.say, 'remind me the bins tomorrow morning at eight');
+});

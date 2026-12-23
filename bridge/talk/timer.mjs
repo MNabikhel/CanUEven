@@ -395,6 +395,7 @@ export function means(heard, now) {
   const asked = !heard.zh && /^remind me (?:to |about |the )/i.test(waits) && !/\b(?:at|in) (?:\d|a |an |one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)|\b(?:tomorrow|tonight)\b/i.test(waits) && /^(?:(at|in) (\d{1,4}(?::\d\d)?(?: ?[ap]m)?|[a-z]+(?: thirty| fifteen)?)( (?:minutes?|hours?|mins?))?|(\d{1,2}(?::\d\d)? ?[ap]m))[.!]*$/i.exec(heard.raw.trim());
   if (asked) return { sure: true, whole: true, say: `${waits} ${asked[4] ? `at ${asked[4]}` : `${asked[1]} ${asked[2]}${asked[3] ?? (asked[1] === 'in' && /^\d+$/.test(asked[2]) ? ' minutes' : '')}`}` };
   if (heard.zh && /^提醒我[^点分]+$/u.test(waits) && /^(?:今天|明天|后天)?(?:早上|上午|中午|下午|晚上)?[\d一二两三四五六七八九十]+点(?:半|[\d一二三四五六七八九十]+分?)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, say: `${heard.raw.trim().replace(/[。！!]+$/u, '')}${waits}` };
+  if (!heard.zh && /^remind me (?:to |about |the )/i.test(waits) && !/\btomorrow\b/i.test(waits) && /^tomorrow(?: (?:morning|afternoon|evening|night))? at (?:\d{1,2}(?::\d\d)?|[a-z]+)(?: ?[ap]m)?[.!]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, say: `${waits} ${heard.raw.trim().replace(/[.!]+$/, '')}` };
   // a Chinese time said to an English "When?"
   const zhWhen = heard.zh && /^remind me (?:to |about |the )/i.test(waits) && /^(明天)?(早上|上午|下午|晚上)?([\d一二两三四五六七八九十]{1,3})点(半)?[。！!]*$/u.exec(heard.raw.trim());
   if (zhWhen) {
