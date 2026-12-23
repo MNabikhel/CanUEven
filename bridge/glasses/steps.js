@@ -101,6 +101,10 @@ export default {
       take(tool) {
         const words = inLanguage(WORDS, tool.lang);
         if (tool.do === 'again' && it?.walk === tool.walk) return open();     // the page still has it, with its timers
+        // "where was I?" with steps of the AI's still here and not at their end: they are newer than the paper's
+        if (tool.where && it && !it.walk && (it.writing || it.at <= it.steps.length)) return open();
+        // the paper these were cut from is gone or was changed: they go, and no other steps with them
+        if (tool.do === 'stop' && tool.walk) { if (it?.walk === tool.walk) it = null; return tell(tool.text); }
         if (tool.do === 'start' || tool.do === 'again') {
           it = { walk: tool.walk, of: tool.of, lang: tool.lang, since: tool.since, mark: tool.mark || '', title: tool.title, urgent: tool.urgent, need: tool.need ?? [], steps: tool.steps, id: tool.id, writing: Boolean(tool.id), broken: Boolean(tool.broken), misses: 0,
             at: 0, offer: false, answer: null, timers: {}, asked: null, used: now() };

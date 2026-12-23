@@ -65,20 +65,22 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     const fresh = `${file}.${process.pid}.new`;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-      fs.writeFileSync(fresh, text, { mode: 0o600 });
+      fs.writeFileSync(fresh, text, { mode: 0o600, flush: true });
       replaceFile(fresh, file);
     } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw plain(plainSaveError(e, dir), 500); }
   }
   /** Windows may hold a file for a moment (a virus scanner): tried a few times. */
   function away(what) { try { fs.rmSync(what, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); } catch (e) { throw plain(plainSaveError(e, dir), 500); } }
+  const awayVersion = (at) => { away(path.join(at, 'about.json')); away(at); };
   const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
   const parsed = (text) => { try { return JSON.parse(text ?? ''); } catch { return null; } };
   /** An own app that is there and whose about.json is damaged: it can still be deleted. One that is gone or held by another program is an error. */
   const broken = (id) => { try { get(id); return false; } catch (e) { if (e.status === 404 || e.code === 'held') throw e; return true; } };
   // what is about to be written needs them for sure; a screen does without for a moment
-  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n)).sort();
+  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n) && readOrNone(() => fs.statSync(path.join(folder(id), 'before', n, 'about.json'))) !== null).sort();   // about.json is written last and goes first: without it, a save or a removal was cut off
   const versions = (id) => { try { return versionsForSure(id); } catch { return []; } };
   let lastHidden = [];
+  const setAside = new Set();                // whose kept file was damaged and put aside, and nobody was told yet
   const hiddenForSure = () => { const h = parsed(readKept(path.join(dir, 'hidden.json'))); return (lastHidden = Array.isArray(h) ? h.filter((x) => typeof x === 'string') : []); };
   const hidden = () => { try { return hiddenForSure(); } catch { return lastHidden; } };
   // about.json of an app that comes with CanUEven changes only with an update: read again only when the file has changed
@@ -131,7 +133,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       if (before) {
         const last = versionsForSure(id), next = String(Number(last.at(-1) ?? 0) + 1).padStart(6, '0'), to = path.join(at, 'before', next);
         for (const [f, text] of [['app.js', readKept(path.join(at, 'app.js'))], ['about.json', was]]) { if (text === null) throw gone(); write(path.join(to, f), text); }
-        for (const old of [...last, next].slice(0, -MOST_VERSIONS)) away(path.join(at, 'before', old));
+        for (const old of [...last, next].slice(0, -MOST_VERSIONS)) awayVersion(path.join(at, 'before', old));
       }
       // hears and recipe (see hears.mjs) go with the code they were made for: a new version has them only when it brings them
       const stays = before || was !== null ? joined(before?.stays, about.stays) : about.stays;      // damaged: not known
@@ -152,7 +154,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       // what was made while Work IQ was on may have gone into what the app kept or was called: the mark stays
       const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, name: named(old.name), stays: joined(old.stays, stays) }, null, 1)}\n`;
       for (const [f, text] of files) write(path.join(folder(id), f), text);
-      away(from);
+      awayVersion(from);
     },
     /** For good, with what it kept. One that comes with CanUEven is only put away. */
     remove(id) {
@@ -161,6 +163,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       // what it kept goes first: if something cannot be deleted, the app is still listed and can be deleted again
       for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
       away(folder(id));
+      setAside.delete(id);
       if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...others, id])]));
     },
     /** Only the model on this computer may see its words and code. Not known counts as yes; those that come with CanUEven are public. */
@@ -177,14 +180,17 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       const at = folder(id), file = path.join(at, 'data.json'), text = readKept(file), d = parsed(text), first = path.join(at, 'data.damaged.json');
       if (text === null || isObject(d)) return d ?? {};
       try { replaceFile(file, fs.existsSync(first) ? path.join(at, 'data.damaged.2.json') : first); } catch (e) { throw Object.assign(plain(plainSaveError(e, dir), 500), { code: 'held' }); }
+      setAside.add(id);
       return {};
     },
+    /** true once after what it kept was put aside as damaged. */
+    toldAside: (id) => setAside.delete(id),
     keep(id, data) { broken(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
     /** Nothing is kept any more, as before the first time. */
     keepNothing(id) { away(path.join(folder(id), 'data.json')); },
     /** Of everything it kept, also what was set aside as damaged: that is kept too. */
     keptSize(id) { return ['data.json', 'data.damaged.json', 'data.damaged.2.json'].reduce((n, f) => { try { return n + fs.statSync(path.join(folder(id), f)).size; } catch { return n; } }, 0); },
-    forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
+    forgetKept(id) { setAside.delete(id); for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
       if (!isObject(a)) return { looked: text !== null, damaged: text !== null, yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays

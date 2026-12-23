@@ -139,7 +139,7 @@ each new app.
 | Change it | While it is open, hold the touchpad and say "make the text shorter". What the app has kept stays. One change at a time works best. |
 | Undo a change | Say "undo that", or press **Undo** on the screen Apps |
 | Answer a question back | If your wish can mean different things, the glasses ask one short question. Tap and answer, or double tap for "you decide". |
-| Change an included app | Press **Make it my own** on the screen Apps. The included one stays as it is. |
+| Change an included app | Open it on the screen Apps and press **Change**. The included one stays as it is. |
 
 Before you get an app, CanUEven tries it out with made-up data and has the model correct what
 fails. That cannot tell whether the app is pleasant or its facts are right. Check those yourself.
@@ -204,7 +204,7 @@ More about this is in [security.md](security.md). For developers,
 ## Pages on the computer
 
 Games that move, drawing, and anything that needs a keyboard are built as a page instead. Open
-**I want it on this computer instead** under the field on the screen Apps, or say "create a ping pong game". It opens on the screen Apps, not on
+**For this computer instead** under the field on the screen Apps, or say "create a ping pong game". It opens on the screen Apps, not on
 the glasses.
 
 - **Change it** changes one thing at a time, **Undo the last change** takes it back, and **Ask the AI

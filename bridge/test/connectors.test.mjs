@@ -20,7 +20,7 @@ test('nothing is connected until the owner connects it, and a stand-in then answ
   await c.addExample(); await c.addExample();
   assert.deepEqual(c.list().map((x) => [x.id, x.kind]), [['example', 'example']]);
   assert.deepEqual((await c.tools('example')).map((t) => [t.name, t.reads, t.on]), [['events', true, true], ['add_event', false, true], ['todos', true, true], ['add_todo', false, true], ['finish_todo', false, true]]);
-  const [first] = (await c.call('example', 'events', { days: 1 })).data.events;
+  const [first] = (await c.call('example', 'events', { days: 2 })).data.events;   // two days: late in the evening nothing of today is left
   assert.deepEqual(Object.keys(first), ['title', 'start', 'end', 'allDay', 'day', 'time', 'until', 'where']);
   assert.ok(first.end > Date.now());                     // not over: in the last minute of a day it has just begun
   c.remove('example');

@@ -3,7 +3,7 @@ import { OFF } from '../features/off.mjs';
 export const SAY = {
   en: {
     none: (x) => `Not found: ${x}. Nothing was changed there.`, over: 'It would not do that. Nothing was changed there.', late: (n) => `${n} did not answer.`,
-    failed: (n) => `${n}: that did not work.`, unclear: 'I could not work that out. Say one thing at a time.\nNothing was changed.',
+    failed: (n) => `${n}: that did not work.`, notSaved: (n) => `${n}: not saved, so nothing was changed there. The computer could not write the file (the disk may be full). Then say that part again, and only that part.`, notBack: 'Not all of it was taken back: the computer could not save. Say "undo that" again in a moment, or open the app to check.', unclear: 'I could not work that out. Say one thing at a time.\nNothing was changed.',
     left: (x) => `Not done: ${x}.`, howLong: (x) => (x ? `How long for the ${x}?` : 'How long for the timer?'), when: 'When? Say, for example: remind me at three to call home.', takenBack: 'You took something back, so nothing was done. Say it again the way you want it.', saidDont: 'You said don\'t. Nothing was done.', silent: 'The AI did not answer, so nothing was done. Say it again.',
     already: 'Already done:', from: (n) => `From ${n}`, cloud: (p) => `${p} would have to read this to answer. Allow it on the computer, under Connectors.`,
     sealed: 'What is connected is shown only over an encrypted connection. On the computer, open Home and scan the code for "From anywhere".', off: OFF.en,
@@ -13,7 +13,7 @@ export const SAY = {
   },
   zh: {
     none: (x) => `没有找到：${x}。那里什么都没有改。`, over: '没有做成。那里什么都没有改。', late: (n) => `${n}没有回应。`,
-    failed: (n) => `${n}：没有成功。`, unclear: '没听明白。请一次说一件事。\n什么都没有改。',
+    failed: (n) => `${n}：没有成功。`, notSaved: (n) => `${n}：没有保存，那里什么都没有改。电脑写不进这个文件（磁盘可能已满）。处理好后，只要再说这一部分就行。`, notBack: '没有全部撤回：电脑无法保存。请稍后再说一次“撤回”，或打开应用看看。', unclear: '没听明白。请一次说一件事。\n什么都没有改。',
     left: (x) => `没有做：${x}。`, howLong: (x) => (x ? `${x}要计时多久？` : '要计时多久？'), when: '什么时候？例如：三点提醒我打电话回家。', takenBack: '你中途改了口，所以什么都没有做。请直接说你要的。', saidDont: '你说了不要。什么都没有做。', silent: 'AI 没有回答，什么都没有做。请再说一次。',
     already: '已经做过了：', from: (n) => `来自${n}`, cloud: (p) => `要回答这个，${p} 需要读取这些内容。请在电脑上的“连接”里允许。`,
     sealed: '你连接的内容只在加密连接下显示。请在电脑上打开“主页”，扫描“在任何地方”的二维码。', off: OFF.zh,

@@ -13,21 +13,21 @@ const WORDS = {
   en: {
     building: (cloud) => `Building your app. It takes ${cloud ? 'a minute or two' : 'a few minutes'}, and the glasses say when it is ready.`, changing: (n) => `Changing "${n}". The glasses say when it is ready.`,
     atOnce: (n) => `"${n}" is ready.`, changedAtOnce: (n) => `"${n}" is changed.`,
-    going: 'Thank you. Building it now.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'Stopped. No app is built.', kept: (n) => `Stopped. ${n} is as it was.`, nothing: 'No app is being built right now.',
+    going: 'Building it now.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'Stopped. No app is built.', kept: (n) => `Stopped. ${n} is as it was.`, nothing: 'No app is being built right now.',
     offer: 'Build this as an app?', which: (n) => `Which app? Say its name, like: delete ${n}.`, then: (c) => `Then: ${c}. It is offered when the app is ready.`,
     here: 'It was made or changed while Work IQ was on, so the model on this computer does it.', stays: (n) => `"${n}" was made or changed while Work IQ was on. Only a model on this computer may change it. Choose "On this computer" on the screen Apps.`,
   },
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
     atOnce: (n) => `“${n}”做好了。`, changedAtOnce: (n) => `“${n}”改好了。`,
-    going: '谢谢，现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '已停止，没有制作应用。', kept: (n) => `已停止，“${n}”没有改动。`, nothing: '现在没有正在制作的应用。',
+    going: '现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '已停止，没有制作应用。', kept: (n) => `已停止，“${n}”没有改动。`, nothing: '现在没有正在制作的应用。',
     offer: '要做成应用吗？', which: (n) => `哪个应用？请说出名字，例如：删掉${n}。`, then: (c) => `然后：${c}。应用做好后会问你。`,
     here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在“应用”页面选择“在这台电脑上”。`,
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
     atOnce: (n) => `「${n}」做好了。`, changedAtOnce: (n) => `「${n}」改好了。`,
-    going: '謝謝，現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '已停止，沒有製作應用。', kept: (n) => `已停止，「${n}」沒有改動。`, nothing: '現在沒有正在製作的應用。',
+    going: '現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '已停止，沒有製作應用。', kept: (n) => `已停止，「${n}」沒有改動。`, nothing: '現在沒有正在製作的應用。',
     offer: '要做成應用嗎？', which: (n) => `哪個應用？請說出名字，例如：刪掉${n}。`, then: (c) => `然後：${c}。應用做好後會問你。`,
     here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在「應用」頁面選擇「在這台電腦上」。`,
   },
@@ -211,6 +211,12 @@ export default {
       const made = await ctx.maker.atOnce(o.wish, { lang: o.lang });
       if (made) return { id: made.id, name: made.name, made: true };
       try { return { id: ctx.maker.begin(o.wish, { lang: o.lang, from: 'glasses' }).id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
+    },
+    /** Two taps on the building screen: the same as "stop", for somebody who does not speak. */
+    'POST builder-stop': (ctx, { body }) => {
+      const id = String(body?.id ?? '');
+      if (ctx.maker.jobs().some((j) => j.id === id && (j.state === 'building' || j.state === 'asking'))) ctx.maker.drop(id);
+      return { ok: true };
     },
     /** "Just answer": the same sentence comes once more, for the AI this time. */
     'POST builder-ask': (ctx, { body }) => {

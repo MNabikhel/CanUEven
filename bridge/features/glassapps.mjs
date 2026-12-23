@@ -195,7 +195,7 @@ const glassapps = {
       return glassApps(ctx).runner.sound(b.s, { hear: b.hear, sound, words: b.words, why: b.why }, lasting(ctx, langOf(b.lang)));
     },
     'POST app-close': async (ctx, { body }) => glassApps(ctx).runner.close(need(body).s),
-    'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders(), home: await glassApps(ctx).runner.home(ctx) }),
+    'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders().map((r) => ({ ...r, in: r.at - Date.now() })), home: await glassApps(ctx).runner.home(ctx) }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
     'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button
     'POST app-delete': async (ctx, { body }) => {

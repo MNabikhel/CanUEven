@@ -117,7 +117,7 @@ function changing(hands, id, before) {
     note: now,                                                              // the engine looks when the app is ready, so a later change is noticed
   };
 }
-const BEING_BUILT = say('It is being built. That takes a few minutes, and you can go on.', '正在制作。需要几分钟，你可以接着做别的事。');
+const BEING_BUILT = say('It is being built. That takes a few minutes.', '正在制作，需要几分钟。');
 
 // ---- what is wrong --------------------------------------------------------------------
 export const WRONG = {

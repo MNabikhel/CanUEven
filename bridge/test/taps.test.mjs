@@ -217,7 +217,7 @@ test("glasses: a swipe between the tap and the hold of Even's menu leaves nothin
   }) });
   // the same after a tap that stopped a timer ringing over the interpreter
   const { tools, posts, seen, last, answer, settle } = waiting();
-  tools.take(TIMER(5)); tools.take(TALK); tools.tap(); await settle(); tools.tap(); assert.match(last(), /Reading the words/);
+  tools.take(TIMER(5)); tools.take(TALK); tools.tap(); await settle(); tools.tap(); assert.match(last(), /Writing it out/);
   seen.t += 6000; tools.tick(); tools.tap(); assert.equal(tools.open, 'interpreter'); tools.untap(); await answer(false); tools.tick(); assert.match(last(), /Time's up/);
   tools.tap(); assert.match(last(), /microphone went off/); assert.deepEqual(posts, []);
 });

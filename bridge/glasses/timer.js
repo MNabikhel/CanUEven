@@ -52,6 +52,11 @@ const KEY = 'reminded', once = { was: false,
   now() { once.was = true; try { localStorage.setItem(KEY, '1'); } catch { /* until the page is closed */ } } };
 const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+// The words for the last screen that drew with blocks: what a screen reader on the phone gets in their place.
+let blocks = { art: '', plain: '' };
+/** The words for a screen of blocks, or '' for any other text. */
+export const plainFor = (text) => (text === blocks.art ? blocks.plain : '');
+
 export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting, voice = () => false }) {
@@ -93,6 +98,14 @@ export default {
     /** The computer's idea of summer time can be older than the phone's: the hour on the phone's own clock is the one that was meant. */
     // (the difference is taken the short way round the clock: 00:30 and 23:30 are one hour apart)
     const onThisClock = (at, clock) => { const d = new Date(at), off = ((d.getHours() * 60 + d.getMinutes() - clock + 2160) % 1440) - 720; return Math.abs(off) === 60 ? at - off * 60000 : at; };
+    /** The computer's date can be wrong by days or years: then "at" is nowhere near what it counted from there, and the
+     *  time of day on this phone's clock is what was meant. */
+    function meantAt(at, seconds, clock) {
+      if (!at || Math.abs(at - (now() + seconds * 1000)) < 12 * 3600000) return at && onThisClock(at, clock);
+      const d = new Date(now()); d.setHours(Math.floor(clock / 60), clock % 60, 0, 0);
+      if (d.getTime() <= now()) d.setDate(d.getDate() + 1);
+      return d.getTime();
+    }
     /** at: "remind me at three", the time of day in milliseconds: shown as that, and up when this phone's clock says so. */
     function start(seconds, label = '', detail = '', at = 0, remind = false) {
       const t = { id: nextId++, label, detail, remind, seconds, from: now(), at: at > now(), end: at > now() ? at : now() + seconds * 1000, pausedAt: 0, rang: 0 };   // from: when it was started, later by as long as it was paused
@@ -186,7 +199,9 @@ export default {
     /** "Back: Pasta", for a moment after "undo". */
     const said = () => (view.said && now() < view.until ? view.said : '');
 
-    return {
+    const inBlocks = (lines) => { blocks = { art: lines.join('\n'), plain: api.words() }; return lines; };
+
+    const api = {
       take(tool) {
         lang = tool.lang ?? lang;
         const t = w(), rang = rangOut && now() - rangOut.at < RANG_MS ? rangOut : null, late = rang?.t ?? null;
@@ -208,7 +223,7 @@ export default {
           const wanted = tool.timers ?? [tool];
           asked = [];
           if (timers.length + wanted.length > MOST) return no(fill(t.tooMany, { n: MOST }));
-          const made = asked = wanted.map(({ seconds, label, at, clock, remind }) => start(seconds, label, '', at && onThisClock(at, clock), remind));
+          const made = asked = wanted.map(({ seconds, label, at, clock, remind }) => start(seconds, label, '', meantAt(at, seconds, clock), remind));
           changes('start', made);
           for (const it of done.was.values()) it.as = null;
           view = { at: made[0].id, one: timers.length === 1 || Boolean(made[0].at), first: Boolean(made[0].at) && !once.said };
@@ -258,7 +273,7 @@ export default {
       didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
       empty: () => !timers.length,
       /** The clock was set back (by is below zero): a length of time keeps what it had left. A time of day stays the time of day. */
-      stepped(by) { for (const t of timers) { t.from += by; if (!t.at) { t.end += by; if (t.pausedAt) t.pausedAt += by; } } },
+      stepped(by) { for (const t of timers) { t.from += by; if (t.rang) t.rang += by; if (!t.at || t.pausedAt) t.end += by; if (t.pausedAt) t.pausedAt += by; } if (silenced) silenced.when += by; },
       ringing: () => Boolean(ringing()),
       /** Up, and not on the display yet: a line for a tool that keeps the display clear. A time of day is said as that. */
       due: () => sorted().filter((t) => !t.pausedAt && !t.rang && left(t) <= 0).map((t) => ({ id: `timer ${t.id} ${t.end}`, text: t.at ? `${timeText(t.end, { lang })} ${nameOf(t)}` : fill(w().isUp, { n: nameOf(t) }) })),
@@ -289,7 +304,7 @@ export default {
         const t = w(), up = ringing(), paint = canPaint();
         if (up) {
           const { name, lines, more } = upSaid(up), ago = Math.floor((now() - up.end) / 1000), rest = [...lines, more].filter(Boolean), off = ago < BLINKS && ago % 2 === 1;
-          const mark = off ? '\u3000'.repeat(5) : '█'.repeat(5), words = page([`${mark}  ${t.timeUp}  ${mark}`, '', ...wrap(name, LINE_WIDTH, 2), ...rest.map((l) => cut(l))], [t.ringKeys]);
+          const mark = off ? '\u3000'.repeat(5) : '█'.repeat(5), words = inBlocks(page([`${mark}  ${t.timeUp}  ${mark}`, '', ...wrap(name, LINE_WIDTH, 2), ...rest.map((l) => cut(l))], [t.ringKeys]));
           if (!paint) return words;
           return ringScene({ title: up.at ? t.reminder : t.timer, clock: timeText(now(), { lang }), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
@@ -305,7 +320,7 @@ export default {
           const keys = fill(waiting() ? back(many ? t.backMany : it.pausedAt ? t.backPaused : t.backKeys) : many ? (it.pausedAt ? t.manyPaused : t.manyKeys) : it.pausedAt ? t.pausedKeys : t.timerKeys, { n });
           const time = face(it), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end, { lang }) });
           const head = `${cut(said() || (it.label ? big(it.label) : it.at ? t.reminder : t.timer), LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
-          const words = [head, '', ...(minutes(it) ? [time] : bigDigits(time)), keys];               // digits made of text, for glasses that take no picture
+          const words = minutes(it) ? [head, '', time, keys] : inBlocks([head, '', ...bigDigits(time), keys]);               // digits made of text, for glasses that take no picture
           return paint ? timerScene({ title: said() || (it.at ? t.reminder : t.timer), clock: timeText(now(), { lang }), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));
@@ -388,5 +403,6 @@ export default {
         if (next) takeOver(() => { next.rang = now(); view = { ...view, back }; });
       },
     };
+    return api;
   },
 };

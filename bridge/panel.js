@@ -17,11 +17,15 @@ let inScreen = (text, values = {}) => text.replace(/\{(\w+)\}/g, (all, name) => 
 const wrote = new WeakMap();                                   // the English last written: only news touches the page
 const news = (el, text) => { if (wrote.get(el) === text) return false; wrote.set(el, text); el.textContent = text; return true; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let away = false;                                              // CanUEven did not answer, and a screen may say so
 
 async function call(route, init = {}) {
   let r;
-  try { r = await fetch(route, init); } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
-  const body = await r.json().catch(() => ({}));
+  try { r = await fetch(route, init); } catch { away = true; throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
+  const body = await r.json().catch(() => (r.ok ? null : {}));
+  // "all is well" with nothing CanUEven would say: another program answers at its address
+  if (!body) away = true;
+  if (!body) throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open.");
   if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
 }
@@ -137,8 +141,8 @@ function modelHelp(text, bad) {
 /** Where speech is turned into text, for the screens in Settings. */
 function speechGoes(h) {
   const { mode, at } = h?.stt ?? {};
-  return mode === 'command' ? 'Speech is turned into text by the command you set up (STT_CMD).' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
-    : at && at !== 'here' ? `Speech goes over the internet to ${at} (STT_URL), to be turned into text.` : 'Speech is always turned into text on this computer: no audio is sent.';
+  return mode === 'command' ? 'Speech is turned into text by your own speech program.' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
+    : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 let shownState = '', codeOpen = false, runningBad = false;
@@ -148,7 +152,7 @@ const howToStart = () => startAgain(pc?.platform ?? (/Win/.test(navigator.platfo
 /** On every other screen one line above the title says that CanUEven has stopped. What was typed there stays. */
 function drawStopped() {
   const stopped = askedHealth && !health && $('home').hidden;
-  news($('stopped'), stopped ? `CanUEven has stopped. ${howToStart()}` : ''); $('stopped').hidden = !stopped;
+  news($('stopped'), !stopped ? '' : silent ? `CanUEven is not answering. ${FROZEN}` : `CanUEven has stopped. ${howToStart()}`); $('stopped').hidden = !stopped;
 }
 const using = (part) => part.contains(document.activeElement) && document.activeElement.matches('input, select, textarea');
 function drawStatus() {
@@ -157,10 +161,11 @@ function drawStatus() {
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
   // it has models, and all of them are too big for this computer: they are tried all the same, and one that fits is offered
   const tooBig = Boolean(h?.llm.ok && !cloud && h.llm.loaded === false && !h.llm.loading && lm?.model?.tooBig && lm.suggestion);
-  const getting = (noModel || tooBig) && fetching() ? `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.` : '';
+  const getting = (noModel || tooBig) && fetching() ? `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}` : '';
   if (setup?.asked === 'answered' && !before) { before = true; try { localStorage.setItem('canueven-asked', '1'); } catch { /* it holds until the page is closed */ } }
   const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, openFor: Date.now() - openedAt }), { state } = now;
   if (!h) now.lead = howToStart();
+  if (silent) { now.title = 'CanUEven is not answering'; now.lead = FROZEN; }
   // the title is a live region: it is written only when its words change
   for (const [el, text] of [[$('headline'), now.title], [$('lead'), now.lead]]) news(el, text);
   $('lead').classList.toggle('stuck', now.stuck);
@@ -169,10 +174,13 @@ function drawStatus() {
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; shownState = state; $('home').dataset.state = state; }
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (id !== 'where-from' && !$(id).hidden && using($(id))));
+  // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
+  const waiting = state === 'first' || state === 'away', card = $('desk');
+  if (waiting ? card.previousElementSibling !== $('connect') : card.nextElementSibling !== $('home-glass')) { if (waiting) $('connect').after(card); else $('home-glass').before(card); }
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
   $('works-code').hidden = state !== 'daily';
-  news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : 'This screen goes on by itself.'));
+  news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (state === 'choose') drawWaysToAnswer(); else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
   $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
@@ -183,12 +191,11 @@ function drawStatus() {
     const words = offerWords();
     news($('get-model'), words.button); news($('get-smaller'), words.smaller);
     $('get-smaller-row').hidden = !words.smaller;
-    const help = words.low
-      || `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. `
-        + "Any other chat model works too: download it in LM Studio's Discover tab.";
-    modelHelp(help, Boolean(words.low));
+    const help = (lmErrorFor === 'model' && lmError) || words.low
+      || `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it, and CanUEven loads it by itself.`;
+    modelHelp(help, Boolean(words.low) || help === lmError);
   }
-  for (const [id, of] of [['local-only', 'blocked'], ['no-net', 'no network'], ['no-safe-way', 'no safe way']]) $(id).hidden = state !== of;
+  for (const [id, of] of [['local-only', 'blocked'], ['no-safe-way', 'no safe way']]) $(id).hidden = state !== of;
   $('cannot-settings').hidden = state !== 'no safe way';
   $('new-here').hidden = setup?.met !== false || !pc?.targets?.length;
   if (settings) drawHearing();
@@ -242,7 +249,7 @@ function drawHomeApps() {
     if (homeApps !== lang) return;                              // another language was chosen meanwhile
     $('home-apps').replaceChildren(...some.map(({ name, open, person, canvas, paint }) => {
       const li = el('li', 'card'), b = el('button'), title = el('span', 'title');
-      b.type = 'button'; b.setAttribute('aria-label', inScreen('Try {n} on this computer', { n: name })); b.translate = false;
+      b.type = 'button'; b.setAttribute('aria-label', `${inScreen('Try {n} on this computer', { n: name })}${person ? `${lang === 'en' ? ', ' : '，'}${inScreen('Example')}` : ''}`); b.translate = false;
       title.append(el('b', '', name), ...(person ? [el('small', 'small soft', inScreen('Example'))] : []));
       b.append(canvas, title); b.onclick = () => tryThis(open);
       li.append(b); setTimeout(paint);
@@ -266,7 +273,7 @@ function buildFromHome() {
 $('home-build-go').onclick = buildFromHome;
 $('home-want').onkeydown = (e) => { if (typedEnter(e)) buildFromHome(); };
 // ---- Home: where the answers come from ----
-const CANNOT = { intel: 'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.', macos: 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.' };
+const CANNOT = { intel: 'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.', macos: 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.', small: 'This computer has too little memory to run a model itself. Use Claude or ChatGPT with your own key.' };
 function drawWaysToAnswer() {
   const cannot = lm.get?.can === false, open = !cannot && Boolean(lm.unopened), url = cannot || open ? '' : lm.get?.url ?? '';
   $('lm-cannot').hidden = !cannot;
@@ -279,6 +286,7 @@ function drawWaysToAnswer() {
   if (ways.firstElementChild !== first) ways.append($(cannot ? 'way-local' : 'way-key'));
   const workIq = Boolean(health?.workIq?.on);                  // company information: no key is asked for next to it
   $('home-key-box').hidden = workIq;
+  $('use-cloud-line').hidden = !(workIq || unknownKey());      // without the field, or with a key of another kind, the way on is through Settings
   if (workIq) forgetHomeKey();
 }
 /** What stands on the buttons for a download, and what to say when the disk is nearly full.
@@ -296,21 +304,27 @@ const cloudWarning = (company) => [`With this choice, questions for the AI and i
   'Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors.', "Don't use it for company or confidential information unless that is approved.", speechGoes(health)];
 /** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-. '': neither. */
 const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : '');
+/** Something in the field that is neither company's key, nor the start of one. */
+function unknownKey() { const key = $('home-key').value.trim(); return !key.startsWith('sk-') && !'sk-'.startsWith(key); }
 let homeKeyBusy = false;
 const homeKey = () => $('home-key').value.trim();
 function drawHomeKey() {
   const p = whoseKey(homeKey());
   const some = homeKey() !== '', may = !homeKeyBusy && Boolean(p) && $('home-key-ok').checked;
-  $('home-key-part').hidden = !p; $('home-key-next').hidden = Boolean(p);
+  const opening = Boolean(p) && $('home-key-part').hidden;
+  $('home-key-part').hidden = !p;
+  $('home-key-help').hidden = $('home-key-make').hidden = Boolean(p);       // there is a key now: how to get one is read
+  $('use-cloud-line').hidden = !(health?.workIq?.on || unknownKey());
   $('home-key').readOnly = $('home-key-ok').disabled = homeKeyBusy;
   // one blue button: with something in the field it is this way, and the other one steps back
-  $('home-key-next').classList.toggle('next', some); $('lm-get').classList.toggle('next', !some);
+  $('lm-get').classList.toggle('next', !some || !p);
   $('home-key-use').classList.toggle('next', may); $('home-key-use').setAttribute('aria-disabled', String(!may));
   if (!p) return;
   const said = cloudWarning(SERVICES[p].company), warn = $('home-key-warn');
   if (wrote.get(warn) !== said.join(' ')) { wrote.set(warn, said.join(' ')); warn.replaceChildren(...said.map((s) => `${s} `)); }
   news($('home-key-ok-text'), `I understand. Send questions to ${SERVICES[p].company}.`);
   news($('home-key-use'), p === 'anthropic' ? 'Use Claude' : 'Use ChatGPT');
+  if (opening) $('home-key-use').scrollIntoView?.({ block: 'nearest' });    // the yes and its button came below the window
 }
 /** The key is not left lying in the page: gone once it is saved, and when the screen is left. */
 function forgetHomeKey() {
@@ -330,8 +344,7 @@ $('home-key').oninput = () => {
   drawHomeKey();
 };
 $('home-key-ok').onchange = drawHomeKey;
-$('home-key').onkeydown = (e) => { if (typedEnter(e)) $(whoseKey(homeKey()) ? 'home-key-use' : 'home-key-next').click(); };
-$('home-key-next').onclick = () => $('home-key').focus();       // what is wrong with it stands under the field already
+$('home-key').onkeydown = (e) => { if (typedEnter(e) && whoseKey(homeKey())) $('home-key-use').click(); };   // else what is wrong stands under the field
 $('home-key-use').onclick = async () => {
   const key = homeKey(), p = whoseKey(key), cloudOk = $('home-key-ok').checked;
   if (p && !cloudOk && !homeKeyBusy) $('home-key-ok').focus();   // what is still missing
@@ -345,7 +358,7 @@ $('home-key-use').onclick = async () => {
     if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); asSaved = ''; changed(); } else drawSettings();   // what is saved is another now: only Save or Undo ends the open change
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
     if (!$('home').hidden) $('headline').focus({ preventScroll: true });   // the button that had the keyboard is gone
-  } catch (e) { note('home-key-note', e.message, 'bad'); }
+  } catch (e) { note('home-key-note', e.message, 'bad'); $('home-key-use').scrollIntoView?.({ block: 'nearest' }); }
   homeKeyBusy = false; drawHomeKey();
 };
 /** Settings, with the part for a key of one's own open. Nothing is changed before Save. */
@@ -357,18 +370,30 @@ $('use-cloud').onclick = async () => {
   document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
 };
 
+let silent = false;                                            // it takes the question and says nothing: frozen, not closed
+const FROZEN = 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.';
 async function refreshHealth() {
-  if (!askedHealth) {
-    // the first look: a slow or silent LM Studio is not waited for before what is known without it is shown
-    const soon = await call('health?quick=1').catch(() => null);
-    if ((soon?.llm.checking || soon?.stt?.checking) && !askedHealth) {
-      // the title says what is being waited for, and nothing about how it is: that is not known yet
-      if (soon.llm.checking) news($('headline'), soon.llm.cloud ? `Checking with ${soon.llm.provider}...` : 'Looking for LM Studio...');
-      if (pc) drawPrivacy(null, soon);                               // not before it is known whether app wishes go to a company
-      try { health = await call('health'); } catch { health = null; }
-    } else health = soon;
-  } else try { health = await call('health'); } catch { health = null; }
+  const patience = AbortSignal.timeout(45000);
+  try {
+    if (!askedHealth) {
+      // the first look: a slow or silent LM Studio is not waited for before what is known without it is shown
+      const soon = await call('health?quick=1', { signal: patience }).catch(() => null);
+      if ((soon?.llm?.checking || soon?.stt?.checking) && !askedHealth) {
+        // the title says what is being waited for, and nothing about how it is: that is not known yet
+        if (soon.llm.checking) news($('headline'), soon.llm.cloud ? `Checking with ${soon.llm.provider}...` : 'Looking for LM Studio...');
+        if (pc) drawPrivacy(null, soon);                             // not before it is known whether app wishes go to a company
+        health = await call('health', { signal: patience });
+      } else health = soon?.llm ? soon : await call('health', { signal: patience });
+    } else health = await call('health', { signal: patience });
+  } catch {
+    // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
+    if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
+    health = null;
+  }
+  if (!health?.llm) health = null;
+  silent = !health && patience.aborted;
   askedHealth = true;
+  if (health && away) backAgain();
   if (!$('try').hidden) showSayings();                          // Work IQ or the language may have changed
   if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) {
     // the first time, what is known is shown now: a silent LM Studio takes seconds to answer the second question.
@@ -376,6 +401,21 @@ async function refreshHealth() {
     if (!lm && health.llm.code !== 'unreachable') drawStatus();
     await refreshLm();
   } else drawStatus();
+}
+
+/** CanUEven was away and is back: what was written about that is no longer so, and the open screen is read again. */
+function backAgain() {
+  away = false;
+  for (const el of document.querySelectorAll('main p, main span, main div, main pre')) {
+    if (el.children.length || !/^CanUEven (has stopped\.|已经?停止)/.test(el.textContent)) continue;
+    wrote.delete(el);
+    const back = 'CanUEven is running again. If something did not work, try it once more.';
+    el.textContent = el.id === 'lens' ? inScreen(back) : back;          // the display is not put into Chinese by itself
+  }
+  if (!$('settings').hidden) { loadSettings(); loadUpdate(); whenMay(); }
+  if (!$('apps').hidden) refreshApps();
+  if (!$('connectors').hidden) whenConnect();
+  if (!$('things').hidden) for (const fn of whenThings) fn();
 }
 
 // ---- LM Studio: what CanUEven looks after in it ------------------------------------------
@@ -406,9 +446,9 @@ function drawLm() {
   $('lm-start').disabled = busy;
   // the token: only when LM Studio asks for one, or Work IQ needs one
   $('lm-key').hidden = !lm.server || lm.token === 'accepted' || (lm.token === 'none' && !viaLm);
-  if (lm.token === 'none') check('lm-key', '', 'LM Studio does not ask for one now. Work IQ through LM Studio needs Require Authentication switched on in LM Studio, and then a token from there.');
-  else if (lm.token === 'refused') check('lm-key', 'bad', 'LM Studio does not accept the saved token. Create a new one in LM Studio and paste it below, or switch Require Authentication off there.');
-  else check('lm-key', 'bad', 'LM Studio asks for one, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there and paste it below. Only a person can create one, so CanUEven cannot do it for you.');
+  if (lm.token === 'none') check('lm-key', '', 'Work IQ through LM Studio needs one: switch on Require Authentication in LM Studio first.');
+  else if (lm.token === 'refused') check('lm-key', 'bad', 'LM Studio does not accept the saved token. Paste a new one below, or switch Require Authentication off there.');
+  else check('lm-key', 'bad', 'LM Studio asks for a token, because Require Authentication is on there. Paste one below, or switch that off in LM Studio.');
   // the model
   const m = lm.model, d = lm.download;
   let state = '', text = '', button = '';
@@ -418,10 +458,10 @@ function drawLm() {
   else if (lm.code === 'no model' && lm.suggestion) {
     const words = offerWords(false);
     state = 'bad'; button = words.button;
-    text = d?.error || words.low || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory. Any other chat model works too.`;
+    text = d?.error || words.low || `LM Studio has no chat model yet. ${lm.suggestion.name} is a good fit for this computer's ${lm.memoryGb} GB of memory.`;
   } else if (!m) { state = 'bad'; text = lm.problem; }
-  else if (m.loaded !== true) { text = `${m.name} is not in memory. CanUEven loads it at the next question, or now.`; button = 'Load it now'; }
-  else if (m.context && m.context < Math.min(lm.wantedContext, m.maxContext || lm.wantedContext)) { text = 'Enough for questions, not for building apps.'; button = 'Load it again with more room'; }
+  else if (m.loaded !== true) { text = `${m.name} is not loaded yet. It loads at your next question.`; button = 'Load it now'; }
+  else if (m.context && m.context < Math.min(lm.wantedContext, m.maxContext || lm.wantedContext)) { text = 'It has room for questions, not for building apps.'; button = 'Load it again with more room'; }
   else { state = 'ok'; text = 'Ready.'; }
   // An error from an earlier press stops mattering once the model is fine or LM Studio is busy with it again
   // (not while a press is still waiting for its answer, which would forget where its error belongs)
@@ -434,6 +474,7 @@ function drawLm() {
   $('lm-do').disabled = busy;
   const rows = ['lm-server', 'lm-key', 'lm-model'].some((id) => !$(id).hidden);
   $('lm-checks').hidden = !rows; $('lm-fine').hidden = rows || Boolean(SERVICES[chosen()]);
+  if (rows) $('model-help').hidden = true;                     // the row says why the list is empty, and what to do
 }
 
 let lmErrorFor = '';
@@ -496,7 +537,7 @@ function drawCode() {
 $('way').onchange = () => { const way = pc?.targets?.[$('way').value]; chosenWay = way ? wayOf(way) : ''; drawCode(); };
 
 async function refreshPc() {
-  try { pc = await call('pc'); setup = await call('pc/setup'); } catch { return; }
+  try { const now = await call('pc'); if (!now.version) return; pc = now; setup = await call('pc/setup'); } catch { return; }
   $('sim').disabled = !pc.simulator.available;
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
   drawWays();
@@ -551,7 +592,7 @@ const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look 
 }))));
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
-const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
+const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
@@ -565,6 +606,7 @@ async function ask(text, onEvent) {
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
     const body = await r.json().catch(() => ({}));
     if (!r.ok || body.error) throw new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`);
+    if (!('reply' in body)) throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open.");
     return body;
   }
   const reader = r.body.getReader(), decoder = new TextDecoder();
@@ -603,7 +645,7 @@ async function askTyped() {
       if (ev.thinking) lens(`${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`);
       else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
     });
-    if (!(r.tool && await openTool(r.tool))) lens(`Q: ${text}\n\n${r.reply}`);
+    if (!await openTool(r)) lens(`Q: ${text}\n\n${[r.reply, r.under].filter(Boolean).join('\n\n')}`);
     note('try-note', '');
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
     if (document.activeElement === $('q')) $('q').select();
@@ -662,7 +704,7 @@ function appStatus(a) {
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
   if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
-  return (a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}". `) + t('Built by {m}.', { m: a.model }) + stays;
+  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${stays}`.trim();
 }
 
 // The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
@@ -682,7 +724,6 @@ const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].fin
 
 function drawApps() {
   const list = $('app-list');
-  $('app-none').hidden = apps.length > 0;
   $('page-apps').hidden = !apps.length;                        // the line is there only when there is something under it
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
@@ -770,13 +811,15 @@ async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
   let going = false;
+  // pressed with the keyboard: the button is switched off, and then goes. A click or a tap moves nothing, so that no phone opens its keyboard
+  if ([$('app-build'), $('app-build-glasses')].some((b) => document.activeElement === b && b.matches?.(':focus-visible') !== false)) $('app-want').focus();
   $('app-build').disabled = true;
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
     watching = (await post('apps', { request: text, stays })).id;
     watchTurn++; going = true; $('page-apps').open = true;
     $('app-want').value = '';
-    note('app-note', t('The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.'));
+    note('app-note', t('Building it. It opens here when it is done. You can keep using CanUEven.'));
   } catch (e) { note('app-note', t(e.message), 'bad'); }
   $('app-build').disabled = false;
   await refreshApps();
@@ -797,7 +840,11 @@ $('player-close').onclick = closeApp;
 // player, and it runs the same code as the glasses.
 function playOnScreen(app, lang, left) {
   $('app-display').prepend($('glasses'));
-  lookFile().then((l) => l.play(app, lang, left, (words) => { $('app-display').classList.toggle('words', words); if (words) $('q').focus(); })).catch(() => {});
+  lookFile().then((l) => l.play(app, lang, left, (words) => {
+    const inField = $('q').parentElement.contains(document.activeElement);      // the field goes, and the keyboard with it
+    $('app-display').classList.toggle('words', words);
+    if (words) $('q').focus(); else if (inField) $('t-tap').focus();
+  })).catch(() => {});
 }
 function stopPlaying() {
   $('try-stage').prepend($('glasses'));
@@ -905,7 +952,12 @@ async function removeApp(a) {
   askingDelete = '';
   await refreshApps();
   drawApps();                                     // the question goes away, also when the delete was refused
-  if (gone) { note('app-note', t('"{n}" is deleted.', { n: a.name }), 'good'); $('app-want').focus(); }
+  if (gone) { note('app-note', t('"{n}" is deleted.', { n: a.name }), 'good'); toWant(); }
+}
+/** The field for a wish is not on the screen while the chat's line stands for it: then the keyboard goes to the title. */
+function toWant() {
+  $('app-want').focus();
+  if (document.activeElement !== $('app-want')) $('apps').querySelector('h1').focus();
 }
 
 // ---- Settings -----------------------------------------------------------------------
@@ -936,9 +988,7 @@ function drawCloudModels(keep = '') {
   pick.add(new Option('Another model: type its name', OTHER));
   pick.value = keep;
   $('model-name-part').hidden = pick.value !== OTHER;
-  const company = SERVICES[p].company, saved = settings?.keys?.[p];
-  $('cloud-model-help').textContent = list ? `These are the models ${company} offers this key. The usual one is a good choice if you are unsure.`
-    : 'Check the key to choose from the models it can use. Until then the usual one is used.';
+  const saved = settings?.keys?.[p];
   $('cloud-model-part').hidden = !(list || saved || $('api-key').value.trim());      // without a key there is nothing to choose from
   $('key-does').hidden = !(saved || $('api-key').value.trim());
 }
@@ -962,7 +1012,7 @@ async function checkKey() {
     if (current() || (chosen() !== p && !sent)) cloudLists[p] = r.models;
     if (current()) {
       drawCloudModels($('cloud-model').value);
-      note('key-note', r.models.length ? 'The key works. Choose a model below, then save.' : `The key works, but ${service.company} listed no models for it.`, r.models.length ? 'good' : '');
+      note('key-note', r.models.length ? 'The key works.' :`The key works, but ${service.company} listed no models for it.`, r.models.length ? 'good' : '');
     }
   } catch (e) { if (current()) note('key-note', e.message, 'bad'); }
   $('key-check').disabled = false;
@@ -999,7 +1049,8 @@ function drawProviderPart() {
   const saved = settings?.keys?.[p];
   $('api-key').value = '';
   $('key-remove').hidden = !saved;
-  $('api-key').placeholder = saved ? `A key is ${saved}. Leave empty to keep it.` : '';
+  $('key-help').hidden = Boolean(saved);                       // what a key is: only while there is none
+  $('api-key').placeholder = saved ? `A key is ${saved}.` : '';
   $('key-at').href = service.keysAt;
   note('key-note', '');
   $('model-name').value = '';
@@ -1011,7 +1062,7 @@ function drawProviderPart() {
 function drawModels() {
   const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : '';
   pick.innerHTML = '';
-  pick.add(new Option('Whichever is loaded in LM Studio', ''));
+  pick.add(new Option('Whichever is loaded', ''));
   for (const m of settings.models) pick.add(new Option(`${m.name}${m.loaded ? ' (loaded now)' : ''}`, m.id));
   if (wanted && !settings.models.some((m) => m.id === wanted)) pick.add(new Option(wanted, wanted));
   pick.value = wanted;
@@ -1025,7 +1076,7 @@ function drawSettings() {
   drawModels();
   const token = settings.keys?.lmstudio;
   $('lm-token').value = '';
-  $('lm-token').placeholder = token ? `A token is ${token}. Leave empty to keep it.` : 'Paste the token here';
+  $('lm-token').placeholder = token ? `A token is ${token}.` : 'Paste the token here';
   $('workiq').checked = Boolean(settings.workIq?.on);
   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
@@ -1103,7 +1154,7 @@ function drawLanguage() {
   const pick = $('language'), language = settings.language;
   pick.querySelector('option.extra')?.remove();
   if (!['en,zh', 'en', 'zh'].includes(language)) {
-    const label = language === 'auto' ? 'Any language (set in the settings file)' : `As set in the settings file (${language.split(',').join(', ')})`;
+    const label = language === 'auto' ? 'Any (settings file)' : `Settings file (${language.split(',').join(', ')})`;
     pick.add(Object.assign(new Option(label, language), { className: 'extra' }));
   }
   pick.value = language;
@@ -1129,9 +1180,11 @@ function drawHearing() {
   $('better-part').hidden = Boolean(own);
   $('after-pause-note').hidden = !$('after-pause').disabled;
   $('licence').hidden = !box.checked || settings.betterHearing;                // what to know before saying yes
-  const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'
+  const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'   // else "Send by itself" asks for a box that is not there
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
       : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
+  const figures = (s) => s?.replace(/[\d.,]+/g, '0'), was = wrote.get(note);      // a download moves on: its percentage is not read out each time
+  if (was !== undefined && was !== text) note.setAttribute('aria-live', figures(was) === figures(text) ? 'off' : 'polite');
   news(note, text);                                                       // a screen reader says it only when it changes
   note.hidden = !text;
 }
@@ -1201,7 +1254,14 @@ async function showOtherSave(sent) {
 
 form.addEventListener('input', changed);
 form.addEventListener('change', changed);                      // after the listeners below have drawn what a choice brings with it
-$('undo').addEventListener('click', () => { dirty = false; note('saved', ''); drawSettings(); loadSettings(); });
+let lastField = null;                                          // where the keyboard was before it went to Save or Undo
+form.addEventListener('focusin', (e) => { if (!$('save-bar').contains(e.target)) lastField = e.target; });
+$('undo').addEventListener('click', (e) => {
+  const near = lastField;
+  dirty = false; note('saved', ''); drawSettings(); loadSettings();
+  // Undo has just gone: a keyboard goes back to what was changed, not to the top. A click or a tap stays where it is.
+  if (!e?.detail) (near?.type === 'radio' ? form.querySelector(`[name="${near.name}"]:checked`) : near)?.focus();
+});
 $('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
@@ -1214,9 +1274,19 @@ $('cloud-model').addEventListener('change', () => {
   $('model-name-part').hidden = $('cloud-model').value !== OTHER;
   if (!$('model-name-part').hidden) $('model-name').focus();
 });
-for (const r of form.elements.provider) r.addEventListener('change', () => { drawProviderPart(); drawLm(); });
-$('key-remove').addEventListener('click', async () => {
+for (const r of form.elements.provider) r.addEventListener('change', () => { askToRemove(); drawProviderPart(); drawLm(); });
+let removeAsked = '', removeTimer;                             // whose key waits for a second press: it cannot be brought back
+function askToRemove(p = '') {
+  clearTimeout(removeTimer);
+  removeAsked = p;
+  $('key-remove').textContent = p ? 'Really remove it?' : 'Remove this key';
+  if (p) removeTimer = setTimeout(askToRemove, 5000);
+}
+$('key-remove').addEventListener('click', async (e) => {
   const p = chosen(), { keysAt } = SERVICES[p];
+  if (e?.detail > 1) return;                                   // the second click of a double click is no yes
+  if (removeAsked !== p) { askToRemove(p); return; }
+  askToRemove();
   $('key-remove').disabled = true;
   try {
     const { keys } = await post('settings', { removeKey: p });
@@ -1240,6 +1310,10 @@ form.addEventListener('submit', async (e) => {
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
+  // a button that is switched off, and then hidden, takes the keyboard with it: the title has it meanwhile
+  const had = typeof document !== 'undefined' && $('save-bar').contains(document.activeElement), title = had ? $('settings').querySelector('h1') : null;
+  if (had) title.focus({ preventScroll: true });
+  const again = () => { $('save').disabled = $('undo').disabled = false; if (had && dirty && document.activeElement === title) $('save').focus(); };
   $('save').disabled = $('undo').disabled = true;           // Undo could not call this save back
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
@@ -1253,7 +1327,7 @@ form.addEventListener('submit', async (e) => {
       : 'Saved. It opens in the web browser from the next start.';
     if (edits === sent) {
       drawSettings();
-      note('saved', 'Saved. In use from the next question.', 'good');
+      note('saved', windowSaved ? 'Saved.' : 'Saved. In use from the next question.', 'good');   // the window says its own "next start"
       setTimeout(() => { if (edits === sent && !dirty) { note('saved', ''); } }, 6000);
     } else {                                                   // more was changed while this was being checked: it stays, unsaved
       asSaved = JSON.stringify(data);
@@ -1263,11 +1337,11 @@ form.addEventListener('submit', async (e) => {
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
   } catch (err) {
-    if (err.status === 409) { $('save').disabled = $('undo').disabled = false; await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
+    if (err.status === 409) { again(); await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
     note('saved', err.message, 'bad');
   }
-  $('save').disabled = $('undo').disabled = false;
   drawUnsaved();
+  again();
 });
 
 // ---- Settings: updates ----------------------------------------------------------------
@@ -1284,11 +1358,11 @@ function drawUpdate() {
   const busy = Boolean(updDoing) || upd.busy;
   let text = '', kind = '';
   if (updDoing === 'forget') text = '';
-  else if (updDoing === 'download' || upd.busy) { text = newer ? `Downloading version ${newer} and comparing every file with GitHub's copy. This can take a minute...` : "Downloading the new version and comparing every file with GitHub's copy. This can take a minute..."; kind = 'busy'; }
+  else if (updDoing === 'download' || upd.busy) { text = newer ? `Downloading version ${newer} and checking it. This can take a minute...` : 'Downloading the new version and checking it. This can take a minute...'; kind = 'busy'; }
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
   else if (newer) text = upd.checkout ? `Version ${newer} is available. This copy is a Git checkout, so the app leaves its files alone: update it with "git pull".` : `Version ${newer} is available.`;
-  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. It is installed the next time CanUEven starts: close CanUEven, then start it again the way you always do.`; kind = 'good'; }
+  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. Close CanUEven and start it again to install it.`; kind = 'good'; }
   else if (upd.failed) { text = `Version ${upd.failed.version} was not installed at the last start: ${upd.failed.why}. Nothing was changed. You can download it again.`; kind = 'bad'; }
   else if (found) { text = 'This is the newest version.'; kind = 'good'; }
   note('update-note', text, kind);
@@ -1326,6 +1400,9 @@ $('update-forget').addEventListener('click', () => updateStep('forget'));
 // ---- the language -------------------------------------------------------------------
 await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScreens({ $ }); inScreen = s.t; addEventListener('page-language', () => { drawStatus(); }); }).catch(() => {});
 
+// "From your glasses" on Home: the texts put on this computer (panel/desk.js).
+await import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});
+
 // ---- start --------------------------------------------------------------------------
 // The parts of My things, a file each in panel/. One that fails leaves the others standing.
 async function drawThings() {
@@ -1351,7 +1428,7 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool, post,
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), post,
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });

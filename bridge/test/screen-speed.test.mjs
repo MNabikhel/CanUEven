@@ -107,7 +107,7 @@ test('Home says what it knows before a silent LM Studio has answered the second 
   const run = async (llm) => {
     const drawn = [];
     const code = part('async function refreshHealth(', '// ---- LM Studio: what CanUEven');
-    const refresh = new Function('call', 'drawStatus', 'refreshLm', '$', `let health = null, lm = null, askedHealth = false; ${code}; return refreshHealth;`)(
+    const refresh = new Function('call', 'drawStatus', 'refreshLm', '$', `let health = null, lm = null, askedHealth = false, away = false, silent = false; ${code}; return refreshHealth;`)(
       async () => ({ ok: false, llm }), () => drawn.push('drawn'), () => new Promise(() => {}), () => ({ hidden: true }));
     refresh();
     await sleep(0);

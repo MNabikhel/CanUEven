@@ -10,8 +10,8 @@ as a new line), `place:`, `do:` (one chat action, offered as a button), `long: y
 ## first-step
 ask: help me get started; where do i start; how do i start; how do i set this up; setup; set it up; what do i do first; it is open now what; i am new here; what now; help me set up; getting started; first steps
 问: 怎么开始用; 怎么开始; 从哪里开始; 怎么设置; 第一步做什么; 打开了然后呢; 我是新用户; 现在该做什么
-en: Four steps: this computer, the phone, the glasses, your first question. Home shows how far you are and what the next step is.
-zh: 一共四步：这台电脑、手机、眼镜、第一个问题。主页会显示你走到哪一步、下一步做什么。
+en: Four steps: this computer, the phone, the glasses, your first question. Home shows the next one.
+zh: 一共四步：这台电脑、手机、眼镜、第一个问题。主页会显示下一步。
 place: home.choose
 
 ## no-ai
@@ -33,8 +33,8 @@ place: home.choose
 when: lm=unopened
 ask: i installed lm studio and it still says no; lm studio installed but not working; i have lm studio; installed nothing happens; lm studio is installed
 问: 装好了还是不行; 我装了 lm studio; lm studio 装了没反应
-en: LM Studio is here but has not been opened yet. Open it once, the way you open any program. Then CanUEven goes on.
-zh: LM Studio 已经装好，但还没打开过。像打开其他程序一样打开一次，CanUEven 就会继续。
+en: Open LM Studio once, like any program. Then CanUEven goes on.
+zh: 像打开其他程序一样打开一次 LM Studio，CanUEven 就会继续。
 place: home.model
 
 ## lm-server
@@ -57,8 +57,8 @@ place: home.model
 when: lm=no-model
 ask: no chat model; there is no model; which model do i download; model list is empty; no model in lm studio; how do i get a model
 问: 没有模型; 没有聊天模型; 该下载哪一个模型; 模型列表是空的; 怎么下载模型
-en: LM Studio has no chat model yet. Home offers one that suits this computer: press the button and LM Studio downloads it, 4 to 8 GB, once.
-zh: LM Studio 里还没有聊天模型。主页会推荐适合这台电脑的一个：点按钮，LM Studio 就下载，4 到 8 GB，只需一次。
+en: LM Studio has no chat model yet. Press the button on Home to get one: 4 to 8 GB, once.
+zh: LM Studio 里还没有聊天模型。点主页上的按钮下载一个：4 到 8 GB，只需一次。
 place: home.model
 
 ## model-download
@@ -79,8 +79,8 @@ place: answers.model
 ## model-gone
 ask: the model is gone; model is not there anymore; i deleted a model in lm studio; chosen model missing; model no longer in lm studio
 问: 模型不见了; 选的模型没了; 我在 lm studio 删了模型
-en: If the model chosen in Settings is no longer in LM Studio, choose another one in Settings.
-zh: 如果设置里选的模型已经不在 LM Studio 里，请在设置里另选一个。
+en: If your model is gone from LM Studio, choose another in Settings.
+zh: 如果你的模型已经不在 LM Studio 里，请在设置里另选一个。
 place: answers.model
 
 ## lm-token
@@ -114,15 +114,15 @@ place: answers.think
 ## thinking
 ask: what is thinking; what is let the model think; what does think first do; should i turn thinking on
 问: 思考是什么; 让模型思考是什么意思; 要不要打开思考
-en: Thinking makes a model reason before it answers: slower, and it can help with hard questions. Off answers straight away. You can also have the thoughts shown.
-zh: “思考”让模型先推理再回答：更慢，难题上可能更好。关掉就直接回答。也可以把思考过程显示出来。
+en: Thinking makes a model reason before it answers: slower, and it can help with hard questions.
+zh: “思考”让模型先推理再回答：更慢，难题上可能更好。
 place: answers.think
 
 ## which-model
 ask: which model do i download; which model is best; what is the best model; can i use another model; can i use my own model; how do i change the model; which model should i use; which model is good for chinese; what model is this
 问: 该下载哪一个模型; 哪个模型最好; 用哪个模型; 怎么换模型; 中文用哪个模型; 现在是什么模型
-en: Any chat model in LM Studio works; choose it in Settings. Home offers one when there is none. For Chinese take one that handles it well; pictures need one marked Vision.
-zh: LM Studio 里的聊天模型都可以，在设置里选。没有模型时主页会推荐一个。中文请选中文好的；看图片要选标着 Vision 的。
+en: Any chat model in LM Studio works; choose it in Settings. For Chinese, take one that is good at it; for pictures, one marked Vision.
+zh: LM Studio 里的聊天模型都可以，在设置里选。中文请选中文好的；看图片要选标着 Vision 的。
 place: answers.model
 
 ## wrong-answers
@@ -148,8 +148,8 @@ place: home.connect
 ## phone-camera
 ask: i scanned it and it opens a website; it opened in safari; it opened in chrome on my phone; just a web page on my phone; scanned with the camera
 问: 扫码后只打开了网页; 在浏览器里打开了; 用相机扫的
-en: The phone's camera opens the page in a browser, which cannot reach the glasses. Scan from inside the Even app: Even Hub, Scan QR.
-zh: 用手机相机扫，页面开在浏览器里，连不到眼镜。请在 Even 应用里扫：Even Hub，Scan QR。
+en: A browser cannot reach the glasses. Scan inside the Even app: Even Hub, Scan QR.
+zh: 浏览器连不到眼镜。请在 Even 应用里扫：Even Hub，Scan QR。
 place: home.connect
 
 ## no-scan-button
@@ -170,8 +170,8 @@ place: home.connect-help
 ## old-code
 ask: the code is old; bridge key is wrong; invalid key on the phone; old qr code; it says scan again; key expired
 问: 提示密钥过期; 提示二维码过期了; 二维码过期了; 让我重新扫码; 手机说密钥不对
-en: A phone with an old code is not let in. Scan the one on Home now; a saved picture of an earlier code does not help.
-zh: 用旧码的手机连不上。请扫现在主页上的码；以前截图的码没有用。
+en: A phone with an old code is not let in. Scan the one on Home now, not a saved picture.
+zh: 用旧码的手机连不上。请扫现在主页上的码，不要扫以前的截图。
 place: home.connect
 
 ## phone-refused
@@ -213,8 +213,8 @@ place: home.connect
 ## phone-lost
 ask: it stops when i lock my phone; keeps disconnecting; it disconnects again and again; stops after a while on the phone; does the even app have to stay open
 问: 锁屏就断了; 总是断开; 老是掉线; even 应用要一直开着吗
-en: It stops when the phone locks or the Even app goes to the background. Keep the app open and the phone unlocked; to go on, scan the code again.
-zh: 手机锁屏或 Even 应用转到后台时就会停。请让应用开着、手机不锁屏；要继续，就再扫一次码。
+en: It stops when the phone locks or the Even app is in the background. To go on, scan the code again.
+zh: 手机锁屏或 Even 应用转到后台时就会停。要继续，就再扫一次码。
 place: home.connect
 
 ## computer-sleeps
@@ -320,8 +320,8 @@ place: hearing.language
 ## traditional
 ask: i want traditional chinese; wrong characters; why is chinese in simplified; why is it traditional; change the chinese characters
 问: 我要繁体字; 怎么变成繁体了; 字体不对; 怎么改成简体
-en: Settings, Hearing, chooses Simplified or Traditional characters for what is heard and answered. Say which you want here.
-zh: 在设置的语音部分可以选简体或繁体，用于听到的话和回答。也可以在这里告诉我要哪种。
+en: Choose Simplified or Traditional characters under Settings, Hearing, or say which you want here.
+zh: 在设置的语音识别部分选简体或繁体，也可以在这里告诉我要哪种。
 place: hearing.chinese
 
 ## cut-off
@@ -355,8 +355,8 @@ place: answers.cloud
 ## key-refused
 ask: the key is not accepted; invalid api key; my key does not work; out of credit; error 401; too many requests
 问: 密钥不对; 密钥不能用; 余额不足; 请求太多
-en: Copy the whole key again from the company's website and check it in Settings. Too many requests or no credit is settled on that website too.
-zh: 请到那家公司的网站重新完整复制密钥，在设置里检查。请求太多或余额不足也要到它的网站处理。
+en: Copy the whole key again from the company's website and check it in Settings. Fix no credit or too many requests on that website.
+zh: 请到那家公司的网站重新完整复制密钥，在设置里检查。余额不足或请求太多要到它的网站处理。
 place: answers.key
 
 ## remove-key
@@ -503,8 +503,8 @@ place: work.iq
 ## make-app
 ask: i want an app for shopping; i want an application; can you make apps; how do i make an app; how do i build my own app; can it write a game
 问: 帮我做个应用; 帮我做一个应用; 能做应用吗; 怎么做应用; 可以自己做小应用吗
-en: Yes. Say what it should do, for example "Make me a push-up counter". Building takes minutes, and you can go on.
-zh: 可以。说出想要什么，例如“帮我做一个俯卧撑计数器”。需要几分钟，期间可以做别的。
+en: Yes. Say what it should do, for example "Make me a push-up counter". It takes a few minutes.
+zh: 可以。说出想要什么，例如“帮我做一个俯卧撑计数器”。需要几分钟。
 place: apps.build
 
 ## build-failed
