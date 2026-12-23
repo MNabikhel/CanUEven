@@ -8,7 +8,7 @@ const plain = (s) => s.replace(/\?<\w+>/g, '?:');
 const UNIT = '(?:[ -](?:hours?|hrs?|minutes?|mins?|seconds?|secs?))';
 const WHEN = `(?:(?:${plain(T)})|(?:${NUMBER}))${UNIT}?(?![\\w'])`;
 const DAY = '(?:tomorrow|today|(?:on |next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))';
-const MARK = '(?:(?:no(?: wait)?|nope|wait|sorry|actually|oh|i mean|i meant|or rather|not that|make (?:it|that))(?![\\w\'])[,.]?\\s*)+';
+const MARK = '(?:(?:no(?: wait)?|nope|wait|sorry|actually|oh|i mean|i meant|or rather|or(?= actually)|never ?mind|not that|make (?:it|that))(?![\\w\'])[,.]?\\s*)+';
 const REMIND = /^(?:(?:don't forget to|remember to|please) )?(?:remind me|(?:set|make|add|create)(?: me)? (?:a |another )?reminder)\b|[,.]? remind me\b/i;
 const rx = (s) => new RegExp(s, 'i');
 const unit = (s) => s.match(rx(`${UNIT}$`))?.[0] ?? '';
@@ -25,17 +25,20 @@ const GAP = '[\\s,.…;!-]*';
 function english(text) {
   const s = text.replace(/[.!\s]+$/, '');
   if (!REMIND.test(s)) return null;
+  // "half an hour from now remind me to …" is "remind me in half an hour to …"
+  const ahead = s.match(/^((?:half an|an?|\d+|[a-z]+(?: a half an)?) (?:hours?|minutes?|mins?)) from now,? remind me (.+)$/i);
+  if (ahead) return { text: `remind me in ${ahead[1]} ${ahead[2]}` };
   // the other time stands right after: that one is meant. Anything else that was called off is not guessed
   const time = `(?:half (?:${HOURS}|\\d{1,2})(?![\\w'])|${WHEN})`;                          // "half three", as timers.mjs hears it
   const put = s.replace(rx(`\\b(at|by) (${time})${GAP}${BACK}${GAP}(?:(?:make (?:it|that)|at|by) )?(${time})`), (all, at, was, is) => `${at} ${meant(was, is).replace(/^half (?!past )/i, 'half past ')}`);
   if (rx(BACK).test(put)) return { unsure: true };
   // "at nine, no, ten to call Sam"
   let out = put.replace(rx(`\\b(at|by|in) (${WHEN}),?\\s+${MARK}(?:(?:at|by|in) )?(${WHEN})`), (all, at, was, is) => `${at} ${meant(was, is)}`);
-  const tail = out.match(rx(`^(.*?)(?:[,.]\\s*|\\s+(?=(?:no|i mean|sorry)\\b))${MARK}(?:(at|by|in|on) )?(${DAY}|${WHEN})(?: instead| please)?$`));
+  const tail = out.match(rx(`^(.*?)(?:[,.]\\s*|\\s+(?=(?:no|i mean|sorry)\\b))${MARK}(?:(at|by|in|on) )?(${DAY}|${WHEN})(?: o'? ?clock)?(?: instead| please)?$`));
   if (!tail) return out === s ? null : { text: out };
   const [, before, word, is] = tail, day = rx(`^${DAY}$`).test(is);
   // "to buy eggs, actually twelve" may be about the eggs: a bare number after "actually" or "sorry" is not taken for a time
-  if (!day && !word && !unit(is) && !half(is) && !/(?<![\w'])(?:no|nope|not that|i mean|i meant)(?![\w'])[^,]*(?:,\s*)?[\w: ]*$/i.test(out.slice(before.length))) return { unsure: true };
+  if (!day && !word && !unit(is) && !half(is) && !/(?<![\w'])(?:no|nope|not that|i mean|i meant|never ?mind|make (?:it|that))(?![\w'])[^,]*(?:,\s*)?[\w:' ]*$/i.test(out.slice(before.length))) return { unsure: true };
   const all = [...before.matchAll(new RegExp(day ? `(?<![\\w'])(${DAY})(?![\\w'])` : `(?<![\\w'])(at|by|in) (${WHEN})`, 'gi'))];
   if (all.length !== 1) return { unsure: true };
   const [whole] = all[0], at = all[0].index;
@@ -46,10 +49,10 @@ function english(text) {
 
 const HOUR = plain(ZH_HOUR), LENGTH = '(?:[\\d一二两三四五六七八九十]{1,3}|半)个?(?:小时|钟头|分钟|秒钟?)';
 // "不是四点" is "not four": only with a pause after it is "不是" a "no"
-const ZH_MARK = '(?:(?:不对|错了|等等|应该是|我是说|改成)[，,。 ]*|(?:不是|不)[，,。 ]+)+';
+const ZH_MARK = '(?:(?:哦不对|说错了|算了|还是|不对|错了|等等|应该是|我是说|改成)[，,。 ]*|(?:不是|不)[，,。 ]+)+';
 function chinese(text) {
   const s = text.replace(/[。.！!\s]+$/u, '');
-  if (!/提醒/u.test(s) || !new RegExp(`[，,。 ](?:不对|不是|错了|不|应该是|我是说|改成)`, 'u').test(s)) return null;
+  if (!/提醒/u.test(s) || !new RegExp(`[，,。 ](?:哦不对|不对|不是|说错了|错了|不|算了|还是|应该是|我是说|改成)`, 'u').test(s)) return null;
   if (new RegExp(`[，,。 ]不是?(?=(?:${HOUR}))`, 'u').test(s)) return { unsure: true };
   const part = (t) => t.match(/^(?:早上|早晨|上午|中午|下午|傍晚|晚上|夜里|凌晨)/u)?.[0] ?? '';
   const put = (was, is) => (part(is) ? is : `${part(was)}${is}`);
