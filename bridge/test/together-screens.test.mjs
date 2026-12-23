@@ -120,19 +120,33 @@ test('with a local builder the idea is built at once, and a waiting change stand
   t.tools.down(); await t.pass(1); assert.ok(!t.posts.some(([n]) => n === 'builder-idea'));
 });
 
-test('words that come back instead of a new version: at most 3 lines, an idea to take, and a way out', async () => {
-  const say = 'It could show your best day, or count sit-ups too. It could also keep a total for the week and tell you when you beat it, or say something kind at the end of each set.';
+const UNCHANGED = { en: 'Nothing was changed.', zh: '什么都没有改。', 'zh-Hant': '什麼都沒有改。' };
+const SAY = 'It could show your best day, or count sit-ups too. It could also keep a total for the week and tell you when you beat it.';
+
+test('words that come back instead of a new version: all of them, a line that nothing changed, an idea, a way out', async () => {
   for (const lang of ['en', 'zh', 'zh-Hant']) {
-    const g = glasses([], { 'builder-idea': { id: 'b' } });
-    g.tools.take({ kind: 'builder', do: 'said', id: 'a', name: 'Push-Ups', say: lang === 'en' ? say : '它可以显示你最好的一天，也可以数仰卧起坐。还可以记下一周的总数，超过了就告诉你。'.repeat(2), idea: lang === 'en' ? 'show my best day' : '显示最好的一天', lang });
-    fits(g.on(), `the ${lang} words`);
-    assert.match(g.on(), lang === 'en' ? /Idea: show my best day\n\nDown: try it {3}Double tap: close/ : /建[议議]：.*\n\n下滑：/);
-    assert.ok(g.on().split('\n\n')[0].split('\n').length <= 3);
-    g.tools.away(); assert.deepEqual(g.tools.about, { kind: 'builder', id: 'a' });
+    const say = lang === 'en' ? SAY : '它可以显示你最好的一天，也可以数仰卧起坐。还可以记下一周的总数，超过了就告诉你，每组做完说一句好听的话。'.repeat(2), idea = lang === 'en' ? 'show my best day' : '显示最好的一天';
+    for (const offered of [idea, '']) {
+      const g = glasses([], { 'builder-idea': { id: 'b' } });
+      g.tools.take({ kind: 'builder', do: 'said', id: 'a', name: 'Push-Ups', say, idea: offered, lang });
+      const read = [];
+      for (let page = 0; page < 6; page++) {
+        fits(g.on(), `the ${lang} words, page ${page + 1}`);
+        assert.ok(g.on().includes(UNCHANGED[lang]), g.on());
+        read.push(g.on().split(`\n\n${UNCHANGED[lang]}`)[0]);
+        if (!/Down: the rest|下滑：看下面/.test(g.on())) break;
+        g.tools.down(); await g.pass(1);
+      }
+      assert.equal(read.join('').replace(/\s/g, ''), say.replace(/\s/g, ''), 'the answer whole');
+      if (offered) assert.match(g.on(), lang === 'en' ? /Idea: show my best day\n\nDown: try it {3}Double tap: close/ : /建[议議]：.*\n\n下滑：[试試]/);
+      else assert.match(g.on(), /(?:Double tap: close|点两下：关闭|點兩下：關閉)$/);
+      assert.deepEqual(g.posts, [], 'reading asks the computer for nothing');
+      g.tools.away(); assert.deepEqual(g.tools.about, { kind: 'builder', id: 'a' });
+    }
   }
   const g = glasses([], { 'builder-idea': { id: 'b' } });
   g.tools.take({ kind: 'builder', do: 'said', id: 'a', name: 'Push-Ups', say: 'It is blank until you tap once.', idea: '', lang: 'en' });
-  assert.match(g.on(), /^It is blank until you tap once\.\n\nDouble tap: close$/);
+  assert.match(g.on(), /^It is blank until you tap once\.\n\nNothing was changed\.\n\nDouble tap: close$/);
   g.tools.down(); await g.pass(1); assert.deepEqual(g.posts, []);
   g.tools.close(); assert.equal(g.tools.open, '');
 });
@@ -140,7 +154,7 @@ test('words that come back instead of a new version: at most 3 lines, an idea to
 test('words that arrive as news are shown the same way', async () => {
   const g = glasses([{ id: 'a', state: 'said', name: 'Push-Ups', say: 'It counts to your goal and starts again.', idea: 'show my best day' }]);
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(2);
-  assert.match(g.on(), /^It counts to your goal and starts again\.\n\nIdea: show my best day\n\nDown: try it/);
+  assert.match(g.on(), /^It counts to your goal and starts again\.\n\nNothing was changed\.\nIdea: show my best day\n\nDown: try it/);
 });
 
 test('a failed build still says which app it was about, so that the next sentence can follow it', async () => {
@@ -154,7 +168,7 @@ test('a failed build still says which app it was about, so that the next sentenc
 test('a ready app that carries words is no new version: the words are shown', async () => {
   const g = glasses([ready({ say: 'It counts to your goal and starts again.', idea: 'show my best day' })]);
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(2);
-  assert.match(g.on(), /^It counts to your goal and starts again\.\n\nIdea: show my best day\n\nDown: try it/);
+  assert.match(g.on(), /^It counts to your goal and starts again\.\n\nNothing was changed\.\nIdea: show my best day\n\nDown: try it/);
   assert.doesNotMatch(g.on(), /is changed/);
 });
 
