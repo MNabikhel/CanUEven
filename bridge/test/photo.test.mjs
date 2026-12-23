@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, lookAgain } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { toolRequest } from '../features/basics.mjs';
@@ -603,6 +603,6 @@ test('bridge: only a JPEG is taken, and an old number ends nothing', async () =>
   await b.call('POST', 'do/photo-done', { id: one.id }); assert.equal((await b.call('GET', 'do/photo')).json.id, two.id);
 });
 test('bridge: nothing of a picture, or of what was read in it, is in the log or on disk', () => {
-  const files = fs.readdirSync(b.home, { recursive: true }).map((f) => path.join(b.home, f)).filter((f) => fs.statSync(f).isFile());
-  for (const text of [b.log, ...files.map((f) => fs.readFileSync(f, 'utf8'))]) assert.doesNotMatch(text, new RegExp(`${SECRET}|${SECRET.slice(0, 5)}|/9j/|made-up picture`));
+  const held = lookAgain(() => fs.readdirSync(b.home, { recursive: true }).map((f) => path.join(b.home, f)).filter((f) => fs.statSync(f).isFile()).map((f) => fs.readFileSync(f, 'utf8')));
+  for (const text of [b.log, ...held]) assert.doesNotMatch(text, new RegExp(`${SECRET}|${SECRET.slice(0, 5)}|/9j/|made-up picture`));
 });

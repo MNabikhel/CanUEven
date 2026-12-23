@@ -63,7 +63,7 @@ export default {
     const copy = () => (list ? { ...list, items: list.items.map((i) => ({ ...i })) } : null);
     const did = (what, names, was) => { done = { did: what, label: names.join(', '), at: now(), was }; };
     const tellTop = (key, x) => { line = { text: inLanguage(WORDS, list.lang)[key].replace('{x}', x), at: now() }; };
-    let asking = null;                      // a whole list to go, or to come back: waits for a tap
+    let asking = null, left = null;                      // a whole list to go, or to come back: waits for a tap
     let older = [], lists = 0;               // the lists that made room for another, newest last
     const setAside = (l) => { if (l?.items.length) older = [...older.filter((o) => o.id !== l.id), l].slice(-OLD_LISTS); };
     const titleOf = (type, lang) => TITLES[type][lang === 'zh' ? 1 : lang === 'zh-Hant' ? 2 : 0];
@@ -103,6 +103,9 @@ export default {
     }
     return {
       take(tool) {
+        // the question on the glasses, also when speaking has just covered it
+        const card = asking ?? left; left = null;
+        if (tool.do === 'yes' || tool.do === 'no') { asking = tool.do === 'yes' ? card : null; if (asking) this.tap(); return list ? open() : false; }
         asking = null;
         if (tool.ask && list) { asking = tool; list.lang = tool.lang; line = null; return open(); }
         const words = inLanguage(WORDS, tool.lang);
@@ -172,12 +175,12 @@ export default {
         if (!all) return [cut(line?.text || list.title || t.list, LINE_WIDTH), '', ...t.empty.split('\n')];
         const count = `  ${done}/${all}${done === all ? `  ${t.allDone}` : ''}`, top = line?.text || list.title || t.list, head = cut(top, LINE_WIDTH - widthOf(count)) + count;
         // the lines around the one the wearer is on; that one in full, over two lines if it needs them
-        const room = LINES - 4, from = Math.max(0, Math.min(list.at - 2, all - room));
+        // as many rows as it needs, the other lines make way for it
+        const full = wrap(list.items[list.at].text, LINE_WIDTH - 8, 6), room = Math.max(1, LINES - 4 - Math.max(0, full.length - 2)), from = Math.max(0, Math.min(list.at - 2, all - room));
         const words = [head, ...list.items.slice(from, from + room).flatMap((item, i) => {
           const here = from + i === list.at, mark = `${here ? '>' : '  '} ${item.done ? '[x]' : '[  ]'} `;
           if (!here) return [`${mark}${cut(item.text, LINE_WIDTH - 8)}`];
-          const [first, second] = wrap(item.text, LINE_WIDTH - 8, 2);
-          return second ? [`${mark}${first}`, `          ${second}`] : [`${mark}${first}`];
+          return full.map((row, k) => `${k ? '          ' : mark}${row}`);
         }), list.mark || '', t.listKeys];
         if (!canPaint()) return words;
         return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note: [done === all && !(line && list.mark) ? t.allDone : '', list.mark].filter(Boolean).join('   '), clock: timeText(now(), { lang: list.lang }), before: list.items[list.at - 1], chosen: list.items[list.at],
@@ -206,13 +209,13 @@ export default {
       untap() { if (before) ({ list, done } = before); before = null; },
       tick() { if (line && now() - line.at >= NOTE_MS) line = null; },
       comesBack: () => Boolean(list),
-      about: () => (list ? { kind: 'list', title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
+      about: () => (list ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
       note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list),
       keeps: () => (list ? [list, ...older.filter((o) => o.id !== list.id)].map((l) => `${l.title || inLanguage(WORDS, list.lang).list} (${l.items.length})`).join(', ') : ''),
       close() { asking = null; },
-      away() { asking = null; },
-      forget() { asking = null; list = null; older = []; before = null; done = null; line = null; },
+      away() { left = asking; asking = null; },
+      forget() { asking = left = null; list = null; older = []; before = null; done = null; line = null; },
       up() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, list.at - 1); },
       down() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, Math.min(list.items.length - 1, list.at + 1)); },
     };
