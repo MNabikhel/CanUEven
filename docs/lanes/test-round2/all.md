@@ -28,3 +28,9 @@ and you do not. You may read README.md and this page, and use docs/lanes/people-
 | h | plans the day around leaving on time | Home By, reminders, calendar | week old |
 
 One second agent per two testers repeats every "a lot" before it counts.
+
+## Second agents and retesters (main chat's rule, 04:50)
+
+Unsure means the app asks or offers and never guesses. To retest a repair, do not ask only whether the reported
+sentence is right now: say 20 neighbours of it (other words, other order, the ordinary meaning that must not be
+caught), and always the sentences that worked at 15c58eaa.
