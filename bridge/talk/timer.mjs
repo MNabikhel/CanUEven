@@ -76,13 +76,20 @@ const ZH_NAMED_ADD = /^(?:给|帮)?@(?:的)?(?:计时器?)?(?:再)?(?:多?加|�
 const CANCEL = /^(?:cancel|stop|delete|remove) (?:the |my |that )?([\w' -]{3,40}?)( (?:timer|reminder|one|thing))?(?:[,.] (?:i|i've|he|he's|she|she's|they|they've|her|his|it's|that's|we|we've)\b(?!.*\b(?:not|but|wait|don't|also|add|set|start|timer|reminder)\b)[^?]*)?$/;
 const NO_ONE = /^(?:one|first|second|third|last|next|other|that|this|same|new|all|everything)(?: one)?$/;
 /** One that runs, called off by its name. Without "one" or "timer" after it, the whole name has to be said. */
+// the words of a reminder that say what it is, with the forms people use for the same deed
+const FORMS = Object.fromEntries(['call calls calling called', 'ring rings ringing rang', 'phone phoning phoned', 'pay paying paid', 'take taking took', 'send sending sent', 'buy buying bought', 'make making made',
+  'feed feeding fed', 'water watering watered', 'check checking checked', 'pick picking picked', 'email emailing emailed', 'text texting texted', 'book booking booked', 'collect collecting collected', 'walk walking walked', 'clean cleaning cleaned']
+  .flatMap((line) => line.split(' ').map((w, i, all) => [w, all[0]])));
+const wordsOf = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, ' ').split(' ').filter((w) => w && !/^(?:the|a|an|my|to|about|for|of)$/.test(w)).map((w) => FORMS[w] ?? w);
 function calledOff(said, timers) {
   // "cancel the reminder to baste the turkey" for one of today's; and "the rice is done, get rid of that timer" is the rice's
   const of = !said.zh && said.s.match(/^(?:cancel|delete|remove|stop|clear) (?:the |my |that )?reminder (?:to|about|for) (.+)$/);
-  // "about calling the client" is the reminder "call the client"
-  const bare = (s) => s.toLowerCase().replace(/\b(?:the|a|an|my) /g, '').replace(/(?:ing|e)\b/g, '');
-  const named = of ? timers.filter((t) => t.at && t.label && bare(t.label).includes(bare(of[1])))
+  // "about calling the client" is the reminder "call the client": whole words, never a word cut short
+  const said0 = of ? wordsOf(of[1]) : [];
+  const named = of ? timers.filter((t) => t.at && t.label && said0.length && said0.every((w) => wordsOf(t.label).includes(w)))
     : !said.zh && /\b(?:get rid of|stop|cancel|delete|remove|clear|kill) (?:that|the|this|its) timer\b/.test(said.s) ? timers.filter((t) => t.label && rx(`(?:^| )${t.label.toLowerCase().replace(/[^\w' -]/g, '')}(?:'s)?(?=$| |,)`).test(said.s)) : [];
+
+  if (of && named.length > 1) return { sure: true, whole: true, reply: `Which one? Say: cancel the reminder to ${named.map((t) => t.label).join(', or to ')}.` };
   if (named.length === 1) return { sure: true, tool: { kind: 'timer', do: 'stop', name: named[0].label }, reply: `${named[0].label}: stopped.` };
   const got = !said.zh && said.s.match(CANCEL);
   if (!got || NO_ONE.test(got[1])) return null;

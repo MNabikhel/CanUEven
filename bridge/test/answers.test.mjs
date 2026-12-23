@@ -294,7 +294,7 @@ test('a sentence that brings its own text is about that text, not about the last
 
 test('spoken words after a comma or a pause are the text to work on; how to do it is not', async () => {
   const { bringsText } = await import('../answers.mjs');
-  const own = ['Summarize this, the meeting moved to Friday at noon', 'Summarize this… the budget was cut by half', 'Translate into English, je voudrais un café',
+  const own = ['Give me the gist of this, the meeting moved to Friday noon', 'What\'s the gist of: the meeting moved to Friday', '这段的大意是，会议改到周五中午', '这段的大意是什么：会议改到周五中午', 'Summarize this, the meeting moved to Friday at noon', 'Summarize this… the budget was cut by half', 'Translate into English, je voudrais un café',
     'Translate into French, I would like a coffee', 'Translate this, where is the train station', 'Make it shorter, we are pleased to tell you the news', 'Rewrite this. I cannot come to the meeting tomorrow',
     'Please summarize, the shop opens at nine and closes at five', 'Fix this, she do not likes the coffee', '翻译成英文，我很想你', '翻译成日文，请问车站在哪里', '总结一下，会议改到周五中午', '帮我润色，我明天不能来开会', '把这句翻译成英文，今天天气很好', '缩短一下，我们很高兴地通知您这个消息'];
   const last = ['Make it shorter, please', 'Summarize that, thanks', 'Make it shorter, much shorter', 'Make it shorter, and less formal please', 'Translate that into French, please', 'Translate it, the last answer you gave',

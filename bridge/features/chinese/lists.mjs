@@ -2,6 +2,8 @@
 // Every rule reads a whole sentence from its first character to its last, so that a question or a
 // story that only mentions a list stays one. What a person named is cut out of their own characters.
 
+import { thing } from '../../talk/things.mjs';
+
 /** s.match with the places of the named groups: { g: { name: simplified }, own(name): as said }, or null. */
 function read(said, pattern) {
   const m = said.s.match(new RegExp(pattern, 'du'));
@@ -13,7 +15,7 @@ const PARTICLE = '(?:啊|呀|喔|哦|噢|啦|leh|lah|lor)';
 const COMMA = '[，,：:、 ]';
 
 /** The list an order names, kept by its kind, so that "clear the shopping list" finds that one and no other. */
-const into = (words) => (/购物|买菜|采购|采买|年货|shopping/u.test(words) ? '购物清单' : /行李|打包|packing/u.test(words) ? '行李清单' : '清单');
+const into = (words) => (/购物|买菜|采购|采买|年货|shopping/u.test(words) ? '购物清单' : /行李|打包|旅行|出差|packing/u.test(words) ? '行李清单' : '清单');
 
 // ---- the to-do list ---------------------------------------------------------------------------
 const TODO = '(?:待办(?:事项|清单)?|to[- ]?do(?:[- ]?list)?|提醒事项)';
@@ -91,7 +93,7 @@ function add(said) {
   const m = read(said, `^(?:把)?(?<item>[^，,。]+?)(?:也|都)?(?:加到|加进|加入|添加到|放到|放进|写进|写到|记到)(?:${MINE})${LIST}(?:里面?|中|上)?(?:去)?$`)
     ?? read(said, `^(?:${MINE})${LIST}(?:里面?|上)?(?:也|再|还要|还得)?(?:多)?${verb}(?:多(?=[一二两三四五六七八九十\\d点些]))?(?<item>[^，,。]+)$`)
     ?? read(said, `^(?:对${COMMA}*)?还有(?<item>[^，,。]{1,12})${COMMA}+(?:也|别忘了|记得)?(?:加上|加进去|加进来|${verb}(?:进去)?)(?:(?:${MINE})${LIST}(?:里面?)?)?$`);
-  if (!m) return null;
+  if (!m) return buyToo(said);
   let [a, b] = m.at('item');
   a += said.s.slice(a, b).match(/^(?:(?:再|也|多)(?=[一二两三四五六七八九十\d点些个买加]))?(?:一下(?!子))?(?:一个|个(?![护人体税性])|点(?![心钞播火读]))?/u)[0].length;
   b -= said.s.slice(a, b).match(/(?:也|都)?$/u)[0].length;
@@ -102,6 +104,12 @@ function add(said) {
   return `把${said.cut(a, b)}加到${into(said.s.replace(item, ''))}里`;
 }
 
+// "还要买面包" with no list spoken of: only a thing that everybody buys, so "还要买车" and remarks stay as they are
+function buyToo(said) {
+  const m = read(said, '^(?:还要|还得|还有要|再)多?买(?<item>[^，,。]{1,8})$');
+  return m && thing(m.g.item.replace(/^(?:[一二两三四五六七八九十半\d]+|点些?|一?点)[个盒瓶包斤袋箱块罐条把些]?/u, '')) >= 0 ? `把${m.own('item')}加到购物清单里` : null;
+}
+
 function show(said) {
   const list = `(?:${MINE})${LIST}`, look = '(?:给我看(?:一下|看)?|看看?|看一下|查一下|打开来?(?:看看?)?|念一下|读一下|显示|show(?:一下)?(?:出来)?(?:看看?)?)';
   const hit = read(said, `^(?:把)?${list}(?:给我|拿出来|打开来?)?(?:看看|看一下|打开|show(?:出来)?)$`)
@@ -110,7 +118,7 @@ function show(said) {
     ?? read(said, `^(?:给我看(?:一下|看)?|看看?|看一下|打开|显示|show)(?:一下)?(?:我(?=那个))?${list}(?:给我)?(?:看看|看一下)?$`)
     ?? read(said, `^(?:我(?:的|那个|刚[刚才](?:那个)?))${LIST}(?:(?:上|里面?)?(?:还)?有(?:什么|啥|哪些)|${look})?$`)
     ?? read(said, `^(?:${list})(?:上|里面?)(?:还)?(?:有|剩)(?:什么|啥|哪些)(?:东西)?(?:(?:没|要)(?:买|带|拿|做)(?:的)?)?$`);
-  return hit ? '打开清单' : null;
+  return hit ? `打开${into(said.s)}` : null;       // a list that is named is that one
 }
 
 function make(said) {

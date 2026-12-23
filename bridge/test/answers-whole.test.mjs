@@ -80,7 +80,7 @@ test('the chat works on the list shown on this page, and musing is no order', as
   const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
   const say = async (text, at) => JSON.parse((await w.post('chat/say', { text, language: 'en', at }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line;
   const list = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'bread' }] };
-  const off = await say('Take milk off the list', { list });
+  const off = await say('Take milk off the list', { around: { about: list, has: ['list'] } });
   assert.match(off.text, /^Shopping list: Taken off: milk/);
   assert.deepEqual(off.tool.off, ['milk']);
   for (const text of ["I can't decide between staying in or going out tonight", "I'm nervous about tomorrow", 'I wonder if it will rain', 'should I send it today']) assert.equal((await say(text)).text, 'Stay in, it is cold.', text);
@@ -90,4 +90,19 @@ test('"what next" is the set-up step only as the whole sentence', async () => {
   const { setupHelp } = await import('../chat/setup.mjs');
   for (const said of ['what next?', 'what should I do next', 'What should I do now, please', '接下来我该做什么？']) assert.equal(setupHelp(said), 'first-step', said);
   for (const said of ['what next for the economy?', 'what should I do next about my boss', "what's the next step in photosynthesis", '下一步做什么菜']) assert.notEqual(setupHelp(said), 'first-step', said);
+});
+
+test('the chat is told what the page holds: how long is left, and "cancel that" right after a reminder', async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
+  const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
+  const say = async (text, at) => JSON.parse((await w.post('chat/say', { text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en', at }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line;
+  const timers = [{ seconds: 600, label: '', left: 500, paused: false }];
+  const around = { about: { kind: 'timer', timers }, has: ['timer'], timers };
+  for (const text of ['how long is left on the timer', '计时器还有多久']) assert.doesNotMatch((await say(text, { around })).text, /No timer|没有计时器/, text);
+  const set = await say('remind me at eight tonight to call mum', {});
+  assert.equal(set.tool.kind, 'timer');
+  const back = await say('cancel that', { around: { about: { kind: 'timer', timers, last: { kind: 'timer', did: 'start', label: 'call mum', at: Date.now() } }, has: ['timer'], timers } });
+  // "cancel that" removes nothing for now: it says so and how to stop the timer
+  assert.match(back.text, /^Nothing was changed\./);
+  assert.notEqual(back.tool?.do, 'undo');
 });

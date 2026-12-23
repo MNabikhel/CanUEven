@@ -35,9 +35,7 @@ test('the words, and sentences that only hold them', () => {
 
 test('right after a timer: only clear words take it away', async () => {
   takeback.forget();
-  for (const s of ['算了', '不要了', '取消', 'never mind']) { await say('五分钟计时'); assert.equal((await say(s)).tool, undefined, s); }
-  // "cancel that" and "取消这个" as the very next words do mean the timer
-  for (const s of ['cancel that', '取消这个']) { await say('五分钟计时'); assert.equal((await say(s)).tool?.do, 'undo', s); }
+  for (const s of ['算了', '不要了', '取消', 'never mind', 'cancel that']) { await say('五分钟计时'); assert.equal((await say(s)).tool, undefined, s); }
   await say('五分钟计时');
   const got = await say('撤回');
   assert.equal(got.who, 'takeback');
@@ -111,8 +109,7 @@ test('the same in English', async () => {
 });
 
 test('the same rule in English', async () => {
-  for (const s of ['never mind', 'scratch that', 'forget it']) { await say('add milk to my shopping list'); assert.equal((await say(s)).tool, undefined, s); }
-  for (const s of ['cancel that', 'forget that']) { await say('add milk to my shopping list'); assert.equal((await say(s)).reply, 'Removed: milk.', s); }
+  for (const s of ['never mind', 'cancel that', 'forget that', 'scratch that', 'forget it']) { await say('add milk to my shopping list'); assert.equal((await say(s)).tool, undefined, s); }
   for (const s of ['take that back', 'undo', 'undo that', '撤回', '撤銷剛才的']) { await say('add milk to my shopping list'); assert.equal((await say(s)).who, 'takeback', s); assert.ok(undoWord(s), s); }
   await say('remember that my car is in row f');
   assert.equal((await say('never mind')).reply, 'Not kept.');
