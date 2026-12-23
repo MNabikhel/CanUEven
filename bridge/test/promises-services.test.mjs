@@ -32,12 +32,13 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
 test('Work IQ: what is asked and found is printed nowhere, written nowhere, and goes to no other device over plain Wi-Fi', async (t) => {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'promises-iq-'))), file = path.join(dir, 'iq.mjs'), log = path.join(dir, 'iq.log');
   fs.writeFileSync(file, PROGRAM);
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  let w = null; // Windows does not remove a folder that a running app still uses: first the app, then the folder
+  t.after(async () => { await w?.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   const notes = await fakeService({ tools: [{ name: 'search_notes', description: 'Search the notes', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string' } } } }] });
   t.after(() => notes.close());
   const ASKED = 'Quittenbart', FOUND = 'Bernsteinzimmer', LATE = 'Wolkenspecht', marks = [ASKED, FOUND, LATE];
   let hold = null, held = false;
-  const w = await watched(t, {
+  w = await watched(t, {
     marks, dir, env: { WORK_IQ: '1', WORK_IQ_VIA: 'program', WORK_IQ_CMD: `"${process.execPath}" "${file}" "${log}"`, REMOTE_URL: `https://${AWAY}`, LOG_TEXT: '1' },
     answer: async (q, { messages }) => {
       if (messages.at(-1).role === 'tool') { if (hold) { held = true; await hold; } return `It is ${messages.at(-1).content}`; }
