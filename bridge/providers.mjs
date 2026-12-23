@@ -26,6 +26,7 @@
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
 import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
+import { proxyInWay, PROXY } from './update.mjs';
 import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
@@ -152,6 +153,10 @@ const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]
 /** Said on the computer, the phone and the glasses while neither LM Studio nor a company's model was set up. */
 const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開「主頁」，選擇由誰來回答。' };
 
+/** A company's service on a network whose proxy CanUEven cannot go through (update.mjs). */
+const behindProxy = (url) => !isLocalUrl(url) && proxyInWay(url);
+const proxyCloud = (name) => `${PROXY} To use ${name}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.`;
+
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
 //   context: the room, in tokens, to load a model with (0: LM Studio's own setting)
@@ -196,7 +201,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   /** No answer from the server. The screen offers to start LM Studio on this code; none: there is no LM Studio to start, so nothing was chosen yet; its words in each language. */
   function unreachable() {
     const none = !cloud && onThisComputer(url) && !here();
-    return Object.assign(new Error(none ? NO_AI.en : says.unreachable), { code: 'unreachable', ...(none ? { none: NO_AI } : {}) });
+    return Object.assign(new Error(none ? NO_AI.en : cloud && behindProxy(url) ? proxyCloud(name) : says.unreachable), { code: 'unreachable', ...(none ? { none: NO_AI } : {}) });
   }
 
   /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself.
@@ -694,7 +699,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
     if (e instanceof sdk.APIConnectionError && looksOutOfDate(e)) return notReached(outOfDateWords('Anthropic'));   // before: the clock is the likelier cause
     if (e instanceof sdk.APIConnectionError && badCertificate(e)) return notReached(NOT_PROVEN(name));
-    if (e instanceof sdk.APIConnectionError) return notReached("Can't reach Anthropic. Check this PC's internet connection.");
+    if (e instanceof sdk.APIConnectionError) return notReached(behindProxy(baseURL || 'https://api.anthropic.com') ? proxyCloud(name) : "Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     // the SDK's own words for a stream that ended with nothing whole in it
     if (e instanceof sdk.AnthropicError && !e.noStream && /stream ended|without sending any chunks|message_stop/i.test(e.message)) return new Error(BROKE_OFF);

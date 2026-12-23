@@ -32,6 +32,8 @@ export const SETTING_NAMES = [
   'STT_MODEL', 'STT_URL', 'SYSTEM', 'THINK', 'UPDATE_TEST_SOURCE', 'WORK_IQ', 'WORK_IQ_CMD', 'WORK_IQ_SERVER',
   'WORK_IQ_TOOLS', 'WORK_IQ_VIA',
   'ORT_DISABLE_TELEMETRY', 'ONNXRUNTIME_NODE_INSTALL',
+  // a proxy changes what a failed download or a cloud service is said to be
+  'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_USE_ENV_PROXY',
 ];
 
 /** A copy of this process's environment without any of SETTING_NAMES, and without the names

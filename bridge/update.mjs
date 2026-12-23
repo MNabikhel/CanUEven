@@ -113,6 +113,28 @@ export function readTar(tar) {
   return { files, commit };
 }
 
+// ---- a network with a proxy -----------------------------------------------------------
+/** What is said first where a proxy stands between this computer and the internet. CanUEven cannot go through one. */
+export const PROXY = 'This network uses a proxy. CanUEven cannot use it for this yet.';
+
+/** Is a proxy set for this address, which CanUEven does not go through? Asked only after a connection failed: then
+ *  "check the internet" would be untrue. NO_PROXY is honoured. The proxy's own address can hold a password, so it
+ *  is only looked at for being there. */
+export function proxyInWay(url, env = process.env) {
+  const value = (name) => String(env[name] || env[name.toLowerCase()] || '').trim();
+  if (!['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY'].some(value)) return false;
+  // newer versions of Node.js can be told to go through it: then it is not what is in the way
+  if (env.NODE_USE_ENV_PROXY === '1' && ['HTTPS_PROXY', 'HTTP_PROXY'].some(value)) return false;
+  let host, port;
+  try { const u = new URL(url); host = u.hostname.toLowerCase(); port = u.port || (u.protocol === 'http:' ? '80' : '443'); } catch { return false; }
+  if (host === 'localhost' || host === '[::1]' || /^127(\.\d+){3}$/.test(host)) return false;
+  return !value('NO_PROXY').toLowerCase().split(/[\s,]+/).filter(Boolean).some((entry) => {
+    if (entry === '*') return true;
+    const [, name, only] = entry.match(/^(.*?)(?::(\d+))?$/), end = name.replace(/^\*?\./, '');
+    return (!only || only === port) && (host === end || host.endsWith(`.${end}`));
+  });
+}
+
 // ---- asking GitHub ------------------------------------------------------------------
 // A company's block page looks the same from here, so who to ask is said too.
 const SIGN_IN_PAGE = "This network sent a page of its own instead of GitHub's answer, as a sign-in page or a block page does. Open any website in your browser and sign in if it asks, then try again. On a company computer, ask IT whether GitHub is allowed.";
@@ -126,6 +148,7 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
     if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.cause?.code ?? '')) throw new Error("GitHub could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.");
     if (/redirect/i.test(e.cause?.message ?? '')) throw new Error(SIGN_IN_PAGE);      // GitHub sends nobody elsewhere here
     throw new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
+      : proxyInWay(url) ? `${PROXY} To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.`
       : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it.");
   }
   // A hotel or company network's sign-in page. GitHub itself sends no web page here.
