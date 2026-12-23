@@ -88,6 +88,9 @@ const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?
 // Plainly no answer to a question about an app: something private, or "what about my ...". Short on purpose.
 const PRIVATE = /(?:\d[ -]?){13,19}|\bpin(?: code| number)?(?: is\b| ?:| (?=\d{4}))|\b(?:(?:password|passcode|pass ?word)(?!s? (?:generator|manager|maker|app)\b)|social security|(?:account|card|credit card|phone|passport) number)\b|^(?:(?:and|so|ok|okay)[\s,]+)?(?:how|what) about (?:my|our)\b|(?:密码|密碼)(?!生成|产生|產生|管理)|卡号|卡號|账号|帳號|身份证|身分證/i;
 export const notForBuilder = (text) => PRIVATE.test(tidy(text));
+// In the form of a question: it may be meant for somebody else in the room
+const ASKED = /[?？]$|^(?:(?:and|so|ok|okay|hey)[\s,]+)?(?:should|would|will|can|could|shall|may|might|am|was|were|which)\b|^(?:do|does|did|have|has) (?:i|you|we|they|he|she|it)\b|^i wonder\b|^(?:能不能|可不可以|要不要|是不是)/i;
+export const looksAsked = (text) => { const s = tidy(text); return !TELLS.test(s) && ASKED.test(bare(s).length ? s : ''); };
 /** The tap on "Use this as the answer?" says this, and it can be typed. */
 export const YES_ANSWER = /^(?:answer|回答)\s*[:：]\s*/i;
 
