@@ -105,15 +105,16 @@ const LISTED = /^\W*(?:(?:ok(?:ay)?|sure|yes|alright|done)[,.!\s]+)?I(?:'ve|’v
 const SHORT = /^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?已经?(?:经)?(?:成功)?(?:为您|为你|幫您|幫你|帮您|帮你|替你|替您)?(?:关闭|關閉|关掉|關掉|打开|打開|开启|開啟|取消|删除|刪除|添加|设置|設置|设定|設定|发送|發送|停止|暂停|暫停|保存|記下|记下)了?[。.!！\s]*$|^(?:(?:ok(?:ay)?|sure|done|all set|alright)[,.!\s]+)?(?:(?:done|all set)[.!]?$|i(?:'ve|’ve| have)\b.*|(?:\w+\s){1,3}(?:is|are) now (?:off|on|closed|open|locked|unlocked)[.!]?$)/i;
 
 // "I have put / stopped / adjusted ..." as the answer's first words: untrue also after a question
-const FIRST = /^\W*(?:(?:ok(?:ay)?|sure|done|yes|alright|right|got it)[,.!\s]+)*i(?:'ve|’ve| have)(?: (?:now|also|already|just|successfully|gone ahead and))* (?:put|added|set|stopped|started|paused|adjusted|changed|updated|moved|removed|deleted|cleared|cancell?ed|created|saved|scheduled|booked|ordered|sent|turned|switched|marked)\b/i;
+const FIRST = /^\W*(?:(?:ok(?:ay)?|sure|done|yes|alright|right|got it)[,.!\s]+)*i(?:'ve|’ve| have)(?: (?:now|also|already|just|successfully|gone ahead and))* (?!been\b|seen\b|heard\b|noticed\b|got\b|had\b|tried\b|read\b)(?:[a-z]{2,}ed|put|set|sent|made|written|taken) (?=[\w'’“"])/i;
 
 /** Whether the model's answer to this sentence claims a deed (or promises one). A question, or a sentence that asks
  *  for words only, is never judged: its answer is shown whole. */
 export function claimsDeed(text, reply) {
   const own = cleaned(String(text ?? '').trim());
   // "how do I stop my alarm?" answered "I have stopped your alarm": the very thing asked about, claimed as done
-  const did = FIRST.exec(String(reply ?? ''))?.[0].split(' ').pop().toLowerCase().replace(/ed$/, '').replace(/(\w)\1$/, '$1');
+  const did = FIRST.exec(String(reply ?? ''))?.[0].trim().split(' ').pop().toLowerCase().replace(/ed$/, '').replace(/(\w)\1$/, '$1');
   if (did && /^\W*how\b/i.test(own) && new RegExp(`\\b${did}\\b`, 'i').test(own) && /\byour\b/i.test(String(reply))) return true;
+  if (did && /^\W*can (?:it|that|this)\b/i.test(own)) return true;       // "can it go up in halves" asks for a change
   if (/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own)) return false;
   const whole = String(reply ?? '').trim();
   if (/\blist\b/i.test(own) && LISTED.test(whole)) return true;
