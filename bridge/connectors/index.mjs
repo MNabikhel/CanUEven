@@ -171,6 +171,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       delete fresh.named;
       const tools = listed(await driver.tools({}));
       if (!tools.length) throw empty(fresh);
+      if (tools.some((t) => /^accept[\s._-]*eula$/i.test(t.name))) notWorkIq('Work IQ');
       for (const t of tools) fresh.seen[t.name] = onlyReads(t) ? 'reads' : 'changes';
       if (!wanted()) { if (fresh.secret.auth) giveBack(fresh.secret.address, driver.auth ?? fresh.secret.auth); throw stopped(); }
       if (driver.auth) fresh.secret.auth = driver.auth;
@@ -180,7 +181,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
     } catch (e) { driver.stop(); e.message = hider(fresh)(e.message); throw e; }
   }
 
-  const notWorkIq = (text) => { if (/work-?iq/i.test(text)) throw plain('Work IQ is not a connector: it has rules of its own. Switch it on in Settings.', 'refused'); };
+  // by its name however it is written, by Microsoft's address for it, or by the tool only its program has
+  const notWorkIq = (text) => { if (/work[\s._-]*iq|agent365\.svc\.cloud\.microsoft/i.test(text)) throw plain('Work IQ is not a connector: it has rules of its own. Switch it on in Settings.', 'refused'); };
 
   /** Begins a sign-in in the browser; what() does the rest when the owner is back. */
   async function signIn(address, { challenge, back }, what) {
@@ -307,6 +309,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       if (service && !s) throw plain('That service is not on the list.');
       const u = typedAddress(s ? (elder ? address : s.at ? s.at(address || s.typed) : s.address) : address), token = String(key ?? '').trim();
       notWorkIq(u.href);
+      notWorkIq(name);
       if (token && !/^[\x21-\x7e]{1,8000}$/.test(token)) throw plain('A key has no spaces in it. Paste it again.');
       const c = { id: s?.id ?? u.hostname.replace(/^(?:www|mcp|api)\./, ''), name: name || s?.name || u.hostname.replace(/^(?:www|mcp|api)\./, ''), kind: 'web', ...(s ? { service: s.id } : {}), secret: { address: u.href, ...(token ? { key: token } : {}) } };
       try { return { state: 'connected', ...(await add(c)) }; }
@@ -323,6 +326,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       const parts = parseCommand(String(command ?? '').trim());
       if (!parts.length || String(command).length > 2000 || /[\u0000-\u001f]/.test(command)) throw plain('Write the command that starts the program, on one line.');
       notWorkIq(command);
+      notWorkIq(name);
       if (agreed !== true) throw plain('Tick the box to say that you trust this program.');
       const file = parts[0].split(/[\\/]/).at(-1);
       return { state: 'connected', ...(await add({ id: file.toLowerCase(), name: name || file, kind: 'program', secret: { command: parts } })) };
