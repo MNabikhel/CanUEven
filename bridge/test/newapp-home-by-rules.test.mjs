@@ -192,3 +192,11 @@ test('a calendar that gives an old answer is shown with its time', async () => {
   await a.start(); await a.wait(1);
   assert.match(a.text, /as of 11:00/, a.text);
 });
+
+test('"my shift ends at seven" is when you go, not an appointment', async () => {
+  for (const [text, leave] of [['My shift ends at seven', 1140], ['I need to go at 2', 840], ['I finish work at 6', 1080]]) {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    assert.deepEqual([a.kept.day?.leave, a.kept.day?.own?.length ?? 0], [leave, 0], text);
+  }
+});
