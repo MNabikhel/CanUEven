@@ -2484,3 +2484,19 @@ test('glasses: a swipe down opens the apps also while the model is loading', asy
   } });
   assert.ok(drawn(r).length > 1);
 });
+
+test('glasses: after a work answer, Work IQ going off takes the answer from a swipe back within seconds', async () => {
+  const at = Date.now(), say = (workIq, more = {}) => ({ say: { ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: workIq }, ...more } });
+  // the page's first look is from before Work IQ was on; then on (after the answer); then off again
+  const r = await runPage({ health: [say(false), say(true), say(false, { workIqAt: at })], asks: [[[Q1, 0], [done('Budget review with Dana (from Work IQ)', { workIq: true }), 100]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main.includes('Budget')); await page.wait(4500); page.swipeUp(); await page.wait(300);`) });
+  assert.doesNotMatch(drawn(r).at(-1), /Budget/, 'not brought back');
+});
+
+test('glasses: a swipe back at a work answer asks first whether Work IQ has been switched off', async () => {
+  const at = Date.now(), say = (workIq, more = {}) => ({ say: { ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: workIq }, ...more } });
+  // switched off right after the answer: the look every few seconds has not come round yet
+  const r = await runPage({ health: [say(false), say(true), say(false, { workIqAt: at })], asks: [[[Q1, 0], [done('Budget review with Dana (from Work IQ)', { workIq: true }), 100]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main.includes('Budget')); await page.wait(600); page.doubleTap(); await page.wait(400); window.sinceOff = page.drawn().length; page.swipeUp(); await page.wait(500); page.swipeDown(); await page.wait(300); if (page.drawn().slice(window.sinceOff).some((f) => String(f).includes('Budget'))) throw new Error('brought back');`) });
+  assert.doesNotMatch(drawn(r).at(-1), /Budget/);
+});

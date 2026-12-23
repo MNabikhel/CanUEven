@@ -272,6 +272,9 @@ them again by hand.
   (`bridge/test/apps-tap.test.mjs`), a real browser and Even's simulator. Off, the requests were the
   same as with no app at all. No real cloud service, no real glasses, and no real model reading what
   an app saved.
+  Changed after that, and checked with stand-ins only (not in a browser or the simulator): a sentence
+  that names an app sends nothing before the tap, saved times go as readable dates, an app with nothing
+  saved, and which entries count as the newest.
 
 ## Windows paths in answers
 
