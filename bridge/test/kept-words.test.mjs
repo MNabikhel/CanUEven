@@ -270,3 +270,33 @@ test('Work IQ off, through the real server and the glasses\' own tools: a line o
     }
   } finally { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Work IQ off, a kept list and timer: what is done to them can be undone, and only a question about one\'s own is answered about the old ones', async () => {
+  const { makeTools } = await import('../glasses/index.js'), older = (await import('../features/older.mjs')).default;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-undo-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: 'http://127.0.0.1:9/v1' }) });
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    let shown = '', sentUp = '';
+    const made = () => { const tools = makeTools({ draw: (t) => { shown = String(t); }, now: () => 1e6 }); tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'Zulu9' }] }); tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['Zulu9 milk', 'Zulu9 eggs'] }); tools.leaveWorkIq(); return tools; };
+    const say = async (tools, text) => {
+      tools.away();
+      sentUp = JSON.stringify({ about: tools.about ?? null, has: tools.has, timers: tools.timers ?? [], last: tools.didLast ?? null, older: tools.older });
+      const raw = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': Buffer.from(sentUp).toString('base64') }, body: JSON.stringify({ text }) })).text();
+      const got = JSON.parse(raw.trim().split('\n').pop()); assert.doesNotMatch(sentUp, /Zulu9/, `${text}: no words go with it`);
+      if (got.tool) tools.take(got.tool);
+      return got;
+    };
+    for (const text of ['empty my list', 'remove Zulu9 milk from my list', 'stop the timer', 'pause the timer', '清空清单']) {
+      const tools = made(), before = JSON.stringify([tools.note, tools.older]);
+      await say(tools, text);
+      const back = await say(tools, /清/.test(text) ? '撤销' : 'undo');
+      assert.doesNotMatch(back.reply + shown, /cannot be taken back|nothing to take back|无法撤销|没有可撤销/i, `${text}: ${back.reply}`);
+      tools.away();
+      assert.equal(JSON.stringify([tools.note.replace('Shopping：还剩 2 项', 'Shopping: 2 left'), tools.older]), before, `${text}: as it was`);
+    }
+  } finally { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); }
+  const kept = { older: { timers: 1, reminders: 1, list: true }, timers: [], folder: path.join(os.tmpdir(), 'no-such-folder'), has: ['timer', 'list'] };
+  for (const text of ['how long is left until Christmas', 'what is a timer interrupt', 'what is the best kitchen timer', 'what is the best timer', 'show me the list of US presidents', 'what is on the Michelin list', '什么是定时任务', '旅行清单一般有什么', 'how do reminders work', 'show me how to make a to-do list', 'check milk off my list', 'delete milk from my list', 'clear my list', 'delete my list', 'read the reminder clause in my contract']) assert.equal(older.match(text, kept), null, text);
+  for (const text of ['what are my timers', 'how long is left', 'how much time is left on the timer', 'do I have any timers', 'what reminders have I got', 'show me my reminders please', 'how many timers are running', '我有什么计时器', '计时器还剩多久', '还剩多长时间', '看看我的提醒', "what's on my list", 'read me the shopping list', 'show my to-do list', 'what do I have on my list', '清单上有什么', '我的清单上有什么', '看一下我的购物清单', '我有什么待办']) assert.ok(older.match(text, kept), text);
+});
