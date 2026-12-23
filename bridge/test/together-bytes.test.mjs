@@ -4,15 +4,19 @@
 // aside and an answer never go. Each way the yes ends is gone through, tapped and spoken.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { together, reply } from './fixtures/together.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { together, reply, until } from './fixtures/together.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const SAVES = reply('Push-Ups', 'push-ups').replace("tap(g) { this.n++;", "tap(g) { g.save('mine', 'Zulu' + 'kept'); this.n++;");
 const NEVER = ['Zulukept', 'An ordinary answer', 'Zuluaside'];
 
 /** The stand-in's requests are looked at after every step, against what may have left by now. */
-async function person({ spoken }) {
-  const g = await together({ cloud: true }), may = new Set(), wrong = [];
+async function person({ spoken, ...more }) {
+  const g = await together({ cloud: true, ...more }), may = new Set(), wrong = [];
   let looked = 0;
   const look = (step) => {
     for (const { raw } of g.sent.slice(looked).filter((s) => s.who === 'cloud')) {
@@ -105,4 +109,82 @@ test('a card too long for one page: a spoken yes counts only once the words and 
     } finally { await p.g.close(); }
   }
   assert.deepEqual(wrong, []);
+});
+
+// ---- Work IQ, a restart, ten quiet minutes, another app, a rebuild from the computer ----
+const here = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
+const MORE = {
+  'Work IQ was switched on and off': {
+    with: () => ({ env: { WORK_IQ_CMD: `"${process.execPath}" "${here('fake-workiq.mjs')}"` } }),
+    end: async (p) => { await settings(p, { workIq: true, workIqOk: true }); await settings(p, { workIq: false }); },
+  },
+  'CanUEven was started again': { with: () => ({}), end: (p) => p.g.restart() },
+  'ten quiet minutes': {
+    with: (dir) => ({ nodeArgs: ['--import', pathToFileURL(here('set-clock.mjs')).href], env: { TEST_CLOCK_FILE: path.join(dir, 'ahead') } }),
+    end: async (p, dir) => { fs.writeFileSync(path.join(dir, 'ahead'), String(10 * 60000 + 1000)); },
+  },
+};
+for (const [how, { with: more, end }] of Object.entries(MORE)) {
+  test(`after ${how} nothing from before goes, and the next change asks again`, { timeout: 180000 }, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-clock-')), p = await person({ spoken: false, ...more(dir) });
+    try {
+      await shaping(p);
+      await end(p, dir); p.look(how);
+      p.may.clear();
+      await p.say('open Push-Ups');
+      const before = p.g.builds('cloud');
+      await p.say('Make the Zulu04 numbers bigger.');
+      if (p.g.builds('cloud') !== before) p.wrong.push(`${how}: the next change was sent with no card`);
+      p.look('before the second card is answered');
+      await p.yes('Zulu04');
+      assert.deepEqual(p.wrong, []);
+    } finally { await p.g.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+}
+
+test('a yes for one app is no yes for another', { timeout: 180000 }, async () => {
+  const p = await person({ spoken: false });
+  try {
+    await p.say('Make me an app that counts cups of water.');          // made at once on this computer: no card, no yes
+    await shaping(p);
+    p.may.clear();                                                      // what was said about Push-Ups stays with Push-Ups
+    await p.say('open Cups of Water');
+    const before = p.g.builds('cloud');
+    await p.say('Change Cups of Water so that it shows Zulu06 in a bigger font.');
+    if (p.g.builds('cloud') !== before) p.wrong.push('the other app was changed with no card');
+    p.look('before the card for the other app');
+    assert.match(p.g.screen(), /Send to OpenAI for [^?]*Cups of Water/, 'the card names the other app');
+    await p.yes('Zulu06');
+    assert.deepEqual(p.wrong, []);
+  } finally { await p.g.close(); }
+});
+
+test('the app rebuilt from the computer between two changes: the yes goes on, and only what was said about it goes', { timeout: 180000 }, async () => {
+  const p = await person({ spoken: false });
+  try {
+    await shaping(p);
+    const rows = await p.g.call('pc/assistant-may'), id = rows.rows.find((r) => r.name === 'Push-Ups').id.replace(/^app:/, '');
+    p.may.add('Zulu12');                                                // typed on the computer and pressed there
+    const got = await p.g.call('pc/own-apps-change', { id, request: 'Show the Zulu12 total in a corner.', stays: false, since: Date.now() });
+    assert.ok(got.id, JSON.stringify(got));
+    await until(() => p.g.sent.some((s) => s.who === 'cloud' && s.raw.includes('Zulu12'))); await wait(1500); p.look('rebuilt on the computer');
+    await p.say('open Push-Ups');
+    const before = p.g.builds('cloud');
+    p.may.add('Zulu13'); await p.say('Make the Zulu13 numbers bigger.'); await p.built(); p.look('the change after the rebuild');
+    assert.equal(p.g.builds('cloud'), before + 1, 'a rebuild is not closing: no second card');
+    assert.deepEqual(p.wrong, []);
+  } finally { await p.g.close(); }
+});
+
+test('the control for the clock: after nine quiet minutes the yes still holds', { timeout: 180000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-clock-')), p = await person({ spoken: false, ...MORE['ten quiet minutes'].with(dir) });
+  try {
+    await shaping(p);
+    fs.writeFileSync(path.join(dir, 'ahead'), String(9 * 60000));
+    await p.say('open Push-Ups');
+    const before = p.g.builds('cloud');
+    p.may.add('Zulu14'); await p.say('Make the Zulu14 numbers bigger.'); await p.built(); p.look('nine minutes on');
+    assert.equal(p.g.builds('cloud'), before + 1);
+    assert.deepEqual(p.wrong, []);
+  } finally { await p.g.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
