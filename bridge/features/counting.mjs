@@ -95,7 +95,7 @@ function asked(text, ctx, kind, any, only) {
 }
 const reply = (ctx) => (ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)');
 const feature = (name, request, says) => ({
-  name, says,
+  name, says, group: 'time',
   match: (text, ctx) => request(text, ctx),
   /** What the wearer looks at comes first: "stop" then asks no other feature. */
   onDisplay: (text, ctx) => ctx.about?.kind === name && Boolean(request(text, ctx)),
@@ -105,11 +105,11 @@ const feature = (name, request, says) => ({
 export const stopwatch = feature('stopwatch', (text, ctx) => {
   const does = asked(text, ctx, 'stopwatch', [WATCH_EN, WATCH_ZH], [WATCH_HERE_EN, WATCH_HERE_ZH]);
   return does && { kind: 'stopwatch', do: does };
-});
+}, [{ en: 'Start a stopwatch', zh: '开始秒表', command: true, about: { en: 'A tap marks a lap, a swipe stops it.', zh: '轻点记一圈，滑动停止。' } }]);
 export const counter = feature('counter', (text, ctx) => {
   const does = asked(text, ctx, 'counter', [COUNT_EN, COUNT_ZH], [COUNT_HERE_EN, COUNT_HERE_ZH]);
   return does && (does === 'add' || does === 'less' ? { kind: 'counter', do: 'add', by: does === 'add' ? 1 : -1 } : { kind: 'counter', do: does });
-});
+}, [{ en: 'Count one', zh: '数一个', command: true, about: { en: 'Counts things as you say them, or tap.', zh: '一边说一边计数，也可以轻点。' } }]);
 
 /** "Resume", "start over", "继续" also change an answer (answers.mjs). Not when they are meant for the stopwatch or the count. */
 export const countingTakes = (text, ctx) => Boolean(stopwatch.match(text, ctx) || counter.match(text, ctx));
