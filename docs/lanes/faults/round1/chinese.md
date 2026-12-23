@@ -43,16 +43,16 @@ Stand-in model and speech-to-text only; no real glasses, no simulator. "Say X" i
 London time, about 04:00. Timers, same-day reminders, 明天/后天/大后天/下礼拜一, shopping list add, tick,
 delete and clear, and ordinary remarks behaved.
 
-- **a lot**, repeated: pending: "提醒我下午两点和四点喝水". Seen: a 2:00 PM reminder and "四点" taken by another app; swipe-up then removes the 2pm one too.
-- **a lot**, repeated: pending: "提醒我五点开会", "不对，是六点", "撤回". Expected five back. Seen "已恢复。" and then no reminder at all.
-- **a lot**, repeated: pending: notes on, "我有哪些提醒" / "明天有什么提醒" / "吃药的提醒是几点" go to the model, which can only invent.
-- somewhat: "撤回" after a new timer says "已恢复。" though it was removed.
-- somewhat: "看一下提醒" with reminders running says there is no timer named "一下".
-- somewhat: "停表", "秒表停一下" leave the stopwatch running.
-- somewhat: "加到清单：牛奶" with no list yet: "没听明白". The app itself suggests "加牛奶".
+- **a lot**, repeated: "提醒我下午两点和四点喝水". Seen: a 2:00 PM reminder and "四点" taken by a tea app; after the swipe-up undo no reminder is left.
+- **a lot**, repeated: "提醒我五点开会", "不对，是六点", "撤回". Expected five back. Seen "已恢复。" and then no reminder at all.
+- **a lot**, repeated (with no reminder saved): "明天有什么提醒" / "吃药的提醒是几点" go to the model, which cannot know.
+- somewhat: "撤回" after a new timer says "已恢复。" though it was removed. Repeated.
+- somewhat: "看一下提醒" with reminders running says there is no timer named "一下". Repeated.
+- somewhat: "停表", "秒表停一下" leave the stopwatch running. Repeated.
+- somewhat: "加到清单：牛奶" with no list yet: "没听明白". The app itself suggests "加牛奶". Repeated.
 - somewhat: "礼拜五下班前提醒我交周报" offers 上午9:00 on Friday.
 - somewhat: "六点下班", "五点半下班" outside Home By go to the model.
-- somewhat: "算了" right after a timer says "好的" and the timer goes on (the agreed rule: only 撤回 undoes; the reply could say so).
+- somewhat: "算了" right after a timer says "好的" and the timer goes on (the agreed rule: only 撤回 undoes; the reply could say so). Repeated.
 - somewhat: "撤回" after a failed add, and "刚才那个不算" after a tick, do nothing.
 - somewhat: "下午五点提醒我，不对不对，五点半提醒我取快递" and "…开会，不对是后天" are refused, nothing set.
 - somewhat: "三点开会，提前十分钟提醒我", "圣诞节那天提醒我送礼物" go to the model; "下个月三号提醒我交房租" asks which day.
