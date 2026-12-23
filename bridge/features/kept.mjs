@@ -86,6 +86,8 @@ const undo = new Map();                    // id -> { again, until }: just kept,
 let last = null;                           // what "forget that" means: { id, until }
 let fixable = null;                        // the note just offered, for "no, make it ...": { id, text, replaces, until }
 let passOn = '';                           // a question the wearer sends on to the AI: not answered here a second time
+/** It went by a way that matches no rule (the computer chat's button): the pass is used up, for this sentence only. */
+export const passUsed = (text) => { if (passOn === text) passOn = ''; };
 let sweeping = null;
 const fresh = (x) => (x && x.until > Date.now() ? x : null);
 function sweep() {

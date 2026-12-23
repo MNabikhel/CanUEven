@@ -19,7 +19,7 @@ const json = { headers: { 'Content-Type': 'application/json' } };
 // All that somebody who has the key can call from another device. An address that is new here is new to them too: what it
 // lets them do has to stand in docs/security.md ("Someone who has the bridge key") before it is added to this list.
 const FOR_THE_PHONE = `POST quiz-more
-GET brief-more GET builder-news POST builder-start POST builder-then POST builder-stop POST builder-ask POST builder-asked POST builder-decide
+GET brief-more GET builder-news POST builder-start POST builder-idea POST builder-then POST builder-stop POST builder-ask POST builder-asked POST builder-decide
 GET captions POST captions-hear POST captions-missed POST captions-asked
 POST cards-keep POST cards-mark POST connect-yes
 POST did-seen

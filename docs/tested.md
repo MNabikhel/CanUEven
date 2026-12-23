@@ -49,8 +49,11 @@ address) or a stand-in. A computer voice spoke most sentences, and it is often m
 computer voice is not understood at all, so most Mandarin screens were tried by typing.
 ## The automated checks
 
-`npm test` in `bridge` runs them. The last full count written down is from Linux, on the joined version of 23 December
-2026: 3,900 passed, 0 failed, 5 left out. Pieces joined after that are not in this count.
+`npm test` in `bridge` runs them. The last full count written down is from Linux, on the joined version of the
+afternoon of 23 December 2026, with both the oldest and the usual Node.js: 4,307 passed, 0 failed, 5 left out.
+A few small repairs joined after that are not in this count. On that version 12,404 made-up cases were also run
+side by side with the version of the night before, and 20 made-up evenings were played on both, always with
+stand-ins and without glasses. What is still wrong is in [the list of known faults](lanes/faults/open-tonight.md).
 The stand-ins are for LM Studio, the cloud services, GitHub, Work IQ, the Even app, the connected services
 and the window program. For most faults that were found, a check was shown to fail before the fix and to
 pass after it. GitHub is set up to run the checks on its own Linux, Windows and Mac machines for every proposed change, and
@@ -161,6 +164,16 @@ the simulator. A small real model (Qwen3 4B, in another program) chose the look-
 [what came out](lanes/connect-more.md#what-was-tried-and-with-what). That is far too few to say how often a
 small model picks right. A slow service was checked with short times, not watched with a real one.
 
+## The assistant with a real model
+
+One small model (Qwen3 4B, in another program than LM Studio, on Linux) was given 189 typed instructions that
+the builders had not seen, some with several wishes in one sentence. Helpers who had built none of it read
+the results: 69 right, 49 wrong, 61 not done and said so, 8 with no word about it, and 2 where the
+model claimed to have done something it had not. In 12 of all 200 sentences something was done wrongly or only
+in half, mostly on lists and timers. Nothing was sent without a tap. The apps switch
+in Settings was added after this count. The chat on the computer did 36 of 72 things right with this model and
+48 of 72 with no AI at all. No larger model, no Claude or ChatGPT, and no spoken sentences were measured.
+
 ## Screens on the computer and the phone
 
 - Chromium on Linux, light and dark, wide and narrow, with the keyboard. **Settings**, **Connectors** and
@@ -262,6 +275,9 @@ them again by hand.
   (`bridge/test/apps-tap.test.mjs`), a real browser and Even's simulator. Off, the requests were the
   same as with no app at all. No real cloud service, no real glasses, and no real model reading what
   an app saved.
+  Changed after that, and checked with stand-ins only (not in a browser or the simulator): a sentence
+  that names an app sends nothing before the tap, saved times go as readable dates, an app with nothing
+  saved, and which entries count as the newest.
 
 ## Windows paths in answers
 

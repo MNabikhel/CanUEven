@@ -7,7 +7,8 @@ import { zhNumber } from '../said.mjs';
 
 // ---- lengths of time --------------------------------------------------------------------
 const N = '(?:\\d+(?:\\.\\d+)?|[零一二两三四五六七八九十百]+|俩|仨)';
-const H = `(?:${N}个?半?(?:小时|钟头)半?|${N}个半?钟头?半?|半个?(?:小时|钟头)|半个钟|半钟(?![头表])|个半(?:钟头|钟))`;
+// "定个半小时" is one half hour (个 is the measure word); "个半小时" with nothing before it, and 個半鐘, are an hour and a half; so is one right after a word for stopping
+const H = `(?:${N}个?半?(?:小时|钟头)半?|${N}个半?钟头?半?|半个?(?:小时|钟头)|半个钟|个半(?:钟头|钟)|(?:^|(?<=取消|停止|停掉|关掉|关闭|删掉|删除|去掉|结束|cancel))个半小时)`;
 const M = `(?:${N}刻钟|半分钟|${N}分半钟?|${N}分钟半?|${N}分)`;
 const S = `(?:${N}秒钟?)`;
 const LENGTH = new RegExp(`(?:${H}(?:零|又)?(?:${M})?(?:零)?(?:${S})?|${M}(?:零)?(?:${S})?|${S})`, 'gu');
@@ -16,7 +17,7 @@ const count = (n) => (n === '俩' ? 2 : n === '仨' ? 3 : SOUND.test(n) ? zhNumb
 
 function seconds(said) {
   let total = /^个半/u.test(said) ? 5400 : 0;
-  for (const [, n, half1, unit, half2] of said.replace(/^个半(?:小时|钟头|钟)/u, '').matchAll(new RegExp(`(?:(${N})个?(半)?|半个?)(小时|钟头|刻钟|钟|分钟|分|秒钟|秒)(半)?钟?`, 'gu'))) {
+  for (const [, n, half1, unit, half2] of said.replace(/^个半(?:小时|钟头|钟)/u, '').matchAll(new RegExp(`(?:(${N})个?(半)?|半个?)(小时|钟头|钟|刻钟|分钟|分|秒钟|秒)(半)?钟?`, 'gu'))) {
     const per = unit === '刻钟' ? 900 : /^(?:小时|钟头|钟)$/u.test(unit) ? 3600 : unit.startsWith('分') ? 60 : 1;
     total += n ? count(n) * per + (half1 || half2 ? per / 2 : 0) : per / 2;
   }
@@ -24,9 +25,6 @@ function seconds(said) {
 }
 /** 90 as "1分钟30秒": the plain words for a length. */
 const plain = (t) => [[Math.floor(t / 3600), '小时'], [Math.floor(t / 60) % 60, '分钟'], [t % 60, '秒']].filter(([n]) => n).map(([n, u]) => `${n}${u}`).join('');
-
-// "定個半鐘" is thirty minutes: there the 個 is the measure word of the verb, not the "one and" of Cantonese 個半鐘
-const TAKES_GE = /(?:定|设定|设置|设|过|等|来|开|上|整|弄|搞|放|做|加|起|记|算|掐|计)$/u;
 
 // ---- the parts of a sentence ------------------------------------------------------------
 const FRONT = /^(?:那个(?=[，,]|帮|麻烦|$)|欸|诶|嗯|呃|好了|好啦|行了|麻烦(?:你)?|请|拜托|(?:可不可以|能不能|可以|能否)(?=帮|给|暂停|继续)|帮(?:我|忙)|给忙|给我(?=设|定|开|放|上|来|弄|搞|计|掐|倒|做|起|记|算|整|加|启动|看|查|暂停|继续|停|取消|关|删)|帮(?=计|掐|定|设))+/u;
@@ -45,12 +43,9 @@ function parts(s) {
     let m = '', at = 0; const from = [], times = [];
     const keep = (to) => { for (; at < to; at++) { from.push(a + at); m += text[at]; } };
     for (const t of text.matchAll(LENGTH)) {
-      const before = text[t.index - 1] ?? '';
-      let got = t[0], begins = t.index;
-      if (got.startsWith('个半') && TAKES_GE.test(text.slice(0, begins))) { got = got.slice(1); begins++; }
-      const n = seconds(got);
-      if (/[几第每点零一二两三四五六七八九十百\d.]/u.test(before) || !(n > 0)) continue;   // "十几分钟", "三点十分"
-      keep(begins); from.push(a + at); m += '~'; at += got.length; times.push({ seconds: Math.round(n), said: got });
+      const before = text[t.index - 1] ?? '', n = seconds(t[0]);
+      if (/[几第每点零一二两三四五六七八九十百\d.]/u.test(before) || /[几第每]个$/u.test(text.slice(0, t.index)) || !(n > 0)) continue;   // "十几分钟", "三点十分", "每个半小时"
+      keep(t.index); from.push(a + at); m += '~'; at += t[0].length; times.push({ seconds: Math.round(n), said: t[0] });
     }
     keep(text.length); from.push(a + text.length);
     out.push({ m, from, times });
@@ -100,7 +95,9 @@ const BECAUSE = re(`^(?:${SIDE}|我(?:要|先|想)?.{0,4}(?:一下|一会儿?|�
 // "只是两分钟罢了": the length once more
 const AGAIN = re('^(?:只是|就是|就)~(?:罢了|而已|就好|就行)?$');
 
-const start = (s, name) => (name ? `${plain(s)}后提醒我${name}` : `设一个${plain(s)}的计时器`);
+// a named timer is a reminder only when a reminder was asked for: "取消所有计时器" leaves reminders
+const REMINDED = /提醒|叫我|喊我|记得|記得|别忘|別忘|告诉我|告訴我|催/u, COUNTED = /计时|計時|定时|定時|timer/iu;
+const start = (s, name, raw) => (!name ? `设一个${plain(s)}的计时器` : COUNTED.test(raw) && !REMINDED.test(raw) ? `设一个${plain(s)}的${name}计时器` : `${plain(s)}后提醒我${name}`);
 
 /** { seconds, name } when these parts ask for one timer, else null. corrected: "定五分钟" is enough. */
 function asks(said, list, corrected) {
@@ -138,7 +135,7 @@ function asks(said, list, corrected) {
 
 function starting(said, list) {
   const last = list.findLastIndex((p) => CORRECTED.test(p.m));
-  if (last < 0) { const got = asks(said, list, false); return got && start(got.seconds, got.name); }
+  if (last < 0) { const got = asks(said, list, false); return got && start(got.seconds, got.name, said.raw); }
   const left = (some) => some.filter((p) => !CORRECTED.test(p.m) && !/^(?:不是|不要)~(?:的)?(?:timer)?$/u.test(p.m)).map((p) => {
     const cut = p.m.match(/^(?:是|要|应该是|改成|改为|换成)(?=(?:设|定)?~)/u)?.[0].length ?? 0;
     return cut ? { m: p.m.slice(cut), from: p.from.slice(cut), times: p.times } : p;
@@ -146,7 +143,7 @@ function starting(said, list) {
   const after = left(list.slice(last + 1)), before = left(list.slice(0, last));
   const got = asks(said, after, true), first = before.length ? asks(said, before, true) : null;
   if (!got || (before.length && !first)) return null;
-  return start(got.seconds, got.name || first?.name);
+  return start(got.seconds, got.name || first?.name, said.raw);
 }
 
 // ---- the ones that run ------------------------------------------------------------------

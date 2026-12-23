@@ -19,6 +19,8 @@ const OPENS = new RegExp(`^(?:(?:set|start|stop|pause|resume|cancel|remind|wake|
 const ZH_OPENS = /^(?:设|定|开|打开|启动|启用|倒?计时|来[一个两]|停|关|取消|暂停|继续|提醒|叫我|加|添|放|把|列|写|做|记|看|查|显示|给|帮|告诉|说|教|打|专注|进入|翻译|[在往]?.{0,4}[单單](?:子|上|里)|[我你]?(?:今|明|后|後|下|这|這|上|周|星期|礼拜|接下来|现在|現在)|离|離|\d+ ?(?:分|秒|小时|个)|[一二两三四五六七八九十半]+个?半?(?:分|秒|小时|钟头|刻)|(?:set|open|start|add|show|check|timer|cancel|stop|make|put)\b)|几点|多少|几天|什么|有没有|吗$/iu;
 // after one of these the next piece puts the one before it right: "five minutes, no, ten minutes"
 const INSTEAD = /^\s*(?:no|nope|nah|not|wait|sorry|actually|rather|i mean|i meant|or|make (?:it|that)|scratch that|不|哦不|等等|等一下|应该|應該|我是说|我是說|错了|錯了|还是|還是)(?![\w])/iu;
+/** How many wishes of their own stand in one sentence: "add milk and eggs" is one, "add milk and quiz me" two. */
+export const wishes = (text) => String(text).split(JOINT).filter((p) => p && (OPENS.test(p) || ZH_OPENS.test(p))).length;
 // these are about the words that follow, whatever they are: an app to be made, something to keep, to write or to translate
 const WHOLE = new RegExp([
   "^(?:make|build|create|generate|code|design|write|program)(?: me| us)?(?: an?| the| some| another)? (?:[\\w'-]+ ){0,5}(?:apps?|games?|programs?|widgets?|websites?|scripts?|e-?mails?|messages?|letters?|poems?|story|stories|songs?|texts?|notes?)\\b", '^i (?:want|need) an app\\b', '^an app (?:that|which|to|for)\\b',

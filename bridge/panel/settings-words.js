@@ -106,7 +106,7 @@ export const ZH = {
 export const FORMS = {
   'Your apps and {c}': '应用与 {c}',
   'Let {c} see what is in your apps, when you tap Send': '你点“发送”时，让 {c} 看到应用里的内容',
-  'Off: your questions take nothing from your apps. On: a question that names an app asks you first, and what the app has saved goes to {c} only when you tap Send.': '关闭时：你的提问不会带走应用里的任何内容。开启时：点名某个应用的问题会先问你，只有你点“发送”，它保存的内容才会发给 {c}。',
+  'Off: your questions take nothing from your apps. On: when a question names an app that has something saved, you are asked first, and that goes to {c} only when you tap Send.': '关闭时：你的提问不会带走应用里的任何内容。开启时：问题点名一个保存了内容的应用时会先问你，只有你点“发送”，这些内容才会发给 {c}。',
   'Checking the new version: {n} of {m} files...': '正在核对新版本：{m} 个文件中的第 {n} 个……',
   'Not saved. The card "{n}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.': '没有保存。卡片“{n}”太长，眼镜上放不下：词最多 80 个字符，意思最多 120 个。请改短后再保存。',
   'The usual one ({m})': '常用的那个（{m}）', 'Settings file ({l})': '设置文件（{l}）',

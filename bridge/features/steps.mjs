@@ -114,7 +114,6 @@ function enBreathing(s) {
 function zhRequest(whole) {
   const { s, said } = bareZh(whole);
   const STEPS = '(?:步骤|教程)';
-  if (/(?:讲|说|写|做)得/u.test(s)) return null;                       // 这个教程一步一步讲得很清楚: said about one
   if (new RegExp(`^(?:回到|继续|看看?|显示|打开|查看)(?:我的)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'show' };
   if (new RegExp(`^(?:停止|关闭|关掉|结束|取消|忘掉)(?:我的|这些|这个)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'stop' };
   if (/^(?:到)?下一步$/u.test(s)) return { kind: 'steps', do: 'go', by: 1 };

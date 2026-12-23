@@ -614,7 +614,7 @@ test('after a question fails for no credit, the screens stop saying ready and sa
       assert.match((await ask(b.port, 'hi')).json.error, new RegExp(`^The ${company} account is out of credit\\.`));
       const after = await llm(b);
       assert.equal(after.ok, false, company);
-      assert.equal(after.error, `The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.`);
+      assert.equal(after.error, `The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask your question again.`);
       paid();
       assert.equal((await ask(b.port, 'hi')).json.reply, 'Paris.', 'a question is still tried');
       assert.equal((await llm(b)).ok, true, company);
@@ -624,6 +624,33 @@ test('after a question fails for no credit, the screens stop saying ready and sa
     await ask(openAiBridge.port, 'hi');
     assert.equal((await llm(openAiBridge)).ok, true);
   } finally { claude.fail = null; openai.status = 200; openai.code = ''; }
+});
+
+test('the computer\'s chat: with no credit it says why with "Ask again", and that press is answered once there is credit', async () => {
+  const b = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakeOpenAi.server.address().port}/v1` });
+  const say = async (text) => (await request(b.port, 'POST', k('chat/say'), { headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${b.port}`, Host: `localhost:${b.port}` }, body: JSON.stringify({ text, language: 'en' }) })).text.trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+  try {
+    Object.assign(openai, { status: 429, code: 'insufficient_quota' });
+    // the very first one, before anything knows that the account is empty
+    for (const [text, language, label] of [['who wrote Hamlet?', 'en', 'Ask again']]) {
+      const first = (await say(text)).line;
+      assert.match(first?.text ?? '', /out of credit/);
+      assert.deepEqual(first.choose, [{ label, say: text }]);
+    }
+    const none = (await say('what is the capital of France?')).line;
+    assert.match(none.text, /^The OpenAI account is out of credit\./);
+    for (const asked of ['how do I change the language?', 'how do I get a new code?', 'why is it so slow?', 'can I use it offline?', 'how do I update?']) {
+      const { text } = (await say(asked)).line;
+      assert.doesNotMatch(text, /^The OpenAI account is out of credit|^No AI is chosen/, asked);   // the written help, as ever
+    }
+    // out of credit is not "no AI yet": the question that asks why says the real reason
+    const why = (await say('为什么不能用')).line;
+    assert.match(why.text, /余额/);
+    assert.deepEqual(why.choose.map((c) => c.label), ['再问一次']);
+    assert.deepEqual(none.choose, [{ label: 'Ask again', say: 'what is the capital of France?' }]);
+    Object.assign(openai, { status: 200, code: '' });
+    assert.match((await say('what is the capital of France?')).line.text, /Paris\./);
+  } finally { Object.assign(openai, { status: 200, code: '' }); }
 });
 
 // ---- a key with a character no key has ----------------------------------------------------------

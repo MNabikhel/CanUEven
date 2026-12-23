@@ -37,6 +37,8 @@ const ITS_MODEL = /^(?:(?:which|what) model is this|这是(?:什么|哪个)模�
 const USE_IT = /\b(?:it|this|these)(?: thing)?(?: work)?$|^(?:这个|这)?(?:要)?怎么(?:用|使用)$/i;
 // One short word gives Whisper little to go on: "help" came out as "Hell" with three computer voices of
 // three, and "hold" as "fold" (above) with two. Only as the whole of what was said, never typed.
+const COURTESY = /^(?:(?:please|thanks|thank you|ok|okay|good ?night|请|請|谢谢|謝謝|晚安|好的?)[\s,.!，。！、]+|(?:请|請|谢谢|謝謝|晚安)(?=[忘删刪清把]))+/iu;
+const COURTESY_END = /(?:[\s,.!，。！、]+(?:please|thanks|thank you|ok|okay|good ?night|请|請|谢谢|謝謝|晚安)|(?:谢谢|謝謝|晚安)(?:你)?)+$/iu;
 const MISHEARD = /^(?:hell|helps|helped)$/i;
 const ZH_POLITE = /^(?:请|麻烦你?|帮我|你?能不能|可以|可不可以|我想|我要)+/u;
 const ZH_DROP = '(?:忘掉|忘记|忘了|删掉|删除|删了|清除|清空)', ZH_ALL = '(?:一切|所有|全部|所有的?(?:东西|内容|事|事情|数据|记录)|我的(?:所有)?数据)', ZH_TALK = '(?:对话|谈话|聊天|聊天记录)';
@@ -64,6 +66,9 @@ export function touchRequest(text, talking = false, spoken = false, picture = fa
   const whole = String(text ?? '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/[\s.!?,。！？，…]+$/u, '');
   if (!whole || whole.length > 80) return null;
   const early = (list, s) => { const found = first(list, s); return picture && found?.do === 'leave' ? found : talking || (picture && found?.do === 'help' && USE_IT.test(s)) ? null : found; };
+  // "forget everything, please. Good night": manners around the order must not send it to a model instead
+  const bare = whole.replace(COURTESY, '').replace(COURTESY_END, '').trim();
+  if (bare !== whole && touchRequest(bare, talking, spoken, picture)?.do === 'forget') return { do: 'forget' };
   if (/[\u3400-\u9fff]/.test(whole)) {
     const s = plain(whole).replace(/\s/g, '').replace(ZH_POLITE, '').replace(/(?:吧|吗|呢|啊|谢谢)+$/u, '');
     return picture && ITS_MODEL.test(s) ? null : first(ZH, s) ?? early(ZH_FIRST, s);
@@ -113,10 +118,15 @@ export function helpGroups(ctx, features = ctx.features ?? []) {
   }
   const app = zh ? '给我做一个……的应用' : 'Make me an app that ...';
   add('apps', { say: app, start: app, like: zh ? '数俯卧撑' : 'counts my push-ups', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.' });
+  // an app of the wearer's own is changed by talking; with it open, this is what comes first
+  const own = (ctx.maker?.names?.() ?? []).filter((a) => !a.included);
+  const open = ctx.about?.kind === 'app' && own.some((a) => a.id === String(ctx.about.id));
+  if (own.length) groups.get('apps')[open ? 'unshift' : 'push']({ say: zh ? '把数字改大一点' : 'make the numbers bigger', start: '',
+    about: zh ? '修改你的应用：打开它，然后这样说。' : 'Change your app: open it, then say this.' });
   add('about', { say: zh ? '你保存了什么？' : 'What do you know about me?', about: zh ? '现在保存了什么，记住了什么。' : 'What is saved or remembered right now.' },
   // a tap only starts the recording: it is the last in the list, and one tap too many must not wipe everything
     { say: zh ? '忘掉一切' : 'Forget everything', start: '', about: zh ? '清除对话、计时和清单，无法恢复。只想换个话题？说“新对话”。' : 'Clears questions, timers and lists for good. Only a new subject? Say "new conversation".' });
-  return GROUPS.map(({ id, icon, words }) => { const [title, about] = words[zh ? 'zh' : 'en']; return { id, icon, title, about, items: groups.get(id) }; }).filter((g) => g.items.length);
+  return [...GROUPS].sort((a, b) => (open ? (b.id === 'apps') - (a.id === 'apps') : 0)).map(({ id, icon, words }) => { const [title, about] = words[zh ? 'zh' : 'en']; return { id, icon, title, about, items: groups.get(id) }; }).filter((g) => g.items.length);
 }
 /** The same without the groups. */
 export const helpItems = (ctx, features) => helpGroups(ctx, features).flatMap((g) => g.items);
@@ -206,7 +216,9 @@ const waysNow = ({ cfg }) => JSON.stringify([lanInterfaces().map((a) => a.addres
 export default {
   name: 'touch',
   match(text, ctx) {
-    const asked = touchRequest(text, askedBefore(ctx?.talk?.() ?? []), ctx?.typed === false, pictureHeld());
+    let asked = touchRequest(text, askedBefore(ctx?.talk?.() ?? []), ctx?.typed === false, pictureHeld());
+    // with an app on the display, "what can I say?" is about the display, not about the talk before it
+    if (!asked && ctx?.about?.kind === 'app') { const help = touchRequest(text, false, ctx.typed === false, pictureHeld()); if (help?.do === 'help') asked = help; }
     return asked && ctx?.features?.some((f) => f.claims?.(text, ctx)) ? null : asked;
   },
   async run(asked, ctx, features = ctx.features ?? []) {

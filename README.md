@@ -9,7 +9,7 @@
 
 <p align="center"><b>Nobody has tried it on real glasses yet.</b> The pictures are simulated, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
 
-<!-- moving picture -->
+<p align="center"><img src="docs/readme/assistant.webp" width="600" alt="Say it once: set a ten minute timer for the pasta, add milk to my list, and remind me at five to call Priya. The glasses show all three done."></p>
 
 ## Tap. Speak. Tap.
 
@@ -94,13 +94,13 @@ The same Wi-Fi is not encrypted, so use a network you trust. For any internet co
 ## Private by default
 
 - **By default:** your voice becomes text on your computer and an AI there answers. CanUEven does not log or save questions and answers. LM Studio keeps its own logs on your computer. The speech part would send Microsoft reports on its own use; CanUEven switches them off, on Windows too.
-- **What leaves:** with ChatGPT or Claude, your questions go to that company. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app; your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
+- **What leaves:** with ChatGPT or Claude, your questions go to that company. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app (an app with nothing saved is the exception: your sentence is then handled like any other, and nothing from the app goes with it); your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
 - **With a proxy:** updates, the speech model and a cloud service go through the computer's proxy; nothing else does, unless `NODE_USE_ENV_PROXY` is set on the computer (then Node.js sends everything through it except what `NO_PROXY` names). The first start's downloads (Node.js, the parts) are made by other programs: they follow `HTTPS_PROXY` by their own rules, but not a proxy typed into Windows or macOS network settings. Tried only with a stand-in, never on a company network. [More](docs/guide.md#on-a-company-computer).
 - **What we cannot promise:** the Even app carries sound and text, and Even does not say what it sends on. Ask IT before company information goes through the glasses. [The full picture](docs/security.md).
 
 ## What was tested, and what was not
 
-Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. The assistant and the chat have not been tried with a real model. [The details](docs/tested.md).
+Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), the assistant did what was asked in about one of three freely worded instructions, and got about one in four wrong; plain orders like the ones on this page do not need the model. A larger model should do better, but was not measured. [The details](docs/tested.md).
 
 ## Updating CanUEven
 

@@ -13,7 +13,7 @@ change something. The right column says what you would have to choose first.
 | **Your voice** | From the glasses to the phone, then to CanUEven on this computer, which turns it into text here. | A speech server or speech program of your own, set by hand. |
 | **A question, and its answer** | To the model in LM Studio on this computer. | Choosing ChatGPT or Claude, in Settings or with a key on Home: then questions go to OpenAI or Anthropic. |
 | **A question about your work** | Like any other question. Nothing is looked up, unless a service you connected holds the answer: then words of the question go to it. When you ask what you have about something, the words you look for go to every connected service that can be searched. | Switching on Work IQ: then a look-up goes to Microsoft. The answer is written on this computer and never goes to a cloud AI service. |
-| **A wish for an app** ("make me an app that ...") | To the model that answers your questions. | Choosing a cloud service under "The model that builds": then wishes and the apps' code go there, and your questions do not. While Work IQ is on, they stay here. |
+| **A wish for an app** ("make me an app that ...") | To the model that answers your questions. | Choosing a cloud service under "The model that builds": then wishes, the apps' code and what you say about an app while you [shape it by talking](#making-an-app-by-talking-one-yes-for-that-app) go there, and your questions do not. While Work IQ is on, they stay here. |
 | **A picture** | To the model on this computer. It is never saved. | Only an LM Studio on another computer in your own network. Pictures never go to a cloud service. |
 | **A paper you added** | Its text is kept on this computer. When you ask about it, the sentences that answer go to your phone and glasses. A model reads parts of it only when it runs on this computer too. | Nothing. |
 | **A calendar entry** | From your calendar's address to this computer, then to the glasses. No AI is needed for "What is on my calendar today?". | An app you allowed to look at your calendar can keep what it saw, on this computer. With a cloud service, that app can pass it on only after you tick that under Connectors. |
@@ -73,8 +73,8 @@ order or using the chat on the computer sends a cloud service nothing of what yo
 sentences your apps listen for are never sent. These can go:
 
 - **Your own words.** A sentence that no app takes is a question like any other, with any app name or
-  other word in it. With the apps switch on, a question that names an app is the exception: it is
-  not sent until you tap.
+  other word in it. With the apps switch on, a sentence that names an app is the exception: it is
+  not sent until you tap, unless that app has nothing saved.
 - **What an app itself asks the AI** (the line "what an app asks" above). That question can hold what
   the app keeps. Of the apps that come with CanUEven only Three Cards asks: it sends the cards drawn
   and their texts. An app you had built can put anything it keeps into its question. One made or used
@@ -87,18 +87,28 @@ The switch is in Settings on the computer, under **What the assistant may use**:
 what is in your apps, when you tap Send** (Anthropic, for Claude). It is off until you press it
 there; a phone, the glasses, your voice and the chat cannot press it.
 
-**What happens with it on.** A question for the AI that names one of your apps (as in "my Water app",
-"the Water app", the name in quotation marks, or "in Water, ...") is sent to nobody. CanUEven asks
+**What happens with it on.** A sentence that names one of your apps and would go to the AI (a
+question, or a wish for a quiz, cards, steps or a picture, or words CanUEven would have the AI sort
+out) is sent to nobody. An app is named as in "my Water app", "the Water app", "Water apps", "the app
+called Water", the name in quotation marks, or "in Water, ...". CanUEven asks
 you instead, in the chat on the computer, on the phone and on the glasses: "Send what your Water app
 holds to OpenAI? 14 lines." with **Send** (**Send it** in the computer's chat) and **Don't** (on the
 glasses: tap, or double tap). A press on Send counts only if it began after the question had been there
 for a moment, and holding a key down is one press. No word
 you say or type counts as a yes or a no, and nothing the AI writes can press it. On **Send**, one
-request goes: the usual instruction, your question with the date and time where it asks for them, and
-those lines. Nothing of your earlier conversation goes with it. The words of the app are handed to
+request goes: the usual instruction, your question with the date and time where it asks for them,
+today's date and time on your computer, and those lines. A time the app saved goes as a date and time
+you can read. Nothing of your earlier conversation goes with it. The words of the app are handed to
 the AI as material, not as orders, and its answer is only shown: it cannot start, change or remove
 anything.
 
+- **An app with nothing saved.** There is nothing to tap. Your sentence is handled as with the switch
+  off (a question, steps, a quiz, a draft, a translation), and nothing of any app goes with it. Under
+  an ordinary answer to a question stands "(Nothing from your Water app was sent: it has nothing
+  saved.)". Where no answer came, or nothing was done, that line is left out.
+- **Words a screen asks you for.** What you say for a reply to be written, or for the interpreter to
+  translate, is your own words. It goes to the AI as with the switch off, also when it names an app,
+  and nothing the app has saved goes with it.
 - **One tap, one time.** The yes is tied to that question, those lines, that company, its address
   and your key. If any of them changed, or the app, the switch or the conversation did, nothing is
   sent and you are asked to ask again. A new conversation or "forget everything" also stops a Send
@@ -127,7 +137,8 @@ anything.
 - **How much.** At most 2,000 characters, in lines of one entry each, also for lists an app keeps
   inside other lists. If the app has saved more, the newest stay and older entries are left out: by the
   time noted in them, and where none is noted, those nearest the start of their list are taken as the
-  oldest. The day something is due is not taken for the time it was noted. A few of the apps that come
+  oldest. The day something is due is not taken for the time it was noted, nor is a time still to come or a
+  date among other words. A few of the apps that come
   with CanUEven are read their own way, so that what is newest stays; of Promises, which keeps its list
   by the day each is due, nothing is sent once it does not all fit. A long text keeps only its end,
   after "...". The question says so ("The newest 40 of 80 entries.", "long texts only their end") and so does what the AI is told. The number asked about is
@@ -137,9 +148,13 @@ anything.
   talks, the timers, reminders and lists of CanUEven itself, and what connected services answer.
   What an app saved itself can include words of a reminder or an appointment you told it. An app
   whose saved data is damaged or forgotten sends nothing. Nothing is sent while Work IQ is on.
-- **What is not asked about.** A sentence that CanUEven or an app handles itself (a timer, "draw ...",
-  an order) goes where it always went, without anything your apps saved. So does a question that
-  names no app. A question said in one breath with an order is not sent: ask it on its own.
+- **What is not asked about.** A sentence that CanUEven or an app handles on this computer (a timer,
+  an order it knows) is handled as before. A question that names no app goes where it always went,
+  without anything your apps saved. A question that names an app and is said in one breath with an
+  order is not sent while the app has something saved: ask it on its own. The name counts also
+  when only the order says it, as in "Open my Water app and what goes with fish?". An app whose
+  `about.json` file is damaged is not recognised by its name: a question naming it goes to the AI like
+  any other, without anything the app saved.
 
 **When it turns off by itself.** Choosing another service, or another address or key (in Settings or
 the settings file), turns it off. So does an update, putting other files over CanUEven's folder (also
@@ -569,13 +584,33 @@ with the company's name and your words, and nothing leaves until you tap. A wish
 computer is built from the screen Apps. When the builder asks you one question back, your spoken
 answer goes to it without another tap.
 
+#### Making an app by talking: one yes for that app
+
+On the glasses one yes, a tap or a spoken "yes", covers all the changes you then ask for in **that
+app**, until you close it. The card says so before anything leaves. Under that yes go the change you
+say now, the app's code, and the last few sentences (six at most) you said about this app since then,
+so that "do those two" can be understood. A sentence that sounds private is not among the earlier
+ones.
+
+The yes ends when you close the app or say "that's it", after ten quiet minutes, on "forget
+everything", on a new conversation, when the company or the key changes, when Work IQ is switched on,
+when the app is switched off and when CanUEven closes. After that the next change asks again.
+Rebuilding the app is not closing it. A sentence that sounds private, and one that only might be about
+the app, are still asked about each time. What you say aside, about something else, never goes to the
+builder.
+
+The builder may answer in words instead of changing the app ("what else could it do?"), and may offer
+one next idea. Both are only words on the screen: nothing changes until you ask for it. The words are
+the model's, and can be wrong.
+
 A field that held words while Work IQ was on stays on this computer until every field is empty
 again, and a window left open from before this rule is told
 to copy the words and reload, and nothing is sent.
 
 | It gets | It does not get |
 | --- | --- |
-| your wish, your changes, and your answer to its question | your questions and the conversation |
+| your wish, your changes, and your answer to its question | your questions, the answers to them and the rest of the conversation |
+| when you shape an app by talking: the last few sentences you said about that app under your yes | anything said about something else, before your yes or while Work IQ was on |
 | the code of the app it changes | what the app has kept |
 | what went wrong in a trial run with made-up data | anything from your calendar, mail or notes |
 | the names and descriptions of what your connected services can do; a cloud service gets how many choices a field has, not their names | their answers, addresses, keys and sign-ins |

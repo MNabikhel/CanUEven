@@ -171,7 +171,12 @@ export function withoutNames(connected) {
 
 const LANGUAGE = { en: 'English', zh: 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' };
 /** The conversation for a new app, or for a change to one. */
-export function firstMessage({ wish, lang = 'en', connected = [], current = null, asked = null, most }) {
+// ---- talking with the maker ---- asked for in this message only, so the instructions stay as short as they were
+const SAY_RULE = 'If they only ask about the app, or ask what it could do or why it does something, change nothing and answer instead of the app with "SAY:" and at most three short lines in the wearer\'s language. Never say there that you changed anything.';
+const NEXT_RULE = 'With an app (or with SAY) you may add one line "NEXT: ..." with one more thing they could ask for, as they would say it, under 40 characters, in the wearer\'s language, that works without the internet. Put it before NAME.';
+/** talk: said on the glasses, where SAY and NEXT can be shown. earlier: what was said about this app before; ideas:
+ *  what was already offered. The caller decides what may go to the model that is asked (maker.mjs). */
+export function firstMessage({ wish, lang = 'en', connected = [], current = null, asked = null, most, talk = false, earlier = [], ideas = [] }) {
   const lines = [connectorText(kindsOf(connected).told, wish, most), `The wearer's language: ${LANGUAGE[lang] ?? 'English'}.`, ''];
   if (current) {
     lines.push('Here is an app that exists:', '', `NAME: ${current.name}`, `ABOUT: ${current.about}`,
@@ -180,6 +185,9 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
       'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
     if (current.recipe) lines.push('', keptForm(current.recipe));            // lane-instant-apps: made without a model, and it has kept something
   } else lines.push(`The wearer's wish: ${wish}`);
+  if (earlier.length) lines.push('', 'What the wearer said about this app before, oldest first. It only helps to understand what they mean now ("it", "those two"); do not do it again:', ...earlier.map((s) => `- ${s}`));
+  if (ideas.length) lines.push('', 'Already offered as a next idea, so offer none of these:', ...ideas.map((s) => `- ${s}`));
+  if (talk) lines.push('', ...(current ? [SAY_RULE] : []), NEXT_RULE);
   if (asked) {
     lines.push('', asked.answer ? `You asked: ${asked.question}\nThe wearer answered: ${asked.answer}` : `You asked: ${asked.question}\nThe wearer said: you decide.`,
       'Do not ask again.');
@@ -200,9 +208,10 @@ function unfenced(text) {
   const before = text.slice(0, app).search(/^(?:const|let|var|function|class|async function|\/\/|\/\*)/m), at = before < 0 ? app : before;
   return { at, code: `${text.slice(at, end)}});` };
 }
-/** Read a reply: { question } | { cannot } | { about: { kind, name, about, uses }, code }, or { problem }: what
- *  is wrong with its form, as a sentence for the model. known: the app as it is, for a change. */
-export function readReply(reply, { wish = '', known = null } = {}) {
+/** Read a reply: { question } | { cannot } | { say } | { about: { kind, name, about, uses }, code }, or { problem }: what
+ *  is wrong with its form, as a sentence for the model. known: the app as it is, for a change. talk: SAY may be answered.
+ *  Each can carry next: the one idea offered with it. */
+export function readReply(reply, { wish = '', known = null, talk = false } = {}) {
   // a thinking model's notes come first; the same marks further on belong to the app's own code
   const whole = thin(withoutSketch(String(reply ?? ''))), text = (/^\s*<(?:think|\|channel)/i.test(whole) || (/<\/think>/i.test(whole) && !/<think>/i.test(whole)) ? splitReply(whole, '', { tidy: false }).answer || whole : whole).trim();
   const fences = [...text.matchAll(/```[ \t]*(?:js|javascript|jsx|mjs)?[ \t]*\n([\s\S]*?)(?:\n```|$)/gi)].map((m) => ({ code: m[1], at: m.index }));
@@ -211,7 +220,16 @@ export function readReply(reply, { wish = '', known = null } = {}) {
   const code = (block?.code ?? '').trim();
   const lines = (code ? text.slice(0, block.at) : text).split('\n').filter((l) => l.length < 2000).map((l) => l.replace(/^[\s*#>-]+/, '').trim());
   const line = (name) => { const l = lines.find((x) => new RegExp(`^${name}[* ]*[:：]`, 'i').test(x) && /[^\s*:：]/.test(x.slice(name.length))); return l ? marks(l.slice(l.search(/[:：]/) + 1)) : ''; };
+  // NEXT may stand after the code block as well
+  const next = (code ? text.replace(block.code, '') : text).split('\n').map((l) => /^[\s*#>-]*NEXT[* ]*[:：](.+)$/.exec(l)?.[1]).find(Boolean);
+  const offer = next && marks(next) ? { next: marks(next).replace(/^["'“”`]+|["'“”`.。]+$/g, '').trim() } : {};
   if (!code) {
+    const at = talk ? lines.findIndex((l) => /^SAY[* ]*[:：]/i.test(l)) : -1;
+    if (at >= 0) {
+      const rest = lines.slice(at + 1), end = rest.findIndex((l) => /^(?:NEXT|NAME|ABOUT|USES|HEARS|ASKS|QUESTION|CANNOT)\b[^:：]{0,12}[:：]/.test(l));
+      const said = [lines[at].slice(lines[at].search(/[:：]/) + 1), ...(end < 0 ? rest : rest.slice(0, end))].map(marks).filter(Boolean).slice(0, 3).join(' ');
+      if (said) return { say: oneLine(said, 150), ...offer };
+    }
     if (line('NO FAULT')) return { fine: true, problem: 'It does not run as it is, so there is a fault. Answer with the complete corrected app.' };
     if (line('CANNOT')) return { cannot: oneLine(line('CANNOT'), 300) };
     if (line('QUESTION')) return { question: oneLine(line('QUESTION'), 200) };
@@ -235,5 +253,5 @@ export function readReply(reply, { wish = '', known = null } = {}) {
   const guess = wish.replace(/^(?:an?|the)\s+/i, '').replace(/^(?:app|tool)\s+(?:that|which|to|for)\s+/i, '');
   const name = oneLine(clean(line('NAME')) || known?.name || guess, 40);
   const hears = hearsIn(lines);
-  return { about: { ...(hears ? { hears } : {}), kind: 'glasses', name: name.charAt(0).toUpperCase() + name.slice(1), about: oneLine(line('ABOUT') || known?.about || wish, 160), uses }, code };
+  return { ...offer, about: { ...(hears ? { hears } : {}), kind: 'glasses', name: name.charAt(0).toUpperCase() + name.slice(1), about: oneLine(line('ABOUT') || known?.about || wish, 160), uses }, code };
 }

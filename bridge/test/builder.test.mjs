@@ -944,3 +944,36 @@ test('words for a cloud builder are free only with a page\'s own word for it: no
     assert.ok(w.cloud.sent.some((x) => JSON.stringify(x).includes('about tea')), 'a clean page is served as before');
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
+test('an opener asks what the app should do, on this computer: a company that builds is sent nothing', async () => {
+  const w = await twoModels(), run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' });
+  try {
+    for (const text of ["Let's make an app together", 'Can we make something for my plants?']) {
+      w.cloud.sent.length = 0;
+      const said = await w.call('ask-text', { text });
+      assert.equal(said.tool?.do, 'watch', said.reply); await w.call('do/builder-asked', { id: said.tool.id });
+      assert.equal((await w.call(`do/builder-news?id=${said.tool.id}`)).state, 'asking', text);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(w.cloud.sent.filter((s) => !/"max_tokens":1,/.test(s)).length, 0, `${text} sent nothing`);
+      await w.call('ask-text', { text: 'never mind' });
+    }
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
+test('what help says can be said really changes an app of one\'s own, and opening it says how', async () => {
+  const w = await twoModels(), run = await w.start({ PROVIDER: 'lmstudio' });
+  const ready = (id) => until(async () => { const n = await w.call(`do/builder-news?id=${id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready' && n; });
+  // as the glasses ask: with the header that says they draw screens
+  const glasses = (text) => fetch(w.url('ask-text'), { method: 'POST', headers: { 'content-type': 'application/json', 'X-Tools': Buffer.from('{}').toString('base64') }, body: JSON.stringify({ text }) }).then((r) => r.json());
+  try {
+    const made = await w.call('ask-text', { text: 'Make me an app that counts glasses of water and draws a wave' });
+    await ready(made.tool.id);
+    const first = await glasses('open Water Count');
+    assert.equal(first.tool.view.hint, 'Hold and say what to change', first.reply);
+    for (const text of ['what can I say?', 'open Water Count', 'make the numbers bigger']) {
+      const said = await glasses(text);
+      if (text.startsWith('make')) assert.deepEqual([said.tool?.kind, said.tool?.do, said.tool?.change], ['builder', 'watch', true], said.reply);
+      else if (text.startsWith('what')) assert.match(said.reply, /make the numbers bigger/);
+    }
+    await ready(made.tool.id);
+    assert.equal((await glasses('open Water Count')).tool.view.hint, undefined, 'it has been changed: no more line');
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});

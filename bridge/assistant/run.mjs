@@ -40,7 +40,7 @@ export async function carryOut(planned, ctx) {
     for (const w of steps[i].ways) {
       stopped(ctx);
       try { if (w.failed) throw w.failed; const r = await within(w.ms ?? (w.of.kind === 'own' ? WRITE_MS : LOOK_MS), w.go(), ctx.cancel); if (r) { results[i] = { ...r, of: w.of, way: w }; return; } }
-      catch (e) { stopped(ctx); results[i] = { of: w.of, trouble: e.code === 'not-encrypted' ? say.sealed : e.code === 'late' ? say.late(nameOf(w.of, ctx)) : e.status ? `${nameOf(w.of, ctx)}: ${e.message}` : say.failed(nameOf(w.of, ctx)) }; return; }
+      catch (e) { stopped(ctx); results[i] = { of: w.of, trouble: e.code === 'not-encrypted' ? say.sealed : e.code === 'late' ? say.late(nameOf(w.of, ctx)) : e.held ? e.message : e.status ? `${nameOf(w.of, ctx)}: ${e.message}` : say.failed(nameOf(w.of, ctx)) }; return; }
     }
   };
   // two orders for the same app: the first is written before the second is tried, or it would not know of it

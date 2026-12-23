@@ -75,19 +75,29 @@ function cannot(text) {
   if ((zh ? ZH_BEFORE : BEFORE).test(s)) return { kind: 'timer', do: 'before' };
   return (zh ? ZH_BY_EVENT : BY_EVENT).test(s) ? { kind: 'timer', do: 'event' } : null;
 }
+// The built-in speech model often writes a clock time without its colon: "remind me at 238 pm". Only where
+// the time of a reminder or alarm stands, or before am or pm: the thing to do is never rewritten.
+const DIGITS = String.raw`(0?[1-9]|1\d|2[0-3]|00)([0-5]\d)`;
+const TIME_PLACE = new RegExp(String.raw`(\b(?:remind me (?:(?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day) )?at|(?:alarm|reminder) (?:at|for(?! (?:19|20)\d\d(?! ?[ap]\.? ?m\b)))|wake me (?:up )?at)) ` + DIGITS
+  + String.raw`(?=$|[.!?,]*$|,? (?:[ap]\.? ?m\b|to\b|about\b|that\b|and\b|today\b|tonight\b|tomorrow\b|on (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|please\b))`, 'gi');
+const BEFORE_AM = new RegExp(String.raw`(\b(?:at|for)) ` + DIGITS + String.raw`(?=,? ?[ap]\.? ?m\b)`, 'gi');
+// "cancel my alarm for 930" names one by what it says: nothing in it is rewritten
+const CALLS_OFF = /^\s*(?:(?:ok|okay|please|hey|can you|could you|would you)[,. ]+)*(?:cancel|stop|delete|remove|clear|turn off|switch off)\b/i;
+export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) && !CALLS_OFF.test(String(text)) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3') : text);
+
 export function timerRequest(text) {
+  text = withColon(text);
   const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '').replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '')));
   if (!s.trim() || s.length > 300) return null;
   // "stop all timers and reminders", as the app itself says to: today's reminders are timers
-  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, only: 'both' };
+  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, both: true };
+  if (/^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉|關掉)(?:所有|全部)的?(?:我的)?(?:(?:计时器?|計時器?)(?:和|跟|以及)(?:所有的?)?(?:我的)?提醒|提醒(?:和|跟|以及)(?:所有的?)?(?:我的)?(?:计时器?|計時器?))(?:吧)?[。！!.]*$/u.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, both: true };
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
   if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
   const found = many ?? cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));
   // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
   const two = found && !/remind|提醒/i.test(s) && [found, ...(found.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? '') || SWALLOWED.test(t.label ?? t.name ?? ''));
   if (two) return null;
-  // "cancel all timers" leaves the reminders; they go only when they are named
-  if (found?.do === 'stop' && found.all) found.only = /\breminders?\b|提醒/i.test(s) ? (/\btimers?\b|计时|計時|定时|定時/i.test(s) ? 'both' : 'reminders') : 'timers';
   // asked for as a reminder and not as a timer: the page counts it in whole minutes until the last one
   const reminded = /\bremind me\b|提醒我/i.test(s) || (/\breminders?\b|\btell me\b|提醒/i.test(s) && !/\btimers?\b|\bcount ?down|计时|計時|定时|定時|倒数|倒數/i.test(s));
   if (found?.do !== 'start' || !reminded) return found;

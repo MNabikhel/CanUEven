@@ -132,7 +132,7 @@ function creditAware(company, check, ask, isOut, forget = check.forget) {
   let out = false;
   return {
     model: async (opts) => {
-      if (out) throw Object.assign(new Error(`The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.`), { code: 'no credit' });
+      if (out) throw Object.assign(new Error(`The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask your question again.`), { code: 'no credit' });
       return check(opts);
     },
     ask: async (question) => {
