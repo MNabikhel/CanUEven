@@ -44,6 +44,8 @@ test('"move my meeting to four" changes no app', async () => {
   const { changeFor } = await import('../builder/wish.mjs');
   const open = { names: [], current: 'x', open: true };
   assert.equal(changeFor('move the meeting to Friday', open), null);
+  for (const t of ["Move my meeting with Dana to four o'clock", '把会议改到下午四点']) assert.equal(changeFor(t, open), null, t);
+  assert.ok(changeFor('Show only the first meeting', open));
   assert.ok(changeFor('move the total to the bottom', open));
 });
 
