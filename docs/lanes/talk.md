@@ -2,6 +2,15 @@
 
 For the main chat. The older notes are in `talk-handover.md`.
 
+## Third round (c0a98af5)
+
+- "Never mind", "cancel that", "scratch that", 不用了, 算了 right after an order take back that order only.
+- "Close" closes the answer and keeps the timer; remarks ("I'm good, thanks", "Done, that was easy") no longer stop it.
+- Note corrections replace the matching words or change nothing; a replaced shopping list can be brought back.
+- A second reminder for another day in one sentence sets nothing and says so; correcting a reminder leaves timers alone.
+- More timer and reminder wording (lane-people's working set, timers and reminders: 55 to 71 of 132 right; tuned on those sentences).
+- `npm test`: 2839 pass, 0 fail. Simulator run was made before these fixes. Not tried on glasses, with a real model or with voices.
+
 ## Second round (the main chat's list, after lane-people's 420 moments)
 
 - A dictated note stays whole; a list for something else no longer loses the shopping list ("undo" brings it back, until the next change).
