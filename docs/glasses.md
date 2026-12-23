@@ -130,7 +130,8 @@ CanUEven itself.
 
 **What it cannot do.** Ask it to call, play music, switch a light or order something and it says that
 it cannot yet, with the nearest thing it can do, such as a reminder or a line on your shopping list.
-Nothing is done by that answer.
+Nothing is done by that answer. It says "cannot yet" for common wordings only; anything else goes to
+the AI, which can only answer.
 
 ## More about some of them
 

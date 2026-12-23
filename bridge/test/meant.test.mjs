@@ -51,7 +51,7 @@ test('one request, the offer instead of the answer, the tag nowhere, and a quest
   let tag = '[order] ';
   const w = await watched(t, { answer: () => `${tag}Fine words.` });
   const got = await w.ask('we have run out of milk, sort it');
-  assert.equal(got.reply, 'I did not do that. Did you mean: “show my list”?');
+  assert.equal(got.reply, 'Fine words.\n\nNothing was done. Did you mean: “show my list”?');
   assert.deepEqual(got.tool.offers, [{ say: 'show my list', label: 'show my list' }]);
   assert.equal(w.model.asked.length, 1);
   assert.match(w.model.asked[0].messages[0].content, /\[order\]/);
@@ -61,7 +61,7 @@ test('one request, the offer instead of the answer, the tag nowhere, and a quest
   assert.doesNotMatch(JSON.stringify(w.model.asked[1].messages.slice(1)), NEVER);          // not in the conversation
   tag = '';
   assert.equal((await w.ask('water the tomatoes')).reply, 'Fine words.');                 // no tag: as before
-  assert.equal((await w.ask('unlock my bike')).reply, 'I did not do that.');
+  assert.equal((await w.ask('unlock my bike')).reply, 'Fine words.');                 // no claim: shown
   tag = '[order] ';
   assert.equal((await w.ask('why is milk white?')).reply, 'Fine words.');                 // a question stays one
 });
@@ -76,7 +76,7 @@ test('a cloud service gets the instruction and nothing else new', async (t) => {
   const service = await fakeModel('[order] Fine words.'); t.after(() => service.close());
   const w = await watched(t, { env: cloud(service) });
   const got = await w.ask('we have run out of milk, sort it');
-  assert.match(got.reply, /^I did not do that\./); assert.doesNotMatch(got.reply, NEVER);
+  assert.match(got.reply, /Nothing was done\./); assert.doesNotMatch(got.reply, NEVER);
   assert.equal(service.asked.length, 1);
 });
 test('on the glasses nothing happens without the tap', () => {
