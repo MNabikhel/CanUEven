@@ -525,3 +525,11 @@ test('praise with an app open changes nothing', async () => {
   for (const text of ['great, I love the colors', '太棒了', 'thanks, that is nice']) await s.engine.say({ text, language: 'en', at: { screen: 'apps', app: 'a1' } }, {});
   assert.deepEqual(s.did.featured.filter(([w]) => w.startsWith('POST')), []);
 });
+
+test('an order that nobody took: the model\'s "Done" stands under words that say nothing was done', async () => {
+  const { engine } = standIn({ answer: { text: 'Done.', usedWorkIq: false } });
+  const seen = [], line = await engine.say({ text: 'delete my meeting with Bob', language: 'en' }, { onWords: (t) => seen.push(t) });
+  assert.equal(line.text, 'Nothing was done. This is only an answer.\n\nDone.');
+  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做。下面只是回答。\n\n/);
+  assert.equal((await engine.say({ text: 'what is two and two', language: 'en' })).text, 'Done.', 'a question is only answered');
+});

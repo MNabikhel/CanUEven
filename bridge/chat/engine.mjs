@@ -6,6 +6,7 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
+import { nothingDone } from '../assistant/nothing.mjs';
 import * as OpenCC from 'opencc-js';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
@@ -251,8 +252,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow) });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
-    const got = await hands.ask(text, { signal, onWords, language, came: came.mark });
-    const line = newLine({ said: text, text: got.text });
+    // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
+    const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
+    const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
+    const line = newLine({ said: text, text: under(got.text) });
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
