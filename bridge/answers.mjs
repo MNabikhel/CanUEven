@@ -239,7 +239,7 @@ function putRight(question, meant, enough) {
   return [...words.slice(0, best.i), meant.replace(/(?:'s)?$/, '') + end, ...words.slice(best.i + best.n)].join(' ');
 }
 
-const CHAT = /^(?:an?|the|so|yes|no|not|it|that|this|to|i|we|you|hi|hello|nothing|never|too|sorry|thanks?|please|ok|okay|stop|wait|forget|cancel|leave|close|enough|don't|that's)\b/i;
+const CHAT = /^(?:an?|the|so|yes|no|not|it|that|this|to|i|we|you|hi|hello|nothing|never|too|sorry|thanks?|please|ok|okay|stop|wait|forget|cancel|leave|close|enough|more|need|don't|that's)\b/i;
 
 /** The question the wearer meant, when a sentence puts the last one right; else null.
  *  "No, I said Australia" after "What is the capital of Austria?" -> "What is the capital of Australia?" */
