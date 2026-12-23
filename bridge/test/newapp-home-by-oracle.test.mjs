@@ -1,18 +1,20 @@
 // Home By, counted a second time: written from the rules alone, second by second, and held against
 // every time the app shows, on many made-up days. A wrong time is the one fault the app may not have.
 //
-// The rules: count from now. Meetings are fixed; those that overlap count once; all-day ones not at
-// all. The tasks in this order: the started one, what came up, what was said, the to-dos due today or
-// earlier. A task may be cut around meetings, but a free gap under 15 minutes takes no part of a task
-// that is longer than the gap. A to-do of unknown length is 30 minutes. A started task counts its
-// length less the time since Start, at least 5 minutes. Finished = the later of the last task's end and
-// the last counted meeting's end, rounded up to the minute. A meeting that starts more than 2 hours
-// after the leaving time counts only if you are still there when it starts.
+// The rules: count from the minute the clock shows. Meetings are fixed; those that overlap count once;
+// all-day ones not at all. Every meeting that starts today counts; a later one only if you are still
+// there when it starts. The tasks in this order: the started one, what came up, what was said, the
+// to-dos due today or earlier. A task may be cut around meetings, but a free gap under 15 minutes takes
+// no part of a task that is longer than the gap. A to-do of unknown length is 30 minutes. A started
+// task counts its length less the time since Start, at least 5 minutes. Finished = the later of the
+// last task's end and the last counted meeting's end, rounded up to the minute. A leaving time past
+// midnight (24 * 60 and on) is tonight.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, clocksOf } from './fixtures/glassapp.mjs';
 
 const SEC = 1000, MIN = 60 * SEC;
+const minuteOf = (t) => Math.floor(t / MIN) * MIN;
 
 // ---- the second calculation
 const dayName = (t) => { const d = new Date(t); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
@@ -27,14 +29,15 @@ function tasksOf(s, now) {
   const all = [...own.filter((t) => t.came), ...own.filter((t) => !t.came), ...due].map((t) => ({ ...t, ms: t.min * MIN }));
   const going = s.run && dayName(s.run.since) === today ? all.find((t) => t.name === s.run.name) : null;
   if (!going) return all;
-  going.ms = Math.max(5 * MIN, going.ms - (now - s.run.since)); going.running = true;
+  going.ms = Math.max(5 * MIN, going.ms - (minuteOf(now) - s.run.since)); going.running = true;
   return [going, ...all.filter((t) => t !== going)];
 }
 
 /** Walks the day a second at a time. tasks: [{ name, ms }] in order. */
-function walk(now, leave, meetings, tasks) {
+function walk(at, leave, meetings, tasks) {
+  const now = minuteOf(at), midnight = new Date(now).setHours(24, 0, 0, 0);
   const real = meetings.filter((m) => !m.allDay && m.end > m.start && m.end > now);
-  let counted = real.filter((m) => m.start - leave <= 120 * MIN);
+  let counted = real.filter((m) => m.start < midnight);
   for (;;) {
     const horizon = Math.ceil((Math.max(now, ...counted.map((m) => m.end)) - now + tasks.reduce((n, t) => n + t.ms, 0)) / SEC) + counted.length * 15 * 60 + 60;
     const busy = new Uint8Array(horizon), freeFor = new Int32Array(horizon + 1);
@@ -60,7 +63,7 @@ function walk(now, leave, meetings, tasks) {
     const blocks = [];
     for (const m of [...counted].sort((a, b) => a.start - b.start)) {
       const b = blocks.at(-1);
-      if (b && m.start < b.end) { b.end = Math.max(b.end, m.end); b.all.push(m); } else blocks.push({ start: m.start, end: m.end, all: [m] });
+      if (b && m.start <= b.end) { b.end = Math.max(b.end, m.end); b.all.push(m); } else blocks.push({ start: m.start, end: m.end, all: [m] });
     }
     return { finish: Math.ceil(last / MIN) * MIN, first, blocks, empty: !tasks.length && !counted.length };
   }
@@ -189,13 +192,14 @@ function makeDay(seed, date) {
   const hour = r.chance(0.6) ? r.int(8, 18) : r.int(0, 23);
   const now = +new Date(y, mo, day, hour, r.int(0, 59), r.chance(0.3) ? 0 : r.int(0, 59));
   const whole = Math.floor(now / MIN) * MIN;
-  const leave = r.chance(0.5) ? 18 * 60 : r.int(0, 95) * 15;
+  const leave = r.chance(0.5) ? 18 * 60 : r.chance(0.2) ? 24 * 60 + r.int(0, 15) * 15 : r.int(16, 95) * 15;
   const meetings = [];
   for (let i = r.int(0, r.chance(0.2) ? 12 : 5); i > 0; i -= 1) {
-    const near = r.chance(0.2) ? leaveOf(now, leave) + r.pick([105, 119, 120, 121, 135, 240]) * MIN : whole + r.int(-12, r.chance(0.2) ? 160 : 60) * 5 * MIN + (r.chance(0.3) ? r.int(-4, 4) * MIN : 0);
+    const near = r.chance(0.2) ? +new Date(y, mo, day, r.pick([22, 23, 24, 25]), r.pick([0, 30, 59])) : whole + r.int(-12, r.chance(0.2) ? 160 : 60) * 5 * MIN + (r.chance(0.3) ? r.int(-4, 4) * MIN : 0);
     meetings.push({ title: `M${i}`, start: near, end: near + r.pick([0, 5, 15, 25, 30, 45, 60, 90, 300]) * MIN, allDay: r.chance(0.08) });
   }
-  if (r.chance(0.12)) meetings.push({ title: 'Night', start: +new Date(y, mo, day, 23, r.int(0, 59)), end: +new Date(y, mo, day + 1, r.int(0, 2), r.int(0, 59)), allDay: false });
+  if (r.chance(0.08)) meetings.push({ title: 'Later night', start: +new Date(y, mo, day + 1, 0, r.int(0, 59)), end: +new Date(y, mo, day + 1, r.int(1, 3), 0), allDay: false });
+  if (r.chance(0.15)) meetings.push({ title: 'Night', start: +new Date(y, mo, day, 23, r.int(0, 59)), end: +new Date(y, mo, day + 1, r.int(0, 2), r.int(0, 59)), allDay: false });
   const many = r.chance(0.1) ? 20 : r.int(0, 6);
   const own = [], todos = [], todo = {};
   let n = 0;

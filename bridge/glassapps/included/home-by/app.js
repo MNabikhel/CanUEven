@@ -5,15 +5,15 @@
 const WORDS = {
   en: {
     by: 'Home by', about: 'Home by about', noCal: 'Home by, no calendar', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', spare: '{t} to spare', right: 'right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
-    guess: 'guess', without: 'Without {name}: {t}', dropped: 'Without {name} it fits', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: your day   Up: take it back', keysTake: 'Up: take it back   Tap: change', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
-    now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: not today   Swipe: next', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: choose',
+    guess: 'guess', without: 'Without {name}: {t}', dropped: 'Without {name} it fits', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: your day   Up: take it back', keysTake: 'Tap: change   Up: take it back', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
+    now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: not today   Swipe: next', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: move',
     add: 'Add: say a task and how long', empty: 'Tap, then say a task and how long', like: 'Like: "budget 45 minutes, email 20, leave at six"', noTodos: 'No to-do list connected: say your tasks.', hint: 'What is still to do? Like:\n"budget 45 minutes, email 20"', deaf: 'I did not hear anything. Tap to try again.',
     choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: 'Home by {t}, at {now}', wait: 'Looking at your day...',
     added: 'Added: {t}', leaves: 'You leave at {t}', see: 'Tap to see your home time', ask: 'When can you go home?',
   },
   zh: {
     by: '可以下班', about: '大约下班', noCal: '下班时间（没有日历）', sample: '下班时间（示例）', asOf: '{t} 的数据', over: '超时{t}', spare: '富余{t}', right: '刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
-    guess: '估计', without: '不做“{name}”，{t}下班', dropped: '不做{name}就来得及', keysOwn: '轻点：说说你的一天   滑动：下一项', keysUndo: '轻点：说说你的一天   上滑：撤销', keysTake: '上滑：撤销   轻点：修改', more: '还有{n}项', unnamed: '{n}项没有日期，没算进去', meeting: '会议', task: '任务', came: '临时有事',
+    guess: '估计', without: '不做“{name}”，{t}下班', dropped: '不做{name}就来得及', keysOwn: '轻点：说说你的一天   滑动：下一项', keysUndo: '轻点：说说你的一天   上滑：撤回', keysTake: '轻点：修改   上滑：撤回', more: '还有{n}项', unnamed: '{n}项没有日期，没算进去', meeting: '会议', task: '任务', came: '临时有事',
     now: '现在', comma: '，', keys: '轻点：修改   滑动：下一项', keysMeet: '轻点：查看   滑动：下一项', keysAdd: '轻点：说话   滑动：下一项', keysTalk: '轻点：今天不做   滑动：下一项', keysBack: '轻点：返回', keysPick: '轻点：确定   滑动：选择',
     add: '添加：说一件事和要多久', empty: '轻点，说一件事和要多久', like: '比如：“预算45分钟，邮件20分钟，六点下班”', noTodos: '没有连接待办清单：直接说出来。', hint: '还有什么要做？比如：\n“预算45分钟，邮件20分钟”', deaf: '什么也没听到。轻点再试一次。',
     choices: ['做完了', '现在开始', '多15分钟', '少15分钟', '今天不做', '返回'], planned: '安排在 {t}', running: '进行中', not: '没能勾掉。', home: '{t} 下班（{now} 算的）', wait: '正在看今天的安排……',
@@ -59,7 +59,8 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
     }
   }
   // work that runs on into the evening goes around what the calendar has there
-  if (meetings.some((m) => !m.allDay && m.end > m.start && m.start >= until && m.start < finish)) return plan(now, leave, meetings, tasks, finish);
+  const there = Math.max(finish, ...busy.map((b) => b.end));                  // one that begins while you still sit in another counts too
+  if (meetings.some((m) => !m.allDay && m.end > m.start && m.start >= until && m.start < there)) return plan(now, leave, meetings, tasks, there);
   for (const b of busy) { pieces.push({ kind: 'meeting', id: `m${b.titles[0].start}`, name: b.titles[0].title, titles: b.titles, start: b.start, end: b.end }); finish = Math.max(finish, b.end); }
   pieces.sort((a, b) => a.start - b.start);
   return { pieces, finish: Math.ceil(finish / MIN) * MIN, guess: tasks.some((x) => x.guess), empty: !pieces.length };
@@ -331,7 +332,7 @@ function head(d, shown) {
   let x = X;
   if (before) { out.push(D.T(before, x, 112, 36)); x += Math.round(D.wide(before, 36)) + 10; }
   out.push(D.T(digits, x, 86, 112, { bold: true }));
-  x += Math.round([...digits].reduce((n, c) => n + (WIDE[c] ?? 0.29), 0) * 112) + 12;   // the digits of this font are not equally wide
+  x += Math.round([...digits].reduce((n, c) => n + (w === WORDS.en ? WIDE[c] ?? 0.29 : WIDE[c] ? 0.61 : 0.29), 0) * 112) + 12;   // the digits of this font are not equally wide
   if (after) { out.push(D.T(after, x, 112, 36)); x += Math.round(D.wide(after, 36)); }
   const means = late > 0 ? say(w.over, { t: span(late * MIN) }) : late < 0 ? say(w.spare, { t: span(-late * MIN) }) : w.right;
   const size = [24, 20].find((s) => 560 - D.wide(means, s) >= x + 14);      // else above, under the clock
@@ -376,10 +377,16 @@ function homeLine(g) {
   return g.home(say(w.home, { t: clock(d.finish), now: clock(now) }), d.finish);
 }
 // ---- one task
+/** The tasks as Start would leave them: what ran until now goes back to its own place, with what is left of it. */
+function startedNow(d, t) {
+  const was = run; run = { id: t.id, since: minuteNow() };
+  const tasks = tasksNow(); run = was;
+  return tasks.map((x) => { const old = d.tasks.find((y) => y.id === x.id); return old?.running && x.id !== t.id ? { ...x, min: old.min } : x; });
+}
 /** The day as it would be after each of the choices. */
 function after(d, i) {
   const t = d.tasks.find((x) => x.id === open);
-  const tasks = i === 0 || i === 4 ? d.tasks.filter((x) => x !== t) : i === 1 ? [t, ...d.tasks.filter((x) => x !== t)] : i === 2 || i === 3 ? d.tasks.map((x) => (x === t ? { ...t, min: Math.max(LEFT_OVER, t.min + (i === 2 ? STEP : -STEP)), guess: false } : x)) : d.tasks;
+  const tasks = i === 0 || i === 4 ? d.tasks.filter((x) => x !== t) : i === 1 && !t.running ? startedNow(d, t) : i === 2 || i === 3 ? d.tasks.map((x) => (x === t ? { ...t, min: Math.max(LEFT_OVER, t.min + (i === 2 ? STEP : -STEP)), guess: false } : x)) : d.tasks;
   return plan(now, d.leave, d.meetings, tasks).finish;
 }
 /** A task's name on its own screen: large, and when that is too long, smaller on two lines. */
