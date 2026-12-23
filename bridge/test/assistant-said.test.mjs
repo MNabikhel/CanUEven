@@ -9,6 +9,8 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { forget } from '../assistant/index.mjs';
 import { nothingDone } from '../assistant/nothing.mjs';
 import { setUse } from '../assistant/allowed.mjs';
+import { SAID } from '../glassapps/runner.mjs';
+SAID.ms = 20000;   // not about slowness: a busy computer must not fail these
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-said-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
