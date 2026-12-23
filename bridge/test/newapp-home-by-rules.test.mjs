@@ -234,3 +234,12 @@ test('"I\'m leaving at seven" goes to Home By with a day from today, otherwise t
   assert.match(b, /^Home By took it\./);
   runner.end(); fs.rmSync(folder, { recursive: true, force: true });
 });
+
+test('a task not ticked is carried one day over, not a week', async () => {
+  const kept = (day) => ({ day: { own: [{ id: 's', name: 'Budget', min: 45, guess: false, came: false, day }] } });
+  for (const [day, there] of [['2026-12-16', false], ['2026-12-22', true]]) {
+    const a = open('home-by', { at: new Date(2026, 11, 23, 9), kept: kept(day), use: null });
+    await a.start(); await a.wait(1);
+    assert.equal(/9:4/.test(a.text), there, `${day} ${a.text}`);
+  }
+});

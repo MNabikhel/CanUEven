@@ -248,7 +248,7 @@ function add(g, items) {
 /** The tasks of today, in the order they are done: what runs, what came up, what was said, what is due. */
 function tasksNow() {
   const today = dayOf(now);
-  const mine = own.filter((t) => !t.at && t.moved !== today && (!t.came || t.day === today) && !(t.day > today));
+  const mine = own.filter((t) => !t.at && t.moved !== today && (!t.came || t.day === today) && !(t.day > today) && !(t.day < dayOf(atMinute(now, 0) - 12 * 60 * MIN)));   // not ticked: one day over, no more
   const due = list.filter((t) => !t.done && t.due && String(t.due).slice(0, 10) <= today).map((t) => ({ id: `t${t.id}`, name: t.text, ref: t.id, min: todo[t.id]?.min ?? GUESS, guess: todo[t.id]?.min === undefined }))
     .filter((t) => todo[t.ref]?.done !== today && todo[t.ref]?.skip !== today);
   const all = [...mine.filter((t) => t.came), ...mine.filter((t) => !t.came), ...due];
