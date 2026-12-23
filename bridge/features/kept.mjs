@@ -13,6 +13,7 @@ import { isChinese, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { photoRequest, pictureHeld } from './photo.mjs';
+import { tableInTaiwan } from './taiwan.mjs';
 import { correction } from '../answers.mjs';
 import { ownOff, offSaid, OFF } from './off.mjs';
 import { glassApps } from './glassapps.mjs';
@@ -45,7 +46,8 @@ export function readKept(folder, tries = 0) {
     const at = Number.isFinite(i.at) ? i.at : Date.parse(i.at);
     items.push({ ...i, id: typeof i.id === 'string' && i.id ? i.id : crypto.createHash('sha256').update(`${n} ${i.text}`).digest('hex').slice(0, 16), at: Number.isFinite(at) ? at : saved, kind: i.kind === 'answer' ? 'answer' : 'said', ...(i.question === undefined ? {} : { question: String(i.question) }) });
   });
-  return { on: data.on === true, encryptedOnly: data.encryptedOnly === true, items, strange };
+  const { on, encryptedOnly, items: _, ...more } = data;               // from a newer CanUEven: written back as it was
+  return { on: on === true, encryptedOnly: encryptedOnly === true, items, strange, ...(Object.keys(more).length ? { more } : {}) };
 }
 
 /** Written next to the old file and then put in its place: a full disk or a crash leaves the old one whole. */
@@ -53,7 +55,7 @@ function writeKept(folder, kept) {
   const file = path.join(folder, FILE), fresh = `${file}.${process.pid}.new`;
   try {
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(fresh, `${JSON.stringify({ on: kept.on, ...(kept.encryptedOnly ? { encryptedOnly: true } : {}), items: [...kept.items, ...kept.strange] }, null, 2)}\n`, { mode: 0o600, flush: true });
+    fs.writeFileSync(fresh, `${JSON.stringify({ ...kept.more, on: kept.on, ...(kept.encryptedOnly ? { encryptedOnly: true } : {}), items: [...kept.items, ...kept.strange] }, null, 2)}\n`, { mode: 0o600, flush: true });
     replaceFile(fresh, file);                                              // Windows: tries again while a virus scanner holds the file
   } catch (e) {
     try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ }
@@ -285,6 +287,7 @@ function zhRequest(said) {
   if (after && !/哪|什么|怎么|多少|谁/u.test(after[1])) return { do: 'keep', text: tidy(own.slice(0, after[1].length)) };
   const keep = s.match(/^(?:(?:记住|记下来?|记一下|别忘了|别忘记|不要忘记|不要忘了|记得)(?:这个|这件事)?[：:，, ]*|(?:做个笔记|记个笔记|新笔记|写下来|记录一下)(?:这个)?[：:，, ]+)(?=(.+)$)/u);
   const inOneWord = /(?:能不能|可不可以|你能|可以|能).*(?:记住|记一下|记下)/u.test(plainZh(said));
+  if (keep && !/[：:，, ]$/u.test(keep[0]) && /(?:的(?:方法|办法|技巧|秘诀|诀窍|窍门|撇步)|有(?:什么|啥)(?:好处|坏处|撇步|方法|办法|技巧|风险|用))$/u.test(keep[1])) return null;   // about remembering, not to be kept
   if (keep && asked && inOneWord && /吗$/u.test(s)) { s = s.slice(0, -1); own = own.slice(0, -1); keep[1] = keep[1].replace(/吗$/u, ''); }
   // "记住单词的方法有哪些" asks, mark or none
   if (keep && (!asked || inOneWord) && !/(?:有哪些|有什么)$|^(?!我).{0,12}的(?:方法|技巧|窍门|办法)$/u.test(keep[1]) && !/^(?:你|您|用(?:中文|英文|简单)|回答)/u.test(keep[1]) && !/(?:什么|哪里|哪儿|怎么|多少|谁)$/u.test(keep[1])) return { do: 'keep', text: tidy(own.slice(keep[0].length)) };
@@ -416,7 +419,7 @@ const SAY = {
     long: `太长了，最多可以记 ${LONGEST} 个字。`,
     none: '没有记过这件事。\n\n想记下什么，可以说“记住……”。', empty: '还没有记下任何东西。\n\n想记下什么，可以说“记住……”。',
     noneThen: { today: '今天没有记下什么。', yesterday: '昨天没有记下什么。' },
-    hidden: '记下的内容只在加密连接上显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
+    hidden: '记下的内容只在加密连接下显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     unchanged: (t) => `没有改动：不清楚你指哪几个字。笔记还是：\n“${t}”\n请把整条再说一遍：记一下，……`,
     unsaved: (t) => `不清楚你指哪几个字。这条笔记没有保存：\n“${t}”\n请把整条再说一遍：记一下，……`,
     already: '这个已经记下了。', late: '没有记下：时间太久了，请再说一次。', offNow: '没有记下：电脑上已经关掉了这个功能。',
@@ -424,7 +427,8 @@ const SAY = {
     forget: '（在眼镜上轻点才会删除。在这台电脑上，请用“我的内容”。）', forgetHead: '要忘掉这个吗？', more: (n) => `（还有 ${n} 条，在“我的内容”里）`,
   },
 };
-const wordsFor = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
+let taiwan = null;
+const wordsFor = (ctx) => (ctx.lang === 'zh-Hant' ? (taiwan ??= tableInTaiwan(SAY.zh)) : ctx.zh ? SAY.zh : SAY.en);
 const forGlasses = ({ id, at, text, question }) => ({ id, at, text, ...(question ? { question } : {}) });
 
 function shown(items, asked, ctx) {
@@ -443,7 +447,7 @@ export default {
   /** Examples to say, for a help screen. command: a whole sentence that can be said as it is. */
   group: 'mine',
   says: [
-    { en: 'Remember that I parked on level 3, row F', zh: '记住我把车停在三楼F排', about: { en: 'Kept on your computer until you delete it.', zh: '留在你的电脑上，直到你删除。' } }, { en: 'Where did I park?', zh: '我把车停在哪里了？', command: true, about: { en: 'Your own words come back, with the day.', zh: '显示你当时说的话和日期。' } },
+    { en: 'Remember that I parked on level 3, row F', zh: '记住我把车停在三楼 F 排', about: { en: 'Kept on your computer until you delete it.', zh: '留在你的电脑上，直到你删除。' } }, { en: 'Where did I park?', zh: '我把车停在哪里了？', command: true, about: { en: 'Your own words come back, with the day.', zh: '显示你当时说的话和日期。' } },
     { en: 'What do I know about Priya?', zh: '关于小李我知道什么？', about: { en: 'Everything you kept with that name in it.', zh: '提到这个名字的内容都会显示。' } }, { en: 'Keep that', zh: '记住这个', command: true },
     { en: 'Forget that', zh: '忘掉这个', command: true }, { en: 'What did I ask you to remember?', zh: '我让你记住了什么？', command: true },
   ],
@@ -452,8 +456,8 @@ export default {
   claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(fresh(last)); },
   /** For "what do you hold?": how much, never what. */
   held(ctx) {
-    let n; try { n = readKept(ctx.folder).items.length; } catch (e) { return e.damaged ? { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看“我的内容”。' } : { en: 'On disk: what you asked it to keep. The file cannot be read: see My things.', zh: '磁盘上：你让它记住的东西。文件无法读取，请看“我的内容”。' }; }
-    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条记事`, at: 'My things' } } : null;
+    let n; try { n = readKept(ctx.folder).items.length; } catch (e) { return e.damaged ? { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '电脑上：你让它记住的内容。文件已损坏，请看“我的内容”。' } : { en: 'On disk: what you asked it to keep. The file cannot be read: see My things.', zh: '电脑上：你让它记住的内容。文件无法读取，请看“我的内容”。' }; }
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `电脑上：你让它记住的 ${n} 条内容。可在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条记事`, at: 'My things' } } : null;
   },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */
   passed() { last = null; passOn = ''; fixable = null; },
@@ -601,6 +605,13 @@ export default {
       return { ok: true };
     },
     'POST kept-delete': (ctx, { body }) => { change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== body?.id); }); return { ok: true }; },
-    'POST kept-delete-all': (ctx) => { offers.clear(); meant(''); change(ctx.folder, (kept) => { kept.items = []; kept.strange = []; }); return { ok: true }; },
+    /** ids: what the screen showed when the yes was given. What was kept since then stays; left: how many that is. */
+    'POST kept-delete-all': (ctx, { body }) => {
+      const ids = Array.isArray(body?.ids) ? new Set(body.ids) : null;
+      let left = 0;
+      offers.clear(); meant('');
+      change(ctx.folder, (kept) => { kept.items = ids ? kept.items.filter((i) => !ids.has(i.id)) : []; kept.strange = []; delete kept.more; left = kept.items.length; });
+      return { ok: true, left };
+    },
   },
 };

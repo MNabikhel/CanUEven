@@ -68,7 +68,7 @@ export default {
         const words = page([`${t.title}  (${state()})`, '', ...bigDigits(time), cut([lastLap(), still ? exact(ms) : ''].filter(Boolean).join('   '))], [keys]);
         if (!canPaint()) return words;
         return timerScene({
-          title: t.title, clock: timeText(now()), time: still ? exact(ms) : time, share: (Math.floor(ms / 1000) % 60) / 60, dim: !running(),
+          title: t.title, clock: timeText(now(), { lang }), time: still ? exact(ms) : time, share: (Math.floor(ms / 1000) % 60) / 60, dim: !running(),
           name: lastLap() || state(), up: lastLap() ? state() : it.started && running() ? fill(t.since, { t: timeText(it.started) }) : '', foot: [keys], words,
         });
       },

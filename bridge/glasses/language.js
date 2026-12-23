@@ -24,15 +24,19 @@ export function wordsIn(lang, list, forms = {}) {
   };
 }
 
+/** A label and what follows it: a full-width colon already has its own room, so no space comes after it. */
+export const labelled = (label, rest) => `${label}${label.endsWith('：') ? '' : ' '}${rest}`;
+
 const KEY = 'canueven-language';
+let unkept = '';                             // chosen where the browser keeps nothing (storage off or full)
 /** 'en', 'zh' or 'zh-Hant': what was chosen on the screen, or else what the browser is in. */
 export function pageLanguage() {
-  let kept = '';
-  try { kept = localStorage.getItem(KEY) ?? ''; } catch { /* not kept: the browser's own */ }
+  let kept = unkept;
+  try { kept ||= localStorage.getItem(KEY) ?? ''; } catch { /* not kept: the browser's own */ }
   const own = globalThis.navigator?.languages ?? [], chinese = own.find((l) => /^zh/i.test(l)) ?? 'zh', zh = /^zh-(?:hant|tw|hk|mo)/i.test(chinese) ? 'zh-Hant' : 'zh';
   return kept === 'en' ? 'en' : kept === 'zh' || /^zh/i.test(own.find((l) => /^(?:en|zh)/i.test(l)) ?? '') ? zh : 'en';
 }
-export function keepLanguage(lang) { try { localStorage.setItem(KEY, lang); } catch { /* it holds until the page is closed */ } }
+export function keepLanguage(lang) { try { localStorage.setItem(KEY, lang); unkept = ''; } catch { unkept = lang; /* it holds until the page is closed */ } }
 
 /** Puts the words of a part of the page in the language of t: its texts as they came, their hints and their names.
  *  skip(node): true for what is to stay as it is. */
@@ -44,7 +48,7 @@ export function inPlace(part, t, skip = () => false) {
     if (skip(n)) continue;
     if (n.nodeType === 3) {
       const was = first(n, () => n.nodeValue);
-      if (/[A-Za-z]{2}/.test(was)) { const words = t(was.replace(/\s+/g, ' ')); if (n.nodeValue !== words) n.nodeValue = words; }
+      if (/[A-Za-z]{2}|^\s*\.\s*$/.test(was)) { const words = t(was.replace(/\s+/g, ' ')); if (n.nodeValue !== words) n.nodeValue = words; }
     } else {
       // written anew by the page since then (the interpreter's box): that counts, not what stood there first
       const all = first(n, () => ({}));

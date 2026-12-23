@@ -42,6 +42,7 @@ function answer(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
       for (const words of say.words ?? []) res.write(`${JSON.stringify({ t: 'words', text: words })}\n`);
       if (say.waits) return undefined;                                  // until the page breaks off
+      if (say.drops) return setTimeout(() => res.destroy(), 20);       // CanUEven is closed in the middle
       if (say.error) return res.end(`${JSON.stringify({ t: 'error', error: say.error })}\n`);
       const line = { said: body.text, ...say.line };
       c.lines.push(line);
@@ -175,7 +176,8 @@ test('what needs a press is only opened; a choice goes to chat/do; did() writes 
   await rest(); s.pointer(s.marks['answers.cloud']); assert.ok(s.marks['answers.cloud'].className.includes('chat-here'));
   s.pointer(s.main); assert.equal(s.marks['answers.cloud'].className.includes('chat-here'), false, 'the mark goes when the page is touched elsewhere');
   await s.say('slow'); await until(() => s.button('Think first')); assert.equal(s.said().filter(([a]) => a === 'POST chat/do').length, 0);
-  s.button('Think first').press(); await until(() => s.big() === 'answers.think yes'); assert.equal(s.button('Think first'), undefined);
+  s.button('Think first').focus(); s.button('Think first').press(); await until(() => s.big() === 'answers.think yes'); assert.equal(s.button('Think first'), undefined);
+  await until(() => s.page.activeElement === s.field, 'the keyboard goes to the field, the pressed button is gone');
   await rest(); const before = s.big(); await s.chat.did('answers.cloud'); await rest(); assert.equal(s.big(), before);
   computer.does['chat/done'] = () => ({ id: 'e', said: '', text: 'Claude answers your questions now.' });
   await s.chat.did('answers.cloud'); assert.equal(s.big(), 'Claude answers your questions now.'); assert.equal(s.went.length, 0, 'the screen did not move');
@@ -242,7 +244,7 @@ test('Chinese, both kinds; every sentence of its own in both languages', async (
   assert.deepEqual(Object.keys(WORDS.zh), Object.keys(WORDS.en));
   const s = await screen(t, { lang: 'zh' }); await s.start();
   assert.equal(s.field.placeholder, '需要什么？'); assert.equal(s.send.textContent, '发送'); assert.ok(s.button('只听普通话'));
-  s.lang = 'zh-Hant'; await s.chat.look(); assert.equal(s.send.textContent, '發送'); assert.equal(s.field.placeholder, '需要什麼？');
+  s.lang = 'zh-Hant'; await s.chat.look(); assert.equal(s.send.textContent, '傳送'); assert.equal(s.field.placeholder, '需要什麼？');
 });
 
 test('every place of the design is known, marked where it is on the page, and only its screen opens where it is not', async (t) => {
@@ -283,4 +285,80 @@ test('the company a sentence names is marked as a choice until the person has pi
 
 test('only text is put on the page, and nothing is loaded from anywhere or kept in the browser', () => {
   for (const file of FILES) assert.doesNotMatch(fs.readFileSync(at(`panel/${file}`), 'utf8'), /innerHTML|insertAdjacentHTML|outerHTML|document\.write|localStorage|sessionStorage|https?:\/\/|@import|url\(/, file);
+});
+
+test('the answer about a phone that does not connect opens that fold, also when the day\'s Home hides the code', async (t) => {
+  const s = await screen(t, { places: ['home.connect-help'] }), button = s.page.createElement('button');
+  button.setAttribute('id', 'works-code'); button.setAttribute('aria-expanded', 'false'); button.id = 'works-code';
+  const block = s.page.createElement('div'), fold = s.marks['home.connect-help'], details = s.page.createElement('details');
+  block.hidden = true; details.append(fold); block.append(details); s.main.append(button, block);
+  button.click = () => { block.hidden = false; };
+  assert.equal(await show('home.connect-help', undefined, () => {}), fold);
+  assert.deepEqual([block.hidden, details.open], [false, true]);
+});
+
+// ---- "done" only when the screen's own tool says so ----
+/** The tools of the computer's screen as its page has them (panel/chat-page.js: openTool), with this many timers running. */
+async function toolsOfTheScreen(timers = []) {
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list', 'did'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const tools = makeTools({ draw() {}, kinds, post: async () => ({ ok: true }) });
+  for (const label of timers) tools.take({ kind: 'timer', do: 'start', seconds: 600, label });
+  return (tool) => Promise.resolve(tools.take(tool));
+}
+const ordered = (also, from, text, lang = 'en') => ({
+  id: 'l3', text: `${from}: ${text}\n${from === 'Timers' ? 'Checklists: Milk' : '清单: 牛奶'}`, parts: [{ from, text, ok: true }, { from: from === 'Timers' ? 'Checklists' : '清单', text: from === 'Timers' ? 'Milk' : '牛奶', ok: true }],
+  tool: { kind: 'did', id: 'd1', lang, lines: [{ from, text }, { from: from === 'Timers' ? 'Checklists' : '清单', text: from === 'Timers' ? 'Milk' : '牛奶' }], also: [also, { kind: 'list', do: 'add', items: [from === 'Timers' ? 'milk' : '牛奶'] }], next: [], open: null, undo: true },
+});
+const EIGHT = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+async function ordering(t, said, line, { timers, lang = 'en' } = {}) {
+  const s = await screen(t, { lang }), run = await toolsOfTheScreen(timers);
+  s.run = run;
+  s.chat = startChat({ host: s.host, go: (to) => { s.at = { screen: to }; }, at: () => s.at, language: () => s.lang, tool: run });
+  s.field = s.host.querySelector('input');
+  await until(() => computer.asked.some(([a]) => a === 'GET chat')); await rest();
+  computer.says[said] = { line };
+  await s.say(said); await until(() => s.big() && !s.big().includes('Thinking') && !s.big().includes('正在'), 'an answer'); await rest();
+  return s;
+}
+
+for (const [what, also, text, timers, reason] of [
+  ['stop, and no timer is running', { kind: 'timer', do: 'stop', name: 'pasta' }, 'Stop the pasta timer', [], 'No timer is running.'],
+  ['pause, and no timer has that name', { kind: 'timer', do: 'pause', name: 'pasta' }, 'Pause the pasta timer', ['egg', 'rice'], 'not clear which one'],
+  ['a timer too many', { kind: 'timer', do: 'start', seconds: 300 }, 'Timer 5:00', EIGHT, 'too many are running'],
+]) {
+  test(`said with another order, ${what}: the line says it is not done`, async (t) => {
+    const s = await ordering(t, 'both', ordered(also, 'Timers', text), { timers });
+    assert.ok(s.big().includes(`Not done: ${text}.`), s.big()); assert.ok(s.big().includes(reason), s.big());
+    assert.ok(!s.big().includes(`Timers: ${text}`), s.big());
+    await s.chat.look(); await rest(); assert.ok(s.big().includes('Not done:'), 'and after a new look');
+  });
+}
+test('said with another order in Chinese: not done is said in Chinese', async (t) => {
+  const s = await ordering(t, '两件事', ordered({ kind: 'timer', do: 'stop', name: '意面' }, '计时', '停止意面计时', 'zh'), { lang: 'zh' });
+  assert.ok(s.big().includes('没有做：停止意面计时。现在没有计时。'), s.big());
+});
+test('what the screen did do is said as the screen says it', async (t) => {
+  const s = await ordering(t, 'both', ordered({ kind: 'timer', do: 'stop', name: 'pasta' }, 'Timers', 'Stop the pasta timer'), { timers: ['pasta'] });
+  assert.ok(s.big().includes('Pasta: stopped') && s.big().includes('On your list: milk') && !s.big().includes('Not done'), s.big());
+});
+test('one order alone that the screen refuses is not left standing as done', async (t) => {
+  const s = await ordering(t, 'five minutes', { id: 'l3', text: 'Timer 5:00', tool: { kind: 'timer', do: 'start', seconds: 300, lang: 'en' } }, { timers: EIGHT });
+  assert.ok(s.big().startsWith('Not done: five minutes.') && s.big().includes('8 timers at once is the most'), s.big());
+});
+test('Stop was pressed, and the line comes later: its timer was never started, so it is not done', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says.both = { waits: true };
+  await s.say('both'); s.send.press(); await until(() => s.big() === 'Stopped.');
+  computer.lines.push({ said: 'both', ...ordered({ kind: 'timer', do: 'start', seconds: 300 }, 'Timers', 'Timer 5:00') });
+  await s.chat.look(); await rest();
+  assert.ok(s.big().includes('Not done: Timer 5:00') && s.big().includes('Not done: Milk'), s.big());
+  assert.deepEqual(s.tools, [], 'and it is not started behind the back of the person');
+});
+
+test('the connection lost in the middle: nobody is told that nothing was changed, since that is not known', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says.go = { words: ['Working'], drops: true };
+  await s.say('go');
+  await until(() => s.big() === 'CanUEven did not answer, so it is not known whether that was done. Look, before you try it again.', 'the true sentence');
 });

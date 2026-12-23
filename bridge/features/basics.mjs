@@ -62,7 +62,8 @@ function enRequest(whole) {
   const seen = s.match(/^(?:show|open|see|go back to|bring up|read)(?: me)? (?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)$/i);
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)$/i);
-  if (add) return withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
+  // "bread on my to-do list and milk on my shopping list" is two orders, never one line
+  if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
   const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
   if (named && /pack|do|check/i.test(named[1]) && /,|:|packing list of/i.test(s.slice(named[1].length, -named[2].length)) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${tidy(named[1])} for ${named[2]}`, 200) };
   if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) });
@@ -80,7 +81,7 @@ function zhRequest(whole) {
   const seen = s.match(/^(?:看看?|显示|顯示|打开|打開)(?:我的)?((?:购物|購物|行李|待办|待辦|检查|檢查)?(?:清单|清單|列表))$/u);
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
   const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?$/u);
-  if (add) return withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
+  if (add) return /(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單)/u.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
   const named = s.match(/^(?:做|列|写|寫|建|来|來)?(?:一)?(?:个|個|份|张|張)?((?:购物|購物|行李|待办|待辦|检查|檢查)(?:清单|清單))\s*[:：，,]\s*(.+)$/u);
   if (named && !/^[购購]/u.test(named[1]) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${named[2]}${named[1]}`, 200) };
   if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) });
@@ -249,9 +250,9 @@ export default {
     return asked?.do === 'before' && isChinese(text) && (ctx?.about?.timers ?? ctx?.timers)?.some((t) => t.at) ? null : asked;
   },
   says: [
-    { group: 'time', en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '在后台继续走，时间到了会显示出来。' } },
+    { group: 'time', en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '后台继续计时，时间到会提示。' } },
     { group: 'time', en: 'Make a packing list for a weekend', zh: '做一个周末行李清单', command: true, about: { en: 'A list to tick off, line by line.', zh: '一份可以逐项打勾的清单。' } },
-    { group: 'learn', en: 'Quiz me on the planets', zh: '考考我太阳系', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
+    { group: 'learn', en: 'Quiz me on the planets', zh: '考考我行星的知识', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
   async run(asked, ctx) {
     const off = toolOff(ctx, asked);
@@ -263,14 +264,14 @@ export default {
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });
-    const made = (tool, check) => { const all = done({ ...tool, mark: check || ctx.mark }); return check ? { ...all, reply: `${all.reply}\n${check}` } : all; };
+    const made = (tool, check) => { const all = done({ ...tool, mark: check || ctx.mark }); return check || ctx.mark ? { ...all, reply: `${all.reply}\n${check || ctx.mark}` } : all; };
     if (asked.kind === 'list') {
       const { reply, raw, check } = await write({ system: LIST_RULES + (asked.picture ? LIST_SEEN : ''), want: ctx.text, enough: (t) => enough('list', t) });
       if (reply) return { reply };
       if (declines(raw)) return { reply: ctx.zh ? await ctx.script('模型不愿意写这个清单。请换个说法。') : 'The model declined to make that list. Say it in other words.' };
       const items = readList(raw);
       if (items.length) return made({ kind: 'list', do: 'start', title: title(asked.topic), items }, check);
-      return { reply: ctx.zh ? '模型没有写出清单，请换个说法再试一次。' : 'The model did not come up with a list. Say it another way and try again.' };
+      return { reply: ctx.zh ? '模型没有写出清单，请换个说法。' : 'The model did not come up with a list. Say it another way.' };
     }
     const about = asked.picture ? (ctx.zh ? '图片里的内容' : 'what the picture shows') : asked.topic || (ctx.zh ? '常识' : 'general knowledge'), level = asked.level ?? '';
     const { reply, raw, check } = asked.picture ? await write({ system: QUIZ_SEEN, want: quizWant({ about, level, zh: ctx.zh }), enough: (t) => enough('quiz', t) }) : {};

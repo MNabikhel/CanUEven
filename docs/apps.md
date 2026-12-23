@@ -1,10 +1,10 @@
 # Apps on your glasses
 
-CanUEven comes with 19 small apps, most of them for work and your day, and the AI can build more. An app draws
+CanUEven comes with 28 small apps, most of them for work and your day, and the AI can build more. An app draws
 its own screens: your week as columns, a ring that empties, one large number.
 
 - [Using an app](#using-an-app)
-- [The 19 apps that are included](#the-19-apps-that-are-included)
+- [The 28 apps that are included](#the-28-apps-that-are-included)
 - [Have your own app built](#have-your-own-app-built)
 - [Which AI should build it?](#which-ai-should-build-it)
 - [What an app can and cannot do](#what-an-app-can-and-cannot-do)
@@ -41,9 +41,9 @@ A question changes nothing: "When did I last water the plants?" (我上次浇花
 glasses ask "Which one?" and wait for your tap. If they say "Not taken back", open the app and look. The app gets
 that one sentence and no other, and no AI is asked. Apps that an AI wrote do not take part.
 
-## The 19 apps that are included
+## The 28 apps that are included
 
-![All 19 included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
+![19 of the included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
 
 *Simulated pictures, painted from the apps' own drawing code. Not photographs of real glasses.*
 
@@ -51,6 +51,7 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 
 | App | What it does |
 | --- | --- |
+| **Home By** | One big time: when you can really go home. Your meetings stay where your calendar has them, and what you still have to do is laid around them. Say "budget 45 minutes, email 20, leave at six". A tap on a task says Done, start it, longer, shorter or not today, and the time moves at once. With a connected to-do list, what is due today counts too, and Done ticks it off after your yes. With nothing connected and nothing said, it shows a made-up day. |
 | **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. In the plan, a tap does another block first. To take one off, say "skip the walk". |
 | **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
 | **My Week** | The next seven days as seven bars. The busier the day, the higher. A tap shows what is on it. |
@@ -60,6 +61,12 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
 | **Promises** | Say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
 | **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
+| **Far Windows** | Can I call there now? Two skylines, here and there, with a bridge when both are awake. |
+| **Paper Kites** | What others owe you, one kite each. The longer you wait, the higher it flies. |
+| **Big Climb** | A pile of work with a deadline as a mountain that you climb one step at a time. |
+| **Door Run** | Race your own ghost to the front door and see the minutes you have to spare. |
+| **Money Tank** | Your budget as a tank of water that drains as you spend. |
+| **Fridge Shelf** | What is in your fridge and what to use first. You say what you put in. |
 
 **For meetings**
 
@@ -79,6 +86,8 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 | **Score** | Table tennis, tennis, padel or badminton. Swipe up for your point, down for theirs. It knows who serves. |
 | **Mind Reader** | Four party tricks: the weekday of any birthday, a perfect memory, an impossible root, a magic square. Tell people afterwards that your glasses listened. |
 | **Three Cards** | Turn three drawn cards for yesterday, today and tomorrow. The AI makes a short story of them. Just for fun. |
+| **Fair Split** | Friends share costs, and a web of debts shrinks to the fewest payments. |
+| **Coffee Round** | Who makes the tea or coffee next, and how everyone takes it. |
 
 **Outside**
 
@@ -86,9 +95,9 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 | --- | --- |
 | **Look Up** | The planets, stars and constellations over your city tonight, and where to look. It cannot see clouds. |
 
-Next Meeting, Meeting Pilot and My Week use your calendar, Day Board and Promises your to-do list, if you
-connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
-[security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). Eighteen of the 19 never ask the AI: what you
+Home By, Next Meeting, Meeting Pilot and My Week use your calendar, Home By, Day Board and Promises your
+to-do list, if you connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
+[security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). Twenty-seven of the 28 never ask the AI: what you
 say becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
 questions, they go there.
@@ -96,8 +105,24 @@ questions, they go there.
 ## Have your own app built
 
 Say to the glasses: **"Make me an app that counts my push-ups"** (给我做一个记俯卧撑的应用).
-You can go on asking other things. After a minute or a few, or much longer with a model on
-a slow computer, the display says that it is ready. Tap to open it.
+An app like that opens right away, see below. Any other one the AI writes. You can go on asking other
+things meanwhile. After a minute or a few, or much longer with a model on a slow computer, the display
+says that it is ready. Tap to open it.
+
+**Five kinds of app are there at once,** about a second after you said the wish. No AI writes them, so they work
+without a model, cost nothing, and nothing of your wish leaves the computer:
+
+| Kind | Say for example | What a touch does |
+| --- | --- | --- |
+| A count | "Make me an app that counts my push-ups, goal 50" (做一个应用，记俯卧撑，目标50个) | A tap counts one more. A new day starts at zero, and the last days stay to see. |
+| A daily list | "Make me an app to tick off stretching, reading and vitamins every day" | A tap ticks one off. Everything is open again the next day. |
+| Rounds | "Make me an app with eight rounds of 40 seconds work and 20 seconds rest" | A tap starts and pauses. |
+| Days until | "Make me an app that counts down to June 14, our wedding" | It shows the days that are left. |
+| A choice by chance | "Make me an app that picks one: pizza, sushi or tacos" | A tap picks one. |
+
+Change what is in them the same way, at once: "goal 50", "add water", "call it Morning". Any other wish or change goes to
+the AI. That holds too for a wish with something extra, such as a graph by month, or with a word it does not know, such as an
+unusual thing to count: better a slower app than the wrong one.
 
 On the computer, the screen **Apps** does the same with the keyboard: type what you want and press
 **Build it**. It has a dozen ideas to start from and shows the first screens of
@@ -114,7 +139,7 @@ each new app.
 | Change it | While it is open, hold the touchpad and say "make the text shorter". What the app has kept stays. One change at a time works best. |
 | Undo a change | Say "undo that", or press **Undo** on the screen Apps |
 | Answer a question back | If your wish can mean different things, the glasses ask one short question. Tap and answer, or double tap for "you decide". |
-| Change an included app | Press **Make it my own** on the screen Apps. The included one stays as it is. |
+| Change an included app | Open it on the screen Apps and press **Change**. The included one stays as it is. |
 
 Before you get an app, CanUEven tries it out with made-up data and has the model correct what
 fails. That cannot tell whether the app is pleasant or its facts are right. Check those yourself.
@@ -179,7 +204,7 @@ More about this is in [security.md](security.md). For developers,
 ## Pages on the computer
 
 Games that move, drawing, and anything that needs a keyboard are built as a page instead. Open
-**I want it on this computer instead** under the field on the screen Apps, or say "create a ping pong game". It opens on the screen Apps, not on
+**For this computer instead** under the field on the screen Apps, or say "create a ping pong game". It opens on the screen Apps, not on
 the glasses.
 
 - **Change it** changes one thing at a time, **Undo the last change** takes it back, and **Ask the AI

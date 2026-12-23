@@ -27,7 +27,7 @@ For whoever builds on it (the glasses, the chat on the computer, the screen Sett
 | `await planWide(text, ctx)` | a plan for "what do I have about ...", or `null`. Looks everywhere at once. Ask before the notes |
 | `await planLate(text, ctx)` | a plan, or `null` for an ordinary question. Ask when no feature wants the sentence. May ask the model once (twice when its reply cannot be read) |
 | `await run(plan, ctx)` | `{ reply, tool, lines, next }` |
-| `await undo(id, ctx)` | `{ ok }`. Twice is once. `false`: too late, or an app kept something else since |
+| `await undo(id, ctx)` | `{ ok }`. Twice is once. `false`: too late, or an app kept something else since. With `again: true`: it could not be saved just now, asking once more takes back the rest |
 | `seen(id)` | the result was shown. Until then the same words again within two minutes get the first result, and nothing is done twice |
 | `forget(why)` | the conversation is forgotten |
 
@@ -41,7 +41,7 @@ The features are in `features/assistant.mjs`: `several` stands early, the other 
 
 - `also`: timers and lists the page starts **quietly**. `next`: questions that need a tap (`kind: 'connect'` or `'kept'`), shown one after another
   after the lines. `open`: an app or tool to open last. `undo`: something here can be taken back.
-- `{ kind: 'did', do: 'undone', id }`: it was taken back by voice; the page takes back what `also` started.
+- `{ kind: 'did', do: 'undone', id }`: it was taken back by voice; the page takes back what `also` started. `late: true`: the computer's part could not be taken back; the card says what the page took back. `do: 'again'`: not all of it could be saved; the card stays for another try.
 - The page says with a question what is on the display: `about()` answers `{ kind: 'did', id }`.
 - Addresses: `POST do/did-undo { id }` answers `{ ok }`, `POST do/did-seen { id }`.
 

@@ -7,6 +7,7 @@ import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
 import { makePicture, gray4 } from '../glasses/raster.js';
 import { readStrokes, bigWords, bars } from '../glasses/draw.js';
+import { getHeapSnapshot } from 'node:v8';
 import { makePictures, pieces } from '../glasses/display.js';
 import { widthOf, pixelsOf } from '../glasses/text.js';
 
@@ -150,7 +151,7 @@ test('other words come from the model and say so; Traditional characters keep th
   assert.deepEqual(tool.chars.map((c) => `${c.ch}${c.say}`), ['好hǎo', '久jiǔ', '不bù', '見jiàn']);
   assert.ok(tool.chars.every((c) => c.strokes));
   const none = await drawn.run(write('quixotic'), ctx({ write: async () => 'I do not know.' }));
-  assert.ok(!none.tool && /try again/.test(none.reply));
+  assert.ok(!none.tool && /Say it another way/.test(none.reply));
 });
 
 test('a comparison shows only what was asked about, and says plainly when there are no numbers', async () => {
@@ -220,6 +221,34 @@ test('only what has changed is sent; the same screen again, or one after ordinar
   assert.deepEqual(g.did.splice(0), [...whole, 'image 21']);
   await d.show(time('4:58')); assert.deepEqual(g.did.splice(0), whole, 'the app came back to the front');
   d.gone(); await d.show(time('4:57')); assert.deepEqual(g.did.splice(0), whole);
+});
+
+/** A list: the chosen line large in a picture over the same words as text, the others as text, marks in a picture beside them. */
+const rows = (chosen, after, mark = 0) => ({ words: [chosen], texts: [{ x: 8, y: 4, w: 200, h: 29, text: 'List' }, { x: 64, y: 88, w: 200, h: 29, text: chosen }, { x: 64, y: 134, w: 200, h: 29, text: after }],
+  pictures: [{ x: 16, y: 134, w: 36, h: 32, key: `m${mark}`, draw: () => makePicture(36, 32).box(0, 0, 9, 9, mark) }, { x: 0, y: 72, w: 288, h: 56, key: chosen, draw: () => makePicture(288, 56).box(0, 0, 10 * chosen.length, 9) }] });
+
+test('large words go before the texts beside them, and the text behind them is not sent: nobody sees it', async () => {
+  const g = glasses(), d = onGlasses(g);
+  await d.show(rows('milk', 'bread', 5)); g.did.length = 0;
+  await d.show(rows('bread', 'tea', 9)); assert.deepEqual(g.did.splice(0), ['image 21', 'text 12: tea', 'image 20']);
+  // the glasses have not got the picture yet: then the text is what is read
+  d.gone(); await d.show(rows('tea', 'rice', 5), () => g.did.length > 1); assert.deepEqual(g.did.splice(0), ['page 2: ', 'image 20']);
+  await d.show(rows('rice', 'eggs', 5)); assert.deepEqual(g.did.splice(0), ['text 11: rice', 'text 12: eggs', 'image 21']);
+});
+
+test('something newer stops the pictures, never the texts: one can say that the microphone is on', async () => {
+  const g = glasses(), d = onGlasses(g);
+  await d.show(rows('milk', 'bread', 5)); g.did.length = 0;
+  assert.equal(await d.show(rows('bread', 'listening', 9), () => g.did.length > 0), true);
+  assert.deepEqual(g.did, ['image 21', 'text 12: listening']);
+});
+
+test('a black picture on a new page is not sent, unless it hides a text', async () => {
+  const g = glasses(), d = onGlasses(g);
+  await d.show(rows('milk', 'bread', 0)); assert.deepEqual(g.did.splice(0), ['page 2: ', 'image 21']);
+  await d.show(rows('milk', 'bread', 5)); assert.deepEqual(g.did.splice(0), ['image 20']);
+  await d.show(rows('milk', 'bread', 0)); assert.deepEqual(g.did.splice(0), ['image 20'], 'and what was there is taken away');
+  await d.show(rows('', 'bread', 0)); d.gone(); g.did.length = 0; await d.show(rows('', 'bread', 0)); assert.deepEqual(g.did, ['page 2: ', 'image 21']);
 });
 
 test('something newer stops a drawing between two images', async () => {
@@ -302,4 +331,18 @@ test('the clock and the bars leave a tap to the page, and the clock is drawn aga
   clock += 1000; tools.tick(); assert.equal(n, 1);
   clock += 30000; tools.tick(); assert.equal(n, 2); assert.match(words, /10:00/);
   assert.equal(tools.tap(), false); assert.equal(PASS, 'pass');
+});
+
+// lane-overheard: what was said can be on a drawn screen
+test('an ordinary page in its place: nothing of the drawn screen stays in memory', async () => {
+  const g = glasses(), d = onGlasses(g), mark = ['ZQX', 'SENTENCE', process.pid].join('-');
+  await (async () => {
+    const words = `${mark} is said here`;
+    assert.equal(await d.show({ words: ['MIC ON', words], page: 'asked', texts: [{ x: 8, y: 4, w: 560, h: 36, text: `${words}.` }], pictures: [{ x: 8, y: 60, w: 40, h: 20, key: JSON.stringify([words]), draw: () => ({ w: 40, h: 20, light: new Uint8Array(800) }) }] }), true);
+  })();
+  g.did.length = 0; d.gone();
+  await new Promise((r) => setTimeout(r, 20));
+  let heap = ''; for await (const piece of getHeapSnapshot()) heap += piece;
+  assert.deepEqual(JSON.parse(heap).strings.filter((x) => x.includes(mark) && / is said here/.test(x)), []);
+  await d.show({ words: ['a'], page: '', texts: [], pictures: [] });       // d itself is still in use
 });

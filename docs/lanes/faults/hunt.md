@@ -79,18 +79,6 @@ Connectors (repeated; lane-connect-more is repairing them):
 - After one 403 a calendar's row keeps saying to disconnect it, though it works again.
   `panel/connect.js`, `change()`.
 
-Two windows of the computer's screen (found twice, apart):
-- An older window saves a talk or a card set over a newer save; the newer text or cards are lost.
-  `features/stage.mjs`, `features/cards.mjs`, `panel/stage.js`, `panel/cards.js`.
-- "Undo the last change" twice on a glasses app, then "Put the undone change back": the newest
-  version is gone. `builder/maker.mjs`, `undone`.
-- "Delete everything (2)" at kept notes also deletes notes kept since the screen was opened.
-  `panel/kept.js`, `features/kept.mjs`.
-
-Unsaved work on the computer's screen (being repeated):
-- "Change" at another card set throws half-typed new cards away without a question. `panel/cards.js`.
-- A talk being written is lost on reload, with no warning. `panel/stage.js`.
-
 The chat on the computer, on claude/lane-chat (repeated; told the main chat):
 - "use deepseek" with a long model name saves a name cut to 40 characters; then no AI.
   `chat/state.mjs`.
@@ -102,6 +90,57 @@ The chat on the computer, on claude/lane-chat (repeated; told the main chat):
 
 Papers: the "AI:" line accepts a wrong number that stood in the question (`features/papers.mjs`,
 `numbersAgree`; seen at function level only).
+
+"Delete all cards" sends "all" and takes sets added in another window too; deleting one talk, set or
+note that was changed in another window drops the newer words without saying so (read in the code).
+
+### Repaired after that (on claude/lane-hunt)
+
+- Two windows: an older one saved over a newer talk or card set; a second undo lost the newest app
+  version; "Delete everything" deleted notes it had not shown.
+- The computer's screen dropped half-typed cards and notes without asking, lost a talk on reload
+  with no warning, and removed an API key on one click.
+- After another app had the glasses, the phone's buttons could not start the microphone.
+- The large-letters buttons were crushed with the keyboard up.
+
+### Rounds 4 and 5
+
+Looked at: the apps menu, free times and the brief, photo, captions, interpreter, the phone page's
+new look, model loading states, the included apps, the new screens by keyboard, start and update.
+Nothing that hurts in the apps menu, free times, the brief, or updating from 0.5.0.
+
+Small, left: at 320 and 360 wide a tool's tenth line is half hidden in the phone page's black
+display (`app.html`, `body[data-view="tool"] #lens` minimum sizes). After an update, apps built
+before are under a closed line at the bottom of Apps (as designed).
+
+### Round 6 (on claude/lane-hunt)
+
+Repaired: a change to an app for the computer replaced a working one with broken code or a sentence;
+a glasses app waiting for an answer was called "being changed"; Home lost the reason a model
+download failed; a computer too small for any model was told to install LM Studio; a recording
+whose question was given up was still listened to.
+
+Sent to the memory lane (`features/kept.mjs`): "忘记…了" ("I forgot where...") offers to delete the
+note; "记得我护照放哪了" offers to keep the question; "forget my locker code" goes to the model, which
+says it forgot; "where did I park?" lists other notes first.
+
+For the main chat: README.md says pages are kept with up to ten earlier versions; an app for the
+computer keeps one.
+
+### Round 7 (on claude/lane-hunt)
+
+Repaired: a briefly locked file of assistant switches was written over with everything on; a
+question called off while the computer listened along was still asked; Ready Together replaced a
+dish on "5 more minutes" and "delete this one"; meeting points said the evening before were thrown
+away; "a week from Friday" was kept as this Friday; Escape inside a Chinese input method threw typed
+words away.
+
+With their lanes: chat (two orders done in words only; a failed "Do this" says nothing changed;
+praise rebuilds an app; typed "undo" takes back an older thing), lane-assistant (a switched-off app
+is still read and written from the glasses; "jot milk down" with Checklists off; "give me 5 minutes"
+with Timers off), lane-talk (ordinary remarks stop a running timer; 加油 is added to the list;
+"Remove the lid first, then what?" is taken as a list order; remarks about subtitles open captions;
+半分钟; "and in 2 hours?" after another city's time).
 
 ## Not looked at, or not tried
 

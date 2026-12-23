@@ -13,7 +13,7 @@ const plain = (message) => Object.assign(new Error(message), { status: 400 });
 /** The apps that take part: those that came with CanUEven, and those made from its own templates. One whose code a
  *  model wrote does not; that is the owner's to decide. The only place where this is settled.
  *  named: the person named this app in the sentence, or it is on the display (assistant/apps.mjs): then any app may. */
-export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.broken && (named === true || app.included === true || (typeof app.recipe === 'string' && app.recipe)));
+export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.broken && (named === true || app.included === true || typeof app.recipe?.kind === 'string'));
 
 // ---- a sentence or a line in pieces: a word, or one Chinese character ------------------------------
 const PIECE = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|['.:&/%+,-](?=(?!\p{Script=Han})[\p{L}\p{N}]))*%?|\S/gu;
@@ -101,7 +101,7 @@ function holds(gap, said, at, to) {
   const here = said.all.slice(at, to);
   if (here.some((p) => ENDS.test(p.is) && !(gap === 'text' && SOFT.test(p.is)))) return false;
   if (gap === 'text') return longOf(said, at, to) <= MOST_TEXT;
-  if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 && !/[帮幫哪]|我想|想要/u.test(here.map((p) => p.is).join('')) : here.length <= 3 && here.every((p, i) => (i ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(p.is));   // "player 2"
+  if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 && !/[帮幫哪谁誰最吗嗎]|什[么麼]|我想|想要/u.test(here.map((p) => p.is).join('')) : here.length <= 3 && here.every((p, i) => (i ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(p.is));   // "player 2"
   return Number.isFinite(numberIn(said, at, to));
 }
 function numberIn(said, at, to) {

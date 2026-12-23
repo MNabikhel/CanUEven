@@ -46,7 +46,6 @@ export function roughCost(service, model) {
 }
 
 /** The recommendation: the same words wherever it is offered. Two short lines, and the rest under "More". */
-const SHOWN = (service) => `${roughCost(service, usualBuilder(service))} with ${nameOf(usualBuilder(service))}`;
 const cents = (service, model) => { const usd = ['low', 'high'].map((x) => priceOf(service, model, ONE_APP[x])); return usd.map((x) => Math.round(x * 100)); };
 const RANGE = ['anthropic', 'openai'].map((s) => cents(s, usualBuilder(s)));
 const LEAST = Math.min(...RANGE.map((r) => r[0])), MOST = Math.max(...RANGE.map((r) => r[1])), RANGE_TEXT = `${LEAST} to ${MOST} cents`;
@@ -56,12 +55,8 @@ export const ADVICE = {
   costs: `Roughly ${RANGE_TEXT} for each app and each change. The company charges your own API account.`,
   leaves: "Your description of the app, its code, what went wrong when it was tried with made-up data, and what your connectors can do. Never what is in your calendar, mail or notes.",
   points: [
-    ['Why', 'Claude from Anthropic and the GPT models from OpenAI write better code than a model that fits on most computers, so more apps work the first time.'],
-    ['Everything that leaves this computer', "Your description of the app, the app's code, what went wrong in a trial run with made-up data, and the names and descriptions of what your connectors can do. The finished app runs here."],
-    ['What it costs', `${SHOWN('anthropic')[0].toUpperCase()}${SHOWN('anthropic').slice(1)}, ${SHOWN('openai')}, by the prices of ${new Date(`${PRICED_ON}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. A ChatGPT or Claude subscription does not cover it.`],
     ['Your questions', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.'],
     ['What the company keeps', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.'],
-    ['Or keep it all here', 'The model in LM Studio builds apps too, at no charge. It is slower on most computers, and simple apps work best.'],
   ],
 };
 

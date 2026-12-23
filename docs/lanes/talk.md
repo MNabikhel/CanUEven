@@ -4,7 +4,7 @@ For the main chat. The older notes are in `talk-handover.md`.
 
 ## Third round (c0a98af5)
 
-- "Never mind", "cancel that", "scratch that", 不用了, 算了 right after an order take back that order only.
+- "Undo", "take that back", 撤销, 撤回 right after an order take back that order only. "Never mind", "cancel that", 不用了, 算了 drop only what waits for its tap (changed when the lanes were joined).
 - "Close" closes the answer and keeps the timer; remarks ("I'm good, thanks", "Done, that was easy") no longer stop it.
 - Note corrections replace the matching words or change nothing; a replaced shopping list can be brought back.
 - A second reminder for another day in one sentence sets nothing and says so; correcting a reminder leaves timers alone.

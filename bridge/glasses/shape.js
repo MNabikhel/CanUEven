@@ -49,8 +49,11 @@ function yearOnly(year) {
     const [size, letter] = [[1e9, 'B'], [1e6, 'M'], [1e3, 'k'], [1, '']].find(([s]) => n >= s) ?? [1, ''];
     return `${Number((n / size).toPrecision(3))}${letter} ago`;
   }
+  // "约100万年前" is "100万年前", and "10000年前" stays one: the figures alone would say 100, or a year
+  const before = /年前(?![后後])/.test(year), many = year.match(/(?:公元前|前)?(?<![\d,.])\d[\d,.]*\s*[万萬亿億](?=年|\s*[-–—~～至到])/)?.[0] ?? (before ? year.match(/(?<![\d,.])\d[\d,]*(?=年前|\s*[-–—~～至到])/)?.[0] : '');
+  if (many) return `${many}年${before ? '前' : ''}`.replace('公元前', '前');   // 公元前 is 前 over a dot, so that the dates beside it show too
   const both = year.match(/(?<![\d,])(\d[\d,]*)\s*(?:[-–—]|to\b)\s*\d[\d,]*\s*(BCE?)\b/);           // "800-500 BC": the first is BC too
-  return both ? `${both[1]} ${both[2]}` : year.match(/(?:公元前|前|AD )?(?<![\d,])(?:\d{1,3}(?:,\d{3})+|\d{3,4}|\d{1,2}(?= ?BC))(?:s|年代?| ?BCE?\b)?/)?.[0] ?? year;
+  return both ? `${both[1]} ${both[2]}` : year.replace('公元前', '前').match(/(?:公元前|前|AD )?(?<![\d,])(?:\d{1,3}(?:,\d{3})+|\d{3,}|\d{1,2}(?= ?BC))(?:s|年代?| ?BCE?\b)?/)?.[0] ?? year;
 }
 const dateSaid = ({ year }) => (year && yearOnly(year) !== year ? year : '');
 /** The years over a line of dots: beside each other, smaller, at two heights, or only the one we are at, whichever is the first where none touch. */

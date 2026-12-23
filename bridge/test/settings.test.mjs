@@ -637,6 +637,7 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
     'ONNXRUNTIME_NODE_INSTALL',       // a setting of one of the parts, read while they are fetched
     'ORT_DISABLE_TELEMETRY',          // set by the bridge itself: the speech library sends no reports
     'ORT_RUNNING_UNIT_TESTS',         // set by the bridge itself on Windows, for the same
+    'NODE_USE_ENV_PROXY',             // a setting of Node.js itself, only looked at before a sentence about a proxy
     'APP_WINDOW', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED',
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
     'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks

@@ -235,7 +235,7 @@ test('one sentence at a time, Stop says so, and lines are forgotten with the que
   s.world.forgetAfter = 30;
   await s.engine.act({ action: 'look.sayings' });
   await new Promise((r) => setTimeout(r, 80));
-  assert.deepEqual(s.engine.view(), { lines: [], work: [], state: { ai: 'none', company: '', step: 'choose' }, until: 0 });
+  assert.deepEqual(s.engine.view(), { lines: [], work: [], state: { ai: 'none', company: '', step: 'choose' }, until: 0, keepsMs: 30 });
 });
 
 test('news: an app the chat asked for is ready', async () => {
@@ -364,6 +364,7 @@ describe('the routes of the real bridge', () => {
     assert.equal(line.tool?.kind, 'timer', JSON.stringify(line));
     assert.match(line.text, /Four\./);
   });
+
   /** The tools of the computer's screen, which takes what a line of the chat holds (panel/chat-page.js). */
   const screenTools = () => makeTools({ draw() {}, kinds: [timer, list, did], post: async () => ({ ok: true }) });
 
@@ -502,6 +503,25 @@ test('the made-up calendar is 示例 to a Chinese screen', async () => {
   assert.deepEqual((await look(s.hands, { language: 'en' })).names.services, [{ id: 'example', name: 'Sample' }]);
 });
 
+test('an answer that finishes after "new conversation" is not kept, whatever worked it out', async () => {
+  for (const why of ['new', 'everything']) {
+    let go; const gate = new Promise((r) => { go = r; });
+    const { engine } = standIn({ rule: { name: 'basics', run: async () => { await gate; return { reply: 'Done late.' }; } } });
+    const said = engine.say({ text: 'set a timer for five minutes' });
+    await new Promise((r) => setTimeout(r, 20));
+    engine.forget(why);
+    go();
+    await said;
+    assert.deepEqual(engine.view().lines, [], why);
+  }
+});
+
+test('a question that failed leaves the page with the idle time, also when the computer holds nothing', async () => {
+  const { engine } = standIn();
+  assert.equal(engine.view().keepsMs, 600000);
+  assert.match(fs.readFileSync(new URL('../panel/chat.js', import.meta.url), 'utf8'), /madeAt \+ reply\.keepsMs/);
+});
+
 test('a plea for help with setting up is answered from the written help, and an order is left alone', () => {
   for (const [said, id] of [['How do I set up LM Studio?', 'lm-setup'], ['Which model should I choose?', 'which-model'], ['What can the assistant do?', 'what-can-you-do'],
     ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size'], ['can claude see what is in my apps?', 'apps-cloud']]) assert.equal(setupHelp(said), id, said);
@@ -523,4 +543,9 @@ test('praise with an app open changes nothing', async () => {
   const s = standIn();
   for (const text of ['great, I love the colors', '太棒了', 'thanks, that is nice']) await s.engine.say({ text, language: 'en', at: { screen: 'apps', app: 'a1' } }, {});
   assert.deepEqual(s.did.featured.filter(([w]) => w.startsWith('POST')), []);
+});
+
+test('"no phone has reached this computer" leads to "It does not connect", where Home says what to allow', () => {
+  const written = fs.readFileSync(new URL('../chat/actions.mjs', import.meta.url), 'utf8');
+  assert.match(written, /firewall: say\('No phone has reached this computer yet\.'[^\n]*place: 'home\.connect-help'/);
 });

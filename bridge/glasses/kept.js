@@ -4,6 +4,7 @@ import { cut, wrap, inLanguage, timeText, LINE_WIDTH } from './text.js';
 import { saidScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { keys as touches } from './menu.js';
+import { failure } from './phone.js';
 
 const PASS = 'pass', STAY = 'stay';        // as in index.js, which imports this file and so cannot be imported here
 
@@ -21,7 +22,7 @@ const WORDS = {
     forget: '要忘掉这个吗？', forgetKeys: '轻点：忘掉   点两下：不忘', said: '你说过，{t}', answer: 'AI 的回答，{t}', none: '没有记过这件事。', task: '我不会主动提醒你。',
     busy: '请稍等……', kept: '记下了。', undo: '轻点：说话   下滑：撤回   点两下：关闭', no: '没有记下。', stays: '还留着。', keepAll: '轻点：记下全部 {n} 页   点两下：不记',
     forgotten: '忘掉了。',
-    more: '滑动看更多', slow: '电脑没有回复，可能没有完成。',
+    more: '滑动看更多', slow: '电脑没有回应，可能没有完成。',
     today: '今天 {t}', yesterday: '昨天 {t}',
   },
   'zh-Hant': {
@@ -29,7 +30,7 @@ const WORDS = {
     forget: '要忘掉這個嗎？', forgetKeys: '輕點：忘掉   點兩下：不忘', said: '你說過，{t}', answer: 'AI 的回答，{t}', none: '沒有記過這件事。', task: '我不會主動提醒你。',
     busy: '請稍等……', kept: '記下了。', undo: '輕點：說話   下滑：撤回   點兩下：關閉', no: '沒有記下。', stays: '還留著。', keepAll: '輕點：記下全部 {n} 頁   點兩下：不記',
     forgotten: '忘掉了。',
-    more: '滑動看更多', slow: '電腦沒有回覆，可能沒有完成。',
+    more: '滑動看更多', slow: '電腦沒有回應，可能沒有完成。',
     today: '今天 {t}', yesterday: '昨天 {t}',
   },
 };
@@ -42,7 +43,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 export function dayOf(at, now, lang = 'en') {
   const then = new Date(at), today = new Date(now), before = new Date(now), w = inLanguage(WORDS, lang);
   before.setDate(before.getDate() - 1);
-  const time = timeText(at);
+  const time = timeText(at, { lang });
   if (then.toDateString() === today.toDateString()) return w.today.replace('{t}', time);
   if (then.toDateString() === before.toDateString()) return w.yesterday.replace('{t}', time);
   const week = new Date(now); week.setDate(week.getDate() - 6); week.setHours(0, 0, 0, 0);
@@ -89,14 +90,14 @@ export default {
         if (!r) return;                                                    // it was not a yes, or a double tap called it off
         if (was.step === 'undo' || was.step === 'not') return;             // taken back meanwhile
         if (r.ok) was.step = 'done'; else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; }
-      }, (e) => { if (was.step === 'busy') { was.step = 'failed'; was.why = e.message; } }).then(() => { clearTimeout(slow); if (was.step !== 'undo' && was.step !== 'not') again(was); });
+      }, (e) => { if (was.step === 'busy') { was.step = 'failed'; was.why = failure(was.lang, e.message); } }).then(() => { clearTimeout(slow); if (was.step !== 'undo' && was.step !== 'not') again(was); });
     }
     /** No after a yes: "Not kept." is said only once the computer has taken it out again. */
     function undo() {
       const was = it; it.step = 'undo'; it.redo = undo;
       const slow = setTimeout(() => { if (it === was && it.step === 'undo') { it.step = 'failed'; it.why = w().slow; again(was); } }, SLOW_MS);
       send('kept-no', { id: it.id }).then((r) => { if (r.ok) was.step = 'not'; else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; } },
-        (e) => { was.step = 'failed'; was.why = e.message; }).then(() => { clearTimeout(slow); again(was); });
+        (e) => { was.step = 'failed'; was.why = failure(was.lang, e.message); }).then(() => { clearTimeout(slow); again(was); });
     }
 
     function move(by) {
@@ -120,14 +121,15 @@ export default {
         const words = this.lines();
         if (!canPaint() || !it.pages.length || it.pages.length > 1 && it.pages.some((p) => p.item === it.pages[0].item && p !== it.pages[0]) || !['ask', 'busy', 'done', 'not'].includes(it.step)) return words;
         const { item } = here(), done = it.step === 'done' || it.step === 'not', top = words[0];
-        const icon = done ? (it.step === 'done' && it.mode === 'keep' ? 'check' : it.step === 'not' && it.mode !== 'keep' ? 'check' : 'cross') : it.mode === 'keep' ? 'pin' : it.mode === 'forget' ? 'cross' : 'speech';
+        // a tick: done. A cross: not kept. A pin: something that is kept, or is asked about; a cross there would look like a failure
+        const icon = it.step === 'done' ? 'check' : it.step === 'not' && it.mode === 'keep' ? 'cross' : it.mode === 'show' ? 'speech' : 'pin';
         return saidScene({ icon, light: icon === 'cross' ? 9 : 15, top, said: item.text, note: done ? (it.task && it.step === 'done' ? words[1] : '') : item.question ? `${w().asked}${item.question}` : '', keys: words.at(-1), page: `${it.mode} ${it.step === 'busy' ? 'ask' : it.step} ${it.page}`, words }) ?? words;
       },
       /** The same in lines: for a screen reader, for the phone, and where nothing can be painted. */
       lines() {
         if (it.hidden) { it.hidden = false; it.at = now(); }              // back after a timer: a tap for that is not a yes
         const t = w(), talk = touches(it.lang, 'talk', 'close');
-        if (!it.pages.length) return [t.none, '', it.step === 'busy' ? t.busy : it.step === 'ask' ? touches(it.lang, 'askAi', 'close') : it.why, ...(it.step === 'over' ? [talk] : [])];
+        if (!it.pages.length) return [t.none, '', it.step === 'busy' ? `${t.busy}   ${touches(it.lang, 'close')}` : it.step === 'ask' ? touches(it.lang, 'askAi', 'close') : it.why, ...(it.step === 'over' ? [talk] : [])];
         const { item, lines } = here(), many = it.pages.length > 1, count = many ? `   ${it.page + 1}/${it.pages.length}` : '';
         if (it.step === 'over' || it.step === 'failed') return [...wrap(it.why, LINE_WIDTH, 6), '', it.step === 'over' ? talk : touches(it.lang, 'again', 'close')];
         if (it.step === 'not') return [it.mode === 'keep' ? t.no : t.stays, '', ...wrap(item.text, LINE_WIDTH, 3), '', talk];
@@ -148,7 +150,7 @@ export default {
         if (it.mode !== 'show') return yes();
         const was = it, question = it.ask;                                 // the same question, to the AI this time
         it.step = 'busy';
-        settled(() => { was.step = 'ask'; }).then((ok) => ok && it === was && send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = e.message; again(was); }));
+        settled(() => { was.step = 'ask'; }).then((ok) => ok && it === was && send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = failure(was.lang, e.message); again(was); }));
         return undefined;
       },
       untap,
