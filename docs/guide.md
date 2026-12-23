@@ -121,7 +121,8 @@ already work, and the start window says when the speech model is ready.
   a window for typed commands (press Command and Space, type Terminal, press Return). Type `bash ` (with
   the space), drag the file into that window, and press Return.
 - If macOS asks whether **node** (or, with the window of its own, perhaps **Electron**)
-  may accept incoming connections, allow it. That is the program that runs CanUEven; the
+  may accept incoming connections: on a computer from work, stop here and ask IT first. On your
+  own, allow it. That is the program that runs CanUEven; the
   phone can't reach the computer without this.
 
 </details>
@@ -137,7 +138,8 @@ already work, and the start window says when the speech model is ready.
   Security**, **App & browser control**, **Smart App Control settings**; that lowers the
   protection for everything you download. On a work computer, ask whoever looks after it.
 - Windows Firewall asks whether **Node.js** may accept connections (with the window of
-  its own, it may name **Electron** instead). Allow it for **Private** networks, and make
+  its own, it may name **Electron** instead). On a computer from work: stop here and ask IT
+  first. On your own, allow it for **Private** networks, and make
   sure your Wi-Fi is set to Private (**Settings**, **Network & internet**, **Wi-Fi**, your network). Pressed
   **Cancel**? Open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**,
   and tick Node.js for Private. On a work computer, press **Cancel** or leave these as they are, and ask IT.

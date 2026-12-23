@@ -54,14 +54,14 @@ You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB fre
 <summary><b>Windows</b></summary>
 
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip), then **Extract All** into your own user folder (not Documents or Desktop, which are often copied to the internet).
-2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
+2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. On a computer from work: stop here and ask IT first. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>
 <details>
 <summary><b>Mac</b> (Apple silicon, macOS 14 or newer): click to open</summary>
 
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack into your own user folder (not Documents or Desktop).
-2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**.
+2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**. On a computer from work: stop here and ask IT first.
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>
 <details>
@@ -72,7 +72,7 @@ You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB fre
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>
 
-The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network.
+The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network. On a computer from work: stop here and ask IT first.
 
 **Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key.
 
