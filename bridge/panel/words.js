@@ -21,7 +21,7 @@ export const ZH = {
   'This one needs your calendar and your to-do list. Connect both first, under Connectors.': '这个需要你的日历和待办清单。请先在“连接”里连接这两个。',
   'This one needs your calendar. Connect it first, under Connectors.': '这个需要你的日历。请先在“连接”里连接。', 'This one needs your to-do list. Connect it first, under Connectors.': '这个需要你的待办清单。请先在“连接”里连接。',
   'Made by you': '你做的', 'Came with CanUEven': 'CanUEven 自带的', 'With friends, and for fun': '和朋友一起玩',
-  'Bring back the ones you put away': '找回收起来的应用', 'They are back.': '已经找回来了。',
+  'Bring back the ones you put away': '找回收起来的应用', 'They are back.': '已经找回来了。', 'It was already finished: {n}': '已经做好了：{n}', 'It is already like that.': '已经是这样了。',
   'Games and apps for this computer': '在这台电脑上用的游戏和应用',
   'For games that move, drawing, and anything that needs a keyboard or a big screen.': '适合会动的游戏、画图，以及需要键盘或大屏幕的应用。',
   'What you wrote here before is still in the field, so nothing is being built yet. Your new wish is still on Home.': '这里还有你之前写的内容，所以还没有开始制作。你的新想法还留在“主页”页。',

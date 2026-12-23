@@ -268,7 +268,7 @@ function writeSteps(ctx, first) {
       // a line without an end is a model that repeats itself
       return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && performance.now() - job.asked > GONE_MS));
     };
-    ctx.write({ system: STEPS_RULES, want: ctx.text, enough }).then((reply) => {
+    ctx.write({ system: STEPS_RULES, want: ctx.text, enough, ranOut: () => { cut = true; } }).then((reply) => {
       const { need, steps, more } = readSteps(reply);
       if (steps.length >= job.steps.length) Object.assign(job, { need, steps });
       job.done = true; job.broken = cut || more;                           // never "that was the last step" when it was not
@@ -379,7 +379,9 @@ export const aboutStep = {
     const task = own ? `The task: ${line(own.title, 200)}\nThe person's own written instructions. When they answer the question, answer from them and keep every number as it is written. When they do not, say so first.\n${own.text}` : [`The task: ${line(title, 200)}`, ...(Array.isArray(need) && need.length ? [`Needed: ${line(need.join(', '), 1000)}`] : []),
       ...steps.slice(0, MOST_STEPS).map((s, i) => `${i + 1}. ${line(s, 400)}${i + 1 === n ? '   <- they are on this step' : ''}`), ...(n ? [] : ['They have not started yet.'])].join('\n');
     const history = before?.q && before?.a ? [{ role: 'user', content: line(before.q, 500) }, { role: 'assistant', content: line(before.a, 1000) }] : [];
-    const answer = tidyForGlasses(await ctx.write({ system: `${ABOUT_RULES}\n\n${task}`, want: ctx.text, history, most: 600, asIs: spokenAgain(ctx.text) === 'english' })).trim();
+    let short = false;
+    const said = tidyForGlasses(await ctx.write({ system: `${ABOUT_RULES}\n\n${task}`, want: ctx.text, history, most: 600, asIs: spokenAgain(ctx.text) === 'english', ranOut: () => { short = true; } })).trim();
+    const answer = said && short ? `${said}...` : said;                    // never taken for the whole advice
     if (!answer) return { reply: ctx.zh ? '模型没有回答，请再问一次。' : 'The model gave no answer. Ask again.' };
     const mark = [own?.says, ctx.mark].filter(Boolean).join(' ');
     return { reply: `${answer}${mark ? `\n${mark}` : ''}`, tool: { kind: 'steps', do: 'answer', ask: ctx.text, answer, mark } };

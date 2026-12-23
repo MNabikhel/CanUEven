@@ -94,7 +94,7 @@ export function markPlaces(doc = document) {
 
 /** page: $(id), go(name), openTool(tool), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
  *  go to a cloud service?). Answers the chat, or throws: then the page stays as it is without one. */
-export function mountChat({ $, go, openTool, post, changed, way, cloudBuild }) {
+export function mountChat({ $, go, openTool, heldList, post, changed, way, cloudBuild }) {
   const screen = () => ['home', 'try', 'apps', 'things', 'connectors', 'settings'].find((id) => !$(id).hidden) ?? 'home';
   const at = () => {
     markPlaces();
@@ -114,10 +114,11 @@ export function mountChat({ $, go, openTool, post, changed, way, cloudBuild }) {
     host, at, language: pageLanguage,
     go: (name, { app } = {}) => { go(app ? `app-${app}` : name); markPlaces(); },
     tool: (tool) => { go('try'); return openTool(tool); },
+    heldList,
     shows: (words) => Boolean(words) && $('say').textContent.includes(words),
     confirm: async (entry) => {
       const connect = entry.kind === 'connect', lang = pageLanguage();
-      const r = await post(`do/${connect ? 'connect-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });
+      const r = await post(`do/${connect ? 'connect-yes' : entry.kind === 'reminders' ? 'reminders-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });
       if (r.again) return { again: r.again };
       // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done
       return r.ok !== false || { why: (lang === 'en' ? r.en : r.zh) ?? '', unsure: r.unsure === true };
