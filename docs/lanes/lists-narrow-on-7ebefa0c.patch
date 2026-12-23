@@ -1,9 +1,9 @@
 From 8520aa7b2e1a9e481412312ccbffc9c2b80dc58a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 16:58:35 +0000
-Subject: [PATCH] =?UTF-8?q?No=20list=20is=20started=20by=20"add=20salt",?=
- =?UTF-8?q?=20and=20=E5=8A=A0=E4=B8=AA=E4=BB=BB=E5=8A=A1=E6=8C=89=E9=92=AE?=
- =?UTF-8?q?=20is=20no=20task?=
+Subject: [PATCH 1/2] =?UTF-8?q?No=20list=20is=20started=20by=20"add=20salt?=
+ =?UTF-8?q?",=20and=20=E5=8A=A0=E4=B8=AA=E4=BB=BB=E5=8A=A1=E6=8C=89?=
+ =?UTF-8?q?=E9=92=AE=20is=20no=20task?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -101,6 +101,52 @@ index 026d9f6b..0fdc4cc4 100644
  });
  
  test('"clear the shopping list" from home asks before it empties', async () => {
+-- 
+2.43.0
+
+
+From 1ccdefe1e0fa41ce6a85ad3f9a400fcbf4c55047 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 17:13:34 +0000
+Subject: [PATCH 2/2] Typed on the computer, "remove milk" with no list keeps
+ the longer line there
+
+It says where to make a list; the new short line is for the glasses and the phone.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/server.mjs    | 3 ++-
+ bridge/talk/list.mjs | 2 +-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/bridge/server.mjs b/bridge/server.mjs
+index da62b98a..4dbc4774 100644
+--- a/bridge/server.mjs
++++ b/bridge/server.mjs
+@@ -764,7 +764,8 @@ async function chatRules(text, at = {}) {
+   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
+   const wanted = await featureFor(text, ctx).catch(fromQuestion);
+   // "make the text bigger" said beside an app's page is a change to that app, not to the letters on the glasses
+-  if (!wanted || (wanted.feature.name === 'size' && at.app)) return null;
++  // of a list that is not there, the computer's own line says more: where to make one (chat/assistant.mjs)
++  if (!wanted || (wanted.feature.name === 'size' && at.app) || wanted.asked?.none) return null;
+   // What is switched off under "What the assistant may use" is left alone when typed here too.
+   const off = chatOff(wanted);
+   if (off) return { off };
+diff --git a/bridge/talk/list.mjs b/bridge/talk/list.mjs
+index b6f295fe..d65eab75 100644
+--- a/bridge/talk/list.mjs
++++ b/bridge/talk/list.mjs
+@@ -146,7 +146,7 @@ function listed(said, now) {
+   const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:删掉|删除|去掉)(.{1,20})$/u : /^(?:remove|delete|cross off) (.{1,40})$/);
+   const wanted = lone && things(lone[1]);
+   if (wanted && wanted.every((x) => thing(x) >= 0) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
+-    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.' };
++    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.', none: true };
+   }
+   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+   if (about && LEFT.test(loose)) return show;
 -- 
 2.43.0
 
