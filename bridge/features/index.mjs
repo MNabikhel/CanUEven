@@ -91,6 +91,7 @@ import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import reminding from './reminding.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
@@ -114,6 +115,7 @@ import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
+import { asMandarin, unsureTime } from './spoken-zh.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
@@ -129,6 +131,7 @@ import { stopwatch, counter } from './counting.mjs';
 export const FEATURES = [
   older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
+  reminding,                               // "记得叫我二十分钟后关火": a reminder still, never a note, and not two orders
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   partOff,                                 // one part is switched off: the rest is done, and that part named
@@ -193,6 +196,11 @@ function asksForText(text) {
 }
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // Cantonese and everyday ways of saying a wish, in the words the rules know (spoken-zh.mjs)
+  const unsure = unsureTime(text);
+  if (unsure) return { feature: { name: 'basics', run: async () => ({ reply: await ctx.script(unsure) }) }, asked: {} };
+  const usual = asMandarin(text);
+  if (usual !== text) { text = usual; ctx.text = usual; }
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);

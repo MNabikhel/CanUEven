@@ -13,11 +13,18 @@ export function mountMay({ line, box, get, post, say, language = () => 'en' }) {
     tick.addEventListener('change', () => set(id, body(tick.checked)));
     return make('label', { className: 'option' }, tick, words);
   };
+  // Only while a company's model answers: the one switch that lets it see an app, after a tap (assistant/sight.mjs)
+  const cloudSwitch = () => [
+    make('div', {}, option('apps-seen', list.appsSeen, make('span', { textContent: `Let ${list.cloud} see what is in your apps, when you tap Send` }), (on) => ({ appsSeen: on, company: list.cloud }))),
+    make('p', { textContent: `Off: your questions take nothing from your apps. On: a question that names an app asks you first, and what the app has saved goes to ${list.cloud} only when you tap Send.` }),
+    make('p', { className: 'note', textContent: 'One app and one question for each tap, and at most 2,000 characters. Never sent: an app switched off below, one made or listened while Work IQ was on, one that has used a connected service, and your notes, papers, talks, timers and reminders. An app that asks the AI itself still sends its own question, also while this is off.' }),
+  ];
   function draw() {
     const at = box.contains(document.activeElement) ? document.activeElement.dataset.id : '', off = list.rows.filter((r) => !r.on).length;
     line.hidden = false;
     line.querySelector('.how').textContent = list.damaged ? 'Off' : off ? `${off} off` : 'All on';
     box.replaceChildren(...(list.damaged ? [make('p', { textContent: 'Your choices cannot be read, so the assistant uses nothing. Tick any box and the whole list is on again.' })] : []),
+      ...(list.cloud ? [...cloudSwitch(), make('hr', { className: 'may-line' })] : []),
       make('div', {}, ...list.rows.map((r) => option(r.id, r.on && !list.damaged, make('span', { translate: false, textContent: nameOf(r) }), (on) => ({ id: r.id, on })))),
       make('p', { textContent: 'What you open yourself still works.' }),
       ...(error ? [make('p', { className: 'note bad', textContent: error })] : []));

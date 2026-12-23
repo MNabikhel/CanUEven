@@ -386,7 +386,7 @@ export function means(heard, now) {
     return { sure: true, whole: true, reply: 'Nothing is ringing. For a new timer, say: set a timer for five minutes.' };
   }
   // "another timer for five minutes" is a second one
-  const again = /^(?:and )?(?:(?:set|start) )?another (?:timer )?(?:for )?([\w-]+(?: and a half)? (?:seconds?|minutes?|hours?))(?: please)?[.!]*$/i.exec(word);
+  const again = /^(?:and )?(?:(?:set|start) )?another (?:timer (?:for )?|for )([\w-]+(?: and a half)? (?:seconds?|minutes?|hours?))(?: please)?[.!]*$/i.exec(word);
   if (again) return { sure: true, say: `set a timer for ${again[1]}` };
   // "pause the pasta", and "pasta" or "the second one" after it was asked which: the one timer of that name
   const halt = /^(pause|resume) (?:the |my )?([\w' -]{2,30}?)(?: please)?[.!]*$/i.exec(word);

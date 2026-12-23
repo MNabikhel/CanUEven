@@ -82,7 +82,7 @@ export function offerFor(text) {
 
 // ---- the answer to the one question ----
 const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:it|that|this))?|forget (?:it|that|about it)|no,? thanks?(?: you)?|not now|don't (?:build|make) (?:it|that|one)|算了(?:吧)?|取消|不用了|不要了|不做了|不要做了|别做了|別做了|别制作了|別製作了|停(?:下|下来|下來|止)?(?:吧)?)$/i;
-const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
+const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me|set (?:a|an|the|my)|open|translate)\b|^(?:告诉我|告訴我|讲个|講個|讲一个|講一個|打开|打開)|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
 // "How many glasses I drink" says what to count; "how many glasses did I drink" asks
 const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?: (?!(?:is|are|was|were|do|does|did|can|could|will|would|shall|should|may|might|must|have|has|had)\b)[\w'-]+){0,3})?) (?:i|we)\b[^?？]*$/i;
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
