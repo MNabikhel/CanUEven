@@ -877,3 +877,11 @@ test('the table: every take-back word after a timer, a reminder and a list line,
     assert.deepEqual([got.tool?.kind, got.tool?.do], [expected, expected && 'undo'], `${deed} / ${more ?? 'at once'} / ${word}: ${got.reply}`);
   }
 });
+
+test('fresh readers: "eggs and bread" are two lines; "forget the tea" is not the steak timer', async () => {
+  const c = (text, more) => ({ text, zh: false, lang: 'en', typed: true, tools: true, about: null, has: ['timer', 'list'], apps: [], timers: [], cfg: {}, folder: 'none', zone: 'UTC', script: (s) => s, ...more });
+  const said = async (text, more) => { const ctx = c(text, more), got = await featureFor(text, ctx); return got && got.feature.run(got.asked, got.ctx ?? ctx); };
+  assert.deepEqual((await said('make a shopping list: milk, eggs and bread'))?.tool?.items, ['milk', 'eggs', 'bread']);
+  assert.equal((await said('forget the tea', { timers: [{ seconds: 60, label: 'steak', left: 50 }] }))?.tool, undefined);
+  assert.equal((await said('forget the bin', { timers: [{ seconds: 60, label: 'bins', left: 50 }] }))?.tool?.do, 'stop');
+});
