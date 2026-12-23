@@ -93,6 +93,8 @@ function match(text, ctx) {
   // after only a question, unless a touch changed something since: a list or timer from before it stays
   const touched = about?.last && about.last.at !== lastAsked;
   if (!just && (undo || scrap) && ctx.last?.answered && !ctx.last.ordered && !touched && [undefined, ...MINE].includes(about?.kind)) return { ...asked, nothing: true, none: true };
+  // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
+  if (scrap && fresh && just.tools.every((t) => t.kind === 'list' && t.do !== 'show')) return { ...asked, undo: true };
   // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
   if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
   if (fresh && just.feature === 'takeback') return { ...asked, nothing: true };     // said twice: nothing older
