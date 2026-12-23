@@ -361,6 +361,13 @@ export function means(heard, now) {
   if (now.has.includes('timer') && /^(?:please )?(?:stop|delete|cancel|remove|clear|pause) the(?:[ ,]+(?:um+|uh+|er+))?[\s.…,-]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed. Say the whole sentence, for example: stop the pasta timer.' };
   // "forget it" after half a reminder is about that reminder, not the timer that runs
   if (now.last?.text && !now.last.ordered && /^remind me(?: to| about)?\b(?!.*\b(?:at|in) )/i.test(now.last.text) && /^(?:(?:oh|no|actually)[, ]+)?(?:forget (?:it|that|about it)|never ?mind|leave it|don'?t bother)[.!]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'OK.' };
+  // the answer to "How long?": a bare number is minutes, and the answer says so
+  const short = !heard.zh && now.last?.text && !now.last.ordered && /^(?:(?:set|start|put on) )?(?:a |the )?(?:([a-z]+) )?timer(?: please)?[.!?]*$/i.exec(now.last.text.trim());
+  const many = short && /^(\d{1,3}|[a-z]+(?:[- ][a-z]+)?)(?: (?:minutes?|mins?))?[.!]*$/i.exec(heard.raw.trim());
+  if (many) {
+    const n = /^\d+$/.test(many[1]) ? Number(many[1]) : number(many[1].toLowerCase()), name = /^(?:new|another|my)$/i.test(short[1] ?? '') ? '' : short[1] ?? '';
+    if (n > 0 && n <= 1440) return { sure: true, whole: true, tool: { kind: 'timer', do: 'start', seconds: n * 60, ...(name ? { label: name } : {}) }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'}${name ? ` for ${name}` : ''}.` };
+  }
   // the answer to "When?": said with the reminder that was asked about
   const waits = now.last?.text && !now.last.ordered ? now.last.text.replace(/[.!?。！？\s]+$/u, '') : '';
   const asked = !heard.zh && /^remind me (?:to|about) /i.test(waits) && !/\b(?:at|in) (?:\d|a |an |one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)|\b(?:tomorrow|tonight)\b/i.test(waits) && /^(?:(at|in) (\d{1,4}(?::\d\d)?(?: ?[ap]m)?|[a-z]+(?: thirty| fifteen)?)( (?:minutes?|hours?|mins?))?|(\d{1,2}(?::\d\d)? ?[ap]m))[.!]*$/i.exec(heard.raw.trim());
