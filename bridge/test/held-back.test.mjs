@@ -67,3 +67,22 @@ test('the computer chat does not send a held sentence, and the offer after it ca
   const out = await builder.run({ do: 'answer', id: 'j', text: 'a bird list' }, { maker: { job: () => ({ open: true }), drop() {}, atOnce: async () => null }, lang: 'en', text: 'answer: a bird list', cfg: { builder: { provider: { cloud: true }, service: 'openai' } } });
   assert.equal(out.tool.ask, 'a bird list');
 });
+
+test('"no" on the card puts the builder\'s question back on the glasses, not a building screen (en, zh)', async () => {
+  const builder = (await import('../features/builder.mjs')).default, glasses = (await import('../glasses/builder.js')).default;
+  for (const [lang, question] of [['en', 'What should the app do?'], ['zh', '应用要做什么？']]) {
+    let up = false;
+    const tool = glasses.create({ now: () => 1000, open: () => (up = true), isOpen: () => up, leave() {}, tell() {}, takeOver: (show) => (show(), up = true), redraw() {}, ask() {}, other() {}, post: async () => ({}), get: async () => ({ id: 'j', state: 'asking', question, open: true }) });
+    tool.take({ kind: 'builder', do: 'watch', id: 'j', lang });
+    await new Promise((r) => setTimeout(r, 10));
+    up = false;                                                              // the card took the display
+    const got = await builder.run({ do: 'keep', id: 'j' }, { maker: { job: () => ({ question, open: true }), expect() {} }, lang, zh: lang === 'zh', cfg: {} });
+    up = true; tool.take(got.tool);
+    await new Promise((r) => setTimeout(r, 10));
+    const shown = [tool.screen()].flat().join('\n');
+    assert.ok(shown.replace(/\n/g, lang === 'zh' ? '' : ' ').includes(question), shown);
+    assert.ok(!/Building|正在/.test(shown), shown);
+    assert.ok(got.reply.includes(question), got.reply);
+    assert.deepEqual(tool.about(), { kind: 'builder', id: 'j' });
+  }
+});
