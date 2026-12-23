@@ -210,11 +210,13 @@ is allowed.
 - **If your network uses a proxy.** Three things go through the proxy set on the computer:
   updates (GitHub), the speech model (huggingface.co) and a cloud service you choose. Nothing
   else does: not LM Studio, your home network, the phone, Work IQ or the services you connect.
+  One exception: if `NODE_USE_ENV_PROXY` is set on the computer, Node.js itself sends everything
+  through the proxy except what `NO_PROXY` names.
   CanUEven uses `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` (and `NO_PROXY`); when none is set,
   the proxy typed by hand into Windows or macOS network settings, which it only reads. It does
   not run an automatic proxy script (PAC), does not speak SOCKS and never asks for a proxy
-  password. If the proxy says no, it stops there: ask IT. The first start's download of Node.js
-  and the parts is not covered by this. This was tried only with a stand-in proxy, never on a
+  password. If the proxy says no, it stops there: ask IT. The first start's downloads (Node.js
+  and the parts) do not use the proxy yet. This was tried only with a stand-in proxy, never on a
   company network.
 - **The window program (Electron) is not among them.** Earlier versions fetched it at
   the first start, and company computers often blocked it. From 0.5.0 it is fetched
