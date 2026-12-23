@@ -35,6 +35,9 @@ export function pageScript() {
   src = replaceOnce(src, 'const HEAR_START_MS = 10000', 'const HEAR_START_MS = globalThis.testHearMs');
   // and how long it waits for the display to take a screen
   src = replaceOnce(src, 'const DRAW_MS = 3000', 'const DRAW_MS = globalThis.testDrawMs');
+  // how often it then stops trying, and how often the page's sign of life goes out
+  src = replaceOnce(src, 'DRAW_GIVE_UP = 40;', 'DRAW_GIVE_UP = globalThis.testGiveUp;');
+  src = replaceOnce(src, 'const BEAT_MS = 30000', 'const BEAT_MS = globalThis.testBeatMs');
   // how long a tap counts as meant for the screen before: only the scenarios about such a tap (lateTaps)
   // run with the real times, in the others the person taps as soon as a screen is there
   src = replaceOnce(src, 'const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000', 'const [LATE_MS, LATE_LONG_MS, LATE_MOST_MS] = globalThis.testLateMs');
@@ -85,6 +88,8 @@ globalThis.testAskMs = opts.askMs ?? 330000;
 globalThis.testRecheckMs = opts.recheckMs ?? 9000;
 globalThis.testHearMs = opts.hearMs ?? 10000;
 globalThis.testDrawMs = opts.drawMs ?? 3000;
+globalThis.testGiveUp = opts.giveUp ?? 40;
+globalThis.testBeatMs = opts.beatMs ?? 30000;
 globalThis.testLateMs = opts.lateTaps ? [400, 1200, 10000] : [0, 0, 0];
 globalThis.location = { hostname: opts.host ?? '192.168.1.20' };
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
@@ -172,6 +177,15 @@ globalThis.fetch = async (route, init = {}) => {
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
   record.fetches.push({ route, method: init.method || 'GET', body });
   if (route === 'health') {
+    // (health: what becomes of each check in order, the last one stays: { after } ms, then { down } or { notRunning } or ready)
+    if (opts.health) {
+      const h = opts.health[Math.min(record.fetches.filter((f) => f.route === 'health').length, opts.health.length) - 1];
+      if (h.after) await wait(h.after);
+      if (h.down) throw new TypeError('Failed to fetch');
+      if (h.say) return json(h.say);
+      if (h.notRunning) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
+      return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
+    }
     if (opts.holdHealth) await healthGate.shut;            // the first answer can take seconds (the speech model loads)
     else if (opts.healthDelayMs) await wait(opts.healthDelayMs);
     if (opts.healthBroken) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });

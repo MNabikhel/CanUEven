@@ -256,6 +256,36 @@ test('when the microphone, the computer or the model does not do it, the display
   g = setUp({ ...conversation, 'interpret-say': { text: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /Could not translate[\s\S]*Heard: ¿Dónde[\s\S]*Up: I spoke/);
   g.tools.up(); await settle(); assert.match(g.posts.at(-1)[0] + g.posts.at(-2)[0], /side=me/);
 });
+test('a turn that did not get through waits for a swipe up: the same sound, the same speaker, once', async () => {
+  const gone = () => new Error("Can't reach the computer."), hears = (g) => g.posts.filter(([n]) => n.startsWith('interpret-hear')), says = (g) => g.posts.filter(([n]) => n === 'interpret-say');
+  /** An interpreter whose computer fails so many times at one of the two steps. */
+  const failing = (step, times = 1, more = {}) => setUp({ ...conversation, ...more, [step]: (...a) => (times-- > 0 ? gone() : { ...conversation, ...more }[step](...a)) });
+  let g = failing('interpret-hear', 2); g.tools.take(start); await g.speak('other');
+  assert.match(g.screen, /Can't reach the computer\.[\s\S]*\nTap: talk {3}Up: send again$/); assert.equal(g.mic, false);
+  g.tools.down(); await settle(); assert.equal(g.posts.length, 1, 'only a swipe up sends');
+  g.tools.up(); assert.doesNotMatch(g.screen, /Can't reach/); g.tools.up(); await settle(); assert.equal(g.posts.length, 2, 'once, also when it is swiped twice'); assert.match(g.screen, /Up: send again/, 'and again when it fails again');
+  g.tools.up(); await settle(); await settle(); assert.match(g.screen, /Spanish > English[\s\S]*Where is the station\?/); assert.equal(g.mic, false);
+  assert.equal(new Set(hears(g).map(([n]) => n)).size, 1, 'the same speaker and languages'); assert.ok(hears(g).every(([, b]) => b === g.posts[0][1]), 'the same sound');
+  assert.match(g.posts[0][0], /turn=them&role=other$/); assert.equal(hears(g).length, 3); assert.equal(says(g).length, 1);
+  g.tools.down(); assert.match(g.screen, /Up: I spoke/, 'it can still have been the other one'); g.tools.up(); await settle(); assert.match(hears(g).at(-1)[0], /side=me/);
+  // the words were heard, only the translation failed: they are shown, and not worked out once more
+  g = failing('interpret-say', 1, { 'interpret-hear': { heard: 'Where is the station?', side: 'me' } }); g.tools.take(start); await g.speak('self');
+  assert.match(g.screen, /Can't reach the computer\.\nHeard: Where is the station\?[\s\S]*Up: send again/); g.tools.up(); await settle(); await settle(); await settle();
+  assert.equal(hears(g).length, 1); assert.deepEqual(says(g).slice(0, 2).map(([, b]) => [b.text, b.from, b.to]), Array(2).fill(['Where is the station?', 'en', 'es'])); assert.match(g.screen, /English > Spanish[\s\S]*Heard: Where[\s\S]*Means:/);
+  // typed on the phone
+  g = failing('interpret-say'); g.tools.take(start); g.tools.typed('Hello'); await settle(); assert.match(g.screen, /Up: send again/); g.tools.up(); await settle(); await settle(); assert.deepEqual([says(g)[1][1].text, says(g)[1][1].from], ['Hello', 'en']); assert.equal(hears(g).length, 0);
+  // it goes when somebody talks anew, with a new sentence, when the interpreter closes, and after ten minutes
+  for (const [how, what] of [
+    ['talks anew', async (h) => { h.tools.tap(); await settle(); h.tools.rest(); h.tools.wake(); }], ['a hold too short', async (h) => { h.tools.hold(); await settle(); h.tools.letGo(); }],
+    ['nothing heard', async (h) => { h.tools.tap(); await settle(); h.empty = true; h.tools.tap(); await settle(); }],
+    ['closed', async (h) => { h.tools.close(); h.tools.take(start); }], ['a question', async (h) => { h.tools.away(); h.tools.take(start); }], ['ten minutes', async (h) => { h.pass(605); }],
+  ]) {
+    const h = setUp({ 'interpret-hear': () => (h.empty ? { heard: '' } : gone()) }); h.tools.take(start); await h.speak(); assert.match(h.screen, /Up: send again/, how);
+    await what(h); assert.doesNotMatch(h.screen, /send again/, how); const n = h.posts.length; h.tools.up(); await settle(); assert.equal(h.posts.length, n, `${how}: nothing is sent`);
+  }
+  // sent again and no words in it: that sentence is over
+  let first = true; g = setUp({ 'interpret-hear': () => (first ? (first = false, gone()) : { heard: '' }) }); g.tools.take(start); await g.speak(); g.tools.up(); await settle(); assert.match(g.screen, /No words were heard/); assert.doesNotMatch(g.screen, /send again/); g.tools.up(); await settle(); assert.equal(g.posts.length, 2);
+});
 test('a translation that arrives while a timer rings is on the phone, and the last turn is forgotten after ten minutes', async () => {
   let release; const g = setUp({ ...conversation, 'interpret-say': () => new Promise((r) => { release = () => r({ text: 'Hola', parts: [] }); }) });
   g.tools.take({ kind: 'timer', do: 'start', seconds: 3, lang: 'en' }); g.tools.take(start); g.tools.typed('Hello'); await settle(); g.pass(4); assert.match(g.screen, /Time's up/);
@@ -281,6 +311,7 @@ test('every screen fits on the display, in each language, however long the sente
     const them = { ...spanish, dark, note: long.slice(0, 120) };
     g.tools.take({ ...start, lang, them, online: 'A cloud service with a long name', mark: '(not from Work IQ)' }); g.tools.tap(); await g.speak(); await settle();
     for (let i = 0; i < 40; i++) g.tools.down();
+    const bad = new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?"), f = setUp({ 'interpret-hear': { heard: text, side }, 'interpret-say': bad }); f.tools.take({ ...start, lang, them }); await f.speak(); assert.match(f.screen.split('\n').at(-1), /^(?:Tap: talk {3}Up: send again|轻点：说话 {3}上滑：再发一次|輕點：說話 {3}上滑：再傳一次)$/); g.drawn.push(...f.drawn);
     g.tools.take({ kind: 'interpreter', do: 'choose', mine: 'en', languages: Array(29).fill(them), lang }); for (let i = 0; i < 29; i++) g.tools.down();
     for (const s of g.drawn) {
       const lines = s.split('\n');

@@ -111,7 +111,7 @@ export default {
         return { reply: w.going, tool: watch(asked.id) };
       }
       if (asked.do === 'build') {
-        const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses' });
+        const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses', then: ctx.cameBuilder });
         if (job.state === 'asking') maker.expect(job.id);
         return { reply: job.question || w.building(ctx.cfg.builder?.provider.cloud), tool: watch(job.id) };
       }
@@ -122,15 +122,19 @@ export default {
         return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name: called, text } };
       }
       if (asked.unclear) return { reply: w.what(name) };
-      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses' });
+      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses', then: ctx.cameBuilder });
       const said = w[job.id === asked.id ? 'changing' : 'copy'](name);
       return { reply: job.stays && ctx.cfg.builder?.provider.cloud ? `${said} ${w.here}` : said, tool: watch(job.id) };
     } catch (e) { if (e.code === 'stays') return { reply: w.stays(maker.names().find((a) => a.id === asked.id)?.name || maker.job(asked.id)?.wish || '') }; if (e.status) return { reply: e.message }; throw e; }
   },
   /** The screen Apps on the computer. */
   pc: {
-    'GET own-apps': (ctx) => { const has = ['calendar', 'todos'].filter((kind) => connectorsFor(ctx.folder).find(kind).length); return { apps: ctx.maker.list(), jobs: ctx.maker.jobs(), putAway: glassApps(ctx).store.putAway().length, builder: ctx.builderView(), ideas: ideasFor(has),
-      connectors: connectorsFor(ctx.folder).list().map(({ id, name }) => ({ id, name })), has }; },
+    'GET own-apps': (ctx) => {
+      let there = [], has = [];
+      // a connections file that cannot be read is told under Connectors; it does not take the list of apps with it
+      try { const all = connectorsFor(ctx.folder); there = all.list().map(({ id, name }) => ({ id, name })); has = ['calendar', 'todos'].filter((kind) => all.find(kind).length); } catch { /* as if nothing is connected */ }
+      return { apps: ctx.maker.list(), jobs: ctx.maker.jobs(), putAway: glassApps(ctx).store.putAway().length, builder: ctx.builderView(), ideas: ideasFor(has), connectors: there, has };
+    },
     /** How the apps that came with CanUEven look, by id. They do not change, so the screen asks once. */
     'GET own-apps-samples': (ctx) => { const { store } = glassApps(ctx); return { samples: Object.fromEntries(store.list().filter((a) => a.included).map(({ id }) => [id, store.sample(id)])) }; },
     'POST own-apps-build': (ctx, { body }) => {

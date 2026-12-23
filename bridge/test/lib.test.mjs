@@ -276,6 +276,14 @@ test('the glasses get fractions with their grouping kept, so the value does not 
   }
 });
 
+test('powers written with two stars keep them, and bold text still loses its marks', () => {
+  for (const text of ['2**8 is 256 and 2**10 is 1024.', '2**3**2 is 512', 'x**2 + y**2 = z**2', '(a+b)**2 = a**2 + 2ab + b**2', '2 ** 8 is 256, 2 ** 10 is 1024', '2**8 is 256\nand 2**10 is 1024', '**2**8 = 256**']) {
+    assert.equal(tidyForGlasses(text), text, text);
+  }
+  for (const [before, after] of [['**Note: **hi', 'Note: hi'], ['**Note:**hi', 'Note:hi'], ['这是**巴黎**的', '这是巴黎的'], ['(**a**)', '(a)'], ['Note:**a**', 'Note:a'], ['**a** and **b**, **c**', 'a and b, c'],
+    ['2**8 is **256**', '2**8 is 256'], ['**2**8** is 256', '**2**8** is 256'], ['**two\nlines**', 'two\nlines'], ['***both***', 'both']]) assert.equal(tidyForGlasses(before), after, before);
+});
+
 test('the glasses show words, brackets and small spaces in a formula without their markup', () => {
   const cases = [
     ['\\text{speed} = \\frac{\\text{distance}}{\\text{time}}', 'speed = distance/(time)'],

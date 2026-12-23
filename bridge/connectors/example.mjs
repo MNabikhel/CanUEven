@@ -27,7 +27,9 @@ export function exampleDriver({ now = Date.now } = {}) {
   const today = new Date(now()); today.setHours(0, 0, 0, 0);
   const at = (days, h, m = 0) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, h, m).getTime();
   const event = (title, start, minutes, where = '') => ({ title, start, end: start + minutes * 60000, allDay: false, where });
-  const soon = Math.ceil((now() + 20 * 60000) / 900000) * 900000;          // one that is always just ahead
+  const ahead = Math.ceil((now() + 20 * 60000) / 900000) * 900000, last = at(0, 23, 59);
+  // one that is always just ahead, and still today: late in the evening it comes sooner
+  const soon = ahead <= last ? ahead : Math.min(Math.ceil((now() + 60000) / 300000) * 300000, last);
   const events = [
     event('Coffee with Priya', soon, 30, 'Corner Café'), event('Call the plumber', soon + 90 * 60000, 15),
     event('Team lunch', at(1, 12, 30), 60, 'Canteen'), event('Dentist', at(1, 16), 45, '12 Mill Lane'),

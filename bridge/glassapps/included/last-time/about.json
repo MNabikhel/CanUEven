@@ -6,5 +6,45 @@
     "name": "上一次",
     "about": "上次喂宝宝、吃药、浇花是什么时候"
   },
-  "uses": []
+  "uses": [],
+  "hears": {
+    "en": [
+      "[I|we|I've|we've|I have] [just|already] (watered|fed|took|taken|gave|given|walked|changed|cleaned|washed) {text}",
+      "[I|we|I've|we've|I have] [just|already] (vacuumed|hoovered|mopped|swept|dusted|wiped|ironed|replaced|mowed) {text}",
+      "[I|we|I've|we've|I have] [just|already] (emptied|descaled|refilled|charged|checked|measured|tested|used) {text}",
+      "[I|we|I've|we've|I have] [just|already] (did|done|put|locked|turned|switched|trimmed|cut|brushed|bathed) {text}",
+      "[I|we|I've|we've|I have] [just|already] (had|made|called|paid|visited|cooked|played|practiced|defrosted) {text}",
+      {
+        "say": "when did (I|we) last {text}",
+        "ask": true
+      },
+      {
+        "say": "when was the last time (I|we) {text}",
+        "ask": true
+      },
+      {
+        "say": "[how long ago] (did|have) (I|we) [already] {text}",
+        "ask": true
+      }
+    ],
+    "zh": [
+      "[我|我们][刚|刚刚|刚才|已经|今天|昨天|半小时前|半个小时前](浇|喂|吃|服|遛|换|洗|擦|拖|扫|倒|剪|打扫|清理|清洗|锁|关|打|量|涂|滴|刷)[了|完|过]{text}[了]",
+      "[我|我们][刚|刚刚|刚才|已经|今天|昨天|半小时前|半个小时前]给{name}(浇|喂|吃|服|遛|换|洗|擦|拖|剪|打扫|清理|清洗|打|量|涂|滴|刷|梳)[了|完|过]{text}[了]",
+      "[我|我们][昨天|今天|早上|上午|下午|晚上|昨晚|今早]{number}[个](半小时|小时|钟头|分钟|天|点|点半|点钟|周|星期)[前|以前|之前](浇|喂|吃|服|遛|换|洗|倒|量)[了|完]{text}",
+      "[我|我们]{number}[个](半小时|小时|钟头|分钟|天|点|点半|点钟|周|星期)[前|以前|之前]给{name}(浇|喂|换|洗|吃|打|剪|量)[了|完]{text}",
+      "[我|我们][刚|刚刚|刚才|已经|今天|昨天|半小时前|半个小时前]把{text}(浇|换|洗|擦|拖|倒|扫|喂|吃|锁|关|清理|打扫|清洗|剪)了",
+      {
+        "say": "[我|我们]上次{text}是(什么时候|几点|哪天)",
+        "ask": true
+      },
+      {
+        "say": "[我|我们](上次什么时候|上次是什么时候|多久没|多久没有){text}[了]",
+        "ask": true
+      },
+      {
+        "say": "[我|我们][今天|刚才](浇|喂|吃|服|遛|换|洗|擦|拖|扫|倒|剪|打扫|清理|清洗|锁|关|打|量|涂|滴|刷|给)[了|过|完]{text}[了](吗|没有|没)",
+        "ask": true
+      }
+    ]
+  }
 }

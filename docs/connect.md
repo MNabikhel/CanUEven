@@ -33,6 +33,16 @@ change in your calendar can take a while to arrive, perhaps hours.
 Then ask: "What is on my calendar today?", "When is my next appointment?", "What do I have on Friday?",
 我明天有什么安排？
 
+**When can we meet?** "Find an hour this week", "When am I free tomorrow?", "Find half an hour on Friday
+afternoon" or 这周找一个小时 shows three free times, drawn, with your meetings around them. A swipe shows
+more. For five minutes you can go on: "not on Friday", "only mornings", "half an hour is enough", "and next
+week?". It looks at your calendar only, not at the other person's, and books nothing. It looks from 9 to 6,
+Monday to Friday, unless you say something else.
+
+**Brief me.** "Brief me" before a meeting, or "Brief me on Priya", shows the next date and lines from your
+to-dos, notes and papers with that name in them, word for word, without the AI. It reads your connected
+calendar and to-do list. What you switched off is not read. TickTick and Any.do are not part of a brief yet.
+
 ## To-dos, notes, mail and home
 
 You sign in at the service, in your browser. CanUEven never sees your password.
@@ -40,20 +50,37 @@ You sign in at the service, in your browser. CanUEven never sees your password.
 | Service | For |
 | --- | --- |
 | Todoist, TickTick, Any.do | To-dos |
-| Notion | Notes and pages |
+| Linear, ClickUp | Tasks and projects of a team |
+| Sunsama, Morgen | Your day: calendar and tasks together |
+| Notion, Evernote, Capacities | Notes and pages |
+| Granola | Notes from meetings |
 | Fastmail | Mail, contacts, calendars |
+| Attio, Close | Customers, deals and calls |
+| Intercom | Conversations with customers |
+| Everhour | Your timer and time sheet |
 | Home Assistant | Lights, heating and sensors at home |
+
+Some need a paid plan at the service, and one that belongs to a team or a company can need a yes from the
+person who runs it there. The line under each name on the screen says what we know.
 
 Say the name when you ask: "In Todoist, add buy milk", "Search my Notion for the packing list". With one
 to-do list connected, "What is on my to-do list?" and "Add milk to my to-do list" are enough.
+
+After an answer you can go on without the name, for five minutes: "Read me the second one", "Tell me more
+about it", "Move it to Friday", "Finish the first one". A question about something else ends that.
+
+One question goes to one service. "What do I need to know before my meeting with Priya?" is not put
+together from several of them.
 
 **Another service**, at the end of the list, can be added by its address, if it has an "MCP server" (its help pages say so). People
 who know what that is can also connect a program on the computer. Such a program can do everything you
 can on this computer, so add only one you trust.
 
-Not on the list, because their makers do not allow it, offer nothing official, or need more set-up than
-we could make easy: Google's own connectors, Microsoft To Do, Apple Reminders, Spotify, Slack,
-Google Home.
+Not on the list, because their makers let in only programs they know, offer nothing official, or need more
+set-up than we could make easy: Google's own connectors (Gmail, Drive, Calendar), Outlook.com mail, Microsoft
+To Do, Apple Reminders, Slack, Zoom, Asana, Jira, HubSpot, Salesforce, QuickBooks, Dropbox, Spotify, Google
+Home. Which others were looked at, and which of them can probably be added by their address, is in
+[lanes/connect-more.md](lanes/connect-more.md).
 
 ## Nothing changes without your tap
 
@@ -66,6 +93,8 @@ Google Home.
 ## Who sees what
 
 - **Calendars and plain to-do questions** are answered by CanUEven's own code. No AI sees them.
+- **For free times** the phone gets the times and when you are busy, not what your meetings are called. Only
+  the name of a whole-day entry is shown.
 - **Other questions**, such as a search in your notes, need the AI to pick what to look up and to read the
   result. That is the model on your computer. If you chose a cloud service for questions, nothing from a
   connection goes to it unless you tick that on this screen.

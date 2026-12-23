@@ -32,6 +32,7 @@ const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
+let chat = null;                                               // panel/chat-page.js, once it is there
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 // #app-<id> is the screen of one app, under Apps (panel/builder.js)
 function go(name, fromPage = false) {
@@ -64,6 +65,7 @@ function go(name, fromPage = false) {
   if (name === 'try') showSayings();
   if (name === 'connectors') whenConnect();
   if (name === 'things') for (const fn of whenThings) fn();
+  if (typeof chat !== 'undefined') chat?.screen();
 }
 /** Out of an app's screen, to all apps. Where that screen was a step of its own, the browser takes it back, and the page
  *  follows: going first would lose the keyboard from the card when the browser then takes its step. */
@@ -1289,6 +1291,13 @@ await import('./panel/may.js').then(({ mountMay }) => {
   addEventListener('page-language', () => { if (!$('settings').hidden) whenMay(); });
 }).catch(() => {});
 go(location.hash.slice(1) || 'home');
+// The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
+await import('./panel/chat-page.js').then(({ mountChat }) => {
+  chat = mountChat({ $, go, openTool, post,
+    changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
+    way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
+    cloudBuild: () => Boolean(pc?.wishesTo) });
+}).catch(() => {});
 await Promise.all([refreshPc(), refreshHealth()]);
 // Each refresh waits for the last one to finish: while LM Studio is busy loading a model,
 // one health check can take about 10 s, and overlapping ones would pile onto it and could
