@@ -7,10 +7,30 @@ const looksWhole = (text) => /^(?:https?|webcals?):\/\/[^\s/]+\.[^\s/]+\/\S{8,}$
 const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 const BUSY = 'One moment: the last thing is not finished yet. Then press it again.';
 
+/** A pasted address of a calendar: { address, say, wrong }, or null for anything else. The explanations are those of
+ *  calendarAddress() in connectors/calendar.mjs, which this page cannot load: a check compares them. */
+export function calendarPaste(text) {
+  const s = String(text).trim();
+  if (!/^(?:https?|webcals?):\/\/\S+$/i.test(s) || s.length > 2000) return null;
+  let u;
+  try { u = new URL(s.replace(/^webcals?:/i, 'https:')); } catch { return null; }
+  const host = u.hostname, path = u.pathname, google = /(?:^|\.)google\.com$/.test(host), outlook = /(?:^|\.)(?:outlook\.(?:live|office|office365)\.com|office\.com)$/.test(host);
+  const wrong = (say) => ({ address: s, say, wrong: true });
+  const feed = /^webcals?:/i.test(s) || /\.ics$|\/ical\//i.test(path);
+  if (google && /calendar/.test(`${host}${path}`) && !/\/ical\/.+\.ics$/.test(path)) return wrong('That is the address of a Google page, not of the calendar. In Google Calendar\'s settings, choose your calendar on the left, go down to "Secret address in iCal format" and copy that.');
+  if (outlook && /calendar/.test(path) && !/\.(?:ics|html)$/i.test(path)) return wrong('That is the address of an Outlook page, not of the calendar. In Outlook on the web, open Settings, Calendar, Shared calendars, and under "Publish a calendar" copy the ICS link.');
+  if (/^(?:www\.)?icloud\.com$/.test(host) && /^\/calendar/.test(path)) return wrong('That is the address of an iCloud page. In the Calendar app, share the calendar as a Public Calendar and copy the link, which begins with webcal://');
+  if (!feed && !(outlook && /\/calendar\/.+\.html$/i.test(path))) return null;
+  return { address: s, say: google ? 'This looks like your Google calendar.' : outlook ? 'This looks like your Outlook calendar.' : /(?:^|\.)icloud\.com$/.test(host) ? 'This looks like your iCloud calendar.' : 'This looks like a calendar address.', wrong: false };
+}
+
 /** Draws the screen in box; answers what to do each time it opens. */
 export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, words = (text) => text }) {
   let all = null, busy = false, asking = '', renaming = '', opened = '', waiting = null, which = 'google', fresh = null, drawnServices = '';
   let tools = null;                                                       // what the open one can do
+  const page = Math.random().toString(36).slice(2);                       // which open page the glasses' wish was given to
+  const glasses = make('li', { className: 'wanted-line' }, make('span', { textContent: 'Your glasses are waiting for this.' }));
+  const wanted = async () => { try { return await get(`connect-wanted?page=${page}`); } catch { return {}; } };
 
   const note = make('p', { className: 'note', id: 'connect-note', hidden: true });
   note.setAttribute('role', 'status');
@@ -39,7 +59,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     result.hidden = !fresh;
     if (!fresh) return;
     // by the name it has in the list: the person may have given none, or another one since
-    const { kind, service } = fresh, name = all.list.find((c) => c.id === fresh.id)?.name ?? fresh.name, title = make('h2', { tabIndex: -1, textContent: kind === 'calendar' ? 'Your calendar is connected.' : kind === 'example' ? 'A made-up calendar and to-do list are connected.' : `${name} is connected.` });
+    const { kind, service } = fresh, name = all.list.find((c) => c.id === fresh.id)?.name ?? fresh.name, title = make('h2', { tabIndex: -1, textContent: fresh.waits ? 'Connected. Look at your glasses.' : kind === 'calendar' ? 'Your calendar is connected.' : kind === 'example' ? 'A made-up calendar and to-do list are connected.' : `${name} is connected.` });
     const row = make('div', { className: 'buttons' });
     if (kind === 'calendar' || kind === 'example') row.append(blue('Open Next Meeting', () => openApp('open Next Meeting')));
     // Day Board can read only a list it knows the tools of (connectors/shared.mjs)
@@ -52,6 +72,9 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   /** what: { id, name, kind, service }, as it was just connected. */
   async function connected(what) {
     fresh = what; opened = asking = renaming = ''; tools = null;
+    const r = await wanted();
+    fresh.waits = r.waits === true && r.answered === what.id;
+    if (r.answered) glasses.remove();
     await load(); say(result.querySelector('h2')?.textContent ?? '');
     mine.scrollIntoView({ block: 'nearest' }); result.querySelector('h2')?.focus({ preventScroll: true });
   }
@@ -223,7 +246,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
       const to = (does) => { const b = blue('Connect', does); b.setAttribute('aria-label', `Connect: ${s.name}`); return b; };
       if (!s.typed) inside.append(to(() => go()));
       else {
-        const where = make('input', { type: 'text', value: s.typed, spellcheck: false }); where.setAttribute('aria-label', 'Its address');
+        const where = make('input', { type: 'text', value: s.typed, spellcheck: false }); where.setAttribute('aria-label', 'Its address'); where.dataset.prefilled = '1';
         inside.append(make('ol', { className: 'numbers tight' }, ...s.steps.map((x) => make('li', {}, make('span', { textContent: x })))), make('div', { className: 'field plain' }, where), to(() => go({ address: where.value })));
       }
       rows.set(s.id, row);
@@ -281,6 +304,41 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     cloudRow.hidden = !all.cloud; reads.hidden = Boolean(all.cloud); cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
     if (all.cloud) cloudText.textContent = `Let ${all.cloud} read what my services answer, to answer my questions`;
   }
+  // ---- a paste outside a field: an address of a calendar goes into its field; any other text is left alone ----
+  document.addEventListener?.('paste', (e) => {
+    if (!box.offsetParent || !address.offsetParent || e.target.closest?.('input, textarea, [contenteditable], dialog')) return;
+    const said = calendarPaste(e.clipboardData?.getData('text') ?? '');
+    if (!said) return;
+    e.preventDefault(); address.value = said.address; noteIn(calendarSays); tell(said.say, said.wrong); address.scrollIntoView({ block: 'nearest' });
+  });
+
+  /** The glasses asked for something: to its row, with the button to press. */
+  async function show({ kind, service }) {
+    await load();
+    if (!all) return;
+    let at = null, line = glasses;
+    if (kind === 'calendar') {
+      if (calendar.contains(oneMore)) oneMore.open = true;
+      at = [...calendarIn.querySelectorAll('button')].find((b) => b.textContent === 'Connect');
+      line = make('p', { className: 'wanted-line now' }, glasses.firstChild.cloneNode(true));
+      calendarIn.querySelector('.wanted-line')?.remove(); calendarIn.prepend(line);
+    } else {
+      // without a name: the group's first rows are the to-do services
+      const row = rows.get(service) ?? rows.get('todoist') ?? [...rows.values()][0];
+      if (!row) return;
+      if (row.inside) row.show(true, false);
+      row.li.before(line);
+      at = row.inside ? [...row.inside.querySelectorAll('button')].find((b) => b.textContent === 'Connect') : row.button;
+    }
+    if (!at) return;
+    at.classList.remove('plain'); at.classList.add('act');
+    line.scrollIntoView({ block: 'start' }); at.scrollIntoView({ block: 'nearest' }); at.focus({ preventScroll: true });
+  }
+
   box.append(mine, calendar, others, seen); draw();
-  return () => { asking = renaming = opened = ''; fresh = null; if (!waiting) tell(''); load(); };
+  const opening = () => { asking = renaming = opened = ''; fresh = null; if (!waiting) tell(''); load(); };
+  opening.show = show; opening.wanted = wanted;
+  // nobody waits any more: the lines that said so go
+  opening.unwanted = () => { for (const line of document.querySelectorAll('.wanted-line')) line.remove(); };
+  return opening;
 }
