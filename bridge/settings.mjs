@@ -20,14 +20,17 @@ export function dataPaths(here, env = process.env) {
   };
 }
 
-// CanUEven's own secrets: the keys and the bridge key are loaded into its environment, and
-// would otherwise reach every program it starts.
-const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY)$/;
+// Secrets: CanUEven's keys and the bridge key are loaded into its environment, and would otherwise
+// reach every program it starts. So would keys that were set on the computer for something else.
+// Held back by the end of the name, in capitals or not: Windows does not tell those apart.
+const SECRET = /(?:KEY|TOKEN|SECRET|PASSWORD)$/i;
+/** npm's own: Microsoft's Work IQ program is started through npx, which needs them where a company has its own registry. */
+const NPM_NEEDS = /^(?:npm_config_.*|NPM_TOKEN|NODE_AUTH_TOKEN)$/i;
 
-/** A copy of the environment without CanUEven's own secrets, for the programs it starts
+/** A copy of the environment without keys and passwords, for the programs CanUEven starts
  *  (the Work IQ program, the simulator, a speech command, LM Studio's lms). */
 export function withoutSecrets(env = process.env) {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET.test(name) || NPM_NEEDS.test(name)));
 }
 
 /** Load the settings file into the environment, without replacing what is already set there.
