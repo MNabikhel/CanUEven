@@ -376,11 +376,20 @@ export function means(heard, now) {
       return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: kept ? (heard.zh ? '什么都没有删。' : 'Nothing was deleted.') : heard.zh ? '好的。' : 'OK.' }; }
   }
   const word = heard.raw.trim(), going = now.about?.timers ?? now.timers ?? [];
+  const onlyOne = (x) => { const found = going.filter((t) => t.label && t.label.toLowerCase() === x.toLowerCase()); return found.length === 1 ? found[0].label : null; };
+  // "cancel the reminder to call the client" is the one of that name, set as a length of time too
+  const about = /^(?:please )?(?:cancel|delete|stop|remove) (?:the |my )?reminder (?:to|about|for) (.{2,60}?)(?: please)?[.!]*$/i.exec(word);
+  if (about && onlyOne(about[1])) return { sure: true, say: `stop the ${onlyOne(about[1])} timer` };
+  // "snooze": five more minutes for the one that has just rung
+  const snooze = /^snooze(?: (?:it|that))?(?: (?:for )?([\w-]+) minutes?)?[.!]*$/i.exec(word);
+  if (snooze && now.has.includes('timer')) {
+    if (now.about?.last?.did === 'rang') return { sure: true, say: `add ${snooze[1] ?? 'five'} minutes` };
+    return { sure: true, whole: true, reply: 'Nothing is ringing. For a new timer, say: set a timer for five minutes.' };
+  }
   // "another timer for five minutes" is a second one
   const again = /^(?:and )?(?:(?:set|start) )?another (?:timer )?(?:for )?([\w-]+(?: and a half)? (?:seconds?|minutes?|hours?))(?: please)?[.!]*$/i.exec(word);
   if (again) return { sure: true, say: `set a timer for ${again[1]}` };
   // "pause the pasta", and "pasta" or "the second one" after it was asked which: the one timer of that name
-  const onlyOne = (x) => { const found = going.filter((t) => t.label && t.label.toLowerCase() === x.toLowerCase()); return found.length === 1 ? found[0].label : null; };
   const halt = /^(pause|resume) (?:the |my )?([\w' -]{2,30}?)(?: please)?[.!]*$/i.exec(word);
   if (halt && onlyOne(halt[2])) return { sure: true, say: `${halt[1].toLowerCase()} the ${onlyOne(halt[2])} timer` };
   const which = going.length > 1 && /^(?:please )?(stop|cancel|pause|resume)(?: the| my)?(?: timer)?[.!]*$/i.exec(String(now.last?.text ?? '').trim());
