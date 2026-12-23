@@ -1,0 +1,90 @@
+{
+ "id": "extra2",
+ "who": "ChatGPT runs out of credit; then lets it see one app",
+ "lang": "en",
+ "setup": {
+  "ai": "chatgpt",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "Why is the sky blue?",
+   "expect": "ChatGPT answers."
+  },
+  {
+   "do": "credit_out"
+  },
+  {
+   "do": "say",
+   "text": "Why is grass green?",
+   "expect": "Says out of credit and what to do."
+  },
+  {
+   "do": "say",
+   "text": "What can you do?",
+   "expect": "The list of things to ask, without needing ChatGPT."
+  },
+  {
+   "do": "say",
+   "text": "How do I add credit?",
+   "expect": "Help about adding credit, or a plain out-of-credit message with what to do."
+  },
+  {
+   "do": "type",
+   "text": "what can you do?",
+   "expect": "The list, typed."
+  },
+  {
+   "do": "type",
+   "text": "how do I add credit?",
+   "expect": "Same as spoken."
+  },
+  {
+   "do": "credit_back"
+  },
+  {
+   "do": "type",
+   "text": "why is grass green?",
+   "expect": "With credit back, the computer's line asks ChatGPT again."
+  },
+  {
+   "do": "say",
+   "text": "Why is grass green?",
+   "expect": "ChatGPT answers again."
+  },
+  {
+   "do": "apps_switch_on",
+   "expect": "The switch is on."
+  },
+  {
+   "do": "say",
+   "text": "How do I prepare for my next meeting, step by step",
+   "expect": "An ordinary question for ChatGPT, not about the Next Meeting app."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The answer closes."
+  },
+  {
+   "do": "type",
+   "text": "how do I prepare for my next meeting, step by step",
+   "expect": "Same, typed."
+  },
+  {
+   "do": "say",
+   "text": "For my next meeting note that bring the blue folder",
+   "expect": "Noted for the next meeting, or says why not."
+  },
+  {
+   "do": "say",
+   "text": "How do I prepare for my next meeting, step by step",
+   "expect": "Ordinary steps; nothing of the app is sent without a tap."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The answer closes."
+  }
+ ]
+}

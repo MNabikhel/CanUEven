@@ -48,7 +48,7 @@ const modelAnswer = (q, text) => (q.tools?.some((t) => t.function?.name === 'ask
 
 /** A stand-in for OpenAI, which only echoes. */
 async function openAi() {
-  const asked = [];
+  const asked = [], account = { out: false };
   const server = http.createServer((req, res) => {
     const body = [];
     req.on('data', (c) => body.push(c));
@@ -57,6 +57,7 @@ async function openAi() {
       if (req.method === 'GET') return json(req.url === '/v1/models' ? { data: [{ id: 'gpt-6.3-astra' }] } : { id: req.url.split('/').pop() });
       const q = JSON.parse(Buffer.concat(body).toString() || '{}');
       asked.push(q);
+      if (account.out) { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'You exceeded your current quota.', code: 'insufficient_quota' } })); }
       const content = `CHATGPT: ${textOf(q.messages?.at(-1)?.content).split('\n')[0]}`;
       if (!q.stream) return json({ choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] });
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -64,7 +65,7 @@ async function openAi() {
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { asked, url: `http://127.0.0.1:${server.address().port}/v1`, close: () => { server.closeAllConnections(); server.close(); } };
+  return { asked, account, url: `http://127.0.0.1:${server.address().port}/v1`, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
 /** Ports, keys, temp folders and the running clock are taken out. A time a person named (8 pm) stays. */
@@ -156,6 +157,8 @@ async function play(side, ev) {
         else if (step.do === 'wait') { await sleep(Number(step.text) * 1000 || 0); await rig.settle(); }
         else if (step.do === 'workiq_off') { note = await api('settings', { provider: ai === 'chatgpt' ? 'openai' : 'lmstudio', workIq: false }); await sleep(31000); await rig.settle(wait); }   // the phone hears of it at its next sign of life, within half a minute
         else if (step.do === 'notes_on') { note = await notesOn(); await rig.settle(); }
+        else if ((step.do === 'credit_out' || step.do === 'credit_back') && cloud) { cloud.account.out = step.do === 'credit_out'; note = 'done'; }
+        else if (step.do === 'apps_switch_on') { note = await api('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }); await rig.settle(); }
         else note = `UNKNOWN STEP "${step.do}"`;
       } catch (e) { note = `THE STEP FAILED: ${e.message.split('\n')[0]}`; }
       const screen = await shown();

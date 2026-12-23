@@ -1,0 +1,132 @@
+{
+ "id": "extra1",
+ "who": "Empties a list and undoes; asks about Christmas with a timer kept; Work IQ off",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": true,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "Put milk and eggs on my shopping list",
+   "expect": "Both on the list."
+  },
+  {
+   "do": "say",
+   "text": "Clear my shopping list",
+   "expect": "The list is emptied, or asks first."
+  },
+  {
+   "do": "tap",
+   "expect": "Confirms if asked."
+  },
+  {
+   "do": "say",
+   "text": "Undo",
+   "expect": "Milk and eggs come back."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "Milk and eggs."
+  },
+  {
+   "do": "say",
+   "text": "Take milk off my shopping list",
+   "expect": "Milk goes."
+  },
+  {
+   "do": "say",
+   "text": "Take eggs off my shopping list",
+   "expect": "Eggs goes; empty list."
+  },
+  {
+   "do": "say",
+   "text": "Undo",
+   "expect": "Eggs comes back."
+  },
+  {
+   "do": "say",
+   "text": "Set a pasta timer for twenty minutes",
+   "expect": "Timer starts."
+  },
+  {
+   "do": "say",
+   "text": "How long is left until Christmas?",
+   "expect": "The question reaches the model, not only timer talk."
+  },
+  {
+   "do": "say",
+   "text": "Remind me in thirty minutes to move the car",
+   "expect": "Reminder set."
+  },
+  {
+   "do": "workiq_off",
+   "expect": "Work IQ is switched off; timers, reminders and list stay."
+  },
+  {
+   "do": "say",
+   "text": "How long is left until Christmas?",
+   "expect": "The question reaches the model; the timer may be mentioned but does not replace the answer."
+  },
+  {
+   "do": "double_tap",
+   "expect": "Closing what is shown; is the Christmas answer anywhere?"
+  },
+  {
+   "do": "type",
+   "text": "how long is left until Christmas?",
+   "expect": "Same, typed."
+  },
+  {
+   "do": "say",
+   "text": "How long is left?",
+   "expect": "The timer and reminder."
+  },
+  {
+   "do": "say",
+   "text": "What are my reminders?",
+   "expect": "Move the car is still there."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "Eggs, kept."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The list closes."
+  },
+  {
+   "do": "say",
+   "text": "Clear my shopping list",
+   "expect": "The list is emptied, or asks first."
+  },
+  {
+   "do": "say",
+   "text": "Undo",
+   "expect": "Right after clearing the kept list: eggs comes back."
+  },
+  {
+   "do": "double_tap",
+   "expect": "Leaves the question or the list without saying yes."
+  },
+  {
+   "do": "say",
+   "text": "Take eggs off my shopping list",
+   "expect": "Eggs goes."
+  },
+  {
+   "do": "say",
+   "text": "Undo",
+   "expect": "Eggs comes back."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "Eggs."
+  }
+ ]
+}
