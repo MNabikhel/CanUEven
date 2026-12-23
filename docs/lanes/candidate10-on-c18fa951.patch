@@ -1,0 +1,127 @@
+From 3692939ad23d8d8c42dd279a6ede87cc6c7848b2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 17:58:42 +0000
+Subject: [PATCH 1/2] "Stop my 930 timer" with no such timer is answered here,
+ not sent on to the AI
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/features/basics.mjs     |  6 ++++--
+ bridge/test/next-five.test.mjs | 10 ++++++++++
+ 2 files changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/bridge/features/basics.mjs b/bridge/features/basics.mjs
+index bbdb696e..5d3b1d02 100644
+--- a/bridge/features/basics.mjs
++++ b/bridge/features/basics.mjs
+@@ -5,6 +5,7 @@
+ // The tools themselves are CanUEven's own code (glasses/, on the page). The model only
+ // fills in words, such as the lines of a list; nothing it writes is ever run. What is asked for
+ // is recognised here by its wording, so a timer starts at once and needs no model at all.
++import { calledByName } from './reminders.mjs';
+ import { listType } from '../glasses/list.js';
+ import { isChinese } from '../lib.mjs';
+ import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
+@@ -291,7 +292,8 @@ export default {
+     const asked = pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
+     // "cancel my alarm for 930" with no timer of that number: "No timer or reminder called …", not "No timer is running"
+     const number = ctx?.tools && asked?.kind === 'timer' && asked.do === 'stop' && /^\D{0,2}?(\d{3,4})$/u.exec(asked.name ?? '')?.[1];
+-    if (number && !(ctx.about?.timers ?? ctx.timers ?? []).some((t) => String(t.label ?? '').includes(number))) return isChinese(String(text)) ? { kind: 'none' } : null;
++    // what reminders.mjs knows by its words is left to it; the rest is answered here and never sent on ("stop my 930 timer")
++    if (number && !(ctx.about?.timers ?? ctx.timers ?? []).some((t) => String(t.label ?? '').includes(number))) return !isChinese(String(text)) && calledByName.match(text, ctx) ? null : { kind: 'none', number };
+     // "budget 45 minutes, email 20" said to an open app is its own: a timer starts there only when a timer is asked for
+     if (ctx?.about?.kind === 'app' && asked?.kind === 'timer' && asked.do === 'start' && !TIMER_WORD.test(text)) return null;
+     // 提前二十分钟提醒我, with a reminder for a time of day running, moves that one (talk/timer.mjs)
+@@ -303,7 +305,7 @@ export default {
+     { group: 'learn', en: 'Quiz me on the planets', zh: '考考我行星的知识', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
+   ],
+   async run(wanted, ctx) {
+-    if (wanted.kind === 'none') return { reply: await ctx.script('没有这样的提醒或计时器，什么都没有改。') };
++    if (wanted.kind === 'none') return { reply: ctx.zh ? await ctx.script('没有这样的提醒或计时器，什么都没有改。') : `No timer or reminder called ${wanted.number}.` };
+     let asked = wanted;
+     const off = toolOff(ctx, asked);
+     if (off) return offSaid(ctx, off);
+diff --git a/bridge/test/next-five.test.mjs b/bridge/test/next-five.test.mjs
+index 78d47c4d..5d8317f3 100644
+--- a/bridge/test/next-five.test.mjs
++++ b/bridge/test/next-five.test.mjs
+@@ -84,3 +84,13 @@ test('more ways to say no thank you and snooze; a cancel by number with no such
+   assert.match((await none.say('cancel my alarm for 930')).reply, /^No timer or reminder called/);
+   assert.match((await none.say('取消930的闹钟')).reply, /没有这样的提醒或计时器/);
+ });
++
++test('a cancel by a number with no such timer is answered here, however it is said', async () => {
++  const { default: basics } = await import('../features/basics.mjs');
++  const ctx = (text) => ({ text, zh: false, lang: 'en', tools: true, has: [], about: null, timers: [{ label: 'pasta', seconds: 600 }], script: async (t) => t, folder: '.', maker: { answering: () => false }, features: [], cfg: {} });
++  for (const words of ['stop my 930 timer', 'turn off the 930 alarm', 'delete the 930 reminder', 'please stop the 930 alarm', 'stop the 1015 timer']) {
++    const asked = basics.match(words, ctx(words));
++    assert.equal(asked?.kind, 'none', words);
++    assert.match((await basics.run(asked, ctx(words))).reply, /^No timer or reminder called \d+\.$/, words);
++  }
++});
+-- 
+2.43.0
+
+
+From 857f528113644c03c59d3c946cc07db0fffa7a61 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 18:00:51 +0000
+Subject: [PATCH 2/2] Typed on the computer, "could you add jam as well" goes
+ to the list that is open again
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/server.mjs                       |  8 +++++++-
+ bridge/test/computer-dead-ends.test.mjs | 10 ++++++++++
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/bridge/server.mjs b/bridge/server.mjs
+index 4dbc4774..29c9ed67 100644
+--- a/bridge/server.mjs
++++ b/bridge/server.mjs
+@@ -75,6 +75,8 @@ import { makePages } from './pages.mjs';
+ import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
+ import { nothingDone } from './assistant/nothing.mjs';
+ import { wishes } from './talk/two.mjs';
++import { things } from './talk/on-list.mjs';
++import { thing } from './talk/things.mjs';
+ import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
+ 
+ const here = path.dirname(fileURLToPath(import.meta.url));
+@@ -757,8 +759,12 @@ async function chatFeature(method, name, body) {
+ /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
+ // a sentence about a list's lines: only then is the chat's rule told of the list this page holds
+ const LIST_TALK = /\b(?:remove|delete|cross off|take|tick|check off|bought|got)\b|\boff\b|\blist\b|清单|清單|删|刪|去掉|拿掉|划掉|勾|买了|買了/i;
++// "add jam", "could you add stamps as well": with a list open on the page it is that list's. Only of what
++// everybody buys, so that "add a button" stays a change to an app
++const LIST_ADD = /^(?:(?:(?:can|could|would) you|please|and|also|then|oh),? +)*add +(.{1,60}?)(?:(?: +(?:too|as well|also|please))*)[.!?]*$|^(?:请|帮我|再|还要?|也)*(?:添加|加上?(?!油))(.{1,20}?)[吧啊。！]*$/i;
++const addsBought = (text) => { const m = LIST_ADD.exec(String(text).trim()); return Boolean(m && things(m[1] ?? m[2])?.every((x) => thing(x) >= 0)); };
+ async function chatRules(text, at = {}) {
+-  const list = at.around?.list?.kind === 'list' && LIST_TALK.test(text) ? at.around.list : null;
++  const list = at.around?.list?.kind === 'list' && (LIST_TALK.test(text) || addsBought(text)) ? at.around.list : null;
+   const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+   // an English screen is answered in English, also when speech is set to Mandarin only
+   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
+diff --git a/bridge/test/computer-dead-ends.test.mjs b/bridge/test/computer-dead-ends.test.mjs
+index 20a7e426..e8031abe 100644
+--- a/bridge/test/computer-dead-ends.test.mjs
++++ b/bridge/test/computer-dead-ends.test.mjs
+@@ -48,3 +48,13 @@ test('removing a phone, a password or photos is not answered as a list sentence'
+ test('the Try it screen knows "Tap: talk" in both Chinese scripts', () => {
+   assert.match(readFileSync(new URL('../panel/look.js', import.meta.url), 'utf8'), /轻点：说话\|輕點：說話/);
+ });
++
++test('typed, "add stamps as well" goes to the list that is open', async (t) => {
++  const say = await says(t, NONE);
++  for (const [text, item] of [['Could you add stamps as well please', 'stamps'], ['add jam too', 'jam'], ['Could you add jam as well please', 'jam'], ['add jam', 'jam'], ['加果酱', '果酱']]) {
++    const line = await say(text, { around: { list } });
++    assert.equal(line.tool?.kind, 'list', text);
++    assert.match(JSON.stringify(line.tool), new RegExp(item), text);
++  }
++  for (const text of ['add salt', 'add jam too']) assert.equal((await say(text)).tool, undefined, text);
++});
+-- 
+2.43.0
+
