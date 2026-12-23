@@ -143,7 +143,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       if (!got || got.refused) return { ...line, text: not(line.said, got?.refused) };
       if (!tool.until || tool.timers) return line;
       // no ticking: the moment it rings, as this computer writes the time
-      const at = new Date(tool.until).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
+      // a few seconds are added: a moment just short of nine is nine, not 8:59
+      const at = new Date(tool.until + 5000).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
       const [first, ...rest] = String(line.text).split('\n');
       return { ...line, text: [first, t('ringsAt').replace('{x}', () => at), ...rest].join('\n') };
     }
@@ -285,7 +286,9 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     toField();
     let line = null, error = null;
     try {
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: at() ?? {}, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
+      // the list on the display of this page, if one is: "take milk off the list" typed below is about it
+      const shown = (await held())?.shown;
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(shown?.kind === 'list' ? { list: shown } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();

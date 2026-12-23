@@ -13,7 +13,7 @@ const PARTICLE = '(?:啊|呀|喔|哦|噢|啦|leh|lah|lor)';
 const COMMA = '[，,：:、 ]';
 
 /** The list an order names, kept by its kind, so that "clear the shopping list" finds that one and no other. */
-const into = (words) => (/购物|买菜|采购|采买|年货|shopping/u.test(words) ? '购物清单' : /行李|打包|packing/u.test(words) ? '行李清单' : '清单');
+const into = (words) => (/购物|买菜|采购|采买|年货|shopping/u.test(words) ? '购物清单' : /行李|打包|旅行|出差|packing/u.test(words) ? '行李清单' : '清单');
 
 // ---- the to-do list ---------------------------------------------------------------------------
 const TODO = '(?:待办(?:事项|清单)?|to[- ]?do(?:[- ]?list)?|提醒事项)';
@@ -110,7 +110,7 @@ function show(said) {
     ?? read(said, `^(?:给我看(?:一下|看)?|看看?|看一下|打开|显示|show)(?:一下)?(?:我(?=那个))?${list}(?:给我)?(?:看看|看一下)?$`)
     ?? read(said, `^(?:我(?:的|那个|刚[刚才](?:那个)?))${LIST}(?:(?:上|里面?)?(?:还)?有(?:什么|啥|哪些)|${look})?$`)
     ?? read(said, `^(?:${list})(?:上|里面?)(?:还)?(?:有|剩)(?:什么|啥|哪些)(?:东西)?(?:(?:没|要)(?:买|带|拿|做)(?:的)?)?$`);
-  return hit ? '打开清单' : null;
+  return hit ? `打开${into(said.s)}` : null;       // a list that is named is that one
 }
 
 function make(said) {
