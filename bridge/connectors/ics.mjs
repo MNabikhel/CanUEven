@@ -233,6 +233,11 @@ export function readCalendar(text) {
       for (const e of events) {
         inTime();
         if (e.gone) continue;
+        // One time only, and days away from what is asked: left out before its zone is worked out, which is what takes long.
+        if (!e.rule && !e.extra.length) {
+          const first = wall(e.start.t), last = e.end ? wall(e.end.t) : first + (e.lasts ?? DAY);
+          if (first > to + 2 * DAY || Math.max(first, last) < from - 2 * DAY) continue;
+        }
         const allDay = e.start.t.day, base = { title: e.title || '(no title)', where: e.where ?? '', allDay }, start = ms(e.start);
         // A whole day is a day on the wall, 23 or 25 hours twice a year: its length is counted on the wall clock.
         const onWall = e.end ? Math.max(0, wall(e.end.t) - wall(e.start.t)) : e.lasts ?? (allDay ? DAY : 0);

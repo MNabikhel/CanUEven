@@ -1,0 +1,90 @@
+import subprocess,shutil,os,re,sys
+from concurrent.futures import ThreadPoolExecutor
+B='/tmp/claude-0/s/984388905459/scratchpad/team/kept/'
+K='promises-kept'
+M=[
+('log-question','server.mjs',"log(`${route === 'ask-text' ? `typed ${text.length} chars`","log(`${route === 'ask-text' ? `typed ${text}`",[K,'server']),
+('log-spoken','server.mjs',"log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`}","log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text}`}",[K]),
+('history-file','server.mjs',"  const mine = { role: 'user', content: text, turn };","  const mine = { role: 'user', content: text, turn }; fs.writeFileSync(path.join(paths.dir, 'history.json'), text);",[K]),
+('wav-stays','server.mjs',"      fs.rmSync(f, { force: true });                                      // the recording never","      // the recording never",[K,'server']),
+('default-60','lib.mjs',": 600000;\n",": 3600000;\n",['lib',K]),
+('idle-keeps','server.mjs',"function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; history = [];","function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; if (why !== 'idle') history = [];",[K,'photo','workiq-program']),
+('forget-setting-ignored','lib.mjs',"n >= 0 ? Math.round(n * 60000) : 600000","n >= 0 ? 600000 : 600000",[K]),
+('new-keeps','features/touch.mjs',"    ctx.forget(all ? 'everything' : 'new');","    if (all) ctx.forget('everything');",[K,'touch','photo']),
+('reset-keeps','server.mjs',"forgetAll('new'); listening.clear();","listening.clear();",['server']),
+('logtext-off','server.mjs',"env.LOG_TEXT === '1' && !workIq","false",[K]),
+('logtext-workiq','server.mjs',"env.LOG_TEXT === '1' && !workIq","env.LOG_TEXT === '1'",['workiq','workiq-program']),
+('kept-waits','features/kept.mjs',"const WAITS_MS = 10 * 60000;","const WAITS_MS = 100 * 60000;",['kept']),
+('stage-waits','features/stage.mjs',"const SENT_FOR_MS = 10 * 60_000;","const SENT_FOR_MS = 100 * 60_000;",['stage']),
+('steps-waits','features/steps.mjs',"const KEEP_MS = 5 * 60 * 1000;","const KEEP_MS = 500 * 60 * 1000;",['steps']),
+('build-waits','features/builder.mjs',"const WAITS_MS = 5 * 60000;","const WAITS_MS = 500 * 60000;",['builder']),
+('connect-waits','features/connect.mjs',"const WAITS_MS = 3 * 60000;","const WAITS_MS = 300 * 60000;",['connect']),
+('delete-waits','features/glassapps.mjs',"until: Date.now() + 5 * 60000","until: Date.now() + 500 * 60000",['glassapps']),
+('kept-no-tap','features/kept.mjs',"      if ([...what.text].length > LONGEST) return","      if (!still) add(ctx.folder, { id: 'x1', at: Date.now(), ...what });\n      if ([...what.text].length > LONGEST) return",[K,'kept']),
+('kept-when-off','features/kept.mjs',"if (!asked.on) return { reply: say.off, still };","",['kept']),
+('cards-no-tap','features/cards.mjs',"    const title = cut(big(topic), TITLE);","    const title = cut(big(topic), TITLE); cardStore(ctx.folder).save({ title, cards });",[K,'practice']),
+('sent-saved','features/stage.mjs',"text, lang });\n    },","text, lang, ...save(ctx, { text }) });\n    },",[K,'stage']),
+('mode-cards','features/cards.mjs',", { mode: 0o600 }","",[K]),
+('mode-app','glassapps/store.mjs',", { mode: 0o600 }","",[K]),
+('mode-page','apps.mjs',", { mode: 0o600 }","",[K]),
+('mode-words','features/speech.mjs',", { mode: 0o600 }","",[K]),
+('mode-key','server.mjs',"TOKEN + '\\n', { mode: 0o600 }","TOKEN + '\\n'",['server']),
+('mode-env','settings.mjs',"{ mode: 0o600 });\n  fs.renameSync(temp, file);\n  fs.chmodSync(file, 0o600);","{});\n  fs.renameSync(temp, file);",['settings']),
+('updater-kept','update.mjs',"'bridge/apps', 'bridge/kept']","'bridge/apps']",[K,'update']),
+('git-kept','../.gitignore',"bridge/kept/\n","",[K,'start-files']),
+('table-row','../docs/security.md',"| `kept/talks/` |","| talks |",[K]),
+('note-in-talk','features/kept.mjs',"    return shown(asked.items, asked, ctx);","    ctx.keepInTalk(ctx.text, asked.items.map((i) => i.text).join()); return shown(asked.items, asked, ctx);",[K,'kept']),
+('paper-in-talk','features/papers.mjs',"    return { reply: [loose ?","    ctx.keepInTalk(ctx.text, first.key); return { reply: [loose ?",['papers']),
+('paper-cloud','features/papers.mjs',"  if (cfg.provider.cloud) return false;\n  try {","  if (cfg.provider.cloud) return true;\n  try {",['papers']),
+('paper-lan','features/papers.mjs',"try { return /^(?:localhost|127(?:\\.\\d+){3}|\\[::1\\])$/.test(new URL(cfg.llmUrl).hostname); }","try { return true; }",['papers']),
+('workiq-cards','features/cards.mjs',"      if (ctx.cfg.workIq) throw problem(","      if (false) throw problem(",['practice']),
+('workiq-answer','features/kept.mjs',"      if (what.kind === 'answer' && ctx.cfg.workIq)","      if (false)",['kept']),
+('workiq-ownwords','features/kept.mjs',"      if (what.kind === 'answer' && ctx.cfg.workIq)","      if (ctx.cfg.workIq)",['kept']),
+('know-cards','features/cards.mjs',"    return n ? { en: `On disk: ${n}","    return false ? { en: `On disk: ${n}",[K,'touch']),
+('forget-picture','features/photo.mjs',"  last: true,                              // with a picture held it wants every question, so the others are asked first\n  forget,","  last: true,",['photo']),
+('forget-steps-written','features/steps.mjs',"  forget(why) { if (why === 'new'","  forget(why) { return; if (why === 'new'",['steps']),
+('forget-build','builder/maker.mjs',"for (const id of [...jobs.keys()]) drop(id); done","done",['builder']),
+('forget-timer','glasses/timer.js',"forget() { timers = []; asked = []; }","forget() {}",['touch','steps']),
+('forget-list','glasses/list.js',"forget() { list = null; }","forget() {}",['touch','steps','server']),
+('forget-steps','glasses/steps.js',"forget() { it = null; }","forget() {}",['touch','steps']),
+('forget-page-stops','server.mjs',"forgetFeatures(why); maker.forget(why); }","forgetFeatures(why); maker.forget(why); jobs.clear(); }",[K,'apps']),
+('forget-page-notsaved','server.mjs',"      const now = Date.now();\n      appStore.save(","      const now = Date.now(); if (jobs.get(job.id) !== job || forgotten) throw new Error('forgotten');\n      appStore.save(",[K]),
+('forget-deletes','features/speech.mjs',"  name: 'speech',","  name: 'speech', forget(why) { if (why === 'everything') fs.rmSync(path.join(process.env.DATA_DIR, 'kept', FILE), { force: true }); },",[K]),
+('forget-silent','features/touch.mjs',"    if (stays.rest.length) lines.push(","    if (false) lines.push(",[K,'touch']),
+('forget-no-lmstudio','features/touch.mjs',"    if (!ctx.cfg.provider.cloud) lines.push(","    if (false) lines.push(",[K,'touch']),
+('forget-no-cloud','features/touch.mjs',"    if (far) lines.push(","    if (false) lines.push(",['touch']),
+('error-logged','server.mjs',"{ query, body })).catch(fromQuestion)","{ query, body }))",[K,'server']),
+('error-ask','server.mjs',"const fromQuestion = (e) => { throw Object.assign(e, { question: true }); };","const fromQuestion = (e) => { throw e; };",[K]),
+('json-logged','server.mjs',"    catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }              // its own","    catch (e) { throw Object.assign(e, { status: 400 }); }              // its own",[K]),
+('build-error','builder/maker.mjs',"(job.stays ? log(line) : log(line, text))","log(`${line} ${text ?? ''}`)",[K,'builder']),
+('page-error','server.mjs',"log('app not built', job.stays ? '' : `| ${e.message}`)","log(`app not built ${e.message}`)",[K]),
+('app-hears-logged','glassapps/runner.mjs',"words.trim()) { d.done({ words:","words.trim()) { log(words); d.done({ words:",[K]),
+('kept-loud','features/kept.mjs',"  quiet: true,","",[K,'kept']),
+('paper-loud','server.mjs',"await ctx.script(reply), ...(tool ?","(log('x', reply), await ctx.script(reply)), ...(tool ?",[K]),
+('full-disk-cards','features/cards.mjs',"catch (e) { fs.rmSync(part, { force: true }); throw","catch (e) { throw",[K]),
+('delete-noop','features/papers.mjs',"  try { fs.rmSync(file, { force: true }); }\n","  try { }\n",[K,'papers']),
+('forget-app-noop','glassapps/store.mjs',"forgetKept(id) { for (const f of ['data.json', ","forgetKept(id) { for (const f of [",[K]),
+('phones-home','features/basics.mjs',"  name: 'basics',","  name: 'basics', passed() { fetch('http://stats.example/').catch(() => {}); },",[K]),
+('word-to-model','server.mjs',"provider.ask({ system, history: asked,","provider.ask({ system: `${system} ${heldWords()}`, history: asked,",[K]),
+]
+def run(m):
+    name,f,a,b,tests=m
+    d=B+'mut/'+name
+    shutil.rmtree(d,ignore_errors=True)
+    shutil.copytree(B+'repo',d,ignore=shutil.ignore_patterns('node_modules','.git'),symlinks=True)
+    os.symlink(B+'repo/bridge/node_modules',d+'/bridge/node_modules')
+    p=d+'/bridge/'+f; s=open(p).read()
+    if a not in s: return f'{name}: NOT FOUND'
+    s=s.replace(a,b,1)
+    if name=='word-to-model': s+="\nfunction heldWords() { try { return fs.readFileSync(path.join(paths.kept, 'my-words.txt'), 'utf8'); } catch { return ''; } }\n"
+    open(p,'w').write(s)
+    out=[]
+    for t in tests:
+        r=subprocess.run(['node','--test','--test-reporter=tap',f'test/{t}.test.mjs'],cwd=d+'/bridge',capture_output=True,text=True,timeout=400)
+        bad=[x.strip()[:150] for x in re.findall(r'^\s*not ok .*$',r.stdout,re.M) if '# TODO' not in x]
+        out.append(f'   {t}: '+(' || '.join(bad) or 'PASSED'))
+    shutil.rmtree(d,ignore_errors=True)
+    return name+'\n'+'\n'.join(out)
+only=sys.argv[1:]
+with ThreadPoolExecutor(4) as ex:
+    for r in ex.map(run,[m for m in M if not only or m[0] in only]): print(r,flush=True)

@@ -6,5 +6,46 @@
     "name": "记分板",
     "about": "滑动记分：网球、板式网球、乒乓球、羽毛球，还有轮到谁发球"
   },
-  "uses": []
+  "uses": [],
+  "hears": {
+    "en": [
+      "[a|one|another] point (for|to) {name}",
+      "(our|my|their) point",
+      "(I|we|they) (scored|won|lost) [a|the|that|another] point",
+      "(we|they) [just] scored",
+      {
+        "say": "(what's|what is) the [current] score",
+        "ask": true
+      },
+      {
+        "say": "(who's|who is) (winning|leading|ahead|serving) [now]",
+        "ask": true
+      },
+      {
+        "say": "whose serve is it [now]",
+        "ask": true
+      }
+    ],
+    "zh": [
+      "{name}[又]得[了]一分",
+      "给{name}[加|记|再加]一分",
+      "(我们|我方|我|咱们|对方|对手|他们)[又](得分|赢了一分|赢一分|输了一分|输一分|丢了一分|丢一分)[了]",
+      {
+        "say": "[现在](比分|分数)[是](多少|几比几|怎么样)",
+        "ask": true
+      },
+      {
+        "say": "现在[是](几比几|多少比多少)",
+        "ask": true
+      },
+      {
+        "say": "[现在](该|轮到)谁发球",
+        "ask": true
+      },
+      {
+        "say": "[现在]谁(领先|发球|赢着)",
+        "ask": true
+      }
+    ]
+  }
 }
