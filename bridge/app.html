@@ -317,7 +317,7 @@ function callAsk(route, init, onEvent, timeoutMs = 330000) {
   return send(`${route}${route.includes('?') ? '&' : '?'}stream=live&zone=${encodeURIComponent(phoneZone())}`, init, timeoutMs, async (r) => {
     if (!(r.headers.get('content-type') || '').includes('ndjson')) {
       const body = await r.json().catch(() => null);
-      if (body?.error) throw new Error(body.error);
+      if (body?.error) throw Object.assign(new Error(body.error), { noAi: body.noAi === true });
       if (!body || !['reply', 'heard', 'resend'].some((k) => k in body)) throw new Error(CANT_REACH);
       return body;
     }
@@ -328,7 +328,7 @@ function callAsk(route, init, onEvent, timeoutMs = 330000) {
       for (const line of lines) {
         if (!line.trim()) continue;
         let ev; try { ev = JSON.parse(line); } catch { continue; }
-        if (ev.error) throw new Error(ev.error);
+        if (ev.error) throw Object.assign(new Error(ev.error), { noAi: ev.noAi === true });
         if (ev.done) done = ev; else onEvent(ev);
       }
     };
@@ -736,10 +736,9 @@ setInterval(() => {
 /** What is in the way of an answer, or '' when there is nothing. For the glasses in their language, where it has words in it. */
 const LOADING = 'The model is loading. You can ask already; the first answer takes longer.';
 const NOTHING_RECORDED = { en: 'Nothing was recorded.', zh: '没有录音。', 'zh-Hant': '沒有錄音。' };
-/** Nothing can answer: a question would only be recorded to be lost. A model that is loading answers, late;
- *  while LM Studio is starting, the computer itself answers "ask again in a moment"; and after a load that
- *  failed, or an account with no credit, a question is what tries again. */
-const cannotAnswer = () => Boolean(!health || (!health.ok && !health.llm.starting && !(health.stt.ok && ['not loaded', 'no credit'].includes(health.llm.code))) || health.workIq?.needsEncryption);
+/** Nothing can be heard: a recording would only be lost. With hearing ready it is taken even with no AI: much needs
+ *  none, and what does gets the computer's own words about it. */
+const cannotAnswer = () => Boolean(!health || (!health.ok && !health.llm.starting && !health.stt.ok) || health.workIq?.needsEncryption);
 /** Not ready, and not only because a model is loading: then the swipe down does not open the apps. */
 const inTheWay = () => notReady() !== '' && notReady() !== LOADING;
 const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? (health.llm.loading ? wordsIn(lang, ZH, FORMS)(LOADING) : '') : health?.ok ? wordsIn(lang, ZH, FORMS)('Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.')
@@ -975,7 +974,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;
     if (!closed && !e.shown && !back) {
       if (card && again) { if (stopped) await showCard(); else await show(inOwn(e.message), { bottom: wordsFor(card.lang).problem }); }
-      else await show(stopped ? wordsFor(menuLang).stoppedAll : retry ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped ? oneLine(e.asked ?? '') : '' });
+      else await show(stopped ? wordsFor(menuLang).stoppedAll : retry && !e.noAi ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped || e.noAi ? oneLine(e.asked ?? '') : '' });
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
     if (spoken && !stopped && ![CANT_REACH, MAY_BE_DONE, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
