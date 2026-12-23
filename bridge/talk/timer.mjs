@@ -149,7 +149,7 @@ function several(said) {
   const say = said.zh ? `设${'两两两三四五六七八'[n] ?? '两'}个计时器：${times.map((t, i) => inWords(t.seconds, true) + names[i]).join('，')}`
     : `Set timers for ${times.map((t, i) => `${inWords(t.seconds)}${names[i] ? ` for ${names[i]}` : ''}`).join(' and ')}`;
   // "budget 45 minutes, email 20" may be a plan for the day: lengths beside things start nothing unasked
-  if (names.every(Boolean) && !ASKS_TIMERS.test(said.s)) return { sure: true, reply: said.zh ? `没有开始计时。要计时，请说：${say}` : `Nothing was started. For timers, say: ${say[0].toLowerCase()}${say.slice(1)}.` };
+  if (names.every(Boolean) && !ASKS_TIMERS.test(said.s)) return { sure: true, reply: said.zh ? `没有开始计时。要计时，请说：${say}。要安排今天，请说：打开 Home By。` : `Nothing was started. For timers, say: ${say[0].toLowerCase()}${say.slice(1)}. For your day, say: open Home By.` };
   return { say };
 }
 
