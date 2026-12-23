@@ -91,11 +91,13 @@ export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
 // Nothing is cut out of a model's answer. After an order nobody took, or an answer that claims a deed, one line
 // stands above it, so that it is read first.
 const HANDED = /[:：]\s*\S|^(?:please )?(?:rewrite|rephrase|reword|proofread|(?:make|turn) (?:this|that|it)\b|an excuse|a caption|a way to say)|起草|擬|拟/i;
+// "cancel culture, what does that mean": a question, though it starts like an order
+export const ASKED_AFTER = /[,，]\s*(?:what|why|how|who)\b[^,，]*$|\bwhat (?:does|do|is) (?:that|it|this)\b|什么意思|什麼意思/i;
 const AGREED = /^\W*(?:(?:ok(?:ay)?|sure(?: thing)?|yes|alright|all right|got it|no problem|will do|of course|done|right)\b\W*)+$|^[\s。，,!！]*(?:(?:好的?|行|可以|没问题|沒問題|嗯|收到|完成了)[\s。，,!！]*)+$/i;
 /** '' the answer stands alone; 'line' the line above it; 'all' every sentence claims or agrees: it was not done. */
 export function above(text, reply, said = '') {
   const own = cleaned(String(text ?? '').trim()), ruled = Boolean(nothingDone(own)) || (said === 'order' && isOrder(text, said));
-  if (HANDED.test(own) || asks(own) || (WRITING.test(own) && !nothingDone(own))) return '';   // "delete the email" is an order
+  if (HANDED.test(own) || asks(own) || ASKED_AFTER.test(own) || (WRITING.test(own) && !nothingDone(own))) return '';   // "delete the email" is an order
   const whole = String(reply ?? '').trim(), claimed = claimsDeed(text, whole);
   if (!ruled && !claimed) return '';
   const each = whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).map((s) => s.trim()).filter(Boolean);
