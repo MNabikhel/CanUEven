@@ -1,43 +1,46 @@
-Pictures for README.md (all 2x, so set the width shown here).
+Pictures for README.md (all at least 2x: set the width shown here).
 
-How they were made: the real app, run against stand-ins (a made-up model and speech-to-text,
-the built-in sample calendar, made-up names). Glasses screens are screenshots from Even's
-simulator, not from real glasses. The QR code is blurred. No real model answered.
+How they were made: the real code with stand-ins (a made-up model and speech-to-text, the built-in
+sample calendar and to-do list, made-up names). The tiles are screenshots from Even's simulator,
+brightened with the app's own curve (panel/picture.js), in one rounded frame. apps.png and the large
+screen in the banner are the apps' sample screens painted by glasses/paint.js. No real glasses, no
+real model, no real calendar. No QR code is in any picture.
+hero-light.png and hero-dark.png are gone: the banner takes their place.
 
-file                width  what it shows
-hero-light.png      800    Glasses screen beside the computer's Try it screen: the same question and answer (light GitHub)
-hero-dark.png       800    The same for dark GitHub
-say-1.png           304    A question with its answer
-say-2.png           304    A picture answer, first of four stations
-say-3.png           304    A running timer
-say-4.png           304    The app Time Plan with a plan ready to start
-say-5.png           304    Free times from the calendar
-say-6.png           304    The interpreter, Spanish into English
-computer-light.png  760    The computer's Home screen with the code to scan (blurred)
-computer-dark.png   760    The same, dark
-phone-light.png     300    The phone page after a typed question
-phone-dark.png      300    The same, dark
+file                width  alt text
 
-What each one answers (and alt text)
+banner-light.png    830    CanUEven: ask your glasses anything. For Even Realities G2. A glasses screen counts down to coffee with Priya.
+banner-dark.png     830    (same, for dark GitHub)
 
-hero-*.png   "What is on my calendar today?"
-  alt: The question "What is on my calendar today?" and its answer, on the glasses and on the computer. Sample calendar with made-up events.
-say-1.png    "Explain inflation in simple words"
-  alt: Glasses screen: "Prices rise over time, so the same money buys a little less than before."
-say-2.png    "How does rain form?"
-  alt: Glasses screen: a circle of four signs for how rain forms, with Evaporation explained.
-say-3.png    "Set a timer for ten minutes"
-  alt: Glasses screen: a ten minute timer with 9:55 left.
-say-4.png    "Open Time Plan", then "email 25 minutes, write the report 50 minutes, a walk 20 minutes"
-  alt: Glasses screen: Time Plan lists Email 25 min, Write the report 50 min and Walk 20 min.
-say-5.png    "When can we meet?" (needs a connected calendar)
-  alt: Glasses screen: three free hours, today at 12:30, tomorrow and Friday at 9, marked Sample.
-say-6.png    "Interpret Spanish", then a tap and the Spanish words "¿Dónde está la estación de tren?"
-  alt: Glasses screen: Spanish to English, "Excuse me, where is the train station?"
-computer-*.png
-  alt: CanUEven on the computer: "Connect your glasses", three steps and a code to scan.
-phone-*.png  "Explain inflation in simple words" (typed)
-  alt: CanUEven on the phone: the answer in green, with buttons for more, shorter and simpler.
+say-1.png ... say-6.png   two across, 410 each
+say-1.png  "How does rain form?"
+           alt: How rain forms: a circle of four signs, with Evaporation explained.
+say-2.png  "How do you write thank you in Chinese?"
+           alt: Thank you written large in Chinese characters, with how to say it.
+say-3.png  "Set a timer for ten minutes"
+           alt: A ten minute timer with 9:55 left.
+say-4.png  "Open Time Plan", then "email 25 minutes, write the report 50 minutes, a walk 20 minutes", then a tap
+           alt: Time Plan: a ring with 25 minutes for Email, then Write the report.
+say-5.png  "Open Next Meeting" (the first time, a tap allows it to read the calendar)
+           alt: Next Meeting: 24 minutes to go until coffee with Priya.
+say-6.png  "When can we meet?" (needs a connected calendar)
+           alt: Three free hours: today at 12:30, tomorrow and Friday at 9.
 
-Markdown for the hero:
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png"><img src="docs/readme/hero-light.png" width="800" alt="..."></picture>
+apps.png            830    Eight apps on the glasses: Next Meeting, Time Plan, Speaking Time, Day Board, Friend Sky, Focus Tree, Look Up and Spin It.
+
+three across, 270 each
+assist.png   "Put milk on my list and give me ten minutes for the pasta"
+             alt: Two orders done at once: milk is on the list and a pasta timer is running.
+connect.png  "Open Day Board" (the first time, a tap allows it to read the to-do list)
+             alt: Day Board sorts sample to-dos into Now, Later and Not today.
+chat.png     Typed on the computer: "Where do I add my calendar?"
+             alt: The chat line on the computer explains where to paste a calendar address.
+
+computer-light.png  830    The Apps screen on the computer, with three apps shown as they look on the glasses.
+computer-dark.png   830    (same, dark)
+
+phone-light.png     300    Not part of round 2, still usable: the phone page after "Explain inflation in simple words".
+phone-dark.png      300    (same, dark)
+
+Banner markup:
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png"><img src="docs/readme/banner-light.png" width="830" alt="..."></picture>
