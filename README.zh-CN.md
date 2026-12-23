@@ -16,9 +16,9 @@
 
 <!-- moving picture -->
 
-## 轻触，说话，再轻触
+## 轻点，说话，再轻点
 
-用你自己的话说想做什么，一句话里说几件事也行：“Put milk on my list and give me ten minutes for the pasta.” 眼镜会显示做了什么，向上滑动即可撤销。发送、删除、花钱，以及对已连接服务的任何改动，都要等你轻触确认。
+用你自己的话说想做什么，一句话里说几件事也行：“Put milk on my list and give me ten minutes for the pasta.” 眼镜会显示做了什么，向上滑动即可撤销。发送、删除、花钱，以及对已连接服务的任何改动，都要等你轻点确认。
 
 <p align="center"><img src="docs/readme/say-1.png" alt="眼镜屏幕上的一个问题和回答" width="640"><br>“Explain inflation in simple words”。可以用英语或普通话提问。</p>
 
@@ -65,7 +65,7 @@
 **连接手机**（与电脑同一个 Wi-Fi）：
 1. 只需一次：用 Even 应用的账号登录 [hub.evenrealities.com](https://hub.evenrealities.com)，然后彻底关闭应用再打开。
 2. 在 Even 应用里：**Even Hub**、**Scan QR**，扫电脑上的二维码，并允许使用麦克风。
-3. 眼镜上显示“本地 AI 已就绪。”。轻触，提问，再轻触。双击返回。
+3. 眼镜上显示“本地 AI 已就绪。”。轻点，提问，再轻点。双击返回。
 
 以后每天：双击启动文件，再扫码。电脑别睡眠，手机保持解锁并开着 Even 应用。
 
@@ -75,7 +75,7 @@
 </picture></p>
 
 ### 随处使用
-同一个 Wi-Fi 上的连接没有加密，所以请用你信任的网络。要在任何网络上使用，就在电脑和手机上都装 [Tailscale](https://tailscale.com) 并打开，再选“在任何地方，打开 VPN”。不要用公开隧道服务：那会把 CanUEven 暴露在公网上。公司的设备请先问 IT。[步骤](docs/guide.md#from-anywhere)。
+同一个 Wi-Fi 上的连接没有加密，所以请用你信任的网络。要在任何网络上使用，就在电脑和手机上都装 [Tailscale](https://tailscale.com) 并打开，再扫标着“在任何地方，打开 VPN”的二维码。不要用公开隧道服务：那会把 CanUEven 暴露在公网上。公司的设备请先问 IT。[步骤](docs/guide.md#from-anywhere)。
 
 ## 默认保护隐私
 
@@ -85,11 +85,11 @@
 
 ## 测试过什么，没测过什么
 
-用替身程序做的自动检查在 Linux、Windows 和 macOS 上运行。眼镜部分只在 Linux 上用 Even 的模拟器试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。[详情](docs/tested.md)。
+用模拟程序做的自动检查在 Linux、Windows 和 macOS 上运行。眼镜部分只在 Linux 上用 Even 的模拟器试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。[详情](docs/tested.md)。
 
 ## 更新 CanUEven
 
-“设置”、“更新”、“检查更新”、“下载版本”，然后关闭 CanUEven 再启动。你的东西都保留。[更多](docs/guide.md#updating-canueven)。
+打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven 再启动。你的东西都保留。[更多](docs/guide.md#updating-canueven)。
 
 ## 帮助与更多（英文）
 
@@ -103,7 +103,7 @@
 | CanUEven 文件夹里 | 是什么 |
 | --- | --- |
 | `bridge/.env` | 你的设置和密钥 |
-| `bridge/.bridge-token` | 手机二维码里的暗码 |
+| `bridge/.bridge-token` | 手机二维码里的访问口令 |
 | `bridge/apps/` | 你的应用，以及应用保存的内容 |
 | `bridge/kept/remembered.json` | 你让它记住的事 |
 | `bridge/kept/papers/` | 你添加的资料文字 |
