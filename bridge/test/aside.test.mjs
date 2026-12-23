@@ -58,6 +58,11 @@ test('an open app leaves a timer, a reminder, a list and "stop the app" to the p
   for (const s of ['stop', 'add five', 'stop the round', 'start the meeting', 'read ten pages', 'next', 'open it up', '读十页书', '下一个', '停']) assert.equal(leavesApp(s), false, s);
 });
 
+test('"set the table" is part of a message, "set a timer" is an order', () => {
+  assert.equal(meantElsewhere('Please set the table before dinner', { orders: true }), false);
+  assert.equal(meantElsewhere('Set a ten minute timer', { orders: true }), true);
+});
+
 test('a remark starts no build; an app described without asking is offered', async () => {
   const { wishFor, offerFor } = await import('../builder/wish.mjs');
   for (const s of ['An app to order food is what he showed me', 'Another app to install, great', 'I want an app that works for once', '我想要一个应用，可是太贵了']) assert.equal(wishFor(s), null, s);
