@@ -41,7 +41,7 @@ import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, se
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
-import { say as windowWords } from './app/say.mjs';
+import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
@@ -875,7 +875,7 @@ async function fetchSpeech(name, force, started, get) {
 let stillComing = false;                                                   // the start window said a part was on its way
 function sayHeard() {
   console.log('Speech-to-text: ready.');
-  if (stillComing) console.log(windowWords('The speech model is here. CanUEven is ready.'));
+  if (stillComing) console.log(say('The speech model is here. CanUEven is ready.'));
   stillComing = false;
 }
 /** The model's files are right, but it does not open (too little memory, for example): another
