@@ -227,7 +227,7 @@ test('exactly eight pieces and "+"', async () => {
 
 test('meetings that overlap or follow on: the line says there is more than one, and when the first one began', async () => {
   const many = Array.from({ length: 9 }, (_, i) => meet(`Talk ${i}`, at(14, 30 + i), at(16)));
-  const a = await started(world({ events: many }));
+  const a = await started(world({ events: many }), { kept: { day: { leave: 1080 } } });
   assert.match(line(a), /^Talk 0, 8 more, 14:30 - 16:00/);
   await a.tap();
   assert.match(a.text, /14:30 - 16:00/);

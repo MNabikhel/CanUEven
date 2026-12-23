@@ -9,6 +9,8 @@
 // task counts its length less the time since Start, at least 5 minutes. Finished = the later of the
 // last task's end and the last counted meeting's end, rounded up to the minute. A leaving time past
 // midnight (24 * 60 and on) is tonight, also when midnight has gone by.
+// An appointment said with a clock time is fixed like a meeting, on its own day only. A leaving time nobody
+// said does not exist: nothing is before or past it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, clocksOf } from './fixtures/glassapp.mjs';
@@ -18,12 +20,12 @@ const minuteOf = (t) => Math.floor(t / MIN) * MIN;
 
 // ---- the second calculation
 const dayName = (t) => { const d = new Date(t); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
-const leaveOf = (now, m) => { const d = new Date(now); if (m >= 24 * 60 && d.getHours() < 4) m -= 24 * 60; return +new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60); };
+const leaveOf = (now, m) => { if (m === null) return null; const d = new Date(now); if (m >= 24 * 60 && d.getHours() < 4) m -= 24 * 60; return +new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60); };
 
 /** The tasks of today in their order, from what is kept and what the to-do list says. */
 function tasksOf(s, now) {
   const today = dayName(now);
-  const own = s.own.filter((t) => t.moved !== today && (!t.came || t.day === today));
+  const own = s.own.filter((t) => t.at === undefined && t.moved !== today && (!t.came || t.day === today));
   const due = s.todos.filter((t) => !t.done && t.due && t.due.slice(0, 10) <= today && s.todo[t.id]?.done !== today && s.todo[t.id]?.skip !== today)
     .map((t) => ({ ref: t.id, name: t.text, min: s.todo[t.id]?.min ?? 30, guess: s.todo[t.id]?.min === undefined }));
   const all = [...own.filter((t) => t.came), ...own.filter((t) => !t.came), ...due].map((t) => ({ ...t, ms: t.min * MIN }));
@@ -32,6 +34,9 @@ function tasksOf(s, now) {
   going.ms = Math.max(5 * MIN, going.ms - (minuteOf(now) - s.run.since)); going.running = true;
   return [going, ...all.filter((t) => t !== going)];
 }
+
+/** The calendar, and today's appointments that were said: both stand where they are. */
+const fixedOf = (s, now) => [...s.meetings, ...s.own.filter((t) => t.at !== undefined && t.day === dayName(now)).map((t) => ({ start: t.at, end: t.at + t.min * MIN, allDay: false, said: t.name }))];
 
 /** Walks the day a second at a time. tasks: [{ name, ms }] in order. */
 function walk(at, leave, meetings, tasks) {
@@ -71,7 +76,7 @@ function walk(at, leave, meetings, tasks) {
 
 function truth(s, now) {
   const tasks = tasksOf(s, now), leave = leaveOf(now, s.leave);
-  return { ...walk(now, leave, s.meetings, tasks), tasks, leave };
+  return { ...walk(now, leave, fixedOf(s, now), tasks), tasks, leave };
 }
 
 /** What the choice does to what is kept. 0 Done, 1 Start, 2 longer, 3 shorter, 4 Not today. */
@@ -110,7 +115,9 @@ const TIME = String.raw`\d{1,2}:\d\d(?:\s*[AP]M)?`;
 const minutesOf = (said) => { const h = /(\d+) h/.exec(said), m = /(\d+) min/.exec(said); return (h ? h[1] * 60 : 0) + (m ? Number(m[1]) : 0); };
 /** "1 h 5 min over" -> 65, "20 min to spare" -> -20, "right on time" -> 0. */
 const lateOf = (said) => (/right on time/.test(said) ? 0 : /over|past /.test(said) ? 1 : -1) * minutesOf(said.split(/ (?:past|before) /)[0]) || 0;
-const lateIn = (d, finish) => Math.round((finish - d.leave) / MIN);
+const lateIn = (d, finish) => (d.leave === null ? 0 : Math.round((finish - d.leave) / MIN));
+/** With no leaving time there is nothing before or past it anywhere. */
+const sameMeans = (a, d, finish, why) => { if (d.leave === null) assert.equal(meansOf(a), undefined, where(a, d, `${why}: over or to spare with no leaving time said`)); else assert.equal(lateOf(meansOf(a)), lateIn(d, finish), where(a, d, `${why}: over or to spare`)); };
 const big = (a) => {
   const s = a.screen.shapes, digits = s.find((x) => x.size === 112);
   if (!digits) return null;
@@ -133,7 +140,7 @@ function sameHead(a, s, why) {
   if (d.empty) { assert.equal(big(a), null, where(a, d, `${why}: a time on an empty day`)); return d; }
   assert.ok(big(a), where(a, d, `${why}: no time`));
   assert.equal(clockOf(big(a)), onClock(d.finish), where(a, d, `${why}: the big time`));
-  assert.equal(lateOf(meansOf(a)), lateIn(d, d.finish), where(a, d, `${why}: over or to spare`));
+  sameMeans(a, d, d.finish, why);
   return d;
 }
 
@@ -147,7 +154,7 @@ async function everyPiece(a, s, why, choicesFor) {
     if (name && asks(line)) seen.add(name);                                   // time up: the question stands there instead
     if (name && !seen.has(name)) {
       seen.add(name);
-      const rest = tasksOf(s, a.now).filter((t) => t.name !== name), other = walk(a.now, d.leave, s.meetings, rest).finish;
+      const rest = tasksOf(s, a.now).filter((t) => t.name !== name), other = walk(a.now, d.leave, fixedOf(s, a.now), rest).finish;
       const said = new RegExp(`: (${TIME})$`).exec(line)?.[1];
       compared += 1;
       if (other === d.finish) assert.equal(said, undefined, where(a, d, `${why}: a "without" time where none moves: ${line}`));
@@ -161,11 +168,11 @@ async function everyPiece(a, s, why, choicesFor) {
         // what you said yourself has "Delete" above "Back"
         const mine = tasksOf(s, a.now).find((x) => x.name === name).ref === undefined, lines = mine ? [0, 1, 2, 3, 4, 'del', 'back'] : [0, 1, 2, 3, 4, 'back'];
         for (const [c, deed] of lines.entries()) {
-          const next = deed === 'back' ? s : deed === 'del' ? { ...s, own: s.own.filter((x) => x.name !== name), run: s.run?.name === name ? null : s.run } : chosen(s, a.now, name, deed), after = walk(a.now, d.leave, s.meetings, tasksOf(next, a.now));
+          const next = deed === 'back' ? s : deed === 'del' ? { ...s, own: s.own.filter((x) => x.name !== name), run: s.run?.name === name ? null : s.run } : chosen(s, a.now, name, deed), after = walk(a.now, d.leave, fixedOf(next, a.now), tasksOf(next, a.now));
           const shown = a.screen.shapes.find((x) => x.size === 60).text;
           compared += 1;
           assert.equal(clockOf(shown), onClock(after.finish), where(a, d, `${why}: beside choice ${c} of ${name}, should be ${new Date(after.finish)}`));
-          assert.equal(lateOf(meansOf(a)), lateIn(d, after.finish), where(a, d, `${why}: over beside choice ${c} of ${name}`));
+          sameMeans(a, d, after.finish, `${why}: beside choice ${c} of ${name}`);
           await a.down();
         }
         for (let c = 0; c < 8 && !a.text.includes('> Back'); c += 1) await a.down();   // your own has one choice more
@@ -197,7 +204,7 @@ function makeDay(seed, date) {
   const hour = r.chance(0.6) ? r.int(8, 18) : r.int(0, 23);
   const now = +new Date(y, mo, day, hour, r.int(0, 59), r.chance(0.3) ? 0 : r.int(0, 59));
   const whole = Math.floor(now / MIN) * MIN;
-  const leave = r.chance(0.5) ? 18 * 60 : r.chance(0.2) ? 24 * 60 + r.int(0, 15) * 15 : r.int(16, 95) * 15;
+  const leave = r.chance(0.2) ? null : r.chance(0.5) ? 18 * 60 : r.chance(0.2) ? 24 * 60 + r.int(0, 15) * 15 : r.int(16, 95) * 15;
   const meetings = [];
   for (let i = r.int(0, r.chance(0.2) ? 12 : 5); i > 0; i -= 1) {
     const near = r.chance(0.2) ? +new Date(y, mo, day, r.pick([22, 23, 24, 25]), r.pick([0, 30, 59])) : whole + r.int(-12, r.chance(0.2) ? 160 : 60) * 5 * MIN + (r.chance(0.3) ? r.int(-4, 4) * MIN : 0);
@@ -218,8 +225,13 @@ function makeDay(seed, date) {
     todos.push({ id, text: name(), ...(due ? { due } : {}), done: r.chance(0.1) });
     if (r.chance(0.3)) todo[id] = { min: r.pick(LENGTHS) };
   }
+  // appointments said for today: now or later, today
+  for (let i = r.chance(0.3) ? r.int(1, 2) : 0; i > 0; i -= 1) {
+    const at = whole + r.int(0, 60) * 5 * MIN;
+    if (dayName(at) === dayName(now)) own.push({ id: `a${i}`, name: `A${i}`, at, min: r.pick([15, 30, 60]), guess: false, day: dayName(now) });
+  }
   let run = null;
-  if (own.length && r.chance(0.3)) run = { name: r.pick(own).name, since: whole - r.int(0, 100) * MIN };
+  if (own.length && r.chance(0.3)) run = { name: r.pick(own.filter((t) => t.at === undefined).concat({ name: 'none' })).name, since: whole - r.int(0, 100) * MIN };
   return { r, now, state: { own, todos, todo, leave, meetings, run } };
 }
 
@@ -231,7 +243,7 @@ function begun({ now, state }, { hour12 }) {
     world.todos = world.todos.map((t) => (t.id === args.id ? { ...t, done: true } : t)); return { done: true };
   };
   // the app must not count as a sample day: it has a calendar
-  const kept = { day: { own: state.own, todo: state.todo, leave: state.leave, run: state.run ? { id: state.own.find((t) => t.name === state.run.name).id, since: state.run.since } : null, done: '' } };
+  const kept = { day: { own: state.own, todo: state.todo, leave: state.leave, run: state.run ? { id: state.own.find((t) => t.name === state.run.name)?.id, since: state.run.since } : null, done: '' } };
   return { a: open('home-by', { at: new Date(now), use, kept: structuredClone(kept), hour12 }), world };
 }
 
