@@ -139,3 +139,35 @@ test('"remember to call me" with a time anywhere is a timer or a reminder, never
   for (const words of ['你会记得叫我吗', '记得叫我二十分钟后关火吗', '我记得他叫我三点去', '上次记得叫我三点开会的是谁']) for (const [text, trad] of both(words)) assert.equal(await say(text, { trad, has: [] }), null, text);
   for (const [text, trad] of both('记得我的车停在B2')) assert.equal((await say(text, { trad, has: [] }))?.tool?.do, 'keep', text);
 });
+
+test('starting a named everyday list gives an empty one, with nothing written by the model', async () => {
+  for (const words of ['开个购物清单', '开始记购物清单', '帮我列个清单', '列个购物清单', '做个打包清单']) for (const [text, trad] of both(words)) {
+    const got = await say(text, { trad, has: [] });
+    assert.deepEqual([got?.tool?.do, got?.tool?.items], ['start', []], `${text} ${JSON.stringify(got)}`);
+    assert.doesNotMatch(got.tool.title, /始/u, text);
+  }
+});
+
+test('Cantonese and everyday words for a list, a timer and a reminder', async () => {
+  const added = [['記低要帶遮，加落清單', '遮'], ['记低要买纸巾，加落清单', '纸巾'], ['帮我记一下要买牛奶', '牛奶'], ['加牛奶落购物单度', '牛奶'], ['将牛奶加落张单度', '牛奶'], ['寫低牛奶落清單度', '牛奶'], ['记到单子上牛奶', '牛奶']];
+  for (const [text, item] of added) { const got = await say(text, { has: [] }); assert.deepEqual([got?.tool?.do, got?.tool?.items?.map(cn)], ['add', [cn(item)]], `${text} ${JSON.stringify(got)}`); }
+  for (const text of ['购物清单上都有什么', '看看我要买啥', '我張list有咩呀']) assert.equal((await say(text, { has: [] }))?.tool?.do, 'show', text);
+  const timers = [['十分钟后提我关火', 600], ['十分鐘後嗌我熄火', 600], ['同我較十分鐘', 600], ['同我較個十分鐘嘅鐘', 600], ['同我計時十分鐘', 600], ['半個鐘後提我', 1800], ['個半鐘後叫我', 5400], ['計時三個字', 900], ['三個字後叫我', 900], ['三个骨钟后提醒我', 2700], ['廿分鐘後嗌我', 1200], ['設個廿分鐘嘅計時器', 1200], ['给我掐个二十分钟的表', 1200]];
+  for (const [text, seconds] of timers) { const got = await say(text, { has: [] }); assert.deepEqual([got?.tool?.do, got?.tool?.seconds], ['start', seconds], `${text} ${JSON.stringify(got)}`); }
+  assert.equal((await say('同我計時十分鐘', { has: [] })).tool.label, '');
+  for (const text of ['俾多五分鐘', '比多五分鐘']) assert.deepEqual([(await say(text, { has: ['timer'] }))?.tool?.do], ['add'], text);
+  for (const text of ['熄咗個計時器', '熄咗個鐘', '熄咗佢']) assert.equal((await say(text, { has: ['timer'] }))?.tool?.do, 'stop', text);
+  assert.equal((await say('下晝三點提我開會', { has: [] })).tool.clock, 900);
+  assert.equal((await say('聽朝八點嗌我起身', { has: [] })).tool.kind, 'reminders');
+  for (const text of ['遲啲提我交租']) assert.match((await say(text, { trad: true, has: [] })).reply, /什麼/u, text);
+  assert.equal((await say('記低我架車停喺B2', { has: [] })).tool.do, 'keep');
+  for (const text of ['你會唔會提我', '点解要十分钟后提我', '三个字怎么写']) assert.equal(await say(text, { has: [] }), null, text);
+});
+
+test('more time for a timer is never a new one; which timers there are; a timer keeps its name; a new list is its own', async () => {
+  const running = { has: ['timer'] };
+  for (const words of ['再加五分钟', '计时器再加五分钟', '计时器，再加五分钟', '加五分钟到计时器', '再给计时器五分钟', '把计时器的时间加五分钟']) for (const [text, trad] of both(words)) { const got = await say(text, { trad, ...running }); assert.deepEqual([got?.tool?.do, got?.tool?.seconds, got?.tool?.name], ['add', 300, undefined], `${text} ${JSON.stringify(got)}`); }
+  for (const words of ['我有哪些计时器', '现在有几个计时器']) for (const [text, trad] of both(words)) assert.equal((await say(text, { trad, ...running }))?.tool?.do, 'show', text);
+  for (const words of ['再定一个二十分钟的洗衣服计时器', '设一个洗衣服的二十分钟计时器']) for (const [text, trad] of both(words)) { const got = await say(text, { trad, ...running }); assert.deepEqual([got?.tool?.do, got?.tool?.seconds, cn(got?.tool?.label ?? '')], ['start', 1200, '洗衣服'], `${text} ${JSON.stringify(got)}`); }
+  for (const words of ['新建一个旅行清单', '开个出差清单']) for (const [text, trad] of both(words)) for (const shown of [false, true]) { const got = await say(text, { trad, shown }); assert.deepEqual([got?.tool?.do, got?.tool?.items], ['start', []], `${text} ${JSON.stringify(got)}`); assert.match(cn(got.tool.title), /^(?:旅行|出差)清单$/u); }
+});
