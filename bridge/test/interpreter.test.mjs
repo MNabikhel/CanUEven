@@ -401,3 +401,13 @@ test('through the real server: a question about a word is answered, and none of 
     if (said === FOLLOW[0]) assert.match(r.reply, /enjoy your meal/);
   }
 });
+
+test('a translation with how it is said in brackets is taken, and what is no translation still is not', () => {
+  for (const [reply, to] of [['薬局 (yakkyoku)', 'ja'], ['薬局 (やっきょく / yakkyoku)', 'ja'], ['おはようございます (ohayou gozaimasu)', 'ja'], ['药店 (yàodiàn)', 'zh'], ['약국 (yakguk)', 'ko'], ['صيدلية (saydaliyya)', 'ar']]) {
+    assert.equal(looksRight(readTranslation(reply, to, 'pharmacy'), 'pharmacy', 'en', to), true, reply);
+    assert.equal(readTranslation(reply, to, 'pharmacy'), reply, 'shown whole');
+  }
+  for (const [reply, to] of [['I cannot translate that (sorry)', 'ja'], ['Sure! The word is used a lot (very common)', 'ko'], ['As an AI, I can not (pharmacy)', 'zh'], ['(yakkyoku)', 'ja'], ['pharmacy (薬局)', 'ja']]) {
+    assert.equal(looksRight(reply, 'pharmacy', 'en', to), false, reply);
+  }
+});
