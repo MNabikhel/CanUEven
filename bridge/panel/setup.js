@@ -100,7 +100,7 @@ export function homeFacts({ health: h, pc, setup, now = Date.now() }) {
   const here = Boolean(pc?.phoneSeenAt) && now - pc.phoneSeenAt < HERE_MS, shows = here && setup?.glasses === 'glasses';
   return [
     ['Model', !llm.ok ? 'Not ready' : `Ready, ${llm.cloud ? `at ${llm.provider}, over the internet` : llm.at && llm.at !== 'here' ? at(llm.at) : 'on this computer'}${llm.loaded === false && !llm.loading ? '. The first question will be slow while LM Studio loads it.' : ''}`, llm.ok],
-    ['Hearing', !stt.ok ? stt.error : `Ready, ${stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
+    ['Hearing', !stt.ok ? stt.error : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
     ...(workIq?.on ? [['Work IQ', workIq.error ? `The last question could not use it. ${workIq.error}` : `On. Questions about your work are looked up in Microsoft 365, through ${workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`, !workIq.error]] : []),
     ...(here ? [['Phone', 'Connected', true], ...(shows ? [['Glasses', 'Show CanUEven', true]] : [])] : []),
   ];

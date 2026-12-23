@@ -22,7 +22,7 @@ const real = () => Date.now() + skew;
 let skew = 0;                              // a trial run does not wait: it moves the clock
 
 // ---- limits ------------------------------------------------------------------------------
-const LONG = L.windowMs, used = { ask: [], use: [], has: [], listen: [], remind: [] }, open = new Map();   // open: id -> op
+const LONG = L.windowMs, used = { ask: [], use: [], choices: [], has: [], listen: [], remind: [] }, open = new Map();   // open: id -> op
 const no = (message, code) => ({ error: { message, code } });
 function mayCall(op) {
   const atOnce = [...open.values()].filter((o) => o === op).length;
