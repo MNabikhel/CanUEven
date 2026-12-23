@@ -9,6 +9,7 @@
 // Which proxy: HTTPS_PROXY, ALL_PROXY or HTTP_PROXY, with NO_PROXY. When none of them is set, the one set by hand in
 // Windows or macOS settings, which is only read. An automatic proxy script (PAC) is not run, and SOCKS is not spoken.
 // The proxy's address, name and password are in no error, log or answer from here.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
 import http from 'node:http';
 import https from 'node:https';
@@ -117,6 +118,16 @@ export async function proxyFor(url, { env = process.env, platform = process.plat
   return use(set.address);
 }
 
+// ---- what became of one request -----------------------------------------------------------------
+/** For the tap on "Send" (assistant/sight.mjs): following.run(seen, ...) notes in seen what happened to the request
+ *  made inside it: gone (it was written to a connection that stood), status, and theirs (the company replied). */
+export const following = new AsyncLocalStorage();
+/** The company's answers are data; a page (a sign-in, a block, a proxy's "bad gateway") or plain text is somebody else's. */
+export function replied(seen, status, type) {
+  seen.status = status;
+  if ((status < 300 || status >= 400) && /json|event-stream/i.test(type ?? '')) seen.theirs = true;
+}
+
 // ---- through it ---------------------------------------------------------------------------------
 /** A connection to host:port through the proxy, encrypted with that computer and checked as ever. */
 function tunnel(proxy, host, port, signal, ca) {
@@ -196,8 +207,10 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, i
       res?.destroy(stalled); req.destroy(); fail(stalled);
     });
     req.on('error', (e) => fail(failed(e.code || 'ECONNRESET')));
+    const seen = method === 'POST' ? following.getStore() : null;
     req.on('response', (got) => {
       res = got;
+      if (seen) replied(seen, res.statusCode, res.headers['content-type']);
       res.on('error', () => {});                    // said by the body, where there is one
       const kind = String(res.headers['content-encoding'] ?? '').toLowerCase();
       const unpack = kind === 'gzip' ? zlib.createGunzip() : kind === 'br' ? zlib.createBrotliDecompress() : kind === 'deflate' ? zlib.createInflate() : null;
@@ -209,6 +222,7 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, i
       for (let i = 0; i < res.rawHeaders.length; i += 2) answer.append(res.rawHeaders[i], res.rawHeaders[i + 1]);
       done(new Response(empty ? null : bodyOf(stream), { status: res.statusCode, headers: answer }));
     });
+    if (seen) seen.gone = true;                  // the connection through the proxy stands, and the request goes on it
     if (body != null) req.write(body);
     req.end();
   });

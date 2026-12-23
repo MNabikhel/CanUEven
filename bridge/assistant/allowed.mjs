@@ -1,7 +1,8 @@
 // "What the assistant may use": every app, connected service and kind of own things, all on until the
 // person switches one off. Only what is OFF is written down (kept/assistant.json), so what is added
 // later starts on. Off means: not looked in, not named to a model, not changed, also not by way of another app.
-// What apps hold is told to no cloud service: there is no tick for it, and a tick an older file holds counts for nothing.
+// Nothing here lets a cloud service see what apps hold. The one switch that does is in sight.mjs, with a file of its
+// own, and needs a tap each time; a tick an older version wrote into this file counts for nothing.
 // (The tick of connectors.json, cloudOk, is about connected services only.)
 import fs from 'node:fs';
 import path from 'node:path';

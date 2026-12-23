@@ -442,9 +442,13 @@ Settings. A saved key alone changes nothing. **Remove this key**, beside it, del
 computer. The key itself still works until you delete it at the company.
 
 Some things never go to a cloud service, whatever you choose: your papers, pictures you send,
-what you asked CanUEven to keep, what other people say in captions, what your apps keep when you ask
-about it or give an order (an app's own question to the AI [does go](security.md#what-travels-where)), and, unless you allow it on
-the screen Connectors, what your connected services answer.
+what you asked CanUEven to keep, and what other people say in captions. Two things go only if you
+allow them: what your connected services answer (on the screen Connectors), and what one app has
+saved. For that, switch on **Let OpenAI see what is in your apps, when you tap Send** (Anthropic, for
+Claude) in Settings under **What the assistant may use**; it is off until you press it. Then a question
+that names an app, as in "my Water app", is not sent: CanUEven asks "Send what your Water app holds to
+OpenAI?", and only your tap on **Send** (**Send it** in the computer's chat) sends it, once. The answer is shown and not kept. An app's own
+question to the AI [does go](security.md#what-travels-where), switch or not.
 
 ## Work IQ: questions about your own work
 
