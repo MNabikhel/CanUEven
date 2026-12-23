@@ -164,7 +164,8 @@ function whenAndWhat(rest) {
   do {
     was = left;
     const d = left.match(new RegExp(`(?:^|[\\s,]+)(?:for )?(${LATER}|${SOON})$`, 'i'));
-    if (d) { day(d[1]); left = left.slice(0, d.index); continue; }
+    // "to ring Devlin about Monday": the day is what it is about
+    if (d && !/\S\s+(?:about|regarding)$/i.test(left.slice(0, d.index))) { day(d[1]); left = left.slice(0, d.index); continue; }
     const t = !found.at && left.match(new RegExp(`(?:^|[\\s,]+)(?:at|by) ${T}$`, 'i'));
     if (t && take(t.groups)) left = left.slice(0, t.index);
   } while (left !== was);
