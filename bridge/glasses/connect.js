@@ -32,19 +32,21 @@ export default {
     function go(was, over) {
       const slow = setTimeout(() => { if (was.step === 'busy') { over(w().slow); again(was); } }, SLOW_MS);
       const lasting = setTimeout(() => { if (was.step === 'busy') { was.lasting = true; if (it === was && isOpen()) redraw(); } }, WAITING_MS);
-      send('connect-yes', { id: was.id }).then((r) => { if (r.ok) { was.step = 'done'; was.doneAt = now(); } else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
+      send('connect-yes', was.lang.startsWith('zh') ? { id: was.id, lang: was.lang } : { id: was.id }).then((r) => { if (r.ok) { was.step = 'done'; was.doneAt = now(); } else if (r.again && it === was && isOpen()) asked(r.again); else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
         .then(() => { clearTimeout(slow); clearTimeout(lasting); again(was); });
     }
     const no = () => { send('connect-no', { id: it.id }).catch(() => {}); };
-    return {
-      take(tool) {
+    /** A question, new or asked again. */
+    function asked(tool) {
         const t = inLanguage(WORDS, tool.lang), lines = Array.isArray(tool.lines) ? tool.lines : [], todo = ['add', 'tick'].includes(tool.todo?.do) ? tool.todo : null;
         const where = tool.sample && !tool.connector.includes(t.sample) ? `${tool.connector} (${t.sample})` : tool.connector;
         // a to-do as a sentence: its own words are all that is sent, the rest of the lines (a day, a number) stands under them
         const text = (todo ? [todo.text, ...lines.slice(todo.do === 'add' ? 1 : 0), where] : [`${where}: ${tool.title}`, ...lines]).join('\n');       // what it is stands in the pages too, whole
         it = { id: tool.id, lang: tool.lang ?? 'en', step: 'ask', page: 0, at: now(), why: '', removes: Boolean(tool.removes), todo, where, title: tool.title, lines, pages: pagesOf(text, tool.removes ? 6 : 7) };
         return open();
-      },
+    }
+    return {
+      take(tool) { return asked(tool); },
       screen() {
         const t = w(), many = it.pages.length > 1, { todo } = it, paint = canPaint(), ask = todo ? t[todo.do] : t.ask, yes = todo ? (todo.do === 'add' ? t.yesAdd : t.yesTick) : t.yes;
         // why it did not end well may be that nobody knows yet: the picture claims no more than those words

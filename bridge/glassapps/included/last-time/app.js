@@ -159,7 +159,7 @@ const FORMS = { took: 'take', taken: 'take', taking: 'take', fed: 'feed', gave: 
 /** The traditional characters of everyday care as simplified ones: 澆花 is 浇花. */
 const SIMPLE = Object.fromEntries('澆浇餵喂換换掃扫擦擦藥药貓猫魚鱼鳥鸟雞鸡寵宠樹树園园維维鈣钙葉叶單单濾滤網网過过電电燈灯隱隐鏡镜紗纱頭头髮发車车簾帘調调鍋锅戶户間间廚厨衛卫臥卧廳厅門门鎖锁關关爐炉針针膚肤島岛壓压體体溫温給给尿尿機机輪轮臟脏濕湿褲裤飯饭糧粮蟲虫蘭兰盤盘萬万錯错別别沒没幾几點点時时們们煙烟報报鏟铲齒齿劑剂'.match(/../g).map((p) => [p[0], p[1]]));
 const simple = (s) => s.replace(/[\u4e00-\u9fff]/g, (c) => SIMPLE[c] ?? c);
-const meaning = (s) => simple(s.toLowerCase().replace(HAN_GAP, '')).replace(/[’']s\b/g, '').replace(/[^a-z0-9\u4e00-\u9fff ]+/g, ' ').replace(/\b(?:the|my|our|an|some|have|has|had)\b/g, ' ').replace(/\ba (?=\w)/g, ' ').replace(/[了的过過完]/g, '')
+const meaning = (s) => simple(s.toLowerCase()).replace(HAN_GAP, '').replace(/[’']s\b/g, '').replace(/[^a-z0-9\u4e00-\u9fff ]+/g, ' ').replace(/\b(?:the|my|our|an|some|have|has|had)\b/g, ' ').replace(/\ba (?=\w)/g, ' ').replace(/[了的过過完]/g, '')
   .split(/\s+/).filter(Boolean).map((x) => (FORMS[x] ?? x).replace(/ie[sd]$/, 'y').replace(/(?<=[a-z]{2}(?:sh|ch|x|ss))es$/, '').replace(/(?<=[a-z]{2}[^s])s$/, '').replace(/(?<=[a-z]{2})ed$/, '').replace(/(?<=[aeiou])([bgmnpt])\1$/, '$1').replace(/(?<=[a-z]{3})e$/, '')).join(' ');
 const known = (name) => things.find((t) => meaning(t.name) === meaning(name));
 function understand(text, now) {

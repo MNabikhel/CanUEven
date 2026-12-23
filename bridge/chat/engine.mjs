@@ -146,7 +146,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   async function modelPick(text, state, signal) {
     const near = state.ai === 'here';
     // what is switched off is not named to the model
-    const names = state.names && Object.fromEntries(Object.entries(state.names).map(([k, v]) => [k, v.filter((x) => !state.off?.has(`${k === 'apps' ? 'app' : 'service'}:${x?.id}`))]));
+    const names = state.names && Object.fromEntries(Object.entries(state.names).map(([k, v]) => [k, v.filter((x) => !state.off?.includes(`${k === 'apps' ? 'app' : 'service'}:${x?.id}`))]));
     const passages = found(text, state, 3).map((f) => ({ id: f.id, ...words(f.id, state, 'en') }));
     const actions = Object.entries(ACTIONS).filter(([id]) => kindOf(id, state) !== 'press').map(([id, a]) => ({ id, kind: a.kind, about: a.about, values: a.values }));
     try {
