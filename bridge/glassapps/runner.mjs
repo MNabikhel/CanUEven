@@ -608,8 +608,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       let done = null, undone = null, after = '', until = 0;
       /** Writes at once and says when that fails: "noted" is only said of what is on the disk. */
       function put(data, any = true) {
-        const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
         if (any) store.keep(app, data); else store.keepNothing(app);
+        // only now: after a failed write, what the app still had to save stays here and is tried again
+        const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
       }
       // over: the request that wants it, when that is another one: its connection may not be encrypted
       const commit = async (over = ctx) => {
@@ -633,7 +634,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         letGo(app);
         return { ok: true, view: { ...(was ? visitView(s, was.screen, w.takenBack) : { lines: layout({ top: s.about.name, body: w.takenBack, bottom: null }, { close: w.close }).lines }), ...news(s) } };
       };
-      return { ...it, changes, less, said: out.said, sealed: false, view, commit: (over) => (done ??= commit(over)), undo: (over) => (done ? undone ??= undo(over) : Promise.resolve({ ok: false })) };
+      return { ...it, changes, less, said: out.said, sealed: false, view, // one that could not be written can be tried again, when there is room on the disk
+        commit: (over) => (done ??= commit(over).catch((e) => { done = null; throw e; })), undo: (over) => (done ? undone ??= undo(over).catch((e) => { undone = null; throw e; }) : Promise.resolve({ ok: false })) };
     },
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
     async open(app, { lang = 'en', hour12, ctx }) {

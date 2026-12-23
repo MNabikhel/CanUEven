@@ -46,12 +46,20 @@ export async function carryOut(planned, ctx) {
     if (!r?.commit) return;
     if (r.less) {                                                          // it takes something away: that waits for a tap
       const { commit } = r;
-      out.next.push(offerOwn({ connector: nameOf(r.of, ctx), title: ctx.zh ? '会删除内容' : 'This takes something away', lines: [steps[i].part ?? ''], removes: true }, async (c) => (!mayUse(c.folder)(r.of.id) ? { ok: false, en: words({ zh: false }).off(r.of.name), zh: words({ zh: true }).off(r.of.zh || r.of.name) } : (await commit(c)).ok ? { ok: true } : { ok: false, en: words({ zh: false }).newer(r.of.name), zh: words({ zh: true }).newer(r.of.zh || r.of.name) })));
+      out.next.push(offerOwn({ connector: nameOf(r.of, ctx), title: ctx.zh ? '会删除内容' : 'This takes something away', lines: [steps[i].part ?? ''], removes: true }, async (c) => {
+        const no = (what) => ({ ok: false, en: words({ zh: false })[what](r.of.name), zh: words({ zh: true })[what](r.of.zh || r.of.name) });
+        if (!mayUse(c.folder)(r.of.id)) return no('off');
+        try { return (await commit(c)).ok ? { ok: true } : no('newer'); } catch { return no('notSaved'); }   // not written: not "it may have been done"
+      }));
       r.reply = say.tap;
       return;
     }
-    let done = await r.commit();
-    if (!done.ok) { const again = await r.way.go().catch(() => null); done = again?.commit ? await again.commit() : { ok: false }; if (done.ok) Object.assign(r, again); }
+    // a write that fails must not throw: the parts written before it would be reported as failed, and said again
+    let done;
+    try {
+      done = await r.commit();
+      if (!done.ok) { const again = await r.way.go().catch(() => null); done = again?.commit && !again.less ? await again.commit() : { ok: false }; if (done.ok) Object.assign(r, again); }   // one that would now take something away is not written without a tap
+    } catch { delete r.reply; r.trouble = say.notSaved(nameOf(r.of, ctx)); return; }
     if (done.ok) out.undos.unshift({ name: nameOf(r.of, ctx), undo: r.undo }); else { delete r.reply; r.trouble = say.newer(nameOf(r.of, ctx)); }
   };
   for (const i of first) await write(i);
