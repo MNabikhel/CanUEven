@@ -167,3 +167,10 @@ test('an idea that needed no model opens at once, and a spoken yes shows the wor
   y.tools.take(offer()); y.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en', request: 'count my push-ups', change: false });
   assert.match(y.on(), /^Building your app\n\ncount my push-ups/);
 });
+
+test('nothing that would leave is cut off on the drawn card', () => {
+  const g = glasses();
+  g.tools.take(offer({ covers: true, wish: 'count my push-ups every morning and evening, show how many days in a row' }));
+  assert.equal(g.pictures.at(-1), null, 'two lines of words and what the yes covers are read as text');
+  assert.match(g.on().replace(/\n/g, ' '), /days in a row[^]*until you close it/);
+});
