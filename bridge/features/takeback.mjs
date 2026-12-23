@@ -60,6 +60,10 @@ function asksBack(text) {
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
   noteThing(done, ctx);                                                    // thread.mjs: what "it" means next
+  // the same lines taken off a second time change nothing: "undo" is still for the time they went
+  const offOnly = (order) => (order?.tools.length === 1 && order.tools[0].kind === 'list' && order.tools[0].do === 'change' && Object.keys(order.tools[0]).every((k) => ['kind', 'do', 'off', 'lang'].includes(k)) ? order.tools[0].off : null);
+  const again = offOnly(done), first = offOnly(mine().just);
+  if (again && first && again.every((x) => first.includes(x))) return;
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
   keep({ lastAsked: done ? undefined : ctx?.about?.last?.at,
     just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null });
@@ -111,12 +115,17 @@ function reverse(tool, ctx, just, phrase) {
 }
 
 function match(text, ctx) {
+  // at "Delete the list?" these answer the question, which talk/timer.mjs does: nothing has been deleted yet
+  if (ctx.about?.asking === 'change' && /^(?:(?:no|oh|wait|actually)[, ]+)?(?:undo(?: (?:that|it))?|撤销|撤回)[.!。！]*$/iu.test(text.trim())) return null;
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
   let said = String(text ?? '').trim();
   if (thatOneNotWanted(said) && just && Date.now() - just.at <= JUST_NOW_MS) said = '撤回';   // with nothing just done, it means nothing here
   const phrase = said.match(PHRASE)?.[1] ?? (undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
+  // "undo" after one was removed that way brings it back
+  const gave = just?.feature === 'takeback' && Date.now() - just.at <= JUST_NOW_MS ? just.tools.find((x) => x.redo) : null;
+  if (gave && (undoWord(said) || asksBack(said))) return { phrase: said, back: gave.redo };
   // the last change of the open app was a tap: nothing older is taken for it, neither a list line nor a change to the app
   if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > (just?.at ?? 0)) return { phrase: said, undo: true, cannot: 'tap' };
   // a step has its own way back
@@ -138,11 +147,19 @@ function match(text, ctx) {
   // after only a question, with nothing touched since, the rule further down says that there is nothing to take back
   const onlyAsked = !just && ctx.last?.answered && !ctx.last.ordered && !(ctx.about?.last && ctx.about.last.at !== lastAsked) && [undefined, ...MINE].includes(ctx.about?.kind)
     && (scrap || undoWord(said) || said.startsWith('撤'));
-  if (ctx.lastDeed === null && !onlyAsked && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
+  // after "scratch that" was answered with "say: undo", that "undo" takes the added lines off
+  const told = /\bscratch that\b/i.test(ctx.last?.text ?? '') && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list'));
+  if (ctx.lastDeed === null && !told && !onlyAsked && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
   // "put it back" right after a note or a reminder is that one's, not the list's or the timer's behind it
   const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || Boolean(just && Date.now() - just.at <= JUST_NOW_MS && asksBack(said) && !just.tools.some((t) => MINE.includes(t.kind))) || added;
+  // "cancel that" right after a timer, a reminder or lines of a list takes those back, and says which
+  const set = just && Date.now() - just.at <= JUST_NOW_MS && just.tools.length === 1 && just.tools[0].kind === 'timer' && just.tools[0].do === 'start' && !just.tools[0].corrected ? just.tools[0] : null;
+  if (set && ctx.about?.kind !== 'did' && ctx.about?.last?.did !== 'rang' && /(?:cancel|forget) that(?: reminder)?(?: please)?[.!]*$|取消(?:这个|這個)/i.test(said)) return { phrase: said, remind: set };
+  const lines = just && Date.now() - just.at <= JUST_NOW_MS && just.tools.length === 1 && just.tools[0].kind === 'list' && ['add', 'change'].includes(just.tools[0].do) ? just.tools[0] : null;
+  const newLines = lines && !lines.off?.length && !lines.tick?.length && !lines.untick?.length ? lines.add ?? lines.items : null;
+  if (newLines?.length && ctx.about?.kind !== 'did' && ctx.about?.last?.did !== 'rang' && /(?:cancel|forget) that(?: reminder)?(?: please)?[.!]*$|取消(?:这个|這個)/i.test(said)) return { phrase: said, newLines };
   if (!phrase && !undo && !scrap && !cancelWord(said)) return null;
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
@@ -183,7 +200,7 @@ export default {
   forget(why) { for (const [page, its] of phones) if (!(why === 'new' && phonePage() && page !== phonePage())) its.just = null; },
   async run(asked, ctx) {
     const said = (say) => say[ctx.zh ? 1 : 0], { just } = mine();
-    const done = () => keep({ just: { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] } });
+    const done = (redo) => keep({ just: { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show', ...(redo ? { redo } : {}) }], has: [] } });
     if (asked.heard) {
       // "never mind" and the like keep what the app has done: only what still waits for its tap is dropped
       if (!asked.undo) {
@@ -194,6 +211,19 @@ export default {
       done();
       if (!got.ok) return { reply: said(got.nothing ? SAY.unchanged : SAY.notBack) };
       return { reply: said(SAY.taken), tool: { kind: 'app', do: 'visit', app: got.app, view: got.view, changed: true } };
+    }
+    if (asked.newLines) {
+      done('list');
+      const names = asked.newLines.map((x) => x.text ?? x).join(ctx.zh ? '、' : ', ');
+      return { reply: ctx.zh ? `已删掉：${names}。` : `Removed: ${names}.`, tool: { kind: 'list', do: 'undo', lang: ctx.lang } };
+    }
+    if (asked.remind) {
+      const { at, clock, seconds, label, remind } = asked.remind, m = typeof clock === 'number' ? clock : null, two = (n) => String(n).padStart(2, '0');
+      const when = at && m !== null ? (ctx.zh ? `${Math.floor(m / 60)}:${two(m % 60)}` : `${Math.floor(m / 60) % 12 || 12}:${two(m % 60)} ${m < 720 ? 'am' : 'pm'}`) : `${Math.floor(seconds / 60)}:${two(seconds % 60)}`;
+      done('timer');
+      // a reminder is named with its time; a timer by its name, or its length, with the way back
+      const what = at || remind ? `${when}${label ? `${ctx.zh ? '，' : ', '}${label}` : ''}` : label || when;
+      return { reply: ctx.zh ? `已取消：${what}。要恢复，请说：撤销。` : `Removed: ${what}. To bring it back, say: undo.`, tool: { kind: 'timer', do: 'undo', lang: ctx.lang } };
     }
     if (asked.none) {
       done();                                                            // said twice: still nothing

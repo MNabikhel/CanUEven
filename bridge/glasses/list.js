@@ -22,7 +22,7 @@ const WORDS = {
   },
 };
 
-const TYPES = { shopping: /shopping|grocer|购物|購物|采购|採購|买菜|買菜/i, packing: /packing|行李|打包/i, todo: /to-? ?do|待办|待辦/i, check: /check|检查|檢查/i };
+const TYPES = { shopping: /shopping|grocer|购物|購物|采购|採購|买菜|買菜/i, packing: /packing|行李|打包|旅行|出差/i, todo: /to-? ?do|待办|待辦/i, check: /check|检查|檢查/i };
 /** The kind of list a title or a spoken name is of, or ''. Also used by features/basics.mjs and talk/list.mjs. */
 export const listType = (s) => Object.keys(TYPES).find((k) => TYPES[k].test(String(s ?? ''))) ?? '';
 const TITLES = { shopping: ['Shopping list', '购物清单', '購物清單'], packing: ['Packing list', '行李清单', '行李清單'], todo: ['To-do list', '待办清单', '待辦清單'], check: ['Checklist', '检查清单', '檢查清單'] };
@@ -68,12 +68,12 @@ export default {
     const setAside = (l) => { if (l?.items.length) older = [...older.filter((o) => o.id !== l.id), l].slice(-OLD_LISTS); };
     const titleOf = (type, lang) => TITLES[type][lang === 'zh' ? 1 : lang === 'zh-Hant' ? 2 : 0];
     /** The list that is meant by "my shopping list" (or "my old list") comes forward: 'same', 'brought', or 'none'. */
-    function bring(type, old) {
+    function bring(type, old, strict) {      // strict: to empty one, a list called something else is not it
       if (!old && (!type || !list || listType(list.title) === type)) return 'same';
       let at = older.findLastIndex((o) => o.id !== list?.id && (!type || listType(o.title) === type));
       // lines added with no list named are what "my shopping list" means, when no list is called that
-      if (at === -1 && type === 'shopping' && list && listType(list.title)) at = older.findLastIndex((o) => o.id !== list.id && !o.title);
-      if (at === -1) return old || !listType(list.title) ? 'same' : 'none';
+      if (at === -1 && type === 'shopping' && list?.title) at = older.findLastIndex((o) => o.id !== list.id && !o.title);
+      if (at === -1) return old || !(strict ? list.title && !/^(?:list|清单|清單)$/i.test(list.title) : listType(list.title)) ? 'same' : 'none';
       const [next] = older.splice(at, 1);
       setAside(copy()); list = next; before = null;
       return 'brought';
@@ -107,6 +107,8 @@ export default {
         const card = asking ?? left; left = null;
         if (tool.do === 'yes' || tool.do === 'no') { asking = tool.do === 'yes' ? card : null; if (asking) this.tap(); return list ? open() : false; }
         asking = null;
+        // a list that is emptied unseen is asked about first, and by its own name
+        if (tool.ask && tool.clear && (!list || bring(tool.name, false, true) === 'none' || list.items.length < 2)) tool = { ...tool, ask: false };
         if (tool.ask && list) { asking = tool; list.lang = tool.lang; line = null; return open(); }
         const words = inLanguage(WORDS, tool.lang);
         let then = null;
@@ -117,7 +119,7 @@ export default {
         else if (tool.do === 'add') {
           // "add bananas to my shopping list" with the packing list up: not on that one
           const got = bring(tool.name, false);
-          if (got === 'none') { setAside(copy()); list = { id: ++lists, title: titleOf(tool.name, tool.lang), items: [], at: 0 }; }
+          if (got === 'none' || (!list && tool.name)) { setAside(copy()); list = { id: ++lists, title: titleOf(tool.name, tool.lang), items: [], at: 0 }; }
           then = change({ add: tool.items });
           if (got !== 'same') { const say = then, to = list.title || words.list; then = () => { say(); tellTop('addedTo', to); }; }
         }
@@ -129,11 +131,11 @@ export default {
           older = older.filter((o) => o.id !== list.id);
           if (was && was.id !== list.id) setAside(was);
           then = () => tellTop('back', was && was.id !== list.id ? list.title || words.list : label);     // what is shown now
-        } else if (tool.do === 'show' && list && bring(tool.name, tool.old) === 'none') then = () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name);
+        } else if (tool.do === 'show' && list && bring(tool.name, tool.old, true) === 'none') then = () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name);
         else if (!list) return tell(words.noList);
         else if (tool.do !== 'change') { /* shown as it is */ }
         else if (!tool.clear) then = change(tool);
-        else if (bring(tool.name, false) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
+        else if (bring(tool.name, false, true) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
         else then = change({ off: list.items.map((i) => i.text) });
         list.lang = tool.lang; came = '';
         // what was over the limit is said here, after anything else this order has to say
@@ -170,7 +172,7 @@ export default {
         const change = done;
         return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
       },
-      didLast: () => (done ? { kind: 'list', did: done.did, label: done.label, at: done.at } : null),
+      didLast: () => (done && !list?.held ? { kind: 'list', did: done.did, label: done.label, at: done.at } : null),
       screen() {
         if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
@@ -211,13 +213,16 @@ export default {
       untap() { if (before) ({ list, done } = before); before = null; },
       tick() { if (line && now() - line.at >= NOTE_MS) line = null; },
       comesBack: () => Boolean(list),
-      about: () => (list ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
+      about: () => (list && !list.held ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
       note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list),
       keeps: () => (list ? [list, ...older.filter((o) => o.id !== list.id)].map((l) => `${l.title || inLanguage(WORDS, list.lang).list} (${l.items.length})`).join(', ') : ''),
       close() { asking = null; },
       away() { left = asking; asking = null; },
       forget() { asking = left = null; list = null; older = []; before = null; done = null; line = null; },
+      /** Work IQ went off: the lists stay here, and nothing on them goes with a question from now on. */
+      older: () => Boolean(list?.held),
+      shelve() { for (const l of [list, ...older, before?.list]) if (l) l.held = true; asking = left = null; done = null; },
       up() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, list.at - 1); },
       down() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, Math.min(list.items.length - 1, list.at + 1)); },
     };

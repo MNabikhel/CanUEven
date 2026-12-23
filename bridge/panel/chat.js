@@ -6,6 +6,7 @@ import { show, unmark, markedNow } from './chat-places.js';
 import { WORDS } from './chat-words.js';
 import { STYLE } from './chat-style.js';
 import { traditional } from '../glasses/traditional.js';
+import { pressGuard } from '../glasses/sight.js';
 
 const POLL_MS = 2000;
 const styled = new WeakSet();
@@ -92,6 +93,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     send.setAttribute('aria-disabled', String(!words && !busy));
   }
   const toField = () => input.focus({ preventScroll: true });
+  const guard = pressGuard();
   const announce = (text) => { read.textContent = ''; read.textContent = text; };
 
   // ---- what is kept here ----
@@ -141,7 +143,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       if (!got || got.refused) return { ...line, text: not(line.said, got?.refused) };
       if (!tool.until || tool.timers) return line;
       // no ticking: the moment it rings, as this computer writes the time
-      const at = new Date(tool.until).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
+      // a few seconds are added: a moment just short of nine is nine, not 8:59
+      const at = new Date(tool.until + 5000).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
       const [first, ...rest] = String(line.text).split('\n');
       return { ...line, text: [first, t('ringsAt').replace('{x}', () => at), ...rest].join('\n') };
     }
@@ -169,7 +172,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     const next = mine.filter((l) => !l.after);
     for (const line of theirs) {
       const was = find(line.id);
-      next.push(was?.taken ? { ...line, back: false, taken: true } : was?.answered ? { ...line, choose: undefined, next: was.next, answered: true } : line, ...mine.filter((l) => l.after === line.id));
+      next.push(was?.taken ? { ...line, back: false, taken: true } : was?.answered ? { ...line, choose: undefined, next: was.next, send: undefined, answered: true } : line, ...mine.filter((l) => l.after === line.id));
     }
     lines = next;
     for (const l of theirs) known.add(l.id);
@@ -250,7 +253,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   }
   /** What a screen reader hears of a line: its words, and what there is to say yes to. */
   const spoken = (line) => [line.text, ...(line.parts ?? []).map((p) => (p.from ? `${p.from}: ${p.text}` : p.text)).filter((x) => !String(line.text).split('\n').includes(x)),
-    ...(line.next ?? []).flatMap((e) => [...offered(e), t('doIt')]), ...(line.choose ?? []).slice(0, 3).map((c) => c.label)].join('\n');
+    ...(line.next ?? []).flatMap((e) => [...offered(e), t('doIt')]), ...(line.send && !line.answered ? [t('sendIt'), t('dont')] : []), ...(line.choose ?? []).slice(0, 3).map((c) => c.label)].join('\n');
   const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t(error?.status ? 'failed' : 'lost') }), { move: false });
 
   // ---- what a person does ----
@@ -283,7 +286,9 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     toField();
     let line = null, error = null;
     try {
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: at() ?? {}, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
+      // the list on the display of this page, if one is: "take milk off the list" typed below is about it
+      const shown = (await held())?.shown;
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(shown?.kind === 'list' ? { list: shown } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();
@@ -369,6 +374,22 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     if (unsure) return said;
     return `${t('wasNot')}${said.replace(/^(?:Not done|没有做|沒有做)[：:]\s*/, '')}`.trim();
   }
+  /** "Send what your app holds?": the tap. The answer is a line of this page only, and the computer keeps none. */
+  async function tapped(id, yesSend) {
+    const line = find(id);
+    if (!line?.send || line.answered) return;
+    const ticket = line.send;
+    Object.assign(line, { answered: true, send: undefined });
+    draw();
+    try {
+      const got = await (await ask('chat/send', { ticket, send: yesSend, language: language() })).json();
+      current = local({ said: line.said, text: got.reply }).id;
+      draw();
+      announce(got.reply);
+    } catch (e) { await failed(e, line.said); }
+    toField();
+    look();
+  }
   async function yes(id, entry) {
     const line = find(id);
     if (!line?.next) return;
@@ -409,6 +430,13 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   }
   /** Its buttons: take back, open, or a choice. */
   function actions(line, style) {
+    if (line.send && !line.answered) {
+      // a press counts only if it began once the question had stood a moment, and a held key is one press
+      line.since ??= performance.now();
+      const yes = button(style, t('sendIt'), () => { if (guard.counts(line.since)) tapped(line.id, true); });
+      for (const type of ['keydown', 'pointerdown']) yes.addEventListener(type, (e) => guard.down(e));
+      return [yes, button(style, t('dont'), () => tapped(line.id, false))];
+    }
     if (line.back) return [button(style, t('back'), () => takeBack(line.id))];
     if (line.open) return [button(style, t('open'), () => { open(line.open.place, line.show?.values).then(() => { draw(); toField(); }); })];
     const some = (line.choose ?? []).slice(0, 3).map((c) => button(line.also ? 'chat-link chat-also' : style, c.label, () => { answered(line.id); if (c.anyway) ask('do/kept-ask', { text: c.anyway, company: c.company }).then((res) => res.json()).then((r) => (r.ok === false ? Promise.reject(Object.assign(new Error(language() === 'en' ? r.en : r.zh), { said: true })) : say(c.anyway, true))).catch(failed); else if (c.say) say(c.say); else change(c.do.action, c.do.values); }));

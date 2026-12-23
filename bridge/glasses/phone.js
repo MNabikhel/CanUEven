@@ -2,6 +2,7 @@
 // own script (app.html) says what is going on by hiding a row or writing a line; here that becomes one of a few
 // pictures of the page. It writes English and reads some of it back, so its status line stays as it is, out of sight,
 // and its Chinese stands beside it. What the glasses show is not touched: that is in the language of the question.
+import { pressGuard } from './sight.js';
 import { wordsIn, pageLanguage, keepLanguage, inPlace } from './language.js';
 import { paint, WIDTH, HEIGHT } from './paint.js';
 import { sayingsFor, GROUPS } from './sayings.js';
@@ -19,7 +20,7 @@ export const ZH = {
   // the buttons
   'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文说', 'In English': '用英文说', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
   'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
-  'Swipe up': '上滑', Tap: '轻点', 'Swipe down': '下滑', 'Double tap': '点两下',
+  'Swipe up': '上滑', Tap: '轻点', 'Swipe down': '下滑', 'Double tap': '点两下', Send: '发送', "Don't": '不发',
   Talk: '说话', 'Tap to send': '轻点发送', Stop: '停止', Type: '输入', 'Talk instead': '改用说话', 'Ask something else': '问别的', 'Back to the touches': '回到触控按钮',
   'Type what you would say': '输入你想说的话', 'Say it': '发送', 'Pictures work only with LM Studio on your computer.': '只有用你电脑上的 LM Studio 时才能看图片。',
   'Type a question': '输入问题', 'Your question': '你的问题', Ask: '提问',
@@ -187,18 +188,31 @@ function start() {
     page.dataset.view = view;
     if (view !== was) middle.scrollTop = 0;
     // what was pressed has gone: the keyboard goes on from the button that matters now, or from the top of the middle
-    if (at && at !== page && page.contains(at) && !at.getClientRects().length) ([$('t-tap'), $('b')].find((b) => b.getClientRects().length) ?? middle).focus({ preventScroll: true });
+    if (at && at !== page && page.contains(at) && !at.getClientRects().length) ([$('t-tap'), $('b')].find((b) => b.getClientRects().length && !(b.id === 't-tap' && $('tool-row').dataset.tool === 'sight')) ?? middle).focus({ preventScroll: true });
   }
   toType = () => { if (!$('q').getClientRects().length) { types = true; layout(); } $('q').focus(); };
   $('to-type').onclick = toType;
   $('to-talk').onclick = () => { types = false; layout(); $('b').focus({ preventScroll: true }); };
   $('tool-ask').onclick = () => { asking = !asking; layout(); };
+  // "Send" (sight.js): only a press that began once the question had stood a moment, and a held key is one press
+  const guard = pressGuard();
+  let since = null;
+  const sends = (e) => e.target === $('t-tap') && $('tool-row').dataset.ask === 'yes';
+  for (const type of ['keydown', 'pointerdown']) $('tool-row').addEventListener?.(type, (e) => guard.down(e), true);
+  $('tool-row').addEventListener?.('click', (e) => { if (sends(e) && !guard.counts(since)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   // the line of the touches is the quiet one, and so is the question over its answer
   function dress() {
     const text = lens.textContent;
     // where a tap stops something (a build, a ringing timer), the button says so: nobody has to speak to stop it
-    const tap = $('t-tap'), does = /(?:Tap: stop|轻点：停止|輕點：停止)(?:\s|$)/m.test(text) ? 'Stop' : 'Tap';
-    if (tap.dataset.says !== does) { tap.dataset.says = does; tap.textContent = t(does); }
+    // "Send what your app holds?" (sight.js): the two buttons are Send and Don't, and nothing else
+    const ask = $('tool-row').dataset.tool === 'sight' && /(?:Tap: send|轻点：发送|輕點：傳送)/m.test(text);
+    const tap = $('t-tap'), does = /(?:Tap: stop|轻点：停止|輕點：停止)(?:\s|$)/m.test(text) ? 'Stop' : 'Tap', label = ask ? 'Send' : does;
+    if (tap.dataset.says !== label) { tap.dataset.says = label; tap.textContent = t(label); }
+    const not = $('t-close'), says = ask ? "Don't" : 'Double tap';
+    if (not.dataset.says !== says) { not.dataset.says = says; not.textContent = t(says); }
+    for (const id of ['t-up', 't-down']) $(id).hidden = ask;
+    if (ask !== ($('tool-row').dataset.ask === 'yes')) { since = ask ? performance.now() : null; if (ask) $('tool-row').dataset.ask = 'yes'; else delete $('tool-row').dataset.ask; }
+    if (ask && document.activeElement === tap) middle.focus({ preventScroll: true });
     if (!lens.firstElementChild && lens.className !== 'sr-only' && $('tool-row').hidden) {
       const [, asked = '', gap = '', rest] = /^(?:Q: ([^\n]+)(\n\n))?([^]*)$/.exec(text), [, said, touch = ''] = /^([^]*?)((?:\n(?:Tap to |轻点|輕點)[^\n]*)?)$/.exec(rest);
       const part = (name, words, hidden = false) => { const el = document.createElement('span'); el.className = name; el.textContent = words; el.hidden = hidden; return el; };
@@ -241,9 +255,9 @@ function start() {
     lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS);
     document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
     for (const id of PARTS) inPlace($(id), t);
-    for (const id of ['running', 'tool-ask', 't-tap']) $(id).dataset.says = '';
+    for (const id of ['running', 'tool-ask', 't-tap', 't-close']) $(id).dataset.says = '';
     $('lang-en').hidden = lang === 'en'; $('lang-zh').hidden = lang !== 'en';
-    dress(); checks(); layout(); status(); dispatchEvent(new Event('page-language'));   // dress: the Tap button says Stop or Tap anew
+    checks(); dress(); layout(); status(); dispatchEvent(new Event('page-language'));
   }
   // what the page's script writes later is put in Chinese as it comes
   const later = new MutationObserver((seen) => {

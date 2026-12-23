@@ -58,6 +58,9 @@ export function whereFor(wish) {
   return NEEDS_A_SCREEN.test(s) ? 'computer' : 'glasses';
 }
 
+// A remark about an app, a complaint or what somebody showed, asks for nothing
+const MERELY = /[,;] but (?:they|it|that|there)\b|\bis what\b|^another app to install\b|\bworks for once$|[，,](?:可是|但是|不过|不過)/i;
+
 /** What a sentence asks to have built: { wish, where: 'glasses' | 'computer', unclear }, or null for an
  *  ordinary question. unclear: an app is wanted, but not what it should do. */
 export function wishFor(text) {
@@ -65,8 +68,8 @@ export function wishFor(text) {
   if (!s || s.length > MAX_REQUEST) return null;
   if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
   if (ZH_ABOUT_APPS.test(s)) return null;
-  const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
-    : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ONE_THAT) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_ONE_THAT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
+  const wish = appRequest(s) ?? (/[?？]$/.test(s) || MERELY.test(s) ? null
+    : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
   return wish ? { wish, where: whereFor(wish), unclear: false } : null;
 }
 
@@ -76,19 +79,23 @@ const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|�
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
-  if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
-  return (s.match(OFFER) ?? s.match(ZH_OFFER))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
+  if (!s || s.length > MAX_REQUEST || wishFor(s) || MERELY.test(s)) return '';
+  return (s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(ONE_THAT) ?? s.match(ZH_ONE_THAT))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
 }
 
 // ---- the answer to the one question ----
 const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:it|that|this))?|forget (?:it|that|about it)|no,? thanks?(?: you)?|not now|don't (?:build|make) (?:it|that|one)|算了(?:吧)?|取消|不用了|不要了|不做了|不要做了|别做了|別做了|别制作了|別製作了|停(?:下|下来|下來|止)?(?:吧)?)$/i;
-const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
+const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me|set (?:a|an|the|my)|open|translate)\b|^(?:告诉我|告訴我|讲个|講個|讲一个|講一個|打开|打開)|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
 // "How many glasses I drink" says what to count; "how many glasses did I drink" asks
 const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?: (?!(?:is|are|was|were|do|does|did|can|could|will|would|shall|should|may|might|must|have|has|had)\b)[\w'-]+){0,3})?) (?:i|we)\b[^?？]*$/i;
+// Also a question or an order of its own, though it does not start like one
+const ALSO_ASKS = /^(?:do (?:i|we|you)\b|should (?:i|we)\b|i wonder\b|explain\b|take a note\b|play (?:some )?music\b|read (?:that|it) again\b|start (?:a|the) (?:stopwatch|timer)\b|give me (?:a |an |the )?(?:synonym|definition|recipe)\b)|^(?:帮我|幫我)?(?:翻译|翻譯|查一下|记一下|記一下|开始计时|開始計時)|^开始计时|^開始計時|^(?:给我|給我)(?:讲|講)|(?:今天|明天)(?:我)?有什(?:么|麼)/i;
+// An answer, though it starts like a question
+const ANSWERS = /^(?:(?:how|what) about (?!the (?:weather|time)\b)|tell me (?:when to|whenever)\b|什(?:么|麼)都)/i;
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);
-  return NEVER.test(bare(s)) ? 'stop' : TELLS.test(s) ? 'answer' : ASKS.test(s) ? 'other' : 'answer';
+  return NEVER.test(bare(s)) ? 'stop' : TELLS.test(s) || ANSWERS.test(s) ? 'answer' : ASKS.test(s) || ALSO_ASKS.test(s) ? 'other' : 'answer';
 }
 
 // ---- an end to it: to one that is being made, or to one that is there ----
@@ -124,7 +131,7 @@ const VERB = String.raw`(?:make|let|change|fix|improve|update|rename|(?:also )?(
 const onScreen = (THING, THE) => new RegExp(String.raw`^(?:${VERB} ${THE} (?:[\w'-]+ ){0,2}${THING}\b|(?:use|show) (?:a )?(?:bigger|smaller|shorter|longer|fewer|more|larger|plain) (?:[\w'-]+ )?${THING}\b|${THE} (?:[\w'-]+ ){0,2}${THING} (?:should|needs? to|must|has to|have to|(?:is|are) (?:too|not)|isn't|aren't|doesn't|don't|does not|shouldn't)\b)`, 'i');
 const ON_SCREEN = onScreen(SURE_THING, String.raw`(?:the|its|each|every|all|all the|both)`), ON_IT_NOW = onScreen(ANY_THING, THE);
 const THIS_APP = /\b(?:this|that|my) app\b/i;
-const JUST_NOW = new RegExp(String.raw`^(?:(?:make|let) (?:it|this|them) (?!be$|go$|alone$|happen$|snow$|rain$|so$|quick$)\w+|(?:change|rename) it (?:to|so)\b|(?:fix|improve|simplify|shorten) it$|call it (?!a day$|quits$|off$|even$|a night$)\w+(?: \w+){0,3}$|(?:also |and )?(?:add|show|include|remove|leave out|take out|hide|get rid of|don't show|do not show|stop showing|sort|swap|move|put) (?:also |only |just )?(?:an?|the|my|another|all|each|every)\b(?!.*\b(?:from|to|on|in) (?:a|an|my) \w+)|it (?:should|needs to|must|has to)\b|it(?:'s| is) too (?:long|short|big|small|slow|fast|much|wordy|crowded|full)\b)`, 'i');
+const JUST_NOW = new RegExp(String.raw`^(?:(?:make|let) (?:it|this|them) (?!be$|go$|alone$|happen$|snow$|rain$|so$|quick$)\w+|(?:change|rename) it (?:to|so)\b|(?:fix|improve|simplify|shorten) it$|call it (?!a day$|quits$|off$|even$|a night$)\w+(?: \w+){0,3}$|(?:also |and )?(?:add|show|include|remove|leave out|take out|hide|get rid of|don't show|do not show|stop showing|sort|swap|move|put) (?:also |only |just )?(?:an?|the|my|another|all|each|every)\b(?!.*\b(?:from|to|on|in) (?:a|an|my) \w+)(?!.*\b(?:to|until|for|on) (?:(?:next |this )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight|next (?:week|month|year))\b)|it (?:should|needs to|must|has to)\b|it(?:'s| is) too (?:long|short|big|small|slow|fast|much|wordy|crowded|full)\b)`, 'i');
 // A drawn app is changed by saying what to draw where: "draw a little fish in the glass". Only with a word for drawing or
 // putting, and never at a place in the real world or on a list: "put the kettle on the stove" is not about the app.
 const ELSEWHERE = new RegExp(String.raw`\b(?:in|into|inside|on|onto|under|to|from|at|by|near) (?:the|my|our|a) (?:[\w'-]+ )?(?:lists?|calendar|notes?|diary|agenda|reminders?|phone|oven|stove|hob|fridge|freezer|microwave|table|desk|floor|sofa|bed|door|car|bus|train|bag|box|bin|kitchen|bathroom|garden|garage|house|home|office|shop|store|bank|city|town|street|world|internet|web|website|email|mail|report|contract|document|presentation|meeting|bill|cart|basket|order|future|past|morning|afternoon|evening|weekend|meantime|way)\b`, 'i');
@@ -166,7 +173,8 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   if (/[?？]$/.test(tidy(text)) && !(open && /^(?:can|could|would) you /i.test(whole) && (DRAWS.test(s) || LOOKS.test(s)))) return null;     // "Can you put a fish in the glass?" asks for one
   // Named: "change Next Up so that it shows three", "in Next Up, make the text shorter", "undo the change to Next Up"
   for (const { id, name } of [...names].sort((a, b) => b.name.length - a.name.length)) {
-    const n = escaped(bare(name));
+    // said without the hyphen or with one app for many: "my push-up app" is Push-Ups
+    const n = bare(name).split(/[\s-]+/).filter(Boolean).map((w) => `${escaped(w.replace(/(?<=[a-z]{2})(?<!s)s$/i, ''))}${/[a-z]$/i.test(w) ? 's?' : ''}`).join('[\\s-]?');
     if (!n) continue;
     // A name of one word is also just a word ("Score", "Promises"): it needs "app" beside it, or "so that" behind it
     const sure = String.raw`(?:(?:the |my )?${n} app|the app ${n})`, oneWord = /^[\w'-]+$/.test(bare(name)) && id !== current;

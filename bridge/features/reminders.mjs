@@ -273,6 +273,11 @@ function zhSet(text) {
 
 // ---- seeing and cancelling --------------------------------------------------------------
 function asksFor(text) {
+  // "把取快递的提醒改到四点", "move the parcel reminder to four": one that is kept gets another time
+  const moved = isChinese(text)
+    ? plainZh(bareZh(text).s).match(/^(?:把)?(?:我的|那个|这个)?(?:(.+?)的(?:那个)?)?提醒(?:的)?(?:时间)?(?:改到|改成|改为|挪到|调到|移到|换到|换成|推迟到|推到|提前到)(.+)$/u)
+    : bare(text).match(/^(?:move|change|push|reschedule) (?:the|my) (.+?) reminder to (.+)$/i);
+  if (moved) return { do: 'move', name: moved[1] ?? '', to: moved[2] };
   if (isChinese(text)) {
     const s = plainZh(bareZh(text).s);
     if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$/u.test(s)) return { do: 'list' };
@@ -301,6 +306,16 @@ export function reminderRequest(text) {
   const got = asksFor(said) ?? (isChinese(said) ? zhSet(said) : enSet(said));
   // a time was said that was not read: the usual 9:00 is never put in its place
   return got?.do === 'set' && !got.time && !got.second && (UNREAD_TIME.test(got.label) || /下班[之以]?[前后]/u.test(said)) ? { ...got, unread: true } : got;
+}
+
+/** The day and time said after "to", or null when any of it was not read. */
+function newWhen(to) {
+  if (isChinese(to)) {
+    const s = to.replace(/(?:去)?[吧啦]?$/u, ''), got = zhWhen(s);
+    return got.used === s.length && (got.day || got.time) ? got : null;
+  }
+  const got = [to, `at ${to}`].map((t) => takeWhen(t, true)).find((g) => !g.rest && (g.day || g.time));
+  return got ?? null;
 }
 
 const flat = (s) => plainZh(String(s).toLowerCase()).replace(/[^\p{L}\p{N}]+/gu, '');
@@ -347,6 +362,7 @@ const same = (a, b) => a.at === b.at && a.label === b.label;
 const SAY = {
   en: {
     off: 'Not set: reminders for another day are kept on your computer, and notes are switched off. On the computer, open My things and switch them on.',
+    moveToday: 'Nothing was changed: a reminder for today runs on the glasses as a timer, and its time cannot be moved. Cancel it, then set it again.',
     offList: 'Your reminders are not shown, and do not ring, while notes are switched off. On the computer, open My things and switch them on.',
     hidden: 'Your reminders are shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".',
     damaged: (file) => `A file on your computer is damaged: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. To fix it: move that file somewhere else, for example to the desktop (your notes stay in it). Then open My things and switch notes on again: until you do, reminders do not ring.`,
@@ -361,11 +377,12 @@ const SAY = {
     late: 'Not done: that was too long ago. Say it once more.', unknown: 'Not done. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
     cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
     second: (p) => `Nothing set. "${p}" sounds like a second reminder. Say each one by itself.`,
-    head: 'Your reminders:', none: 'There is no reminder like that.', which: 'More than one reminder is like that. Say more of its words.', nothing: 'Reminder', missed: ' (missed)',
+    head: 'Your reminders:', none: 'There is no reminder like that.', noMove: 'Nothing was changed: no kept reminder is like that. A timer running today cannot be moved: cancel it, then set it again.', which: 'More than one reminder is like that. Say more of its words.', nothing: 'Reminder', missed: ' (missed)',
     timers: 'For what runs today, say: show my timers.', stopToday: 'This leaves what runs today. To stop that, say: cancel all timers.',
   },
   zh: {
     off: '没有设置：其他日子的提醒要保存在电脑上，而记事功能没有打开。请在电脑上打开“我的内容”并开启。',
+    moveToday: '没有改动：今天的提醒是在眼镜上计时的，时间不能改。请先取消它，再重新设一个。',
     offList: '记事功能关闭时，提醒不会显示，也不会响起。请在电脑上打开“我的内容”并开启。',
     hidden: '提醒只在加密连接上显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     damaged: (file) => `电脑上有一个文件损坏了：${file}。里面保存着你的记事，以及记事功能是否打开。已经设置的提醒仍会响起，但现在不能设置新的。解决办法：把这个文件移到别处，例如桌面（记事仍在文件里）。然后在电脑上打开“我的内容”，重新开启记事功能；开启之前，提醒不会响起。`,
@@ -381,7 +398,7 @@ const SAY = {
     empty: '你没有提醒。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
     cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
     second: (p) => `一个也没设。“${p}”像是第二个提醒。请一个一个地说。`,
-    head: '你的提醒：', none: '没有这样的提醒。', which: '不止一个提醒符合。请多说几个字。', nothing: '提醒', missed: '（错过了）',
+    head: '你的提醒：', none: '没有这样的提醒。', noMove: '什么都没改：保存的提醒里没有这一个。今天正在计时的改不了时间，请先取消，再重新设。', which: '不止一个提醒符合。请多说几个字。', nothing: '提醒', missed: '（错过了）',
     timers: '今天正在计时的，可以说“显示计时器”。', stopToday: '今天正在计时的不会取消。要停止，请说“取消所有计时器”。',
   },
 };
@@ -422,7 +439,8 @@ export async function typedHere(got, asked, ctx, now = Date.now()) {
   lines.splice(end < 0 ? lines.length : end, 0, say.runs, ...(tool.at || tool.timers?.some((t) => t.at) ? (kept.on ? [] : [say.keep]) : []));
   // until: the screen that was reloaded within this time says that the timer is not running in it
   const last = Math.max(...(tool.timers ?? [tool]).map((t) => t.seconds));
-  return { ...got, reply: lines.join('\n'), tool: { ...tool, until: now + last * 1000 } };
+  // a time of day is shown as it was said: the whole seconds counted from here end just short of it
+  return { ...got, reply: lines.join('\n'), tool: { ...tool, until: tool.at || now + last * 1000 } };
 }
 
 const offers = new Map();                  // id -> { item } or { ids }, until: what waits for a tap, in memory only
@@ -504,6 +522,10 @@ const reminders = {
     // chinese.mjs leaves "下班前" out of its plain words: a time was said, so it is asked and not made 9:00
     if (asked?.do === 'set' && !asked.time && !asked.second && /(?:下班|放工|午饭|晚饭)(?:以后|之后|以前|之前|后|前)/u.test(ctx.unplain ?? '')) asked = { ...asked, unread: true };
     if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
+    if (asked.do === 'move') {
+      // never left to the model, which would say it was done
+      try { return { ...asked, found: asked.name ? named(readReminders(ctx.folder), asked.name) : readReminders(ctx.folder) }; } catch (problem) { return { ...asked, problem }; }
+    }
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
     // asked for with none at all: said here, so that the model never makes some up
@@ -540,6 +562,16 @@ const reminders = {
       removal({ id: gone });
       return { reply: [say.cancel, words, say.tapCancel].join('\n'), tool: tool({ do: 'cancel', id: gone, text: words, count: stored.length }) };
     }
+    if (asked.do === 'move') {
+      // today's runs on the glasses as a timer, notes on or off
+      if (!kept.on) return none((ctx.about?.timers ?? ctx.timers ?? []).length ? say.moveToday : say.offList);
+      if (kept.encryptedOnly && !ctx.encrypted) return none(say.hidden);
+      if (!asked.found.length) return none(say.noMove);
+      if (asked.found.length > 1) return none([say.which, ...asked.found.slice(0, 8).map(line)].join('\n'));
+      const [old] = asked.found, when = newWhen(asked.to), was = wallClock(ctx.zone)(old.at);
+      if (!when) return none(say.cannot);
+      return reminders.run({ do: 'set', day: when.day ?? { date: was.day, month: was.month, year: was.year }, part: when.part, time: when.time ?? { h: was.hour, m: was.minute, half: 'exact' }, label: old.label, replaces: [old] }, ctx);
+    }
     if (asked.do === 'set') {
       if (asked.second) return none(say.second(asked.second));
       if (asked.day.repeat) return none(say.repeat);
@@ -554,7 +586,7 @@ const reminders = {
       const label = short(asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label, LONGEST_LABEL);
       const item = { id: crypto.randomBytes(8).toString('hex'), at, label, lang: ctx.lang };
       // a corrected one takes the place of the one before, whether that was tapped already or not
-      const before = asked.again && latest?.item ? [latest.item, ...(latest.before ?? [])] : [];
+      const before = asked.replaces ?? (asked.again && latest?.item ? [latest.item, ...(latest.before ?? [])] : []);
       if (asked.again) offers.delete(latest?.id);
       const saved = before.length && (!kept.encryptedOnly || ctx.encrypted) ? readReminders(ctx.folder).find((i) => before.some((o) => same(i, o))) : null;
       const words = [whenText(at, ctx, now), label || say.nothing, ...(saved ? [`${say.instead} ${whenText(saved.at, ctx, now)}`] : [])].join('\n');

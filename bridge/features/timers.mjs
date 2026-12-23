@@ -79,13 +79,15 @@ export function timerRequest(text) {
   const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '').replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '')));
   if (!s.trim() || s.length > 300) return null;
   // "stop all timers and reminders", as the app itself says to: today's reminders are timers
-  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true };
+  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, only: 'both' };
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
   if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
   const found = many ?? cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));
   // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
   const two = found && !/remind|提醒/i.test(s) && [found, ...(found.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? '') || SWALLOWED.test(t.label ?? t.name ?? ''));
   if (two) return null;
+  // "cancel all timers" leaves the reminders; they go only when they are named
+  if (found?.do === 'stop' && found.all) found.only = /\breminders?\b|提醒/i.test(s) ? (/\btimers?\b|计时|計時|定时|定時/i.test(s) ? 'both' : 'reminders') : 'timers';
   // asked for as a reminder and not as a timer: the page counts it in whole minutes until the last one
   const reminded = /\bremind me\b|提醒我/i.test(s) || (/\breminders?\b|\btell me\b|提醒/i.test(s) && !/\btimers?\b|\bcount ?down|计时|計時|定时|定時|倒数|倒數/i.test(s));
   if (found?.do !== 'start' || !reminded) return found;
@@ -318,7 +320,8 @@ const ZH_NO_TIME = `(?!一点(?!${ZH_REST}|${ZH_ACTION}))(?!(?:\\d{1,2}|[一二�
 const ZH_ASKS = /(?:提醒|叫)我的(?:话|話|时候|時候)|(?:铃声|鈴聲|歌曲?)(?:推荐|推薦)|(?:谁|誰|什么|的(?:人|事|事情|原因|声音|聲音))$|的(?:人)?是|(?:都|也)[没沒]/u;   // the first two: talk about reminding, not an order
 const ZH_CLOCKS = [`^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?${ZH_CLOCK}的?闹钟$`, `^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?闹钟[，, ]*(?:到)?${ZH_CLOCK}$`, `^(?:在)?${ZH_CLOCK}(?:的时候)?[，, ]*(?:提醒|叫醒|叫)我.*$`, `^(?:提醒|叫醒|叫)我(?:在|${ZH_NO_TIME})${ZH_CLOCK}.*$`].map((r) => new RegExp(r, 'u'));
 const ZH_SET = '(?:设定|设置?|定|加|新建|添加)(?:一)?(?:个)?';
-const zhWhich = (words) => (/^(?:所有|全部)/u.test(words) ? { all: true } : /^(?:我|那个|这个)?$/u.test(words) ? {} : which(words.replace(/^(?:我的|那个|这个)/u, '')));
+// "给计时器加五分钟": the word for a timer is no name of one
+const zhWhich = (words) => (/^(?:所有|全部)/u.test(words) ? { all: true } : /^(?:我的|我|那个|这个)?(?:计时器?|定时器?|倒计时|倒数计时|闹钟)?$/u.test(words) ? {} : which(words.replace(/^(?:我的|那个|这个)/u, '')));
 /** The time in a Chinese sentence that has one, what it is for, as it was said, and whether it is an alarm. */
 function zhClock(s, said) {
   if (ZH_ASKS.test(s) || /(?:[为為]什|怎[么麼]|如何|多少|哪|[谁誰]|[吗嗎]$|[过過]我)/u.test(s)) return null;

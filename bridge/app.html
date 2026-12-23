@@ -112,6 +112,10 @@
   /* before the glasses have answered, while an answer is on its way and while the model is not ready there is nothing to do next */
   #low:is([data-glasses=""], [data-now="busy"]) #b, body:has(#c-llm.bad) #low[data-now="rest"] #b { background: var(--fill); color: var(--ink); }
   #tool-row, #more-row { display: grid; gap: 12px; }
+  /* "Send" what an app holds: not where Talk and Ask were, so that a second press there is "Don't" */
+  #tool-row[data-ask] #t-close { order: 1; grid-column: 1 / -1; min-height: 96px; margin-top: 40px; }
+  /* the question needs the room of what stands under the notice, which would be cut through */
+  body:has(#tool-row[data-ask]) :is(#photo-off, #tool-ask) { display: none; }
   #tool-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } #tool-row #t-tap { grid-column: 1 / -1; } #tool-row .btn:not(.large) { padding: 8px 4px; }
   #more-row { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   #low:not([data-show~="touch"]) #tool-row, #low:not([data-show~="talk"]) #talk-row, #low:not([data-show~="type"]) #typed, #low:not([data-show~="more"]) #more-row { display: none; }
@@ -863,7 +867,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
-  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, hour12: twelve() })))) };
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
       if (ev.heard) {
@@ -1521,7 +1525,7 @@ function heardWiped(wiped = '') {
 }
 /** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
 function leaveWorkIq() {
-  card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons();
+  card = null; lastAsked = { q: '', turn: '' }; tools.leaveWorkIq(); toolButtons();
   if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
 }
 async function checkHealth() {

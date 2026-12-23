@@ -5,7 +5,7 @@
 // only be courtesies, or tell something. As soon as one of them asks or wants something, the sentence is not
 // for here: "never mind the price, which one is better?" goes to the model whole.
 import { loosen } from './words.mjs';
-import { alike, correction } from '../answers.mjs';
+import { alike, correction, bringsText } from '../answers.mjs';
 import { isChinese } from '../lib.mjs';
 import { zhNumber } from '../features/said.mjs';
 
@@ -69,6 +69,7 @@ const sortOf = (p, english, chinese) => (p.whole.length > 120 ? null : HAN.test(
 
 /** Another way to say "shorter", "more simply" ...: 'shorter' | 'simply' | 'more' | 'mandarin' | 'english' | 'wrong', or null. Asked only when an answer is there. */
 export function again(said, now) {
+  if (bringsText(said.raw)) return null;                                  // its own text is worked on, not the last answer
   if (now?.about || /\bno more\b/i.test(said.raw)) return null;                                            // "shorter" is then about the timer, the list ...
   let how = null, tale = false;
   for (const p of parts(said.raw)) {
@@ -111,7 +112,7 @@ const ONLY_ASKED = /^(?:i (?:was|am|'m) (?:just )?(?:going|about) to (?:ask|say)
 const HERE = /\bthat was (?:just |only )?(?:me|my \w+)$|\bi (?:just |only )?(?:touched|pressed|tapped|bumped|hit) (?:it|that|something|my \w+|the \w+)\b|\b(?:i was|i'm|i am) (?:just )?(?:talking|speaking|chatting) (?:to|with) (?!you\b)/;                 // "sorry, I was talking with my friend"
 // "close the app", "go back": the display goes to the first screen. Nothing is stopped or deleted, so no tap is asked
 const AWAY = /^(?:(?:close|shut|exit|quit|leave|hide|dismiss|get out of)(?: down)? (?:the|this|that|my) (app|list|quiz|screen|display)|go back)$/;
-const ZH_AWAY = /^(?:(?:关闭|关掉|关了|退出|收起)(?:这个)?(应用|清单|列表|测验|问答|屏幕)|把(?:这个)?(应用|清单|列表|测验|问答)(?:关掉|关闭|关了|收起来)|返回)$/u;
+const ZH_AWAY = /^(?:(?:停止|结束|关闭|关掉|关了|退出|收起)(?:这个)?(应用|清单|列表|小测验|测验|问答|屏幕)|把(?:这个)?(应用|清单|列表|测验|问答)(?:关掉|关闭|关了|收起来)|返回)$/u;
 function away(said, now) {
   const got = said.s.match(said.zh ? ZH_AWAY : AWAY), kind = now?.about?.kind, what = got?.[1] ?? got?.[2];
   // an open app and the steps have their own words for this; with nothing there it is for the model
@@ -151,7 +152,9 @@ export function means(said, now) {
   // with a tool on the display the others know what "stop" and "never mind" are for, and so when a timer was only just asked for
   const leave = about || (now?.last?.timers && !now.last.ordered && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));
   // a timer and steps have their own words for "I don't want it": they stop
-  return leave && !['timer', 'steps'].includes(about?.kind) ? { leave: true, reply: isChinese(said.raw) || said.zh ? '好的。' : 'OK.' } : null;
+  // "别响了，停掉" with nothing on the display and no timer held: that there is nothing, not "好的" as if done
+  const idle = !about && !now?.has?.includes('timer') && /别(?:再)?[响響吵]|別(?:再)?[響响吵]|停掉/u.test(said.raw);
+  return leave && !['timer', 'steps'].includes(about?.kind) ? { leave: true, reply: idle ? '现在没有在响或在运行的计时器。' : isChinese(said.raw) || said.zh ? '好的。' : 'OK.' } : null;
 }
 
 // ---- "No no, the one with the kangaroos, Australia" ---------------------------------------------

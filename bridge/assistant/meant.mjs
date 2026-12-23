@@ -91,15 +91,30 @@ export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
 // Nothing is cut out of a model's answer. After an order nobody took, or an answer that claims a deed, one line
 // stands above it, so that it is read first.
 const HANDED = /[:：]\s*\S|^(?:please )?(?:rewrite|rephrase|reword|proofread|(?:make|turn) (?:this|that|it)\b|an excuse|a caption|a way to say)|起草|擬|拟/i;
+// "cancel culture, what does that mean": a question, though it starts like an order
+export const ASKED_AFTER = /[,，]\s*(?:what|why|how|who)\b[^,，]*$|\bwhat (?:does|do|is) (?:that|it|this)\b|什么意思|什麼意思/i;
+// "put this in Spanish, ...", 把这句翻成…: words are asked for, whatever language or manner
+const WORDED = /^(?:please |can you |could you )?(?:put|say|turn|render|write|phrase)\b.{0,60}?\b(?:in|into) (?:english|spanish|french|german|italian|portuguese|japanese|korean|chinese|mandarin|cantonese|russian|arabic|hindi|dutch|polish|turkish|vietnamese|thai|greek|swedish|latin|(?:plain|simple|polite|formal) (?:words|english|language))\b|用.{1,6}(?:语|語|文|话|話)(?:怎么|怎麼)?(?:说|說|写|寫|讲|講)|翻成|译成|譯成|翻译成|翻譯成/i;
+// after any sentence: the answer says in its own name that it did something ("I have seen / heard / read" is no deed)
+const DONE_BY_ME = 'moved|shifted|rescheduled|updated|changed|booked|set|sent|saved|noted|added|removed|deleted|cleared|cancell?ed|created|scheduled|marked|turned|switched|put|paused|stopped|started|reset|ordered|paid|called|emailed|messaged|locked|unlocked|opened|closed|postponed|arranged|recorded|logged';
+const MINE = new RegExp(`^(?:(?:ok(?:ay)?|sure|yes|done|alright|great|no problem|certainly|of course)[,.!\\s]+)*I(?:'ve|’ve| have| just)(?: (?:now|also|just|already|successfully|gone ahead and))* (?:${DONE_BY_ME})\\b(?![^.!?]*\\b(?:below|above)\\b)|^(?:(?:好的?|嗯|没问题|沒問題)[，,。!！\\s]*)?(?:我(?:已经?|已經|刚刚?|剛剛?)(?:经)?(?:(?:为|為|帮|幫)(?:你|您)|替你)?|(?:已经?|已經)(?:(?:为|為|帮|幫)(?:你|您)|替你)|我(?:帮|幫)(?:你|您))(?:把[^。！？]{0,20}?)?(?:改|移|挪|调|調|设|設|添加|加|取消|预订|預訂|订|訂|发|發|删|刪|保存|记|記|更新|打开|打開|关|關|安排)`, 'i');
+// "can you move that to Thursday?", 能不能帮我…: a deed is asked for, so it is an order whatever its mark
+const REQUEST = /^(?:(?:hey|ok(?:ay)?|so|and)[, ]+)?(?:can|could|would|will) you (?:please |just |also )?(?=(?:move|shift|reschedule|update|change|book|set|send|save|note|add|remove|delete|clear|cancel|turn|switch|put|call|email|text|message|remind|start|stop|pause|lock|unlock|open|close|order|pay|postpone|arrange|record|log)\b)|^(?:你)?(?:能不能|能否|可不可以|可以|能)(?=(?:帮我|幫我|帮忙|幫忙|给我|給我|替我))/i;
+const MUSING = /^(?:i (?:can'?t|cannot|can not) decide|i'?m (?:nervous|worried|not sure|unsure|wondering)|i am (?:nervous|worried|not sure|unsure|wondering)|i wonder|should i\b|shall i\b|我(?:很|有点|有點)?(?:紧张|緊張|纠结|糾結|拿不定|不知道要不要)|我在想|要不要|我该不该|我該不該)/i;
+// an answer is replaced only when the sentence itself holds a word of an order
+const ORDER_WORD = /\b(?:move|shift|reschedule|change|book|set|send|save|note|add|remove|delete|clear|cancel|turn|switch|put|take|call|email|text|message|remind|start|stop|pause|lock|unlock|open|close|order|buy|pay|play|make|fix|sort|water|fit|tell|show|write)\b|[\p{Script=Han}]/iu;
 const AGREED = /^\W*(?:(?:ok(?:ay)?|sure(?: thing)?|yes|alright|all right|got it|no problem|will do|of course|done|right)\b\W*)+$|^[\s。，,!！]*(?:(?:好的?|行|可以|没问题|沒問題|嗯|收到|完成了)[\s。，,!！]*)+$/i;
 /** '' the answer stands alone; 'line' the line above it; 'all' every sentence claims or agrees: it was not done. */
 export function above(text, reply, said = '') {
   const own = cleaned(String(text ?? '').trim()), ruled = Boolean(nothingDone(own)) || (said === 'order' && isOrder(text, said));
-  if (HANDED.test(own) || asks(own) || (WRITING.test(own) && !nothingDone(own))) return '';   // "delete the email" is an order
+  if (MUSING.test(own) || HANDED.test(own) || WORDED.test(own) || (WRITING.test(own) && !nothingDone(own))) return '';
+  const mine = String(reply ?? '').split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((s) => MINE.test(s.trim()));
+  if (REQUEST.test(own)) return mine || claimsDeed(own.replace(REQUEST, '').replace(/[?？吗嗎]+\s*$/u, ''), reply) ? 'line' : '';   // "delete the email" is an order
+  if (asks(own) || ASKED_AFTER.test(own)) return mine ? 'line' : '';
   const whole = String(reply ?? '').trim(), claimed = claimsDeed(text, whole);
-  if (!ruled && !claimed) return '';
+  if (!ruled && !claimed && !mine) return '';
   const each = whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).map((s) => s.trim()).filter(Boolean);
-  return ruled && each.length && each.every((s) => AGREED.test(s) || claimsDeed(text, s)) ? 'all' : 'line';
+  return ruled && (nothingDone(own) || ORDER_WORD.test(own)) && each.length && each.every((s) => AGREED.test(s) || claimsDeed(text, s)) ? 'all' : 'line';
 }
 export const lineAbove = (text) => (/\p{Script=Han}/u.test(text) ? '什么都没有做。以下只是回答：' : 'Nothing was done. This is only an answer:');
 export const didYouMean = (text, found = []) => (!found.length ? '' : /\p{Script=Han}/u.test(text) ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : `Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?`);
