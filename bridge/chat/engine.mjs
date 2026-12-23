@@ -3,6 +3,8 @@
 import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { here } from './here.mjs';
 import { walkTo } from './walk-to.mjs';
+import { paperWish } from './papers.mjs';
+import { languageOf } from './language.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
 import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
@@ -179,7 +181,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const passages = found(text, state, 3).map((f) => ({ id: f.id, ...words(f.id, state, 'en') }));
     const actions = Object.entries(ACTIONS).filter(([id]) => kindOf(id, state) !== 'press').map(([id, a]) => ({ id, kind: a.kind, about: a.about, values: a.values }));
     try {
-      const prompt = understand.pickPrompt({ text, state: near ? { ...state, names } : forCloud(state), actions, passages });
+      const prompt = understand.pickPrompt({ text, state: near ? { ...state, names, papers: undefined } : forCloud(state), actions, passages });
       return understand.pickFrom(await hands.write(prompt, { signal }), text);
     } catch (e) {
       if (signal?.aborted) throw e;
@@ -190,7 +192,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
     const state = await look(hands, { language, now: now() });
     const context = { said: text, state, language, at };
-    const rule = understand.rulesFor(text, state, at);
+    const rule = understand.rulesFor(text, state, at) ?? paperWish(text, state);
     if (rule?.action) {
       const c = checked(rule.action, rule.values);
       if (c) return perform(c, context);
@@ -308,6 +310,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
   async function sayIt({ text, language = 'en', zone = '', at = {} }, { signal, onWords } = {}) {
     const said = String(text ?? '').trim().slice(0, MOST_TEXT);
+    language = languageOf(said, language);                  // answered in the language of the sentence
     if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
     if (busy) throw Object.assign(new Error(language === 'en' ? 'One sentence at a time.' : '一次只能处理一句话。'), { status: 409 });
     busy = true;
