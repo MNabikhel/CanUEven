@@ -7,6 +7,7 @@ import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
 import { makePicture, gray4 } from '../glasses/raster.js';
 import { readStrokes, bigWords, bars } from '../glasses/draw.js';
+import { getHeapSnapshot } from 'node:v8';
 import { makePictures, pieces } from '../glasses/display.js';
 import { widthOf, pixelsOf } from '../glasses/text.js';
 
@@ -302,4 +303,18 @@ test('the clock and the bars leave a tap to the page, and the clock is drawn aga
   clock += 1000; tools.tick(); assert.equal(n, 1);
   clock += 30000; tools.tick(); assert.equal(n, 2); assert.match(words, /10:00/);
   assert.equal(tools.tap(), false); assert.equal(PASS, 'pass');
+});
+
+// lane-overheard: what was said can be on a drawn screen
+test('an ordinary page in its place: nothing of the drawn screen stays in memory', async () => {
+  const g = glasses(), d = onGlasses(g), mark = ['ZQX', 'SENTENCE', process.pid].join('-');
+  await (async () => {
+    const words = `${mark} is said here`;
+    assert.equal(await d.show({ words: ['MIC ON', words], page: 'asked', texts: [{ x: 8, y: 4, w: 560, h: 36, text: `${words}.` }], pictures: [{ x: 8, y: 60, w: 40, h: 20, key: JSON.stringify([words]), draw: () => ({ w: 40, h: 20, light: new Uint8Array(800) }) }] }), true);
+  })();
+  g.did.length = 0; d.gone();
+  await new Promise((r) => setTimeout(r, 20));
+  let heap = ''; for await (const piece of getHeapSnapshot()) heap += piece;
+  assert.deepEqual(JSON.parse(heap).strings.filter((x) => x.includes(mark) && / is said here/.test(x)), []);
+  await d.show({ words: ['a'], page: '', texts: [], pictures: [] });       // d itself is still in use
 });

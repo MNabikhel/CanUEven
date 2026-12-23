@@ -2,7 +2,7 @@
 // painting them: they fit on the display, take no more than the glasses allow, and leave nothing out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listScene, stepScene, questionScene, answerScene, scoreScene, talkScene, ringScene, saidScene, cardScene, yesScene, severalScene } from '../glasses/scenes.js';
+import { listScene, stepScene, questionScene, answerScene, scoreScene, talkScene, ringScene, saidScene, askedScene, cardScene, yesScene, severalScene } from '../glasses/scenes.js';
 import { pickOne } from '../glasses/pick.js';
 import { L, MARK, SIGN, RING, sign } from '../glasses/lens.js';
 import { linesOf, pagesOf, cardScreen, newCard, widthOf as dotsOf, PAGE_WIDTH } from '../glasses/card.js';
@@ -112,7 +112,7 @@ function worn(more = {}) {
   globalThis.document ??= { createElement: () => ({ getContext: () => pen }) };
   const it = { now: new Date(2026, 11, 22, 14, 0).getTime(), text: '', scene: null, voice: null, sent: [], home: 0 };
   it.tools = makeTools({ draw: (text, full, picture, scene, voice) => Object.assign(it, { text, scene: scene ?? null, voice: voice ?? null }), home: () => { it.home++; it.text = it.tools.note; it.scene = null; }, current: () => it.text, now: () => it.now,
-    get: async () => ({}), post: async (name, body) => { it.sent.push([name, body]); return more.post ? more.post(name, body) : { ok: true }; }, ask: () => {}, hear: async () => true, deaf: () => {}, sheet: () => {}, voice: () => true });
+    get: async () => ({}), post: async (name, body) => { it.sent.push([name, body]); return more.post ? more.post(name, body) : { ok: true }; }, ask: () => {}, hear: async (on) => more.hear?.(on) ?? true, deaf: () => {}, sheet: () => {}, voice: () => true });
   it.all = () => it.scene.texts.map((t) => t.text).join('\n'); it.shapes = () => JSON.stringify(it.scene.pictures.map((p) => p.key)); it.bottom = () => it.scene.texts.at(-1).text; it.pass = (s) => { for (let i = 0; i < s; i++) { it.now += 1000; it.tools.tick(); } };
   return it;
 }
@@ -148,6 +148,20 @@ test('a timer without a name is not mistaken for a time of day on the first scre
   for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到时$/], ['zh-Hant', 1200, /^20分鐘計時：.+到時$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
     const g = worn(); g.tools.take({ kind: 'timer', do: 'start', seconds, label: '', lang }); g.tools.close(); assert.match(g.tools.note, want);
   }
+});
+test('what somebody asked: it fits and keeps to its edges, also a very long question with what followed it', () => {
+  for (const w of ['Milk?', LONG, ZH, LONG.repeat(3), ZH.repeat(6), 'x'.repeat(200)]) for (const after of ['', w]) {
+    const s = askedScene({ top: `● MIC ON   ${w}`, asked: w, after, keys: 'Tap: back', words: [] });
+    fits(s, w.slice(0, 9)); assert.match(s.texts[0].text, /^● MIC ON/); assert.ok(!s.texts[0].dim); assert.equal(s.texts.at(-1).y, 256);
+  }
+});
+test('listening along where the glasses take pictures: MIC ON is a text of its own, and no other screen is left without it', async () => {
+  let heard; const g = worn({ post: (name) => (name.startsWith('captions-hear') ? { text: 'How much notice do we give?' } : { words: 'How much notice do we give?', after: '' }), hear: (on) => { heard = on; return true; } });
+  const soon = () => new Promise((r) => { setTimeout(r, 5); }), voice = Uint8Array.from({ length: 3200 }, (_, i) => (i % 2 ? (i % 80 < 40 ? 12 : 244) : 0));
+  g.tools.take({ kind: 'captions', do: 'start', listen: true, lang: 'en' }); g.tools.tap(); await soon(); for (let i = 0; i < 40; i++) { heard(i > 5 && i < 28 ? voice : new Uint8Array(3200)); g.now += 100; }
+  g.tools.tap(); await soon(); fits(g.scene, 'asked'); assert.match(g.scene.texts[0].text, /^● MIC ON/); assert.match(g.shapes(), /How much notice/); assert.equal(g.bottom(), 'Tap: back   Up: all words');
+  g.tools.up(); assert.equal(g.scene, null); assert.match(g.text, /^● MIC ON/); g.tools.down(); assert.ok(g.scene);
+  g.tools.rest(); assert.equal(g.scene, null); assert.match(g.text, /^Microphone off/);
 });
 const TIMER = { kind: 'timer', do: 'start', lang: 'en' }, LANGS = ['en', 'zh', 'zh-Hant'];
 test('timer: digits, bar and name fit in every language, short, over an hour and with a long name; the digits do not take the bar along', () => {

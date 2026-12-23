@@ -164,9 +164,13 @@ on the phone works too. How good a translation is depends on your model.
 
 **Captions and listening along.** The glasses ask you to check with the people around you
 first. **Captions** show what is said two to four seconds later. A tap asks "what did I miss?".
-**Listen along** shows nothing until you tap; then you see the last 30 seconds. The top line says
-"MIC ON" while the microphone is on, for 30 minutes at most. It does not know who is speaking, and
-several voices at once come out badly. What others say is never sent to a cloud service.
+**Listen along** shows nothing until you tap. Then the last things said are written out, and the
+question somebody asked you follows by itself, in their words. It is picked by simple rules, not by a
+model, so read it: it can be the wrong one. Without a clear question you see the words themselves.
+The bottom line says what a touch does: swipe up for all the words, down at their end for the question
+again, tap to go back. After two minutes it goes away by itself. The top line says "MIC ON" while the
+microphone is on, for 30 minutes at most. It does not know who is speaking, and several voices at once
+come out badly. What others say is never sent to a cloud service.
 
 **Speak without notes.** Write points or a whole script on **My things**, under **Talks**.
 Points tick themselves off as you say them; a script moves along with your voice. A double

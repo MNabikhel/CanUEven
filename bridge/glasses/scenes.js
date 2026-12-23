@@ -6,7 +6,7 @@
 import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, MARK, SIGN, RING } from './lens.js';
 import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
-import { region, linesOfBold, wideOf } from './pick.js';
+import { picture, region, linesOfBold, wideOf } from './pick.js';
 
 const Z = L.size, WIDE = L.right - L.left + 8, BODY = 38;                      // BODY: where the picture begins, under the top line
 const text = (x, y, w, lines, more = {}) => ({ x, y, w, h: lines.length * LINE + 2, text: lines.join('\n'), dim: true, ...more });
@@ -198,4 +198,27 @@ export function severalScene({ rows, at = -1, keys, words }) {
         ...(r.icon ? [{ icon: r.icon, at: [SIGN.x, y], size: L.icon.mark, width: L.line, light }] : [])];
     }))],
   };
+}
+
+// ---- lane-overheard: askedScene and what only it uses, from here to the end of the file ----------------------
+import { linesThatFit } from './paint.js';
+/** What somebody asked the wearer, in the words that were heard, large, and under it what followed it (captions.js). A
+ *  question that is too long shows its last lines: "..." says so. Every line is broken here, once, for the text and for the
+ *  picture that lies over it. */
+const SUPPORT = L.quiet;                         // the light of supporting words; 5 if that is too dark on real glasses (docs/lanes/design/spec.md)
+const ASKED_WIDE = 544, DOTS = 28, high = (size) => size * 1.22;   // from edge to edge; the room of "..."; from one line to the next
+const linesAt = (words, size, room = ASKED_WIDE) => linesThatFit(words, (t) => linesOfBold(t, size, room) === 1).flatMap((line) => {
+  const out = [''];                        // one word wider than the display (an address on the web) is broken where the line ends
+  if (/[\s\u2e80-\uffef]/.test(line) || (pixelsOf(line) * size) / 17 <= room) return [line];
+  for (const ch of line) { if ((pixelsOf(out.at(-1) + ch) * size) / 17 > room) out.push(''); out[out.length - 1] += ch; }
+  return out;
+});
+const lastOf = (words, size, most) => { const all = linesAt(words, size); if (all.length <= most) return all; const some = linesAt(words, size, ASKED_WIDE - DOTS).slice(-most); return [`...${some[0]}`, ...some.slice(1)]; };
+const firstOf = (words, size, most) => { const all = linesAt(words, size); if (all.length <= most) return all; const some = linesAt(words, size, ASKED_WIDE - DOTS).slice(0, most); return [...some.slice(0, -1), `${some.at(-1)}...`]; };
+export function askedScene({ top, asked, after = '', keys, words }) {
+  const block = (lines, size, y, light, bold) => lines.map((l, i) => ({ text: l, at: [0, y + high(size) * (i + 0.5)], size, light, ...(bold ? { bold } : {}) }));
+  const box = (y, lines, most, dim = false) => text(16, y, 552, [...lines, ...Array(most - lines.length).fill(' ')], { dim }), head = text(16, 4, 552, [cutDots(top)], { dim: false }), foot = text(16, L.foot, 552, [keys]);
+  const large = linesAt(asked, 36), size = large.length <= 3 ? 36 : 24, lines = size === 36 ? large : lastOf(asked, 24, 5), more = after ? firstOf(after, 24, 2) : [];
+  return { words, page: 'asked', texts: [head, box(36, lines, 5), box(180, more, 2, true), foot],
+    pictures: [picture(16, 36, ASKED_WIDE, 214, [...block(lines, size, 0, 15, true), ...block(more, 24, high(size) * lines.length + 8, SUPPORT)])] };
 }
