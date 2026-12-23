@@ -48,12 +48,14 @@ latest. Two settings, made only by hand in the settings file, change where the s
   internet is refused unless you also set `ALLOW_REMOTE=1`, and refused always while Work IQ is on.
 - With a speech program of your own (`STT_CMD`), each piece of sound is a temporary file on this
   computer while the program reads it, a minute at most, and is then deleted. CanUEven cannot
-  know what the program does with it.
+  know what the program does with it. What others say (captions, listening along, a talk, the
+  interpreter) is never handed to your speech program: CanUEven's built-in speech recognition
+  hears it, and says so if that is not ready. It may download its model the first time.
 
 **The question (step 4).** If you point CanUEven at an LM Studio on another computer
 (`LLM_URL`), questions go there. An address on the internet is refused unless you also set
 `ALLOW_REMOTE=1`. The box at the side of the computer's screen says where questions and sound
-go now.
+go now; with a speech program of your own it says "Heard by a program you set up".
 
 **With a cloud service** (off unless you choose it, in Settings or with a key on Home), step 4 goes to OpenAI or
 Anthropic over an encrypted connection, with your API key. They get:
@@ -125,8 +127,10 @@ cloud services, Microsoft's program and connected services.
   a question or a recording on to another address is refused, and nothing is sent there.
 - **API keys stay put.** A cloud service's key is saved only in `bridge/.env` (on a Mac or Linux
   readable only by your user account). The app shows only its last four characters. It is never
-  sent to the phone and never logged. The field on Home is emptied when the key is saved and when you leave the screen. The programs CanUEven starts, such as Microsoft's or a
-  speech program, are started without it.
+  sent to the phone and never logged. The field on Home is emptied when the key is saved and when you leave the screen. The programs CanUEven starts, such as Microsoft's, a
+  speech program or one you connect under Connectors, are started without keys, tokens, secrets
+  and passwords (any setting whose name ends in one of these words), except what npm itself
+  needs. A program that read its key from the computer's settings no longer gets it.
 - **A switch starts afresh.** When you choose another model or service, or switch Work IQ on or
   off, the conversation and the picture are forgotten. The phone can still have a practice talk,
   steps or a quiz open from before. (For the rest of a quiz, the phone sends its subject and the
@@ -382,7 +386,7 @@ service only for building. That takes your own key and a tick. Your questions do
 | your wish, your changes, and your answer to its question | your questions and the conversation |
 | the code of the app it changes | what the app has kept |
 | what went wrong in a trial run with made-up data | anything from your calendar, mail or notes |
-| the names and descriptions of what your connected services can do | their answers, addresses, keys and sign-ins |
+| the names and descriptions of what your connected services can do; a cloud service gets how many choices a field has, not their names | their answers, addresses, keys and sign-ins |
 | after a mistake of an app on the glasses: the kind of mistake and the line of code | the words of the error, which could quote your data |
 
 **Apps made with Work IQ on never go to a cloud service.**

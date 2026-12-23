@@ -45,28 +45,11 @@ Decided by the main chat (23:54 UTC): "other websites" and "after the tap" keep 
 repairs the code (its points 9 and 10), so both rows are gone from the table. "Questions and answers never leave /
 stay on this computer" is now "Answered on this computer." / “在这台电脑上回答。” in Settings and on the privacy box.
 
-## Untrue sentences left as they are, because the code is to be repaired (sent to lane-promises and the main chat)
-1. A speech program's temporary file lasts "a minute at most": not if the program ignores being asked to stop (`server.mjs`, `execFile`).
-2. Programs that CanUEven starts get no key: `ANTHROPIC_AUTH_TOKEN` is passed on (`settings.mjs`, `KEPT_BACK`).
-3. The box at the side can say "Private" with a speech program of your own (`glasses/privacy.js`).
-4. "What others say never goes to a speech service on the internet": not held for `STT_CMD` (`features/captions.mjs`). Main chat: captions then use the built-in hearing.
-5. What waits for a tap lasts ten minutes at most: an app's own "change this?" question has no limit (`glassapps/runner.mjs`, `put()`).
-6. Write tools cannot be offered to Work IQ: `WORK_IQ_TOOLS` written by hand accepts `send_mail` (`workiq.mjs`).
-7. What a cloud builder gets "does not include your data": it gets a service's field choices, which can be project names (`builder/prompt.mjs`).
-8. A lead, not verified: Work IQ is kept from connectors by name only (`connectors/index.mjs`).
-If one of these is not repaired, its sentence has to change before a release.
-
-## Waits for claude/lane-promises-2 (733d836, repairs points 1 to 8; not in the joined version yet)
-When it is joined, the list above needs no change, and docs/security.md needs these:
-- Speech program: "What others say (captions, listening along, a talk, the interpreter) is never handed to your speech
-  program. CanUEven's built-in speech recognition hears it; if that is not ready it says so. It may download its model
-  the first time."
-- The box, with a speech program: "Heard by a program you set up".
-- Started programs: "are started without keys, tokens, secrets and passwords (any setting whose name ends in one of
-  these words), except what npm itself needs." Also for programs connected under Connectors.
-- Cloud builder, table row: add "how many choices a field has, not their names".
-- An app's question now ends after 2 minutes ("ten minutes at most" stays true).
-- Not repaired: a program that only wraps Work IQ under an unrelated name is still not recognised.
+## The eight untrue sentences are repaired in the code (lane-promises-2 733d836, joined at 4cb22f8)
+Checked in the joined code by reading; docs/security.md now also says: others' speech never goes to your speech
+program; the box says "Heard by a program you set up"; started programs get no keys, tokens, secrets or passwords;
+a cloud builder gets how many choices a field has, not their names.
+Not repaired, said by lane-promises: a program that only wraps Work IQ under an unrelated name is not recognised.
 
 ## Waits for its team (not in the joined version, so not in any words)
 - lane-assistant: several services in one question, "What the assistant may use", several orders in a sentence.
