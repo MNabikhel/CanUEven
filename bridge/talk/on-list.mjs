@@ -19,6 +19,8 @@ export const ZH_ASKS = /为什么|怎么|是什么|什么是|什么意思|多少
 export const FIX = /^(?:(?:oh |ah )?(?:(?:no|sorry|wait|hang on|hold on|i mean|i meant|rather|correction|actually)(?: |$))+|不|不是|不对|错了|说错了|等等|等一下|哦不|啊不|呃不是|应该是)$/;
 
 const words = (s) => s.split(/\s+/).length;
+const OUT_OF = /^(?:(?:oh|so|and|also),? )?(?:we|i)(?:'re|'m| are| am) (?:\w+ ){0,2}?(?:out of|outta|low on) /i;
+const COURTESY = /^(?:oh|so|too|also|as well|please|thanks|thank you)$/i;
 export const clean = (x) => String(x).trim()
   .replace(/^(?:(?:and|also|plus|then|the|an?(?! (?:dozen|pair|box|bag|bottle|pack|can|jar)\b)|some|any|maybe|like|just|another|more|a bit of|a few|a couple of|some of|that|those|my|our|of|loads of|a lot of|with|(?:i|we)(?:'ll)? (?:also )?need|need)(?:\s+|$)|(?:刚才加的|刚刚加的|还有|也有|有(?!机)|以及|另外|然后|再[割切称打拿弄来买加要]|(?:我们?|还|再|也)*(?:需要|得买|要买|要|买|加|来)|那[个些]?|家里|还(?=[要得需]))\s*)+/u, '')
   .replace(/^(?:一?[个些]|一?点儿?(?!心))(?=[\u3400-\u9fffa-z])/u, '').replace(/[\s,]*(?:\b(?:too|also|as well|please|instead|there|on there|on it|to it|to that|already|again|lah|lor|ah)|也|吧|啊|哈|都|好了|就好|了)$/u, '').trim();
@@ -57,6 +59,8 @@ const RULES = [
   ['tick', `${MINE}${SO}${GOT} ${SO}(?<x>.+?)(?: ${CART}| with me| here| now)?`],
   ['tick', `(?:i|we)(?:'ve)? ${SO}(?:have|put) ${SO}(?<x>.+?)(?: ${CART}| with me| here| now)?`],
   ['tick', `(?<x>.+?)(?:'s| is| are| was| were)? ${MINE}${SO}(?:${GOT}|have|done|sorted|check|checked|ticked|complete|completed|ready|there|${CART})(?: already| it| them| off| now)*`],
+  // "we are out of butter": only what everybody buys, as "we are out of the house" is no line
+  ['add', `(?:we|i) (?:are|am) ${SO}(?:(?:running|run) )?(?:out of|outta|low on) (?<y>.+?)`, 0, 'known'],
   ['add', `${MINE}${SO}(?:add|include|need|get|buy|grab|order|pick up|don't forget|do not forget|remember|forgot|missed|missing|(?:running |run |ran )?(?:out of|outta|low on))(?: also| to (?:get|buy|add)| on| in| me| us)* (?<y>.+?)`, 0, 'soft'],
   ['add', '(?:put|throw|chuck|stick|pop|toss|slap|write|jot|note|bung|whack)(?: (?:me|us|also|in|on|down))* (?<y>.+?)(?: (?:on|in|down)(?: there| too)*)?', 0, 'down'],
   ['add', '(?<y>.+?) (?:should|can|must|needs? to|has to|have to|goes|go) (?:also )?(?:go )?(?:on|be on|be there)'],
@@ -92,6 +96,8 @@ export function changes(raw, lines, at = 0, lastly = null) {
   /** The lines that this names, or null. */
   const on = (x, sure) => {
     const c = clean(x);
+    // "we are out of butter": "we" names no line, not even one that has the word in it ("we need lemons")
+    if (/^(?:we|i|you|he|she|they)(?: (?:are|am|is|all))*$/.test(c)) return null;
     if (REF.test(c)) return loose.length ? (!lines || loose.every((x) => lines.some((l) => l.text === x)) ? loose : null) : ref.length ? ref : null;
     if (lines && /^(?:这个?|那个?|this|that) ?one$/.test(c)) return lines[at] ? [text(at)] : null;
     // "the bread because we have some", and a full stop that was not heard: "lose the eggs my flatmate has loads"
@@ -146,6 +152,8 @@ export function changes(raw, lines, at = 0, lastly = null) {
     froms = how === 'from';
     return put(does, list);
   };
+  // "we are out of milk, call a plumber": what is said beside it is no line, so the whole is the model's
+  if (!zh && clauses.some((c) => OUT_OF.test(c)) && !clauses.every((c) => OUT_OF.test(c) || COURTESY.test(c) || things(c)?.every((t) => thing(t) >= 0))) return null;
   for (const c of clauses) {
     if (zh ? ZH_ASKS.test(c) : ASKS.test(c) && !SMALL_TALK.test(c)) return null;
     if (FIX.test(c)) { fix = did; continue; }

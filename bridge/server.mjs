@@ -764,7 +764,8 @@ async function chatRules(text, at = {}) {
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
   // "make the text bigger" said beside an app's page is a change to that app, not to the letters on the glasses
-  if (!wanted || (wanted.feature.name === 'size' && at.app)) return null;
+  // of a list that is not there, the computer's own line says more: where to make one (chat/assistant.mjs)
+  if (!wanted || (wanted.feature.name === 'size' && at.app) || wanted.asked?.none) return null;
   // What is switched off under "What the assistant may use" is left alone when typed here too.
   const off = chatOff(wanted);
   if (off) return { off };
