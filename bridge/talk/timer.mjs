@@ -50,7 +50,7 @@ const ZH_STARTS = [
   rx(`^(?:再|另外|重新)?(?:给我|来|定|设|开|搞|整|弄|做|数|set|start)+(?:上|个|一个|一下)?\\s*~`),
 ];
 const ZH_BITS = rx(`^(?:${ZH_NAME}[，,\\s]*(?:要|得|用)?)?(?:来|给我)?(?:一个|个)?~[，,\\s]*(?:的)?${ZH_NAME}?[，,。\\s]*$`);
-const ZH_NO_START = /以前|之前|前(?!面)|每[天次周日个]|(?:用|花|等|过|走|跑|睡|迟到|晚|聊|玩|响)了|~(?:了|以内|左右的|的(?:路|车|课|视频|会|演讲|电影|自我))|只有|没响|不响/u;
+const ZH_NO_START = /以前|之前|前(?!面)|每(?:[天次周日个隔半\d一两二三四五六七八九十]|小[时時]|分[钟鐘])|(?:用|花|等|过|走|跑|睡|迟到|晚|聊|玩|响)了|~(?:了|以内|左右的|的(?:路|车|课|视频|会|演讲|电影|自我))|只有|没响|不响/u;
 const ZH_LABELS = [rx(`~(?:的)?(?:后|之后|以后)?(?:提醒|叫|喊)?我?[，,\\s]*(?:用来|给|为了我的|为了)?${ZH_NAME}(?:用)?的?(?=$|[，,。])`), rx(`(?:^|[，,。\\s])(?:我的|那个|给)?${ZH_NAME}[，,\\s]*(?:要|得|用)?~`)];
 const label = (all, zh) => {
   for (const r of zh ? ZH_LABELS : LABELS) {
@@ -60,6 +60,28 @@ const label = (all, zh) => {
   }
   return '';
 };
+// ---- one that runs, called by its name: "how long left on the blood pressure" ----------------
+const NAMED_LEFT = /^how (?:long|much(?: time| longer)?)(?:'s| is| has| does)?(?: there| it)?(?: still)? (?:(?:left|to go|remaining)(?: (?:on|for))? @|on @|@(?: got| have)? (?:left|to go))(?: (?:left|to go))?$/;
+const NAMED_ADD = /^(?:(?:add|put) (?:another |an extra )?~(?: more)? (?:to|on|onto) @|give @ (?:another |an extra )?~(?: more| extra| longer)?)$/, NAMED_LESS = /^(?:take|knock) ~ off (?:of )?@$/;
+const ZH_NAMED_LEFT = /^(?:@(?:的)?(?:计时器?|那个)?还(?:有|剩下?|要|得)?多(?:久|长时间|少时间)|还(?:有|剩)多(?:久|长时间|少时间)@)$/u;
+const ZH_NAMED_ADD = /^(?:给|帮)?@(?:的)?(?:计时器?)?(?:再)?(?:多?加|延长)~$/u, ZH_NAMED_LESS = /^(?:给|从)?@(?:的)?(?:计时器?)?(?:再)?(?:减(?:去|掉|少)?|少)~$/u;
+/** Only the whole sentence, and only with the name of a timer that runs: otherwise "how long left on the lease" is a question. */
+function byName(said, timers) {
+  const dots = (t) => t.replace(/\b(mrs?|ms|dr)\./g, '$1'), read = measured(said);
+  for (const { label } of [...timers].sort((a, b) => (b.label?.length ?? 0) - (a.label?.length ?? 0))) {
+    const name = label && dots(loosen(label).s);
+    if (!name) continue;
+    const at = (t) => dots(t).replace(name, '@').replace(/\b(?:the |my )?@(?: (?:timer|one)\b)?/, '@').trim(), m = at(read.m);
+    const to = (what, more, reply) => ({ sure: true, tool: { kind: 'timer', do: what, name: label, ...more }, reply });
+    if ((said.zh ? ZH_NAMED_LEFT : NAMED_LEFT).test(at(said.s))) return to('show', {}, said.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)');
+    const less = (said.zh ? ZH_NAMED_LESS : NAMED_LESS).test(m);
+    if (read.times.length !== 1 || !(less || (said.zh ? ZH_NAMED_ADD : NAMED_ADD).test(m))) continue;
+    const { seconds } = read.times[0], t = said.zh ? inWords(seconds, true) : inWords(seconds).replace(/^1 minutes/, '1 minute');
+    return to('add', { seconds: less ? -seconds : seconds }, said.zh ? `${less ? '减' : '加'}${t}。` : `${t} ${less ? 'less' : 'more'}.`);
+  }
+  return null;
+}
+
 const start = (seconds, name, zh) => (seconds > LONGEST ? { tool: { kind: 'timer', do: 'tooLong' }, reply: zh ? '计时最长 24 小时。' : 'A timer can run for 24 hours at most.' }
   : { say: zh ? (name ? `${inWords(seconds, true)}后提醒我${name}` : `${inWords(seconds, true)}计时`) : `Set a timer for ${inWords(seconds)}${name ? ` for ${name}` : ''}` });
 
@@ -126,7 +148,7 @@ const ZH_CHANGE = /(?:改|换|调|设|定|变|应该|该|说的?是|是|要|不�
 
 /** Everything said to a timer that is there. here: it is what the sentence is about, on the display or just now changed. */
 function running(said, now, here) {
-  const { zh } = said, last = now.about?.last, timers = now.about?.timers ?? [], was = timers.map((t) => t.seconds);
+  const { zh } = said, last = now.about?.last, timers = now.about?.timers ?? now.timers ?? [], was = timers.map((t) => t.seconds);
   const to = (what, more, reply, sure = false) => ({ ...(sure ? { sure } : {}), tool: { kind: 'timer', do: what, ...more, ...(here && !more.name ? { it: true } : {}) }, reply });
   // a number without its unit is in minutes, for a timer of seconds or of hours in those
   const first = was.length === 1 ? was[0] : 600, unit = first < 60 || (first % 60 && first < 120) ? 1 : first % 3600 === 0 ? 3600 : 60;
@@ -162,7 +184,9 @@ function running(said, now, here) {
   if (asks(said, each, !here) || read.times.some((t) => !t.bare && t.seconds > 60)) return null;
   if (does('pause') && !(does('stop') && !each.some((c) => !weak.test(c) && [...talk.pause.far, ...talk.pause.here].some((r) => r.test(c))))) return { say: zh ? '暂停计时器' : 'Pause the timer' };
   if (does('restart') || (here && timers.some((t) => !t.paused) && !timers.some((t) => t.paused) && got([/^(?:start|go) again$/]))) return { say: zh ? '重新开始计时器' : 'Restart the timer' };
-  if (does('resume') && (!here || timers.some((t) => t.paused))) return { say: zh ? '继续计时器' : 'Resume the timer' };
+  // a paused one that waits behind the first screen: "unpause" can only be meant for it
+  const waits = !now.about?.kind && !now.has.includes('steps') && timers.some((t) => t.paused) && got([zh ? talk.resume.here[0] : /^(?:resume|continue|unpause|un-pause|carry on|go on|keep going)(?: it| that)?$/]);
+  if (waits || (does('resume') && (!here || timers.some((t) => t.paused)))) return { say: zh ? '继续计时器' : 'Resume the timer' };
   if (does('stop')) {
     // after an answer, "never mind" is about the answer: the timer behind it stays
     if (now.last?.answered && last?.did !== 'rang' && REMARK.test(said.raw.trim())) return null;
@@ -241,5 +265,5 @@ export function means(heard, now) {
     if ((last || here) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
     if ((last && !['start', 'rang'].includes(last.did)) || (kind === 'timer' && now.about.timers?.length > 1)) if ((said.zh ? ZH_OTHER : OTHER).test(c)) return tool('other', said.zh ? '换成另一个。' : 'The other one.');
   }
-  return (runs ? running(said, now, Boolean(here)) : null) ?? several(said) ?? starts(said, now);
+  return byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? running(said, now, Boolean(here)) : null) ?? several(said) ?? starts(said, now);
 }

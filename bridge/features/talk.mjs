@@ -8,6 +8,7 @@
 // now is what is there: { about, has, last, calendar, apps, typed }
 //   about     what is on the display, from the tool's about() (glasses/): { kind: 'timer' | 'list' | 'steps' | 'app' ... }, or null
 //   has       the kinds of tools that run on or wait behind it: ['timer', 'list']
+//   timers    the timers that run, on the display or behind it: [{ label, seconds, paused }]
 //   last      { text, timers, answered }: the question before this one, the timers it started, and is its answer there; or null
 //   calendar  true for five minutes after an answer about the calendar
 //   apps      the apps there are: [{ id, name, zh: { name } }]
@@ -36,7 +37,7 @@ const LONGEST = 400;                       // characters: who talks longer than 
 
 /** What is there while a sentence is said. Looked at once: the other features change it while they are asked. */
 function now(ctx) {
-  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], last: ctx.last ?? null, calendar: calendarOpen(), typed: ctx.typed,
+  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], timers: ctx.about?.timers ?? ctx.timers ?? [], last: ctx.last ?? null, calendar: calendarOpen(), typed: ctx.typed,
     get apps() { try { return glassApps(ctx).store.list().filter((a) => !a.broken); } catch { return []; } } };
 }
 /** The first rule that knows this sentence. sure: only one that is sure. */

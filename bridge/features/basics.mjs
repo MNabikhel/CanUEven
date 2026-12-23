@@ -237,8 +237,10 @@ export default {
       return { questions };
     },
   },
-  match(text) {
-    return pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
+  match(text, ctx) {
+    const asked = pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
+    // 提前二十分钟提醒我, with a reminder for a time of day running, moves that one (talk/timer.mjs)
+    return asked?.do === 'before' && isChinese(text) && (ctx?.about?.timers ?? ctx?.timers)?.some((t) => t.at) ? null : asked;
   },
   says: [
     { group: 'time', en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '在后台继续走，时间到了会显示出来。' } },

@@ -204,6 +204,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     under(text) { if (open) covered = { text }; },
     /** The kinds of tools that hold something, on the display or behind it: goes with a question. */
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
+    /** The timers that run, on the display or behind it: their names go with a question too. */
+    get timers() { return tools.timer?.about?.()?.timers ?? []; },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
