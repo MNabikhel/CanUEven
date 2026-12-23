@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { makeTools } from '../glasses/index.js';
 import { featureFor, featureRoute } from '../features/index.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
+import { makeRunner } from '../glassapps/runner.mjs';
 import { cardStore } from '../features/cards.mjs';
 import { looksRight } from '../features/interpreter.mjs';
 import { homeState } from '../panel/setup.js';
@@ -262,4 +263,36 @@ test('Home says that the address changed when the phone still uses the old one',
   const pc = { targets: [{ kind: 'wifi' }], phoneSeenAt: NOW - 600000, addressChanged: true };
   const home = homeState({ health: { llm: { ok: true }, stt: { ok: true } }, pc, setup: {}, now: NOW });
   assert.match(home.lead, /address has changed. Scan the code again on your phone/);
+});
+
+// ---- one app on two phones ----
+test('what another phone ticks while this one is listening is not written over, and this one is told', async (t) => {
+  const dir = temp(), store = makeGlassStore(dir);
+  const id = store.save('', { name: 'Habits', uses: [], stays: false }, `app({
+    start(g) { this.list = g.load('list', []); this.draw(g); },
+    draw(g) { g.show({ body: 'has ' + this.list.join(' ') }); },
+    tap(g) { this.list.push('tick'); g.save('list', this.list); this.draw(g); },
+    async down(g) { const words = await g.listen(); if (words) { this.list.push(words); g.save('list', this.list); this.draw(g); } },
+  });`);
+  const runner = makeRunner({ store }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
+  t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const phone = async () => {
+    let { view } = await runner.open(id, { lang: 'en', ctx });
+    const it = {
+      text: () => view.lines.join('\n'),
+      touch: async (what) => { view = await runner.touch(view.id, { what, n: view.n, seen: 5000 }, ctx); },
+      say: async (words) => { view = await runner.sound(view.id, { hear: view.hear, words }, ctx); },
+      shows: async (re) => { for (const end = Date.now() + 8000; !re.test(it.text()); view = await runner.look(view.id, -1, ctx)) { assert.ok(Date.now() < end, it.text()); await new Promise((r) => { setTimeout(r, 20); }); } },
+    };
+    return it;
+  };
+  const a = await phone(), b = await phone();
+  await a.touch('down'); await a.shows(/Tap: talk/); await a.touch('tap'); await a.shows(/Listening/);
+  await b.touch('tap'); await b.shows(/has tick/);
+  await a.say('mine');
+  await a.shows(/changed on another screen\. Say it again/);
+  assert.deepEqual(runner.kept(id, 'list'), ['tick']);
+  await a.touch('tap'); await a.shows(/has tick/);
+  await a.touch('down'); await a.shows(/Tap: talk/); await a.touch('tap'); await a.shows(/Listening/); await a.say('mine'); await a.shows(/has tick mine/);
+  assert.deepEqual(runner.kept(id, 'list'), ['tick', 'mine']);
 });
