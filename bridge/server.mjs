@@ -609,7 +609,7 @@ const maker = makeMaker({
 
 // chat: the line at the foot of the computer's page (chat/index.mjs), and all it may use of the bridge. Nothing here
 // deletes, takes a key, or hands out the bridge key, an address or a path.
-const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may'].map((n) => `GET ${n}`).concat(
+const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may', 'papers'].map((n) => `GET ${n}`).concat(
   ['assistant-may', 'words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch'].map((n) => `POST ${n}`)));
 const CHAT_DO = new Set(['POST did-undo', 'POST did-seen']);              // the assistant's
 async function chatFeature(method, name, body) {
@@ -1234,7 +1234,7 @@ async function languageGuess({ tf, asr }, sound, allowed) {
 let scripts = null;
 // Where the converter writes a wrong or unusual character. Answers and a person's own notes pass through here: only what
 // cannot change what a sentence means belongs in this list, never one word for another (the screens have their own list).
-const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面']];
+const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
     scripts ??= await import('opencc-js').then((o) => ({

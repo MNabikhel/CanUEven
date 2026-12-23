@@ -184,6 +184,8 @@ test('My words can be added, put right, removed one by one or all at once, and s
   assert.deepEqual(readWords(ctx.folder)[1].says, ['shivawn', 'chiffon', 'chevron'], 'what it had stays');
   assert.equal(post({ add: 'a\nb = c' }).words.at(-1).word, 'a b c', 'one line stays one line');
   assert.deepEqual(post({ remove: 'priya' }).words.map((w) => w.word), ['Siobhan', 'a b c']);
+  // a window that is behind takes away what it showed, not a word added since
+  assert.deepEqual(post({ removeAll: true, words: ['Siobhan'] }).words.map((w) => w.word), ['a b c']);
   assert.deepEqual(post({ removeAll: true }).words, []);
   assert.equal(fs.existsSync(path.join(ctx.folder, 'my-words.txt')), false, 'nothing is left of it');
   for (let i = 0; i < MOST_WORDS; i++) post({ add: `word${i}` });

@@ -8,6 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { meaning } from '../features/talk.mjs';
+import { timerRequest } from '../features/timers.mjs';
+import takeback, { noteOrder } from '../features/takeback.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-chinese-'));
@@ -45,4 +48,20 @@ test('times of the calendar are said the Chinese way on a phone with twelve hour
     const got = await featureFor(s, ctx), { reply } = await got.feature.run(got.asked, ctx);
     assert.doesNotMatch(reply, /\d ?[AP]M\b/, s);
   }
+});
+
+test('撤回 after a new timer says it was taken back', () => {
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: '', left: 599 }], last: { kind: 'timer', did: 'start', label: '', at: Date.now() } };
+  assert.equal(meaning('撤回', { about, has: ['timer'], last: null, apps: [], calendar: false }).reply, '已撤回。');
+});
+
+test('一下 is not the name of a timer', () => {
+  assert.deepEqual(timerRequest('看一下提醒'), { kind: 'timer', do: 'show' });
+});
+
+test('the same through 撤回 of the order just given', async () => {
+  const timer = { kind: 'timer', do: 'start', seconds: 600 }, ctx = { tools: true, zh: true, lang: 'zh', has: [], about: null };
+  noteOrder({ feature: 'basics', tools: [timer] }, ctx);
+  const now = { ...ctx, has: ['timer'], about: { kind: 'timer', timers: [{}], last: { kind: 'timer', did: 'start', at: Date.now() } } };
+  assert.equal((await takeback.run(takeback.match('撤回', now), now)).reply, '已撤回。');
 });

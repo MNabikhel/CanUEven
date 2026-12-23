@@ -113,11 +113,13 @@ import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
+import { asks, onlyReads, orderFirst, remarked, timesSomething } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import takeback from './takeback.mjs';
+import bare from '../assistant/bare.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
@@ -125,6 +127,7 @@ export const FEATURES = [
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   partOff,                                 // one part is switched off: the rest is done, and that part named
+  bare,                                    // "add three hundred": nothing for a shopping list
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
@@ -168,6 +171,9 @@ export const FEATURES = [
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
+  const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
+  const may = (got) => !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
@@ -176,16 +182,16 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
   if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) return null;
-  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
-  const got = await first(text, ctx, here, features);
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features, may); if (got) return got; }
+  const got = await first(text, ctx, here, features, may);
   if (got) return got;
   const off = await offPart(text, ctx);
   return off ? { feature: switchedOff, asked: off } : null;
 }
-async function first(text, ctx, here, features) {
+async function first(text, ctx, here, features, may) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
-    if (asked) {
+    if (asked && (here.length || may({ feature, asked }))) {          // what is on the display keeps its own commands
       for (const other of features) if (other !== feature) other.passed?.();
       // "What the assistant may use": the one place every way in passes for a sentence that is not one plain order (spoken, typed, the computer's chat)
       const off = feature.talks ? await offPart(text, ctx) : null;
