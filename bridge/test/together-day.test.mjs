@@ -33,20 +33,20 @@ async function story(cloud) {
   const before = g.builds();
   g.answers.push('SAY: It could show your best day, or count sit-ups too.\nNEXT: show my best day');
   r = await g.say('What else could it do?');
-  // only perhaps about the app, so it is asked about each time, also after the tap (the plan, "Still asked first")
-  see('7 a card asks', cloud ? /Send to OpenAI/.test(flat(r.screen)) : /For your app Push-Ups\?/.test(flat(r.screen)), r.screen);
-  see('7 nothing has left before the tap', g.builds() === before, `builds: ${g.builds()} after ${before}`);
-  await g.tap();
+  // on this computer a card asks; with a company the yes that was given covers a question that speaks of the app
+  if (!cloud) {
+    see('7 a card asks', /For your app Push-Ups\?/.test(flat(r.screen)), r.screen);
+    see('7 nothing has left before the tap', g.builds() === before, `builds: ${g.builds()} after ${before}`);
+    await g.tap();
+  } else see('7 the one tap covers it: no second card', !/Send to OpenAI for/.test(flat(r.screen)), r.screen);
   see('7 words come back, not a new version', await g.shows(/best day, or count sit-ups/) && /Idea: show my best day/.test(flat(g.screen())));
   see('7 one request, after the yes', g.builds() === before + 1, `builds: ${g.builds()} after ${before}`);
-  await g.doubleTap();
-  await g.say('open Push-Ups');
+  // as in the film: said with the words still on the display
   r = await g.say('Undo that.');
   see('8 undone, with the way back', /as it was before the last change/.test(flat(`${r.reply} ${r.screen}`)) && /redo that/.test(flat(`${r.reply} ${r.screen}`)), r.screen);
   r = await g.say('Redo that.');
   see('8 put back', /has the change again/.test(flat(`${r.reply} ${r.screen}`)), r.screen);
   if (cloud) {
-    await g.say('open Push-Ups');
     const n = g.builds('cloud');
     g.answers.push(reply('Push-Ups', 'best day'));
     r = await g.say('Show my best day on the screen with a bigger number.');
@@ -57,7 +57,6 @@ async function story(cloud) {
   r = await g.say('That\'s it.');
   see('9 kept, with how to open it', /Kept\./.test(flat(r.screen)) && /open Push-Ups/.test(flat(r.screen)), r.screen);
   if (cloud) {
-    await g.say('open Push-Ups');
     const n = g.builds('cloud');
     r = await g.say('Make the numbers bigger.');
     see('after "that\'s it" the next change asks again, and sends nothing', /Send to OpenAI/.test(flat(r.screen)) && g.builds('cloud') === n, r.screen);

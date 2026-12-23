@@ -168,6 +168,7 @@ const glassapps = {
     }
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
+      if (together.id() === asked.app.id) together.end();           // said, not a new version: it ends at once
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {
@@ -191,11 +192,15 @@ const glassapps = {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
-      together.opened(String(id));
+      together.opened(String(id)); together.back(String(id));
       return run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
     },
-    'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),
-    'POST app-touch': async (ctx, { body }) => { const b = need(body); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },
+    'GET app-look': async (ctx, { query }) => {
+      const { runner: run } = glassApps(ctx), app = run.openNow().find((o) => o.session === query.get('s'))?.app;
+      if (app) together.back(app);                                             // it is on the display
+      return run.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel);
+    },
+    'POST app-touch': async (ctx, { body }) => { const b = need(body); together.back(glassApps(ctx).runner.openNow().find((o) => o.session === b.s)?.app); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },
     'POST app-sound': async (ctx, { body }) => {
       const b = need(body), sound = typeof b.sound === 'string' && b.sound ? Buffer.from(b.sound, 'base64') : null;
       if (sound && sound.length > MOST_SOUND) throw Object.assign(new Error('That recording is longer than 30 seconds.'), { status: 413 });
