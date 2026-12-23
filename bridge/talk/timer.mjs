@@ -108,7 +108,7 @@ function byName(said, timers) {
 }
 
 const start = (seconds, name, zh, raw = '') => (seconds > LONGEST ? { tool: { kind: 'timer', do: 'tooLong' }, reply: zh ? '计时最长 24 小时。' : 'A timer can run for 24 hours at most.' }
-  : { say: zh ? (!name ? `${inWords(seconds, true)}计时` : /提醒|叫我|喊我|记得|記得|别忘|別忘|告诉我|告訴我|催/u.test(raw) ? `${inWords(seconds, true)}后提醒我${name}` : `设一个${inWords(seconds, true)}的${name}计时器`) : `Set a timer for ${inWords(seconds)}${name ? ` for ${name}` : ''}` });
+  : { say: zh ? (!name ? `${inWords(seconds, true)}计时` : /计时|計時|定时|定時|timer/iu.test(raw) && !/提醒|叫我|喊我|记得|記得|别忘|別忘|告诉我|告訴我|催/u.test(raw) ? `设一个${inWords(seconds, true)}的${name}计时器` : `${inWords(seconds, true)}后提醒我${name}`) : `Set a timer for ${inWords(seconds)}${name ? ` for ${name}` : ''}` });
 
 function starts(said, now) {
   const loose = measured(said, { bare: true }), right = loose.times.length > 1 ? putRight(loose, [], /\b(?:oops|whoops)\b/i.test(said.raw)) : null, sure = right ? { sure: true } : {};
