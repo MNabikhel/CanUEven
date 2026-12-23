@@ -161,6 +161,16 @@ the simulator. A small real model (Qwen3 4B, in another program) chose the look-
 [what came out](lanes/connect-more.md#what-was-tried-and-with-what). That is far too few to say how often a
 small model picks right. A slow service was checked with short times, not watched with a real one.
 
+## The assistant with a real model
+
+One small model (Qwen3 4B, in another program than LM Studio, on Linux) was given 189 typed instructions that
+the builders had not seen, some with several wishes in one sentence. Helpers who had built none of it read
+the results: 69 right, 49 wrong, 61 not done and said so, 8 with no word about it, and 2 where the
+model claimed to have done something it had not. In 12 of all 200 sentences something was done wrongly or only
+in half, mostly on lists and timers. Nothing was sent without a tap. The apps switch
+in Settings was added after this count. The chat on the computer did 36 of 72 things right with this model and
+48 of 72 with no AI at all. No larger model, no Claude or ChatGPT, and no spoken sentences were measured.
+
 ## Screens on the computer and the phone
 
 - Chromium on Linux, light and dark, wide and narrow, with the keyboard. **Settings**, **Connectors** and

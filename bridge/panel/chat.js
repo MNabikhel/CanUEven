@@ -143,8 +143,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       if (!got || got.refused) return { ...line, text: not(line.said, got?.refused) };
       if (!tool.until || tool.timers) return line;
       // no ticking: the moment it rings, as this computer writes the time
-      // a few seconds are added: a moment just short of nine is nine, not 8:59
-      const at = new Date(tool.until + 5000).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
+      const at = new Date(tool.until).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
       const [first, ...rest] = String(line.text).split('\n');
       return { ...line, text: [first, t('ringsAt').replace('{x}', () => at), ...rest].join('\n') };
     }
@@ -286,9 +285,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     toField();
     let line = null, error = null;
     try {
-      // what this page's glasses hold: "take milk off the list", "how long left" and "cancel that" typed below are about it
-      const around = (await held())?.around;
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.has?.length ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: at() ?? {}, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();

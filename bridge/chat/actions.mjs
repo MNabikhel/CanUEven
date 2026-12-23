@@ -23,12 +23,6 @@ import { OFF } from '../features/off.mjs';
 import { papersMeant } from './papers.mjs';
 
 /** With a cloud service that builds apps, these spend money: a press (design 4.4). */
-/** No sentence announces a code that is not there: nothing to scan while this computer takes no connection. */
-async function noCode(hands) {
-  const pc = await hands.phone?.();
-  return pc && !pc.targets?.length ? say('There is no code to show: a phone cannot reach this computer yet. Home says why.', '现在没有可以扫的码：手机还连不上这台电脑。主页上写了原因。') : null;
-}
-
 const SPENDS = new Set(['apps.build', 'apps.change', 'apps.repair']);
 export const kindOf = (id, state) => (SPENDS.has(id) && state?.builder === 'cloud' ? 'press' : ACTIONS[id].kind);
 
@@ -402,10 +396,10 @@ export const ACTIONS = {
   },
 
   // ---- phone and trying ------------------------------------------------------------------
-  'phone.code': { kind: 'chat', place: 'home.connect', about: 'Show the code the phone scans', label: say('Show the code', '显示二维码'), run: async (hands) => (await noCode(hands)) ?? say('Here is the code for the phone. Keep it to yourself.', '这是给手机扫的码，请不要给别人看。') },
+  'phone.code': { kind: 'chat', place: 'home.connect', about: 'Show the code the phone scans', label: say('Show the code', '显示二维码'), run: async () => say('Here is the code for the phone. Keep it to yourself.', '这是给手机扫的码，请不要给别人看。') },
   'phone.way': {
     kind: 'chat', place: 'home.connect', about: 'Which connection the code is for', label: say('Change the connection', '更换连接方式'), values: { kind: { from: ['wifi', 'vpn', 'remote'] } },
-    run: async (hands, { kind }) => (await noCode(hands)) ?? say('Here is the code for that connection, if this computer has it.', '如果这台电脑有这种连接，这里就是对应的码。', { values: { kind } }),
+    run: async (hands, { kind }) => say('Here is the code for that connection, if this computer has it.', '如果这台电脑有这种连接，这里就是对应的码。', { values: { kind } }),
   },
   'try.simulator': {
     kind: 'chat', place: 'glasses.virtual', about: 'Open the virtual glasses on this computer', label: say('Open the virtual glasses', '打开虚拟眼镜'),

@@ -197,7 +197,7 @@ test('the list of apps gets a plain sentence in the language of the wish, and no
   assert.equal(about('counts my push-ups, goal 50', 'en').about, 'Counts your push-ups, 50 a day');
   assert.equal(about('8 rounds of 90 seconds work and 20 seconds rest', 'en').about, '8 rounds of 1 minute 30 seconds work and 20 seconds rest');
   assert.equal(about('抽籤：小王、小李誰請客', 'zh-Hant').about, '隨機選一個：小王、小李');
-  assert.deepEqual(about('counts my push-ups', 'en').hears.en, ['I (did|had|made) {number} push-ups', 'add {number} push-ups', '{number} push-ups', 'add {number} push-up', 'add {number} to [my] push-ups [counter|app]', 'add {number} to [my] push-up (counter|app)']);
+  assert.deepEqual(about('counts my push-ups', 'en').hears.en, ['I (did|had|made) {number} push-ups', '{number} push-ups']);
   assert.ok(about('记我喝了几杯水', 'zh').hears.zh.includes('{number}杯水'));
   for (const app of Object.values(APPS)) { const form = keptForm(app); assert.ok(form && ![app.name, 'vitamins', 'Tom', '看书'].some((w) => form.includes(w))); }
 });

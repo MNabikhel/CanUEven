@@ -693,9 +693,9 @@ function hearsOf({ kind, fields }) {
   if (kind !== 'count') return null;
   const thing = tidy(fields.thing.replace(/[()[\]{}|]/g, ' '));
   if (!thing) return null;
-  if (!HAN.test(thing)) return { en: [`I (did|had|made) {number} ${thing}`, `add {number} ${thing}`, `{number} ${thing}`, ...(/[^s]s$/i.test(thing) ? [`add {number} ${thing.slice(0, -1)}`] : []), `add {number} to [my] ${thing} [counter|app]`, ...(/^(?:glasses|cups|bottles) of /i.test(thing) ? [`add {number} ${thing.replace(/^(\w+?)(?:es|s) /i, '$1 ')}`, `add (a|another) ${thing.replace(/^(\w+?)(?:es|s) /i, '$1 ')}`] : []), ...(/[^s]s$/i.test(thing) ? [`add {number} to [my] ${thing.slice(0, -1)} (counter|app)`] : []), ...(/\b(?:glass|cup|bottle|coffee|tea|water|beer)/.test(thing) ? [`I drank {number} ${thing}`] : [])], zh: [] };
+  if (!HAN.test(thing)) return { en: [`I (did|had|made) {number} ${thing}`, `{number} ${thing}`, ...(/\b(?:glass|cup|bottle|coffee|tea|water|beer)/.test(thing) ? [`I drank {number} ${thing}`] : [])], zh: [] };
   const some = rx(`^${ZH_UNIT}`).test(simple(thing)) ? thing : `(个|個)${thing}`;      // 杯水 has its counting word already
-  return { en: [], zh: [`我(做|喝|吃|看|读|讀|跑)了{number}${some}`, `加{number}${some}`, `{number}${some}`] };
+  return { en: [], zh: [`我(做|喝|吃|看|读|讀|跑)了{number}${some}`, `{number}${some}`] };
 }
 /** The app of a recipe: { about, code }. */
 export function appOf(made, lang = 'en') {
