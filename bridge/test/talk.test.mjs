@@ -508,6 +508,16 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
     for (const again of [1, 2, 3]) { await say(said); assert.deepEqual(timers(), ['pasta'], `${said} ${again}`); }
   }
   await clear();
+  // the chat on the computer cannot take back what its screen started: it never answers as if it had
+  const typed = async (text) => {
+    const r = await fetch(`http://localhost:${port}/k/${KEY}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${port}` }, body: JSON.stringify({ text, language: 'en', at: {} }) });
+    const got = (await r.text()).trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+    assert.ok(got.line, JSON.stringify(got)); return got.line;
+  };
+  for (const [order, said] of [['set a pasta timer for ten minutes', 'take that back'], ['set a rice timer for twenty minutes', 'take it back'], ['set an egg timer for five minutes', 'undo']]) {
+    assert.equal((await typed(order)).tool?.kind, 'timer');
+    for (const again of [1, 2]) assert.match((await typed(said)).text, /^Not taken back\./, `${said} ${again}`);
+  }
   // two times in one Chinese sentence are two reminders, no app takes the second half, and undo takes both
   for (const [said, back] of [['提醒我下午两点和四点喝水', '撤回'], ['下午两点和四点提醒我喝水', 'take that back']]) {
     await clear(); const r = await say(said); tools.away();
