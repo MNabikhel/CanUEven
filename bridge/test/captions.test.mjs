@@ -500,3 +500,15 @@ test('the bridge: "start captions" opens the tool, sound comes back as text, and
   const kept = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => fs.statSync(path.join(dir, f)).isFile() && f !== 'calls.jsonl');
   for (const f of kept) assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'latin1'), /banana|hello/, f);
 });
+
+test('a long request is shortened before a point of the summary is left out, and what is left out shows as "..."', async () => {
+  const request = 'Maria, could you send me the budget and the plan for next quarter before the end of the week so that I can read it on the train?';
+  const show = async (lines) => {
+    const g = setUp({ answer: { 'captions-missed': { lines, here: true, words: request, mark: '(not from Work IQ)' } } }); await g.begin();
+    await g.say('We have to talk.'); g.tools.tap(); await settle(); return g.screen;
+  };
+  const two = await show(['The meeting has moved to Thursday at 3:30 pm in room 214, and everybody should come early.', 'Bring 25 copies each.']);
+  assert.match(two, /Asked: Maria[^\n]*\n[^\n]*\.\.\.\n- The meeting[\s\S]*- Bring 25 copies each\.\n\(AI/);
+  const many = await show(['One point.', 'Another point.', 'A third point.', 'A fourth point.']);
+  assert.match(many, /- One point\.\n- Another point\.\n- A third point\.\.\.\n\(AI/);
+});

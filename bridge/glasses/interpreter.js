@@ -196,7 +196,16 @@ export default {
     /** The pages of the last turn: arrays of lines that fit between the first line and the last. */
     function pages() {
       const t = w(), me = turn.side === 'me', out = [], room = LINES - 2;
-      const inPages = (lines, step = 1) => { const n = room - (room % step); for (let i = 0; i < lines.length; i += n) out.push(lines.slice(i, i + n)); };
+      /** tail: how many of the last lines are marks. kept: lines that stay free on the first of these pages. */
+      const inPages = (lines, step = 1, tail = 0, kept = 0) => {
+        for (let from = 0, to; from < lines.length; from = to) {
+          const free = room - (from ? 0 : kept);
+          to = from + free - (free % step);
+          // the last page is not left with marks alone, or one line: two lines go along from the page before
+          if (step === 1 && lines.length > to && lines.length - to <= tail + 1) to -= 2;
+          out.push(lines.slice(from, to));
+        }
+      };
       const marks = [turn.lost?.length ? cut(t.lost + turn.lost.join(', ')) : '', turn.same?.length ? cut(t.same + turn.same.join(', ')) : '', turn.check?.length && !turn.tried ? cut(t.numbers + turn.check.join('  ')) : '', talk.mark].filter(Boolean);
       if (me) {
         const back = turn.tried ? wrap(turn.back ? `${t.means} ${turn.back}` : t.noBack, LINE_WIDTH, 40) : [t.checkBack];
@@ -204,9 +213,16 @@ export default {
         // on one page if they fit there together: that is where a mistake is noticed
         // what was heard too: turning it back compares with that, so it cannot show a sentence that was misheard
         const asHeard = turn.sound && !turn.phrase ? wrap(`${t.heard} ${turn.heard}`, LINE_WIDTH, 40) : [];
-        if (said.length + asHeard.length + back.length + marks.length < room) out.push([...said, '', ...asHeard, ...back, ...marks]);
-        else { inPages(said, paired && !talk.them.dark ? 2 : 1); inPages([...asHeard, ...back, ...marks]); }
-      } else inPages([...wrap(turn.text, LINE_WIDTH, 80), ...marks]);
+        const all = said.length + asHeard.length + back.length + marks.length;
+        if (all <= room) out.push([...said, ...(all < room ? [''] : []), ...asHeard, ...back, ...marks]);
+        else {
+          // the warning that a word was lost is on the first page: nobody may turn on to it
+          const warning = turn.lost?.length ? marks[0] : '';
+          inPages(said, paired && !talk.them.dark ? 2 : 1, 0, warning ? 1 : 0);
+          if (warning) out[0].push(warning);
+          inPages([...asHeard, ...back, ...marks], 1, marks.length);
+        }
+      } else inPages([...wrap(turn.text, LINE_WIDTH, 80), ...marks], 1, marks.length);
       if (turn.heard && !turn.phrase) inPages([t.heard, ...(talk.them.dark && !me ? [t.onPhone] : wrap(turn.heard, LINE_WIDTH, 80))]);
       return out;
     }

@@ -440,3 +440,18 @@ test('text sent to the glasses waits for them, is handed over at once, and is fo
   const second = (await call('pc/stage-send', { text: 'Two' })).json.id; assert.equal((await call(`pc/stage-sent?id=${id}`)).json.state, 'gone'); await call('pc/stage-unsend', { id: second }); assert.equal((await call(`pc/stage-sent?id=${second}`)).json.state, 'gone');
   assert.doesNotMatch(log, /secret merger/); assert.ok(!fs.existsSync(path.join(dir, 'kept', 'talks')) || !fs.readdirSync(path.join(dir, 'kept', 'talks')).length);
 });
+
+test('timers that are due in a talk are each named, and under a script they are a dim line at the lower edge', async () => {
+  const g = setUp();
+  for (const [seconds, label] of [[30, 'take the roast out of the oven before it burns'], [60, 'pasta']]) g.tools.behind({ kind: 'timer', do: 'start', lang: 'en', seconds, label });
+  g.tools.take(start({ ...POINTS, kind: 'script', text: SCRIPT })); g.tools.tap(); await settle(); await g.pass(61);
+  assert.match(g.screen.split('\n').at(-1), /^Time is up: Take.*\.\.\. {3}Time is up: Pasta$/);
+  const drawn = g.drawn.length; assert.ok(drawn);
+});
+
+test('a line does not end a paragraph with a scrap, and one note has no page count', async () => {
+  const zh = linesOf('有一次他冒着大雪开了两百公里，只为给我送一把备用钥匙。', 500);
+  assert.ok(pixelsOf(zh.at(-1).text) > 60, zh.at(-1).text);
+  const g = setUp({ answers: { 'stage-wait': () => ({ id: 'n1', tool: { kind: 'stage', do: 'text', title: 'Note', text: 'Door code 4711.', lang: 'en' } }) } });
+  await g.pass(3); assert.match(g.screen, /^Note\nDoor code/);
+});

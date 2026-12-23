@@ -217,9 +217,16 @@ export default {
       const t = w(), text = whole();
       if (!text) { s.view = 'missed'; s.panel = { lines: ['', t.noWords], empty: true, at: now() }; return; }
       look('missed', 'captions-missed', text, (r) => {
-        const q = r?.words ? wrap(t.askedIt + r.words, LINE_WIDTH, 3) : [], room = TEXT_LINES - q.length;
-        if (r?.lines?.length) { const end = [cut(t.byAi), ...(r.mark ? [cut(r.mark)] : [])]; return [...q, ...r.lines.flatMap((l) => wrap(`- ${l}`, LINE_WIDTH, 2)).slice(0, room - end.length), ...end]; }
-        const note = cut(!r ? t.noAnswer : r.here ? t.noSummary : t.needsModel);
+        const request = (most) => (r?.words ? wrap(t.askedIt + r.words, LINE_WIDTH, most) : []);
+        if (r?.lines?.length) {
+          const end = [cut(t.byAi), ...(r.mark ? [cut(r.mark)] : [])], free = TEXT_LINES - end.length;
+          const points = r.lines.flatMap((l) => wrap(`- ${l}`, LINE_WIDTH, 2));
+          // a long request is shortened, to two lines at most, before a point of the summary is left out
+          const q = request(Math.max(2, Math.min(3, free - points.length))), some = points.slice(0, free - q.length);
+          if (some.length < points.length) some.push(cut(`${some.pop().replace(/[.。…]+$/u, '')}...`));
+          return [...q, ...some, ...end];
+        }
+        const q = request(3), room = TEXT_LINES - q.length, note = cut(!r ? t.noAnswer : r.here ? t.noSummary : t.needsModel);
         return [...q, t.lastSaid, ...part(lines(), 0, room - 2), note];
       });
     }

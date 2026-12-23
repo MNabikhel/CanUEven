@@ -58,10 +58,24 @@ const CHINESE = /[\u3400-\u9fff]/, OTHER = /[A-Za-z\u3040-\u30ff\uac00-\ud7a3]/g
 const mostlyChinese = (s) => CHINESE.test(s) && (s.match(/[\u3400-\u9fff]/g) ?? []).length >= (s.match(OTHER) ?? []).length / 5;
 const fill = (s, more) => s.replace(/\{(\w+)\}/g, (_, k) => more[k]);
 
+const SCRAP = 60;                          // dots: "匙。", "old."
+
+/** Texts side by side in one line: where they do not fit, the longest are shortened first, so that each is named. */
+function together(texts, dots) {
+  const gap = '   ', out = [...texts];
+  let left = dots - pixelsOf(gap) * (texts.length - 1);
+  texts.map((_, i) => i).sort((a, b) => pixelsOf(texts[a]) - pixelsOf(texts[b])).forEach((i, n) => {
+    out[i] = cutDots(texts[i], Math.floor(left / (texts.length - n)));
+    left -= pixelsOf(out[i]);
+  });
+  return out.join(gap);
+}
+
 /** A long text over lines: [{ text, from }], from being the place of the line in the text. */
 export function linesOf(text, width = LINE_PIXELS - 20) {
+  text = String(text ?? '');
   const out = [];
-  for (const m of String(text ?? '').matchAll(/[^\n]+/g)) {
+  for (const m of text.matchAll(/[^\n]+/g)) {
     let line = '', from = m.index;
     const put = () => { if (line.trim()) out.push({ text: line.trimEnd(), from }); line = ''; };
     // between words, between Chinese characters, and inside a word that is longer than a line
@@ -71,6 +85,16 @@ export function linesOf(text, width = LINE_PIXELS - 20) {
       line += part[0];
     }
     put();
+    // a paragraph does not end in a scrap of a word or two letters on its own line: the word before comes down to it
+    const last = out.at(-1), before = out.at(-2);
+    while (last && before && before.from >= m.index && pixelsOf(last.text) <= SCRAP) {
+      const cut = before.text.search(/(?:[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+|[^\s][，。、！？；：）」』”]*)$/u);
+      if (cut > 0) {
+        last.from = before.from + cut;
+        last.text = text.slice(last.from, m.index + m[0].length).trim();
+        before.text = before.text.slice(0, cut).trimEnd();
+      } else break;
+    }
   }
   return out;
 }
@@ -202,18 +226,22 @@ export default {
     function dueLine() {
       const list = dues().filter((d) => !run.read.has(d.id));
       for (const d of list) if (!run.seen.has(d.id)) run.seen.set(d.id, now());
-      return list.map((d) => d.text).join('   ');
+      return list.map((d) => d.text);
     }
     /** A tap or a swipe in the talk: a line that could be read by then has been. */
     function turned() { for (const [id, since] of run.seen) if (now() - since >= AGAIN_MS) run.read.add(id); }
     const reached = (r) => (r.lines.length < 2 ? 100 : Math.round((100 * r.at) / (r.lines.length - 1)));
     function runScreen() {
       const { lines, done } = run, room = LINES - 2, due = dueLine();
-      const keys = due ? cutDots(due) : run.script ? t().scriptKeys : t().pointKeys;
+      const keys = due.length ? together(due, LINE_PIXELS) : run.script ? t().scriptKeys : t().pointKeys;
       if (run.script) {
         // the line to read is always the second one, so that the eye can stay there
         const from = run.at - 1;
-        return pad([headLine(`${reached(run)}%`), ...(from < 0 ? [''] : []), ...lines.slice(Math.max(0, from), from + room).map((l) => `${l === lines[run.at] ? '>' : '  '} ${l.text}`)], keys);
+        const words = pad([headLine(`${reached(run)}%`), ...(from < 0 ? [''] : []), ...lines.slice(Math.max(0, from), from + room).map((l) => `${l === lines[run.at] ? '>' : '  '} ${l.text}`)], keys);
+        if (!due.length) return words;
+        // what is due is a dim line at the lower edge, apart from the script, so that it is not read out with it
+        const box = (y, h, text, dim) => ({ x: 16, y, w: 552, h, text, dim });
+        return { words, texts: [box(4, 250, words.slice(0, -1).join('\n').trimEnd(), false), box(256, 32, keys, true)], pictures: [] };
       }
       const all = lines.length, mark = (i) => `${i === run.at ? '>' : '  '} ${done[i] ? '[x]' : '[  ]'} `;
       const long = onLines(lines[run.at], LINE_PIXELS - 50, 4), others = room - long.length;       // the chosen point in full
@@ -222,7 +250,7 @@ export default {
       const words = pad([headLine(`${done.filter(Boolean).length}/${all}`), ...rows], keys);
       if (!canPaint()) return words;
       const plan = talk.minutes * 60;
-      return talkScene({ time: time(), late: Boolean(plan) && spent() / 1000 > plan, count: `${done.filter(Boolean).length}/${all}`, now: lines[run.at], done: done[run.at], mic: micNow(), keys: due ? cutDots(due, 548) : t().pointKeys,
+      return talkScene({ time: time(), late: Boolean(plan) && spent() / 1000 > plan, count: `${done.filter(Boolean).length}/${all}`, now: lines[run.at], done: done[run.at], mic: micNow(), keys: due.length ? together(due, 548) : t().pointKeys,
         next: lines.map((l, i) => ({ l, i })).filter(({ i }) => i > run.at && !done[i]).map(({ l }) => l), words });
     }
     /** offs: the glasses came off, or the app went behind another one: the microphone is not offered as if it had stayed on. */
@@ -289,9 +317,14 @@ export default {
       const room = LINES - 2, pages = [];
       let page = [];
       // an empty line between paragraphs stays, except at the top of a page
-      for (const part of tool.text.split('\n')) for (const line of part.trim() ? linesOf(part, LINE_PIXELS).map((l) => l.text) : ['']) {
-        if (line || (page.length && page.at(-1))) page.push(line);
-        if (page.length === room) { pages.push(page); page = []; }
+      for (const part of tool.text.split('\n')) {
+        const lines = part.trim() ? linesOf(part, LINE_PIXELS).map((l) => l.text) : [''];
+        lines.forEach((line, i) => {
+          // the last line of a paragraph does not begin a page by itself: the line before comes with it
+          if (i && i === lines.length - 1 && !page.length) page.push(pages.at(-1).pop());
+          if (line || (page.length && page.at(-1))) page.push(line);
+          if (page.length === room) { pages.push(page); page = []; }
+        });
       }
       if (page.some(Boolean)) pages.push(page);
       ended = report = null;
@@ -348,7 +381,7 @@ export default {
         if (screen === 'run') return runScreen();
         if (screen === 'pause') return drawn(w.pause, time(), talk.title, w.pauseKeys, pad([`${w.pause}   ${time()}`, cut(talk.title), '', ...choices.map(([, s], i) => row(s, i))], w.pauseKeys));
         if (screen === 'report') { const room = LINES - 2; return pad([cut(report.title), ...report.lines.slice(at, at + room)], report.lines.length > room ? w.reportKeys : w.closeKeys); }
-        if (screen === 'text') { const count = `  ${at + 1}/${text.pages.length}`; return pad([cut(text.title, LINE_WIDTH - count.length) + count, ...text.pages[at]], at + 1 < text.pages.length ? w.textKeys : w.theEnd); }
+        if (screen === 'text') { const count = text.pages.length > 1 ? `  ${at + 1}/${text.pages.length}` : ''; return pad([cut(text.title, LINE_WIDTH - count.length) + count, ...text.pages[at]], at + 1 < text.pages.length ? w.textKeys : w.theEnd); }
         return '';
       },
       tap() {
