@@ -92,7 +92,7 @@ test('"what next" is the set-up step only as the whole sentence', async () => {
   for (const said of ['what next for the economy?', 'what should I do next about my boss', "what's the next step in photosynthesis", '下一步做什么菜']) assert.notEqual(setupHelp(said), 'first-step', said);
 });
 
-test('the chat is told what the page holds: how long is left, and "cancel that" right after a reminder', async (t) => {
+test('the chat is told what the page holds: how long is left, and "cancel that" and that "cancel that" removed nothing', async (t) => {
   const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
   const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
   const say = async (text, at) => JSON.parse((await w.post('chat/say', { text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en', at }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line;
@@ -102,6 +102,6 @@ test('the chat is told what the page holds: how long is left, and "cancel that" 
   const set = await say('remind me at eight tonight to call mum', {});
   assert.equal(set.tool.kind, 'timer');
   const back = await say('cancel that', { around: { about: { kind: 'timer', timers, last: { kind: 'timer', did: 'start', label: 'call mum', at: Date.now() } }, has: ['timer'], timers } });
-  assert.match(back.text, /^Removed: .*call mum/);
-  assert.equal(back.tool.do, 'undo');
+  assert.match(back.text, /^Nothing was changed/);                        // never a bare "OK" over a reminder that stays
+  assert.equal(back.tool, undefined);
 });
