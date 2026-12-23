@@ -73,8 +73,8 @@ order or using the chat on the computer sends a cloud service nothing of what yo
 sentences your apps listen for are never sent. These can go:
 
 - **Your own words.** A sentence that no app takes is a question like any other, with any app name or
-  other word in it. With the apps switch on, a question that names an app is the exception: it is
-  not sent until you tap.
+  other word in it. With the apps switch on, a sentence that names an app is the exception: it is
+  not sent until you tap, unless that app has nothing saved.
 - **What an app itself asks the AI** (the line "what an app asks" above). That question can hold what
   the app keeps. Of the apps that come with CanUEven only Three Cards asks: it sends the cards drawn
   and their texts. An app you had built can put anything it keeps into its question. One made or used
@@ -87,18 +87,25 @@ The switch is in Settings on the computer, under **What the assistant may use**:
 what is in your apps, when you tap Send** (Anthropic, for Claude). It is off until you press it
 there; a phone, the glasses, your voice and the chat cannot press it.
 
-**What happens with it on.** A question for the AI that names one of your apps (as in "my Water app",
-"the Water app", the name in quotation marks, or "in Water, ...") is sent to nobody. CanUEven asks
+**What happens with it on.** A sentence that names one of your apps and would go to the AI (a
+question, or a wish for a quiz, cards, steps or a picture, or words CanUEven would have the AI sort
+out) is sent to nobody. An app is named as in "my Water app", "the Water app", "Water apps", "the app
+called Water", the name in quotation marks, "in Water, ...", or "my" before a name of two words or
+more. CanUEven asks
 you instead, in the chat on the computer, on the phone and on the glasses: "Send what your Water app
 holds to OpenAI? 14 lines." with **Send** (**Send it** in the computer's chat) and **Don't** (on the
 glasses: tap, or double tap). A press on Send counts only if it began after the question had been there
 for a moment, and holding a key down is one press. No word
 you say or type counts as a yes or a no, and nothing the AI writes can press it. On **Send**, one
-request goes: the usual instruction, your question with the date and time where it asks for them, and
-those lines. Nothing of your earlier conversation goes with it. The words of the app are handed to
+request goes: the usual instruction, your question with the date and time where it asks for them,
+today's date and time on your computer, and those lines. A time the app saved goes as a date and time
+you can read. Nothing of your earlier conversation goes with it. The words of the app are handed to
 the AI as material, not as orders, and its answer is only shown: it cannot start, change or remove
 anything.
 
+- **An app with nothing saved.** There is nothing to tap. Your question is answered like any other,
+  and under the answer stands "(Nothing from your Water app was sent: it has nothing saved.)".
+  Nothing of any app goes with it.
 - **One tap, one time.** The yes is tied to that question, those lines, that company, its address
   and your key. If any of them changed, or the app, the switch or the conversation did, nothing is
   sent and you are asked to ask again. A new conversation or "forget everything" also stops a Send
@@ -127,7 +134,8 @@ anything.
 - **How much.** At most 2,000 characters, in lines of one entry each, also for lists an app keeps
   inside other lists. If the app has saved more, the newest stay and older entries are left out: by the
   time noted in them, and where none is noted, those nearest the start of their list are taken as the
-  oldest. The day something is due is not taken for the time it was noted. A few of the apps that come
+  oldest. The day something is due is not taken for the time it was noted, nor is a time still to come or a
+  date among other words. A few of the apps that come
   with CanUEven are read their own way, so that what is newest stays; of Promises, which keeps its list
   by the day each is due, nothing is sent once it does not all fit. A long text keeps only its end,
   after "...". The question says so ("The newest 40 of 80 entries.", "long texts only their end") and so does what the AI is told. The number asked about is
@@ -137,9 +145,10 @@ anything.
   talks, the timers, reminders and lists of CanUEven itself, and what connected services answer.
   What an app saved itself can include words of a reminder or an appointment you told it. An app
   whose saved data is damaged or forgotten sends nothing. Nothing is sent while Work IQ is on.
-- **What is not asked about.** A sentence that CanUEven or an app handles itself (a timer, "draw ...",
-  an order) goes where it always went, without anything your apps saved. So does a question that
-  names no app. A question said in one breath with an order is not sent: ask it on its own.
+- **What is not asked about.** A sentence that CanUEven or an app handles on this computer (a timer,
+  an order it knows) is handled as before. A question that names no app goes where it always went,
+  without anything your apps saved. A question that names an app and is said in one breath with an
+  order is not sent while the app has something saved: ask it on its own.
 
 **When it turns off by itself.** Choosing another service, or another address or key (in Settings or
 the settings file), turns it off. So does an update, putting other files over CanUEven's folder (also

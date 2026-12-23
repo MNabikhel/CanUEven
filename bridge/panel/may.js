@@ -19,7 +19,7 @@ export function mountMay({ line, box, get, post, say, language = () => 'en' }) {
   line.before?.(cloud);
   const cloudSwitch = () => [
     make('div', {}, option('apps-seen', list.appsSeen, make('span', { textContent: `Let ${list.cloud} see what is in your apps, when you tap Send` }), (on) => ({ appsSeen: on, company: list.cloud }))),
-    make('p', { textContent: `Off: your questions take nothing from your apps. On: a question that names an app asks you first, and what the app has saved goes to ${list.cloud} only when you tap Send.` }),
+    make('p', { textContent: `Off: your questions take nothing from your apps. On: when a question names an app that has something saved, you are asked first, and that goes to ${list.cloud} only when you tap Send.` }),
     make('p', { className: 'note', textContent: 'One app and one question for each tap, and at most 2,000 characters. Never sent: an app switched off under What the assistant may use, one made or listened while Work IQ was on, one that has used a connected service, and your notes, papers, talks, and CanUEven\u2019s own timers, reminders and lists. What an app has saved itself can contain words of a reminder or an appointment. An app that asks the AI itself still sends its own question, also while this is off.' }),
   ];
   function draw() {
