@@ -49,7 +49,7 @@ export default {
   async finds(text, ctx) {
     const { maker } = ctx, asking = maker.answering();
     /** Would another feature take this sentence? */
-    const others = async (names) => { for (const other of ctx.features ?? []) if (other.name !== 'builder' && (!names || names.includes(other.name)) && await other.match?.(text, ctx)) return true; return false; };
+    const others = async (names) => { for (const other of ctx.features ?? []) if (other.name !== 'builder' && (!names || names.includes(other.name)) && await other.match?.(text, { ...ctx, trying: true })) return true; return false; };      // trying: only asking, no model is asked from a try
     // "Stop building the app" from anywhere; "stop" and "never mind" only while the screen that shows it is on the display
     const under = maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking'), seen = ctx.about?.kind === 'builder' ? String(ctx.about.id) : '';
     const shown = under.find((j) => j.id === seen), stop = stopFor(text);

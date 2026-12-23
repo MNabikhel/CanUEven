@@ -166,7 +166,7 @@ export async function planLate(text, ctx) {
 /** A plan from the model's form; null: an ordinary question; undefined: no form, or it is about an app: the menu below. */
 async function understood(text, ctx, may, named) {
   // the form is for what a wearer says: the computer's own chat keeps what is typed there for its own answers
-  if (ctx.chat || !await worthAsking(text) || await claimedLater(text, ctx)) return undefined;
+  if (ctx.chat || ctx.trying || !await worthAsking(text) || await claimedLater(text, ctx)) return undefined;
   // a change to an app is the builder's, and may have to stay on this computer: it goes to no model from here
   const maker = ctx.maker, app = maker?.current?.();
   if (maker && changeFor(text, { names: maker.names(), current: app?.id, open: app?.open })) return undefined;

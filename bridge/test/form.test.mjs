@@ -235,3 +235,12 @@ test('every reply of the form path is words, also when nothing was understood', 
     assert.equal(typeof got.reply, 'string', JSON.stringify(plan));
   }
 });
+
+test('a feature that only asks "would another take this?" never sends the form', async () => {
+  const { planLate } = await import('../assistant/index.mjs');
+  let asked = 0;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'form-try-'));
+  const ctx = { text: 'delete it', folder, appsFolder: folder, trying: true, tools: true, cfg: { provider: { cloud: true, name: 'x' } }, apps: () => 0, has: [], features: [], script: async (t) => t, write: async () => { asked += 1; return '{"orders":[{"do":"ask"}]}'; } };
+  await planLate('delete it', ctx).catch(() => null);
+  assert.equal(asked, 0);
+});
