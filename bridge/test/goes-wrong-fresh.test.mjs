@@ -38,6 +38,28 @@ for (const [what, tool, route] of offers) {
   });
 }
 
+test('a tap or a double tap made for the screen before does not stop a timer that has just started to ring', async () => {
+  for (const touch of ['tap', 'close']) {
+    const p = page();
+    p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+    await p.wait(61000);
+    await p.wait(100);
+    p.tools[touch]();
+    assert.equal(p.tools.rings, true, `${touch}: ${p.text}`);
+    await p.wait(700);
+    p.tools[touch]();
+    assert.equal(p.tools.rings, false, `${touch}: ${p.text}`);
+  }
+});
+
+test('the next timer that is up is not stopped by the second of two quick taps', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'eggs' });
+  await p.wait(61000); await p.wait(1000);
+  p.tools.tap(); await p.wait(250); p.tools.tap();
+  assert.equal(p.tools.rings, true, p.text);
+});
 
 // ---- an app's reminder ----
 const due = (extra = {}) => ({ 'app-reminders': () => ({ reminders: [{ id: 'r', in: 5000 }] }), 'app-due': () => ({ name: 'Tea', text: 'stand up', lang: 'en' }), ...extra });
@@ -81,10 +103,57 @@ test('reminders are still asked for after the phone clock is set back', async ()
   assert.ok(p.gets.filter((r) => r === 'reminders-due').length > before, `${before} ${p.gets}`);
 });
 
+test('a touch that was ignored is not taken back by Even\'s menu as if it had done something', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  await p.wait(61000); await p.wait(100);
+  p.tools.tap(); p.tools.untap();
+  assert.equal(p.tools.rings, true, p.text);
+});
+
 test('taps are not lost after the phone clock is set back', async () => {
   const p = page();
   await ring(p); await p.wait(61000); await p.wait(1000); p.tools.tap();
   p.time -= 3600000; await p.wait(1000);
   p.tools.take(offers[1][1]); await p.wait(2000); p.tools.tap(); await p.wait(10);
   assert.ok(p.sent.includes('reminders-yes'), `${p.sent}`);
+});
+
+test('the second of two quick taps does not stop a timer on "Which one should stop?" when the ring ends', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'eggs' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 900, label: 'rice' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  p.tools.take({ kind: 'timer', do: 'stop' });
+  await p.wait(61000); await p.wait(1000);
+  p.tools.tap(); await p.wait(250); p.tools.tap(); await p.wait(10);
+  assert.match(p.text, /Eggs/); assert.match(p.text, /Rice/);
+});
+
+// every screen, not a list of some: a new one cannot be forgotten
+test('a reminder covers the question before a cloud service hears anybody: the second of two quick taps does not say yes', async () => {
+  let due = false;
+  const p = page({ 'reminders-due': () => ({ due: due ? [{ id: 'r', at: NOW, label: 'call Sam' }] : [] }) });
+  p.tools.take({ kind: 'interpreter', do: 'start', them: 'es', mine: 'en', online: 'OpenAI', lang: 'en' });
+  assert.match(p.text, /over the internet/);
+  due = true;
+  await p.wait(11000); await p.wait(1000); await p.wait(1000);
+  assert.match(p.text, /call Sam/);
+  p.tools.tap(); await p.wait(200); p.tools.tap(); await p.wait(10);
+  assert.match(p.text, /over the internet/);
+});
+
+test('"Which one?" and "Delete it?" keep a reminder waiting for a short while only, and come back after it', async () => {
+  for (const tool of [{ kind: 'app', do: 'list', apps: [{ id: 'a', name: 'Score', group: 'fun' }] }, { kind: 'app', do: 'delete', ticket: 't', name: 'Score' }]) {
+    const p = page(due());
+    await p.wait(1000);
+    p.tools.take({ ...tool, lang: 'en' });
+    const asked = p.text;
+    await p.wait(10000);
+    assert.equal(p.text, asked, `${tool.do}: not at once`);
+    await p.wait(12000); await p.wait(1000);
+    assert.match(p.text, /stand up/, `${tool.do}: then it comes`);
+    await p.wait(1000); p.tools.tap(); await p.wait(10);
+    assert.equal(p.text, asked, `${tool.do}: and the question is there again`);
+  }
 });

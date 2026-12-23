@@ -630,7 +630,10 @@ test('a bare number about something else, later, changes no timer; "cancel them 
 test('with an app open, lengths are the app\'s own unless a timer is asked for', async () => {
   const about = { kind: 'app', app: 'home-by', id: 'home-by', name: 'Home By' };
   const of = (text) => featureFor(text, { text, zh: false, typed: true, about, has: ['app'], cfg: {}, script: (t) => t });
-  for (const said of ['budget 45 minutes, email 20', 'slides 45 minutes, email 20 minutes']) assert.equal(await of(said), null, said);
+  for (const said of ['budget 45 minutes, email 20', 'slides 45 minutes, email 20 minutes']) {
+    const got = await of(said), done = await got.feature.run(got.asked, { text: said, zh: false, typed: true, about, has: ['app'], cfg: {}, script: (t) => t });
+    assert.deepEqual([done.tool, /^Nothing added/.test(done.reply)], [undefined, true], said);                 // no timer, and it says so
+  }
   assert.equal((await of('set a timer for 5 minutes'))?.feature.name, 'basics');
 });
 
@@ -675,4 +678,47 @@ test('the correction inside a sentence is settled first, and only then: a new ti
   assert.equal(said('the packet says simmer for twelve minutes'), null);
   assert.equal(said('undo', { kind: 'timer', timers: [], last: { kind: 'timer', did: 'rang', at: Date.now() } })?.tool, undefined);
   for (const t of ['okay, add soap, never mind, to the list', 'could you add jam, never mind']) assert.equal(await calledOffOrder(t, {}), true, t);
+});
+
+test('a name stays after a correction in Chinese, and Home By says it added nothing', () => {
+  assert.equal(meaning('面条计时八分钟，不对，五分钟', { about: null, has: [], apps: [] })?.say, '面条计时五分钟');
+  assert.equal(meaning('给米饭定个二十分钟的计时器，不是，十五分钟', { about: null, has: [], apps: [] })?.say, '定个十五分钟的米饭计时器');
+  const home = { kind: 'app', id: 'home-by', name: 'Home By' };
+  assert.match(meaning('report 30 minutes, calls 15', { about: home, has: ['app'], apps: [] })?.reply ?? '', /^Nothing added/);
+});
+
+test('sentences about something else start, change and stop no timer', () => {
+  const run = { kind: 'timer', timers: [{ seconds: 900, label: 'soup', left: 700 }], last: { kind: 'timer', did: 'start', at: Date.now() } };
+  for (const about of [null, run]) for (const said of ['do not start a timer for six minutes', '别开定时', '把电脑的定时关掉', 'stew for an hour, then add the beans', "call the plumber, it's been forty minutes",
+    'we have seven minutes before the guests come', 'an hour should do it', 'Dad asked me to set an alarm for an hour', 'I started a countdown for three minutes before you came', '爸爸说面煮六分钟',
+    '加十分钟的话费', '一会儿节目要延长十分钟', 'just a second', 'give me two minutes', 'never mind the neighbours', '停下车']) {
+    const got = meaning(said, { about, has: about ? ['timer'] : [], timers: about?.timers ?? [], apps: [] });
+    assert.deepEqual([got?.tool, got?.say], [undefined, undefined], `${said}: ${JSON.stringify(got)}`);
+  }
+  assert.equal(meaning('stop the timer', { about: run, has: ['timer'], timers: run.timers, apps: [] })?.say, 'Stop the timer');
+});
+
+test('"what are my reminders" is answered here, not by the model', async () => {
+  const { timerRequest } = await import('../features/timers.mjs');
+  for (const said of ['what are my reminders', 'What are my reminders?', 'do I have any reminders', 'my reminders']) assert.equal(timerRequest(said)?.do, 'show', said);
+});
+
+test('"at half six" is half past six, also on another day and after the task', async () => {
+  const { reminderRequest } = await import('../features/reminders.mjs');
+  for (const [said, h] of [['remind me tomorrow at half seven to water the basil', 7], ['remind me to water the basil on Friday at half nine', 9], ['remind me on monday at half 4 to collect the keys', 4]]) {
+    const got = reminderRequest(said);
+    assert.deepEqual([got.do, got.time?.h, got.time?.m], ['set', h, 30], `${said}: ${JSON.stringify(got)}`);
+  }
+});
+
+test('a time that was said and not read asks "at what time", and is never 9:00', async () => {
+  const { reminderRequest } = await import('../features/reminders.mjs');
+  for (const said of ['remind me tomorrow at nineteen hundred to ring Jo', 'remind me on Friday at 1945 to lock the shed', 'remind me tomorrow after dinner to lock the shed']) assert.equal(reminderRequest(said)?.unread, true, said);
+  for (const said of ['remind me tomorrow to buy half a dozen eggs', 'remind me on Friday to meet at gate 4', '明天提醒我买一点糖']) assert.equal(reminderRequest(said)?.unread, undefined, said);
+});
+
+test('a reminder time put right with "never mind", 算了 or 说错了 is the one that is set', () => {
+  const none = { about: null, has: [], apps: [] };
+  for (const [said, want] of [['七点提醒我浇花，算了，八点吧', '八点提醒我浇花'], ['两点提醒我取快递，说错了，三点', '三点提醒我取快递'], ["remind me at eight to feed Bo, actually never mind, nine o'clock", "remind me at nine o'clock to feed Bo"],
+    ['an hour from now remind me to feed Bo', 'remind me in an hour to feed Bo']]) assert.equal(meaning(said, none)?.say, want, said);
 });

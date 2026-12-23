@@ -4,6 +4,7 @@
 // memory only, and goes with every question until another is taken, the person is done with it, or
 // the conversation is forgotten (forget(), called by server.mjs). Only a model on this computer or
 // the private network ever gets it: with a cloud service chosen, no picture is taken at all.
+import { inTaiwan } from './taiwan.mjs';
 import { isChinese, isLocalUrl, tidyForGlasses } from '../lib.mjs';
 import { suggestModel } from '../lmstudio.mjs';
 import { withSource } from '../workiq.mjs';
@@ -173,7 +174,7 @@ function explain(e, zh, now) {
  *  the reminder to put under what comes out. */
 export async function withPicture(ctx, ask) {
   const t = words(ctx.zh), now = held;
-  if (!now) return { reply: t.take };                                      // forgotten since match() looked
+  if (!now) return { reply: await ctx.script(t.take) };                    // forgotten since match() looked
   if (!isPrivate(ctx.cfg)) { forget(); return { reply: t.cloud }; }
   now.asked.abort();                                                       // the first look makes way
   ctx.stay(AT_LEAST_MS);
@@ -267,7 +268,7 @@ export default {
   async run(asked, ctx) {
     const t = words(ctx.zh);
     if (asked.do === 'done') { const had = held; forget(); return { reply: had ? t.done : t.noPicture, tool: { kind: 'photo', do: 'gone', text: await ctx.script(had ? t.done : t.noPicture) } }; }
-    if (asked.do === 'take') return { reply: (await whyNot(ctx, ctx.zh)) || t.take };
+    if (asked.do === 'take') return { reply: (await whyNot(ctx, ctx.zh)) || (ctx.lang === 'zh-Hant' ? inTaiwan(t.take) : t.take) };
     if (asked.do === 'other') return { reply: t.stillHeld };
     const { reply: not, raw, now } = await withPicture(ctx, (it) => ctx.write({ system: PHOTO_RULES, want: ctx.text, most: 1024, show: true, ...it,
       history: held.turns.slice(-TURNS).flatMap(({ q, a }) => [{ role: 'user', content: q }, { role: 'assistant', content: a }]) }));
