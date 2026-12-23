@@ -513,6 +513,7 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
   if (state === 'stopped') return { ok: true, stopped: true, reply: say('Nothing was sent.', '什么都没有发送。') };
   if (state === 'sending') return { ok: false, reply: say('Being sent.', '正在发送。') };
   if (state === 'sent') return { ok: false, reply: say(`Already sent to ${company}.`, `已经发送给 ${company}。`) };
+  if (state === 'unsure') return { ok: false, reply: say(`No answer came from ${company}. Whether it arrived is not known.`, `没有收到 ${company} 的回答。是否送到，无法得知。`) };
   if (state === 'not') return { ok: false, reply: say('Nothing was sent. Ask again.', '什么都没有发送。请再问一次。') };
   if (!q) return { ok: false, reply: say('That question is no longer open. Ask again.', '这个问题已经不在了。请再问一次。') };
   if (input.send !== true) return { ok: true, reply: say('Nothing was sent.', '什么都没有发送。') };
@@ -557,6 +558,8 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
       // taken back before anything went; after a first try had gone, that must not be said
       if (stopped()) return nothing;
       if ((e.changed || q.stop.aborted) && !seen.gone && !seen.theirs) return changed;
+      // the company began to answer and the rest did not come or cannot be read: say that alone, not also "can't reach"
+      if (seen.theirs && seen.status < 300) return { ok: false, reply: say(`The answer from ${provider.name} did not arrive whole.`, `${provider.name} 的回答没有完整收到。`) + note() };
       if (!seen.theirs && went() === 'sent') return { ok: false, reply: say(`Sent to ${provider.name}. No answer came back.`, `已发送给 ${provider.name}。没有收到回答。`) };
       if (went() === 'unsure') return { ok: false, reply: say(`No answer came from ${provider.name}. A web page or plain text replied instead (error ${seen.status}): your network may be in the way. Whether it arrived is not known.`, `没有收到 ${provider.name} 的回答。返回的是网页或纯文本（错误 ${seen.status}）：可能是你的网络挡住了。是否送到，无法得知。`) };
       return { ok: false, reply: (e.changed ? say('Something changed since you were asked. Ask again.', '问过你之后有了变化。请再问一次。') : e.message) + note() };
