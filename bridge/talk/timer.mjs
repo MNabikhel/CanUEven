@@ -355,6 +355,9 @@ export function means(heard, now) {
   if (/,\s*(?:(?:no|sorry|wait|i mean|change (?:that|it) to|make (?:it|that))[, ]+)+(?:a )?(?:quarter|half) (?:past|to)[.!]*$/i.test(heard.raw)) return { sure: true, reply: 'Nothing was set. Say it all again with the new time.' };
   // the sentence the app tells people to say, before "和" makes two orders of it
   if (heard.zh && /^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉)(?:所有|全部)的?(?:计时器?和提醒|計時器?和提醒|提醒和计时器?)(?:吧)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, say: '取消所有计时器' };
+  // the answer to "When?": said with the reminder that was asked about
+  const asked = !heard.zh && now.last?.text && !now.last.ordered && /^remind me (?!.*\b(?:at|in|on|tomorrow|tonight)\b)(?:to|about) /i.test(now.last.text) && /^(?:(at|in) (\d{1,4}(?::\d\d)?(?: ?[ap]m)?|[a-z]+(?: thirty| fifteen)?)( (?:minutes?|hours?|mins?))?|(\d{1,2}(?::\d\d)? ?[ap]m))[.!]*$/i.exec(heard.raw.trim());
+  if (asked) return { sure: true, whole: true, say: `${now.last.text.replace(/[.!?\s]+$/, '')} ${asked[4] ? `at ${asked[4]}` : `${asked[1]} ${asked[2]}${asked[3] ?? (asked[1] === 'in' && /^\d+$/.test(asked[2]) ? ' minutes' : '')}`}` };
   const undoes = (t) => (heard.zh ? ZH_UNDO : UNDO).test(String(t ?? '').toLowerCase().replace(/[.!?。！？\s]+$/u, ''));
   if (now.about?.last?.kind === 'timer' && now.about.last.did === 'undo' && now.last?.text && !undoes(now.last.text) && undoes(heard.s)) return { reply: heard.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (NOT_AN_ORDER.some((r) => r.test(heard.raw.trim()))) return null;

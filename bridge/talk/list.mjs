@@ -108,7 +108,8 @@ function wish(raw, zh, back) {
 export function means(said, now) {
   const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
   const spoken = whole.replace(/^(?:naw|nah|nope)\b[,.]?\s*/i, '').replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
-  const s = plain(spoken), loose = plain(said.s), about = now.about?.kind === 'list' ? now.about : null, lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
+  let s = plain(spoken);
+  const loose = plain(said.s), about = now.about?.kind === 'list' ? now.about : null, lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
   const last = now.about?.last?.kind === 'list' ? now.about.last : null, has = Boolean(about) || now.has.includes('list');
   /** As it was said: with its capitals and in its own characters. */
   const back = (x) => { const at = s.indexOf(x); return at === -1 || lines.some((l) => l.text === x) ? x : spoken.slice(at, at + x.length); };
@@ -133,6 +134,9 @@ export function means(said, now) {
     return { ...show, tool: { ...show.tool, ...(type ? { name: type } : {}), ...(old ? { old } : {}) }, sure: true };
   }
   const fresh = zh ? new RegExp(`(?:写|做|列|开|建|新)(?:一|个|份|张|的)*${ZH_LIST}`, 'u').test(s) : /\b(?:new|make|start|write|create|another|do|draw|draft|give|prepare)\b[^.,]*list\b/.test(s);
+  // "delete the last one" means the line that is last, not a line of that name
+  const nth = about && lines.length && /^(?:please )?(?:delete|remove|cross off|take off|tick(?: off)?|scratch) (?:off )?the (last|first) (?:one|item|line|thing)[.!]*$/i.exec(s);
+  if (nth) s = s.replace(/the (?:last|first) \w+[.!]*$/i, lines.at(nth[1].toLowerCase() === 'last' ? -1 : 0).text);
   if (!fresh && has) {
     const did = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null);
     if (did && !Object.keys(did).length) return show;

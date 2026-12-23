@@ -750,3 +750,11 @@ test('"undo" takes back only what the sentence just before did, whoever answered
   assert.equal(back.tool?.do, 'undo', JSON.stringify(back));
   assert.equal((await w.ask('put it back', { headers: started })).tool, undefined);          // the take-back itself is not taken back by it
 });
+
+test('round three: "whats my timers", the answer to "When?", and "delete the last one" on a list', async () => {
+  for (const said of ['whats my timers', "what's my timers", 'any timers?']) assert.equal(timerRequest(said)?.do, 'show', said);
+  const now = { about: null, has: ['timer'], apps: [], last: { text: 'remind me to water the fern' } };
+  assert.equal(meaning('at 9', now)?.say, 'remind me to water the fern at 9');
+  assert.equal(meaning('in 20', now)?.say, 'remind me to water the fern in 20 minutes');
+  assert.equal(meaning('delete the last one', { about: { kind: 'list', title: 'Shopping', items: [{ text: 'milk' }, { text: 'eggs' }] }, has: ['list'], apps: [] })?.tool?.off?.[0], 'eggs');
+});
