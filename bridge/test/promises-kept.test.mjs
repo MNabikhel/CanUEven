@@ -187,16 +187,16 @@ test('the two settings made by hand, and what a full disk or a damaged file leav
     await pc('pc/papers-paste', { name: 'Lease', text: 'The Mietgespenst notice period is three months.' }); await say('In my papers, how long is the notice period?');
     for (const m of ['Quarzglocke', 'Rednerpilz', 'Zitronenfink', 'Mietgespenst']) { assert.ok(w.files(m).length, m); assert.doesNotMatch(w.printed(), new RegExp(m, 'i')); }
   });
-  await t.test('words that did not fit on the disk are gone when all words are removed', { todo: 'features/speech.mjs, saveWords: my-words.txt.new stays' }, async () => {
+  await t.test('words that did not fit on the disk are gone when all words are removed', async () => {
     fs.writeFileSync(full, ''); const r = await pc('pc/words', { add: 'Nachtigallo', heard: 'nightingale oh' }, false).finally(() => fs.rmSync(full)); assert.ok(r.status >= 400);
     await pc('pc/words', { removeAll: true }); assert.deepEqual(w.files('Nachtigallo'), []);
   });
-  await t.test('a page that did not fit on the disk is gone when it is deleted under Apps', { todo: 'apps.mjs, makeStore: <id>.html.tmp stays (or <id>.json.tmp, which holds the wish)' }, async () => {
+  await t.test('a page that did not fit on the disk is gone when it is deleted under Apps', async () => {
     fs.writeFileSync(full, ''); const { id } = await pc('apps', { request: 'a game with a Ballonkatze' });
     await until('the page fails', async () => (await w.get('apps', { from: 'computer' })).json.apps.some((a) => a.id === id && a.state === 'failed')); fs.rmSync(full);
     await pc(`apps/${id}/delete`); assert.deepEqual(filesUnder(path.join(w.dir, 'apps')).filter((f) => path.basename(f).startsWith(id)), []);
   });
-  await t.test('what an app kept in a file that is damaged is named too', { todo: 'glassapps/store.mjs, keptSize: it does not look at data.damaged.json' }, async () => {
+  await t.test('what an app kept in a file that is damaged is named too', async () => {
     await say('open Last Time'); await until('it is set aside', () => w.files('Katzentoast').includes('apps/last-time/data.damaged.json'));
     assert.match((await say('What do you know about me?')).reply, /1 app has kept/);
   });
