@@ -212,7 +212,8 @@ const TIMES = [
   ['五点五分叫我', 'c', 305], ['七点零五分叫我', 'c', 425], ['8:30叫我', 'c', 510], ['四点踏九嗌我', null], ['九点搭六嗌我', null],
 ];
 
-test('lengths of time and clock times are read right, or not at all', async () => {
+test('lengths of time and clock times are read right, or not at all', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 23, 9, 0).getTime() }); // at nine every time here is still to come by daylight
   const wrong = [];
   for (const [words, kind, value] of TIMES) for (const [text, trad] of both(words)) {
     const tool = (await say(text, { trad, has: [] }))?.tool;
@@ -331,4 +332,20 @@ test('"还要买面包" adds 面包 to the shopping list, with the list just use
   for (const words of ['还要买房子首付很难', '还要买什么？', '他还要买车', '还要买车']) for (const [text, trad] of both(words)) assert.equal(await say(text, { trad, has: [] }), null, text);
   for (const words of ['还要买房子首付很难', '还要买什么？', '他还要买车']) for (const [text] of both(words)) assert.equal(spoken(text), undefined, text);
   forgetThread();
+});
+
+test('"还要买点面包": 点 says "some" and is no part of the thing', async () => {
+  for (const [words, item] of [['还要买点面包', '面包'], ['还要买一点儿面包', '面包'], ['还要买些鸡蛋', '鸡蛋']]) for (const [text, trad] of both(words)) assert.deepEqual((await say(text, { trad, has: [] }))?.tool?.items?.map(cn), [item], text);
+});
+
+test('a task said to be done is ticked: 交电费做完了, and 电费交了 for the line 交电费', async () => {
+  const todo = { kind: 'list', title: '待办清单', items: [{ text: '交电费' }, { text: '写报告' }, { text: '洗车' }] };
+  for (const [words, line] of [['交电费做完了', '交电费'], ['交电费做好了', '交电费'], ['交电费办好了', '交电费'], ['电费交了', '交电费'], ['电费已经交了', '交电费'], ['报告写完了', '写报告'], ['车洗好了', '洗车']])
+    for (const [text, trad] of both(words)) assert.deepEqual((await say(text, { trad, shown: todo }))?.tool?.tick?.map(cn), [line], text);
+  for (const words of ['交电费做完了吗', '交电费还没做完', '电费交了吗', '电费还没交', '电费快交了', '电费该交了', '房租交了', '电费交了多少']) for (const [text, trad] of both(words)) assert.equal((await say(text, { trad, shown: todo }))?.tool?.tick, undefined, text);
+});
+
+test('a travel list that is named is the one shown', async () => {
+  const shopping = { kind: 'list', title: '购物清单', items: [{ text: '牛奶' }] };
+  for (const words of ['看看旅行清单', '打开旅行清单', '旅行清单上有什么']) for (const [text, trad] of both(words)) for (const shown of [false, shopping]) assert.equal((await say(text, { trad, shown }))?.tool?.name, 'packing', `${text} ${shown ? 'shown' : ''}`);
 });

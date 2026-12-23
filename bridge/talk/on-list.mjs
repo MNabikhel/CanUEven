@@ -2,6 +2,7 @@
 // A sentence is read clause by clause, and each clause adds something, takes it off, ticks it, or is only talk
 // ("my flatmate's got loads"). What is on the display (now.about.items) decides much: "the bread is done" is a tick
 // only when bread is on the list. A question anywhere in the sentence makes all of it a question.
+import { simplifiedNow } from '../features/chinese.mjs';
 import { loosen } from './words.mjs';
 import { apart, plain, thing } from './things.mjs';
 import { findLine } from '../glasses/list.js';
@@ -87,6 +88,15 @@ const ZH_RULES = [
 const ALL = /^(?:everything|all(?: of (?:it|them))?|them all|the lot|全部|所有(?:的|东西)?|都)(?:(?:'s| is| are)? (?:in|done|here))?(?: (?:except|but|apart from|other than)(?: for)? (?<but>.+))?$/;
 
 const ON_LIST = new RegExp(`,? ?(?:\\b(to|on|onto|in|into|from|off|off of|out of) )?(?:the|my|that|this|our) (?:${TYPE} ?)?list\\b(?! of\\b)`), ZH_ON_LIST = new RegExp(`(?:在|到|往|从)?(?:我的|这个|那个|这张|那张)?${ZH_LIST}(?:里面?|上面?|中)?的?`, 'u');
+const NOT_DONE = /[没沒未快要想得不别該该吗么呢]/u;
+function doneTask(clause) {
+  const whole = clause.match(/^(.+?)(?:我)?(?:已经|都)?(?:做|办|干|弄)(?:完|好)(?:了|啦)$/u);
+  const turned = !whole && clause.match(/^([\u3400-\u9fff]{1,6}?)(?:我)?(?:已经|都)?([交发回打洗寄取还买订写改看做收倒喂浇付填报办修拖擦扫领约查抄背练浇剪换晒叠整])(?:完|好|过|掉)?(?:了|啦)$/u);
+  const m = whole || turned;
+  if (!m || NOT_DONE.test(m[1])) return null;
+  return whole ? m[1] : `${m[2]}${m[1]}`;
+}
+
 /** What the clauses do to the list: { add, off, tick, untick, swap }, or null. lines: what is on it (null: not known here). */
 export function changes(raw, lines, at = 0, lastly = null) {
   const zh = ZH.test(raw), out = { add: [], off: [], tick: [], untick: [], swap: [] }, text = (i) => lines[i].text;
@@ -178,6 +188,9 @@ export function changes(raw, lines, at = 0, lastly = null) {
       continue;
     }
     if (REF.test(b) || /^(?:done|check|tick|got it|got them|got those)$/.test(b) && loose.length && put('tick', on('') ?? [])) continue;
+    // a task: "交电费做完了", and "电费交了" for the line "交电费". Only a line that is there, and only said as done.
+    const done = zh && lines && doneTask(simplifiedNow(b)), hit = done && lines.filter((l) => !l.done && simplifiedNow(l.text) === done);
+    if (hit?.length === 1) { put('tick', [hit[0].text]); continue; }
     let known = false;
     for (const rule of zh ? [...ZH_RULES, ...(/[a-z]/.test(b) ? RULES : [])] : RULES) { const m = b.match(rule.r); if (m && (known = act(rule, m.groups, b, too))) break; }
     if (known) continue;

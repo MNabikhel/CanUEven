@@ -106,7 +106,8 @@ function add(said) {
 
 // "还要买面包" with no list spoken of: only a thing that everybody buys, so "还要买车" and remarks stay as they are
 function buyToo(said) {
-  const m = read(said, '^(?:还要|还得|还有要|再)多?买(?<item>[^，,。]{1,8})$');
+  // "买点面包": 点 and 些 say "some", and are no part of the thing (点心 is one)
+  const m = read(said, '^(?:还要|还得|还有要|再)多?买(?:一?点儿?(?!心)|一?些)?(?<item>[^，,。]{1,8})$');
   return m && thing(m.g.item.replace(/^(?:[一二两三四五六七八九十半\d]+|点些?|一?点)[个盒瓶包斤袋箱块罐条把些]?/u, '')) >= 0 ? `把${m.own('item')}加到购物清单里` : null;
 }
 
@@ -260,7 +261,7 @@ const THE_LIST = new RegExp(`(?:${FOR}的?)*(?:清单|单子|checklist|list|购�
 const LOOK_AT = /看看?|show|秀|念|读|打开|拿出来|翻|(?:一项项|一个个|逐项|照着)?过(?:一遍|一下)?$|有(?:什么|啥|哪些)|剩(?:下)?(?:什么|啥|哪些)/u;
 const LIST_MAY = /我们?|咱们?|那[个张份]|这[个张份]|[给帮]我?|来|听|一下|看看?|里面?|上面?|现在|目前|有什么|有啥|show|来|还|有|把|东西|出来|开始|照着|一项项|没买的?|要买的?/gu;
 function looked(said) {
-  return bag(said.s.replace(/[，, ]/gu, ''), [THE_LIST, LOOK_AT], LIST_MAY) ? '打开清单' : null;
+  return bag(said.s.replace(/[，, ]/gu, ''), [THE_LIST, LOOK_AT], LIST_MAY) ? `打开${into(said.s)}` : null;
 }
 
 const ADD_VERB = '(?:添加|加上|加进去?|加到|加|添|add|列上去?|列进去?|记到|记上|写上去?|放进去?)';

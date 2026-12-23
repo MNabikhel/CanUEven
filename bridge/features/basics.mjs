@@ -108,7 +108,7 @@ function enRequest(whole) {
 
 function zhRequest(whole) {
   const s = whole.replace(ZH_POLITE, '').replace(/(?:吧|吗|嗎|好吗|好嗎|谢谢|謝謝)$/u, '');
-  const seen = s.match(/^(?:看看?|显示|顯示|打开|打開)(?:我的)?((?:购物|購物|行李|待办|待辦|检查|檢查)?(?:清单|清單|列表))$/u);
+  const seen = s.match(/^(?:看看?|显示|顯示|打开|打開)(?:我的)?((?:购物|購物|采购|採購|买菜|買菜|行李|打包|旅行|出差|待办|待辦|检查|檢查)?(?:清单|清單|列表))$/u);
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
   // "加到清单：牛奶": where it goes is said first
   const first = s.match(/^(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?\s*[:：，,]\s*(.+)$/u);

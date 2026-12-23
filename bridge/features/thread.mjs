@@ -70,7 +70,7 @@ const WHEN = /^(?:when (?:is (?:it|that)(?: again)?|was (?:it|that))|(?:是)?(?:
 // "and bread too", "还要鸡蛋": what is added is said, the list is not
 const AND_TOO = [/^(?:and|oh and|also) (?!(?:.*\b)?(?:good|thank|thanks|bye|love|sorry|luck|me|you|him|her|us|i|it|that|this|them|one|we|we're|we've|they|need|needs|put|get|buy|so|then|now|today|tonight|tomorrow|what|how|why|when|is|are)\b)([\p{L}\d' -]{2,30}?),? (?:too|as well)$/u, /^(?:再加|还要|還要|还有|還有)(?![买買])(?!.*(?:别|別|其他|多|就|等|几|幾|谢|謝|吗|嗎|呢|么|麼|什|分|秒|小时|小時|钟|鐘|一[点點下]|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
 // "还要买面包": what is to be bought is 面包, for the shopping list. A remark or a question is nothing to buy.
-const BUY_TOO = [/^(?:还要|還要|还得|還得|还有要|還有要|再)多?[买買](?!.*(?:别|別|其他|什|吗|嗎|呢|么|麼|几[天号点时]|多少|分钟|分鐘|小时|小時|很|太|难|難|贵|貴|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
+const BUY_TOO = [/^(?:还要|還要|还得|還得|还有要|還有要|再)多?[买買](?:一?[点點](?:儿|兒)?(?!心)|一?些)?(?!.*(?:别|別|其他|什|吗|嗎|呢|么|麼|几[天号点时]|多少|分钟|分鐘|小时|小時|很|太|难|難|贵|貴|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
 const first = (res, s) => { for (const r of res) { const got = r.exec(s); if (got) return got.slice(1).filter((x) => x !== undefined); } return null; };
 
 /** The name of a thing, to ask about it. */

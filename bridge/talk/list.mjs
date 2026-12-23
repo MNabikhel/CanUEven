@@ -152,7 +152,8 @@ function listed(said, now) {
   const swapTick = off ? [[back(off[1] ?? off[2] ?? off[3])], []] : moved ? [[back(moved[1])], [back(moved[2])]] : null;
   if (swapTick && swapTick.flat().every((x) => findLine(lines, x) !== -1)) { const tool = { kind: 'list', do: 'change', untick: swapTick[0], ...(swapTick[1].length ? { tick: swapTick[1] } : {}) }; return { tool, reply: changeText(tool, zh), sure: true }; }
   // which list is named: "my shopping list", 我的购物清单
-  const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|旅行|出差|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
+  const phrase = (zh ? spoken : loose).match(zh ? /(?:购物|購物|采购|採購|买菜|買菜|行李|打包|旅行|出差|待办|待辦|任务|任務|检查|檢查)(?:清单|清單|单子|單子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
+  if (type) show.tool.name = type;          // "看看旅行清单" shows that one, not whichever list is up
   // another list is named than the one shown: that one is emptied, asked about first by its own name; with none, that is said
   if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return zh
     ? { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, name: type }, reply: `清空${phrase}，请看眼镜。` }
