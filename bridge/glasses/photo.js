@@ -4,6 +4,7 @@
 import { PASS, cut, wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { pageLanguage } from './language.js';
 import { keys } from './menu.js';
+import { failure } from './phone.js';
 
 const LONGEST_SIDE = 1536;                 // in pixels: small print on a letter can still be read
 const MOST_CHARS = 1_500_000;              // of the picture written as text; the computer takes 2 MB
@@ -146,7 +147,7 @@ export default {
         if (state === 'quiet') return [t.got, '', t.keys];
         if (!state) return [t.gone, '', t.back];                           // forgotten while a ringing timer covered it
         if (state === 'read') return [...pages[page], ...(reminder ? [reminder] : []), ...(pages[page].length < LINES - (reminder ? 2 : 1) ? [''] : []), pages.length > 1 ? `${page + 1}/${pages.length}   ${t.keys}` : t.keys];
-        return [...wrap(problem, LINE_WIDTH, LINES - 2), '', t.back];
+        return [...wrap(failure(lang, problem), LINE_WIDTH, LINES - 2), '', t.back];
       },
       tap() {
         if (state === 'problem' || !state) leave();

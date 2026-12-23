@@ -65,8 +65,8 @@ export function homeShapes({ time, status: where, notes = [], idea = '' }) {
 
 const HOME = {
   en: { status: ['Local AI', 'Cloud AI', 'Local AI with Work IQ'], ideas: ['Say: Open Time Plan', 'Say: Make me an app that tracks my time', 'Say: What can you do?', 'Say: Set a timer for ten minutes', 'Say: Shopping list with milk and eggs'], tap: 'Tap and ask', like: 'Why is the sky blue?' },
-  zh: { status: ['本地 AI', '云端 AI', '本地 AI 和 Work IQ'], ideas: ['可以说：打开两小时计划', '可以说：给我做一个记录时间的应用', '可以说：你能做什么', '可以说：十分钟计时', '可以说：购物清单，牛奶和鸡蛋'], tap: '轻点并提问', like: '天空为什么是蓝色的？' },
-  'zh-Hant': { status: ['本地 AI', '雲端 AI', '本地 AI 和 Work IQ'], ideas: ['可以說：打開兩小時計劃', '可以說：給我做一個記錄時間的應用', '可以說：你能做什麼', '可以說：十分鐘計時', '可以說：購物清單，牛奶和雞蛋'], tap: '輕點並提問', like: '天空為什麼是藍色的？' },
+  zh: { status: ['本地 AI', '云端 AI', '本地 AI 和 Work IQ'], ideas: ['可以说：打开两小时计划', '可以说：给我做一个记录时间的应用', '可以说：你能做什么', '可以说：十分钟计时', '可以说：购物清单，牛奶和鸡蛋'], tap: '轻点提问', like: '天空为什么是蓝色的？' },
+  'zh-Hant': { status: ['本地 AI', '雲端 AI', '本地 AI 和 Work IQ'], ideas: ['可以說：打開兩小時計劃', '可以說：給我做一個記錄時間的應用', '可以說：你能做什麼', '可以說：十分鐘計時', '可以說：購物清單，牛奶和雞蛋'], tap: '輕點提問', like: '天空為什麼是藍色的？' },
 };
 /** What the touches do on the first screen. notes: as in homeShapes; answer: is there a last answer to go back to. */
 export function homeKeys(lang, { notes = [], answer = false } = {}) {

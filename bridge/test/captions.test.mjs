@@ -490,9 +490,9 @@ test('the bridge: "start captions" opens the tool, sound comes back as text, and
   const heard = await go('do/captions-hear', sound(1000, VOICE), 'application/octet-stream');
   assert.deepEqual(heard.body, { text: 'hello', lang: 'en', held: [] });
   const calls = () => fs.readFileSync(callLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.call !== 'pipeline').slice(1);
-  assert.deepEqual(calls().map((c) => c.call), ['model', 'asr'], 'the language is told first');
+  assert.deepEqual(calls().map((c) => c.call), ['read', 'model', 'asr'], 'the sound is read once, and the language is told first');
   await go('do/captions-hear?lang=en', sound(1000, VOICE), 'application/octet-stream');
-  assert.deepEqual(calls().slice(2).map((c) => c.call), ['asr'], 'not again when it is known');
+  assert.deepEqual(calls().slice(3).map((c) => c.call), ['read', 'asr'], 'not again when it is known');
   assert.equal((await go('do/captions-hear', new Uint8Array(BYTES_A_SECOND * 31), 'application/octet-stream')).status, 400);
   const missed = await go('do/captions-missed', JSON.stringify({ text: 'Somebody said banana.' }));
   assert.deepEqual(missed.body.lines, ['The banana is here']); assert.equal(asked.length, 1);

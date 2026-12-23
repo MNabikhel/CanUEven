@@ -17,7 +17,7 @@ const ZH = {
   now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
   keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysNow: '轻点：现在做这个', keysFirst: '轻点：先做这个', keysMove: '   滑动：移动', keysAnew: '轻点：重来',
   lastOnly: '最后一段',
-  keysRun: '轻点：做完   上滑：加5分   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
+  keysRun: '轻点：做完   上滑：加5分钟   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
   home: '{b}，到{t}', remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，', gone: '{b}去掉了',
 };
 const PLAIN = '来两时么“邮钟后写报”个计划结还没开说听轻点试余进继续现着间这话动', FULL = '來兩時麼「郵鐘後寫報」個計畫結還沒開說聽輕點試餘進繼續現著間這話動', HANT = Object.fromEntries(Object.entries(ZH).map(([k, s]) => [k, s.replace(/./gu, (c) => FULL[PLAIN.indexOf(c)] ?? c)]));

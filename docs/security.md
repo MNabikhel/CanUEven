@@ -83,7 +83,8 @@ cloud services, Microsoft's program and connected services.
 
 ### Who can reach it
 
-- **No access without the key.** Every address starts with `/k/<bridge key>/`. The key is 32
+- **No access without the key.** Every address starts with `/k/<bridge key>/`, except app pages and
+  the return from a sign-in to a service, which carry a throwaway code of their own. The key is 32
   random characters, made at the first start and kept in `bridge/.bridge-token`. Without it,
   every request gets "not found", also one from the computer itself, with one exception: a browser
   that opens the phone page's own address with a missing, old or wrong key is shown a short fixed
@@ -143,6 +144,8 @@ cloud services, Microsoft's program and connected services.
 | `kept/papers/` | The text of papers you added, not the files | You add one on My things | My things |
 | `kept/my-words.txt` | Names and words it should hear correctly | You press Add on My things | My things |
 | `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
+| `kept/assistant.json` | What you switched off under What the assistant may use | You change a switch there | Switch it back on; the file: by hand |
+| `kept/forgot-at` | When you last said "forget everything": the time, nothing else | You say it | By hand |
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
@@ -196,8 +199,8 @@ picture to your own model once more. With a cloud service chosen, no picture is 
 - It is off unless you switch it on, with a tick that says the company allows it. It cannot be on
   together with a cloud service for questions, an LM Studio on another computer, or a speech
   service on the internet.
-- It only reads. The model is offered only the tool that asks. The tools that create, change,
-  delete or send cannot be offered, and neither can the one that accepts Microsoft's licence
+- It only reads. The model is offered only the tool that asks, unless you set
+  `WORK_IQ_TOOLS` yourself. The tools that create, change, delete or send cannot be offered, and neither can the one that accepts Microsoft's licence
   terms. With Microsoft's program, only the question is handed over, with at most two look-ups
   for one question.
 - **Answers travel only over an encrypted connection.** A device on plain Wi-Fi gets no answers
@@ -262,7 +265,8 @@ Nothing is connected until you do it, one at a time.
 **What to be careful with**
 
 - A service's answer can hold text written by strangers. It is treated as material, not as an
-  order: one question is one look-up, and nothing is called after it.
+  order: one question is one look-up (ticking a to-do reads the list once more), and nothing the
+  answer says is called.
 - CanUEven believes a service that says "this only looks", unless the name of the tool says
   otherwise. If a service later does something else under the same name, CanUEven cannot notice.
   Connect only services you trust.
@@ -313,11 +317,12 @@ else. The box is made so that:
 
 ### What the apps for work keep
 
-Everything an app keeps is in `bridge/apps/`, on this computer. These six are about your work and can hold
+Everything an app keeps is in `bridge/apps/`, on this computer. These seven are about your work and can hold
 names. The other apps keep what you told them too.
 
 | App | What it keeps | How long |
 | --- | --- | --- |
+| Home By | When you leave. The tasks you said, with their words and minutes, and which one runs since when. Of your to-do list only each to-do's number, the minutes you gave it, and whether it is done or left for today. No title from your calendar or to-do list | A task of your own until you finish it (something that came up: for that day). About a to-do until it is gone from your list |
 | Time Plan | The things you said you want to do, with their times | The plan you are on and the last one, until a newer plan takes its place |
 | Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
 | Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |
@@ -410,8 +415,9 @@ service only for building. That takes your own key and a tick. Your questions do
   app's own screen on the computer itself can start a check or a download.
 - **Someone who has the bridge key.** They can do what your phone can: ask questions, ask what you
   kept and delete a thing they were shown, open your talks, ask about your papers and connected
-  services, open and delete apps on the glasses, ask for new ones, take back what an order
-  just did, and give the yes that the glasses ask for. They cannot open the computer's screens or read keys. If a code got into the
+  services, open and delete apps on the glasses, ask for new ones, read a reminder that has come
+  due, set or remove one that was offered, take back what an order just did, and give the yes that
+  the glasses ask for. They cannot open the computer's screens or read keys. If a code got into the
   wrong hands, delete `bridge/.bridge-token` and start CanUEven again.
 - **Deleted is not always gone.** The files are not encrypted by CanUEven. That is the job of the
   computer's own disk encryption. A backup can still hold what you deleted.
@@ -429,13 +435,14 @@ service only for building. That takes your own key and a tick. Your questions do
   deletes them, so "nothing is kept" above is true of CanUEven and not of LM Studio.
   With Work IQ on, what Work IQ returned is in those files too: in a test with made-up
   answers, both the questions and the look-up results were found there in plain text.
-- **The library that runs the speech models** (ONNX Runtime, made by Microsoft) reports on its own
-  use, such as that a model was started. On a Mac and on Linux, CanUEven switches these reports
-  off. On Windows there is no such switch: the library hands them to Windows, and Windows may pass
-  them on to Microsoft, depending on the PC's own setting for diagnostic data. By the
-  library's own source, they hold its version, the processor, memory and graphics driver, the
-  speech model's file name and description, how often and how fast it ran, and errors. They have no
-  place for sound or for what you said. This was read in the source, not seen on a Windows PC.
+- **The library that runs the speech models** (ONNX Runtime, made by Microsoft) would report on its
+  own use, such as that a model was started. CanUEven switches these reports off, also on Windows.
+  On a Mac and on Linux the library has an off switch for this. On Windows, the version used here
+  does not read it; CanUEven sets a switch the library has for its own tests, and then it does not
+  sign up as a source of reports to Windows. The library does not promise to keep that switch, so a
+  check on GitHub's Windows machines watches it: that the library still has it, that CanUEven sets
+  it, and that Windows no longer lists the library as such a source. Nobody has looked on a PC of
+  their own.
 - **Microsoft's Work IQ program**, if that way is chosen. It is Microsoft's software,
   fetched from the npm registry by `npx` each time a newer version is out, so this
   project does not fix which version runs. It holds the Microsoft sign-in, talks to

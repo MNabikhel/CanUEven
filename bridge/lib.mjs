@@ -180,6 +180,25 @@ export function pcmToFloat32(pcm) {
   return out;
 }
 
+/** The numbers Whisper reads, from the speech library's own part for them. Whisper wants 30 seconds, and the library
+ *  works out the silence behind a short question as well. Silence is the same everywhere: one moment of it is enough.
+ *  A moment is one column of 10 ms. With only a few hundred columns some numbers differ in their last digit from
+ *  the library's, so 8 seconds are always worked out (test/measure/hearing-features.mjs compares them). */
+const LEAST_FRAMES = 800;
+export async function whisperFeatures(extractor, audio) {
+  const { hop_length: hop, n_samples: whole, nb_max_frames: most } = extractor.config;
+  const enough = Math.max(LEAST_FRAMES, Math.ceil(audio.length / hop) + 10) * hop;   // 0.1 s behind the sound: the last moment holds none of it
+  const { input_features: short } = await extractor(audio, { max_length: Math.min(whole, enough) });
+  const [, bands, frames] = short.dims;
+  if (frames >= most) return short;
+  const all = new Float32Array(bands * most);
+  for (let b = 0; b < bands; b++) {
+    all.fill(short.data[(b + 1) * frames - 1], b * most, (b + 1) * most);
+    all.set(short.data.subarray(b * frames, (b + 1) * frames), b * most);
+  }
+  return new short.constructor('float32', all, [1, bands, most]);
+}
+
 /** Whisper marks non-speech as [BLANK_AUDIO], (silence), [Music] and so on; drop those.
  *  It also "hears" stock phrases in a recording with no words in it; drop those too. */
 export function cleanTranscript(text) {
@@ -274,7 +293,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
           : withoutPaths(text).replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
   const wrongName = !isDefault && /Could not locate file/.test(text) && !full;
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
-    : refused ? 'Move the CanUEven folder somewhere you can save files, such as Documents, then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
+    : refused ? 'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
         + 'On a company computer, ask IT whether huggingface.co is allowed. ';
@@ -333,7 +352,7 @@ export function plainSaveError(e, folder) {
   if (e?.code === 'EDQUOT') return 'There is no more room for your files on this computer. Free some space, then try again.';
   if (e?.code === 'EBUSY') return 'Another program is using the file. Close it or wait a moment, then try again.';
   if (['EACCES', 'EPERM', 'EROFS'].includes(e?.code)) {
-    return `This computer did not let CanUEven save in its folder (${folder}). Move the CanUEven folder somewhere you can save files, such as Documents.`;
+    return `This computer did not let CanUEven save in its folder (${folder}). Move the CanUEven folder into your own user folder (not Documents or Desktop).`;
   }
   if (['EEXIST', 'ENOTDIR'].includes(e?.code)) {
     return `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`;

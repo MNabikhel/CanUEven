@@ -17,7 +17,7 @@ import * as setup from '../panel/setup.js';
 import { FIRST, SAYINGS } from '../glasses/sayings.js';
 import { paint, WIDTH, HEIGHT } from '../glasses/paint.js';
 import { traditional } from '../glasses/traditional.js';
-import { convert, simplifiedTexts } from './make-traditional.mjs';
+import { screenConvert, simplifiedTexts } from './make-traditional.mjs';
 import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { sentencesIn } from './fixtures/said.mjs';
 import { ADVICE, builderView, makeBuilder, nameOf } from '../builder/model.mjs';
@@ -142,7 +142,7 @@ test('everything on My things has its Chinese words, also what the computer answ
 test('the notices on My things say everything they said, in both languages', () => {
   const t = wordsIn('zh', screens.ZH, screens.FORMS), said = [...seenIn(screen('things')), ...['kept', 'papers', 'stage', 'index'].flatMap((f) => sentencesIn(read(`panel/${f}.js`)))];
   for (const [en, zh] of [[/do not keep passwords or card numbers/, /不要记密码或银行卡号/], [/Anyone who can use your account on this computer can read what is kept/, /能使用你这台电脑账户的人都能看到/], [/The glasses show the words first, and a tap keeps them/, /先显示文字，轻点才会记下/], [/No AI model is shown what is kept/, /不会给任何 AI 模型看/],
-    [/travels to the phone unencrypted/, /不加密地传到手机/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/^Paste any text\..*It is not saved\.$/, /不会保存/], [/It stays on this computer\.$/, /只留在这台电脑上/]]) {
+    [/travels to the phone unencrypted/, /不加密地传到手机/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云端服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/^Paste any text\..*It is not saved\.$/, /不会保存/], [/It stays on this computer\.$/, /只留在这台电脑上/]]) {
     const one = said.find((x) => en.test(x)); assert.ok(one, String(en)); assert.match(t(one), zh);
   }
   // the warning stands by the tick, before anything is switched on
@@ -274,7 +274,7 @@ test('why it is not ready is said in Chinese too, with the words the computer us
 });
 
 test('the Traditional characters are those of the converter', async () => {
-  for (const text of await simplifiedTexts()) assert.equal(traditional(text), convert(text), 'run: node test/make-traditional.mjs');
+  for (const text of await simplifiedTexts()) assert.equal(traditional(text), screenConvert(text), 'run: node test/make-traditional.mjs');
   // the sample pictures too: a page in Traditional characters does not show them in Simplified ones
   const { zh } = JSON.parse(read('glassapps/included/habits/sample.json')); assert.ok((await simplifiedTexts()).includes(zh.words));
   assert.match(read('panel/builder.js'), /lang === 'zh-Hant' \? JSON\.parse\(traditional\(JSON\.stringify\(s\)\)\)/);
@@ -283,7 +283,7 @@ test('the Traditional characters are those of the converter', async () => {
 test('each app that came with CanUEven has a picture and a name in both languages, and opens by either name', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-screens-')), store = makeGlassStore(dir), apps = store.list().filter((a) => a.included);
   assert.ok(apps.length >= 19);
-  assert.deepEqual(apps.slice(0, 10).map((a) => a.id), ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits'], 'those for work first');
+  assert.deepEqual(apps.slice(0, 11).map((a) => a.id), ['home-by', 'two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits'], 'those for work first');
   const fun = apps.map((a) => a.fun); assert.ok(fun.includes(true) && !fun[0] && !fun.slice(fun.indexOf(true)).includes(false), 'those for fun after all others');
   for (const a of apps) {
     assert.ok(chinese(a.zh?.name ?? '') && chinese(a.zh?.about ?? ''), `${a.id} has no Chinese name`);
@@ -760,4 +760,18 @@ test('a computer too small for any model: Home says so and offers the settings, 
   const health = { llm: { ok: false, code: 'no model', error }, stt: { ok: true } };
   const is = setup.homeState({ health, pc: { targets: [{}] }, lm: { inUse: true, suggestion: null } });
   assert.deepEqual([is.state, is.lead], ['fault', error]);
+});
+
+test('no words of the app send anybody to Documents or Desktop, which are often copied to the internet, the keys along', () => {
+  for (const f of ['lib.mjs', 'panel.js', 'panel.html', 'app.html', 'panel/screens.js', 'panel/settings-words.js', 'panel/words.js', 'glasses/phone.js', 'glasses/traditional.js', 'app/say.mjs', 'app/fetch-parts.mjs']) {
+    for (const [at] of read(f).matchAll(/.{0,30}\bDocuments\b/g)) assert.match(at, /not Documents$/, `${f}: ${at}`);
+  }
+  for (const f of ['lib.mjs', 'panel/screens.js', 'panel/settings-words.js']) assert.match(read(f), /your own user folder \(not Documents or Desktop\)/, f);
+});
+
+test('the command that accepts Work IQ’s terms is named only after reading and deciding, and in Chinese too', async () => {
+  const { LICENCE_FIRST } = await import('../workiq.mjs');
+  assert.match(LICENCE_FIRST, /^Work IQ's [^.]*\. Read Microsoft's terms for Work IQ at https:\/\/github\.com\/microsoft\/work-iq and decide whether you accept them \(on a company computer: ask IT\)\.[\s\S]*accepts them[\s\S]*npx -y @microsoft\/workiq accept-eula$/);
+  const zh = wordsIn('zh', { ...screens.ZH }, screens.FORMS)(LICENCE_FIRST);
+  assert.match(zh, /github\.com\/microsoft\/work-iq[\s\S]*决定[\s\S]*IT[\s\S]*接受[\s\S]*accept-eula$/);
 });

@@ -7,14 +7,15 @@ import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint } from './pick.js';
 import { shelf, row, ROWS } from './shelf.js';
 import { keys } from './menu.js';
+import { failure } from './phone.js';
 
 // The signs of the apps that came with CanUEven; an app without one shows its first letter.
-const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
+const SIGNS = { 'home-by': 'clock', 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
 
 // The list of apps. Up to ALL of them stand in one list. More are found in two steps: the ones used last,
 // which the computer names (app.used), and then groups: the person's own, work, the day, and for fun.
 const ALL = 7, LAST_USED = 3;
-const WORK = new Set(['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'far-windows', 'paper-kites', 'big-climb']);
+const WORK = new Set(['home-by', 'two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'far-windows', 'paper-kites', 'big-climb']);
 const GROUPS = [['yours', 'pencil', (a) => a.own], ['work', 'flag', (a) => !a.own && !a.fun && WORK.has(a.id)], ['day', 'sun', (a) => !a.own && !a.fun && !WORK.has(a.id)], ['friends', 'people', (a) => a.fun]];
 /** What the list holds: { app } or { group, icon, apps }; inside an open group its apps. */
 function entries(list) {
@@ -35,14 +36,14 @@ const WORDS = {
     ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', notBack: 'Not taken back. Open the app to see.', holds: 'the app "{n}"', fun: 'With friends, and for fun', close: 'Double tap: close',
   },
   zh: {
-    apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', opening: '正在打开……', gone: '电脑没有回复。', again: '轻点：再试一次   点两下：关闭',
-    remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '轻点：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '轻点：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间过了，请再说一次。',
-    ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', notBack: '没有撤回。请打开应用看看。', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
+    apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', opening: '正在打开……', gone: '电脑没有回应。', again: '轻点：再试一次   点两下：关闭',
+    remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '轻点：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '轻点：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间太久了，请再说一次。',
+    ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', notBack: '撤回失败。请打开应用查看。', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
   },
   'zh-Hant': {
-    apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', opening: '正在打開……', gone: '電腦沒有回覆。', again: '輕點：再試一次   點兩下：關閉',
-    remove: '要刪除這個應用嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '輕點：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用，可以在電腦上恢復。', putAwayKeys: '輕點：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間過了，請再說一次。',
-    ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '沒有撤回。請打開應用看看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
+    apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', opening: '正在打開……', gone: '電腦沒有回應。', again: '輕點：再試一次   點兩下：關閉',
+    remove: '要刪除這個應用嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '輕點：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用，可以在電腦上恢復。', putAwayKeys: '輕點：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間太久了，請再說一次。',
+    ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '撤回失敗。請打開應用查看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
   },
 };
 const SAID_MS = 2000;                      // an app that was wished for a moment ago: so long the wish stands over its first picture
@@ -85,7 +86,12 @@ export default {
       if (!run || run.over) return;
       run.over = true; run.unsent = null;
       if (run.hearing) { deaf(); clearTimeout(run.hearing.timer); run.hearing = null; }
-      if (run.view?.id && !run.shut) quietly('app-close', { s: run.view.id });
+      if (run.view?.id && !run.shut) closeThere(run.app.id, run.view.id);
+    }
+    /** A touch that was still on its way is carried out first: the answer says what the app then left and set. */
+    function closeThere(app, s) {
+      const from = since;
+      Promise.resolve().then(() => post('app-close', { s })).then((r) => { if (r && from === since) { homeOf(app, r); remindersOf(r); } }).catch(() => {});
     }
     const newRun = (app, lang) => ({ mode: 'run', app, lang, view: null, shownAt: now(), looking: false, sending: Promise.resolve(), fails: 0, retryAt: 0, over: false, hearing: null });
     /** after: what the computer has to have answered before it is asked to open the app. */
@@ -186,7 +192,7 @@ export default {
         if (!it && takeOver(() => visit(r.tool))) return;
         homeOf(r.tool.app.id, r.tool.view); remindersOf(r.tool.view);
         if (it === list) { it = under; under = null; }
-      }, (e) => { if (from === since) told(e.message); });
+      }, (e) => { if (from === since) told(failure(list.lang, e.message)); });
     }
 
     const ready = (run) => run.view && !run.over && !run.opening && it === run && isOpen();
@@ -276,7 +282,7 @@ export default {
 
     return {
       /** Reminders that are due and not shown yet, as one line each (stage.js). */
-      due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when)} ${r.text.text.replace(/\s+/g, ' ')}` })),
+      due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when, { lang: r.text.lang })} ${r.text.text.replace(/\s+/g, ' ')}` })),
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') { begin(tool.app, lang, tool.view); if (tool.said) it.said = { text: tool.said, until: now() + SAID_MS }; return open(); }
@@ -351,7 +357,7 @@ export default {
         if (was.step !== 'ask') return undefined;
         was.step = 'busy';
         Promise.resolve(sure()).then((ok) => { if (ok) return it === was ? post('app-delete', { ticket: was.ticket }) : null; was.step = 'ask'; if (it === was) redraw(); return null; }).then((r) => { if (r && it === was && isOpen()) { it = null; tell(r.ok ? name(was.back ? t.isAway : t.removed, was.name) : t.late); } },
-          (e) => { if (it === was && isOpen()) { it = null; tell(e.message); } });
+          (e) => { if (it === was && isOpen()) { const why = failure(was.lang, e.message); it = null; tell(why); } });
         return undefined;
       },
       up() { if (it.mode === 'run') touch(it, 'up'); else if (it.mode === 'visit') undo(it); else if (it.mode === 'list' && !it.busy) it.at = (it.at || entries(it).length) - 1; },

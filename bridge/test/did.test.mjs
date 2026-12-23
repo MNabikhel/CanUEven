@@ -167,3 +167,41 @@ test('drawn: one line large, several with a sign each, all of it within the disp
     }
   } finally { delete globalThis.document; }
 });
+test('a stop says what happened and never the order again; with no timer at all, that is what it says', async () => {
+  const g = await worn(), did = (id, also, lines, lang = 'en') => { g.tools.take(card({ id, lang, undo: true, also, lines })); const said = g.text.split('\n').filter(Boolean).slice(0, -1); g.tools.close(); return said; };
+  const stop = (more) => ({ kind: 'timer', do: 'stop', ...more }), was = (text) => line('Timers', text);
+  assert.deepEqual(did('a', [stop({ all: true }), milk], [was('Stop all timers'), line('Checklists', '- milk\n- eggs')]), ['No timer is running.', 'On your list: milk, eggs']);
+  assert.deepEqual(did('b', [stop({ name: 'pasta' })], [was('Stop the pasta timer')]), ['No timer is running.']);
+  assert.deepEqual(did('c', [{ kind: 'focus', do: 'stop' }], [was('Stop the focus session')]), ['Focus session: none is running that this could be done', 'to.']);
+  assert.deepEqual(did('d', [stop({ all: true })], [line('计时', '停止所有计时')], 'zh'), ['现在没有计时。']);
+  g.tools.take({ ...start, lang: 'en' }); g.tools.close();
+  assert.deepEqual(did('e', [stop({ name: 'report' })], [was('Stop the report timer')]), ['Report: stopped']);
+  // the time of day keeps its line, also when a stop stands beside it
+  assert.deepEqual(did('f', [stop({ all: true })], [was('14:00'), was('Stop all timers')]), ['Timers: 14:00', 'No timer is running.']);
+});
+const todo = (id, text = 'Milk', lang) => ({ ...ask(id, 'Add to the to-do list'), connector: 'Sample', lines: [`text: ${text}`], todo: { do: 'add', text }, ...(lang ? { lang } : {}) });
+test('what still waits for a tap is on the card at first sight, and its own words say what became of it', async () => {
+  const g = await worn(), two = (id, lang = 'en', more = {}) => card({ id, lang, undo: true, also: [start], next: [todo(`q${id}`, lang === 'zh' ? '牛奶' : 'Milk')], ...more });
+  g.tools.take(two('a')); assert.match(g.text, /^Timer 25:00 report, running\nNot added yet, waits for your tap: Milk/);
+  await g.wait(700); g.tools.tap(); assert.match(g.text, /^Add to your to-do list\?/); g.tools.close(); await soon();
+  assert.match(g.text, /Not done\. Sample: Milk/); assert.doesNotMatch(g.text, /waits for your tap|Add to the to-do/); g.tools.close();
+  g.tools.take(two('b', 'zh')); assert.match(g.text, /还没加上，等你轻点确认：牛奶/); await g.wait(700); g.tools.tap(); g.tools.close(); await soon(); assert.match(g.text, /没有执行。Sample：牛奶/); assert.doesNotMatch(g.text, /Add/); g.tools.close();
+  g.tools.take(two('c')); await g.wait(700); g.tools.tap(); await g.wait(700); g.tools.tap(); await soon(); await soon(); assert.match(g.text, /“Milk”|Milk is on your list/); g.tools.close();
+  // on a long card it is not left for the second page
+  g.tools.take(two('d', 'en', { lines: Array.from({ length: 12 }, (_, i) => line('', `line ${i}`)) })); assert.match(g.text, /waits for your tap: Milk/);
+});
+test('after "take back" nothing is asked any more: what waited is a no', async () => {
+  const g = await worn(), gone = { ...ask('q1', 'This takes something away'), connector: 'Time Plan' };
+  g.tools.take(card({ undo: true, also: [start], lines: [line('Time Plan', SAY.en.tap)], next: [gone] })); await g.wait(700); g.tools.up(); await soon();
+  assert.match(g.text, /^Taken back\.\nNot done\. Time Plan: This takes something away/); assert.equal(g.bottom(), 'Tap: talk'); assert.deepEqual(g.sent.at(-1), ['did-undo', 'a1']); assert.ok(g.sent.some(([n, id]) => n === 'connect-no' && id === 'q1'));
+  await g.pass(8); assert.doesNotMatch(g.text, /Do this/);
+  // by voice, while the card is there
+  const h = await worn(); h.tools.take(card({ undo: true, lines: [line('Water', 'ok')], next: [ask('q2')] })); await soon();
+  h.tools.take({ kind: 'did', do: 'undone', id: 'a1' }); await h.pass(8); assert.doesNotMatch(h.text, /Do this/); assert.ok(h.sent.some(([n, id]) => n === 'connect-no' && id === 'q2'));
+});
+test('lines come off the list quietly, one that is not there is said, and Up puts them back', async () => {
+  const g = await worn(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['bread', 'milk', 'eggs'], lang: 'en' }); g.tools.close();
+  g.tools.take(card({ undo: true, also: [{ kind: 'list', do: 'change', off: ['milk', 'tea'] }], lines: [line('Checklists', 'Taken off: milk.')] }));
+  assert.deepEqual(g.text.split('\n').filter(Boolean), ['Off your list: milk', 'Not on your list: tea', 'Tap: talk   Up: take back']);
+  assert.match(g.tools.note, /2 left/); await g.wait(700); g.tools.up(); assert.match(g.tools.note, /3 left/);
+});

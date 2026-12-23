@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import { watched, watchEnv, KEY } from './fixtures/watch.mjs';
+import { watched, watchEnv, fakeModel, KEY } from './fixtures/watch.mjs';
 import { FEATURES } from '../features/index.mjs';
 
 // Another device that says it is this computer: the bridge listens to this computer only here, so a small part added at the
@@ -25,10 +25,11 @@ POST cards-keep POST cards-mark POST connect-yes
 POST did-seen
 POST did-undo POST connect-no
 POST app-said POST app-undo POST app-open GET app-look POST app-touch POST app-sound POST app-close GET app-reminders POST app-due POST app-forget POST app-delete
+GET reminders-due POST reminders-seen POST reminders-yes POST reminders-no
 POST interpret-hear POST interpret-say POST kept-yes POST kept-no POST kept-forget POST kept-seen POST kept-ask
 POST papers-plain GET photo-ready GET photo POST photo GET photo-read POST photo-done
 POST practice-hear POST practice-reply POST practice-end GET stage-talk POST stage-hear GET stage-wait POST stage-got
-GET shape-more POST connect-want GET connect-state POST connect-drop GET steps-more POST touch-hear POST seen`.match(/\S+ \S+/g);
+GET shape-more POST connect-want GET connect-state POST connect-drop GET steps-more POST touch-hear POST walk-at POST seen`.match(/\S+ \S+/g);
 
 const SCREENS = [
   ...['panel', 'panel.js', ...files('panel').map((f) => `panel/${f}`), 'pc', 'qr.svg', 'settings', 'lmstudio', 'apps', 'update'].map((r) => ['GET', r]),
@@ -82,7 +83,7 @@ test('who can reach what: the real bridge, asked by a phone, another device, ano
   await t.test('the page for the phone names no script, picture or style from anywhere else', async () => {
     const { text } = await w.get('');
     const from = [...text.matchAll(/<(?:script|img|iframe|link|source|audio|video)\b[^>]*\s(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
-    assert.ok(from.includes('glasses/phone.js'));
+    assert.ok(from.some((src) => /^(?:\.\/)?v\/[0-9a-f]{16}\/glasses\/phone\.js$/.test(src)) || from.includes('glasses/phone.js'), from.join(' '));
     assert.deepEqual(from.filter((src) => /^(?:https?:|\/\/)/i.test(src)), []);
     for (const js of [text, ...files('glasses').map((f) => fs.readFileSync(new URL(`../glasses/${f}`, import.meta.url), 'utf8'))]) assert.doesNotMatch(js, /(?:import\s*\(?|from|fetch\(|\.src\s*=|url\()\s*["'`]?(?:https?:)?\/\/\w/);
   });
@@ -110,10 +111,35 @@ test('who can reach what: the real bridge, asked by a phone, another device, ano
     assert.deepEqual(w.model.asked, []);
   });
 
-  // Broken now: a page elsewhere that knows the key can send a question and reach every do/ address (it cannot read the answer).
-  await t.test('another website is not listened to, even with the key', { todo: 'server.mjs asks where a request comes from only for the screens on the computer' }, async () => {
+  await t.test('another website is not listened to, even with the key', async () => {
     const r = await w.post('ask-text', { text: 'What is Quastelhof?' }, { headers: { Origin: 'https://evil.example', 'Content-Type': 'text/plain' } });
     assert.equal(r.status, 403);
     assert.deepEqual(w.model.asked, []);
   });
+});
+
+test('a question whose phone has gone away is cancelled at the model, however it was asked', async (t) => {
+  // a door in front of the stand-in for LM Studio, which counts the requests that are open there
+  let held = null, running = 0;
+  const model = await fakeModel(async () => { await held; return 'Four.'; }), door = http.createServer((req, res) => {
+    if (req.method === 'POST') { running++; res.on('close', () => { running--; }); }
+    req.pipe(http.request({ host: '127.0.0.1', port: model.port, method: req.method, path: req.url, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }).on('error', () => res.destroy()));
+  });
+  await new Promise((r) => { door.listen(0, '127.0.0.1', r); });
+  t.after(() => { door.closeAllConnections(); door.close(); model.close(); });
+  const w = await watched(t, { env: { LLM_URL: `http://127.0.0.1:${door.address().port}/v1` } });
+  const until = async (holds, what) => { for (const end = Date.now() + 15000; !holds();) { assert.ok(Date.now() < end, what); await new Promise((r) => setTimeout(r, 20)); } };
+  const tools = { 'X-Tools': Buffer.from('{}').toString('base64') };
+  const { turn } = (await w.ask('What is a fjord?', { query: 'stream=live' })).trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+  let go; held = new Promise((r) => { go = r; });
+  try {
+    for (const [how, route, body] of [['a question', 'ask-text', { text: 'What is a glacier?' }], ['"shorter"', 'ask-again', { how: 'shorter', turn }], ['a list', 'ask-text', { text: 'Make a packing list for the beach' }]]) {
+      await until(() => !running, 'the model is free');
+      const phone = http.request({ host: '127.0.0.1', port: w.port, method: 'POST', path: `/k/${KEY}/${route}`, headers: { Host: `192.168.1.20:${w.port}`, ...tools } });
+      phone.on('error', () => {}).end(JSON.stringify(body));
+      await until(() => running, `${how} reaches the model`);
+      phone.destroy();
+      await until(() => !running, `${how} is cancelled`);
+    }
+  } finally { go(); }
 });

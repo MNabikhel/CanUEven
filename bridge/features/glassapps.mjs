@@ -90,7 +90,7 @@ export function appWish(text, apps, { heard = false } = {}) {
       if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
       // "open store", "open dead board": a name heard with one letter or one sound wrong is offered, not opened
-      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s) && !/^(?:my|our) /i.test(said)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
+      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s) && !/^(?:(?:my|our) |我的)/i.test(said)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);
@@ -194,7 +194,7 @@ const glassapps = {
       if (sound && sound.length > MOST_SOUND) throw Object.assign(new Error('That recording is longer than 30 seconds.'), { status: 413 });
       return glassApps(ctx).runner.sound(b.s, { hear: b.hear, sound, words: b.words, why: b.why }, lasting(ctx, langOf(b.lang)));
     },
-    'POST app-close': async (ctx, { body }) => { glassApps(ctx).runner.close(need(body).s); return {}; },
+    'POST app-close': async (ctx, { body }) => glassApps(ctx).runner.close(need(body).s),
     'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders(), home: await glassApps(ctx).runner.home(ctx) }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
     'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button

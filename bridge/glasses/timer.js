@@ -18,23 +18,23 @@ const WORDS = {
     reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
   },
   zh: {
-    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到时', timeUp: '时间到', isUp: '时间到：{n}', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
+    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到点', timeUp: '时间到', isUp: '时间到：{n}', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
     timerKeys: '轻点：暂停   上下滑：加减1分钟   点两下：关闭', pausedKeys: '轻点：继续   上下滑：加减1分钟   点两下：删除', ringKeys: '轻点：停止   上滑：加1分钟',
     manyKeys: '轻点：暂停   上滑：加1分钟   下滑：全部{n}个   点两下：关闭', manyPaused: '轻点：继续   上滑：加1分钟   下滑：全部{n}个   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
     listKeys: '轻点：打开   滑动：移动   点两下：关闭', stepsKeys: '轻点：打开   滑动：移动   点两下：返回', backKeys: '轻点：回到步骤   上滑：加1分钟   下滑：暂停', backPaused: '轻点：回到步骤   上滑：加1分钟   下滑：继续', backMany: '轻点：回到步骤   上滑：加1分钟   下滑：全部{n}个', backHere: '轻点：返回',
     stop: '停止哪一个？', pause: '暂停哪一个？', resume: '继续哪一个？', restart: '哪一个重新开始？', add: '哪一个加 {t}？', less: '哪一个减 {t}？', set: '哪一个改成 {t}？', back: '已恢复：{n}', asWas: '已恢复。', nothing: '没有可以撤销的。', pickKeys: '轻点：选择   滑动：移动   点两下：关闭',
     noTimer: '现在没有计时。\n可以说“五分钟计时”。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', allOff: '所有计时都已停止。',
-    tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', minutes: '{m}分钟计时', seconds: '{s}秒计时', both: '{m}分{s}秒计时', until: '{n}：{t} 到时', untilMany: '{k} 个计时，下一个 {t} 到时', pausedAt: '{n}：暂停在 {t}',
+    tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', minutes: '{m}分钟计时', seconds: '{s}秒计时', both: '{m}分{s}秒计时', until: '{n}：{t} 到点', untilMany: '{k} 个计时，下一个 {t} 到点', pausedAt: '{n}：暂停在 {t}',
     reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
   'zh-Hant': {
-    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到時', timeUp: '時間到', isUp: '時間到：{n}', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
+    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到點', timeUp: '時間到', isUp: '時間到：{n}', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
     timerKeys: '輕點：暫停   上下滑：加減1分鐘   點兩下：關閉', pausedKeys: '輕點：繼續   上下滑：加減1分鐘   點兩下：刪除', ringKeys: '輕點：停止   上滑：加1分鐘',
     manyKeys: '輕點：暫停   上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', manyPaused: '輕點：繼續   上滑：加1分鐘   下滑：全部{n}個   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
     listKeys: '輕點：打開   滑動：移動   點兩下：關閉', stepsKeys: '輕點：打開   滑動：移動   點兩下：返回', backKeys: '輕點：回到步驟   上滑：加1分鐘   下滑：暫停', backPaused: '輕點：回到步驟   上滑：加1分鐘   下滑：繼續', backMany: '輕點：回到步驟   上滑：加1分鐘   下滑：全部{n}個', backHere: '輕點：返回',
     stop: '停止哪一個？', pause: '暫停哪一個？', resume: '繼續哪一個？', restart: '哪一個重新開始？', add: '哪一個加 {t}？', less: '哪一個減 {t}？', set: '哪一個改成 {t}？', back: '已恢復：{n}', asWas: '已恢復。', nothing: '沒有可以撤銷的。', pickKeys: '輕點：選擇   滑動：移動   點兩下：關閉',
     noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', allOff: '所有計時都已停止。',
-    tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', minutes: '{m}分鐘計時', seconds: '{s}秒計時', both: '{m}分{s}秒計時', until: '{n}：{t} 到時', untilMany: '{k} 個計時，下一個 {t} 到時', pausedAt: '{n}：暫停在 {t}',
+    tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', minutes: '{m}分鐘計時', seconds: '{s}秒計時', both: '{m}分{s}秒計時', until: '{n}：{t} 到點', untilMany: '{k} 個計時，下一個 {t} 到點', pausedAt: '{n}：暫停在 {t}',
     reminder: '提醒', inMinutes: '還有{m}分鐘', inHours: '還有{h}小時', inBoth: '還有{h}小時{m}分', soon: '不到1分鐘', talk: '輕點：說話', whileOpen: '手機上開著 CanUEven 時才會提醒。',
   },
 };
@@ -111,13 +111,15 @@ export default {
         if (left(t) <= 0) { t.from = t.pausedAt || now(); t.end = t.from + seconds * 1000; }
         return show(t);
       },
+      /** Another name. */
+      name(t, label) { t.label = label; return show(t); },
       show,
     };
     /** What is said of one that is up: its name, the hour or the step it was for, how long ago once that is a while, and whether others wait. */
     function upSaid(up) {
       const t = w(), ago = Math.floor((now() - up.end) / 1000), n = timers.filter((each) => each !== up && !each.pausedAt && left(each) <= 0).length;
       return { name: lasts(up), more: n === 1 ? t.oneMore : n ? fill(t.more, { n }) : '',
-        lines: [up.at ? timeText(up.end) : '', up.detail, ago < SOON ? '' : fill(t.ago, { t: clock(Math.floor(ago / 15) * 15) })].filter(Boolean) };
+        lines: [up.at ? timeText(up.end, { lang }) : '', up.detail, ago < SOON ? '' : fill(t.ago, { t: clock(Math.floor(ago / 15) * 15) })].filter(Boolean) };
     }
     const QUIET = { stop: (t) => over(t), pause: (t) => { t.pausedAt ||= now(); }, resume: (t) => goOn(t), restart(t) { ranOut.delete(t.id); t.at = false; t.from = now(); t.end = t.from + t.seconds * 1000; t.pausedAt = 0; }, add: (t, seconds) => { t.end += seconds * 1000; if (seconds < 0) t.end = Math.max(t.end, t.pausedAt || now()); } };
     const goOn = (t) => { if (t.pausedAt) { const ms = now() - t.pausedAt; t.end += ms; t.from += ms; } t.pausedAt = 0; };
@@ -201,11 +203,13 @@ export default {
         if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
         misheard(tool.instead);                                            // misheard: just those, not another one like it
         if (tool.do === 'stop' && tool.instead) return false;              // the page shows the reply: "Please say it again"
-        if (tool.do === 'tooLong') return tell(t.tooLong);
+        // tool.refused: for the chat on the computer (panel/chat.js), which must not say done what was not
+        const no = (text) => tell((tool.refused = text));
+        if (tool.do === 'tooLong') return no(t.tooLong);
         if (tool.do === 'start') {
           const wanted = tool.timers ?? [tool];
           asked = [];
-          if (timers.length + wanted.length > MOST) return tell(fill(t.tooMany, { n: MOST }));
+          if (timers.length + wanted.length > MOST) return no(fill(t.tooMany, { n: MOST }));
           const made = asked = wanted.map(({ seconds, label, at, clock }) => start(seconds, label, '', at && onThisClock(at, clock)));
           changes('start', made);
           for (const it of done.was.values()) it.as = null;
@@ -233,7 +237,7 @@ export default {
           if (!meant(tool).includes(late)) remove(late);
           else { late.rang = 0; if (tool.do === 'add') late.end = now(); if (!tool.all && !tool.name && !tool.length && !tool.order) return act(tool.do, late, tool.seconds); }
         }
-        if (!timers.length) return tell(t.noTimer);
+        if (!timers.length) return no(t.noTimer);
         if (tool.all) {
           if (tool.do !== 'show') changes(tool.do, timers, tool.seconds);
           if (tool.do === 'stop') { timers = []; return tell(t.allOff); }
@@ -243,22 +247,28 @@ export default {
         // it: the one that is looked at, or was just started or changed
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
         const found = same ? [same] : meant(tool);
-        if (!found.length) return showAll({ head: fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? `#${tool.order}` })}"` }) });
-        if (found.length === 1) return act(tool.do, found[0], tool.seconds);
+        if (!found.length) {
+          const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? `#${tool.order}` })}"` });
+          tool.refused = head.split(/[.。]/)[0];
+          return showAll({ head });
+        }
+        if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },
       about: () => (timers.length ? { kind: 'timer', timers: sorted().map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}) })) } : null),
       // asked before away(): what is said while one rings is about that one
-      didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: done.label, at: done.at } : null),
+      didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
       empty: () => !timers.length,
       ringing: () => Boolean(ringing()),
       /** Up, and not on the display yet: a line for a tool that keeps the display clear. A time of day is said as that. */
-      due: () => sorted().filter((t) => !t.pausedAt && !t.rang && left(t) <= 0).map((t) => ({ id: `timer ${t.id} ${t.end}`, text: t.at ? `${timeText(t.end)} ${nameOf(t)}` : fill(w().isUp, { n: nameOf(t) }) })),
+      due: () => sorted().filter((t) => !t.pausedAt && !t.rang && left(t) <= 0).map((t) => ({ id: `timer ${t.id} ${t.end}`, text: t.at ? `${timeText(t.end, { lang })} ${nameOf(t)}` : fill(w().isUp, { n: nameOf(t) }) })),
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,
        *  0 when there are too many. */
       start(seconds, label, language, detail, at = 0, hour = 0) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail, at && onThisClock(at, hour)).id : 0; },
       /** For the result card: the timers of a misheard sentence go; and these are the ones of the last request now. */
       misheard, requested(ids) { asked = timers.filter((t) => ids.includes(t.id)); },
+      /** No timer at all, running or paused. */
+      idle: () => !timers.length,
       /** For the result card: stop, pause, resume, restart or add without opening. Answers { names, undo }, or null when it
        *  is not clear which timer is meant. undo() puts these back as they were. */
       quietly(tool) {
@@ -281,26 +291,26 @@ export default {
           const { name, lines, more } = upSaid(up), ago = Math.floor((now() - up.end) / 1000), rest = [...lines, more].filter(Boolean), off = ago < BLINKS && ago % 2 === 1;
           const mark = off ? '\u3000'.repeat(5) : '█'.repeat(5), words = inBlocks(page([`${mark}  ${t.timeUp}  ${mark}`, '', ...wrap(name, LINE_WIDTH, 2), ...rest.map((l) => cut(l))], [t.ringKeys]));
           if (!paint) return words;
-          return ringScene({ title: t.timer, clock: timeText(now()), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
+          return ringScene({ title: t.timer, clock: timeText(now(), { lang }), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
         if (!view.one && timers.length === 1 && !view.pick && !view.head) view = { at: timers[0].id, one: true };   // one is left: no list of one
         if (view.one) {
           const it = at(), many = timers.length > 1, n = timers.length, name = nameOf(it);
           if (it.at && !it.pausedAt) {
-            const when = [until(it), ...(view.first ? [t.whileOpen] : [])], time = timeText(it.end);
+            const when = [until(it), ...(view.first ? [t.whileOpen] : [])], time = timeText(it.end, { lang });
             const keys = waiting() ? back(t.backKeys.split('   ').slice(0, 2).join('   ')) : `${voice() ? `${t.talk}   ` : ''}${fill(many ? t.atMany : t.atOne, { n })}`;
             const words = [cut(said() || name), '', time, ...when, keys];
-            return paint ? clockScene({ title: said() || t.reminder, clock: timeText(now()), time, lines: [{ text: name, lit: true }, ...when], foot: [keys], words }) : words;
+            return paint ? clockScene({ title: said() || t.reminder, clock: timeText(now(), { lang }), time, lines: [{ text: name, lit: true }, ...when], foot: [keys], words }) : words;
           }
           const keys = fill(waiting() ? back(many ? t.backMany : it.pausedAt ? t.backPaused : t.backKeys) : many ? (it.pausedAt ? t.manyPaused : t.manyKeys) : it.pausedAt ? t.pausedKeys : t.timerKeys, { n });
-          const time = clock(shown(it)), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end) });
+          const time = clock(shown(it)), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end, { lang }) });
           const head = `${cut(said() || (it.label ? big(it.label) : t.timer), LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
           const words = inBlocks([head, '', ...bigDigits(time), keys]);               // digits made of text, for glasses that take no picture
-          return paint ? timerScene({ title: said() || t.timer, clock: timeText(now()), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
+          return paint ? timerScene({ title: said() || t.timer, clock: timeText(now(), { lang }), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));
         const head = view.head ?? (view.pick ? asks() : fill(t.timers, { n: all.length })), keys = view.pick ? t.pickKeys : waiting() ? t.stepsKeys : t.listKeys;
-        const lead = (each) => (each.at && !each.pausedAt ? timeText(each.end) : clock(shown(each))), called = (each, name = nameOf) => `${name(each)}${each.pausedAt ? `  (${t.paused})` : ''}`;
+        const lead = (each) => (each.at && !each.pausedAt ? timeText(each.end, { lang }) : clock(shown(each))), called = (each, name = nameOf) => `${name(each)}${each.pausedAt ? `  (${t.paused})` : ''}`;
         const words = page([cut(head), ...all.slice(from, from + ROWS).map((each, i) => cut(`${from + i === here ? '>' : '  '} ${lead(each)}   ${called(each)}`))], [keys]);
         if (!paint || /\n/.test(head)) return words;
         const row = (each) => each && { lead: lead(each), text: called(each, lasts) };
@@ -310,7 +320,7 @@ export default {
       words() {
         const t = w(), up = ringing();
         if (up) { const { name, lines, more } = upSaid(up); return [`${t.timeUp}: ${name}`, ...lines, more].filter(Boolean).join('\n'); }
-        if (view.one && at().at && !at().pausedAt) return `${nameOf(at())}: ${timeText(at().end)}, ${until(at())}${view.first ? `. ${t.whileOpen}` : ''}`;
+        if (view.one && at().at && !at().pausedAt) return `${nameOf(at())}: ${timeText(at().end, { lang })}, ${until(at())}${view.first ? `. ${t.whileOpen}` : ''}`;
         if (view.one) return `${nameOf(at())}: ${clock(shown(at()))}${at().pausedAt ? `, ${t.paused}` : ''}`;
         return [view.head ?? (view.pick ? asks() : ''), ...sorted().map((each) => `${nameOf(each)}: ${clock(shown(each))}`)].filter(Boolean).join('\n');
       },
@@ -365,7 +375,7 @@ export default {
         if (!next) return '';
         if (next.pausedAt) return cut(fill(t.pausedAt, { n: lasts(next), t: clock(left(next)) }));
         // the time it is up, not what is left: this line is not drawn again as time goes by
-        const values = { n: cut(lasts(next), 22), k: all.length, t: timeText(next.end) };
+        const values = { n: cut(lasts(next), 22), k: all.length, t: timeText(next.end, { lang }) };
         return cut(fill(all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
       },
       tick() {

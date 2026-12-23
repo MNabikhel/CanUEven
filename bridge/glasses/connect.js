@@ -9,8 +9,8 @@ import { canPaint } from './pick.js';
 const STAY = 'stay', EARLY_MS = 600, WAITING_MS = 10000, SLOW_MS = 30000, SHOWS_MS = 6000;     // the computer gives up after 25 s, with words of its own
 const WORDS = {
   en: { ask: 'Do this?', add: 'Add to your to-do list?', tick: 'Tick this off?', yesAdd: "Tap: add it   Double tap: don't", yesTick: "Tap: yes   Double tap: don't", added: '{t} is on your list', ticked: '{t} is ticked off', sample: 'Sample', yes: "Tap: do it   Double tap: don't", read: "Down: read on   Double tap: don't", removes: 'This can not be undone here.', busy: 'One moment...', waiting: 'It is slow. Still waiting...', done: 'Done.', no: 'Not done.', slow: 'No answer yet. It may have been done: look before you say it again.', talk: 'Tap: talk   Double tap: close' },
-  zh: { ask: '要这样做吗？', add: '加到待办清单？', tick: '勾掉这一项？', yesAdd: '轻点：添加   点两下：不要', yesTick: '轻点：是   点两下：不要', added: '“{t}”已加到清单', ticked: '“{t}”已勾掉', sample: '示例', yes: '轻点：执行   点两下：不要', read: '下滑：继续看   点两下：不要', removes: '这里无法撤销。', busy: '请稍等……', waiting: '回应较慢，还在等……', done: '完成了。', no: '没有执行。', slow: '还没有回应，可能已经执行。再说一次之前请先看看。', talk: '轻点：说话   点两下：关闭' },
-  'zh-Hant': { ask: '要這樣做嗎？', add: '加到待辦清單？', tick: '勾掉這一項？', yesAdd: '輕點：新增   點兩下：不要', yesTick: '輕點：是   點兩下：不要', added: '「{t}」已加到清單', ticked: '「{t}」已勾掉', sample: '示例', yes: '輕點：執行   點兩下：不要', read: '下滑：繼續看   點兩下：不要', removes: '這裡無法復原。', busy: '請稍等……', waiting: '回應較慢，還在等……', done: '完成了。', no: '沒有執行。', slow: '還沒有回應，可能已經執行。再說一次之前請先看看。', talk: '輕點：說話   點兩下：關閉' },
+  zh: { ask: '要这样做吗？', add: '加到待办清单？', tick: '勾掉这一项？', yesAdd: '轻点：添加   点两下：不要', yesTick: '轻点：是   点两下：不要', added: '“{t}”已加到清单', ticked: '“{t}”已勾掉', sample: '示例', yes: '轻点：执行   点两下：不要', read: '下滑：继续看   点两下：不要', removes: '执行后无法在这里撤回。', busy: '请稍等……', waiting: '回应较慢，还在等……', done: '完成了。', no: '没有执行。', slow: '还没有回应，可能已经执行。再说一次之前请先看看。', talk: '轻点：说话   点两下：关闭' },
+  'zh-Hant': { ask: '要這樣做嗎？', add: '加到待辦清單？', tick: '勾掉這一項？', yesAdd: '輕點：新增   點兩下：不要', yesTick: '輕點：是   點兩下：不要', added: '「{t}」已加到清單', ticked: '「{t}」已勾掉', sample: '示例', yes: '輕點：執行   點兩下：不要', read: '下滑：繼續看   點兩下：不要', removes: '執行後無法在這裡復原。', busy: '請稍等……', waiting: '回應較慢，還在等……', done: '完成了。', no: '沒有執行。', slow: '還沒有回應，可能已經執行。再說一次之前請先看看。', talk: '輕點：說話   點兩下：關閉' },
 };
 
 export default {
@@ -32,19 +32,21 @@ export default {
     function go(was, over) {
       const slow = setTimeout(() => { if (was.step === 'busy') { over(w().slow); again(was); } }, SLOW_MS);
       const lasting = setTimeout(() => { if (was.step === 'busy') { was.lasting = true; if (it === was && isOpen()) redraw(); } }, WAITING_MS);
-      send('connect-yes', { id: was.id }).then((r) => { if (r.ok) { was.step = 'done'; was.doneAt = now(); } else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
+      send('connect-yes', was.lang.startsWith('zh') ? { id: was.id, lang: was.lang } : { id: was.id }).then((r) => { if (r.ok) { was.step = 'done'; was.doneAt = now(); } else if (r.again && it === was && isOpen()) asked(r.again); else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
         .then(() => { clearTimeout(slow); clearTimeout(lasting); again(was); });
     }
     const no = () => { send('connect-no', { id: it.id }).catch(() => {}); };
-    return {
-      take(tool) {
+    /** A question, new or asked again. */
+    function asked(tool) {
         const t = inLanguage(WORDS, tool.lang), lines = Array.isArray(tool.lines) ? tool.lines : [], todo = ['add', 'tick'].includes(tool.todo?.do) ? tool.todo : null;
         const where = tool.sample && !tool.connector.includes(t.sample) ? `${tool.connector} (${t.sample})` : tool.connector;
         // a to-do as a sentence: its own words are all that is sent, the rest of the lines (a day, a number) stands under them
         const text = (todo ? [todo.text, ...lines.slice(todo.do === 'add' ? 1 : 0), where] : [`${where}: ${tool.title}`, ...lines]).join('\n');       // what it is stands in the pages too, whole
         it = { id: tool.id, lang: tool.lang ?? 'en', step: 'ask', page: 0, at: now(), why: '', removes: Boolean(tool.removes), todo, where, title: tool.title, lines, pages: pagesOf(text, tool.removes ? 6 : 7) };
         return open();
-      },
+    }
+    return {
+      take(tool) { return asked(tool); },
       screen() {
         const t = w(), many = it.pages.length > 1, { todo } = it, paint = canPaint(), ask = todo ? t[todo.do] : t.ask, yes = todo ? (todo.do === 'add' ? t.yesAdd : t.yesTick) : t.yes;
         // why it did not end well may be that nobody knows yet: the picture claims no more than those words

@@ -26,11 +26,13 @@ export function dataPaths(here, env = process.env) {
 const SECRET = /(?:KEY|TOKEN|SECRET|PASSWORD)$/i;
 /** npm's own: Microsoft's Work IQ program is started through npx, which needs them where a company has its own registry. */
 const NPM_NEEDS = /^(?:npm_config_.*|NPM_TOKEN|NODE_AUTH_TOKEN)$/i;
+/** No secret: what server.mjs tells the speech library on Windows, and no business of another program. */
+const OURS = /^ORT_RUNNING_UNIT_TESTS$/i;
 
 /** A copy of the environment without keys and passwords, for the programs CanUEven starts
  *  (the Work IQ program, the simulator, a speech command, LM Studio's lms). */
 export function withoutSecrets(env = process.env) {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET.test(name) || NPM_NEEDS.test(name)));
+  return Object.fromEntries(Object.entries(env).filter(([name]) => (!SECRET.test(name) || NPM_NEEDS.test(name)) && !OURS.test(name)));
 }
 
 /** Load the settings file into the environment, without replacing what is already set there.

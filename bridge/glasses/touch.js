@@ -24,7 +24,7 @@ const WORDS = {
   },
   'zh-Hant': {
     help: '你可以說', like: '例如：{t}',
-    hold: 'CanUEven 保存了什麼', forget: '已忘掉', fresh: '新對話', here: '為你留著：{t}', gone: '也清除了：{t}',
+    hold: 'CanUEven 儲存了什麼', forget: '已忘掉', fresh: '新對話', here: '為你留著：{t}', gone: '也清除了：{t}',
     first: ['你的第一個問題：', '', '1. 輕點觸控板。', '2. 說：天空為什麼是藍色的？', '3. 再輕點一下傳送。'],
     listening: ['正在聽……', '說：天空為什麼是藍色的？', '然後輕點傳送。'],
     silent: '等顯示「正在聽」後，用平常的音量說話。',

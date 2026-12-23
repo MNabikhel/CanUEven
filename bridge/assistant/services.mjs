@@ -3,7 +3,7 @@
 // read; go() then calls exactly that, once. A change is never made here: it comes back as "Do this?" for a tap.
 // tells(): may the model that answers be shown what this one finds? What it may not be told is shown by code.
 import { connectorsFor } from '../connectors/index.mjs';
-import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, offer, easyTodo, squash, onlyOn, lentTo, dayIn } from '../features/connect.mjs';
+import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, offer, easyTodo, squash, onlyOn, lentTo, dayIn, listOff } from '../features/connect.mjs';
 import { choose, flat, serviceAnswer } from '../features/connect-service.mjs';
 import { fits, plain, HAN } from './phrases.mjs';
 import { mayUse } from './allowed.mjs';
@@ -19,7 +19,7 @@ function open(ctx, may) {
   if (ctx.cfg?.workIq) return null;
   try {
     const c = connectorsFor(ctx.folder), on = (s) => may(`service:${s.id}`), every = c.list(), all = every.filter(on), some = onlyOn(c, on);
-    return every.length ? { c: some, every, all, cals: some.find('calendar'), list: theList(c, on) } : null;
+    return every.length ? { c: some, every, all, cals: some.find('calendar'), list: theList(c, on), listOff: listOff(c, on) } : null;
   } catch { return null; }                                                 // a file that cannot be read: the screen Connectors says so
 }
 const CAL = { id: 'service:calendar', kind: 'service', name: 'Calendar', zh: '日历' };
@@ -67,6 +67,8 @@ function oneStep(said, o, ctx, id = '') {
   // "add that to my to-do list": "that" is not a thing to do
   if (todo?.do === 'unnamed') return o.list ? { of: ofService(o.list), looks: true, go: async () => ({ trouble: lentTo(ctx).say.unnamed }) } : null;
   if (todo && o.list) return serviceStep(o, o.list, todo, ctx);
+  // every to-do list is switched off: said, as for this order alone, and not put on a list of our own instead
+  if (todo && o.listOff) return offStep(o.every.find((x) => x.name === o.listOff), ctx);
   const inCal = /^(.+?)\s+in (?:my |the )?calendar$/i.exec(said) ?? /^在?我?的?日历(?:里|中|上)?(.+)$/u.exec(said), about = inCal && lookedFor(inCal[1]);
   if (about) { const off = o.every.find((x) => x.kind === 'calendar'); return o.cals.length ? calendarStep(o, { do: 'find', about, loose: true }, ctx) : off ? offStep(off, ctx) : null; }
   const inList = o.list && (/^(.+?)\s+in (?:my |the )?to-?\s?do list$/i.exec(said) ?? /^在?我?的?待办清单(?:里|中|上)?(.+)$/u.exec(said)), what = inList && lookedFor(inList[1]);
@@ -131,7 +133,8 @@ function serviceStep({ c }, conn, asked, ctx) {
       // why something cannot be done, and a thing named without its number (looked up once): as for one service alone
       if (picked.none || picked.find) { const r = await serviceAnswer(c, conn, { ...asked, changes }, ctx, { ...lentTo(ctx), picked }); return r.tool ? { next: r.tool } : { trouble: r.reply }; }
       if (!picked.tool) return { trouble: say.unsure(conn.name) };
-      if (!picked.tool.reads) return { next: offer(conn, picked.tool.name, picked.args, picked.plan) };
+      // the same question, in the same words, as for this order alone
+      if (!picked.tool.reads) return { next: offer(conn, picked.tool.name, picked.args, picked.plan, await lentTo(ctx).asTodo(c, conn, picked.tool.name, picked.args, ctx)) };
       return material(await c.call(conn.id, picked.tool.name, picked.args, { signal: ctx.cancel, encrypted: ctx.encrypted }));
     } };
 }

@@ -139,6 +139,9 @@ const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]
 /** Said on the computer, the phone and the glasses while neither LM Studio nor a company's model was set up. */
 const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開「主頁」，選擇由誰來回答。' };
 
+/** A service's own words are passed on. Should they repeat the key or token it was sent, that is taken out. */
+const keyHidden = (key) => (said) => (key && key.length >= 8 ? String(said).replaceAll(key, '(the key)') : String(said));
+
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
 //   context: the room, in tokens, to load a model with (0: LM Studio's own setting)
@@ -148,6 +151,7 @@ const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers
 const didLoad = new Set();
 export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
+  const hide = keyHidden(apiKey);                                        // a server's words are shown and, here and there, printed
   const nativeBase = url.replace(/\/v1$/, '');
   const says = cloud ? {
     unreachable: `Can't reach ${name}. Check this PC's internet connection.`,
@@ -169,7 +173,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     passedOn: `The model server at ${url} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`,
   };
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
-  const brokeOff = (e) => `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`;
+  const brokeOff = (e) => `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${hide(e.said).slice(0, 300)}` : '.'}`;
 
   /** No answer from the server. The screen offers to start LM Studio on this code; none: there is no LM Studio to start, so nothing was chosen yet; its words in each language. */
   function unreachable() {
@@ -205,6 +209,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const text = await r.text();
     let detail = text;
     try { const said = JSON.parse(text).error; detail = typeof said === 'string' ? said : said?.message ?? text; } catch { /* not JSON */ }
+    detail = hide(detail);
     if (/^\s*</.test(detail)) {                                          // an error page: keep its words, not its markup
       detail = (detail.match(/<pre>([^<]*)<\/pre>/i)?.[1] || detail.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim() || r.statusText;
     }
@@ -218,7 +223,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   }
   /** A reply that says it went well and holds an error in place of the answer: the server's reason is kept. */
   const inPlace = (error) => {
-    const said = String((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
+    const said = hide((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
     return Object.assign(new Error(`${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said });
   };
   /** Why no whole reply came. */
@@ -604,6 +609,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   const name = 'Anthropic', BROKE_OFF = 'Anthropic stopped in the middle of its reply.';
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
+  const hide = keyHidden(apiKey);
 
   async function start() {
     if (apiKey && oddKey(apiKey)) throw new Error(oddKeyWords());           // see lib.mjs
@@ -615,7 +621,9 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // "ant auth login" sign-in on this PC.
     // A redirect is not followed: it would carry the question and the key (sent in a header
     // that fetch keeps across sites) to an address nobody chose. explain() says so.
-    client = new sdk({ timeout: 180000, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
+    // logLevel: the SDK otherwise listens to ANTHROPIC_LOG, which a person may have set for other programs, and
+    // then prints requests and replies in CanUEven's window
+    client = new sdk({ logLevel: 'off', timeout: 180000, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
   }
 
   /** A message a person can act on, from the SDK's error classes. */
@@ -644,7 +652,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
     return e;
   }
-  const reasonOf = (e) => String(e?.error?.error?.message ?? '');
+  const reasonOf = (e) => hide(e?.error?.error?.message ?? '');
   /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
   const outOfCredit = (e) => e instanceof sdk.PaymentRequiredError
     || (e instanceof sdk.BadRequestError && /credit balance|billing/i.test(reasonOf(e)));

@@ -111,7 +111,7 @@ test('the open list says how much is left on the first screen, and a swipe down 
   g.tools.take({ kind: 'steps', do: 'start', title: 'Tyre', steps: ['Stop', 'Lift'], at: 0, lang: 'en' }); g.tools.close(); assert.match(g.tools.note, /Shopping list/); g.tools.down(); assert.equal(g.tools.open, 'steps');
 });
 test('a timer without a name is not mistaken for a time of day on the first screen', () => {
-  for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到时$/], ['zh-Hant', 1200, /^20分鐘計時：.+到時$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
+  for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到点$/], ['zh-Hant', 1200, /^20分鐘計時：.+到點$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
     const g = worn(); g.tools.take({ kind: 'timer', do: 'start', seconds, label: '', lang }); g.tools.close(); assert.match(g.tools.note, want);
   }
 });
@@ -144,7 +144,7 @@ test("time's up: the ring blinks as a whole, the name and the words stay, and a 
   const over = worn(); over.tools.take({ ...TIMER, seconds: 60, label: 'tea' }); over.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk'], lang: 'en' }); over.pass(61); assert.match(over.shapes(), /bell|Time's up/); over.tools.tap(); assert.match(over.shapes(), /milk/);
 });
 test('the clock is drawn in every language, and says what runs on behind it', () => {
-  for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到时|到時/); }
+  for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到点|到點/); }
 });
 test('cards: a letter, a sentence and Chinese are drawn whole; a very long answer is shown in words', () => {
   const g = worn(), deck = (cards, lang = 'en') => g.tools.take({ kind: 'cards', lang, title: 'Words', cards, keep: true });
@@ -163,7 +163,7 @@ test('talk: the point stands in the text that is there before the picture', () =
   }
 });
 test('cards: a long message after "Keep these cards" is not cut to the narrow room beside the ring', async () => {
-  const long = 'This computer did not let CanUEven save in its folder. Move the CanUEven folder somewhere you can save files, such as Documents.';
+  const long = 'This computer did not let CanUEven save in its folder. Move the CanUEven folder into your own user folder (not Documents or Desktop).';
   const short = 'Kept on the computer.', said = async (message) => {
     const g = worn({ post: () => { if (message === short) return { id: 'x' }; throw new Error(message); } });
     g.tools.take({ kind: 'cards', lang: 'en', title: 'Words', cards: [['a', 'b']], keep: true }); g.tools.tap(); g.tools.down(); g.tools.tap(); g.tools.up();
@@ -171,7 +171,7 @@ test('cards: a long message after "Keep these cards" is not cut to the narrow ro
     return g;
   };
   const g = await said(long), all = g.scene ? g.all() : g.text;
-  assert.match(all.replace(/\s+/g, ' '), /such as Documents\./, all); assert.match(all, /Keep these cards[^]*Close/); if (g.scene) fits(g.scene, 'long message');
+  assert.match(all.replace(/\s+/g, ' '), /not Documents or Desktop\)\./, all); assert.match(all, /Keep these cards[^]*Close/); if (g.scene) fits(g.scene, 'long message');
   assert.ok((await said(short)).scene, 'a short one is drawn beside the ring');
 });
 test('the yes: every word that is sent is drawn, and stands in the text that is there before the picture; what is too long is read page by page', async () => {

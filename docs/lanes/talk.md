@@ -2,6 +2,27 @@
 
 For the main chat. The older notes are in `talk-handover.md`.
 
+## Third round (c0a98af5)
+
+- "Undo", "take that back", 撤销, 撤回 right after an order take back that order only. "Never mind", "cancel that", 不用了, 算了 drop only what waits for its tap (changed when the lanes were joined).
+- "Close" closes the answer and keeps the timer; remarks ("I'm good, thanks", "Done, that was easy") no longer stop it.
+- Note corrections replace the matching words or change nothing; a replaced shopping list can be brought back.
+- A second reminder for another day in one sentence sets nothing and says so; correcting a reminder leaves timers alone.
+- More timer and reminder wording (lane-people's working set, timers and reminders: 55 to 71 of 132 right; tuned on those sentences).
+- `npm test`: 2839 pass, 0 fail. Simulator run was made before these fixes. Not tried on glasses, with a real model or with voices.
+
+## Second round (the main chat's list, after lane-people's 420 moments)
+
+- A dictated note stays whole; a list for something else no longer loses the shopping list ("undo" brings it back, until the next change).
+- Spoken corrections ("no wait, make that twelve", "move it to four", "no, make it oat milk"): only right after the sentence that set it.
+- Reminders for another day: need the notes switch and a tap, survive a restart, show as missed; ring only while the app is open; no repeats; not listed on the computer.
+- Stopwatch, counting, several reminders in one sentence, "close"/"go back", questions about a timer by its name.
+- Bigger letters: answers only (the glasses' text has one size).
+- `npm test` at 3e28bb7 with accb13a merged: 2823 pass, 0 fail, 3 skipped, 10 todo. Not tried in the simulator or on glasses; the second round has not had a wearer-style review.
+- docs/security.md was edited for the reminders (main chat to check). README not updated.
+
+The sections below describe the first round; where they differ, this one is newer.
+
 ## What a person can do now
 
 Say it the way people talk, in English or Chinese. No model is asked for these.

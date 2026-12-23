@@ -15,22 +15,25 @@ const WORDS = {
     go: 'Tap: go on', undo: 'Up: take back', more: 'Down: read on', up: 'Up: back', busy: 'One moment...',
     back: 'Taken back.', late: 'That can not be taken back any more.', part: 'Only the timer, focus session or list was taken back.', lost: 'The computer does not answer. Swipe up to try again.',
     yes: 'Done. {x}', no: 'Not done. {x}', unsure: 'No answer yet. It may have been done: {x}', waits: 'This waits for your tap.',
-    timer: 'Timer {t} {n}, running', plain: 'Timer {t}, running', at: 'Reminder at {t}: {n}', bare: 'Reminder at {t}', many: 'Timer {t} {n}: not started, too many are running', list: 'On your list: {x}', named: '{l}: {x}',
-    stop: '{n}: stopped', pause: '{n}: paused', resume: '{n}: goes on', restart: '{n}: from the start', add: '{n}: {t} more', which: 'Timer: not clear which one. Nothing was changed there.', focus: 'Focus session', noFocus: 'Focus session: none is running that this could be done to.', cannot: 'One part can not be done here.', colon: ': ', comma: ', ',
+    timer: 'Timer {t} {n}, running', plain: 'Timer {t}, running', at: 'Reminder at {t}: {n}', bare: 'Reminder at {t}', many: 'Timer {t} {n}: not started, too many are running', list: 'On your list: {x}', off: 'Off your list: {x}', missing: 'Not on your list: {x}', named: '{l}: {x}',
+    stop: '{n}: stopped', pause: '{n}: paused', resume: '{n}: goes on', restart: '{n}: from the start', add: '{n}: {t} more', which: 'Timer: not clear which one. Nothing was changed there.', idle: 'No timer is running.',
+    added: '{t} is on your list', ticked: '{t} is ticked off', toAdd: 'Not added yet, waits for your tap: {x}', toTick: 'Not ticked off yet, waits for your tap: {x}', toDo: 'Waits for your tap: {x}', focus: 'Focus session', noFocus: 'Focus session: none is running that this could be done to.', cannot: 'One part can not be done here.', colon: ': ', comma: ', ',
   },
   zh: {
     go: '轻点：继续', undo: '上滑：撤回', more: '下滑：继续看', up: '上滑：返回', busy: '请稍等……',
     back: '已撤回。', late: '已经不能撤回了。', part: '只撤回了计时、专注或清单。', lost: '电脑没有回复。上滑再试一次。',
     yes: '完成了。{x}', no: '没有执行。{x}', unsure: '还没有回应，可能已经执行：{x}', waits: '等你轻点确认。',
-    timer: '计时 {t} {n}，已开始', plain: '计时 {t}，已开始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '计时 {t} {n}：没有开始，计时太多了', list: '清单加上了：{x}', named: '{l}：{x}',
-    stop: '{n}：已停止', pause: '{n}：已暂停', resume: '{n}：继续', restart: '{n}：重新开始', add: '{n}：加 {t}', which: '计时：不清楚是哪一个。那里什么都没有改。', focus: '专注', noFocus: '专注：现在没有可以这样做的专注时段。', cannot: '有一部分在这里做不了。', colon: '：', comma: '、',
+    timer: '计时 {t} {n}，已开始', plain: '计时 {t}，已开始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '计时 {t} {n}：没有开始，计时太多了', list: '清单加上了：{x}', off: '清单去掉了：{x}', missing: '清单上没有：{x}', named: '{l}：{x}',
+    stop: '{n}：已停止', pause: '{n}：已暂停', resume: '{n}：继续', restart: '{n}：重新开始', add: '{n}：加 {t}', which: '计时：不清楚是哪一个。那里什么都没有改。', idle: '现在没有计时。',
+    added: '“{t}”已加到清单', ticked: '“{t}”已勾掉', toAdd: '还没加上，等你轻点确认：{x}', toTick: '还没勾掉，等你轻点确认：{x}', toDo: '等你轻点确认：{x}', focus: '专注', noFocus: '专注：现在没有可以这样做的专注时段。', cannot: '有一部分在这里做不了。', colon: '：', comma: '、',
   },
   'zh-Hant': {
     go: '輕點：繼續', undo: '上滑：撤回', more: '下滑：繼續看', up: '上滑：返回', busy: '請稍等……',
     back: '已撤回。', late: '已經不能撤回了。', part: '只撤回了計時、專注或清單。', lost: '電腦沒有回覆。上滑再試一次。',
     yes: '完成了。{x}', no: '沒有執行。{x}', unsure: '還沒有回應，可能已經執行：{x}', waits: '等你輕點確認。',
-    timer: '計時 {t} {n}，已開始', plain: '計時 {t}，已開始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '計時 {t} {n}：沒有開始，計時太多了', list: '清單加上了：{x}', named: '{l}：{x}',
-    stop: '{n}：已停止', pause: '{n}：已暫停', resume: '{n}：繼續', restart: '{n}：重新開始', add: '{n}：加 {t}', which: '計時：不清楚是哪一個。那裡什麼都沒有改。', focus: '專注', noFocus: '專注：現在沒有可以這樣做的專注時段。', cannot: '有一部分在這裡做不了。', colon: '：', comma: '、',
+    timer: '計時 {t} {n}，已開始', plain: '計時 {t}，已開始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '計時 {t} {n}：沒有開始，計時太多了', list: '清單加上了：{x}', off: '清單去掉了：{x}', missing: '清單上沒有：{x}', named: '{l}：{x}',
+    stop: '{n}：已停止', pause: '{n}：已暫停', resume: '{n}：繼續', restart: '{n}：重新開始', add: '{n}：加 {t}', which: '計時：不清楚是哪一個。那裡什麼都沒有改。', idle: '現在沒有計時。',
+    added: '「{t}」已加到清單', ticked: '「{t}」已勾掉', toAdd: '還沒加上，等你輕點確認：{x}', toTick: '還沒勾掉，等你輕點確認：{x}', toDo: '等你輕點確認：{x}', focus: '專注', noFocus: '專注：現在沒有可以這樣做的專注時段。', cannot: '有一部分在這裡做不了。', colon: '：', comma: '、',
   },
 };
 const EARLY_MS = 600;                      // a touch this soon was meant for what was on the display before
@@ -38,8 +41,11 @@ const READ_MS = 3000;                      // the lines stay this long before a 
 const UNDO_WAIT = 15000, CARDS = 8;        // cards whose timers and lines can still be taken back by voice
 const ASKS = { connect, kept }, NO = { connect: 'connect-no', kept: 'kept-no' };
 const PLACES = { timer: ['Timers', '计时', '計時'], list: ['Checklists', '清单', '清單'] };   // what the computer calls them (assistant/own.mjs)
+PLACES.focus = PLACES.timer;                                               // a focus session is one of the timers' things
 const OPENS = /(?:^|\n)[(（](?:Opens on the glasses\.|在眼镜上打开|在眼鏡上打開)[)）]\s*$/;
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
+/** What a question is about, in the words of the person: a to-do by its own words. */
+const about = (ask, t) => (ask.connector ? `${ask.connector}${t.colon}${ask.todo?.text ?? ask.title}` : ask.text ?? '');
 const TOP = 12, SIDE = L.mark, WIDE = 504, NARROW = 39, EDGE = L.foot;   // beside the signs a line has 480 dots
 
 /** Rows [{ from, text, no }] as lines [{ text, no, first }], with nothing cut off: a word longer than a line goes on on the next. */
@@ -76,7 +82,17 @@ export default {
     const quietly = (name, body) => { send(name, body).catch(() => {}); };
     const mark = () => { it.at = confirms ? 0 : now(); };
     const early = () => !it.at || now() - it.at < EARLY_MS;
-    const rows = () => [...(it.busy || it.note ? [{ text: it.busy ? w().busy : it.note, no: !it.busy }] : []), ...it.rec.main, ...it.rec.results];
+    /** What has not happened yet because it waits for a tap: said on the card, so that nobody takes it for done. */
+    function waiting() {
+      const t = w();
+      return it.next.filter((a) => !it.rec.main.some((l) => l.from === a.connector && l.text === t.waits))
+        .map((a) => ({ text: fill(a.todo?.do === 'add' ? t.toAdd : a.todo?.do === 'tick' ? t.toTick : t.toDo, { x: a.todo?.text ?? about(a, t) }) }));
+    }
+    function rows() {
+      const note = it.busy || it.note ? [{ text: it.busy ? w().busy : it.note, no: !it.busy }] : [], done = [...it.rec.main, ...it.rec.results], still = waiting();
+      // last, where all of it is on one page; else first, so that it is seen at once
+      return linesOf([...note, ...done, ...still], canPaint() ? NARROW : LINE_WIDTH, w().colon).length < LINES ? [...note, ...done, ...still] : [...note, ...still, ...done];
+    }
     const can = () => !it.busy && !it.rec.over && (it.rec.computer || it.rec.own);
     function pages() {
       const all = linesOf(rows(), canPaint() ? NARROW : LINE_WIDTH, w().colon), most = all.length > LINES - 1 ? LINES - 2 : LINES - 1, out = [];
@@ -100,13 +116,18 @@ export default {
       }
       if (tool.kind === 'timer') {
         const did = t[tool.do] && other('timer').quietly(tool);
-        return did ? { rows: did.names.map((n) => ({ text: fill(t[tool.do], { n, t: clock(tool.seconds ?? 0) }) })), undo: did.undo } : { rows: [{ text: t.which, no: true }] };
+        if (did) return { rows: did.names.map((n) => ({ text: fill(t[tool.do], { n, t: clock(tool.seconds ?? 0) }) })), undo: did.undo };
+        return { rows: [{ text: tool.all || other('timer').idle() ? t.idle : t.which, no: true }] };
       }
       if (tool.kind === 'focus') {
         const back = other('focus').quietly(tool.do);
         return back ? { rows: [{ text: fill(t[tool.do], { n: t.focus }) }], undo: back } : { rows: [{ text: t.noFocus, no: true }] };
       }
       if (tool.kind === 'list' && ['start', 'add'].includes(tool.do)) return { rows: [{ text: fill(tool.title ? t.named : t.list, { l: tool.title, x: tool.items.join(t.comma) }) }], undo: other('list').put(tool.title, tool.items, lang) };
+      if (tool.kind === 'list' && tool.do === 'change') {
+        const off = tool.off ?? [], { missing, undo } = other('list').strike(off), gone = off.filter((x) => !missing.includes(x));
+        return { rows: [...(gone.length ? [{ text: fill(t.off, { x: gone.join(t.comma) }) }] : []), ...(missing.length ? [{ text: fill(t.missing, { x: missing.join(t.comma) }), no: true }] : [])], undo };
+      }
       return { rows: [{ text: t.cannot, no: true }] };
     }
     function begin(tool, lang) {
@@ -115,8 +136,10 @@ export default {
         const did = quiet(each, t, lang), first = each.timers?.[0] ?? each;
         // the computer's own line for it, which cannot know whether the timer started: this one takes its place
         const mine = main.filter((l) => !l.own && !l.no && PLACES[each.kind]?.includes(l.from));
-        const line = mine.find((l) => (each.kind === 'list' ? each.items?.every((i) => l.text.includes(i)) : first.seconds && l.text.includes(clock(first.seconds)))) ?? mine.find((l) => (each.kind === 'list' ? /^- /m : /\d:\d\d/).test(l.text));
-        main.splice(line ? main.indexOf(line) : main.length, line ? 1 : 0, ...did.rows.map((r) => ({ from: '', own: true, done: !r.no, ...r })));
+        // for what is not started (stop, pause, a focus session) that line is only the order said again: it goes whatever it says
+        const line = each.kind === 'list' || each.do === 'start' ? mine.find((l) => (each.kind === 'list' ? (each.off ? each.off.some((i) => l.text.includes(i)) : each.items?.every((i) => l.text.includes(i))) : first.seconds && l.text.includes(clock(first.seconds)))) ?? mine.find((l) => (each.kind === 'list' ? /^- /m : /\d:\d\d/).test(l.text))
+          : mine.find((l) => !/\d:\d\d/.test(l.text)) ?? mine[0];
+        main.splice(line ? main.indexOf(line) : main.length, line ? 1 : 0, ...did.rows.map((r) => ({ from: '', own: true, done: !r.no, asked: line?.text, ...r })));
         if (did.undo) parts.push(did.undo);
         timers.push(...(did.made ?? []));
       }
@@ -125,11 +148,19 @@ export default {
     }
     /** What the page started is gone again; twice is once. */
     function takeBack(rec) { if (rec.undone) return; rec.undone = true; for (const undo of rec.parts.reverse()) undo(); rec.parts = []; }
+    /** Taken back: what still waited for a tap is a no, and is not asked any more. */
+    function unask() {
+      const t = w(), asks = it.next.splice(0);
+      decline(asks);
+      it.open = null;
+      it.rec.main = it.rec.main.filter((l) => !asks.some((a) => a.connector === l.from && l.text === t.waits));
+      it.rec.results.push(...asks.map((a) => ({ from: '', text: fill(t.no, { x: about(a, t) }).trimEnd(), no: true })));
+    }
     function undo() {
       const was = it, { rec } = it;
-      const over = (text) => { rec.over = true; rec.main = [{ from: '', text }]; was.note = ''; was.open = null; ended(); };
+      const over = (text) => { rec.over = true; rec.main = [{ from: '', text }]; was.note = ''; ended(); };
       const ended = () => { was.busy = false; was.page = 0; if (it === was) { mark(); if (isOpen()) open(); } };
-      takeBack(rec);
+      unask(); takeBack(rec);
       if (!rec.computer) return over(w().back);
       was.busy = true; was.page = 0;
       const t = w();
@@ -165,8 +196,9 @@ export default {
     }
     /** What became of a question stands on the card; then the next one, or the card again. */
     function settle(q, how, why = '', draw = true) {
-      const { card, ask } = q, { rec } = card, t = w(card.lang), x = ask.connector ? `${ask.connector}${t.colon}${ask.title}` : ask.text ?? '';
-      const row = { from: '', text: `${fill(t[how], { x }).trimEnd()}${why ? `\n${why}` : ''}`, no: how !== 'yes', done: how === 'yes' };
+      const { card, ask } = q, { rec } = card, t = w(card.lang), done = how === 'yes' && { add: t.added, tick: t.ticked }[ask.todo?.do];
+      const said = done ? done.replace('{t}', () => ask.todo.text) : fill(t[how], { x: about(ask, t) }).trimEnd();
+      const row = { from: '', text: `${said}${why ? `\n${why}` : ''}`, no: how !== 'yes', done: how === 'yes' };
       if (q.row) Object.assign(q.row, row); else { rec.results.push(q.row = row); const i = rec.main.findIndex((l) => l.from === ask.connector && l.text === t.waits); if (i >= 0) rec.main.splice(i, 1); }
       if (it !== card) return;
       if (card.q === q || !card.q && !q.tool) {
@@ -182,6 +214,7 @@ export default {
         if (tool.do === 'undone') {
           const rec = cards.get(id);
           if (!rec) return false;                                          // the page shows the reply
+          if (it?.id === id) unask();
           takeBack(rec); rec.over = true; rec.main = [{ from: '', text: w(lang).back }];
           if (rec.computer) return false;                                  // only the reply knows how that went
           drop(); it = { id, lang, rec, page: 0, at: 0, next: [], open: null, q: null, note: '', busy: false, seen: true };
@@ -190,6 +223,8 @@ export default {
         drop();
         const rec = cards.get(id) ?? begin(tool, lang);                    // the same result once more (its answer was lost): nothing starts twice
         cards.delete(id); cards.set(id, rec);
+        // for the chat on the computer (panel/chat.js): what became of each line, which it says as done only from here
+        tool.told = rec.main.map(({ from, text, no, own, asked }) => ({ from, text, no: Boolean(no), own: Boolean(own), asked }));
         if (cards.size > CARDS) cards.delete(cards.keys().next().value);
         it = { id, lang, rec, page: 0, at: 0, next: [...(tool.next ?? [])], open: tool.open ?? null, q: null, note: '', busy: false, seen: false };
         if (!rec.main.length && !rec.results.length) {
