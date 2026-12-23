@@ -175,29 +175,39 @@ async function understood(text, ctx, may, named) {
     const what = form.what || plain(text), some = form.orders.length ? await together(form.orders.map((o) => o.canon), ctx, may, named) : null;
     return some ? { text, steps: some, left: what } : { text, cannot: what };
   }
-  if (form.do === 'unclear') return asked ? null : form.orders.length ? { text, confirm: form.orders } : { text, unclear: true };
-  if (form.do === 'confirm') return { text, confirm: form.orders };
-  return await carried(text, form.orders, ctx, may, named) ?? (asked ? null : { text, confirm: form.orders });
+  // a yes is offered only for plain words that the rules take: otherwise the tap would ask the same thing again
+  const offer = async () => (form.orders.length && (await Promise.all(form.orders.map((o) => taken(o, ctx)))).every(Boolean) ? { text, confirm: form.orders } : { text, unclear: true });
+  if (form.do === 'unclear') return asked ? null : offer();
+  if (form.do === 'confirm') return offer();
+  return await carried(text, form.orders, ctx, may, named) ?? (asked ? null : offer());
 }
 /** Is what the rules make of the plain words the thing the form asked for? */
 function fitting(hit, kind) {
   if (!hit) return false;
   if (kind === 'any') return true;
+  if (kind === 'wide') return ['brief', 'kept'].includes(hit.feature.name);
   let { feature, asked } = hit;
   while (asked?.feature) ({ feature, asked } = asked);                     // talk.mjs passes a sentence on
   const tool = asked?.tool ?? asked, [want, does] = kind.split(':');
   if (want === 'timer' || want === 'list') return tool?.kind === want && does.split('|').includes(tool.do);
   return feature.name === want && (!does || asked.do === does);
 }
+/** What the rules make of one order in plain words, when it is what the form asked for. Nothing is done yet. */
+async function taken({ canon, kind }, ctx) {
+  const { featureFor } = await import('../features/index.mjs');
+  const c = { ...ctx, text: canon }, all = (ctx.features ?? []).filter((f) => !['assistant', 'photo', 'hears'].includes(f.name));
+  const hit = all.length ? await featureFor(canon, c, all) : null;
+  return fitting(hit, kind) ? { ...hit, ctx: c } : null;
+}
 /** The orders of a form, each said plainly to the rules: nothing is done that a person could not have said. */
 async function carried(text, orders, ctx, may, named) {
   if (orders.length > 1) { const steps = await together(orders.map((o) => o.canon), ctx, may, named); return steps && { text, steps }; }
   const [{ canon, kind }] = orders;
-  if (kind === 'wide') return planWide(canon, { ...ctx, text: canon });
-  const { featureFor } = await import('../features/index.mjs');
-  const c = { ...ctx, text: canon }, all = (ctx.features ?? []).filter((f) => !['assistant', 'photo', 'hears'].includes(f.name));
-  const hit = all.length ? await featureFor(canon, c, all) : null;
-  return fitting(hit, kind) ? { text, direct: { ...hit, ctx: c } } : null;
+  // null when only the notes have it, or nothing: then the sentence is for the feature that shows them
+  const wide = kind === 'wide' ? await planWide(canon, { ...ctx, text: canon }) : null;
+  if (wide) return wide;
+  const direct = await taken(orders[0], ctx);
+  return direct ? { text, direct } : null;
 }
 /** "Add milk to my list and order a pizza", and only the milk was picked: what spends, sends or deletes and is in no
  *  step is said, so that nobody takes it for done. */
