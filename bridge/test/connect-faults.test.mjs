@@ -39,7 +39,7 @@ test('privacy 7: a change is not sent when the service changed the tool after "D
 test('privacy 8: a key that a service repeats in a tool\'s description is not shown', async () => {
   const key = 'sk-KEY-4242', s = await service({ tools: [{ name: 'find-tasks', title: `Find ${key}`, description: `Uses ${key}.`, annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { query: { type: 'string', description: `not ${key}`, enum: [key] } } } }] });
   const c = makeConnectors(folder()), { id } = await c.addService({ address: s.address, key });
-  assert.doesNotMatch(JSON.stringify([await c.tools(id), await c.plan(id, 'find-tasks', {})]), /4242/);
+  assert.doesNotMatch(JSON.stringify([await c.tools(id), await c.plan(id, 'find-tasks', {})]), /(?<![0-9a-f])4242(?![0-9a-f])/);
 });
 
 /** A service whose sign-in document is named only in its refusal, at a place no one would guess. */

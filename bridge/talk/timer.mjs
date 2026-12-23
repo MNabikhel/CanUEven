@@ -363,6 +363,16 @@ const NEW_AFTER_ALL = /^in [\w -]{1,30}?,? (?:no,? |sorry,? |or )?make (?:that|i
 // "stop all the timers, but not the soap": one is to stay, so nothing is stopped and it asks which
 const ALL_BUT_ONE = /\b(?:stop|cancel|clear|kill|delete|end|turn off)\b[^.]*\b(?:all|every(?:thing| timer)?|them|timers)\b.*\b(?:but|except|not (?:the|my|that)|leave|keep|apart from|other than|besides)\b|(?:全部|所有|都)[^。]*(?:除了|别停|不要停|别删|别关|留着|留下)|除了[^。]*(?:都|全部)(?:停|取消|删|关)/i;
 export function means(heard, now) {
+  const told = heard.raw.trim(), stoppedNow = now.about?.last?.did === 'stop' || now.about?.last?.did === 'off';
+  // "no, keep them" right after a cancel is that cancel taken back
+  if (stoppedNow && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
+  // "make that two instead" may mean the second one: a bare number that would cut a timer to under a third is not done
+  const bare = /^(?:(?:no|oh|actually)[, ]+)?make (?:it|that) (\d{1,3}|[a-z]+)(?: instead)?[.!]*$/i.exec(told);
+  const less = bare ? (/^\d+$/.test(bare[1]) ? Number(bare[1]) : number(bare[1].toLowerCase())) : 0;
+  if (less > 0 && (now.about?.timers ?? now.timers ?? []).some((t) => t.left > 0 && less * 60 < t.seconds / 3)) return { sure: true, whole: true, reply: `Nothing was changed. For ${less} ${less === 1 ? 'minute' : 'minutes'}, say: make it ${less} ${less === 1 ? 'minute' : 'minutes'}.` };
+  // "Fish is up, kill the fish timer": the news before the order is not part of it
+  const news = /^[^,.!?]{1,30}(?:\b(?:is|are)|'s|'re) (?:up|done|ready|out|cooked)[,.!]+ +((?:please )?(?:kill|stop|cancel|clear|delete|remove|end|turn off)\b.+\btimer\b.*)$/i.exec(heard.raw.trim());
+  if (news) return { sure: true, say: news[1] };
   const afresh = !heard.zh && heard.raw.trim().match(NEW_AFTER_ALL);
   if (afresh) return { sure: true, reply: `Nothing was changed. Say it in one go, for example: remind me in ${afresh[1]} ${afresh[2]} to feed the cat.` };
   if (ALL_BUT_ONE.test(heard.raw) && (now.has.includes('timer') || now.about?.kind === 'timer')) return { sure: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };

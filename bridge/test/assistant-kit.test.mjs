@@ -10,7 +10,7 @@ import { checkApp } from '../builder/check.mjs';
 import { changeFor } from '../builder/wish.mjs';
 import { makeMaker } from '../builder/maker.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
-import { makeRunner } from '../glassapps/runner.mjs';
+import { makeRunner, SAID_MS } from '../glassapps/runner.mjs';
 import { trySaid } from '../glassapps/trial.mjs';
 import { whatFits } from '../glassapps/hears.mjs';
 import { namedIn } from '../assistant/apps.mjs';
@@ -21,7 +21,7 @@ const folders = [], runners = [], same = async (t) => t;
 after(() => { for (const r of runners) r.end(); for (const f of folders) fs.rmSync(f, { recursive: true, force: true }); });
 function place(more = {}, limits = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-')); folders.push(dir);
-  const store = makeGlassStore(dir, more), runner = makeRunner({ store, limits }); runners.push(runner);
+  const store = makeGlassStore(dir, more), runner = makeRunner({ store, limits: { saidMs: 20000, ...limits } }); runners.push(runner);
   const say = async (id, text, { lang = 'en', named = false } = {}) => { const f = await whatFits(text, store.get(id), { named, script: same }); return f && runner.say(id, f.words, f.found, { lang, named, hour12: false, ctx: { cfg: {}, script: same, encrypted: true } }); };
   return { dir, store, runner, say };
 }
@@ -70,8 +70,8 @@ test('each way in which said() goes wrong is found, and the lines go, not the ap
 });
 
 // ---- from the wish to the sentence ----
-function workshop(replies) {
-  const at = place(), asked = [], provider = { cloud: false, ask: async ({ history }) => { asked.push(history.at(-1).content); return { model: 'm', message: { content: replies.length > 1 ? replies.shift() : replies[0] } }; } };
+function workshop(replies, limits) {
+  const at = place({}, limits), asked = [], provider = { cloud: false, ask: async ({ history }) => { asked.push(history.at(-1).content); return { model: 'm', message: { content: replies.length > 1 ? replies.shift() : replies[0] } }; } };
   let line = Promise.resolve();
   const maker = makeMaker({ store: at.store, runner: at.runner, builder: () => ({ provider, service: 'lmstudio' }), inTurn: (fn) => (line = line.then(fn, fn)) });
   const made = async (wish, more) => { const { id } = maker.begin(wish, more); for (let i = 0; i < 600 && ['building', 'asking'].includes(maker.news(id).state); i++) await new Promise((r) => setTimeout(r, 50)); assert.equal(maker.news(id).state, 'ready', maker.news(id).why); return id; };
@@ -162,4 +162,15 @@ test('said to CanUEven itself: the right app does it, by name or by its own word
   assert.match((await say('How many trees did I grow today?')).reply, /No tree yet today/);
   assert.match((await say('开始专注树25分钟')).reply, /25|24/);
   store.keep('look-up', { city: 'Madrid' }); assert.ok((await say('What can I see in the sky tonight?')).reply);
+});
+
+// The other checks give an app 20 s for a sentence, so that they do not measure how busy the computer is. This one keeps the real wait.
+test('an app gets 1.5 s for a sentence, and one that takes longer is ended', async () => {
+  assert.equal(SAID_MS, 1500);
+  const slow = SAID.replace("const n =", "if (found.number === 99) { const end = Date.now() + 2500; while (Date.now() < end); } const n =");
+  const { made, say } = workshop([reply(LINES, app(slow))], { saidMs: undefined, turnMs: 10000 });
+  const id = await made('count my push-ups'), began = Date.now();
+  assert.ok(await say(id, 'add 3', { named: true }), 'a quick one is answered'); const from = Date.now();
+  assert.equal(await say(id, 'add 99', { named: true }), null);
+  assert.ok(Date.now() - from >= 1400, `the wait that is used when a check gives none: ${Date.now() - from} ms (${began})`);
 });

@@ -81,12 +81,12 @@ export default {
     const text = (title, sentences, lang, more = []) => { now = { title, pages: [sentences, more].filter((p) => p.length).flatMap((p) => pagesOf(p, LINES - 3)), at: 0, lang }; return open(); };
     return {
       take(tool) {
-        const t = inLanguage(WORDS, tool.lang), mine = (words) => keeps().map((h) => words.replace('{t}', h));
+        const t = inLanguage(WORDS, tool.lang), mine = (words, forgetting) => keeps(forgetting).map((h) => words.replace('{t}', h));
         if (tool.do === 'help') { now = { groups: tool.groups, at: 0, lang: tool.lang }; return open(); }
         if (tool.do === 'guide') return again() ? leave() : tell(tool.text);
         if (tool.do === 'tell') return tell(tool.text);
         if (tool.do === 'hold') return text(t.hold, [...tool.lines.slice(0, 2), ...mine(t.here), ...tool.lines.slice(2)], tool.lang, tool.more);
-        const gone = tool.do === 'forget' ? mine(t.gone) : [];
+        const gone = tool.do === 'forget' ? mine(t.gone, true) : [];
         if (tool.do === 'forget') forget();
         return text(tool.do === 'new' ? t.fresh : t.forget, [tool.lines[0], ...gone, ...tool.lines.slice(1)], tool.lang);
       },

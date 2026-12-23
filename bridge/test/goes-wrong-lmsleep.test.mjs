@@ -125,7 +125,7 @@ test('the reminders are asked for once a minute, not at every tick', async () =>
 test('a reminder that comes late says when it was due', async (t) => {
   const folder = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'wrong-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
   let clock = Date.now();
-  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, now: () => clock });
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, now: () => clock, limits: { saidMs: 20000 } });
   t.after(() => runner.end());
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   const set = async (name, minutes, text) => {

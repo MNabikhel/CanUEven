@@ -13,7 +13,7 @@ import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { noteThing } from './thread.mjs';
-import { cancelWord, undoWord } from './calledoff.mjs';
+import { cancelWord, undoWord, thatOneNotWanted } from './calledoff.mjs';
 import { UNDO, ZH_UNDO } from '../talk/timer.mjs';
 
 const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|收回|复原|復原|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
@@ -112,7 +112,9 @@ function reverse(tool, ctx, just, phrase) {
 function match(text, ctx) {
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
-  const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1] ?? (undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
+  let said = String(text ?? '').trim();
+  if (thatOneNotWanted(said) && just && Date.now() - just.at <= JUST_NOW_MS) said = '撤回';   // with nothing just done, it means nothing here
+  const phrase = said.match(PHRASE)?.[1] ?? (undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
   // the last change of the open app was a tap: nothing older is taken for it, neither a list line nor a change to the app
   if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > (just?.at ?? 0)) return { phrase: said, undo: true, cannot: 'tap' };
@@ -123,7 +125,12 @@ function match(text, ctx) {
   // a timer was just changed with a list up, or the other way round: that is what comes back, whatever is on the display
   const did = ctx.lastDeed?.kinds?.length === 1 && ['timer', 'list'].includes(ctx.lastDeed.kinds[0]) ? ctx.lastDeed.kinds[0] : null;
   const shown = ['timer', 'list'].includes(ctx.about?.kind) ? ctx.about.kind : ctx.about?.last?.kind;
-  if (did && ['timer', 'list'].includes(shown) && shown !== did && asksBack(said) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, back: did };
+  if (did && ['timer', 'list'].includes(shown) && shown !== did && asksBack(said) && ctx.about?.last?.did !== 'rang') {
+    // nothing changed with that sentence: said so, and no other rule may then take an older one
+    return ctx.about?.last?.at === just?.before ? { phrase: said, undo: true, nothing: true, gone: true } : { phrase: said, undo: true, nothing: true, back: did };
+  }
+  // a timer stopped a moment ago and nothing done since: still taken back after a sentence that only asked something
+  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && ctx.about?.last?.kind === 'timer' && ctx.about.last.did === 'stop' && Date.now() - ctx.about.last.at < JUST_NOW_MS) return { phrase: said, undo: true, nothing: true, back: 'timer' };
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
   // (not after an app was given a sentence: "never mind" kept it, and "take that back" is still about it)
   // after only a question, with nothing touched since, the rule further down says that there is nothing to take back
@@ -196,7 +203,7 @@ export default {
     if (asked.gone) {
       // lines of a list went a little earlier: offered back by a tap, never by itself
       const last = ctx.about?.last;
-      if (last?.kind === 'list' && ['off', 'change'].includes(last.did) && Date.now() - last.at < 10 * 60000) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
+      if (last?.kind === 'list' && last.did === 'off' && Date.now() - last.at < 10 * 60000) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
       return { reply: said(SAY.justNow) };
     }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
