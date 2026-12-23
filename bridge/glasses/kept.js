@@ -10,7 +10,7 @@ const PASS = 'pass', STAY = 'stay';        // as in index.js, which imports this
 
 const WORDS = {
   en: {
-    keep: 'Keep this?', keepKeys: "Tap: keep   Double tap: don't", hereKeys: 'Tap: keep it here   Swipe: ask {c}', asked: 'You hereKeys: 'Tap: keep it here   Swipe: ask {c}', asked: ',
+    keep: 'Keep this?', keepKeys: "Tap: keep   Double tap: don't", hereKeys: 'Tap: keep it here   Swipe: ask {c}', asked: 'You asked: ',
     forget: 'Forget this?', forgetKeys: "Tap: forget   Double tap: don't", readKeys: "Tap: read on   Double tap: don't", said: 'You said, {t}', answer: 'From the AI, {t}', none: 'Nothing is kept about that.', task: 'I cannot remind you of it by myself.',
     busy: 'One moment...', kept: 'Kept.', undo: 'Tap: talk   Down: undo   Double tap: close', no: 'Not kept.', stays: 'It stays kept.', keepAll: "Tap: keep all {n} pages   Double tap: don't",
     forgotten: 'Forgotten.',
