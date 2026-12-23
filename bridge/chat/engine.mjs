@@ -14,7 +14,9 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
-import { nothingDone, honest } from '../assistant/nothing.mjs';
+import { nothingDone } from '../assistant/nothing.mjs';
+import { honest } from './honest.mjs';
+import { meantLine } from '../assistant/meant.mjs';
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
@@ -435,17 +437,23 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
-    // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
-    const note = HOW_TO.test(text.trim()) ? '' : script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
-    const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
-    const first = HOW_TO.test(text.trim()) ? { note: '', reply: got.text } : honest(text, got.text), after = unclaimed(first.reply, got.usedWorkIq || !ordered(text));   // nor may it say that it did something
-    // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
-    const doubts = after.all || (UNSURE.test(after.reply) && ours(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim()));
-    const buttons = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
-    let reply = after.all ? pick(language, buttons.length ? FIXED.hereYouCan : FIXED.didNot) : after.reply;
-    if (!buttons.length && !got.usedWorkIq) reply = reply.split(SENTENCES).filter((x) => !POINTS.test(x)).join('').trim() || pick(language, FIXED.notSure);
-    const words_ = after.claimed && !after.all && !first.note ? pick(language, FIXED.onlyAnswer) : script(language, first.note);
-    const line = newLine({ said: text, text: [words_, reply].filter(Boolean).join('\n\n'), ...(buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
+    // an order that nobody took is not answered in the model's words: it is said that it was not done (assistant/meant.mjs)
+    const howTo = HOW_TO.test(text.trim()), clear = !howTo && Boolean(nothingDone(text));
+    const got = await hands.ask(text, { signal, onWords: clear ? undefined : onWords, language, came: came.mark });
+    const order = !howTo && (got.order ?? clear), meant = got.meant ?? [];
+    let line;
+    if (order) line = newLine({ said: text, text: script(language, meantLine(text, meant)), ...(meant.length ? { choose: meant.map((o) => ({ label: o.say, say: o.say })) } : {}) });
+    else {
+      const note = howTo ? '' : script(language, nothingDone(text));
+      const first = HOW_TO.test(text.trim()) ? { note: '', reply: got.text } : honest(text, got.text), after = unclaimed(first.reply, got.usedWorkIq || !ordered(text));   // nor may it say that it did something
+      // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
+      const doubts = after.all || (UNSURE.test(after.reply) && ours(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim()));
+      const buttons = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
+      let reply = after.all ? pick(language, buttons.length ? FIXED.hereYouCan : FIXED.didNot) : after.reply;
+      if (!buttons.length && !got.usedWorkIq) reply = reply.split(SENTENCES).filter((x) => !POINTS.test(x)).join('').trim() || pick(language, FIXED.notSure);
+      const words_ = after.claimed && !after.all && !first.note ? pick(language, FIXED.onlyAnswer) : script(language, first.note);
+      line = newLine({ said: text, text: [words_, reply].filter(Boolean).join('\n\n'), ...(buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
+    }
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
