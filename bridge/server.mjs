@@ -437,7 +437,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     hear: (pcm, languages) => hearIn(pcm, languages, cancel),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => inTurn(async () => {
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null, format = null }) => inTurn(async () => {
       // the settings can have changed while it waited: nothing goes to a service on the internet that is no longer chosen.
       // The model of now takes over when it is nearer; what was asked of a near one never moves to the internet.
       notElsewhere(cameWith, zh);
@@ -455,7 +455,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       try {
         let message, refused;
         ({ message, refused } = await use.provider.ask({
-          system, history: messages, think: false, most, needs: 1,
+          system, history: messages, think: false, most, needs: 1, format,
           cancel: AbortSignal.any([off, stop.signal]),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else { const seen = typeof show === 'function' ? show(sofar) : show ? sofar : ''; if (seen) progress?.({ thinking: '', answer: scriptNow(seen, chinese) }); } },
         }));

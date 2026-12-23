@@ -1,0 +1,265 @@
+// What a person means, when no rule is sure: the model that is chosen fills in a short form from the person's
+// sentence, and code does the rest. The model gets the sentence and the fixed list below, nothing else: no
+// conversation, no notes, no names of lists or apps, nothing from a service.
+//
+// Code decides. Every word the model puts in a gap must be in the sentence, lengths and times of day are worked out
+// by code, and an order is carried out by writing it in the plain words that the rules already take (plainly), so
+// that it goes through the same functions, with the same undo and the same tap. A form that does not pass is
+// asked back ("Timer, eggs, 6:30?"), never guessed at.
+import { lengthOfTime, number, zhNumber } from '../features/said.mjs';
+import { timerRequest } from '../features/timers.mjs';
+import { plain, simple, HAN } from './phrases.mjs';
+
+// ---- the fixed list -------------------------------------------------------------------------------------
+// of: whose switch under "What the assistant may use" it hangs on ('' for none). gaps: what the form may hold.
+export const ACTIONS = [
+  { do: 'timer', of: 'own:timers', gaps: ['time', 'name'], means: 'start a countdown of a length of time' },
+  { do: 'reminder', of: 'own:timers', gaps: ['time', 'text'], means: 'remind them of something, after a while or at a time of day' },
+  { do: 'stopwatch', of: 'own:timers', gaps: ['name'], means: 'start counting time up' },
+  { do: 'timer_stop', of: 'own:timers', gaps: ['name'], means: 'cancel or stop a timer or reminder that runs' },
+  { do: 'timer_pause', of: 'own:timers', gaps: ['name'], means: 'pause a timer' },
+  { do: 'timer_resume', of: 'own:timers', gaps: ['name'], means: 'let a paused timer go on' },
+  { do: 'timer_add', of: 'own:timers', gaps: ['time', 'name'], means: 'give a running timer more time' },
+  { do: 'timer_left', of: 'own:timers', gaps: ['name'], means: 'how long is left, or which timers and reminders there are' },
+  { do: 'list_add', of: 'own:lists', gaps: ['items'], means: 'put things on their list' },
+  { do: 'list_off', of: 'own:lists', gaps: ['items'], means: 'take things off the list, or they have them now' },
+  { do: 'list_show', of: 'own:lists', gaps: [], means: 'see the list' },
+  { do: 'note', of: 'own:notes', gaps: ['text'], means: 'keep a fact for later' },
+  { do: 'note_find', of: 'own:notes', gaps: ['text'], means: 'ask for something they noted before; text: what it is about' },
+  { do: 'todo_add', of: 'service:todos', gaps: ['text'], means: 'add a task to their to-dos' },
+  { do: 'todo_show', of: 'service:todos', gaps: [], means: 'see their to-dos' },
+  { do: 'calendar', of: 'service:calendar', gaps: ['time'], means: 'their meetings and appointments; time: which day' },
+  { do: 'captions_on', of: 'own:captions', gaps: [], means: 'write down what people around are saying' },
+  { do: 'captions_off', of: 'own:captions', gaps: [], means: 'stop writing down what is said' },
+  { do: 'translate', of: 'own:interpreter', gaps: ['text'], means: 'interpret a conversation; text: the language' },
+  { do: 'open', of: '', gaps: ['text'], means: 'open an app or a screen; text: its name' },
+  { do: 'app', of: '', gaps: [], means: 'count, record or change something in one of their apps' },
+  { do: 'undo', of: '', gaps: [], means: 'take back what was just done' },
+  { do: 'other', of: '', gaps: ['text'], means: 'asks to have something done that nothing here does (send, call, buy, pay, book, control a device)' },
+  { do: 'ask', of: '', gaps: [], means: 'anything else: a question, a sum, chat, advice' },
+];
+
+const EXAMPLES = [
+  ['um set one for seven minutes, the rice', '{"orders":[{"do":"timer","time":"seven minutes","name":"rice"}]}'],
+  ['remind me at half five to ring the vet and put stamps on the list', '{"orders":[{"do":"reminder","time":"at half five","text":"ring the vet"},{"do":"list_add","items":["stamps"]}]}'],
+  ['the pizza is in, shout when twenty minutes are up', '{"orders":[{"do":"timer","time":"twenty minutes","name":"pizza"}]}'],
+  ['got the bin bags', '{"orders":[{"do":"list_off","items":["bin bags"]}]}'],
+  ['the gate code is 4471, don\'t let me forget', '{"orders":[{"do":"note","text":"the gate code is 4471"}]}'],
+  ['how long do you boil an egg', '{"orders":[{"do":"ask"}]}'],
+  ['text my brother I am late', '{"orders":[{"do":"other","text":"text my brother"}]}'],
+  ['过十分钟叫我收衣服', '{"orders":[{"do":"reminder","time":"过十分钟","text":"收衣服"}]}'],
+];
+
+export const system = (actions) => [
+  'The wearer of smart glasses said one thing. Fill in the form: what they want, one entry for each thing they ask for.',
+  'Copy the words in time, name, text and items exactly as they said them. Never add, translate or work anything out. Leave a gap out when they did not say it.',
+  'A question about the world, a sum or chat is "ask". Telling something that happened, to be kept, is "note".',
+  ...actions.map((a) => `${a.do}${a.gaps.length ? ` (${a.gaps.join(', ')})` : ''}: ${a.means}`),
+  'Examples:',
+  ...EXAMPLES.map(([s, f]) => `${s}\n${f}`),
+].join('\n');
+
+export const schema = (actions) => ({
+  name: 'form',
+  schema: {
+    type: 'object', additionalProperties: false, required: ['orders'],
+    properties: { orders: { type: 'array', minItems: 1, maxItems: 4, items: {
+      type: 'object', additionalProperties: false, required: ['do'],
+      properties: { do: { type: 'string', enum: actions.map((a) => a.do) }, time: { type: 'string', maxLength: 60 }, name: { type: 'string', maxLength: 60 }, text: { type: 'string', maxLength: 300 }, items: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 60 } } },
+    } } },
+  },
+});
+
+/** The model's reply as [{ do, time, name, text, items }]; null when it is no form. */
+export function readForm(reply, actions = ACTIONS) {
+  const raw = String(reply ?? '').replace(/^[\s\S]*<\/think(?:ing)?>/i, ''), from = raw.indexOf('{'), to = raw.lastIndexOf('}');
+  if (from < 0 || to <= from) return null;
+  let v;
+  try { v = JSON.parse(raw.slice(from, to + 1)); } catch { return null; }
+  const all = Array.isArray(v?.orders) ? v.orders : v?.do ? [v] : null;
+  if (!all?.length || all.length > 4) return null;
+  const str = (x) => (typeof x === 'string' || typeof x === 'number' ? String(x).trim().replace(/^["'“”‘’「『]+|["'“”‘’」』.,，。;；!！?？]+$/gu, '').trim() : '');
+  const out = all.map((o) => ({
+    do: str(o?.do), time: str(o?.time), name: str(o?.name), text: str(o?.text),
+    items: (Array.isArray(o?.items) ? o.items : typeof o?.items === 'string' ? [o.items] : []).map(str).filter(Boolean),
+  }));
+  return out.every((o) => actions.some((a) => a.do === o.do)) ? out : null;
+}
+
+// ---- is it worth asking ---------------------------------------------------------------------------------
+// The model is asked for its form only when something in the words could be an order, or a question about one's
+// own things. A question about the world and plain talk are answered as they always were, with nothing before it.
+const LEAD = "^(?:(?:so|and|but|um+|uh+|er+|oh|hey|okay|ok|please|right|actually|also|now|no|yeah|yes|just)[ ,.]+)*(?:(?:can|could|would|will) you (?:please )?|i (?:need|want)(?: you)? to |i'd like (?:you )?to |let's |let me )?(?:please )?";
+const DOING = new RegExp(`${LEAD}(?:set|start|stop|cancel|pause|resume|add|put|stick|throw|chuck|note|write (?:down|that)|jot|remember|keep|save|make (?:a|that|it|the)|cross|tick|take|remove|delete|clear|scrap|open|close|show|turn|switch|send|text|call|phone|ring|message|e-?mail|buy|order|pay|book|count|log|mark|record|move|change|give (?:me|us|it|them)|wake|buzz|ping|nudge|time(?: this| that| me)?\\b|let me know|don't let me|got|bought|done|finished|carry on|go on|undo|forget|scratch|another|one more|point)\\b`, 'i');
+const ABOUT = /\b(?:timers?|alarms?|remind\w*|stopwatch|countdown|lists?|note[ds]?|noting|calendar|diary|meetings?|appointments?|captions?|subtitles?|flash ?cards?|don't let me forget|meant to be|change it|interpreter|translat\w*|to-?dos?|tasks?)\b|\b(?:did|have|had) (?:i|we)\b|\bi(?:'ve| have| just)? (?:put|parked|left|gave|took|fed|paid|owe|did|finished|got|bought)\b|\bwhat did i\b|\bleft\b.*\?|\bhow (?:long|much) (?:is )?left\b|\bmy next\b|\b(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|half an?) (?:and a half )?(?:more )?(?:seconds?|minutes?|mins?|hours?)\b/i;
+const WRITING = new RegExp(`${LEAD}(?:write (?!down|that\\b|(?:it )?(?:on|to) )|explain|describe|tell me (?!when|how long)|give me (?:a|an|some|the|ideas)\\b(?! (?:\\w+ )?(?:minutes?|seconds?|hours?|timer|shout|buzz))|help|recommend|suggest|how (?:do|would|can|should)|what (?:should|would|could|is a|are some))\\b`, 'i');
+// an order as it starts, or words that are about one's own lists, timers and notes wherever they stand
+const ZH_DOING = /^(?:(?:嗯|呃|那个?|然后|哎|喂|请|麻烦|现在|先|再)[，,\s]*)*(?:帮我|给我|替我)?(?:提醒|叫我|定|设|计时|倒计时|记|加|添|写下|取消|停|暂停|继续|打开|关|删|划|翻译|发|撤销|开始|算了|再|买了|拿了|数|过|等)|提醒我|叫我|喊我|清单[里上]?|记[下住]|记一[下笔]|数一下|买了|拿了|加[到进上]|里加|[0-9一二两三四五六七八九十半]+(?:分钟|秒|个?小时|点)[半钟]?(?:后|以后|之后|提醒|叫)|闹钟|待办|字幕|删掉|划掉|[大小]一点/u;
+// a question about the world or a text to be written, whatever words it has in it
+const ASKS_WORLD = /^(?:(?:so|and|but|um+|uh+|er+|oh|hey|okay|ok|please|right)[ ,.]+)*(?:what(?!'s (?:on|left|next))|why|how(?! (?:long|much)(?: is| do i have| have i got)? (?:left|till|until|before))|who|where|which|is|are|was|were|does|do(?!n't)|can (?!you (?:set|start|add|remind|open|stop|cancel|put|show|take|write down|note|make|change|mark|move|give|wake|count|log|pause|send|text|call|turn|switch|keep|save|remember|clear|delete|cross|tick|let me know))|could (?!you (?:set|start|add|remind|open|stop|cancel|put|show|take|write down|note|make|change|mark|move|give|wake|count|log|pause|send|text|call|turn|switch|keep|save|remember|clear|delete|cross|tick|let me know))|should|would|will|has|have)\b/i;
+const OWN_THING = /\b(?:my|our)\b.{0,30}\b(?:timers?|reminders?|lists?|notes?|calendar|meetings?|appointments?|to-?dos?|tasks?)\b|\b(?:timers?|reminders?|lists?|notes?|meetings?|appointments?)\b.{0,30}\b(?:do i have|have i got|left)\b|\b(?:did|have|had) i (?:note|say|tell|put|park|pay|feed|take|write|add|do)\b|\bwhat did i\b|\bmy next (?:meeting|appointment|class|thing|one)\b|\bhow (?:long|much)(?: longer)?(?: is| do i have| have i got)? left\b|\bleft (?:on|till|until)\b/i;
+const ZH_ASKS_WORLD = /什么|哪|几(?=分|点|岁|种)|多[远长久少高大]|区别|准不准|够不够|对不对|好不好|还是|要不要|有什么|不对|老要|为什么|为何|怎么|怎样|如何|是什么|什么是|多少|[吗么]\s*[?？]?$|[?？]$|是不是|会不会|能不能|有没有|推荐|建议|写[一首篇封]|讲[一个]|解释/u;
+const ZH_RECORD = /欠|[0-9一二两三四五六七八九十百]+(?:块|毫升|次|杯|号)|(?:又|刚).{0,6}了/u;
+const ZH_OWN = /我的|我.{0,8}(?:清单|提醒|计时|记|会议|日程|待办)|还剩|还有多久|提醒我/u;
+// something said to be kept or counted: a number, or a few words
+const RECORD = /\b(?:done|too|as well|more|again|lap|point|tally|skip)\b|\b(?:moved|reads?|had|has had|gets?|got)\b.*|\boh and\b|\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|double oh)\b/i;
+const FEELS = /^(?:i'm|i am|i've been|i feel|i want to (?:learn|start|get)|i had an? (?:argument|fight|bad|long|rough)|my \w+ (?:hurts|is|has been)|that reminds|make that sentence|make it rhyme|make a case\b)/i;
+export async function worthAsking(text) {
+  const s = (await simple(plain(text))).replace(/[’‘]/g, "'");
+  if (s.length > 300 || s.length < 2) return false;
+  if (HAN.test(s)) return /为什么|怎么|老要|不对吧|会不会|什么好/u.test(s) && !/提醒我|清单|记[下住]/u.test(s) ? false : ZH_ASKS_WORLD.test(s) ? ZH_OWN.test(s) : ZH_DOING.test(s) || ZH_RECORD.test(s) || [...s].length <= 6;
+  if (/\bno idea (?:how|what)\b/i.test(s)) return false;
+  if (FEELS.test(s) && !/\b(?:remind|timer|list|note)\b/i.test(s)) return false;
+  if (ASKS_WORLD.test(s) || /\?\s*$/.test(String(text).trim()) && !DOING.test(s)) return OWN_THING.test(s);
+  if (WRITING.test(s) && !/\bmy (?:\w+ )?(?:timer|list|notes?|calendar|meetings?)\b|\bremind me\b|\btimer\b|\bcaptions?\b/i.test(s)) return false;
+  if (/\b(?:discussion|conversation|story|thank you note)\b|^(?:your|no, i meant|i don't get)\b/i.test(s)) return false;
+  // a short thing said that is no question: an order in few words, or something to keep
+  return DOING.test(s) || ABOUT.test(s) || s.split(/\s+/).length <= 5 || (RECORD.test(s) && s.split(/\s+/).length <= 30);
+}
+
+// ---- only what the person said --------------------------------------------------------------------------
+const SMALL = new Set(['the', 'a', 'an', 'my', 'your', 'our', 'some', 'to', 'of', 'on', 'for', 'and', 'with', 'in', 'at', 'just', 'please', 'is', 'it', 'that']);
+const stem = (w) => w.toLowerCase().replace(/'s$/, '').replace(/ies$/, 'y').replace(/(?<=[^s])s$/, '').replace(/(?:ing|ed)$/, '') || w;
+const wordsOf = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}]+)*/gu) ?? [];
+const chars = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** Are these words there, in this order, with nothing but small words and hesitations between them? */
+export function saidSo(value, low) {
+  if (HAN.test(value)) return chars(low).includes(chars(value));
+  const all = wordsOf(low), want = wordsOf(value).map(stem).filter((w, i, a) => !SMALL.has(w) || a.length === 1);
+  if (!want.length) return false;
+  for (let i = 0; i < all.length; i++) {
+    let n = 0;
+    for (let k = i; k < all.length && n < want.length; k++) {
+      if (stem(all[k]) === want[n]) n++;
+      else if (!n || !(SMALL.has(all[k]) || /^(?:um+|uh+|er+)$/.test(all[k]))) break;
+    }
+    if (n === want.length) return true;
+  }
+  return false;
+}
+const NUMBERS = /\d+(?:[.:]\d+)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half|quarter)\b|[零〇一二两兩三四五六七八九十百千半]+/giu;
+/** The numbers of the sentence that no gap holds: a sign that something was left out. "one" and 一 alone are mostly not numbers. */
+export function unused(low, values) {
+  const held = values.join(' ').toLowerCase(), heldWords = new Set(wordsOf(held));
+  return [...low.replace(/\b(?:the|that|this|another|which|no) one\b|\bone (?:of|more time)\b|一下|一个|一個|一次|一点/giu, ' ').matchAll(NUMBERS)].map((m) => m[0]).filter((n) => (HAN.test(n) ? !held.includes(n) : /^\d/.test(n) ? !held.includes(n) : !heldWords.has(n)));
+}
+const CUE = /\b(?:cancel|stop|delete|remove|clear|off|no more|scrap|forget|kill|end|finished|done|got|bought|packed|ticked?|cross(?:ed)?|drop|dismiss|don't need|sorted|have|had|enough)\b|取消|停|删|划掉|去掉|不要|不用|买了|買了|拿了|好了|完/i;
+const TAKES_AWAY = new Set(['timer_stop', 'list_off']);
+const SENDS = /^(?:(?:please|can you|could you|would you)[ ,]+)*(?:send|text|message|e-?mail|call|phone|ring|buy|order|pay|book|post|reply|forward|unlock|turn (?:on|off)|switch (?:on|off))\b/i;
+
+// ---- in the plain words the rules take ------------------------------------------------------------------
+const span = (seconds, zh) => {
+  const h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60;
+  return (zh ? [h && `${h}小时`, m && `${m}分钟`, s && `${s}秒`] : [h && `${h} hour${h > 1 ? 's' : ''}`, m && `${m} minute${m > 1 ? 's' : ''}`, s && `${s} second${s > 1 ? 's' : ''}`]).filter(Boolean).join(zh ? '' : ' ');
+};
+const short = (seconds) => (seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+/** The length of time that the words for it say, when they say one and nothing else; 0 otherwise. */
+export function secondsOf(time) {
+  const s = String(time).replace(/^(?:in|for|after|过|再过)\s*/iu, '').replace(/\s*(?:from now|later|之后|以后|后)$/iu, '').replace(/^(?:another|a further|about|like|an extra)\s+/i, ''), t = lengthOfTime(s);
+  if (!t) return 0;
+  return /^[\s,]*(?:more|extra|钟|鐘)?[\s,.]*$/iu.test(s.slice(0, t.from) + s.slice(t.to)) ? t.seconds : 0;
+}
+const tidy = (s) => String(s).replace(/^(?:the|a|an|my)\s+/i, '').replace(/\s+(?:timer|reminder|alarm|countdown|one|thing)$/i, '').replace(/(?:的)?(?:计时器?|定时器?|提醒|闹钟)$/u, '').replace(/^(?:timer|reminder|alarm|countdown|one|the|it|that)$/i, '');
+const upper = (s) => (/^[a-z]/.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** One entry of the form, checked against the sentence: { canon, kind, line } or { fail } (why) or { line, canon, ask: true }.
+ *  canon: the order in plain words. kind: what the rules must then make of it. line: how it is asked back. */
+export function plainly(o, low, zh) {
+  const t = (en, z) => (zh ? z : en), gaps = ACTIONS.find((a) => a.do === o.do)?.gaps ?? [];
+  const has = (g) => gaps.includes(g);
+  const values = [has('time') && o.time, has('name') && o.name, has('text') && o.text, ...(has('items') ? o.items : [])].filter(Boolean);
+  for (const v of values) if (!saidSo(v, low)) return { fail: 'not-said', value: v };
+  if (TAKES_AWAY.has(o.do) && !CUE.test(low)) return { fail: 'no-cue' };
+  const name = tidy(o.name), time = o.time, seconds = time ? secondsOf(time) : 0;
+  const which = name ? t(` the ${name} timer`, `${name}计时`) : t(' the timer', '计时');
+  const out = (canon, kind, line, more = {}) => ({ canon, kind, line, ...more });
+  const named = (verb, z) => out(t(`${verb}${which}`, `${z}${which}`), `timer:${verb === 'how long left on' ? 'show' : verb === 'cancel' ? 'stop' : verb}`, t(`${upper(verb)}${which}`, `${z}${which}`));
+  switch (o.do) {
+    case 'timer': {
+      if (!seconds) return { fail: 'time' };
+      return out(t(`set a timer for ${span(seconds)}${name ? ` for ${name}` : ''}`, name ? `${span(seconds, true)}后提醒我${name}` : `计时${span(seconds, true)}`), 'timer:start', [t('Timer', '计时'), name, short(seconds)].filter(Boolean).join(t(', ', '，')));
+    }
+    case 'reminder': {
+      const what = o.text.replace(/^(?:to|that|about)\s+/i, '');
+      if (!what) return { fail: 'text' };
+      if (!time) return out(t(`remind me to ${what}`, `提醒我${what}`), 'timer:when', '');
+      const line = [t('Reminder', '提醒'), what, time].join(t(', ', '，'));
+      if (seconds) return out(t(`remind me in ${span(seconds)} to ${what}`, `${span(seconds, true)}后提醒我${what}`), 'timer:start', line);
+      const at = /^(?:at|on|in|tonight|tomorrow|today|this|next|by|around|每|到)\b/i.test(time) || HAN.test(time) ? time : `at ${time}`;
+      return out(t(`remind me ${at} to ${what}`, `${at}提醒我${what}`), 'timer:clock|far', line);
+    }
+    case 'stopwatch': return out(t(name ? `start a ${name} stopwatch` : 'start a stopwatch', name ? `${name}开始计时` : '开始计时'), 'any', t('Stopwatch', '秒表'));
+    case 'timer_stop': return /\b(?:all|every(?:thing)?|both)\b|所有|全部|都/i.test(low) && !name ? out(t('cancel all timers', '取消所有计时'), 'timer:stop', t('Cancel all timers', '取消所有计时')) : named('cancel', '取消');
+    case 'timer_pause': return named('pause', '暂停');
+    case 'timer_resume': return named('resume', '继续');
+    case 'timer_left': return name ? out(t(`how long left on the ${name} timer`, `${name}还剩多久`), 'timer:show', t(`Time left on ${name}`, `${name}还剩多久`)) : out(t('show my timers', '显示计时器'), 'timer:show', t('Your timers', '计时器'));
+    case 'timer_add': {
+      if (!seconds) return { fail: 'time' };
+      const less = /\b(?:less|off|take|minus|shorter)\b|减|少/i.test(low);
+      return out(less ? t(`take ${span(seconds)} off${which}`, `${which}减${span(seconds, true)}`) : t(`add ${span(seconds)} to${which}`, `给${which}加${span(seconds, true)}`), 'timer:add', `${t(less ? 'Take off' : 'Add', less ? '减少' : '增加')} ${short(seconds)}${name ? `${t(', ', '，')}${name}` : ''}`);
+    }
+    case 'list_add': case 'list_off': {
+      const items = o.items.filter((i) => !/^(?:list|it|them|that|清单)$/i.test(i));
+      if (!items.length) return { fail: 'items' };
+      const all = items.join(t(', ', '，')), line = `${t(o.do === 'list_add' ? 'Add to the list' : 'Take off the list', o.do === 'list_add' ? '加到清单' : '从清单划掉')}: ${all}`;
+      if (o.do === 'list_add') return out(t(`add ${all} to my list`, `把${all}加到清单`), 'list:add|change', line);
+      const got = /\b(?:got|have|bought|packed|done|tick|cross)\b|买|買|拿|划|好了/i.test(low);
+      return out(got ? t(`cross ${all} off my list`, `清单里划掉${all}`) : t(`remove ${all} from my list`, `从清单删掉${all}`), 'list:change', line);
+    }
+    case 'list_show': return out(t('show my list', '显示清单'), 'list:show', t('Your list', '清单'));
+    case 'note': {
+      if (!o.text) return { fail: 'text' };
+      const what = o.text.replace(/^(?:that|note that|remember that)\s+/i, '');
+      return out(t(`remember that ${what}`, `记住${what}`), 'kept:keep', `${t('Note', '记下')}: ${what}`);
+    }
+    case 'note_find': return o.text ? out(t(`what do I have about ${o.text}`, `我有什么关于${o.text}的东西`), 'wide', `${t('Look for', '查找')} ${o.text}`) : out(t('show my notes', '看看我的笔记'), 'kept', t('Your notes', '笔记'));
+    case 'todo_add': return o.text ? out(t(`add ${o.text} to my to-do list`, `把${o.text}加到待办清单`), 'any', `${t('To-do', '待办')}: ${o.text}`) : { fail: 'text' };
+    case 'todo_show': return out(t('show my to-do list', '显示待办清单'), 'any', t('Your to-dos', '待办'));
+    case 'calendar': {
+      const day = /\b(today|tonight|tomorrow|(?:next |this )?(?:week|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b|今天|明天|后天|下周|这周/i.exec(time);
+      return out(day ? t(`what's on my calendar ${day[0]}`, `${day[0]}有什么安排`) : t("what's my next meeting", '我下一个会议是什么时候'), 'any', t('Your calendar', '日历'));
+    }
+    case 'captions_on': return out(t('start captions', '打开字幕'), 'captions', t('Captions on', '打开字幕'));
+    case 'captions_off': return out(t('stop captions', '关掉字幕'), 'captions', t('Captions off', '关掉字幕'));
+    case 'translate': return o.text ? out(t(`be my ${o.text} interpreter`, `${o.text}翻译`), 'interpreter', `${t('Interpret', '翻译')} ${o.text}`) : out(t('start the interpreter', '打开翻译'), 'interpreter', t('Interpreter', '翻译'));
+    case 'open': return o.text ? out(t(`open ${o.text}`, `打开${o.text}`), 'any', `${t('Open', '打开')} ${o.text}`) : { fail: 'text' };
+    case 'undo': return out(t('undo', '撤销'), 'any', t('Undo', '撤销'));
+    default: return { fail: 'kind' };
+  }
+}
+
+/** The whole form. { do: 'run', orders: [...] } | { do: 'confirm', orders } | { do: 'cannot', what } | { do: 'ask' }
+ *  | { do: 'app' } | { do: 'unclear' } (an order was read into it, and it does not pass) */
+export async function checkForm(entries, text) {
+  const low = (await simple(plain(text))).toLowerCase().replace(/[’‘]/g, "'"), zh = HAN.test(low);
+  const real = entries.filter((o) => o.do !== 'ask');
+  const cannot = real.filter((o) => o.do === 'other');
+  // "call it the blue one" is no phone call: a thing that cannot be done counts when the words ask for it
+  if (cannot.length && (SENDS.test(low) || (cannot[0].text && saidSo(cannot[0].text, low)))) {
+    const rest = real.filter((o) => o.do !== 'other' && o.do !== 'app').map((o) => plainly(o, low, zh)).filter((p) => !p.fail && p.canon);
+    return { do: 'cannot', what: cannot[0].text && saidSo(cannot[0].text, low) ? cannot[0].text : '', orders: rest };
+  }
+  if (!real.length) return { do: 'ask' };
+  if (real.some((o) => o.do === 'app' || o.do === 'other')) return { do: 'app' };
+  const orders = real.map((o) => plainly(o, low, zh));
+  if (orders.some((p) => p.fail)) return { do: 'unclear', why: orders.find((p) => p.fail).fail, orders: orders.filter((p) => !p.fail) };
+  // a number that no gap holds: a time or an amount may have gone lost, so the person looks first
+  const left = unused(low, real.flatMap((o) => [o.time, o.name, o.text, ...o.items]).filter(Boolean));
+  const starts = orders.filter((p) => /^timer:(?:start|clock|add)/.test(p.kind) || p.kind === 'list:add|change' || p.kind === 'kept:keep');
+  if (left.length && starts.length) return { do: 'confirm', orders };
+  if (orders.some((p) => p.kind === 'timer:show') && lengthOfTime(low)) return { do: 'unclear', why: 'time', orders: [] };      // "tell me when it's been forty minutes" asks for a timer
+  return { do: 'run', orders };
+}
+
+/** Asks the model that is chosen: the entries of its form, or null (no model, too slow, no form). */
+export async function fillForm(text, ctx, may) {
+  const actions = ACTIONS.filter((a) => !a.of || may(a.of));
+  const late = new AbortController(), timer = setTimeout(() => late.abort(), ctx.formMs ?? 20000);
+  try {
+    const reply = await ctx.write({ system: system(actions), want: plain(text), most: 220, asIs: true, format: { type: 'json_schema', json_schema: schema(actions) }, unless: late.signal });
+    return readForm(reply, actions);
+  } catch (e) {
+    if (ctx.cancel?.aborted) throw e;
+    return null;
+  } finally { clearTimeout(timer); }
+}

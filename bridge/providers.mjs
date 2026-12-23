@@ -287,7 +287,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // this bridge started, and a 5xx from the local server is tried once more after a moment.
   let loadingNow = null;
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0, format = null }) {
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await loadingNow.catch(() => {});
     let id, effort = '', canThinkLess = false;
@@ -312,16 +312,20 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return asFits({ history, needs, onProgress, plain: says.tooLong }, async (talk, show) => {
       const time = patience(timeoutMs, end, cancel);
       try {
-        return await askOnce({ id, system, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, signal: time.signal, most, effort, count, canThinkLess });
+        return await askOnce({ id, system, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, signal: time.signal, most, effort, count, canThinkLess, format });
       } finally { time.done(); }
     });
   }
-  async function askOnce({ id, system, history, onProgress, cancel, signal, most, effort, count, canThinkLess }) {
+  async function askOnce({ id, system, history, onProgress, cancel, signal, most, effort, count, canThinkLess, format }) {
+    // format: a form for the reply to fit (assistant/form.mjs). A server on this computer is asked to hold the model
+    // to it; where it cannot, the words of the question say the same, and the reply is read with care.
+    let held = cloud ? null : format;
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort, count)),
+      body: JSON.stringify({ ...body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort, count), ...(held ? { response_format: held, temperature: 0 } : {}) }),
     }, 0, signal);
     let r = await send();
+    if (held && r.status === 400) { await r.arrayBuffer().catch(() => {}); held = null; r = await send(); }
     if (!cloud && r.status >= 500) {
       await r.arrayBuffer().catch(() => {});
       await new Promise((done) => setTimeout(done, retryMs));

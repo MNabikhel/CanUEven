@@ -15,6 +15,7 @@ import { likely, choose } from './pick.mjs';
 import { carryOut, within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
 import { glassApps } from '../features/glassapps.mjs';
+import { fillForm, checkForm, worthAsking } from './form.mjs';
 
 const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
 const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
@@ -137,6 +138,8 @@ export async function planLate(text, ctx) {
   const named = namedBy(text, ctx, may), one = await together([text], ctx, may, named, { whole: true });
   if (one) return { text, steps: one };
   if (HOLD_ON.test(plain(text))) return null;                             // nothing for the model to choose
+  const meant = await understood(text, ctx, may, named);
+  if (meant !== undefined) return meant;
   const menu = await likely(text, [...ownDeeds().filter((d) => may(d.of.id)), ...appDeeds(ctx, may, named), ...serviceDeeds(ctx, may)]);
   if (!menu.length) return null;
   ctx.asks?.();                                                            // for measuring: the model is asked now
@@ -157,6 +160,45 @@ export async function planLate(text, ctx) {
   }
   return steps.length ? { text, steps, left: leftOut(text, steps) } : null;
 }
+// ---- what the model reads into it (form.mjs) ----
+/** A plan from the model's form; null: an ordinary question; undefined: no form, or it is about an app: the menu below. */
+async function understood(text, ctx, may, named) {
+  if (!await worthAsking(text)) return undefined;
+  ctx.asks?.();
+  const entries = await fillForm(text, ctx, may);
+  if (!entries) return undefined;
+  const form = await checkForm(entries, text);
+  if (form.do === 'app') return undefined;
+  if (form.do === 'ask') return null;
+  const asked = ASKED.test(text);
+  if (form.do === 'cannot') {
+    const what = form.what || plain(text), some = form.orders.length ? await together(form.orders.map((o) => o.canon), ctx, may, named) : null;
+    return some ? { text, steps: some, left: what } : { text, cannot: what };
+  }
+  if (form.do === 'unclear') return asked ? null : form.orders.length ? { text, confirm: form.orders } : { text, unclear: true };
+  if (form.do === 'confirm') return { text, confirm: form.orders };
+  return await carried(text, form.orders, ctx, may, named) ?? (asked ? null : { text, confirm: form.orders });
+}
+/** Is what the rules make of the plain words the thing the form asked for? */
+function fitting(hit, kind) {
+  if (!hit) return false;
+  if (kind === 'any') return true;
+  let { feature, asked } = hit;
+  while (asked?.feature) ({ feature, asked } = asked);                     // talk.mjs passes a sentence on
+  const tool = asked?.tool ?? asked, [want, does] = kind.split(':');
+  if (want === 'timer' || want === 'list') return tool?.kind === want && does.split('|').includes(tool.do);
+  return feature.name === want && (!does || asked.do === does);
+}
+/** The orders of a form, each said plainly to the rules: nothing is done that a person could not have said. */
+async function carried(text, orders, ctx, may, named) {
+  if (orders.length > 1) { const steps = await together(orders.map((o) => o.canon), ctx, may, named); return steps && { text, steps }; }
+  const [{ canon, kind }] = orders;
+  if (kind === 'wide') return planWide(canon, { ...ctx, text: canon });
+  const { featureFor } = await import('../features/index.mjs');
+  const c = { ...ctx, text: canon }, all = (ctx.features ?? []).filter((f) => !['assistant', 'photo', 'hears'].includes(f.name));
+  const hit = all.length ? await featureFor(canon, c, all) : null;
+  return fitting(hit, kind) ? { text, direct: { ...hit, ctx: c } } : null;
+}
 /** "Add milk to my list and order a pizza", and only the milk was picked: what spends, sends or deletes and is in no
  *  step is said, so that nobody takes it for done. */
 function leftOut(text, steps) {
@@ -168,6 +210,15 @@ function leftOut(text, steps) {
 export async function run(plan, ctx) {
   const say = words(ctx);
   if (plan.again) return { ...plan.again, reply: `${say.already}\n${plan.again.reply}` };
+  if (plan.direct) {
+    const { feature, asked, ctx: c } = plan.direct, r = await feature.run(asked, c);
+    return { reply: r.reply, ...(r.tool ? { tool: r.tool } : {}), lines: [], next: [] };
+  }
+  if (plan.confirm) {
+    const line = await ctx.script(`${plan.confirm.map((o) => o.line).filter(Boolean).join(' + ')}?`), say2 = plan.confirm.map((o) => o.canon).join(ctx.zh ? '，然后' : ' and ');
+    return { reply: ctx.tools ? line : `${line}\n${say.sayIt(say2)}`, lines: [], next: [], tool: { kind: 'askback', line, say: say2 } };
+  }
+  if (plan.cannot) return { reply: say.cannot(plan.cannot), lines: [], next: [] };
   if (plan.silent) return { reply: say.silent, lines: [], next: [] };
   if (plan.unclear) return { reply: say.unclear, lines: [], next: [] };
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
