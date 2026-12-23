@@ -2,6 +2,7 @@
 // and an answer that takes longer than the usual time. The model is a stand-in that refuses a long
 // request the way LM Studio and Claude do, and writes as slowly as a check asks it to. The limits
 // are set to seconds here (ANSWER_MS, ANSWER_MOST_MS), with wide margins for a busy computer.
+import { SORT } from '../assistant/meant.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -108,7 +109,7 @@ for (const [name, bridge] of [['LM Studio', () => local], ['Claude ("prompt is t
     for (const n of [1, 2, 3, 4]) await b.ask(LONG(n));
     lm.reply = 'The moon is a big rock that goes around the Earth.';
     const { turn } = await b.ask('what is the moon');
-    lm.room = letters(lm.requests.at(-1).messages) + 100;              // with the request for more, it is over
+    lm.room = letters(lm.requests.at(-1).messages) - SORT.length + 100;              // with the request for more, it is over
     const was = lm.refused;
     lm.reply = 'It has craters.';
     const more = await b.again('more', turn);

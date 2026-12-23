@@ -11,6 +11,7 @@ import kept, { noteKept, withdrawNote } from './kept.mjs';
 import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
+import { noteThing } from './thread.mjs';
 import { cancelWord, undoWord } from './calledoff.mjs';
 import { UNDO, ZH_UNDO } from '../talk/timer.mjs';
 
@@ -57,6 +58,7 @@ function asksBack(text) {
 
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
+  noteThing(done, ctx);                                                    // thread.mjs: what "it" means next
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
   keep({ lastAsked: done ? undefined : ctx?.about?.last?.at,
     just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null });
