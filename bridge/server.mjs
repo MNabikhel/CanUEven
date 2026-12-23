@@ -54,6 +54,7 @@ import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
+import { countingTakes } from './features/counting.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote } from './features/kept.mjs';
@@ -1650,6 +1651,7 @@ async function api(req, res, route, query) {
     if (route !== 'ask-again' && !forApp) {
       let said = spokenAgain(text) ?? againIn(text, featureContext({ text, ...tools, last: cameBefore }));
       if (onStep(tools.about) && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step on the display (aboutStep), not an older answer
+      if (said && countingTakes(text, { ...tools, last: cameBefore })) said = null;      // "resume", "start over": for the stopwatch or the count
       // "keep going" with a paused timer on the display, or behind the first screen with no answer to go on with, is for the timer (talk/timer.mjs)
       const paused = tools.about?.kind === 'timer' ? tools.about.timers : !tools.about?.kind && !cameBefore?.answered && !tools.has?.includes('steps') ? tools.timers : null;
       if (said === 'more' && paused?.some((t) => t?.paused) && /继续|繼續|keep going|go on|carry on|continue|resume/i.test(text)) said = null;

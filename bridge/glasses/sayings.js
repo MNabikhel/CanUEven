@@ -121,6 +121,22 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'stopwatch', group: 'time', by: 'stopwatch',
+    words: {
+      en: { title: 'Stopwatch', about: 'A tap marks a lap. A swipe stops it. Then ask how long that was.', say: ['Start a stopwatch', 'Stop the stopwatch'] },
+      zh: { title: '秒表', about: '轻点记一圈，滑动停止，再问用了多久。', say: ['开始秒表', '停止秒表'] },
+      'zh-Hant': { title: '秒錶', about: '輕點記一圈，滑動停止，再問用了多久。', say: ['開始秒錶', '停止秒錶'] },
+    },
+  },
+  {
+    id: 'counter', group: 'time', by: 'counter',
+    words: {
+      en: { title: 'Count things', about: 'Then say "add one" or "take one off", or tap for one more.', say: ['Count one', 'Start counting'] },
+      zh: { title: '计数', about: '然后说“加一”或“减一”，也可以轻点加一。', say: ['数一个', '开始计数'] },
+      'zh-Hant': { title: '計數', about: '然後說「加一」或「減一」，也可以輕點加一。', say: ['數一個', '開始計數'] },
+    },
+  },
+  {
     id: 'list', group: 'time', by: 'basics',
     words: {
       en: { title: 'Tick off a list', about: 'Name the things yourself, or let the AI write the list.', say: ['Shopping list with milk, eggs and bread', 'Make a packing list for a weekend at the beach', 'Add butter to the list'] },
