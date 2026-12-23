@@ -767,3 +767,10 @@ test('round three: "all, no wait, just one" stops nothing, and the answer to "Wh
   assert.equal(meaning('in 20 minutes', after('remind me to check on the baby'))?.say, 'remind me to check on the baby in 20 minutes');
   assert.equal(meaning('明天早上八点', after('提醒我喂猫'))?.say, '明天早上八点提醒我喂猫');
 });
+
+test('round three: a half-said "stop the" and "forget it" after half a reminder stop no timer', () => {
+  const two = { about: { kind: 'timer', timers: [{ seconds: 60, label: 'bath' }, { seconds: 90, label: 'teeth' }] }, has: ['timer'], apps: [] };
+  for (const said of ['stop the', 'delete the', 'stop the um']) assert.equal(meaning(said, two)?.tool, undefined, said);
+  assert.match(meaning('stop the', two).reply, /^Nothing was changed/);
+  assert.equal(meaning('forget it', { ...two, last: { text: 'remind me to' } })?.reply, 'OK.');
+});
