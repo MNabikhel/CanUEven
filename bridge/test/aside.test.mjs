@@ -39,3 +39,31 @@ test('while an app being built asks something, an order is not its answer', () =
   for (const s of ['Tell me a joke', 'Set a timer for ten minutes', '讲个笑话']) assert.equal(answerKind(s), 'other', s);
   for (const s of ['push-ups', 'eight glasses', '每天八杯']) assert.equal(answerKind(s), 'answer', s);
 });
+
+test('"move my meeting to four" changes no app', async () => {
+  const { changeFor } = await import('../builder/wish.mjs');
+  const open = { names: [], current: 'x', open: true };
+  assert.equal(changeFor('move the meeting to Friday', open), null);
+  for (const t of ["Move my meeting with Dana to four o'clock", '把会议改到下午四点']) assert.equal(changeFor(t, open), null, t);
+  assert.ok(changeFor('Show only the first meeting', open));
+  assert.ok(changeFor('move the total to the bottom', open));
+});
+
+test('an open app leaves a timer, a reminder, a list and "stop the app" to the page; its own words stay', async () => {
+  const { leavesApp } = await import('../glasses/speak.js');
+  for (const s of ['Set a timer for five minutes', 'Remind me to call mom', 'Stop the timer', 'Close the app', 'Open Time Plan', 'Add milk to my shopping list', '定个十分钟的计时', '提醒我喝水', '打开两小时计划', '关闭应用']) assert.equal(leavesApp(s), true, s);
+  for (const s of ['stop', 'add five', 'stop the round', 'start the meeting', 'read ten pages', 'next', 'open it up', '读十页书', '下一个', '停']) assert.equal(leavesApp(s), false, s);
+});
+
+test('"set the table" is part of a message, "set a timer" is an order', () => {
+  assert.equal(meantElsewhere('Please set the table before dinner', { orders: true }), false);
+  assert.equal(meantElsewhere('Set a ten minute timer', { orders: true }), true);
+});
+
+test('a remark starts no build; an app described without asking is offered', async () => {
+  const { wishFor, offerFor } = await import('../builder/wish.mjs');
+  for (const s of ['An app to order food is what he showed me', 'Another app to install, great', 'I want an app that works for once', '我想要一个应用，可是太贵了']) assert.equal(wishFor(s), null, s);
+  assert.equal(wishFor('An app that counts my push-ups'), null);
+  assert.ok(offerFor('An app that counts my push-ups'));
+  assert.ok(wishFor('Make me an app that counts my push-ups'));
+});

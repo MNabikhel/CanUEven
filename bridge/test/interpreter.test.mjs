@@ -431,3 +431,28 @@ test('a translation with how it is said in brackets is taken, and what is no tra
     assert.equal(looksRight(reply, 'pharmacy', 'en', to), false, reply);
   }
 });
+
+test('no sound of the interpreter ever goes to a speech program: every hearing asks for the built-in recogniser only', async () => {
+  const sound = Buffer.alloc(32000); for (let i = 0; i < sound.length; i += 2) sound.writeInt16LE(Math.floor(i / 6400) % 2 ? Math.round(9000 * Math.sin(i / 9)) : 20, i);
+  for (const sttMode of ['command', 'server', 'local']) for (const role of ['other', 'self', '']) for (const zh of [false, true]) {
+    const hows = [], ctx = { cfg: { sttMode, sttModel: 'x', provider: {}, llmUrl: 'http://127.0.0.1:1234/v1' }, zh, hear: async (_b, _k, how) => { hows.push(how.others === true); throw new Error('not ready'); } };
+    await assert.rejects(feature.phone['POST interpret-hear'](ctx, { query: new URLSearchParams(`mine=en&them=ja&turn=them&role=${role}&fallback=1&yes=`), body: sound }));
+    assert.ok(hows.length && hows.every(Boolean), `${sttMode} ${role}`);
+  }
+});
+
+test('not ready, then ready, then you and the other in turn: no tap leaves a conversation, and nothing the other one says is asked', async () => {
+  for (const [lang, not] of [['en', 'The built-in one is not ready.'], ['zh', '内置的还没有准备好。']]) {
+    let ready = false;
+    const asked = [], g = setUp({ 'interpret-hear': (name) => (ready ? conversation['interpret-hear'](name.replace('role=self', 'side=me')) : new Error(not)), 'interpret-say': conversation['interpret-say'] }, { ask: (t) => asked.push(t) });
+    g.tools.take({ ...start, lang });
+    let ordinary = 0;
+    // as the page does it: a tap the tool leaves to it starts the ordinary listening
+    const tap = async () => { if (g.tools.tap() === false) ordinary++; await settle(); };
+    for (const [role, isReady] of [['other', false], ['other', false], ['other', true], ['self', true], ['other', true], ['self', true], ['other', true]]) {
+      ready = isReady; await tap(); assert.equal(g.mic, true, 'the interpreter listens'); g.onSound(new Uint8Array(3200), role); await tap(); await settle();
+    }
+    assert.equal(ordinary, 0); assert.deepEqual(asked, []);
+    assert.ok(g.posts.every(([n]) => /^interpret-(hear|say)/.test(n)), 'only the interpreter\'s own addresses');
+  }
+});

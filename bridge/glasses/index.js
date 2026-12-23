@@ -268,6 +268,14 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get older() { const { timers = 0, reminders = 0 } = tools.timer?.older?.() ?? {}, list = Boolean(tools.list?.older?.()); return timers || reminders || list ? { timers, reminders, list } : undefined; },
     /** The list this page holds, for the computer's chat to show on its card. */
     get list() { return tools.list?.about?.() ?? null; },
+    /** What a sentence typed into the computer's chat is told of this page, as a question is told it (ask() above),
+     *  with nothing changed here: what is on the display, what was done just now, what is held. */
+    get around() {
+      let about = (open && tools[open].about?.()) || null;
+      const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < JUST_NOW_MS).sort((a, b) => b.at - a.at)[0];
+      if (did) about = { ...about, last: { ...did, label: String(did.label ?? '').slice(0, 40) } };
+      return { about: about?.kind === 'list' ? about : tools.list?.about?.() ? { ...tools.list.about(), ...about } : about, has: this.has, timers: this.timers };
+    },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },

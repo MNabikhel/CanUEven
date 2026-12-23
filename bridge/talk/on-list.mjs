@@ -8,7 +8,7 @@ import { findLine } from '../glasses/list.js';
 
 export const TYPE = '(?:shopping|grocery|groceries|packing|check|to-?\\s?do|task)';
 export const ZH = /[\u3400-\u9fff]/u;
-export const ZH_LIST = '(?:(?:购物|采购|买菜|行李|打包|待办|任务|检查|准备)?(?:清单|单子|列表|(?<=[个份张])单(?![子位元词身人独]))|(?:(?:shopping|packing|check|to-?do) ?)?list)';
+export const ZH_LIST = '(?:(?:购物|采购|买菜|行李|打包|待办|任务|检查|准备|旅行|出差|露营)?(?:清单|单子|列表|(?<=[个份张])单(?![子位元词身人独]))|(?:(?:shopping|packing|check|to-?do) ?)?list)';
 const REF = /^(?:it|that|this|them|those|these|(?:that|this) one|它们?|这个|那个|这些|那些)?$/;
 // what is no thing to buy, bring or do: a clause with one of these is talk, or a question
 const NO_THING = /\b(?:i|you|he|she|we|they|it|is|are|was|were|be|am|do|does|did|can|could|would|should|will|have|has|had|what|why|how|when|where|who|which|if|because|than|to|into|in|at|this|that|there|here|no|not|never|yes|yeah|okay|ok|gave|got|said|say|think|about|sure|thanks?|please|sorry|wait|else|nothing|everything|anything|something|less|much|instead|really|joke|minutes?|hours?|seconds?|timer|calendar|meeting|apps?|list|steps?|tomorrow|today|next|back|again|stop|mind|enough|idea|story|answer|sentence|word|question|all|times?|from|outta|down|on|off|with me|ideas|password|house|money|luck|shorter|longer|simpler|louder|slower|mistake|dear|fine|wrong|bad|again|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|^(?:the )?phone$|^(?:me|us|things?|stuff|items?)$|\bme of\b|\bfirst$|^let\b|^(?:right|alright|well|like|hey|so|oh|hm+|ooh|yep|baby|love|mate|dear|good|great|cool)$|n't\b|'(?:s|re|ve|ll|m|d)(?: |$)/;
@@ -60,7 +60,9 @@ const RULES = [
   ['tick', `${MINE}${SO}${GOT} ${SO}(?<x>.+?)(?: ${CART}| with me| here| now)?`],
   ['tick', `(?:i|we)(?:'ve)? ${SO}(?:have|put) ${SO}(?<x>.+?)(?: ${CART}| with me| here| now)?`],
   ['tick', `(?<x>.+?)(?:'s| is| are| was| were)? ${MINE}${SO}(?:${GOT}|have|done|sorted|check|checked|ticked|complete|completed|ready|there|${CART})(?: already| it| them| off| now)*`],
-  ['add', `${MINE}${SO}(?:add|include|need|get|buy|grab|order|pick up|don't forget|do not forget|remember|forgot|missed|missing|(?:running |run |ran )?(?:out of|outta|low on))(?: also| to (?:get|buy|add)| on| in| me| us)* (?<y>.+?)`, 0, 'soft'],
+  ['add', `${MINE}${SO}(?:add|include|need|get|buy|grab|order|pick up|don't forget|do not forget|remember|forgot|missed|missing|(?:(?:are|am) )?(?:running |run |ran )?(?:out of|outta|low on))(?: also| to (?:get|buy|add)| on| in| me| us)* (?<y>.+?)`, 0, 'soft'],
+  // "put the eggs back": they go on again ("put it back" is the list's "undo")
+  ['add', '(?:put|stick|pop) (?<y>(?!(?:it|that|them|this|those|everything|all)\\b).+?) back(?: on| in)?(?: there)?'],
   ['add', '(?:put|throw|chuck|stick|pop|toss|slap|write|jot|note|bung|whack)(?: (?:me|us|also|in|on|down))* (?<y>.+?)(?: (?:on|in|down)(?: there| too)*)?', 0, 'down'],
   ['add', '(?<y>.+?) (?:should|can|must|needs? to|has to|have to|goes|go) (?:also )?(?:go )?(?:on|be on|be there)'],
   ['add', "(?<y>.+?) (?:is|are) (?:missing|needed|also needed|lacking)"],
@@ -160,7 +162,7 @@ export function changes(raw, lines, at = 0, lastly = null) {
     const too = zh ? /^(?:还有|还要|也|再|另外)|^and\b/u.test(c) : /^(?:oh )?(?:and|also|plus)\b|\b(?:too|also|as well)$/.test(c), where = c.match(ON_LIST)?.[1];
     let b = c.replace(zh ? ZH_ON_LIST : ON_LIST, (m) => (m.startsWith(',') ? '' : ' ')).replace(/\s+/g, ' ').trim();
     if (!zh) b = `${b}${/off|from|out/.test(where ?? '') && !/^(?:remove|delete|cross|tick|strike|scratch)/.test(b) ? ' off' : ''}`.replace(/\boff off\b/, 'off');
-    b = loosen(b).s.replace(/^(?:(?:also|too|or|oh|then|again|still|yes|i said|i meant) )+/, '').replace(/ (?:to|on|in|onto|with) (?:there|it|that|this)$/, ' there').replace(/ (?:there|too|also|as well|finally|after all|any ?more|any longer|this time|instead|lah|lor|in (?:the|its|their) place|this week)(?: (?:too|also|as well|please))?$/, '').replace(/^(?:把|将|就|请|那|所以|再把|帮我把|对了)+/u, '').replace(/(?:好了|就好|好啦)$/u, (m) => (/[换改]/u.test(c) ? '' : m)).trim();
+    b = loosen(b).s.replace(/^(?:(?:also|too|and|plus|or|oh|then|again|still|yes|i said|i meant) )+/, '').replace(/ (?:to|on|in|onto|with) (?:there|it|that|this)$/, ' there').replace(/ (?:there|too|also|as well|finally|after all|any ?more|any longer|this time|instead|lah|lor|in (?:the|its|their) place|this week)(?: (?:too|also|as well|please))?$/, '').replace(/^(?:把|将|就|请|那|所以|再把|帮我把|对了)+/u, '').replace(/(?:好了|就好|好啦)$/u, (m) => (/[换改]/u.test(c) ? '' : m)).trim();
     b = b.replace(/^(?:it |that )?should say /, '');
     if (!b || /^(?:对了|哦对了|oh|okay|ok|yes|yeah|well|right|alright|listen|hey|now|(?:one|some|a few|two)? ?(?:more|other) things?)$/.test(b)) continue;
     if (/^(?:also|too|as well|也要?|也是)$/.test(b) && loose.length && add(loose)) continue;

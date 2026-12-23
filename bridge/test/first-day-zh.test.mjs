@@ -17,7 +17,7 @@ fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true
 
 async function say(text, { trad = false, has = ['list'], shown = false } = {}) {
   const ctx = { text, zh: true, lang: trad ? 'zh-Hant' : 'zh', cfg: { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: {} }, script: async (t) => (trad ? tw(t) : cn(t)), encrypted: true, tools: true, typed: true,
-    about: shown ? { kind: 'list', title: '清单', items: [{ text: '牛奶' }, { text: '鸡蛋' }] } : null, has, mark: '', zone: '', folder, appsFolder: path.join(folder, 'apps'), talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
+    about: !shown ? null : typeof shown === 'object' ? shown : { kind: 'list', title: '清单', items: [{ text: '牛奶' }, { text: '鸡蛋' }] }, has, mark: '', zone: '', folder, appsFolder: path.join(folder, 'apps'), talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
   ctx.later = (more) => ({ ...ctx, ...more });
   const hit = await featureFor(text, ctx);
   if (!hit) return null;
@@ -192,4 +192,143 @@ test('something to buy, said with "add it" or "write down", goes on the list', a
 
 test('to stop a sound when nothing rings or runs is answered with that, not with "好的"', async () => {
   for (const [text, trad] of both('别响了，停掉')) { const got = await say(text, { trad, has: [] }); assert.match(cn(got.reply), /现在没有/u, `${text} ${JSON.stringify(got)}`); }
+});
+
+// Lengths of time ('s', in seconds) and times on a clock ('c', in minutes after twelve), in both scripts. null: not
+// read here, so it is left to the model: never a wrong length.
+const TIMES = [
+  ['半小时后叫我', 's', 1800], ['半个小时后叫我', 's', 1800], ['半个钟头后叫我', 's', 1800], ['一个小时后叫我', 's', 3600], ['一小时后叫我', 's', 3600],
+  ['一个半小时后叫我', 's', 5400], ['两个半小时后叫我', 's', 9000], ['两小时后叫我', 's', 7200], ['俩小时后叫我', 's', 7200], ['一小时二十分钟后叫我', 's', 4800],
+  ['一刻钟后叫我', 's', 900], ['三刻钟后叫我', 's', 2700], ['半分钟后叫我', 's', 30], ['两分半后叫我', 's', 150], ['两分钟半后叫我', 's', 150],
+  ['十分钟后叫我', 's', 600], ['四十五分钟后叫我', 's', 2700], ['90秒后叫我', 's', 90], ['一分三十秒后叫我', 's', 90], ['1.5小时后叫我', 's', 5400],
+  ['定个半小时的计时器', 's', 1800], ['定个半小时的闹钟', 's', 1800], ['过个半小时叫我', 's', 1800], ['设个半小时的计时器', 's', 1800], ['来个半小时的倒计时', 's', 1800],
+  ['定个一个半小时的计时器', 's', 5400], ['定一个半小时的计时器', 's', 5400], ['定个半钟头的计时器', 's', 1800], ['过个半钟头叫我', 's', 1800], ['定个十分钟的计时器', 's', 600],
+  ['定个一刻钟的计时器', 's', 900], ['设一个两个半小时的计时器', 's', 9000], ['计时半小时', 's', 1800], ['计时一个半小时', 's', 5400], ['定个三分半的计时器', 's', 210],
+  ['一个半钟后叫我', 's', 5400], ['一个半钟头后叫我', 's', 5400], ['个半钟后叫我', 's', 5400], ['个半钟头后叫我', 's', 5400], ['两个半钟后叫我', 's', 9000],
+  ['个半钟之后嗌我', 's', 5400], ['半粒钟后叫我', null], ['一粒钟后叫我', null], ['粒半钟后叫我', null], ['半个钟后嗌我', 's', 1800],
+  ['三个字后叫我', 's', 900], ['一个字后叫我', 's', 300], ['两个骨后叫我', 's', 1800], ['定个半钟', 's', 1800], ['十个字后嗌我', 's', 3000],
+  ['九点半叫我', 'c', 570], ['两点叫我', 'c', 120], ['两点半叫我', 'c', 150], ['三点一刻叫我', 'c', 195], ['三点三刻叫我', 'c', 225],
+  ['六点十分叫我', 'c', 370], ['六点九嗌我', 'c', 405], ['两点三个字叫我', 'c', 135], ['十二点叫我', 'c', 0], ['十一点四十五分叫我', 'c', 705],
+  ['五点五分叫我', 'c', 305], ['七点零五分叫我', 'c', 425], ['8:30叫我', 'c', 510], ['四点踏九嗌我', null], ['九点搭六嗌我', null],
+];
+
+test('lengths of time and clock times are read right, or not at all', async () => {
+  const wrong = [];
+  for (const [words, kind, value] of TIMES) for (const [text, trad] of both(words)) {
+    const tool = (await say(text, { trad, has: [] }))?.tool;
+    const got = tool?.do !== 'start' ? 'null' : tool.clock !== undefined ? `c ${tool.clock % 720}` : `s ${tool.seconds}`;
+    if (got !== (kind ? `${kind} ${value}` : 'null')) wrong.push(`${text}: ${got}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('emptying a named list empties that one and says which', async () => {
+  for (const [add, clear, name] of [['把牛奶加到购物清单', '清空购物清单', 'shopping'], ['把回邮件加到待办清单', '清空待办清单', 'todo']]) {
+    for (const [text, trad] of both(add)) assert.equal((await say(text, { trad, has: [] }))?.tool?.name, name, text);
+    for (const [text, trad] of both(clear)) {
+      const got = await say(text, { trad });
+      assert.equal(got?.tool?.name, name, text);
+      assert.ok(cn(got.reply).includes(clear.slice(2)), `${text} ${got.reply}`);
+    }
+  }
+  const { default: list } = await import('../glasses/list.js');
+  const glasses = list.create({ open: () => true, tell() {}, now: () => 1 });
+  glasses.take({ kind: 'list', do: 'add', name: 'shopping', items: ['牛奶'], lang: 'zh' });
+  glasses.take({ kind: 'list', do: 'add', name: 'todo', items: ['回邮件'], lang: 'zh' });
+  glasses.take({ kind: 'list', do: 'change', clear: true, name: 'shopping', lang: 'zh' });
+  glasses.take({ kind: 'list', do: 'show', name: 'todo', lang: 'zh' });
+  assert.match(glasses.screen().join('\n'), /回邮件/u);
+});
+
+test('moving a kept reminder offers it at the new time, or says that nothing was changed', async () => {
+  const file = path.join(folder, 'reminders.json');
+  fs.writeFileSync(file, JSON.stringify({ items: [{ id: 'aa', at: Date.now() + 3 * 864e5, label: '取快递' }] }));
+  for (const [text, trad] of [...both('把取快递的提醒改到四点'), ['move the 取快递 reminder to four', false]]) {
+    const got = await say(text, { trad });
+    assert.equal(got?.by, 'reminders', text);
+    assert.equal(got.tool?.do, 'set', `${text} ${got.reply}`);
+    assert.match(got.tool.text, /16:00\n取/u, text);
+  }
+  for (const [text, trad] of both('把买票的提醒改到四点')) {
+    const got = await say(text, { trad });
+    assert.equal(got?.by, 'reminders', text);
+    assert.equal(got.tool, undefined, text);
+  }
+  fs.rmSync(file);
+});
+
+test('"add a task" adds a line to the to-do list', async () => {
+  for (const [text, trad] of both('加一个任务给老板回邮件')) {
+    const tool = (await say(text, { trad }))?.tool;
+    assert.equal(tool?.name, 'todo', text);
+    assert.deepEqual(tool.items, [(trad ? tw : cn)('给老板回邮件')], text);
+  }
+});
+
+test('"add five minutes" to the timer: the word for a timer is not taken for its name', async () => {
+  const { timerRequest } = await import('../features/timers.mjs');
+  for (const text of ['给计时器加5分钟', '给计时器加五分钟', '给闹钟加5分钟']) {
+    const tool = timerRequest(text);
+    assert.deepEqual([tool?.do, tool?.name], ['add', undefined], text);
+  }
+});
+
+test('a travel list does not take the shopping list away: emptying that one asks first, and only that one', async () => {
+  const { default: list } = await import('../glasses/list.js');
+  const glasses = list.create({ open: () => true, tell() {}, now: () => 1 });
+  const shown = () => glasses.screen().join('\n');
+  glasses.take({ kind: 'list', do: 'add', name: 'shopping', items: ['牛奶', '鸡蛋'], lang: 'zh' });
+  glasses.take({ kind: 'list', do: 'start', title: '旅行清单', items: [], lang: 'zh' });
+  assert.match(shown(), /撤销/u);
+  const got = await say('清空购物清单');
+  assert.equal(got.tool.ask, true);
+  glasses.take({ ...got.tool, lang: 'zh' });
+  assert.match(shown(), /要删除购物清单吗/u);
+  glasses.take({ kind: 'list', do: 'yes', lang: 'zh' });
+  assert.equal(glasses.about().title, '购物清单');
+  assert.deepEqual(glasses.about().items, []);
+  const other = list.create({ open: () => true, tell() {}, now: () => 1 });
+  other.take({ kind: 'list', do: 'start', title: '旅行清单', items: ['雨伞'], lang: 'zh' });
+  other.take({ kind: 'list', do: 'change', clear: true, name: 'shopping', ask: true, lang: 'zh' });
+  assert.equal(other.about().items.length, 1);
+});
+
+test('a line comes off the travel list by its name', async () => {
+  for (const words of ['删掉旅行清单里的雨伞', '把雨伞从旅行清单里删掉']) for (const [text, trad] of both(words)) {
+    const got = await say(text, { trad, shown: true });
+    assert.deepEqual(got?.tool?.off, [(trad ? tw : cn)('雨伞')], `${text} ${JSON.stringify(got)}`);
+  }
+});
+
+test('a list that is named is that list, also with the to-do list shown', async () => {
+  const todo = { kind: 'list', title: '待办清单', items: [{ text: '洗车' }] };
+  for (const [words, name] of [['显示购物清单', 'shopping'], ['打开购物清单', 'shopping'], ['购物清单上有什么', 'shopping'], ['我的购物清单上有什么', 'shopping']]) for (const [text, trad] of both(words)) assert.equal((await say(text, { trad, shown: todo }))?.tool?.name, name, text);
+  for (const [text, trad] of both('清空购物清单')) { const { tool } = await say(text, { trad, shown: todo }); assert.deepEqual([tool.clear, tool.name, tool.off], [true, 'shopping', undefined], text); }
+  for (const [text, trad] of both('把雨伞加到旅行清单')) for (const shown of [false, todo]) assert.equal((await say(text, { trad, shown }))?.tool?.name, 'packing', text);
+  const { listType } = await import('../glasses/list.js');
+  for (const title of ['旅行清单', '旅行清單', '行李清单']) assert.equal(listType(title), 'packing', title);
+});
+
+test('notes off: moving a reminder of today does not say that it will not ring', async () => {
+  fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: false, items: [] }));
+  const reminders = (await import('../features/reminders.mjs')).default;
+  for (const [zh, lang] of [[true, 'zh'], [true, 'zh-Hant']]) {
+    const got = await reminders.run({ do: 'move', found: [] }, { zh, lang, folder, turn: 1, timers: [{ label: '取快递', seconds: 60 }] });
+    assert.match(got.reply, /时间不能改|時間不能改/u);
+    assert.doesNotMatch(got.reply, /不会响起|不會響起/u);
+  }
+});
+test('"还要买面包" adds 面包 to the shopping list, with the list just used or not', async () => {
+  const { follow, noteThing, forgetThread } = await import('../features/thread.mjs');
+  const spoken = (text) => { forgetThread(); noteThing({ tools: [{ kind: 'list', do: 'add', name: 'shopping', items: ['鸡蛋'] }] }, { zh: true, text: '把鸡蛋加到购物清单里' }); return follow(text, { zh: true, text })?.say; };
+  for (const [text, trad] of [['还要买面包', false], ['還要買麵包', true]]) {
+    assert.deepEqual((await say(text, { trad, has: [] }))?.tool?.items, [trad ? '麵包' : '面包'], text);
+    assert.equal(spoken(text), `把${trad ? '麵包' : '面包'}加到购物清单里`, text);
+  }
+  for (const [text, trad] of both('再买两个鸡蛋')) assert.equal((await say(text, { trad, has: [] }))?.tool?.items?.length, 1, text);
+  assert.equal(spoken('还要牛奶'), '把牛奶加到清单里');
+  forgetThread();
+  for (const words of ['还要买房子首付很难', '还要买什么？', '他还要买车', '还要买车']) for (const [text, trad] of both(words)) assert.equal(await say(text, { trad, has: [] }), null, text);
+  for (const words of ['还要买房子首付很难', '还要买什么？', '他还要买车']) for (const [text] of both(words)) assert.equal(spoken(text), undefined, text);
+  forgetThread();
 });

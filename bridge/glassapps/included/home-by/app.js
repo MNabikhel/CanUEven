@@ -231,11 +231,11 @@ function fitting(tasks, said) {
  const same = tasks.filter((t) => bare(t.name) === x);
  return same.length ? same : tasks.filter((t) => bare(t.name) && (has(bare(t.name), x) || has(x, bare(t.name))));
 }
-let w, now = 0, own = [], todo = {}, leaveAt = null, run = null, events = [], list = [], read = 0, stale = false, calendar = false, todos = false, loaded = false, busy = false, asked = 0, leaveTs = null, pending = null, heardBack = '';
+let w, now = 0, own = [], todo = {}, leaveAt = null, run = null, events = [], list = [], read = 0, stale = false, calendar = false, todos = false, loaded = false, busy = false, asked = 0, leaveTs = null, pending = null, echo = '';
 let broke = false;
 let rolling = false;
 let back = null;
-let doneDay = '', chosen = null, open = null, at = 0, note = '', looking = null, drawn = '', shownFinish = 0, again = 0;
+let doneDay = '', chosen = null, open = null, at = 0, note = '', looking = null, drawn = '', sFin = 0, again = 0;
 function load(g) {
  const k = g.load('day', {});
  const t = g.now().getTime();
@@ -433,7 +433,7 @@ function head(d, shown) {
  lines.forEach((text, i) => out.push(D.T(text, 560, 116 - (lines.length - 1 - i) * 28, size ?? 20, { align: 'right' })));
  return out;
 }
-let shownAsk = null, prompted = '';
+let upAsk = null, prompted = '';
 let ticked = '', stood = null, asking = true, askedOn = [];
 function standing(d) {
  const key = JSON.stringify([events, list, own, todo, run, leaveAt, left?.id, calendar, todos, d.sample]), step = Math.floor(now / STRIP);
@@ -441,7 +441,7 @@ function standing(d) {
  return stood;
 }
 function draw(g, moving = null) {
- shownAsk = null;
+ upAsk = null;
  now = g.now().getTime();
  if (!loaded) return put(g, { words: w.wait, bottom: '' }, [...D.top(w.by), ...D.sign('clock', w.wait)]);
  if (note) return put(g, { words: `${w.by}\n${note}`, bottom: w.keysBack }, [...D.top(w.by, clock(now)), ...D.sign('speech', note)]);
@@ -461,15 +461,15 @@ function draw(g, moving = null) {
  const due = !back && !looking && d.tasks.find((t) => t.up);
  if (due && prompted !== `${due.id}@${run.since}`) { prompted = `${due.id}@${run.since}`; chosen = due.id; }
  if (looking) chosen = looking.id;
- if (due && chosen === due.id) shownAsk = due.id;
+ if (due && chosen === due.id) upAsk = due.id;
  const shown = moving ? moving.from : d.finish;
- shownFinish = d.finish;
- const today = dayOf(now), wanted = d.leave === null && asking && !d.sample && !looking && !shownAsk && (askedOn.includes(today) || askedOn.length < 2);
+ sFin = d.finish;
+ const today = dayOf(now), wanted = d.leave === null && asking && !d.sample && !looking && !upAsk && (askedOn.includes(today) || askedOn.length < 2);
  if (wanted && !askedOn.includes(today)) { askedOn.push(today); keep(g); }
  const first = d.tasks[0], cur = going(d, first) ? say(w.cur, { name: short(first.name || w.task, 20) }) : '';
  const beside = (s) => [s, D.wide(s, 20) + D.wide(cur, 20) < 520 ? cur : ''];
- const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : ticked ? beside(say(w.ticked, { name: short(ticked, 26) })) : heardBack ? beside(heardBack) : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
- const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
+ const [line, rest = ''] = looking ? [meetingLine(looking)] : upAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : ticked ? beside(say(w.ticked, { name: short(ticked, 26) })) : echo ? beside(echo) : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
+ const keys = looking ? w.keysBack : upAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
  const late = Math.round((d.finish - d.leave) / MIN);
  const was = standing(d);
  return put(g, { words: [`${titleOf(d)} ${clock(d.finish)}`, oneLine(howFar(d, late)), looking ? line : short([line, rest].filter(Boolean).join(w.comma), 80)].filter(Boolean).join('\n'), bottom: keys },
@@ -478,7 +478,7 @@ function draw(g, moving = null) {
 }
 function change(g, what, roll = 600) {
  now = g.now().getTime();
- const was = day(), before = was.sample ? 0 : shownFinish, had = new Set(was.pieces.map((p) => p.id));
+ const was = day(), before = was.sample ? 0 : sFin, had = new Set(was.pieces.map((p) => p.id));
  what();
  const d = day(), slide = d.pieces.find((p) => !had.has(p.id))?.id ?? null;
  if (before && !open && !note && !d.empty && (d.finish !== before || slide)) { draw(g, { from: before, slide }); rolling = true; setTimeout(() => { rolling = false; draw(g); }, roll); } else draw(g);
@@ -628,10 +628,10 @@ async function talk(g, undo = null) {
  const had = own.length, was = leaveTs;
  add(g, kept);
  const going = kept.find((x) => x.leave !== undefined);
- heardBack = [going ? say(w.leaves, { t: ampm(atMinute(now, going.leave)) }) : '', lost ? say(w.notTaken, { t: short(lost, 30) }) : ''].filter(Boolean).join(w.comma);
+ echo = [going ? say(w.leaves, { t: ampm(atMinute(now, going.leave)) }) : '', lost ? say(w.notTaken, { t: short(lost, 30) }) : ''].filter(Boolean).join(w.comma);
  const ids = new Set(own.slice(had).map((x) => x.id)), leaves = kept.some((x) => x.leave !== undefined);
  const asks = kept.some((x) => x.ask !== undefined);
- back = spokeBack = () => { own = own.filter((x) => !ids.has(x.id)); if (leaves) { leaveTs = was; lives(now); } if (asks) pending = null; heardBack = ''; chosen = null; keep(g); };
+ back = spokeBack = () => { own = own.filter((x) => !ids.has(x.id)); if (leaves) { leaveTs = was; lives(now); } if (asks) pending = null; echo = ''; chosen = null; keep(g); };
  chosen = null;
  }, 1200);
 }
@@ -644,8 +644,8 @@ function longer(g, id) {
 function move(g, by) {
  if (busy || !loaded || note || looking) return undefined;
  if (pending) return answer(g, false);
- heardBack = '';
- if (shownAsk && by < 0) return longer(g, shownAsk);
+ echo = '';
+ if (upAsk && by < 0) return longer(g, upAsk);
  const undo = back;
  back = null; ticked = '';
  if (undo && by < 0 && !open) return change(g, undo);
@@ -658,10 +658,10 @@ function move(g, by) {
 function answer(g, yes) {
  const p = pending; pending = null; back = null;
  return change(g, () => {
- if (yes) { leaveTs = p.ts; lives(now); heardBack = say(w.leaves, { t: ampm(p.ts) }); keep(g); } else if (p.guess) { note = w.which2; keep(g); } else add(g, [{ name: tidyName(p.text), min: GUESS, guess: true }]);
+ if (yes) { leaveTs = p.ts; lives(now); echo = say(w.leaves, { t: ampm(p.ts) }); keep(g); } else if (p.guess) { note = w.which2; keep(g); } else add(g, [{ name: tidyName(p.text), min: GUESS, guess: true }]);
  });
 }
-function begin(g) { heardBack = ''; spokeBack = null; ticked = ''; stood = null; asking = true; w = WORDS[g.lang] ?? WORDS.en; clock = (t) => g.time(t); now = g.now().getTime(); load(g); }
+function begin(g) { echo = ''; spokeBack = null; ticked = ''; stood = null; asking = true; w = WORDS[g.lang] ?? WORDS.en; clock = (t) => g.time(t); now = g.now().getTime(); load(g); }
 app({
  start(g) { begin(g); draw(g); return look(g); },
  tap(g) {
@@ -669,12 +669,12 @@ app({
  now = g.now().getTime();
  if (note) { note = ''; return draw(g); }
  if (pending && !open) return answer(g, true);
- heardBack = '';
+ echo = '';
  const undo = back;
  back = null; ticked = '';
  if (looking) { looking = null; return draw(g); }
  if (open) return choose(g, at);
- if (shownAsk) { open = shownAsk; return choose(g, 0); }
+ if (upAsk) { open = upAsk; return choose(g, 0); }
  const d = day();
  const sampled = d.sample && !left && d.tasks.find((t) => t.id === chosen);
  if (sampled) return change(g, () => { left = sampled; chosen = null; back = () => { left = null; chosen = null; }; });
@@ -695,6 +695,7 @@ app({
  return draw(g);
  },
  said(g, words, found) {
+ if (/昨|前天|yesterday|^(他|她|妈|爸|老[公婆板闆王李张張刘劉陈陳]|同事|小..?点)/.test(words)) return false;
  begin(g);
  const had = own.length, was = leaveTs;
  const tell = (title) => { if (own.length !== had || leaveTs !== was) g.home(null); g.draw({ shapes: [...D.top(w.by), ...D.sign('clock', title, w.see, true)], words: `${title}\n${w.see}` }); return title; };

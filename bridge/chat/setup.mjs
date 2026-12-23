@@ -51,7 +51,7 @@ const TOPICS = [
   [/\b(?:assistant|you)\b.*\b(?:do|help|fix|change|see|hear|remember|translate)\b|\bwh?at can\b|^help(?: me)?(?: pls| please)?[!?.]*$|what can i ask|chat (?:box|line|thing)|who are you|are you (?:an? )?(?:ai|bot|real)|what (?:is|does) this (?:app|thing|program)|features?\b|你是谁|有什么功能|有啥功能|能干|能做|怎么用你|这个(?:软件|程序)是|你(?:能|会|可以)|帮我干|聊天框|能.*翻译|助手能/u, [
     [/screen|屏幕/u, 'cannot-see'], [/glasses|眼镜|translat|翻译/u, 'what-can-glasses'], [/remember|记住/u, 'notes'],
   ], 'what-can-you-do'],
-  [/start file|启动文件|set(?:ting)? ?(?:it |this )?up|get(?:ting)? started|install|instal\b|configure|where do i start|安装|设置|开始用|不会用|怎么用|教我|what (?:should|do) i do (?:next|now)\b|what(?:'s| is) the next step|下一步(?:做什么|怎么做|呢)/u, [], 'first-step'],
+  [/start file|启动文件|set(?:ting)? ?(?:it |this )?up|get(?:ting)? started|install|instal\b|configure|where do i start|安装|设置|开始用|不会用|怎么用|教我|^(?:(?:and|so|ok(?:ay)?|please)[, ]+)?(?:what (?:should|do) i do (?:next|now)|what(?:'s| is) (?:the )?next step|what(?:'s)? next)(?:,? (?:please|now))*[\s?.!]*$|^(?:那)?(?:请问)?(?:下一步(?:做什么|怎么做|呢)|接下来(?:我)?(?:该|要|应该)?做什么)(?:呢|啊)?[\s？?。！!]*$/u, [], 'first-step'],
 ];
 
 /* A common word alone is no plea about CanUEven ("what colour glasses should a welder wear", "a neural
