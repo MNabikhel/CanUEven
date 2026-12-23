@@ -166,3 +166,15 @@ Faults and limits it showed:
    Lisbon trip?" and "find everything about Lisbon" did.
 3. By reading, not tried: comments in `assistant/apps.mjs` and `assistant/run.mjs` still speak of a tick
    for apps.
+
+## Apps that an AI wrote, and what you say (December 23)
+
+Read in `assistant/apps.mjs`, `assistant/index.mjs`, `glassapps/hears.mjs`; run with stand-ins
+(`test/assistant.test.mjs`, 27 of 27). No real model and no glasses. The same table in `docs/apps.md`
+listed 12 of the 22 apps that listen while closed; it lists all 22 now.
+
+| old | new |
+| --- | --- |
+| "Apps that an AI wrote do not take part, and neither does a copy you made with **Make it my own**." | They never get a sentence just because it fits. They can get one when you name the app in it or while it is open. A change can be taken back; taking something away waits for a tap. If you named the app and no sentence of its own fits, an AI on your own computer or network may pick one and fill it in. |
+
+For the team on `docs/security.md`: "Apps you had built do not" is about hearing without being named or open.

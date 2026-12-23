@@ -44,6 +44,16 @@ seconds, then what was on the display before is back.
 | **Fair Split** | "Ben paid 12 pounds for milk", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
 | **Coffee Round** | "Sam made the tea", "Whose turn is it to make tea?" | 现在该谁泡茶 | The person |
 | **Door Run** | "We leave at quarter past eight" | 八点一刻出发 | No |
+| **Time Plan** | "Plan email 20 minutes, then a walk", "What's next in my plan?" | 计划一下邮件20分钟然后散步 | No, to make a plan |
+| **Day Board** | "What is on my day board?", "Move the report to later" | 今日卡片有什么 | A card on the board, to move it |
+| **Focus Tree** | "Start a focus tree for 25 minutes", "How is my tree doing?" | 种一棵专注树 | No |
+| **Ready Together** | "When do we eat?", "Dinner 10 minutes later" | 什么时候开饭 | A meal that you planned |
+| **Speaking Time** | "Who talked most?" | 谁说得最多 | A meeting you timed with it |
+| **Next Meeting** | "Make a note for my next meeting to ask about dates" | 给下个会议记一下问日期 | No |
+| **Meeting Pilot** | "How much time is left in my meeting?", "My meeting points are budget and dates" | 会议还剩多久 | A meeting that is running, for the time left |
+| **Far Windows** | "Can I call Tokyo now?" | 现在能给东京打电话吗 | No |
+| **Big Climb** | "I have to mark 30 essays by Friday", "I marked 5 essays" | 开始爬山改30篇作文周五 | A pile to climb, to count one off |
+| **Look Up** | "What planets are out tonight?" | 今晚天上能看到什么 | Your city |
 
 | While you see the picture | What it does |
 | --- | --- |
@@ -55,8 +65,14 @@ If noting it would also remove something the app has kept, nothing changes yet: 
 it. After 20 seconds without an answer, nothing is done.
 
 A question changes nothing. When two apps fit, the glasses ask "Which one?" and wait for your tap. If they say "Not
-taken back", open the app and look. The app gets that one sentence and no other, and no AI is asked. Apps that an AI
-wrote do not take part, and neither does a copy you made with **Make it my own**.
+taken back", open the app and look. The app gets that one sentence and no other, and no AI is asked.
+
+Apps that an AI wrote for you, and copies you made with **Make it my own**, are different. A sentence never goes to
+one just because it fits. It can go to one when you name the app in that sentence ("add ten to Push-ups"), or while
+the app is open. If the name is an everyday word, such as Water, say "my Water app" or "tell Water to ...". The app
+acts on it only if it listens for such a sentence, and you can say "undo that". If it would take something away, it
+waits for your tap. If you named the app but your words fit none of its sentences, an AI on your own computer or
+network may pick one of them and fill it in. A cloud service is never asked to.
 
 ## The 27 apps that are included
 
