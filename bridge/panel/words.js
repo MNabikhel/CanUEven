@@ -102,7 +102,7 @@ export const ZH = {
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   // the rebuilt screen and an app's own screen
   'For this computer instead': '改为在这台电脑上用',
-  'It opens here when it is done. You can keep using CanUEven.': '做好后会在这里打开。这期间可以继续使用 CanUEven。',
+  'Building it. It opens here when it is done. You can keep using CanUEven.': '正在制作。做好后会在这里打开。这期间可以继续使用 CanUEven。',
   'This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.': '这个需要比眼镜更大的屏幕，所以正在为这台电脑制作。做好后会在这里打开。',
   'Better apps. Paid, with your own key.': '应用做得更好。收费，需要你自己的密钥。',
   'Building: {n}': '正在制作：{n}',
@@ -120,7 +120,7 @@ export const ZH = {
   'Show all {n}': '显示全部 {n} 个',
   '{n} is as it was before the last change.': '“{n}”已恢复到上次修改之前。',
   'Make the text larger': '把文字改大一点',
-  'You get your own version. The original stays.': '你会得到自己的版本，原来的不变。',
+  'You get your own version. The original stays.': '你会得到自己的版本，原来的不变。', 'You can undo it.': '可以撤销。',
   'Changed: {n}': '改好了：{n}',
   'Undo': '撤销',
   'Change it again': '再改一下',

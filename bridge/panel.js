@@ -733,7 +733,7 @@ async function build(request, failedId = '', stays = false) {
     watching = (await post('apps', { request: text, stays })).id;
     watchTurn++; going = true; $('page-apps').open = true;
     $('app-want').value = '';
-    note('app-note', t('It opens here when it is done. You can keep using CanUEven.'));
+    note('app-note', t('Building it. It opens here when it is done. You can keep using CanUEven.'));
   } catch (e) { note('app-note', t(e.message), 'bad'); }
   $('app-build').disabled = false;
   await refreshApps();
