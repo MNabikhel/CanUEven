@@ -259,6 +259,10 @@ function running(said, now, here) {
     // "cancel them all" means every one, also right after one was started
     if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s) && timers.some((t) => t.at) && !/remind|提醒/i.test(said.s)) return { reply: zh ? '什么都没有改：这样会把提醒也删掉。要全删，请说“取消所有计时器和提醒”。' : 'Nothing was changed: that would remove your reminders too. To remove everything, say: stop all timers and reminders.' };
     if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s)) return { say: zh ? '取消所有计时器' : 'Stop all timers' };
+    // "cancel the first one" says which, so it is not the one just started
+    const nth = /\b(first|second|third)\b/i.exec(said.s)?.[1].toLowerCase();
+    if (timers.length > 1 && nth && !/timer/i.test(said.s)) return { say: `stop the ${nth} timer` };
+    if (timers.length > 1 && (nth || /\b(?:oldest|other)\b|第[一二三]/i.test(said.s))) return null;
     // right after a second one was started, it is that one
     if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1) return to('undo', {}, zh ? '已撤回。' : 'Back as it was.');
     return { say: zh ? '停止计时器' : 'Stop the timer' };
@@ -386,6 +390,9 @@ export function means(heard, now) {
     if (now.about?.last?.did === 'rang') return { sure: true, say: `add ${snooze[1] ?? 'five'} minutes` };
     return { sure: true, whole: true, reply: 'Nothing is ringing. For a new timer, say: set a timer for five minutes.' };
   }
+  // "cancel the second one" of two timers: by its place, and not a name
+  const placed = going.length > 1 && /^(?:please )?(?:cancel|stop|delete) the (first|second|third) one(?: please)?[.!]*$/i.exec(word);
+  if (placed) return { sure: true, say: `stop the ${placed[1].toLowerCase()} timer` };
   // "another timer for five minutes" is a second one
   const again = /^(?:and )?(?:(?:set|start) )?another (?:timer (?:for )?|for )([\w-]+(?: and a half)? (?:seconds?|minutes?|hours?))(?: please)?[.!]*$/i.exec(word);
   if (again) return { sure: true, say: `set a timer for ${again[1]}` };

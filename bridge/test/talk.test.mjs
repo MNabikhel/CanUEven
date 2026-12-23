@@ -1228,3 +1228,19 @@ test('questions about the list and the timers are answered from them, and never 
   for (const said of ['is there anything on my to-do list', 'how many things are on my list', 'what is left on the list', '我在清单上写了什么', '待办清单上还有几件事']) assert.match((await ask(said, list, has)).reply, /milk/, said);
   assert.match((await ask('is the timer still running', null, timers)).reply, /pasta: 8:20 left/);
 });
+
+test('"cancel the first one" just after a second timer stops the first, not the new one', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [said, left] of [['Cancel the first one.', [300]], ['cancel the second one', [120]]]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of ['set a timer for 2 minutes', 'set a timer for 5 minutes', said]) {
+      tools.away();
+      const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    assert.deepEqual(tools.timers.map((x) => x.seconds), left, said);
+  }
+});
