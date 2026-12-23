@@ -127,6 +127,7 @@ export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
+const CAME_MS = 600;
 const SET_BACK = 2000;                     // ms: a smaller step back is the clock being put right
 /** The tools of one page.
  *  draw(text, full, picture, drawn, voice): put this on the display; picture, drawn and voice are the same as shapes, as pictures or as a sign with words, or null. say(text): read it out (a screen reader on the phone).
@@ -145,12 +146,19 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
+  // One rule for every screen: when another screen has just taken its place without a touch asking for it (a timer
+  // rings, a reminder comes, what was covered is back), a tap or a double tap is still meant for the one before.
+  let cameAt = -Infinity, held = '';
+  const early = () => { const ago = now() - cameAt; return ago >= 0 && ago < CAME_MS; };      // not after the clock is set back
   { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
   const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
   const show = () => {
-    if (!open) return;
+    if (!open) { held = ''; return; }
+    const rings = tools[open].holds?.() || '';
+    if (rings !== held) cameAt = now();                   // it rings, the next one does, or what it rang over is back
+    held = rings;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
     const text = shownText = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
     if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
@@ -172,6 +180,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     let back = all ? null : covered, passed = !all && tools[open]?.passes?.();
     while (back?.which && tools[back.which].empty?.()) { passed ||= tools[back.which].passes?.(); back = back.then; }   // it ended while something else covered it
     deaf(); open = ''; last = ''; covered = back?.then ?? null;
+    if (back?.which) cameAt = now();
     if (back?.which) openUp(back.which); else if (passed && !back && more.before?.()) return true; else if (!all && !back && waits()) openUp(under); else home(back?.text ?? '');
     return true;
   };
@@ -197,6 +206,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (open !== kind && tools[open]?.holds?.()) return null;
       if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
       before();
+      if (open !== kind) cameAt = now();
       return openUp(kind);
     },
   })]));
@@ -212,6 +222,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       return Object.values(tools).some((t) => t.back?.());
     }
     const was = open;
+    if (what === 'tap' && early()) return true;
     if (tools[open][what]?.() === PASS) return false;
     if (open === was) { show(); if (what !== 'close') aloud('new'); }
     return true;
@@ -247,7 +258,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
     get note() { return notes(open).map((n) => n.text).join('\n'); },
-    tap() { const was = open, done = does('tap'); tapped = done ? was : ''; return done; },
+    tap() { const was = open, ignored = open && early(), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */
     hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
@@ -267,6 +278,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     close() {
       tapped = '';
       if (!open) return does('close') || (free() && Object.values(tools).some((t) => t.dismiss?.()));
+      if (early()) return true;                                // meant for the screen before, as a tap is
       if (tools[open].close?.() !== STAY) return leave();
       if (open) { show(); aloud(); } return true;
     },

@@ -335,7 +335,7 @@ test('an answer that comes after closing changes nothing, and closing forgets ev
 test('a timer that rings takes the display: the microphone goes off, and captions say so when they come back', async () => {
   const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: '', lang: 'en' }); await g.begin();
   await g.hear(11000, ROOM); assert.match(g.screen, /Time's up/); assert.ok(!g.micOn);
-  g.tools.tap(); assert.match(g.screen, /^Microphone off\nA timer rang/); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
+  await g.pass(700); g.tools.tap(); assert.match(g.screen, /^Microphone off\nA timer rang/); await g.pass(700); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
 });
 test('a slow computer gets fewer early looks and still every phrase', async () => {
   const g = setUp(); g.slow = 6000; await g.begin(); await g.say('One.'); const n = g.hears; await g.hear(5000, VOICE); assert.equal(g.hears, n, 'no early looks'); await g.hear(1500, ROOM); assert.equal(g.hears, n + 1);
