@@ -337,7 +337,13 @@ const NOT_AN_ORDER = [
 ];
 // asks a person to wait: no timer is started for it
 const JUST_WAITING = /^(?:(?:wait|hang on|hold on|oh)[,. ]+)?(?:(?:just |wait )?(?:a|one|two) (?:sec|second|moment|mo)s?|(?:just|wait) (?:a|one) minute|one minute|give me [\w-]+ (?:minutes?|seconds?|mins?|secs?))[.!…]*$/i;
+// "stop all the timers, but not the soap": one is to stay, so nothing is stopped and it asks which
+const ALL_BUT_ONE = /\b(?:stop|cancel|clear|kill|delete|end|turn off)\b[^.]*\b(?:all|every(?:thing| timer)?|them|timers)\b.*\b(?:but|except|not (?:the|my|that)|leave|keep|apart from|other than)\b|(?:全部|所有|都)[^。]*(?:除了|别停|不要停|留着|留下)|除了[^。]*(?:都|全部)(?:停|取消|删|关)/i;
 export function means(heard, now) {
+  if (ALL_BUT_ONE.test(heard.raw) && (now.has.includes('timer') || now.about?.kind === 'timer')) return { sure: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
+  // said twice in a row, "undo" puts it forward again; after anything else in between, nothing comes back by it
+  const undoes = (t) => (heard.zh ? ZH_UNDO : UNDO).test(String(t ?? '').toLowerCase().replace(/[.!?。！？\s]+$/u, ''));
+  if (now.about?.last?.kind === 'timer' && now.about.last.did === 'undo' && now.last?.text && !undoes(now.last.text) && undoes(heard.s)) return { reply: heard.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (NOT_AN_ORDER.some((r) => r.test(heard.raw.trim()))) return null;
   const zhBack = heard.zh ? heard.raw.trim().match(ZH_BACK) : null;
   if (zhBack && /计时|定时|倒计时/u.test(zhBack[1] + zhBack[3]) && !CHANGES_ONE.test(zhBack[1]) && !/提醒/u.test(zhBack[1])) return { sure: true, say: (zhBack[1] + zhBack[4] + zhBack[3]).replace(/^给(.{1,6}?)(?:定|设|开)(?:一)?个(.+?)的(计时器?|定时器?|倒计时|闹钟)$/u, '定个$2的$1$3') };

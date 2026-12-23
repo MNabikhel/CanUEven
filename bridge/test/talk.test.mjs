@@ -656,3 +656,11 @@ test('a reminder time put right with "never mind", 算了 or 说错了 is the on
   for (const [said, want] of [['七点提醒我浇花，算了，八点吧', '八点提醒我浇花'], ['两点提醒我取快递，说错了，三点', '三点提醒我取快递'], ["remind me at eight to feed Bo, actually never mind, nine o'clock", "remind me at nine o'clock to feed Bo"],
     ['an hour from now remind me to feed Bo', 'remind me in an hour to feed Bo']]) assert.equal(meaning(said, none)?.say, want, said);
 });
+
+test('"stop all the timers, but not the rice" stops none, and a take-back is not taken back', () => {
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 300, label: 'tea', left: 200 }], last: { kind: 'timer', did: 'start' } };
+  const said = (t, a = about) => meaning(t, { about: a, has: ['timer'], timers: a.timers, apps: [] });
+  for (const t of ['stop all the timers, no, leave the rice', 'cancel all timers, actually not the rice one', 'clear all the timers but keep the rice going', '除了米饭都停掉']) assert.deepEqual([said(t)?.tool, said(t)?.say], [undefined, undefined], t);
+  assert.equal(meaning('take that back', { about: { ...about, last: { kind: 'timer', did: 'undo' } }, has: ['timer'], timers: about.timers, apps: [], last: { text: 'stop all the timers but not the rice' } })?.tool, undefined);
+  assert.equal(said('stop all timers')?.say, 'Stop all timers');
+});
