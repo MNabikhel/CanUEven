@@ -142,14 +142,11 @@ function listed(said, now) {
     const items = moreThings(spoken.replace(/[.!\s]+$/, ''));
     if (items) return { tool: { kind: 'list', do: 'add', ...(before.name ? { name: before.name } : {}), items }, reply: changeText({ add: items }, zh), sure: true };
   }
-  // "add bread", "remove milk" with no list anywhere: only of what everybody buys, as "add them up" is something else
-  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:(添加|加上?(?!油))|删掉|删除|去掉)(.{1,20})$/u : /^(?:(add)|remove|delete|cross off) (.{1,40})$/);
-  const wanted = lone && things(lone[2]);
-  if (wanted && wanted.every((x) => thing(x) >= 0)) {
-    if (!lone[1] && wanted.includes('key')) return null;           // a key of a cloud service is removed elsewhere
-    if (!lone[1]) return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.' };
-    const items = wanted.slice(0, MOST_ITEMS).map(back);
-    return { tool: { kind: 'list', do: 'add', items }, reply: changeText({ add: items }, zh) };
+  // "remove milk" with no list anywhere: only of what everybody buys. "Add salt" may be cooking, and goes to the model
+  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:删掉|删除|去掉)(.{1,20})$/u : /^(?:remove|delete|cross off) (.{1,40})$/);
+  const wanted = lone && things(lone[1]);
+  if (wanted && wanted.every((x) => thing(x) >= 0) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
+    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.' };
   }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   if (about && LEFT.test(loose)) return show;
