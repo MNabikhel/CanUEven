@@ -64,9 +64,10 @@ says "Stop".
 
 ## Checks
 
-Full `npm test` with the development branch of 00:48 UTC merged: 2831 passed, 0 failed, 4 skipped, on
-Linux. No pull request, so no runs on GitHub. A second reader who built none of it read and tried the
-work before the chat page was added; its four faults are repaired. The chat page repairs had one reader.
+Full `npm test` on 7f93f2ca (lane-joined 2f2b18b0 and lane-joined-apps 94288f11 merged): 3264 passed, 0
+failed, 3 skipped, on Linux, at 02:12 UTC on 23 December. No pull request, so no runs on GitHub. A second
+reader who built none of it read and tried the first part of the work, before the chat page, the
+build stop, the typed answers and the joins; its four faults are repaired. The rest had one reader.
 
 ## Not tried
 
