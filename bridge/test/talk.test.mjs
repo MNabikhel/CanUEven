@@ -959,3 +959,33 @@ test('a list that is not there, asked to be emptied: nothing is emptied and ther
   tool.take({ kind: 'list', do: 'show', name: 'packing', lang: 'en' });
   assert.deepEqual(tool.about().items.map((i) => i.text), ['passport']);
 });
+
+test('the table, with the glasses\' own tools: after an order that changed nothing, and after two things in one sentence', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const word of ['undo', 'take that back', 'put it back', '撤回']) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    const say = async (text) => {
+      tools.away();
+      const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer', 'list'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+      return got;
+    };
+    const lines = () => tools.list?.items.map((i) => i.text) ?? [];
+    await say('thanks');
+    await say('set a timer for 10 minutes');
+    await say('stop the timer');
+    await say('make a shopping list: milk and eggs');
+    await say('stop the timer');
+    const nothing = await say(word);
+    assert.deepEqual([tools.timers.length, lines()], [0, ['milk', 'eggs']], `nothing changed, then ${word}: ${nothing.reply}`);
+    await say('tick milk and add bread');
+    await say('what time is it');
+    await say(word);
+    const twice = await say(word);
+    tools.tap();                                         // a yes to whatever was asked
+    assert.ok(lines().includes('bread') && lines().includes('milk'), `two things, a question, ${word} twice: ${lines()} / ${twice.reply}`);
+  }
+});
