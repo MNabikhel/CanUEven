@@ -9,6 +9,9 @@ const ORDER = 'set|start|add|put|move|remove|clear|give|stop|cancel|remind|open|
 // Polite openings come off, at the start and before every further part, so that every rule sees the bare order.
 const BEFORE = '(?<=^|[,;.!?]\\s*|\\b(?:and|then|also|plus)\\s+)';
 const DOES = `(?:${ORDER}|stick|throw|chuck|pop|wake|pause|resume)\\b`;
+// "would you mind adding milk", and "put bread on my to-do list" as the to-do list is asked for, connected or not
+const MINDING = new RegExp(`${BEFORE}(?:would|do) you mind (add|sett|start|putt)ing\\b`, 'gi');
+const TODO = new RegExp(`${BEFORE}(?:put|stick|throw|chuck|pop|jot) ((?:(?!\\b(?:and|then)\\b)[^,.;])+?) (?:on|onto|in|into) (my|the) (to-?\\s?do list)\\b`, 'gi');
 const OPENING = new RegExp(`${BEFORE}(?:(?:(?:can|could|would|will) you(?= (?:please|kindly|go ahead))|please|kindly|go ahead and|i(?: also| really| just)? (?:need|want|would like)(?: for)? you to|i'd (?:also )?like you to)[ ,]+)+(?=${DOES}|give me\\b)`, 'gi');
 const GIVE = new RegExp(`${BEFORE}give me (?:another )?(?=\\S)`, 'gi');
 const ZH_AT = '(?<=^|[,，。；;！!]\\s*|然后|然後|再|并且|並且|并|並|同时|同時)';
@@ -30,13 +33,14 @@ function given(s) {
 export function cleaned(text) {
   const s = String(text ?? '');
   if (/\p{Script=Han}/u.test(s)) return s.replace(ZH_OPENING, '').replace(ZH_GIVE, '计时') || s;
-  return given(s.replace(/[’‘]/g, "'").replace(OPENING, '')).trim() || s;
+  const plainer = s.replace(/[’‘]/g, "'").replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
+  return given(plainer).trim() || s;
 }
 // ---- the one rule for questions -----------------------------------------------------------
 // A sentence that opens as a question carries nothing out, whatever is named in it after the question. "Order, and
 // question" is another thing: there the order comes first, and it is done.
 const OPENER = /^(?:(?:so|and|but|hey|ok(?:ay)?|um+|uh|well|now|wait)[ ,]+)*/i;
-const WHY = /^(?:why(?! (?:don't|not)\b)|how(?! about\b)|did|does|do (?:i|we|you|they)\b(?! (?:me\b|a favou?r))|should|shall|must|ought|whether|(?:would|will|am) (?:i|we)\b|do you think|is it (?:worth|a good idea|necessary|ok(?:ay)?)\b|would it\b(?! be (?:possible|ok))|tell me (?:whether|if (?:i|we) (?:should|need))\b)/i;
+const WHY = /^(?:why(?! (?:don't|not)\b)|how(?! (?:about|much|many|long)\b)|did|does|do (?:i|we|you|they)\b(?! (?:me\b|a favou?r))|should|shall|must|ought|whether|(?:would|will|am) (?:i|we)\b|do you think|is it (?:worth|a good idea|necessary|ok(?:ay)?)\b|would it\b(?! be (?:possible|ok))|tell me (?:whether|if (?:i|we) (?:should|need))\b)/i;
 const IS = /^(?:is|are|was|were|has|have)\b/i;
 const THING = /\b(?:timers?|alarms?|reminders?|countdown|list)\b/i;
 const SECOND = new RegExp(`(?:,|\\band\\b|\\bthen\\b|\\bplus\\b)\\s*(?:(?:and|also|then) )*(?:${ORDER}|stick|throw|chuck|wake|make|create)\\b`, 'i');
@@ -63,6 +67,8 @@ const NUM = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twe
 const UNIT = '(?:minutes?|mins?|hours?|seconds?)';
 const BACK = '(?:(?:no|wait|sorry|actually|rather|i mean|make (?:it|that))[, ]+)+';
 const NEW_LENGTH = new RegExp(`\\b${NUM}[ -](${UNIT})\\b([^,.;]*?)[,;]\\s*${BACK}(${NUM})(?: (${UNIT}))?(?=\\s*(?:$|[,.;!?]|and\\b|then\\b))`, 'gi');
+// "five, no, ten minutes": the unit is said once, with the second number
+const BARE_FIRST = new RegExp(`\\b${NUM}[,;]\\s*${BACK}(?=${NUM}[ -]${UNIT}\\b)`, 'gi');
 const DAY = '(?:this (?:morning|afternoon|evening)|tomorrow|today|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)';
 const NEW_DAY = new RegExp(`\\b${DAY}[,;]\\s*${BACK}(${DAY})\\b`, 'gi');
 const ZH_NUM = '[零一二两兩三四五六七八九十半\\d]+';
@@ -90,7 +96,7 @@ export function takenBack(text) {
   const zh = /\p{Script=Han}/u.test(s);
   if (s.split(CLAUSES).filter((c) => c && (zh ? ZH_ORDERS : ORDERS).test(c)).length < 2) return null;
   const put = zh ? s.replace(ZH_NEW_LENGTH, '$2$1')
-    : s.replace(NEW_LENGTH, (m, unit, between, n, other) => `${n} ${other ?? unit}${between}`).replace(NEW_DAY, '$1');
+    : s.replace(BARE_FIRST, '').replace(NEW_LENGTH, (m, unit, between, n, other) => `${n} ${other ?? unit}${between}`).replace(NEW_DAY, '$1');
   const fixed = put.replace(zh ? ZH_NOT_THIS : NOT_THIS, '');
   if ((zh ? ZH_LEFT_BACK : LEFT_BACK).test(fixed)) return { ask: true };
   if ((zh ? ZH_SAID_NOT : SAID_NOT).test(fixed)) return { ask: true, dont: true };
