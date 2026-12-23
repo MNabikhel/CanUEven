@@ -8,17 +8,20 @@
 // now is what is there: { about, has, last, calendar, apps, typed }
 //   about     what is on the display, from the tool's about() (glasses/): { kind: 'timer' | 'list' | 'steps' | 'app' ... }, or null
 //   has       the kinds of tools that run on or wait behind it: ['timer', 'list']
+//   timers    the timers that run, on the display or behind it: [{ label, seconds, paused }]
 //   last      { text, timers, answered }: the question before this one, the timers it started, and is its answer there; or null
 //   calendar  true for five minutes after an answer about the calendar
 //   apps      the apps there are: [{ id, name, zh: { name } }]
 // It answers null (not mine), or
 //   { say }            the wish in words that a feature knows: "Set a timer for 20 minutes"
+//   { reply }          only words: nothing is done
 //   { tool, reply }    something for a tool on the glasses
 //   { leave, reply }   nothing is wanted, or no more: the display goes back to the first screen, with this short line
 //   sure: true         nobody else can mean something with this sentence: it is asked before the other features
 // An ordinary question must never be taken for a wish (test/talk.test.mjs has hundreds). Whatever deletes, sends
 // or costs something still asks: a rule may only say the words that make the feature ask.
 import { loosen } from '../talk/words.mjs';
+import * as redo from '../talk/redo.mjs';
 import * as timer from '../talk/timer.mjs';
 import * as list from '../talk/list.mjs';
 import * as steps from '../talk/steps.mjs';
@@ -27,16 +30,17 @@ import * as calendar from '../talk/calendar.mjs';
 import * as answers from '../talk/answers.mjs';
 import * as more from '../talk/more.mjs';
 import { orderAndQuestion, twoOrders } from '../talk/two.mjs';
+import { REMARK } from '../talk/answers.mjs';
 import { calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
 import { toolOff, offSaid } from './off.mjs';
 
-const AREAS = [answers, timer, steps, list, apps, calendar, more];
+const AREAS = [redo, answers, timer, steps, list, apps, calendar, more];
 const LONGEST = 400;                       // characters: who talks longer than that does not want a timer
 
 /** What is there while a sentence is said. Looked at once: the other features change it while they are asked. */
 function now(ctx) {
-  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], last: ctx.last ?? null, calendar: calendarOpen(), typed: ctx.typed,
+  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], timers: ctx.about?.timers ?? ctx.timers ?? [], last: ctx.last ?? null, calendar: calendarOpen(), typed: ctx.typed,
     get apps() { try { return glassApps(ctx).store.list().filter((a) => !a.broken); } catch { return []; } } };
 }
 /** The first rule that knows this sentence. sure: only one that is sure. */
@@ -53,9 +57,9 @@ const others = (ctx) => ctx.features.filter((f) => !f.talks && f.name !== 'build
 /** Who does it: { feature, asked, ctx }, or null when no feature knows the plain words either. */
 async function doer(got, ctx) {
   if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
-  if (got.tool) return { ...got, ctx };
+  if (got.tool || got.say === undefined) return { ...got, ctx };                  // nothing to ask a feature: a tool, or only words
   const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
-  for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain }; }      // "ask" about the step: no rule knew it
+  for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain, ...(got.redo ? { redo: got.say } : {}) }; }      // "ask" about the step: no rule knew it
   return null;
 }
 const BUSY = ['steps', 'practice', 'interpreter'];                        // on the display: what is said is for them, whole
@@ -64,7 +68,7 @@ async function wanted(text, ctx, sure) {
   const there = now(ctx), order = async (part) => {
     const its = { ...ctx, text: part };
     for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept' && f.name !== 'hears')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
-    const got = meaning(part, there);
+    const got = !REMARK.test(part.trim()) && meaning(part, there);        // "never mind, tell me ..." waves a thing off
     return got && !got.leave ? doer(got, ctx) : null;
   };
   if (sure && !BUSY.includes(there.about?.kind)) { const hears = (part) => ctx.features.find((f) => f.name === 'hears')?.match(part, { ...ctx, text: part });

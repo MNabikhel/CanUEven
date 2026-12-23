@@ -359,6 +359,12 @@ describe('the routes of the real bridge', () => {
     assert.match((await said('只听英语', 'zh')).line.text, /英语/);
   });
 
+  test('an order and a question in one sentence: the timer starts and the question is answered too', async () => {
+    const { line } = await said('set a timer for five minutes, and why is the sky blue?');
+    assert.equal(line.tool?.kind, 'timer', JSON.stringify(line));
+    assert.match(line.text, /Four\./);
+  });
+
   /** The tools of the computer's screen, which takes what a line of the chat holds (panel/chat-page.js). */
   const screenTools = () => makeTools({ draw() {}, kinds: [timer, list, did], post: async () => ({ ok: true }) });
 

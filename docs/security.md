@@ -410,8 +410,9 @@ service only for building. That takes your own key and a tick. Your questions do
   app's own screen on the computer itself can start a check or a download.
 - **Someone who has the bridge key.** They can do what your phone can: ask questions, ask what you
   kept and delete a thing they were shown, open your talks, ask about your papers and connected
-  services, open and delete apps on the glasses, ask for new ones, take back what an order
-  just did, and give the yes that the glasses ask for. They cannot open the computer's screens or read keys. If a code got into the
+  services, open and delete apps on the glasses, ask for new ones, read a reminder that has come
+  due, set or remove one that was offered, take back what an order just did, and give the yes that
+  the glasses ask for. They cannot open the computer's screens or read keys. If a code got into the
   wrong hands, delete `bridge/.bridge-token` and start CanUEven again.
 - **Deleted is not always gone.** The files are not encrypted by CanUEven. That is the job of the
   computer's own disk encryption. A backup can still hold what you deleted.
