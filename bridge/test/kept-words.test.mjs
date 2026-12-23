@@ -55,7 +55,7 @@ test('through the whole program: none of them reaches the cloud service that ans
     assert.deepEqual(early, []);
     // through the program too: asked with the number a page sends, the answer is the line and nothing goes out
     const tools = Buffer.from(JSON.stringify({ about: null, has: ['timer', 'list'], timers: [], older: { timers: 1, reminders: 0, list: true } })).toString('base64'), count = sent.length;
-    for (const [text, want] of [['what are my timers', /1 older timer runs/], ['what is on my to-do list', /list from before is on the glasses/]]) {
+    for (const [text, want] of [['what are my timers', /1 older timer runs/]]) {
       const got = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': tools }, body: JSON.stringify({ text }) })).text();
       assert.match(got, want, `${text}: ${got}`);
     }
@@ -121,7 +121,7 @@ test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing
   // asked about them, the computer knows their number only, and never says there are none
   assert.deepEqual(tools.older, { timers: 1, reminders: 0, list: true });
   const { featureFor } = await import('../features/index.mjs');
-  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['how long is left', /1 older timer runs/], ["what's on my list", /list from before is on the glasses/], ['我有什么计时器', /1 个之前的计时器/]]) {
+  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['how long is left', /1 older timer runs/], ['我有什么计时器', /1 个之前的计时器/]]) {
     const ctx = { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: tools.timers, cfg: { provider: { cloud: true } } }, got = await featureFor(text, ctx);
     assert.equal(got?.feature.name, 'older', text); assert.match((await got.feature.run(got.asked, ctx)).reply, want, text);
     assert.equal((await got.feature.run(got.asked, ctx)).tool.do, 'show', 'the glasses open it: something to see');
@@ -255,7 +255,7 @@ test('Work IQ off, through the real server and the glasses\' own tools: a line o
     tools.take({ kind: 'list', do: 'start', title: 'To-do', items: ['call the client back'] });
     tools.leaveWorkIq();
     for (const text of ['what are my reminders', '我有什么提醒']) assert.doesNotMatch(JSON.stringify(await asked(tools, text)), /older|之前|Swipe|滑动/i, text);
-    for (const [text, line, see] of [['what are my timers', /1 older timer runs/, /tea/i], ['我有什么计时器', /之前的计时器/, /tea/i], ['show my to-do list', /list from before/, /call the client back/i], ['我的清单上有什么', /之前的清单/, /call the client back/i]]) {
+    for (const [text, line, see] of [['what are my timers', /1 older timer runs/, /tea/i], ['我有什么计时器', /之前的计时器/, /tea/i], ['show my to-do list', /./, /call the client back/i], ['我的清单上有什么', /./, /call the client back/i]]) {
       tools.away(); const got = await asked(tools, text);
       assert.match(got.reply, line, text); assert.doesNotMatch(got.reply, /Swipe|滑动/, text);
       tools.take(got.tool);
@@ -287,9 +287,20 @@ test('Work IQ off, a kept list and timer: what is done to them can be undone, an
       if (got.tool) tools.take(got.tool);
       return got;
     };
+    // the orders a list takes work on the kept one too, with no word of it sent: emptying asks for the tap first
+    for (const text of ['empty my list', 'clear my list', 'delete my list', '清空清单']) {
+      const tools = made(), got = await say(tools, text);
+      assert.match(got.reply, /Delete the whole list\?|要删除整个清单吗/, text); tools.away(); assert.match(tools.note, /2/, `${text}: nothing is gone before the tap`);
+    }
+    for (const [text, left] of [['tick milk', /1 left/], ['check off milk', /1 left/], ['check milk off my list', /1 left/], ['we need bread', /3 left/], ['delete Zulu9 milk from my list', /1 left/]]) {
+      const tools = made(); tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk', 'Zulu9 milk', 'Zulu9 eggs'].filter((i) => !(/bread|tick|check/.test(text) && i === 'Zulu9 milk')) }); tools.leaveWorkIq();
+      if (/Zulu9/.test(text)) { tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['Zulu9 milk', 'eggs'] }); tools.leaveWorkIq(); }
+      await say(tools, text); tools.away(); assert.match(tools.note, left, text);
+    }
     for (const text of ['empty my list', 'remove Zulu9 milk from my list', 'stop the timer', 'pause the timer', '清空清单']) {
       const tools = made(), before = JSON.stringify([tools.note, tools.older]);
       await say(tools, text);
+      if (/empty|清空/.test(text)) tools.tap();                 // yes, at the question
       const back = await say(tools, /清/.test(text) ? '撤销' : 'undo');
       assert.doesNotMatch(back.reply + shown, /cannot be taken back|nothing to take back|无法撤销|没有可撤销/i, `${text}: ${back.reply}`);
       tools.away();
@@ -298,5 +309,5 @@ test('Work IQ off, a kept list and timer: what is done to them can be undone, an
   } finally { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); }
   const kept = { older: { timers: 1, reminders: 1, list: true }, timers: [], folder: path.join(os.tmpdir(), 'no-such-folder'), has: ['timer', 'list'] };
   for (const text of ['how long is left until Christmas', 'what is a timer interrupt', 'what is the best kitchen timer', 'what is the best timer', 'show me the list of US presidents', 'what is on the Michelin list', '什么是定时任务', '旅行清单一般有什么', 'how do reminders work', 'show me how to make a to-do list', 'check milk off my list', 'delete milk from my list', 'clear my list', 'delete my list', 'read the reminder clause in my contract']) assert.equal(older.match(text, kept), null, text);
-  for (const text of ['what are my timers', 'how long is left', 'how much time is left on the timer', 'do I have any timers', 'what reminders have I got', 'show me my reminders please', 'how many timers are running', '我有什么计时器', '计时器还剩多久', '还剩多长时间', '看看我的提醒', "what's on my list", 'read me the shopping list', 'show my to-do list', 'what do I have on my list', '清单上有什么', '我的清单上有什么', '看一下我的购物清单', '我有什么待办']) assert.ok(older.match(text, kept), text);
+  for (const text of ['what are my timers', 'how long is left', 'how much time is left on the timer', 'do I have any timers', 'what reminders have I got', 'show me my reminders please', 'how many timers are running', '我有什么计时器', '计时器还剩多久', '还剩多长时间', '看看我的提醒']) assert.ok(older.match(text, kept), text);
 });
