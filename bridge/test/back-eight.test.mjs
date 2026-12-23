@@ -113,3 +113,8 @@ test('煮面八分钟计时 is a timer with a name, and "取消所有计时器" 
   const b = page(); await b.say('八分钟后提醒我煮面'); await b.say('取消所有计时器');
   assert.deepEqual(b.names(), ['煮面']);
 });
+
+test('"取消所有计时器和提醒" answers as neutrally as the English, saved reminders may stay', async (t) => {
+  const a = (await phone(t))(); await a.say('设一个十分钟的计时器');
+  assert.equal((await a.say('取消所有计时器和提醒')).reply, '（在眼镜上打开）');
+});
