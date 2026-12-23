@@ -1,7 +1,7 @@
 From 9a62a50d21181863edb2e5315e0307caf62fa2c9 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 18:52:29 +0000
-Subject: [PATCH 1/6] "remind me to call mum at 1530": a four-figure time said
+Subject: [PATCH 1/7] "remind me to call mum at 1530": a four-figure time said
  last is read as a time
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -94,7 +94,7 @@ index 00000000..0ebc436b
 From 9ceb72dda616b6f0f60e2bcf2159eb3c9a55711e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 18:53:18 +0000
-Subject: [PATCH 2/6] "We are out of milk, add bread" adds both to the list
+Subject: [PATCH 2/7] "We are out of milk, add bread" adds both to the list
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
@@ -152,7 +152,7 @@ index 0ebc436b..9e3096bd 100644
 From aeb3a1ab01d568eb935084fbf7a06b501820c902 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 18:55:53 +0000
-Subject: [PATCH 3/6] =?UTF-8?q?=E5=8A=A0=E4=B8=80=E4=B8=AA=E4=BB=BB?=
+Subject: [PATCH 3/7] =?UTF-8?q?=E5=8A=A0=E4=B8=80=E4=B8=AA=E4=BB=BB?=
  =?UTF-8?q?=E5=8A=A1=E9=A2=84=E7=AE=9730=E5=88=86=E9=92=9F=20is=20left=20t?=
  =?UTF-8?q?o=20the=20AI:=20a=20budget=20or=20a=20priority=20of=20a=20task?=
  =?UTF-8?q?=20is=20no=20thing=20to=20do?=
@@ -215,7 +215,7 @@ index 9e3096bd..5d6b1420 100644
 From 95d9afad15a9ba3aec15fc57890c03ed1499a616 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 19:00:16 +0000
-Subject: [PATCH 4/6] "Undo" brings back a list cleared by its yes-question,
+Subject: [PATCH 4/7] "Undo" brings back a list cleared by its yes-question,
  for ten minutes, and says what a snooze does
 
 The words of a cleared list still go with a question for three minutes only; after that only
@@ -382,7 +382,7 @@ index 5d6b1420..9258f639 100644
 From e56cbfad3da5fd10dca03ad5b8a9eecd04782503 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 19:01:04 +0000
-Subject: [PATCH 5/6] "1 thing", "1 app", "1 point", "1 word": one is not said
+Subject: [PATCH 5/7] "1 thing", "1 app", "1 point", "1 word": one is not said
  in the plural
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -532,7 +532,7 @@ index 9258f639..91cc4c12 100644
 From b6e7e7fba6b208fd7dd3f8fbea409198a3795478 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 19:07:21 +0000
-Subject: [PATCH 6/6] "Cancel the potato timer" asks before it stops "potato
+Subject: [PATCH 6/7] "Cancel the potato timer" asks before it stops "potato
  salad" when another timer runs
 
 A part of a name stops a timer only when the name begins with it and it is the one timer, or
@@ -627,6 +627,35 @@ index 91cc4c12..0583bc61 100644
 +  assert.deepEqual((await run(['steak'], 'cancel the tea timer')).left, ['steak']);
 +  for (const [names, said] of [[['rice', 'potato salad'], 'cancel the potato salad timer'], [['rice', 'eggs'], 'cancel the egg timer'], [['rice', 'potatoes'], 'cancel the potato timer']]) assert.deepEqual((await run(names, said)).left, ['rice'], said);
 +});
+-- 
+2.43.0
+
+
+From e682681cdffc250a0cea578f502e7e78a22bc013 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 19:26:33 +0000
+Subject: [PATCH 7/7] "Cancel Jade's timer" still stops "Toner for Jade": whose
+ it is says which
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/glasses/timer.js | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/bridge/glasses/timer.js b/bridge/glasses/timer.js
+index 385bf54a..497783d9 100644
+--- a/bridge/glasses/timer.js
++++ b/bridge/glasses/timer.js
+@@ -215,6 +215,8 @@ export default {
+     function surely(t, name) {
+       const words = (s) => String(s).toLowerCase().replace(/['’]s(?![\p{L}\p{N}])/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:the|my) /, '').split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=..)s$/, '')).join(' ');
+       const its = words(t.label), said = words(name);
++      // "Jade's timer" says whose it is, wherever the name stands in "Toner for Jade"
++      if (/['’]s(?![\p{L}\p{N}])/u.test(name) && ` ${its} `.includes(` ${said} `)) return true;
+       // a number that the thing says ("my alarm for 930" of "catch bus 930") is that one's
+       return /^\d+$/.test(said) ? its.split(' ').includes(said) : its === said || ((timers.length === 1 || said.includes(' ')) && its.startsWith(/\p{Script=Han}/u.test(said) ? said : `${said} `));
+     }
 -- 
 2.43.0
 
