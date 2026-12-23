@@ -341,7 +341,7 @@ const SAY = {
     vague: 'Which day? Say, for example: remind me on Friday at nine to call Sam.',
     bad: 'There is no such date. Say, for example: remind me on the 3rd of January at two to call Sam.',
     passed: 'That time has already passed.', far: 'A reminder can be at most five years ahead.', full: `There are ${MOST} reminders already. Cancel some first.`,
-    late: 'Not done: that was too long ago. Say it once more.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
+    late: 'Not done: that was too long ago. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
     cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
     second: (p) => `Nothing set. "${p}" sounds like a second reminder. Say each one by itself.`,
     head: 'Your reminders:', none: 'There is no reminder like that.', which: 'More than one reminder is like that. Say more of its words.', nothing: 'Reminder', missed: ' (missed)',
@@ -359,7 +359,7 @@ const SAY = {
     bad: '没有这个日期。例如：1月3日两点提醒我给小李打电话。',
     passed: '这个时间已经过了。', far: '提醒最多可以设在五年以内。', full: `已经有 ${MOST} 个提醒了。请先取消一些。`,
     late: '没有完成：时间太久了，请再说一次。',
-    what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
+    empty: '你没有提醒。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
     cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
     second: (p) => `一个也没设。“${p}”像是第二个提醒。请一个一个地说。`,
     head: '你的提醒：', none: '没有这样的提醒。', which: '不止一个提醒符合。请多说几个字。', nothing: '提醒', missed: '（错过了）',
@@ -400,7 +400,8 @@ export default {
     if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
-    if (!items.length) return null;                                        // nothing here: timers.mjs answers as before
+    // asked for with none at all: said here, so that the model never makes some up
+    if (!items.length) return asked.do === 'list' && !(ctx.about?.timers ?? ctx.timers ?? []).length ? asked : null;       // else timers.mjs answers as before
     if (asked.do === 'cancel' && !asked.all) {
       const found = named(items, asked.name);
       return found.length || asked.sure ? { ...asked, found } : null;       // "cancel the pasta reminder" is a timer
@@ -452,6 +453,7 @@ export default {
       latest = { turn: ctx.turn, asked: { day: asked.day, part: asked.part, time: asked.time, label: asked.label }, item, id, before, until: now + WAITS_MS };
       return { reply: [say.set, words, say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };
     }
+    if (asked.do === 'list' && !readReminders(ctx.folder).length) return { reply: say.empty };
     if (!kept.on) return { reply: say.offList };
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: say.hidden };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
@@ -494,7 +496,9 @@ export default {
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();
-      const left = items.filter((i) => !(ids.includes(i.id) && i.at <= now));
+      // one that was shown without its words (no encryption) was not read: it waits
+      const kept = switches(ctx.folder), unread = kept.encryptedOnly && !ctx.encrypted;
+      const left = unread ? items : items.filter((i) => !(ids.includes(i.id) && i.at <= now));
       if (left.length !== items.length) write(ctx.folder, left);
       return { ok: true };
     },

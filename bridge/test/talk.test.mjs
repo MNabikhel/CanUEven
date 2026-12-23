@@ -541,7 +541,7 @@ test('what was not done is said, a remark starts nothing, and tonight is tonight
   }
   for (const said of ['路上要四十分钟', '路上要四十分钟。', '开车过去大概要半个小时', '整个会议要两个小时']) assert.equal((await on(said))?.tool, undefined, said);
   for (const said of ['煮面要十分钟', '泡面，三分钟']) assert.equal((await on(said))?.tool?.do, 'start', said);
-  assert.equal((await on('我有哪些提醒')).tool?.do, 'show');
+  assert.equal((await on('我有哪些提醒')).reply, '你没有提醒。');                  // none at all: said, never left to the model
   const late = clockAnswer(timerRequest('今天晚上十点提醒我锁门'), { zone: 'UTC', zh: true }, Date.parse('2026-12-23T04:00:00Z'));
   assert.equal(late.tool?.at, Date.parse('2026-12-23T22:00:00Z'), late.reply);
   const sum = { turn: 2, text: 'what is 15 plus 8', answered: true };
@@ -690,4 +690,17 @@ test('"before I leave" and its like ask for a time, and a reminder "for tomorrow
   const { reminderRequest } = await import('../features/reminders.mjs');
   for (const said of ['remind me tomorrow before I leave to lock the shed', 'remind me on Monday after lunch to post it', 'remind me tomorrow at the end of the day to file it', 'remind me tomorrow at twenty past to ring Bo']) assert.equal(reminderRequest(said)?.unread, true, said);
   assert.deepEqual(reminderRequest('cancel the gas reminder for tomorrow'), { do: 'cancel', name: 'gas' });
+});
+
+test('a reminder that is due over plain Wi-Fi is not deleted by the tap on a screen without its words', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const reminders = (await import('../features/reminders.mjs')).default, folder = fs.mkdtempSync(path.join(os.tmpdir(), 'due-'));
+  (await import('../features/kept.mjs')).default.pc['POST kept-switch']({ folder }, { body: { on: true, encryptedOnly: true } });
+  fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'a', at: Date.now() - 1000, label: 'call Bo', lang: 'en' }], encryptedOnly: true }));
+  const items = () => JSON.parse(fs.readFileSync(path.join(folder, 'reminders.json'), 'utf8')).items.length;
+  reminders.phone['POST reminders-seen']({ folder, encrypted: false }, { body: { ids: ['a'] } });
+  const got = reminders.phone['GET reminders-due']({ folder, encrypted: false }).due;
+  assert.deepEqual([items(), got[0]?.hidden, got[0]?.label], [1, true, ''], JSON.stringify(got));
+  reminders.phone['POST reminders-seen']({ folder, encrypted: true }, { body: { ids: ['a'] } });
+  assert.equal(items(), 0);
 });

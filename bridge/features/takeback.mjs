@@ -30,6 +30,7 @@ const SAY = {
   taken: ['Taken back.', '撤销了。'], back: ['Back as it was.', '已恢复。'], notSet: ['Not set.', '没有设置。'], stays: ['Not removed.', '没有删除。'],
   notKept: ['Not kept.', '没有记下。'], kept: ['It is already kept. To remove it, say "forget that".', '已经记下了。要删除，请说“忘掉这个”。'],
   set: ['That reminder is already set. To remove it, say "cancel the reminder" and what it is about.', '这个提醒已经设好了。要取消，请说“取消提醒”和提醒的内容。'],
+  removed: ['That reminder is removed. To have it again, say the whole reminder.', '这个提醒已经取消了。要恢复，请把提醒再完整说一遍。'],
   cannot: ['That cannot be taken back.', '这个没法撤销。'], ok: ['OK.', '好的。'],
   unchanged: ['Nothing was changed.', '什么都没有改。'], timer: ['Nothing was changed. To stop the timer, say: stop the timer.', '什么都没有改。要停止计时器，请说“停止计时器”。'],
 };
@@ -43,7 +44,7 @@ function reverse(tool, ctx) {
   const { kind } = tool, last = ctx.about?.last;
   if (kind === 'reminders') {
     const was = withdrawReminder(tool.id);
-    return { say: was === 'done' ? SAY.set : tool.do === 'set' ? SAY.notSet : SAY.stays };
+    return { say: was === 'done' ? (tool.do === 'set' ? SAY.set : SAY.removed) : tool.do === 'set' ? SAY.notSet : SAY.stays };
   }
   if (kind === 'kept' && tool.do === 'keep') {
     return { say: withdrawNote(ctx, tool.id) === 'gone' ? SAY.notKept : SAY.kept };
