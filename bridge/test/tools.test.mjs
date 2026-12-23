@@ -218,13 +218,7 @@ test('a quiz or a practice talk from before the settings changed, refused while 
     go(t); assert.ok(answer, `${kind} waits for the computer`);
     at += 61000; t.tick(); assert.ok(t.rings, 'the timer covers it');
     answer({ over: OLD }); await soon(); assert.ok(t.rings, 'and goes on ringing');
-<<<<<<< ours
     at += 700; t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
-||||||| base
-    t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
-=======
-    at += 600; t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
->>>>>>> theirs
   }
 });
 
