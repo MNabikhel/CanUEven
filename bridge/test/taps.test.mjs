@@ -171,7 +171,7 @@ test('a picture chosen while the interpreter is open takes its large letters awa
   // also when a timer rang over the picture meanwhile
   tools.take(TIMER(5)); tools.take(TALK); tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); t += 6000; tools.tick(); assert.equal(tools.open, 'timer'); t += 700;
   tools.tap(); assert.equal(tools.open, 'photo'); t += 700; tools.close(); assert.equal(tools.open, 'interpreter'); assert.equal(sheet.text, 'Hola');
-  tools.close(); assert.equal(tools.open, '', 'and nothing is left under it');
+  t += 700; tools.close(); assert.equal(tools.open, '', 'and nothing is left under it');
   tools.take(TALK); tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); tools.away(); assert.equal(sheet, null); assert.equal(tools.open, '');
 });
 

@@ -65,7 +65,7 @@ test('computer-3: a double click on "Remove all" at Names removes nothing', asyn
   const all = () => s.box.querySelectorAll('button').find((b) => /remove all|delete all/i.test(b.textContent) && s.page.seen(b, s.box));
   all().press({ detail: 1 }); all().press({ detail: 2 }); await settle();
   assert.equal(s.posts.length, 0);
-  all().press({ detail: 1 }); await settle(); assert.deepEqual(s.posts, [['words', { removeAll: true }]]);
+  all().press({ detail: 1 }); await settle(); assert.deepEqual(s.posts, [['words', { removeAll: true, words: ['Siobhan', 'Aoife'] }]]);
 });
 
 test('computer-5: a double click on Save keeps a talk once', async (t) => {
