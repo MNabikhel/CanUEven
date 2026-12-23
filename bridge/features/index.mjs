@@ -90,7 +90,7 @@ import { onlyAsks, cleaned } from '../assistant/whole.mjs';
 import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
-import basics from './basics.mjs';
+import basics, { stopsOnly } from './basics.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
@@ -166,6 +166,7 @@ export const FEATURES = [
   keptWords,                               // near the end: with a cloud service, what asks to be kept is not sent
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   calledByName,                            // "forget the bins", when nothing else wants it
+  stopsOnly,                               // "cancel timer 930" that nobody knew: stopped or said here, never started
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
   assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps

@@ -20,6 +20,7 @@
 //   sure: true         nobody else can mean something with this sentence: it is asked before the other features
 // An ordinary question must never be taken for a wish (test/talk.test.mjs has hundreds). Whatever deletes, sends
 // or costs something still asks: a rule may only say the words that make the feature ask.
+import { stopped } from './basics.mjs';
 import { loosen } from '../talk/words.mjs';
 import * as redo from '../talk/redo.mjs';
 import * as timer from '../talk/timer.mjs';
@@ -74,7 +75,9 @@ async function wanted(text, ctx, sure) {
   };
   if (sure && !BUSY.includes(there.about?.kind)) { const hears = (part) => ctx.features.find((f) => f.name === 'hears')?.match(part, { ...ctx, text: part });
     const two = await orderAndQuestion(text, order, hears); if (two) return { two }; }
-  const got = meaning(text, there, sure);
+  let got = meaning(text, there, sure);
+  // "cancel timer 930" is never read as a timer to start (features/basics.mjs answers it)
+  if (got && stopped(text) && ((got.tool?.kind === 'timer' && got.tool.do === 'start') || /^set a\b|计时|后提醒我|計時/iu.test(got.say ?? ''))) got = null;
   // with a picture held, what ends it is the picture's (features/photo.mjs, asked after this one)
   const photo = got && await ctx.features.find((f) => f.name === 'photo')?.match(text, ctx);
   if (photo && photo.do !== 'ask') return null;
