@@ -28,3 +28,10 @@ Strict rating, stand-ins only. **Not a clean round.**
 "Stop." takes a new timer back, "Undo." after a question removes nothing (lane-talk: on purpose);
 "how long left?" after a question (lane-talk: repaired 7793ab17); README "reminders never go along"
 (an app can hold their words); one long saved text keeps its start; "note that the word…" becomes a note.
+
+## From the recheck of round 7's rows (round8/recheck.md, one tester)
+
+Regressions since 98db0011: "unpause it" pauses the running timer; "note the differences between…"
+makes a list; the .finally error (above). Still not repaired: 加五分钟; 新建一个旅行清单 (leaves the
+shopping list empty); spoken "Summarize this, …"; "actually two" cuts 24:55 to 1:50; snooze;
+"delete the push-up app"; "don't forget to tell me in twenty minutes" says notes are off.
