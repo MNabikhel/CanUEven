@@ -103,6 +103,13 @@ test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing
   // all a page sends with a question (app.html: about, has, timers) and what the computer's chat reads (list)
   assert.doesNotMatch(JSON.stringify([tools.about, tools.has, tools.timers, tools.list]), /Zulu9/);
   assert.deepEqual(tools.has, ['timer', 'list']); assert.match(tools.note, /Zulu9/, 'still here');
+  // asked about them, the computer knows their number only, and never says there are none
+  assert.deepEqual(tools.older, { timers: 1, list: true });
+  const { featureFor } = await import('../features/index.mjs');
+  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['cancel all timers', /1 older timer runs/], ['stop the timer', /1 older timer runs/], ['how long is left', /1 older timer runs/], ['what are my reminders', /1 older timer runs/], ["what's on my list", /list from before is on the glasses/], ['我有什么计时器', /1 个之前的计时器/]]) {
+    const ctx = { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: tools.timers, cfg: { provider: { cloud: true } } }, got = await featureFor(text, ctx);
+    assert.equal(got?.feature.name, 'older', text); assert.match((await got.feature.run(got.asked, ctx)).reply, want, text);
+  }
   tools.take({ kind: 'list', do: 'add', items: ['eggs'] }); tools.away();
   assert.doesNotMatch(JSON.stringify([tools.about, tools.list]), /Zulu9/, 'a line added later does not bring the old ones along');
   tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 60, label: 'tea' }] }); tools.away();
