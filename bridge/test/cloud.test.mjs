@@ -576,7 +576,7 @@ test('Anthropic: a page it declines to build is told so, not that the model writ
   const b = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeClaude.server.address().port}` }), was = { ...claude };
   claude.blocks = []; claude.stop = 'refusal';
   try {
-    const r = await request(b.port, 'POST', k('apps'), { headers: { Host: `localhost:${b.port}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ request: 'a ping pong game' }) });
+    const r = await request(b.port, 'POST', k('apps'), { headers: { Host: `localhost:${b.port}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ request: 'a ping pong game', stays: false, since: Date.now() + 1 }) });
     assert.equal(r.status, 200, r.text);
     let app; for (let i = 0; i < 100 && app?.state !== 'failed'; i++) { await sleep(50); app = (await request(b.port, 'GET', k('apps'), { headers: { Host: `localhost:${b.port}` } })).json.apps.find((a) => a.id === r.json.id); }
     assert.match(app.error, /declined to build this/);

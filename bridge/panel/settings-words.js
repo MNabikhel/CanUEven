@@ -4,12 +4,12 @@
 
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
-  Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
+  Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Answered on this computer.': '在这台电脑上回答。',
   'Needs the internet and your own key from OpenAI.': '需要网络，以及你自己在 OpenAI 的密钥。', 'Needs the internet and your own key from Anthropic.': '需要网络，以及你自己在 Anthropic 的密钥。', 'The model that answers': '回答问题的模型',
   'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '加载到内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
   'Needs your own key from OpenAI.': '需要你自己在 OpenAI 的密钥。', 'Needs your own key from Anthropic.': '需要你自己在 Anthropic 的密钥。', 'The model': '模型',
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',
-  'Choose the model that builds apps': '选择制作应用的模型', 'Whichever is loaded in LM Studio': 'LM Studio 里已加载的模型',
+  'Choose the model that builds apps': '选择制作应用的模型', 'Whichever is loaded': '已加载的模型',
   "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.": '列表是空的：LM Studio 的服务器没有回应，或者还没有下载聊天模型。',
   // LM Studio, when something is needed
   'Asking LM Studio to start it...': '正在让 LM Studio 启动它……', 'Running.': '正在运行。', 'Ready.': '已就绪。', 'Not running. Press the button, or open LM Studio.': '没有运行。请按这个按钮，或者打开 LM Studio。',
@@ -34,8 +34,8 @@ export const ZH = {
   'The key works.': '密钥可以用。', 'Choose ChatGPT or Claude first.': '请先选择 ChatGPT 或 Claude。',
   'This key answers your questions now. Choose something else above and save, then remove the key.': '现在正用这个密钥回答你的问题。请先在上面选择别的并保存，再移除密钥。', 'This key builds your apps. Under Apps, choose something else that builds them, then remove the key.': '现在正用这个密钥制作你的应用。请先在“应用”里选择别的，再移除密钥。',
   // hearing
-  'Questions are spoken in': '提问用的语言', 'Questions in English or Mandarin': '用英语或普通话提问', 'Questions in English only': '只用英语提问', 'Questions in Mandarin only': '只用普通话提问', 'Any language (set in the settings file)': '任何语言（在设置文件里设定）',
-  'Write Chinese in': '中文显示为', 'Simplified characters (简体)': '简体字', 'Traditional characters (繁體)': '繁体字', 'Hears better': '听得更准',
+  'Questions are spoken in': '提问用的语言', 'English or Mandarin': '英语和普通话', 'English only': '只用英语', 'Mandarin only': '只用普通话', 'Any (settings file)': '任何语言（设置文件）',
+  'Write Chinese in': '中文显示为', 'Simplified (简体)': '简体字', 'Traditional (繁體)': '繁体字', 'Hears better': '听得更准',
   'Fewer mistakes, above all in Mandarin and noise.': '错误更少，尤其是普通话和嘈杂环境。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
   'Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.': '只需下载一次，243 MB。许可写明“仅供参考和学习”：用于工作前请先阅读。',
   'Read the licence': '阅读许可', 'SenseVoice Small, made by FunAudioLLM (Alibaba Group)': 'SenseVoice Small，由 FunAudioLLM（阿里巴巴集团）制作',
@@ -102,8 +102,11 @@ export const ZH = {
 };
 /** Lines that come with something in them already. A longer one stands before a shorter one it begins with. */
 export const FORMS = {
-  'The usual one ({m})': '常用的那个（{m}）', 'As set in the settings file ({l})': '按设置文件里的设定（{l}）',
-  'A key is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个密钥，结尾是 ...{n}。留空就继续用它。', 'A key is saved. Leave empty to keep it.': '已保存一个密钥。留空就继续用它。', 'A token is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个令牌，结尾是 ...{n}。留空就继续用它。', 'A token is saved. Leave empty to keep it.': '已保存一个令牌。留空就继续用它。', '{m} (loaded now)': '{m}（已载入）',
+  'Checking the new version: {n} of {m} files...': '正在核对新版本：{m} 个文件中的第 {n} 个……',
+  'Not saved. The card "{n}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.': '没有保存。卡片“{n}”太长，眼镜上放不下：词最多 80 个字符，意思最多 120 个。请改短后再保存。',
+  'The usual one ({m})': '常用的那个（{m}）', 'Settings file ({l})': '设置文件（{l}）',
+  'A key is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个密钥，结尾是 ...{n}。留空就继续用它。', 'A key is saved. Leave empty to keep it.': '已保存一个密钥。留空就继续用它。', 'A token is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个令牌，结尾是 ...{n}。留空就继续用它。', 'A token is saved. Leave empty to keep it.': '已保存一个令牌。留空就继续用它。',
+  'As set in the settings file ({l})': '按设置文件里的设定（{l}）', '{m} (loaded now)': '{m}（已载入）',
   'These are the models {s} offers this key. The usual one is a good choice if you are unsure.': '这些是 {s} 为这个密钥提供的模型。不确定的话，选常用的那个就好。', 'Asking {s} which models this key can use...': '正在询问 {s} 这个密钥能用哪些模型……', 'The key works, but {s} listed no models for it.': '密钥可以用，但 {s} 没有列出它能用的模型。',
   'The key is gone from this computer. It still works elsewhere: to end it, delete it at {a}.': '密钥已从这台电脑上移除。它在别处仍然有效：要停用它，请在 {a} 删除。', 'Your key from {c}': '你在 {c} 的密钥', 'Paste your {c} API key first.': '请先粘贴你的 {c} API 密钥。',
   'This key was not saved here: it is set on this computer as {k}, outside CanUEven, and is removed there.': '这个密钥不是在这里保存的：它在 CanUEven 之外设定在这台电脑上，名称是 {k}，要在那里移除。',
@@ -141,6 +144,11 @@ Object.assign(ZH, {
   'this computer did not let CanUEven save it in its folder': '这台电脑不让 CanUEven 把它保存在自己的文件夹里',
   'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. Typed questions on Try it still work.': '请把 CanUEven 文件夹移到你自己的用户文件夹里（不要放在“文档”或“桌面”）。如果是公司电脑，请问 IT 部门是不是安全软件拦住了它。在“试一试”里仍然可以打字提问。',
   'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. Typed questions on Try it still work.': '请检查 bridge/.env 里 STT_MODEL 的名称，或者删除那一行来使用标准的模型，然后重新启动 CanUEven。在“试一试”里仍然可以打字提问。',
+  'The proxy on this network did not let CanUEven reach GitHub, so nothing was sent. CanUEven does not go around it: IT decides.': '这个网络的代理服务器不让 CanUEven 连接 GitHub，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。',
+  'The proxy set on this computer did not answer, so GitHub was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器没有回应，所以没有连上 GitHub。请检查代理设置，或请问 IT 部门。',
+  'The proxy on this network did not let CanUEven reach huggingface.co, so nothing was sent. CanUEven does not go around it: IT decides.': '这个网络的代理服务器不让 CanUEven 连接 huggingface.co，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。',
+  'The proxy set on this computer did not answer, so huggingface.co was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器没有回应，所以没有连上 huggingface.co。请检查代理设置，或请问 IT 部门。',
+  'GitHub could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.': 'GitHub 不能证明自己的身份，所以什么都没有发送。在酒店 Wi-Fi 上，请在浏览器里随便打开一个网站并登录。在公司网络上，请问 IT 部门。',
   'This network uses a proxy. CanUEven cannot use it for this yet. On a company computer, ask IT whether this computer may reach huggingface.co without the proxy. CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on Try it still work.': '这个网络使用代理服务器。CanUEven 目前还不能通过它完成这件事。如果是公司电脑，请问 IT 部门这台电脑能否不经过代理直接连接 huggingface.co。CanUEven 会在几分钟后或你说话提问时再试。在“试一试”里仍然可以打字提问。',
   'This network uses a proxy. CanUEven cannot use it for this yet. To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.': '这个网络使用代理服务器。CanUEven 目前还不能通过它完成这件事。要更新，请问 IT 部门这台电脑能否不经过代理直接连接 GitHub。现在这一份照常可以使用。',
   'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. Typed questions on Try it still work.': '请连接网络，CanUEven 会在几分钟后或你说话提问时再试。如果是公司电脑，请问 IT 部门是否允许访问 huggingface.co。在“试一试”里仍然可以打字提问。',
@@ -194,7 +202,7 @@ Object.assign(ZH, {
   'Stopped.': '已停止。', 'This calendar is too complicated to read in time.': '这个日历太复杂，来不及读完。', 'There is no calendar at that address, but something else. Copy the address of the calendar itself, as the steps say, and paste it.': '这个地址上不是日历，而是别的内容。请按步骤复制日历本身的地址，再粘贴。', 'The calendar at that address could not be read.': '无法读取这个地址上的日历。', 'The calendar came only in part. Try again in a minute.': '日历只收到了一部分。请一分钟后再试。',
   'Write the day like 2026-12-24.': '日期请写成 2026-12-24 这样。', 'Write the start like 2026-12-24T15:30.': '开始时间请写成 2026-12-24T15:30 这样。', 'That is not connected. Open Connectors in CanUEven on the computer.': '这个还没有连接。请在电脑上的 CanUEven 里打开“连接”。', 'That asks a connected service too often. Wait a minute.': '询问得太频繁了。请等一分钟。', 'That is the most that can be connected. Disconnect something first.': '连接的数量已经到上限。请先断开一个。',
   'It is there, but it offers nothing that can be used.': '它在，但没有提供可以使用的内容。', 'That was just connected.': '这个刚刚已经连接了。', 'Work IQ is not a connector: it has rules of its own. Switch it on in Settings.': 'Work IQ 不在这里连接：它有自己的规则。请在“设置”里打开。', 'The sign-in was stopped.': '登录已停止。', 'This changes something, so it needs a yes on the glasses first.': '这会更改内容，所以要先在眼镜上同意。',
-  'Not done: there was no yes.': '没有执行：没有得到同意。', 'Not done: this was disconnected or switched off meanwhile.': '没有执行：它在这期间被断开或关闭了。', 'This was disconnected meanwhile.': '它在这期间被断开了。', 'That calendar is connected already.': '这个日历已经连接了。', 'That service is not on the list.': '这个服务不在列表里。', 'A key has no spaces in it. Paste it again.': '密钥里没有空格。请重新粘贴。',
+  'Not done: there was no yes.': '没有做：没有得到同意。', 'Not done: this was disconnected or switched off meanwhile.': '没有做：它在这期间被断开或关闭了。', 'This was disconnected meanwhile.': '它在这期间被断开了。', 'That calendar is connected already.': '这个日历已经连接了。', 'That service is not on the list.': '这个服务不在列表里。', 'A key has no spaces in it. Paste it again.': '密钥里没有空格。请重新粘贴。',
   'What is connected is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".': '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
   'The service did not accept that key.': '对方不接受这个密钥。', 'Write the command that starts the program, on one line.': '请写上启动程序的命令，写在一行里。', 'Tick the box to say that you trust this program.': '请勾选方框，表示你信任这个程序。', 'Disconnect it and connect it again with the new address or key.': '请断开它，再用新的地址或密钥重新连接。', 'That one is not there any more.': '这个已经不在了。', 'Write a name first.': '请先写上名称。',
   'That is nested too deeply.': '内容的层次太多。', 'That is too much to send at once.': '一次发送的内容太多。', 'The service sent too much at once.': '对方一次发来的内容太多。', 'What the service says about signing in is about another address. It was not used.': '对方给出的登录信息属于另一个地址，所以没有使用。', 'The service does not say where to sign in.': '对方没有说明在哪里登录。',
@@ -255,6 +263,7 @@ Object.assign(ZH, {
   'This talk was changed somewhere else, so it was not saved. Your words are still here. Press Save again to put them in its place, or Cancel to keep the other one.': '这篇讲稿在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存”，用你的版本替换它；或按“取消”，保留那个版本。',
   'These cards were changed somewhere else, so they were not saved. What you wrote is still here. Press Save cards again to put it in their place, or Cancel to keep the others.': '这些卡片在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存卡片”，用你的版本替换；或按“取消”，保留那个版本。',
   'What you saw is deleted. Something was kept since then, and it is still here.': '你看到的那些已删除。之后又记下了内容，它们还在这里。',
+  'This note was changed somewhere else since you began. Your words are still in the box. Copy them, then press Cancel to see the newer note.': '开始修改之后，这条内容在别处改过了。你写的字还在框里。先复制下来，再按“取消”查看较新的内容。',
   'Write something first.': '请先写点内容。',
   // talks
   Talks: '演讲', 'Speak without notes': '不用看稿', 'Your points or your script move along as you talk. Say "open my talk" to the glasses.': '你讲话时，要点或讲稿会跟着移动。对眼镜说“打开我的演讲”。', Points: '要点', Script: '讲稿', 'One on each line. Any order, in your own words.': '每行一个。顺序不限，用自己的话说。', 'The whole text, word for word.': '完整的文字，一字不差。', 'What kind of talk': '哪种演讲',
@@ -354,9 +363,9 @@ Object.assign(FORMS, {
   "{h} answers, but offers nothing that can be used. Look in your account there what it lets an AI do, or ask your company's administrator, and try again.": '{h} 有回应，但没有可以使用的功能。请到那里的账号里看看它允许 AI 做什么，或问公司的管理员，然后再试。',
   'You signed in, but {h} still does not let you in. Your plan may not include it, or your company has not allowed it: look in your account there, or ask its administrator.': '你已经登录，但 {h} 仍不让你使用。可能你的套餐不包含，或公司没有允许：请到那里的账号里看看，或问它的管理员。',
   '{h} did it only in part. Not done for: {w}.': '{h} 只做了一部分。没有做到的：{w}。',
-  'Not done: {h} could not be asked whether "{w}" is still the same, so nothing was sent. Try again.': '没有执行：无法向 {h} 确认“{w}”是否还是原样，所以什么都没有发送。请再试一次。',
-  'Not done: "{w}" could not be found in {h} any more, so nothing was sent. Look there.': '没有执行：{h} 里找不到“{w}”了，所以什么都没有发送。请到那里看一下。',
-  'Not done: it changed in {h} meanwhile, so nothing was sent. It is now: {w}.': '没有执行：{h} 里的内容在此期间有了变化，所以什么都没有发送。现在是：{w}。',
+  'Not done: {h} could not be asked whether "{w}" is still the same, so nothing was sent. Try again.': '没有做：无法向 {h} 确认“{w}”是否还是原样，所以什么都没有发送。请再试一次。',
+  'Not done: "{w}" could not be found in {h} any more, so nothing was sent. Look there.': '没有做：{h} 里找不到“{w}”了，所以什么都没有发送。请到那里看一下。',
+  'Not done: it changed in {h} meanwhile, so nothing was sent. It is now: {w}.': '没有做：{h} 里的内容在此期间有了变化，所以什么都没有发送。现在是：{w}。',
   'It said: {w}': '它说：{w}',
   'Look in {h}.': '请到 {h} 里看一下。',
   '{h} did not do that.{w}': '{h} 没有照做。{w}',

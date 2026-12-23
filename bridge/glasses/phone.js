@@ -47,6 +47,7 @@ export const ZH = {
   'Finish the sentence, then press Ask.': '把这句话写完，再按“提问”。', 'Put your question right, then press Ask.': '请改好问题，再按“提问”。', 'Recording stopped. Tap to talk.': '录音已停止。轻点说话。', 'Recording stopped. Nothing was sent.': '录音已停止，什么也没有发送。',
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
+  "Can't reach the computer. It may have been done: look before you say it again.": '连不上电脑。可能已经做了：再说一次之前先看一看。',
   [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', "This code is old. Scan the one on CanUEven's Home screen.": '这个二维码已失效。请扫描电脑上 CanUEven“主页”里的二维码。',
   'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在加载模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
@@ -95,6 +96,8 @@ export const FORMS = {
   'Getting the speech model ready (a one-time download of about {n} MB). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB）。现在已经可以打字提问。',
   "Can't reach the speech-to-text server at {u}.": '连不上语音转文字服务器：{u}。', "Can't reach the model server at {u}. Check that it is running on that computer.": '连不上模型服务器：{u}。请确认它在那台电脑上开着。',
   'This network uses a proxy. CanUEven cannot use it for this yet. To use {c}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.': '这个网络使用代理服务器。CanUEven 目前还不能通过它完成这件事。要使用 {c}，请问 IT 部门这台电脑能否不经过代理直接连接它，或者在“设置”里选择 LM Studio。',
+  'The proxy on this network did not let CanUEven reach {c}, so nothing was sent. CanUEven does not go around it: IT decides.': '这个网络的代理服务器不让 CanUEven 连接 {c}，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。',
+  'The proxy set on this computer did not answer, so {c} was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器没有回应，所以没有连上 {c}。请检查代理设置，或请问 IT 部门。',
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
   '{c} says: too many requests right now. Try again in a moment.': '{c} 说：现在请求太多了。请稍后再试。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。',
@@ -133,10 +136,11 @@ export function sentences(health, lang) {
 
 /** Which buttons stand at the thumb. where: 'glasses', 'browser', 'refused' or '' while that is not known; tool: one is
  *  on the display; asking: something else is to be asked than what a touch does; types: the box was asked for; words:
- *  the tool waits for words in it, or shows a picture to ask about; picture: a picture can be sent. Without the glasses there is no microphone. */
-export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, busy = false, hears = false, picture = true }) {
+ *  the tool waits for words in it, or shows a picture to ask about; stops: a tap stops something (a ringing timer), so its
+ *  button stands there also beside the box; picture: a picture can be sent. Without the glasses there is no microphone. */
+export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, stops = false, busy = false, hears = false, picture = true }) {
   const mic = where !== 'browser' && where !== 'refused', box = types || !mic;
-  if (tool && !asking && !busy && !hears) return words ? 'touch type' : 'touch';
+  if (tool && (!asking || stops) && !busy && !hears) return words || (asking && box) ? 'touch type' : 'touch';
   if (busy || hears) return box ? 'type talk' : 'talk more';               // whatever else is there: the way to stop or to send
   return [box ? 'type' : 'talk', ...(mic || picture ? ['more'] : [])].join(' ');
 }
@@ -148,6 +152,10 @@ export function saidTwice(status, display, t = (text) => text, still = false) {
   if (still && /^(?:Sending your question|Asking the model)/.test(status)) return false;
   return !plain(status) || DISPLAY_SAYS.test(status) || all.includes(plain(status)) || solid.includes(plain(t(status)).replaceAll(' ', ''));
 }
+
+/** What the page reads out, in the page's language: its own words, or a line that its status line says too (the reason it
+ *  is not ready can have a number in it). An answer is left as it came. */
+export const readOut = (said, status, t) => (Object.hasOwn(ZH, said) || said === status ? t(said) : said);
 
 /** The parts of the page whose words are the page's own. Not the lens, what is typed, or the examples (look.js). */
 const PARTS = ['next', 'title', 'hint', 'cloud', 'photo-off', 'photo-small', 'photo-done', 'answer-row', 'tool-ask', 'more-say', 'touch', 'running', 'tool-row', 'talk-row', 'typed', 'more-row'];
@@ -164,11 +172,11 @@ function start() {
 
   // ---- what is shown when ----
   function layout() {
-    const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('aria-pressed') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
+    const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('data-on') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
     if (!open) asking = false;
     // the display can be marked busy and get the question in one go: what it showed before is what was seen last
     if (!busy) { before = null; last = lens.textContent; } else before ??= last;
-    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
+    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', stops: $('t-tap').dataset.says === 'Stop', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
     const was = page.dataset.view, view = tool ? 'tool' : !$('answer-row').hidden ? 'answer' : (busy || hears) && was !== 'rest' ? 'wait' : 'rest';
     const at = document.activeElement;
     low.dataset.show = show; low.dataset.now = busy ? 'busy' : hears ? 'hears' : 'rest';
@@ -187,6 +195,9 @@ function start() {
   // the line of the touches is the quiet one, and so is the question over its answer
   function dress() {
     const text = lens.textContent;
+    // where a tap stops something (a build, a ringing timer), the button says so: nobody has to speak to stop it
+    const tap = $('t-tap'), does = /(?:Tap: stop|轻点：停止|輕點：停止)(?:\s|$)/m.test(text) ? 'Stop' : 'Tap';
+    if (tap.dataset.says !== does) { tap.dataset.says = does; tap.textContent = t(does); }
     if (!lens.firstElementChild && lens.className !== 'sr-only' && $('tool-row').hidden) {
       const [, asked = '', gap = '', rest] = /^(?:Q: ([^\n]+)(\n\n))?([^]*)$/.exec(text), [, said, touch = ''] = /^([^]*?)((?:\n(?:Tap to |轻点|輕點)[^\n]*)?)$/.exec(rest);
       const part = (name, words, hidden = false) => { const el = document.createElement('span'); el.className = name; el.textContent = words; el.hidden = hidden; return el; };
@@ -199,7 +210,7 @@ function start() {
       }
       newest = from;
     }
-    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else lens.removeAttribute('tabindex');   // the keyboard can scroll it
+    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else if (document.activeElement !== lens) lens.removeAttribute('tabindex');   // the keyboard can scroll it
   }
   // nothing while all is well. It opens by itself when something is not ready, and closes again after that. What the
   // display already says, all of it in view, is not said a second time
@@ -222,7 +233,7 @@ function start() {
   const watch = (el, does, what) => new MutationObserver(does).observe(el, what);
   watch(lens, () => { dress(); layout(); status(); checks(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
   for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden', 'data-tool'] });
-  watch($('b'), layout, { attributes: true, attributeFilter: ['aria-pressed'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
+  watch($('b'), layout, { attributes: true, attributeFilter: ['data-on'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
   watch($('checks'), checks, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
   function draw() {
@@ -243,7 +254,7 @@ function start() {
   });
   for (const id of PARTS) later.observe($(id), { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder', 'aria-label'] });
   watch($('st'), status, { childList: true });
-  watch($('say'), () => { if (lang !== 'en' && Object.hasOwn(ZH, $('say').textContent)) $('say').textContent = t($('say').textContent); }, { childList: true });
+  watch($('say'), () => { const said = $('say').textContent, mine = lang === 'en' ? said : readOut(said, $('st').textContent, t); if (mine !== said) $('say').textContent = mine; }, { childList: true });
   $('lang-en').onclick = () => { keepLanguage('en'); draw(); $('lang-zh').focus({ preventScroll: true }); };
   $('lang-zh').onclick = () => { keepLanguage('zh'); draw(); $('lang-en').focus({ preventScroll: true }); };
   // the keyboard of the phone covers the page on some phones instead of making it smaller: then the page does that itself

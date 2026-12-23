@@ -1,4 +1,5 @@
 // Pure helpers for the bridge, kept apart from server.mjs so they can be unit-tested.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
@@ -8,6 +9,7 @@ import os from 'node:os';
 import qrcode from 'qrcode-generator';
 import path from 'node:path';
 import { replaceFile, PROXY } from './update.mjs';
+import { proxyWords } from './proxy.mjs';
 import { withoutSecrets } from './settings.mjs';            // settings.mjs uses this file too; both only call each other later
 
 /** Split a command line into arguments, honouring "double" and 'single' quotes,
@@ -291,7 +293,8 @@ export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
  *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
-export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false } = {}) {
+export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false, proxyKind = '' } = {}) {
+  if (proxyKind) return proxyWords(proxyKind, 'huggingface.co');
   const text = String(message ?? '');
   const full = /ENOSPC|EDQUOT/.test(text);
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
@@ -803,7 +806,7 @@ export function languageNote(question, script = 'simplified') {
  *  zone: the phone's time zone, used only when this computer knows it; it is not named to the model. */
 export function nowNote(question, now = Date.now(), zone = '', script = 'simplified') {
   const q = String(question ?? '');
-  if (!/\b(?:today|tonight|tomorrow|yesterday|now|this (?:week|month|year|morning|evening|weekend|season)|(?:next|last) (?:week|month|year)|until|ago|how old|what (?:year|day|date|month|time)|upcoming|currently|current|latest)\b|今天|今晚|明天|昨天|后天|後天|前天|现在|現在|目前|这周|這週|本周|本週|下周|下週|上周|上週|这个月|這個月|今年|明年|去年|还有多久|還有多久|几岁|幾歲|多大了/i.test(q)) return '';
+  if (!/\b(?:today|tonight|tomorrow|yesterday|now|this (?:week|month|year|morning|evening|weekend|season)|(?:next|last) (?:week|month|year)|until|ago|how old|what (?:year|day|date|month|time)|upcoming|currently|current|latest|till|the time(?: please)?$|tell me the time|how long have i (?:got|left))\b|今天|今晚|明天|昨天|后天|後天|前天|现在|現在|目前|这周|這週|本周|本週|下周|下週|上周|上週|这个月|這個月|今年|明年|去年|还有多久|還有多久|几岁|幾歲|多大了/i.test(q)) return '';
   const zh = isChinese(q), show = (timeZone) => {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: zh ? 'numeric' : 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((x) => [x.type, x.value]));
     if (!zh) return ` (Now it is ${p.weekday} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute}.)`;
@@ -1116,3 +1119,10 @@ export function openInBrowser(url, env = process.env) {
     return Boolean(p.pid) && seen;
   } catch { return false; }
 }
+
+/** Which phone page a request comes from: the X-Page header, a name each page makes up when it is loaded. server.mjs runs
+ *  each request in it. '' without one (the computer's own screens, an older page): then everything is everybody's. */
+export const phonePages = new AsyncLocalStorage();
+export const phonePage = () => phonePages.getStore() ?? '';
+/** Is what waits (o) another phone's? A new conversation on this one leaves that alone. */
+export const othersWait = (o) => Boolean(phonePage() && o?.page && o.page !== phonePage());

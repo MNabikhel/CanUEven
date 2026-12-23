@@ -145,13 +145,13 @@ test('steps: one at a time, a timer is offered on the way past a step with a tim
   g.tools.down(); assert.match(g.screen, /^2\/3[\s\S]*Tap: ask {3}Up: back {3}Down: 2 min timer$/);
   g.tools.down(); assert.match(g.screen, /Start a timer for 2 min\?/);
   g.tools.up(); assert.match(g.screen, /Cook for 2 minutes/); g.tools.down();
-  g.tools.tap(); assert.match(g.screen, /Cook for 2 minutes[\s\S]*Timer: 2:00 left/, 'the step stays, with its timer');
+  g.pass(1); g.tools.tap(); assert.match(g.screen, /Cook for 2 minutes[\s\S]*Timer: 2:00 left/, 'the step stays, with its timer');
   g.pass(10); assert.match(g.screen, /Timer: 1:50 left/);
   g.tools.down(); assert.match(g.screen, /^3\/3[\s\S]*Step 2 timer: 1:50 left\nTap: ask {3}Up: back {3}Down: finish/, 'no second offer, and the timer is still in view');
   g.pass(111); assert.match(g.screen, /Time's up[^]*Pancakes, step 2\nCook for 2 minutes/, 'the timer takes the display');
-  g.tools.tap(); assert.match(g.screen, /^3\/3/, 'and gives it back');
+  g.pass(1); g.tools.tap(); assert.match(g.screen, /^3\/3/, 'and gives it back');
   g.tools.down(); assert.match(g.screen, /That was the last step/); g.tools.up(); g.tools.down();
-  g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '', 'finished steps are gone');
+  g.pass(1); g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '', 'finished steps are gone');
 });
 
 test("steps: a step's timer that was taken away is offered again, and only one that rang is done", () => {
@@ -260,16 +260,25 @@ test('timers: several run at once, in a list with the next one first, and are fo
   for (let i = 0; i < 8; i++) g.tools.take(timer(300)); g.tools.take(timer(300)); assert.match(g.screen, /8 timers at once is the most/);
 });
 
+test('timers: a name is found as whole words, never as letters inside another', () => {
+  const g = setUp(), say = (does, name) => g.tools.take({ kind: 'timer', do: does, name, lang: 'en' });
+  g.tools.take(timer(300, 'tea')); g.tools.take(timer(600, 'Joanne')); g.tools.take(timer(900, 'Toner for Jade')); g.tools.take(timer(400, 'eggs'));
+  say('stop', 'steak'); assert.match(g.screen, /There is no "steak timer"/, '"steak" is not "tea"');
+  say('stop', 'Ann'); assert.match(g.screen, /There is no "Ann timer"/, '"Ann" is not "Joanne"');
+  say('stop', "Jade's"); assert.match(g.screen, /Toner for Jade: stopped/);
+  say('stop', 'egg'); assert.match(g.screen, /Eggs: stopped/);
+});
+
 test('timers: two that are up at once ring one after the other, and a late one says how late', () => {
   let free = false;
   const g = setUp({ free: () => free });
   g.tools.take(timer(60, 'eggs')); g.tools.take(timer(60, 'pasta')); g.tools.close();
   g.pass(90); free = true; g.pass(1);
   assert.match(g.screen, /Time's up[\s\S]*0:30 ago\nOne more is up too/);
-  g.tools.tap(); assert.match(g.screen, /Time's up/); assert.equal(g.home.length, 1, 'the second at once');
-  g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
+  g.pass(1); g.tools.tap(); assert.match(g.screen, /Time's up/); assert.equal(g.home.length, 1, 'the second at once');
+  g.pass(1); g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
   // one that was watched: the others stay on the display
-  g.tools.take(timer(5, 'tea')); g.tools.take(timer(500, 'cake')); g.pass(6); g.tools.tap(); assert.match(g.said.at(-1), /Cake/);
+  g.tools.take(timer(5, 'tea')); g.tools.take(timer(500, 'cake')); g.pass(6); g.pass(1); g.tools.tap(); assert.match(g.said.at(-1), /Cake/);
   // one more minute
   g.tools.take(timer(5, 'rice')); g.pass(6); g.tools.up(); assert.match(g.screen, /^Rice/); g.pass(61); assert.match(g.screen, /Time's up/);
 });
@@ -366,7 +375,7 @@ test('a tool that ended while two others covered it is not gone back to', () => 
   const g = setUp();
   g.tools.take({ ...focus(25, 5), lang: 'en' }); g.tools.take(timer(26 * 60, 'cake'));
   g.pass(25 * 60 + 1); assert.match(g.screen, /Round 1 is done/); g.pass(60); assert.match(g.screen, /Time's up/);
-  g.tools.tap(); assert.match(g.screen, /Round 1 is done/); g.tools.tap(); assert.equal(g.tools.open, ''); g.pass(2);
+  g.pass(1); g.tools.tap(); assert.match(g.screen, /Round 1 is done/); g.pass(1); g.tools.tap(); assert.equal(g.tools.open, ''); g.pass(2);
 });
 
 test('focus: a change waits while a timer is up', () => {

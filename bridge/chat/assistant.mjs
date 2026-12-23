@@ -3,10 +3,15 @@
 const asPart = (l) => ({ from: String(l?.from ?? ''), text: String(l?.text ?? ''), ok: !l?.no });
 const OPENS = /\s*[(（](?:Opens on the glasses\.|在眼镜上打开|在眼鏡上打開)[)）]\s*$/;
 const HAN = /\p{Script=Han}/u;
+// kept reminders are known here, and there are none: what runs on a page or the glasses is not a kept one
+const NONE_KEPT = /^(?:You have no reminders\.|你[没沒]有提醒。)$/;
+// a kept reminder has its button under the line here: what is said of the glasses' tap would send the person away
+const BY_TAP = /\n?[(（](?:Only a tap on the glasses (?:sets|removes) it\.|在眼[镜鏡]上[轻輕][点點]才[会會](?:设置|設置|取消)。)[)）]/;
 /** A timer's answer on one line. It runs on the screen beside the chat, so nothing is said about the glasses. */
-const oneLine = (reply) => reply.replace(OPENS, '').split('\n').filter(Boolean).join(HAN.test(reply) ? '，' : ', ') || reply;
+const APART = /\n(?=Runs while this page is open\.|[页頁]面打[开開][时時]才[会會][计計][时時]。)/;       // a sentence of its own stays one
+const oneLine = (reply) => reply.replace(OPENS, '').split(APART).map((half) => half.split('\n').filter(Boolean).join(HAN.test(reply) ? '，' : ', ')).join('\n') || reply;
 // Captions listen, and the computer's screens have no microphone for them.
-const NEEDS_GLASSES = { captions: { en: 'Not done: captions. Say it on the glasses, which can listen.', zh: '没有执行：字幕。请在眼镜上说，眼镜能听到声音。' } };
+const NEEDS_GLASSES = { captions: { en: 'Not done: captions. Say it on the glasses, which can listen.', zh: '没有做：字幕。请在眼镜上说，眼镜能听到声音。' } };
 
 export function makeAssistant(hands) {
   return {
@@ -19,9 +24,11 @@ export function makeAssistant(hands) {
       const got = await wanted.run(), { reply = '', ask } = got, tool = got.tool ?? got.also?.[0]?.tool;
       const part = { text: reply, usedWorkIq: false };
       if (tool?.kind !== 'did') {
+        if (!tool && NONE_KEPT.test(reply)) return { ...part, tool: { kind: 'timer', do: 'show' } };
+        if (tool?.kind === 'reminders') Object.assign(part, { text: reply.replace(BY_TAP, '').replace(`\n${tool.text}`, () => ''), next: [tool] });
         if (tool) Object.assign(part, { tool }, tool.kind === 'timer' ? { text: oneLine(reply) } : {});
         // a question said with the order is answered under what was done, also when the answer fails
-        if (ask) part.text = [part.text.replace(OPENS, ''), await at.answer(ask)].filter(Boolean).join('\n\n');
+        if (ask) { part.answered = await at.answer(ask); part.text = [part.text.replace(OPENS, ''), part.answered].filter(Boolean).join('\n\n'); }
         return part;
       }
       // the chat shows it, so it is seen: the same words typed again are a new order

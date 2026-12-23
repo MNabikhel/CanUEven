@@ -20,6 +20,7 @@
 //     keys, the speech model, the apps the AI built, the downloaded parts.
 //   * The files that are replaced are kept in ".local/previous". If anything fails
 //     half-way, they are put back and the app starts as it was.
+import { netFetch, proxyFor, proxyWords } from './proxy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -114,25 +115,14 @@ export function readTar(tar) {
 }
 
 // ---- a network with a proxy -----------------------------------------------------------
-/** What is said first where a proxy stands between this computer and the internet. CanUEven cannot go through one. */
+/** What is said first where a proxy stands between this computer and the internet and CanUEven cannot use it (an
+ *  automatic script, SOCKS). One it can use is used (proxy.mjs), and says for itself what went wrong. */
 export const PROXY = 'This network uses a proxy. CanUEven cannot use it for this yet.';
 
-/** Is a proxy set for this address, which CanUEven does not go through? Asked only after a connection failed: then
- *  "check the internet" would be untrue. NO_PROXY is honoured. The proxy's own address can hold a password, so it
- *  is only looked at for being there. */
-export function proxyInWay(url, env = process.env) {
-  const value = (name) => String(env[name] || env[name.toLowerCase()] || '').trim();
-  if (!['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY'].some(value)) return false;
-  // newer versions of Node.js can be told to go through it: then it is not what is in the way
-  if (env.NODE_USE_ENV_PROXY === '1' && ['HTTPS_PROXY', 'HTTP_PROXY'].some(value)) return false;
-  let host, port;
-  try { const u = new URL(url); host = u.hostname.toLowerCase(); port = u.port || (u.protocol === 'http:' ? '80' : '443'); } catch { return false; }
-  if (host === 'localhost' || host === '[::1]' || /^127(\.\d+){3}$/.test(host)) return false;
-  return !value('NO_PROXY').toLowerCase().split(/[\s,]+/).filter(Boolean).some((entry) => {
-    if (entry === '*') return true;
-    const [, name, only] = entry.match(/^(.*?)(?::(\d+))?$/), end = name.replace(/^\*?\./, '');
-    return (!only || only === port) && (host === end || host.endsWith(`.${end}`));
-  });
+/** Is a proxy set for this address that CanUEven does not go through? Asked only after a connection failed: then
+ *  "check the internet" would be untrue. */
+export async function proxyInWay(url, how) {
+  return Boolean((await proxyFor(url, how))?.unsupported);
 }
 
 // ---- asking GitHub ------------------------------------------------------------------
@@ -142,14 +132,21 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
   let r;
   try {
     // "redirect: error": a reply that points somewhere else is not followed
-    r = await fetch(url, { headers: { 'User-Agent': 'CanUEven-updater', ...(accept ? { Accept: accept } : {}) }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
+    r = await netFetch(url, { headers: { 'User-Agent': 'CanUEven-updater', ...(accept ? { Accept: accept } : {}) }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
+    const proxied = e.proxyKind ? proxyWords(e.proxyKind, 'GitHub') : '';
+    if (proxied) throw Object.assign(new Error(proxied), { again: false });           // the proxy's no is final
+    // with NODE_USE_ENV_PROXY it is Node.js that goes through the proxy, and its no is told only further down
+    for (let x = e.cause; x; x = x.cause) if (/Proxy response \(\d+\)/.test(x.message)) { const no = proxyWords('refused', 'GitHub'); throw Object.assign(new Error(no), { again: false }); }
     // a certificate that is not yet or no longer good is most often this computer's clock
     if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.cause?.code ?? '')) throw new Error("GitHub could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.");
     if (/redirect/i.test(e.cause?.message ?? '')) throw new Error(SIGN_IN_PAGE);      // GitHub sends nobody elsewhere here
-    throw new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
-      : proxyInWay(url) && !/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(e.cause?.code ?? '') ? `${PROXY} To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.`
-      : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it.");
+    const cert = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(e.cause?.code ?? '');
+    const unused = await proxyInWay(url);                                             // set, and not one CanUEven can use
+    throw Object.assign(new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
+      : unused && !cert ? `${PROXY} To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.`
+      : cert && (await proxyFor(url)) ? 'GitHub could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.'
+      : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it."), { again: !(unused || cert) });
   }
   // A hotel or company network's sign-in page. GitHub itself sends no web page here.
   if (r.status === 511 || (r.ok && /^text\/html/i.test(r.headers.get('content-type') ?? ''))) {
@@ -158,7 +155,7 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
   }
   if (r.status === 403 || r.status === 429) throw new Error('GitHub is not answering this network right now: too many requests came from it, or the network blocks GitHub. Try again in an hour. If it stays like this, ask whoever looks after the network.');
   if (r.status === 404) throw new Error('GitHub does not have what was asked for. The project may have moved.');
-  if (!r.ok) throw new Error(`GitHub answered ${r.status}. Try again later.`);
+  if (!r.ok) throw Object.assign(new Error(`GitHub answered ${r.status}. Try again later.`), { again: r.status >= 500 });
   const tooBig = () => new Error('The download is larger than a CanUEven version can be, so it was not used.');
   if (Number(r.headers.get('content-length')) > max) throw tooBig();
   const parts = [];
@@ -169,8 +166,19 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
       if (size > max) throw tooBig();
       parts.push(chunk);
     }
-  } catch (e) { throw /larger than/.test(e.message) ? e : new Error('The download stopped part-way. Try again.'); }
+  } catch (e) { throw /larger than/.test(e.message) ? e : Object.assign(new Error('The download stopped part-way. Try again.'), { again: true }); }
   return Buffer.concat(parts);
+}
+
+/** get(), and after a failure that may pass by itself (a dropped connection, a slow or busy
+ *  server) up to four times more, waiting longer each time. A refusal is not asked again. */
+async function getPatiently(url, options, pauseMs, stop = () => false) {
+  for (let tries = 0; ; tries += 1) {
+    try { return await get(url, options); } catch (e) {
+      if (!e.again || tries >= 4 || stop()) throw e;
+      await new Promise((r) => { setTimeout(r, pauseMs * 2 ** tries); });
+    }
+  }
 }
 
 async function versionAt(source, ref) {
@@ -192,23 +200,23 @@ const CHECKOUT = 'This copy of CanUEven is a Git checkout, so the app leaves its
 
 /** Download the newest version, check every file, and leave it ready for the next start.
  *  Throws a message for the screen; on any doubt nothing is left behind. */
-export async function downloadUpdate({ current, projectDir, localDir, source = GITHUB }) {
+export async function downloadUpdate({ current, projectDir, localDir, source = GITHUB, pauseMs = 1000, onProgress = () => {} }) {
   if (isCheckout(projectDir)) throw new Error(CHECKOUT);
   // It is put together in "update.new" and takes the place of "update" only when whole, so
   // a version already waiting is kept when this download fails.
   const dir = path.join(localDir, 'update'), next = path.join(localDir, 'update.new');
   fs.rmSync(next, { recursive: true, force: true });
   try {
-    return await fetchAndKeep({ current, localDir, source, dir, next });
+    return await fetchAndKeep({ current, projectDir, localDir, source, dir, next, pauseMs, onProgress });
   } catch (e) {
     try { fs.rmSync(next, { recursive: true, force: true }); } catch { /* best effort */ }
     throw e;
   }
 }
 
-async function fetchAndKeep({ current, localDir, source, dir, next }) {
+async function fetchAndKeep({ current, projectDir, localDir, source, dir, next, pauseMs, onProgress }) {
   // 1. the newest version, as one download
-  const packed = await get(`${source.files}/${REPO}/tar.gz/HEAD`, { max: MAX_DOWNLOAD, timeoutMs: 180000 });
+  const packed = await getPatiently(`${source.files}/${REPO}/tar.gz/HEAD`, { max: MAX_DOWNLOAD, timeoutMs: 180000 }, pauseMs);
   let tar;
   try { tar = zlib.gunzipSync(packed, { maxOutputLength: MAX_UNPACKED }); } catch {
     throw new Error('What arrived was not the new version (a page saying that it is blocked, most likely), so it was not used.');
@@ -235,7 +243,19 @@ async function fetchAndKeep({ current, localDir, source, dir, next }) {
   // 3. every file must be the one GitHub itself holds for exactly that version
   // (Windows start files are kept with Unix line ends on GitHub and sent with Windows ones.)
   const asKept = (p, data) => (/\.(bat|cmd)$/i.test(p) ? Buffer.from(data.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : data);
-  const todo = [...wanted];
+  // A file that is here already, byte for byte, brings nothing new in and is not asked for. What
+  // was compared before a download failed is remembered (for this exact version only), so that
+  // trying again goes on where it stopped.
+  const record = path.join(localDir, 'update-checked.json');
+  const old = readJson(record);
+  const checked = new Map(old?.sha === sha && old.files ? Object.entries(old.files) : []);
+  const remember = () => { try { writeJson(record, { sha, files: Object.fromEntries(checked) }); } catch { /* then it is compared again */ } };
+  const todo = [...wanted].filter(([p, { data }]) => {
+    const is = sha256(data);
+    return checked.get(p) !== is && sha256OfFile(path.join(projectDir, ...p.split('/'))) !== is;
+  });
+  let done = wanted.size - todo.length;
+  onProgress(done, wanted.size);
   // Once one file is refused the download is refused, so the other comparisons stop rather
   // than go on fetching every remaining file from GitHub in the background.
   let stopped = false;
@@ -244,14 +264,18 @@ async function fetchAndKeep({ current, localDir, source, dir, next }) {
       try {
         const [p, { data }] = next;
         let theirs;
-        try { theirs = await get(`${source.raw}/${REPO}/${sha}/${p.split('/').map(encodeURIComponent).join('/')}`, { max: MAX_DOWNLOAD, timeoutMs: 60000 }); } catch (e) {
+        try { theirs = await getPatiently(`${source.raw}/${REPO}/${sha}/${p.split('/').map(encodeURIComponent).join('/')}`, { max: MAX_DOWNLOAD, timeoutMs: 60000 }, pauseMs, () => stopped); } catch (e) {
           throw new Error(/does not have/.test(e.message) ? `The download holds "${p}", which GitHub does not have in this version, so it was not used.` : e.message);
         }
         if (!theirs.equals(asKept(p, data))) throw new Error(`"${p}" in the download is not the file GitHub holds for this version, so it was not used.`);
+        checked.set(p, sha256(data));
+        done += 1;
+        onProgress(done, wanted.size);
+        if (done % 50 === 0) remember();                  // so a window closed half-way loses little
       } catch (e) { stopped = true; throw e; }
     }
   };
-  await Promise.all(Array.from({ length: 6 }, compare));
+  try { await Promise.all(Array.from({ length: 6 }, compare)); } finally { remember(); }
 
   // 4. keep it for the next start. "ready.json" is written last: without it, nothing is installed.
   try {
@@ -288,6 +312,7 @@ async function fetchAndKeep({ current, localDir, source, dir, next }) {
       : `The new version could not be kept in CanUEven's folder (${e.code || e.message}). Nothing was changed. Download it again.`);
   }
   fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+  fs.rmSync(record, { force: true });
   return { version, sha };
 }
 
@@ -308,6 +333,7 @@ export function forgetUpdate(localDir) {
   fs.rmSync(path.join(localDir, 'update'), { recursive: true, force: true });
   fs.rmSync(path.join(localDir, 'update.new'), { recursive: true, force: true });
   fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+  fs.rmSync(path.join(localDir, 'update-checked.json'), { force: true });
 }
 
 // ---- putting a downloaded version in place (at the start, by the launcher) -------------

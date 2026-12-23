@@ -1,34 +1,36 @@
 // "Make me an app that ...", "make the text shorter", "undo that": apps for the glasses, asked for by
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
+import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
+import { SERVICES } from '../settings.mjs';
 import { wishFor, offerFor, changeFor, answerKind, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { ideasFor } from '../builder/ideas.mjs';
-import { isChinese } from '../lib.mjs';
+import { isChinese, othersWait, phonePage } from '../lib.mjs';
 
 const WORDS = {
   en: {
     building: (cloud) => `Building your app. It takes ${cloud ? 'a minute or two' : 'a few minutes'}, and the glasses say when it is ready.`, changing: (n) => `Changing "${n}". The glasses say when it is ready.`,
     atOnce: (n) => `"${n}" is ready.`, changedAtOnce: (n) => `"${n}" is changed.`,
-    going: 'Building it now.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'Stopped. No app is built.', kept: (n) => `Stopped. ${n} is as it was.`, nothing: 'No app is being built right now.',
-    offer: 'Build this as an app?', which: (n) => `Which app? Say its name, like: delete ${n}.`, then: (c) => `Then: ${c}. It is offered when the app is ready.`,
+    going: 'Building it now.', finished: (n) => `It was already finished: ${n}`, already: () => 'It is already like that.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'Stopped. No app is built.', kept: (n) => `Stopped. ${n} is as it was.`, nothing: 'No app is being built right now.',
+    offer: 'Build this as an app?', offerTo: (c) => `Send this to ${c} and build it?`, which: (n) => `Which app? Say its name, like: delete ${n}.`, then: (c) => `Then: ${c}. It is offered when the app is ready.`,
     here: 'It was made or changed while Work IQ was on, so the model on this computer does it.', stays: (n) => `"${n}" was made or changed while Work IQ was on. Only a model on this computer may change it. Choose "On this computer" on the screen Apps.`,
   },
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
     atOnce: (n) => `“${n}”做好了。`, changedAtOnce: (n) => `“${n}”改好了。`,
-    going: '现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '已停止，没有制作应用。', kept: (n) => `已停止，“${n}”没有改动。`, nothing: '现在没有正在制作的应用。',
-    offer: '要做成应用吗？', which: (n) => `哪个应用？请说出名字，例如：删掉${n}。`, then: (c) => `然后：${c}。应用做好后会问你。`,
+    going: '现在开始制作。', finished: (n) => `已经做好了：${n}`, already: () => '已经是这样了。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '已停止，没有制作应用。', kept: (n) => `已停止，“${n}”没有改动。`, nothing: '现在没有正在制作的应用。',
+    offer: '要做成应用吗？', offerTo: (c) => `发给 ${c} 制作？`, which: (n) => `哪个应用？请说出名字，例如：删掉${n}。`, then: (c) => `然后：${c}。应用做好后会问你。`,
     here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在“应用”页面选择“在这台电脑上”。`,
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
     atOnce: (n) => `「${n}」做好了。`, changedAtOnce: (n) => `「${n}」改好了。`,
-    going: '現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '已停止，沒有製作應用。', kept: (n) => `已停止，「${n}」沒有改動。`, nothing: '現在沒有正在製作的應用。',
-    offer: '要做成應用嗎？', which: (n) => `哪個應用？請說出名字，例如：刪掉${n}。`, then: (c) => `然後：${c}。應用做好後會問你。`,
+    going: '現在開始製作。', finished: (n) => `已經做好了：${n}`, already: () => '已經是這樣了。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '已停止，沒有製作應用。', kept: (n) => `已停止，「${n}」沒有改動。`, nothing: '現在沒有正在製作的應用。',
+    offer: '要做成應用嗎？', offerTo: (c) => `發給 ${c} 製作？`, which: (n) => `哪個應用？請說出名字，例如：刪掉${n}。`, then: (c) => `然後：${c}。應用做好後會問你。`,
     here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在「應用」頁面選擇「在這台電腦上」。`,
   },
 };
@@ -38,13 +40,24 @@ const FIRST_FEW = 3;                       // own apps that are ready with "To c
 const offers = new Map();                  // ticket -> { wish, lang, until }: nothing is built before the tap
 let passOn = '';                           // a sentence the wearer sends on to the AI: it is not offered a second time
 const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
+/** The builder as it is chosen now, and the company a build would be sent to with it: '' while it is built here. */
+const chosenIn = (ctx) => ctx.cameBuilder ?? ctx.cfg?.builder;
+const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.workIq ? SERVICES[chosenIn(ctx).service]?.company ?? 'a cloud service' : '');
+/** "Build this as an app?" with the company's name, if the words would leave: nothing is sent before the tap. */
+function offered(ctx, wish, id, stays, ask) {
+  for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
+  const ticket = crypto.randomBytes(9).toString('base64url'), to = companyOf(ctx), asks = to ? words(ctx).offerTo(to) : words(ctx).offer;
+  offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS, page: phonePage() });
+  setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();             // the wish does not stay when nobody taps
+  return { reply: `${asks}\n${wish}`, tool: { kind: 'builder', do: 'offer', ticket, wish, to, ask, lang: ctx.lang } };
+}
 // what stands on the app's first picture: what it should do, without "make me an app that", which would push the end off
 const ASKING = /^(?:please )?(?:(?:make|build|create)(?: me)? )?(?:an? )?(?:(?:small |little |simple )?app(?: that| which| to)? )?|^(?:请|帮我|给我)?做一?个(?:小)?/i;
 const heard = (said) => (String(said).replace(ASKING, '').trim() || String(said)).slice(0, 120);
 /** An app that needed no model opens at once. said: the wearer's words, for a moment on its first picture. */
 async function opened(made, ctx, said) {
   const { tool } = await glassapps.run({ do: 'open', app: { id: made.id, name: made.name } }, ctx);
-  return { reply: words(ctx)[made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: heard(said) } };
+  return { reply: words(ctx)[made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: heard(said) } };
 }
 
 export default {
@@ -95,7 +108,7 @@ export default {
     const offer = passOn === text ? '' : offerFor(text);
     return offer && !await others() ? { do: 'offer', wish: offer } : null;
   },
-  forget(why) { passOn = ''; if (why !== 'idle') offers.clear(); },
+  forget(why) { passOn = ''; if (why !== 'idle') for (const [t, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(t); },
   /** For "what do you know about me?": wishes that are no app yet. "Forget everything" drops them (maker.forget). */
   held({ maker }, why) {
     const jobs = maker?.jobs() ?? [], all = jobs.length, n = (state) => jobs.filter((j) => j.state === state).length, asks = n('asking'), builds = n('building'), failed = n('failed');
@@ -114,17 +127,12 @@ export default {
     const at = ['change', 'delete'].includes(asked.do) && maker.names().find((a) => a.id === asked.id);
     if (at && appOff(ctx, at)) return offSaid(ctx, appOff(ctx, at));
     try {
-      if (asked.do === 'stop') { maker.drop(asked.id); return { reply: asked.name ? w.kept(asked.name) : w.stopped }; }
+      if (asked.do === 'stop') { const was = maker.stop(asked.id); return { reply: was.finished ? w.finished(was.name) : asked.name ? w.kept(asked.name) : w.stopped }; }
       if (asked.do === 'idle') return { reply: w.nothing };
       if (asked.do === 'which') { const all = glassApps(ctx).store.list(), app = all.find((a) => !a.broken && !a.included) ?? all.find((a) => !a.broken); return { reply: w.which((ctx.zh && app?.zh?.name) || app?.name || 'Next Up') }; }
       if (asked.do === 'delete') return await glassapps.run({ do: 'delete', app: glassApps(ctx).store.get(asked.id) }, ctx);
-      if (asked.do === 'offer') {
-        for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
-        const ticket = crypto.randomBytes(9).toString('base64url');
-        offers.set(ticket, { wish: asked.wish, lang: ctx.lang, until: Date.now() + WAITS_MS });
-        setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();         // the wish does not stay when nobody taps
-        return { reply: `${w.offer}\n${asked.wish}`, tool: { kind: 'builder', do: 'offer', ticket, wish: asked.wish, ask: ctx.text, lang: ctx.lang } };
-      }
+      const to = companyOf(ctx), offer = (wish, id = '') => offered(ctx, wish, id, ctx.cfg?.builder?.workIq === true, ctx.text);
+      if (asked.do === 'offer') return offer(asked.wish);
       if (asked.do === 'answer') {
         const wish = maker.job(asked.id)?.open ? wishFor(asked.text) : null;  // "an app that counts laps", as the answer to "what should it do?"
         const what = wish && !wish.unclear ? wish.wish : asked.text, job = maker.job(asked.id), made = job?.open ? await maker.atOnce(what, { lang: ctx.lang, stays: job.stays }) : null;   // asked with Work IQ on: it stays
@@ -136,6 +144,7 @@ export default {
       if (asked.do === 'build') {
         const made = asked.unclear ? null : await maker.atOnce(asked.wish, { lang: ctx.lang });
         if (made) return await opened(made, ctx, asked.wish);
+        if (to && !asked.unclear) return offer(asked.wish);
         const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses', then: ctx.cameBuilder });
         if (job.state === 'asking') maker.expect(job.id);
         return { reply: job.question || w.building(ctx.cfg.builder?.provider.cloud), tool: watch(job.id) };
@@ -150,6 +159,7 @@ export default {
       if (asked.unclear) return { reply: w.what(name) };
       const made = await maker.atOnce(asked.change, { id: asked.id, lang: ctx.lang });
       if (made) return await opened(made, ctx, asked.change);
+      if (to && !maker.marked(asked.id)) return offer(asked.change, asked.id);
       const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses', then: ctx.cameBuilder });
       const said = w[job.id === asked.id ? 'changing' : 'copy'](name);
       return { reply: job.stays && ctx.cfg.builder?.provider.cloud ? `${said} ${w.here}` : said, tool: watch(job.id) };
@@ -173,11 +183,13 @@ export default {
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
       const made = asked?.unclear ? null : await ctx.maker.atOnce(body?.request, { lang: languageOf(body?.request, ctx), stays: body?.stays === true });
       if (made) return { id: made.id, made: true };
-      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true }).id };
+      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true, looked: lookFirst(body, body?.request) }).id };      // pressed on the screen
     },
     'POST own-apps-change': async (ctx, { body }) => {
-      const how = { id: String(body?.id), lang: languageOf(body?.request, ctx) }, made = await ctx.maker.atOnce(body?.request, how);
-      return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, how).id };
+      // stays: the words are ones that were asked with Work IQ on, filled in again by the screen after they failed
+      const how = { id: String(body?.id), lang: languageOf(body?.request, ctx), stays: body?.stays === true }, made = await ctx.maker.atOnce(body?.request, how);
+      if (made?.same) return { id: made.id, name: made.name, same: true };      // "goal 20" when it is 20: nothing was built
+      return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, { ...how, tapped: true, looked: lookFirst(body, body?.request) }).id };      // pressed on the screen
     },
     'POST own-apps-answer': async (ctx, { body }) => {
       const id = String(body?.id), job = ctx.maker.job(id), made = job?.open ? await ctx.maker.atOnce(body?.text, { lang: languageOf(body?.text, ctx), stays: job.stays }) : null;
@@ -187,7 +199,7 @@ export default {
     'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id)).id }),
     'POST own-apps-redo': (ctx, { body }) => { ctx.maker.redo(String(body?.id)); },
     'POST own-apps-undo': (ctx, { body }) => { ctx.maker.undo(String(body?.id)); },
-    'POST own-apps-drop': (ctx, { body }) => { ctx.maker.drop(String(body?.id)); },
+    'POST own-apps-drop': (ctx, { body }) => ctx.maker.stop(String(body?.id)),
     'POST own-apps-delete': (ctx, { body }) => { ctx.maker.remove(String(body?.id)); },
   },
   phone: {
@@ -208,9 +220,20 @@ export default {
       const ticket = String(body?.ticket ?? ''), o = offers.get(ticket);
       offers.delete(ticket);
       if (!o || o.until < Date.now()) return { late: true };
-      const made = await ctx.maker.atOnce(o.wish, { lang: o.lang });
+      // another service was chosen since: the tap was for the name that stood there, so the new one is asked about first
+      const to = o.stays ? '' : companyOf(ctx);
+      if (to && to !== o.to) return { again: offered({ ...ctx, lang: o.lang }, o.wish, o.id, o.stays, o.ask).tool };
+      const how = { id: o.id, lang: o.lang, stays: o.stays };      // said while Work IQ was on: it stays, also if that is off by now
+      const made = await ctx.maker.atOnce(o.wish, how);
       if (made) return { id: made.id, name: made.name, made: true };
-      try { return { id: ctx.maker.begin(o.wish, { lang: o.lang, from: 'glasses' }).id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
+      try { return { id: ctx.maker.begin(o.wish, { ...how, from: 'glasses', tapped: true, then: chosenIn(ctx) }).id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
+    },
+    /** Two taps on the building screen: the same as "stop", for somebody who does not speak. */
+    'POST builder-stop': (ctx, { body }) => {
+      const id = String(body?.id ?? '');
+      if (ctx.maker.jobs().some((j) => j.id === id && (j.state === 'building' || j.state === 'asking'))) ctx.maker.drop(id);
+      else if (ctx.maker.news(id).state === 'ready') return { ...ctx.maker.stop(id), ok: true };      // it was finished a moment before
+      return { ok: true };
     },
     /** "Just answer": the same sentence comes once more, for the AI this time. */
     'POST builder-ask': (ctx, { body }) => {

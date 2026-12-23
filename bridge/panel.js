@@ -26,17 +26,64 @@ async function call(route, init = {}) {
   // "all is well" with nothing CanUEven would say: another program answers at its address
   if (!body) away = true;
   if (!body) throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open.");
-  if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
+  if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status, look: body.look });
   return body;
 }
-const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
+// Words do not cross from the time with Work IQ on: every field is emptied when this page sees it was on, and when the
+// page is loaded. A wish says since when its fields have been so (CanUEven believes no older word for it).
+let cleanSince = Date.now();
+const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
+/** In the day after Work IQ was on, a cloud builder gets the words only after the person has read them and pressed. */
+const post = async (route, data) => {
+  try { return await posted(route, data); } catch (e) {
+    if (!e.look) throw e;
+    if (!await readFirst(e.look)) throw new Error('Nothing was sent.');
+    return posted(route, { ...data, look: e.look.look });
+  }
+};
+const posted = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
+function readFirst({ to, words, until }) {
+  return new Promise((done) => {
+    const box = document.createElement('dialog'), make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+    const yes = make('button', t('Send these words'), 'btn'), no = make('button', t('Keep here'), 'btn next'), shown = make('p', words);
+    yes.type = no.type = 'button'; shown.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere';
+    box.className = 'look'; box.style.cssText = 'margin:auto;max-width:32rem;padding:24px';
+    box.append(make('h3', t('Work IQ was on today. Send exactly these words to {c}?', { c: to })), shown,
+      make('p', t('Or wait until {n}.', { n: new Date(until).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) }), 'small soft'), no, ' ', yes);
+    yes.onclick = () => box.close('send'); no.onclick = () => box.close('');
+    box.onclose = () => { box.remove(); done(box.returnValue === 'send'); };
+    document.body.append(box); box.showModal();
+  });
+}
+// the fields whose words can go to a builder: a new wish, a change, an answer to its question, a question or chat line.
+// Fields that show something saved (notes, names, words to hear) are not here: a Save must never store an emptied one.
+const wishFields = () => [...document.querySelectorAll('#home-want, #q, #app-change, #app-want, input[id^="own-"], .chat-field input')];
+function emptyFields(say) {
+  if (say) ownApps?.empty();                               // and words kept for a field that is not on the screen
+  if (say) lens('');                                       // and the last answer on Try it goes from the screen
+  for (const field of wishFields()) {
+    const words = field.value;
+    if (!words) continue;
+    field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!say) continue;                                      // at loading: only what the browser filled in by itself
+    const at = field.closest('.field') ?? field, note = document.createElement('p'), copy = document.createElement('button');
+    at.parentNode.querySelector(':scope > .emptied')?.remove();
+    note.className = 'small soft emptied'; copy.type = 'button'; copy.className = 'text'; copy.textContent = t('Copy the words');
+    copy.onclick = () => navigator.clipboard.writeText(words).then(() => { note.remove(); }, () => { note.textContent = words; });
+    note.append(t('Work IQ was on while this was written.'), ' ', copy);
+    at.after(note);
+  }
+  cleanSince = Date.now();
+}
+// what a browser fills in by itself after a reload goes too
+emptyFields(false);
+window.addEventListener('pageshow', () => setTimeout(() => emptyFields(false), 0));
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
-let askMemory = () => {};                                       // panel/memory-ask.js
 let chat = null;                                               // panel/chat-page.js, once it is there
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 // #app-<id> is the screen of one app, under Apps (panel/builder.js)
@@ -202,7 +249,6 @@ function drawStatus() {
   drawFacts(state); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
-  askMemory(Boolean(h?.llm.ok));                               // only once something answers
   if (h) drawHomeApps();
   drawPrivacy(state);
   drawStopped();
@@ -249,7 +295,7 @@ function drawHomeApps() {
     if (homeApps !== lang) return;                              // another language was chosen meanwhile
     $('home-apps').replaceChildren(...some.map(({ name, open, person, canvas, paint }) => {
       const li = el('li', 'card'), b = el('button'), title = el('span', 'title');
-      b.type = 'button'; b.setAttribute('aria-label', inScreen('Try {n} on this computer', { n: name })); b.translate = false;
+      b.type = 'button'; b.setAttribute('aria-label', `${inScreen('Try {n} on this computer', { n: name })}${person ? `${lang === 'en' ? ', ' : '，'}${inScreen('Example')}` : ''}`); b.translate = false;
       title.append(el('b', '', name), ...(person ? [el('small', 'small soft', inScreen('Example'))] : []));
       b.append(canvas, title); b.onclick = () => tryThis(open);
       li.append(b); setTimeout(paint);
@@ -385,6 +431,8 @@ async function refreshHealth() {
         health = await call('health', { signal: patience });
       } else health = soon?.llm ? soon : await call('health', { signal: patience });
     } else health = await call('health', { signal: patience });
+    if (health.llm && globalThis.document?.documentElement?.dataset) document.documentElement.dataset.shownAi = health.llm.cloud ? health.llm.provider : 'here';
+    if (health.workIqAt && !health.workIq?.on && health.workIqAt > cleanSince) emptyFields(true);
   } catch {
     // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
     if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
@@ -592,7 +640,8 @@ const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look 
 }))));
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
-const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
+const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
+const held = () => lookFile().then((l) => l.held()).catch(() => null);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
@@ -601,6 +650,9 @@ async function ask(text, onEvent) {
   try {
     // as the phone does: what is on the display, and whether the time is written with twelve hours here
     const asking = look ? { 'X-Tools': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(look.asking)))) } : {};
+    // which AI this page says is answering: compared before words go to a company (server.mjs)
+    const shown = globalThis.document?.documentElement.dataset.shownAi;
+    if (shown) asking['X-CanUEven-Shown'] = shown;
     r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json', ...asking }, body: JSON.stringify({ text }) });
   } catch { throw new Error(STOPPED); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
@@ -645,7 +697,7 @@ async function askTyped() {
       if (ev.thinking) lens(`${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`);
       else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
     });
-    if (!(r.tool && await openTool(r.tool))) lens(`Q: ${text}\n\n${r.reply}`);
+    if (!await openTool(r)) lens(`Q: ${text}\n\n${[r.reply, r.under].filter(Boolean).join('\n\n')}`);
     note('try-note', '');
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
     if (document.activeElement === $('q')) $('q').select();
@@ -704,7 +756,8 @@ function appStatus(a) {
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
   if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
-  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${stays}`.trim();
+  const by = a.model ? ` ${t('Built by {m}.', { m: a.model })}` : '';
+  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${by}${stays}`.trim();
 }
 
 // The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
@@ -725,6 +778,8 @@ const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].fin
 function drawApps() {
   const list = $('app-list');
   $('page-apps').hidden = !apps.length;                        // the line is there only when there is something under it
+  const head = apps.length && $('came-head');
+  if (head?.style) { head.className = ''; head.style.marginBottom = '24px'; }   // what came with CanUEven is told apart from them
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
   // one change at a time: the next one can be asked for when this one is done
@@ -785,7 +840,7 @@ async function refreshApps() {
   if (!now && was) {
     watching = '';
     const changing = was.state === 'changing', words = closed ? ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'] : ['The build was stopped.', 'The change was stopped.'], stopped = t(words[changing ? 1 : 0]);
-    const free = !changing && !$('app-want').value.trim();
+    const free = !changing && !was.stays && !$('app-want').value.trim();      // words that stay here are not put back
     if (free) { $('app-want').value = was.request; ownApps?.typed(); }
     const said = free ? `${stopped}${pageLanguage() === 'en' ? ' ' : ''}${t('Your wish is in the field again.')}` : stopped;
     note('app-note', said); $('say').textContent = said;
@@ -811,6 +866,8 @@ async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
   let going = false;
+  // pressed with the keyboard: the button is switched off, and then goes. A click or a tap moves nothing, so that no phone opens its keyboard
+  if ([$('app-build'), $('app-build-glasses')].some((b) => document.activeElement === b && b.matches?.(':focus-visible') !== false)) $('app-want').focus();
   $('app-build').disabled = true;
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
@@ -838,7 +895,11 @@ $('player-close').onclick = closeApp;
 // player, and it runs the same code as the glasses.
 function playOnScreen(app, lang, left) {
   $('app-display').prepend($('glasses'));
-  lookFile().then((l) => l.play(app, lang, left, (words) => { $('app-display').classList.toggle('words', words); if (words) $('q').focus(); })).catch(() => {});
+  lookFile().then((l) => l.play(app, lang, left, (words) => {
+    const inField = $('q').parentElement.contains(document.activeElement);      // the field goes, and the keyboard with it
+    $('app-display').classList.toggle('words', words);
+    if (words) $('q').focus(); else if (inField) $('t-tap').focus();
+  })).catch(() => {});
 }
 function stopPlaying() {
   $('try-stage').prepend($('glasses'));
@@ -875,6 +936,7 @@ async function showApp(id) {
   $('player-name').textContent = a.name;
   note('player-note', '');
   $('player-fix-row').hidden = true;
+  $('player-fix-to').hidden = Boolean(a.stays);      // its words go to no company, so none is named
   $('app-change').value = '';
   $('player').hidden = false;
   document.querySelector('main').scrollTop = 0;
@@ -920,7 +982,7 @@ $('player-undo').onclick = async () => {
   const id = openApp.id;
   $('player-undo').disabled = true;
   try {
-    await post(`apps/${id}/undo`);
+    await post(`apps/${id}/undo`, { seen: openApp.updated });
     await refreshApps();
     await showApp(id);
     note('player-note', t('The last change is undone.'), 'good');
@@ -1056,7 +1118,7 @@ function drawProviderPart() {
 function drawModels() {
   const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : '';
   pick.innerHTML = '';
-  pick.add(new Option('Whichever is loaded in LM Studio', ''));
+  pick.add(new Option('Whichever is loaded', ''));
   for (const m of settings.models) pick.add(new Option(`${m.name}${m.loaded ? ' (loaded now)' : ''}`, m.id));
   if (wanted && !settings.models.some((m) => m.id === wanted)) pick.add(new Option(wanted, wanted));
   pick.value = wanted;
@@ -1148,7 +1210,7 @@ function drawLanguage() {
   const pick = $('language'), language = settings.language;
   pick.querySelector('option.extra')?.remove();
   if (!['en,zh', 'en', 'zh'].includes(language)) {
-    const label = language === 'auto' ? 'Any language (set in the settings file)' : `As set in the settings file (${language.split(',').join(', ')})`;
+    const label = language === 'auto' ? 'Any (settings file)' : `Settings file (${language.split(',').join(', ')})`;
     pick.add(Object.assign(new Option(label, language), { className: 'extra' }));
   }
   pick.value = language;
@@ -1177,6 +1239,8 @@ function drawHearing() {
   const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'   // else "Send by itself" asks for a box that is not there
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
       : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
+  const figures = (s) => s?.replace(/[\d.,]+/g, '0'), was = wrote.get(note);      // a download moves on: its percentage is not read out each time
+  if (was !== undefined && was !== text) note.setAttribute('aria-live', figures(was) === figures(text) ? 'off' : 'polite');
   news(note, text);                                                       // a screen reader says it only when it changes
   note.hidden = !text;
 }
@@ -1246,7 +1310,14 @@ async function showOtherSave(sent) {
 
 form.addEventListener('input', changed);
 form.addEventListener('change', changed);                      // after the listeners below have drawn what a choice brings with it
-$('undo').addEventListener('click', () => { dirty = false; note('saved', ''); drawSettings(); loadSettings(); });
+let lastField = null;                                          // where the keyboard was before it went to Save or Undo
+form.addEventListener('focusin', (e) => { if (!$('save-bar').contains(e.target)) lastField = e.target; });
+$('undo').addEventListener('click', (e) => {
+  const near = lastField;
+  dirty = false; note('saved', ''); drawSettings(); loadSettings();
+  // Undo has just gone: a keyboard goes back to what was changed, not to the top. A click or a tap stays where it is.
+  if (!e?.detail) (near?.type === 'radio' ? form.querySelector(`[name="${near.name}"]:checked`) : near)?.focus();
+});
 $('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
@@ -1291,10 +1362,14 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!dirty) return;                                          // Enter in a field, with nothing to save
   const [missing] = lacking();
-  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $(missing).focus(); return; }
+  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $('say').textContent = $('unsaved').textContent; $(missing).focus(); return; }
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
+  // a button that is switched off, and then hidden, takes the keyboard with it: the title has it meanwhile
+  const had = typeof document !== 'undefined' && $('save-bar').contains(document.activeElement), title = had ? $('settings').querySelector('h1') : null;
+  if (had) title.focus({ preventScroll: true });
+  const again = () => { $('save').disabled = $('undo').disabled = false; if (had && dirty && document.activeElement === title) $('save').focus(); };
   $('save').disabled = $('undo').disabled = true;           // Undo could not call this save back
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
@@ -1318,11 +1393,11 @@ form.addEventListener('submit', async (e) => {
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
   } catch (err) {
-    if (err.status === 409) { $('save').disabled = $('undo').disabled = false; await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
+    if (err.status === 409) { again(); await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
     note('saved', err.message, 'bad');
   }
-  $('save').disabled = $('undo').disabled = false;
   drawUnsaved();
+  again();
 });
 
 // ---- Settings: updates ----------------------------------------------------------------
@@ -1339,6 +1414,7 @@ function drawUpdate() {
   const busy = Boolean(updDoing) || upd.busy;
   let text = '', kind = '';
   if (updDoing === 'forget') text = '';
+  else if ((updDoing === 'download' || upd.busy) && upd.count) { text = `Checking the new version: ${upd.count.done} of ${upd.count.total} files...`; kind = 'busy'; }
   else if (updDoing === 'download' || upd.busy) { text = newer ? `Downloading version ${newer} and checking it. This can take a minute...` : 'Downloading the new version and checking it. This can take a minute...'; kind = 'busy'; }
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
@@ -1366,11 +1442,15 @@ async function updateStep(what) {
   if (updDoing) return;
   updDoing = what; updError = '';
   drawUpdate();
+  const look = what === 'download' && setInterval(async () => {   // how far it is
+    try { const now = await call('update'); if (updDoing === 'download') { upd = now; drawUpdate(); } } catch { /* the download itself says what is wrong */ }
+  }, 700);
   try {
     const r = await post(`update/${what}`);
     upd = r;
     if (what === 'check') found = { latest: r.latest, newer: r.newer };
   } catch (e) { updError = e.message; }
+  clearInterval(look);
   updDoing = '';
   drawUpdate();
 }
@@ -1399,9 +1479,6 @@ await import('./panel/connect.js').then(({ mountConnect }) => {
 await import('./panel/shortcut.js').then(({ mountShortcut }) => {
   ({ draw: drawShortcut, there: hasShortcut } = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } }));
 }).catch(() => {});
-await import('./panel/memory-ask.js').then(({ mountMemoryAsk }) => {
-  askMemory = mountMemoryAsk({ box: $('memory-ask'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } });
-}).catch(() => {});
 await import('./panel/may.js').then(({ mountMay }) => {
   whenMay = mountMay({ line: $('line-may'), box: $('assistant-may'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, language: pageLanguage });
   addEventListener('page-language', () => { if (!$('settings').hidden) whenMay(); });
@@ -1409,7 +1486,7 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool, post,
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), held, post,
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });

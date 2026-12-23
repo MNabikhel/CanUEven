@@ -58,7 +58,7 @@ test('a change that is so already, or was made a moment ago, asks no model and m
 });
 test('a model that changes such an app is told the form of what it kept, never what is in it; after that it is an ordinary app', async () => {
   const w = workshop(), { id } = await w.maker.atOnce('counts my push-ups, goal 20'); w.store.keep(id, { kept: { v: 1, day: '2026-12-22', n: 4711, past: {} } });
-  w.maker.begin('make the number blink', { id }); await until(() => w.maker.news(id).state !== 'building');
+  w.maker.begin('make the number blink', { id, tapped: true }); await until(() => w.maker.news(id).state !== 'building');
   assert.equal(w.asked.length, 1); assert.match(w.asked[0], /'kept'|"kept"/); assert.doesNotMatch(w.asked[0], /4711/);
   const a = w.store.get(id); assert.equal(a.recipe, undefined); assert.equal(a.hears, undefined); assert.equal(w.maker.list()[0].atOnce, false); assert.equal(await w.maker.atOnce('goal 30', { id }), null);
   w.maker.undo(id); assert.equal(w.store.get(id).recipe.fields.goal, 20, 'undone: made at once again'); w.maker.redo(id); assert.equal(w.store.get(id).recipe, undefined);
@@ -129,6 +129,9 @@ test('"undo that" stays in an app made at once', async () => {
   const r = await page('ask-text', { text: 'make me an app that counts my squats' }); await page('ask-text', { text: 'goal 30' });
   const u = await page('ask-text', { text: 'undo that' }); assert.deepEqual([u.tool?.do, u.tool?.app.id], ['run', r.tool.app.id], u.reply); assert.match(u.reply, /as it was/);
   assert.equal(r.tool.said, 'counts my squats');
+  await page('ask-text', { text: 'goal 30' }); assert.match((await page('ask-text', { text: 'goal 30' })).reply, /^It is already like that\./);
+  const pc = await page('pc/own-apps-change', { id: r.tool.app.id, request: 'goal 30' });      // on the computer too: nothing is built, and that is said
+  assert.deepEqual([pc.same, pc.made, pc.id], [true, undefined, r.tool.app.id], JSON.stringify(pc));
 });
 
 test('while another app is being made and on the display, nothing said changes or deletes the app under it', async () => {

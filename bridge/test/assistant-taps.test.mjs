@@ -8,6 +8,7 @@ import path from 'node:path';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import connect from '../features/connect.mjs';
 import { glassApps } from '../features/glassapps.mjs';
+import { TAPPED } from '../glassapps/runner.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import * as assistant from '../assistant/index.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
@@ -46,6 +47,14 @@ test('a removal said before an addition to the same app is made by its tap, and 
   await plan();
   const r = await say('take email off my plan and add reading for 10 minutes to my plan');
   assert.deepEqual(blocks(), ['Email', 'Walk', 'Reading']);
+  assert.equal((await tap(r.tool.next[0].id)).ok, true);
+  assert.deepEqual(blocks(), ['Walk', 'Reading']);
+  assert.deepEqual(await takeBack(r.tool.id), { ok: true });
+  assert.deepEqual(blocks(), ['Walk']);
+});
+test('the same with the addition said first', async () => {
+  await plan();
+  const r = await say('add reading for 10 minutes to my plan and take email off my plan');
   assert.equal((await tap(r.tool.next[0].id)).ok, true);
   assert.deepEqual(blocks(), ['Walk', 'Reading']);
   assert.deepEqual(await takeBack(r.tool.id), { ok: true });
@@ -103,4 +112,26 @@ test('a service that was asked and had nothing is named, beside the ordinary ans
   notes('The door code is on the fridge'); asked.length = 0;
   const own = await say('where did I write something about the door code', { cfg: CLOUD });
   assert.match(own.reply, /on the fridge/); assert.match(own.reply, /Looked in: .*Notion/);
+});
+
+test('where it was looked stands under the answer, and neither is marked as not done', async (t) => {
+  const service = await fakeService({ tools: [{ name: 'search_pages', description: 'Search', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string' } } } }] });
+  service.twist.call = (m, res, answer) => answer({ content: [{ type: 'text', text: '' }], structuredContent: { results: [] } });
+  const { id } = await c.addService({ address: service.address, name: 'Notion' });
+  t.after(async () => { await c.remove(id); service.close(); });
+  const r = await say('find Rome everywhere'), lines = r.tool.lines;
+  assert.deepEqual(lines.map((l) => [l.text.slice(0, 7), Boolean(l.no)]), [['Nothing', false], ['Looked ', false]]);
+});
+
+// An app the person's own words are run in can be slow on a busy computer. A confirmed tap waits for it longer
+// than a sentence that is only heard, and when that is not enough the reason given is that one.
+test('a confirmed tap waits for a slow app, and says when it was too slow', async () => {
+  assert.equal(TAPPED.ms, 5000);
+  await plan();
+  const r = await say('add reading for 10 minutes to my plan and take email off my plan');
+  TAPPED.ms = 0;                                          // no app is quick enough for this
+  let no;
+  try { no = await tap(r.tool.next[0].id); } finally { TAPPED.ms = 5000; }
+  assert.deepEqual([no.ok, no.en], [false, 'That took too long. Nothing was changed. Say it again.']);
+  assert.deepEqual(blocks(), ['Email', 'Walk', 'Reading']);
 });

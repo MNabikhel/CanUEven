@@ -27,6 +27,7 @@ import connect from './connect.mjs';
 import { tableInTaiwan } from './taiwan.mjs';
 import { severalRequest } from './several.mjs';
 import { toolOff, offSaid } from './off.mjs';
+import { words } from '../assistant/say.mjs';
 
 const LONGEST_TIMER = 24 * 3600;           // seconds
 const LONGEST_NAME = 40;                   // characters
@@ -36,12 +37,20 @@ export const MOST_TIMERS = 8;              // at once (glasses/timer.js holds to
 // "cancel the tablets reminder"; and the reason said before "remind me in ten minutes".
 const NUMBER = '(?:\\d{1,2}(?:[:.]\\d\\d)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty)(?:[ -](?:one|two|three|four|five|fifteen|twenty|thirty|forty[ -]five|fifty))?)';
 const TAKEN = new RegExp(`\\b${NUMBER},?\\s+(?:no(?: wait)?|i mean|sorry|or rather|actually)[,]?\\s+(?=${NUMBER}\\b)`, 'gi');
+// "for seven, no, half past seven": the time of day that was meant
+const TAKEN_FOR_CLOCK = new RegExp(`\\b${NUMBER},?\\s+(?:no(?: wait)?|i mean|sorry|or rather|actually)[,]?\\s+(?:make (?:it|that) )?(?=(?:half past|half|quarter past|quarter to) ${NUMBER}\\b)`, 'gi');
+/** A time of day, or an alarm being set: never a length of time. "Ten to twelve minutes" is no time of day. */
+export const namesClock = (s) => !/\b(?:hours?|minutes?|mins?|seconds?|secs?)\b|分钟|分鐘|小时|小時|秒/iu.test(s)
+  ? /\b(?:set|put|make|need|want)\b.*\balarm\b|\balarm (?:for|at)\b/i.test(s) || clockPhrase.test(s)
+  : clockPhrase.test(s.replace(/\b(?:half past|quarter (?:past|to)|past|to) [\w-]+ (?:and a half )?(?:hours?|minutes?|mins?|seconds?|secs?)\b/gi, ''));
+const clockPhrase = new RegExp(`\\b(?:(?:half|quarter|a quarter) (?:past|to) (?:${HOUR}|\\d{1,2})|half (?:${HOUR})|(?:five|ten|twenty(?:[- ]five)?) past (?:${HOUR}))\\b`, 'i');
 function asSpoken(said) {
   return said.replace(/(?:,\s*)?\b(?:um+|uh+|erm?)\b(?![-'])(?:\s*,)?/gi, ' ').replace(/\s{2,}/g, ' ').trim()
     .replace(TAKEN, '')
+    .replace(TAKEN_FOR_CLOCK, '')
     .replace(new RegExp(`^(?:make|give) the ([\\w-]+) (?:one|timer) (?:another )?(${NUMBER}) (?:more (minutes?|seconds?)|(minutes?|seconds?) (?:more|longer))$`, 'i'), 'add $2 $3$4 to the $1 timer')
     .replace(/^((?:add|take) .{1,30}\b(?:minutes?|seconds?) (?:to|off|from) the [\w-]+) one$/i, '$1 timer')
-    .replace(new RegExp(`\\b(at|by) half (?=${NUMBER}\\b)`, 'gi'), '$1 half past ')
+    .replace(new RegExp(`\\b(at|by|alarm for) half (?=${NUMBER}\\b)`, 'gi'), '$1 half past ')
     .replace(/^((?:cancel|stop|delete|remove) (?:the|my) [^,]{0,30}\b(?:reminder|timer|alarm)),.*$/i, '$1')
     .replace(/^(?!(?:set|start|add|make|put|run|cancel|stop|please|ok|okay|hey|no|yes|can|could|and|then|so)\b)([^,.?!]{6,60}),\s*(?:(?:please|so) )?remind me ((?:in|at) [^,]{2,30}?)[.!]?$/i, 'remind me $2 about $1');
 }
@@ -88,10 +97,20 @@ const SWALLOWED = /(?:^|[\s,])(?:and|then)(?:\s+(?:then|also))?\s+(?:move|clear|
 // "the pasta timer for ten minutes and the egg timer for five", "ten minutes for the pasta and five for the eggs"
 const N = '(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)', U = '(?: (minutes?|mins?|hours?|seconds?))?';
 const NAMED_PAIR = new RegExp(`^(?:set|start|run|make|give me)(?: me)? (?:the|a|an) ([\\w-]+) timer (?:for )?${N}${U},? and (?:(?:the|a|an) )?([\\w-]+) (?:(?:timer|one) )?(?:for )?${N}${U}$`, 'i');
-const LENGTH_PAIR = new RegExp(`^(?:give me|start|(?:set|start)(?: a)? timers? for) ${N}${U} for (?:the )?([\\w-]+),? and ${N}${U} for (?:the )?([\\w-]+)$`, 'i');
+const SET = '(?:(?:set|start|run)(?: me)?(?: a| the)?(?: timers?)?(?: for)? )?';
+const LENGTH_PAIR = new RegExp(`^${SET}${N}${U} (?:for|on) (?:the |my )?([\\w-]+),?(?: and)? ${N}${U} (?:for|on) (?:the |my )?([\\w-]+)$`, 'i');
+// "a timer for the pasta for ten minutes and the eggs for six"
+const FOR_PAIR = new RegExp(`^(?:(?:set|start|run)(?: me)?(?: a| the)? )?timers? for (?:the |my )?([\\w-]+) for ${N}${U},?(?: and)? (?:the |my )?([\\w-]+) (?:for )?${N}${U}$`, 'i');
+// "... and another for five"
+const ANOTHER = new RegExp(`^(.+?),? (?:and )?(?:then )?another(?: one| timer)? (?:for )?${N}${U}(?: for (?:the )?([\\w-]+))?$`, 'i');
 function pair(s) {
-  const a = NAMED_PAIR.exec(s), b = a ? null : LENGTH_PAIR.exec(s);
-  if (!a && !b) return null;
+  const a = NAMED_PAIR.exec(s) ?? FOR_PAIR.exec(s), b = a ? null : LENGTH_PAIR.exec(s);
+  if (!a && !b) {
+    const more = ANOTHER.exec(s), first = more && enTimer(more[1]);
+    if (first?.do !== 'start' || first.timers) return null;
+    const then = lengthOfTime(`${more[2]} ${more[3] ?? (/hour/i.test(more[1]) ? 'hours' : /second/i.test(more[1]) ? 'seconds' : 'minutes')}`);
+    return then ? start([one(first.seconds, first.label), one(then.seconds, more[4])]) : null;
+  }
   const [x, n, u, y, m, v] = a ? a.slice(1) : [b[3], b[1], b[2], b[6], b[4], b[5]], unit = u ?? 'minutes';
   const one1 = lengthOfTime(`${n} ${unit}`), two = lengthOfTime(`${m} ${v ?? unit}`);
   return one1 && two ? start([one(one1.seconds, x), one(two.seconds, y)]) : null;
@@ -287,7 +306,7 @@ function enTimer(text) {
 // ---- Chinese --------------------------------------------------------------------------
 const ZH_TIMER = '(?:计时器|倒计时|倒数计时|定时器|闹钟|计时|提醒(?!我))';
 const ZH_WHICH = '((?:所有|全部|我|那个|这个|[^~，,、。]{1,12}?)?)的?';
-const ZH_DOES = [['stop', '(?:停止|取消|关掉|关闭|停掉|结束|删除|删掉)'], ['pause', '暂停'], ['resume', '(?:继续|恢复)'], ['restart', '(?:重置|重新开始)'], ['show', '(?:看看?|显示|打开|查看)']];
+const ZH_DOES = [['stop', '(?:停止|取消|关掉|关闭|停掉|结束|删除|删掉)'], ['pause', '暂停'], ['resume', '(?:继续|恢复)'], ['restart', '(?:重置|重新开始)'], ['show', '(?:(?:看看?|看一看|显示|查看)(?:一?下)?|打开)']];
 const ZH_LATER = '(?:明天|明早|明晚|后天|後天|大后天|大後天|下?(?:周|週|星期|礼拜|禮拜)[一二三四五六日天末]|下(?:个|個)?(?:周|週|星期|月)|明年|每天|每周|每週|[\\d一二两兩三四五六七八九十]{1,3}天(?:后|之后|以后))';
 const ZH_CLOCK = `(?:今天|今日|今晚|${ZH_LATER})?(?:早上|早晨|上午|中午|下午|傍晚|晚上|夜里|凌晨)?(?:\\d{1,2}(?:[:：]\\d\\d|点)|(?:零|[一二两三四五六七八九十]{1,3})点)(?:半|整|钟|一刻|三刻|[\\d一二三四五六七八九十]{1,3}分?)?`;
 const ZH_T = `(?<day>今天|今日|今晚)?(?<later>${ZH_LATER})?${ZH_HOUR}`;
@@ -437,16 +456,28 @@ export function clockAnswer(asked, ctx, now = Date.now()) {
   const when = night ? say.tomorrow(timeIn(at, ctx)) : timeIn(at, ctx), other = night ? say.night(ctx.zh ? `${asked.h % 12}点${asked.m ? `${asked.m}分` : ''}` : timeIn(night, { ...ctx, hour12: true })) : '';
   return { reply: [when, label, other, ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)'].filter(Boolean).join('\n'), tool: { kind: 'timer', do: 'start', seconds: Math.max(1, Math.round((at - now) / 1000)), at, clock: minutesIn(at, ctx), label: asked.label } };
 }
+// "Start a timer, she's gone down for her nap": a timer with no length, and a remark. The length is asked for, for
+// nobody may make one up. With another order beside it the sentence is not for here.
+const LENGTHLESS = /^(?:set|start|run)(?: me)? (?:a|another) (?:new )?timer(?: (?:for|on) (?:the |my )?([\p{L}][\p{L} ]{0,28}?))?(?=$|\s*[,.;!])/iu;
+const ZH_LENGTHLESS = /^(?:设定|设置?|設定|設置?|定|开|開|开始|開始)(?:一)?(?:个|個)(?:计时器|計時器|定时器|定時器)(?=$|[，,。！!])/u;
+const MORE_ORDERS = /\b(?:and|then|also|add|put|remind|set|start|stop|cancel|send|call|text|list|at|until|till)\b|\d|然后|然後|并|並|再|加|提醒|点|點/iu;
+function lengthless(text) {
+  const s = text.trim().replace(/[.!。！\s]+$/u, ''), got = LENGTHLESS.exec(s) ?? ZH_LENGTHLESS.exec(s);
+  if (!got || lengthOfTime(s) || MORE_ORDERS.test(s.slice(got[0].length))) return null;
+  return new RegExp(`^${NUMBER}\\b`, 'i').test(got[1] ?? '') ? null : got[1] ?? '';          // "a timer for five" has its number
+}
 /** Asked after all that could know better: whoever says "remind me" waits for it, so the AI must not answer as if it was done. */
 export const lostReminder = {
   name: 'basics',
   match(text) {
+    const noLength = lengthless(String(text ?? ''));
+    if (noLength !== null) return { kind: 'timer', do: 'howLong', label: noLength };
     const zh = isChinese(String(text ?? ''));
     if (zh) { const { s } = zhOrder(bareZh(text)); return new RegExp(`^(?:(?:到时候?|请|早上|上午|中午|下午|傍晚|晚上|半夜|夜里|今晚|睡前|.{1,6}(?:之前|之后|以后|的时候))[，, ]*)?提醒我(?!们)|^${ZH_SET}提醒`, 'u').test(s) && !ZH_ASKS.test(s) && !/[为為]什|什[么麼]|怎[么麼]|如何|多少|哪|[谁誰]|[几幾][点點号號个個]|[吗嗎]$/u.test(s) ? { kind: 'timer', do: 'when' } : null; }
     const s = order(bare(text)), rest = (s.match(/^(?:(?:in the (?:morning|afternoon|evening)|later|(?:after|before|when|once|as soon as) .{2,40}?),? (?<!\b(?:would|could|did|said|to) )(?=remind me (?:to|about)\b))?remind me\b[\s,]*(.*)$/i) ?? s.match(new RegExp(`^${VERB}${A}reminder\\b(?! app)[\\s,]*(.*)$`, 'i')))?.[1];
     return rest === undefined || TELLS.test(rest) ? null : { kind: 'timer', do: 'when' };
   },
-  run: async (asked, ctx) => { const off = toolOff(ctx, asked); return off ? offSaid(ctx, off) : clockAnswer(asked, ctx); },
+  run: async (asked, ctx) => { const off = toolOff(ctx, asked); return off ? offSaid(ctx, off) : asked.do === 'howLong' ? { reply: await ctx.script(words(ctx).howLong(asked.label)) } : clockAnswer(asked, ctx); },
 };
 
 // ---- as plain text --------------------------------------------------------------------

@@ -46,11 +46,14 @@ const WAYS = { stronger: 'Use a stronger model', local: 'Load a stronger model i
  *  screen, back(): leave it. play(app, lang, left): run an app on the display that stands there, left() when it was
  *  closed on it; stop(): end it. model(): { ok, canStart } of the model that answers questions. startModel(): starts LM Studio's
  *  server, and answers what is wrong, or ''. spoken(t): called with the language's words when it is chosen. */
+/** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
+const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
+
 export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
-  let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
+  let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', draftStays = false, wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
   let out = false;                                             // the computer did not answer the last time it was asked
   let unsent = null;                                           // { id, text }: a change that is to be tried again, with a stronger model
   // ---- the language of this screen ----
@@ -80,18 +83,19 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     $('app-build-glasses').classList.toggle('next', some); $('app-here').hidden = !some; if (some) $('app-ideas').hidden = true;
   };
   function putWish(text, itStays = false) { stays = itStays; $('app-want').value = text; typed(); }
-  async function build(where) {
-    const text = $('app-want').value.trim();
+  async function build(where, given) {                        // given: { text, mark } of a job tried again, not from the field
+    const text = given ? given.text : $('app-want').value.trim();
     if (!text) { $('app-want').focus(); return; }
-    const here = stays;
+    const here = given ? given.mark : stays;
     const page = async () => { if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
-    if (where === 'computer') return page();
+    if (where === 'computer') { if (byKeys($('app-build'))) $('app-want').focus(); return page(); }      // the button goes once the field is empty
+    if (byKeys($('app-build-glasses'))) $('app-want').focus();                                                             // and this one is switched off
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
-      if (r.computer) { await page(); if ($('app-want').value.trim()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
+      if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
       watching = r.id; seen = { id: r.id, request: text, stays: here }; turn++; fresh = '';
-      putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
+      if (!given) putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
     } catch (e) { note(t(e.message), 'bad'); return; } finally { $('app-build-glasses').disabled = false; }
     await refresh();
     find('app-now', watching, 'drop')?.focus();
@@ -100,7 +104,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   $('app-want').addEventListener('input', () => { typed(); if (!$('app-want').value.trim()) { stays = false; showIdeas(); } else if (builder?.workIq) stays = true; });      // emptied: what comes now is new
   $('app-build').onclick = () => build('computer');
   $('app-want').onkeydown = (e) => { if (typedEnter(e)) build(''); };
-  $('own-back').onclick = () => act('glassapps-back', {}, t('They are back.'));
+  $('own-back').onclick = async () => {
+    const had = $('own-back').contains(document.activeElement), before = new Set(apps.map((a) => a.id));
+    await act('glassapps-back', {}, t('They are back.'));
+    if (!had || !$('own-back').hidden) return;
+    // the line that was pressed is gone: to an app that came back. The field may not be on the screen (the chat's line stands for it).
+    const came = apps.find((a) => !before.has(a.id)), card = came && ['came-list', 'fun-list'].map((l) => find(l, came.id, 'open')).find(Boolean);
+    if (card) card.focus(); else toWant();
+  };
 
   // ideas: under the empty field, for as long as the keyboard is there
   const showIdeas = () => { $('app-ideas').hidden = Boolean($('app-want').value.trim()) || !ideas.length; };
@@ -174,11 +185,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   const toWant = () => { const want = $('app-want'); want.focus(); if (document.activeElement !== want) $('apps').querySelector('h1')?.focus(); };
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
+    back = back && !(j.stays && builder?.cloud);      // words that stay on this computer are not put back into a field a cloud service reads
     if (watching === j.id) { watching = ''; seen = null; }
-    if (!await act('own-apps-drop', { id: j.id })) return false;
+    const was = await act('own-apps-drop', { id: j.id });
+    if (!was) return false;
+    if (was.finished) { open(j.id); note(t('It was already finished: {n}', { n: was.name })); say(t('It was already finished: {n}', { n: was.name })); return false; }
     const at = back && j.change && !one && changed(j);
-    if (at) { open(at.id); part = 'ask'; draft = j.request; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
-    if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
+    if (at) { open(at.id); part = 'ask'; draft = j.request; draftStays = j.stays === true; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
+    if (one) { draft = back ? j.request : ''; draftStays = back && j.stays === true; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
     return true;
   }
   // ---- the sketch: the first screen of an app that is still being written, as the glasses show it (builder/sketch.mjs) ----
@@ -209,11 +223,18 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
         stronger: async () => {
           const at = j.change ? one || changed(j)?.id : '';
           if (!await drop(j, !j.change)) return;
-          if (at) unsent = { id: at, text: j.request };
+          if (at) unsent = { id: at, text: j.request, stays: j.stays === true };
           if (one) { go('apps'); putWish(''); } choose('cloud');
         },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
-        again: async () => { const text = j.request; if (!await drop(j)) return; if (!j.change) await build(''); else if (one) await change(text); },
+        again: async () => {                                  // the words go with their own mark, whatever the fields hold
+          const text = j.request, mark = j.stays === true, at = j.change ? one || changed(j)?.id : '';
+          if (!await drop(j)) return;
+          if (!j.change) return build('', { text, mark });
+          if (!at) return;
+          if (one !== at) open(at);
+          draftStays = mark; await change(text);
+        },
       };
       return make('div', { className: 'arrive' }, make(j.change ? 'h3' : 'h2', { textContent: title }),
         ...(f.why ? [make('p', { className: 'soft', textContent: t(f.why) })] : []), ...(j.change ? [make('p', { className: 'soft', textContent: t('The app is as it was.') })] : []),
@@ -232,10 +253,11 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   // ---- all apps ----
   function card(a, later) {
     const name = nameOf(a), short = SHORT[a.id], example = a.included ? PEOPLE.has(a.id) : Boolean(a.preview?.length);
-    const b = button('', '', a.id, 'open', () => open(a.id), t('Try {n} on this computer', { n: name })), title = make('span', { className: 'title' }, make('b', { textContent: name }));
+    const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${t('Example')}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
     if (example) title.append(make('small', { className: 'small soft', textContent: t('Example') }));
     b.append(pictureOf(a, later), title);
-    return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }));
+    const by = !a.included && a.model ? [make('p', { className: 'small soft', textContent: t('Built by {m}.', { m: a.modelName ?? a.model }) })] : [];
+    return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }), ...by);
   }
   function drawAll() {
     const later = [], first = apps.find((a) => a.id === fresh && !jobs.some((j) => j.id === a.id));
@@ -251,7 +273,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (was && !taken) typed();
     const own = apps.filter((a) => !a.included && a !== first), came = apps.filter((a) => a.included).sort((a, b) => place(a) - place(b)), work = came.filter((a) => !a.fun), fun = came.filter((a) => a.fun);
     const more = !all && work.length > FEW || !all && fun.length > 0, shown = more ? work.slice(0, FEW) : work;
-    $('own-box').hidden = !own.length; $('came-head').className = own.length ? '' : 'sr-only'; $('came-head').style.marginBottom = own.length ? '24px' : '';
+    const yours = own.length || $('page-apps')?.hidden === false;           // made by this person: then what came with CanUEven has a heading
+    $('own-box').hidden = !own.length; $('came-head').className = yours ? '' : 'sr-only'; $('came-head').style.marginBottom = yours ? '24px' : '';
     $('came-box').hidden = !work.length; $('fun-box').hidden = more || !fun.length; $('own-back').hidden = !putAway;
     $('came-all').hidden = !more; $('came-all').textContent = t('Show all {n}', { n: came.length });
     $('came-end').hidden = !more;
@@ -267,9 +290,9 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const was = one;
     if (id === was) { if (!id && met) { if (fresh === met) fresh = ''; met = ''; } return false; }      // Apps was pressed again: what was ready has been seen
     if (!id && was) stop();
-    one = id; part = ''; draft = ''; asking = forgetting = details = false; from = ''; note('');
+    one = id; part = ''; draft = ''; draftStays = false; asking = forgetting = details = false; from = ''; note('');
     if (id === fresh || !id) { fresh = ''; met = ''; }
-    if (id && unsent?.id === id) { part = 'ask'; draft = unsent.text; unsent = null; }
+    if (id && unsent?.id === id) { part = 'ask'; draft = unsent.text; draftStays = unsent.stays; unsent = null; }
     $('apps-all').hidden = Boolean(id); $('app-one').hidden = !id;
     for (const k of ['now', 'one', 'part', 'end']) delete drawn[k];
     if (id) { $('app-now').replaceChildren(); details_.clear(); if (loaded) begin(); return false; }
@@ -289,12 +312,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   $('app-back').onclick = () => back();
   $('app-one').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.isComposing) return;           // it only shuts an input method's list of characters
-    if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
+    if (asking) { asking = false; draw(); find('app-end', one, 'delete')?.focus(); }
+    else if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
-    const id = one, r = await act('own-apps-change', { id, request: text });
+    const id = one, r = await act('own-apps-change', { id, request: text, stays: draftStays });
     if (!r) return;
-    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, change: true, updated: here()?.updated }; wish = text; part = draft = '';
+    if (r.same) { part = draft = ''; draw(); note(t('It is already like that.')); say(t('It is already like that.')); find('app-end', one, 'change')?.focus(); return; }
+    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated: here()?.updated }; wish = text; part = draft = '';
     await refresh(); find('app-part', r.id, 'drop')?.focus();
   }
   /** Back to what it was before the change: the version before it, or for a version of one's own the app it was made of. */
@@ -307,7 +332,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (!changedSince('part', [lang, one, part, j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included])) return;
     details_.clear();
     const id = j ? j.id : a.id, later = [], kids = j ? [making(j, later)]
-      : part === 'ask' ? [field(id, 'change', { label: t('What should be different?'), hint: t('Make the text larger'), go: t('Change it'), send: change, under: [make('span', { textContent: a.included ? t('You get your own version. The original stays.') : t('You can undo it.') }), button(t('Cancel'), 'text', id, 'cancel', () => { part = draft = ''; draw(); find('app-end', id, 'change')?.focus(); })] })]
+      : part === 'ask' ? [field(id, 'change', { label: t('What should be different?'), hint: t('Make the text larger'), go: t('Change it'), send: change, under: [make('span', { textContent: `${a.included ? t('You get your own version. The original stays.') : t('You can undo it.')}${builder?.cloud && builder.company && !draftStays && !a.stays ? t(' The wish is sent to {c}.', { c: builder.company }) : ''}` }), button(t('Cancel'), 'text', id, 'cancel', () => { part = draft = ''; draw(); find('app-end', id, 'change')?.focus(); })] })]
         : part === 'done' ? [make('div', { className: 'job arrive' }, make('div', {}, make('h3', { textContent: t('Changed: {n}', { n: wish }) })), button(t('Undo'), 'btn', id, 'undo', undo), button(t('Change it again'), 'btn', id, 'change-again', () => { part = 'ask'; draw(); find('app-part', id, 'change-text')?.focus(); }))] : [];
     renew('app-part', kids, ['answer-text', 'undo', 'stronger', 'simpler', 'again', 'differently', 'local', 'drop']);
     for (const paint of later) paint();
@@ -343,11 +368,11 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       group.setAttribute('role', 'group'); group.setAttribute('aria-label', box.firstChild?.textContent ?? '');
       box.append(group); kids.push(box);
     } else {
-      if (a.fault && !busy) kids.push(make('p', { textContent: t('It stopped with a mistake.') }), button(t('Have it repaired'), 'btn next', id, 'repair', async () => { const r = await act('own-apps-repair', { id }); if (r) { from = r.id === id ? '' : id; watching = r.id; wish = t('repaired'); seen = { id: r.id, request: wish, change: true, updated: a.updated }; await refresh(); } }));
+      if (a.fault && !busy) kids.push(make('p', { textContent: t('It stopped with a mistake.') }), button(t('Have it repaired'), 'btn next', id, 'repair', async () => { const r = await act('own-apps-repair', { id }); if (r) { from = r.id === id ? '' : id; watching = r.id; wish = t('repaired'); seen = { id: r.id, request: wish, change: true, updated: a.updated }; await refresh(); } }), ...(builder?.cloud && builder.company && !a.stays ? [make('span', { className: 'small soft', textContent: t(' The app’s code and the line that failed go to {c}.', { c: builder.company }) })] : []));
       // damaged, with the version before still there: the way back is the next step, and it has no Change
       if (a.broken && a.canUndo && !busy) kids.push(make('p', {}, button(t('Bring back the version before'), 'btn next', id, 'back', async () => { if (await act('own-apps-undo', { id }, t('The version before is back.'))) { begin(); find('app-end', id, 'change')?.focus(); } })));
       if (missing.length) kids.push(button(t(CONNECT[missing[0]]), 'text', id, 'connect', () => go('connectors')));
-      if (!busy && !a.broken) { const b = button(t('Change'), 'text', id, 'change', () => { part = part === 'ask' ? '' : 'ask'; draft = ''; draw(); find('app-part', id, 'change-text')?.focus(); }); b.setAttribute('aria-expanded', String(part === 'ask')); kids.push(b); }
+      if (!busy && !a.broken) { const b = button(t('Change'), 'text', id, 'change', () => { part = part === 'ask' ? '' : 'ask'; draft = ''; draftStays = false; draw(); find('app-part', id, 'change-text')?.focus(); }); b.setAttribute('aria-expanded', String(part === 'ask')); kids.push(b); }
       if (!busy) kids.push(button(t(a.included ? 'Put away' : 'Delete'), 'text', id, 'delete', () => { asking = true; draw(); find('app-end', id, 'keep')?.focus(); }));
       const d = detailsOf(a);
       if (d && (d.facts.length || d.ways.length)) {
@@ -391,7 +416,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       const { request, change: ofApp, stays: marked } = seen ?? {}, gone = STOPPED[closed ? 'closed' : 'other'];
       const said = `${t(gone[ofApp ? 1 : 0])}${zh() ? '' : ' '}`;
       watching = ''; seen = null;
-      if (ofApp) { part = one ? 'ask' : ''; draft = request ?? ''; draw(); note(`${said}${t('The app is as it was.')}`); } else {
+      if (ofApp) { part = one ? 'ask' : ''; draft = request ?? ''; draftStays = marked === true; draw(); note(`${said}${t('The app is as it was.')}`); } else {
         const free = !$('app-want').value.trim(); if (free && request) putWish(request, marked === true);
         draw(); noteIn('app-note', `${said}${free ? t('Your wish is in the field again.') : ''}`, '');
       }
@@ -438,6 +463,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (same && !anew) return;
     const b = builder, name = b.name || b.company;
     $('build-now').textContent = b.cloud ? `${b.cost ? t('Built by {m}, {cost} each.', { m: name, cost: t(b.cost) }) : t('Built by {m}.', { m: name })}${b.company ? t(' The wish is sent to {c}.', { c: b.company }) : ''}` : t(b.here ? 'Built on this computer.' : 'Built by the model that answers your questions.');
+    $('player-fix-to').textContent = b.cloud && b.company ? t(' The app’s code and the line that failed go to {c}.', { c: b.company }) : '';
     $('build-choose').textContent = t('Change');
     $('build-problem').hidden = !b.problem; $('build-problem').textContent = t(b.problem);
     $('build-same').hidden = !b.questionsCloud && b.here; $('build-same-name').textContent = b.questionsCloud && !b.own && b.cloud ? name : t('The model that answers my questions');
@@ -535,7 +561,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   };
   globalThis.addEventListener?.('pagehide', () => { $('build-key').value = ''; });
   speak(lang);
-  return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed,
+  return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed, empty: () => { draft = ''; draftStays = false; unsent = null; },
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language
      *  of the screen. open: what to say to open it; person: its picture shows made-up people. Not one that was put away. */
     async pictures(ids) {

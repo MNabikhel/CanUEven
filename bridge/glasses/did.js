@@ -14,26 +14,26 @@ const WORDS = {
   en: {
     go: 'Tap: go on', undo: 'Up: take back', more: 'Down: read on', up: 'Up: back', busy: 'One moment...',
     back: 'Taken back.', unsaved: 'Not all of it was taken back: the computer could not save. Swipe up to try again.', late: 'That can not be taken back any more.', part: 'Only the timer, focus session or list was taken back.', lost: 'The computer does not answer. Swipe up to try again.',
-    yes: 'Done. {x}', no: 'Not done. {x}', unsure: 'No answer yet. It may have been done: {x}', waits: 'This waits for your tap.',
+    yes: 'Done. {x}', no: 'Not done: {x}', unsure: 'No answer yet. It may have been done: {x}', waits: 'This waits for your tap.',
     timer: 'Timer {t} {n}, running', plain: 'Timer {t}, running', at: 'Reminder at {t}: {n}', bare: 'Reminder at {t}', many: 'Timer {t} {n}: not started, too many are running', list: 'On your list: {x}', off: 'Off your list: {x}', missing: 'Not on your list: {x}', named: '{l}: {x}',
     stop: '{n}: stopped', pause: '{n}: paused', resume: '{n}: goes on', restart: '{n}: from the start', add: '{n}: {t} more', which: 'Timer: not clear which one. Nothing was changed there.', idle: 'No timer is running.',
-    added: '{t} is on your list', ticked: '{t} is ticked off', toAdd: 'Not added yet, waits for your tap: {x}', toTick: 'Not ticked off yet, waits for your tap: {x}', toDo: 'Waits for your tap: {x}', focus: 'Focus session', noFocus: 'Focus session: none is running that this could be done to.', cannot: 'One part can not be done here.', colon: ': ', comma: ', ',
+    added: '{t} is on your list', ticked: '{t} is ticked off', toAdd: 'Not added yet, waits for your tap: {x}', toTick: 'Not ticked off yet, waits for your tap: {x}', toDo: 'Waits for your tap: {x}', focus: 'Focus session', noFocus: 'Focus session: none is running that this could be done to.', cannot: 'One part can not be done here.', next: '{n}: starts next', unstarted: '{n}: not started', colon: ': ', comma: ', ',
   },
   zh: {
     go: '轻点：继续', undo: '上滑：撤回', more: '下滑：继续看', up: '上滑：返回', busy: '请稍等……',
     back: '已撤回。', unsaved: '没有全部撤回：电脑无法保存。上滑再试一次。', late: '已经不能撤回了。', part: '只撤回了计时、专注或清单。', lost: '电脑没有回复。上滑再试一次。',
-    yes: '完成了。{x}', no: '没有执行。{x}', unsure: '还没有回应，可能已经执行：{x}', waits: '等你轻点确认。',
+    yes: '完成了。{x}', no: '没有做：{x}', unsure: '还没有回应，可能已经执行：{x}', waits: '等你轻点确认。',
     timer: '计时 {t} {n}，已开始', plain: '计时 {t}，已开始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '计时 {t} {n}：没有开始，计时太多了', list: '清单加上了：{x}', off: '清单去掉了：{x}', missing: '清单上没有：{x}', named: '{l}：{x}',
     stop: '{n}：已停止', pause: '{n}：已暂停', resume: '{n}：继续', restart: '{n}：重新开始', add: '{n}：加 {t}', which: '计时：不清楚是哪一个。那里什么都没有改。', idle: '现在没有计时。',
-    added: '“{t}”已加到清单', ticked: '“{t}”已勾掉', toAdd: '还没加上，等你轻点确认：{x}', toTick: '还没勾掉，等你轻点确认：{x}', toDo: '等你轻点确认：{x}', focus: '专注', noFocus: '专注：现在没有可以这样做的专注时段。', cannot: '有一部分在这里做不了。', colon: '：', comma: '、',
+    added: '“{t}”已加到清单', ticked: '“{t}”已勾掉', toAdd: '还没加上，等你轻点确认：{x}', toTick: '还没勾掉，等你轻点确认：{x}', toDo: '等你轻点确认：{x}', focus: '专注', noFocus: '专注：现在没有可以这样做的专注时段。', cannot: '有一部分在这里做不了。', next: '{n}：接着开始', unstarted: '{n}：没有开始', colon: '：', comma: '、',
   },
   'zh-Hant': {
     go: '輕點：繼續', undo: '上滑：撤回', more: '下滑：繼續看', up: '上滑：返回', busy: '請稍等……',
     back: '已撤回。', unsaved: '沒有全部撤回：電腦無法儲存。上滑再試一次。', late: '已經不能撤回了。', part: '只撤回了計時、專注或清單。', lost: '電腦沒有回覆。上滑再試一次。',
-    yes: '完成了。{x}', no: '沒有執行。{x}', unsure: '還沒有回應，可能已經執行：{x}', waits: '等你輕點確認。',
+    yes: '完成了。{x}', no: '沒有做：{x}', unsure: '還沒有回應，可能已經執行：{x}', waits: '等你輕點確認。',
     timer: '計時 {t} {n}，已開始', plain: '計時 {t}，已開始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '計時 {t} {n}：沒有開始，計時太多了', list: '清單加上了：{x}', off: '清單去掉了：{x}', missing: '清單上沒有：{x}', named: '{l}：{x}',
     stop: '{n}：已停止', pause: '{n}：已暫停', resume: '{n}：繼續', restart: '{n}：重新開始', add: '{n}：加 {t}', which: '計時：不清楚是哪一個。那裡什麼都沒有改。', idle: '現在沒有計時。',
-    added: '「{t}」已加到清單', ticked: '「{t}」已勾掉', toAdd: '還沒加上，等你輕點確認：{x}', toTick: '還沒勾掉，等你輕點確認：{x}', toDo: '等你輕點確認：{x}', focus: '專注', noFocus: '專注：現在沒有可以這樣做的專注時段。', cannot: '有一部分在這裡做不了。', colon: '：', comma: '、',
+    added: '「{t}」已加到清單', ticked: '「{t}」已勾掉', toAdd: '還沒加上，等你輕點確認：{x}', toTick: '還沒勾掉，等你輕點確認：{x}', toDo: '等你輕點確認：{x}', focus: '專注', noFocus: '專注：現在沒有可以這樣做的專注時段。', cannot: '有一部分在這裡做不了。', next: '{n}：接著開始', unstarted: '{n}：沒有開始', colon: '：', comma: '、',
   },
 };
 const EARLY_MS = 600;                      // a touch this soon was meant for what was on the display before
@@ -91,8 +91,10 @@ export default {
       return it.next.filter((a) => !it.rec.main.some((l) => l.from === a.connector && l.text === t.waits))
         .map((a) => ({ text: fill(a.todo?.do === 'add' ? t.toAdd : a.todo?.do === 'tick' ? t.toTick : t.toDo, { x: a.todo?.text ?? about(a, t) }) }));
     }
+    /** A focus session comes up by itself after the lines: said on the card, which names only the rest. */
+    const toStart = () => it.open?.kind === 'focus' && it.open.do === 'start';
     function rows() {
-      const note = it.busy || it.note ? [{ text: it.busy ? w().busy : it.note, no: !it.busy }] : [], done = [...it.rec.main, ...it.rec.results], still = waiting();
+      const note = it.busy || it.note ? [{ text: it.busy ? w().busy : it.note, no: !it.busy }] : [], done = [...it.rec.main, ...it.rec.results], still = [...waiting(), ...(toStart() ? [{ text: fill(w().next, { n: w().focus }) }] : [])];
       // last, where all of it is on one page; else first, so that it is seen at once
       return linesOf([...note, ...done, ...still], canPaint() ? NARROW : LINE_WIDTH, w().colon).length < LINES ? [...note, ...done, ...still] : [...note, ...still, ...done];
     }
@@ -308,6 +310,8 @@ export default {
         const q = it?.q;
         if (q && q.tool.close() === STAY) { if (!q.sent) settle(q, 'no', '', false); return STAY; }
         if (q) it.q = null;
+        // closed before the focus session came up: it was not started, and that is read before the card goes
+        else if (toStart()) { it.rec.results.push({ from: '', text: fill(w().unstarted, { n: w().focus }), no: true }); it.open = null; it.page = 0; decline(it.next.splice(0)); mark(); return STAY; }
         drop();
         return undefined;
       },

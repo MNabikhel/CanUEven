@@ -6,7 +6,7 @@ import { pagesOf } from './kept.js';
 import { yesScene, saidScene } from './scenes.js';
 import { canPaint } from './pick.js';
 
-const STAY = 'stay', EARLY_MS = 600, WAITING_MS = 10000, SLOW_MS = 30000, SHOWS_MS = 3000;     // the computer gives up after 25 s, with words of its own
+const STAY = 'stay', EARLY_MS = 600, WAITING_MS = 10000, SLOW_MS = 30000, SHOWS_MS = 6000;     // the computer gives up after 25 s, with words of its own
 const WORDS = {
   en: { ask: 'Do this?', add: 'Add to your to-do list?', tick: 'Tick this off?', yesAdd: "Tap: add it   Double tap: don't", yesTick: "Tap: yes   Double tap: don't", added: '{t} is on your list', ticked: '{t} is ticked off', sample: 'Sample', yes: "Tap: do it   Double tap: don't", read: "Down: read on   Double tap: don't", removes: 'This can not be undone here.', busy: 'One moment...', waiting: 'It is slow. Still waiting...', done: 'Done.', no: 'Not done.', slow: 'No answer yet. It may have been done: look before you say it again.', talk: 'Tap: talk   Double tap: close' },
   zh: { ask: '要这样做吗？', add: '加到待办清单？', tick: '勾掉这一项？', yesAdd: '轻点：添加   点两下：不要', yesTick: '轻点：是   点两下：不要', added: '“{t}”已加到清单', ticked: '“{t}”已勾掉', sample: '示例', yes: '轻点：执行   点两下：不要', read: '下滑：继续看   点两下：不要', removes: '执行后无法在这里撤回。', busy: '请稍等……', waiting: '回应较慢，还在等……', done: '完成了。', no: '没有执行。', slow: '还没有回应，可能已经执行。再说一次之前请先看看。', talk: '轻点：说话   点两下：关闭' },
@@ -72,6 +72,10 @@ export default {
         if (now() - it.at < EARLY_MS || !last()) return undefined;         // meant for what was there before; or not everything was seen
         return yes();
       },
+      // a finger that stays on the touchpad while it is asked is no "no": a double tap is
+      asks: () => it?.step === 'ask',
+      hold() { return it.step === 'ask' || it.waits ? undefined : PASS; },
+      letGo() {},
       untap() { if (it?.waits) { it.waits = null; it.step = 'ask'; } },
       up() { if (it.step === 'ask' && it.page) it.page--; },
       down() { if (it.step === 'ask' && !last()) { it.page++; it.at = now(); } },

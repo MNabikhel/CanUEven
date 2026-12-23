@@ -60,3 +60,11 @@ test('"make it shorter" after the calendar does not shorten the answer before it
   assert.match((await call('ask-text', { text: 'make it shorter' })).reply, /Nothing was changed/);
   assert.equal(asked.length, before, 'the model was not asked to shorten an older answer');
 });
+
+test('"my to do list" without a hyphen is CanUEven\'s own list, and a connected one still comes first', async () => {
+  const dir = folder();
+  const own = await said(dir, 'add call mum to my to do list');
+  assert.deepEqual([own.tool?.kind, own.tool?.do, own.tool?.name, own.tool?.items], ['list', 'add', 'todo', ['call mum']]);
+  await connectorsFor(dir).addExample();
+  assert.notEqual((await said(dir, 'add call mum to my to do list')).tool?.kind, 'list');
+});

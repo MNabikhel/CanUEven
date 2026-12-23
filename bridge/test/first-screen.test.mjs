@@ -205,7 +205,7 @@ const OWN = {
   did: 'Tap: go on | Up: take back | Down: read on | Up: back | 轻点：继续 | 上滑：撤回 | 下滑：继续看 | 上滑：返回 | 輕點：繼續 | 上滑：撤回 | 下滑：繼續看',
   app: "Tap: delete | Double tap: don't | Tap: put away | Tap: OK | 轻点：删除 | 点两下：不删 | 轻点：收起 | 点两下：不收 | 轻点：知道了 | 輕點：刪除 | 點兩下：不刪 | 輕點：收起 | 點兩下：不收 | 輕點：知道了",
   breathe: 'Tap: pause | Tap: go on | Tap: close | Down: once more | 轻点：暂停 | 轻点：继续 | 轻点：关闭 | 下滑：再来一次 | 輕點：暫停 | 輕點：繼續 | 輕點：關閉 | 下滑：再來一次',
-  builder: 'Down: make that change | 下滑：做这个修改 | 下滑：做這個修改 | Tap: build it | Double tap: just answer | 轻点：开始制作 | 点两下：直接回答 | 輕點：開始製作 | 點兩下：直接回答 | Double tap: hide | Double tap: later | Tap: answer | Double tap: you decide | Double tap: never mind | Tap: say it again | Tap: say it more simply | 轻点：说简单一点 | 輕點：說簡單一點 | 点两下：隐藏 | 点两下：以后 | 轻点：回答 | 点两下：你来决定 | 点两下：算了 | 轻点：再说一次 | 點兩下：隱藏 | 點兩下：以後 | 輕點：回答 | 點兩下：你來決定 | 點兩下：算了 | 輕點：再說一次 | 点两下：稍后 | 点两下：让它决定 | 點兩下：稍後 | 點兩下：讓它決定',
+  builder: 'Down: make that change | 下滑：做这个修改 | 下滑：做這個修改 | Tap: build it | Double tap: just answer | 轻点：开始制作 | 点两下：直接回答 | 輕點：開始製作 | 點兩下：直接回答 | Double tap: hide | Double tap: later | Tap: answer | Double tap: you decide | Double tap: never mind | Tap: say it again | Tap: say it more simply | 轻点：说简单一点 | 輕點：說簡單一點 | 点两下：隐藏 | 点两下：以后 | 轻点：回答 | 点两下：你来决定 | 点两下：算了 | 轻点：再说一次 | 點兩下：隱藏 | 點兩下：以後 | 輕點：回答 | 點兩下：你來決定 | 點兩下：算了 | 輕點：再說一次 | 点两下：稍后 | 点两下：让它决定 | 點兩下：稍後 | 點兩下：讓它決定 | Tap: stop | Tap: yes | Swipe: go on | 轻点：停止 | 轻点：是 | 滑动：继续 | 輕點：停止 | 輕點：是 | 滑動：繼續 | Tap: the rest | 轻点：看下面 | 輕點：看下面',
   captions: 'Tap: start | Tap: what did I miss? | Down: back to now | Tap: what was I asked? | Down: back | Tap: start again | 轻点：开始 | 轻点：我错过了什么？ | 下滑：回到现在 | 轻点：问了我什么？ | 下滑：返回 | 轻点：重新开始 | 輕點：開始 | 輕點：我錯過了什麼？ | 下滑：回到現在 | 輕點：問了我什麼？ | 輕點：重新開始 | Up: all words | Up: more | Down: the question | 上滑：所有原话 | 上滑：更多 | 下滑：看问题 | 上滑：所有原話 | 下滑：看問題 | Tap: last 30 seconds | 轻点：看最近 30 秒 | 輕點：看最近 30 秒',
   card: 'Up: back to the answer | 上滑：回到回答',
   cards: 'Tap: turn over | Up: I knew it | Down: not yet | 轻点：翻面 | 上滑：我知道 | 下滑：还不会 | 輕點：翻面 | 上滑：我知道 | 下滑：還不會',
@@ -216,7 +216,7 @@ const OWN = {
   decide: 'Down: skip | Up: back | Tap: see your reasons | Up: say it again | Tap: matters most | Down: next | Down: sum up | 下滑：跳过 | 上滑：返回 | 轻点：看你的理由 | 上滑：重说 | 轻点：最重要 | 下滑：下一条 | 下滑：小结 | 下滑：跳過 | 輕點：看你的理由 | 上滑：重說 | 輕點：最重要 | 下滑：下一條 | 下滑：小結',
   focus: 'Tap: pause | Tap: go on | Double tap: close, it runs on | Double tap: end the session | Tap: put this away | Tap: start round {n} | 轻点：暂停 | 轻点：继续 | 点两下：关闭，继续计时 | 轻点：收起 | 轻点：开始第 {n} 轮 | 輕點：暫停 | 輕點：繼續 | 點兩下：關閉，繼續計時 | 輕點：收起 | 輕點：開始第 {n} 輪',
   interpreter: "Up: I spoke | Up: they spoke | Tap: yes, go on | Double tap: don't | Tap: hear an answer | 上滑：是我说的 | 上滑：是对方说的 | 轻点：同意 | 点两下：不同意 | 轻点：听对方回答 | Up: send again | 上滑：再发一次 | 上滑：再傳一次 | 上滑：是我說的 | 上滑：是對方說的 | 輕點：同意 | 點兩下：不同意 | 輕點：聽對方回答",
-  kept: "Tap: keep | Double tap: don't | Tap: forget | Down: undo | Tap: keep all {n} pages | 轻点：记下 | 点两下：不记 | 轻点：忘掉 | 点两下：不忘 | 下滑：撤回 | 轻点：记下全部 {n} 页 | 輕點：記下 | 點兩下：不記 | 輕點：忘掉 | 點兩下：不忘 | 輕點：記下全部 {n} 頁",
+  kept: "Tap: keep it here | Swipe: ask {c} | 轻点：记在这里 | 滑动：问 {c} | 輕點：記在這裡 | 滑動：問 {c} | Tap: keep | Double tap: don't | Tap: forget | Tap: read on | 轻点：看下一页 | 輕點：看下一頁 | Down: undo | Tap: keep all {n} pages | 轻点：记下 | 点两下：不记 | 轻点：忘掉 | 点两下：不忘 | 下滑：撤回 | 轻点：记下全部 {n} 页 | 輕點：記下 | 點兩下：不記 | 輕點：忘掉 | 點兩下：不忘 | 輕點：記下全部 {n} 頁",
   list: 'Tap: tick | 轻点：打勾 | 輕點：打勾 | Tap: yes | Swipe: no | 轻点：是 | 滑动：否 | 輕點：是 | 滑動：否',
   photo: 'Double tap: forget it | 点两下：忘掉它 | 點兩下：忘掉它',
   // connect-more: a question that waits for a connection

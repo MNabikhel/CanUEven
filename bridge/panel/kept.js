@@ -10,7 +10,7 @@ export default {
   id: 'kept',
   name: 'Notes', about: 'Things you ask it to remember',
   mount(box, { get, post, say, shown, count }) {
-    let kept = null, find = '', editing = '', draft = '', asking = '', busy = false;   // asking: the id, or 'all', whose Delete waits for a yes
+    let kept = null, find = '', editing = '', draft = '', asking = '', busy = false, began = '';   // asking: the id, or 'all', whose Delete waits for a yes
 
     const tick = make('input', { type: 'checkbox', id: 'kept-on' }), tickText = make('span');
     const onHelp = make('p', { className: 'small soft', id: 'kept-on-help' });
@@ -52,7 +52,11 @@ export default {
     }
     const button = (textContent, press, label) => { const b = make('button', { type: 'button', className: 'btn', textContent }); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', press); return b; };
     /** The keyboard goes on from the button that took the place of the one pressed. */
-    const focusOn = (id, name) => { const b = list.querySelector(`[data-id="${id}"] [data-name="${name}"]`) ?? rest(); b.focus(); };
+    const elsewhere = () => rest();                // of the three, one that is there
+    const focusOn = (id, name) => { const b = list.querySelector(`[data-id="${id}"] [data-name="${name}"]`) ?? elsewhere(); b.focus(); };
+    /** Escape on a question about deleting is its "Keep". */
+    const escapes = (el, keep) => el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); keep(); } });
+    const askedIn = (group, question, id) => { question.id = id; group.setAttribute('role', 'group'); group.setAttribute('aria-labelledby', id); };
     const named = (b, name) => { b.dataset.name = name; return b; };
 
     function row(item) {
@@ -71,7 +75,7 @@ export default {
         const save = async () => {
           if (busy) return;
           editing = '';
-          if (await act('kept-save', { id: item.id, text: draft }, 'Changed.')) return focusOn(item.id, 'change');
+          if (await act('kept-save', { id: item.id, text: draft, was: began }, 'Changed.')) return focusOn(item.id, 'change');
           if (kept && !kept.items.some((i) => i.id === item.id)) {          // deleted in another window: the words go to the box for new things
             if (!fresh.value.trim()) fresh.value = draft;
             draw(); fresh.focus(); return undefined;
@@ -82,10 +86,12 @@ export default {
         field.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) stop(); });
         buttons.append(button('Save', save), button('Cancel', stop));
       } else if (asking === item.id) {
-        li.querySelector('.detail').textContent = "Delete it for good? It can't be brought back.";
-        buttons.append(button('Delete', async () => { if (await act('kept-delete', { id: item.id }, 'Deleted.')) rest().focus(); }, `Delete for good: ${short}`), named(button('Keep it', () => { asking = ''; draw(); focusOn(item.id, 'delete'); }), 'keep'));
+        const question = li.querySelector('.detail'), keep = () => { asking = ''; draw(); focusOn(item.id, 'delete'); };
+        question.textContent = "Delete it for good? It can't be brought back.";
+        askedIn(buttons, question, 'kept-asked'); escapes(buttons, keep);
+        buttons.append(button('Delete', async () => { if (await act('kept-delete', { id: item.id }, 'Deleted.')) elsewhere().focus(); }, `Delete for good: ${short}`), named(button('Keep it', keep), 'keep'));
       } else {
-        const go = () => { editing = item.id; draft = item.text; asking = ''; draw(); focusOn(item.id, 'field'); };
+        const go = () => { editing = item.id; draft = began = item.text; asking = ''; draw(); focusOn(item.id, 'field'); };
         const change = button('Change', () => {
           if (!changedWords()) return go();
           // another one's change would be lost: asked where the buttons were
@@ -116,8 +122,10 @@ export default {
       none.textContent = items.length ? 'Nothing here has those words.' : 'Nothing is kept yet.';
       all.hidden = items.length < 2;
       if (asking === 'all') {
-        const keep = button('Keep them', () => { asking = ''; draw(); all.querySelector('button').focus(); });
-        all.replaceChildren(make('span', { textContent: items.length === 1 ? 'Delete 1 thing for good?' : `Delete ${items.length} things for good?` }), button('Delete all', async () => { find = search.value = ''; if (await act('kept-delete-all', { ids: items.map((i) => i.id) }, (got) => (got?.left ? 'What you saw is deleted. Something was kept since then, and it is still here.' : 'Everything is deleted.'))) { editing = ''; tick.focus(); } }), keep);
+        const back = () => { asking = ''; draw(); all.querySelector('button').focus(); }, keep = button('Keep them', back);
+        const question = make('span', { textContent: items.length === 1 ? 'Delete 1 thing for good?' : `Delete ${items.length} things for good?` }), group = make('div', { className: 'buttons' }, question, button('Delete all', async () => { find = search.value = ''; if (await act('kept-delete-all', { ids: items.map((i) => i.id) }, (got) => (got?.left ? 'What you saw is deleted. Something was kept since then, and it is still here.' : 'Everything is deleted.'))) { editing = ''; tick.focus(); } }), keep);
+        askedIn(group, question, 'kept-asked'); escapes(group, back);
+        all.replaceChildren(group);
         keep.focus();
       } else all.replaceChildren(button('Delete all notes', () => { asking = 'all'; draw(); }));
       count(!kept ? '' : kept.on ? items.length || '' : items.length ? `${items.length}, switched off` : 'Off');

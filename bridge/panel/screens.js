@@ -10,6 +10,7 @@ import { wordsIn, inPlace, pageLanguage, keepLanguage } from '../glasses/languag
 
 export const MENU = { Home: '主页', 'Try it': '试一试', Apps: '应用', 'My things': '我的内容', Connectors: '连接', Settings: '设置' };
 export const ZH = {
+  'Built by {m}.': '由 {m} 制作。',
   ...SHARED, ...PRIVACY, ...MORE, ...MENU,
   // the menu
   Menu: '菜单', new: '有新内容', 'Private, on this computer': '私密，只在这台电脑上', 'Work IQ is on. Its answers pass through the Even app.': 'Work IQ 已打开，它的回答会经过 Even 应用。',
@@ -41,7 +42,7 @@ export const ZH = {
   'The phone needs an encrypted way in': '手机需要加密连接', 'Work IQ is on, and no encrypted connection is set up.': 'Work IQ 开着，但还没有设置加密连接。', 'Open Settings': '打开“设置”',
   'Add an address under': '请在“设置”里的 ', 'Away from this Wi-Fi': '“不在同一个 Wi-Fi 时”', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
   // Home: which AI answers
-  'This computer': '这台电脑', 'Free and private: nothing you ask leaves this computer. It needs LM Studio.': '免费、私密：你问的内容不会离开这台电脑。需要 LM Studio。',
+  'This computer': '这台电脑', 'Free and private: what you ask is answered on this computer. It needs LM Studio.': '免费、私密：你问的内容在这台电脑上回答。需要 LM Studio。',
   'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it and open it once.': '约 700 MB，来自 lmstudio.ai。安装后打开一次。',
   'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
@@ -63,6 +64,7 @@ export const ZH = {
   // Home: how far the phone and the glasses got, and what is stuck
   'This computer is ready': '这台电脑已就绪', 'The phone opened CanUEven': '手机打开了 CanUEven', 'The glasses show it': '眼镜上显示了', 'Your first question was answered': '第一个问题得到了回答',
   'CanUEven listens only to this computer, so the phone cannot reach it.': 'CanUEven 只接受这台电脑的连接，所以手机连不上。', 'It came over plain Wi-Fi. While Work IQ is on it needs an encrypted connection. Choose that way under the steps, then scan the code again.': '它用的是普通 Wi-Fi。Work IQ 开着时需要加密连接，请在步骤下面选择那种方式，再重新扫描二维码。',
+  'The address has changed. Scan the code again on your phone.': '地址变了。请用手机重新扫描二维码。',
   'A phone came with an old code. Scan the code on this screen.': '有手机用了旧的二维码。请扫描这个页面上的二维码。', 'It was connected before and is not now. The page stops when the phone locks: scan the code again.': '之前连接过，现在断开了。手机锁屏后页面会停止，请重新扫描二维码。',
   "Nothing has reached this computer yet. Check that the phone is on this computer's Wi-Fi (not a guest network, and not on mobile data). If it is, this computer's firewall is the usual reason: open \"It does not connect\".": '还没有手机连上这台电脑。请确认手机连的是这台电脑的 Wi-Fi（不是访客网络，也不是移动数据）。如果没错，通常是这台电脑的防火墙挡住了，请打开“连不上？”。',
   'Nothing has reached this computer yet. Check which way in is chosen under the steps, and that it is switched on at the phone too.': '还没有手机连上这台电脑。请看一下步骤下面选的是哪种连接方式，手机上也要打开它。', 'Scan the code on this screen with the Even app.': '用 Even 应用扫描这个页面上的二维码。',
@@ -136,9 +138,6 @@ Object.assign(ZH, {
   'Done. Next time, double-click CanUEven on the desktop.': '好了。下次请双击桌面上的 CanUEven。',
   'Done. Next time, open CanUEven from Applications in your home folder, or search for it with Spotlight.': '好了。下次请从个人文件夹里的“应用程序”打开 CanUEven，或者用“聚焦”搜索它。',
   'Done. Next time, look for CanUEven in the app menu.': '好了。下次请在应用菜单里找 CanUEven。',
-  'Shall I remember what you say? It stays on this computer.': '要我记住你说的话吗？只保存在这台电脑上。',
-  'You can see or erase it in My things.': '可以在“我的内容”里查看或删除。',
-  'Remember': '记住',
   'No': '不用',
   'The CanUEven shortcut points to another folder. Point it to this one?': 'CanUEven 的快捷方式指向另一个文件夹。要改为指向这个文件夹吗？',
   'There is a second copy of CanUEven on this computer, and the shortcut starts the other one. Point it to this one? The other copy keeps its own settings.': '这台电脑上还有另一份 CanUEven，快捷方式启动的是那一份。要改为启动这一份吗？那一份保留它自己的设置。',

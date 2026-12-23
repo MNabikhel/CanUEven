@@ -7,6 +7,7 @@ import { makeRunner } from '../glassapps/runner.mjs';
 import { dropHeard } from './hears.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
+import { zoneLine } from './connect.mjs';
 import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
 
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
@@ -117,8 +118,12 @@ async function listed(apps, ctx) {
 }
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
-/** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
-export const lasting = (ctx, lang) => ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
+/** What an app works with stays when the request that opened it is over, and has the settings as they are now.
+ *  An app keeps to this computer's time of day: zoneLine says so when the phone's clock shows another. */
+export const lasting = (ctx, lang) => {
+  const kept = ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
+  return Object.assign(kept, { zoneLine: zoneLine({ zone: ctx.zone, zh: kept.zh }) });
+};
 
 const glassapps = {
   name: 'app', group: 'apps',
@@ -134,7 +139,7 @@ const glassapps = {
     const { store: apps } = glassApps(ctx);
     if (!/\p{Script=Han}/u.test(text)) return appWish(text, apps.list(), { heard: !ctx.typed });
     // both in the same Chinese script: 喝水记录 is the app 喝水記錄
-    const all = apps.list(), script = async (t) => (await ctx.script?.(t)) ?? t;
+    const all = apps.list(), script = async (t) => (await ctx.script?.(t.replace(/計畫/g, '計劃'))) ?? t;
     const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });
     const own = (a) => all.find((x) => x.id === a.id);
     return wish && { ...wish, ...(wish.app ? { app: own(wish.app) } : {}), ...(wish.apps ? { apps: wish.apps.map(own) } : {}) };
@@ -183,9 +188,9 @@ const glassapps = {
 
   phone: {
     'POST app-open': async (ctx, { body }) => {
-      const { runner: run } = glassApps(ctx), { id, lang, hour12 } = need(body), l = langOf(lang);
+      const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
-      return run.open(String(id), { lang: l, hour12, ctx: lasting(ctx, l) });
+      return run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
     },
     'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),
     'POST app-touch': async (ctx, { body }) => { const b = need(body); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },

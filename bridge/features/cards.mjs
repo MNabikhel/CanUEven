@@ -101,8 +101,9 @@ function cardLines(reply) {
   }
   return out.map((l) => l.text);
 }
-/** The cards out of a model's reply, or of what the owner pasted: [[front, back], ...]. */
-export function readCards(reply, most = MOST) {
+/** The cards out of a model's reply, or of what the owner pasted: [[front, back], ...].
+ *  typed: what the owner wrote is taken as it is: nothing is cut short, and "taxi = taxi" is a card. */
+export function readCards(reply, most = MOST, { typed = false } = {}) {
   const lines = cardLines(reply);
   // the mark most lines have between the sides; "=" is what was asked for
   const marks = [/\s*(?:=|→|=>|\t)\s*/u, /\s+[-–—]\s+/u, /\s*[:：]\s*/u];
@@ -111,9 +112,9 @@ export function readCards(reply, most = MOST) {
   for (const line of mark ? lines : []) {
     const at = line.match(/\s+(?:=|→|=>)\s+/u) ?? line.match(mark);          // "a=b = c" is a card about a=b
     if (!at?.index) continue;
-    const front = cut(line.slice(0, at.index), FRONT), back = cut(line.slice(at.index + at[0].length), BACK), key = front.toLowerCase();
-    if (/^(?:(?:中文)?意思|答案|meaning|answer)$/iu.test(back)) continue;       // the pattern itself, written out as a title
-    if (!front || !back || key === back.toLowerCase() || seen.has(key)) continue;
+    const front = cut(line.slice(0, at.index), typed ? Infinity : FRONT), back = cut(line.slice(at.index + at[0].length), typed ? Infinity : BACK), key = front.toLowerCase();
+    if (!typed && /^(?:(?:中文)?意思|答案|meaning|answer)$/iu.test(back)) continue;       // the pattern itself, written out as a title
+    if (!front || !back || (!typed && key === back.toLowerCase()) || seen.has(key)) continue;
     seen.add(key); out.push([front, back]);
   }
   return out.slice(0, most);
@@ -246,14 +247,18 @@ export default {
   },
   held(ctx) {
     let n; try { n = cardStore(ctx.folder).all(true).length; } catch { return { en: 'On disk: flash cards. Their folder cannot be opened: see My things.', zh: '电脑上：卡片。文件夹无法打开，请看“我的内容”。' }; }
-    return n ? { en: `On disk: ${n} ${n === 1 ? 'set' : 'sets'} of flash cards. Delete under My things.`, zh: `电脑上：${n} 组卡片。可在“我的内容”里删除。` } : null;
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'set' : 'sets'} of flash cards. Delete under My things.`, zh: `电脑上：${n} 组卡片。可在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'set' : 'sets'} of flash cards`, zh: `${n} 组卡片`, at: 'My things' } } : null;
   },
   phone: {
     /** The wearer chose "Keep these cards". missed: the fronts that were missed the first time. */
     'POST cards-keep': async (ctx, { body }) => {
       if (ctx.cfg.workIq) throw problem(NOT_KEPT[/^zh/.test(body?.lang) ? 'zh' : 'en'], 403);
       const cards = (Array.isArray(body?.cards) ? body.cards : []).filter((c) => Array.isArray(c) && c.length === 2 && c.every((s) => typeof s === 'string' && s.trim())).map(([f, b]) => [cut(f, FRONT), cut(b, BACK)]);
-      const store = cardStore(ctx.folder), id = store.save({ title: String(body?.title ?? ''), cards }), missed = new Set(Array.isArray(body?.missed) ? body.missed : []);
+      const store = cardStore(ctx.folder), title = String(body?.title ?? ''), sides = JSON.stringify(cards.slice(0, IN_A_SET));
+      // the answer to the first tap can be lost, and "Keep these cards" tapped again: it is one set
+      const same = store.all().find((s) => s.title === (cut(title, TITLE) || 'Cards') && JSON.stringify(s.cards.map((c) => [c.front, c.back])) === sides);
+      if (same) return { id: same.id };
+      const id = store.save({ title, cards }), missed = new Set(Array.isArray(body?.missed) ? body.missed : []);
       for (const [front] of cards.slice(0, IN_A_SET)) store.mark(id, front, !missed.has(front));
       return { id };
     },
@@ -263,7 +268,10 @@ export default {
     'GET cards': async (ctx) => summary(cardStore(ctx.folder)),
     'POST cards-save': async (ctx, { body }) => {
       const store = cardStore(ctx.folder);
-      const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET);
+      const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET, { typed: true });
+      // never cut short without saying so: nothing is saved, and what was typed stays in the box
+      const long = list.find(([f, b]) => [...f].length > FRONT || [...b].length > BACK);
+      if (long) throw problem(`Not saved. The card "${cut(long[0], 40)}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.`);
       // was: the set as the form got it. Changed since, and not to these very cards: nothing is written over it
       if (body?.id && body.was) {
         const now = store.read(body.id), mark = (title, cards) => JSON.stringify([title, cards]), there = mark(now.title, now.cards.map((c) => [c.front, c.back]));
@@ -272,6 +280,6 @@ export default {
       store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: list });
       return { ...summary(store), left: Math.max(0, cardLines(text).length - list.length) };
     },
-    'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
+    'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (Array.isArray(body?.ids)) body.ids.forEach((id) => store.remove(id)); else if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
   },
 };

@@ -80,3 +80,25 @@ Found, not repaired:
   main chat asked for "This network uses a proxy. CanUEven cannot use it for this yet." That is not done.
 - The second round of searching (20 more things that go wrong) was cut off by a restart of the container and found nothing
   to report.
+
+## The night of the test rounds: repaired, and left
+
+Repaired (checks in `bridge/test/goes-wrong-fresh.test.mjs` and `goes-wrong-windows.test.mjs`): a double tap after a
+ringing timer or a reminder no longer says yes to what is underneath; an app's reminder no longer cuts off speech,
+and waits a short while for "Which one?"; reminders come after the phone's clock is set back; a window left open
+takes away and overwrites only what it showed; a lost reply with an app in use says it may have been done.
+
+Left, seen and not repaired:
+
+- An app's question on a short visit ("Reset the count?") does not come back after a timer rang over it.
+- "Undo the last change" for a glasses app does not check what the window showed; the game player does.
+- A draft dropped while offline may still be on its card. A lost answer to a tap is not said. A second draft
+  replaces the first without a word.
+- After a restart, an open glasses screen still says "On your computer". "Where was I?" after a restart goes to
+  the model. Swipes go on showing a paper that was deleted.
+- A time-out at Anthropic or OpenAI says "took too long"; the web connector, the model download and Work IQ name
+  the internet. Nothing was tried behind a real proxy.
+- A program that dies between two writes of an app, or a cancelled request, can place an order twice. A switch
+  turned off during a request is not looked at again.
+- With a full disk, undoing a card says the computer does not answer, and saving an app loses a paid build.
+- A count app drops days if the clock is set back by more than a day.

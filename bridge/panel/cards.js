@@ -5,15 +5,14 @@ export default {
   id: 'cards', name: 'Flash cards', about: 'Practise what you want to know',
   mount(box, { get, post, say, shown, count }) {
     const button = (text, onclick) => press(text, onclick);
-    const list = el('div'), note = el('p', { className: 'note', hidden: true });
-    note.setAttribute('role', 'status');
+    const list = el('div'), note = el('p', { className: 'note', role: 'status', hidden: true });   // every sentence of it is read out
     const title = el('input', { type: 'text', id: 'cards-title', maxLength: 60, placeholder: 'Spanish words' });
     const text = el('textarea', { id: 'cards-text', rows: 8, placeholder: 'gato = cat\nperro = dog' });
     let editing = '', sets = [], today = '', before = '';
     let opened = null;                                                     // the set in the form, as it was when the form got it
     /** Something in the form that no Save has taken. */
     const unsaved = () => JSON.stringify([title.value, text.value]) !== before;
-    const heading = el('h3'), save = button('Save cards', keep), cancel = button('Cancel', () => { edit(null); open(false); });
+    const heading = el('h3'), save = button('Save cards', keep), cancel = button('Cancel', () => { edit(null); open(false); write.focus(); });
     const form = el('div', { hidden: true }, heading, el('label', { className: 'small soft over', htmlFor: 'cards-title', textContent: 'Name' }), el('div', { className: 'field plain' }, title),
       el('label', { className: 'small soft over', htmlFor: 'cards-text', textContent: 'Cards, one on each line, as: word = meaning' }), el('div', { className: 'field plain tall' }, text), el('div', { className: 'buttons' }, save, cancel));
     const write = button('Write cards', () => { edit(null); open(true); title.focus(); });
@@ -21,7 +20,7 @@ export default {
     const open = (on) => { form.hidden = !on; write.hidden = on; };
     box.append(list, note, write, form);
 
-    const tell = (words, bad = false) => { note.replaceChildren(...[words].flat().flatMap((w) => [w, ' '])); note.className = bad ? 'note bad' : 'note good'; note.hidden = !words; say([words].flat()[0]); };
+    const tell = (words, bad = false) => { note.replaceChildren(...[words].flat().flatMap((w) => [w, ' '])); note.className = bad ? 'note bad' : 'note good'; note.hidden = !words; };
     function edit(set) {
       editing = set?.id ?? '';
       opened = set && { title: set.title, cards: set.cards.map((c) => [c.front, c.back]) };
@@ -63,13 +62,15 @@ export default {
       place.append(ask);
       return place;
     };
+    /** The question that had the keyboard is gone with what was deleted. */
+    const onward = () => (write.hidden ? title : write).focus();
     function draw() {
       const day = (d) => dateOf(`${d}T12:00`, { day: 'numeric', month: 'short' });
       const how = sets.length ? [el('p', { textContent: 'Say "practise my cards" to the glasses. Cards you miss come back sooner.' })] : [];
       list.replaceChildren(...how, ...sets.map((set) => {
-        if (set.damaged) return el('details', { className: 'short' }, el('summary', {}, el('span', { textContent: set.title }), chevron()), el('div', { className: 'in' }, el('p', { className: 'small bad', textContent: set.note }), el('div', { className: 'buttons' }, deleting('Delete', 'Delete this set of cards?', () => doing(() => post('cards-delete', { id: set.id }), 'The damaged file is deleted.')))));
+        if (set.damaged) return el('details', { className: 'short' }, el('summary', {}, el('span', { textContent: set.title }), chevron()), el('div', { className: 'in' }, el('p', { className: 'small bad', textContent: set.note }), el('div', { className: 'buttons' }, deleting('Delete', 'Delete this set of cards?', async () => { if (await doing(() => post('cards-delete', { id: set.id }), 'The damaged file is deleted.')) onward(); }))));
         const n = set.cards.length, cards = el('ul', { className: 'plain' }, ...set.cards.map((c) => el('li', {}, el('span', { textContent: `${c.front} = ${c.back}`, translate: false }), ' ', el('span', { className: 'small soft', textContent: c.due <= today ? '(practise today)' : `(comes back ${day(c.due)})` }))));
-        const remove = deleting('Delete', 'Delete this set of cards?', async () => { await doing(() => post('cards-delete', { id: set.id }), `"${set.title}" is deleted.`); if (editing === set.id) edit(null); });
+        const remove = deleting('Delete', 'Delete this set of cards?', async () => { const gone = await doing(() => post('cards-delete', { id: set.id }), `"${set.title}" is deleted.`); if (editing === set.id) edit(null); if (gone) onward(); });
         const change = deleting('Change', 'Lose what you typed?', () => edit(set), 'Throw it away', unsaved);
         change.firstChild.setAttribute('aria-label', `Change: ${set.title}`);
         return el('details', { className: 'short' }, el('summary', {}, el('span', {}, el('span', { textContent: set.title, translate: false }), ' ', el('span', { className: 'small soft', textContent: `${n === 1 ? '1 card' : `${n} cards`}${set.due ? `, ${set.due} to practise today` : ''}` })), chevron()), el('div', { className: 'in' }, cards, el('div', { className: 'buttons' }, change, remove)));
@@ -77,7 +78,7 @@ export default {
       const n = sets.reduce((sum, s) => sum + s.cards.length, 0), due = sets.reduce((sum, s) => sum + (s.due || 0), 0);
       count(due ? `${due} to practise today` : n || '');
       if (!sets.length) list.append(el('p', { className: 'small soft', textContent: 'Say "teach me ten Spanish words" to the glasses and choose "Keep these cards" at the end.' }));
-      if (sets.length > 1) list.append(el('div', {}, deleting('Delete all cards', 'Delete all cards?', async () => { if (await doing(() => post('cards-delete', { all: true }), 'All cards are deleted.') && editing) edit(null); })));
+      if (sets.length > 1) list.append(el('div', {}, deleting('Delete all cards', 'Delete all cards?', async () => { let newer = false; const shown = sets.map((s) => s.id); if (await doing(async () => { const got = await post('cards-delete', { ids: shown }); newer = got.sets.length > 0; return { ...got, left: 0 }; }, () => (newer ? 'What you saw is deleted. Something was kept since then, and it is still here.' : 'All cards are deleted.'))) { if (editing) edit(null); onward(); } })));
     }
     edit(null);
     askBeforeLeaving(unsaved);
