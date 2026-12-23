@@ -1246,6 +1246,16 @@ test('glasses: under a long answer and under a message of a tool the lowest line
   assert.equal(r.failed, null);
 });
 
+test('glasses: the lowest line under a message is told what a tap and a double tap will really do', async () => {
+  const { makeTools } = await import('../glasses/index.js'), kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const tools = makeTools({ draw() {}, kinds, post: async () => ({}) }), stop = { kind: 'timer', do: 'stop', all: true, lang: 'en' };
+  tools.take(stop);
+  assert.deepEqual(tools.onMessage, { back: false, forgets: false });
+  tools.close(); tools.take(LIST); tools.away(); tools.take(stop);             // asked over the list, and no timer runs
+  assert.deepEqual(tools.onMessage, { back: true, forgets: false });
+  tools.tap(); assert.equal(tools.open, 'list', 'the tap brings the list back');
+});
+
 test('glasses: on the first screen a swipe up changes nothing, a swipe down asks for the apps, and a double tap leaves the app', async () => {
   const r = await runPage({ steps: async (page) => {
     await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));

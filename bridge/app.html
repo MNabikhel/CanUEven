@@ -581,12 +581,16 @@ function show(content, { full = false, bottom = '', rest = false, top = '', limi
   const low = back ? '' : touchLine(content, told), one = full === true && low;
   return put(content, { top, main: one ? `${content}\n${low}` : content, bottom: back || (one ? '' : low) }, { full, limit, picture, drawn, voice, stays });
 }
-// Under a message that does not say what a touch does, the lowest line of the glasses says it: a message of a
-// tool ("All timers stopped.") can be left by talking, the screen that says why nothing works by leaving.
+// Under a message that does not say what a touch does, the lowest line of the glasses says it. What it names is
+// what the touch then does: asked of the tools and of notReady(), not guessed from the words of the message.
 function touchLine(content, told) {
   if (!glasses || /(?:Tap |轻点|輕點)/.test(content)) return '';
-  if (/^(?:Not ready: |还没有就绪：|還沒有就緒：)/.test(content)) return keys(menuLang, 'leave');
-  return told ? keys(menuLang, 'talk', 'close') : '';
+  const why = notReady(menuLang);
+  if (why && content.startsWith(why)) return keys(menuLang, content === why ? 'leave' : 'close');   // alone, it is the first screen
+  if (!told) return '';
+  const { back, forgets } = tools.onMessage;
+  if (back) return keys(menuLang, 'goBack', 'back');
+  return keys(menuLang, !cannotAnswer() && 'talk', !forgets && 'close');
 }
 // The last message that said "Tap to talk" (or to try again): while it is on the display, a tap does that,
 // whatever waits behind it. A message that a timer has covered comes back with the same promise.
