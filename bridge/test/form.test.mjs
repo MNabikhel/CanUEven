@@ -154,3 +154,10 @@ test('through the assistant: a lying form changes nothing, a true one is run', a
   const found = await late('dig out my note on Berlin', [{ do: 'note_find', text: 'Berlin' }]);
   assert.ok(found.direct, 'only the notes have it: they show it');
 });
+
+test('the first sign is the kind of order, as soon as the model has written it', async () => {
+  const { sign } = await import('../assistant/form.mjs');
+  assert.equal(sign('{"orders":[{"do":"timer","ti', false), 'Timer…');
+  assert.equal(sign('{"orders":[{"do": "reminder"', true), '提醒…');
+  for (const s of ['{"orders":[{"do":"ask"', '{"orders":[{"do":"other"', '{"orders":[{"d', '']) assert.equal(sign(s, false), '');
+});

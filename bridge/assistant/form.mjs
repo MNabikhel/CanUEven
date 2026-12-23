@@ -310,11 +310,16 @@ export async function checkForm(entries, text) {
 }
 
 /** Asks the model that is chosen: the entries of its form, or null (no model, too slow, no form). */
+// The first sign on the glasses: what kind of order it is, shown as soon as the model has written that much
+// (a second or so before the rest of the form). A question or an unknown order shows nothing.
+const SIGNS = { timer: ['Timer', '计时器'], reminder: ['Reminder', '提醒'], stopwatch: ['Stopwatch', '秒表'], list_add: ['List', '清单'], list_off: ['List', '清单'], list_show: ['List', '清单'],
+  note: ['Note', '笔记'], note_find: ['Notes', '笔记'], todo_add: ['To-do', '待办'], todo_show: ['To-do', '待办'], calendar: ['Calendar', '日历'], captions_on: ['Captions', '字幕'], translate: ['Translate', '翻译'] };
+export const sign = (sofar, zh) => { const word = SIGNS[/"do"\s*:\s*"(\w+)"/.exec(sofar)?.[1]]; return word ? `${word[zh ? 1 : 0]}…` : ''; };
 export async function fillForm(text, ctx, may) {
   const actions = ACTIONS.filter((a) => !a.of || may(a.of));
   const late = new AbortController(), timer = setTimeout(() => late.abort(), ctx.formMs ?? (Number(process.env.FORM_WAIT_MS) || 20000));
   try {
-    const reply = await ctx.write({ system: system(actions), want: plain(text), most: 220, asIs: true, format: { type: 'json_schema', json_schema: schema(actions) }, unless: late.signal });
+    const reply = await ctx.write({ system: system(actions), want: plain(text), most: 220, asIs: true, show: (sofar) => sign(sofar, ctx.zh), format: { type: 'json_schema', json_schema: schema(actions) }, unless: late.signal });
     return readForm(reply, actions);
   } catch (e) {
     if (ctx.cancel?.aborted) throw e;
