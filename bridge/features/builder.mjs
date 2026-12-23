@@ -176,7 +176,8 @@ export default {
       return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true }).id };
     },
     'POST own-apps-change': async (ctx, { body }) => {
-      const how = { id: String(body?.id), lang: languageOf(body?.request, ctx) }, made = await ctx.maker.atOnce(body?.request, how);
+      // stays: the words are ones that were asked with Work IQ on, filled in again by the screen after they failed
+      const how = { id: String(body?.id), lang: languageOf(body?.request, ctx), stays: body?.stays === true }, made = await ctx.maker.atOnce(body?.request, how);
       return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, how).id };
     },
     'POST own-apps-answer': async (ctx, { body }) => {
