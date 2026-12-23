@@ -348,6 +348,11 @@ fails and you ask for a repair, the error message goes to the model that builds.
 By default it is the model that answers your questions. On the screen Apps you can choose a cloud
 service only for building. That takes your own key and a tick. Your questions do not go there.
 
+**Nothing goes to a cloud builder unless you press for it.** Said or typed, a wish is only offered,
+with the company's name and your words, and nothing leaves until you tap. A wish for an app on the
+computer is built from the screen Apps. When the builder asks you one question back, your spoken
+answer goes to it without another tap.
+
 | It gets | It does not get |
 | --- | --- |
 | your wish, your changes, and your answer to its question | your questions and the conversation |

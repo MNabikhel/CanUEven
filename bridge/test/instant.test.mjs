@@ -58,7 +58,7 @@ test('a change that is so already, or was made a moment ago, asks no model and m
 });
 test('a model that changes such an app is told the form of what it kept, never what is in it; after that it is an ordinary app', async () => {
   const w = workshop(), { id } = await w.maker.atOnce('counts my push-ups, goal 20'); w.store.keep(id, { kept: { v: 1, day: '2026-12-22', n: 4711, past: {} } });
-  w.maker.begin('make the number blink', { id }); await until(() => w.maker.news(id).state !== 'building');
+  w.maker.begin('make the number blink', { id, tapped: true }); await until(() => w.maker.news(id).state !== 'building');
   assert.equal(w.asked.length, 1); assert.match(w.asked[0], /'kept'|"kept"/); assert.doesNotMatch(w.asked[0], /4711/);
   const a = w.store.get(id); assert.equal(a.recipe, undefined); assert.equal(a.hears, undefined); assert.equal(w.maker.list()[0].atOnce, false); assert.equal(await w.maker.atOnce('goal 30', { id }), null);
   w.maker.undo(id); assert.equal(w.store.get(id).recipe.fields.goal, 20, 'undone: made at once again'); w.maker.redo(id); assert.equal(w.store.get(id).recipe, undefined);

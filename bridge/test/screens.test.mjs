@@ -536,7 +536,7 @@ test('a change that failed while its app was not open: the ways out lead to that
   // no model answered: "Try again" asks for the change to that app, not to none
   own.show(''); pc.jobs = [{ ...failed[0], kind: 'noModel' }]; await own.refresh();
   const again = act('app-now', 'again').onclick; pc.jobs = []; again(); await settle();
-  assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger' });
+  assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger', stays: false });
 }));
 
 test('before the computer has answered, the screen Apps shows no empty button and no line that waits for its words', () => {

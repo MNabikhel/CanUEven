@@ -130,6 +130,7 @@ test('a question that only mentions apps, games or tools does not start a build'
   assert.equal(appRequest('create a to-do list app'), 'to-do list app');
   assert.equal(appRequest('create a to do list app'), 'to do list app');
   assert.equal(appRequest('make some mini games for my kids'), 'mini games for my kids');
+  assert.equal(appRequest('make a few mini games'), 'few mini games');
   assert.equal(appRequest('你能帮我做一个游戏吗'), '游戏');
   assert.equal(appRequest('写一个井字棋游戏吧'), '井字棋游戏');
   assert.equal(appRequest('做一个关于太空的游戏'), '关于太空的游戏');
@@ -152,7 +153,8 @@ test('a question that only mentions apps, games or tools does not start a build'
     'can you make a living from games?', 'can you make friends through a game?', 'can you make a website without a tool?',
     'can you generate income from an app?', 'can you build a business around an app?',
     'can you build muscle with a fitness app?', 'can you make money by building an app?',
-    'can you make money with my app?']) assert.equal(appRequest(no), null, no);
+    'can you make money with my app?', 'Can you make a living writing apps?', 'Can you build a career making apps?',
+    'can you build a business selling apps?']) assert.equal(appRequest(no), null, no);
 });
 
 test("the app is taken out of the model's reply, and a reply that is not an app is refused", () => {

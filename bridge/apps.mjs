@@ -111,6 +111,8 @@ export function appRequest(text) {
     if (before.some((word, i) => ONLY_MENTIONED.has(word) && (i === before.length - 1 || MENTION.test(before[i + 1])
       || (/ing$/.test(before[i + 1]) && MENTION.test(before[i + 2] ?? ''))))) return null;
     if (/s$/i.test(noun[1]) && !COUNT.test(before[0] ?? '')) return null;
+    // "a living writing apps", "a career making apps": one thing, then many. Nobody asks for "a apps"
+    if (/s$/i.test(noun[1]) && /^an?$/.test(before[0]) && before[1] !== 'few') return null;
     return en[1].replace(/^(an?|the|some)\s+/i, '').trim();
   }
   if (ZH_QUESTION.test(s)) return null;
