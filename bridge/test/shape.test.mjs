@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import shape, { aboutShape, shapeRequest, readShape, plainAnswer, shapeText, signOf, yearOf, SHAPE_RULES } from '../features/shape.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { stationScene, wholeScene } from '../glasses/shape.js';
@@ -233,7 +234,7 @@ const fake = http.createServer((req, res) => {
 });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 before(async () => {
-  const lmPort = await listen(fake), free = http.createServer(); port = await listen(free); await new Promise((r) => free.close(r));
+  const lmPort = await listen(fake); port = await freePort();
   bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lmPort}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x' }) });
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/k/${KEY}/health`, { headers: { Connection: 'close' } })).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { stepsRequest, duringSteps, readSteps, timeIn, aboutStep, STEPS_RULES } from '../features/steps.mjs';
 import { lengthOfTime } from '../features/said.mjs';
 import { timerRequest } from '../features/timers.mjs';
@@ -459,8 +460,8 @@ const fake = http.createServer((req, res) => {
 });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 before(async () => {
-  const lmPort = await listen(fake), free = http.createServer();
-  port = await listen(free); await new Promise((r) => free.close(r));
+  const lmPort = await listen(fake);
+  port = await freePort();
   bridge = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
     DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lmPort}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x' }) });
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
@@ -610,7 +611,7 @@ test('a new conversation leaves the steps that are being written; "forget everyt
 });
 
 test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their way or an offer on the display', async () => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), free = http.createServer(), its = await listen(free); await new Promise((r) => free.close(r));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), its = await freePort();
   const own = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
     DATA_DIR: folder, SETTINGS_FILE: path.join(folder, 'settings.env'), PORT: String(its), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x', FORGET_AFTER_MIN: '0' }) });
   const at = (route) => `http://127.0.0.1:${its}/k/${KEY}/${route}`, headers = { 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{"about":null}').toString('base64') };
