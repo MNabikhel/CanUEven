@@ -204,7 +204,7 @@ test('a to-do as one of two orders: the same switch and the same question as for
       assert.deepEqual(is, was, q); assert.equal(is.todo.do, 'add');
       setUse(folder, 'service:example', false);
       const off = await say(q);
-      assert.match(off.reply, zh ? /Sample[^\n]*已关闭/ : /Sample is switched off/, q); assert.deepEqual(off.tool.also.map((t) => t.kind), ['timer'], `not on a list of our own: ${q}`); assert.deepEqual(off.tool.next, []);
+      assert.match(off.reply, zh ? /Sample[^\n]*已关闭/ : /Switched off for the assistant: Sample/, q); assert.deepEqual(off.tool.also.map((t) => t.kind), ['timer'], `not on a list of our own: ${q}`); assert.deepEqual(off.tool.next, []);
       setUse(folder, 'service:example', true); assistant.forget('new');
     }
   } finally { await c.remove('example'); }

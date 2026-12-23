@@ -104,6 +104,7 @@ async function partly(parts, ctx, may, named) {
     if (await together([part], ctx, may, named)) { sure.push(part); takes = TAKES_REST.test(part); continue; }
     const p = plain(part), bare = NO_LENGTH.exec(p);
     if (takes || /[?？]\s*$/.test(part)) return null;
+    if (/^[把将將给給][^放加发發送扔删刪改清记記写寫说說打开開关關停]{1,10}$/u.test(p)) return null;   // "把邮件再加五分钟" is one order: "把邮件" is no order of its own
     // switched off is not "not understood": the whole order then says which switch (features/assistant.mjs)
     if (await byRule(part, { ...ctx, text: part }, () => true)) return null;
     if (bare && !/\d|minute|hour|second|分|秒|小时/i.test(p)) lines.push(say.howLong((bare[2] ?? bare[1] ?? bare[3] ?? '').trim()));
