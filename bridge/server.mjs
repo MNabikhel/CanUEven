@@ -1707,8 +1707,22 @@ function fromAnotherSite(req) {
   return Boolean(url.port) || !cfg.allowedHosts.some((h) => h.toLowerCase() === url.hostname);
 }
 
+/** The same for a plain read, which changes nothing. Opening the page stays possible, however somebody came to it (by
+ *  hand, from the scanned code, from a link): what opens is shown to the person, and the site before cannot read it.
+ *  The browser says where a request comes from (Sec-Fetch-Site); over plain http it does not, and then Origin and
+ *  Referer do, where they are sent. */
+function readFromAnotherSite(req) {
+  const site = req.headers['sec-fetch-site'], mode = req.headers['sec-fetch-mode'];
+  if (site === 'same-origin' || site === 'none') return false;
+  if (mode ? mode === 'navigate' && !/^(?:i?frame|object|embed)$/.test(req.headers['sec-fetch-dest'] ?? '') : /text\/html/.test(req.headers.accept ?? '')) return false;
+  if (site) return true;
+  let from = req.headers.origin;
+  if (!from && req.headers.referer) { try { from = new URL(req.headers.referer).origin; } catch { return true; } }
+  return Boolean(from) && fromAnotherSite({ headers: { ...req.headers, origin: from } });
+}
+
 async function api(req, res, route, query) {
-  if (req.method !== 'GET' && req.method !== 'HEAD' && fromAnotherSite(req)) return send(res, 403, 'text/plain', 'not from this app');
+  if ((req.method === 'GET' || req.method === 'HEAD' ? readFromAnotherSite(req) : fromAnotherSite(req))) return send(res, 403, 'text/plain', 'not from this app');
   const t0 = Date.now(), cameWith = cfg;                                  // the settings as they are when it comes in
   req.cameWith = cameWith;
   const local = onThisPc(req);

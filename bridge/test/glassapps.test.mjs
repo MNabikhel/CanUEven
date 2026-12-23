@@ -1128,3 +1128,19 @@ test('an app gets the real choices of a field when it runs, after the same yes a
   const { page } = await opened(code, { connectors, uses: [{ connector: 'example', tools: ['events'], why: 'x' }] });
   await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/Zwetschgenweg and Quastelhof/);
 });
+
+test('changed while the question stood there: the app\'s question is asked once more, with how it is now', async () => {
+  const stand = standInConnectors(), sent = [];
+  let tries = 0;
+  const connectors = { ...stand, call: async (id, tool, args, { confirm }) => {
+    if (await confirm({ mark: 'm', connector: 'Sample', title: 'Tick off a to-do', removes: false, lines: ['id: t1'] }) !== true) throw Object.assign(new Error('no'), { code: 'said-no' });
+    if (!tries++) throw Object.assign(new Error('changed'), { code: 'changed', now: 'Buy oat milk, 2026-12-25' });
+    sent.push(tool); return { data: null, text: '' };
+  } };
+  const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { await g.use('example', 'finish_todo', { id: 't1' }); g.show('ticked'); } catch (e) { g.show('no: ' + e.code); } } });`;
+  const { page } = await opened(code, { connectors, uses: [{ connector: 'example', tools: ['finish_todo'], why: 'to tick' }] });
+  await page.touch('tap'); await page.shows(/Tap: allow|wants to/); await page.touch('tap');
+  await page.shows(/Tap: do it/); await page.touch('tap');
+  await page.shows(/It changed meanwhile\. It is now: Buy oat milk/); assert.deepEqual(sent, []);
+  await page.touch('tap'); await page.shows(/ticked/); assert.deepEqual(sent, ['finish_todo']);
+});

@@ -193,3 +193,22 @@ Coming with what the owner decided (board, 2026-12-22), so not wrong today:
   close CanUEven. It is not saved to a file and is never sent."
 - "What the assistant may use" switches need one: "Something that is switched off is not looked in,
   not named to a model and not changed."
+
+## After the two sentences from the main chat (December 23)
+
+**A page of another website (plain reads).** A read that the browser marks as coming from another site is now
+refused, also with the key. Over plain Wi-Fi `http` another site can still show the phone page in a frame.
+**Can such a frame get a person to tap something that deletes or sends (click-jacking)?** Not in a way that gives
+anybody more than they have: the phone page exists only at an address with the key in it, so the other site has to
+know the key already, and whoever has the key can ask the computer directly, the yes included. The computer's own
+screens refuse every frame. So nothing was added: `frame-ancestors` could shut out the Even app's view, which
+nobody here can try.
+
+**"If the service changed anything meanwhile, nothing is sent."** True only in part. After the tap the read that
+showed the thing is asked once more; if its title, day or state differ, nothing is sent, and the glasses, an app
+and the chat on the computer show how it is now and ask again. Not compared: other fields; a service whose answers
+give no number for a thing (Home Assistant); a change that names no number (stopping a timer); a thing that no read
+has shown in the last 15 minutes. Proposed words, for the owner to decide before a release: "Before it is sent,
+what is being changed is read once more: if its name, day or state is no longer what CanUEven read before, nothing
+is sent. Where a service gives no number to find the thing by, as Home Assistant does, or when nothing has shown it
+in the last 15 minutes, this cannot be checked." Tried with stand-ins only.

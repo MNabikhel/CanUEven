@@ -14,7 +14,8 @@ import { SERVICES } from '../connectors/catalog.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
 
 const here = new URL('./fixtures/connect-days/', import.meta.url), LOCAL = { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', workIq: false };
-const all = [];
+const all = [], looked = [];
+process.on('exit', () => process.stderr.write(`LOOKED ${JSON.stringify([...new Set(looked)])}\n`));
 for (const file of fs.readdirSync(here).sort()) if (file !== 'days.mjs') all.push((await import(new URL(file, here))).default);
 const NEAR = 6;                            // of the twelve a model is offered
 
@@ -54,7 +55,10 @@ for (const it of all) {
         const done = await feature.phone['POST connect-yes'](r.ctx, { body: { id: r.tool.id } });
         assert.equal(done.ok, ask.done === undefined, done.en);
         if (ask.done) assert.match(done.en, ask.done);
-        const sent = s.calls.at(-1); assert.equal(sent[0], [ask.tool].flat()[0]); assert.equal(s.calls.length, 1);
+        const sent = s.calls.at(-1); assert.equal(sent[0], [ask.tool].flat()[0]);
+        // before it, only a look whether the thing is still as it was
+        for (const x of s.calls.slice(0, -1)) assert.ok(it.tools.find((y) => y.name === x[0])?.annotations?.readOnlyHint, `${x[0]} is not a look`);
+        if (s.calls.length > 1) looked.push(it.name);
         for (const [k, v] of Object.entries(ask.sends)) assert.deepEqual(sent[1][k], v, k);
         assert.ok(id);
       });
