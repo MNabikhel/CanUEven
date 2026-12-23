@@ -15,6 +15,7 @@ import { likely, choose } from './pick.mjs';
 import { carryOut, within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
 import { glassApps } from '../features/glassapps.mjs';
+import { tried } from '../features/kept.mjs';
 import { fillForm, checkForm, worthAsking, onlyLooks } from './form.mjs';
 
 const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
@@ -163,7 +164,10 @@ export async function planLate(text, ctx) {
 // ---- what the model reads into it (form.mjs) ----
 /** A plan from the model's form; null: an ordinary question; undefined: no form, or it is about an app: the menu below. */
 async function understood(text, ctx, may, named) {
-  if (!await worthAsking(text)) return undefined;
+  // the form is for what a wearer says: the computer's own chat keeps what is typed there for its own answers
+  if (ctx.here || !await worthAsking(text) || await claimedLater(text, ctx)) return undefined;
+  // meetings with no calendar connected: nothing here could do it, and Work IQ or the model answers as before
+  if (MEETINGS.test(text) && !serviceDeeds(ctx, may).length) return undefined;
   ctx.asks?.();
   const entries = await fillForm(text, ctx, may);
   if (!entries) return undefined;
@@ -181,6 +185,15 @@ async function understood(text, ctx, may, named) {
   if (form.do === 'unclear') return asked ? null : offer();
   if (form.do === 'confirm') return offer();
   return await carried(text, form.orders, ctx, may, named) ?? (asked ? null : offer());
+}
+const MEETINGS = /\b(?:meetings?|calendar|appointments?)\b|会议|會議|日程/i;
+/** Does a feature that comes after the assistant want these words? Then no rule is unsure of them: no form. */
+async function claimedLater(text, ctx) {
+  const all = ctx.features ?? [], later = all.slice(all.findLastIndex((f) => f.name === 'assistant') + 1);
+  return tried(async () => {
+    for (const f of later) if (f.name !== 'photo' && await f.match?.(text, ctx)) return true;
+    return false;
+  });
 }
 /** Several orders as one sentence, which a yes on the glasses says. */
 const inOne = (orders, zh) => orders.map((o) => o.canon).join(zh ? '，然后' : ' and ');

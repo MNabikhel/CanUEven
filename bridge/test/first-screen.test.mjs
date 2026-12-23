@@ -202,6 +202,7 @@ test('glasses: nothing heard for that end: the start is still there at the next 
 // ---- one set of touches ----
 // What a touch does only in one tool. Everything else is said with the words in glasses/menu.js.
 const OWN = {
+  askback: "Tap: yes | Double tap: don't | 轻点：是 | 点两下：不要 | 輕點：是 | 點兩下：不要",
   did: 'Tap: go on | Up: take back | Down: read on | Up: back | 轻点：继续 | 上滑：撤回 | 下滑：继续看 | 上滑：返回 | 輕點：繼續 | 上滑：撤回 | 下滑：繼續看',
   app: "Tap: delete | Double tap: don't | Tap: put away | Tap: OK | 轻点：删除 | 点两下：不删 | 轻点：收起 | 点两下：不收 | 轻点：知道了 | 輕點：刪除 | 點兩下：不刪 | 輕點：收起 | 點兩下：不收 | 輕點：知道了",
   breathe: 'Tap: pause | Tap: go on | Tap: close | Down: once more | 轻点：暂停 | 轻点：继续 | 轻点：关闭 | 下滑：再来一次 | 輕點：暫停 | 輕點：繼續 | 輕點：關閉 | 下滑：再來一次',

@@ -3,9 +3,9 @@
 import { wrap, LINE_WIDTH, STAY } from './text.js';
 
 const WORDS = {
-  en: { keys: 'Tap: yes · Double tap: no', no: 'Nothing was done.' },
-  zh: { keys: '轻点：是的 · 双击：不是', no: '什么都没有做。' },
-  'zh-Hant': { keys: '輕點：是的 · 雙擊：不是', no: '什麼都沒有做。' },
+  en: { keys: "Tap: yes   Double tap: don't", no: 'Nothing was done.' },
+  zh: { keys: '轻点：是   点两下：不要', no: '什么都没有做。' },
+  'zh-Hant': { keys: '輕點：是   點兩下：不要', no: '什麼都沒有做。' },
 };
 const EARLY_MS = 600;            // a tap meant for what was there before
 

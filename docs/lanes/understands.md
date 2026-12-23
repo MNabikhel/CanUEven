@@ -9,7 +9,7 @@ Say an order in their own words. When no rule is sure, the chosen model reads th
 list and fills in a small form. Code checks that every time, number, name and item in the form is in the
 sentence. Then the same rules as ever carry it out, with the same "undo". Three things can happen instead:
 
-- The glasses ask: "Timer, eggs, 6:30?  Tap: yes · Double tap: no".
+- The glasses ask: "Timer, eggs, 6:30?  Tap: yes   Double tap: don't".
 - The glasses say nothing was done, when the order is understood but cannot be done from the glasses.
 - The sentence is a question, and is answered as before.
 
@@ -42,6 +42,7 @@ In progress.
 - Real glasses, LM Studio itself, a Mac or Windows PC.
 - Calendar and to-do orders from the form against a connected service.
 - Settings by name, and telling an app something, are not in the list; they go the old way.
+- Words typed into the computer's own chat are not read by the form; they are answered there as before.
 - The check that keeps questions from the model (`worthAsking`) was tuned on the sentences we had.
 
 ## Proposed words for docs/security.md (the main chat decides)

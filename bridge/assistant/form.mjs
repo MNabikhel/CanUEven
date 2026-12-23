@@ -112,14 +112,14 @@ const FEELS = /^(?:i'm|i am|i've been|i feel|i want to (?:learn|start|get)|i had
 export async function worthAsking(text) {
   const s = (await simple(plain(text))).replace(/[’‘]/g, "'");
   if (s.length > 300 || s.length < 2) return false;
-  if (HAN.test(s)) return /为什么|怎么|老要|不对吧|会不会|什么好/u.test(s) && !/提醒我|清单|记[下住]/u.test(s) ? false : ZH_ASKS_WORLD.test(s) ? ZH_OWN.test(s) : ZH_DOING.test(s) || ZH_RECORD.test(s) || [...s].length <= 6;
+  if (HAN.test(s)) return /为什么|怎么|老要|不对吧|会不会|什么好/u.test(s) && !/提醒我|清单|记[下住]/u.test(s) ? false : ZH_ASKS_WORLD.test(s) ? ZH_OWN.test(s) : ZH_DOING.test(s) || ZH_RECORD.test(s);
   if (/\bno idea (?:how|what)\b/i.test(s)) return false;
   if (FEELS.test(s) && !/\b(?:remind|timer|list|note)\b/i.test(s)) return false;
   if (ASKS_WORLD.test(s) || /\?\s*$/.test(String(text).trim()) && !DOING.test(s)) return OWN_THING.test(s);
   if (WRITING.test(s) && !/\bmy (?:\w+ )?(?:timer|list|notes?|calendar|meetings?)\b|\bremind me\b|\btimer\b|\bcaptions?\b/i.test(s)) return false;
   if (/\b(?:discussion|conversation|story|thank you note)\b|^(?:your|no, i meant|i don't get)\b/i.test(s)) return false;
   // a short thing said that is no question: an order in few words, or something to keep
-  return DOING.test(s) || ABOUT.test(s) || s.split(/\s+/).length <= 5 || (RECORD.test(s) && s.split(/\s+/).length <= 30);
+  return DOING.test(s) || ABOUT.test(s) || (RECORD.test(s) && s.split(/\s+/).length <= 30);
 }
 
 // ---- only what the person said --------------------------------------------------------------------------
