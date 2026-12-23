@@ -280,7 +280,8 @@ export default {
     return {
       take(tool) {
         const lang = tool.lang ?? 'en';
-        if (tool.do === 'run') return runApp(tool.app, lang, tool.view);
+        // closed before it got here (too many apps at once): the page's own screen takes its place
+        if (tool.do === 'run') { const shown = runApp(tool.app, lang, tool.view); if (shown && !it) leave(); return shown; }
         if (tool.do === 'visit') { visit(tool); return open(); }
         passing = tool.do === 'list' && tool.apps.some((a) => a.ticket); passingAt = now();
         if (passing) under = behind(tool.apps.map((a) => a.id)); else { drop(session()); under = null; }

@@ -522,19 +522,23 @@ function put(content, screen, { stays = false, ...options } = {}) {
 async function putOnce(content, screen, options) {
   draws++;
   neverTaken = null;
-  const drawn = options?.drawn, picture = tools.open && !options?.picture?.home && canPaint && options?.picture;   // the picture of an app
-  mirror($('lens'), content);
-  const painted = drawn ? (mirrorDrawn($('lens-drawn'), drawn), true) : Boolean(picture) && paintOn($('lens-drawn'), picture);
-  $('lens-drawn').hidden = !painted;
-  $('lens').className = painted ? 'sr-only' : '';
-  markChinese($('lens'), content);
-  answerButtons();
+  onPhone(content, options?.drawn, options?.picture);
   if (!glasses) return true;
   const ok = await draw(screen, options);
   // The display holds questions and answers: on a phone only their length goes to the console.
   // The simulator's console shows the text, which the simulator test reads.
   console.log('[app] display <-', inSimulator ? JSON.stringify(content) : `${content.length} chars`, ok);
   return Boolean(ok);
+}
+/** The same screen on the phone. */
+function onPhone(content, drawn, shapes) {
+  const picture = tools.open && !shapes?.home && canPaint && shapes;   // the picture of an app
+  mirror($('lens'), content);
+  const painted = drawn ? (mirrorDrawn($('lens-drawn'), drawn), true) : Boolean(picture) && paintOn($('lens-drawn'), picture);
+  $('lens-drawn').hidden = !painted;
+  $('lens').className = painted ? 'sr-only' : '';
+  markChinese($('lens'), content);
+  answerButtons();
 }
 // The answer being read or written (glasses/card.js), kept until the next one takes its place or
 // the page closes. It can be off the display (a tool, a recording): a swipe up brings it back.
@@ -622,8 +626,11 @@ let toolText = null, toolLoop = null;
 let cased = false;                         // the glasses lie in their case: nobody sees what changes by itself, so it is not sent
 function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null) {
   toolText = { text, full, picture, drawn, talks, voice, at: draws };
+  if (unseen()) onPhone(text, drawn, picture);   // the phone shows it all the same
   drawWaiting();
 }
+// With the microphone of a tool on, the display is told what goes on also in the case.
+const unseen = () => cased && !onSound;
 /** The glasses are out of the case: the newest screen of a tool goes there, unless something newer was put there meanwhile. */
 function uncased() {
   cased = false;
@@ -631,9 +638,9 @@ function uncased() {
   drawWaiting();
 }
 function drawWaiting() {
-  if (cased || !toolText) return;
+  if (unseen() || !toolText) return;
   toolLoop ??= (async () => {
-    for (let lost = 0; toolText !== null && !cased;) {
+    for (let lost = 0; toolText !== null && !unseen();) {
       const t = toolText; toolText = null;
       const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false }), count = draws;   // counted now: what is drawn while this one is on its way is newer
       if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.text, t.picture ?? t.voice ?? undefined); continue; }
@@ -1535,7 +1542,7 @@ if (glasses) {
     if (type === OsEventTypeList.LONG_PRESS_EVENT) holdStart();
     else if (type === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) holdEnd();
     else if (type === OsEventTypeList.CLICK_EVENT) { tappedAt = performance.now(); tools.clicked(); if (closed) openAgain(); else if (!tapTooLate() && !toolDoes('tap')) toggle(); }
-    else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { left++; if (busy || micWanted()) cancel(); else if (toolDoes('close')) { /* back to what it covered */ } else if (closed || !started || isHome()) exitApp(); else goHome(); }
+    else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (cased) uncased(); left++; if (busy || micWanted()) cancel(); else if (toolDoes('close')) { /* back to what it covered */ } else if (closed || !started || isHome()) exitApp(); else goHome(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) { if (!tools.open && micWanted()) return; if (answerHas() || (!tools.open && upIsAnswer) || !toolDoes('up')) swipe(-1); }
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) { if (!tools.open && (micWanted() || (isHome() && inTheWay()))) return; if (answerHas() || !toolDoes('down')) { if (offersApps()) menu('apps'); else swipe(1); } }
     else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { left++; inFront = false; held = 0; const on = onSound; endTool(); if (on) drawTool(homeText(), true, homeDrawn(), null, true); dropRecording(); }
@@ -1544,6 +1551,7 @@ if (glasses) {
     else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { menuShut?.(); inFront = false; held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); stopped(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       menuShut?.(); held = 0; leaving = false;
+      if (cased) uncased();                // in front again: somebody wears them, whether or not the case was reported
       inFront = !tools.open;               // with a tool open, a touch has to say that it is the app that is back
       // The glasses' own menu has opened over a recording (the simulator sends "enter" then): the
       // display no longer says that the microphone is on, so it goes off.
@@ -1581,6 +1589,7 @@ if (glasses) {
     const returned = gone && s.connectType === DeviceConnectType.Connected;     // not while it is still "Connecting"
     gone = away || (gone && !returned);
     near = !away;
+    if (returned && cased && boxed !== true) uncased();   // back in reach, and nothing says they are still in the case
     if (returned && !listening && !starting) neverTaken?.();
     if (!offHead) toldOffAt = -Infinity;
     if (!stop) return;
