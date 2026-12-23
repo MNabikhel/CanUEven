@@ -86,3 +86,10 @@ test('"no" on the card puts the builder\'s question back on the glasses, not a b
     assert.deepEqual(tool.about(), { kind: 'builder', id: 'j' });
   }
 });
+
+test('more ways of saying yes and no on the card; none of them is the answer, and other short answers stay answers', async () => {
+  const builder = (await import('../features/builder.mjs')).default, card = { kind: 'meant', held: 'my password is hunter2' };
+  for (const s of ["no, don't send it", "No, don't use it.", 'don’t send it', 'no thank you', 'No thanks', "no don't", 'nah', '不用了', '不要了', '不要发', '别发']) assert.equal((await builder.match(s, cloudCtx(false, card)))?.do, 'keep', s);
+  for (const s of ['yes send it', 'Yes, use it.', 'send it', 'yes it is', 'yes please', '好啊']) assert.equal((await builder.match(s, cloudCtx(false, card)))?.text, card.held, s);
+  for (const s of ['no sugar', 'yes day planner', 'not too often']) assert.equal((await builder.match(s, cloudCtx(false, card)))?.text, s, s);
+});

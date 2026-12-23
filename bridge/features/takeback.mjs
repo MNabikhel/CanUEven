@@ -204,10 +204,12 @@ export default {
     const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx, just, asked.phrase));
     if (asked.back) return { reply: said(SAY.back), tool: { kind: asked.back, do: 'undo' } };
     if (asked.cannot) return { reply: said(SAY[asked.cannot === true ? 'cannot' : asked.cannot]) };
-    if (asked.gone) {
+    // "take the eggs off", said twice: the second changed nothing, and what the first took off is what is meant
+    const last = ctx.about?.last, offered = last?.kind === 'list' && last.did === 'off' && Date.now() - last.at < 10 * 60000;
+    const again = offered && !asked.nothing && asked.undo && just.tools.every((t) => t.kind === 'list' && t.do !== 'show') && last.at === just.before;
+    if (asked.gone || again) {
       // lines of a list went a little earlier: offered back by a tap, never by itself
-      const last = ctx.about?.last;
-      if (last?.kind === 'list' && last.did === 'off' && Date.now() - last.at < 10 * 60000) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
+      if (offered) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
       return { reply: said(SAY.justNow) };
     }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back

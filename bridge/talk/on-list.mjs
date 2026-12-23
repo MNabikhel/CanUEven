@@ -57,6 +57,8 @@ const RULES = [
   ['tick', `${MINE}${SO}${GOT} ${SO}(?<x>.+?)(?: ${CART}| with me| here| now)?`],
   ['tick', `(?:i|we)(?:'ve)? ${SO}(?:have|put) ${SO}(?<x>.+?)(?: ${CART}| with me| here| now)?`],
   ['tick', `(?<x>.+?)(?:'s| is| are| was| were)? ${MINE}${SO}(?:${GOT}|have|done|sorted|check|checked|ticked|complete|completed|ready|there|${CART})(?: already| it| them| off| now)*`],
+  // "we are out of butter": only what everybody buys, as "we are out of the house" is no line
+  ['add', `(?:we|i) (?:are|am) ${SO}(?:(?:running|run) )?(?:out of|outta|low on) (?<y>.+?)`, 0, 'known'],
   ['add', `${MINE}${SO}(?:add|include|need|get|buy|grab|order|pick up|don't forget|do not forget|remember|forgot|missed|missing|(?:running |run |ran )?(?:out of|outta|low on))(?: also| to (?:get|buy|add)| on| in| me| us)* (?<y>.+?)`, 0, 'soft'],
   ['add', '(?:put|throw|chuck|stick|pop|toss|slap|write|jot|note|bung|whack)(?: (?:me|us|also|in|on|down))* (?<y>.+?)(?: (?:on|in|down)(?: there| too)*)?', 0, 'down'],
   ['add', '(?<y>.+?) (?:should|can|must|needs? to|has to|have to|goes|go) (?:also )?(?:go )?(?:on|be on|be there)'],
@@ -92,6 +94,8 @@ export function changes(raw, lines, at = 0, lastly = null) {
   /** The lines that this names, or null. */
   const on = (x, sure) => {
     const c = clean(x);
+    // "we are out of butter": "we" names no line, not even one that has the word in it ("we need lemons")
+    if (/^(?:we|i|you|he|she|they)(?: (?:are|am|is|all))*$/.test(c)) return null;
     if (REF.test(c)) return loose.length ? (!lines || loose.every((x) => lines.some((l) => l.text === x)) ? loose : null) : ref.length ? ref : null;
     if (lines && /^(?:这个?|那个?|this|that) ?one$/.test(c)) return lines[at] ? [text(at)] : null;
     // "the bread because we have some", and a full stop that was not heard: "lose the eggs my flatmate has loads"

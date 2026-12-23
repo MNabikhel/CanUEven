@@ -166,3 +166,11 @@ test('"cancel the reminder" with only a kitchen timer running leaves the timer a
   const named = { kind: 'timer', timers: [{ seconds: 300, label: '关火' }] };
   for (const [text, trad] of both('取消提醒')) assert.equal((await say(text, { trad, has: ['timer'], shown: named }))?.tool?.do, 'stop', text);
 });
+
+test('"add five minutes" to the timer: the word for a timer is not taken for its name', async () => {
+  const { timerRequest } = await import('../features/timers.mjs');
+  for (const text of ['给计时器加5分钟', '给计时器加五分钟', '给闹钟加5分钟']) {
+    const tool = timerRequest(text);
+    assert.deepEqual([tool?.do, tool?.name], ['add', undefined], text);
+  }
+});
