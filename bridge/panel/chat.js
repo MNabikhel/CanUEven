@@ -278,6 +278,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
       shownFor += 1; unmark();
       draw();
       announce(reply.text);
+      if (reply.tool) { opening = true; try { tool(reply.tool); } finally { opening = false; } screenWas = where(); }
     } catch (e) { line.taken = false; line.back = true; await failed(e); }
     changed();
     toField();

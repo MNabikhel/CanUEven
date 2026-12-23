@@ -186,11 +186,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
       const line = newLine({
-        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
+        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, from: script(language, p.from), text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
       });
       if (part.parts?.length || tool) line.did = true;
       if (part.back) {
         const change = { is: true, read: async () => true, undo: async () => { if (!await assistant.undo(part.undoId)) throw new Error('not undone'); } };
+        // what the screen started, the screen takes back
+        if (tool?.kind === 'did' && tool.also?.length) change.screen = { kind: 'did', do: 'undone', id: tool.id };
         line.back = true; taken.set(line.id, { back: backs.hold(change), change });
       }
       return keep(line);
@@ -360,7 +362,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     let got;
     try { got = await backs.take(one.back); } catch (e) { return add({ said: '', text: sentence(e, language) }); }
     if (got !== 'done') return add({ said: '', text: pick(language, got === 'changed' ? FIXED.changed : FIXED.tooLate) });
-    const how = one.change.now?.();
-    return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken) });
+    const how = one.change.now?.(), screen = one.change.screen;
+    return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken), tool: screen && { ...screen, lang: language } });
   }
 }
