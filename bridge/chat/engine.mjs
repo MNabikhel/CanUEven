@@ -473,8 +473,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       }
       // held back as something to keep, and the person pressed "Ask": it goes to the AI, past every rule of the chat
       if (anyway === true) {
+        // the button is used once: an old one, on a page that was left open, sends nothing again
+        const pending = lines.filter((l) => l.choose?.some((c) => c.anyway === said)), sentTo = (company) => script(language, language === 'en' ? `Sent to ${company}.` : `已发给 ${company}。`);
+        const gone = lines.find((l) => l.sent === said);
+        if (!pending.length && gone) return add({ said, text: sentTo(gone.company) });
         let got;
         try { got = await hands.ask(said, { signal, onWords, language, came: came.mark }); } catch (e) { return add({ said, text: sentence(e, language) }); }
+        for (const l of pending) { const { company } = l.choose.find((c) => c.anyway === said); Object.assign(l, { text: sentTo(company), sent: said, company }); delete l.choose; }
         const line = newLine({ said, text: got.text });
         return forgets === came.era ? keep(line) : line;
       }
