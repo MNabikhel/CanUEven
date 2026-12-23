@@ -38,6 +38,11 @@ if (process.argv[1] === me) {
       program(to, 'npm');
     },
     async npm() {
+      if (args[0] === 'pack') {                                           // the one part that is tried first: NPM_PACK says how it goes
+        if (!env.NPM_PACK) return 0;
+        console.error(`npm error code ${env.NPM_PACK}`);
+        return 1;
+      }
       const say = (...lines) => console.error(lines.join('\n')), secret = path.join(process.cwd(), 'someone');
       const [how, more] = (env.NPM ?? 'works').split(' ');
       fs.mkdirSync('node_modules/one', { recursive: true });
