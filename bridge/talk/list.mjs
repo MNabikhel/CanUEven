@@ -147,7 +147,7 @@ function listed(said, now) {
   const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
   if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
   // the list is held but not on the display: the page empties it, as the words of its lines are not here
-  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ...(type ? { name: type } : {}) }, reply: zh ? '清单清空了。说“撤回”可以找回来。' : 'The list is emptied. Say "undo" to get it back.' };
+  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '清单清空了。说“撤回”可以找回来。' : 'The list is emptied. Say "undo" to get it back.' };
   // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list
   const cross = !about && has && loose.match(zh ? /^(?:帮我)?(?:把(.{1,12}?)划掉(?:了|吧)?|划掉(.{1,12}))$/u : /^cross (?:off (.{1,30})|(.{1,30}) off)$/), crossed = cross && things(cross[1] ?? cross[2] ?? cross[3] ?? cross[4]);
   if (crossed && !(zh ? /清单|单子|列表/u : /\blist\b/).test(loose)) { const tool = { kind: 'list', do: 'change', tick: crossed.map(back) }; return { sure: true, tool, reply: changeText(tool, zh) }; }

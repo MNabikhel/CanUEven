@@ -10,6 +10,7 @@ import { featureFor, featureRoute } from '../features/index.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { cardStore } from '../features/cards.mjs';
+import { glassApps } from '../features/glassapps.mjs';
 import takeback, { noteOrder } from '../features/takeback.mjs';
 import { looksRight } from '../features/interpreter.mjs';
 import { homeState } from '../panel/setup.js';
@@ -375,5 +376,31 @@ test('after something done at a service, "undo" says it cannot be taken back and
     const asked = takeback.match(said, ctx);
     assert.equal(asked?.cannot, true, said);
     assert.match((await takeback.run(asked, ctx)).reply, /cannot be taken back/);
+  }
+});
+
+const BACK = ['undo', 'take that back', 'put it back', '撤回'];
+test('after a tap in an open app, every way of saying undo says a tap cannot be taken back, and what was said before the tap stays', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tapback-')), ctx = { appsFolder: folder, tools: true, cfg: {}, script: async (t) => t, lastDeed: null };
+  const { store, runner } = glassApps(ctx);
+  const id = store.save('', { name: 'Count' }, "app({ start(g) { this.draw(g); }, draw(g) { g.show({ body: String(g.load('n', 0)) }); }, tap(g) { g.save('n', g.load('n', 0) + 1); this.draw(g); } });");
+  const { view } = await runner.open(id, { ctx });
+  assert.equal(runner.tappedAt(id), 0);
+  await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx);
+  for (let i = 0; i < 100 && !runner.tappedAt(id); i++) await new Promise((r) => { setTimeout(r, 20); });
+  assert.ok(runner.tappedAt(id) > 0);
+  for (const said of BACK) {
+    const asked = takeback.match(said, { ...ctx, about: { kind: 'app', id }, has: ['app'] });
+    assert.equal(asked?.cannot, 'tap', said);
+  }
+  runner.end(); fs.rmSync(folder, { recursive: true, force: true });
+});
+test('with a step on the display, every way of saying undo names the gesture that goes back', async () => {
+  for (const said of BACK) {
+    const ctx = { tools: true, page: 'on-a-step', about: { kind: 'steps' }, has: ['steps'], lastDeed: null };
+    noteOrder({ feature: 'steps', tools: [{ kind: 'steps' }] }, ctx);
+    const asked = takeback.match(said, ctx);
+    assert.equal(asked?.cannot, 'step', said);
+    assert.match((await takeback.run(asked, ctx)).reply, /swipe up/);
   }
 });

@@ -43,6 +43,7 @@ import { runningText, stateText } from './app/print.mjs';
 import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource, proxyInWay } from './update.mjs';
+import { netFetch } from './proxy.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
@@ -995,6 +996,9 @@ function letStandardGo() {
   const standard = speechModels.get(WHISPER);
   standard?.then(() => { if (cfg.sttModel === MODEL.name && speechModels.get(WHISPER) === standard) speechModels.delete(WHISPER); }, () => {});
 }
+let proxyMet = '';                                        // what the proxy did to the last download: the library drops it
+/** The download of a speech model goes through the computer's proxy, where one is set (proxy.mjs). */
+const speechGet = (input, init) => netFetch(input, init).catch((e) => { proxyMet = e.proxyKind ?? proxyMet; throw e; });
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {
   const before = force ? null : speechRetry.blocked(name);
@@ -1003,12 +1007,13 @@ async function fetchSpeech(name, force, started, get) {
   console.log(`Downloading the speech model ${name} from huggingface.co (one time${mb ? `, about ${mb} MB` : ''})...`);
   downloading.set(name, null);
   started();
+  proxyMet = '';
   try { return await get(); } catch (e) {
     downloading.delete(name);
     if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
     // the library's own words ("fetch failed") say nothing to a person: they go to this window only
     if (!e?.notOpened) console.log(`The speech model download failed: ${withoutPaths(e?.message ?? e)}`);
-    const plain = e?.notOpened ? e : new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb), proxy: proxyInWay('https://huggingface.co') }));
+    const plain = e?.notOpened ? e : new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind: e?.proxyKind ?? e?.cause?.proxyKind ?? proxyMet }));
     speechRetry.failed(name, plain);
     console.log(`Speech-to-text: NOT READY. ${plain.message}`);
     throw plain;
@@ -1035,7 +1040,7 @@ async function betterSpeech(name, force, started) {
   const folder = path.join(paths.models, MODEL.folder);
   const choice = betterChoice = new AbortController(), wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
   const fetched = !modelHere(folder, MODEL);
-  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
+  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, get: speechGet, signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
   let speech;
   try { speech = await openModel(folder, ort); } catch (e) {
     const plain = notOpened(e);
@@ -1131,6 +1136,7 @@ async function whisper(name, force, started) {
   try { tf = await import('@huggingface/transformers'); } catch (e) { throw await noSpeechPart(e); }
   hearFileErrors();
   tf.env.cacheDir = paths.models;
+  tf.env.fetch = speechGet;
   const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted

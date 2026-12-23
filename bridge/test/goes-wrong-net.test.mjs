@@ -1,5 +1,6 @@
 // The network goes wrong: no internet, or a hotel or company network that answers every address with its own sign-in
 // page. Each check: the page is never kept as anything, and the person is told what it is and what to do.
+import './fixtures/no-proxy.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

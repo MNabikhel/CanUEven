@@ -20,7 +20,7 @@ const KEEP = [
   'keep this between us, Ray was fired', 'save this, the gate code is 4411', 'Tom lent me 50, keep that private', 'take a note for Dana about the roof',
   '记住小王没通过体检', '私下说一下，老张要走了', '帮我记一下，钥匙在阿梅那里', '记下来别告诉别人，我要辞职了', '这件事保密，经理病了', '备注一下，李雷又迟到了', '我的笔记里有什么关于小明的', '删掉关于小王的笔记', '記住阿強對花生過敏', '別告訴別人，我下週走',
 ];
-const ASK = [
+const ASK = ['How do I organize my notes better?', 'Can you explain my notes app settings?', "Don't tell me the ending of Hamlet, just the setup", 'Is it true that what happens between us and the sun matters?', '请解释一下为什么医生不要告诉病人坏消息', 
   'how do I remember names?', 'do you remember who won the 1998 world cup', 'what does off the record mean in a meeting?', 'how can I save money on food', 'why do we forget dreams',
   'what is a good note to start a song on', 'who wrote Notes from Underground', 'how do you keep bread fresh', 'is it rude to write things down in a meeting', 'can a dog remember its owner after years',
   'tell me how memory works', 'keep going', 'save me a trip and tell me the opening hours of a usual bank', 'remember when the internet was young? what was it like', 'what should I note about a lease before signing?',
@@ -47,6 +47,13 @@ test('through the whole program: none of them reaches the cloud service that ans
     for (const s of KEEP) { const got = await ask(s); if (/An answer\.|"type":"error"|is not a function/.test(got) || !/Not sent to ChatGPT|没有发送给 ChatGPT|沒有發送給 ChatGPT|Not kept|Nothing is kept|没有记|沒有記|没有打开|没有记下|沒有記下/.test(got)) wrong.push([s, got.slice(0, 300)]); }
     assert.deepEqual(wrong, []);
     assert.match(await ask('private note, the spare key is in the shed'), /Not sent to ChatGPT/, 'the company is named');
+    // the chat, with notes off: a button asks the AI after all, and only the press sends the words
+    const chat = async (route, body) => (await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) })).text();
+    const kestrel = 'between us, the Kestrel door sticks', said = await chat('chat/say', { text: kestrel, language: 'en' });
+    assert.match(said, /Not sent to ChatGPT/); assert.match(said, /"anyway":"between us, the Kestrel door sticks"/);
+    assert.ok(!sent.some((b) => b.includes('Kestrel')), 'not before the press');
+    await chat('do/kept-ask', { text: kestrel }); await chat('chat/say', { text: kestrel, language: 'en' });
+    assert.ok(sent.some((b) => b.includes('Kestrel')), 'sent after the press');
     await ask('Why is the sky blue?');
     assert.ok(sent.some((b) => b.includes('sky blue')), 'a question is still asked');
     for (const word of ['Aidan', 'under the mat', 'Gus', 'Priti', 'Sam was crying', 'Raj', '4411', '小王', '李雷']) assert.ok(!sent.some((b) => b.includes(word)), `${word} left the computer`);
@@ -66,6 +73,20 @@ test('on the glasses: a tap keeps it here, a swipe asks the service after all, a
   assert.deepEqual(await run('tap'), { posts: ['kept-yes'], asked: [] });
   assert.deepEqual(await run('down'), { posts: ['kept-no', 'kept-ask'], asked: ['private note, buy ink'] });
   assert.deepEqual(await run('close'), { posts: ['kept-no'], asked: [] });
+});
+
+test('on the glasses with notes off: it says so, a tap asks the service, a double tap does not', async () => {
+  const run = async (touch) => {
+    const posts = [], asked = [];
+    let t = 1000;
+    const tool = kept.create({ now: () => t, open: () => {}, leave() {}, redraw() {}, isOpen: () => true, post: async (name) => { posts.push(name); return { ok: true }; }, ask: (q) => asked.push(q), sure: () => true });
+    tool.take({ kind: 'kept', do: 'send', text: 'between us, buy ink', ask: 'between us, buy ink', company: 'ChatGPT', lang: 'en' });
+    assert.match(tool.lines().join('\n'), /Not sent to ChatGPT\.[^]*Tap: ask ChatGPT/);
+    t += 2000; tool[touch](); await new Promise((r) => { setTimeout(r, 10); });
+    return { posts, asked };
+  };
+  assert.deepEqual(await run('tap'), { posts: ['kept-ask'], asked: ['between us, buy ink'] });
+  assert.deepEqual(await run('close'), { posts: [], asked: [] });
 });
 
 test('for a day after Work IQ was on, nothing at all leaves for a cloud service that builds', async () => {
@@ -99,6 +120,14 @@ test('the day after Work IQ: every way to start a build asks first, and only the
       assert.equal(no.status, 409, `${route}: ${JSON.stringify(no)}`); assert.equal(no.look?.words, 'count the Kestrel days', route);
     }
     assert.equal(await calls(), 0, 'nothing left without the ticket');
+    // the answer to "what should it do?" is new words: shown and asked for by itself
+    const open = { where: 'glasses', request: 'make me an app' }, first = await post('pc/own-apps-build', open), job = await post('pc/own-apps-build', { ...open, look: first.look?.look });
+    assert.equal(job.status, 200, JSON.stringify(job));
+    const answer = { id: job.id, text: 'count the Heron eggs' }, held = await post('pc/own-apps-answer', answer);
+    assert.equal(held.status, 409, JSON.stringify(held)); assert.equal(held.look?.words, answer.text);
+    await calls(); assert.ok(!sent.join().includes('Heron'), 'not before the press');
+    assert.equal((await post('pc/own-apps-answer', { ...answer, look: held.look.look })).status, 200);
+    await calls(); assert.ok(sent.join().includes('Heron'), 'sent after the press');
     for (const [route, more] of [ways[0], ways[2]]) {
       const words = `a counter for ${route}`, { look } = await post(route, { ...more, request: words });
       assert.equal((await post(route, { ...more, request: `${words} and more`, look: look.look })).status, 409, 'other words');
