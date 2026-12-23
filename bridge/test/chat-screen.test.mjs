@@ -224,6 +224,20 @@ test('what waits for a yes is shown whole and runs only on its own press', async
   await s.say('timer'); await until(() => s.tools.length); assert.deepEqual(s.tools, [{ kind: 'timer', seconds: 60 }]);
 });
 
+test('the lines of two orders are shown once, and Take back reaches what the screen started', async (t) => {
+  const s = await screen(t); await s.start();
+  const undone = { kind: 'did', do: 'undone', id: 'd1' };
+  computer.says.two = { line: { id: 'm', text: 'Timers: Timer 5:00\nChecklists: milk', parts: [{ from: 'Timers', text: 'Timer 5:00', ok: true }, { from: 'Checklists', text: 'milk', ok: true }], back: true } };
+  computer.does['chat/back'] = () => ({ id: 'b', said: '', text: 'Taken back.', tool: undone });
+  const times = (words) => s.text().split(words).length - 1;
+  await s.say('two'); await until(() => s.button('Take back'));
+  assert.deepEqual([times('Timer 5:00'), times('milk')], [1, 1], s.text());
+  s.button('Take back').press(); await until(() => s.tools.length);
+  assert.deepEqual(s.tools, [undone]);
+  s.button('Earlier').press();
+  assert.deepEqual([times('Timer 5:00'), times('milk')], [1, 1], s.text());
+});
+
 test('Chinese, both kinds; every sentence of its own in both languages', async (t) => {
   assert.deepEqual(Object.keys(WORDS.zh), Object.keys(WORDS.en));
   const s = await screen(t, { lang: 'zh' }); await s.start();
