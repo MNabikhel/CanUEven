@@ -94,6 +94,21 @@ test('on the glasses: when another company answers by now, nothing is asked and 
   assert.deepEqual({ posts, asked }, { posts: ['ChatGPT'], asked: [] }); assert.match(tool.lines().join(' '), /Your AI is Claude now/);
 });
 
+test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing about them goes with a question', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  const tools = makeTools({ draw: () => {}, now: () => 1e6 });
+  tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'call Zulu9' }] });
+  tools.take({ kind: 'list', do: 'start', title: 'Zulu9 things', items: ['Zulu9 milk'] });
+  tools.leaveWorkIq(); tools.away();
+  // all a page sends with a question (app.html: about, has, timers) and what the computer's chat reads (list)
+  assert.doesNotMatch(JSON.stringify([tools.about, tools.has, tools.timers, tools.list]), /Zulu9/);
+  assert.deepEqual(tools.has, ['timer', 'list']); assert.match(tools.note, /Zulu9/, 'still here');
+  tools.take({ kind: 'list', do: 'add', items: ['eggs'] }); tools.away();
+  assert.doesNotMatch(JSON.stringify([tools.about, tools.list]), /Zulu9/, 'a line added later does not bring the old ones along');
+  tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 60, label: 'tea' }] }); tools.away();
+  assert.deepEqual(tools.timers.map((t) => t.label), ['tea']); assert.doesNotMatch(JSON.stringify(tools.about), /Zulu9/);
+});
+
 test('a question about the notes is not offered to be kept, and can be sent with one tap', async () => {
   const { keptWords } = await import('../features/kept.mjs');
   const got = await keptWords.run({ text: 'what do my notes say about owing' }, { cfg: { provider: { cloud: true, name: 'OpenAI' } }, folder: path.join(os.tmpdir(), 'no-such-folder') });

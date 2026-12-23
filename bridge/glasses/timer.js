@@ -280,9 +280,9 @@ export default {
         if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },
-      about: () => (timers.length ? { kind: 'timer', timers: sorted().map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}) })) } : null),
+      about: () => (timers.some((t) => !t.held) ? { kind: 'timer', timers: sorted().filter((t) => !t.held).map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}) })) } : null),
       // asked before away(): what is said while one rings is about that one
-      didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
+      didLast: () => (ringing() && !ringing().held ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() && ![...done.was.values()].some((it) => it.t.held) ? { kind: 'timer', did: done.did, label: done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
       empty: () => !timers.length,
       /** The clock was set back (by is below zero): a length of time keeps what it had left. A time of day stays the time of day. */
       stepped(by) { for (const t of timers) { t.from += by; if (t.rang) t.rang += by; if (!t.at || t.pausedAt) t.end += by; if (t.pausedAt) t.pausedAt += by; } if (silenced) silenced.when += by; },
@@ -412,6 +412,8 @@ export default {
         return `${timers.length === 1 ? (timers[0].at ? w().reminder : w().timer) : `${fill(w().timers, { n: timers.length })}:`} ${each}`;
       },
       forget() { timers = []; asked = []; done = rangOut = silenced = null; ranOut.clear(); },
+      /** Work IQ went off: they run on and ring, and nothing about them goes with a question from now on. */
+      shelve() { for (const t of timers) t.held = true; asked = []; done = silenced = null; },
       swipes: () => timers.some((t) => !t.rang),
       fromHome() { view = { at: sorted()[0].id, one: timers.length === 1 }; },
       note() {
