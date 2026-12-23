@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseEnv } from 'node:util';
+import util from 'node:util';   // not { parseEnv }: before Node.js 20.12 that import fails, ahead of the sentence below
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 20 || (major === 20 && minor < 17)) {
@@ -41,7 +41,7 @@ function setting(name) {
   if (process.env[name] !== undefined) return process.env[name];
   try {
     const bytes = fs.readFileSync(process.env.SETTINGS_FILE || path.join(dataDir, '.env'));
-    return parseEnv(bytes.toString(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf16le' : 'utf8').replace(/^\uFEFF/, ''))[name];
+    return util.parseEnv(bytes.toString(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf16le' : 'utf8').replace(/^\uFEFF/, ''))[name];
   } catch (e) { if (e.code !== 'ENOENT') settingsHeld = true; return undefined; }
 }
 
