@@ -415,7 +415,10 @@ Nothing is connected until you do it, one at a time.
   the assistant may use** you switch off what it should leave alone. That holds for connected
   services, for "Brief me", for "what do I have about ..." when it looks in more than your notes,
   for several orders in one sentence and for what a model picks: what is off is then not looked in
-  and not changed, also not through an app that works with it. **The switches do not yet hold
+  and not changed, also not through an app that works with it. A change to an app that is being
+  made when you switch that app off stops there, and so does a cloud service's work on an app when
+  Work IQ is switched on: nothing more is sent. What was sent before is with that company.
+  **The switches do not yet hold
   everywhere.** One order said on its own on the glasses or the phone still reaches your notes,
   papers, timers and checklists, and still opens an app. An app that is switched off still listens
   for its sentences. An app you open still uses its service.
@@ -602,9 +605,14 @@ ones.
 The yes ends when you close the app or say "that's it", after ten quiet minutes, on "forget
 everything", on a new conversation, when the company or the key changes, when Work IQ is switched on,
 when the app is switched off and when CanUEven closes. After that the next change asks again.
-Rebuilding the app is not closing it. A sentence that sounds private, and one that only might be about
-the app, are still asked about each time. What you say aside, about something else, never goes to the
-builder.
+Rebuilding the app is not closing it. A sentence that CanUEven takes for private, and one that only might
+be about the app, are still asked about each time. What you say aside, about something else, is not meant
+for the builder.
+
+**Do not rely on that to keep something private.** CanUEven goes by the words it hears, and it can be
+wrong: with the yes given, "add my blood pressure numbers" sounds like a change to the app and is sent.
+Whenever a service on the internet builds your apps or answers you, assume that what you say to the
+glasses is not private. If it has to be, choose LM Studio, or close the app first.
 
 The builder may answer in words instead of changing the app ("what else could it do?"), and may offer
 one next idea. Both are only words on the screen: nothing changes until you ask for it. The words are

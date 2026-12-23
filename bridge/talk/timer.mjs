@@ -87,7 +87,11 @@ function calledOff(said, timers) {
   if (!got || NO_ONE.test(got[1])) return null;
   const plain = (t) => loosen(t).s.replace(/^(?:the|my) /, ''), has = rx(`(?:^| )${got[1].replace(/[^\w' -]/g, '')}(?:'s)?(?: |$)`);
   const found = timers.filter((t) => t.label && (got[2] ? has.test(plain(t.label)) : plain(t.label) === got[1]));
-  return found.length === 1 ? { sure: true, tool: { kind: 'timer', do: 'stop', name: found[0].label }, reply: `${found[0].label}: stopped.` } : null;
+  if (found.length !== 1) return null;
+  // found by a part of its name: stopped only when the name begins so, and it is the one timer or two words were said
+  const [one] = found, its = plain(one.label), some = (s) => s.replace(/(?<=..)s$/, '');
+  if (got[2] && !/^\d+$/.test(got[1]) && some(its) !== some(got[1]) && !((timers.length === 1 || got[1].includes(' ')) && its.startsWith(`${got[1]} `))) return { sure: true, tool: { kind: 'timer', do: 'stop', name: got[1] }, reply: 'Which one should stop? Look at the glasses.' };
+  return { sure: true, tool: { kind: 'timer', do: 'stop', name: one.label }, reply: `${one.label}: stopped.` };
 }
 /** Only the whole sentence, and only with the name of a timer that runs: otherwise "how long left on the lease" is a question. */
 function byName(said, timers) {
@@ -385,7 +389,7 @@ export function means(heard, now) {
   if (now.about?.last?.kind === 'timer' && now.about.last.did === 'rang') {
     const snooze = told.match(/^(?:(?:ok|okay|please)[, ]+)?snooze(?: (?:(?:the|that) (?:timer|alarm|reminder)|it|that))?(?: (?:for )?(?:another )?(\d{1,2}|[a-z]+) (?:more )?minutes?)?(?: please)?[.!]*$/i);
     const n = !snooze ? 0 : !snooze[1] ? 5 : /^\d+$/.test(snooze[1]) ? Number(snooze[1]) : number(snooze[1].toLowerCase());
-    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
+    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true, snooze: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
     if (/^(?:please )?(?:stop|turn off|silence) (?:the |that )?(?:beeping|beep|ringing|noise)(?: please)?[.!]*$/i.test(told)) return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop' }, reply: '(Opens on the glasses.)' };
   }
   // "不用了，谢谢你" turns down an offer, not the timer that runs

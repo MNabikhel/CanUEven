@@ -10,7 +10,7 @@ import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { ideasFor } from '../builder/ideas.mjs';
-import { together, ENDS, DISLIKES, CLOSES, HOW_LONG, shapes, mightShape, clearly, plainlyNot, FEEDBACK, IN_THE_ROOM } from '../builder/together.mjs';
+import { together, ENDS, DISLIKES, CLOSES, HOW_LONG, shapes, mightShape, clearly, plainlyNot, FEEDBACK, IN_THE_ROOM, signOfApp } from '../builder/together.mjs';
 import { isChinese, othersWait, phonePage } from '../lib.mjs';
 
 const WORDS = {
@@ -44,6 +44,20 @@ const SAID_YES = /^(?:(?:yes,? )?(?:please,? )?(?:send|use) (?:it|that)|yes(?:,?
 const SAID_NO = /^(?:(?:no,? )?(?:please )?(?:don['’]?t|do not) (?:send|use) (?:it|that)|leave it|no(?:,? thanks?(?: you)?)?|nope|nah|(?:no,? )?don['’]?t|never ?mind|cancel|不|不要|不要了|不用|不用了|不要发|不要發|别发|別發|别|別|否|取消|算了)[.!。！]?$/i;
 // said about a build that did not work, not a new wish
 const SHRUG = /^(?:(?:oh|ah|well|ok(?:ay)?)[ ,.]+)*(?:thanks?(?: (?:you|anyway))*|oh well|well|never ?mind|(?:that(?:['’]?s| is) |what )?(?:a )?(?:shame|pity)|that(?:['’]?s| is) (?:too bad|sad|annoying|ok(?:ay)?|fine|all right)|too bad|bad luck|hmm+|好吧|[谢謝]{2}(?:你)?|算了|没事|沒事|真?可惜|唉+)[.!。！]*$/i;
+/** Does the sentence name another app than this one, one's own or one that came along? A name of one common word
+ *  ("score", "habits") counts only where it is said as a thing: "in my habits", "the score app". */
+function namesAnother(ctx, text, id) {
+  let zh = [];
+  try { zh = glassApps(ctx).store.list(); } catch { /* the names alone */ }
+  const apps = ctx.maker.names().map((a) => ({ ...a, zh: zh.find((x) => x.id === a.id)?.zh }));
+  const low = String(text).toLowerCase(), mine = apps.find((a) => a.id === id);
+  return apps.some((a) => a.id !== id && [a.name, a.zh?.name].filter(Boolean).some((name) => {
+    const n = String(name).toLowerCase(), e = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (mine?.name?.toLowerCase().includes(n)) return false;
+    if (/\p{Script=Han}/u.test(n)) return low.includes(n);
+    return new RegExp(`${n.includes(' ') ? `\\b(?:in|into|to|on|with|using|my|the|open) (?:my |the )?${e}\\b` : `\\b(?:in|open) my ${e}\\b`}|\\b${e} app\\b`).test(low);
+  }));
+}
 /** Is there an earlier version of that app to go back to? */
 function canUndo(ctx, id) {
   if (ctx.maker.canUndo) return ctx.maker.canUndo(id);
@@ -85,6 +99,12 @@ function inHand(ctx, id = together.id()) {
 }
 /** Is that app what the wearer looks at, with nothing over it? */
 const onTop = (ctx) => inHand(ctx) && (ctx.about?.kind === 'builder' || !together.isAway());
+/** What a misheard sentence meant for the app on the display, or ''. */
+async function misheard(ctx, id, text) {
+  const goal = /^(?:gold|go)[ ,]+(\d{1,5})[.!]*$/i.exec(text.trim());
+  if (goal) return `goal ${goal[1]}`;
+  try { return (await import('../builder/next.mjs')).nearMiss(glassApps(ctx).store.get(id).recipe, text); } catch { return ''; }
+}
 /** The one idea for an app that needed no model, as a line to show over it; '' for none. */
 async function ideaFor(ctx, id) {
   const shown = together.ideasFor(id);
@@ -190,17 +210,20 @@ export default {
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
     // "just answer" on a card: that sentence is for the AI, not a change
     const plain = passOn === text ? null : changeFor(text.replace(/^no[, ]+(?=(?:undo|redo)\b)/i, ''), { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
-    // the speech model hears "goal 30" as "gold 30" or "go 30": only with that app on the display, and only the two words
-    const heard = !plain && passOn !== text && ctx.about?.kind === 'app' && ctx.about.id === current && /^(?:gold|go)[ ,]+(\d{1,5})[.!]*$/i.exec(text.trim());
+    // Short sentences the speech model mishears ("gold 30" for "goal 30", "ad vitamins"): mended only with that app on
+    // the display, and only the whole sentence.
+    const heard = passOn !== text && ctx.about?.kind === 'app' && ctx.about.id === current ? await misheard(ctx, current, text) : '';
+    const mended = heard && maker.recipeChange?.(current, heard) ? { id: current, change: heard } : null;
     const aside = plain && !plain.told && IN_THE_ROOM.test(text) && !clearly(text, names.find((a) => a.id === current)?.name);   // "add the butter"
-    const change = (aside ? null : plain) ?? (heard && maker.recipeChange?.(current, `goal ${heard[1]}`) ? { id: current, change: `goal ${heard[1]}` } : null);
+    const change = mended ?? (aside || (plain && !plain.told && kept && namesAnother(ctx, text, mine)) ? null : plain);
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
     if (offer && !await others()) return { do: 'offer', wish: offer };
     // With the app on the display a sentence is about it unless it plainly is not; with something over it, only what
     // surely sounds like it. One card asks, and nothing has left before its tap.
-    const about = kept && shown?.state !== 'building' && passOn !== text && (onTop(ctx) ? !plainlyNot(text) : mightShape(text));
+    const other = kept && namesAnother(ctx, text, mine);
+    const about = !other && kept && shown?.state !== 'building' && passOn !== text && (onTop(ctx) ? !plainlyNot(text) && (mightShape(text) || signOfApp(text)) : mightShape(text));
     if (about && !notForBuilder(text) && !await others()) {
       // under the yes, what clearly speaks of the app needs no second card; short words about what was just made go at once
       const covered = companyOf(ctx) && together.allowed(mine, companyOf(ctx), chosenIn(ctx)?.provider) && clearly(text, names.find((a) => a.id === mine)?.name);

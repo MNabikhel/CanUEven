@@ -163,7 +163,8 @@ without a model, cost nothing, and nothing of your wish leaves the computer:
 | Days until | "Make me an app that counts down to June 14, our wedding" | It shows the days that are left. |
 | A choice by chance | "Make me an app that picks one: pizza, sushi or tacos" | A tap picks one. |
 
-Change what is in them the same way, at once: "goal 50", "add water", "call it Morning". Any other wish or change goes to
+Change what is in them the same way, at once: "make the goal 50", "also add water", "one more round",
+"call it Morning". Any other wish or change goes to
 the AI. That holds too for a wish with something extra, such as a graph by month, or with a word it does not know, such as an
 unusual thing to count: better a slower app than the wrong one.
 

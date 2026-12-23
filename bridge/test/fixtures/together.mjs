@@ -33,7 +33,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {} } = {}) 
     const send = (o) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); };
     if (/models/.test(req.url)) return send(req.url.startsWith('/api') ? { models: [{ type: 'llm', key: 'local-model', loaded_instances: [{ id: 'local-model', config: { context_length: 32768 } }], max_context_length: 32768 }] } : { data: [{ id: who === 'local' ? 'local-model' : 'gpt-6.3-astra', created: 1 }] });
     if (!body) { res.statusCode = 404; return send({}); }
-    const text = building ? answers.shift() ?? reply() : 'An ordinary answer.';
+    const text = building ? await (answers.shift() ?? reply()) : 'An ordinary answer.';       // a promise: held until the check says
     if (!body.stream) return send({ choices: [{ message: { content: text }, finish_reason: 'stop' }] });
     res.setHeader('Content-Type', 'text/event-stream');
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);
