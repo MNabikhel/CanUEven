@@ -104,7 +104,8 @@ export default {
       up() { if (c.menu) c.menu.up(); else answered(true); },
       down() { if (c.menu) c.menu.down(); else answered(false); },
       keeps: () => (c ? c.title : ''),
-      forget: drop, close: drop, away: drop,
+      comesBack: () => Boolean(c),           // a question has had the display: the round goes on where it was
+      forget: drop, close: drop,
     };
   },
 };

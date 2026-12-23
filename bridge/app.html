@@ -78,7 +78,7 @@
   #next { margin-bottom: 32px; }
   #next ol { counter-reset: n; display: grid; gap: 8px; margin: 12px 0; }
   #next li { counter-increment: n; display: grid; grid-template-columns: 28px 1fr; } #next li::before { content: counter(n); color: var(--soft); }
-  #next a { color: inherit; font-weight: 600; text-decoration-color: var(--edge); text-underline-offset: 5px; }
+  #next a { padding: 13px 0; color: inherit; font-weight: 600; text-decoration-color: var(--edge); text-underline-offset: 5px; }
   #lines { margin-top: 8px; }
   summary { list-style: none; display: grid; grid-template-columns: 1fr auto; align-items: center; min-height: 48px; }
   summary::-webkit-details-marker { display: none; }
@@ -138,17 +138,22 @@
   }
   /* a small phone, or the keyboard is open: what there is to know stays readable without scrolling */
   @media (max-height: 600px) { #cloud:not(.calm) { padding: 12px 16px; font-size: 14px; line-height: 20px; } main { padding-top: 12px; } }
+  /* very low and narrow (400% zoom): the middle would be a slit, so the whole page scrolls */
+  @media (max-height: 350px) and (max-width: 559px) {
+    body { height: auto; min-height: 100dvh; overflow: visible; }
+    main { flex: none; overflow: visible; }
+  }
   @media (max-width: 350px) { #tool-row .btn:not(.large) { padding: 8px 0; font-size: 14px; line-height: 20px; } }
   @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } #next, #cloud, #answer-row, #tool-more, #rest { animation: none; } }
   /* Windows' high contrast takes the backgrounds away: edges say where things are */
-  @media (forced-colors: active) { .btn, .display, #cloud { border: 1px solid; } #b::before { background: ButtonText !important; } #b[aria-pressed="true"] { border: 4px solid Highlight; } }
+  @media (forced-colors: active) { .btn, .display, #cloud { border: 1px solid; } #b::before { background: ButtonText !important; } #b[data-on="true"] { border: 4px solid Highlight; } #lens-drawn { forced-color-adjust: none; color: var(--lens); } #typed:focus-within { outline: 2px solid Highlight; } .saying[aria-disabled="true"] { color: GrayText; } }
 </style>
 </head>
 <body data-view="rest">
 <h1 id="title" class="sr-only">CanUEven</h1>
 <div class="display" role="region" aria-labelledby="hint">
   <p id="hint" class="sr-only">What the glasses show:</p>
-  <div class="glass"><canvas id="lens-drawn" width="576" height="288" aria-hidden="true" hidden></canvas><pre id="lens">Starting...</pre></div>
+  <div class="glass"><canvas id="lens-drawn" width="576" height="288" aria-hidden="true" hidden></canvas><pre id="lens">Starting...</pre><p id="lens-says" class="sr-only"></p></div>
 </div>
 
 <main id="middle" tabindex="-1">
@@ -200,7 +205,7 @@
 <div id="low" data-glasses="" data-now="rest" data-show="talk more">
   <p id="st" class="small soft">Starting...</p>
   <div id="tool-row" role="group" aria-label="The tool on the glasses" hidden><button id="t-tap" class="btn large next">Tap</button><button id="t-up" class="btn">Swipe up</button><button id="t-down" class="btn">Swipe down</button><button id="t-close" class="btn">Double tap</button></div>
-  <div id="talk-row"><button id="b" class="btn large next" aria-pressed="false">Talk</button></div>
+  <div id="talk-row"><button id="b" class="btn large next" data-on="false">Talk</button></div>
   <div id="typed"><input type="text" id="q" placeholder="Type a question" aria-label="Your question" enterkeyhint="send" autocomplete="off"><button id="s" class="btn">Ask</button></div>
   <div id="more-row"><button id="to-type" class="btn">Type</button><button id="to-talk" class="btn" hidden>Talk instead</button><button id="photo-take" class="btn">Picture</button><input type="file" id="photo" accept="image/*" hidden></div>
 </div>
@@ -222,6 +227,7 @@ import { cut, parted, timeText, twelve, seen } from './glasses/text.js';
 import { privacyOnPhone } from './glasses/privacy.js';
 import { pageLanguage, wordsIn } from './glasses/language.js';
 import { ZH, FORMS, paintOn } from './glasses/phone.js';
+import { plainFor } from './glasses/timer.js';
 import { letters, bigScreen, loadLetters, setLetters } from './glasses/big.js';
 
 const $ = (id) => document.getElementById(id);
@@ -533,6 +539,10 @@ async function putOnce(content, screen, options) {
   $('lens-drawn').hidden = !painted;
   $('lens').className = painted ? 'sr-only' : '';
   markChinese($('lens'), content);
+  // digits made of blocks mean nothing read out: a screen reader gets the words for them instead
+  const plain = plainFor(content);
+  if (plain) $('lens').setAttribute('aria-hidden', 'true'); else $('lens').removeAttribute('aria-hidden');
+  $('lens-says').textContent = plain; markChinese($('lens-says'), plain);
   answerButtons();
   if (!glasses) return true;
   const ok = await draw(screen, options);
@@ -730,12 +740,12 @@ const tools = makeTools({
 let pictured = false;                      // the computer holds a picture: questions are about it
 addEventListener('page-language', () => tools.take({ kind: 'photo', do: 'language' }));
 // The box says what typing does: while the interpreter is open it is translated, not asked, and an app that
-// waits for words is told them on a page without a microphone.
+// listens can be told them there. What is half typed stays in the box.
 let sheetBox = null, boxNow = 'Type a question';
 function typeBox() {
   const [box, send] = tools.wantsWords ? ['Type what you would say', 'Say it'] : sheetBox ?? ['Type a question', 'Ask'];
   if (box === boxNow) return;
-  boxNow = box; if (tools.wantsWords) $('q').value = '';
+  boxNow = box;
   $('typed').setAttribute('data-for', box === 'Type a question' ? '' : 'tool');   // then the box stands under the touches
   $('q').placeholder = box; $('s').textContent = send;
   $('q').setAttribute('aria-label', box === 'Type a question' ? 'Your question' : box);
@@ -923,7 +933,8 @@ function cancel() {
   dropRecording();
   if (!goBack()) goHome();                 // ended by the person: nothing has to be said about it
   finishing = null;
-  st('Recording stopped. Nothing was sent.', 'recording stopped');
+  const why = 'Recording stopped. Nothing was sent.';
+  say(why); st(why, 'recording stopped');
 }
 /** A short message with a sign: which is 'nothing', 'short' or 'noAnswer' (card.js). In words where nothing can be painted. */
 function showShort(which, { hint = '', ...options } = {}) {
@@ -1018,9 +1029,9 @@ const working = (on) => {
   if (!on && next) { const does = next; next = ''; setTimeout(() => change(does)); }
   if (state === 'browser' || state === 'refused') $('talk-row').hidden = !on;   // no microphone here, but there is an answer to stop
 };
-// The Talk button says whether the microphone is on, also to a screen reader.
+// The Talk button's name says whether the microphone is on, also to a screen reader; data-on is for the layout.
 const talkButton = (on) => {
-  $('b').setAttribute('aria-pressed', String(on));
+  $('b').setAttribute('data-on', String(on));
   $('b').textContent = on ? 'Tap to send' : busy ? 'Stop' : 'Talk';
 };
 
@@ -1050,7 +1061,8 @@ const timeUp = async () => {
   if (!listening) return;
   if (!busy) return sendItself();
   await dropRecording();
-  st("The microphone went off because the time for speaking was up. What it heard was not sent. Tap to talk again.", 'microphone time up');
+  const why = 'The microphone went off because the time for speaking was up. What it heard was not sent. Tap to talk again.';
+  say(why); st(why, 'microphone time up');
 };
 
 // Holding the touchpad talks for as long as it is held; letting go sends. held is the recording a
@@ -1085,7 +1097,8 @@ async function holdEnd() {
   if (!starting && !listening) return;
   dropRecording();                         // not waited for, see stopped()
   if (busy) return;
-  await showShort('short'); st('That was too short. Hold the touchpad, speak, then let go.', 'let go too soon');
+  const why = 'That was too short. Hold the touchpad, speak, then let go.';
+  await showShort('short'); say(why); st(why, 'let go too soon');
 }
 
 async function toggle() {
@@ -1203,7 +1216,8 @@ async function listenShown() {
   }
   held = 0;
   dropRecording(); stopped();
-  st('The glasses did not show that the microphone was on, so it was switched off. Nothing was sent. Tap to try again.', 'recording stopped: not shown');
+  const why = 'The glasses did not show that the microphone was on, so it was switched off. Nothing was sent. Tap to try again.';
+  say(why); st(why, 'recording stopped: not shown');
 }
 
 /** One line about the app that is open, in the middle of the page. */
@@ -1396,7 +1410,8 @@ async function openAgain() {
   await showHome(); st('Ready.', 'ready');
 }
 
-$('b').onclick = () => { if (!toolDoes('talk')) toggle(); };
+// not in the first moment after a recording was sent by itself: the button reads "Stop" then
+$('b').onclick = () => { if (!tapTooLate() && !toolDoes('talk')) toggle(); };
 /** Sends what stands in the box. It is emptied once that is answered, and kept when it could not go out. */
 async function sendTyped() {
   const text = $('q').value;
@@ -1409,6 +1424,7 @@ $('s').onclick = sendTyped;
 // browsers mark it isComposing, and Safari sends it with keyCode 229 just after.
 const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 $('q').onkeydown = (e) => { if (typedEnter(e)) sendTyped(); };
+$('q').oninput = () => { tools.typing(); };       // an app that listens: the microphone goes off, and there is time to type
 window.askText = askText; window.tryIt = tryIt; window.toggleMic = toggle;
 // The page is closed or loaded again: the microphone of the glasses must not stay on without it.
 window.addEventListener('pagehide', () => { if (onSound || micWanted()) micOff(); });
@@ -1509,7 +1525,10 @@ async function upToDate() {
   // nothing has changed: the glasses are not drawn again, and "Nothing was recorded" stays to be read
   if (text === was || (!ready && was === `${text}\n${NOTHING_RECORDED[menuLang] ?? NOTHING_RECORDED.en}`)) return;
   if (!ready) st(why, 'not ready: ' + why);
-  await (ready ? showHome() : show(text)); say(ready ? readyText() : why);
+  await (ready ? showHome() : show(text));
+  // a download's percentage goes up all the time: it is read out when the words change, not the numbers
+  const words = (line) => line.replace(/\d+/g, '');
+  if (ready || words(text) !== words(was)) say(ready ? readyText() : why);
 }
 state = await startGlasses();
 if (state === 'glasses') loadLetters(bridge);      // bigger letters, if this phone chose them
@@ -1527,7 +1546,7 @@ else {
 wayOn();
 
 /** Drawn at once, before the microphone has answered: a timer can ring in that moment, and stays on top. */
-const stopped = () => { st('Recording stopped. Tap to talk.', 'recording stopped'); return show(voiceWords(menuLang).stopped, { rest: true, talks: true }); };
+const stopped = () => { const why = 'Recording stopped. Tap to talk.'; say(why); st(why, 'recording stopped'); return show(voiceWords(menuLang).stopped, { rest: true, talks: true }); };
 let dropped = false;                       // a recording was thrown away while the app was in the background
 function back() {
   const tell = dropped && !listening && !starting && !busy && !tools.open;   // not over a timer that rang meanwhile
@@ -1620,7 +1639,7 @@ if (glasses) {
     if (!listening && !starting) return;
     dropRecording();
     if (busy) return;
-    stopped(); st(why, 'recording stopped: glasses off');
+    stopped(); say(why); st(why, 'recording stopped: glasses off');
   });
 }
 

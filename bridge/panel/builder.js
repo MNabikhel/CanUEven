@@ -46,6 +46,9 @@ const WAYS = { stronger: 'Use a stronger model', local: 'Load a stronger model i
  *  screen, back(): leave it. play(app, lang, left): run an app on the display that stands there, left() when it was
  *  closed on it; stop(): end it. model(): { ok, canStart } of the model that answers questions. startModel(): starts LM Studio's
  *  server, and answers what is wrong, or ''. spoken(t): called with the language's words when it is chosen. */
+/** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
+const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
+
 export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
@@ -85,7 +88,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (!text) { $('app-want').focus(); return; }
     const here = stays;
     const page = async () => { if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
-    if (where === 'computer') return page();
+    if (where === 'computer') { if (byKeys($('app-build'))) $('app-want').focus(); return page(); }      // the button goes once the field is empty
+    if (byKeys($('app-build-glasses'))) $('app-want').focus();                                                             // and this one is switched off
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
@@ -100,7 +104,11 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   $('app-want').addEventListener('input', () => { typed(); if (!$('app-want').value.trim()) { stays = false; showIdeas(); } else if (builder?.workIq) stays = true; });      // emptied: what comes now is new
   $('app-build').onclick = () => build('computer');
   $('app-want').onkeydown = (e) => { if (typedEnter(e)) build(''); };
-  $('own-back').onclick = () => act('glassapps-back', {}, t('They are back.'));
+  $('own-back').onclick = async () => {
+    const had = $('own-back').contains(document.activeElement);
+    await act('glassapps-back', {}, t('They are back.'));
+    if (had && $('own-back').hidden) $('app-want').focus();                 // the line that was pressed is gone
+  };
 
   // ideas: under the empty field, for as long as the keyboard is there
   const showIdeas = () => { $('app-ideas').hidden = Boolean($('app-want').value.trim()) || !ideas.length; };
@@ -230,7 +238,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   // ---- all apps ----
   function card(a, later) {
     const name = nameOf(a), short = SHORT[a.id], example = a.included ? PEOPLE.has(a.id) : Boolean(a.preview?.length);
-    const b = button('', '', a.id, 'open', () => open(a.id), t('Try {n} on this computer', { n: name })), title = make('span', { className: 'title' }, make('b', { textContent: name }));
+    const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${t('Example')}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
     if (example) title.append(make('small', { className: 'small soft', textContent: t('Example') }));
     b.append(pictureOf(a, later), title);
     return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }));
@@ -291,7 +299,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   $('app-back').onclick = () => back();
   $('app-one').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
+    if (asking) { asking = false; draw(); find('app-end', one, 'delete')?.focus(); }
+    else if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
     const id = one, r = await act('own-apps-change', { id, request: text });

@@ -48,7 +48,11 @@ export default {
     }
     const button = (textContent, press, label) => { const b = make('button', { type: 'button', className: 'btn', textContent }); if (label) b.setAttribute('aria-label', label); b.addEventListener('click', press); return b; };
     /** The keyboard goes on from the button that took the place of the one pressed. */
-    const focusOn = (id, name) => { const b = list.querySelector(`[data-id="${id}"] [data-name="${name}"]`) ?? search; b.focus(); };
+    const elsewhere = () => (!searcher.hidden ? search : !adder.hidden ? fresh : tick);                // of the three, one that is there
+    const focusOn = (id, name) => { const b = list.querySelector(`[data-id="${id}"] [data-name="${name}"]`) ?? elsewhere(); b.focus(); };
+    /** Escape on a question about deleting is its "Keep". */
+    const escapes = (el, keep) => el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); keep(); } });
+    const askedIn = (group, question, id) => { question.id = id; group.setAttribute('role', 'group'); group.setAttribute('aria-labelledby', id); };
     const named = (b, name) => { b.dataset.name = name; return b; };
 
     function row(item) {
@@ -78,8 +82,10 @@ export default {
         field.addEventListener('keydown', (e) => { if (e.key === 'Escape') stop(); });
         buttons.append(button('Save', save), button('Cancel', stop));
       } else if (asking === item.id) {
-        li.querySelector('.detail').textContent = "Delete it for good? It can't be brought back.";
-        buttons.append(button('Delete', async () => { if (await act('kept-delete', { id: item.id }, 'Deleted.')) search.focus(); }, `Delete for good: ${short}`), named(button('Keep it', () => { asking = ''; draw(); focusOn(item.id, 'delete'); }), 'keep'));
+        const question = li.querySelector('.detail'), keep = () => { asking = ''; draw(); focusOn(item.id, 'delete'); };
+        question.textContent = "Delete it for good? It can't be brought back.";
+        askedIn(buttons, question, 'kept-asked'); escapes(buttons, keep);
+        buttons.append(button('Delete', async () => { if (await act('kept-delete', { id: item.id }, 'Deleted.')) elsewhere().focus(); }, `Delete for good: ${short}`), named(button('Keep it', keep), 'keep'));
       } else {
         buttons.append(named(button('Change', () => { editing = item.id; draft = item.text; asking = ''; draw(); focusOn(item.id, 'field'); }, `Change: ${short}`), 'change'),
           named(button('Delete', () => { asking = item.id; editing = ''; draw(); focusOn(item.id, 'keep'); }, `Delete: ${short}`), 'delete'));
@@ -102,8 +108,10 @@ export default {
       none.textContent = items.length ? 'Nothing here has those words.' : 'Nothing is kept yet.';
       all.hidden = !items.length;
       if (asking === 'all') {
-        const keep = button('Keep them', () => { asking = ''; draw(); all.querySelector('button').focus(); });
-        all.replaceChildren(make('span', { textContent: items.length === 1 ? 'Delete 1 thing for good?' : `Delete ${items.length} things for good?` }), button('Delete everything', async () => { find = search.value = ''; if (await act('kept-delete-all', {}, 'Everything is deleted.')) tick.focus(); }), keep);
+        const back = () => { asking = ''; draw(); all.querySelector('button').focus(); }, keep = button('Keep them', back);
+        const question = make('span', { textContent: items.length === 1 ? 'Delete 1 thing for good?' : `Delete ${items.length} things for good?` }), group = make('div', { className: 'buttons' }, question, button('Delete everything', async () => { find = search.value = ''; if (await act('kept-delete-all', {}, 'Everything is deleted.')) tick.focus(); }), keep);
+        askedIn(group, question, 'kept-asked'); escapes(group, back);
+        all.replaceChildren(group);
         keep.focus();
       } else all.replaceChildren(button(`Delete everything (${items.length})`, () => { asking = 'all'; editing = ''; draw(); }));
       where.replaceChildren(...(kept ? ['In one plain file on this computer:', ' ', make('span', { textContent: kept.file, translate: false })] : []));
