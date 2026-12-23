@@ -7,7 +7,7 @@ import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
 import { makePicture, gray4 } from '../glasses/raster.js';
 import { readStrokes, bigWords, bars } from '../glasses/draw.js';
-import { getHeapSnapshot } from 'node:v8';
+import { heapText } from './fixtures/heap.mjs';
 import { makePictures, pieces } from '../glasses/display.js';
 import { widthOf, pixelsOf } from '../glasses/text.js';
 
@@ -342,7 +342,7 @@ test('an ordinary page in its place: nothing of the drawn screen stays in memory
   })();
   g.did.length = 0; d.gone();
   await new Promise((r) => setTimeout(r, 20));
-  let heap = ''; for await (const piece of getHeapSnapshot()) heap += piece;
+  const heap = await heapText();
   assert.deepEqual(JSON.parse(heap).strings.filter((x) => x.includes(mark) && / is said here/.test(x)), []);
   await d.show({ words: ['a'], page: '', texts: [], pictures: [] });       // d itself is still in use
 });

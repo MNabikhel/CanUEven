@@ -18,6 +18,9 @@ export function cancelWord(text) {
 
 /** "<an order>，算了": true when what stands before the word is an order that would be carried out. */
 export async function calledOffOrder(text, ctx) {
+  // "add ladder wax, never mind, to the shopping list": the word stands before the list is named
+  const inside = String(text ?? '').match(/^\s*(?:please )?(?:add|put)\b[^,.]*,\s*([^,.]+),\s*(?:to|on|onto) (?:the|my|that) [\w ]*list[\s.!]*$/i);
+  if (inside && cancelWord(inside[1])) return true;
   const got = String(text ?? '').match(/^(.*[^\s，,。.！!…])\s*[，,。.！!…]+\s*([^，,。.！!…]+)[\s。.！!…]*$/su);
   if (!got || !cancelWord(got[2])) return false;
   const head = await inPlainChinese(got[1], ctx) ?? got[1];
