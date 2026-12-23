@@ -2,6 +2,8 @@
 // selector is in panel/chat-page.js), the everyday words it is asked for with, and one line of what it does.
 // controls: '#id', 'name=' for a group of radios, 'go=' for a button that opens a screen, 'summary:' for a closed
 // line, 'text:' for a button without an id (test/chat-map.test.mjs reads panel.html for one that is missing).
+import { mender } from './alike.mjs';
+
 const at = (place, controls, en, zh, does) => ({ place, controls: controls.split(' ').filter(Boolean), en: en.split(';'), zh: zh.split(';'), does });
 
 export const MAP = [
@@ -131,9 +133,10 @@ const rare = new Map();                                        // a word few con
 for (const k of KNOWN) for (const p of k.all) rare.set(p, (rare.get(p) ?? 0) + 1);
 const worth = (p) => Math.log(1 + KNOWN.length / (rare.get(p) ?? KNOWN.length));
 
+const mend = mender(KNOWN.flatMap((k) => [...k.entry.en, k.entry.does]));
 /** Up to `n` controls whose everyday words are nearest the sentence; [] when nothing shares a telling word. */
 export function nearest(text, n = 3) {
-  const said = parts(text);
+  const said = parts(mend(text));                              // badly typed words too: this only offers
   const scored = KNOWN.map((k) => {
     const shared = [...said].filter((p) => k.all.has(p));
     const whole = Math.max(0, ...k.phrases.map((ph) => [...ph].filter((p) => said.has(p)).reduce((sum, p) => sum + worth(p), 0) / Math.sqrt(ph.size)));

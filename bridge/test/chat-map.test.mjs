@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MAP } from '../chat/map.mjs';
+import { MAP, nearest } from '../chat/map.mjs';
+import { apart, mender } from '../chat/alike.mjs';
 import { walkTo } from '../chat/walk-to.mjs';
 import { PLACES } from '../panel/chat-places.js';
 import { MARKS } from '../panel/chat-page.js';
@@ -53,4 +54,13 @@ test('everyday words find the control', () => {
     ['connect my calendar', 'connect.calendar'], ['帮我连日历', 'connect.calendar'], ['add my to-do list', 'connect.add'], ['find my desktop icon', 'window.shortcut'],
     ['open settings', 'go.settings'], ['我想换个AI', 'answers.from'], ['为什么这么慢', 'answers.think'], ['check the key', 'answers.key-check']];
   for (const [said, place] of WISHES) assert.equal(walkTo(said)?.place, place, said);
+});
+
+test('badly typed words still find the control, and only offer it', () => {
+  for (const [typed, place] of [['delet my notes', 'things.notes'], ['wen is my next meetng', 'connect.calendar'], ['swich to chinees', 'page.language'], ['opne my push up app', 'apps.list'], ['howdoi conectmy phone', 'home.connect']]) {
+    assert.ok(nearest(typed).some((e) => e.place === place), `${typed}: ${nearest(typed).map((e) => e.place)}`);
+  }
+  assert.equal(apart('lsit', 'list'), 1); assert.equal(apart('biger', 'bigger'), 1); assert.equal(apart('cat', 'house'), 3);
+  const mend = mender(['shopping list', 'set up the calendar']);
+  assert.equal(mend('Shoping lsit, calend'), 'shopping list, calendar'); assert.equal(mend('setupthe calendar'), 'set up the calendar'); assert.equal(mend('zzzz qq'), 'zzzz qq');
 });
