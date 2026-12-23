@@ -6,7 +6,7 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
-import { nothingDone } from '../assistant/nothing.mjs';
+import { nothingDone, honest } from '../assistant/nothing.mjs';
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
@@ -43,7 +43,8 @@ export const FIXED = {
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
 const FALLBACK = { ...WRONG, 'not-yet': FIXED.notYet, 'not-better': FIXED.notBetter };
-const ABOUT_CANUEVEN = /can ?u ?even|lm ?studio|work ?iq|\bglasses\b|\bsettings?\b|眼镜|眼鏡|设置|設置|設定/i;
+// the glasses or "settings" alone is any question at all: only the names of this program and its parts
+const ABOUT_CANUEVEN = /can ?u ?even|lm ?studio|work ?iq|\bin (?:the )?settings\b|在(?:设置|設置|設定)/i;
 /** Is it a question rather than a wish? With an app open, a wish changes the app. */
 const QUESTION = /[?？]\s*$|^(?:what|why|how|who|when|where|which|is|are|am|do|does|did|can|could|will|would|should)\b|(?:吗|嗎|么|麼)\s*$|^(?:为什么|為什麼|怎么|怎麼|什么|什麼|谁|誰)/i;
 
@@ -271,7 +272,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
     const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
     const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
-    const line = newLine({ said: text, text: under(got.text) });
+    const after = honest(text, got.text);                                    // nor may it say that it did something
+    const line = newLine({ said: text, text: [script(language, after.note), after.reply].filter(Boolean).join('\n\n') });
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 

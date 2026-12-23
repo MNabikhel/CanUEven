@@ -17,7 +17,11 @@ export function cancelWord(text) {
 }
 
 /** "<an order>，算了": true when what stands before the word is an order that would be carried out. */
-export async function calledOffOrder(text, ctx) {
+export async function calledOffOrder(said, ctx) {
+  const text = String(said ?? '').replace(/^(?:(?:ok|okay|um+|uh+|hey|now|can you|could you|would you|will you)\b[,. ]*)+/i, '');     // said before the wish itself
+  // "add ladder wax, never mind, to the shopping list": the word stands before the list is named
+  if (/^\s*(?:please )?(?:add|put)\b.*?\S[,.]?\s+(?:never ?mind|scratch that|forget (?:it|that)|cancel that)[,.]?\s+(?:to|on|onto) (?:the|my|that) [\w ]*list[\s.!]*$/i.test(String(text ?? ''))) return true;
+  if (/^\s*(?:please )?(?:add|put)\b.*?\S[,.]?\s+(?:never ?mind|scratch that)[\s.!]*$/i.test(String(text ?? ''))) return true;
   const got = String(text ?? '').match(/^(.*[^\s，,。.！!…])\s*[，,。.！!…]+\s*([^，,。.！!…]+)[\s。.！!…]*$/su);
   if (!got || !cancelWord(got[2])) return false;
   const head = await inPlainChinese(got[1], ctx) ?? got[1];

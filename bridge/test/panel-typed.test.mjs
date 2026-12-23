@@ -6,6 +6,7 @@ import kept from '../panel/kept.js';
 import { fakePage } from './fixtures/dom.mjs';
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => { setImmediate(r); }); };
+if (!globalThis.navigator) globalThis.navigator = { languages: ['en'] };   // Node.js 20 has none, every browser does
 
 async function mount(t, part, answers) {
   const page = fakePage(), box = page.createElement('div'), was = { document: globalThis.document, add: globalThis.addEventListener };
