@@ -91,11 +91,11 @@ test('a long title of a chart is one line, and the sign that is off can be seen'
   }
   for (const icon of ['cross', 'micOff']) assert.deepEqual(sign(icon, false).map((s) => s.line ?? s.light), [L.quiet, L.quiet]);
 });
-test('a bottom line that is too long keeps the touch that goes on; the end of the remark gives way', () => {
+test('a bottom line that is too long keeps the mark and the remark; what a tap does gives way, then the page count', () => {
   const long = { en: ['(not from Work IQ)', 'The model could not say it in Mandarin.', /Down: tell me more$/], zh: ['（未使用 Work IQ）', '模型没能用中文说，请换个说法再问一次试试看。', /下滑：说得更多$/] };
   for (const [lang, [mark, note, hint]] of Object.entries(long)) {
     const { bottom } = cardScreen(newCard('q', { lang, writing: false, turn: 't', parts: ['word '.repeat(200)], at: 9, mark, note }));
-    assert.match(bottom, hint); assert.ok(bottom.includes(mark) && /\d\/\d/.test(bottom) && /\.\.\./.test(bottom) && dotsOf(bottom) <= PAGE_WIDTH, bottom);
+    assert.doesNotMatch(bottom, hint); assert.ok(bottom.includes(mark) && (bottom.includes(note) || /\d\/\d.*\.\.\.$/.test(bottom)) && dotsOf(bottom) <= PAGE_WIDTH, bottom);
   }
 });
 test('the yes: the first field name stays clear of the sign, and as much still fits', () => {

@@ -170,7 +170,11 @@ export function cardScreen(card, { back = false, wait = '' } = {}) {
     const hint = does.at(-1) || does[0], others = widthOf(line([count, card.mark, 'x', waited, hint])) - widthOf('x'), room = PAGE_WIDTH - others;
     bottom = line([count, card.mark, note, waited, hint]);
     // a remark says what did not happen: it is read to the end before the hint is
-    if (widthOf(bottom) > PAGE_WIDTH && note) bottom = line([count, card.mark, oneLine(note, Math.max(80, room + widthOf(`   ${hint}`))), waited]);
+    // the page count goes before the end of the remark does: it is the last page, where the remark stands
+    if (widthOf(bottom) > PAGE_WIDTH && note) {
+      const whole = line([card.mark, note, waited]);
+      bottom = widthOf(line([count, whole])) <= PAGE_WIDTH ? line([count, whole]) : widthOf(whole) <= PAGE_WIDTH ? whole : line([count, card.mark, oneLine(note, Math.max(80, room + widthOf(`   ${hint}`))), waited]);
+    }
     else if (widthOf(bottom) > PAGE_WIDTH) bottom = line([count, card.mark, waited, hint]);
   }
   return {
