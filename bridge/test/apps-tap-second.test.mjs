@@ -31,18 +31,39 @@ test('an order and a question in one sentence that names an app: the question ha
   }
 });
 
-test('words for the computer or to be translated that name an app are held', async (t) => {
+test('words to be written up or translated on a screen are your own: they run, and nothing of the app goes with them', async (t) => {
   const { far, w } = await on(t);
   const asked = await w.ask('Write a reply to Priya', TOOLS);
   assert.equal(asked.tool?.do, 'ask', JSON.stringify(asked));
-  const at = far.asked.length;
-  const wrote = await w.post('do/desk-write', { id: asked.tool.id, text: 'the list is in my Garden Log app' }, { headers: JSONED });
-  const said = await w.post('do/interpret-say', { text: 'look in my Garden Log app', from: 'en', to: 'fr', yes: 'OpenAI' }, { headers: JSONED });
-  assert.equal(far.asked.length, at, `${wrote.text} ${said.text} ${JSON.stringify(far.asked.slice(at)).slice(0, 300)}`);
-  await w.post('reset');
-  const whole = await w.ask('Write a reply to Priya: the list is in my Garden Log app', TOOLS);
-  assert.equal(far.asked.length, at);
-  assert.equal(whole.reply, 'Send what your Garden Log app holds to OpenAI? 1 line.');
+  let at = far.asked.length;
+  const wrote = await w.post('do/desk-write', { id: asked.tool.id, text: 'tell her my Garden Log app is great' }, { headers: JSONED });
+  assert.ok(far.asked.length > at && !/Nothing was sent/.test(wrote.text), wrote.text);
+  at = far.asked.length;
+  const said = await w.post('do/interpret-say', { text: 'I enjoyed my Garden Log app', from: 'en', to: 'fr', yes: 'OpenAI' }, { headers: JSONED });
+  assert.ok(far.asked.length > at && !/Nothing was sent/.test(said.text), said.text);
+  assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
+});
+
+test('an app with nothing saved: what CanUEven does with the sentence is done as with the switch off', async (t) => {
+  // no app of one's own: "Next Meeting" comes with CanUEven and has nothing saved
+  const far = await fakeModel('1. Read.\n2. Write.'), bare = await fakeModel('1. Read.\n2. Write.'); t.after(() => { far.close(); bare.close(); });
+  const w = await watched(t, { env: cloud(far) }), none = await watched(t, { env: cloud(bare) });
+  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
+  for (const q of ['How do I prepare for my next meeting, step by step', 'Write a reply to Priya about my next meeting', 'How do you say my next meeting is at five in French?']) {
+    await w.post('reset'); await none.post('reset');
+    const [a, b] = [far.asked.length, bare.asked.length];
+    const got = await w.ask(q, TOOLS), was = await none.ask(q, TOOLS);
+    assert.deepEqual([got.tool?.kind, got.tool?.do], [was.tool?.kind, was.tool?.do], `${q}: ${JSON.stringify(got)} / ${JSON.stringify(was)}`);
+    assert.equal(far.asked.length - a, bare.asked.length - b, q);
+  }
+});
+
+test('the line about an empty app stands under an ordinary answer only', async (t) => {
+  const far = await fakeModel(''); t.after(() => far.close());
+  const w = await watched(t, { env: cloud(far), before: (dir) => { makeGlassStore(path.join(dir, 'apps')).save('', { name: 'Garden Log', stays: false }, CODE); } });
+  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
+  const got = await w.ask('What is in my Garden Log app?');
+  assert.ok(far.asked.length > 0 && !/Nothing from your/.test(got.reply), got.reply);
 });
 
 // one data folder for both: the apps of a process are opened once
@@ -75,4 +96,17 @@ test('a time of day still to come is not when an entry was made, and a long numb
   assert.ok(lines.includes('code: 3017620422003') && lines.includes('other: 3900000000017'), lines);
   assert.match(lines, /^at: 2065-\d\d-\d\d \d\d:\d\d$/m);
   assert.match(lines, /^seen: 20\d\d-\d\d-\d\d \d\d:\d\d$/m);
+});
+
+test('"my" and two words is an everyday phrase, not the name of an app', () => {
+  makeGlassStore(path.join(d, 'apps')).save('', { name: 'Wine Cellar', stays: false }, CODE);
+  assert.equal(appsNamed('Does my Wine Cellar have a red one?', ctxOf(d)).length, 0);
+  assert.equal(appsNamed('Does my Wine Cellar app have a red one?', ctxOf(d)).length, 1);
+});
+
+test('what is nested too deep to read is not "nothing saved"', () => {
+  const s = makeGlassStore(path.join(d, 'apps')), id = s.save('', { name: 'Deep Box', stays: false }, CODE), ctx = ctxOf(d);
+  s.keep(id, { a: { b: { c: { d: { e: { f: { g: { h: 'Quastelhof '.repeat(400) } } } } } } } });
+  setSight(ctx.folder, ctx.cfg, true, 'OpenAI');
+  assert.deepEqual(askFirst('What is in my Deep Box app?', ctx), { nothing: true, name: 'Deep Box', long: false });
 });

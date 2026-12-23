@@ -7,7 +7,8 @@ import { zhNumber } from '../said.mjs';
 
 // ---- lengths of time --------------------------------------------------------------------
 const N = '(?:\\d+(?:\\.\\d+)?|[零一二两三四五六七八九十百]+|俩|仨)';
-const H = `(?:${N}个?半?(?:小时|钟头)半?|${N}个半?钟头?半?|半个?(?:小时|钟头)|半个钟|个半(?:小时|钟头|钟))`;
+// "定个半小时" is one half hour (个 is the measure word); "个半小时" with nothing before it, and 個半鐘, are an hour and a half; so is one right after a word for stopping
+const H = `(?:${N}个?半?(?:小时|钟头)半?|${N}个半?钟头?半?|半个?(?:小时|钟头)|半个钟|个半(?:钟头|钟)|(?:^|(?<=取消|停止|停掉|关掉|关闭|删掉|删除|去掉|结束|cancel))个半小时)`;
 const M = `(?:${N}刻钟|半分钟|${N}分半钟?|${N}分钟半?|${N}分)`;
 const S = `(?:${N}秒钟?)`;
 const LENGTH = new RegExp(`(?:${H}(?:零|又)?(?:${M})?(?:零)?(?:${S})?|${M}(?:零)?(?:${S})?|${S})`, 'gu');
@@ -43,7 +44,7 @@ function parts(s) {
     const keep = (to) => { for (; at < to; at++) { from.push(a + at); m += text[at]; } };
     for (const t of text.matchAll(LENGTH)) {
       const before = text[t.index - 1] ?? '', n = seconds(t[0]);
-      if (/[几第每点零一二两三四五六七八九十百\d.]/u.test(before) || !(n > 0)) continue;   // "十几分钟", "三点十分"
+      if (/[几第每点零一二两三四五六七八九十百\d.]/u.test(before) || /[几第每]个$/u.test(text.slice(0, t.index)) || !(n > 0)) continue;   // "十几分钟", "三点十分", "每个半小时"
       keep(t.index); from.push(a + at); m += '~'; at += t[0].length; times.push({ seconds: Math.round(n), said: t[0] });
     }
     keep(text.length); from.push(a + text.length);

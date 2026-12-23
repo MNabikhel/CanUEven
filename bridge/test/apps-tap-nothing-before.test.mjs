@@ -14,7 +14,7 @@ const JSONED = { 'Content-Type': 'application/json' };
 const NAMES = ['Packing List', 'Shopping List', 'Timer', 'Wine Cellar', 'Café Log', 'Push-ups', 'The Very Long Name Of My Garden', '行李清单'];
 const make = (dir) => { const s = makeGlassStore(path.join(dir, 'apps')); for (const n of NAMES) { const id = s.save('', { name: n, stays: false }, CODE); s.keep(id, { a: 'Quastelhof' }); } };
 const ASKED = ['What is in my Packing List app?', 'What did I put in my Packing List app', 'What is on my packing list app?', 'What are my Packing List apps holding?', 'What is in my Shopping List app?',
-  'What is in my Timer app?', 'What is in my app Wine Cellar?', 'What is in the Wine Cellar application?', 'Does my app called Wine Cellar have a red one?', 'Does my Wine Cellar have a red one?',
+  'What is in my Timer app?', 'What is in my app Wine Cellar?', 'What is in the Wine Cellar application?', 'Does my app called Wine Cellar have a red one?', 
   'What is in my cafe-log apps?', 'How many in my pushups application?', 'What is in my The Very Long Name Of My Garden app?', 'Draw my Wine Cellar app', 'Make flash cards from my Wine Cellar app',
   'Quiz me on my Wine Cellar app', 'Translate my Wine Cellar app into French', 'How do I serve wine step by step, using my Wine Cellar app',
   '我的行李清单应用里有什么？', '行李清单应用程序里有什么？'];
@@ -54,8 +54,8 @@ test('the ways an app is named, and words that name none', () => {
     const s = makeGlassStore(path.join(dir, 'apps'));
     for (const n of ['Water', 'Wine Cellar', 'Café Log', "Sam's Tools", '行李清单']) s.save('', { name: n, stays: false }, CODE);
     const ctx = { folder: path.join(dir, 'kept'), appsFolder: path.join(dir, 'apps') }, named = (q) => appsNamed(q, ctx).length;
-    for (const q of ['my water app', 'the Water apps', 'the water application', 'the app Water', 'an app called water', 'Is my wine-cellar full?', 'my winecellar app', 'CAFE LOG APP', "Sam's Tools app", '行李清单app里有什么', '应用行李清单里有什么']) assert.equal(named(q), 1, q);
-    for (const q of ['I drink water', 'How much water is in my body?', 'my water bottle leaks', 'a wine cellar is cold', 'Which app is best for water?', 'What is a cafe log?']) assert.equal(named(q), 0, q);
+    for (const q of ['my water app', 'the Water apps', 'the water application', 'the app Water', 'an app called water', 'my winecellar app', 'CAFE LOG APP', "Sam's Tools app", '行李清单app里有什么', '应用行李清单里有什么']) assert.equal(named(q), 1, q);
+    for (const q of ['I drink water', 'How much water is in my body?', 'my water bottle leaks', 'a wine cellar is cold', 'Which app is best for water?', 'Is my wine-cellar full?', 'Does my Wine Cellar have a red one?', 'What is a cafe log?']) assert.equal(named(q), 0, q);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

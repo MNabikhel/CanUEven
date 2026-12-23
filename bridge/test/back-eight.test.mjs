@@ -1,0 +1,86 @@
+// Eight repairs, said by voice on a phone that holds its timers and lists.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { watched } from './fixtures/watch.mjs';
+import { makeTools } from '../glasses/index.js';
+
+const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+async function phone(t) {
+  const w = await watched(t, { answer: 'MODEL' });
+  return () => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    const say = async (text) => {
+      tools.away();
+      const got = await w.ask(text, { query: 'zone=UTC', headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool && !['reminders', 'meant'].includes(got.tool.kind)) tools.take(got.tool);
+      return got;
+    };
+    return { say, tools, lines: () => (tools.list?.items ?? []).map((i) => i.text), names: () => tools.timers.map((x) => x.label).sort() };
+  };
+}
+
+test('"we are out of butter" removes no line', async (t) => {
+  const page = await phone(t);
+  for (const said of ['we are out of butter', "we're out of butter"]) {
+    const a = page(); await a.say('make a shopping list: eggs, butter'); await a.say(said);
+    assert.deepEqual(a.lines(), ['eggs', 'butter'], said);
+  }
+});
+
+test('"unpause it" lets the timer go on', async (t) => {
+  const a = (await phone(t))(); await a.say('set a timer for 10 minutes'); await a.say('pause it'); await a.say('unpause it');
+  assert.ok(!a.tools.timers[0].paused);
+});
+
+test('after "add five minutes", "make that two" and "actually two" change nothing and say so', async (t) => {
+  const page = await phone(t);
+  for (const said of ['make that two', 'actually two']) {
+    const a = page(); await a.say('set a timer for 10 minutes'); await a.say('add five minutes');
+    assert.match((await a.say(said)).reply, /^Nothing was changed/, said);
+    assert.ok(a.tools.about.timers[0].left > 890);
+  }
+});
+
+test('"stop" or "cancel the first one" just after a second timer takes neither unasked', async (t) => {
+  const page = await phone(t);
+  for (const said of ['stop', 'cancel the first one']) {
+    const a = page(); await a.say('set a pasta timer for 10 minutes'); await a.say('set a rice timer for 20 minutes');
+    assert.equal((await a.say(said)).reply, 'Which one should stop?', said);
+    assert.deepEqual(a.names(), ['pasta', 'rice'], said);
+  }
+});
+
+test('"undo that" takes back the line just added, or says truthfully that it took nothing back', async (t) => {
+  const page = await phone(t), a = page();
+  await a.say('make a shopping list: eggs'); await a.say('add bred to the list'); await a.say('undo that');
+  assert.deepEqual(a.lines(), ['eggs']);
+  await a.say('add bred to the list'); await a.say('what is the capital of France');
+  assert.match((await a.say('undo that')).reply, /^Nothing was taken back/);
+  assert.deepEqual(a.lines(), ['eggs', 'bred']);
+});
+
+test('"Remind me at eight" says eight, and the card holds eight to the millisecond', async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  const got = await w.ask('Remind me at eight', { from: 'computer', query: 'zone=UTC' });
+  assert.match(got.reply, /^20:00/);
+  assert.equal(new Date(got.tool.until).toISOString().slice(11), '20:00:00.000Z');
+});
+
+test('"note the differences between ..." makes no list', async (t) => {
+  const page = await phone(t);
+  for (const said of ['note the differences between affect and effect', 'note the difference between affect and effect', 'oh note the difference between a and b']) {
+    const a = page(); await a.say(said);
+    assert.deepEqual(a.lines(), [], said);
+  }
+});
+
+test('"cancel all timers" leaves the reminders and says so, "and reminders" takes both', async (t) => {
+  const page = await phone(t);
+  const three = async () => { const a = page(); for (const said of ['set a timer for 10 minutes', 'remind me in 20 minutes to call', 'set a reminder for 9pm to take the rubbish out']) await a.say(said); return a; };
+  const a = await three();
+  assert.match((await a.say('cancel all timers')).reply, /^Your reminders stay/);
+  assert.deepEqual(a.names(), ['call', 'take the rubbish out']);
+  for (const said of ['cancel all his timers', 'do not cancel all timers']) { const b = await three(); await b.say(said); assert.equal(b.tools.timers.length, 3, said); }
+  const c = await three(); await c.say('cancel all reminders'); assert.deepEqual(c.names(), []);
+  for (const said of ['stop all timers and reminders', '取消所有计时器和提醒']) { const b = await three(); await b.say(said); assert.deepEqual(b.names(), [], said); }
+});

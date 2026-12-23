@@ -448,7 +448,7 @@ saved. For that, switch on **Let OpenAI see what is in your apps, when you tap S
 Claude) in Settings under **What the assistant may use**; it is off until you press it. Then a question
 that names an app, as in "my Water app", is not sent: CanUEven asks "Send what your Water app holds to
 OpenAI?", and only your tap on **Send** (**Send it** in the computer's chat) sends it, once. (An app
-with nothing saved has nothing to send: the question then goes like any other, and you are told.) The answer is shown and not kept. An app's own
+with nothing saved has nothing to send: your sentence is then handled like any other.) The answer is shown and not kept. An app's own
 question to the AI [does go](security.md#what-travels-where), switch or not.
 
 ## Work IQ: questions about your own work

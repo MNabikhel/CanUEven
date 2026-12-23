@@ -375,7 +375,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     const mine = ours(text), topic = setupHelp(text);
     // an account with no credit: only a question shows that it has some again, so a question is still sent
-    const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim()) && !topic && !found(text, state, 3).some((f) => f.sure);
+    const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim()) && !topic && !found(text, state, 3).some((f) => f.sure && f.id !== 'no-ai');   // no credit is not "no AI yet"
     if (topic && (mine || (state.ai === 'none' && !retry))) {
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
       const line = helpLine(text, id, state, language);

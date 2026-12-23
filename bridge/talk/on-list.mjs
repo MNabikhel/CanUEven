@@ -83,10 +83,10 @@ const ALL = /^(?:everything|all(?: of (?:it|them))?|them all|the lot|全部|所�
 
 const ON_LIST = new RegExp(`,? ?(?:\\b(to|on|onto|in|into|from|off|off of|out of) )?(?:the|my|that|this|our) (?:${TYPE} ?)?list\\b(?! of\\b)`), ZH_ON_LIST = new RegExp(`(?:在|到|往|从)?(?:我的|这个|那个|这张|那张)?${ZH_LIST}(?:里面?|上面?|中)?的?`, 'u');
 /** What the clauses do to the list: { add, off, tick, untick, swap }, or null. lines: what is on it (null: not known here). */
-export function changes(raw, lines, at = 0, lastly = null) {
+export function changes(raw, lines, at = 0, lastly = null, unseen = false) {
   const zh = ZH.test(raw), out = { add: [], off: [], tick: [], untick: [], swap: [] }, text = (i) => lines[i].text;
   const listed = (zh ? ZH_ON_LIST : ON_LIST).test(raw);
-  if (!lines && !listed) return null;
+  if (!lines && !listed && !unseen) return null;
   const clauses = raw.split(zh ? /[，,。；;！!？?：:…]+|\s{2,}/u : /[.,;:!?]+(?=\s|$)|(?<!everything|all)\s+but\s+|\s+(?:and then|and also)\s+|\s+(?=(?:because|'?cause|since)\s)|\s+(?:and|then)\s+(?=(?:add|put|take|remove|delete|drop|lose|scrap|skip|scratch|strike|forget|leave|chuck|stick|buy|grab|mark|untick|cross|tick|check|change|swap|replace|get rid|get|throw|make|i|we)\b)/).map((c) => c.trim()).filter(Boolean);
   let loose = [], ref = [], fix = false, last = null, froms = false, did = false, talk = false, nothing = false;      // talk: something else was said before
   /** The lines that this names, or null. */

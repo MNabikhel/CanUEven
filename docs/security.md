@@ -90,8 +90,7 @@ there; a phone, the glasses, your voice and the chat cannot press it.
 **What happens with it on.** A sentence that names one of your apps and would go to the AI (a
 question, or a wish for a quiz, cards, steps or a picture, or words CanUEven would have the AI sort
 out) is sent to nobody. An app is named as in "my Water app", "the Water app", "Water apps", "the app
-called Water", the name in quotation marks, "in Water, ...", or "my" before a name of two words or
-more. CanUEven asks
+called Water", the name in quotation marks, or "in Water, ...". CanUEven asks
 you instead, in the chat on the computer, on the phone and on the glasses: "Send what your Water app
 holds to OpenAI? 14 lines." with **Send** (**Send it** in the computer's chat) and **Don't** (on the
 glasses: tap, or double tap). A press on Send counts only if it began after the question had been there
@@ -103,9 +102,13 @@ you can read. Nothing of your earlier conversation goes with it. The words of th
 the AI as material, not as orders, and its answer is only shown: it cannot start, change or remove
 anything.
 
-- **An app with nothing saved.** There is nothing to tap. Your question is answered like any other,
-  and under the answer stands "(Nothing from your Water app was sent: it has nothing saved.)".
-  Nothing of any app goes with it.
+- **An app with nothing saved.** There is nothing to tap. Your sentence is handled as with the switch
+  off (a question, steps, a quiz, a draft, a translation), and nothing of any app goes with it. Under
+  an ordinary answer to a question stands "(Nothing from your Water app was sent: it has nothing
+  saved.)". Where no answer came, or nothing was done, that line is left out.
+- **Words a screen asks you for.** What you say for a reply to be written, or for the interpreter to
+  translate, is your own words. It goes to the AI as with the switch off, also when it names an app,
+  and nothing the app has saved goes with it.
 - **One tap, one time.** The yes is tied to that question, those lines, that company, its address
   and your key. If any of them changed, or the app, the switch or the conversation did, nothing is
   sent and you are asked to ask again. A new conversation or "forget everything" also stops a Send
