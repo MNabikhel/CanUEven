@@ -185,7 +185,8 @@ export default {
       if (body.length > MOST_SOUND) throw refuse('That is more than 30 seconds of sound.', 413);
       if (!hasSpeech(body).speech) return { text: '' };
       const languages = ctx.cfg.languages ?? [], others = languages.filter((l) => l !== 'zh');
-      return { text: cleanTranscript((await ctx.hear(body, query.get('lang') === 'zh' ? ['zh'] : others.length ? others : languages)).text) };
+      // the room is heard too: never by a speech program set up with STT_CMD
+      return { text: cleanTranscript((await ctx.hear(body, query.get('lang') === 'zh' ? ['zh'] : others.length ? others : languages, { others: true, zh: ctx.zh })).text) };
     },
     'GET stage-wait': async () => stillSent() ?? new Promise((resolve) => {
       const answer = () => { clearTimeout(over); waiting = waiting.filter((w) => w !== answer); resolve(stillSent() ?? {}); };

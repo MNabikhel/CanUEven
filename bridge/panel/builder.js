@@ -104,7 +104,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   // ideas: under the empty field, for as long as the keyboard is there
   const showIdeas = () => { $('app-ideas').hidden = Boolean($('app-want').value.trim()) || !ideas.length; };
   $('app-want').addEventListener('focus', showIdeas);
-  $('wish').addEventListener('focusout', () => setTimeout(() => { if (!$('wish').contains(document.activeElement)) $('app-ideas').hidden = true; }, 150));      // a press on one of them comes first
+  $('wish').addEventListener('focusout', () => setTimeout(() => { if (!$('wish').contains(document.activeElement)) { $('app-ideas').hidden = true; document.activeElement?.scrollIntoView?.({ block: 'nearest' }); } }, 150));      // a press on one of them comes first
   $('wish').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('app-ideas').hidden) { $('app-want').focus(); $('app-ideas').hidden = true; } });
   function drawIdeas() {
     if (!changedSince('ideas', [lang, ideas])) return;

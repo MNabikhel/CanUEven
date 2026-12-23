@@ -4,7 +4,7 @@
 // Only this leaves for the model: the wish, the app's code, what a trial run with made-up data found,
 // and the names of what connectors can do. Never what is in a connector, an app's storage or the talk.
 import crypto from 'node:crypto';
-import { instructions, firstMessage, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
+import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
 import { costOf, nameOf, sameBuilder } from './model.mjs';
 import { whoBuilds } from './stays.mjs';
@@ -150,9 +150,11 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     job.began = t0; job.step = 'writing';
     try {
       await before(provider);
-      const there = await connected();
+      const real = await connected();
+      let named = !provider.cloud, there = named ? real : withoutNames(real);
       const was = job.base ? store.get(job.base) : null;
-      const talk = [{ role: 'user', content: firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) } }) }];
+      const first = () => firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) } });
+      const talk = [{ role: 'user', content: first() }];
       const used = (job.used ??= { in: 0, out: 0 });                            // the request that asked a question was paid for too
       let best = null, model = '', lastFaults = null, nearly = false;
       for (job.round = 0; job.round <= CORRECTIONS; job.round++) {
@@ -160,6 +162,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         let got;
         try {
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
+          if (provider.cloud && named) { named = false; there = withoutNames(real); talk.splice(0, talk.length, { role: 'user', content: first() }); }
           got = await provider.ask({ system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
             onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; },
             most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
