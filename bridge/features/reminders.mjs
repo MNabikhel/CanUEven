@@ -606,6 +606,16 @@ const reminders = {
   },
   forget(why) { latest = null; if (why !== 'idle') for (const [id, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(id); },
 
+  /** For the screen before a company is chosen (panel/leaving.js): counted and removed, never read out. */
+  pc: {
+    'GET reminders': (ctx) => ({ ids: readReminders(ctx.folder).map((i) => i.id) }),
+    'POST reminders-clear': (ctx, { body }) => {
+      const seen = new Set(Array.isArray(body?.ids) ? body.ids : []), left = readReminders(ctx.folder).filter((i) => !seen.has(i.id));
+      offers.clear(); write(ctx.folder, left);
+      return { ok: true, left: left.length };
+    },
+  },
+
   phone: {
     /** What is due now. The page asks every few seconds while it is open. */
     'GET reminders-due': (ctx) => {

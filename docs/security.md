@@ -1,5 +1,9 @@
 # Privacy and security
 
+**Top privacy means LM Studio. With ChatGPT, Claude or any other service on the internet, assume that nothing you say is private.**  
+最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。  
+最高等級的隱私只有 LM Studio。使用 ChatGPT、Claude 或任何其他網路服務時，請當作你說的話沒有任何隱私。
+
 Where your words go, what CanUEven promises, what it cannot promise, and what must be in
 place before any company information is involved.
 
@@ -220,10 +224,13 @@ cloud services, Microsoft's program and connected services.
 
 - **Nothing by accident.** With LM Studio, CanUEven refuses to start if the model or speech
   address is on the internet, unless you allowed that by hand (`ALLOW_REMOTE=1`). Switching to a cloud service for questions needs three things:
-  choosing it, ticking the box that says questions will leave the computer, and a key that the
-  service accepts. (For Claude, a sign-in this computer already has, from `ant auth login` or
+  choosing it, pressing the button on a screen that says what you ask will leave the computer, and a
+  key that the service accepts. The same screen comes before a cloud service is chosen for building
+  apps, and once for one that the settings file chose at the start. From LM Studio it first offers to
+  delete what is kept here (nothing is ticked beforehand, and a deletion that fails leaves LM Studio in
+  place); Esc or "Stay with LM Studio" changes nothing. (For Claude, a sign-in this computer already has, from `ant auth login` or
   `ANTHROPIC_AUTH_TOKEN`, counts as the key.) The key can be pasted in Settings, or on Home while nothing answers questions yet.
-  On Home, how the key begins says which company it is for, the box names that company, and any change of the key takes the tick away. A cloud address that isn't encrypted is refused. A server that tries to pass
+  On Home, how the key begins says which company it is for, and the button and that screen name it. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
 - **A proxy sees names, not words.** Where the computer has a proxy set, updates, the speech
   model and a chosen cloud service go through it, each only over an encrypted connection that
@@ -577,7 +584,7 @@ that rule. Type nothing secret into a page app there.
 ### What the model that builds gets
 
 By default it is the model that answers your questions. On the screen Apps you can choose a cloud
-service only for building. That takes your own key and a tick. Your questions do not go there.
+service only for building. That takes your own key and a press on the screen that says what goes there. Your questions do not go there.
 
 **Nothing goes to a cloud builder unless you press for it.** Said or typed, a wish is only offered,
 with the company's name and your words, and nothing leaves until you tap. A wish for an app on the

@@ -357,26 +357,25 @@ let homeKeyBusy = false;
 const homeKey = () => $('home-key').value.trim();
 function drawHomeKey() {
   const p = whoseKey(homeKey());
-  const some = homeKey() !== '', may = !homeKeyBusy && Boolean(p) && $('home-key-ok').checked;
+  const some = homeKey() !== '', may = !homeKeyBusy && Boolean(p);
   const opening = Boolean(p) && $('home-key-part').hidden;
   $('home-key-part').hidden = !p;
   $('home-key-help').hidden = $('home-key-make').hidden = Boolean(p);       // there is a key now: how to get one is read
   $('use-cloud-line').hidden = !(health?.workIq?.on || unknownKey());
-  $('home-key').readOnly = $('home-key-ok').disabled = homeKeyBusy;
+  $('home-key').readOnly = homeKeyBusy;
   // one blue button: with something in the field it is this way, and the other one steps back
   $('lm-get').classList.toggle('next', !some || !p);
   $('home-key-use').classList.toggle('next', may); $('home-key-use').setAttribute('aria-disabled', String(!may));
   if (!p) return;
   const said = cloudWarning(SERVICES[p].company), warn = $('home-key-warn');
   if (wrote.get(warn) !== said.join(' ')) { wrote.set(warn, said.join(' ')); warn.replaceChildren(...said.map((s) => `${s} `)); }
-  news($('home-key-ok-text'), `I understand. Send questions to ${SERVICES[p].company}.`);
   news($('home-key-use'), p === 'anthropic' ? 'Use Claude' : 'Use ChatGPT');
-  if (opening) $('home-key-use').scrollIntoView?.({ block: 'nearest' });    // the yes and its button came below the window
+  if (opening) $('home-key-use').scrollIntoView?.({ block: 'nearest' });    // its button came below the window
 }
 /** The key is not left lying in the page: gone once it is saved, and when the screen is left. */
 function forgetHomeKey() {
   if (!$('home-key').value) return;
-  $('home-key').value = ''; $('home-key-ok').checked = false;
+  $('home-key').value = '';
   if (!homeKeyBusy) note('home-key-note', '');
   drawHomeKey();
 }
@@ -384,22 +383,20 @@ addEventListener('pagehide', forgetHomeKey);
 for (const p of ['anthropic', 'openai']) $(`keys-${p}`).href = KEYS_AT[p];
 $('home-key').oninput = () => {
   const key = homeKey();
-  $('home-key-ok').checked = false;                            // the yes was for the key and the company that stood there
   const stray = /[^\x00-\x7e]/.test(key);                     // a curly quote from a chat, say: before the key it hides whose it is
   note('home-key-note', stray ? 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.'
     : whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
   drawHomeKey();
 };
-$('home-key-ok').onchange = drawHomeKey;
 $('home-key').onkeydown = (e) => { if (typedEnter(e) && whoseKey(homeKey())) $('home-key-use').click(); };   // else what is wrong stands under the field
 $('home-key-use').onclick = async () => {
-  const key = homeKey(), p = whoseKey(key), cloudOk = $('home-key-ok').checked;
-  if (p && !cloudOk && !homeKeyBusy) $('home-key-ok').focus();   // what is still missing
-  if (!p || !cloudOk || homeKeyBusy) return;
+  const key = homeKey(), p = whoseKey(key);
+  if (!p || homeKeyBusy) return;
   homeKeyBusy = true; drawHomeKey();
-  note('home-key-note', `Checking with ${SERVICES[p].company}...`);
   try {
-    settings = await post('settings', { provider: p, model: '', apiKey: key, cloudOk });
+    if (!await askToLeave(p, { check: () => post('settings/models', { provider: p, apiKey: key }) })) { homeKeyBusy = false; drawHomeKey(); $('home-key-use').focus(); return; }
+    note('home-key-note', `Checking with ${SERVICES[p].company}...`);
+    settings = await post('settings', { provider: p, model: '', apiKey: key, cloudOk: true });
     forgetHomeKey(); note('home-key-note', '');
     // something typed in Settings and not saved yet stays there; only the choice of the service is the new one
     if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); asSaved = ''; changed(); } else drawSettings();   // what is saved is another now: only Save or Undo ends the open change
@@ -417,6 +414,21 @@ $('use-cloud').onclick = async () => {
   document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
 };
 
+/** The screen before the AI goes to a company (panel/leaving.js). more: local, builds, info, check. */
+async function askToLeave(to, more = {}) {
+  const { leaving } = await import('./panel/leaving.js');
+  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { lens(''); chat?.wipe?.(); },
+    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...more });
+}
+/** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
+async function toldAlready() {
+  const { untold } = await call('holding');
+  if (!untold) return;
+  const answer = await askToLeave(untold.to, { info: true, local: true, builds: untold.builds });
+  if (!answer) return;
+  if (answer === 'back') { settings = await post('settings', untold.builds ? { build: { provider: '' } } : { provider: 'lmstudio' }); drawSettings(); await refreshHealth(); }
+  else await posted('holding/told', { to: untold.to });
+}
 let silent = false;                                            // it takes the question and says nothing: frozen, not closed
 const FROZEN = 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.';
 async function refreshHealth() {
@@ -911,7 +923,7 @@ function stopPlaying() {
 // Apps for the glasses, and the model that builds: panel/builder.js, which also has the field and its buttons.
 let ownApps = null;
 import('./panel/builder.js').then((m) => {
-  ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
+  ownApps = m.makeOwnApps({ $, call: post, leave: askToLeave, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
     say(text) { $('say').textContent = text; }, go: (name) => go(name, true),
     show: (id) => go(`app-${id}`, true), back: leaveApp, play: playOnScreen, stop: stopPlaying,
     model: () => ({ ok: !health || health.llm.ok, missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
@@ -1100,9 +1112,6 @@ function drawProviderPart() {
   const [goes, never, ...rest] = cloudWarning(service.company);
   $('cloud-warn-text').replaceChildren(...[goes, never, rest].map((said) => { const p = el('p'); p.append(...[said].flat().flatMap((x, i) => (i ? [' ', el('span', '', x)] : [el('span', '', x)]))); return p; }));
   $('key-label').textContent = `Your key from ${service.company}`;
-  $('cloud-ok-row').hidden = !switching;
-  $('cloud-ok-text').textContent = `I understand. Send questions to ${service.company}.`;
-  $('cloud-ok').checked = false;
   const saved = settings?.keys?.[p];
   $('api-key').value = '';
   $('key-remove').hidden = !saved;
@@ -1137,7 +1146,7 @@ function drawSettings() {
   $('workiq').checked = Boolean(settings.workIq?.on);
   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
-  $('api-key').value = ''; $('cloud-ok').checked = $('workiq-ok').checked = false;
+  $('api-key').value = ''; $('workiq-ok').checked = false;
   drawProviderPart();
   drawLanguage();
   $('chinese').value = settings.chinese;
@@ -1175,7 +1184,7 @@ function filledIn() {
     provider: p, model: cloud ? modelWanted() : $('model-pick').value,
     language: $('language').value, chinese: $('chinese').value, betterHearing: $('better-hearing').checked, sendAfterPause: pauseWanted,
     showThinking: thinks === 'shown', think: thinks !== 'off', ownWindow: $('own-window').checked, remoteUrl: $('remote').value.trim(),
-    ...(cloud ? { apiKey: $('api-key').value.trim(), cloudOk: $('cloud-ok').checked, workIq: false }
+    ...(cloud ? { apiKey: $('api-key').value.trim(), workIq: false }
       : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
           ...($('workiq').checked ? { workIqVia: form.elements.workiqVia.value, workIqServer: $('workiq-server').value.trim() || 'workiq' } : {}) }),
   };
@@ -1190,8 +1199,7 @@ function changed() {
 /** What Save still waits for: the fields and ticks that are missing, in the order they stand. */
 function lacking() {
   const p = chosen(), cloud = Boolean(SERVICES[p]);
-  return [cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', cloud && settings?.provider !== p && !$('cloud-ok').checked && 'cloud-ok',
-    !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok'].filter(Boolean);
+  return [cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok'].filter(Boolean);
 }
 /** The bar under Settings is there while something is not saved, or was just answered (panel.html); the menu says it on every screen. */
 function drawUnsaved() {
@@ -1366,6 +1374,10 @@ form.addEventListener('submit', async (e) => {
   if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $('say').textContent = $('unsaved').textContent; $(missing).focus(); return; }
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
+  const switching = cloud && settings?.provider !== p;
+  if (switching && !await askToLeave(p, { local: settings?.provider === 'lmstudio', check: () => post('settings/models', { provider: p, apiKey: data.apiKey }) })) {
+    form.elements.provider.value = settings.provider; drawProviderPart(); changed(); $('say').textContent = $('unsaved').textContent; return;
+  }
   const sent = edits;
   // a button that is switched off, and then hidden, takes the keyboard with it: the title has it meanwhile
   const had = typeof document !== 'undefined' && $('save-bar').contains(document.activeElement), title = had ? $('settings').querySelector('h1') : null;
@@ -1376,7 +1388,7 @@ form.addEventListener('submit', async (e) => {
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
     const windowWas = Boolean(settings?.window?.on);
-    settings = await post('settings', { ...data, mark: settings?.mark });
+    settings = await post('settings', { ...data, ...(switching ? { cloudOk: true } : {}), mark: settings?.mark });
     windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
       ? settings.window.problem
         ? `Saved, but the window cannot be fetched yet: ${settings.window.problem}. Until then CanUEven opens in the web browser.`
@@ -1463,6 +1475,7 @@ $('update-forget').addEventListener('click', () => updateStep('forget'));
 await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScreens({ $ }); inScreen = s.t; addEventListener('page-language', () => { drawStatus(); }); }).catch(() => {});
 
 // "From your glasses" on Home: the texts put on this computer (panel/desk.js).
+toldAlready().catch(() => {});                              // nothing is lost when it cannot be asked: it comes again
 await import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});
 
 // ---- start --------------------------------------------------------------------------
