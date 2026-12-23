@@ -395,12 +395,31 @@ export function means(heard, now) {
   // "cancel the reminder to call the client" is the one of that name, set as a length of time too
   const about = /^(?:please )?(?:cancel|delete|stop|remove) (?:the |my )?reminder (?:to|about|for) (.{2,60}?)(?: please)?[.!]*$/i.exec(word);
   if (about && onlyOne(about[1]) && !going.find((t) => t.label === onlyOne(about[1])).at) return { sure: true, say: `stop the ${onlyOne(about[1])} timer` };
-  // "snooze": five more minutes for the one that has just rung
+  // one has just rung: asking about it has silenced it already, so it is gone from what is held
+  const rang = now.about?.last?.kind === 'timer' && now.about.last.did === 'rang';
   const snooze = /^snooze(?: (?:it|that))?(?: (?:for )?([\w-]+) minutes?)?[.!]*$/i.exec(word);
-  if (snooze && now.has.includes('timer')) {
-    if (now.about?.last?.did === 'rang') return { sure: true, say: `add ${snooze[1] ?? 'five'} minutes` };
-    return { sure: true, whole: true, reply: 'Nothing is ringing. For a new timer, say: set a timer for five minutes.' };
+  if (snooze && rang) {
+    const n = !snooze[1] ? 5 : /^\d+$/.test(snooze[1]) ? Number(snooze[1]) : number(snooze[1].toLowerCase());
+    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
   }
+  if (snooze && now.has.includes('timer')) return { sure: true, whole: true, reply: 'Nothing is ringing. For a new timer, say: set a timer for five minutes.' };
+  if (rang && /^(?:please )?(?:stop|turn off|silence|cancel|shut off|switch off) (?:the |that )?(?:beeping|beep|ringing|noise|alarm)(?: please)?[.!]*$/i.test(word)) return { sure: true, whole: true, reply: 'It has stopped ringing.' };
+  // "unpause" only ever takes a pause back
+  if (/^(?:please )?un-?pause(?: (?:it|that|the timer))?(?: please)?[.!]*$/i.test(word)) {
+    const held = going.filter((t) => t.paused);
+    if (!held.length) return { sure: true, whole: true, reply: 'Nothing is paused.' };
+    if (held.length > 1) return { sure: true, whole: true, reply: `Which one? Say: ${held.map((t) => `resume ${t.label || 'the timer'}`).join(', or ')}.` };
+  }
+  // "hold the pasta", "continue the egg": a timer of that name
+  const byWord = /^(?:please )?(hold|continue) (?:the |my )?(.{2,30}?)(?: please)?[.!]*$/i.exec(word);
+  if (byWord && onlyOne(byWord[2])) return { sure: true, say: `${byWord[1].toLowerCase() === 'hold' ? 'pause' : 'resume'} ${onlyOne(byWord[2])} timer` };
+  // "put the pasta on for ten minutes" starts its timer; "set a potato timer" has no length yet
+  const cooked = /^(?:please )?(?:put|start) (?:the |some )?(pasta|rice|eggs?|potato(?:es)?|noodles|soup|pizza|chicken|beans|oven|kettle|bread|cake)(?: on)? for ([\w-]+|an?) (seconds?|minutes?|hours?)(?: please)?[.!]*$/i.exec(word);
+  if (cooked) return { sure: true, say: `set a timer for ${cooked[2]} ${cooked[3]} for ${cooked[1].toLowerCase()}` };
+  const unsized = /^(?:please )?(?:set|start) an? (pasta|rice|egg|potato|noodle|soup|pizza|chicken|bean|oven|bread|cake|tea|laundry) timer(?: please)?[.!]*$/i.exec(word);
+  if (unsized) return { sure: true, whole: true, reply: `How long? Say: set a ${unsized[1].toLowerCase()} timer for ten minutes.` };
+  const forgot = /^(?:please )?(?:don'?t|do not) (?:forget to tell me|let me forget) (in [\w -]{1,30}? (?:seconds?|minutes?|hours?)) to (.+?)[.!]*$/i.exec(word);
+  if (forgot) return { sure: true, say: `remind me ${forgot[1]} to ${forgot[2]}` };
   // "cancel the second one" of two timers: by its place, and not a name
   const placed = going.length > 1 && /^(?:please )?(?:cancel|stop|delete) the (first|second|third) one(?: please)?[.!]*$/i.exec(word);
   if (placed) return { sure: true, say: `stop the ${placed[1].toLowerCase()} timer` };
@@ -424,7 +443,7 @@ export function means(heard, now) {
   // "no, keep them" right after a cancel is that cancel taken back
   if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
   // after "add five minutes" or "take off five", "make that two" or "no, ten" may mean the five: nothing is changed
-  const fixed = /^(?:(?:no|oh|actually|sorry)[, ]+)?(?:make that|i meant) ([\w-]+?)(?: minutes?)?(?: instead)?[.!]*$|^(?:no|sorry|actually)[, ]+([\w-]+?)(?: minutes?)?[.!]*$|^(?:不对[，,]?)?改成([零一二两三四五六七八九十百\d]+)分钟?[。！]*$/iu.exec(told);
+  const fixed = /^(?:(?:no|oh|actually|sorry|wait)[, ]+){0,2}(?:make that|i meant|i mean) ([\w-]+?)(?: minutes?)?(?: instead)?[.!]*$|^(?:(?:no|sorry|actually|wait)[, ]+){1,2}([\w-]+?)(?: minutes?)?[.!]*$|^(?:不对[，,]?)?改成([零一二两三四五六七八九十百\d]+)分钟?[。！]*$/iu.exec(told);
   const want = fixed && (fixed[1] ?? fixed[2] ?? fixed[3]);
   if (want && now.about?.last?.kind === 'timer' && now.about.last.did === 'add' && (now.about?.timers ?? now.timers ?? []).length && (fixed[3] || /^\d+$/.test(want) || number(want.toLowerCase()) > 0)) {
     const n = /^\d+$/.test(want) || fixed[3] ? want : number(want.toLowerCase());
