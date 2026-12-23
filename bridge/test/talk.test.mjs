@@ -989,3 +989,8 @@ test('the table, with the glasses\' own tools: after an order that changed nothi
     assert.ok(lines().includes('bread') && lines().includes('milk'), `two things, a question, ${word} twice: ${lines()} / ${twice.reply}`);
   }
 });
+
+test('"Fish is up, kill the fish timer" names the fish timer, so no other one is stopped', () => {
+  const lamb = { about: { kind: 'timer', timers: [{ seconds: 1800, label: 'lamb', left: 1700 }] }, has: ['timer'], apps: [] };
+  assert.equal(meaning('Fish is up, kill the fish timer', lamb)?.say, 'kill the fish timer');
+});
