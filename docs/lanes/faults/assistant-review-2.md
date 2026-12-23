@@ -132,7 +132,34 @@ With the sample calendar and a promise for Priya kept, the sentence still return
 - Seen again: Reproduced on the lane: 'give me five minutes' replied 'Timer 5:00 / give me' with tool {kind:'timer', seconds:300, label:'give me'}. 'give me ten minutes' did the same, 'Give me five minutes.' gave label 'Give me', and the two-part sentence replied 'Timer 5:00 / give me' followed by 'Paris.'. 'set a timer for five minutes' and 'five minutes' gave an empty label. On a copy of /home/user/CanUEven HEAD these words started no timer and got the model's answer. Source found: not assistant/ but the joined talk code, bridge/talk/timer.mjs. The LABELS pattern ^NAME ~$ takes 'give me' as the name, and NOT_A_LABEL only rejects single words such as 'give' or 'me'. featureFor shows the rewritten order 'Set a timer for 5 minutes for give me'.
 - Smallest repair: In bridge/talk/timer.mjs add (?:give|gimme)(?: me| us)? to the NOT_A_LABEL alternatives. I tried this in my copy: every 'give me N minutes' sentence then started an unnamed timer.
 
-## 15. A clear correction of a timer's length is refused when another order is in the sentence (little)
+## 15. A focus session asked for with another order is missing from the result card (somewhat)
+
+- Steps: With the real glasses page in Even's simulator, say "Start focusing and add pepper to my list" (in Chinese: "开始专注，再加盐到清单"). Look at the card, and double tap before 3 seconds are over.
+- Happened: The card shows one big tick, "On your list: pepper" / "清单加上了：盐", with "Tap: open   Up: take back". Focus is not mentioned, and "open" does not say what would open. Left alone, the focus screen appears by itself after about 3 s. After a double tap, the home screen shows no focus session: it never started, and nothing said so.
+- Expected: A second line such as "Focus session: starts next" (as the to-do that waits for a tap is now named), and "Not done" or a start if the card is closed.
+- Where: bridge/glasses/did.js: tool.open has no line on the card; close() drops it without a word. Pictures scratchpad/build/r2-simple/run/shots/45.png, 51.png, 60.png, 60b.png.
+- Seen again: Reproduced with my own copy: the real bridge (stand-in model), its tool fed to glasses/did.js; no simulator. For "Start focusing and add pepper to my list" the tool has open={kind:'focus',do:'start'}, but the card reads only "On your list: pepper" / "Tap: open   Up: take back". In Chinese it reads "清单加上了：盐" / "轻点：打开   上滑：撤回". After close() at 1 s the list still has 1 item and focus 'show' says "No focus session is running." Nothing said so. The auto-open after 3 s I only read in tick(), I did not run it.
+- Smallest repair: In did.js waiting(), when it.open is a focus start, add a row such as "Focus session: starts next" (en, zh, zh-Hant). If the card is closed, either start it or leave a note that it was not started.
+
+## 16. "Looked in: ..." has a cross, the sign for "not done" (somewhat)
+
+- Steps: Say "Find everything about Lisbon", "到处找Lisbon" or "Find everything about Rome".
+- Happened: The list of places ("Looked in: Notes, Push-ups, ..., Calendar, Sample" / "查过：...") has a cross in front, even when the note was found just above it. It reads as if looking there failed. When nothing is found there are two crosses, and the answer "Nothing about Rome was found." stands second, under two lines of place names.
+- Expected: A plain dot (information) for "Looked in". When nothing was found, "Nothing about Rome was found." first.
+- Where: The result card's line signs (bridge/glasses/did.js sign(); the line comes marked as not done). Pictures run/shots/18.png, 19.png, 41.png, 65.png.
+- Seen again: Reproduced for "Find everything about Lisbon", "到处找Lisbon" and "Find everything about Rome": the "Looked in" / "查过" line arrives with no:true, and did.js sign() draws a cross for no. For Rome both lines have no:true, and "Looked in: Notes, Calendar, Sample" stands above "Nothing about Rome was found." My run had no canvas; I saw the cross itself in the earlier reviewer's simulator picture r2-simple/run/shots/19.png.
+- Smallest repair: In assistant/index.mjs, have lookedIn() give a line that is not marked 'no' (and keep it out of the material that is put into words). In run(), push plan.nothing so that it stands before the 'Looked in' line.
+
+## 17. With Timers switched off, the list half of a sentence is dropped too, unlike with another thing switched off (somewhat)
+
+- Steps: Switch off Timers under "What the assistant may use". Say "Put rice on my list and give me ten minutes" (or "把米加到清单，然后计时十分钟"). Compare: switch off Sample and say "Add rice to my list and add milk to my to-do list".
+- Happened: With Timers off, the screen says "Switched off for the assistant: Timers. ... Nothing was changed." and rice is not put on the list, although the list is on. With Sample off, the rice is added and only the other part is refused.
+- Expected: The same rule in both: add the rice, and say that the timer was not started because Timers is switched off.
+- Where: Switched-off handling for several orders (bridge/assistant). Pictures run/shots/62.png, 63.png, 66.png.
+- Seen again: Reproduced. With own:timers off, "Put rice on my list and give me ten minutes" and the Chinese sentence answer only with the switched-off text plus "Nothing was changed.", and there is no tool, so nothing is added. With service:example off, "Add rice to my list and add milk to my to-do list" adds rice and says Sample is switched off. A code comment in partly() (assistant/index.mjs) shows the whole refusal is intended on that path ("the whole order then says which switch"), so this is an inconsistency in behaviour, not a crash or a false claim.
+- Smallest repair: In partly(), treat a switched-off part as left out instead of returning null: do the sure parts and add the switched-off sentence plus "Not done: <part>." Or, if all-or-nothing is wanted, apply it to the service case too.
+
+## 18. A clear correction of a timer's length is refused when another order is in the sentence (little)
 
 - Steps: Say 'Set a timer for five, no, ten minutes and add milk to my list'.
 - Happened: 'You took something back, so nothing was done.' Said without the second order, the same words start a 10:00 timer.
@@ -141,7 +168,7 @@ With the sample calendar and a promise for Priya kept, the sentence still return
 - Seen again: 'Set a timer for five, no, ten minutes and add milk to my list' replied 'You took something back, so nothing was done.' Without the milk part it started a 10:00 timer.
 - Smallest repair: Let NEW_LENGTH in whole.mjs accept the unit after only the second number ('five, no, ten minutes').
 
-## 16. 'Give me a minute and a half' starts a timer named 'Give me' (little)
+## 19. 'Give me a minute and a half' starts a timer named 'Give me' (little)
 
 - Steps: Say 'Give me a minute and a half'.
 - Happened: A 1:30 timer named 'Give me'. With 'and add milk to my list' after it, the milk is added and the reply says 'Not done: Give me a minute and a half.'
@@ -150,7 +177,7 @@ With the sample calendar and a promise for Priya kept, the sentence still return
 - Seen again: Alone, it started a 1:30 timer labelled 'Give me'. With 'and add milk to my list', the milk was added and the reply said 'Not done: Give me a minute and a half.' At 663f92f both went to the model.
 - Smallest repair: Include 'a minute and a half' (and similar lengths) in the 'give me {length}' phrases, or strip 'give me' from the timer label.
 
-## 17. After the first of two removal taps, the second is no longer stopped by a change made elsewhere (little)
+## 20. After the first of two removal taps, the second is no longer stopped by a change made elsewhere (little)
 
 - Steps: Plan holds Email and Walk. Say 'take email off my plan and take walk off my plan'. Tap the first. From another order (or phone) say 'Plan writing 30 minutes then a walk 45 minutes'. Within 3 minutes, tap the second.
 - Happened: The plan was Walk, Writing after the new order. The second tap answered {ok:true} and removed Walk, leaving Writing. With a single removal, the same kind of change in between is refused with 'has changed since'.
@@ -158,3 +185,30 @@ With the sample calendar and a promise for Priya kept, the sentence still return
 - Where: bridge/assistant/run.mjs tapped(): after the first removal no 'live' write is left, so the stands() check is skipped (live.length && ...), and r.way.go() runs on whatever the app holds now
 - Seen again: Function calls. 'take email off my plan and take walk off my plan', tap 1 gave Walk. Then 'Plan writing 30 minutes then a walk 45 minutes' gave the plan Walk (45 min), Writing. Tap 2 gave {ok:true} and the plan was Writing, so the newly planned Walk was removed. It hurts little: the item removed is still the one the person tapped to remove.
 - Smallest repair: In tapped(), check stands() on the newest written record for the app, including 'gone' removals (each already stores done.stands), not only on live ones.
+
+## 21. The switched-off line in a two-part card does not say what was left undone (little)
+
+- Steps: Switch off the sample service. Say "Add rice to my list and add milk to my to-do list".
+- Happened: The card shows "On your list: rice" and "Switched off for the assistant: Sample. You can switch it on in Settings ...". Milk is not named, and it does not say that anything was not added.
+- Expected: "Not done: add milk to my to-do list." together with the reason.
+- Where: Result card. Picture run/shots/66.png.
+- Seen again: Reproduced with Sample off: the card reads "On your list: rice" and then "Switched off for the assistant: Sample. You can switch it on in Settings on the computer, under \"What the assistant may use\"." Milk is not named, and nothing says that something was not added.
+- Smallest repair: In withOff() (features/assistant.mjs), add "Not done: <the switched-off part>." before the reason.
+
+## 22. Two Chinese wordings for "Not done" (little)
+
+- Steps: Say "设一个五分钟的计时器，然后订外卖". Then say "把牛奶加到我的待办清单，然后计时三分钟", tap on, and double tap the question.
+- Happened: The first card says "没有做：订外卖。", the second "没有执行。Sample：牛奶". English also differs in punctuation: "Not done: order a pizza." and "Not done. Sample: Milk".
+- Expected: One wording for the same thing.
+- Where: bridge/assistant/say.mjs (left: 没有做) and bridge/glasses/did.js (no: 没有执行). Pictures run/shots/15.png, 08d.png.
+- Seen again: Reproduced. "设一个五分钟的计时器，然后订外卖" shows "没有做：订外卖。". The to-do question declined with a double tap shows "没有执行。Sample：牛奶". English shows "Not done: order a pizza." and "Not done. Sample: Milk". This is cosmetic; the meaning is clear in both.
+- Smallest repair: Use one form in both assistant/say.mjs (left) and glasses/did.js (no), for example "没有执行：{x}" and "Not done: {x}", in all three languages.
+
+## 23. A to-do list inside a two-part card starts "Sample: - Buy oat milk" (little)
+
+- Steps: With the sample service connected, say "What is on my to-do list and add bread to my shopping list" (or in Chinese "我的待办清单上有什么，然后把面包加到清单").
+- Happened: The first line reads "Sample: - Buy oat milk (due Today)", with the colon running into the list dash. The other entries start under it with their own dashes.
+- Expected: "Sample:" on its own line, or a heading such as "To-do list", with the entries below.
+- Where: bridge/glasses/did.js linesOf (source name joined to the first line of a list). Picture run/shots/21.png.
+- Seen again: Reproduced with the sample service connected: the card's first line is "Sample: - Buy oat milk (due Today)" in English and "Sample：- Buy oat milk (截止 今天)" in Chinese. The other entries follow below with their own dashes.
+- Smallest repair: In linesOf() (glasses/did.js), when r.from is set and r.text starts with "- ", put a line break after the colon.
