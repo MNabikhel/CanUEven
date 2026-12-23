@@ -51,6 +51,7 @@ import { typedHere } from './features/reminders.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
+import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
@@ -71,7 +72,7 @@ import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
-import { SORT, untag, untagPartial, untagMessage, isOrder, claimsDeed, offers, meantLine, withoutClaims, nothingLine } from './assistant/meant.mjs';
+import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -349,7 +350,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const asked = note ? [...asBefore.slice(0, -1), { role: 'user', content: text + note }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const sorts = sort && !workIq;                                        // the model says "order" or "question" first (assistant/meant.mjs)
-    const progress = onProgress && ((p) => { const said = sort && !workIq && claimsDeed(text, untag(p.answer).text) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
+    // while it streams, nothing is seen that is replaced later: an answer that may get the line above it is held
+    const progress = onProgress && ((p) => { const now = sort && !workIq ? untag(p.answer) : null, said = now && above(text, now.text, now.said) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message: written, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system: sorts ? system + SORT : system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     const { said: verdict, message } = sorts ? untagMessage(written) : { said: '', message: written };
@@ -364,17 +366,16 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
     // no answer came, only a note for the wearer (also when the service declined): keep neither it nor
     // the question, so the model does not see the note as its own words and copy it next time
-    // an order nobody carried out: the model's words are not shown, and neither they nor the order are kept
-    // an answer is taken away only for what it claims itself; an order that was only answered gets a line under it
-    const claim = sort && !refused && !tools?.used?.length && !noAnswer(message) ? withoutClaims(text, reply) : null;
-    const order = Boolean(claim?.claimed && !claim.rest);
-    if (claim?.claimed) reply = claim.rest || reply;
-    const under = !order && sort && !refused && !noAnswer(message) && (claim?.claimed || (verdict === 'order' && isOrder(text, verdict))) ? nothingLine(text, offers(text, mayUse(paths.kept))) : '';
+    // the answer arrives whole. After an order nobody took, or a claim, a line stands above it (assistant/meant.mjs);
+    // where all of it claims or agrees to an order, it was not done, and neither is kept
+    const kind = sort && !refused && !tools?.used?.length && !noAnswer(message) ? above(text, reply, verdict) : '';
+    const order = kind === 'all';
     if (order || refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
     else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
-    return { reply: scriptNow(withSource(under ? `${reply}\n\n${under}` : reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: Boolean(under) };
+    const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offers(text, mayUse(paths.kept)))].filter(Boolean).join('\n\n') : reply;
+    return { reply: scriptNow(withSource(whole, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
   } catch (thrown) {
     const e = until.end(thrown);
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
@@ -477,11 +478,11 @@ let aside = false;
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, has, timers, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, has, timers, older, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -554,9 +555,9 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
 /** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
 function fromTools(header) {
   if (!header) return {};
-  let about = null, has = [], timers = [], hour12;
-  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = said.timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; } catch { /* not ours: an ordinary question */ }
-  return { tools: true, about, has, timers, hour12 };
+  let about = null, has = [], timers = [], older = null, hour12;
+  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = said.timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about, has, timers, older, hour12 };
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
 /** Is a typed wish free to go to a cloud service that builds? Only with the page's own word for it: stays: false, from a
@@ -2052,8 +2053,10 @@ async function api(req, res, route, query) {
     let instead = null;                                                   // ... and the timers that one has started
     let corrected = false;                                                // they are put right, not misheard: "undo" brings them back
     if (route === 'ask-text') {
-      try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
+      try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim(); } catch { /* bad JSON */ }
       if (!text) return json(res, 400, { error: 'Type a question first.' });
+      // never cut without a word: a longer text is refused, and says how to get it read
+      if (text.length > 4000) return json(res, 400, { error: isChinese(text) ? '太长了：一次最多 4000 个字。请分几次发送。' : 'That is too long: up to 4,000 characters are read at once. Send it in parts.' });
     }
     if (route === 'ask-again') {                                          // "Shorter" on the glasses' menu, a swipe past the end: { how, turn }
       let want = {}; try { want = JSON.parse(body.toString() || '{}') ?? {}; } catch { /* bad JSON */ }
@@ -2129,7 +2132,8 @@ async function api(req, res, route, query) {
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
-        const theirs = fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
+        // after "add five minutes" the five is what "no, ten" means: the sentence before is not said again with ten in it
+        const theirs = fixesNote(text) || (!cameBefore?.answered && (tools.about?.last?.kind === 'list' || (tools.about?.last?.kind === 'timer' && tools.about.last.did === 'add')));
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
@@ -2207,6 +2211,8 @@ async function api(req, res, route, query) {
       }
       const did = [wanted.asked.two?.order ?? wanted.asked].filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
       log(`${route === 'ask-text' ? 'typed' : how} -> ${which}`, secret || did.some((d) => d.feature.quiet || d.feature.secret?.(d.asked, ctx)) ? '' : `| "${text}"`, cameWith);
+      // timers or a list kept from before are not in that answer: said under it, never instead of it
+      if (wanted.feature.name !== 'older') reply = [reply, olderLine(text, ctx)].filter(Boolean).join('\n');
       return finish({ heard: text, reply: await ctx.script(reply), ...more, ...(under ? { under: await ctx.script(under) } : {}), ...(looked ? { workIq: true } : {}), ...(leave && page ? { forget: true, lang: about(text).lang } : {}), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}), ...(ctx.kept() || (ask && answerOf(turn)) ? about(text) : {}) });
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know

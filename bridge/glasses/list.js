@@ -8,17 +8,17 @@ const WORDS = {
     list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', left: '{t}: {n} left', none: '{t}: all done', noList: 'There is no list yet.\nSay "make a packing list for a weekend".',
     said: '{item}, {state}, {at} of {all}', ticked: '{item}, ticked', done: 'ticked', open: 'not ticked',
     allDone: 'All done!', more: 'and {n} more',
-    back: 'Back as it was: {x}', noSuch: 'There is no {x} on this list.', already: 'Already on the list: {x}', empty: 'Nothing is on the list.\nSay "add milk".', gone: 'The list is gone again.', nothing: 'There is nothing to take back.', replaced: 'Say "undo" for {x}', oldOne: 'Old one: "show my old list"', noList_: 'No {x} list. This is another', addedTo: 'Added to {x}', del: 'Delete {x}? {n} things.', bring: 'Bring back {x}?', yesNo: 'Tap: yes   Swipe: no',
+    over: 'Not taken: {x} more', long: 'Only the first {x} lines', back: 'Back as it was: {x}', noSuch: 'There is no {x} on this list.', already: 'Already on the list: {x}', empty: 'Nothing is on the list.\nSay "add milk".', gone: 'The list is gone again.', nothing: 'There is nothing to take back.', replaced: 'Say "undo" for {x}', oldOne: 'Old one: "show my old list"', noList_: 'No {x} list. This is another', addedTo: 'Added to {x}', del: 'Delete {x}? {n} things.', bring: 'Bring back {x}?', yesNo: 'Tap: yes   Swipe: no',
   },
   zh: {
     said: '{item}，{state}，第 {at} 项，共 {all} 项', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
     list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！', more: '还有 {n} 项',
-    back: '已恢复：{x}', noSuch: '清单上没有{x}。', already: '清单上已经有了：{x}', empty: '清单是空的。\n可以说“加牛奶”。', gone: '清单又没有了。', nothing: '没有可以撤销的。', replaced: '说“撤销”找回{x}', oldOne: '旧的：说“显示旧清单”', noList_: '没有{x}清单，这是另一个', addedTo: '已加到{x}', del: '要删除{x}吗？共 {n} 项。', bring: '要找回{x}吗？', yesNo: '轻点：是   滑动：否',
+    over: '还有 {x} 项没加上', long: '只取了前 {x} 项', back: '已恢复：{x}', noSuch: '清单上没有{x}。', already: '清单上已经有了：{x}', empty: '清单是空的。\n可以说“加牛奶”。', gone: '清单又没有了。', nothing: '没有可以撤销的。', replaced: '说“撤销”找回{x}', oldOne: '旧的：说“显示旧清单”', noList_: '没有{x}清单，这是另一个', addedTo: '已加到{x}', del: '要删除{x}吗？共 {n} 项。', bring: '要找回{x}吗？', yesNo: '轻点：是   滑动：否',
   },
   'zh-Hant': {
     said: '{item}，{state}，第 {at} 項，共 {all} 項', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
     list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！', more: '還有 {n} 項',
-    back: '已恢復：{x}', noSuch: '清單上沒有{x}。', already: '清單上已經有了：{x}', empty: '清單是空的。\n可以說「加牛奶」。', gone: '清單又沒有了。', nothing: '沒有可以撤銷的。', replaced: '說「撤銷」找回{x}', oldOne: '舊的：說「顯示舊清單」', noList_: '沒有{x}清單，這是另一個', addedTo: '已加到{x}', del: '要刪除{x}嗎？共 {n} 項。', bring: '要找回{x}嗎？', yesNo: '輕點：是   滑動：否',
+    over: '還有 {x} 項沒加上', long: '只取了前 {x} 項', back: '已恢復：{x}', noSuch: '清單上沒有{x}。', already: '清單上已經有了：{x}', empty: '清單是空的。\n可以說「加牛奶」。', gone: '清單又沒有了。', nothing: '沒有可以撤銷的。', replaced: '說「撤銷」找回{x}', oldOne: '舊的：說「顯示舊清單」', noList_: '沒有{x}清單，這是另一個', addedTo: '已加到{x}', del: '要刪除{x}嗎？共 {n} 項。', bring: '要找回{x}嗎？', yesNo: '輕點：是   滑動：否',
   },
 };
 
@@ -136,6 +136,8 @@ export default {
         else if (bring(tool.name, false) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
         else then = change({ off: list.items.map((i) => i.text) });
         list.lang = tool.lang; came = '';
+        // what was over the limit is said here, after anything else this order has to say
+        if (tool.over || tool.cut) { const first = then; then = () => { first?.(); tellTop(tool.over ? 'over' : 'long', tool.over || list.items.length); }; }
         then?.();
         return open();
       },
@@ -168,7 +170,7 @@ export default {
         const change = done;
         return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
       },
-      didLast: () => (done ? { kind: 'list', did: done.did, label: done.label, at: done.at } : null),
+      didLast: () => (done && !list?.held ? { kind: 'list', did: done.did, label: done.label, at: done.at } : null),
       screen() {
         if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
@@ -209,13 +211,16 @@ export default {
       untap() { if (before) ({ list, done } = before); before = null; },
       tick() { if (line && now() - line.at >= NOTE_MS) line = null; },
       comesBack: () => Boolean(list),
-      about: () => (list ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
+      about: () => (list && !list.held ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
       note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list),
       keeps: () => (list ? [list, ...older.filter((o) => o.id !== list.id)].map((l) => `${l.title || inLanguage(WORDS, list.lang).list} (${l.items.length})`).join(', ') : ''),
       close() { asking = null; },
       away() { left = asking; asking = null; },
       forget() { asking = left = null; list = null; older = []; before = null; done = null; line = null; },
+      /** Work IQ went off: the lists stay here, and nothing on them goes with a question from now on. */
+      older: () => Boolean(list?.held),
+      shelve() { for (const l of [list, ...older, before?.list]) if (l) l.held = true; asking = left = null; done = null; },
       up() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, list.at - 1); },
       down() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, Math.min(list.items.length - 1, list.at + 1)); },
     };

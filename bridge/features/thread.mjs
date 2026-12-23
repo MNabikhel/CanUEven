@@ -60,7 +60,7 @@ const DONE = /^(?:is (?:it|that)(?: one)? (?:done|ready|up|finished)(?: yet)?|ho
 const STOP = /^(?:(stop|cancel|end|kill) (?:it|that|that one|this one)|(pause|hold) (?:it|that)|(resume|continue|unpause|restart) (?:it|that)|(?:把它)?(停了?|停掉|取消掉?|关掉|關掉|暂停|暫停|继续|繼續)(?:它)?(?:吧)?)$/u;
 const OTHER = /^(?:(?:and |what about |how about )?the other (?:one|timer)(?: then)?|(stop|cancel|pause) the other(?: one)?|(?:那)?另(?:外)?(?:一)?(?:个|個)(?:呢)?|(停|取消|停掉)(?:另(?:外)?(?:一)?(?:个|個)))$/u;
 // "one for the rice" alone, and with a length
-const ONE_FOR = [/^(?:and )?(?:one|another(?: one| timer)?|a second one)(?: for (?:the )?(?!(?:me|you|us|luck)$)([\p{L} -]{2,30}?))?$/u, /^(?:再|还|還)?(?:给|給)?((?:(?![再还還帮幫给給我你])\p{Script=Han}){1,8}?)也?(?:来|來|设|設|定)(?:一)?(?:个|個)$/u];
+const ONE_FOR = [/^(?:and )?(?:one|another(?: one| timer)?|a second one)(?: for (?:the )?(?!(?:me|you|us|luck)$)(?![\w -]*\b(?:seconds?|minutes?|hours?)$)([\p{L} -]{2,30}?))?$/u, /^(?:再|还|還)?(?:给|給)?((?:(?![再还還帮幫给給我你])\p{Script=Han}){1,8}?)也?(?:来|來|设|設|定)(?:一)?(?:个|個)$/u];
 const ONE_FOR_LONG = [new RegExp(`^and (?:one for (?:the )?([\\p{L} -]{2,30}?),? (?:for )?${N} ${U}|(?:another(?: one)?|one) (?:for )?${N} ${U}(?: for (?:the )?([\\p{L} -]{2,30}))?|${N} ${U} for (?:the )?([\\p{L} -]{2,30}))$`, 'u')];
 const PUT_THAT = /^(?:(?:and )?(?:put|add|stick|chuck) (?:that|this|it|those|them)(?: one)?(?: (?:on|to) (?:there|it|the list|my list))?(?: (?:too|as well))?|(?:把)?(?:那个|那個|这个|這個|它)也?(?:加|放|记|記)(?:上|进去|進去)?(?:吧)?)$/u;
 const TAKE_OFF = /^(?:(?:take|cross|tick) (?:it|that|that one) off(?: again)?|(?:remove|delete) (?:it|that|that one)(?: again)?|(?:把)?(?:它|那个|那個)?(?:删掉|刪掉|删了|刪了|去掉|划掉|劃掉))$/u;

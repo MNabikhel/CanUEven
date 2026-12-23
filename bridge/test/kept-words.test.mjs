@@ -64,6 +64,10 @@ test('through the whole program: none of them reaches the cloud service that ans
     assert.match(await chat('do/kept-ask', { text: kestrel, company: 'Claude' }), /Your AI is ChatGPT now\. Ask again\./);
     await chat('chat/say', { text: kestrel, language: 'en', anyway: true });
     assert.ok(sent.some((b) => b.includes('Kestrel')), 'sent after the press');
+    // the button is used once: gone from the conversation, and an old page's press sends nothing again
+    const after = await chat('chat/say', { text: kestrel, language: 'en', anyway: true }), times = () => sent.filter((b) => b.includes('Kestrel')).length;
+    assert.match(after, /Sent to ChatGPT\./); assert.doesNotMatch(after, /"anyway"/);
+    assert.equal(times(), 1, 'sent once');
     await ask('Why is the sky blue?');
     assert.ok(sent.some((b) => b.includes('sky blue')), 'a question is still asked');
     for (const word of ['Aidan', 'under the mat', 'Gus', 'Priti', 'Sam was crying', 'Raj', '4411', '小王', '李雷']) assert.ok(!sent.some((b) => b.includes(word)), `${word} left the computer`);
@@ -92,6 +96,37 @@ test('on the glasses: when another company answers by now, nothing is asked and 
   tool.take({ kind: 'kept', do: 'send', text: 'between us, buy ink', ask: 'between us, buy ink', company: 'ChatGPT', lang: 'en' });
   t += 2000; tool.tap(); await new Promise((r) => { setTimeout(r, 10); });
   assert.deepEqual({ posts, asked }, { posts: ['ChatGPT'], asked: [] }); assert.match(tool.lines().join(' '), /Your AI is Claude now/);
+});
+
+test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing about them goes with a question', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  const tools = makeTools({ draw: () => {}, now: () => 1e6 });
+  tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'call Zulu9' }] });
+  tools.take({ kind: 'list', do: 'start', title: 'Zulu9 things', items: ['Zulu9 milk'] });
+  tools.leaveWorkIq(); tools.away();
+  // all a page sends with a question (app.html: about, has, timers) and what the computer's chat reads (list)
+  assert.doesNotMatch(JSON.stringify([tools.about, tools.has, tools.timers, tools.list]), /Zulu9/);
+  assert.deepEqual(tools.has, ['timer', 'list']); assert.match(tools.note, /Zulu9/, 'still here');
+  // asked about them, the computer knows their number only, and never says there are none
+  assert.deepEqual(tools.older, { timers: 1, list: true });
+  const { featureFor } = await import('../features/index.mjs');
+  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['cancel all timers', /1 older timer runs/], ['stop the timer', /1 older timer runs/], ['how long is left', /1 older timer runs/], ['what are my reminders', /1 older timer runs/], ["what's on my list", /list from before is on the glasses/], ['我有什么计时器', /1 个之前的计时器/]]) {
+    const ctx = { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: tools.timers, cfg: { provider: { cloud: true } } }, got = await featureFor(text, ctx);
+    assert.equal(got?.feature.name, 'older', text); assert.match((await got.feature.run(got.asked, ctx)).reply, want, text);
+  }
+  tools.take({ kind: 'list', do: 'add', items: ['eggs'] }); tools.away();
+  assert.doesNotMatch(JSON.stringify([tools.about, tools.list]), /Zulu9/, 'a line added later does not bring the old ones along');
+  // with a newer timer or a dated reminder there is an ordinary answer, and the line goes under it
+  const { olderLine } = await import('../features/older.mjs'), older = (await import('../features/older.mjs')).default;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-older-'));
+  fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'a1', text: 'dentist', at: Date.now() + 1e8 }] }));
+  const some = { older: { timers: 1, list: true }, timers: [{ label: 'tea', seconds: 60 }], folder };
+  assert.equal(older.match('what are my timers', some), null); assert.match(olderLine('what are my timers', some), /1 older timer/);
+  assert.equal(older.match('what are my reminders', { ...some, timers: [] }), null, 'the dated ones answer');
+  assert.equal(olderLine('why is the sky blue', some), '');
+  fs.rmSync(folder, { recursive: true, force: true });
+  tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 60, label: 'tea' }] }); tools.away();
+  assert.deepEqual(tools.timers.map((t) => t.label), ['tea']); assert.doesNotMatch(JSON.stringify(tools.about), /Zulu9/);
 });
 
 test('a question about the notes is not offered to be kept, and can be sent with one tap', async () => {

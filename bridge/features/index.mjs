@@ -106,6 +106,7 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept, { keptWords } from './kept.mjs';
+import older from './older.mjs';
 import hears from './hears.mjs';
 import reminders, { calledByName } from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
@@ -127,6 +128,7 @@ import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
+  older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
   reminding,                               // "记得叫我二十分钟后关火": a reminder still, never a note, and not two orders
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
@@ -183,8 +185,11 @@ const TEXT_ZH = /^(?:请|請|麻烦|麻煩|帮我|幫我|帮忙|幫忙|给我|�
 // still an order: "write milk on my list", "write down: call Sam", "write a shopping list", 写下, 写到清单上
 const STILL_EN = /\bwrite (?:(?:this|that|it) )?down\b|^(?![^,]*\b(?:message|note|e-?mail|letter|apology|reply|poem|story|because|saying|asking|telling)\b)[^,]*\bwrite\b.{0,60}\b(?:on|to|onto|in|into) (?:my|the|our) (?:[\w-]+ )?list(?: please)?[.!]*$|\bwrite (?:(?:me|us) )?(?:a|my|the) (?:[\w-]+ ){0,2}list\b(?! of (?:reasons|ideas))/i;
 const STILL_ZH = /(?:写|寫)(?:下|到|进|進|在|上)|(?:写|寫)(?:一)?(?:个|個|张|張|份)[^，,。]{0,8}(?:清单|清單|单子|單子)/u;
+// "I should make a shopping list later" tells of a list to come: none is made now
+const SOME_TIME = /^(?:(?:later|tomorrow|sometime),? i(?:'ll| will| should| need to| have to)? (?:make|write) [^,:]*\blist|i (?:should|need to|have to|must) (?:make|write) [^,:]*\blist (?:later|tomorrow|sometime))[.!]*$|^(?:晚点|晚點|回头|回頭|待会儿?|等会儿?|改天|下次|有空)我?(?:要|得|想|该)?(?:去)?(?:做|写|寫|列|弄)(?:一)?(?:个|個|份|张|張)?.{0,4}(?:清单|清單|单子)(?:吧|了)?[。.！!]*$/iu;
 function asksForText(text) {
   const s = String(text ?? '').trim();
+  if (SOME_TIME.test(s)) return true;
   if (TEXT_EN.test(s)) return !STILL_EN.test(s);
   return TEXT_ZH.test(s) && !STILL_ZH.test(s);
 }
@@ -196,7 +201,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
-  const may = (got) => got.feature === keptWords || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const may = (got) => got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }

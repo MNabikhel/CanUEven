@@ -101,3 +101,23 @@ For "What was tested, and what was not":
 > The rules that understand spoken orders run on your computer; no AI is asked for them. When one sentence holds an order and a question, only the question goes to the AI model.
 
 No promise on that page is changed.
+
+## 23 December, last state (07:33 UTC)
+
+Code: 2887ae6e. Full run there: 3882 pass, 1 fail; the real-day run was fine. The one that failed is
+"Look Up: the sky" in `bridge/test/assistant-kit.test.mjs`: it depends on the time of day. 90a5b417
+adds only one check (the take-back words after a timer, a reminder and a list line).
+
+This replaces what is said above where the two differ.
+
+Still open:
+
+- After a question, "put it back" and "undo" say that nothing was changed. The older change is not
+  offered by name.
+- The list still has its own undo rule.
+- "Take that back" after an app's note, with the app not on the display, says "OK." and changes nothing.
+- A reminder for another day that was removed is not brought back: say it again.
+- The take-back table covers timers, today's reminders and list lines. Apps, the assistant, notes and
+  recipe steps could not be tried with the stand-ins.
+
+Not tried: real glasses, a real model, real voices, and the two tap questions about a list in the simulator.

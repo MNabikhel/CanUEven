@@ -22,10 +22,13 @@ const words = (s) => s.split(/\s+/).length;
 export const clean = (x) => String(x).trim()
   .replace(/^(?:(?:and|also|plus|then|the|an?(?! (?:dozen|pair|box|bag|bottle|pack|can|jar)\b)|some|any|maybe|like|just|another|more|a bit of|a few|a couple of|some of|that|those|my|our|of|loads of|a lot of|with|(?:i|we)(?:'ll)? (?:also )?need|need)(?:\s+|$)|(?:刚才加的|刚刚加的|还有|也有|有(?!机)|以及|另外|然后|再[割切称打拿弄来买加要]|(?:我们?|还|再|也)*(?:需要|得买|要买|要|买|加|来)|那[个些]?|家里|还(?=[要得需]))\s*)+/u, '')
   .replace(/^(?:一?[个些]|一?点儿?(?!心))(?=[\u3400-\u9fffa-z])/u, '').replace(/[\s,]*(?:\b(?:too|also|as well|please|instead|there|on there|on it|to it|to that|already|again|lah|lor|ah)|也|吧|啊|哈|都|好了|就好|了)$/u, '').trim();
+const PAIRS = /\b(fish|mac|macaroni|salt|half|sweet|gin|surf|peanut butter|bread) and (chips|cheese|vinegar|half|sour|tonic|turf|jelly|butter)\b/gi;
+const DESCRIBES = /^(?:(?:the )?[\w-]+ )?(?:kind|sort|type|ones?)$|那种|那種/u;
 /** The things in "rice and the toilet paper", or null when it is something else. */
 export function things(x) {
-  const zh = ZH.test(x), parts = String(x).split(zh ? /[、&]|还有|以及|[和跟与及]|\band\b/u : /[&]|\band then\b|\band\b|\bplus\b/).flatMap((p) => apart(clean(p))).map(clean).filter(Boolean);
-  const good = parts.every((p) => thing(p) >= 0 || (/\p{L}/u.test(p) && !NO_THING.test(p.replace(/\bto ?do\b/, '')) && !/^(?:one|two|three|four|five|six|seven|eight|nine|ten|(?:\w+teen|\w+ty)(?:[ -]\w+)?)$/.test(p) && (ZH.test(p) ? !ZH_NO_THING.test(p) && [...p].length <= (/[a-z]/i.test(p) ? 24 : 12) : words(p) <= 5)));
+  const zh = ZH.test(x), held = String(x).replace(PAIRS, '$1_and_$2');
+  const parts = held.split(zh ? /[、&]|还有|以及|和(?!牛(?![奶肉排油腩])|[面麵](?![包粉条條]))|[跟与及]|\band\b/u : /[&]|\band then\b|\band\b|\bplus\b/).flatMap((p) => apart(clean(p))).map((p) => clean(p).replaceAll('_and_', ' and ')).filter(Boolean);
+  const good = parts.every((p) => thing(p) >= 0 || (!DESCRIBES.test(p) && /\p{L}/u.test(p) && !NO_THING.test(p.replace(/\bto ?do\b/, '')) && !/^(?:one|two|three|four|five|six|seven|eight|nine|ten|(?:\w+teen|\w+ty)(?:[ -]\w+)?)$/.test(p) && (ZH.test(p) ? !ZH_NO_THING.test(p) && [...p].length <= (/[a-z]/i.test(p) ? 24 : 12) : words(p) <= 5)));
   return parts.length && good ? parts : null;
 }
 
@@ -88,7 +91,7 @@ export function changes(raw, lines, at = 0, lastly = null) {
   const listed = (zh ? ZH_ON_LIST : ON_LIST).test(raw);
   if (!lines && !listed) return null;
   const clauses = raw.split(zh ? /[，,。；;！!？?：:…]+|\s{2,}/u : /[.,;:!?]+(?=\s|$)|(?<!everything|all)\s+but\s+|\s+(?:and then|and also)\s+|\s+(?=(?:because|'?cause|since)\s)|\s+(?:and|then)\s+(?=(?:add|put|take|remove|delete|drop|lose|scrap|skip|scratch|strike|forget|leave|chuck|stick|buy|grab|mark|untick|cross|tick|check|change|swap|replace|get rid|get|throw|make|i|we)\b)/).map((c) => c.trim()).filter(Boolean);
-  let loose = [], ref = [], fix = false, last = null, froms = false, did = false, talk = false, nothing = false;      // talk: something else was said before
+  let loose = [], waiting = [], described = [], counted = [], ref = [], fix = false, last = null, froms = false, did = false, talk = false, nothing = false;      // talk: something else was said before
   /** The lines that this names, or null. */
   const on = (x, sure) => {
     const c = clean(x);
@@ -96,7 +99,8 @@ export function changes(raw, lines, at = 0, lastly = null) {
     if (lines && /^(?:这个?|那个?|this|that) ?one$/.test(c)) return lines[at] ? [text(at)] : null;
     // "the bread because we have some", and a full stop that was not heard: "lose the eggs my flatmate has loads"
     const cut = c.match(/^(.+?) (?:my|i|we|he|she|they|because|cause|'cause|since|as|the|it's|for|today)\b/)?.[1];
-    const names = things(x) ?? (lines && findLine(lines, c) !== -1 ? [c] : cut && lines && things(cut)?.every((t) => findLine(lines, t) !== -1) ? things(cut) : null);
+    // "cross off fish and chips" where fish and chips are two lines means both
+    const names = things(x)?.flatMap((n) => (/ and /.test(n) && (!lines || (findLine(lines, n) === -1 && n.split(' and ').every((p) => findLine(lines, p) !== -1))) ? n.split(' and ') : [n])) ?? (lines && findLine(lines, c) !== -1 ? [c] : cut && lines && things(cut)?.every((t) => findLine(lines, t) !== -1) ? things(cut) : null);
     if (!names) return null;
     if (!lines) return names;
     const found = names.map((n) => { const i = findLine(lines, n); return i !== -1 ? i : lines.findIndex((l) => thing(n) >= 0 && thing(l.text) === thing(n)); });
@@ -106,6 +110,7 @@ export function changes(raw, lines, at = 0, lastly = null) {
   const put = (does, list) => {
     if (fix && last && last.does !== 'swap') out[last.does] = out[last.does].filter((x) => x !== last.list.at(-1));
     for (const x of list) if (!out[does].includes(x)) out[does].push(x);
+    if (does === 'add') waiting.push(...loose.filter((x) => !list.includes(x)));       // named before the order to add
     last = { does, list }; ref = list; loose = []; fix = false; did = true;
     return true;
   };
@@ -121,7 +126,7 @@ export function changes(raw, lines, at = 0, lastly = null) {
     if (does === 'add') {
       if (REF.test(clean(y ?? ''))) return loose.length ? add(loose) : false;
       const list = things(y);
-      return list && ((how !== 'known' && !(how === 'soft' && talk && !did)) || too || listed || list.every((t) => thing(t) >= 0)) && (how !== 'down' || froms || too || listed || /\b(?:on|in|down)\b/.test(asked) || list.every((t) => thing(t) >= 0)) ? add(list) : false;
+      return list && ((how !== 'known' && !(how === 'soft' && talk && !did)) || (lines && /^加和/u.test(asked)) || too || listed || list.every((t) => thing(t) >= 0)) && (how !== 'down' || froms || too || listed || /\b(?:on|in|down)\b/.test(asked) || list.every((t) => thing(t) >= 0)) ? add(list) : false;
     }
     if (does === 'turn') {                                                  // "make that oat milk", "make the apples pears"
       const w = clean(y).split(' ');
@@ -175,14 +180,21 @@ export function changes(raw, lines, at = 0, lastly = null) {
     for (const rule of zh ? [...ZH_RULES, ...(/[a-z]/.test(b) ? RULES : [])] : RULES) { const m = b.match(rule.r); if (m && (known = act(rule, m.groups, b, too))) break; }
     if (known) continue;
     const bare = things(b), here = bare && lines && on(b);
-    if (here) loose.push(...here); else if (bare) loose.push(...bare); else talk = true;
+    if (bare?.length > 1 && /、/u.test(b)) counted.push(...bare);
+    if (here) loose.push(...here); else if (bare) loose.push(...bare); else { talk = true; if (DESCRIBES.test(clean(b))) described.push(clean(b)); }
   }
   // "no, I meant brown bread": the line that it ends like
   if (!did && lines && loose.length === 1 && /^(?:no|sorry)\b.*\bi (?:meant|mean|said) /.test(raw)) { const to = loose[0], old = lines.find((l) => ` ${plain(to)}`.endsWith(` ${plain(l.text)}`) && plain(l.text) !== plain(to)); if (old) swap(old.text, to); }
   // nothing but things that everybody buys, and none of them there yet: "butter and jam"
   if (!did && lines && loose.length && loose.every((x) => thing(x) >= 0 && findLine(lines, x) === -1) && (/^(?:oh|and|also|plus|哦|对了)/.test(raw) || !talk || loose.length > 2)) add(loose);
-  if (did && last?.does === 'add' && loose.length && loose.every((x) => !lines || findLine(lines, x) === -1)) for (const x of loose) if (thing(x) >= 0 && !out.add.includes(x)) out.add.push(x);
+  // things named beside an order to add are added too; where something else was said as well, they are named as left out
+  const left = did && last?.does === 'add' ? [...described] : [];
+  const POLITE = /^(?:谢谢|好的?|晚安|拜托|thanks?(?: you)?|hey siri|siri)$/iu;
+  if (did && last?.does === 'add') for (const x of [...waiting, ...loose]) if (!out.add.includes(x) && !POLITE.test(x) && (!lines || findLine(lines, x) === -1)) (thing(x) >= 0 || counted.includes(x) ? out.add : left).push(x);      // "番茄、土豆、洋葱" is a list by itself
+  // "coffee beans, actually make that ground coffee": the new one is what gets added
+  out.swap = out.swap.filter((w) => { const i = lines && findLine(lines, w.from) !== -1 ? -1 : out.add.indexOf(w.from); if (i !== -1) out.add[i] = w.to; return i === -1; });
+  out.add = out.add.filter((x) => !out.add.some((y) => y !== x && y.endsWith(` of ${x}`)));
   out.off = out.off.filter((x) => !out.add.includes(x));
   const some = Object.fromEntries(Object.entries(out).filter(([, l]) => l.length));
-  return Object.keys(some).length || nothing ? some : null;
+  return Object.keys(some).length || nothing ? { ...some, ...(left.length && some.add ? { left } : {}) } : null;
 }
