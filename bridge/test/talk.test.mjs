@@ -758,3 +758,12 @@ test('round three: "whats my timers", the answer to "When?", and "delete the las
   assert.equal(meaning('in 20', now)?.say, 'remind me to water the fern in 20 minutes');
   assert.equal(meaning('delete the last one', { about: { kind: 'list', title: 'Shopping', items: [{ text: 'milk' }, { text: 'eggs' }] }, has: ['list'], apps: [] })?.tool?.off?.[0], 'eggs');
 });
+
+test('round three: "all, no wait, just one" stops nothing, and the answer to "When?" keeps its words', () => {
+  const now = { about: { kind: 'timer', timers: [{ seconds: 60, label: 'bath' }, { seconds: 90, label: 'teeth' }] }, has: ['timer'], apps: [] };
+  for (const said of ['cancel all the timers, no wait, just the bath one', 'stop all the timers... no, not the teeth one', '取消所有计时器，不对，只取消刷牙的', 'cancel all the timers, no wait, just the ten minute one']) assert.equal(meaning(said, now)?.tool ?? meaning(said, now)?.say, undefined, said);
+  assert.equal(meaning('都不要了', now), null);
+  const after = (text) => ({ about: null, has: [], apps: [], last: { text } });
+  assert.equal(meaning('in 20 minutes', after('remind me to check on the baby'))?.say, 'remind me to check on the baby in 20 minutes');
+  assert.equal(meaning('明天早上八点', after('提醒我喂猫'))?.say, '明天早上八点提醒我喂猫');
+});
