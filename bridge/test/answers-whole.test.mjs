@@ -74,3 +74,14 @@ test('a deed asked for in a question, or claimed in the first person, gets the l
   assert.ok(against.length >= 40);
   assert.deepEqual(against.filter(([q, a]) => above(q, a)), []);
 });
+
+test('the chat works on the list shown on this page, and musing is no order', async (t) => {
+  const w = await watched(t, { answer: () => '[order] Stay in, it is cold.' });
+  const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
+  const say = async (text, at) => JSON.parse((await w.post('chat/say', { text, language: 'en', at }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line;
+  const list = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'bread' }] };
+  const off = await say('Take milk off the list', { list });
+  assert.match(off.text, /^Shopping list: Taken off: milk/);
+  assert.deepEqual(off.tool.off, ['milk']);
+  for (const text of ["I can't decide between staying in or going out tonight", "I'm nervous about tomorrow", 'I wonder if it will rain', 'should I send it today']) assert.equal((await say(text)).text, 'Stay in, it is cold.', text);
+});
