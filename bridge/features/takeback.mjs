@@ -13,6 +13,7 @@ import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { noteThing } from './thread.mjs';
+import { changeText } from './basics.mjs';
 import { cancelWord, undoWord, thatOneNotWanted } from './calledoff.mjs';
 import { UNDO, ZH_UNDO } from '../talk/timer.mjs';
 
@@ -104,7 +105,9 @@ function reverse(tool, ctx, just, phrase) {
     const changed = CHANGES[kind].includes(tool.do) && last?.kind === kind && last.at !== just.before
       && (tool.do === 'other' || tool.do === 'change' ? last.did !== 'undo' : last.did === tool.do);
     // a new timer or line is taken back: in Chinese 恢复 would say that it is there again
-    return changed ? { say: (last.did === 'start' || (kind === 'list' && last.did === 'add') ? [SAY.back[0], '已撤回。'] : SAY.back), tool: { kind, do: 'undo' } } : { say: SAY.cannot };
+    // one line just added is named as it goes: "Back as it was." would not say which
+    const one = kind === 'list' && tool.do === 'change' && tool.add?.length === 1 && Object.keys(tool).every((k) => ['kind', 'do', 'add', 'lang'].includes(k)) ? [changeText({ off: tool.add }), changeText({ off: tool.add }, true)] : null;
+    return changed ? { say: one ?? (last.did === 'start' || (kind === 'list' && last.did === 'add') ? [SAY.back[0], '已撤回。'] : SAY.back), tool: { kind, do: 'undo' } } : { say: SAY.cannot };
   }
   if (kind === 'stopwatch' || kind === 'counter') {
     if (tool.do === 'show') return { say: SAY.ok };

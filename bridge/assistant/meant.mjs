@@ -48,6 +48,9 @@ const asReminder = (t, zh) => {
 const asNote = (t, zh) => { const say = zh ? `记一下：${t}` : `make a note: ${t.replace(/[.!]+$/, '')}`; return keptRequest(say)?.do === 'keep' ? say : null; };
 // [the switch it belongs to, words of the sentence that are near it, what is offered in English, in Chinese]
 const NEAR = [
+  // "add bread" with no list anywhere: starting one with it is offered
+  ['own:lists', /^add (?:some )?(?!(?:.*\b)?(?:to|on|in|into|with|and|plus|minutes?|seconds?|hours?|it|that|this|them|me|us|up)\b)[a-z][a-z' -]{1,25}[.!]?$/i,
+    (t) => `make a shopping list: ${t.replace(/^add (?:some )?/i, '').replace(/[.!]+$/, '')}`, () => null],
   ['own:timers', /\b(?:timer|countdown|eggs?|pasta|rice|oven|boil|bake|brew|steep|simmer|nap)\b|\b(?:minutes?|hours?|seconds?)\b|计时|计个时|分钟|小时后|鸡蛋|烤|煮|焖|蒸|泡茶/i,
     (t) => { const l = lengthOfTime(t); if (!l) return 'show my timer'; const [n, en] = span(l.seconds); return `set a timer for ${n} ${en}${n === 1 ? '' : 's'}`; },
     (t) => { const l = lengthOfTime(t); if (!l) return '打开计时器'; const [n, , zh] = span(l.seconds); return `设一个${n}${zh}的计时器`; }],
