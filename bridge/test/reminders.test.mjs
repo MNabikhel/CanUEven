@@ -244,7 +244,7 @@ test('a damaged file of what is kept does not switch reminders off', async () =>
     assert.deepEqual((await due(false)).map((d) => [d.label, d.hidden]), [['Call Zebedee', false]]);
     const q = page(); await q.tick(); assert.match(q.screen, /^Reminder\n[\s\S]*From anywhere/);
     assert.equal(fs.readFileSync(notes, 'utf8'), bad, 'neither written over nor removed');
-    await q.tap(); assert.equal(fs.existsSync(file), false);
+    await q.tap(); assert.equal(fs.existsSync(file), true, 'shown without its words, so it waits to be read');
     assert.match((await ask('show my reminders', false)).reply, /is damaged/, 'also with no reminder left');
     assert.equal(fs.readFileSync(notes, 'utf8'), bad);
   } finally { fs.writeFileSync(notes, good); setClock(NOW); }
