@@ -19,6 +19,7 @@ const ZH_SMALLER = /^(?:把)?(?:(?:字体?|文字)(?:再)?(?:缩小|调小|弄�
 const ZH_NORMAL = /^(?:(?:恢复|换回|改回|用)(?:到)?)?(?:正常|普通|默认|原来)(?:大小)?(?:的)?(?:字体?|文字|大小)$/u;
 const TRADITIONAL = { 體: '体', 調: '调', 點: '点', 兒: '儿', 縮: '缩', 這: '这', 個: '个', 復: '复', 換: '换', 認: '认', 來: '来', 變: '变' };
 
+// "I can't read that" wants the same answer again, large; a wish about the size is told where the setting is.
 /** { big: true | false, unread }, or null when the sentence is about something else. */
 export function sizeRequest(text) {
   const said = bare(String(text ?? '').replace(/’/g, "'"));
@@ -31,9 +32,9 @@ export function sizeRequest(text) {
 }
 
 const SAY = {
-  big: ['Answers on the glasses are now in bigger letters. Other screens stay as they are, as the glasses have only one size for their own text.',
-    '回答现在用大字显示。其他画面不变，因为眼镜自带的文字只有一种大小。'],
-  normal: ['Answers are in the normal letters, which are the smallest the glasses have.', '回答用的是普通大小的字，这是眼镜上最小的字。'],
+  big: ['Answers on the glasses are now in bigger letters. There is no button for this: say "normal letters" to change back. Other screens stay as they are, as the glasses have only one size for their own text.',
+    '回答现在用大字显示。这个设置没有按钮：说“正常字体”就改回来。其他画面不变，因为眼镜自带的文字只有一种大小。'],
+  normal: ['Answers are in the normal letters, which are the smallest the glasses have. There is no button for this: say "bigger letters" to make them large.', '回答用的是普通大小的字，这是眼镜上最小的字。这个设置没有按钮：说“放大字体”就变大。'],
   phone: ['Only the glasses can show answers in bigger letters, and this screen is not connected to them.', '只有眼镜能用大字显示回答，这个画面没有连接眼镜。'],
 };
 
@@ -45,9 +46,9 @@ export default {
     if (!asked || (over === 'app' && !asked.unread) || (over === 'photo' && asked.unread)) return null;
     return asked;
   },
-  async run({ big }, ctx) {
+  async run({ big, unread }, ctx) {
     const [en, zh] = SAY[!ctx.tools ? 'phone' : big ? 'big' : 'normal'];
     const reply = ctx.zh ? await ctx.script(zh) : en;
-    return { reply, still: true, ...(ctx.tools ? { tool: { kind: 'letters', big } } : {}) };
+    return { reply, still: true, ...(ctx.tools ? { tool: { kind: 'letters', big, ...(unread ? { again: true } : {}) } } : {}) };
   },
 };
