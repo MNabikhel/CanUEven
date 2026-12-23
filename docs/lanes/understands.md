@@ -3,7 +3,8 @@
 Branch `claude/lane-understands`. State at 01:55 UTC on 23 December: the full `npm test` (2980 passed, 0 failed,
 13 skipped) and `node test/real-day.mjs` pass with the development branch of 00:55 merged in. A second reader
 reviewed it and tried the yes-or-no screen in a browser, before the last changes to when the model is asked.
-**The number that matters, all 426 sentences with the form, is not in yet.**
+**All 426 sentences with the form were never measured** (two hours a run); half were.
+Whether it joins is the main chat's decision. The full `npm test` has not been re-run since the last changes.
 
 ## What a person can do now
 
@@ -37,20 +38,23 @@ A person's computer with a graphics card will be many times faster; that was not
 
 ## Numbers
 
-Real Qwen3 4B Q4_K_M, lane-people's 426 sentences, verdicts from their script (with one correction: the form's
-own request is not counted as "left to the model"). The verdicts have **not** yet been checked by hand.
+Real Qwen3 4B Q4_K_M, lane-people's sentences and score script, 4 processor cores, no graphics card.
 
-| | right the first time | wrong | said it did not | silent |
-|---|---|---|---|---|
-| without the form | 29.1% (124 of 426) | 170 | 90 | 42 |
-| with the form | being measured | | | |
+**All 426 without the form** (older code): 29.1% right the first time.
 
-The first 136 sentences, with an older version of the form: 38% with, 35% without. Median time from the end of
-speaking to a finished screen on 4 processor cores and no graphics card: 7 to 11 seconds.
+**The same 212 sentences (every 4th, two quarters) without and with the form**, commit ed92bf0:
 
-The goal of 85% is far off. Much of what is left is not a matter of words: moving a reminder to another time,
-a stopwatch, a tally or a score, and sums that lane-people's script counts as wrong whenever the model answers
-them.
+| | right (script) | right among those that differed (blind reader) | unasked deeds (blind reader) |
+|---|---|---|---|
+| without | 65 (30.7%) | 2 | 7 |
+| with | 77 (36.3%) | 11 | 4 |
+
+Every 4th sentence drops the ones before it, so follow-ups often had nothing to follow. Sentences that did not
+ask the form waited no longer. Those that did waited the same to 1.5 seconds longer at the median, a few much
+longer; this was measured with two runs sharing one server, so it is rough.
+
+The goal of 85% is far off. Much of what is left is not a matter of words: moving a reminder, a stopwatch, a
+tally or a score, and questions about one's own notes, which a model answers by inventing.
 
 Other models (Qwen3 1.7B, Qwen3.5 2B, Gemma 4 E2B and E4B) were downloaded and **not** measured.
 
