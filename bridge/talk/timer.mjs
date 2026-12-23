@@ -258,6 +258,8 @@ function running(said, now, here) {
   if (waits || (does('resume') && (!here || timers.some((t) => t.paused)))) return { say: zh ? '继续计时器' : 'Resume the timer' };
   // "stop, I'm serious" is said to a person: a bare "stop" with something else beside it has to be about being done
   const elsewise = !zh && each.some((c) => BARE_STOP.test(c)) && !each.every((c) => BARE_STOP.test(c) || THIS.test(c) || weak.test(c) || ABOUT_DONE.test(c) || [...talk.stop.far, ...talk.stop.here].some((r) => r.test(c)));
+  // "cancel" to "Which one should stop?" (or pause, or add to) calls the asking off: it takes nothing back
+  if (now.about?.choosing && /^(?:(?:no|oh)[, ]+)?cancel(?: (?:it|that))?[.!]*$/i.test(said.raw.trim())) return { sure: true, leave: true, reply: 'OK.' };
   if (does('stop') && !elsewise && (got(talk.stop.far) || meantWhole(each, talk.stop))) {
     // after an answer, "never mind" is about the answer: the timer behind it stays
     if (now.last?.answered && last?.did !== 'rang' && REMARK.test(said.raw.trim())) return null;
@@ -325,6 +327,12 @@ const HAN = new Map([...'銷錯應該換對過減長時間總結醒響關閉謝�
 // "别停计时器" keeps it running
 // ... and "我没有取消" says that it was not done, which is no order to do it
 const ZH_KEEP = /(?:(?:别|不要|不用|不能|不准|不许|甭)[^，,。；;！!了]{0,6}?|(?:[没沒]有?|未)(?:要|想|叫你|让你)?(?:把[^，,。；;！!了]{0,8}?)?)(?:停|取消|关|删|清)/u;
+// "别加五分钟", "不用重新计时", "我没说加五分钟": what is not to be done to a timer. "不要计时了" ends one, and is left as an order
+const ZH_REFUSED = /^(?:(?:请|你)?(?:不要|别|不用|甭|不必)|(?:我)?(?:没|没有)(?:说|让你|叫你)(?:要)?)(?:再|给我|帮我|把它)?(?:(?:重新|继续|恢复)(?:开始)?(?:计时|定时|倒计时)|(?:(?:加|增加|多加|减|延长|缩短|改|调|换)[^，,。；;！!]{0,4}?)?[一二两三四五六七八九十\d半]+个?(?:分钟|小时|秒钟?)(?![^]*了[。！!]*$))/u;
+const refusedZh = (p) => ZH_REFUSED.test([...p.trim()].map((c) => HAN.get(c) ?? c).join('').replace(/別/gu, '别').replace(/鐘/gu, '钟').replace(/說/gu, '说').replace(/讓/gu, '让').replace(/沒/gu, '没'));
+// the same in English: "no need for five more minutes", "I don't want any more minutes"
+const REFUSED = /^(?:(?:no|oh|um)[, ]+)?(?:(?:i|we) (?:do not|don't|dont) (?:need|want)|(?:there's )?no need (?:for|to add)|not|no more) (?:(?:a|an|any|the) )?(?:(?:[\w-]+ ){1,2})?(?:more )?(?:minutes?|hours?|seconds?)(?: more| longer)?(?: timer)?(?:[, ]+(?:now|thanks))?[.!]*$/i;
+const UNWANTED = /^(?:(?:no|oh|um|actually)[, ]+)?(?:i|we) (?:do not|don't|dont|no longer) (?:need|want) (?:the|that|this|my|our) ((?:[\w'-]+ ){0,3}?)timer(?: (?:any ?more|now|thanks|after all))*[.!]*$/i;
 // two orders about timers in one breath: one of them would be lost, so it goes on whole
 const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]+ ){0,2}(?:timer|countdown|alarm)\b|another one\b)|\b(?:stop|cancel|clear|kill|delete|remove)\b.*\b(?:and|then)\b.*(?:\b(?:start|set|make)\b.*\b(?:timer|countdown|alarm|one|minutes?|seconds?|hours?)\b|\b(?:another|new) one\b)|(?:取消|停掉?|关掉|删掉?).*(?:重新计时|(?:再|另)(?:计时|定|设|开))/u;
 
@@ -475,9 +483,19 @@ export function means(heard, now) {
   if (/^(?:(?:just|please|hang on|wait)[, ]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|moment|second|sec)(?:$|[.!]|,? to \b)/i.test(heard.raw.trim())) return null;
   // what is to be kept running is left out; "不要停，加五分钟" still adds
   let all = heard;
-  if (ZH_KEEP.test(heard.s)) {
-    const rest = heard.s.split(/[，,。；;！!]+/u).filter((p) => p.trim() && !ZH_KEEP.test(p)).join('，');
-    if (!rest) return null;
+  // "I don't need the tea timer" is "stop the tea timer": it takes back no start and starts none
+  const unwanted = !heard.zh && UNWANTED.exec(heard.raw.trim()), running_ = (now.about?.timers ?? now.timers ?? []).length;
+  if (unwanted) {
+    if (!running_) return { sure: true, whole: true, reply: 'Nothing was changed.' };
+    if (unwanted[1]) return { sure: true, say: `stop the ${unwanted[1].trim()} timer` };
+    return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop' }, reply: running_ > 1 ? 'Which one should stop?' : '(Opens on the glasses.)' };
+  }
+  if (!heard.zh && running_ > 1 && /^(?:(?:no|oh|um)[, ]+)?no more timers?(?: (?:now|thanks))?[.!]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
+  if (!heard.zh && REFUSED.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed.' };
+  const clauses = heard.s.split(/[，,。；;！!]+/u).filter((p) => p.trim()), refused = heard.zh && clauses.some(refusedZh);
+  if (refused || ZH_KEEP.test(heard.s)) {
+    const rest = clauses.filter((p) => !ZH_KEEP.test(p) && !(heard.zh && refusedZh(p))).join('，');
+    if (!rest) return refused && now.has.includes('timer') ? { sure: true, whole: true, reply: '什么都没有改。' } : null;
     all = { ...heard, s: rest, text: rest, raw: rest };
   }
   const said = all.zh ? { ...all, s: [...all.s].map((c) => HAN.get(c) ?? c).join('') } : all;

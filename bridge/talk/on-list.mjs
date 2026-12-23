@@ -53,7 +53,7 @@ const RULES = [
   ['off', '(?:remove|delete|scratch|strike|scrap|erase|get rid of|take (?:off|out|away))(?: out| off)? (?<x>.+?)(?: off| out| away)?', 1],
   ['off', '(?:take|knock|kick|get|leave) (?<x>.+?) (?:off|out|away)', 1],
   ['off', '(?:drop|lose|skip|ditch|bin(?! (?:bags?|liners?|sacks?|lids?|rolls?)(?![a-z]))|cancel|forget(?: about)?|leave out|cut|never mind)(?: out)? (?<x>.+?)'],
-  ['off', `${MINE}${SO}${NOT_WANTED} ${SO}(?:need|want|buy|get|require|bother with|take|add|have to (?:buy|get))(?: to (?:buy|get|have))? (?<x>.+?)`],
+  ['off', `(?!.*(?:did not|didn't) (?:\\w+ )?(?:get|buy) )${MINE}${SO}${NOT_WANTED} ${SO}(?:need|want|buy|get|require|bother with|take|add|have to (?:buy|get))(?: to (?:buy|get|have))? (?<x>.+?)`],
   ['off', '(?:not|no|no more|no need (?:for|of|to buy|to get)|instead of|without|except) (?<x>.+)', 0, 'from'],
   ['off', `(?<x>.+?) (?:can (?:go|come off|be (?:removed|deleted|dropped))|(?:has|have) to go|(?:is|are) (?:out|off|not needed|unnecessary|no longer needed|not necessary)|isn't needed|aren't needed|not needed|no need|no more|${MINE}(?:don't|do not) (?:want|need|buy)|don't have to be there|${MINE}(?:still )?(?:have|got) .*(?:at home|enough|plenty|loads))(?: .*)?`],
   ['off', `${MINE}${SO}(?:have|got) (?:enough |plenty of |loads of |lots of |so many )?(?<x>.+?) at home`],

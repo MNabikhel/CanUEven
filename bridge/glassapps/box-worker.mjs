@@ -219,7 +219,7 @@ function wind() {
   caughtUp();
   if (trial || said || !timers.size || paused) return;
   const next = Math.min(...[...timers.values()].map((t) => t.at));
-  ringing = setTimeout(() => { caughtUp(); if (due(real())) notBefore = clock() + turnMs * 4; wind(); }, Math.max(1, next - real(), notBefore - clock()));   // busy code rests four times as long as it worked
+  ringing = setTimeout(() => { caughtUp(); if (due(real())) notBefore = clock() + turnMs * 4; wind(); }, Math.max(1, next - seen, notBefore - clock()));   // busy code rests four times as long as it worked
 }
 let paused = false;
 
