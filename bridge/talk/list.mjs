@@ -4,7 +4,7 @@ import { LOST, loosen } from './words.mjs';
 import { plain, thing } from './things.mjs';
 import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
 import { findLine, listType } from '../glasses/list.js';
-import { isOccasion, MOST_ITEMS, changeText, toolText } from '../features/basics.mjs';
+import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest } from '../features/basics.mjs';
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const UNDO = /^(?:no,? )?(?:un-?do|re-?do|revert|(?:take|put|bring|change) (?:that|it|this|them) back(?: (?:how|as|the way) it was)?|un-?do (?:that|it|this|the last (?:one|change|thing))|put (?:it|that) back in|that was (?:a mistake|an accident|wrong)|i (?:did not|didn't) (?:mean|want) (?:that|to do that))(?: again)?$/;
@@ -105,7 +105,19 @@ function wish(raw, zh, back) {
   return '';
 }
 
+// "Call them the Smiths", "this is Sarah": a name for somebody, and no line of a list
+const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)\b|this is\b|(?:叫|管)(?:他|她|它)们?|这是)/iu;
 export function means(said, now) {
+  const got = listed(said, now), tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
+  const at = tool?.[field]?.findIndex((x) => NAMING.test(x)) ?? -1;
+  if (at < 0) return got;
+  const kept = tool[field].slice(0, at), rest = { ...tool, [field]: kept };
+  if (!kept.length) delete rest[field];
+  if (!kept.length && Object.keys(rest).every((k) => ['kind', 'do', 'name', 'title'].includes(k))) return null;
+  const left = tool[field].slice(at).join(', ');
+  return { ...got, tool: rest, reply: `${changeText({ add: kept }, ZH.test(said.raw))} ${ZH.test(said.raw) ? `没有做：${left}。` : `Not done: ${left}.`}`.trim() };
+}
+function listed(said, now) {
   const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
   const spoken = whole.replace(/^(?:naw|nah|nope)\b[,.]?\s*/i, '').replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
   const s = plain(spoken), loose = plain(said.s), about = now.about?.kind === 'list' ? now.about : null, lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
@@ -118,6 +130,12 @@ export function means(said, now) {
   if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (UNDO.test(loose) || ZH_UNDO.test(loose))) return null;
   if (last && (UNDO.test(loose) || ZH_UNDO.test(loose))) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
   if (about && (ENOUGH.test(loose) || ZH_ENOUGH.test(loose))) return { leave: true, reply: zh ? '好的，清单还在。' : 'OK. The list is still there.' };
+  // "And bread", right after an order for a list that is not on the display, goes on with that list
+  const before = !about && has && !now.last?.answered && /^and\b/i.test(spoken) ? toolRequest(now.last?.text) : null;
+  if (before?.kind === 'list' && ['add', 'start'].includes(before.do)) {
+    const items = moreThings(spoken.replace(/[.!\s]+$/, ''));
+    if (items) return { tool: { kind: 'list', do: 'add', ...(before.name ? { name: before.name } : {}), items }, reply: changeText({ add: items }, zh), sure: true };
+  }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   if (about && LEFT.test(loose)) return show;
   // "取消鸡蛋的打勾" keeps the line; "not the eggs, the bread" after a tick moves the tick

@@ -1,6 +1,7 @@
 // What people say about timers: "pasta, eight minutes please", "no, make that twenty", "how are we doing on time?".
 // features/timers.mjs knows the plain sentences and glasses/timer.js the timers. A new one is said again in
 // plain words; what is about a timer that runs goes to the page, for "that" is settled there (it: true).
+import { namesClock } from '../features/timers.mjs';
 import { loosen } from './words.mjs';
 import { REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
@@ -286,6 +287,7 @@ const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]
 // "set a timer for twenty minutes... no wait, ten": a new one with its length put right, never a change to one that runs
 const A_NEW_ONE = /^(?:(?:ok|okay|hey|please|can you|could you|now) )*(?:set|start|put on|give me) (?:a|an|another)\b[^,.…]*\b(?:timer|countdown)\b|^(?:帮我|请)?(?:定|设置?|开)(?:一)?个[^，,。]{0,12}(?:计时|定时|倒计时|闹钟)/i;
 export function means(heard, now) {
+  if (namesClock(heard.s)) return null;               // "half past seven" is when, not how long: the timers' own, or the model's
   // "给我一分钟" asks a person to wait, and "得一分还是两分" asks about points: neither starts a timer
   if (/^给我一分钟[。.！!]*$|[得给扣][一二两三四五六七八九十\d]+分还是/u.test(heard.raw.trim())) return null;
   // "give me a minute (to think)" asks a person to wait as well
