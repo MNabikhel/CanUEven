@@ -95,6 +95,7 @@ The same Wi-Fi is not encrypted, so use a network you trust. For any internet co
 
 - **By default:** your voice becomes text on your computer and an AI there answers. CanUEven does not log or save questions and answers. LM Studio keeps its own logs on your computer. The speech part would send Microsoft reports on its own use; CanUEven switches them off, on Windows too.
 - **What leaves:** with ChatGPT or Claude, your questions go to that company. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
+- **With a proxy:** updates, the speech model and a cloud service go through the computer's proxy; nothing else does, unless `NODE_USE_ENV_PROXY` is set on the computer (then Node.js sends everything through it except what `NO_PROXY` names). The first start's downloads (Node.js, the parts) do not use the proxy yet. Tried only with a stand-in, never on a company network. [More](docs/guide.md#on-a-company-computer).
 - **What we cannot promise:** the Even app carries sound and text, and Even does not say what it sends on. Ask IT before company information goes through the glasses. [The full picture](docs/security.md).
 
 ## What was tested, and what was not

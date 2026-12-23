@@ -1,5 +1,5 @@
-// On a network with a proxy, which CanUEven cannot go through, "check the internet" is untrue: the person
-// is told about the proxy and what to do next. The proxy's address, which can hold a password, is never said.
+// On a network with a proxy that CanUEven cannot use (SOCKS here; proxy.test.mjs has the ones it uses), "check the
+// internet" is untrue: the person is told about the proxy. Its address, which can hold a password, is never said.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openAiCompatible, anthropic } from '../providers.mjs';
@@ -8,7 +8,7 @@ import { speechModelProblem } from '../lib.mjs';
 import * as phonePage from '../glasses/phone.js';
 import { wordsIn } from '../glasses/language.js';
 
-const SECRET = 'http://someone:pass-word@proxy.invalid:8080';
+const SECRET = 'socks5://someone:pass-word@proxy.invalid:8080';
 const SAID = /^This network uses a proxy\. CanUEven cannot use it for this yet\./;
 const NAMES = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_USE_ENV_PROXY'].flatMap((n) => [n, n.toLowerCase()]);
 
@@ -45,14 +45,14 @@ test('no proxy, or the address is not to go through it: the words as they were',
   assert.match(await update(), /^Can't reach GitHub/);
 });
 
-test('when a proxy counts', () => {
-  const at = 'https://huggingface.co';
-  for (const name of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY']) assert.equal(proxyInWay(at, { [name]: SECRET }), true, name);
-  assert.equal(proxyInWay(at, {}), false);
-  assert.equal(proxyInWay(at, { HTTPS_PROXY: SECRET, no_proxy: '*' }), false);
-  assert.equal(proxyInWay(at, { HTTPS_PROXY: SECRET, NO_PROXY: 'face.co' }), true, 'only whole parts of a name');
-  assert.equal(proxyInWay(at, { HTTPS_PROXY: SECRET, NODE_USE_ENV_PROXY: '1' }), false, 'Node.js goes through it itself');
-  assert.equal(proxyInWay('http://127.0.0.1:1234', { HTTP_PROXY: SECRET }), false);
+test('when a proxy stands in the way: one that is set and cannot be used', async () => {
+  const at = 'https://huggingface.co', how = (env) => proxyInWay(at, { env, platform: 'linux' });
+  for (const name of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY']) assert.equal(await how({ [name]: SECRET }), true, name);
+  assert.equal(await how({}), false);
+  assert.equal(await how({ HTTPS_PROXY: 'http://proxy.invalid:8080' }), false, 'that one is used');
+  assert.equal(await how({ HTTPS_PROXY: SECRET, no_proxy: '*' }), false);
+  assert.equal(await how({ HTTPS_PROXY: SECRET, NO_PROXY: 'face.co' }), true, 'only whole parts of a name');
+  assert.equal(await proxyInWay('http://127.0.0.1:1234', { env: { HTTP_PROXY: SECRET } }), false);
 });
 
 test('the speech model: the proxy is named only when the network is what failed', () => {

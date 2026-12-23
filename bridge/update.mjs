@@ -20,6 +20,7 @@
 //     keys, the speech model, the apps the AI built, the downloaded parts.
 //   * The files that are replaced are kept in ".local/previous". If anything fails
 //     half-way, they are put back and the app starts as it was.
+import { netFetch, proxyFor, proxyWords } from './proxy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -114,25 +115,14 @@ export function readTar(tar) {
 }
 
 // ---- a network with a proxy -----------------------------------------------------------
-/** What is said first where a proxy stands between this computer and the internet. CanUEven cannot go through one. */
+/** What is said first where a proxy stands between this computer and the internet and CanUEven cannot use it (an
+ *  automatic script, SOCKS). One it can use is used (proxy.mjs), and says for itself what went wrong. */
 export const PROXY = 'This network uses a proxy. CanUEven cannot use it for this yet.';
 
-/** Is a proxy set for this address, which CanUEven does not go through? Asked only after a connection failed: then
- *  "check the internet" would be untrue. NO_PROXY is honoured. The proxy's own address can hold a password, so it
- *  is only looked at for being there. */
-export function proxyInWay(url, env = process.env) {
-  const value = (name) => String(env[name] || env[name.toLowerCase()] || '').trim();
-  if (!['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY'].some(value)) return false;
-  // newer versions of Node.js can be told to go through it: then it is not what is in the way
-  if (env.NODE_USE_ENV_PROXY === '1' && ['HTTPS_PROXY', 'HTTP_PROXY'].some(value)) return false;
-  let host, port;
-  try { const u = new URL(url); host = u.hostname.toLowerCase(); port = u.port || (u.protocol === 'http:' ? '80' : '443'); } catch { return false; }
-  if (host === 'localhost' || host === '[::1]' || /^127(\.\d+){3}$/.test(host)) return false;
-  return !value('NO_PROXY').toLowerCase().split(/[\s,]+/).filter(Boolean).some((entry) => {
-    if (entry === '*') return true;
-    const [, name, only] = entry.match(/^(.*?)(?::(\d+))?$/), end = name.replace(/^\*?\./, '');
-    return (!only || only === port) && (host === end || host.endsWith(`.${end}`));
-  });
+/** Is a proxy set for this address that CanUEven does not go through? Asked only after a connection failed: then
+ *  "check the internet" would be untrue. */
+export async function proxyInWay(url, how) {
+  return Boolean((await proxyFor(url, how))?.unsupported);
 }
 
 // ---- asking GitHub ------------------------------------------------------------------
@@ -142,15 +132,21 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
   let r;
   try {
     // "redirect: error": a reply that points somewhere else is not followed
-    r = await fetch(url, { headers: { 'User-Agent': 'CanUEven-updater', ...(accept ? { Accept: accept } : {}) }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
+    r = await netFetch(url, { headers: { 'User-Agent': 'CanUEven-updater', ...(accept ? { Accept: accept } : {}) }, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
+    const proxied = e.proxyKind ? proxyWords(e.proxyKind, 'GitHub') : '';
+    if (proxied) throw Object.assign(new Error(proxied), { again: false });           // the proxy's no is final
+    // with NODE_USE_ENV_PROXY it is Node.js that goes through the proxy, and its no is told only further down
+    for (let x = e.cause; x; x = x.cause) if (/Proxy response \(\d+\)/.test(x.message)) { const no = proxyWords('refused', 'GitHub'); throw Object.assign(new Error(no), { again: false }); }
     // a certificate that is not yet or no longer good is most often this computer's clock
     if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.cause?.code ?? '')) throw new Error("GitHub could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.");
     if (/redirect/i.test(e.cause?.message ?? '')) throw new Error(SIGN_IN_PAGE);      // GitHub sends nobody elsewhere here
-    const lasting = proxyInWay(url) || /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(e.cause?.code ?? '');
+    const cert = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(e.cause?.code ?? '');
+    const unused = await proxyInWay(url);                                             // set, and not one CanUEven can use
     throw Object.assign(new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
-      : proxyInWay(url) && !/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(e.cause?.code ?? '') ? `${PROXY} To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.`
-      : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it."), { again: !lasting });
+      : unused && !cert ? `${PROXY} To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.`
+      : cert && (await proxyFor(url)) ? 'GitHub could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.'
+      : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it."), { again: !(unused || cert) });
   }
   // A hotel or company network's sign-in page. GitHub itself sends no web page here.
   if (r.status === 511 || (r.ok && /^text\/html/i.test(r.headers.get('content-type') ?? ''))) {
