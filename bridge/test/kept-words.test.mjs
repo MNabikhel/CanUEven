@@ -47,12 +47,22 @@ test('through the whole program: none of them reaches the cloud service that ans
     for (const s of KEEP) { const got = await ask(s); if (/An answer\.|"type":"error"|is not a function/.test(got) || !/Not sent to ChatGPT|没有发送给 ChatGPT|沒有發送給 ChatGPT|Not kept|Nothing is kept|没有记|沒有記|没有打开|没有记下|沒有記下/.test(got)) wrong.push([s, got.slice(0, 300)]); }
     assert.deepEqual(wrong, []);
     assert.match(await ask('private note, the spare key is in the shed'), /Not sent to ChatGPT/, 'the company is named');
+    // an opening with a question behind it: nothing of it goes before the tap, in English and in Chinese
+    const openings = ['between us, ', 'private note: ', 'off the record, ', 'private: ', 'confidential, ', 'between you and me, ', 'for the file, ', '保密，', '别告诉别人，', '私下说，'];
+    const questions = [['what should I do about Vera drinking at work', 'Vera'], ['how much is Vera paid', 'Vera'], ['why does my boss hate Vera', 'Vera'], ['王芳上班喝酒我该怎么办', '王芳'], ['为什么老板讨厌王芳？', '王芳']];
+    const early = [];
+    for (const o of openings) for (const [q] of questions) { const before = sent.length; await ask(o + q); if (sent.slice(before).some((b) => /Vera|王芳/.test(b))) early.push(o + q); }
+    assert.deepEqual(early, []);
+    const notes = 'put it in my notes that Heron owes me ten';
+    assert.match(await (await fetch(`http://127.0.0.1:${port}/k/${key}/chat/say`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ text: notes, language: 'en', anyway: true }) })).text(), /An answer\./);
+    assert.ok(sent.some((b) => b.includes('Heron')), 'the button does send');
     // the chat, with notes off: a button asks the AI after all, and only the press sends the words
     const chat = async (route, body) => (await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) })).text();
     const kestrel = 'between us, the Kestrel door sticks', said = await chat('chat/say', { text: kestrel, language: 'en' });
     assert.match(said, /Not sent to ChatGPT/); assert.match(said, /"anyway":"between us, the Kestrel door sticks"/);
     assert.ok(!sent.some((b) => b.includes('Kestrel')), 'not before the press');
-    await chat('do/kept-ask', { text: kestrel }); await chat('chat/say', { text: kestrel, language: 'en' });
+    assert.match(await chat('do/kept-ask', { text: kestrel, company: 'Claude' }), /Your AI is ChatGPT now\. Ask again\./);
+    await chat('chat/say', { text: kestrel, language: 'en', anyway: true });
     assert.ok(sent.some((b) => b.includes('Kestrel')), 'sent after the press');
     await ask('Why is the sky blue?');
     assert.ok(sent.some((b) => b.includes('sky blue')), 'a question is still asked');
@@ -73,6 +83,15 @@ test('on the glasses: a tap keeps it here, a swipe asks the service after all, a
   assert.deepEqual(await run('tap'), { posts: ['kept-yes'], asked: [] });
   assert.deepEqual(await run('down'), { posts: ['kept-no', 'kept-ask'], asked: ['private note, buy ink'] });
   assert.deepEqual(await run('close'), { posts: ['kept-no'], asked: [] });
+});
+
+test('on the glasses: when another company answers by now, nothing is asked and it says so', async () => {
+  const asked = [], posts = [];
+  let t = 1000;
+  const tool = kept.create({ now: () => t, open: () => {}, leave() {}, redraw() {}, isOpen: () => true, post: async (name, body) => { posts.push(body.company); return { ok: false, en: 'Your AI is Claude now. Ask again.', zh: '' }; }, ask: (q) => asked.push(q), sure: () => true });
+  tool.take({ kind: 'kept', do: 'send', text: 'between us, buy ink', ask: 'between us, buy ink', company: 'ChatGPT', lang: 'en' });
+  t += 2000; tool.tap(); await new Promise((r) => { setTimeout(r, 10); });
+  assert.deepEqual({ posts, asked }, { posts: ['ChatGPT'], asked: [] }); assert.match(tool.lines().join(' '), /Your AI is Claude now/);
 });
 
 test('a question about the notes is not offered to be kept, and can be sent with one tap', async () => {

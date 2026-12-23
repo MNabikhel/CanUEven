@@ -107,7 +107,14 @@ export default {
       const was = it, question = it.ask;
       it.step = 'busy';
       quietly('kept-no', { id: it.id });
-      send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = failure(was.lang, e.message); again(was); });
+      sendOn(was, question);
+    }
+    /** The words go to the AI after all. The computer refuses when another company answers than the one shown. */
+    function sendOn(was, question) {
+      return send('kept-ask', { text: question, ...(was.company ? { company: was.company } : {}) }).then((r) => {
+        if (r?.ok === false) { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; again(was); return; }
+        if (it === was && isOpen()) ask(question);
+      }, (e) => { was.step = 'over'; was.why = failure(was.lang, e.message); again(was); });
     }
 
     // "Forget this?": every page of the note has been on the display before a tap forgets it
@@ -166,7 +173,7 @@ export default {
         if (it.mode !== 'show' && it.mode !== 'send') return yes();
         const was = it, question = it.ask;                                 // the same question, to the AI this time
         it.step = 'busy';
-        settled(() => { was.step = 'ask'; }).then((ok) => ok && it === was && send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = failure(was.lang, e.message); again(was); }));
+        settled(() => { was.step = 'ask'; }).then((ok) => ok && it === was && sendOn(was, question));
         return undefined;
       },
       untap,
