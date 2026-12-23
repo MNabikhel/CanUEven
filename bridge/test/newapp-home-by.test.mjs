@@ -29,12 +29,12 @@ async function started(w, more = {}) {
   return a;
 }
 const bigTime = (a) => { const s = a.screen.shapes, i = s.findIndex((x) => x.size === 112); return [s[i].text, ...(s[i + 1].size === 36 ? [s[i + 1].text] : [])].join(' '); };
-const line = (a) => a.screen.shapes.find((s) => s.size === 20 && s.at[1] === 238)?.text ?? '';
+const line = (a) => a.screen.shapes.filter((s) => s.size === 20 && s.at?.[1] === 238).map((s) => s.text).join(' | ');
 /** Lets the picture on the way become the new one. */
 const settle = (a) => a.wait(0.02);
 /** Swipes until the line under the strip begins so. */
 async function choose(a, begins) {
-  for (let i = 0; i < 60; i += 1) { if (line(a).startsWith(begins)) return; await a.down(); }
+  for (let i = 0; i < 60; i += 1) { if (line(a).startsWith(begins) || line(a).startsWith(`Without ${begins}`)) return; await a.down(); }
   assert.fail(`a swipe never reaches ${begins}: ${a.text}`);
 }
 /** Opens a task, goes to a choice (0 Done .. 5 Back), and gives the home time written beside it. */
@@ -93,7 +93,7 @@ test('"without" is what Done then gives', async () => {
   for (const name of ['Budget', 'Email', 'Slides']) {
     const a = await started(oneMeeting(), { kept: { day: three() } });
     await choose(a, name);
-    const said = line(a).match(/without: (\d+:\d+)/)[1];
+    const said = line(a).match(/^Without \w+: (\d+:\d+)/)[1];
     await a.tap(); await a.tap(); await settle(a);
     assert.equal(bigTime(a), said, name);
   }
@@ -102,7 +102,7 @@ test('"without" is what Done then gives', async () => {
 test('when the day is too full, the one suggested is the smallest that makes it fit', async () => {
   const a = await started(world(), { kept: { day: { own: spoken(['Report', 120], ['Call', 15], ['Review', 45]), leave: 17 * 60 + 30 } } });
   assert.equal(bigTime(a), '18:00'); assert.match(a.text, /30 min over/);
-  assert.match(line(a), /^Review, 45 min, without: 17:15/);
+  assert.match(line(a), /^Without Review: 17:15 \| 45 min/);
   await a.tap(); await a.tap(); await settle(a);
   assert.match(a.text, /15 min to spare/);
 });
@@ -128,7 +128,10 @@ test('something started yesterday does not run today', async () => {
 
 test('nothing connected: a sample day until something of your own is there, and never again that day', async () => {
   const a = await started(null);
-  assert.match(a.text, /a sample day/);
+  assert.match(a.text, /a sample day[\s\S]*25 min over[\s\S]*Without Slides[\s\S]*Tap: not today/);
+  await a.tap(); await settle(a);                                              // one tap: the slides are not done today, and it fits
+  assert.match(a.text, /20 min to spare\nWithout Slides it fits\nTap: say your own/);
+  assert.deepEqual(plain(a.kept.day?.own ?? []), [], 'nothing of the sample is kept');
   await a.say('budget 45 minutes'); await settle(a);
   assert.match(a.text, /no calendar/); assert.equal(bigTime(a), '15:45');
   await a.tap(); await a.tap(); await settle(a);
@@ -137,6 +140,7 @@ test('nothing connected: a sample day until something of your own is there, and 
 
 test('a leaving time said on its own is kept, not covered by the sample day', async () => {
   const a = await started(null);
+  await a.tap(); await settle(a);                                              // the first tap on the sample is its own
   await a.say('leave at half past five');
   assert.doesNotMatch(a.text, /sample/);
 });
@@ -159,7 +163,7 @@ test('a to-do that could not be ticked off stays, and the screen says so', async
     await beside(a, 'Taxes', 0); await a.tap();
     assert.match(a.text, /Not ticked off/);
     await a.tap();
-    assert.match(line(a), /^Taxes/); assert.equal(a.kept.day?.todo?.[1]?.done, undefined);
+    assert.match(line(a), /^Without Taxes/); assert.equal(a.kept.day?.todo?.[1]?.done, undefined);
   }
 });
 
@@ -193,15 +197,15 @@ test('twelve-hour times', async () => {
   assert.match(await beside(a, 'Email', 2), /^5:20\s?PM$/i);
 });
 
-const strip = (a) => a.screen.shapes.filter((s) => (s.box && s.box[3] === 24) || (s.dash && s.path?.length === 10));
+const strip = (a) => a.screen.shapes.filter((s) => (s.box && (s.box[3] === 24 || s.box[3] === 32)) || (s.dash && s.path?.length === 10));
 test('a swipe reaches every piece and "+", with twenty tasks and long names', async () => {
   const names = Array.from({ length: 20 }, (_, i) => `${String.fromCharCode(65 + i)}: a very long name of a thing that has to be done some day soon`);
   const a = await started(world({ events: [meet('A meeting with a title far too long to stand on one line of any screen at all', at(16), at(17))], todos: names.map((n, i) => todoOf(i, n)) }), { hour12: true });
   const seen = new Set();
   for (let i = 0; i < 22; i += 1) {
-    seen.add(line(a).slice(0, 2));
+    seen.add(line(a).replace(/^Without /, '').slice(0, 2));
     assert.ok(strip(a).length >= 1);
-    if (!line(a).startsWith('Add')) assert.ok(a.screen.shapes.some((s) => (s.box && s.fill === 15) || s.dash && s.path?.length === 10), `the chosen one stands on the strip: ${line(a)}`);
+    if (!line(a).startsWith('Add')) assert.ok(a.screen.shapes.some((s) => (s.box?.[3] === 32 && s.fill === 15) || s.dash && s.path?.length === 10), `the chosen one stands on the strip: ${line(a)}`);
     await a.down();
   }
   assert.equal(seen.size, 22, [...seen].join(' '));
@@ -242,7 +246,7 @@ test('a long line keeps the time that "without" names', async () => {
   await beside(a, 'WWWW', 1); await a.tap(); await settle(a);
   await choose(a, 'WWW');
   const { wide } = a.inside.D;
-  assert.match(line(a), /running, without: \d+:\d\d\s?PM$/);
+  assert.match(line(a), /^Without .+: \d+:\d\d\s?PM \| .*running$/);
   assert.ok(wide(line(a), 20) <= 570, `${Math.round(wide(line(a), 20))}: ${line(a)}`);
 });
 
