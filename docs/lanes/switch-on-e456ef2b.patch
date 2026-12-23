@@ -1,0 +1,437 @@
+From 531ad53032c2da35198bb4b5012726fc96d6a097 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:45:08 +0000
+Subject: [PATCH 1/6] Apps switch: "my" and two words no longer names an app
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/assistant/sight.mjs                   | 6 +++---
+ bridge/test/apps-tap-nothing-before.test.mjs | 6 +++---
+ bridge/test/apps-tap-second.test.mjs         | 6 ++++++
+ 3 files changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/bridge/assistant/sight.mjs b/bridge/assistant/sight.mjs
+index 81db6de4..342cc45d 100644
+--- a/bridge/assistant/sight.mjs
++++ b/bridge/assistant/sight.mjs
+@@ -190,9 +190,9 @@ const hashOf = (q, got) => crypto.createHash('sha256').update(JSON.stringify([q.
+ const wordsOf = (s) => s.normalize('NFKD').replace(/[\p{M}'’‘ʼ´`]/gu, '').toLowerCase().replace(/(\p{Script=Han})/gu, ' $1 ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+   .split(' ').map((w) => w.replace(/(?<=\p{L}{2}(?:x|ch|sh|ss))es$/u, '').replace(/(?<=\p{L}{2})(?<!s)s$/u, '')).join(' ');
+ /** More ways to name an app than the assistant takes for an order: its whole name, however long, beside "app" or
+- *  "application" ("my X apps", "the app called X", "X应用"), or a name of two words or more after "my". */
++ *  "application" ("my X apps", "the app called X", "X应用"). */
+ function saidAsApp(said, name) {
+-  const all = wordsOf(said).split(' '), want = wordsOf(name), flat = want.replaceAll(' ', ''), han = /\p{Script=Han}/u.test(want), two = !han && want.includes(' ');
++  const all = wordsOf(said).split(' '), want = wordsOf(name), flat = want.replaceAll(' ', '');
+   if (!flat) return false;
+   for (let from = 0; from < all.length; from++) {
+     let got = '';
+@@ -200,7 +200,7 @@ function saidAsApp(said, name) {
+       got += all[to];
+       if (got !== flat) continue;
+       const before = ` ${all.slice(0, from).join(' ')}`, after = `${all.slice(to + 1).join(' ')} `;
+-      if (/^(?:s )?(?:app|application) |^(?:应 用|應 用)/u.test(after) || / (?:app|application)(?: called| named)?$|(?:应 用|應 用)(?: 程 序| 程 式)?$/u.test(before) || (two && / my$/.test(before))) return true;
++      if (/^(?:s )?(?:app|application) |^(?:应 用|應 用)/u.test(after) || / (?:app|application)(?: called| named)?$|(?:应 用|應 用)(?: 程 序| 程 式)?$/u.test(before)) return true;
+     }
+   }
+   return false;
+diff --git a/bridge/test/apps-tap-nothing-before.test.mjs b/bridge/test/apps-tap-nothing-before.test.mjs
+index 13a9e72e..47232240 100644
+--- a/bridge/test/apps-tap-nothing-before.test.mjs
++++ b/bridge/test/apps-tap-nothing-before.test.mjs
+@@ -14,7 +14,7 @@ const JSONED = { 'Content-Type': 'application/json' };
+ const NAMES = ['Packing List', 'Shopping List', 'Timer', 'Wine Cellar', 'Café Log', 'Push-ups', 'The Very Long Name Of My Garden', '行李清单'];
+ const make = (dir) => { const s = makeGlassStore(path.join(dir, 'apps')); for (const n of NAMES) { const id = s.save('', { name: n, stays: false }, CODE); s.keep(id, { a: 'Quastelhof' }); } };
+ const ASKED = ['What is in my Packing List app?', 'What did I put in my Packing List app', 'What is on my packing list app?', 'What are my Packing List apps holding?', 'What is in my Shopping List app?',
+-  'What is in my Timer app?', 'What is in my app Wine Cellar?', 'What is in the Wine Cellar application?', 'Does my app called Wine Cellar have a red one?', 'Does my Wine Cellar have a red one?',
++  'What is in my Timer app?', 'What is in my app Wine Cellar?', 'What is in the Wine Cellar application?', 'Does my app called Wine Cellar have a red one?', 
+   'What is in my cafe-log apps?', 'How many in my pushups application?', 'What is in my The Very Long Name Of My Garden app?', 'Draw my Wine Cellar app', 'Make flash cards from my Wine Cellar app',
+   'Quiz me on my Wine Cellar app', 'Translate my Wine Cellar app into French', 'How do I serve wine step by step, using my Wine Cellar app',
+   '我的行李清单应用里有什么？', '行李清单应用程序里有什么？'];
+@@ -54,8 +54,8 @@ test('the ways an app is named, and words that name none', () => {
+     const s = makeGlassStore(path.join(dir, 'apps'));
+     for (const n of ['Water', 'Wine Cellar', 'Café Log', "Sam's Tools", '行李清单']) s.save('', { name: n, stays: false }, CODE);
+     const ctx = { folder: path.join(dir, 'kept'), appsFolder: path.join(dir, 'apps') }, named = (q) => appsNamed(q, ctx).length;
+-    for (const q of ['my water app', 'the Water apps', 'the water application', 'the app Water', 'an app called water', 'Is my wine-cellar full?', 'my winecellar app', 'CAFE LOG APP', "Sam's Tools app", '行李清单app里有什么', '应用行李清单里有什么']) assert.equal(named(q), 1, q);
+-    for (const q of ['I drink water', 'How much water is in my body?', 'my water bottle leaks', 'a wine cellar is cold', 'Which app is best for water?', 'What is a cafe log?']) assert.equal(named(q), 0, q);
++    for (const q of ['my water app', 'the Water apps', 'the water application', 'the app Water', 'an app called water', 'my winecellar app', 'CAFE LOG APP', "Sam's Tools app", '行李清单app里有什么', '应用行李清单里有什么']) assert.equal(named(q), 1, q);
++    for (const q of ['I drink water', 'How much water is in my body?', 'my water bottle leaks', 'a wine cellar is cold', 'Which app is best for water?', 'Is my wine-cellar full?', 'Does my Wine Cellar have a red one?', 'What is a cafe log?']) assert.equal(named(q), 0, q);
+   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+ });
+ 
+diff --git a/bridge/test/apps-tap-second.test.mjs b/bridge/test/apps-tap-second.test.mjs
+index 3959087b..4852b41e 100644
+--- a/bridge/test/apps-tap-second.test.mjs
++++ b/bridge/test/apps-tap-second.test.mjs
+@@ -76,3 +76,9 @@ test('a time of day still to come is not when an entry was made, and a long numb
+   assert.match(lines, /^at: 2065-\d\d-\d\d \d\d:\d\d$/m);
+   assert.match(lines, /^seen: 20\d\d-\d\d-\d\d \d\d:\d\d$/m);
+ });
++
++test('"my" and two words is an everyday phrase, not the name of an app', () => {
++  makeGlassStore(path.join(d, 'apps')).save('', { name: 'Wine Cellar', stays: false }, CODE);
++  assert.equal(appsNamed('Does my Wine Cellar have a red one?', ctxOf(d)).length, 0);
++  assert.equal(appsNamed('Does my Wine Cellar app have a red one?', ctxOf(d)).length, 1);
++});
+-- 
+2.43.0
+
+
+From 4130f1248b8ccc3e08eebf246f07514d13b59cd4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:45:08 +0000
+Subject: [PATCH 2/6] Apps switch: what is nested too deep to read is not
+ "nothing saved"
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/assistant/sight.mjs           | 3 ++-
+ bridge/test/apps-tap-second.test.mjs | 7 +++++++
+ 2 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/bridge/assistant/sight.mjs b/bridge/assistant/sight.mjs
+index 342cc45d..7b235aff 100644
+--- a/bridge/assistant/sight.mjs
++++ b/bridge/assistant/sight.mjs
+@@ -167,7 +167,8 @@ function holds(id, ctx, zh) {
+     const how = Object.hasOwn(ORDER, id) ? ORDER[id] : {}, got = newest(store.kept(id), how), name = nameOf(ctx, id, zh);
+     if (!name) return null;
+     if (got.lines.length) return { name, ...got, long: Boolean(how.unknown && got.cut) };
+-    return store.keptAside(id) ? null : { name, empty: true };              // a damaged file is something, and may not go
++    // a damaged file, or what is nested too deep to read, is something: it is not "nothing saved", and may not go
++    return got.part || store.keptAside(id) ? null : { name, empty: true };
+   } catch { return null; }                                                 // an app that cannot be read is not sent
+ }
+ 
+diff --git a/bridge/test/apps-tap-second.test.mjs b/bridge/test/apps-tap-second.test.mjs
+index 4852b41e..dba8c49e 100644
+--- a/bridge/test/apps-tap-second.test.mjs
++++ b/bridge/test/apps-tap-second.test.mjs
+@@ -82,3 +82,10 @@ test('"my" and two words is an everyday phrase, not the name of an app', () => {
+   assert.equal(appsNamed('Does my Wine Cellar have a red one?', ctxOf(d)).length, 0);
+   assert.equal(appsNamed('Does my Wine Cellar app have a red one?', ctxOf(d)).length, 1);
+ });
++
++test('what is nested too deep to read is not "nothing saved"', () => {
++  const s = makeGlassStore(path.join(d, 'apps')), id = s.save('', { name: 'Deep Box', stays: false }, CODE), ctx = ctxOf(d);
++  s.keep(id, { a: { b: { c: { d: { e: { f: { g: { h: 'Quastelhof '.repeat(400) } } } } } } } });
++  setSight(ctx.folder, ctx.cfg, true, 'OpenAI');
++  assert.deepEqual(askFirst('What is in my Deep Box app?', ctx), { nothing: true, name: 'Deep Box', long: false });
++});
+-- 
+2.43.0
+
+
+From 4bbe7604fb31e240491e6b46615102d7a5bbb9b7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:45:08 +0000
+Subject: [PATCH 3/6] Apps switch: words a screen asks for, to write up or
+ translate, run as with the switch off
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/server.mjs                    |  8 ++++----
+ bridge/test/apps-tap-second.test.mjs | 17 ++++++++---------
+ 2 files changed, 12 insertions(+), 13 deletions(-)
+
+diff --git a/bridge/server.mjs b/bridge/server.mjs
+index 24412553..bb4120c2 100644
+--- a/bridge/server.mjs
++++ b/bridge/server.mjs
+@@ -578,7 +578,7 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
+ 
+ // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
+ /** What a feature gets to work with: see features/index.mjs. */
+-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null, said = '' } = {}) {
++function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
+   let kept = false;                                                        // did the feature make its answer part of the conversation
+   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
+   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
+@@ -619,7 +619,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null,
+     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
+     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => {
+       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
+-      if (namesApp(text) || namesApp(said)) {                             // said: the words a screen sent along (do/...)
++      if (namesApp(text)) {
+         held = true;
+         return Promise.reject(Object.assign(new Error(zh ? '没有发送任何内容。你提到了一个应用：请单独用一句话问它。' : 'Nothing was sent. You named one of your apps: ask about it in a sentence of its own.'), { held: true }));
+       }
+@@ -693,7 +693,7 @@ async function featureAnswer(where, req, res, name, query) {
+   const gone = new AbortController();                                    // the phone left: stop the model
+   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
+-  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal, cameWith, said: typeof body?.text === 'string' ? body.text : '' }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
++  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
+ }
+ 
+ // ---- apps the AI builds ("create a ping pong game") ------------------------------------
+@@ -745,7 +745,7 @@ async function chatFeature(method, name, body) {
+     || (key === 'POST assistant-may' && body?.appsSeen !== undefined);      // that switch is pressed in Settings only                  // a new note only: none is changed
+   const fn = !tooMuch && where && featureRoute(where, method, name);
+   if (!fn) throw new Error('That is not something the chat can do.');
+-  return (await fn(featureContext({ here: true, encrypted: true, said: typeof body?.text === 'string' ? body.text : '' }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
++  return (await fn(featureContext({ here: true, encrypted: true }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
+ }
+ /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
+ // a sentence about a list's lines: only then is the chat's rule told of the list this page holds
+diff --git a/bridge/test/apps-tap-second.test.mjs b/bridge/test/apps-tap-second.test.mjs
+index dba8c49e..8163cdf5 100644
+--- a/bridge/test/apps-tap-second.test.mjs
++++ b/bridge/test/apps-tap-second.test.mjs
+@@ -31,18 +31,17 @@ test('an order and a question in one sentence that names an app: the question ha
+   }
+ });
+ 
+-test('words for the computer or to be translated that name an app are held', async (t) => {
++test('words to be written up or translated on a screen are your own: they run, and nothing of the app goes with them', async (t) => {
+   const { far, w } = await on(t);
+   const asked = await w.ask('Write a reply to Priya', TOOLS);
+   assert.equal(asked.tool?.do, 'ask', JSON.stringify(asked));
+-  const at = far.asked.length;
+-  const wrote = await w.post('do/desk-write', { id: asked.tool.id, text: 'the list is in my Garden Log app' }, { headers: JSONED });
+-  const said = await w.post('do/interpret-say', { text: 'look in my Garden Log app', from: 'en', to: 'fr', yes: 'OpenAI' }, { headers: JSONED });
+-  assert.equal(far.asked.length, at, `${wrote.text} ${said.text} ${JSON.stringify(far.asked.slice(at)).slice(0, 300)}`);
+-  await w.post('reset');
+-  const whole = await w.ask('Write a reply to Priya: the list is in my Garden Log app', TOOLS);
+-  assert.equal(far.asked.length, at);
+-  assert.equal(whole.reply, 'Send what your Garden Log app holds to OpenAI? 1 line.');
++  let at = far.asked.length;
++  const wrote = await w.post('do/desk-write', { id: asked.tool.id, text: 'tell her my Garden Log app is great' }, { headers: JSONED });
++  assert.ok(far.asked.length > at && !/Nothing was sent/.test(wrote.text), wrote.text);
++  at = far.asked.length;
++  const said = await w.post('do/interpret-say', { text: 'I enjoyed my Garden Log app', from: 'en', to: 'fr', yes: 'OpenAI' }, { headers: JSONED });
++  assert.ok(far.asked.length > at && !/Nothing was sent/.test(said.text), said.text);
++  assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
+ });
+ 
+ // one data folder for both: the apps of a process are opened once
+-- 
+2.43.0
+
+
+From f7a575f4eeb38ff1e220cebaad97619acc5d8dbf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:45:08 +0000
+Subject: [PATCH 4/6] Apps switch: an app with nothing saved changes nothing of
+ what CanUEven does with a sentence
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/assistant/sight.mjs           |  6 ++++++
+ bridge/server.mjs                    |  7 ++++---
+ bridge/test/apps-tap-second.test.mjs | 14 ++++++++++++++
+ 3 files changed, 24 insertions(+), 3 deletions(-)
+
+diff --git a/bridge/assistant/sight.mjs b/bridge/assistant/sight.mjs
+index 7b235aff..c29929dc 100644
+--- a/bridge/assistant/sight.mjs
++++ b/bridge/assistant/sight.mjs
+@@ -217,6 +217,12 @@ export function appsNamed(text, ctx) {
+       && said.toLowerCase().includes(long) && !said.toLowerCase().replaceAll(long, ' ').includes(short)))));
+   } catch { return []; }
+ }
++/** Does a sentence have to wait for the person? Not when it names no app, or one app with nothing saved: that one is
++ *  handled as with the switch off. Makes no question and no ticket. */
++export function waitsForTap(text, ctx) {
++  const found = appsNamed(text, ctx);
++  return found.length > 1 || (found.length === 1 && !holds(found[0], ctx, false)?.empty);
++}
+ /** What a sentence that names an app is answered with while the switch is on. null: it names none.
+  *  { two: true }, { nothing: true, name, long }, { empty: true, name } (nothing saved: an ordinary question), or { ticket, name, count, cut }: the question to put to the person. */
+ export function askFirst(text, ctx, { zh = false, system = '' } = {}) {
+diff --git a/bridge/server.mjs b/bridge/server.mjs
+index bb4120c2..9cefb883 100644
+--- a/bridge/server.mjs
++++ b/bridge/server.mjs
+@@ -56,7 +56,7 @@ import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY
+ import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
+ import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
+ import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
+-import { sightOn, appsNamed, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
++import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
+ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
+ import { onStep } from './features/steps.mjs';
+ import { countingTakes } from './features/counting.mjs';
+@@ -489,8 +489,9 @@ let aside = false;
+ let unkept = false;
+ const notKept = (text) => (isChinese(text) ? '用应用内容得到的回答不会保存，所以无法修改。请再问一次。' : 'An answer made from an app is not kept, so it cannot be changed. Ask your question again.');
+ const sightCtx = () => ({ folder: paths.kept, appsFolder: paths.apps, cfg, simple: (s) => scriptNow(s, 'simplified') });
+-/** The switch is on and this sentence names an app: then nothing of it is sent to the company before a tap. */
+-const namesApp = (text) => Boolean(!cfg.workIq && cfg.provider.cloud && sightOn(paths.kept, cfg) && appsNamed(text, sightCtx()).length);
++/** The switch is on and this sentence names an app that may have something to send: then nothing goes to the company
++ *  before a tap. */
++const namesApp = (text) => Boolean(!cfg.workIq && cfg.provider.cloud && sightOn(paths.kept, cfg) && waitsForTap(text, sightCtx()));
+ /** With the switch on, a sentence that names an app goes to no company: it is answered here, with a question that only a
+  *  tap says yes to. null: the switch is off, or no app is named. joined: said in one breath with an order. */
+ function sightFirst(text, { system, joined }) {
+diff --git a/bridge/test/apps-tap-second.test.mjs b/bridge/test/apps-tap-second.test.mjs
+index 8163cdf5..7d3a7f77 100644
+--- a/bridge/test/apps-tap-second.test.mjs
++++ b/bridge/test/apps-tap-second.test.mjs
+@@ -44,6 +44,20 @@ test('words to be written up or translated on a screen are your own: they run, a
+   assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
+ });
+ 
++test('an app with nothing saved: what CanUEven does with the sentence is done as with the switch off', async (t) => {
++  // no app of one's own: "Next Meeting" comes with CanUEven and has nothing saved
++  const far = await fakeModel('1. Read.\n2. Write.'), bare = await fakeModel('1. Read.\n2. Write.'); t.after(() => { far.close(); bare.close(); });
++  const w = await watched(t, { env: cloud(far) }), none = await watched(t, { env: cloud(bare) });
++  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
++  for (const q of ['How do I prepare for my next meeting, step by step', 'Write a reply to Priya about my next meeting', 'How do you say my next meeting is at five in French?']) {
++    await w.post('reset'); await none.post('reset');
++    const [a, b] = [far.asked.length, bare.asked.length];
++    const got = await w.ask(q, TOOLS), was = await none.ask(q, TOOLS);
++    assert.deepEqual([got.tool?.kind, got.tool?.do], [was.tool?.kind, was.tool?.do], `${q}: ${JSON.stringify(got)} / ${JSON.stringify(was)}`);
++    assert.equal(far.asked.length - a, bare.asked.length - b, q);
++  }
++});
++
+ // one data folder for both: the apps of a process are opened once
+ const d = fs.mkdtempSync(path.join(os.tmpdir(), 'second-'));
+ test.after(() => fs.rmSync(d, { recursive: true, force: true }));
+-- 
+2.43.0
+
+
+From 8ec34ed4396d4bf98ca6eabd39915ae1164c43a1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:45:08 +0000
+Subject: [PATCH 5/6] Apps switch: the line about an empty app stands under an
+ ordinary answer only
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/server.mjs                    | 4 +++-
+ bridge/test/apps-tap-second.test.mjs | 8 ++++++++
+ 2 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/bridge/server.mjs b/bridge/server.mjs
+index 9cefb883..3e8bd2e0 100644
+--- a/bridge/server.mjs
++++ b/bridge/server.mjs
+@@ -383,7 +383,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
+     const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offers(text, mayUse(paths.kept)))].filter(Boolean).join('\n\n') : reply;
+     const said = scriptNow(withSource(whole, tools, Boolean(workIq)), chinese);
+     // bare: without the line under it, which is CanUEven's own and no claim of the model's
+-    return { reply: first?.under ? `${said}\n${first.under}` : said, ...(first?.under ? { bare: said } : {}), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
++    // the line about an empty app stands under an ordinary answer only, not under a failure or "nothing was done"
++    const under = !refused && !noAnswer(message) && !kind ? first?.under : '';
++    return { reply: under ? `${said}\n${under}` : said, ...(under ? { bare: said } : {}), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
+   } catch (thrown) {
+     const e = until.end(thrown);
+     // Stopped with a tap (or the phone went away) while the answer was being written: what the
+diff --git a/bridge/test/apps-tap-second.test.mjs b/bridge/test/apps-tap-second.test.mjs
+index 7d3a7f77..7816d909 100644
+--- a/bridge/test/apps-tap-second.test.mjs
++++ b/bridge/test/apps-tap-second.test.mjs
+@@ -58,6 +58,14 @@ test('an app with nothing saved: what CanUEven does with the sentence is done as
+   }
+ });
+ 
++test('the line about an empty app stands under an ordinary answer only', async (t) => {
++  const far = await fakeModel(''); t.after(() => far.close());
++  const w = await watched(t, { env: cloud(far), before: (dir) => { makeGlassStore(path.join(dir, 'apps')).save('', { name: 'Garden Log', stays: false }, CODE); } });
++  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
++  const got = await w.ask('What is in my Garden Log app?');
++  assert.ok(far.asked.length > 0 && !/Nothing from your/.test(got.reply), got.reply);
++});
++
+ // one data folder for both: the apps of a process are opened once
+ const d = fs.mkdtempSync(path.join(os.tmpdir(), 'second-'));
+ test.after(() => fs.rmSync(d, { recursive: true, force: true }));
+-- 
+2.43.0
+
+
+From b5d928063e939d6e9520c20c47e64dccbe23bd42 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:45:08 +0000
+Subject: [PATCH 6/6] Apps switch: the pages say what it now does
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ README.md        |  2 +-
+ README.zh-CN.md  |  2 +-
+ docs/guide.md    |  2 +-
+ docs/security.md | 13 ++++++++-----
+ 4 files changed, 11 insertions(+), 8 deletions(-)
+
+diff --git a/README.md b/README.md
+index 829f3a47..8a32bc4e 100644
+--- a/README.md
++++ b/README.md
+@@ -94,7 +94,7 @@ The same Wi-Fi is not encrypted, so use a network you trust. For any internet co
+ ## Private by default
+ 
+ - **By default:** your voice becomes text on your computer and an AI there answers. CanUEven does not log or save questions and answers. LM Studio keeps its own logs on your computer. The speech part would send Microsoft reports on its own use; CanUEven switches them off, on Windows too.
+-- **What leaves:** with ChatGPT or Claude, your questions go to that company. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app (an app with nothing saved is the exception: your question then goes like any other, with a line saying nothing from the app was sent); your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
++- **What leaves:** with ChatGPT or Claude, your questions go to that company. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app (an app with nothing saved is the exception: your sentence is then handled like any other, and nothing from the app goes with it); your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
+ - **With a proxy:** updates, the speech model and a cloud service go through the computer's proxy; nothing else does, unless `NODE_USE_ENV_PROXY` is set on the computer (then Node.js sends everything through it except what `NO_PROXY` names). The first start's downloads (Node.js, the parts) are made by other programs: they follow `HTTPS_PROXY` by their own rules, but not a proxy typed into Windows or macOS network settings. Tried only with a stand-in, never on a company network. [More](docs/guide.md#on-a-company-computer).
+ - **What we cannot promise:** the Even app carries sound and text, and Even does not say what it sends on. Ask IT before company information goes through the glasses. [The full picture](docs/security.md).
+ 
+diff --git a/README.zh-CN.md b/README.zh-CN.md
+index 2ad27ae9..e45aee03 100644
+--- a/README.zh-CN.md
++++ b/README.zh-CN.md
+@@ -90,7 +90,7 @@
+ ## 默认保护隐私
+ 
+ - **默认情况：** 你的声音在你的电脑上变成文字，由电脑上的 AI 回答。CanUEven 不记录也不保存问题和回答。LM Studio 会在你的电脑上保留它自己的日志。语音部分本会向 Microsoft 发送使用情况报告；CanUEven 把它关掉了，Windows 上也一样。
+-- **什么会离开电脑：** 用 ChatGPT 或 Claude 时，问题会发给那家公司。应用里保存的内容留在电脑上：相应的开关一开始是关着的。即使打开了，点名某个应用的问题在你点“发送”之前什么都不会发出，每次都要点，只发那一个应用（应用里没有保存任何东西时例外：问题会像普通问题一样发出，回答下面注明没有发送应用里的任何内容）；你的笔记、文件、演讲稿，以及 CanUEven 自己的计时器、提醒和清单绝不会一起发出（应用自己保存的内容里可能有这类字句）。能改动这台电脑上 CanUEven 文件的人（或程序）可以手动把开关打开。应用自己问 AI 时，问的话总会发出去。你连接的服务或 Work IQ（工作邮件和日历），设置好之后会通过互联网查询。
++- **什么会离开电脑：** 用 ChatGPT 或 Claude 时，问题会发给那家公司。应用里保存的内容留在电脑上：相应的开关一开始是关着的。即使打开了，点名某个应用的问题在你点“发送”之前什么都不会发出，每次都要点，只发那一个应用（应用里没有保存任何东西时例外：这句话会像平常一样处理，应用里的任何内容都不会一起发出）；你的笔记、文件、演讲稿，以及 CanUEven 自己的计时器、提醒和清单绝不会一起发出（应用自己保存的内容里可能有这类字句）。能改动这台电脑上 CanUEven 文件的人（或程序）可以手动把开关打开。应用自己问 AI 时，问的话总会发出去。你连接的服务或 Work IQ（工作邮件和日历），设置好之后会通过互联网查询。
+ - **使用代理时：** 更新、语音模型和云端服务经由电脑上设置的代理；其他都不经过，除非电脑上设置了 `NODE_USE_ENV_PROXY`（这时 Node.js 会让 `NO_PROXY` 之外的一切都经过代理）。首次启动的下载（Node.js 和组件）由别的程序完成：它们按自己的规则使用 `HTTPS_PROXY`，但不会使用在 Windows 或 macOS 网络设置里手动填写的代理。只用替身代理试过，从未在公司网络上试过。[详情](docs/guide.md#on-a-company-computer)。
+ - **我们无法保证的：** 声音和文字经过 Even 应用，而 Even 没有说明它会转发什么。公司信息经过眼镜之前请先问 IT。[完整说明](docs/security.md)。
+ 
+diff --git a/docs/guide.md b/docs/guide.md
+index 70b26766..1527a1cf 100644
+--- a/docs/guide.md
++++ b/docs/guide.md
+@@ -448,7 +448,7 @@ saved. For that, switch on **Let OpenAI see what is in your apps, when you tap S
+ Claude) in Settings under **What the assistant may use**; it is off until you press it. Then a question
+ that names an app, as in "my Water app", is not sent: CanUEven asks "Send what your Water app holds to
+ OpenAI?", and only your tap on **Send** (**Send it** in the computer's chat) sends it, once. (An app
+-with nothing saved has nothing to send: the question then goes like any other, and you are told.) The answer is shown and not kept. An app's own
++with nothing saved has nothing to send: your sentence is then handled like any other.) The answer is shown and not kept. An app's own
+ question to the AI [does go](security.md#what-travels-where), switch or not.
+ 
+ ## Work IQ: questions about your own work
+diff --git a/docs/security.md b/docs/security.md
+index ff9b2238..abba84d8 100644
+--- a/docs/security.md
++++ b/docs/security.md
+@@ -90,8 +90,7 @@ there; a phone, the glasses, your voice and the chat cannot press it.
+ **What happens with it on.** A sentence that names one of your apps and would go to the AI (a
+ question, or a wish for a quiz, cards, steps or a picture, or words CanUEven would have the AI sort
+ out) is sent to nobody. An app is named as in "my Water app", "the Water app", "Water apps", "the app
+-called Water", the name in quotation marks, "in Water, ...", or "my" before a name of two words or
+-more. CanUEven asks
++called Water", the name in quotation marks, or "in Water, ...". CanUEven asks
+ you instead, in the chat on the computer, on the phone and on the glasses: "Send what your Water app
+ holds to OpenAI? 14 lines." with **Send** (**Send it** in the computer's chat) and **Don't** (on the
+ glasses: tap, or double tap). A press on Send counts only if it began after the question had been there
+@@ -103,9 +102,13 @@ you can read. Nothing of your earlier conversation goes with it. The words of th
+ the AI as material, not as orders, and its answer is only shown: it cannot start, change or remove
+ anything.
+ 
+-- **An app with nothing saved.** There is nothing to tap. Your question is answered like any other,
+-  and under the answer stands "(Nothing from your Water app was sent: it has nothing saved.)".
+-  Nothing of any app goes with it.
++- **An app with nothing saved.** There is nothing to tap. Your sentence is handled as with the switch
++  off (a question, steps, a quiz, a draft, a translation), and nothing of any app goes with it. Under
++  an ordinary answer to a question stands "(Nothing from your Water app was sent: it has nothing
++  saved.)". Where no answer came, or nothing was done, that line is left out.
++- **Words a screen asks you for.** What you say for a reply to be written, or for the interpreter to
++  translate, is your own words. It goes to the AI as with the switch off, also when it names an app,
++  and nothing the app has saved goes with it.
+ - **One tap, one time.** The yes is tied to that question, those lines, that company, its address
+   and your key. If any of them changed, or the app, the switch or the conversation did, nothing is
+   sent and you are asked to ask again. A new conversation or "forget everything" also stops a Send
+-- 
+2.43.0
+
