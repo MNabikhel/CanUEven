@@ -179,7 +179,7 @@ const line = (parts) => parts.filter(Boolean).join('   ');
  *  over; wait: how long it has taken, for the time before the first word. */
 export function cardScreen(card, { back = false, wait = '' } = {}) {
   const w = wordsFor(card.lang), t = w.voice, pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last)), ends = at === last;
-  const does = card.writing ? [t.stop] : !ends ? [back ? t.goBack : '', t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
+  const does = card.writing ? [t.stop] : !ends ? [back ? t.goBack : t.talk, t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
   const count = last > 0 ? `${at + 1}/${last + 1}` : '', note = ends || card.writing ? card.note : '', waited = !pages.length ? wait : '';
   let bottom = line([count, card.mark, note, waited, ...does]);
   if (widthOf(bottom) > PAGE_WIDTH) {

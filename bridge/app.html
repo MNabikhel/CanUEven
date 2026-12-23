@@ -569,7 +569,7 @@ let card = null, cardShown = false;
 let lastAsked = { q: '', turn: '' }, mayBeWrong = false;   // mayBeWrong: something was asked, so the menu offers that
 /** A message. While nothing is going on (or rest: this ends what was), the bottom line says how
  *  to get the last answer back. */
-function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture, drawn = null, voice = null, talks = false, stays = true } = {}) {
+function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture, drawn = null, voice = null, talks = false, stays = true, told = false } = {}) {
   cardShown = false;
   if (!glasses) content = content.replace(/\n(?:Tap to talk\.|轻点说话。|輕點說話。)$/, '');   // nothing to tap here
   const idle = rest || (!busy && !listening && !starting && !closed);
@@ -578,7 +578,16 @@ function show(content, { full = false, bottom = '', rest = false, top = '', limi
   // the first screen in words says itself that a tap talks: below stands what the swipes do
   const back = bottom || (home ? keys(menuLang, tools.notes[0]?.opens ? 'first' : 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
   upIsAnswer = Boolean(card && back) && !full && (!picture || picture.home);
-  return put(content, { top, main: content, bottom: back }, { full, limit, picture, drawn, voice, stays });
+  // a screen of one text takes its lowest line off the end of that text (draw), the others have a place for it
+  const low = back ? '' : touchLine(content, told), one = full === true && low;
+  return put(content, { top, main: one ? `${content}\n${low}` : content, bottom: back || (one ? '' : low) }, { full, limit, picture, drawn, voice, stays });
+}
+// Under a message that does not say what a touch does, the lowest line of the glasses says it: a message of a
+// tool ("All timers stopped.") can be left by talking, the screen that says why nothing works by leaving.
+function touchLine(content, told) {
+  if (!glasses || /(?:Tap |轻点|輕點)/.test(content)) return '';
+  if (/^(?:Not ready: |还没有就绪：|還沒有就緒：)/.test(content)) return keys(menuLang, 'leave');
+  return told ? keys(menuLang, 'talk', 'close') : '';
 }
 // The last message that said "Tap to talk" (or to try again): while it is on the display, a tap does that,
 // whatever waits behind it. A message that a timer has covered comes back with the same promise.
@@ -651,8 +660,8 @@ const report = (news) => {
 const DRAW_MS = 3000, DRAW_TRIES = 3, DRAW_AGAIN_MS = 300, DRAW_GIVE_UP = 40;
 let toolText = null, toolLoop = null;
 let cased = false;                         // the glasses lie in their case: nobody sees what changes by itself, so it is not sent
-function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null) {
-  toolText = { text, full, picture, drawn, talks, voice, at: draws };
+function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null, told = false) {
+  toolText = { text, full, picture, drawn, talks, voice, told, at: draws };
   if (unseen()) onPhone(text, drawn, picture);   // the phone shows it all the same
   drawWaiting();
 }
@@ -669,7 +678,7 @@ function drawWaiting() {
   toolLoop ??= (async () => {
     for (let lost = 0; toolText !== null && !unseen();) {
       const t = toolText; toolText = null;
-      const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false }), count = draws;   // counted now: what is drawn while this one is on its way is newer
+      const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false, told: t.told }), count = draws;   // counted now: what is drawn while this one is on its way is newer
       if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.text, t.picture ?? t.voice ?? undefined); continue; }
       if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
       if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
@@ -731,10 +740,10 @@ let askedOver = false;                     // the question that is being asked w
 let notice = null;                         // the menu's "can't change this screen" is over a tool: { over: the tool, rings: did it ring then }
 let started = false;                       // the start-up text has been decided: before that no tool may take the display
 const tools = makeTools({
-  draw: (text, full, picture, drawn, voice) => {
+  draw: (text, full, picture, drawn, voice, told) => {
     // the message about the menu can be read first; the tool is drawn anew after it. Not when a timer goes off, or another screen comes
     if (notice && tools.open === notice.over && tools.rings === notice.rings) return;
-    notice = null; drawTool(text, full, picture ?? null, drawn ?? null, false, voice ?? null);
+    notice = null; drawTool(text, full, picture ?? null, drawn ?? null, false, voice ?? null, told ?? false);
   }, confirms: true, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => {
     notice = null;
