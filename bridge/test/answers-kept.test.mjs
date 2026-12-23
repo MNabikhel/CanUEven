@@ -25,3 +25,8 @@ test('through the real server: the answer comes word for word', async (t) => {
   const w = await watched(t, { answer: () => PLAIN });
   for (const said of KEPT) { const got = await w.ask(said); if (got.reply.includes(PLAIN)) continue; assert.fail(`${said} -> ${got.reply}`); }
 });
+
+test('a signature under a draft is no claim', () => {
+  const reply = 'Here is a reminder text.\n"Rent is due at 5."\n(Sent from my phone)';
+  assert.deepEqual(withoutClaims('the rent is due at 5', reply), { claimed: false, rest: reply });
+});
