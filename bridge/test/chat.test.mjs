@@ -742,3 +742,11 @@ test('a free answer of the chat claims nothing, and privacy is not asked of the 
   assert.equal((await t.engine.say({ text: 'what version is this', language: 'en' }, {})).text, 'This is CanUEven 1.0.0.');
   assert.deepEqual(t.did.asked, []);
 });
+
+test('a claim that was all of an answer is not given back, and no button is spoken of where none stands', async () => {
+  const claim = standIn({ answer: { text: 'I will remember that.', usedWorkIq: false } });
+  assert.equal((await claim.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {})).text, FIXED.didNot.en);
+  const points = standIn({ answer: { text: 'It is a tree. Look at the buttons below.', usedWorkIq: false } });
+  const line = await points.engine.say({ text: 'what is an oak', language: 'en' }, {});
+  assert.deepEqual([line.text, line.choose], ['It is a tree.', undefined]);
+});

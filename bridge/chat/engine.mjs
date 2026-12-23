@@ -36,6 +36,8 @@ export const FIXED = {
   there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
   onlyAnswer: say('Nothing was done. This is only an answer.', '什么都没有做。下面只是回答。'),
+  didNot: say('I did not do that.', '这个我没有做。'),
+  notSure: say('I am not sure.', '我不确定。'),
   noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
   oneOfThese: say('Is it one of these?', '是下面哪一个？'),
   didYouMean: say('Is this what you meant?', '你问的是这个吗？'),
@@ -90,18 +92,21 @@ const SAID_HERE = [
 const VERSION_ASKED = /^(?:what|which) version (?:is (?:this|it)|am i (?:on|using)|of (?:this app|canueven)(?: is this)?)\W*$|^(?:这是)?(?:什么|哪个)版本[?？。]?$/i;
 const OTHERS_APP = /\b(?:iphone|ipad|android|windows|word|excel|outlook|gmail|chrome|instagram|whatsapp|facebook|netflix|samsung|alexa|siri|google)\b/i;
 /** What an AI in the chat may not say: that it did, will do or remembers something. It can change nothing from there. */
-const CLAIM = /\bI(?:'ll|’ll| will| am going to|'m going to|’m going to| have|'ve|’ve)(?: (?:now|also|just|already|be sure to|make sure to))* (?:remember|remind|remov|delet|add|set|sav|chang|turn|switch|put|keep|not|updat|open|clear|cancel|sent|send|book|schedul|creat|made)|\byou(?:'ve|’ve| have)? (?:put|turned|switched|set|changed) (?:it|that|them) (?:back|on|off)\b|我(?:会|將|将|已经?|已經)(?:帮你|幫你|为你|为您)?(?:把.{0,20}?)?(?:记住|记下|提醒|删|移除|添加|设置|打开|关闭|关掉|保存|更改)/i;
+const SENTENCES = /(?<=[.!?](?=\s|$)|[。！？\n])/u;
+const UNSURE = /\bnot sure\b|\bbuttons?\b|不确定|按钮/i;
+const POINTS = /\bbuttons?\b.*\b(?:below|above|under)|\b(?:below|above|under)\b.*\bbuttons?\b|(?:下面|下方|上面|上方).{0,6}按钮/i;
+const CLAIM = /\bI will think\b|\bok(?:ay)?,? (?:I(?:'ll| will) )?keep (?:it|them|that)\b|\bI(?:'ll|’ll| will) (?:be more|keep)\b|我不会(?:记住|记录)|我已为您|\bI(?:'ll|’ll| will| am going to|'m going to|’m going to| have|'ve|’ve)(?: (?:now|also|just|already|be sure to|make sure to))* (?:remember|remind|remov|delet|add|set|sav|chang|turn|switch|put|keep|not|updat|open|clear|cancel|sent|send|book|schedul|creat|made)|\byou(?:'ve|’ve| have)? (?:put|turned|switched|set|changed) (?:it|that|them) (?:back|on|off)\b|我(?:会|將|将|已经?|已經)(?:帮你|幫你|为你|为您)?(?:把.{0,20}?)?(?:记住|记下|提醒|删|移除|添加|设置|打开|关闭|关掉|保存|更改)/i;
 function unclaimed(reply, fromWork) {
-  const all = String(reply ?? '').split(/(?<=[.!?](?=\s|$)|[。！？\n])/u), kept = fromWork ? all : all.filter((s) => !CLAIM.test(s));
+  const all = String(reply ?? '').split(SENTENCES), kept = fromWork ? all : all.filter((s) => !CLAIM.test(s));
   const rest = kept.join('').trim();
-  return { reply: rest || String(reply ?? ''), claimed: kept.length < all.length };
+  return { reply: rest, claimed: kept.length < all.length, all: !rest && kept.length < all.length };
 }
 /** "the lease paper", "my tax file": one of the person's own papers is meant. */
 const OF_MINE = /\b(?:the|my) (?:[\w'-]+ ){1,3}(?:paper|document|file)\b|文件|文档/i;
 /** A request for something else than this program: no line under its answer. */
 const OTHERS = /^(?:please |pls )?(?:(?:can|could|would) you )?(?:please )?(?:write|explain|summari[sz]e|translate|tell me|give me|find me|recommend|suggest|draft|compose|list|help me (?:write|with|understand|plan|cook|learn)|what(?:'s| is| are| does| was| were)\b|who|why (?:is|are|do|does|did) (?!it\b|this\b|my glasses)|how (?:do|does|can|should|would) (?:i|you|we)\b.*\b(?:iphone|ipad|android|windows|mac|word|excel|outlook|gmail|chrome|instagram|whatsapp|facebook|netflix|samsung|usb|tv|car|kitchen|garden))|^(?:what|which) \\w+(?: model)? (?:is|are|holds)\\b|^(?:did|does|should) (?:you|i) |^(?:remove|connect) (?:a|the) (?!phone|calendar|service)|^(?:请)?(?:解释|写|翻译|总结|推荐|告诉我|什么是|为什么(?!它)|如何|怎样)/i;
 /** How near a control's words must be for that line, when no wish about a screen is read in the sentence. */
-const UNDER = 14;
+const UNDER = 16;
 /** The person's own words about a computer: a reply that repeats them is left as it is. */
 const AWAY_SAID = /(?:on|at) the computer|open canueven|在电脑/i;
 /** "add to notes …": the words are shown on a card, and kept by its button. */
@@ -333,7 +338,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // a wish about something on a screen: it is opened there, and nothing is changed for the person
     const to = walkTo(text), strict = aboutUs(text);
-    if (to && strict) {
+    // or one surely about this program that the chat can answer by opening the screen: then no AI is asked
+    if (to && (strict || (to.place && ours(text) && !OTHERS.test(text.trim()) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim())))) {
       // an order nobody took is said first to be one: opening a screen is not doing it
       const note = script(language, nothingDone(text)), words = pick(language, to.place ? FIXED.there : FIXED.cannot);
       return keep(newLine({ said: text, text: note ? `${note}\n\n${words}` : words, ...(to.place ? { show: { place: to.place } } : {}) }));
@@ -396,7 +402,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // half sure it is about setting up: the model answers, and the help is one press away
     const near = setupNear(text) || topic || (mine ? '' : found(text, state, 3).find((f) => f.sure)?.id);
     // and the controls of this program the sentence may mean: a small line under the answer, which stays whole
-    const close_ = OTHERS.test(text.trim()) ? [] : [...new Set([entryAt(to?.place), ...nearest(text, 3, to?.place ? 4 : UNDER)].filter(Boolean))].slice(0, 3);
+    const closest = (least) => (OTHERS.test(text.trim()) ? [] : [...new Set([entryAt(to?.place), ...nearest(text, 3, to?.place ? 4 : least)].filter(Boolean))].slice(0, 3));
+    const close_ = closest(UNDER);
     const under_ = [...close_.map((e) => placeButton(e, language)), ...(near && mine && !OTHERS.test(text.trim()) && words(near, state, language) ? [helpButton(near, language)] : [])].slice(0, 3);
     const also = under_.length ? { choose: under_, offer: true, also: true } : {};
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
@@ -406,8 +413,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
     const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
     const first = honest(text, got.text), after = unclaimed(first.reply, got.usedWorkIq);   // nor may it say that it did something
-    const words_ = after.claimed && !first.note ? pick(language, FIXED.onlyAnswer) : script(language, first.note);
-    const line = newLine({ said: text, text: [words_, after.reply].filter(Boolean).join('\n\n'), ...also });
+    // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
+    const doubts = after.all || UNSURE.test(after.reply);
+    const buttons = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
+    let reply = after.all ? pick(language, FIXED.didNot) : after.reply;
+    if (!buttons.length && !got.usedWorkIq) reply = reply.split(SENTENCES).filter((x) => !POINTS.test(x)).join('').trim() || pick(language, FIXED.notSure);
+    const words_ = after.claimed && !after.all && !first.note ? pick(language, FIXED.onlyAnswer) : script(language, first.note);
+    const line = newLine({ said: text, text: [words_, reply].filter(Boolean).join('\n\n'), ...(buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
