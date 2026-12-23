@@ -32,7 +32,7 @@ export default {
     if (ctx.older?.list && asksList(text)) return { list: true };
     return null;
   },
-  run({ timers }, ctx) {
+  async run({ timers }, ctx) {          // async: the server waits on what it gives back
     return { still: true, reply: timers ? timersLine(timers, ctx.zh) : listLine(ctx.zh) };
   },
 };

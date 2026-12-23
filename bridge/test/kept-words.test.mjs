@@ -53,6 +53,13 @@ test('through the whole program: none of them reaches the cloud service that ans
     const early = [];
     for (const o of openings) for (const [q] of questions) { const before = sent.length; await ask(o + q); if (sent.slice(before).some((b) => /Vera|王芳/.test(b))) early.push(o + q); }
     assert.deepEqual(early, []);
+    // through the program too: asked with the number a page sends, the answer is the line and nothing goes out
+    const tools = Buffer.from(JSON.stringify({ about: null, has: ['timer', 'list'], timers: [], older: { timers: 1, list: true } })).toString('base64'), count = sent.length;
+    for (const [text, want] of [['what reminders do I have', /1 older timer runs/], ['cancel all timers', /1 older timer runs/], ['what is on my to-do list', /list from before is on the glasses/]]) {
+      const got = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': tools }, body: JSON.stringify({ text }) })).text();
+      assert.match(got, want, `${text}: ${got}`);
+    }
+    assert.equal(sent.length, count, 'nothing to the cloud service');
     const notes = 'put it in my notes that Heron owes me ten';
     assert.match(await (await fetch(`http://127.0.0.1:${port}/k/${key}/chat/say`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ text: notes, language: 'en', anyway: true }) })).text(), /An answer\./);
     assert.ok(sent.some((b) => b.includes('Heron')), 'the button does send');
