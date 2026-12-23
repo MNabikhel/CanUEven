@@ -142,6 +142,20 @@ shown under "Nothing was done. This is only an answer:", 20 handled by the app i
 harness only: tapping on the translation screen listens to the other person ("Tap: hear an answer"), and "I can't
 decide between ... or ..." opens the decision helper, which then takes the next sentences as its answers.
 
+## Candidate 5 (c1d8e053, 23 December, 10:34 UTC)
+
+The same 200, four new blind readers. On the 189: **70 right (37.0%)**, 47 wrong, 62 said "not done", 9 silent, 1
+claimed done with no "Nothing was done" line above (a request to move an appointment), 6 wrong or half-done changes
+(11 over all 200; none deleted or sent anything).
+
+Everyday requests, closing the screen only after a translation: the old 60 gave 47 model answers word for word and 13
+handled by the app; 60 new ones nobody had seen gave 48 word for word, 11 handled by the app, and 1 where a
+"you pick" answer was marked "Nothing was done. This is only an answer:".
+
+Seen in the test setup, which has no built-in speech recognition: after a translation, a tap goes to the
+interpreter, which answers that the recogniser is not ready; every further tap repeats that, and only a double tap
+leaves. Whether a tap asks a new question on a computer that has the recogniser was not tried here.
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
