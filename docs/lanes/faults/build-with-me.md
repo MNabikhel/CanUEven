@@ -41,3 +41,8 @@ no longer closes; "can you make me something to keep score for cards" gets a car
 - Evenings: one small thing worse: 取消刷牙的提醒 now asks "停止哪一个？" with only one to choose (it stopped it before).
   "Delete List? 1 thing." is right now; the "money tank" sentence no longer offers to change the open app.
 - A company set in the settings file shows the screen once on the computer page; a line typed behind it is not taken.
+
+## Candidate 12 (53bbf6cb) beside 749e105c, 22:24
+
+27 evenings: nothing worse (clock numbers, the order of two timers, the known en5 step). 取消刷牙的提醒 stops at once
+again. The switch to ChatGPT, with and without deleting: nothing earlier is sent, and deleting removes it.
