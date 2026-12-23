@@ -303,7 +303,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (close.length) {
         const help1 = setupNear(text);
         const choose = [...close.map((e) => placeButton(e, language)), ...(help1 && words(help1, state, language) ? [helpButton(help1, language)] : [])];
-        return keep(newLine({ said: text, text: pick(language, FIXED.oneOfThese), choose, offer: true }));
+        const not = script(language, nothingDone(text)), asks = pick(language, FIXED.oneOfThese);
+        return keep(newLine({ said: text, text: not ? `${not}\n\n${asks}` : asks, choose, offer: true }));
       }
       // never a bare "set one up first": the nearest help there is, and two more to press
       const ids = [...new Set([setupNear(text), ...found(text, state, 3).map((f) => f.id), 'first-step', 'connect-phone', 'what-can-you-do'].filter(Boolean))].filter((x) => words(x, state, language));

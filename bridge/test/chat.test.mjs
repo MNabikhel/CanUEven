@@ -695,3 +695,16 @@ test('"yes" while something waits to be kept points at its button', async () => 
   s.world.rule = null;
   for (const word of ['yes', 'ok']) assert.equal((await s.engine.say({ text: word }, {})).text, FIXED.pressKeep.en, word);
 });
+
+test('two things asked at once open no screen by themselves', async () => {
+  const TWO = ['delete my shopping list and order a pizza', 'show my notes and email Priya', 'open settings and buy milk', 'change the model and call my mum', 'add my calendar, then text Sam',
+    'stop keeping notes and book a taxi', 'show the code and print it', 'connect my phone and turn up the heating', 'delete the lease and send it to Bo', 'make it think harder and water the plants',
+    'turn notes on and lock the door', 'open apps, play some music', 'show my cards and order flowers', 'i want chinese and a coffee', 'put away the game and wake me at six',
+    'find my note and reply to the boss', 'add the word Zed and feed the cat', 'open connectors and pay the rent', 'check for updates and book a flight', 'switch the model; email the team',
+    'show my talks and share them with Ann', 'set my key and buy a laptop', 'open my things also close the curtains', 'use claude and cancel my meeting', 'show the menu. then dim the lights',
+    '打开设置并且订一个披萨', '看看我的笔记然后给小王打电话', '换个模型和关灯', '连接日历，发邮件给老板', '打开应用再叫一辆车'];
+  assert.equal(TWO.length, 30);
+  for (const said of TWO) assert.equal(walkTo(said), null, said);
+  const line = await standIn().engine.say({ text: TWO[0] }, {});
+  assert.equal(line.show, undefined);
+});
