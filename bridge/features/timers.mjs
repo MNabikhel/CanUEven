@@ -427,7 +427,7 @@ export function clockAnswer(asked, ctx, now = Date.now()) {
   // a bare hour that lands on another day, or late at night, is not guessed: which one is asked
   if (!asked.half && !asked.day && asked.h >= 1 && asked.h <= 12) {
     const dayOf = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: zoneName(ctx.zone) || undefined }).format(t), clock = minutesIn(at, ctx);
-    if (dayOf(at) !== dayOf(now) || clock >= 22 * 60 || clock < 6 * 60) return { reply: say.which(`${asked.h}${asked.m ? `:${two(asked.m)}` : ''}`) };
+    if (at - now > 3 * 3600000 && (dayOf(at) !== dayOf(now) || clock >= 22 * 60 || clock < 6 * 60)) return { reply: say.which(`${asked.h}${asked.m ? `:${two(asked.m)}` : ''}`) };
   }
   const label = asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label;
   // seconds as well: a page from before this knows only those

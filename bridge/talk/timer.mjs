@@ -392,13 +392,14 @@ export function means(heard, now) {
   const waiting = runs && (said.zh ? ZH_WAIT : WAIT).exec(said.raw.trim());
   if (waiting && (waiting[1] || (now.about?.timers ?? now.timers ?? []).some((t) => t.at))) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   // undo belongs to the last sentence: if that one did nothing, nothing older is touched
-  if (now.last && now.last.ordered === false && (said.zh ? ZH_UNDO : UNDO).test(said.s) && now.about?.last?.kind === 'timer' && !['add', 'set'].includes(now.about.last.did)) return { reply: said.zh ? '刚才什么都没有改。' : 'Nothing was changed just now.' };
+  if (now.last && !now.last.ordered && (said.zh ? ZH_UNDO : UNDO).test(said.s) && now.about?.last?.kind === 'timer') return { reply: said.zh ? '刚才什么都没有改。' : 'Nothing was changed just now.' };
   if (only.length === 1 && last?.did === 'rang' && (said.zh ? ZH_UNDO : UNDO).test(only[0])) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (only.length === 1) {
     const [c] = only, tool = (what, reply) => ({ tool: { kind: 'timer', do: what }, reply });
     if ((last || here) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
     if ((last && !['start', 'rang'].includes(last.did)) || (kind === 'timer' && now.about.timers?.length > 1)) if ((said.zh ? ZH_OTHER : OTHER).test(c)) return tool('other', said.zh ? '换成另一个。' : 'The other one.');
   }
+  if (/\b(?:stop|cancel|clear|kill|delete|remove|end)\b[^.]*\b(?:all|every)\b[^.]*\btimers?\b|(?:停|取消|删|关)[^。]*(?:所有|全部)[^。]*(?:计时|定时)|(?:所有|全部)[^。]*(?:计时|定时)[^。]*(?:停|取消|删|关)/i.test(said.s) && !/remind|提醒/i.test(said.s) && (now.about?.timers ?? now.timers ?? []).some((t) => t.at)) return { sure: true, reply: said.zh ? '什么都没有改：这样会把提醒也删掉。要全删，请说“取消所有计时器和提醒”。' : 'Nothing was changed: that would remove your reminders too. To remove everything, say: stop all timers and reminders.' };
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };

@@ -711,3 +711,12 @@ test('"yes or no by ten" is no correction, "actually, remind me" keeps its words
   assert.equal(timerRequest('actually, remind me at nine to ring Bo').label, 'ring Bo');
   assert.equal(meaning('remind me on Monday at seven to ring Bo, no, in the evening', none)?.say, 'remind me on Monday at seven in the evening to ring Bo');
 });
+
+test('retest: "stop all the timers" keeps today\'s reminder behind the screen, a near late hour is set, a vague time asks', async () => {
+  const { reminderRequest } = await import('../features/reminders.mjs');
+  const timers = [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 3600, label: 'ring Bo', left: 3000, at: 1, clock: 900 }];
+  assert.equal(meaning('stop all the timers', { about: null, has: ['timer'], timers, apps: [] })?.say, undefined);
+  for (const said of ['remind me tomorrow mid morning to ring Bo', 'remind me on Monday first thing to ring Bo']) assert.equal(reminderRequest(said)?.unread, true, said);
+  const got = clockAnswer(timerRequest('remind me at eleven to lock the shed'), { zone: 'UTC', cfg: { workIq: true } }, Date.parse('2026-12-22T21:50:00Z'));
+  assert.equal(got.tool?.at, Date.parse('2026-12-22T23:00:00Z'), got.reply);
+});
