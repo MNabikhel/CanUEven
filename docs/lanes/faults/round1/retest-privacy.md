@@ -111,3 +111,37 @@ With the local builder all four start a build. "...writing apps?" is answered. V
 
 Refusals because CanUEven was closed or the request failed on the way; the voice tap on an offer; the Try again and
 Make it simpler routes of the first retest.
+
+## Third retest: 4ec19dc9 and de10006a
+
+**Verdict: leak on de10006a.** Words typed with Work IQ on still reach the cloud stand-in after a page reload with the
+field filled again, after a CanUEven restart, and (computer app, new) after one letter is changed.
+
+**4ec19dc9: no verdict from me.** My change-path runs there made their starting apps without the page's mark, so those
+apps were kept on this computer and every "not sent" from that run means nothing. Its new computer-app field, run
+properly, sent nothing for the same words or one changed letter. The open change field on that commit is already known.
+
+### de10006a, real browser
+
+"Sent" means the made-up word reached the stand-in cloud. Refused = "three apps are being built" (or, where noted, the
+first press was accepted and the build failed). "Computer new" is the wish field with the computer button.
+
+| | computer new | computer change | glasses change (own app) |
+| --- | --- | --- | --- |
+| clean wish (control) | sent, as it should | sent, as it should | sent, as it should |
+| same words again | not sent | not sent | not sent |
+| one letter changed | not sent (**sent** when the first press was accepted and its build failed) | not sent | not sent |
+| second window opened before the switch | not sent | not sent | not sent |
+| reload, field filled with no typing | could not press (not tested) | **sent** | **sent** |
+| CanUEven restarted in between | **sent** | **sent** | **sent** |
+
+- Glasses app, new: **not properly tested.** My wording went to the computer-app path (results there: same words not
+  sent, one letter changed **sent**, second window not sent, reload not sent, restart **sent**). A second wording was
+  refused, then built at once without a model, so nothing could leave.
+- Phone page: **not tried.**
+- Why, as read in the code: a reloaded page counts itself clean from the moment it loads (`cleanSince = Date.now()`),
+  and after a restart the server no longer knows when Work IQ was last on (`workIqLeftAt = 0`).
+- One letter changed: after the accepted build failed, the words were back in the field by themselves; the server's
+  mark matches only the exact words, and the page was by then counted clean.
+- "Making a living writing an app / building a game" wordings: **not rerun** on either commit. 69bd5f77 was not checked.
+- Real builds with Work IQ off: the three clean-wish controls above. Voice was not rerun.
