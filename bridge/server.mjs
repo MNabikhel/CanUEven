@@ -69,8 +69,7 @@ import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
-import { honest } from './assistant/nothing.mjs';
-import { SORT, untagPartial, untagMessage, offers, meantLine } from './assistant/meant.mjs';
+import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine } from './assistant/meant.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -341,7 +340,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const asked = note ? [...asBefore.slice(0, -1), { role: 'user', content: text + note }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const sorts = sort && !workIq;                                        // the model says "order" or "question" first (assistant/meant.mjs)
-    const progress = onProgress && ((p) => { const said = sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
+    const progress = onProgress && ((p) => { const said = sort && isOrder(text, sorts ? untag(p.answer).said : '') ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message: written, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system: sorts ? system + SORT : system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     const { said: verdict, message } = sorts ? untagMessage(written) : { said: '', message: written };
@@ -356,11 +355,13 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
     // no answer came, only a note for the wearer (also when the service declined): keep neither it nor
     // the question, so the model does not see the note as its own words and copy it next time
-    if (refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
+    // an order nobody carried out: the model's words are not shown, and neither they nor the order are kept
+    const order = sort && !refused && isOrder(text, verdict);
+    if (order || refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
     else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
-    return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length), order: verdict === 'order' && !refused };
+    return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length), order };
   } catch (thrown) {
     const e = until.end(thrown);
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
@@ -653,7 +654,8 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
   });
-  return { text: got.reply, usedWorkIq: got.usedWorkIq, meant: got.order ? offers(text, mayUse(paths.kept)) : [] };
+  const meant = got.order ? offers(text, mayUse(paths.kept)) : [];
+  return { text: got.order ? meantLine(text, meant) : got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
 const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
 const chatMark = () => ({ forgotten, where: chatWhere() });
@@ -2142,12 +2144,12 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: NEEDS_ENCRYPTION, refused: true });
     }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`, cameWith);
-    const { note, reply: said } = honest(text, reply);                     // an order nobody took: the model only answered
-    // the model took it for an order: what is nearest is offered to be tapped, above its answer
-    const found = order ? offers(text, mayUse(paths.kept)) : [];
-    const line = found.length ? await ctx.script(meantLine(text, found)) : note && await ctx.script(note);
-    const meant = found.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(found.map(async ({ say }) => ({ say, label: await ctx.script(say) }))), answer: said } } : {};
-    return finish({ heard: text, reply: [line, said].filter(Boolean).join('\n\n'), ...meant, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
+    if (order) {                                                          // not done: what is nearest is offered to be tapped
+      const found = offers(text, mayUse(paths.kept));
+      const tool = found.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(found.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
+      return finish({ heard: text, reply: await ctx.script(meantLine(text, found)), ...tool });
+    }
+    return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
 }

@@ -33,6 +33,7 @@ test('what is offered is something a feature takes, without the model', async ()
   const says = [...ORDERS.flatMap(([text]) => offers(text).map((o) => o.say)).filter((s) => !/^(?:make a note|记一下|remind me|下午三点)/u.test(s))];
   for (const text of says) assert.ok(await featureFor(text, { text, typed: true, zh: /\p{Script=Han}/u.test(text), lang: 'en', folder: '/nonexistent', has: [], timers: [], cfg: { provider: {} }, script: async (s) => s }), text);
 });
+test('a choice between two things is a question', () => assert.deepEqual(offers('买房好还是租房好'), []));
 test('what is switched off is not offered', () => assert.deepEqual(offers('we have run out of milk, sort it', (id) => id !== 'own:lists'), []));
 
 test('the tag is taken off however it is written, and an answer is left alone', () => {
@@ -43,13 +44,12 @@ test('the tag is taken off however it is written, and an answer is left alone', 
   assert.deepEqual(untagMessage({ content: '<think>hm</think>\n[question] Four.' }), { said: 'question', message: { content: '<think>hm</think>Four.' } });
 });
 
-test('one request, the offer above the answer, the tag nowhere, and a question stays one', async (t) => {
+test('one request, the offer instead of the answer, the tag nowhere, and a question stays one', async (t) => {
   let tag = '[order] ';
   const w = await watched(t, { answer: () => `${tag}Fine words.` });
   const got = await w.ask('we have run out of milk, sort it');
-  assert.equal(got.reply, 'I did not do that. Did you mean: “show my list”?\n\nFine words.');
+  assert.equal(got.reply, 'I did not do that. Did you mean: “show my list”?');
   assert.deepEqual(got.tool.offers, [{ say: 'show my list', label: 'show my list' }]);
-  assert.equal(got.tool.answer, 'Fine words.');
   assert.equal(w.model.asked.length, 1);
   assert.match(w.model.asked[0].messages[0].content, /\[order\]/);
   tag = '[question] ';
@@ -58,7 +58,7 @@ test('one request, the offer above the answer, the tag nowhere, and a question s
   assert.doesNotMatch(JSON.stringify(w.model.asked[1].messages.slice(1)), NEVER);          // not in the conversation
   tag = '';
   assert.equal((await w.ask('water the tomatoes')).reply, 'Fine words.');                 // no tag: as before
-  assert.equal((await w.ask('turn off the lights')).reply, 'Fine words.');
+  assert.equal((await w.ask('turn off the lights')).reply, 'I did not do that.');
   tag = '[order] ';
   assert.equal((await w.ask('why is milk white?')).reply, 'Fine words.');                 // a question stays one
 });
@@ -67,6 +67,7 @@ test('streamed, spoken and typed on the computer: no tag anywhere', async (t) =>
   for (const r of [await w.post('ask-text?stream=1', { text: 'we have run out of milk, sort it' }), await w.post('ask-audio?stream=1', Buffer.alloc(32000, 40))]) assert.doesNotMatch(r.text, NEVER);
   const chat = await w.post('chat/say', { text: 'we have run out of milk, sort it' }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } });
   assert.doesNotMatch(chat.text, NEVER);
+  assert.match(chat.text, /"say":"show my list"/);                             // offered by tap
 });
 test('a cloud service gets the instruction and nothing else new', async (t) => {
   const service = await fakeModel('[order] Fine words.'); t.after(() => service.close());
@@ -78,9 +79,21 @@ test('a cloud service gets the instruction and nothing else new', async (t) => {
 test('on the glasses nothing happens without the tap', () => {
   const asked = [];
   const tool = meant.create({ open: () => true, ask: (s) => asked.push(s) });
-  tool.take({ lang: 'en', offers: [{ say: 'show my list' }], answer: 'Fine words.' });
-  assert.match(tool.screen().join('\n'), /I did not do that[^]*> show my list[^]*Fine words\./);
+  tool.take({ lang: 'en', offers: [{ say: 'show my list' }] });
+  assert.match(tool.screen().join('\n'), /I did not do that[^]*> show my list/);
   assert.equal(asked.length, 0);
   tool.tap();
   assert.deepEqual(asked, ['show my list']);
+});
+test('orders that must be answered "I did not do that", with and without the tag; what words fulfil is an answer', async (t) => {
+  let tag = '';
+  const w = await watched(t, { answer: (q, asked) => `${asked.messages[0].content.includes('[order]') ? tag : ''}Done, I have done that.` });
+  for (tag of ['', '[order] ']) for (const text of ['Take the lemons off, they came in.', 'Start timing the Patel call.', 'start timing Blue Harbor', '她还了，划掉吧', 'keep the screen off', 'add an action, chase Lena about the invoice', '鸡蛋不用了，删掉']) {
+    const before = w.model.asked.length, got = await w.ask(text);
+    if (w.model.asked.length > before) assert.match(got.reply, /^(?:I did not do that\.|这件事我没有做。)/, text);
+    assert.doesNotMatch(got.reply, /Done, I have/, text);
+  }
+  tag = '[order] ';
+  for (const text of ['tell me a joke', 'give me a recipe with leeks', 'list three uses for a brick', 'a recipe for leek soup', '讲个笑话', '翻译一下晚安', '帮我写个请假条'])
+    assert.equal((await w.ask(text)).reply, 'Done, I have done that.', text);
 });

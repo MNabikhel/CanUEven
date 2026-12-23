@@ -29,7 +29,7 @@ const TABLE = [
   ['Set a timer for five, no, ten minutes and add milk to my list', ['start 600', 'add milk']], ['give me a minute and a half', ['start 90']],
   ['set a timer for ten minutes for the pasta and another one for six minutes for the eggs', two],
   ['昨天提醒我给小明打电话，然后计时两分钟', ['start 120'], /没有做：提醒我|没有做：昨天提醒我/], ['计时两分钟，然后昨天提醒我给小明打电话', ['start 120'], /没有做/],
-  ['昨天提醒我给小明打电话', [], /什么都没有设置/], ['请你帮我计时十分钟', ['start 600']],
+  ['昨天提醒我给小明打电话', [], /这件事我没有做/], ['请你帮我计时十分钟', ['start 600']],
   // a question carries nothing out
   ['Should I add milk to my list and set a timer for ten minutes?', []], ['Do I need to set a timer for one minute and add bread to my list?', []],
   ['Why did you set a timer for ten minutes and add milk to my list', []], ['How do I set a timer for five minutes and add milk to my list', []],
@@ -39,7 +39,7 @@ const TABLE = [
   // polite openings
   ['请你把牛奶加到清单然后计时十分钟', both], ['麻烦你把牛奶加到清单', ['add 牛奶']], ['我需要你帮我把牛奶加到清单', ['add 牛奶']],
   ['我想让你帮我设一个十分钟的计时器', ['start 600']], ['给我五分钟', ['start 300']], ['give me five minutes', ['start 300']],
-  ['I need you to set a timer for ten minutes', ['start 600']], ['Can you please go ahead and add milk', [], /Nothing was done/],
+  ['I need you to set a timer for ten minutes', ['start 600']], ['Can you please go ahead and add milk', [], /did not do that/],
   // two timers
   ['ten minutes on the pasta, six on the eggs', two], ['set a timer for ten minutes for the pasta and another for five', ['start 600 pasta', 'start 300']],
   ['timer for the pasta for ten minutes and the eggs for six', two],

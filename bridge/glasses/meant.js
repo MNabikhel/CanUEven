@@ -1,5 +1,5 @@
 // "I did not do that. Did you mean: ...?": a sentence that went to the model, which took it for an order
-// (assistant/meant.mjs). The one or two things offered stand above its answer. A tap asks for the one marked,
+// (assistant/meant.mjs). The one or two things offered stand under that line. A tap asks for the one marked,
 // as if it had been typed; nothing happens without the tap.
 import { wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { keys as touches } from './menu.js';
@@ -10,24 +10,22 @@ export default {
   kind: 'meant',
   create(page) {
     const { open, ask } = page;
-    let it = null;                         // { lang, rows, offers, at: the row at the top, or the offer marked }
-    const all = () => [...it.head, ...it.offers.map((o, i) => `${i === it.on ? '>' : ' '} ${o.label ?? o.say}`), '', ...it.answer];
-    const last = () => Math.max(0, all().length - (LINES - 1));
+    let it = null;                         // { lang, head, offers, on: the offer marked }
+    const rows = () => [...it.head, ...it.offers.map((o, i) => `${i === it.on ? '>' : ' '} ${o.label ?? o.say}`)];
     return {
       take(tool) {
-        it = { lang: tool.lang ?? 'en', head: wrap(inLanguage(HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], answer: String(tool.answer ?? '').split('\n').flatMap((l) => (l ? wrap(l, LINE_WIDTH, Infinity) : [''])), on: 0, top: 0 };
+        it = { lang: tool.lang ?? 'en', head: wrap(inLanguage(HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
         return open();
       },
       screen() {
-        const lines = all().slice(it.top, it.top + LINES - 1);
+        const lines = rows().slice(0, LINES - 1);
         while (lines.length < LINES - 1) lines.push('');
-        return [...lines, touches(it.lang, 'choose', last() || it.offers.length > 1 ? 'move' : '', 'close')];
+        return [...lines, touches(it.lang, 'choose', it.offers.length > 1 ? 'move' : '', 'close')];
       },
       tap() { ask(it.offers[it.on].say); },
-      // first through what is offered, then down the answer
-      down() { if (it.on < it.offers.length - 1) it.on++; else it.top = Math.min(last(), it.top + 3); },
-      up() { if (it.top > 0) it.top = Math.max(0, it.top - 3); else it.on = Math.max(0, it.on - 1); },
-      words: () => [...it.head, ...it.offers.map((o) => o.label ?? o.say), ...it.answer].join('\n'),
+      down() { it.on = Math.min(it.offers.length - 1, it.on + 1); },
+      up() { it.on = Math.max(0, it.on - 1); },
+      words: () => rows().join('\n'),
       forget() { it = null; },
       empty: () => !it,
     };

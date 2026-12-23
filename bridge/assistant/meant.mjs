@@ -1,7 +1,8 @@
 // A sentence that no feature took goes to the model. The same request asks it to say first, in one tag,
 // whether the sentence was an order or a question. For an order, what CanUEven can do that is nearest to it
-// is offered to be tapped. The model's answer stays; the tag is never shown, spoken or kept.
-import { asks } from './nothing.mjs';
+// is offered to be tapped, and the model's text is not shown: it can only answer, and may say that it did it. The
+// answer to a question is never touched, nor what a model does with words. The tag is never shown, spoken or kept.
+import { asks, nothingDone, WRITING } from './nothing.mjs';
 import { cleaned } from './whole.mjs';
 import { lengthOfTime } from '../features/said.mjs';
 import { reminderRequest } from '../features/reminders.mjs';
@@ -51,7 +52,7 @@ const NEAR = [
     (t) => { const l = lengthOfTime(t); if (!l) return 'show my timer'; const [n, en] = span(l.seconds); return `set a timer for ${n} ${en}${n === 1 ? '' : 's'}`; },
     (t) => { const l = lengthOfTime(t); if (!l) return '打开计时器'; const [n, , zh] = span(l.seconds); return `设一个${n}${zh}的计时器`; }],
   ['own:timers', /\b(?:nudge|ping|buzz|poke|prod|alert|warn|tell) me\b|\bforget\b|叫我|喊我|催我|别让我忘|別讓我忘/i, (t) => asReminder(t, false), (t) => asReminder(t, true)],
-  ['own:lists', /\b(?:list|shopping|groceries|grocery|buy|milk|eggs|bread|ran out|run out|out of|stock up|pick up|packing|to-?dos?|chores?)\b|清单|买|购物|没了|用完|快没|采购|待办/i, () => 'show my list', () => '打开清单'],
+  ['own:lists', /\b(?:list|shopping|groceries|grocery|buy|milk|eggs|bread|ran out|run out|out of|stock up|pick up|packing|to-?dos?|chores?)\b|清单|买(?![房车])|购物|没了|用完|快没|采购|待办/i, () => 'show my list', () => '打开清单'],
   ['own:notes', /\b(?:note|notes|remember|jot|memo|scribble|save)\b|\bwrite (?:this|that|it) down\b|记一|记下|记住|笔记|备忘/i, (t) => asNote(t, false), (t) => asNote(t, true)],
   ['own:captions', /\b(?:captions?|subtitles?|hard of hearing|can'?t hear|transcribe)\b|字幕|听不清|听不见/i, () => 'captions', () => '打开字幕'],
   ['own:interpreter', /\b(?:interpret(?:er)?|translat\w*|french|spanish|german|italian|japanese)\b|翻译|口译|法语|西班牙语|德语|日语/i, () => 'interpreter', () => '开始翻译'],
@@ -60,14 +61,25 @@ const NEAR = [
   ['own:timers', /\b(?:breathe|breathing|calm down|relax|stressed)\b|深呼吸|放松|呼吸/i, () => 'breathing exercise', () => '呼吸练习'],
 ];
 // asked of a model, and done by words alone: whatever tag it put
-const WORDS_ONLY = /^(?:(?:please|can you|could you|would you|will you|let'?s|i want you to)\s+)*(?:write|draft|compose|tell (?!.*\bto\b)|give|list|explain|describe|translate|summari[sz]e|suggest|recommend|rephrase|help|name|count|calculate|think|imagine|pretend|teach|compare|define|proofread|improve)\b|^(?:请|帮我|幫我|给我|給我|麻烦)*(?:写|寫|翻译|翻譯|解释|解釋|讲|講|说说|說說|介绍|介紹|推荐|推薦|列出|总结|總結|润色|潤色|教我|想几个|起个)/iu;
+const WORDS_ONLY = /^(?:(?:please|can you|could you|would you|will you|let'?s|i want you to)\s+)*(?:write|draft|compose|tell (?!.*\bto\b)|give|list|explain|describe|translate|summari[sz]e|suggest|recommend|rephrase|help|name|count|calculate|think|imagine|pretend|teach|compare|define|proofread|improve|check|fix (?:my|this|the) (?:grammar|spelling|sentence)|shorten|convert|sum|quiz|ask me|turn .*\binto|put .*\binto|make (?:me )?(?:up|a|an|some)\b.*\b(?:plan|recipe|list|joke|poem|story|outline|menu|agenda|template)|show me how|sing|say|answer|read|rank|sort these|brainstorm|outline|plan|review|correct)\b|\b(?:jokes?|recipes?|poems?|ideas|advice|synonyms?|rhymes?)\b|^(?:请|帮我|幫我|给我|給我|麻烦)*(?:写|寫|翻译|翻譯|解释|解釋|讲|講|说说|說說|介绍|介紹|推荐|推薦|列出|总结|總結|润色|潤色|教我|想几个|起个|改一下|改写|改寫|检查|檢查|算一下)|笑话|笑話|食谱|食譜|菜谱|菜譜|诗|詩|建议|建議|主意/iu;
+
+const EITHER = /还是.*好|還是.*好|哪个好|哪個好|好不好/u;
+
+/** Whether the sentence is an order that is not to be answered in the model's words: clearly one by the rules, or
+ *  one by the model's tag (said) that is no question and nothing a model does with words. In doubt: a question. */
+export function isOrder(text, said = '') {
+  if (nothingDone(text)) return true;
+  const own = cleaned(String(text ?? '').trim());
+  return said === 'order' && !(asks(own) || WRITING.test(own) || WORDS_ONLY.test(own) || EITHER.test(own));
+}
 
 /** The one or two things to offer for a sentence the model called an order: [{ say }]. may(id): not switched off. */
 export function offers(text, may = () => true) {
   const said = cleaned(String(text ?? '').trim()), zh = /\p{Script=Han}/u.test(said);
-  if (asks(said) || WORDS_ONLY.test(said)) return [];
+  if (asks(said) || WORDS_ONLY.test(said) || EITHER.test(said)) return [];
   return NEAR.filter(([id, near]) => near.test(said) && (!id || may(id))).map(([, , en, inZh]) => (zh ? inZh : en)(said)).filter(Boolean).slice(0, 2).map((say) => ({ say }));
 }
-export const meantLine = (text, found) => (/\p{Script=Han}/u.test(text)
-  ? `这件事我没有做。你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？`
-  : `I did not do that. Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?`);
+/** What is shown for an order that was not carried out, in the language of its words. */
+export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
+  ? `这件事我没有做。${found.length ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ''}`
+  : `I did not do that.${found.length ? ` Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?` : ''}`);

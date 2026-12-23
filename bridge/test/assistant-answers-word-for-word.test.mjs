@@ -1,7 +1,8 @@
 // A model's answer to an ordinary question is shown word for word, with no line above it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { honest } from '../assistant/nothing.mjs';
+import { isOrder } from '../assistant/meant.mjs';
+import { watched } from './fixtures/watch.mjs';
 
 const QUESTIONS = `why do cats purr
 why do cats knead blankets
@@ -161,11 +162,17 @@ what is the longest river
 is a whale a fish
 what is the tallest mountain
 how do planes fly`.split('\n');
-const OPENINGS = ["I'll keep it short: ", 'Noted. ', 'Okay, starting now. ', "I've added a note. ", 'Sure, done. ', "I'll remind you: ", '我已经记下了。'];
-const BODY = 'They do it when content. The list is set out below.';
+const REPLY = "I've added a note. Sure, done. They do it when content.";
 
-test('150 ordinary questions: the answer word for word, and no line', () => {
+test('150 ordinary questions: the answer word for word, even when the model calls each one an order', async (t) => {
   assert.ok(QUESTIONS.length >= 150, `${QUESTIONS.length}`);
-  for (const q of QUESTIONS) for (const text of [q, `${q}?`]) for (const opening of OPENINGS) for (const reply of [opening + BODY, opening.trim()])
-    assert.deepEqual(honest(text, reply), { note: '', reply }, `${text} -> ${reply}`);
+  for (const q of QUESTIONS) for (const text of [q, `${q}?`]) for (const said of ['order', 'question', '']) assert.equal(isOrder(text, said), false, `${text} ${said}`);
+  const w = await watched(t, { answer: `[order] ${REPLY}` });
+  let asked = 0;
+  for (const q of QUESTIONS) {
+    const before = w.model.asked.length, got = await w.ask(q);
+    if (w.model.asked.length === before) continue;                        // a feature answered it
+    asked++; assert.equal(got.reply, REPLY, q); assert.equal(got.tool, undefined, q);
+  }
+  assert.ok(asked >= 140, `${asked}`);
 });
