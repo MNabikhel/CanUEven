@@ -439,3 +439,24 @@ test(canRunMac
     await fsp.rm(tmp, { recursive: true, force: true });
   }
 });
+
+// The screen words that the guide and the front pages quote on the way to the first question are the app's own.
+test('What Home and the glasses are quoted as saying in README and the guide is what the app says', () => {
+  const home = read('bridge/panel/setup.js'), glasses = read('bridge/glasses/voice.js');
+  const found = { home: 0, glasses: 0 };
+  for (const name of ['README.md', 'README.zh-CN.md', 'docs/guide.md']) {
+    const text = read(name).replace(/\s+/g, ' ');
+    for (const [, words] of text.matchAll(/Home (?:says|shows) \*\*([^*]+)\*\*/g)) {
+      found.home++;
+      assert.ok(home.includes(`'${words}'`), `${name}: Home never says "${words}"`);
+    }
+    for (const [, english, chinese] of text.matchAll(/glasses (?:show|say)s? \*\*([^*]+)\*\*|眼镜上显示“([^”]+)”/g)) {
+      found.glasses++;
+      const words = english ?? chinese;
+      assert.ok(glasses.includes(`'${words}'`), `${name}: the glasses never say "${words}"`);
+    }
+  }
+  assert.ok(found.home >= 2 && found.glasses >= 3, `the quoted words were found: ${JSON.stringify(found)}`);
+  // and on a first set-up it is these two, not the words of a later day
+  assert.ok(read('docs/guide.md').includes('**Connect your glasses**') && read('README.md').includes('**Tap and ask**'));
+});

@@ -411,7 +411,7 @@ see [above](apps.md).)
    and the **Model** list then shows the models that key can use. Leave it on **The
    usual one** if you are unsure. Tick the box that confirms you understand questions will
    leave the computer, and save.
-4. The app now shows **Cloud model in use**, and the glasses show `Cloud AI ready.` A practice
+4. The app now shows **Cloud model in use**, and the first screen of the glasses says **Cloud AI**. A practice
    talk, steps or a quiz from before get no more answers from the AI: start them again.
 
 Checking a key only asks the company for its list of models. No question is sent, and
