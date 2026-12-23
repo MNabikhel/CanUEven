@@ -12,7 +12,7 @@ import { FEATURES, featureFor, featureRoute } from '../features/index.mjs';
 import connect from '../features/connect.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
-import { setUse, setCloudApps, mayUse, rows, FILE } from '../assistant/allowed.mjs';
+import { setUse, mayUse, rows, FILE } from '../assistant/allowed.mjs';
 import { apart, inLines } from '../assistant/services.mjs';
 import { carryOut } from '../assistant/run.mjs';
 import * as assistant from '../assistant/index.mjs';
@@ -124,22 +124,19 @@ test('a cloud model gets nothing of a service before the tick, and it is shown a
   c.set({ cloudOk: 'ChatGPT' }); assert.match((await say('What do I have about the Berlin offer?', { cfg: CLOUD })).reply, /Two offers/); assert.match(sentOut(), /900 euros/);
   assert.match((await say('Add a page to Notion and Todoist', { cfg: { ...CLOUD, provider: { cloud: true, name: 'Claude' } } })).reply, /Claude would have to read this/);
 });
-test('what apps hold needs a tick of its own, and with a service in it both', async () => {
+test('what apps hold goes to no cloud service and no other computer, also with a tick for services', async () => {
   const q = 'What do I have about the Berlin offer?', put = () => store.keep(garden, { a: 'Berlin offer from the garden shop' });
   const goes = async (cfg) => { asked.length = 0; const r = await say(q, { cfg }); assert.match(`${r.reply}${sentOut()}`, /garden shop/); return /garden shop|Garden Log/i.test(sentOut()); };
-  put(); c.set({ cloudOk: 'ChatGPT' }); assert.equal(await goes(CLOUD), false, 'the older tick is for services');
-  setCloudApps(folder, 'ChatGPT'); assert.equal(await goes(CLOUD), true); c.set({ cloudOk: '' }); assert.equal(await goes(CLOUD), true);
-  store.allow(garden, { looked: true, yes: [] }); assert.equal(await goes(CLOUD), false, 'it looked at a service'); assert.equal(await goes(NEAR), true);
-  c.set({ cloudOk: 'ChatGPT' }); assert.equal(await goes(CLOUD), true, 'both ticks, as for what the app asks itself');
-  store.heardWork(garden); for (const cfg of [CLOUD, OTHER]) assert.equal(await goes(cfg), false, 'it heard Work IQ'); assert.equal(await goes(NEAR), true);
-  store.forgetKept(garden); put(); assert.equal(await goes(OTHER), true);
-  const about = path.join(folder, garden, 'about.json'), was = fs.readFileSync(about, 'utf8'); fs.writeFileSync(about, JSON.stringify({ ...JSON.parse(was), stays: true }));
-  try { for (const cfg of [CLOUD, OTHER]) assert.equal(await goes(cfg), false, 'it was made with Work IQ on'); } finally { fs.writeFileSync(about, was); }
+  put(); c.set({ cloudOk: 'ChatGPT' });
+  fs.writeFileSync(path.join(folder, FILE), JSON.stringify({ off: [], cloudApps: 'ChatGPT' }));      // written by hand: it counts for nothing
+  assert.equal(await goes(CLOUD), false);
+  assert.equal(await goes(NEAR), true, 'the model on this computer is told');
+  store.heardWork(garden); assert.equal(await goes(CLOUD), false); store.forgetKept(garden);
 });
 test('notes and papers are read only by a model on this very computer', async () => {
   notes('The Berlin offer ends on Friday'); fs.mkdirSync(path.join(folder, 'papers'));
   fs.writeFileSync(path.join(folder, 'papers', '0123456789ab.txt'), `${JSON.stringify({ name: 'Lease', kind: 'text', added: 1, chars: 60 })}\nThe Berlin offer is valid for the lease of the flat only.\n`);
-  c.set({ cloudOk: 'ChatGPT' }); setCloudApps(folder, 'ChatGPT');
+  c.set({ cloudOk: 'ChatGPT' });
   for (const cfg of [CLOUD, OTHER]) { asked.length = 0; const r = await say('Find everything about the Berlin offer', { cfg }); assert.match(sentOut(), /900 euros/); assert.doesNotMatch(sentOut(), /Friday|lease/i); assert.match(r.reply, /ends on Friday/); assert.match(r.reply, /lease of the flat/); }
   asked.length = 0; await say('Find everything about the Berlin offer'); assert.match(sentOut(), /Friday/); assert.match(sentOut(), /lease of the flat/);
 });
@@ -200,13 +197,13 @@ test('the calendar and the to-do list obey their switch also when they are asked
   } finally { await c.remove('example'); }
 });
 test('the switches: new ones are on, a damaged file means nothing may be used, and only the computer has the address', (t) => {
-  assert.ok(mayUse(folder)('service:made-later')); setUse(folder, 'own:notes', false); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8')), { off: ['own:notes'], cloudApps: '' });
-  for (const bad of ['{', 'null', '{"off":1}']) { fs.writeFileSync(path.join(folder, FILE), bad); assert.equal(mayUse(folder)('service:x'), false); const v = rows({ folder, apps: [] }); assert.equal(v.damaged, true); assert.ok(v.rows.every((r) => !r.on)); assert.throws(() => setCloudApps(folder, 'ChatGPT')); }
+  assert.ok(mayUse(folder)('service:made-later')); setUse(folder, 'own:notes', false); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8')), { off: ['own:notes'] });
+  for (const bad of ['{', 'null', '{"off":1}']) { fs.writeFileSync(path.join(folder, FILE), bad); assert.equal(mayUse(folder)('service:x'), false); const v = rows({ folder, apps: [] }); assert.equal(v.damaged, true); assert.ok(v.rows.every((r) => !r.on)); }
   setUse(folder, 'own:papers', false); assert.equal(mayUse(folder)('own:papers'), false); assert.ok(mayUse(folder)('service:x'));
   const before = fs.readFileSync(path.join(folder, FILE), 'utf8'), real = fs.readFileSync;
   const held = t.mock.method(fs, 'readFileSync', (file, ...rest) => { if (String(file).endsWith(FILE)) throw Object.assign(new Error('held'), { code: 'EACCES' }); return real(file, ...rest); });
   assert.equal(mayUse(folder)('service:x'), false);
-  assert.throws(() => setUse(folder, 'own:timers', false), /cannot be opened just now, so nothing was changed/); assert.throws(() => setCloudApps(folder, 'ChatGPT'), /nothing was changed/);
+  assert.throws(() => setUse(folder, 'own:timers', false), /cannot be opened just now, so nothing was changed/);
   held.mock.restore(); assert.equal(fs.readFileSync(path.join(folder, FILE), 'utf8'), before, 'what was switched off stays switched off');
   for (const m of ['GET', 'POST']) { assert.equal(featureRoute('phone', m, 'assistant-may'), null); assert.ok(featureRoute('pc', m, 'assistant-may')); }
 });
@@ -263,7 +260,7 @@ test('the real server with a cloud stand-in: every body that leaves, the phone\'
   try {
     for (let i = 0; ; i++) { try { if ((await at('health')).status === 200) break; } catch { /* not up yet */ } if (i > 100) throw new Error(`it did not start:\n${log}`); await new Promise((r) => setTimeout(r, 100)); }
     for (const body of [null, { id: 'own:notes', on: false }]) assert.ok([403, 404].includes((await at('do/assistant-may', body, true)).status));
-    const list = await (await at('pc/assistant-may')).json(); assert.equal(list.cloud, 'OpenAI'); assert.ok(list.rows.every((r) => r.on)); assert.equal(list.cloudApps, false);
+    const list = await (await at('pc/assistant-may')).json(); assert.equal(list.cloud, undefined); assert.ok(list.rows.every((r) => r.on));
     const r = await (await at('ask-text', { text: 'What do I have about the Zanzibar offer?' })).json();
     assert.match(r.reply, /900 euros/, JSON.stringify(r)); assert.equal(s.calls.length, 1); assert.ok(bodies.every((b) => !/Zanzibar|900|Notion/.test(b)), bodies.join('\n'));
     const gone = new AbortController(); s.twist.call = () => { gone.abort(); };
