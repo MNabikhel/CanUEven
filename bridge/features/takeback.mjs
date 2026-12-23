@@ -13,7 +13,7 @@ import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { noteThing } from './thread.mjs';
-import { cancelWord, undoWord, thatOneNotWanted } from './calledoff.mjs';
+import { cancelWord, undoWord, thatOneNotWanted, letGo } from './calledoff.mjs';
 import { UNDO, ZH_UNDO } from '../talk/timer.mjs';
 
 const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|收回|复原|復原|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
@@ -116,7 +116,7 @@ function match(text, ctx) {
   const { just, lastAsked } = mine();
   let said = String(text ?? '').trim();
   if (thatOneNotWanted(said) && just && Date.now() - just.at <= JUST_NOW_MS) said = '撤回';   // with nothing just done, it means nothing here
-  const phrase = said.match(PHRASE)?.[1] ?? (undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
+  const phrase = said.match(PHRASE)?.[1] ?? (letGo(said) ? '算了' : undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
   // the last change of the open app was a tap: nothing older is taken for it, neither a list line nor a change to the app
   if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > (just?.at ?? 0)) return { phrase: said, undo: true, cannot: 'tap' };

@@ -84,3 +84,21 @@ test('"cancel all timers" leaves the reminders and says so, "and reminders" take
   const c = await three(); await c.say('cancel all reminders'); assert.deepEqual(c.names(), []);
   for (const said of ['stop all timers and reminders', '取消所有计时器和提醒']) { const b = await three(); await b.say(said); assert.deepEqual(b.names(), [], said); }
 });
+
+test('"那个……算了，不用了" with nothing asked and nothing offered deletes no timer and no reminder', async (t) => {
+  const page = await phone(t);
+  const says = ['那个……算了，不用了', '那個……算了，不用了', '算了，不用了', '那个，不用了', '那個……算了'];
+  for (const said of says) {
+    for (const order of ['定一个十分钟的计时器', '十分钟后提醒我关火', '設一個十分鐘的計時器', '提醒我三点开会']) {
+      const a = page(); await a.say(order); await a.say(said);
+      assert.equal(a.tools.timers.length, 1, `${order} / ${said}`);
+    }
+    const two = page(); await two.say('定两个计时器：十分钟和二十分钟'); await two.say('停'); await two.say(said);
+    assert.equal(two.tools.timers.length, 2, `two timers, "停", ${said}`);
+  }
+  // an order to cancel is still one
+  for (const said of ['取消掉', '算了，取消吧', '不要了']) {
+    const a = page(); await a.say('定一个十分钟的计时器'); await a.say(said);
+    assert.equal(a.tools.timers.length, 0, said);
+  }
+});

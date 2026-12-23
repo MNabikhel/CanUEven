@@ -17,6 +17,10 @@ export function cancelWord(text) {
   return WORD.test(said.replace(/ /g, '')) || EN_WORD.test(said);
 }
 
+/** "那个……算了，不用了": "算了" and "不用了" said after a hesitation or together. Like each of them alone it takes nothing
+ *  away (takeback.mjs); with "取消" among the words it is an order to cancel. */
+export const letGo = (text) => cancelWord(text) && /算[了啦]|不用[了啦]/u.test(plain(text)) && !/取消/u.test(plain(text));
+
 /** "<an order>，算了": true when what stands before the word is an order that would be carried out. */
 export async function calledOffOrder(said, ctx) {
   const text = String(said ?? '').replace(/^(?:(?:ok|okay|um+|uh+|hey|now|can you|could you|would you|will you)\b[,. ]*)+/i, '');     // said before the wish itself
