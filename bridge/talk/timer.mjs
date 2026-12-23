@@ -43,6 +43,8 @@ const NOT_A_LABEL = rx(`^(?:clock|me|us|that|this|it|them|please|sorry|hey|yo|lo
 const ZH_NAME = '((?:(?![我你他她它前后再每又了过吗呢的个把要给为只花等到离差有在是不没被错改换加减早晚迟]|计时|定时|以|左右|开始|还|已经|多久|应该)[\\u3400-\\u9fffA-Za-z -]){1,8}?)';
 /** Said for the quiet hour of focus.js, which counts by itself. */
 const FOCUS = /\b(?:focus|concentrat\w*|interrupt\w*|disturb\w*|distract\w*|deep work)\b|专注|集中精力|打扰|勿扰/;
+// "路上要四十分钟" says how long something takes; only of what is on the stove or in the wash is it an order
+const ZH_TAKES = /(?:路上|路程|车程|开车|坐车|打车|走路|走过去|过去|通勤|地铁|公交|高铁|飞机)[^~，,]{0,6}~|^(?![^~]*(?:煮|蒸|炖|烤|泡|焖|煎|熬|炸|煲|卤|腌|热|洗|烘|面|蛋|饭|汤|粥|肉|鱼|菜|茶|衣))[^~，,]+(?:要|得)~[。.！!]*$/u;
 const ZH_STARTS = [
   /^我?(?:正?在|刚)?(?:煮|炖|蒸|烤|炒|泡|煲|焖|卤|腌|洗|炸|煎|熬|烧)[^~，,]{0,8}[，,\s]+~$/u,
   rx(`${ZH_TIMER}|(?:计|定|记|掐)(?:个|一?下)?[时表]|提醒|叫(?:我|一下|醒)|喊(?:我|一下|一声)|[看盯](?:着|到|好|下)?点?儿?(?:时间)?|(?:通知|告诉|震|响|吱)(?:我|一下|一声)|说一声`),
@@ -112,7 +114,7 @@ function starts(said, now) {
   const cooking = said.zh ? said.s.match(ZH_ON_THE_STOVE) : null;
   if (asks(cooking ? { ...said, s: said.s.slice(0, -1), raw: said.raw.replace(/呢[。.！!]*$/u, '') } : said, cooking ? parts(m.replace(/呢$/u, '')) : each)) return null;
   if (said.zh) {
-    if (ZH_NO_START.test(m) || (/讲|写|读|故事|文章|作文|笑话|推荐|想学|视频/u.test(m) && !rx(ZH_TIMER, 'iu').test(m))) return null;
+    if (ZH_NO_START.test(m) || (ZH_TAKES.test(m) && !rx(ZH_TIMER, 'iu').test(m) && !/提醒|叫|喊/u.test(m)) || (/讲|写|读|故事|文章|作文|笑话|推荐|想学|视频/u.test(m) && !rx(ZH_TIMER, 'iu').test(m))) return null;
     if (!ZH_STARTS.some((r) => r.test(m) || each.some((c) => r.source[0] === '^' && r.test(c))) && !ZH_BITS.test(m)) return null;
     return { ...start(seconds, name || (cooking ? all.text.slice(cooking.index).match(/着(.+?)呢/u)?.[1] ?? '' : ''), true), ...sure, ...(/记(?:一?下)?时间[，,\s]*~$/u.test(m) ? { sure: true } : {}) };     // or it would be a note
   }
@@ -180,6 +182,9 @@ const BARE_STOP = /^(?:okay |ok )?(?:stop|enough)(?: it| that| now| please)*$/, 
 const FILLER = /^(?:okay|ok|oh|ah|no|nah|yes|yeah|actually|sorry|please|thanks?|thank you|lah|好了|行了|好的?|嗯|不|哎|谢谢.{0,2})$/u;
 const meantWhole = (each, { far, here }) => { const is = (c) => [...far, ...here].some((r) => r.test(c)); return is(each.join(' ')) || each.every((c) => FILLER.test(c) || is(c)); };
 
+// "what is 15 plus 8", answered, then "make it 20": that is the sum's, and no timer's
+const SUM = /\b(?:plus|minus|times|multiplied|divided|percent)\b|\d\s*(?:[+*×÷/%]|[-x]\s*\d)|[加减乘]|除以|百分之/i;
+
 /** Everything said to a timer that is there. here: it is what the sentence is about, on the display or just now changed. */
 function running(said, now, here) {
   const { zh } = said, last = now.about?.last, timers = now.about?.timers ?? now.timers ?? [], was = timers.map((t) => t.seconds);
@@ -190,6 +195,7 @@ function running(said, now, here) {
   if (read.times.some((t) => !t.bare) || !read.times.length) { /* the unit is said */ } else read.times = read.times.map((t) => ({ ...t, seconds: scale(t) }));
   // a reminder at three o'clock: "make it four" is an hour, and not four minutes
   if ((timers[0]?.at || last?.clock) && read.times.length && read.times.every((t) => t.bare)) return null;
+  if (now.last?.answered && SUM.test(now.last.text ?? '') && read.times.length && read.times.every((t) => t.bare)) return null;
   const each = parts(read.m), adds = (m) => (zh ? ZH_MORE : MORE).test(m) || (!zh && /\bmore\b/.test(said.s));
   const weak = /^(?:wait|hang on|hold on|(?:just )?(?:one|a) (?:sec|second|minute|moment)|等一?下|等等)$/u;
   const got = (list) => list.some((r) => each.some((c) => r.test(c)));

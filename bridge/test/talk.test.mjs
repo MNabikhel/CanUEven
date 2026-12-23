@@ -524,3 +524,25 @@ test('a new timer put right in one breath, a bare "no wait", and "bin bags" are 
   assert.deepEqual([list?.tool?.off, list?.tool?.add], [undefined, ['tea', 'coffee', 'bin bags', 'sugar']]);
   assert.equal(await calledOffOrder('add ladder wax, never mind, to the shopping list', {}), true);
 });
+
+test('what was not done is said, a remark starts nothing, and tonight is tonight', async () => {
+  const running = { kind: 'timer', timers: [{ seconds: 600 }] };
+  const on = async (said, { about = null, last = null } = {}) => {
+    const ctx = { text: said, zh: /[\u3400-\u9fff]/u.test(said), lang: 'en', typed: true, zone: 'UTC', about, has: about ? ['timer'] : [], last, cfg: {}, folder: 'none', script: (t) => t };
+    const got = await featureFor(said, ctx);
+    return got && got.feature.run(got.asked, got.ctx ?? ctx);
+  };
+  for (const said of ['remind me before my next meeting', 'remind me after the call to email Sam', '开会前提醒我', '提醒我开会之前打印文件']) {
+    const got = await on(said);
+    assert.match(got.reply, /^(Nothing set\.|没有设置)/, said);
+    assert.equal(got.tool, undefined, said);
+  }
+  for (const said of ['路上要四十分钟', '路上要四十分钟。', '开车过去大概要半个小时', '整个会议要两个小时']) assert.equal((await on(said))?.tool, undefined, said);
+  for (const said of ['煮面要十分钟', '泡面，三分钟']) assert.equal((await on(said))?.tool?.do, 'start', said);
+  assert.equal((await on('我有哪些提醒')).tool?.do, 'show');
+  const late = clockAnswer(timerRequest('今天晚上十点提醒我锁门'), { zone: 'UTC', zh: true }, Date.parse('2026-12-23T04:00:00Z'));
+  assert.equal(late.tool?.at, Date.parse('2026-12-23T22:00:00Z'), late.reply);
+  const sum = { turn: 2, text: 'what is 15 plus 8', answered: true };
+  assert.equal((await on('make it 20', { about: running, last: sum }))?.tool, undefined);
+  assert.equal((await on('make it 20 minutes', { about: running, last: sum }))?.tool?.do, 'set');
+});
