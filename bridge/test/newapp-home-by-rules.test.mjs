@@ -200,3 +200,13 @@ test('"my shift ends at seven" is when you go, not an appointment', async () => 
     assert.deepEqual([a.kept.day?.leave, a.kept.day?.own?.length ?? 0], [leave, 0], text);
   }
 });
+
+test('time marked free is no meeting; a timer or reminder said inside is no task', async () => {
+  const at = +new Date(2026, 11, 22, 16);
+  const a = open('home-by', { at: new Date(2026, 11, 22, 15), kept: { day: { own: [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: '2026-12-22' }] } }, use: async (tool) => (tool === 'events' ? { events: [{ title: 'Lunch hold', start: at, end: at + 3600000, open: true }] } : { todos: [] }) });
+  await a.start(); await a.wait(1);
+  assert.match(a.text, /15:31/, a.text);
+  await a.down(); await a.say('set a timer for five minutes'); await a.wait(1);
+  await a.tap(); await a.say('remind me to call Sam at four'); await a.wait(1);
+  assert.equal(a.kept.day.own.length, 1, JSON.stringify(a.kept.day.own));
+});

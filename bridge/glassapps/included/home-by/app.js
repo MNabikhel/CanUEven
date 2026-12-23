@@ -47,7 +47,7 @@ function busyTimes(now, leave, meetings, until = new Date(now).setHours(24, 0, 0
 /** Where every piece stands, and when the last one ends. A task may be cut by a meeting; a gap under a quarter of an hour
  *  takes no part of a longer task. */
 function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0, 0, 0)) {
-  now = Math.floor(now / MIN) * MIN;                                          // the minute the clock shows: seconds add no minute
+  now = Math.floor(now / MIN) * MIN;
   const busy = busyTimes(now, leave, meetings, until), pieces = [];
   let t = now, finish = now;
   for (const task of tasks) {
@@ -63,7 +63,7 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
     }
   }
   // work that runs on into the evening goes around what the calendar has there
-  const there = Math.max(finish, ...busy.map((b) => b.end));                  // one that begins while you still sit in another counts too
+  const there = Math.max(finish, ...busy.map((b) => b.end));
   if (meetings.some((m) => !m.allDay && m.end > m.start && m.start >= until && m.start < there)) return plan(now, leave, meetings, tasks, there);
   for (const b of busy) { pieces.push({ kind: 'meeting', id: `m${b.titles[0].start}`, name: b.titles[0].title, titles: b.titles, start: b.start, end: b.end }); finish = Math.max(finish, b.end); }
   pieces.sort((a, b) => a.start - b.start);
@@ -72,7 +72,7 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
 
 // ---- what was said, taken apart: one sentence can hold the whole day
 const CAME = /\b(?:came up|comes up|urgent)\b|临时|臨時|突然|急事/i, GOES = /\b(?:(?:shift|my day|my work) (?:ends|finishes|is over) at|i (?:finish|clock off|clock out)(?: work)? at|\bgo (?:at|by)|leav(?:e|ing)|go(?:ing)? home|head(?:ing)? (?:home|out)|off at|be home|home by|(?:done|finished) (?:at|by)|(?:work(?:ing)?|here|stay(?:ing)?|office) (?:until|till)|^(?:until|till)|^(?:and )?i(?:'ll| will)? (?:finish|get off) (?:at|by))\b|加班到|干到|(?:下班|回家)(?![前后後之])|走人|离开|離開|(?:\d:\d\d|[点點](?:半|钟|鐘|[\d一二三四五六七八九十]+分?)?)\s*(?:之?前)?(?:就|我)?(?:要|得)?走(?![查廊访訪])/i;
-const NOT_TASK = /\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲|\b(?:is|are|it's|that's) (?:all )?done\b|^(?:i(?:'ve| have)? )?(?:just )?(?:done with|finished)\b|\bi(?:'m| am) leaving now\b|\btake the (?:afternoon|day|morning|evening) off\b|^(?:can|could|may|am|is|should|will|do|does) (?:i|we)\b|写完了|寫完了|搞定|弄好了|做好了|下班了|完成了$/i;
+const NOT_TASK = /\b(?:set (?:a |an )?(?:timer|alarm|reminder)|remind me|(?:minute|hour|second) timer|timer for)\b|计时|計時|定时|定時|提醒我|\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲|\b(?:is|are|it's|that's) (?:all )?done\b|^(?:i(?:'ve| have)? )?(?:just )?(?:done with|finished)\b|\bi(?:'m| am) leaving now\b|\btake the (?:afternoon|day|morning|evening) off\b|^(?:can|could|may|am|is|should|will|do|does) (?:i|we)\b|写完了|寫完了|搞定|弄好了|做好了|下班了|完成了$/i;
 const UNDOES = /^\W*(?:no\b|nothing\b|cancel\b|stop\b|remove\b|delete\b)|删掉|刪掉|删除|刪除|取消|不要那|没事|沒事/i;
 // Chinese is often said with no comma: a cut goes before the time of leaving, and after a length that has its name.
 const ZN = '(?:\\d+(?:\\.\\d+)?|[零一二两兩三四五六七八九十百]+)';
@@ -176,7 +176,7 @@ function takeApart(g, said) {
       if (p.times.length) m = p.times[0].getHours() * 60 + p.times[0].getMinutes(); else if (p.minutes === null && p.numbers.length && p.numbers[0] <= 23) m = (p.numbers[0] < 10 ? p.numbers[0] + 12 : p.numbers[0]) * 60;
       // "leave at six" or 六点下班, said after six in the morning, is the evening, not tomorrow morning
       if (m !== null && m < 10 * 60 && !/\d\s*a\.?m\b|\bmorning\b|早上|早晨|上午|凌晨/i.test(s)) m += 12 * 60;
-      if (m !== null && /midnight|午夜|半夜|零点|零點|(?:晚上|夜里|夜裡)(?:十二|12)[点點]/i.test(s)) m = 24 * 60; else if (m !== null && m < 4 * 60) m += 24 * 60;   // past midnight is tonight
+      if (m !== null && /midnight|午夜|半夜|零点|零點|(?:晚上|夜里|夜裡)(?:十二|12)[点點]/i.test(s)) m = 24 * 60; else if (m !== null && m < 4 * 60) m += 24 * 60;
       if (m !== null) { out.push(when === 'tomorrow' ? { later: true } : { leave: m, ...(TODAY.test(whole) ? { today: true } : {}) }); continue; }
     }
     // a clock time that is no leaving time: an appointment, which stands where it was said to be
@@ -223,15 +223,15 @@ function fitting(tasks, said) {
 
 // ---- what is kept
 let w, now = 0, own = [], todo = {}, leaveAt = null, run = null, events = [], list = [], read = 0, stale = false, calendar = false, todos = false, loaded = false, busy = false, asked = 0, leaveDay = '';
-let broke = false;                                                             // connected, and could not be read: that is no sample day
-let rolling = false;                                                          // the picture on the way is up
+let broke = false;
+let rolling = false;
 let back = null;                                                              // "Not today" can be taken back until the next touch
 let doneDay = '', chosen = null, open = null, at = 0, note = '', looking = null, drawn = '', shownFinish = 0, again = 0;
 function load(g) {
   const k = g.load('day', {});
   own = Array.isArray(k.own) ? k.own : []; todo = k.todo && typeof k.todo === 'object' ? k.todo : {}; leaveDay = k.leaveDay ?? ''; leaveAt = Number.isFinite(k.leave) && (!leaveDay || leaveDay === dayOf(g.now().getTime())) ? k.leave : null; run = k.run ?? null; doneDay = k.done ?? ''; askedOn = Array.isArray(k.askedOn) ? k.askedOn.slice(0, 2) : [];
   const today = dayOf(g.now().getTime());
-  own = own.filter((t) => !(t.came || t.at) || t.day >= today);                      // something that came up yesterday is over
+  own = own.filter((t) => !(t.came || t.at) || t.day >= today);
 }
 const keep = (g) => g.save('day', { own: own.slice(0, 40), todo, leave: leaveAt, ...(leaveDay ? { leaveDay } : {}), run, done: doneDay, askedOn });
 let count = 0;
@@ -248,17 +248,17 @@ function add(g, items) {
 /** The tasks of today, in the order they are done: what runs, what came up, what was said, what is due. */
 function tasksNow() {
   const today = dayOf(now);
-  const mine = own.filter((t) => !t.at && t.moved !== today && (!t.came || t.day === today) && !(t.day > today));   // also when open over midnight
+  const mine = own.filter((t) => !t.at && t.moved !== today && (!t.came || t.day === today) && !(t.day > today));
   const due = list.filter((t) => !t.done && t.due && String(t.due).slice(0, 10) <= today).map((t) => ({ id: `t${t.id}`, name: t.text, ref: t.id, min: todo[t.id]?.min ?? GUESS, guess: todo[t.id]?.min === undefined }))
     .filter((t) => todo[t.ref]?.done !== today && todo[t.ref]?.skip !== today);
   const all = [...mine.filter((t) => t.came), ...mine.filter((t) => !t.came), ...due];
-  if (run && run.since > now) run = { ...run, since: now };                 // never more left than there was
+  if (run && run.since > now) run = { ...run, since: now };
   const running = run && dayOf(run.since) === today && all.find((t) => t.id === run.id);
   if (!running) return all;
   return [{ ...running, min: Math.max(LEFT_OVER, running.min - Math.floor((now - run.since) / MIN)), running: true, up: running.min <= Math.floor((now - run.since) / MIN) }, ...all.filter((t) => t !== running)];
 }
 const undated = () => list.filter((t) => !t.done && !t.due).length;
-let left = null;                                                               // what was left out of the sample day with a tap; never kept
+let left = null;
 /** Nothing connected and nothing said: a day that shows what this does. Four meetings, four things to do, and
  *  25 minutes too much: without the slides it would fit. */
 function sampleDay() {
@@ -273,7 +273,7 @@ function sampleDay() {
 function day() {
   const sample = loaded && !calendar && !todos && !broke && !own.length && leaveAt === null && doneDay !== dayOf(now);
   if (sample) { const s = sampleDay(); return { ...plan(now, s.leave, s.meetings, s.tasks), leave: s.leave, meetings: s.meetings, tasks: s.tasks, sample }; }
-  if (leaveDay && leaveDay !== dayOf(now)) { leaveAt = null; leaveDay = ''; }   // also with the app open over midnight
+  if (leaveDay && leaveDay !== dayOf(now)) { leaveAt = null; leaveDay = ''; }
   const tasks = tasksNow(), leave = leaveAt === null ? null : atMinute(now, leaveAt);
   const meetings = [...events, ...own.filter((t) => t.at && t.day === dayOf(now)).map((t) => ({ title: t.name, start: t.at, end: t.at + t.min * MIN, allDay: false, own: t.id, guess: t.guess }))];
   return { ...plan(now, leave, meetings, tasks), leave, meetings, tasks, sample };
@@ -571,7 +571,7 @@ async function look(g) {
   let failed = '', old = false;
   try {
     const answer = await g.use('calendar', 'events', { days: 2, most: 60 });
-    events = (answer?.events ?? []).map((e) => ({ title: String(e.title || '').trim(), start: Number(e.start), end: Number(e.end), allDay: Boolean(e.allDay) }));
+    events = (answer?.events ?? []).filter((e) => !e.open).map((e) => ({ title: String(e.title || '').trim(), start: Number(e.start), end: Number(e.end), allDay: Boolean(e.allDay) }));
     // a calendar that stopped answering is shown as it was: the answer says how old it is, and the screen says so too
     const age = Number(answer?.old) || 0;
     calendar = true; read = g.now().getTime() - age * MIN; old = age > 0 || Boolean(answer?.missing);
