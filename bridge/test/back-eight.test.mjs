@@ -65,3 +65,11 @@ test('"Remind me at eight" says eight, and the card holds eight to the milliseco
   assert.match(got.reply, /^20:00/);
   assert.equal(new Date(got.tool.until).toISOString().slice(11), '20:00:00.000Z');
 });
+
+test('"note the differences between ..." makes no list', async (t) => {
+  const page = await phone(t);
+  for (const said of ['note the differences between affect and effect', 'note the difference between affect and effect', 'oh note the difference between a and b']) {
+    const a = page(); await a.say(said);
+    assert.deepEqual(a.lines(), [], said);
+  }
+});
