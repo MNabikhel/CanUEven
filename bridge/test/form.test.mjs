@@ -148,7 +148,7 @@ test('every plain sentence that is written is taken by the rules', async () => {
 });
 test('through the assistant: a lying form changes nothing, a true one is run', async () => {
   const late = async (text, orders) => assistant.planLate(text, ctxOf(text, { write: async () => JSON.stringify({ orders }) }));
-  assert.deepEqual(await late("please don't cancel the timer now then", [{ do: 'timer_stop' }]), { text: "please don't cancel the timer now then", unclear: true });
+  assert.deepEqual(await late("please don't cancel the timer now then", [{ do: 'timer_stop' }]), { text: "please don't cancel the timer now then", unsure: true });
   const p = await late('the pizza is in, shout when twenty minutes are up', [{ do: 'timer', time: 'twenty minutes', name: 'pizza' }]);
   assert.equal((await assistant.run(p, ctxOf('x'))).tool.seconds, 1200);
   const found = await late('dig out my note on Berlin', [{ do: 'note_find', text: 'Berlin' }]);
@@ -167,7 +167,7 @@ test('a yes is offered only when the sentence it says does every order that was 
   // a reminder with no time is asked "When?", and that took the whole sentence: the milk was agreed to and not added
   const text = 'table 12, ring the vet for me some time, and five more things, milk on the list';
   const p = await late(text, [{ do: 'reminder', text: 'ring the vet' }, { do: 'list_add', items: ['milk'] }]);
-  assert.deepEqual(p, { text, unclear: true });
+  assert.deepEqual(p, { text, unsure: true });
   // two timers that changed places are said as one sentence that the timers take whole: still offered
   const two = await late('table 3 wants it: five minutes is what the eggs need, ten minutes the pasta', [{ do: 'timer', time: 'five minutes', name: 'pasta' }, { do: 'timer', time: 'ten minutes', name: 'eggs' }]);
   assert.equal(two.confirm?.length, 2, JSON.stringify(two));
@@ -201,4 +201,10 @@ test('the part of a sentence that did not pass is told with the question, not dr
   const got = await checkForm([entry({ do: 'list_add', items: ['milk'] }), entry({ do: 'timer', name: 'rice' })], text);
   assert.equal(got.do, 'unclear');
   assert.equal(got.missed, 'rice');
+});
+
+test('a look-up that does not pass gets an ordinary answer, not "nothing was done"', async () => {
+  const { onlyLooks } = await import('../assistant/form.mjs');
+  assert.equal(onlyLooks([{ do: 'note_find' }, { do: 'ask' }]), true);
+  assert.equal(onlyLooks([{ do: 'note_find' }, { do: 'note' }]), false);
 });

@@ -15,7 +15,7 @@ import { likely, choose } from './pick.mjs';
 import { carryOut, within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
 import { glassApps } from '../features/glassapps.mjs';
-import { fillForm, checkForm, worthAsking } from './form.mjs';
+import { fillForm, checkForm, worthAsking, onlyLooks } from './form.mjs';
 
 const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
 const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
@@ -170,13 +170,14 @@ async function understood(text, ctx, may, named) {
   const form = await checkForm(entries, text);
   if (form.do === 'app') return undefined;
   if (form.do === 'ask') return null;
+  if (form.do === 'unclear' && onlyLooks(entries)) return undefined;
   const asked = ASKED.test(text);
   if (form.do === 'cannot') {
     const what = form.what || plain(text), some = form.orders.length ? await together(form.orders.map((o) => o.canon), ctx, may, named) : null;
     return some ? { text, steps: some, left: [what, form.missed].filter(Boolean).join(', ') } : { text, cannot: what };
   }
   // a yes is offered only for plain words that the rules take: otherwise the tap would ask the same thing again
-  const offer = async () => (form.orders.length && (await Promise.all(form.orders.map((o) => taken(o, ctx)))).every(Boolean) && await saysAll(form.orders, ctx, may) ? { text, confirm: form.orders, missed: form.missed } : { text, unclear: true });
+  const offer = async () => (form.orders.length && (await Promise.all(form.orders.map((o) => taken(o, ctx)))).every(Boolean) && await saysAll(form.orders, ctx, may) ? { text, confirm: form.orders, missed: form.missed } : { text, unsure: true });
   if (form.do === 'unclear') return asked ? null : offer();
   if (form.do === 'confirm') return offer();
   return await carried(text, form.orders, ctx, may, named) ?? (asked ? null : offer());
@@ -242,6 +243,7 @@ export async function run(plan, ctx) {
   }
   if (plan.cannot) return { reply: say.cannot(plan.cannot), lines: [], next: [] };
   if (plan.silent) return { reply: say.silent, lines: [], next: [] };
+  if (plan.unsure) return { reply: say.unsure, lines: [], next: [] };
   if (plan.unclear) return { reply: say.unclear, lines: [], next: [] };
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });

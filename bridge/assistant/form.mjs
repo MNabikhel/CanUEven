@@ -47,6 +47,8 @@ const EXAMPLES = [
   ['got the bin bags', '{"orders":[{"do":"list_off","items":["bin bags"]}]}'],
   ['the gate code is 4471, don\'t let me forget', '{"orders":[{"do":"note","text":"the gate code is 4471"}]}'],
   ['how long do you boil an egg', '{"orders":[{"do":"ask"}]}'],
+  ['nine hundred metres in six minutes, what speed is that', '{"orders":[{"do":"ask"}]}'],
+  ['cable run, four millivolts a metre, ten amps, thirty metres', '{"orders":[{"do":"ask"}]}'],
   ['text my brother I am late', '{"orders":[{"do":"other","text":"text my brother"}]}'],
   ['过十分钟叫我收衣服', '{"orders":[{"do":"reminder","time":"过十分钟","text":"收衣服"}]}'],
 ];
@@ -71,6 +73,8 @@ export const schema = (actions) => ({
   },
 });
 
+/** Asked only to look something up: when that does not pass, nothing is lost by an ordinary answer. */
+export const onlyLooks = (entries) => entries.every((o) => LOOKS.has(o.do) || o.do === 'ask');
 /** The model's reply as [{ do, time, name, text, items }]; null when it is no form. */
 export function readForm(reply, actions = ACTIONS) {
   const raw = String(reply ?? '').replace(/^[\s\S]*<\/think(?:ing)?>/i, ''), from = raw.indexOf('{'), to = raw.lastIndexOf('}');

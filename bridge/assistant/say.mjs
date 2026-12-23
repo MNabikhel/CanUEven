@@ -3,7 +3,7 @@ import { OFF } from '../features/off.mjs';
 export const SAY = {
   en: {
     none: (x) => `Not found: ${x}. Nothing was changed there.`, over: 'It would not do that. Nothing was changed there.', late: (n) => `${n} did not answer.`,
-    failed: (n) => `${n}: that did not work.`, unclear: 'I could not work that out. Say one thing at a time.\nNothing was changed.',
+    failed: (n) => `${n}: that did not work.`, unsure: 'Nothing was done. I did not catch what to do. Say it another way.', unclear: 'I could not work that out. Say one thing at a time.\nNothing was changed.',
     left: (x) => `Not done: ${x}.`, silent: 'The AI did not answer, so nothing was done. Say it again.',
     already: 'Already done:', from: (n) => `From ${n}`, cloud: (p) => `${p} would have to read this to answer. Allow it on the computer, under Connectors.`,
     sealed: 'What is connected is shown only over an encrypted connection. On the computer, open Home and scan the code for "From anywhere".', off: OFF.en,
@@ -13,7 +13,7 @@ export const SAY = {
   },
   zh: {
     none: (x) => `没有找到：${x}。那里什么都没有改。`, over: '没有做成。那里什么都没有改。', late: (n) => `${n}没有回应。`,
-    failed: (n) => `${n}：没有成功。`, unclear: '没听明白。请一次说一件事。\n什么都没有改。',
+    failed: (n) => `${n}：没有成功。`, unsure: '什么都没有做。没听明白要做什么，请换个说法。', unclear: '没听明白。请一次说一件事。\n什么都没有改。',
     left: (x) => `没有做：${x}。`, silent: 'AI 没有回答，什么都没有做。请再说一次。',
     already: '已经做过了：', from: (n) => `来自${n}`, cloud: (p) => `要回答这个，${p} 需要读取这些内容。请在电脑上的“连接”里允许。`,
     sealed: '你连接的内容只在加密连接下显示。请在电脑上打开“主页”，扫描“在任何地方”的二维码。', off: OFF.zh,
