@@ -71,6 +71,12 @@ function describes(said, name) {
 const unreadable = (folder) => { try { return damaged(folder); } catch { return 0; } };
 // "off means off": switched off for the assistant, nothing here reads the memory or quotes it. Taking away still works.
 const allowed = (ctx) => mayUse(ctx.folder)('own:memory');
+/** Is it a line of the list that is on the display? */
+function onTheList(about, what) {
+  if (about?.kind !== 'list' || !Array.isArray(about.items)) return false;
+  const bare = (t) => String(t ?? '').toLowerCase().replace(/^(?:the|a|an|my|some)\s+/, '').trim(), x = bare(what);
+  return Boolean(x) && about.items.some((i) => { const t = bare(i?.text); return t && (t === x || t.includes(x) || x.includes(t)); });
+}
 const usable = (ctx) => settings(ctx.folder).on && allowed(ctx);
 
 function shownTool(lines) {
@@ -157,6 +163,7 @@ const MEMORY = {
     if (asked.do === 'forgetAll') return on || any ? asked : null;
     if (asked.do === 'forget') {
       // "forget about ..." and "forget Priya" are about the memory only when something in it is about that
+      if (asked.loose && onTheList(ctx.about, asked.about)) return null;        // "forget about the eggs", with eggs on the display: the list's
       if (asked.loose && !search(together(ctx.folder), { about: asked.about }).length) return null;
       return on || any ? asked : null;
     }

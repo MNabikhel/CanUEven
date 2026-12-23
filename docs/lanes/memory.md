@@ -77,7 +77,7 @@ glasses or speech.
 
 ## Where it stands (2026-12-23, about 00:50 UTC)
 
-`claude/lane-assistant` with the development branch and the new look is joined (its commits made after this join are not). The full `npm test` passed on the joined code: 3043 checks, 0 failed. The memory screen was looked at
+`claude/lane-assistant` with the development branch and the new look is joined (its commits made after this join are not). The full `npm test` passed on the joined code: 3049 checks, 0 failed. The memory screen was looked at
 in Chromium in the new look, English and Chinese, 390 and 1440 wide: no sideways scrolling, no errors in the page.
 
 ### Looked at by helpers who did not build it
@@ -85,8 +85,8 @@ in Chromium in the new look, English and Chinese, 390 and 1440 wide: no sideways
 - A made-up week as a wearer: thirteen faults (`test/memory.test.mjs`).
 - lane-promises from outside: eight faults (`test/promises-memory.test.mjs`).
 - A second privacy check: ten (`test/review-memory.test.mjs`).
-- Three fresh readers, told only the promises: seven, five and two (`test/reader-memory`, `reader2-memory`,
-  `reader3-memory`). The third found no private thing getting in or out.
+- Four fresh readers, told only the promises: seven, five, two and one (`test/reader-memory`, `reader2-memory`,
+  `reader3-memory`, `reader4-memory`). The last two found no private thing getting in or out.
 
 All are fixed, each with a check.
 
