@@ -411,3 +411,9 @@ test('the bars end at the big time, on 200 made-up days, also minutes after the 
   }
   assert.deepEqual(wrong, []);
 });
+
+test('a task of 18 hours is planned as 18 hours, not cut without a word', async () => {
+  const a = await started({ own: [own('s', 'Slides', 30)] });
+  await talk(a, 'migration 18 hours');
+  assert.deepEqual(a.kept.day.own.map((t) => t.min), [30, 1080]);
+});
