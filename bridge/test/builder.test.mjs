@@ -204,7 +204,7 @@ test('the glasses say how far it is, what could not be built, and "ready"; a tap
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1); assert.match(g.on(), /count my water/);
   g.tools.close(); assert.equal(g.tools.open, ''); await g.pass(3); assert.match(g.tools.note, /Trying it out/);
   await g.pass(5); assert.match(g.on(), /"Water Count" is ready\.\n\nTap: open/); g.tools.tap(); await g.pass(1);
-  assert.deepEqual(g.posts.find(([n]) => n === 'app-open')?.[1], { id: 'a', lang: 'en', hour12: twelve() }, 'opened by its id'); assert.deepEqual(g.asks, [], 'its name is not said as a question');
+  assert.deepEqual(g.posts.find(([n]) => n === 'app-open')?.[1], { id: 'a', lang: 'en', hour12: twelve(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, 'opened by its id'); assert.deepEqual(g.asks, [], 'its name is not said as a question');
   const c = glasses([{ id: 'b', state: 'building', step: 'writing', request: 'weather' }, { id: 'b', state: 'failed', cannot: true, why: 'There is no weather here.' }]);
   c.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en' }); await c.pass(5); assert.match(c.on(), /cannot be built[^]*no weather/);
 });

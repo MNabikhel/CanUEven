@@ -446,6 +446,9 @@ function zoneNote(ctx, say, now = new Date()) {
   try { const here = Intl.DateTimeFormat().resolvedOptions().timeZone; return ctx.zone && at(ctx.zone) !== at(here) ? [say.zone(here.replace(/_/g, ' '))] : []; } catch { return []; }   // a zone nobody knows
 }
 
+/** The same line for what else goes by this computer's clock (the apps), or ''. */
+export const zoneLine = (ctx) => zoneNote(ctx, words(ctx))[0] ?? '';
+
 async function calendarAnswer(c, asked, ctx) {
   const say = words(ctx), now = Date.now(), tail = ({ old, missing, sample }) => [...(zoneNote(ctx, say)), ...(sample ? [say.sample] : []), ...(old ? [say.old(old)] : []), ...(missing ? [missing] : [])];
   if (asked.do === 'free') return freeAnswer(c, asked, ctx, tail);

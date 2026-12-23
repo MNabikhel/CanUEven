@@ -106,7 +106,7 @@ export default {
     /** Ask the computer to open it: from the list, or once more when the computer has forgotten it (it was started again). */
     function openThere(run) {
       run.view = null; run.fails = 0; run.opening = true;
-      Promise.resolve(run.after).then(() => (run.over ? {} : post('app-open', { id: run.app.id, lang: run.lang, hour12: twelve() }))).then((r) => { run.opening = false; arrived(run, r.view); }, (e) => { run.opening = false; failed(run, e.message); });
+      Promise.resolve(run.after).then(() => (run.over ? {} : post('app-open', { id: run.app.id, lang: run.lang, hour12: twelve(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }))).then((r) => { run.opening = false; arrived(run, r.view); }, (e) => { run.opening = false; failed(run, e.message); });
     }
     function failed(run, why = '') {
       if (run.over) return;

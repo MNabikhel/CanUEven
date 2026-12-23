@@ -127,11 +127,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const { shapes, words, bottom } = s.screen;
       Object.assign(s, { page: 0, pages: 1, marked: false });
       // words that have to be there (while Work IQ is on) stand over the picture, not under what an app may paint
-      const over = s.mark ? [{ box: [0, 222, 576, 34], fill: 0 }, { text: oneLine(s.mark), at: [288, 239], size: 20, align: 'center', light: 10, room: 560 }] : [];
-      s.picture = { shapes: [...shapes, ...over], bottom: under(bottom, w.close, s.sample ? w.sample : ''), words: [...(s.sample && !words.includes(w.sample) ? [w.sample] : []), words, ...(s.mark ? [s.mark] : [])].join('. ') };
-      return layout({ top: null, body: words || name, bottom }, { name, close: w.close, more: w.more, mark: s.mark, tag: s.sample ? w.sample : '' }).lines;
+      const over = [s.mark, s.zoneLine].filter(Boolean).flatMap((t, i) => [{ box: [0, 222 - 34 * i, 576, 34], fill: 0 }, { text: oneLine(t), at: [288, 239 - 34 * i], size: 20, align: 'center', light: 10, room: 560 }]);
+      s.picture = { shapes: [...shapes, ...over], bottom: under(bottom, w.close, s.sample ? w.sample : ''), words: [...(s.sample && !words.includes(w.sample) ? [w.sample] : []), words, ...[s.mark, s.zoneLine].filter(Boolean)].join('. ') };
+      return layout({ top: null, body: words || name, bottom }, { name, close: w.close, more: w.more, mark: s.mark, note: s.zoneLine, tag: s.sample ? w.sample : '' }).lines;
     }
-    const l = layout(s.screen ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark, tag: s.sample ? w.sample : '' });
+    const l = layout(s.screen ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark, note: s.zoneLine, tag: s.sample ? w.sample : '' });
     s.page = l.page; s.pages = l.pages; s.marked = l.marked;
     return l.lines;
   }
@@ -579,11 +579,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
   /** Its screen as the page gets it, with a bottom line that is CanUEven's. */
   function visitView(s, screen, bottom) {
-    const w = s.words, tag = s.sample ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag };
+    const w = s.words, tag = s.sample ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag, note: s.zoneLine };
     if (!screen?.shapes) return { lines: layout({ ...screen, bottom }, more).lines };
     return {
       lines: layout({ top: null, body: screen.words || s.about.name, bottom }, more).lines,
-      picture: { shapes: screen.shapes, bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words].join('. ') },
+      picture: { shapes: [...screen.shapes, ...(s.zoneLine ? [{ box: [0, 222, 576, 34], fill: 0 }, { text: oneLine(s.zoneLine), at: [288, 239], size: 20, align: 'center', light: 10, room: 560 }] : [])], bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words, ...(s.zoneLine ? [s.zoneLine] : [])].join('. ') },
     };
   }
   /** Would there be less than before: something kept is empty now, or a list in it is shorter or a part of it gone? Looked at here, for an app can be wrong about it. */
@@ -618,7 +618,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   /** The app's name and CanUEven's own words, in the wearer's language. */
   async function wordsFor(app, lang, ctx) {
     const about = await inWords(store.get(app), lang, ctx.script), own = lang === 'en' ? WORDS.en : WORDS.zh;
-    return { about, words: lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)]))) };
+    const zoneLine = ctx.zoneLine && lang !== 'en' ? await ctx.script(ctx.zoneLine) : ctx.zoneLine ?? '';
+    return { about, zoneLine, words: lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)]))) };
   }
 
   /** One touch for an open app. When the app is closed meanwhile (s is in leaving), it still goes to the app, but not one that was meant for a question. */
@@ -717,10 +718,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     },
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
     async open(app, { lang = 'en', hour12, ctx }) {
-      const { about, words } = await wordsFor(app, lang, ctx);
+      const { about, words, zoneLine } = await wordsFor(app, lang, ctx);
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
-        id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
+        id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, zoneLine, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
         touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
