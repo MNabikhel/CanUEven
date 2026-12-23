@@ -111,3 +111,10 @@ test('a "don\'t" of its own is left out and the rest is done; else nothing, and 
     const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /^(?:You said don't\. Nothing was done\.|你说了不要。什么都没有做。)$/, text);
   }
 });
+test('every thing said for the list is added', async () => {
+  for (const [text, did] of [['add to my list, umbrellas, and, and the tickets for the Jorvik', 'add umbrellas, tickets for the Jorvik'],
+    ['add to my list, a smoke alarm, and, and a tube of sealant', 'add smoke alarm, tube of sealant'],
+    ['add umbrellas to my list, and, and the tickets for the Jorvik', 'add umbrellas, tickets for the Jorvik'],
+    ['put a smoke alarm on my list and a tube of sealant', 'add smoke alarm, tube of sealant']]) assert.deepEqual((await say(text)).did, [did], text);
+  assert.equal(await say('add milk to my list, and a timer for ten minutes'), null);       // never a line "a timer"
+});

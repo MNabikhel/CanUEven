@@ -64,6 +64,15 @@ function enRequest(whole) {
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)$/i);
   // "bread on my to-do list and milk on my shopping list" is two orders, never one line
   if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
+  // "add to my list, umbrellas, and, and the tickets": the list first. And "add umbrellas to my list, and the tickets":
+  // what is named after the list, with "a" or "the" before it, is a line too, unless it is an order of its own
+  const first = s.match(/^(?:add|put) (?:to|on) (?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)\s*[,:]\s*(.+)$/i);
+  const also = first ? null : s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)(?:\s*,\s*(?:and\b[\s,]*)*|\s+and\b[\s,]*(?:and\b[\s,]*)*)((?:also\s+)?(?:a|an|the|some)\s+.+)$/i);
+  const more = first ? first[2] : also && !/\b(?:timers?|alarms?|countdown|reminder|list|set|start|add|put|remind|call|send|text|email|order|buy|cancel|stop|open|show|what|when|where|how|why|who)\b/i.test(also[3]) ? `${also[1]}, ${also[3].replace(/^also\s+/i, '')}` : '';
+  if (more && !/\b(?:set|start|remind me|timer for|what|when|how)\b/i.test(more)) {
+    const items = saidItems(more.replace(/\band\b(?:[\s,]*\band\b)+/gi, 'and'));
+    if (items.length) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first ? first[1] : also[2]), items });
+  }
   const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
   if (named && /pack|do|check/i.test(named[1]) && /,|:|packing list of/i.test(s.slice(named[1].length, -named[2].length)) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${tidy(named[1])} for ${named[2]}`, 200) };
   if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) });
