@@ -431,7 +431,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
     talk: () => forModel(history),
-    clearTalk: () => inTurn(() => { history = []; lastAsked = null; }),   // something in it was forgotten
+    clearTalk: () => inTurn(() => { history = []; lastAsked = null; helper.unsaid(); }),   // something in it was forgotten
     kept: () => kept,
     forget: forgetAll,
     apps: () => appList().length + maker.names().filter((a) => !a.included).length,

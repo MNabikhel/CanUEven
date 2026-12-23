@@ -96,6 +96,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (why === 'new' || why === 'everything') jobs.clear();
   }
 
+  /** Something was taken out of the memory: the lines on the computer can quote it, so they go too. */
+  const unsaid = () => { lines = []; taken.clear(); };
+
   // ---- the written help -------------------------------------------------------------------
   const words = (id, state, language) => help.words(help.book, id, state, language);
   const found = (text, state, n) => help.find(help.book, text, state, n) ?? [];
@@ -347,7 +350,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return add({ said: '', text: pick(language, a.done(state)) });
     },
     back: takeBack,
-    forget,
+    forget, unsaid,
   };
 
   async function takeBack({ id, language = 'en' }) {

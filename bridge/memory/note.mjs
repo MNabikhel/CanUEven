@@ -1,4 +1,5 @@
 // What goes into the memory, and who may get it. One place, so that the rules hold for every way in.
+import { keptRequest } from '../features/kept.mjs';      // used only when called: each loads the other
 import { settings, all, add, remove, wipedSince } from './store.mjs';
 import { notToKeep, isMemoryOrder } from './sentences.mjs';
 import { turnDone } from './shown.mjs';
@@ -62,10 +63,13 @@ export function fromFeature(feature, said, reply, tool) {
 const NOISE = /^\s*(?:(?:oh |um+ |uh+ )?(?:never ?mind|scratch that|forget it|no|nope|yes|yeah|okay|ok|thanks|thank you|stop|cancel)|好的?|算了|不用了?|没事|沒事|谢谢|謝謝|嗯+)[\s.!?,。！？，]*$/i;
 // "..., and remember that ...": a note, which is kept with the notes (and no model gets those)
 const NOTE = /(?:^|[,;.] *|\b(?:and|then|also) )(?:please )?(?:(?:remember|don't forget|do not forget|keep in mind) (?:that|this|to)\b|(?:make|take|write|add)(?: me)?(?: down)? a (?:quick |little )?note\b|(?:jot|write|note) (?:(?:that|this|it) )?down\b|note (?:to self|that)\b)|(?:^|[，,。]|然后|然後|还有|還有) *(?:请|請)?(?:记住|記住|记下|記下|记一下|記一下|别忘了|別忘了|(?:做|记)个笔记|(?:做|記)個筆記)/i;
+// Also one said together with another order, in any wording the notes know: then nothing of the sentence is kept.
+const holdsANote = (said) => [said, ...String(said).split(/[,;.，；。]| and (?:then |also )?| then | also |然后|然後|还有|還有|并且|並且/i)]
+  .some((part) => ['keep', 'keepLast'].includes(keptRequest(part.trim())?.do));
 let latest = null;                         // { turn, id, at }: so that a misheard sentence does not stay
 export function rememberTurn(folder, cfg, turn, what, more) {
   // askedAt: when everything was deleted while the answer was on its way, the question goes with it
-  const stays = what && !wipedSince(folder, more?.askedAt) && !notToKeep(what.said) && !isMemoryOrder(what.said) && !NOISE.test(what.said) && !NOTE.test(what.said);
+  const stays = what && !wipedSince(folder, more?.askedAt) && !notToKeep(what.said) && !isMemoryOrder(what.said) && !NOISE.test(what.said) && !NOTE.test(what.said) && !holdsANote(what.said);
   const line = stays ? remember(folder, cfg, what, { log: more?.log }) : null;
   turnDone(line?.id ?? null);
   if (line) latest = { turn, id: line.id, at: line.at };
