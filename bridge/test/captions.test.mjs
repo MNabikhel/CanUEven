@@ -509,6 +509,6 @@ test('a long request is shortened before a point of the summary is left out, and
   };
   const two = await show(['The meeting has moved to Thursday at 3:30 pm in room 214, and everybody should come early.', 'Bring 25 copies each.']);
   assert.match(two, /Asked: Maria[\s\S]*\.\.\.\n- The meeting[\s\S]*- Bring 25 copies each\.\n\(AI/);
-  const many = await show(['One point.', 'Another point.', 'A third point.', 'A fourth point.']);
-  assert.match(many, /- One point\.\n- Another point\.\n- A third point\.\.\.\n\(AI/);
+  const many = await show(['One point.', 'Another point.', 'A third point.', 'A fourth point.', 'A fifth point.']);
+  assert.match(many, /- One point\.\n- Another point\.\n- A third point\.\n- A fourth point\.\.\.\n\(AI/);
 });
