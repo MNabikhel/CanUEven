@@ -384,7 +384,7 @@ export async function findInPapers(ctx, about) {
 export async function papersWant(text, ctx) {
   if (/[\u3400-\u9fff]/.test(text)) await loadSimple();
   // switched off for the assistant: not even the names are read, so only "my papers" in as many words is taken
-  if (ownOff(ctx, 'own:papers')) { const said = papersRequest(withoutStepwise(text) || text, []); return said && !said.maybe ? { ...said, off: true } : null; }
+  if (ownOff(ctx, 'own:papers')) { const said = papersRequest(withoutStepwise(text) || text, []); return (said && !said.maybe) || /\bmy (?:papers|documents)\b|我的(?:文件|文档|文檔)/iu.test(text) ? { ...said, off: true } : null; }
   let list = []; try { list = listPapers(ctx); } catch { /* the folder cannot be opened: said when the question is for the papers (run) */ }
   const want = papersRequest(withoutStepwise(text) || text, list);
   // "how much space is in my documents" is a question for the model, unless the papers speak of it
