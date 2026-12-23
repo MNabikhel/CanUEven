@@ -1,0 +1,111 @@
+{
+ "id": "k13a",
+ "who": "cook",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "How do I make pancakes?"
+  },
+  {
+   "do": "say",
+   "text": "next step"
+  },
+  {
+   "do": "say",
+   "text": "Start a checklist: flour, eggs, milk, butter"
+  },
+  {
+   "do": "say",
+   "text": "add salt"
+  },
+  {
+   "do": "say",
+   "text": "we are out of butter"
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?"
+  },
+  {
+   "do": "say",
+   "text": "We are out of butter"
+  },
+  {
+   "do": "say",
+   "text": "What's on my list?"
+  },
+  {
+   "do": "say",
+   "text": "set a potato timer for one minute"
+  },
+  {
+   "do": "say",
+   "text": "set a potato salad timer for ten minutes"
+  },
+  {
+   "do": "wait",
+   "text": "70"
+  },
+  {
+   "do": "say",
+   "text": "snooze"
+  },
+  {
+   "do": "say",
+   "text": "how long on the potato timer?"
+  },
+  {
+   "do": "wait",
+   "text": "310"
+  },
+  {
+   "do": "say",
+   "text": "stop the beeping"
+  },
+  {
+   "do": "say",
+   "text": "cancel the potato timer"
+  },
+  {
+   "do": "say",
+   "text": "what timers do I have?"
+  },
+  {
+   "do": "double_tap"
+  },
+  {
+   "do": "say",
+   "text": "show my list"
+  },
+  {
+   "do": "say",
+   "text": "take the eggs off"
+  },
+  {
+   "do": "say",
+   "text": "take the eggs off"
+  },
+  {
+   "do": "say",
+   "text": "undo"
+  },
+  {
+   "do": "say",
+   "text": "What's on my list?"
+  },
+  {
+   "do": "type",
+   "text": "Summarize this: the sauce needs ten more minutes and more pepper"
+  },
+  {
+   "do": "say",
+   "text": "Translate into English, sel et poivre"
+  }
+ ]
+}

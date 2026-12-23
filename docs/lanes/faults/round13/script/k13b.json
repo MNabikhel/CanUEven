@@ -1,0 +1,112 @@
+{
+ "id": "k13b",
+ "who": "two people shopping",
+ "lang": "en",
+ "setup": {
+  "ai": "chatgpt",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "add bread to the shopping list"
+  },
+  {
+   "do": "say",
+   "text": "And we need lemons too"
+  },
+  {
+   "do": "say",
+   "text": "remove milk"
+  },
+  {
+   "do": "say",
+   "text": "add milk and apples"
+  },
+  {
+   "do": "say",
+   "text": "take the bread off"
+  },
+  {
+   "do": "say",
+   "text": "undo"
+  },
+  {
+   "do": "say",
+   "text": "What's on the shopping list?"
+  },
+  {
+   "do": "double_tap"
+  },
+  {
+   "do": "say",
+   "text": "Clear the shopping list"
+  },
+  {
+   "do": "double_tap"
+  },
+  {
+   "do": "say",
+   "text": "What's on the shopping list?"
+  },
+  {
+   "do": "say",
+   "text": "Clear the shopping list"
+  },
+  {
+   "do": "tap"
+  },
+  {
+   "do": "say",
+   "text": "What's on the shopping list?"
+  },
+  {
+   "do": "say",
+   "text": "undo"
+  },
+  {
+   "do": "say",
+   "text": "remind me to pick up the parcel at 930"
+  },
+  {
+   "do": "say",
+   "text": "cancel my alarm for 930"
+  },
+  {
+   "do": "say",
+   "text": "set an egg timer for three minutes"
+  },
+  {
+   "do": "say",
+   "text": "cancel both"
+  },
+  {
+   "do": "say",
+   "text": "what reminders do I have?"
+  },
+  {
+   "do": "say",
+   "text": "add bread"
+  },
+  {
+   "do": "say",
+   "text": "We're out of washing up liquid"
+  },
+  {
+   "do": "say",
+   "text": "show my list"
+  },
+  {
+   "do": "double_tap"
+  },
+  {
+   "do": "say",
+   "text": "cancel everything"
+  },
+  {
+   "do": "say",
+   "text": "What's on the shopping list?"
+  }
+ ]
+}

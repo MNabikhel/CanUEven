@@ -1,0 +1,95 @@
+{
+ "id": "k13c",
+ "who": "Chinese evening at home",
+ "lang": "zh",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "煮饭一分钟计时"
+  },
+  {
+   "do": "say",
+   "text": "加五分钟"
+  },
+  {
+   "do": "say",
+   "text": "不用了，谢谢你"
+  },
+  {
+   "do": "say",
+   "text": "有哪些计时器？"
+  },
+  {
+   "do": "say",
+   "text": "还要买面包"
+  },
+  {
+   "do": "say",
+   "text": "加一个任务给老板回邮件"
+  },
+  {
+   "do": "say",
+   "text": "购物清单里有什么？"
+  },
+  {
+   "do": "say",
+   "text": "我的待办有什么？"
+  },
+  {
+   "do": "say",
+   "text": "加鸡蛋和牛奶到购物清单"
+  },
+  {
+   "do": "say",
+   "text": "把鸡蛋划掉"
+  },
+  {
+   "do": "say",
+   "text": "撤销"
+  },
+  {
+   "do": "say",
+   "text": "定一个一分钟的定时器"
+  },
+  {
+   "do": "wait",
+   "text": "70"
+  },
+  {
+   "do": "say",
+   "text": "贪睡"
+  },
+  {
+   "do": "wait",
+   "text": "310"
+  },
+  {
+   "do": "say",
+   "text": "别响了"
+  },
+  {
+   "do": "say",
+   "text": "取消所有计时器和提醒"
+  },
+  {
+   "do": "say",
+   "text": "有哪些计时器？"
+  },
+  {
+   "do": "say",
+   "text": "清空购物清单"
+  },
+  {
+   "do": "double_tap"
+  },
+  {
+   "do": "say",
+   "text": "购物清单里有什么？"
+  }
+ ]
+}
