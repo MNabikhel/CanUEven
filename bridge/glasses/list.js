@@ -219,6 +219,7 @@ export default {
       away() { left = asking; asking = null; },
       forget() { asking = left = null; list = null; older = []; before = null; done = null; line = null; },
       /** Work IQ went off: the lists stay here, and nothing on them goes with a question from now on. */
+      older: () => Boolean(list?.held),
       shelve() { for (const l of [list, ...older, before?.list]) if (l) l.held = true; asking = left = null; done = null; },
       up() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, list.at - 1); },
       down() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, Math.min(list.items.length - 1, list.at + 1)); },
