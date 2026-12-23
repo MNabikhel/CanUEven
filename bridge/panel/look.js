@@ -175,7 +175,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     /** What came with an answer, as on the glasses page (app.html): an order that runs on behind, the tool to open, and
      *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
     held: () => {
-      const screen = $('lens').textContent, talk = tools.open === 'app' && /Tap: talk|轻点：说话/.test(screen) ? screen.split('\n')[0].trim() : '';
+      const screen = $('lens').textContent, talk = tools.open === 'app' && /Tap: talk|轻点：说话|輕點：說話/.test(screen) ? screen.split('\n')[0].trim() : '';
       return { list: tools.list, timers: tools.timers, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}) } };
     },
     /** The open app waits for a tap before it listens: tapped, and the words are typed to it. */
