@@ -26,6 +26,7 @@ const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what have (I
   zh: ['我[这里|这儿|手上][都]有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料|记录|事|事情)', '(关于|有关){text}我[这里|这儿|手上][都]有(什么|哪些)(东西|内容|信息|资料|记录|事|事情|安排)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
 const PERSON = /^(?:her|him|them|[他她]们?)$/i;
+const THEY = /\b(?:her|him|them)\b|[他她]们?/iu;
 // asked for, not ordered: a question keeps its ordinary answer also when the model could not be used to choose
 const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多少|哪|几[个點点分]|幾|^(?:what|who|when|where|why|how|which)\b/iu;
 const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|發郵件|发短信|發短信|删|刪|预订|預訂|取消';
@@ -45,6 +46,8 @@ const at = (ctx) => { const id = ctx.about?.kind === 'app' ? String(ctx.about.ap
 const namedBy = (text, ctx, may) => namedApps([text, ...ways(text).flat()], usable(ctx, may));
 /** Every way to do one part, the surest first. before: what the part before it was about. */
 async function waysOf(part, ctx, may, before = {}, how = {}) {
+  // "... and what did I promise her": a question about the person named just before is asked by name
+  if (before.about && ASKED.test(part) && THEY.test(part)) part = part.replace(THEY, before.about);
   const c = { ...ctx, text: part }, opts = { may, named: how.named, words: how.words, onDisplay: at(ctx) };
   const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
   const own = named.length ? null : await byRule(part, c, may, { ...how, it: before.about });
