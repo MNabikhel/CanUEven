@@ -101,7 +101,7 @@ function holds(gap, said, at, to) {
   const here = said.all.slice(at, to);
   if (here.some((p) => ENDS.test(p.is) && !(gap === 'text' && SOFT.test(p.is)))) return false;
   if (gap === 'text') return longOf(said, at, to) <= MOST_TEXT;
-  if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 && !/[帮幫]|我想|想要/u.test(here.map((p) => p.is).join('')) : here.length <= 3 && here.every((p, i) => (i ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(p.is));   // "player 2"
+  if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 && !/[帮幫哪]|我想|想要/u.test(here.map((p) => p.is).join('')) : here.length <= 3 && here.every((p, i) => (i ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(p.is));   // "player 2"
   return Number.isFinite(numberIn(said, at, to));
 }
 function numberIn(said, at, to) {
