@@ -7,8 +7,8 @@ import { keys } from './menu.js';
 
 const WORDS = {
   en: { page: ', page {n}', around: 'More of it:', loose: 'The closest I found:', ai: 'AI: ', writing: 'AI: ...', unsure: 'AI: this may not answer it.', open: '“', close: '”' },
-  zh: { page: '，第{n}页', around: '前后文：', loose: '最接近的内容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：这段可能没有回答。', open: '“', close: '”' },
-  'zh-Hant': { page: '，第{n}頁', around: '前後文：', loose: '最接近的內容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：這段可能沒有回答。', open: '「', close: '」' },
+  zh: { page: '，第{n}页', around: '上下文：', loose: '最接近的内容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：这段可能没答到你的问题。', open: '“', close: '”' },
+  'zh-Hant': { page: '，第{n}頁', around: '上下文：', loose: '最接近的內容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：這段可能沒答到你的問題。', open: '「', close: '」' },
 };
 
 const ROOM = LINES - 2;                    // lines between the name on top and what a touch does at the bottom

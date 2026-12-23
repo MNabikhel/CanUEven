@@ -83,8 +83,12 @@
 //   later(more)       a ctx like this one that outlives the request (no cancel), with the settings as they are when it is called
 //   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
+import crypto from 'node:crypto';
 import builder from './builder.mjs';
-import assistant, { several, everywhere } from './assistant.mjs';
+import assistant, { partOff, several, everywhere, offPart, withOff, switchedOff, wholly } from './assistant.mjs';
+import { onlyAsks, cleaned } from '../assistant/whole.mjs';
+import { notUsed, inParts } from '../assistant/nothing.mjs';
+import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
@@ -102,23 +106,36 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept from './kept.mjs';
 import hears from './hears.mjs';
+import reminders from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import { inPlainChinese } from './chinese.mjs';
+import { sameBreath } from './calledoff.mjs';
+import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
+import takeback from './takeback.mjs';
+import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
+  sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
+  wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
+  takeback,                                // "never mind" right after an order: that order, and no older one
+  partOff,                                 // one part is switched off: the rest is done, and that part named
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
+  stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
+  size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
   desk,                                    // before the others: "put that on my computer" is a whole sentence of its own
   walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,
+  reminders,                               // before basics: a reminder for another day; times within today stay timers
   waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
@@ -150,12 +167,52 @@ export const FEATURES = [
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // the one cleaning step, for every way in: from here on every rule sees the bare order
+  const bare = cleaned(text);
+  if (bare !== text) { text = bare; ctx.text = bare; }
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
+  // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
+  const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
+  // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) return null;
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
+  const got = await first(text, ctx, here, features);
+  if (got) return got;
+  const off = await offPart(text, ctx);
+  return off ? { feature: switchedOff, asked: off } : null;
+}
+async function first(text, ctx, here, features) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
-    if (asked) { for (const other of features) if (other !== feature) other.passed?.(); return { feature, asked }; }
+    if (asked) {
+      for (const other of features) if (other !== feature) other.passed?.();
+      // "What the assistant may use": the one place every way in passes for a sentence that is not one plain order (spoken, typed, the computer's chat)
+      const off = feature.talks ? await offPart(text, ctx) : null;
+      return { feature: whole(off ? withOff(feature, off) : feature, text), asked };
+    }
   }
   return null;
+}
+
+// The one place at the end: a timer or a list was started, and a part of the sentence is in nothing that was done.
+// A take-back and a correction change the words on purpose, and the assistant names its own rest.
+const STARTED = { timer: ['start'], list: ['start', 'add'] };
+function whole(feature, said) {
+  // only these start a timer or a list from a whole sentence; and one part alone leaves nothing over
+  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said)) return feature;
+  return {
+    ...feature,
+    async run(asked, ctx) {
+      const got = await feature.run(asked, ctx);
+      if (!STARTED[got?.tool?.kind]?.includes(got.tool.do) || asked.redo || asked.two?.order?.redo) return got;
+      const left = notUsed(said, got);
+      if (!left.length) return got;
+      const line = await ctx.script(words(ctx).left(left.join(ctx.zh ? '，' : ', '))), reply = [got.reply, line].filter(Boolean).join('\n');
+      if (!ctx.tools) return { ...got, reply };
+      // on the glasses the words stand with what was started, as with the assistant's own results
+      return { ...got, reply, tool: { kind: 'did', id: crypto.randomUUID(), lines: [{ from: '', text: line, no: true }], also: [got.tool], next: [], open: null, undo: true } };
+    },
+  };
 }
 
 /** The conversation is forgotten: features drop what they hold in memory of it. */

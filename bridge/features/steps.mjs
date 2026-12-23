@@ -249,7 +249,7 @@ const KEEP_MS = 5 * 60 * 1000;
 
 /** Asks the model for the steps. first: answers as soon as the first step is whole, with a job that goes on. */
 function writeSteps(ctx, first) {
-  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: performance.now() };
+  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: performance.now(), at: Date.now() };
   return new Promise((resolve, reject) => {
     let shown = false, cut = false;        // cut: stopped here before the model was done
     const enough = (sofar) => {
@@ -258,10 +258,11 @@ function writeSteps(ctx, first) {
       job.steps = whole.steps.slice(0, -1);                                // the newest can still get another line
       if (first && !shown && job.steps.length) {
         shown = true;
-        for (const [id, old] of jobs) if (performance.now() - old.asked > KEEP_MS) jobs.delete(id);
+        // the second clock is for a computer that slept, when the first one stands still
+        for (const [id, old] of jobs) if (performance.now() - old.asked > KEEP_MS || (old.done && Date.now() - old.at > KEEP_MS)) jobs.delete(id);
         jobs.set(job.id, job);
         setTimeout(() => jobs.delete(job.id), KEEP_MS).unref();
-        job.asked = performance.now();
+        job.asked = performance.now(); job.at = Date.now();
         resolve({ ...job, need: [...job.need], steps: [...job.steps] });
       }
       // a line without an end is a model that repeats itself
@@ -315,7 +316,7 @@ export default {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
       if (!job) return { need: [], steps: [], done: true, broken: true };
-      job.asked = performance.now();
+      job.asked = performance.now(); job.at = Date.now();
       if (job.done) setTimeout(() => jobs.delete(job.id), 30000).unref();  // not at once: this answer can get lost on the way
       return { need: job.need, steps: job.steps, done: job.done, broken: job.broken };
     },

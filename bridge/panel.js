@@ -226,8 +226,8 @@ function drawGlass() {
   if (glassShown !== key && paintOn($('home-lens'), firstPicture({ lang, kind, words: '' }), { asSeen: true })) glassShown = key;
 }
 /** Private or not: in a few words, and pressed, all of it. Nothing is said while no AI is chosen. */
-function drawPrivacy(state) {
-  const h = health, box = $('privacy'), goes = privacyOf(h, pc?.wishesTo, inScreen);
+function drawPrivacy(state, h = health) {
+  const box = $('privacy'), goes = privacyOf(h, pc?.wishesTo, inScreen);
   $('speech-goes').textContent = speechGoes(h); $('speech-goes').hidden = !h || / no audio is sent\.$/.test(speechGoes(h));      // as usual: said where a cloud service is chosen
   box.hidden = state === 'choose' && !pc?.wishesTo;
   box.classList.toggle('away', Boolean(goes.kind)); box.classList.toggle('soft', !goes.kind);
@@ -249,7 +249,7 @@ function drawHomeApps() {
     if (homeApps !== lang) return;                              // another language was chosen meanwhile
     $('home-apps').replaceChildren(...some.map(({ name, open, person, canvas, paint }) => {
       const li = el('li', 'card'), b = el('button'), title = el('span', 'title');
-      b.type = 'button'; b.setAttribute('aria-label', inScreen('Try {n} on this computer', { n: name })); b.translate = false;
+      b.type = 'button'; b.setAttribute('aria-label', `${inScreen('Try {n} on this computer', { n: name })}${person ? `${lang === 'en' ? ', ' : '，'}${inScreen('Example')}` : ''}`); b.translate = false;
       title.append(el('b', '', name), ...(person ? [el('small', 'small soft', inScreen('Example'))] : []));
       b.append(canvas, title); b.onclick = () => tryThis(open);
       li.append(b); setTimeout(paint);
@@ -374,7 +374,18 @@ let silent = false;                                            // it takes the q
 const FROZEN = 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.';
 async function refreshHealth() {
   const patience = AbortSignal.timeout(45000);
-  try { health = await call('health', { signal: patience }); } catch {
+  try {
+    if (!askedHealth) {
+      // the first look: a slow or silent LM Studio is not waited for before what is known without it is shown
+      const soon = await call('health?quick=1', { signal: patience }).catch(() => null);
+      if ((soon?.llm?.checking || soon?.stt?.checking) && !askedHealth) {
+        // the title says what is being waited for, and nothing about how it is: that is not known yet
+        if (soon.llm.checking) news($('headline'), soon.llm.cloud ? `Checking with ${soon.llm.provider}...` : 'Looking for LM Studio...');
+        if (pc) drawPrivacy(null, soon);                             // not before it is known whether app wishes go to a company
+        health = await call('health', { signal: patience });
+      } else health = soon?.llm ? soon : await call('health', { signal: patience });
+    } else health = await call('health', { signal: patience });
+  } catch {
     // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
     if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
     health = null;
@@ -384,7 +395,12 @@ async function refreshHealth() {
   askedHealth = true;
   if (health && away) backAgain();
   if (!$('try').hidden) showSayings();                          // Work IQ or the language may have changed
-  if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) await refreshLm(); else drawStatus();
+  if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) {
+    // the first time, what is known is shown now: a silent LM Studio takes seconds to answer the second question.
+    // Not where there is no server at all: the screen may then offer a choice instead, and knows that only afterwards
+    if (!lm && health.llm.code !== 'unreachable') drawStatus();
+    await refreshLm();
+  } else drawStatus();
 }
 
 /** CanUEven was away and is back: what was written about that is no longer so, and the open screen is read again. */
@@ -409,7 +425,7 @@ async function refreshLm() {
   drawStatus();
   drawLm();
   clearTimeout(lmTimer);
-  if (fetching() || lm?.loading) lmTimer = setTimeout(async () => { const was = fetching(); await refreshLm(); if (was && !fetching()) { await refreshHealth(); loadSettings(); } }, 2000);
+  if (fetching() || lm?.loading) lmTimer = setTimeout(async () => { const was = fetching(); await refreshLm(); if (was && !fetching()) { await refreshHealth(); loadSettings(); } }, globalThis.document?.hidden ? 30000 : 2000);
 }
 
 /** LM Studio in Settings: one line when all is well, and otherwise only the rows that need something. */
@@ -576,7 +592,7 @@ const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look 
 }))));
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
-const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
+const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
@@ -629,7 +645,7 @@ async function askTyped() {
       if (ev.thinking) lens(`${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`);
       else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
     });
-    if (!(r.tool && await openTool(r.tool))) lens(`Q: ${text}\n\n${r.reply}`);
+    if (!await openTool(r)) lens(`Q: ${text}\n\n${[r.reply, r.under].filter(Boolean).join('\n\n')}`);
     note('try-note', '');
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
     if (document.activeElement === $('q')) $('q').select();
@@ -795,6 +811,8 @@ async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
   let going = false;
+  // pressed with the keyboard: the button is switched off, and then goes. A click or a tap moves nothing, so that no phone opens its keyboard
+  if ([$('app-build'), $('app-build-glasses')].some((b) => document.activeElement === b && b.matches?.(':focus-visible') !== false)) $('app-want').focus();
   $('app-build').disabled = true;
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
@@ -822,7 +840,11 @@ $('player-close').onclick = closeApp;
 // player, and it runs the same code as the glasses.
 function playOnScreen(app, lang, left) {
   $('app-display').prepend($('glasses'));
-  lookFile().then((l) => l.play(app, lang, left, (words) => { $('app-display').classList.toggle('words', words); if (words) $('q').focus(); })).catch(() => {});
+  lookFile().then((l) => l.play(app, lang, left, (words) => {
+    const inField = $('q').parentElement.contains(document.activeElement);      // the field goes, and the keyboard with it
+    $('app-display').classList.toggle('words', words);
+    if (words) $('q').focus(); else if (inField) $('t-tap').focus();
+  })).catch(() => {});
 }
 function stopPlaying() {
   $('try-stage').prepend($('glasses'));
@@ -1040,7 +1062,7 @@ function drawProviderPart() {
 function drawModels() {
   const pick = $('model-pick'), wanted = settings.provider === 'lmstudio' ? settings.model : '';
   pick.innerHTML = '';
-  pick.add(new Option('Whichever is loaded in LM Studio', ''));
+  pick.add(new Option('Whichever is loaded', ''));
   for (const m of settings.models) pick.add(new Option(`${m.name}${m.loaded ? ' (loaded now)' : ''}`, m.id));
   if (wanted && !settings.models.some((m) => m.id === wanted)) pick.add(new Option(wanted, wanted));
   pick.value = wanted;
@@ -1132,7 +1154,7 @@ function drawLanguage() {
   const pick = $('language'), language = settings.language;
   pick.querySelector('option.extra')?.remove();
   if (!['en,zh', 'en', 'zh'].includes(language)) {
-    const label = language === 'auto' ? 'Any language (set in the settings file)' : `As set in the settings file (${language.split(',').join(', ')})`;
+    const label = language === 'auto' ? 'Any (settings file)' : `Settings file (${language.split(',').join(', ')})`;
     pick.add(Object.assign(new Option(label, language), { className: 'extra' }));
   }
   pick.value = language;
@@ -1161,6 +1183,8 @@ function drawHearing() {
   const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'   // else "Send by itself" asks for a box that is not there
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
       : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
+  const figures = (s) => s?.replace(/[\d.,]+/g, '0'), was = wrote.get(note);      // a download moves on: its percentage is not read out each time
+  if (was !== undefined && was !== text) note.setAttribute('aria-live', figures(was) === figures(text) ? 'off' : 'polite');
   news(note, text);                                                       // a screen reader says it only when it changes
   note.hidden = !text;
 }
@@ -1178,10 +1202,23 @@ function drawWindow() {
 async function loadSettings() {
   if (dirty) return;                                           // don't wipe what is being typed
   let fresh;
-  try { fresh = await call('settings'); } catch (e) { note('saved', e.message, 'bad'); return; }
+  // the first time, without waiting for LM Studio's list of models: the rest can be read and changed meanwhile
+  try { fresh = await call(settings ? 'settings' : 'settings?quick=1'); } catch (e) { note('saved', e.message, 'bad'); return; }
   if (dirty && settings) return;                               // something was changed while this was on its way: keep it
+  const late = fresh.models === null;
+  if (late) fresh.models = [];
   settings = fresh;
   drawSettings();
+  if (late) { $('model-help').hidden = true; await lateModels(); }  // not known yet, so not said to be empty
+}
+/** The list of models, once LM Studio has sent it. Only the list is drawn: what is chosen on the page stays. */
+async function lateModels() {
+  let models;
+  try { ({ models } = await call('settings')); } catch { return; }
+  const pick = $('model-pick'), chose = pick.value;
+  settings.models = models;
+  drawModels();
+  pick.value = chose;
 }
 
 /** Another window saved while this one's change was still being checked, so this change was not
@@ -1217,7 +1254,14 @@ async function showOtherSave(sent) {
 
 form.addEventListener('input', changed);
 form.addEventListener('change', changed);                      // after the listeners below have drawn what a choice brings with it
-$('undo').addEventListener('click', () => { dirty = false; note('saved', ''); drawSettings(); loadSettings(); });
+let lastField = null;                                          // where the keyboard was before it went to Save or Undo
+form.addEventListener('focusin', (e) => { if (!$('save-bar').contains(e.target)) lastField = e.target; });
+$('undo').addEventListener('click', (e) => {
+  const near = lastField;
+  dirty = false; note('saved', ''); drawSettings(); loadSettings();
+  // Undo has just gone: a keyboard goes back to what was changed, not to the top. A click or a tap stays where it is.
+  if (!e?.detail) (near?.type === 'radio' ? form.querySelector(`[name="${near.name}"]:checked`) : near)?.focus();
+});
 $('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
@@ -1266,6 +1310,10 @@ form.addEventListener('submit', async (e) => {
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
+  // a button that is switched off, and then hidden, takes the keyboard with it: the title has it meanwhile
+  const had = typeof document !== 'undefined' && $('save-bar').contains(document.activeElement), title = had ? $('settings').querySelector('h1') : null;
+  if (had) title.focus({ preventScroll: true });
+  const again = () => { $('save').disabled = $('undo').disabled = false; if (had && dirty && document.activeElement === title) $('save').focus(); };
   $('save').disabled = $('undo').disabled = true;           // Undo could not call this save back
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
@@ -1289,11 +1337,11 @@ form.addEventListener('submit', async (e) => {
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
   } catch (err) {
-    if (err.status === 409) { $('save').disabled = $('undo').disabled = false; await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
+    if (err.status === 409) { again(); await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
     note('saved', err.message, 'bad');
   }
-  $('save').disabled = $('undo').disabled = false;
   drawUnsaved();
+  again();
 });
 
 // ---- Settings: updates ----------------------------------------------------------------
@@ -1380,7 +1428,7 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool, post,
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), post,
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });
@@ -1389,7 +1437,20 @@ await Promise.all([refreshPc(), refreshHealth()]);
 // Each refresh waits for the last one to finish: while LM Studio is busy loading a model,
 // one health check can take about 10 s, and overlapping ones would pile onto it and could
 // draw an older status over a newer one. The next one is set up even if this one failed.
-const every = (ms, fn) => { const run = async () => { try { await fn(); } catch {} finally { setTimeout(run, ms); } }; setTimeout(run, ms); };
-every(3000, refreshPc);                                        // has the phone connected? did the network change?
-every(6000, refreshHealth);                                    // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
-every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); if (!$('apps').hidden || ownApps?.busy()) await ownApps?.refresh(); });   // builds finish in the background
+// While nobody can see the page (another tab, a minimised window), it looks only as often as away() says, and at
+// once when it is back. All well: not at all. Something not ready: every half minute, so that LM Studio's server
+// is still started by itself when LM Studio is installed meanwhile.
+const every = (ms, fn, away) => {
+  let busy = false, timer = 0, last = performance.now();
+  const run = async (back) => {
+    busy = true;
+    if (back || !globalThis.document?.hidden || performance.now() - last >= away()) { last = performance.now(); try { await fn(); } catch {} }
+    busy = false; timer = setTimeout(run, ms);
+  };
+  timer = setTimeout(run, ms);
+  globalThis.document?.addEventListener('visibilitychange', () => { if (!document.hidden && !busy) { clearTimeout(timer); run(true); } });
+};
+const allWell = () => Boolean(health?.ok) && health.llm.loaded !== false;
+every(3000, refreshPc, () => (allWell() ? Infinity : 30000));                  // has the phone connected? did the network change?
+every(6000, refreshHealth, () => (allWell() ? Infinity : 30000));              // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
+every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); if (!$('apps').hidden || ownApps?.busy()) await ownApps?.refresh(); }, () => Infinity);   // builds finish in the background

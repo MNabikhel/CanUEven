@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './fixtures/port.mjs';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
@@ -202,7 +203,7 @@ test('the computer clock set back a day, with the bridge running: the answer sti
   });
   servers.push(lm);
   await new Promise((r) => { lm.listen(0, '127.0.0.1', r); });
-  const port = await new Promise((r) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const port = await freePort();
   const KEY = 'made-up-key-made-up-key-1234';
   const bridge = spawn(process.execPath, ['--import', new URL('./fixtures/no-internet.mjs', import.meta.url).href, '--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href, fileURLToPath(new URL('../server.mjs', import.meta.url))], {
     env: cleanEnv({ NO_INTERNET_LOG: path.join(dir, 'internet'), TEST_CLOCK_FILE: clockFile, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'),

@@ -15,7 +15,7 @@ export const ZH = {
   Menu: '菜单', new: '有新内容', 'Private, on this computer': '私密，只在这台电脑上', 'Work IQ is on. Its answers pass through the Even app.': 'Work IQ 已打开，它的回答会经过 Even 应用。',
   // Try it (its sentences are in glasses/sayings.js)
   'Ask in your own words, or press a sentence.': '用自己的话提问，或者点一句话。', 'The answer appears here.': '回答会显示在这里。', Thinking: '正在思考', 'What the glasses show': '眼镜上显示的内容',
-  'Type a question': '输入问题', Question: '问题', Ask: '提问', 'Type what you would say': '输入你想说的话', 'Say it': '说出去', 'The app is listening. Type what you would say, then press Say it.': '应用正在听。输入你想说的话，再按“说出去”。', 'Open Home': '打开“主页”',
+  'Type a question': '输入问题', Question: '问题', Ask: '提问', 'Type what you would say': '输入你想说的话', 'Say it': '发送', 'The app is listening. Type what you would say, then press Say it.': '应用正在听。输入你想说的话，再按“发送”。', 'Open Home': '打开“主页”',
   'The touchpad': '触控板', Tap: '轻点', Swipe: '滑动', 'Swipe up': '上滑', 'Swipe down': '下滑', 'Double tap': '点两下', 'Talk, then send': '说话，再点一次发送', 'Move in a list or a quiz': '在清单或测验里移动', 'Close what is open, or leave CanUEven': '关闭打开的内容，或离开 CanUEven',
   'More to say': '还可以说', 'Timers, lists, steps, a quiz': '计时、清单、步骤、测验', 'Try it by voice': '用语音试试', "With Even's simulator": '用 Even 的模拟器', 'Open the simulator': '打开模拟器',
   Press: '按 ', Click: 'Click', ", ask out loud into this computer's microphone, and press": '，对着这台电脑的麦克风提问，再按一次 ', 'again.': '。',
@@ -23,8 +23,9 @@ export const ZH = {
   'The answer was cut off. Try again.': '回答中断了，请再试一次。', 'The question before it is still being answered. Press Ask when it is done.': '上一个问题还在回答。回答完再按“提问”。', 'That did not work. Home shows what is not ready.': '没有成功。“主页”会显示哪里还没有就绪。', 'Wait a moment, then try again.': '请稍等，然后再试。',
   'The simulator is not installed for this kind of computer.': '这种电脑没有安装模拟器。', 'The simulator is already open. Look for its window.': '模拟器已经打开，请找一下它的窗口。', 'The simulator is opening in its own window.': '模拟器正在单独的窗口里打开。',
   // Home: the title and the sentence under it, state by state
-  'Starting...': '正在启动……', 'starting': '正在开始', 'paused in LM Studio': '在 LM Studio 里暂停了', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'Checking the phone and the glasses.': '正在检查手机和眼镜。',
-  'CanUEven has stopped': 'CanUEven 已停止', 'CanUEven is running again. If something did not work, try it once more.': 'CanUEven 又在运行了。如果刚才有什么没做成，请再做一次。', 'CanUEven is not answering': 'CanUEven 没有回应', 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.': '请看看它的启动窗口。如果里面有选中的文字，在那个窗口里按回车键。如果还是没有变化，请关掉那个窗口，再次双击启动文件。', 'This screen comes back by itself.': '这个页面会自动恢复。', 'This screen goes on by itself.': '这个页面会自动继续。',
+  'Starting...': '正在启动……', 'starting': '正在开始', 'paused in LM Studio': '在 LM Studio 里暂停了', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'Checking the phone and the glasses.': '正在检查手机和眼镜。', 'Looking for LM Studio...': '正在寻找 LM Studio……',
+  'CanUEven has stopped': 'CanUEven 已停止', 'This screen comes back by itself.': '这个页面会自动恢复。', 'This screen goes on by itself.': '这个页面会自动继续。',
+  'CanUEven is running again. If something did not work, try it once more.': 'CanUEven 又在运行了。如果刚才有什么没做成，请再做一次。', 'CanUEven is not answering': 'CanUEven 没有回应', 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.': '请看看它的启动窗口。如果里面有选中的文字，在那个窗口里按回车键。如果还是没有变化，请关掉那个窗口，再次双击启动文件。',
   'To start it again, double-click windows-start.bat in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 windows-start.bat，并让它的窗口开着。', 'To start it again, double-click CanUEven on the desktop and leave its window open.': '要重新启动，请双击桌面上的 CanUEven，并让它的窗口开着。',
   'To start it again, double-click mac-start.command in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 mac-start.command，并让它的窗口开着。', 'To start it again, open CanUEven from Applications in your home folder and leave its window open.': '要重新启动，请从个人文件夹里的“应用程序”打开 CanUEven，并让它的窗口开着。',
   'To start it again, run linux-start.sh in the CanUEven folder and leave its window open.': '要重新启动，请运行 CanUEven 文件夹里的 linux-start.sh，并让它的窗口开着。', 'To start it again, open CanUEven from the app menu and leave its window open.': '要重新启动，请从应用菜单打开 CanUEven，并让它的窗口开着。',
@@ -73,7 +74,7 @@ export const ZH = {
   'Speech is always turned into text on this computer: no audio is sent.': '语音总是在这台电脑上转成文字：不会发送声音。', 'Speech is turned into text by your own speech program.': '语音由你自己的语音识别程序转成文字。', 'Speech is turned into text on another computer in your network.': '语音在你网络里的另一台电脑上转成文字。',
   'The disk is full. Free some space, then try again.': '磁盘已满。请先腾出一些空间，然后再试。', 'An API key has no spaces in it. Paste it again.': 'API 密钥里没有空格。请重新粘贴。', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.': '这个密钥里有密钥不会有的字符，常常是从聊天或文档里带来的引号。请重新复制。', 'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.': '这个令牌里有令牌不会有的字符，常常是从聊天或文档里带来的引号。请重新复制。',
   "The API key has characters that can't be used, or is too long.": 'API 密钥里有不能用的字符，或者太长。',
-  'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.': '检查这个更改时，另一个窗口又保存了设置，所以这个更改没有保存。请重新载入这个页面，查看现在的设置（或者关闭页面，再打开 CanUEven）。如果还缺什么，请再保存一次。',
+  'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.': '检查这个更改时，另一个窗口又保存了设置，所以这个更改没有保存。请重新加载这个页面，查看现在的设置（或者关闭页面，再打开 CanUEven）。如果还缺什么，请再保存一次。',
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
@@ -92,11 +93,12 @@ export const FORMS = {
   'This computer did not let CanUEven save in its folder ({f}). Move the CanUEven folder into your own user folder (not Documents or Desktop).': '这台电脑不允许 CanUEven 在它的文件夹（{f}）里保存。请把 CanUEven 文件夹移到你自己的用户文件夹里（不要放在“文档”或“桌面”）。',
   'I understand. Send questions to {c}.': '我明白。把问题发送给 {c}。', 'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a}, to be turned into text.': '语音会通过互联网发送到 {a}，在那里转成文字。',
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
-  'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}', 'CanUEven is not answering. {h}': 'CanUEven 没有回应。{h}',
-  'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动载入。', 'LM Studio is downloading {m}: {p}': 'LM Studio 正在下载 {m}：{p}', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
+  'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}',
+  'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动加载。', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
   // how far it is ({p} above): the longer ones first
   '{g} of {t} GB, about {n} minutes left': '已下载 {g}，共 {t} GB，大约还要 {n} 分钟', '{g} of {t} GB, about a minute left': '已下载 {g}，共 {t} GB，大约还要 1 分钟', '{g} of {t} GB': '已下载 {g}，共 {t} GB',
-  "A good fit for this computer's {n} GB of memory. LM Studio downloads it, and CanUEven loads it by itself.": '适合这台电脑的 {n} GB 内存。由 LM Studio 下载，CanUEven 会自动载入。',
+  "A good fit for this computer's {n} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. Any other chat model works too: download it in LM Studio's Discover tab.": '适合这台电脑的 {n} GB 内存。LM Studio 会从自己的目录下载，下载好后 CanUEven 会加载它。也可以在 LM Studio 的 Discover 页下载别的聊天模型。',
+  'CanUEven is not answering. {h}': 'CanUEven 没有回应。{h}', 'LM Studio is downloading {m}: {p}': 'LM Studio 正在下载 {m}：{p}', "A good fit for this computer's {n} GB of memory. LM Studio downloads it, and CanUEven loads it by itself.": '适合这台电脑的 {n} GB 内存。由 LM Studio 下载，CanUEven 会自动载入。',
   // 'Ready, ...' of the model and of the hearing, with what comes after it
   'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.': '语音转文字服务器不接受 STT_API_KEY。请在 bridge/.env 里检查。', 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.': '语音转文字服务器需要密钥。请把它写在 bridge/.env 的 STT_API_KEY 里。',
   'The speech-to-text server could not turn the recording into text (it answered {n}).': '语音转文字服务器没能把录音转成文字（它回应了 {n}）。', 'The speech-to-text server sent something that is not a transcript. Check STT_URL.': '语音转文字服务器发来的不是转写的文字。请检查 STT_URL。',
@@ -112,7 +114,7 @@ export const HEARD = { English: '英语', Mandarin: '普通话', 'English or Man
 // The way from the phone's camera to the Even app, and the connections of this computer
 Object.assign(ZH, {
   "New here? Scan the code with the phone's camera first. The page it opens says what to do next.": '第一次用？先用手机的相机扫描二维码。打开的页面会告诉你下一步做什么。',
-  'A VPN is on here. Some work VPNs keep other devices out. If the phone cannot connect, that may be why: ask IT.': '这台电脑开着 VPN。有些公司的 VPN 不让其他设备连进来。如果手机连不上，原因可能就在这里：请问 IT。',
+  'A VPN is on here. Some work VPNs keep other devices out. If the phone cannot connect, that may be why: ask IT.': '这台电脑开着 VPN。有些公司的 VPN 不让其他设备连进来。如果手机连不上，原因可能就在这里：请咨询 IT 部门。',
   "Your phone's browser reached this computer, so the Wi-Fi and the firewall let it through. In the Even app, open Even Hub and scan the code there. On an iPhone, also check Settings, Privacy & Security, Local Network: the Even app must be allowed.": '手机的浏览器连上了这台电脑，所以 Wi-Fi 和防火墙都没有问题。请在 Even 应用里打开 Even Hub，在那里扫描二维码。如果是 iPhone，还要看看“设置”“隐私与安全性”“本地网络”：必须允许 Even 应用。',
   "Your phone's browser reached this computer, so the connection works. In the Even app, open Even Hub and scan the code there.": '手机的浏览器连上了这台电脑，所以连接没有问题。请在 Even 应用里打开 Even Hub，在那里扫描二维码。',
 });

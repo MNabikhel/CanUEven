@@ -7,7 +7,7 @@ import { pageLanguage } from './language.js';
 import { sentences, toType } from './phone.js';
 
 const $ = (id) => document.getElementById(id);
-const HEAD = { en: 'Tap one, or say it', zh: '点一句，或者直接说', 'zh-Hant': '點一句，或者直接說' };
+const HEAD = { en: 'Tap one, or say it', zh: '轻点一句，或直接说出来', 'zh-Hant': '輕點一句，或直接說出來' };
 const quoted = (text, lang) => (lang === 'zh-Hant' ? `「${text}」` : `“${text}”`);
 
 function draw(health) {

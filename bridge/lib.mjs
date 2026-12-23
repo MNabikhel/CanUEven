@@ -180,6 +180,25 @@ export function pcmToFloat32(pcm) {
   return out;
 }
 
+/** The numbers Whisper reads, from the speech library's own part for them. Whisper wants 30 seconds, and the library
+ *  works out the silence behind a short question as well. Silence is the same everywhere: one moment of it is enough.
+ *  A moment is one column of 10 ms. With only a few hundred columns some numbers differ in their last digit from
+ *  the library's, so 8 seconds are always worked out (test/measure/hearing-features.mjs compares them). */
+const LEAST_FRAMES = 800;
+export async function whisperFeatures(extractor, audio) {
+  const { hop_length: hop, n_samples: whole, nb_max_frames: most } = extractor.config;
+  const enough = Math.max(LEAST_FRAMES, Math.ceil(audio.length / hop) + 10) * hop;   // 0.1 s behind the sound: the last moment holds none of it
+  const { input_features: short } = await extractor(audio, { max_length: Math.min(whole, enough) });
+  const [, bands, frames] = short.dims;
+  if (frames >= most) return short;
+  const all = new Float32Array(bands * most);
+  for (let b = 0; b < bands; b++) {
+    all.fill(short.data[(b + 1) * frames - 1], b * most, (b + 1) * most);
+    all.set(short.data.subarray(b * frames, (b + 1) * frames), b * most);
+  }
+  return new short.constructor('float32', all, [1, bands, most]);
+}
+
 /** Whisper marks non-speech as [BLANK_AUDIO], (silence), [Music] and so on; drop those.
  *  It also "hears" stock phrases in a recording with no words in it; drop those too. */
 export function cleanTranscript(text) {
@@ -838,10 +857,27 @@ export function cleanReply(message, { question = '', script = 'simplified', less
   return lessHelps ? notes.thought : notes.thoughtModel;
 }
 
+/** The bytes of a reply as they arrive. signal: what can stop the request; once it has, the reading ends with its reason.
+ *  Node.js 20, and 22 before 22.23.4, can leave the next read unanswered for good when a request is stopped after its
+ *  reply has arrived in full. Cancelling the reader answers it. */
+export async function* replyBytes(body, signal) {
+  if (!signal || !body.getReader) { yield* body; return; }
+  const reader = body.getReader(), stop = () => { reader.cancel().catch(() => {}); };
+  if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) return;
+      yield value;
+    }
+  } finally { signal.removeEventListener('abort', stop); stop(); }
+}
+
 /** Read a streamed chat completion (server-sent events) and report progress.
  *  body: the response body (async iterable of bytes). onProgress({ thinking, answer }) is
- *  called as text arrives. Resolves to a message object like a non-streamed reply. */
-export async function readChatStream(body, onProgress) {
+ *  called as text arrives. signal: what stops the request. Resolves to a message object like a non-streamed reply. */
+export async function readChatStream(body, onProgress, signal) {
   const decoder = new TextDecoder();
   let buffer = '', content = '', reasoning = '', finish = '', errorNext = false, usage = null, declined = false, ended = false;
   const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
@@ -883,7 +919,7 @@ export async function readChatStream(body, onProgress) {
     reasoning += delta.reasoning_content ?? delta.reasoning ?? '';
     if (content.length + reasoning.length !== before) onProgress?.(splitReply(content, reasoning, { partial: true }));
   };
-  for await (const chunk of body) {
+  for await (const chunk of replyBytes(body, signal)) {
     buffer += decoder.decode(chunk, { stream: true });
     const lines = buffer.split('\n');
     buffer = lines.pop();

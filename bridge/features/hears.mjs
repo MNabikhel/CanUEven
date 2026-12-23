@@ -28,7 +28,7 @@ const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(bod
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 const SAY = {
   en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
-  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间过了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
+  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
 };
 
 /** Shows what would be, and does it at the tap. That tap covers only what was shown. */

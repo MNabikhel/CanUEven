@@ -172,7 +172,7 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
       return resultOf(await request('tools/call', { name: tool, arguments: args }, { signal, timeoutMs: 90000, headers }));
     },
     stop() {
-      if (way && !way.modern && session) { const h = oldHeaders(); session = ''; key({}).then((t) => ask(home.href, { allowed, method: 'DELETE', headers: { ...h, ...(t ? { Authorization: `Bearer ${t}` } : {}) }, timeoutMs: 4000 })).catch(() => {}); }
+      if (way && !way.modern && session) { const h = oldHeaders(); session = ''; key({ last: true }).then((t) => ask(home.href, { allowed, method: 'DELETE', headers: { ...h, ...(t ? { Authorization: `Bearer ${t}` } : {}) }, timeoutMs: 4000 })).catch(() => {}); }
       way = null; listed = null;
     },
     get version() { return way?.version ?? ''; },

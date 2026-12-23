@@ -14,7 +14,7 @@ const viaShells = new WeakMap();             // started process -> whether it ru
 const stopping = new Set();                  // programs told to stop, still within their half second
 // What a question that was still running is told when its program was stopped: Work IQ was
 // switched off, or another program was chosen, in Settings.
-const STOPPED = 'Work IQ was switched off or changed in Settings while this question was being answered. Ask the question again.';
+export const STOPPED = 'Work IQ was switched off or changed in Settings while this question was being answered. Ask the question again.';
 // The words for Work IQ. A program the owner connected (connectors/program.mjs) brings its own.
 const WORK_IQ = {
   the: 'the Work IQ program', stopped: STOPPED, needs: ' It needs Node.js (nodejs.org).',

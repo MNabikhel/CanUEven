@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { ICON_NAMES } from '../../glasses/paint.js';
 import { whatFits } from '../../glassapps/hears.mjs';
+import { parts } from '../../glassapps/spoken.mjs';
 import { wrap, widthOf, timeText, LINE_WIDTH, nextLine } from '../../glasses/text.js';
 
 export const INCLUDED = new URL('../../glassapps/included/', import.meta.url);
@@ -52,6 +53,7 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
       all(shapes); assert.ok(count > 0 && count <= 600 && size < 60000, `${id}: ${count} shapes, ${size} characters`);
       g.show({ top: words.split('\n')[0], body: words.split('\n').slice(1), bottom }); screen.shapes = JSON.parse(JSON.stringify(shapes)); drawn.push(screen);
     },
+    parts: (said) => { const p = parts(said, now); return { ...p, times: p.times.map((t) => new Date(t)) }; },
     listen: async (hint) => { hints.push(hint ?? ''); return heard.shift() ?? ''; },
     ask: async (t) => { if (!ask) throw new Error('no model here'); return ask(t); },
     async has(connector) { assert.ok(aboutOf(id).uses.some((u) => u.connector === connector), `${id} did not name ${connector}`); return Boolean(use); },

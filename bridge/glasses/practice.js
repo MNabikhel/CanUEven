@@ -4,6 +4,8 @@ import { cut, wrap, inLanguage, LINE_WIDTH, PASS, STAY } from './text.js';
 import { makeMenu, MENU_KEYS, spaced, touchWords } from './menu.js';
 import { makeSpeaker, SPEAK } from './speak.js';
 import { thinkScreen } from './voice.js';
+import { failure } from './phone.js';
+import { labelled } from './language.js';
 
 const WORDS = {
   en: {
@@ -78,7 +80,7 @@ export default {
     const drop = () => { speaker.stop(); p = null; };
     function screen() {
       const t = w(), s = inLanguage(SPEAK, p.lang), them = wrap(p.them, LINE_WIDTH, 5), me = p.talk.at(-1)?.me ?? '';
-      if (p.problem) return [head(), '', ...wrap(p.problem, LINE_WIDTH, 5), '', touchWords(p.lang).again];
+      if (p.problem) return [head(), '', ...wrap(failure(p.lang, p.problem), LINE_WIDTH, 5), '', touchWords(p.lang).again];
       if (p.at === 'reply') return [head(), '', ...wrap(`${t.you}: ${me}`, LINE_WIDTH, 4), '', cut(t.thinks.replace('{who}', p.who))];
       if (p.at === 'wait') return [t.wait];
       if (p.at === 'bye') return [cut(p.who), '', ...them, p.mark || '', t.bye];
@@ -88,7 +90,7 @@ export default {
         : [...wrap(p.result.good, LINE_WIDTH, 2), '', ...wrap(`"${p.result.line}"`, LINE_WIDTH, 4), '', t.next];
       if (speaker.state !== 'ready') return [head(), '', ...them, '', speaker.words];
       if (speaker.note) return [head(), '', ...wrap(speaker.note, LINE_WIDTH, 4), '', speaker.canRetry ? s.retry : p.talk.length ? t.keys : touchWords(p.lang).talk];
-      if (!p.talk.length) return [head(), ...wrap(`${t.scene} ${p.about}`, LINE_WIDTH, p.cloud ? 1 : 2), '', ...wrap(p.them, LINE_WIDTH, 2), '', ...(p.cloud ? wrap(p.cloud, LINE_WIDTH, 2) : [t.hint]), touchWords(p.lang).talk];
+      if (!p.talk.length) return [head(), ...wrap(labelled(t.scene, p.about), LINE_WIDTH, p.cloud ? 1 : 2), '', ...wrap(p.them, LINE_WIDTH, 2), '', ...(p.cloud ? wrap(p.cloud, LINE_WIDTH, 2) : [t.hint]), touchWords(p.lang).talk];
       return [head(), '', ...them, p.mark || '', t.keys];
     }
     return {

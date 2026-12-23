@@ -194,11 +194,11 @@ function setUp(more = {}) {
 test('on the glasses: one step at a time, its source, its warning, its timer, back and forth, and the end', async () => {
   const { tool } = await ask(own({ papers: [LIST] }), 'Walk me through closing the shop'), g = setUp(), { tools } = g;
   tools.take({ ...tool, lang: 'en' });
-  assert.match(g.screen, /^1 of 3 {3}Closing the shop/); assert.match(g.screen, /Lock the front door\./); assert.match(g.screen, /from: closing\.docx/); assert.doesNotMatch(g.screen, /written by|can be wrong/);
+  assert.match(g.screen, /^1\/3 {3}Closing the shop/); assert.match(g.screen, /Lock the front door\./); assert.match(g.screen, /from: closing\.docx/); assert.doesNotMatch(g.screen, /written by|can be wrong/);
   tools.down(); assert.match(g.screen, /Boil the cloths for 8 minutes\.[\s\S]*Warning: the pot is hot\./);
   tools.down(); assert.match(g.screen, /Start a timer for 8 min\?/); tools.tap(); assert.match(g.screen, /Timer: 8:00 left/);
-  tools.down(); assert.match(g.screen, /^3 of 3[\s\S]*The code is 4471\./); tools.up(); assert.match(g.screen, /^2 of 3/);
-  tools.take({ kind: 'steps', do: 'go', to: 3, lang: 'en' }); assert.match(g.screen, /^3 of 3/);
+  tools.down(); assert.match(g.screen, /^3\/3[\s\S]*The code is 4471\./); tools.up(); assert.match(g.screen, /^2\/3/);
+  tools.take({ kind: 'steps', do: 'go', to: 3, lang: 'en' }); assert.match(g.screen, /^3\/3/);
   tools.take({ kind: 'steps', do: 'go', to: 7, lang: 'en' }); assert.match(g.said.at(-1) ?? g.screen, /There is no step 7/);
   tools.take({ kind: 'steps', do: 'show', lang: 'en' });
   tools.down(); assert.match(g.screen, /last step/); assert.deepEqual(g.posts.at(-1), ['walk-at', { walk: tool.walk, at: 4, done: true }]);
@@ -217,7 +217,7 @@ test('no screen of any paper is higher than the display, in words or as a pictur
 test('a page that was loaded anew gets the steps again, at the place', async () => {
   walk.forget('everything');
   const ctx = own({ papers: [LIST] }), { tool } = await ask(ctx, 'Walk me through closing the shop'); walk.phone['POST walk-at'](ctx, { body: { walk: tool.walk, at: 3 } });
-  const g = setUp(); g.tools.take({ ...(await ask(ctx, 'Where was I?')).tool, lang: 'en' }); assert.match(g.screen, /^3 of 3/);
+  const g = setUp(); g.tools.take({ ...(await ask(ctx, 'Where was I?')).tool, lang: 'en' }); assert.match(g.screen, /^3\/3/);
   assert.equal(JSON.stringify(g.tools.about?.() ?? '').includes('Lock the front'), false, 'the steps do not travel with every question');
 });
 
@@ -236,7 +236,7 @@ test('under an answer, the step to go back to is the one they are on', async () 
   g.tools.take({ ...tool, lang: 'en' });
   const answer = () => g.tools.take({ kind: 'steps', do: 'answer', ask: 'which code', answer: 'That one.', lang: 'en' });
   assert.match(g.screen, /^Before step 1/); answer(); assert.match(g.screen, /Tap: back to the steps/);
-  g.tools.tap(); g.tools.down(); g.tools.down(); assert.match(g.screen, /^2 of 3/); answer(); assert.match(g.screen, /Tap: back to step 2/);
+  g.tools.tap(); g.tools.down(); g.tools.down(); assert.match(g.screen, /^2\/3/); answer(); assert.match(g.screen, /Tap: back to step 2/);
 });
 
 test('"continue with my checklist" goes on from the place, and never to the AI when the paper is gone', async () => {

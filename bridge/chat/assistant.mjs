@@ -1,6 +1,12 @@
 // The adapter to the rules the glasses have, which the assistant takes part in (design 4.7 and 7.5).
 // The chat has no rules of its own for timers, notes, calendar and apps.
 const asPart = (l) => ({ from: String(l?.from ?? ''), text: String(l?.text ?? ''), ok: !l?.no });
+const OPENS = /\s*[(（](?:Opens on the glasses\.|在眼镜上打开|在眼鏡上打開)[)）]\s*$/;
+const HAN = /\p{Script=Han}/u;
+/** A timer's answer on one line. It runs on the screen beside the chat, so nothing is said about the glasses. */
+const oneLine = (reply) => reply.replace(OPENS, '').split('\n').filter(Boolean).join(HAN.test(reply) ? '，' : ', ') || reply;
+// Captions listen, and the computer's screens have no microphone for them.
+const NEEDS_GLASSES = { captions: { en: 'Not done: captions. Say it on the glasses, which can listen.', zh: '没有执行：字幕。请在眼镜上说，眼镜能听到声音。' } };
 
 export function makeAssistant(hands) {
   return {
@@ -10,11 +16,27 @@ export function makeAssistant(hands) {
       if (!wanted) return null;
       if (wanted.off) return { off: wanted.off };
       if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: wanted.does === 'answer' ? 'answer' : true, app: wanted.app };
-      const { reply = '', tool } = await wanted.run();
+      const got = await wanted.run(), { reply = '', ask } = got, tool = got.tool ?? got.also?.[0]?.tool;
       const part = { text: reply, usedWorkIq: false };
-      if (tool?.kind !== 'did') return tool ? { ...part, tool } : part;
+      if (tool?.kind !== 'did') {
+        if (tool) Object.assign(part, { tool }, tool.kind === 'timer' ? { text: oneLine(reply) } : {});
+        // a question said with the order is answered under what was done, also when the answer fails
+        if (ask) part.text = [part.text.replace(OPENS, ''), await at.answer(ask)].filter(Boolean).join('\n\n');
+        return part;
+      }
+      // the chat shows it, so it is seen: the same words typed again are a new order
+      await hands.feature('POST', 'did-seen', { id: tool.id });
+      const parts = (tool.lines ?? []).map(asPart), cannot = NEEDS_GLASSES[tool.open?.kind];
+      if (cannot) {
+        const text = at.language === 'en' ? cannot.en : cannot.zh;
+        parts.push({ from: '', text, ok: false });
+        part.text = `${reply}\n${text}`;
+      }
+      // a timer, list lines or an app that the order also asked for are started by the card on the screen, so it
+      // is shown. The questions stay here: a card that had them too would answer no to them when it is closed.
+      const open = cannot ? null : tool.open ?? null;
       return {
-        ...part, parts: (tool.lines ?? []).map(asPart), next: tool.next, back: Boolean(tool.undo), undoId: tool.id,
+        ...part, ...(tool.also?.length || open ? { tool: { ...tool, next: [], open } } : {}), parts, next: tool.next, back: Boolean(tool.undo), undoId: tool.id,
       };
     },
     async undo(id) {

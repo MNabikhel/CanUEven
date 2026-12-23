@@ -15,19 +15,27 @@ import { likely, choose } from './pick.mjs';
 import { carryOut, within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
 import { glassApps } from '../features/glassapps.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
+import { flat } from '../features/connect-service.mjs';
+import { todoRequest } from '../features/connect.mjs';
+import { readKept } from '../features/kept.mjs';
+import { listPapers } from '../features/papers.mjs';
 
 const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
-const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
-  zh: ['我有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
+const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what have (I|we) got (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
+  zh: ['我[这里|这儿|手上][都]有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料|记录|事|事情)', '(关于|有关){text}我[这里|这儿|手上][都]有(什么|哪些)(东西|内容|信息|资料|记录|事|事情|安排)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
+const PERSON = /^(?:her|him|them|[他她]们?)$/i;
 // asked for, not ordered: a question keeps its ordinary answer also when the model could not be used to choose
 const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多少|哪|几[个點点分]|幾|^(?:what|who|when|where|why|how|which)\b/iu;
 const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|發郵件|发短信|發短信|删|刪|预订|預訂|取消';
 const MORE = new RegExp(`(?:[,;] *|[ ](?:and|then|also|plus) +)(?:(?:and|then|also|please) +)*(${VERBS})\\b[^,.;]*|(?:然后|然後|并且|並且|并|並|再|，|,)\\s*(${VERBS_ZH})[^，,。；]*`, 'giu');
 const JOINT = /^(?:[,;，]\s*|\s*(?:and|then|also|plus|然后|然後|并且|並且|并|並|再)\s*)+/iu;
-// an order of its own for something that nobody here does: said as not done, beside the parts that are sure
-const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把.{1,12}[放加倒发發送扔]|打电话|打電話|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
-const TAKES_REST = /\b(?:remind|remember|note|write|jot|say|tell)\b|\b(?:minutes?|mins?|hours?|seconds?)\s+to\s+\p{L}|叫我|喊我|提醒|记|記|写|寫|告诉|告訴/iu;      // what follows these belongs to their words
+// an order of its own that nobody here took: said as not done, beside the parts that are sure
+const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock|remove|clear|reply|forward|schedule|reschedule|move|turn|switch|tell(?! me\\b)|stop|pause|resume|open|show(?! me\\b)|tick|cross|check off|take|mark|rename|snooze|remind|set|start|stick|throw|chuck|pop|give me) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把.{1,12}[放加倒发發送扔删刪划劃移清拿关關]|打电话|打電話|清空|划掉|劃掉|移|挪|停|关掉|關掉|打开|打開|提醒|叫我|告诉|告訴|回复|回覆|转发|轉發|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
+// a timer with no length: asked for, not passed over
+const NO_LENGTH = /^(?:(?:please|also) )*(?:(?:set|start|put on|give me) (?:a |an |the )?)(?:([\p{L}-]+) )?timer(?: (?:for|on) (?:the |my )?([\p{L} -]{2,30}))?$|^(?:给|給)?(.{0,8}?)(?:计时|計時|设个?计时器|定个?计时器)$/iu;
+const TAKES_REST = /\b(?:promised?|remind|remember|note|write|jot|say|tell)\b|\b(?:minutes?|mins?|hours?|seconds?)\s+to\s+\p{L}|叫我|喊我|提醒|记|記|写|寫|告诉|告訴|答应|答應|承诺|承諾/iu;      // what follows these belongs to their words
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
 
@@ -41,7 +49,9 @@ async function waysOf(part, ctx, may, before = {}, how = {}) {
   const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
   const own = named.length ? null : await byRule(part, c, may, { ...how, it: before.about });
   if (own?.opens) return [own];
-  const app = named.length ? named : await byApp(part, c, opts), service = app.length ? null : await byService(part, c, may);
+  const app = named.length ? named : await byApp(part, c, opts), service = (todoRequest(part) ? !app.some((a) => a.named) : !app.length) ? await byService(part, c, may) : null;
+  // "... and when do I see her next": the calendar is not searched for "her" when a person was named just before
+  if (before.about && PERSON.test(service?.about ?? '')) return waysOf(part.replace(THEM, before.about), ctx, may, { app: before.app }, how);
   // "add milk to my to-do list" is for the connected one; an app that listens for the whole sentence comes before a guess of ours
   const all = [...app.filter((a) => a.named), ...(service ? [service] : []), ...(own ? [own] : []), ...app.filter((a) => !a.named)];
   if (all.length) return all;
@@ -97,40 +107,84 @@ export async function planEarly(text, ctx) {
 }
 /** "A timer for five minutes and send an email to Bob": the timer is done, and the other part is said as not done. */
 async function partly(parts, ctx, may, named) {
-  const sure = [], left = [];
+  const sure = [], left = [], lines = [], say = words(ctx);
+  let takes = false;                                  // the part before is a note or a reminder: what follows may be its words
   for (const part of parts) {
-    if (await together([part], ctx, may, named)) sure.push(part);
-    else if (CANNOT.test(plain(part)) && !/[?？]\s*$/.test(part)) left.push(plain(part));
+    if (await together([part], ctx, may, named)) { sure.push(part); takes = TAKES_REST.test(part); continue; }
+    const p = plain(part), bare = NO_LENGTH.exec(p);
+    if (takes || /[?？]\s*$/.test(part)) return null;
+    if (/^[把将將给給][^放加发發送扔删刪改清记記写寫说說打开開关關停]{1,10}$/u.test(p)) return null;   // "把邮件再加五分钟" is one order: "把邮件" is no order of its own
+    // switched off is not "not understood": the whole order then says which switch (features/assistant.mjs)
+    if (await byRule(part, { ...ctx, text: part }, () => true)) return null;
+    if (bare && !/\d|minute|hour|second|分|秒|小时/i.test(p)) lines.push(say.howLong((bare[2] ?? bare[1] ?? bare[3] ?? '').trim()));
+    else if (CANNOT.test(p.replace(/^(?:昨天|前天)/u, '')) || /(?:calendar|日历|日曆)/i.test(p)) { if (/^(?:(?:please|also) )*remind\b|^(?:昨天|前天)?提醒/i.test(p)) lines.push(say.when); left.push(p); }
     else return null;
   }
-  if (!sure.length || !left.length || sure.some((p) => TAKES_REST.test(p))) return null;
+  if (!sure.length || !(left.length || lines.length)) return null;
   const steps = await together(sure, ctx, may, named);
   // "add milk to my list and add eggs": the eggs belong on the list too, so the whole sentence is not for here
-  if (steps?.some((s) => s.ways[0].of.id === 'own:lists') && left.some((p) => /^(?:(?:please|also) )*(?:add|put) |^(?:再|也)?(?:把|加|添)/i.test(p))) return null;
-  return steps && { steps, left: left.join(', ') };
+  const onList = steps?.some((s) => s.ways[0].of.id === 'own:lists');
+  if (onList && left.some((p) => /^(?:(?:please|also) )*(?:add|put) (?!.*\b(?:timer|alarm)\b)|^(?:再|也)?(?:把|加|添)/i.test(p))) return null;
+  if (onList && ctx.about?.kind === 'list' && left.some((p) => /^(?:remove|take|tick|cross|delete|clear|check)\b|^(?:把|删|刪|划|劃)/i.test(p))) return null;
+  return steps && { steps, left: left.join(', '), lines };
 }
 /** Looks through everything for the same words, a few places at a time: a step for each place that has something. */
 async function lookEverywhere(about, ctx, may) {
-  const all = [...await ownThings(about, ctx, may), ...await everywhere(about, ctx, may)], out = [];
+  const looked = new Set(), all = [...await ownThings(about, ctx, may), ...await everywhere(about, ctx, may)], out = [];
   for (const w of all) if (w.prepare) { try { await w.prepare(); } catch (e) { if (ctx.cancel?.aborted) throw e; w.failed = e; } }
   const look = async (w) => {
-    try { if (w.failed) throw w.failed; const r = await within(LOOK_MS, w.go(), ctx.cancel); if (r) out.push({ found: true, part: about, ways: [{ ...w, prepare: undefined, go: async () => r }] }); }
+    try { if (w.failed) throw w.failed; const r = await within(LOOK_MS, w.go(), ctx.cancel); if (r || await wasRead(w.of, ctx)) looked.add(w); if (r) out.push({ found: true, part: about, ways: [{ ...w, prepare: undefined, go: async () => r }] }); }
     catch (e) { if (ctx.cancel?.aborted) throw e; out.push({ part: about, ways: [{ ...w, prepare: undefined, go: async () => { throw e; } }] }); }
   };
   for (let i = 0; i < all.length; i += 4) await Promise.all(all.slice(i, i + 4).map(look));
-  return out.sort((a, b) => order(all, a) - order(all, b));
+  return Object.assign(out.sort((a, b) => order(all, a) - order(all, b)), { looked: all.filter((w) => looked.has(w)).map((w) => w.of) });
 }
+/** A place that answered with nothing: was there anything it read? A service without a search, or notes that are
+ *  switched off, were not looked in and are not named. */
+async function wasRead(of, ctx) {
+  if (of.id === 'own:notes') { const kept = readKept(ctx.folder); return kept.on && !(kept.encryptedOnly && !ctx.encrypted); }
+  if (of.id === 'own:papers') return listPapers(ctx).some((p) => p.kind !== 'damaged');
+  const [kind, id] = [of.id.slice(0, of.id.indexOf(':')), of.id.slice(of.id.indexOf(':') + 1)];
+  if (kind === 'app') { const { store, runner } = glassApps(ctx); return Boolean(store.keptSize(id)) && !await runner.hidden(id, ctx.encrypted); }
+  const c = connectorsFor(ctx.folder);
+  if (id === 'calendar' || [...c.find('calendar'), ...c.find('todos')].some((x) => x.id === id)) return true;
+  // the same tool that services.mjs looks with: it reads, and needs only the words
+  return (await c.tools(id, { signal: ctx.cancel })).some((t) => t.on && t.reads && !t.via && /search|find|query/i.test(t.name) && flat(t.args).some((a) => a.type === 'string' && /^(?:q|query|search|text|keywords?|searchtext|search_query)$/i.test(a.name)));
+}
+/** Where it was looked, as the last line of the answer. */
+const lookedIn = (places, ctx) => {
+  const names = [...new Set(places.map((of) => (ctx.zh && of.zh) || of.name))];
+  return { part: '', ways: [{ of: { id: 'own:looked', kind: 'own', name: '' }, go: async () => ({ trouble: ctx.zh ? `查过：${names.join('、')}` : `Looked in: ${names.join(', ')}` }) }] };
+};
+/** Nothing of one's own has it: the ordinary answer of the model. It is given the question and the talk so far, nothing that was looked in. */
+const ordinary = (text, ctx) => ({ part: '', ways: [{ of: { id: 'own:answer', kind: 'own', name: '' }, async go() {
+  let said = '';
+  try { said = String(await ctx.write({ system: ctx.cfg.system, history: ctx.talk(), want: text, show: true })).trim(); } catch (e) { if (ctx.cancel?.aborted) throw e; }
+  if (!said) return { trouble: words(ctx).silent };
+  ctx.keepInTalk(text, said);
+  return { reply: said, whole: true };
+} }] });
 const order = (all, s) => all.findIndex((w) => w.of.id === s.ways[0].of.id);
 /** "What do I have about the Berlin trip?": looked for everywhere. Asked before the notes, which would answer it alone.
- *  null when nothing but notes has it (kept.mjs shows those as they are), or nothing at all: a question like any other. */
+ *  null when no service or app was looked in and nothing but notes has it (kept.mjs shows those as they are). Else the
+ *  answer says where it was looked, also when nothing was found. */
 export async function planWide(text, ctx) {
-  const lang = ctx.zh ? 'zh' : 'en', wide = await fits(text, EVERYWHERE[lang], lang, ctx.script);
+  const wide = await asksEverywhere(text, ctx);
   if (!wide) return null;
   const about = wide.values.text, steps = await lookEverywhere(about, ctx, mayUse(ctx.folder)), all = /everywhere|everything|到处|到處|所有|全部/iu.test(text);
   const theirs = async () => (await byRule(text, { ...ctx, text }, mayUse(ctx.folder)))?.of.id === 'own:notes';      // the notes know this sentence
-  if (steps.some((s) => s.found && (all || s.ways[0].of.id !== 'own:notes')) || (steps.some((s) => s.found) && !await theirs())) return { text, steps: Object.assign(steps, { wording: true }) };
-  if (!all) return null;
-  return steps.length ? { text, steps, nothing: about } : { text, nothing: about };
+  const { looked } = steps, away = looked.some((of) => of.kind !== 'own');     // a service was asked, or an app's things were read
+  const last = looked.length ? [lookedIn(looked, ctx)] : [];
+  const plan = (more) => ({ text, steps: Object.assign([...steps, ...more, ...last], { wording: true }) });
+  if (steps.some((s) => s.found && (all || s.ways[0].of.id !== 'own:notes')) || (steps.some((s) => s.found) && (away || !await theirs()))) return plan([]);
+  if (all) return steps.length || last.length ? { text, steps: [...steps, ...last], nothing: about } : { text, nothing: about };
+  // words went to a service: that is said, with the ordinary answer
+  return away ? { text, steps: [...steps, ordinary(text, ctx), ...last] } : null;
+}
+/** Is this a question that is looked for everywhere? { values: { text } } or null. */
+export function asksEverywhere(text, ctx) {
+  const lang = ctx.zh ? 'zh' : 'en';
+  return fits(text, EVERYWHERE[lang], lang, ctx.script);
 }
 /** What no feature for one order wanted: a new way to say it, and at last the model's choice. */
 export async function planLate(text, ctx) {
@@ -174,8 +228,10 @@ export async function run(plan, ctx) {
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
+  for (const text of plan.lines ?? []) got.lines.push({ from: '', text, no: true });
   if (plan.left) got.lines.push({ from: '', text: say.left(plan.left), no: true });
-  if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing), no: true });       // under the places that could not be looked in
+  if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing) });                  // under the places that could not be looked in
+  if (got.looked) got.lines.push({ from: '', text: got.looked });
   const own = got.also.length > 0;                                         // timers and lines the page itself takes back
   if (got.undos.length || own) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { own, undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }
   const lines = await Promise.all(got.lines.map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}), ...(l.done ? { done: true } : {}) })));
@@ -194,6 +250,12 @@ export function undo(id, ctx) {
   return d.undone ??= takeBack(d, String(id), ctx);
 }
 async function takeBack(d, id, ctx) {
+  // all of what was written to apps, or none of it: "that can not be taken back" must not be said of a half that was
+  const tops = new Map();
+  for (const u of d.undos) if (u.stands && !u.gone() && !tops.has(u.app)) tops.set(u.app, u);              // the newest first
+  let fits = !d.undos.some((u) => u.buried?.() && !u.gone());
+  for (const u of tops.values()) if (fits && !await u.stands(ctx)) fits = false;
+  if (!fits) { if (last?.result.tool?.id === id) last = null; return { ok: false, ...(d.own ? { own: true } : {}) }; }
   const left = [], stuck = new Set(), before = d.undos.length;              // the newest first: what is under one that is stuck waits for it
   for (const u of d.undos) {
     if (stuck.has(u.name)) { left.push(u); continue; }

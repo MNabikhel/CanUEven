@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 import { openBox, LIMITS } from '../glassapps/box.mjs';
 import { layout, seen, linesOf } from '../glassapps/screen.mjs';
 import { makeGlassStore, checkAbout } from '../glassapps/store.mjs';
@@ -62,12 +63,16 @@ test('nothing of the computer is inside the box', async () => {
 test('code that does not end is stopped, and cannot catch that', async () => {
   const [loop, jobs, load, regex] = await Promise.all([
     box('app({ start(g) { for (;;) { try { for (;;); } catch { } finally { } } } });'),
-    box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });'),
+    box('app({ start(g) { const again = () => { Promise.resolve().then(again); }; again(); } });'),
     box('for (;;);'),
     box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`),
   ]);
   for (const [name, r] of Object.entries({ loop, jobs, regex })) { assert.ok(r.late >= 1, `${name}: ${JSON.stringify(r)}`); assert.equal(r.ended, '', name); }
   assert.equal(load.ready.ok, false);
+  // Jobs that each wait for the next are all kept, so these fill the box's memory. Whether that or the time ends them
+  // depends on how fast the computer is: either way the turn is over, inside the box.
+  const kept = await box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });');
+  assert.equal(kept.ready.ok, true); assert.equal(kept.ended, '', JSON.stringify(kept));
 });
 
 test('a function of the engine itself that does not come back is ended from outside', async () => {
@@ -855,7 +860,7 @@ test('the names of the apps that come with CanUEven, as the speech recognition w
 function phone(runner, ctx, { mic = true, voice } = {}) {
   const it = { shown: '', mic: null, clock: 0, online: true, said: [] };
   const route = {
-    'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => { runner.close(b.s); return {}; }, 'app-due': async (b) => runner.due(b.id, ctx),
+    'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => runner.close(b.s), 'app-due': async (b) => runner.due(b.id, ctx),
     'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, words: b.words, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
   };
   const wire = async (fn) => { if (!it.online) throw new Error("Can't reach the computer."); return structuredClone(await fn()); };
@@ -925,6 +930,17 @@ test('on a page without a microphone the box answers an app that listens: what i
   assert.equal(p.tools.typed('buy tea'), true); await p.shows(/heard buy tea/); assert.equal(p.tools.wantsWords, false);
   p.tools.tap(); await p.shows(/Type it in the box/); p.tools.close(); await p.shows(/heard nothing/); assert.equal(p.tools.open, 'app', 'a double tap skips it');
 });
+test('on the phone: with a microphone too, the box answers an app that listens: not everybody can speak', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + (await g.listen('Say the amount') || 'nothing')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  // typed and sent while the microphone is on: it goes off, and only the typed words reach the app
+  p.tools.tap(); await until(() => p.mic); p.mic(new Uint8Array(Buffer.from('noise'))); assert.equal(p.tools.wantsWords, true);
+  assert.equal(p.tools.typed('twelve'), true); assert.equal(p.mic, null); await p.shows(/heard twelve/); assert.equal(p.tools.wantsWords, false);
+  // the first key switches the microphone off: typing may take longer than speaking
+  p.tools.tap(); await until(() => p.mic); p.tools.typing(); assert.equal(p.mic, null); await p.shows(/Type it in the box below/);
+  p.tools.tap(); await sleep(30); assert.match(p.shown, /Type it in the box/); assert.equal(p.tools.wantsWords, true);
+  p.tools.typing(); assert.equal(p.tools.typed('thirteen'), true); await p.shows(/heard thirteen/);
+});
 test('on the phone: the computer goes away and comes back, and a forgotten app opens again', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { this.n = 0; g.show('fresh'); }, tap(g) { g.show('n ' + ++this.n); } });`);
   const p = phone(runner, ctx), first = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', ...first });
@@ -951,6 +967,49 @@ test('on the phone: a reminder comes also when the app that set it closed itself
     await until(() => runner.reminders().length === 1); await p.shows(/HOME/); await until(() => runner.openNow().every((o) => o.session === 'none' || o.app !== id) || runner.openNow().length === 1); await sleep(50);
     p.wait(70000); p.tools.tick(); await p.shows(says); p.wait(1000); p.tools.tap(); runner.forgetReminders();
   }
+});
+// A touch and then the close at once. The box's words are held back (not slowed by load), so this does not depend on speed.
+test('a touch sent before the close is still carried out: its reminder and what it keeps are not lost', async (t) => {
+  const code = `app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.close(); }, down(g) { g.save('n', 1); g.remind(g.now() + 60000, 'Tea is cold'); g.home('tea', g.now() + 60000); } });`;
+  const { store, runner, ctx, id, page } = await opened(code);
+  await page.shows(/hi/); await sleep(50);
+  const holdBox = () => {
+    const emit = Worker.prototype.emit, held = [];
+    const mock = t.mock.method(Worker.prototype, 'emit', function hold(name, ...a) { if (name !== 'message') return emit.call(this, name, ...a); held.push(() => emit.call(this, name, ...a)); return true; });
+    return { held, release() { mock.mock.restore(); held.splice(0).forEach((f) => f()); } };
+  };
+  // closed before the box has even been told of the touch, and again when the box has done it but its words are on the way
+  for (const told of [false, true]) {
+    const s = (await runner.open(id, { lang: 'en', ctx })).view.id; await sleep(50);
+    const box = holdBox(), touched = runner.touch(s, { what: 'down', n: 0 }, ctx);
+    if (told) await until(() => box.held.length);
+    const closed = runner.close(s);
+    assert.equal(runner.openNow().some((o) => o.session === s), false, 'gone for everyone at once');
+    await until(() => box.held.length); box.release();
+    assert.equal((await touched).closed, true);
+    const left = await closed;                                                    // what the page is told with the answer to its close
+    assert.equal(runner.reminders().length, 1, told ? 'done, words on their way' : 'not yet told'); assert.deepEqual(store.kept(id), { n: 1 });
+    assert.equal(left.reminders.length, 1); assert.equal(left.home.text, 'tea');
+    runner.forgetReminders();
+  }
+  // on the page, with the touch answered before the box was through: the answer to the close brings the reminder
+  const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await sleep(50);
+  const slow = holdBox(); p.tools.down(); await until(() => slow.held.length); await sleep(700); const open = runner.openNow().length; p.tools.close(); await until(() => runner.openNow().length < open); await sleep(20); slow.release();
+  await until(() => runner.reminders().length === 1); await sleep(50); p.wait(70000); p.tools.tick(); await p.shows(/Tea is cold/); p.wait(1000); p.tools.tap(); runner.forgetReminders();
+  // an app that is deleted leaves nothing behind, also while such a touch is on its way
+  const s = (await runner.open(id, { lang: 'en', ctx })).view.id; await sleep(50);
+  const box = holdBox(), touched = runner.touch(s, { what: 'down', n: 0 }, ctx); await until(() => box.held.length);
+  const closed = runner.close(s); runner.drop(id); box.release(); await touched; await closed; await sleep(50);
+  assert.deepEqual(runner.reminders(), []);
+});
+test('an app that sets a reminder and closes itself keeps it also for Traditional characters', async () => {
+  let late = false;
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea'); g.close(); } });`);
+  const slowly = { ...ctx, script: async (x) => { if (late) await sleep(100); return x; } };
+  const s = (await runner.open(id, { lang: 'zh-Hant', ctx: slowly })).view.id; await sleep(50);
+  late = true;
+  const v = await runner.touch(s, { what: 'tap', n: 0 }, slowly);
+  assert.equal(v.closed, true); assert.equal(v.reminders.length, 1);
 });
 test('the list on the glasses: the ones for fun have a heading of their own', async () => {
   const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
