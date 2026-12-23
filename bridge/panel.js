@@ -29,14 +29,28 @@ async function call(route, init = {}) {
   if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
 }
-// Since when this page has been clean: Work IQ off and nothing in any field for a wish or a change. A wish says so
-// with itself, and words that were in a field while Work IQ was on never go to a cloud service that builds.
-let cleanSince = 0;                        // not known to be clean until it has been seen so
+// Words do not cross from the time with Work IQ on: every field is emptied when this page sees it was on, and when the
+// page is loaded. A wish says since when its fields have been so (CanUEven believes no older word for it).
+let cleanSince = Date.now();
 const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
-setInterval(() => {
-  if (health && !health.workIq?.on && ![...document.querySelectorAll('#glasses input[type=text], #glasses textarea, #apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
-}, 500);
+// every text field there is, but those of the settings and connections, so that a field added later is emptied too
+const wishFields = () => [...document.querySelectorAll('input[type=text], input:not([type]), textarea')].filter((f) => !f.closest('#settings, #connectors'));
+function emptyFields(say) {
+  for (const field of wishFields()) {
+    const words = field.value;
+    if (!words) continue;
+    field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!say) continue;                                      // at loading: only what the browser filled in by itself
+    const at = field.closest('.field') ?? field, note = document.createElement('p'), copy = document.createElement('button');
+    at.parentNode.querySelector(':scope > .emptied')?.remove();
+    note.className = 'small soft emptied'; copy.type = 'button'; copy.className = 'text'; copy.textContent = t('Copy the words');
+    copy.onclick = () => navigator.clipboard.writeText(words).then(() => { note.remove(); }, () => { note.textContent = words; });
+    note.append(t('Work IQ was on while this was written.'), ' ', copy);
+    at.after(note);
+  }
+  cleanSince = Date.now();
+}
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
@@ -390,6 +404,7 @@ async function refreshHealth() {
         health = await call('health', { signal: patience });
       } else health = soon?.llm ? soon : await call('health', { signal: patience });
     } else health = await call('health', { signal: patience });
+    if (!health.workIq?.on && health.workIqAt > cleanSince) emptyFields(true);
   } catch {
     // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
     if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
@@ -790,7 +805,7 @@ async function refreshApps() {
   if (!now && was) {
     watching = '';
     const changing = was.state === 'changing', words = closed ? ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'] : ['The build was stopped.', 'The change was stopped.'], stopped = t(words[changing ? 1 : 0]);
-    const free = !changing && !$('app-want').value.trim();
+    const free = !changing && !was.stays && !$('app-want').value.trim();      // words that stay here are not put back
     if (free) { $('app-want').value = was.request; ownApps?.typed(); }
     const said = free ? `${stopped}${pageLanguage() === 'en' ? ' ' : ''}${t('Your wish is in the field again.')}` : stopped;
     note('app-note', said); $('say').textContent = said;
@@ -1457,3 +1472,7 @@ const allWell = () => Boolean(health?.ok) && health.llm.loaded !== false;
 every(3000, refreshPc, () => (allWell() ? Infinity : 30000));                  // has the phone connected? did the network change?
 every(6000, refreshHealth, () => (allWell() ? Infinity : 30000));              // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
 every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); if (!$('apps').hidden || ownApps?.busy()) await ownApps?.refresh(); }, () => Infinity);   // builds finish in the background
+
+// what a browser fills in by itself after a reload goes too
+emptyFields(false);
+window.addEventListener('pageshow', () => setTimeout(() => emptyFields(false), 0));

@@ -185,6 +185,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   const toWant = () => { const want = $('app-want'); want.focus(); if (document.activeElement !== want) $('apps').querySelector('h1')?.focus(); };
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
+    back = back && !(j.stays && builder?.cloud);      // words that stay on this computer are not put back into a field a cloud service reads
     if (watching === j.id) { watching = ''; seen = null; }
     if (!await act('own-apps-drop', { id: j.id })) return false;
     const at = back && j.change && !one && changed(j);
