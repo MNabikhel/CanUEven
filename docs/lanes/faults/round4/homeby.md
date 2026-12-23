@@ -68,3 +68,28 @@ both mean the words went to the assistant. The tap-then-speak route was not trie
   anything after midnight, running over a started task.
 - Real glasses, the simulator, a real model, real speech. The clipped "Double tap: clo" at the foot of the
   rig's pictures is probably the rig's own font, so it is not listed.
+
+## Second look (commit af2f7c11): bars and "Now:"
+Rig with a set clock and stand-ins (no glasses, simulator, real model or speech). Rig painting, London time.
+
+Faults seen, worst first: 1, 2 and 4 above are all still there.
+- 1: "Say: leave at six", then tap and speak: the Email task opens with "Done" picked; the next tap ticks it off.
+- 2: "migration 18 hours" at 6:57 AM shows All done by 4:57 PM (10 h), no word.
+- 4: "leave at 6 is what Tom said", held: "Leave at 6:00 PM?", "Tap to see your home time", "Tap: open  Up: undo".
+- Small: once the leaving time has passed, its dashed line sits at the left edge on top of the "now" mark,
+  with no number on the axis (the words "Leave 5:00 PM, ... too long" are right).
+
+Bars end at the big time (x = 16 + (end - axis start) / axis length x 544; boxes stop about 2 px short):
+| State | Big time | Hand x | Seen |
+|---|---|---|---|
+| 9:00, 155 min, leave 6 PM | 11:35 | 148 | 146 |
+| same, 150 s later | 11:37 | 150 | about 148 |
+| Budget done | 10:52 | 112 | about 110 |
+| 3:07 PM, 7 h, leave 5 PM | 10:07 PM | 560 | about 558 |
+| reopened 6:30 PM, leave passed | 1:30 AM | 560 | about 558 |
+| 5:00 PM, 20 min | 5:20 | 107 | 105 |
+| 6:40 PM, leave passed, 20 then 50 min | 7:00, 7:30 | 107, 243 | 105, 241 |
+
+"Now:" stays beside "You leave at 6:00 PM" and "Done: Budget"; long names end in "...". No text overlap or
+cut-off seen apart from the rig's own clipped "Double tap". Not seen: a long Chinese name as the current task,
+the clock passing the leaving time with the app left open, "Not taken" beside "Now:".
