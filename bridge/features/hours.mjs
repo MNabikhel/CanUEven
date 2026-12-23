@@ -8,7 +8,7 @@ export const HOUR = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|
 export const T = `(?:(?<by>${MINUTES}) (?:minutes )?(?<way>past|to) (?<of>${HOUR}|\\d{1,2}|noon|midday|midnight)(?!\\d)|(?<digits>\\d{1,2})(?:[:. ](?<min>[0-5]\\d))?(?![\\d:%])|(?<word>${HOUR})(?: (?:oh |o' ?)?(?<rest>five|ten|fifteen|twenty(?:[- ]five)?|thirty(?:[- ]five)?|forty(?:[- ]five)?|fifty(?:[- ]five)?))?|(?<named>noon|midday|midnight))`
   + "(?<strong>(?: ?(?:(?<half>[ap])\\.? ?m\\b\\.?|o'? ?clock))?)(?: (?:in the (?<part>morning|afternoon|evening)|(?<night>at night)))?";
 /** "at half six" is half past six, as it is said in Britain. */
-export const halfPast = (s) => s.replace(/\b(at|by|for|tomorrow|today|tonight|[a-z]+day) half (?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])(?![\w':])(?! (?:hours?|minutes?|of)\b))/gi, '$1 half past ');
+export const halfPast = (s) => s.replace(/\b(at|by|for|to|it|that|tomorrow|today|tonight|[a-z]+day) half (?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])(?![\w':])(?! (?:hours?|minutes?|of)\b))/gi, '$1 half past ');
 /** A time of day in the words of T: { h, m, half }, or null. half: 'am', 'pm', 'exact', or '' when nobody said. */
 export function clockOf(g) {
   if (g.named) return { h: g.named === 'midnight' ? 0 : 12, m: 0, half: 'exact' };

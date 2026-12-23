@@ -73,6 +73,7 @@ export default {
         return yes();
       },
       // a finger that stays on the touchpad while it is asked is no "no": a double tap is
+      asks: () => it?.step === 'ask',
       hold() { return it.step === 'ask' || it.waits ? undefined : PASS; },
       letGo() {},
       untap() { if (it?.waits) { it.waits = null; it.step = 'ask'; } },

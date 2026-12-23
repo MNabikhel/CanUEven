@@ -159,12 +159,15 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     /** For good, with what it kept. One that comes with CanUEven is only put away. */
     remove(id) {
       broken(id);                                                          // gone, or held by another program: said before anything is deleted
-      const others = isOwn(id) ? [] : hiddenForSure();
-      // what it kept goes first: if something cannot be deleted, the app is still listed and can be deleted again
-      for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
-      away(folder(id));
+      const own = isOwn(id), others = own ? [] : hiddenForSure(), note = path.join(dir, 'hidden.json');
+      // one that comes with CanUEven is noted as put away first: a full disk stops here, and nothing is gone yet
+      if (!own) write(note, JSON.stringify([...new Set([...others, id])]));
+      // what it kept goes before the folder: if something cannot be deleted, the app is still listed and can be deleted again
+      try {
+        for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
+        away(folder(id));
+      } catch (e) { if (!own) try { write(note, JSON.stringify(others)); } catch { /* it stays put away */ } throw e; }
       setAside.delete(id);
-      if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...others, id])]));
     },
     /** Only the model on this computer may see its words and code. Not known counts as yes; those that come with CanUEven are public. */
     stays: (id) => isOwn(id) && get(id).stays !== false,

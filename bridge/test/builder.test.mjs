@@ -300,6 +300,12 @@ test('"build me a habit tracker" is asked first: nothing goes to a model before 
   const { id } = await page('do/builder-start', { ticket: r.tool.ticket }); assert.ok(id);
   const news = await until(async () => { const n = await page(`do/builder-news?id=${id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready' && n; });
   assert.equal(building(), 1); assert.equal(news.name, 'Habit Tracker');
+  // "stop", a moment too late: the app is there, and both ways of stopping say so; it is not forgotten by saying it
+  for (const route of ['do/builder-stop', 'pc/own-apps-drop']) {
+    const late = await page(route, { id });
+    assert.deepEqual([late.status, late.finished, late.name, late.change], [200, true, 'Habit Tracker', false], route);
+  }
+  assert.equal((await page(`do/builder-news?id=${id}`)).state, 'ready');
   assert.equal((await page('do/builder-start', { ticket: r.tool.ticket })).late, true, 'one tap, one app');
   // double tap: the AI gets the same sentence, once
   const no = (await page('ask-text', { text: 'Build me a mood tracker' })).tool; await page('do/builder-ask', { ticket: no.ticket, text: no.ask });

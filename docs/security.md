@@ -120,7 +120,8 @@ cloud services, Microsoft's program and connected services.
   An order or a look-up typed there is carried out as from the glasses, with the same ticks.
   It can change settings and tell you what is wrong. A key, a tick, signing in, deleting apps or
   notes, paying to build an app and anything that changes a connected service wait for your own
-  press. A key it recognises is not sent or kept. To work out what you mean, a cloud service or a
+  press. The chat can see whether notes are on, and adds one only when you press Keep. It reads
+  and changes none. A key it recognises is not sent or kept. To work out what you mean, a cloud service or a
   model on another computer gets your sentence, the list of things the chat can do and passages of
   the written help. An ordinary question goes to it like any other, with the conversation so far,
   the phone's too. What came from Work IQ goes only to the model on this computer.
