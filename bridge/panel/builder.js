@@ -352,7 +352,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       group.setAttribute('role', 'group'); group.setAttribute('aria-label', box.firstChild?.textContent ?? '');
       box.append(group); kids.push(box);
     } else {
-      if (a.fault && !busy) kids.push(make('p', { textContent: t('It stopped with a mistake.') }), button(t('Have it repaired'), 'btn next', id, 'repair', async () => { const r = await act('own-apps-repair', { id }); if (r) { from = r.id === id ? '' : id; watching = r.id; wish = t('repaired'); seen = { id: r.id, request: wish, change: true, updated: a.updated }; await refresh(); } }));
+      if (a.fault && !busy) kids.push(make('p', { textContent: t('It stopped with a mistake.') }), button(t('Have it repaired'), 'btn next', id, 'repair', async () => { const r = await act('own-apps-repair', { id }); if (r) { from = r.id === id ? '' : id; watching = r.id; wish = t('repaired'); seen = { id: r.id, request: wish, change: true, updated: a.updated }; await refresh(); } }), ...(builder?.cloud && builder.company && !a.stays ? [make('span', { className: 'small soft', textContent: t(' The app’s code and the line that failed go to {c}.', { c: builder.company }) })] : []));
       // damaged, with the version before still there: the way back is the next step, and it has no Change
       if (a.broken && a.canUndo && !busy) kids.push(make('p', {}, button(t('Bring back the version before'), 'btn next', id, 'back', async () => { if (await act('own-apps-undo', { id }, t('The version before is back.'))) { begin(); find('app-end', id, 'change')?.focus(); } })));
       if (missing.length) kids.push(button(t(CONNECT[missing[0]]), 'text', id, 'connect', () => go('connectors')));
@@ -447,6 +447,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (same && !anew) return;
     const b = builder, name = b.name || b.company;
     $('build-now').textContent = b.cloud ? `${b.cost ? t('Built by {m}, {cost} each.', { m: name, cost: t(b.cost) }) : t('Built by {m}.', { m: name })}${b.company ? t(' The wish is sent to {c}.', { c: b.company }) : ''}` : t(b.here ? 'Built on this computer.' : 'Built by the model that answers your questions.');
+    $('player-fix-to').textContent = b.cloud && b.company ? t(' The app’s code and the line that failed go to {c}.', { c: b.company }) : '';
     $('build-choose').textContent = t('Change');
     $('build-problem').hidden = !b.problem; $('build-problem').textContent = t(b.problem);
     $('build-same').hidden = !b.questionsCloud && b.here; $('build-same-name').textContent = b.questionsCloud && !b.own && b.cloud ? name : t('The model that answers my questions');

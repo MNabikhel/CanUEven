@@ -561,6 +561,8 @@ async function featureAnswer(where, req, res, name, query) {
 // a locked frame on this computer's screen (see apps.mjs). Builds run one at a time, in
 // the background: a description comes in, and the app turns up in the list when it is done.
 const appStore = makeStore(paths.apps);
+const stayed = new Set();                  // marks of words for pages that failed under Work IQ: sent again, they stay. No words are held
+const mark = (words) => crypto.createHash('sha256').update(words).digest('base64');
 const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, thinking, waiting, began, startedAt, change }
 let buildQueue = Promise.resolve();
 // The reply hit the length a build may have, so the app in it is unfinished. Room in LM Studio
@@ -700,7 +702,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, then = cf
   if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
     throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
   }
-  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, stays: stays === true || Boolean(before && pageStays(before)) };
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
   whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
   jobs.set(job.id, job);
   buildInTurn(async () => {
@@ -753,6 +755,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, then = cf
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, job.stays ? '' : `| "${want}"`);
     } catch (e) {
       job.state = 'failed';
+      if (job.stays) stayed.add(mark(want));
       job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
         : /context|token/i.test(e.message) && !provider.cloud
           ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
@@ -1852,7 +1855,8 @@ async function pcOnly(req, res, route, query, version) {
   if (app) {
     const [, id, what] = app;
     if (!id) { const asked = await readJson(req); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true, tapped: true }).id }); }
-    if (what === 'change') return json(res, 200, { ok: true, id: startBuild((await readJson(req)).request, id, { tapped: true }).id });
+    let asked;
+    if (what === 'change') return json(res, 200, { ok: true, id: startBuild((asked = await readJson(req)).request, id, { stays: asked.stays === true, tapped: true }).id });
     if (what === 'open') {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
