@@ -1,0 +1,632 @@
+From 9a62a50d21181863edb2e5315e0307caf62fa2c9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 18:52:29 +0000
+Subject: [PATCH 1/6] "remind me to call mum at 1530": a four-figure time said
+ last is read as a time
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/features/timers.mjs       |  7 ++++++-
+ bridge/package.json              |  2 +-
+ bridge/test/six-repairs.test.mjs | 35 ++++++++++++++++++++++++++++++++
+ 3 files changed, 42 insertions(+), 2 deletions(-)
+ create mode 100644 bridge/test/six-repairs.test.mjs
+
+diff --git a/bridge/features/timers.mjs b/bridge/features/timers.mjs
+index 47cc9b11..d8ed96d7 100644
+--- a/bridge/features/timers.mjs
++++ b/bridge/features/timers.mjs
+@@ -81,9 +81,14 @@ const DIGITS = String.raw`(0?[1-9]|1\d|2[0-3]|00)([0-5]\d)`;
+ const TIME_PLACE = new RegExp(String.raw`(\b(?:remind me (?:(?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day) )?at|(?:alarm|reminder) (?:at|for(?! (?:19|20)\d\d(?! ?[ap]\.? ?m\b)))|wake me (?:up )?at)) ` + DIGITS
+   + String.raw`(?=$|[.!?,]*$|,? (?:[ap]\.? ?m\b|to\b|about\b|that\b|and\b|today\b|tonight\b|tomorrow\b|on (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|please\b))`, 'gi');
+ const BEFORE_AM = new RegExp(String.raw`(\b(?:at|for)) ` + DIGITS + String.raw`(?=,? ?[ap]\.? ?m\b)`, 'gi');
++// "remind me to call mum at 1530": the time said last. Four figures after "at" only, and not in a sentence that has
++// another time, or whose thing has numbers of its own ("the oven at 2000", "the flood at 1953").
++const TIME_LAST = new RegExp(String.raw`^(\s*(?:(?:please|oh|and|also)[, ]+)*(?:remind me|(?:set|add|make) (?:a )?reminder)(?: (?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day))? to [^.!?]*?\S at) ([01]\d|2[0-3])([0-5]\d)`
++  + String.raw`(?=(?:,? (?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|please))*[.!?\s]*$)`, 'i');
++const OWN_NUMBER = /\b(?:oven|heat|preheat|bake|roast|cook|microwave|watts?|temperature|degrees|thermostat|set|turn|sell|buy|bid|price|shares|pay|page|read|year|flood|fire|war|flat|room|house|door|extension|number|code|pin|score|weight|rpm|psi|pressure|volume|channel|bus|flight)\b|\bin (?:\d+|an?|half|one|two|three|four|five|ten|fifteen|twenty|thirty) ?(?:an )?(?:sec|min|hour|day|week)|\b\d{1,2}[:.]\d\d\b|\d ?[ap]\.? ?m\b|o'clock|\bnoon\b|\bmidnight\b/i;
+ // "cancel my alarm for 930" names one by what it says: nothing in it is rewritten
+ const CALLS_OFF = /^\s*(?:(?:ok|okay|please|hey|can you|could you|would you)[,. ]+)*(?:cancel|stop|delete|remove|clear|turn off|switch off)\b/i;
+-export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) && !CALLS_OFF.test(String(text)) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3') : text);
++export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) && !CALLS_OFF.test(String(text)) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3').replace(TIME_LAST, (all, before, h, m) => (OWN_NUMBER.test(all.replace(/ \d{4}$/, '')) ? all : `${before} ${h}:${m}`)) : text);
+ 
+ export function timerRequest(text) {
+   text = withColon(text);
+diff --git a/bridge/package.json b/bridge/package.json
+index b2bf1f6b..92bd9682 100644
+--- a/bridge/package.json
++++ b/bridge/package.json
+@@ -13,7 +13,7 @@
+     "qr": "node tools.mjs qr",
+     "sim": "node tools.mjs sim",
+     "url": "node tools.mjs url",
+-    "test": "node --test --test-timeout=420000 test/lib.test.mjs test/privacy.test.mjs test/window.test.mjs test/update.test.mjs test/server.test.mjs test/cloud.test.mjs test/computer-dead-ends.test.mjs test/settings.test.mjs test/apps.test.mjs test/providers.test.mjs test/lmstudio.test.mjs test/workiq.test.mjs test/workiq-program.test.mjs test/start-files.test.mjs test/speech.test.mjs test/start-runs.test.mjs test/fetch-parts.test.mjs test/panel-connect.test.mjs test/orders.test.mjs test/first-screen.test.mjs test/parts.test.mjs test/held-back.test.mjs test/hearing.test.mjs test/app.test.mjs test/tools.test.mjs test/drawn.test.mjs test/scenes.test.mjs test/captions.test.mjs test/sure.test.mjs test/kept.test.mjs test/look.test.mjs test/screens.test.mjs test/photo.test.mjs test/touch.test.mjs test/interpreter.test.mjs test/stage.test.mjs test/practice.test.mjs test/papers.test.mjs test/answers.test.mjs test/steps.test.mjs test/connectors.test.mjs test/connectors-web.test.mjs test/connect.test.mjs test/glassapps.test.mjs test/showcase.test.mjs test/builder.test.mjs test/showcase-work.test.mjs test/showcase-social.test.mjs test/showcase-plan.test.mjs test/taps.test.mjs test/voice.test.mjs test/print.test.mjs test/assistant-nothing.test.mjs test/promises-assistant.test.mjs test/promises-off.test.mjs test/assistant-off.test.mjs test/assistant-answers-word-for-word.test.mjs test/assistant-kept-answers.test.mjs test/several-tomorrow.test.mjs test/takeback-list.test.mjs test/assistant-deeds.test.mjs test/thread.test.mjs test/cant.test.mjs test/meant.test.mjs test/meant-net.test.mjs test/apps-zone.test.mjs test/goes-wrong-fresh.test.mjs test/goes-wrong-windows.test.mjs test/chat-map.test.mjs test/chat-here.test.mjs test/chat-ordinary.test.mjs test/listed.test.mjs test/chat-ordinary-model.test.mjs test/said-back.test.mjs test/first-day-zh.test.mjs test/chat-names.test.mjs test/answers-whole.test.mjs test/answers-kept.test.mjs test/shortcut.test.mjs test/hears.test.mjs test/hears-care.test.mjs test/hears-people.test.mjs test/hears-visit.test.mjs test/hears-all.test.mjs test/connect-parts.test.mjs test/connect-days.test.mjs test/connect-signin.test.mjs test/connect-faults.test.mjs test/connect-together.test.mjs test/shape.test.mjs test/promises.test.mjs test/promises-reach.test.mjs test/promises-leaves.test.mjs test/promises-kept.test.mjs test/promises-services.test.mjs test/promises-apps.test.mjs test/promises-mic.test.mjs test/promises-start.test.mjs test/chat.test.mjs test/chat-words.test.mjs test/chat-screen.test.mjs test/chat-promises.test.mjs test/damaged-habits.test.mjs test/damaged-kept.test.mjs test/damaged-plan.test.mjs test/connect-slow.test.mjs test/slots.test.mjs test/brief.test.mjs test/panel-parts.test.mjs test/long.test.mjs test/connect-hunt.test.mjs test/connect-said.test.mjs test/repairs.test.mjs test/promises-heard.test.mjs test/promises-taps.test.mjs test/talk.test.mjs test/talk-said.test.mjs test/assistant.test.mjs test/assistant-own.test.mjs test/assistant-services.test.mjs test/assistant-kit.test.mjs test/assistant-watched.test.mjs test/assistant-apps-work.test.mjs test/did.test.mjs test/assistant-pick.test.mjs test/assistant-orders.test.mjs test/connect-waiting.test.mjs test/newapp-far-windows.test.mjs test/newapp-fair-split.test.mjs test/newapp-paper-kites.test.mjs test/newapp-big-climb.test.mjs test/newapp-door-run.test.mjs test/newapp-money-tank.test.mjs test/newapp-fridge-shelf.test.mjs test/newapp-coffee-round.test.mjs test/newapps-kept.test.mjs test/windows-reports.test.mjs test/promises-chat.test.mjs test/counting.test.mjs test/reminders.test.mjs test/size.test.mjs test/wearer-care.test.mjs test/assistant-everything-off.test.mjs test/assistant-whole.test.mjs test/assistant-taps.test.mjs test/goes-wrong-files.test.mjs test/goes-wrong-keys.test.mjs test/goes-wrong-services.test.mjs test/goes-wrong-update.test.mjs test/goes-wrong-net.test.mjs test/goes-wrong-pages.test.mjs test/goes-wrong-lmsleep.test.mjs test/goes-wrong-clock.test.mjs test/goes-wrong-reader.test.mjs test/recipes.test.mjs test/recipes-count-daily.test.mjs test/recipes-rounds-picker.test.mjs test/instant.test.mjs test/sketch.test.mjs test/desk-said.test.mjs test/desk.test.mjs test/desk-facts.test.mjs test/goes-wrong-desk.test.mjs test/desk-glasses.test.mjs test/desk-panel.test.mjs test/cut.test.mjs test/walk.test.mjs test/zones.test.mjs test/goes-wrong-walk.test.mjs test/goes-wrong-proxy.test.mjs test/goes-wrong-apps.test.mjs test/goes-wrong-apps-made.test.mjs test/goes-wrong-assistant.test.mjs test/panel-typed.test.mjs test/panel-unsaved.test.mjs test/panel-key.test.mjs test/panel-focus.test.mjs test/traditional.test.mjs test/chinese.test.mjs test/calledoff.test.mjs test/chinese-screens.test.mjs test/sec-travels.test.mjs test/sec-reach.test.mjs test/sec-forget.test.mjs test/sec-forgetall.test.mjs test/sec-apps.test.mjs test/sec-kept.test.mjs test/sec-connectors.test.mjs test/sec-workiq.test.mjs test/sec-logged.test.mjs test/newapp-home-by-zh.test.mjs test/newapp-home-by.test.mjs test/newapp-home-by-said.test.mjs test/newapp-home-by-oracle.test.mjs test/newapp-home-by-repairs.test.mjs test/newapp-home-by-rules.test.mjs test/screen-layout.test.mjs test/glasses-traffic.test.mjs test/week-clock.test.mjs test/screen-speed.test.mjs test/speed.test.mjs test/idle-light.test.mjs test/covers.test.mjs test/assistant-said.test.mjs test/assistant-wording.test.mjs test/assistant-chat-nothing.test.mjs test/assistant-her.test.mjs test/assistant-yesterday.test.mjs test/assistant-claims.test.mjs test/kept-words.test.mjs test/apps-tap.test.mjs test/apps-tap-included.test.mjs test/proxy.test.mjs test/writing-asked.test.mjs test/every-answer.test.mjs test/apps-tap-nothing-before.test.mjs test/apps-tap-second.test.mjs test/back-eight.test.mjs test/next-five.test.mjs test/list-faults.test.mjs test/stop-at-time.test.mjs test/stop-at-bytes.test.mjs"
++    "test": "node --test --test-timeout=420000 test/lib.test.mjs test/privacy.test.mjs test/window.test.mjs test/update.test.mjs test/server.test.mjs test/cloud.test.mjs test/computer-dead-ends.test.mjs test/settings.test.mjs test/apps.test.mjs test/providers.test.mjs test/lmstudio.test.mjs test/workiq.test.mjs test/workiq-program.test.mjs test/start-files.test.mjs test/speech.test.mjs test/start-runs.test.mjs test/fetch-parts.test.mjs test/panel-connect.test.mjs test/orders.test.mjs test/first-screen.test.mjs test/parts.test.mjs test/held-back.test.mjs test/hearing.test.mjs test/app.test.mjs test/tools.test.mjs test/drawn.test.mjs test/scenes.test.mjs test/captions.test.mjs test/sure.test.mjs test/kept.test.mjs test/look.test.mjs test/screens.test.mjs test/photo.test.mjs test/touch.test.mjs test/interpreter.test.mjs test/stage.test.mjs test/practice.test.mjs test/papers.test.mjs test/answers.test.mjs test/steps.test.mjs test/connectors.test.mjs test/connectors-web.test.mjs test/connect.test.mjs test/glassapps.test.mjs test/showcase.test.mjs test/builder.test.mjs test/showcase-work.test.mjs test/showcase-social.test.mjs test/showcase-plan.test.mjs test/taps.test.mjs test/voice.test.mjs test/print.test.mjs test/assistant-nothing.test.mjs test/promises-assistant.test.mjs test/promises-off.test.mjs test/assistant-off.test.mjs test/assistant-answers-word-for-word.test.mjs test/assistant-kept-answers.test.mjs test/several-tomorrow.test.mjs test/takeback-list.test.mjs test/assistant-deeds.test.mjs test/thread.test.mjs test/cant.test.mjs test/meant.test.mjs test/meant-net.test.mjs test/apps-zone.test.mjs test/goes-wrong-fresh.test.mjs test/goes-wrong-windows.test.mjs test/chat-map.test.mjs test/chat-here.test.mjs test/chat-ordinary.test.mjs test/listed.test.mjs test/chat-ordinary-model.test.mjs test/said-back.test.mjs test/first-day-zh.test.mjs test/chat-names.test.mjs test/answers-whole.test.mjs test/answers-kept.test.mjs test/shortcut.test.mjs test/hears.test.mjs test/hears-care.test.mjs test/hears-people.test.mjs test/hears-visit.test.mjs test/hears-all.test.mjs test/connect-parts.test.mjs test/connect-days.test.mjs test/connect-signin.test.mjs test/connect-faults.test.mjs test/connect-together.test.mjs test/shape.test.mjs test/promises.test.mjs test/promises-reach.test.mjs test/promises-leaves.test.mjs test/promises-kept.test.mjs test/promises-services.test.mjs test/promises-apps.test.mjs test/promises-mic.test.mjs test/promises-start.test.mjs test/chat.test.mjs test/chat-words.test.mjs test/chat-screen.test.mjs test/chat-promises.test.mjs test/damaged-habits.test.mjs test/damaged-kept.test.mjs test/damaged-plan.test.mjs test/connect-slow.test.mjs test/slots.test.mjs test/brief.test.mjs test/panel-parts.test.mjs test/long.test.mjs test/connect-hunt.test.mjs test/connect-said.test.mjs test/repairs.test.mjs test/promises-heard.test.mjs test/promises-taps.test.mjs test/talk.test.mjs test/talk-said.test.mjs test/assistant.test.mjs test/assistant-own.test.mjs test/assistant-services.test.mjs test/assistant-kit.test.mjs test/assistant-watched.test.mjs test/assistant-apps-work.test.mjs test/did.test.mjs test/assistant-pick.test.mjs test/assistant-orders.test.mjs test/connect-waiting.test.mjs test/newapp-far-windows.test.mjs test/newapp-fair-split.test.mjs test/newapp-paper-kites.test.mjs test/newapp-big-climb.test.mjs test/newapp-door-run.test.mjs test/newapp-money-tank.test.mjs test/newapp-fridge-shelf.test.mjs test/newapp-coffee-round.test.mjs test/newapps-kept.test.mjs test/windows-reports.test.mjs test/promises-chat.test.mjs test/counting.test.mjs test/reminders.test.mjs test/size.test.mjs test/wearer-care.test.mjs test/assistant-everything-off.test.mjs test/assistant-whole.test.mjs test/assistant-taps.test.mjs test/goes-wrong-files.test.mjs test/goes-wrong-keys.test.mjs test/goes-wrong-services.test.mjs test/goes-wrong-update.test.mjs test/goes-wrong-net.test.mjs test/goes-wrong-pages.test.mjs test/goes-wrong-lmsleep.test.mjs test/goes-wrong-clock.test.mjs test/goes-wrong-reader.test.mjs test/recipes.test.mjs test/recipes-count-daily.test.mjs test/recipes-rounds-picker.test.mjs test/instant.test.mjs test/sketch.test.mjs test/desk-said.test.mjs test/desk.test.mjs test/desk-facts.test.mjs test/goes-wrong-desk.test.mjs test/desk-glasses.test.mjs test/desk-panel.test.mjs test/cut.test.mjs test/walk.test.mjs test/zones.test.mjs test/goes-wrong-walk.test.mjs test/goes-wrong-proxy.test.mjs test/goes-wrong-apps.test.mjs test/goes-wrong-apps-made.test.mjs test/goes-wrong-assistant.test.mjs test/panel-typed.test.mjs test/panel-unsaved.test.mjs test/panel-key.test.mjs test/panel-focus.test.mjs test/traditional.test.mjs test/chinese.test.mjs test/calledoff.test.mjs test/chinese-screens.test.mjs test/sec-travels.test.mjs test/sec-reach.test.mjs test/sec-forget.test.mjs test/sec-forgetall.test.mjs test/sec-apps.test.mjs test/sec-kept.test.mjs test/sec-connectors.test.mjs test/sec-workiq.test.mjs test/sec-logged.test.mjs test/newapp-home-by-zh.test.mjs test/newapp-home-by.test.mjs test/newapp-home-by-said.test.mjs test/newapp-home-by-oracle.test.mjs test/newapp-home-by-repairs.test.mjs test/newapp-home-by-rules.test.mjs test/screen-layout.test.mjs test/glasses-traffic.test.mjs test/week-clock.test.mjs test/screen-speed.test.mjs test/speed.test.mjs test/idle-light.test.mjs test/covers.test.mjs test/assistant-said.test.mjs test/assistant-wording.test.mjs test/assistant-chat-nothing.test.mjs test/assistant-her.test.mjs test/assistant-yesterday.test.mjs test/assistant-claims.test.mjs test/kept-words.test.mjs test/apps-tap.test.mjs test/apps-tap-included.test.mjs test/proxy.test.mjs test/writing-asked.test.mjs test/every-answer.test.mjs test/apps-tap-nothing-before.test.mjs test/apps-tap-second.test.mjs test/back-eight.test.mjs test/next-five.test.mjs test/list-faults.test.mjs test/stop-at-time.test.mjs test/stop-at-bytes.test.mjs test/six-repairs.test.mjs"
+   },
+   "engines": {
+     "node": ">=20.17"
+diff --git a/bridge/test/six-repairs.test.mjs b/bridge/test/six-repairs.test.mjs
+new file mode 100644
+index 00000000..0ebc436b
+--- /dev/null
++++ b/bridge/test/six-repairs.test.mjs
+@@ -0,0 +1,35 @@
++// Six repairs, each said on the phone and typed into the computer's chat.
++import test, { after } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { FEATURES, featureFor } from '../features/index.mjs';
++import { reminderRequest } from '../features/reminders.mjs';
++import { timerRequest, withColon } from '../features/timers.mjs';
++
++const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'six-repairs-'));
++after(() => fs.rmSync(folder, { recursive: true, force: true }));
++const WAYS = ['ask', 'chat'];
++
++// lines: what is on the list on the display; timers: the names of those that run
++async function say(text, { lines = null, timers = null, way = 'ask' } = {}) {
++  const zh = /[\u3400-\u9fff]/u.test(text);
++  const about = lines ? { kind: 'list', title: zh ? '清单' : 'List', at: 0, items: lines.map((t) => ({ text: t, done: false })) }
++    : timers ? { kind: 'timer', timers: timers.map((label) => ({ seconds: 600, label, left: 500, paused: false })) } : null;
++  const ctx = { text, zh, lang: zh ? 'zh' : 'en', cfg: { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: {} }, script: async (t) => t, encrypted: true, here: true, tools: true, typed: way === 'chat',
++    about, has: about ? [about.kind] : [], timers: timers ? about.timers : [], mark: '', zone: 'UTC', folder, appsFolder: path.join(folder, 'apps'), talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE', last: null };
++  ctx.later = (extra) => ({ ...ctx, ...extra });
++  const hit = await featureFor(text, ctx);
++  return hit ? hit.feature.run(hit.asked, ctx) : null;
++}
++
++test('"remind me to call mum at 1530" is for half past three, and a number of the thing stays', async () => {
++  for (const [s, want] of [['remind me to call mum at 1530', 'remind me to call mum at 15:30'], ['remind me to call mum at 0930.', 'remind me to call mum at 09:30.'], ['remind me to call at 1530 please', 'remind me to call at 15:30 please'],
++    ['remind me tomorrow to ring the vet at 1700', 'remind me tomorrow to ring the vet at 17:00'], ['remind me to lock the shed at 2245 tonight', 'remind me to lock the shed at 22:45 tonight']]) assert.equal(withColon(s), want, s);
++  for (const s of ['remind me to set the oven to 200', 'remind me to set the oven at 2000', 'remind me to read page 930', 'remind me to call 1530', 'remind me to run the microwave at 1000', 'remind me to sell the shares at 1500', 'remind me to read about the fire at 1666',
++    'remind me to read about the flood at 1953', 'remind me to call Sam at 930', 'remind me to call the flat at 1200', 'remind me to leave at 1530 sharp at 5 pm', 'remind me to knock at 2400', 'remind me to meet Jo at 1530 Baker Street']) assert.equal(withColon(s), s, s);
++  assert.deepEqual(timerRequest('remind me to call mum at 1530'), { kind: 'timer', do: 'clock', h: 15, m: 30, half: 'exact', day: '', label: 'call mum' });
++  assert.deepEqual(reminderRequest('remind me to call mum at 1530 tomorrow').time, { h: 15, m: 30, half: 'exact' });
++  for (const way of WAYS) assert.equal((await say('remind me to call mum at 1530', { way }))?.reply.startsWith('When?'), false, way);
++});
+-- 
+2.43.0
+
+
+From 9ceb72dda616b6f0f60e2bcf2159eb3c9a55711e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 18:53:18 +0000
+Subject: [PATCH 2/6] "We are out of milk, add bread" adds both to the list
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/talk/on-list.mjs          |  4 +++-
+ bridge/test/six-repairs.test.mjs | 12 ++++++++++++
+ 2 files changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/bridge/talk/on-list.mjs b/bridge/talk/on-list.mjs
+index 468f3104..2078f4a0 100644
+--- a/bridge/talk/on-list.mjs
++++ b/bridge/talk/on-list.mjs
+@@ -19,6 +19,8 @@ export const ZH_ASKS = /为什么|怎么|是什么|什么是|什么意思|多少
+ export const FIX = /^(?:(?:oh |ah )?(?:(?:no|sorry|wait|hang on|hold on|i mean|i meant|rather|correction|actually)(?: |$))+|不|不是|不对|错了|说错了|等等|等一下|哦不|啊不|呃不是|应该是)$/;
+ 
+ const words = (s) => s.split(/\s+/).length;
++// "…, add bread": beside "we are out of milk", an order for more of what everybody buys
++const ADD_TOO = /^(?:(?:oh|so|and|also|then),? )*(?:(?:can|could) you |please )?(?:add|put|get|buy|grab|pick up)(?: some| more| a| an)? (.+?)(?: (?:(?:to|on|onto) (?:the|my|our) (?:shopping )?list|on there|too|as well|please))*$/i;
+ const OUT_OF = /^(?:(?:oh|so|and|also),? )?(?:we|i)(?:'re|'m| are| am) (?:\w+ ){0,2}?(?:out of|outta|low on) /i;
+ const COURTESY = /^(?:oh|so|too|also|as well|please|thanks|thank you)$/i;
+ export const clean = (x) => String(x).trim()
+@@ -153,7 +155,7 @@ export function changes(raw, lines, at = 0, lastly = null) {
+     return put(does, list);
+   };
+   // "we are out of milk, call a plumber": what is said beside it is no line, so the whole is the model's
+-  if (!zh && clauses.some((c) => OUT_OF.test(c)) && !clauses.every((c) => OUT_OF.test(c) || COURTESY.test(c) || things(c)?.every((t) => thing(t) >= 0))) return null;
++  if (!zh && clauses.some((c) => OUT_OF.test(c)) && !clauses.every((c) => OUT_OF.test(c) || COURTESY.test(c) || things(c.match(ADD_TOO)?.[1] ?? c)?.every((t) => thing(t) >= 0))) return null;
+   for (const c of clauses) {
+     if (zh ? ZH_ASKS.test(c) : ASKS.test(c) && !SMALL_TALK.test(c)) return null;
+     if (FIX.test(c)) { fix = did; continue; }
+diff --git a/bridge/test/six-repairs.test.mjs b/bridge/test/six-repairs.test.mjs
+index 0ebc436b..9e3096bd 100644
+--- a/bridge/test/six-repairs.test.mjs
++++ b/bridge/test/six-repairs.test.mjs
+@@ -33,3 +33,15 @@ test('"remind me to call mum at 1530" is for half past three, and a number of th
+   assert.deepEqual(reminderRequest('remind me to call mum at 1530 tomorrow').time, { h: 15, m: 30, half: 'exact' });
+   for (const way of WAYS) assert.equal((await say('remind me to call mum at 1530', { way }))?.reply.startsWith('When?'), false, way);
+ });
++
++test('"we are out of milk, add bread" adds both to the list', async () => {
++  for (const way of WAYS) {
++    for (const s of ['we are out of milk, add bread', "we're out of milk and add bread", 'we are out of milk, please get some bread too']) {
++      const got = await say(s, { lines: ['eggs'], way });
++      assert.deepEqual(got?.tool, { kind: 'list', do: 'change', add: ['milk', 'bread'] }, `${way} ${s}`);
++    }
++    for (const s of ['we are out of milk, call a plumber', 'we are out of milk, sadly', 'we are out of milk, clear the list', 'we are out of milk, add it up', 'we are out of milk, get the car', 'we are out of milk, add bread and call a plumber', 'we are out of milk, do not add bread']) {
++      assert.equal((await say(s, { lines: ['eggs'], way }))?.tool, undefined, `${way} ${s}`);
++    }
++  }
++});
+-- 
+2.43.0
+
+
+From aeb3a1ab01d568eb935084fbf7a06b501820c902 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 18:55:53 +0000
+Subject: [PATCH 3/6] =?UTF-8?q?=E5=8A=A0=E4=B8=80=E4=B8=AA=E4=BB=BB?=
+ =?UTF-8?q?=E5=8A=A1=E9=A2=84=E7=AE=9730=E5=88=86=E9=92=9F=20is=20left=20t?=
+ =?UTF-8?q?o=20the=20AI:=20a=20budget=20or=20a=20priority=20of=20a=20task?=
+ =?UTF-8?q?=20is=20no=20thing=20to=20do?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/features/chinese/lists.mjs | 6 +++++-
+ bridge/test/six-repairs.test.mjs  | 9 +++++++++
+ 2 files changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/bridge/features/chinese/lists.mjs b/bridge/features/chinese/lists.mjs
+index 62342b1c..f7a480da 100644
+--- a/bridge/features/chinese/lists.mjs
++++ b/bridge/features/chinese/lists.mjs
+@@ -15,6 +15,10 @@ const COMMA = '[，,：:、 ]';
+ // ---- the to-do list ---------------------------------------------------------------------------
+ const TODO = '(?:待办(?:事项|清单)?|to[- ]?do(?:[- ]?list)?|提醒事项)';
+ 
++// "加一个任务预算30分钟": what a task has (a time budget, a priority), not a thing to do. Alone or with a figure or a
++// grade behind it, it is left to the AI; "预算会议纪要发给老板" goes on.
++const OF_A_TASK = '(?:预算|预计|估计|预估|耗时|用时|工时|时长|时间|限时|时限|期限|奖励|积分|优先级|难度|数量|上限|周期|费用|成本)(?:大概|大约|是|为|设为|定为|改为|改成|[，,：: ])*(?:(?:[\\d.一二两三四五六七八九十半几]+|高|中|低)(?:个|個)?(?:分钟|小时|钟头|天|周|星期|个月|元|块钱?|分|级|点)?)?';
++
+ function todo(said) {
+   if (read(said, `^(?:(?:看看?|看一?下|查一?下?|打开|显示|show)(?:一下)?(?:我)?(?:的)?${TODO}|(?:我的)?${TODO}(?:上|里面?)?(?:还)?有(?:什么|啥|哪些)(?:事情?)?(?:没做|要做|没完成)?(?:的)?)$`)) return '看看我的待办事项';
+   const day = read(said, `^(?:我)?(?<day>今天|明天)的?(?:我的)?${TODO}(?:还)?有(?:什么|啥|哪些)$`);
+@@ -22,7 +26,7 @@ function todo(said) {
+   const add = read(said, `^(?:在)?(?:我的)?${TODO}(?:里面?|上|中)?(?:再)?(?:新增|添加|加上|加|add)(?:多)?(?:一(?:条|个|项))?${COMMA}*(?<task>.+)$`)
+     ?? read(said, `^(?:把)?(?<task>.+?)(?:这件?事(?:儿|情)?)?(?:也)?(?:放进|放到|加到|加进|添加到|记到|写进)(?:我的)?${TODO}(?:里面?|上|中)?(?:去)?$`)
+     // "加一个任务给老板回邮件": not a task bar, a task list to open or a remark about tasks
+-    ?? read(said, `^(?:帮我)?(?:添加|新增|新建|加上|加)(?:一)?(?:个|条|项)(?:新的?)?(?:任务|待办(?:事项)?)(?![栏列管功提清计进表]|按钮|图标|页|框|选项|分类|界面)${COMMA}*(?<task>(?![的到了会很太]|做完|(?:试试|看看|试一下|看一下)[吧啊]?$)(?!.*(?:提醒我|什么|吗|麻烦$|了$))[^？?]+)$`);
++    ?? read(said, `^(?:帮我)?(?:添加|新增|新建|加上|加)(?:一)?(?:个|条|项)(?:新的?)?(?:任务|待办(?:事项)?)(?![栏列管功提清计进表]|按钮|图标|页|框|选项|分类|界面)${COMMA}*(?<task>(?![的到了会很太]|做完|(?:试试|看看|试一下|看一下)[吧啊]?$)(?!.*(?:提醒我|什么|吗|麻烦$|了$))(?!${COMMA}*${OF_A_TASK}$)[^？?]+)$`);
+   if (!add || /^(?:了|过|什么|啥|哪)|吗$|怎么|如何/u.test(add.g.task)) return null;
+   // "我不要把这个放进待办", "在待办里加上，算了"
+   if (/^(?:不了|不上|不进|功能|算了)|把|^(?:我|你)?(?:不|别(?!墅)|没|先别|千万)/u.test(add.g.task)) return null;
+diff --git a/bridge/test/six-repairs.test.mjs b/bridge/test/six-repairs.test.mjs
+index 9e3096bd..5d6b1420 100644
+--- a/bridge/test/six-repairs.test.mjs
++++ b/bridge/test/six-repairs.test.mjs
+@@ -45,3 +45,12 @@ test('"we are out of milk, add bread" adds both to the list', async () => {
+     }
+   }
+ });
++
++test('帮我加一个任务预算30分钟 is left to the AI, and a clear thing to do still goes on the list', async () => {
++  for (const way of WAYS) {
++    for (const s of ['帮我加一个任务预算30分钟', '幫我加一個任務預算30分鐘', '加一个任务时长两小时', '新建一个任务优先级高', '加一个任务，预计半小时', '添加一个任务预算']) assert.equal((await say(s, { way }))?.tool, undefined, `${way} ${s}`);
++    for (const [s, task] of [['加一个任务给老板回邮件', '给老板回邮件'], ['帮我加一个任务做预算', '做预算'], ['加一个任务预算会议纪要发给老板', '预算会议纪要发给老板'], ['加一个任务时间表发给老板', '时间表发给老板'], ['加一个任务跑步30分钟', '跑步30分钟']]) {
++      assert.deepEqual((await say(s, { way }))?.tool?.items, [task], `${way} ${s}`);
++    }
++  }
++});
+-- 
+2.43.0
+
+
+From 95d9afad15a9ba3aec15fc57890c03ed1499a616 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 19:00:16 +0000
+Subject: [PATCH 4/6] "Undo" brings back a list cleared by its yes-question,
+ for ten minutes, and says what a snooze does
+
+The words of a cleared list still go with a question for three minutes only; after that only
+that a list was cleared, and when.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/features/takeback.mjs     |  5 +++
+ bridge/glasses/index.js          |  4 +--
+ bridge/glasses/list.js           |  8 ++++-
+ bridge/talk/timer.mjs            |  2 +-
+ bridge/test/six-repairs.test.mjs | 52 ++++++++++++++++++++++++++++++++
+ 5 files changed, 67 insertions(+), 4 deletions(-)
+
+diff --git a/bridge/features/takeback.mjs b/bridge/features/takeback.mjs
+index f32cfa89..44dc4760 100644
+--- a/bridge/features/takeback.mjs
++++ b/bridge/features/takeback.mjs
+@@ -74,6 +74,7 @@ const SAY = {
+   notKept: ['Not kept.', '没有记下。'], kept: ['It is already kept. To remove it, say "forget that".', '已经记下了。要删除，请说“忘掉这个”。'],
+   set: ['That reminder is already set. To remove it, say "cancel the reminder" and what it is about.', '这个提醒已经设好了。要取消，请说“取消提醒”和提醒的内容。'],
+   removed: ['That reminder is removed. To have it again, say the whole reminder.', '这个提醒已经取消了。要恢复，请把提醒再完整说一遍。'],
++  snooze: ['The snooze cannot be taken back: the timer runs on and will ring again. To stop it, say: stop the timer.', '小睡没法撤销：计时器还在走，到时会再响。要停掉，请说“停止计时器”。'],
+   cannot: ['That cannot be taken back.', '这个没法撤销。'], ok: ['OK.', '好的。'],
+   lines: ['Nothing was changed. To take it back, say: undo.', '什么都没有改。要撤回，请说：撤销。'],
+   kept2: ['Nothing was taken back. To remove a line, say which one to take off the list.', '什么都没有撤回。要删掉某一项，请说从清单上去掉哪一项。'],
+@@ -95,6 +96,10 @@ function reverse(tool, ctx, just, phrase) {
+     return { say: withdrawNote(ctx, tool.id) === 'gone' ? SAY.notKept : SAY.kept };
+   }
+   if (kind === 'kept') return { say: /^forget/i.test(phrase) ? SAY.unchanged : SAY.ok };   // only shown, or "Forget this?" which is left: nothing was forgotten
++  // a snoozed timer: taking the minutes off again would only make it ring at once
++  if (tool.snooze) return { say: SAY.snooze };
++  // "yes" to "Delete the list?": it is the list that was cleared then that comes back
++  if (kind === 'list' && tool.do === 'yes' && last?.kind === 'list' && last.did === 'off' && last.at !== just.before) return { say: SAY.back, tool: { kind, do: 'undo' } };
+   if (CHANGES[kind]) {
+     if (tool.do === 'show') return { say: SAY.ok };
+     // the page says what it did last: nothing new there means that the order changed nothing
+diff --git a/bridge/glasses/index.js b/bridge/glasses/index.js
+index e253d8dc..bbf51f6a 100644
+--- a/bridge/glasses/index.js
++++ b/bridge/glasses/index.js
+@@ -323,8 +323,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = ()
+       if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
+       about = (from && tools[from].about?.()) || null;
+       // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display
+-      const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < JUST_NOW_MS).sort((a, b) => b.at - a.at)[0];
+-      if (did) about = { ...about, last: { ...did, label: String(did.label ?? '').slice(0, 40) } };
++      const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < (l.keep ?? JUST_NOW_MS)).sort((a, b) => b.at - a.at)[0];
++      if (did) about = { ...about, last: { ...did, keep: undefined, label: String(did.label ?? '').slice(0, 40) } };
+       if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.();
+     },
+     /** The app went to the background. Answers whether a tool stays open there. */
+diff --git a/bridge/glasses/list.js b/bridge/glasses/list.js
+index 030b40ec..6cc5424a 100644
+--- a/bridge/glasses/list.js
++++ b/bridge/glasses/list.js
+@@ -51,6 +51,7 @@ export function findLine(items, name) {
+   const part = only((a) => (/[\u3400-\u9fff]/u.test(want) ? a.includes(want) : ` ${a} `.includes(` ${want} `)));
+   return part !== -1 ? part : only((a) => slip(a, want));
+ }
++const WORDS_MS = 3 * 60000, CLEARED_MS = 10 * 60000;
+ const NOTE_MS = 8000;                      // how long the line about what was just said stays at the top
+ 
+ export default {
+@@ -174,7 +175,12 @@ export default {
+         return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
+       },
+       // of a list kept from before, that something was done and when, so that "undo" works: never its words
+-      didLast: () => (done ? { kind: 'list', did: done.did, label: list?.held && !['add', 'swap'].includes(done.did) ? '' : done.label, at: done.at } : null),
++      // a list that was cleared is said for ten minutes (keep), so that "undo" still brings it back; its words for three, as any
++      didLast: () => {
++        if (!done) return null;
++        const cleared = done.did === 'off' && !list?.items.length && Boolean(done.was);
++        return { kind: 'list', did: done.did, label: (list?.held && !['add', 'swap'].includes(done.did)) || (cleared && now() - done.at >= WORDS_MS) ? '' : done.label, at: done.at, ...(cleared ? { keep: CLEARED_MS } : {}) };
++      },
+       screen() {
+         if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
+         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
+diff --git a/bridge/talk/timer.mjs b/bridge/talk/timer.mjs
+index a3d548f8..b3d9853a 100644
+--- a/bridge/talk/timer.mjs
++++ b/bridge/talk/timer.mjs
+@@ -385,7 +385,7 @@ export function means(heard, now) {
+   if (now.about?.last?.kind === 'timer' && now.about.last.did === 'rang') {
+     const snooze = told.match(/^(?:(?:ok|okay|please)[, ]+)?snooze(?: (?:(?:the|that) (?:timer|alarm|reminder)|it|that))?(?: (?:for )?(?:another )?(\d{1,2}|[a-z]+) (?:more )?minutes?)?(?: please)?[.!]*$/i);
+     const n = !snooze ? 0 : !snooze[1] ? 5 : /^\d+$/.test(snooze[1]) ? Number(snooze[1]) : number(snooze[1].toLowerCase());
+-    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
++    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true, snooze: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
+     if (/^(?:please )?(?:stop|turn off|silence) (?:the |that )?(?:beeping|beep|ringing|noise)(?: please)?[.!]*$/i.test(told)) return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop' }, reply: '(Opens on the glasses.)' };
+   }
+   // "不用了，谢谢你" turns down an offer, not the timer that runs
+diff --git a/bridge/test/six-repairs.test.mjs b/bridge/test/six-repairs.test.mjs
+index 5d6b1420..9258f639 100644
+--- a/bridge/test/six-repairs.test.mjs
++++ b/bridge/test/six-repairs.test.mjs
+@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
+ import fs from 'node:fs';
+ import os from 'node:os';
+ import path from 'node:path';
++import { watched } from './fixtures/watch.mjs';
++import { makeTools } from '../glasses/index.js';
+ import { FEATURES, featureFor } from '../features/index.mjs';
+ import { reminderRequest } from '../features/reminders.mjs';
+ import { timerRequest, withColon } from '../features/timers.mjs';
+@@ -54,3 +56,53 @@ test('帮我加一个任务预算30分钟 is left to the AI, and a clear thing t
+     }
+   }
+ });
++
++const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
++/** The bridge and a page whose clock is turned by hand. 'WAIT 4' lets four minutes pass, 'TAP' is a tap on the glasses. */
++async function phone(t) {
++  const w = await watched(t, { answer: 'MODEL' });
++  return () => {
++    let time = Date.now();
++    const tools = makeTools({ draw() {}, kinds, now: () => time, post: async () => ({}) });
++    return { tools, async say(text) {
++      const wait = text.match(/^WAIT (\d+)$/);
++      time += wait ? wait[1] * 60000 : 1000;
++      if (wait) { tools.tick(); tools.tick(); return null; }
++      if (text === 'TAP') { tools.tap(); return null; }
++      tools.away();
++      const got = await w.ask(text, { query: 'zone=UTC', headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
++      if (got.tool) tools.take(got.tool);
++      got.about = tools.about;
++      return got;
++    } };
++  };
++}
++const last = async (page, said) => { const a = page(); let got; for (const s of said) got = (await a.say(s)) ?? got; return { got, a }; };
++
++test('a list cleared by its yes-question can be brought back for ten minutes, and its words go along for three only', async (t) => {
++  const page = await phone(t);
++  for (const [clear, yes, undo] of [['clear the list', 'TAP', 'undo'], ['clear the list', 'yes', 'undo'], ['清空清单', 'TAP', '撤销']]) {
++    for (const wait of [1, 4, 9]) {
++      const { got, a } = await last(page, ['add milk and eggs to my list', clear, yes, `WAIT ${wait}`, undo]);
++      assert.deepEqual([got.tool?.kind, got.tool?.do], ['list', 'undo'], `${clear} ${yes} ${wait}: ${got.reply}`);
++      if (got.tool.ask) await a.say('TAP');
++      a.tools.away();
++      assert.equal(a.tools.about.items.length, 2, `${clear} ${yes} ${wait}`);
++    }
++  }
++  const { a } = await last(page, ['add milk and eggs to my list', 'clear the list', 'TAP', 'WAIT 4']);
++  a.tools.away();
++  assert.deepEqual([a.tools.about.last.did, a.tools.about.last.label], ['off', '']);
++  const { got } = await last(page, ['add milk and eggs to my list', 'clear the list', 'TAP', 'WAIT 11', 'undo']);
++  assert.equal(got.tool, undefined, got.reply);
++});
++
++test('"undo" after a snooze says what happens now, and the timer runs on', async (t) => {
++  const page = await phone(t);
++  for (const [undo, reply] of [['undo', /snooze cannot be taken back.*say: stop the timer/i], ['take that back', /snooze cannot be taken back/i], ['撤销', /小睡.*停止计时器/]]) {
++    const { got, a } = await last(page, ['set a timer for 10 minutes', 'WAIT 11', 'snooze', undo]);
++    assert.match(got.reply, reply, undo);
++    assert.equal(got.tool, undefined, undo);
++    assert.equal(a.tools.timers.length, 1, undo);
++  }
++});
+-- 
+2.43.0
+
+
+From e56cbfad3da5fd10dca03ad5b8a9eecd04782503 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 19:01:04 +0000
+Subject: [PATCH 5/6] "1 thing", "1 app", "1 point", "1 word": one is not said
+ in the plural
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/glasses/app.js            |  8 ++++----
+ bridge/glasses/list.js           |  8 ++++----
+ bridge/glasses/stage.js          |  9 +++++----
+ bridge/test/six-repairs.test.mjs | 14 ++++++++++++++
+ 4 files changed, 27 insertions(+), 12 deletions(-)
+
+diff --git a/bridge/glasses/app.js b/bridge/glasses/app.js
+index a8e016c8..17f7e6eb 100644
+--- a/bridge/glasses/app.js
++++ b/bridge/glasses/app.js
+@@ -31,17 +31,17 @@ function entries(list) {
+ 
+ const WORDS = {
+   en: {
+-    apps: 'Your apps', yours: 'Yours', work: 'Work', day: 'Your day', friends: 'Friends and fun', many: '{n} apps', opening: 'Opening...', gone: 'The computer does not answer.', again: 'Tap: try again   Double tap: close',
++    apps: 'Your apps', yours: 'Yours', work: 'Work', day: 'Your day', friends: 'Friends and fun', many: '{n} apps', oneApp: '1 app', opening: 'Opening...', gone: 'The computer does not answer.', again: 'Tap: try again   Double tap: close',
+     remove: 'Delete this app?', removeAll: 'Everything it kept goes too. This cannot be undone.', removeKeys: "Tap: delete   Double tap: don't", removed: '"{n}" is deleted.', putAway: 'Put this app away?', putAwayAll: 'What it kept is deleted. You can bring the app back on the computer.', putAwayKeys: "Tap: put away   Double tap: don't", isAway: '"{n}" is put away.', stays: '"{n}" stays.', late: 'That took too long. Say it again.',
+     ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', notBack: 'Not taken back. Open the app to see.', holds: 'the app "{n}"', fun: 'With friends, and for fun', close: 'Double tap: close',
+   },
+   zh: {
+-    apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', opening: '正在打开……', gone: '电脑没有回应。', again: '轻点：再试一次   点两下：关闭',
++    apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', oneApp: '1 个应用', opening: '正在打开……', gone: '电脑没有回应。', again: '轻点：再试一次   点两下：关闭',
+     remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '轻点：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '轻点：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间太久了，请再说一次。',
+     ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', notBack: '撤回失败。请打开应用查看。', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
+   },
+   'zh-Hant': {
+-    apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', opening: '正在打開……', gone: '電腦沒有回應。', again: '輕點：再試一次   點兩下：關閉',
++    apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', oneApp: '1 個應用', opening: '正在打開……', gone: '電腦沒有回應。', again: '輕點：再試一次   點兩下：關閉',
+     remove: '要刪除這個應用嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '輕點：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用，可以在電腦上恢復。', putAwayKeys: '輕點：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間太久了，請再說一次。',
+     ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '撤回失敗。請打開應用查看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
+   },
+@@ -290,7 +290,7 @@ export default {
+       const text = lines.filter(Boolean), rows = Math.min(text.length, LINES - 2 - note.length), room = Math.min(2, LINES - 2 - note.length - rows);
+       const words = [`${head}${where(rows)}`, ...note.map((n) => cut(n)), ...window(rows, text), ...(room ? wrap(about || ' ', LINE_WIDTH, room) : []), bottom];
+       if (!canPaint()) return words;
+-      const name = one.app ? called(one) : `${called(one)}\n${t.many.replace('{n}', one.apps.length)}`;
++      const name = one.app ? called(one) : `${called(one)}\n${(one.apps.length === 1 ? t.oneApp : t.many.replace('{n}', one.apps.length))}`;
+       const high = it.group ? ROWS - 1 : ROWS;      // the front has all of it on one screen; a group keeps a line free above the touches
+       return shelf({ top: it.note || `${head}${where(high)}`, rows: window(high), icon: one.app ? SIGNS[one.app.id] : one.icon, letter: one.app ? [...one.app.name][0] : '', name, about, bottom, words });
+     }
+diff --git a/bridge/glasses/list.js b/bridge/glasses/list.js
+index 6cc5424a..bb618248 100644
+--- a/bridge/glasses/list.js
++++ b/bridge/glasses/list.js
+@@ -8,17 +8,17 @@ const WORDS = {
+     list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', left: '{t}: {n} left', none: '{t}: all done', noList: 'There is no list yet.\nSay "make a packing list for a weekend".',
+     said: '{item}, {state}, {at} of {all}', ticked: '{item}, ticked', done: 'ticked', open: 'not ticked',
+     allDone: 'All done!', more: 'and {n} more',
+-    over: 'Not taken: {x} more', long: 'Only the first {x} lines', back: 'Back as it was: {x}', noSuch: 'There is no {x} on this list.', already: 'Already on the list: {x}', empty: 'Nothing is on the list.\nSay "add milk".', gone: 'The list is gone again.', nothing: 'There is nothing to take back.', replaced: 'Say "undo" for {x}', oldOne: 'Old one: "show my old list"', noList_: 'No {x} list. This is another', addedTo: 'Added to {x}', del: 'Delete {x}? {n} things.', bring: 'Bring back {x}?', yesNo: 'Tap: yes   Swipe: no',
++    over: 'Not taken: {x} more', long: 'Only the first {x} lines', back: 'Back as it was: {x}', noSuch: 'There is no {x} on this list.', already: 'Already on the list: {x}', empty: 'Nothing is on the list.\nSay "add milk".', gone: 'The list is gone again.', nothing: 'There is nothing to take back.', replaced: 'Say "undo" for {x}', oldOne: 'Old one: "show my old list"', noList_: 'No {x} list. This is another', addedTo: 'Added to {x}', del: 'Delete {x}? {n} things.', delOne: 'Delete {x}? 1 thing.', bring: 'Bring back {x}?', yesNo: 'Tap: yes   Swipe: no',
+   },
+   zh: {
+     said: '{item}，{state}，第 {at} 项，共 {all} 项', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
+     list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！', more: '还有 {n} 项',
+-    over: '还有 {x} 项没加上', long: '只取了前 {x} 项', back: '已恢复：{x}', noSuch: '清单上没有{x}。', already: '清单上已经有了：{x}', empty: '清单是空的。\n可以说“加牛奶”。', gone: '清单又没有了。', nothing: '没有可以撤销的。', replaced: '说“撤销”找回{x}', oldOne: '旧的：说“显示旧清单”', noList_: '没有{x}清单，这是另一个', addedTo: '已加到{x}', del: '要删除{x}吗？共 {n} 项。', bring: '要找回{x}吗？', yesNo: '轻点：是   滑动：否',
++    over: '还有 {x} 项没加上', long: '只取了前 {x} 项', back: '已恢复：{x}', noSuch: '清单上没有{x}。', already: '清单上已经有了：{x}', empty: '清单是空的。\n可以说“加牛奶”。', gone: '清单又没有了。', nothing: '没有可以撤销的。', replaced: '说“撤销”找回{x}', oldOne: '旧的：说“显示旧清单”', noList_: '没有{x}清单，这是另一个', addedTo: '已加到{x}', del: '要删除{x}吗？共 {n} 项。', delOne: '要删除{x}吗？共 1 项。', bring: '要找回{x}吗？', yesNo: '轻点：是   滑动：否',
+   },
+   'zh-Hant': {
+     said: '{item}，{state}，第 {at} 項，共 {all} 項', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
+     list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！', more: '還有 {n} 項',
+-    over: '還有 {x} 項沒加上', long: '只取了前 {x} 項', back: '已恢復：{x}', noSuch: '清單上沒有{x}。', already: '清單上已經有了：{x}', empty: '清單是空的。\n可以說「加牛奶」。', gone: '清單又沒有了。', nothing: '沒有可以撤銷的。', replaced: '說「撤銷」找回{x}', oldOne: '舊的：說「顯示舊清單」', noList_: '沒有{x}清單，這是另一個', addedTo: '已加到{x}', del: '要刪除{x}嗎？共 {n} 項。', bring: '要找回{x}嗎？', yesNo: '輕點：是   滑動：否',
++    over: '還有 {x} 項沒加上', long: '只取了前 {x} 項', back: '已恢復：{x}', noSuch: '清單上沒有{x}。', already: '清單上已經有了：{x}', empty: '清單是空的。\n可以說「加牛奶」。', gone: '清單又沒有了。', nothing: '沒有可以撤銷的。', replaced: '說「撤銷」找回{x}', oldOne: '舊的：說「顯示舊清單」', noList_: '沒有{x}清單，這是另一個', addedTo: '已加到{x}', del: '要刪除{x}嗎？共 {n} 項。', delOne: '要刪除{x}嗎？共 1 項。', bring: '要找回{x}嗎？', yesNo: '輕點：是   滑動：否',
+   },
+ };
+ 
+@@ -182,7 +182,7 @@ export default {
+         return { kind: 'list', did: done.did, label: (list?.held && !['add', 'swap'].includes(done.did)) || (cleared && now() - done.at >= WORDS_MS) ? '' : done.label, at: done.at, ...(cleared ? { keep: CLEARED_MS } : {}) };
+       },
+       screen() {
+-        if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
++        if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : list.items.length === 1 ? t.delOne : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
+         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
+         if (!all) return [cut(line?.text || list.title || t.list, LINE_WIDTH), '', ...t.empty.split('\n')];
+         const count = `  ${done}/${all}${done === all ? `  ${t.allDone}` : ''}`, top = line?.text || list.title || t.list, head = cut(top, LINE_WIDTH - widthOf(count)) + count;
+diff --git a/bridge/glasses/stage.js b/bridge/glasses/stage.js
+index 6ff9af5e..707fe9fc 100644
+--- a/bridge/glasses/stage.js
++++ b/bridge/glasses/stage.js
+@@ -22,7 +22,7 @@ const AHEAD = 14;                          // words the script may run ahead of
+ const WORDS = {
+   en: {
+     choose: 'Which talk?', chooseKeys: 'Tap: open   Swipe: move', opening: 'Opening...', gone: 'That talk is not there any more.\nSay "open my talk" to see the others.',
+-    points: '{n} points', words: '{n} words', minutes: '{n} min', withMic: 'Start, with the microphone', without: 'Start, without the microphone', rehearse: 'Rehearse, with a report',
++    points: '{n} points', onePoint: '1 point', words: '{n} words', oneWord: '1 word', minutes: '{n} min', withMic: 'Start, with the microphone', without: 'Start, without the microphone', rehearse: 'Rehearse, with a report',
+     startKeys: 'Tap: start   Swipe: move   Double tap: close', left: '{t} left', over: '{t} over', spent: '{t}',
+     starting: 'Mic starting...', on: 'Mic on', off: 'Mic off', noMic: 'Mic did not start', quietOff: 'Mic off: long silence', longOff: 'Mic off: 2 hours', noSound: 'Mic on: no sound comes', lost: 'Mic on: no computer', noHearing: 'Mic on: hearing not ready',
+     pointKeys: 'Tap: tick   Swipe: move   Double tap: pause', scriptKeys: 'Tap or swipe: move   Double tap: pause', pause: 'Paused', goOnMic: 'Go on (Mic on)', goOnNoMic: 'Go on (Mic off)', end: 'End and see the report', later: 'Leave it for now',
+@@ -33,7 +33,7 @@ const WORDS = {
+   },
+   zh: {
+     choose: '哪一个演讲？', chooseKeys: '轻点：打开   滑动：移动', opening: '正在打开……', gone: '找不到这个演讲了。\n可以说“打开我的演讲”。',
+-    points: '{n} 个要点', words: '{n} 字', minutes: '{n} 分钟', withMic: '开始，用麦克风', without: '开始，不用麦克风', rehearse: '排练，最后看报告',
++    points: '{n} 个要点', onePoint: '1 个要点', words: '{n} 字', oneWord: '1 字', minutes: '{n} 分钟', withMic: '开始，用麦克风', without: '开始，不用麦克风', rehearse: '排练，最后看报告',
+     startKeys: '轻点：开始   滑动：移动   点两下：关闭', left: '还剩 {t}', over: '超时 {t}', spent: '{t}',
+     starting: '麦克风正在打开', on: '麦克风开着', off: '麦克风已关', noMic: '麦克风没有打开', quietOff: '长时间没声音，麦克风已关', longOff: '满两小时，麦克风已关', noSound: '麦克风开着，没有声音', lost: '麦克风开着，连不上电脑', noHearing: '麦克风开着，识别未就绪',
+     pointKeys: '轻点：打勾   滑动：移动   点两下：暂停', scriptKeys: '轻点或滑动：移动   点两下：暂停', pause: '已暂停', goOnMic: '继续（麦克风开）', goOnNoMic: '继续（麦克风关）', end: '结束并看总结', later: '先离开',
+@@ -44,7 +44,7 @@ const WORDS = {
+   },
+   'zh-Hant': {
+     choose: '哪一個演講？', chooseKeys: '輕點：打開   滑動：移動', opening: '正在打開……', gone: '找不到這個演講了。\n可以說「打開我的演講」。',
+-    points: '{n} 個要點', words: '{n} 字', minutes: '{n} 分鐘', withMic: '開始，用麥克風', without: '開始，不用麥克風', rehearse: '排練，最後看報告',
++    points: '{n} 個要點', onePoint: '1 個要點', words: '{n} 字', oneWord: '1 字', minutes: '{n} 分鐘', withMic: '開始，用麥克風', without: '開始，不用麥克風', rehearse: '排練，最後看報告',
+     startKeys: '輕點：開始   滑動：移動   點兩下：關閉', left: '還剩 {t}', over: '超時 {t}', spent: '{t}',
+     starting: '麥克風正在打開', on: '麥克風開著', off: '麥克風已關', noMic: '麥克風沒有打開', quietOff: '長時間沒聲音，麥克風已關', longOff: '滿兩小時，麥克風已關', noSound: '麥克風開著，沒有聲音', lost: '麥克風開著，連不上電腦', noHearing: '麥克風開著，辨識未就緒',
+     pointKeys: '輕點：打勾   滑動：移動   點兩下：暫停', scriptKeys: '輕點或滑動：移動   點兩下：暫停', pause: '已暫停', goOnMic: '繼續（麥克風開）', goOnNoMic: '繼續（麥克風關）', end: '結束並看總結', later: '先離開',
+@@ -374,7 +374,8 @@ export default {
+         // choices, drawn like the answers of a quiz
+         const drawn = (title, count, ask, keys, words) => (canPaint() ? questionScene({ title, count, ask, choices: choices.map(([, s]) => s), at, keys, page: screen, words }) : words);
+         if (screen === 'start') {
+-          const size = talk.kind === 'script' ? fill(w.words, { n: countSpoken(talk.text) }) : fill(w.points, { n: pointLines(talk.text).length });
++          const script = talk.kind === 'script', n = script ? countSpoken(talk.text) : pointLines(talk.text).length;
++          const size = n === 1 ? (script ? w.oneWord : w.onePoint) : fill(script ? w.words : w.points, { n });
+           const about = `${size}${talk.minutes ? `, ${fill(w.minutes, { n: talk.minutes })}` : ''}`;
+           return drawn(talk.title, '', about, w.startKeys, pad([cut(talk.title), about, '', ...choices.map(([, s], i) => row(s, i))], w.startKeys));
+         }
+diff --git a/bridge/test/six-repairs.test.mjs b/bridge/test/six-repairs.test.mjs
+index 9258f639..91cc4c12 100644
+--- a/bridge/test/six-repairs.test.mjs
++++ b/bridge/test/six-repairs.test.mjs
+@@ -106,3 +106,17 @@ test('"undo" after a snooze says what happens now, and the timer runs on', async
+     assert.equal(a.tools.timers.length, 1, undo);
+   }
+ });
++
++test('one thing, one app, one point and one word are not said in the plural', async () => {
++  for (const [items, want] of [[['milk'], 'Delete List? 1 thing.'], [['milk', 'eggs'], 'Delete List? 2 things.']]) {
++    const drawn = [], tools = makeTools({ draw: (x) => drawn.push(x), kinds, post: async () => ({}) });
++    tools.take({ kind: 'list', do: 'add', items, lang: 'en' });
++    tools.take({ kind: 'list', do: 'change', clear: true, ask: true, lang: 'en' });
++    assert.equal(String(drawn.at(-1)).split('\n')[0], want);
++  }
++  // the folder of apps and the start of a talk need a whole page to be opened: their words are looked up in the file
++  for (const [file, words] of [['app.js', ["oneApp: '1 app'", 't.oneApp']], ['stage.js', ["onePoint: '1 point'", "oneWord: '1 word'", 'w.onePoint', 'w.oneWord']]]) {
++    const source = fs.readFileSync(new URL(`../glasses/${file}`, import.meta.url), 'utf8');
++    for (const each of words) assert.ok(source.includes(each), `${file}: ${each}`);
++  }
++});
+-- 
+2.43.0
+
+
+From b6e7e7fba6b208fd7dd3f8fbea409198a3795478 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 19:07:21 +0000
+Subject: [PATCH 6/6] "Cancel the potato timer" asks before it stops "potato
+ salad" when another timer runs
+
+A part of a name stops a timer only when the name begins with it and it is the one timer, or
+two words or more of the beginning were said. Otherwise the glasses ask which one should stop.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/glasses/timer.js          | 15 ++++++++++++++-
+ bridge/talk/timer.mjs            |  6 +++++-
+ bridge/test/six-repairs.test.mjs | 16 ++++++++++++++++
+ 3 files changed, 35 insertions(+), 2 deletions(-)
+
+diff --git a/bridge/glasses/timer.js b/bridge/glasses/timer.js
+index 6b4fbb70..385bf54a 100644
+--- a/bridge/glasses/timer.js
++++ b/bridge/glasses/timer.js
+@@ -209,6 +209,18 @@ export default {
+       return near;
+     }
+ 
++    /** May this one be stopped by these words? The whole name, give or take a plural; or its beginning, when it is
++     *  the only timer: "potato" of "potato salad". Two words or more of its beginning say enough by themselves
++     *  ("the blood pressure one" of "blood pressure recheck"). Anything else is asked about first. */
++    function surely(t, name) {
++      const words = (s) => String(s).toLowerCase().replace(/['’]s(?![\p{L}\p{N}])/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:the|my) /, '').split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=..)s$/, '')).join(' ');
++      const its = words(t.label), said = words(name);
++      // a number that the thing says ("my alarm for 930" of "catch bus 930") is that one's
++      return /^\d+$/.test(said) ? its.split(' ').includes(said) : its === said || ((timers.length === 1 || said.includes(' ')) && its.startsWith(/\p{Script=Han}/u.test(said) ? said : `${said} `));
++    }
++    /** Found by a part of its name only, and not surely the one that is meant. */
++    const unsure = (tool, found) => tool.do === 'stop' && Boolean(tool.name) && found.some((t) => !surely(t, tool.name));
++
+     /** What the list asks: "Which one should stop?" */
+     const asks = () => fill(w()[view.pick === 'add' && view.seconds < 0 ? 'less' : view.pick], { t: clock(Math.abs(view.seconds ?? 0)) });
+     /** "Back: Pasta", for a moment after "undo". */
+@@ -285,6 +297,7 @@ export default {
+           tool.refused = head.split(/[.。]/)[0];
+           return showAll({ head });
+         }
++        if (unsure(tool, found)) { view = { at: found[0].id }; tool.refused = fill(t.stop, {}).split(/[?？]/)[0]; return showAll({ pick: 'stop' }); }
+         if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
+         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
+       },
+@@ -308,7 +321,7 @@ export default {
+        *  is not clear which timer is meant. undo() puts these back as they were. */
+       quietly(tool) {
+         const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : timers.length ? meant(tool) : [];
+-        if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all)) return null;
++        if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all) || (!tool.all && unsure(tool, found))) return null;
+         const was = found.map((t) => [t, { ...t }]), names = found.map(nameOf);
+         for (const t of found) QUIET[tool.do](t, tool.seconds);
+         return { names, undo() { for (const [t, before] of was) if (tool.do === 'stop') { if (!timers.includes(t)) timers.push(t); } else Object.assign(t, { from: before.from, end: before.end, pausedAt: before.pausedAt, at: before.at }); } };
+diff --git a/bridge/talk/timer.mjs b/bridge/talk/timer.mjs
+index b3d9853a..ec17bc07 100644
+--- a/bridge/talk/timer.mjs
++++ b/bridge/talk/timer.mjs
+@@ -87,7 +87,11 @@ function calledOff(said, timers) {
+   if (!got || NO_ONE.test(got[1])) return null;
+   const plain = (t) => loosen(t).s.replace(/^(?:the|my) /, ''), has = rx(`(?:^| )${got[1].replace(/[^\w' -]/g, '')}(?:'s)?(?: |$)`);
+   const found = timers.filter((t) => t.label && (got[2] ? has.test(plain(t.label)) : plain(t.label) === got[1]));
+-  return found.length === 1 ? { sure: true, tool: { kind: 'timer', do: 'stop', name: found[0].label }, reply: `${found[0].label}: stopped.` } : null;
++  if (found.length !== 1) return null;
++  // found by a part of its name: stopped only when the name begins so, and it is the one timer or two words were said
++  const [one] = found, its = plain(one.label), some = (s) => s.replace(/(?<=..)s$/, '');
++  if (got[2] && !/^\d+$/.test(got[1]) && some(its) !== some(got[1]) && !((timers.length === 1 || got[1].includes(' ')) && its.startsWith(`${got[1]} `))) return { sure: true, tool: { kind: 'timer', do: 'stop', name: got[1] }, reply: 'Which one should stop? Look at the glasses.' };
++  return { sure: true, tool: { kind: 'timer', do: 'stop', name: one.label }, reply: `${one.label}: stopped.` };
+ }
+ /** Only the whole sentence, and only with the name of a timer that runs: otherwise "how long left on the lease" is a question. */
+ function byName(said, timers) {
+diff --git a/bridge/test/six-repairs.test.mjs b/bridge/test/six-repairs.test.mjs
+index 91cc4c12..0583bc61 100644
+--- a/bridge/test/six-repairs.test.mjs
++++ b/bridge/test/six-repairs.test.mjs
+@@ -120,3 +120,19 @@ test('one thing, one app, one point and one word are not said in the plural', as
+     for (const each of words) assert.ok(source.includes(each), `${file}: ${each}`);
+   }
+ });
++
++test('"cancel the potato timer" stops "potato salad" only when it is the one timer; otherwise it asks', async (t) => {
++  const page = await phone(t);
++  const set = (name, n) => `set a timer for ${n} minutes for ${name}`;
++  const run = async (names, said) => { const { got, a } = await last(page, [...names.map((n, i) => set(n, 10 + i)), said]); return { got, left: a.tools.timers.map((x) => x.label).sort(), a }; };
++  for (const said of ['cancel the potato timer', 'stop the potato timer', 'turn off the potato timer please']) assert.deepEqual((await run(['potato salad'], said)).left, [], said);
++  for (const [names, said] of [[['rice', 'potato salad'], 'cancel the potato timer'], [['rice', 'potato salad'], 'stop the potato timer'], [['sweet potato'], 'cancel the potato timer'], [['boiled eggs'], 'cancel the egg timer'], [['rice', 'boiled eggs'], 'stop the egg timer please']]) {
++    const { got, left, a } = await run(names, said);
++    assert.deepEqual(left, [...names].sort(), `${said} with ${names}`);
++    assert.doesNotMatch(got.reply, /: stopped/i, said);
++    a.tools.tap();
++    assert.equal(a.tools.timers.length, names.length - 1, `a tap stops the one asked about: ${said} with ${names}`);
++  }
++  assert.deepEqual((await run(['steak'], 'cancel the tea timer')).left, ['steak']);
++  for (const [names, said] of [[['rice', 'potato salad'], 'cancel the potato salad timer'], [['rice', 'eggs'], 'cancel the egg timer'], [['rice', 'potatoes'], 'cancel the potato timer']]) assert.deepEqual((await run(names, said)).left, ['rice'], said);
++});
+-- 
+2.43.0
+
