@@ -721,10 +721,10 @@ const connect = {
           if (!switches(ctx)({ id: o.conn })) { const { name } = c.list().find((x) => x.id === o.conn) ?? { name: '' }; return { ok: false, en: SAY.en.off(name), zh: await ctx.script(SAY.zh.off(name)) }; }
           if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
           const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, saw: o.saw, confirm: async (plan) => plan.mark === o.mark });
-          if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: await ctx.script(SAY.zh.later(n)) }; }
+          if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, unsure: true, en: SAY.en.later(n), zh: await ctx.script(SAY.zh.later(n)) }; }
           return { ok: true };
         } catch (e) {
-          const no = { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) };
+          const no = { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed), ...(e.unsure ? { unsure: true } : {}) };
           if (e.code !== 'changed' || e.gone) return no;
           // it is shown as it is now, and asked again
           try {

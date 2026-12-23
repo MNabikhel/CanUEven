@@ -73,10 +73,20 @@ const SWALLOWED = /(?:^|[\s,])(?:and|then)(?:\s+(?:then|also))?\s+(?:move|clear|
 // "the pasta timer for ten minutes and the egg timer for five", "ten minutes for the pasta and five for the eggs"
 const N = '(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)', U = '(?: (minutes?|mins?|hours?|seconds?))?';
 const NAMED_PAIR = new RegExp(`^(?:set|start|run|make|give me)(?: me)? (?:the|a|an) ([\\w-]+) timer (?:for )?${N}${U},? and (?:(?:the|a|an) )?([\\w-]+) (?:(?:timer|one) )?(?:for )?${N}${U}$`, 'i');
-const LENGTH_PAIR = new RegExp(`^(?:give me|start|(?:set|start)(?: a)? timers? for) ${N}${U} for (?:the )?([\\w-]+),? and ${N}${U} for (?:the )?([\\w-]+)$`, 'i');
+const SET = '(?:(?:set|start|run)(?: me)?(?: a| the)?(?: timers?)?(?: for)? )?';
+const LENGTH_PAIR = new RegExp(`^${SET}${N}${U} (?:for|on) (?:the |my )?([\\w-]+),?(?: and)? ${N}${U} (?:for|on) (?:the |my )?([\\w-]+)$`, 'i');
+// "a timer for the pasta for ten minutes and the eggs for six"
+const FOR_PAIR = new RegExp(`^(?:(?:set|start|run)(?: me)?(?: a| the)? )?timers? for (?:the |my )?([\\w-]+) for ${N}${U},?(?: and)? (?:the |my )?([\\w-]+) (?:for )?${N}${U}$`, 'i');
+// "... and another for five"
+const ANOTHER = new RegExp(`^(.+?),? (?:and )?(?:then )?another(?: one| timer)? (?:for )?${N}${U}(?: for (?:the )?([\\w-]+))?$`, 'i');
 function pair(s) {
-  const a = NAMED_PAIR.exec(s), b = a ? null : LENGTH_PAIR.exec(s);
-  if (!a && !b) return null;
+  const a = NAMED_PAIR.exec(s) ?? FOR_PAIR.exec(s), b = a ? null : LENGTH_PAIR.exec(s);
+  if (!a && !b) {
+    const more = ANOTHER.exec(s), first = more && enTimer(more[1]);
+    if (first?.do !== 'start' || first.timers) return null;
+    const then = lengthOfTime(`${more[2]} ${more[3] ?? (/hour/i.test(more[1]) ? 'hours' : /second/i.test(more[1]) ? 'seconds' : 'minutes')}`);
+    return then ? start([one(first.seconds, first.label), one(then.seconds, more[4])]) : null;
+  }
   const [x, n, u, y, m, v] = a ? a.slice(1) : [b[3], b[1], b[2], b[6], b[4], b[5]], unit = u ?? 'minutes';
   const one1 = lengthOfTime(`${n} ${unit}`), two = lengthOfTime(`${m} ${v ?? unit}`);
   return one1 && two ? start([one(one1.seconds, x), one(two.seconds, y)]) : null;

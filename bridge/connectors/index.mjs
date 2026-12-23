@@ -291,7 +291,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s }))); }
       catch (e) {
         // Asked to change something, and no answer: nobody knows. Say so, and do not try again by yourself.
-        if (!reads && (e.unsure || ['slow', 'unreachable', 'too-big'].includes(e.code)) && e.sent !== false) throw plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502);
+        if (!reads && (e.unsure || ['slow', 'unreachable', 'too-big'].includes(e.code)) && e.sent !== false) throw Object.assign(plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502), { unsure: true });
         throw e;
       }
       if (store.find(c.id)?.made !== c.made) throw plain('This was disconnected meanwhile.', 'not-connected', 409);
@@ -299,7 +299,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       const text = secretsIn(seen(r?.text)), long = text.length > MOST_TEXT;
       // some say "no" in an answer that looks like a yes
       const no = reads || r?.failed ? null : notDone(r?.data);
-      if (no?.partly) throw plain(`${c.name} did it only in part. Not done for: ${oneLine(secretsIn(seen(no.partly), true), 200)}.`, 'failed', 502);
+      if (no?.partly) throw Object.assign(plain(`${c.name} did it only in part. Not done for: ${oneLine(secretsIn(seen(no.partly), true), 200)}.`, 'failed', 502), { unsure: true });
       if (no && !no.later) throw plain(`${c.name} did not do that.${no.why ? ` It said: ${oneLine(secretsIn(seen(no.why), true), 300)}` : ` Look in ${c.name}.`}`, 'failed', 502);
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${whyNot(seenAll(r.data ?? null, secretsIn), text) || 'nothing'}`, 'failed', 502);
       if (reads) remember(c, name, sent, { data: r?.data === undefined ? null : seenAll(r.data, (x) => secretsIn(x)), text });

@@ -19,6 +19,9 @@ const QUIETLY = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add'],
 const AT_ONCE = 3, MOST_LINES = 6, MOST_MATERIAL = 5000;
 export const within = (ms, what, cancel) => { let t; return Promise.race([what, new Promise((_, no) => { if (cancel?.aborted) no(Object.assign(new Error('stopped'), { code: 'stopped' })); t = setTimeout(() => no(Object.assign(new Error('late'), { code: 'late' })), ms); cancel?.addEventListener('abort', () => no(Object.assign(new Error('stopped'), { code: 'stopped' })), { once: true }); })]).finally(() => clearTimeout(t)); };
 const cut = (s, most) => { const all = [...String(s)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(s); };
+/** The same data: the clock times an app notes while it writes may be a moment apart. */
+const alike = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && a > 1e12 && Math.abs(a - b) < 60000)
+  || (Boolean(a && b) && typeof a === 'object' && typeof b === 'object' && Object.keys({ ...a, ...b }).every((k) => k in a && k in b && alike(a[k], b[k])));
 const stopped = (ctx) => { if (ctx.cancel?.aborted) throw Object.assign(new Error('The question was cancelled.'), { code: 'stopped' }); };
 const nameOf = (of, ctx) => (ctx.zh && of.zh) || of.name;
 
@@ -56,20 +59,46 @@ export async function carryOut(planned, ctx) {
   const tapped = async (i, r, c) => {
     const mine = written.filter((x) => x.r.of.id === r.of.id), live = mine.filter((x) => !x.gone);
     let done = await r.commit();
-    if (done.ok) { for (const x of live) x.buried = true; written.push({ i, r, gone: true, stands: done.stands }); return true; }
+    if (done.ok) {
+      if (live.length && !(await under(r, c, live, done))) for (const x of live) x.buried = true;
+      written.push({ i, r, gone: true, stands: done.stands }); return true;
+    }
     if (!mine.length || (live.length && !await live.at(-1).stands(c))) return false;
     const after = live.filter((x) => x.i > i && x.r.undo);
     for (const x of [...after].reverse()) if (!(await x.r.undo(c)).ok) return false;
     const fresh = await r.way.go().catch(() => null);                      // a commit is made once: the same words again
     done = fresh?.commit ? await fresh.commit() : { ok: false };
-    if (done.ok) { for (const x of live) if (!after.includes(x)) x.buried = true; written.push({ i, r: { ...r, ...fresh }, gone: true, stands: done.stands }); }
-    for (const x of after) {
+    if (done.ok) {
+      const before = live.filter((x) => !after.includes(x));
+      if (before.length && !(await under({ ...r, ...fresh }, c, before, done))) for (const x of before) x.buried = true;
+      written.push({ i, r: { ...r, ...fresh }, gone: true, stands: done.stands });
+    }
+    await writeAgain(after);
+    return done.ok;
+  };
+  const writeAgain = async (some) => {
+    for (const x of some) {
       const again = await x.r.way.go().catch(() => null), wrote = again?.commit ? await again.commit() : { ok: false };
       if (!wrote.ok) { x.gone = x.buried = true; continue; }
       Object.assign(x, { r: { ...x.r, ...again }, stands: wrote.stands });
       written.splice(written.indexOf(x), 1); written.push(x);                // on top again
     }
-    return done.ok;
+  };
+  /** The removal is made, on top of what the same sentence wrote before it: "add reading and take email off". Those are
+   *  put on top of it, so that they can still be taken back. false where that would not leave the very same data (the
+   *  removal took what was added), and then nothing is different from before the call. */
+  const under = async (r, c, live, done) => {
+    if (!r.undo || !live.every((x) => x.r.undo)) return false;
+    const { store } = glassApps(c), app = r.of.id.slice(4), both = store.kept(app);
+    if (!(await done.stands?.(c) ?? true) || !(await r.undo(c)).ok) return false;
+    let lifted = true;
+    for (const x of [...live].reverse()) if (!(lifted &&= (await x.r.undo(c)).ok)) break;
+    const fresh = lifted ? await r.way.go().catch(() => null) : null;
+    const removed = fresh?.commit ? await fresh.commit() : { ok: false };
+    if (removed.ok) await writeAgain([...live]);
+    const same = removed.ok && live.every((x) => !x.gone) && alike(store.kept(app), both);
+    if (!same) { store.keep(app, both); for (const x of live) x.gone = false; }
+    return same;
   };
   const write = async (i) => {
     const r = results[i];
@@ -100,6 +129,8 @@ export async function carryOut(planned, ctx) {
     if (!r && steps[i].ways.length === 1 && steps[i].ways[0].of.kind === 'service') { out.lines.push({ from: '', text: say.foundNone(nameOf(steps[i].ways[0].of, ctx)), no: true }); continue; }
     if (!r) { out.lines.push({ from: '', text: say.none(cut(steps[i].part ?? '', 60)), no: true }); continue; }
     if (r.trouble && out.lines.some((l) => l.text === r.trouble)) continue;                 // the same for all of them: said once
+    // where it was looked is no order that went wrong: it stands under the answer, without a cross (index.mjs)
+    if (r.trouble && r.of.id === 'own:looked') { out.looked = r.trouble; continue; }
     if (r.trouble) { out.lines.push({ from: '', text: r.trouble, no: true }); continue; }
     if (r.cloud) { out.lines.push({ from: '', text: say.cloud(ctx.cfg.provider.name), no: true }); continue; }
     if (r.which) { out.lines.push({ from: '', text: say.which(r.which.map((o) => nameOf(o, ctx)).join(ctx.zh ? '、' : ', ')), no: true }); continue; }
@@ -121,6 +152,8 @@ export async function carryOut(planned, ctx) {
     try { said = await inWords(told.map((t) => ({ from: t.line.from, text: t.text })), question, ctx); } catch { /* then code shows it */ }
     if (said && !over()) out.lines = [{ from: '', text: said }, ...out.lines.filter((l) => l.of?.id === 'own:notes' || !told.some((t) => t.line === l))];
   }
+  // "Sample: - Buy oat milk": one line goes without its dash, and a list begins on the line below its name
+  for (const l of out.lines) if (l.from && l.text.startsWith('- ')) l.text = l.text.includes('\n') ? `\n${l.text}` : l.text.slice(2);
   return out;
 }
 /** May the model that answers be shown this finding? The same as for what an app asks it (glassapps/runner.mjs, askModel), or stricter.
