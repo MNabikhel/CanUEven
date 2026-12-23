@@ -85,6 +85,15 @@ const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:i
 const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
 // "How many glasses I drink" says what to count; "how many glasses did I drink" asks
 const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?: (?!(?:is|are|was|were|do|does|did|can|could|will|would|shall|should|may|might|must|have|has|had)\b)[\w'-]+){0,3})?) (?:i|we)\b[^?？]*$/i;
+// Plainly no answer to a question about an app: something private, or "what about my ...". Short on purpose.
+const PRIVATE = /(?:\d[ -]?){13,19}|\bpin(?: code| number)?(?: is\b| ?:| (?=\d{4}))|\b(?:(?:password|passcode|pass ?word)(?!s? (?:generator|manager|maker|app)\b)|social security|(?:account|card|credit card|phone|passport) number)\b|^(?:(?:and|so|ok|okay)[\s,]+)?(?:how|what) about (?:my|our)\b|(?:密码|密碼)(?!生成|产生|產生|管理)|卡号|卡號|账号|帳號|身份证|身分證/i;
+export const notForBuilder = (text) => PRIVATE.test(tidy(text));
+// In the form of a question: it may be meant for somebody else in the room
+const ASKED = /[?？]$|^(?:(?:and|so|ok|okay|hey)[\s,]+)?(?:should|would|will|can|could|shall|may|might|am|was|were|which)\b|^(?:do|does|did|have|has) (?:i|you|we|they|he|she|it)\b|^i wonder\b|^(?:能不能|可不可以|要不要|是不是)/i;
+export const looksAsked = (text) => { const s = tidy(text); return !TELLS.test(s) && ASKED.test(bare(s).length ? s : ''); };
+/** The tap on "Use this as the answer?" says this, and it can be typed. */
+export const YES_ANSWER = /^(?:answer|回答)\s*[:：]\s*/i;
+
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);
@@ -156,6 +165,12 @@ const about = (s, near) => {
   return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s) || WISHES.test(s) || DRAWS.test(s) || LOOKS.test(s)));
 };
 
+// A meeting in their diary that is moved or called off, not a line on the app's screen ("move the meeting list to the top")
+const DIARY = String.raw`(?:meeting|appointment|call|lunch|dinner|flight|reservation)(?! (?:list|title|line|text|button|icon|count|reminder|times?\b))`;
+const WHEN = String.raw`(?:\d{1,2}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock| thirty| fifteen| [ap]m)?|noon|midnight|today|tonight|tomorrow|next week|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b(?!(?:'s)? (?:lines?|rows?|columns?)\b)`;
+const DIARY_MOVED = new RegExp(String.raw`^(?:(?:can|could|would) you )?(?:(?:move|reschedule|push(?: back)?|put off|postpone|shift)\b.*\b${DIARY}\b.*\b(?:to|until|till) ${WHEN}|(?:cancel|reschedule|postpone|put off) (?:my|the|that|our) (?:[\w':]+ ){0,4}?${DIARY}(?: (?:with [\p{L} ]{1,30}|today|tomorrow|tonight))?$)`
+  + String.raw`|(?:会议|會議|开会|開會|预约|預約)[^，,]{0,6}(?:改到|挪到|推迟到|推遲到|提前到)(?=明|后天|後天|今|周|週|星期|礼拜|禮拜|下(?:周|週|个|個|午|星期)|上午|中午|晚上|[\d一二两兩三四五六七八九十]+(?:点|點|号|號|月|:))|^(?:请|請|帮我|幫我)?取消[^，,]{0,8}(?:会议|會議|预约|預約)$`, 'iu');
+
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
  *  id of the one looked at last, or ''; open: it is on the display, or was a moment ago.
  *  { id, undo } or { id, redo } or { id, change }, or null. told: "change this: ...", which can mean nothing else. */
@@ -183,6 +198,7 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
     if (new RegExp(`^(?:make|let|have) ${app} `, 'iu').test(s)) return { id, change: s };
   }
   if (!current) return null;
+  if (DIARY_MOVED.test(s)) return null;
   const told = (s.match(TOLD) ?? s.match(ZH_TOLD))?.[1];
   if (told) return { id: current, change: told, told: true };
   if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };

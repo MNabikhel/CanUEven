@@ -7,7 +7,8 @@ import { zhNumber } from '../said.mjs';
 
 // ---- lengths of time --------------------------------------------------------------------
 const N = '(?:\\d+(?:\\.\\d+)?|[零一二两三四五六七八九十百]+|俩|仨)';
-const H = `(?:${N}个?半?(?:小时|钟头)半?|${N}个半?钟头?半?|半个?(?:小时|钟头)|半个钟|个半(?:小时|钟头|钟))`;
+// "定个半小时" is one half hour (个 is the measure word); "个半小时" with nothing before it, and 個半鐘, are an hour and a half; so is one right after a word for stopping
+const H = `(?:${N}个?半?(?:小时|钟头)半?|${N}个半?钟头?半?|半个?(?:小时|钟头)|半个钟|个半(?:钟头|钟)|(?:^|(?<=取消|停止|停掉|关掉|关闭|删掉|删除|去掉|结束|cancel))个半小时)`;
 const M = `(?:${N}刻钟|半分钟|${N}分半钟?|${N}分钟半?|${N}分)`;
 const S = `(?:${N}秒钟?)`;
 const LENGTH = new RegExp(`(?:${H}(?:零|又)?(?:${M})?(?:零)?(?:${S})?|${M}(?:零)?(?:${S})?|${S})`, 'gu');
@@ -43,7 +44,7 @@ function parts(s) {
     const keep = (to) => { for (; at < to; at++) { from.push(a + at); m += text[at]; } };
     for (const t of text.matchAll(LENGTH)) {
       const before = text[t.index - 1] ?? '', n = seconds(t[0]);
-      if (/[几第每点零一二两三四五六七八九十百\d.]/u.test(before) || !(n > 0)) continue;   // "十几分钟", "三点十分"
+      if (/[几第每点零一二两三四五六七八九十百\d.]/u.test(before) || /[几第每]个$/u.test(text.slice(0, t.index)) || !(n > 0)) continue;   // "十几分钟", "三点十分", "每个半小时"
       keep(t.index); from.push(a + at); m += '~'; at += t[0].length; times.push({ seconds: Math.round(n), said: t[0] });
     }
     keep(text.length); from.push(a + text.length);
@@ -94,7 +95,9 @@ const BECAUSE = re(`^(?:${SIDE}|我(?:要|先|想)?.{0,4}(?:一下|一会儿?|�
 // "只是两分钟罢了": the length once more
 const AGAIN = re('^(?:只是|就是|就)~(?:罢了|而已|就好|就行)?$');
 
-const start = (s, name) => (name ? `${plain(s)}后提醒我${name}` : `设一个${plain(s)}的计时器`);
+// a named timer is a reminder only when a reminder was asked for: "取消所有计时器" leaves reminders
+const REMINDED = /提醒|叫我|喊我|记得|記得|别忘|別忘|告诉我|告訴我|催/u, COUNTED = /计时|計時|定时|定時|timer/iu;
+const start = (s, name, raw) => (!name ? `设一个${plain(s)}的计时器` : COUNTED.test(raw) && !REMINDED.test(raw) ? `设一个${plain(s)}的${name}计时器` : `${plain(s)}后提醒我${name}`);
 
 /** { seconds, name } when these parts ask for one timer, else null. corrected: "定五分钟" is enough. */
 function asks(said, list, corrected) {
@@ -132,7 +135,7 @@ function asks(said, list, corrected) {
 
 function starting(said, list) {
   const last = list.findLastIndex((p) => CORRECTED.test(p.m));
-  if (last < 0) { const got = asks(said, list, false); return got && start(got.seconds, got.name); }
+  if (last < 0) { const got = asks(said, list, false); return got && start(got.seconds, got.name, said.raw); }
   const left = (some) => some.filter((p) => !CORRECTED.test(p.m) && !/^(?:不是|不要)~(?:的)?(?:timer)?$/u.test(p.m)).map((p) => {
     const cut = p.m.match(/^(?:是|要|应该是|改成|改为|换成)(?=(?:设|定)?~)/u)?.[0].length ?? 0;
     return cut ? { m: p.m.slice(cut), from: p.from.slice(cut), times: p.times } : p;
@@ -140,7 +143,7 @@ function starting(said, list) {
   const after = left(list.slice(last + 1)), before = left(list.slice(0, last));
   const got = asks(said, after, true), first = before.length ? asks(said, before, true) : null;
   if (!got || (before.length && !first)) return null;
-  return start(got.seconds, got.name || first?.name);
+  return start(got.seconds, got.name || first?.name, said.raw);
 }
 
 // ---- the ones that run ------------------------------------------------------------------

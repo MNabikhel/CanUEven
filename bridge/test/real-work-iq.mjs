@@ -247,6 +247,23 @@ try {
     await page.close();
   }
 
+  // the wearer's own timer and list stay through the switch, and no word of them reaches the company
+  {
+    await workIq(false); assert.equal((await post('settings', { provider: 'lmstudio' })).status, 200);
+    const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+    await page.goto(at); await sleep(2500);
+    await workIq(true); await sleep(33000);
+    if (!await page.locator('#q').isVisible()) await page.locator('#to-type').click();
+    for (const words of ['remind me in 20 minutes to call Zulu91', 'add Zulu92 to my list']) { await page.locator('#q').fill(words); await page.locator('#s').click(); await sleep(2500); }
+    assert.equal((await post('settings', { workIq: false, provider: 'openai', cloudOk: true })).status, 200);
+    await sleep(6000);
+    for (const words of ['why is the sky blue', 'what are my timers', 'how long is left', 'what is on my list']) { await page.locator('#q').fill(words); await page.locator('#s').click(); await sleep(2500); }
+    const screen = await page.evaluate(() => document.body.innerText);
+    results.push(['my timer and list after switching off', reached('Zulu9'), 0]);
+    console.log(screen.slice(0, 900));
+    await page.close();
+  }
+
   for (const [name, got, want] of results) console.log(`${got === want ? 'ok  ' : 'FAIL'} ${name}: ${got} at the cloud service (expected ${want})`);
   assert.deepEqual(results.filter(([, got, want]) => got !== want), []);
 } catch (e) {

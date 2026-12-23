@@ -482,7 +482,7 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
       assert.deepEqual(lines(), want, said); await clear(); tools.take({ kind: 'list', do: 'clear' });
     }
     await say(make); await say('why are bananas good for you');
-    assert.match((await say('undo')).reply, /nothing to take back|Nothing was changed just now/i); assert.deepEqual(lines(), want); await clear();
+    assert.match((await say('undo')).reply, /nothing to take back|Nothing was changed just now|Nothing was taken back/i); assert.deepEqual(lines(), want); await clear();
   }
 
   // a reminder put right, then taken back: the one from before stands again
@@ -722,8 +722,9 @@ test('"at half six" is half past six, also on another day and after the task', a
 
 test('a time that was said and not read asks "at what time", and is never 9:00', async () => {
   const { reminderRequest } = await import('../features/reminders.mjs');
-  for (const said of ['remind me tomorrow at nineteen hundred to ring Jo', 'remind me on Friday at 1945 to lock the shed', 'remind me tomorrow after dinner to lock the shed']) assert.equal(reminderRequest(said)?.unread, true, said);
+  for (const said of ['remind me tomorrow at nineteen hundred to ring Jo', 'remind me tomorrow after dinner to lock the shed']) assert.equal(reminderRequest(said)?.unread, true, said);
   for (const said of ['remind me tomorrow to buy half a dozen eggs', 'remind me on Friday to meet at gate 4', '明天提醒我买一点糖']) assert.equal(reminderRequest(said)?.unread, undefined, said);
+  assert.deepEqual(reminderRequest('remind me on Friday at 1945 to lock the shed')?.time, reminderRequest('remind me on Friday at 19:45 to lock the shed')?.time);
 });
 
 test('a reminder time put right with "never mind", 算了 or 说错了 is the one that is set', () => {
@@ -744,7 +745,9 @@ test('round two: "leave it" stops nothing, "stop all" keeps the reminders, undo 
   const about = { kind: 'timer', timers: [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 3600, label: 'ring Bo', left: 3000, at: 1, clock: 900 }], last: { kind: 'timer', did: 'start', at: Date.now() } };
   const said = (t, more = {}) => meaning(t, { about, has: ['timer'], timers: about.timers, apps: [], ...more });
   for (const t of ['leave it', 'no just leave it']) assert.equal(said(t)?.say, undefined, t);
-  for (const t of ['stop all the timers', '停掉所有计时器']) assert.deepEqual([said(t)?.say, said(t)?.tool], [undefined, undefined], t);
+  // "stop all the timers" goes on to the timers, which leave the reminder (back-eight.test.mjs)
+  assert.equal(said('stop all the timers')?.say, 'Stop all timers');
+  assert.deepEqual([said('停掉所有计时器')?.say, said('停掉所有计时器')?.tool], [undefined, undefined]);
   const after = said('put them back', { last: { text: 'add soap to the list', ordered: false } });
   assert.deepEqual([after?.tool, after?.say], [undefined, undefined], JSON.stringify(after));
   assert.equal(meaning('remind me at nine to water the basil, make it half nine', { about: null, has: [], apps: [] })?.say, 'remind me at half past nine to water the basil');
@@ -788,7 +791,7 @@ test('"yes or no by ten" is no correction, "actually, remind me" keeps its words
 test('retest: "stop all the timers" keeps today\'s reminder behind the screen, a near late hour is set, a vague time asks', async () => {
   const { reminderRequest } = await import('../features/reminders.mjs');
   const timers = [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 3600, label: 'ring Bo', left: 3000, at: 1, clock: 900 }];
-  assert.equal(meaning('stop all the timers', { about: null, has: ['timer'], timers, apps: [] })?.say, undefined);
+  assert.equal(meaning('stop all the timers', { about: null, has: ['timer'], timers, apps: [] })?.say, 'Stop all timers');   // the reminder is left there
   for (const said of ['remind me tomorrow mid morning to ring Bo', 'remind me on Monday first thing to ring Bo']) assert.equal(reminderRequest(said)?.unread, true, said);
   const got = clockAnswer(timerRequest('remind me at eleven to lock the shed'), { zone: 'UTC', cfg: { workIq: true } }, Date.parse('2026-12-22T21:50:00Z'));
   assert.equal(got.tool?.at, Date.parse('2026-12-22T23:00:00Z'), got.reply);
@@ -798,7 +801,7 @@ test('retest again: a word beside "put it back" takes nothing, the sentence the 
   const soap = { kind: 'timer', timers: [{ seconds: 600, label: 'soap', left: 500 }], last: { kind: 'timer', did: 'start' } };
   const now = { about: soap, has: ['timer'], timers: soap.timers, apps: [], last: { text: 'tell me about squid', answered: true } };
   for (const said of ['actually no, put it back', 'no, change it back', 'no, put it back']) assert.equal(meaning(said, now)?.tool, undefined, said);
-  assert.deepEqual(timerRequest('stop all timers and reminders'), { kind: 'timer', do: 'stop', all: true });
+  assert.deepEqual(timerRequest('stop all timers and reminders'), { kind: 'timer', do: 'stop', all: true, both: true });
   const ctx = { text: '明天下班前提醒我锁门', zh: true, lang: 'zh', typed: true, about: null, has: [], apps: [], cfg: {}, folder: 'none', zone: 'UTC', script: (t) => t };
   assert.equal((await featureFor(ctx.text, ctx))?.asked?.unread, true);
 });
@@ -849,7 +852,7 @@ test('round three: a half-said "stop the" and "forget it" after half a reminder 
 });
 
 test('round three: "can you stop all timers and reminders now" stops all; "actually quarter past" is asked, not kept as words', () => {
-  assert.deepEqual(timerRequest('can you stop all timers and reminders now'), { kind: 'timer', do: 'stop', all: true });
+  assert.deepEqual(timerRequest('can you stop all timers and reminders now'), { kind: 'timer', do: 'stop', all: true, both: true });
   for (const said of ['remind me at eight to ring Bo, actually quarter past', 'remind me at eight to ring Bo, sorry, ten past']) assert.match(meaning(said, { about: null, has: [], apps: [] })?.reply ?? '', /^Nothing was set/, said);
 });
 

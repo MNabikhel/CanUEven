@@ -243,6 +243,15 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       for (const t of Object.values(tools)) t.forget?.();
       more.forgot?.(); if (was) home('');
     },
+    /** Work IQ went off: what came from it goes. What the wearer set themselves (timers, lists) stays, on this page only. */
+    leaveWorkIq() {
+      const was = open;
+      const theirs = [was, under].filter((kind) => tools[kind]?.shelve);
+      tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
+      for (const t of Object.values(tools)) (t.shelve ?? t.forget)?.call(t);
+      under = theirs.find((kind) => tools[kind].comesBack?.()) ?? '';   // the next order is about the same list
+      more.forgot?.(); if (was) home('');
+    },
     /** A tool from the computer. True when this page knows it and has shown it. */
     take(tool) { tapped = ''; return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
     /** A tool from the computer that is not to be looked at now: a timer that starts while an answer is read. */
@@ -257,8 +266,10 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     /** The timers that run, on the display or behind it: their names go with a question too. */
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
+    /** How many timers, and whether a list, are kept from before and say nothing about themselves: a number, no words. */
+    get older() { const { timers = 0, reminders = 0 } = tools.timer?.older?.() ?? {}, list = Boolean(tools.list?.older?.()); return timers || reminders || list ? { timers, reminders, list } : undefined; },
     /** The list this page holds, for the computer's chat to show on its card. */
-    get list() { return tools.list?.about?.() ?? null; },
+    get list() { const held = tools.list?.about?.() ?? null; return held?.held ? null : held; },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },

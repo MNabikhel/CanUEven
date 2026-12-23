@@ -195,6 +195,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       setAside.add(id);
       return {};
     },
+    /** Is a damaged file of what it kept put aside? */
+    keptAside: (id) => ['data.damaged.json', 'data.damaged.2.json'].some((f) => fs.existsSync(path.join(folder(id), f))),
     /** true once after what it kept was put aside as damaged. */
     toldAside: (id) => setAside.delete(id),
     keep(id, data) { broken(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },

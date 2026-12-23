@@ -53,6 +53,13 @@ test('through the whole program: none of them reaches the cloud service that ans
     const early = [];
     for (const o of openings) for (const [q] of questions) { const before = sent.length; await ask(o + q); if (sent.slice(before).some((b) => /Vera|王芳/.test(b))) early.push(o + q); }
     assert.deepEqual(early, []);
+    // through the program too: asked with the number a page sends, the answer is the line and nothing goes out
+    const tools = Buffer.from(JSON.stringify({ about: null, has: ['timer', 'list'], timers: [], older: { timers: 1, reminders: 0, list: true } })).toString('base64'), count = sent.length;
+    for (const [text, want] of [['what are my timers', /1 timer from before Work IQ went off runs/]]) {
+      const got = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': tools }, body: JSON.stringify({ text }) })).text();
+      assert.match(got, want, `${text}: ${got}`);
+    }
+    assert.equal(sent.length, count, 'nothing to the cloud service');
     const notes = 'put it in my notes that Heron owes me ten';
     assert.match(await (await fetch(`http://127.0.0.1:${port}/k/${key}/chat/say`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ text: notes, language: 'en', anyway: true }) })).text(), /An answer\./);
     assert.ok(sent.some((b) => b.includes('Heron')), 'the button does send');
@@ -100,6 +107,42 @@ test('on the glasses: when another company answers by now, nothing is asked and 
   tool.take({ kind: 'kept', do: 'send', text: 'between us, buy ink', ask: 'between us, buy ink', company: 'ChatGPT', lang: 'en' });
   t += 2000; tool.tap(); await new Promise((r) => { setTimeout(r, 10); });
   assert.deepEqual({ posts, asked }, { posts: ['ChatGPT'], asked: [] }); assert.match(tool.lines().join(' '), /Your AI is Claude now/);
+});
+
+test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing about them goes with a question', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  const tools = makeTools({ draw: () => {}, now: () => 1e6 });
+  tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'call Zulu9' }] });
+  tools.take({ kind: 'list', do: 'start', title: 'Zulu9 things', items: ['Zulu9 milk'] });
+  tools.leaveWorkIq(); tools.away();
+  // all a page sends with a question (app.html: about, has, timers) and what the computer's chat reads (list)
+  assert.doesNotMatch(JSON.stringify([tools.about, tools.has, tools.timers, tools.list]), /Zulu9/);
+  assert.deepEqual(tools.has, ['timer', 'list']); assert.match(tools.note, /Zulu9/, 'still here');
+  // asked about them, the computer knows their number only, and never says there are none
+  assert.deepEqual(tools.older, { timers: 1, reminders: 0, list: true });
+  const { featureFor } = await import('../features/index.mjs');
+  for (const [text, want] of [['what are my timers', /1 timer from before Work IQ went off runs/], ['how long is left', /1 timer from before Work IQ went off runs/], ['我有什么计时器', /1 个关闭 Work IQ 之前设的计时器/]]) {
+    const ctx = { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: tools.timers, cfg: { provider: { cloud: true } } }, got = await featureFor(text, ctx);
+    assert.equal(got?.feature.name, 'older', text); assert.match((await got.feature.run(got.asked, ctx)).reply, want, text);
+    assert.equal((await got.feature.run(got.asked, ctx)).tool.do, 'show', 'the glasses open it: something to see');
+  }
+  tools.take({ kind: 'list', do: 'add', items: ['eggs'] }); tools.away();
+  assert.doesNotMatch(JSON.stringify([tools.about, tools.list]), /Zulu9/, 'a line added later does not bring the old ones along');
+  // a question about reminders is not answered with a timer, in either language
+  for (const text of ['what are my reminders', 'what reminders do I have', '我有什么提醒']) assert.notEqual((await featureFor(text, { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: [], cfg: { provider: { cloud: true } } }))?.feature.name, 'older', text);
+  // with a newer timer or a dated reminder there is an ordinary answer, and the line goes under it
+  const { olderLine } = await import('../features/older.mjs'), older = (await import('../features/older.mjs')).default;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-older-'));
+  fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'a1', text: 'dentist', at: Date.now() + 1e8 }] }));
+  const some = { older: { timers: 1, reminders: 0, list: true }, timers: [{ label: 'tea', seconds: 60 }], folder };
+  assert.equal(older.match('what are my timers', some), null); assert.match(olderLine('what are my timers', some), /1 more timer from before Work IQ went off runs/);
+  assert.equal(older.match('what are my reminders', { ...some, older: { reminders: 1 }, timers: [] }), null, 'the dated ones answer');
+  assert.match(olderLine('what are my reminders', { ...some, older: { reminders: 1 } }), /1 more reminder from before Work IQ went off runs/);
+  assert.match(olderLine('我有什么提醒', { ...some, zh: true, older: { reminders: 2 } }), /2 个关闭 Work IQ 之前设的提醒/);
+  assert.equal(olderLine('why is the sky blue', some), '');
+  fs.rmSync(folder, { recursive: true, force: true });
+  tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 60, label: 'tea' }] }); tools.away();
+  assert.deepEqual(tools.timers.map((t) => t.label), ['tea']); assert.doesNotMatch(JSON.stringify(tools.about), /Zulu9/);
 });
 
 test('a question about the notes is not offered to be kept, and can be sent with one tap', async () => {
@@ -191,4 +234,100 @@ test('after Work IQ, words go to a company only from a page that shows that comp
     assert.match((await ask('why is the sky blue', 'OpenAI')).text, /An answer/);
     assert.match((await ask('forget everything', 'OpenAI')).text, /already sent to OpenAI/);
   } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Work IQ off, through the real server and the glasses\' own tools: a line only with something to see, in English and Chinese', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-seen-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: 'http://127.0.0.1:9/v1' }) });
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    let shown = '';
+    const made = () => makeTools({ draw: (text) => { shown = String(text); }, now: () => 1e6 });
+    const asked = async (tools, text) => {
+      tools.away();
+      const header = Buffer.from(JSON.stringify({ about: tools.about ?? null, has: tools.has, timers: tools.timers ?? [], older: tools.older })).toString('base64');
+      const raw = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': header }, body: JSON.stringify({ text }) })).text();
+      return JSON.parse(raw.trim().split('\n').pop());
+    };
+    const tools = made();
+    tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'tea' }] });
+    tools.take({ kind: 'list', do: 'start', title: 'To-do', items: ['call the client back'] });
+    tools.leaveWorkIq();
+    for (const text of ['what are my reminders', '我有什么提醒']) assert.doesNotMatch(JSON.stringify(await asked(tools, text)), /from before|之前|Swipe|滑动/i, text);
+    for (const [text, line, see] of [['what are my timers', /1 timer from before Work IQ went off runs/, /tea/i], ['我有什么计时器', /之前设的计时器/, /tea/i], ['show my to-do list', /./, /call the client back/i], ['我的清单上有什么', /./, /call the client back/i]]) {
+      tools.away(); const got = await asked(tools, text);
+      assert.match(got.reply, line, text); assert.doesNotMatch(got.reply, /Swipe|滑动/, text);
+      tools.take(got.tool);
+      assert.match(shown, see, `${text}: it is on the display`);
+    }
+    // and they are stopped by voice
+    for (const text of ['stop the timer', 'cancel all timers', '取消所有计时器']) {
+      const one = made(); one.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'tea' }] }); one.leaveWorkIq(); one.away();
+      const got = await asked(one, text);
+      assert.doesNotMatch(got.reply, /from before|之前/, text); one.take(got.tool);
+      assert.equal(one.older, undefined, `${text}: it is stopped (${got.reply})`);
+    }
+  } finally { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Work IQ off, a kept list and timer: what is done to them can be undone, and only a question about one\'s own is answered about the old ones', async () => {
+  const { makeTools } = await import('../glasses/index.js'), older = (await import('../features/older.mjs')).default;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-undo-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: 'http://127.0.0.1:9/v1' }) });
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    let shown = '', sentUp = '';
+    const made = () => { const tools = makeTools({ draw: (t) => { shown = String(t); }, now: () => 1e6 }); tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'Zulu9' }] }); tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['Zulu9 milk', 'Zulu9 eggs'] }); tools.leaveWorkIq(); return tools; };
+    const say = async (tools, text) => {
+      tools.away();
+      sentUp = JSON.stringify({ about: tools.about ?? null, has: tools.has, timers: tools.timers ?? [], last: tools.didLast ?? null, older: tools.older });
+      const raw = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': Buffer.from(sentUp).toString('base64') }, body: JSON.stringify({ text }) })).text();
+      const got = JSON.parse(raw.trim().split('\n').pop()); assert.doesNotMatch(sentUp, /Zulu9/, `${text}: no words go with it`);
+      if (got.tool) tools.take(got.tool);
+      return got;
+    };
+    // the orders a list takes work on the kept one too, with no word of it sent: emptying asks for the tap first
+    for (const text of ['empty my list', 'clear my list', 'delete my list', '清空清单']) {
+      const tools = made(), got = await say(tools, text);
+      assert.match(got.reply, /Delete the whole list\?|要删除整个清单吗/, text); tools.away(); assert.match(tools.note, /2/, `${text}: nothing is gone before the tap`);
+    }
+    for (const [text, left] of [['tick milk', /1 left/], ['check off milk', /1 left/], ['check milk off my list', /1 left/], ['add bread', /3 left/], ['take milk off', /1 left/], ['tick milk off', /1 left/], ['delete Zulu9 milk from my list', /1 left/]]) {
+      const tools = made(); tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk', 'Zulu9 milk', 'Zulu9 eggs'].filter((i) => !(/bread|tick|check|take/.test(text) && i === 'Zulu9 milk')) }); tools.leaveWorkIq();
+      if (/Zulu9/.test(text)) { tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['Zulu9 milk', 'eggs'] }); tools.leaveWorkIq(); }
+      await say(tools, text); tools.away(); assert.match(tools.note, left, text);
+    }
+    // ordinary talk is not taken for a change of a list whose lines the computer cannot see
+    const taken = [];
+    for (const text of ['no one came', 'no such date', 'No Scan QR button?', '不要散步', '别做了', 'I finished the invoices', 'make a note for my boss', 'Cancel the 13:50 reminder', 'Forget the game', 'Put the plums, the sugar and the water in a big pan and boil them', 'delete the first one', 'we need to talk', 'lose the attitude', 'I got the job', 'I bought a new car', 'we got married last week', 'delete my account', 'forget the whole thing', '我买了一辆新车']) {
+      const tools = made(), got = await say(tools, text);
+      if (got.tool?.kind === 'list' && got.tool.do !== 'show') taken.push(`${text}: ${got.reply}`);
+    }
+    assert.deepEqual(taken, []);
+    for (const [text, items] of [['add tea, coffee, bin bags, sugar', 4], ['add sugar, mum', 2], ['we need bread', 1], ['buy milk, haircut, slides', 3], ['ham, never mind, add soap', 1]]) {
+      const got = await say(made(), text); assert.equal(got.tool?.add?.length ?? got.tool?.items?.length, items, `${text}: ${JSON.stringify(got.tool)} ${got.reply}`);
+    }
+    { const tools = made(); await say(tools, 'start a shopping list with milk, eggs and bread'); tools.leaveWorkIq(); const got = await say(tools, 'No, I said 15.'); assert.notEqual(got.tool?.do, 'start', `the order is not run again: ${got.reply}`); }
+    { const got = await say(made(), '加鸡蛋'); assert.deepEqual(got.tool?.add ?? got.tool?.items, ['鸡蛋'], got.reply); }
+    { const got = await say(made(), 'tick milk'); assert.equal(got.reply, '(Opens on the glasses.)'); }
+    { const tools = made(); await say(tools, 'add butter to my list'); const got = await say(tools, 'actually make that jam'); assert.deepEqual(got.tool?.swap, [{ from: 'butter', to: 'jam' }], got.reply); tools.away(); assert.match(tools.note, /3 left/); }
+    { const got = await say(made(), 'do I have any timers?'); assert.match(got.reply, /1 timer from before/); }
+    // one that rings as Work IQ is switched off is not left stuck: it rings again, and the others after it
+    { let at = 1e6; const tools = makeTools({ draw: (t) => { shown = String(t); }, now: () => at }); tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 1, label: 'first' }, { seconds: 60, label: 'second' }] });
+      at += 2000; tools.tick(); tools.leaveWorkIq(); shown = ''; at += 1000; tools.tick(); assert.match(shown, /first/i); at += 90000; tools.tick(); assert.match(shown, /One more is up too|second/i); }
+    // the line named as one of the list is found on the glasses
+    { const tools = made(); tools.take({ kind: 'list', do: 'start', title: '买菜清单', items: ['鸡蛋', '面包'] }); tools.leaveWorkIq(); const got = await say(tools, '删掉清单里的鸡蛋'); tools.away(); assert.match(tools.note, /1/, got.reply); }
+    for (const text of ['empty my list', 'remove Zulu9 milk from my list', 'stop the timer', 'pause the timer', '清空清单']) {
+      const tools = made(), before = JSON.stringify([tools.note, tools.older]);
+      await say(tools, text);
+      if (/empty|清空/.test(text)) tools.tap();                 // yes, at the question
+      const back = await say(tools, /清/.test(text) ? '撤销' : 'undo');
+      assert.doesNotMatch(back.reply + shown, /cannot be taken back|nothing to take back|无法撤销|没有可撤销/i, `${text}: ${back.reply}`);
+      tools.away();
+      assert.equal(JSON.stringify([tools.note.replace('Shopping：还剩 2 项', 'Shopping: 2 left'), tools.older]), before, `${text}: as it was`);
+    }
+  } finally { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); }
+  const kept = { older: { timers: 1, reminders: 1, list: true }, timers: [], folder: path.join(os.tmpdir(), 'no-such-folder'), has: ['timer', 'list'] };
+  for (const text of ['how long is left until Christmas', 'what is a timer interrupt', 'what is the best kitchen timer', 'what is the best timer', 'show me the list of US presidents', 'what is on the Michelin list', '什么是定时任务', '旅行清单一般有什么', 'how do reminders work', 'show me how to make a to-do list', 'check milk off my list', 'delete milk from my list', 'clear my list', 'delete my list', 'read the reminder clause in my contract']) assert.equal(older.match(text, kept), null, text);
+  for (const text of ['what are my timers', 'how long is left', 'how much time is left on the timer', 'do I have any timers', 'what reminders have I got', 'show me my reminders please', 'how many timers are running', '我有什么计时器', '计时器还剩多久', '还剩多长时间', '看看我的提醒']) assert.ok(older.match(text, kept), text);
 });

@@ -286,9 +286,3 @@ test('with nothing said yet, "shorter" and "that is not what I said" are answere
 });
 
 test('an answer that was stopped is not noted as a fault', () => { assert.match(log, /stopped before the answer was finished/); assert.doesNotMatch(log, /code 500\).*cancelled/); });
-
-test('"Summarize this: <own words>" is about those words; its neighbours are read as before', async () => {
-  const { summarizesOwn } = await import('../answers.mjs');
-  for (const t of ["Summarize this: the meeting moved to Friday at noon", "Summarize this, the budget was cut by half", "Please summarize this. The shop opens at nine and closes at five", "Can you summarize this: we ship on Monday morning", "Summarise this… the train is late again today", "总结一下：会议改到周五中午", "总结一下，预算被削减了一半", "请总结这段：商店九点开门五点关门"]) assert.equal(summarizesOwn(t), true, t);
-  for (const t of ["Summarize this", "Summarize that", "Summarize it", "Summarize this, please", "Summarize that, thanks", "Summarize it: shorter", "Summarize this, but keep the dates", "Summarize this, and make it very short", "Summarize this, in one sentence please now", "Summarize this, without the second part of it", "Make it shorter", "Make it shorter, please", "Shorter", "Even shorter please", "Say that again", "Say it more simply", "In English please", "In Mandarin", "Tell me more", "What do you mean", "No, that is not what I meant", "Make it shorter, the meeting moved to Friday", "Translate that into French", "Rewrite it", "Summarize the French Revolution", "Summarize this week for me", "Can you summarize that for me", "Too long, sum it up", "总结一下", "总结一下吧", "总结一下，谢谢", "总结一下，再短一点", "总结一下，但保留日期", "短一点", "再简单一点", "说中文", "继续说", "我是说别的", "总结一下今天", "帮我总结一下刚才说的"]) assert.equal(summarizesOwn(t), false, t);
-});

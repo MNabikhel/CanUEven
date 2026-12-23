@@ -105,6 +105,7 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept, { keptWords } from './kept.mjs';
+import older from './older.mjs';
 import hears from './hears.mjs';
 import reminders, { calledByName } from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
@@ -125,6 +126,7 @@ import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
+  older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
@@ -190,7 +192,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
-  const may = (got) => got.feature === keptWords || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const may = (got) => got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
@@ -204,7 +206,10 @@ export async function featureFor(text, ctx, features = FEATURES) {
     features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
     // a question about one's own notes is one too, and is still not for a cloud service
     const held = features.includes(keptWords) ? keptWords.match(text, ctx) : null;
-    return held ? { feature: keptWords, asked: held } : null;
+    if (held) return { feature: keptWords, asked: held };
+    // "do I have any timers?" with one kept from before: this computer answers, never "none"
+    const old = features.find((f) => f.name === 'older'), about = old?.match(text, ctx);
+    return about ? { feature: old, asked: about } : null;
   }
   if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
   const got = await first(text, ctx, here, features, may);

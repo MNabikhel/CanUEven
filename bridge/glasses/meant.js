@@ -6,6 +6,8 @@ import { keys as touches } from './menu.js';
 
 const HEAD = { en: 'I did not do that. Did you mean:', zh: '这件事我没有做。你是不是想说：', 'zh-Hant': '這件事我沒有做。你是不是想說：' };
 
+const USE = { en: 'Use this as the answer? Tap: yes', zh: '要把这句话当作回答吗？轻点：要', 'zh-Hant': '要把這句話當作回答嗎？輕點：要' };
+
 export default {
   kind: 'meant',
   create(page) {
@@ -14,7 +16,7 @@ export default {
     const rows = () => [...it.head, ...it.offers.map((o, i) => `${i === it.on ? '>' : ' '} ${o.label ?? o.say}`)];
     return {
       take(tool) {
-        it = { lang: tool.lang ?? 'en', head: wrap(inLanguage(HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
+        it = { use: tool.use === true, lang: tool.lang ?? 'en', head: wrap(inLanguage(tool.use ? USE : HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
         return open();
       },
       screen() {
@@ -22,6 +24,8 @@ export default {
         while (lines.length < LINES - 1) lines.push('');
         return [...lines, touches(it.lang, 'choose', it.offers.length > 1 ? 'move' : '', 'close')];
       },
+      // said while the question "Use this as the answer?" is up, "yes" and "no" are about this sentence
+      about: () => (it?.use ? { kind: 'meant', held: it.offers[0]?.label } : null),
       tap() { ask(it.offers[it.on].say); },
       down() { it.on = Math.min(it.offers.length - 1, it.on + 1); },
       up() { it.on = Math.max(0, it.on - 1); },

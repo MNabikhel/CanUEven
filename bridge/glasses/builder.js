@@ -234,6 +234,13 @@ export default {
       take(tool) {
         if (tool.do === 'changed') { shown = { id: tool.id, lang: tool.lang, state: 'ready', name: tool.name, change: true, text: tool.text }; return open(); }
         if (tool.do === 'offer') { shown = { ...tool, state: 'offer', step: 'ask', at: now() }; return open(); }
+        if (tool.do === 'ask') {                                           // the question again, as it stood: nothing is being built
+          const mine = watched.get(tool.id) ?? { lang: tool.lang, since: now() };
+          watched.set(tool.id, { ...mine, told: tool.question, seenAt: now() });
+          shown = { id: tool.id, lang: tool.lang, state: 'asking', question: tool.question, open: tool.open };
+          here();
+          return open();
+        }
         const before = watched.get(tool.id);
         watched.set(tool.id, { lang: tool.lang, since: before?.since ?? now(), told: before?.told, seenAt: now(), times: before?.times, sketch: before?.sketch, then: tool.then ?? before?.then, thenAt: tool.then ? now() : before?.thenAt });
         shown = { id: tool.id, lang: tool.lang, state: 'building', step: 'writing', since: before?.since ?? now(), change: tool.change, ...(before?.last?.state === 'building' ? before.last : {}), ...(tool.then ? { then: tool.then, thenAt: now() } : {}) };

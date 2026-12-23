@@ -202,7 +202,7 @@ test('what the computer answers when an app cannot be built or changed has its C
 
 test('a Chinese display says in Chinese why a cloud service did not answer', () => {
   const credit = (c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings.`;
-  const said = [credit('Anthropic'), credit('OpenAI'), `${credit('Anthropic')} After adding credit, ask a question, so that CanUEven tries again.`,
+  const said = [credit('Anthropic'), credit('OpenAI'), `${credit('Anthropic')} After adding credit, ask your question again.`,
     'Anthropic is busy right now. Try again in a minute.', 'Anthropic had a problem answering. Try again in a minute.', 'Anthropic says: too many requests right now. Try again in a moment.'];
   for (const lang of ['zh', 'zh-Hant']) {
     const t = wordsIn(lang, phone.ZH, phone.FORMS);
@@ -395,7 +395,7 @@ test('a key on Home: whose it is, a yes for that company only, one request, and 
   h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
   assert.ok(screen('home').indexOf('id="home-key-box"') < screen('home').indexOf('id="use-cloud">More choices in Settings')); assert.match(screen('home'), /<\/div>\s*<p[^>]*><button[^>]*id="use-cloud">More choices in Settings/, 'outside the part that goes away');
   for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'I understand. Send questions to Anthropic.', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
-    'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.`)]) assert.ok(chinese(t(x)), x);
+    'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask your question again.`)]) assert.ok(chinese(t(x)), x);
 });
 
 test('Home gives the way that works on this computer, and says how much a download needs', () => {
@@ -805,4 +805,11 @@ test('the command that accepts Work IQ’s terms is named only after reading and
 
 test('an Escape that only shuts an input method\'s characters throws no typed words away', () => {
   for (const file of ['builder.js', 'kept.js', 'papers.js', 'connect.js']) for (const line of read(`panel/${file}`).split('\n').filter((l) => /key (!==|===) 'Escape'/.test(l) && /shut\(true\)|stop\(\)|back\(\)|draft/.test(l))) assert.match(line, /isComposing/, `${file}: ${line.trim()}`);
+});
+
+test('the computer: an app asked for in the chat stands in the "Build it" field, and nothing is sent', () => {
+  const listener = /addEventListener\?\.\('chat-show'[\s\S]*?\n  \}\);/.exec(read('panel/builder.js'))?.[0] ?? '';
+  assert.match(listener, /detail\?\.wish\) \{ putWish\(detail\.wish, .*\$\('app-build-glasses'\)\.focus\(/);
+  assert.match(listener, /detail\?\.change && one/);
+  assert.doesNotMatch(listener, /post\(|call\(|build\(/);
 });
