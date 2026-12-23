@@ -802,3 +802,10 @@ test('round three: a whole list goes only after a tap', async () => {
   tool.tap();
   assert.equal(tool.about().items.length, 0);
 });
+
+test('fresh readers: a name after "not" or "before" is not stopped, and an order with one length starts', () => {
+  const two = { about: { kind: 'timer', timers: [{ seconds: 600, label: 'rice' }, { seconds: 900, label: 'eggs' }] }, has: ['timer'], apps: [] };
+  for (const said of ['cancel that timer, not the rice', 'keep the rice one, stop the timer', 'stop the timer before the rice burns']) assert.equal(meaning(said, two)?.tool, undefined, said);
+  const none = { about: null, has: ['timer'], apps: [] };
+  for (const [said, seconds] of [['set a timer, we have ten minutes', 600], ['start a timer, 40 minutes should do', 2400], ['put the timer on, ten minutes should do it', 600], ['洗衣机定时三十分钟', 1800], ['给热水器定时二十分钟', 1200]]) assert.equal(meaning(said, none)?.tool?.seconds, seconds, said);
+});

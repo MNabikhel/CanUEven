@@ -4,7 +4,7 @@
 import { loosen } from './words.mjs';
 import { REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
-import { NUMBER, number } from '../features/said.mjs';
+import { NUMBER, number, zhNumber } from '../features/said.mjs';
 
 /** With an app open, lengths are for the app ("budget 45 minutes, email 20") unless a timer is asked for in words. */
 export const TIMER_WORD = /\b(?:timers?|countdowns?|count(?:ing)? down|alarms?|remind|wake|buzz|ping|beep|tell me|let me know)\b|计时|計時|定时|定時|倒数|倒數|提醒|闹钟|鬧鐘|叫我/i;
@@ -333,6 +333,19 @@ const ZH_WAIT = /^((?:(?:不对|不|哎)[，, ]*)+)?(?:(?:等一?下|等等|等�
 // with nothing but reminders running, "timer for ten minutes" is a new one and never changes a reminder
 const TIMER_FOR = /^(?:(?:ok|okay|hey|please|can you|now) )*(?:set |start |put on )?(?:a |the |another )?(?:timer|countdown) (?:for|of)\b/i;
 // Said about something else, or by somebody else: nothing is started, changed or stopped for it
+/** "set a timer, we have ten minutes": the order, the word "timer" and one length are an order, whatever stands beside them. */
+function plainOrder(text) {
+  if (/\b(?:don'?t|not|never|no need)\b|不|别/i.test(text)) return null;
+  const en = /^(?:please )?(?:set|start|put)(?: on)?(?: me)? (?:a |the )?timer(?: on)?(?=[, ])(?!.*\b(?:and|then|for the|called)\b)/i.test(text) && [...text.matchAll(/\b(\d{1,3}|[a-z]+(?:-[a-z]+)?) (minute|hour|second)s?\b/gi)];
+  const zh = /^(?:请|帮我)?给?([\u4e00-\u9fff]{0,4}?)定时([\d一二两三四五六七八九十]+)(分钟|小时|秒钟?)[。！!]*$/u.exec(text);
+  let n = 0, unit = 0, label = '';
+  if (en && en.length === 1) { n = /^\d+$/.test(en[0][1]) ? Number(en[0][1]) : number(en[0][1].toLowerCase()); unit = { minute: 60, hour: 3600, second: 1 }[en[0][2].toLowerCase()]; }
+  else if (zh) { n = /^\d+$/.test(zh[2]) ? Number(zh[2]) : zhNumber(zh[2]); unit = zh[3] === '分钟' ? 60 : zh[3] === '小时' ? 3600 : 1; label = zh[1]; }
+  if (!(n > 0 && n * unit <= 86400)) return null;
+  const said = `${n} ${zh ? zh[3] : `${{ 60: 'minute', 3600: 'hour', 1: 'second' }[unit]}${n === 1 ? '' : 's'}`}`;
+  return { sure: true, whole: true, tool: { kind: 'timer', do: 'start', seconds: n * unit, ...(label ? { label } : {}) }, reply: zh ? `${label}计时${said.replace(' ', '')}。` : `Timer: ${said}.` };
+}
+
 const NOT_AN_ORDER = [/^都不要了[。！!\s]*$/u, 
   /^(?:(?:please|oh|no),? )?(?:don't|do not|never|there's no need to|no need to) (?:set|start|put on|run)\b/i,
   /^(?:(?:he|she|they|tom|mum|mom|dad|my [\w-]+|the [\w-]+) (?:told|asked) me to|(?:i|he|she|they) (?:set|started) (?:a|the|my|his|her) (?:[\w-]+ )?(?:timer|alarm|countdown)\b|(?:read|tell) me the part\b|write\b|i (?:love|like|hate)\b|is it possible to\b)/i,
@@ -375,7 +388,10 @@ export function means(heard, now) {
   if (heard.zh && /^提醒我[^点分]+$/u.test(waits) && /^(?:今天|明天|后天)?(?:早上|上午|中午|下午|晚上)?[\d一二两三四五六七八九十]+点(?:半|[\d一二三四五六七八九十]+分?)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, say: `${heard.raw.trim().replace(/[。！!]+$/u, '')}${waits}` };
   const undoes = (t) => (heard.zh ? ZH_UNDO : UNDO).test(String(t ?? '').toLowerCase().replace(/[.!?。！？\s]+$/u, ''));
   if (now.about?.last?.kind === 'timer' && now.about.last.did === 'undo' && now.last?.text && !undoes(now.last.text) && undoes(heard.s)) return { reply: heard.zh ? '什么都没有改。' : 'Nothing was changed.' };
-  if (NOT_AN_ORDER.some((r) => r.test(heard.raw.trim()))) return null;
+  // a name after "not", "keep", "before" or "except" is never the one to stop: which one is asked
+  const named = (now.about?.timers ?? now.timers ?? []).map((t) => t.label?.toLowerCase()).filter(Boolean), low = heard.raw.toLowerCase();
+  if (/\b(?:stop|cancel|clear|delete|remove|kill|end|turn off)\b|停|取消|删|关/.test(low) && named.some((l) => { const at = low.indexOf(l); return at > 0 && /(?:\bnot|\bkeep|\bbefore|\bexcept|\bbut|\bleave|\bbesides|不是|别停|留着|保留|除了)(?: (?:the|my))?\s*$/.test(low.slice(0, at)); })) return { sure: true, whole: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Which one? Say, for example: stop the pasta timer.' };
+  if (NOT_AN_ORDER.some((r) => r.test(heard.raw.trim()))) return plainOrder(heard.raw.trim());
   const zhBack = heard.zh ? heard.raw.trim().match(ZH_BACK) : null;
   if (zhBack && /计时|定时|倒计时/u.test(zhBack[1] + zhBack[3]) && !CHANGES_ONE.test(zhBack[1]) && !/提醒/u.test(zhBack[1])) return { sure: true, say: (zhBack[1] + zhBack[4] + zhBack[3]).replace(/^给(.{1,6}?)(?:定|设|开)(?:一)?个(.+?)的(计时器?|定时器?|倒计时|闹钟)$/u, '定个$2的$1$3') };
   if (!heard.zh) {
