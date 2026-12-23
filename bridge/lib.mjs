@@ -451,6 +451,9 @@ export function chatModels(native) {
     .map((m) => ({ id: m.key, name: m.display_name || m.key, loaded: Boolean(m.loaded_instances?.length) }));
 }
 
+/** A computer with no room for even the smallest model that is offered. */
+export const tooSmallForAModel = (memory) => !fitsMemory(SMALLEST_OFFERED, memory);
+
 /** Can a model of this size be loaded on a computer with this much memory? Unknown sizes count
  *  as fitting. A model takes about its file size, and the computer needs the rest for itself. */
 export const fitsMemory = (sizeBytes, memory) => !(sizeBytes > 0 && memory > 0) || sizeBytes <= memory * 0.8;

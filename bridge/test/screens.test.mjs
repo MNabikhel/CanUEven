@@ -401,10 +401,13 @@ test('Home gives the way that works on this computer, and says how much a downlo
   draw({ missing: true, get: { can: true, url: 'https://lmstudio.ai/download/latest/win32/x64' } }); assert.equal(first(), 'way-local'); assert.equal(els['lm-direct'].hidden, false); assert.equal(els['lm-get'].href, 'https://lmstudio.ai/download/latest/win32/x64'); assert.equal(els['lm-steps'].hidden, true, 'the line under the button says the same'); assert.equal(els['lm-unopened'].hidden, true);
   draw({ missing: true, get: { can: true, url: '' } }); assert.equal(els['lm-direct'].hidden, true); assert.equal(els['lm-steps'].hidden, false);
   draw({ unopened: true, get: { can: true, url: 'https://lmstudio.ai/x' } }); assert.equal(els['lm-direct'].hidden, true); assert.equal(els['lm-steps'].hidden, true); assert.equal(els['lm-unopened'].hidden, false); assert.equal(els['lm-opened'].hidden, false, 'a way on for whoever did open it');
-  for (const [why, says] of [['intel', /^LM Studio does not run on a Mac with an Intel chip\. Use Claude or ChatGPT/], ['macos', /^LM Studio needs macOS 14 or newer\. Use/]]) {
+  for (const [why, says] of [['intel', /^LM Studio does not run on a Mac with an Intel chip\. Use Claude or ChatGPT/], ['macos', /^LM Studio needs macOS 14 or newer\. Use/], ['small', /^This computer has too little memory to run a model itself\. Use Claude or ChatGPT/]]) {
     draw({ missing: true, get: { can: false, why } }); assert.equal(first(), 'way-key'); assert.match(els['lm-cannot'].textContent, says); assert.ok(chinese(t(els['lm-cannot'].textContent)));
     for (const id of ['lm-direct', 'lm-steps', 'lm-unopened', 'lm-about']) assert.equal(els[id].hidden, true, id);
   }
+  // why a download did not work stays under the button: the next look at the computer does not wipe it
+  assert.match(read('panel.js'), /const help = \(lmErrorFor === 'model' && lmError\) \|\| words\.low/);
+  assert.match(read('server.mjs'), /tooSmallForAModel\(memoryHere\(\)\) \? \{ can: false, why: 'small' \}/);
   const E4B = { name: 'Gemma 4 E4B', gb: 6.3 }, E2B = { name: 'Gemma 4 E2B', gb: 4.4 }, words = (lm) => { page.lm = lm; return h.run('offerWords()'); };
   assert.deepEqual({ ...words({ suggestion: E4B, smaller: E2B, low: null }) }, { button: 'Download Gemma 4 E4B (6.3 GB)', smaller: 'Quicker, but makes more mistakes: Gemma 4 E2B (4.4 GB)', low: '' });
   const low = words({ suggestion: E4B, smaller: E2B, low: { freeGb: 8, smaller: false } }); assert.equal(low.button, 'Download anyway (6.3 GB)'); assert.equal(low.low, 'This computer has about 8 GB free, and Gemma 4 E4B needs 6.3 GB. That leaves too little for the computer itself. Free some space first, or take the smaller one.');

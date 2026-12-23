@@ -160,10 +160,10 @@ function drawStatus() {
     const words = offerWords();
     news($('get-model'), words.button); news($('get-smaller'), words.smaller);
     $('get-smaller-row').hidden = !words.smaller;
-    const help = words.low
+    const help = (lmErrorFor === 'model' && lmError) || words.low
       || `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. `
         + "Any other chat model works too: download it in LM Studio's Discover tab.";
-    modelHelp(help, Boolean(words.low));
+    modelHelp(help, Boolean(words.low) || help === lmError);
   }
   for (const [id, of] of [['local-only', 'blocked'], ['no-net', 'no network'], ['no-safe-way', 'no safe way']]) $(id).hidden = state !== of;
   $('cannot-settings').hidden = state !== 'no safe way';
@@ -243,7 +243,7 @@ function buildFromHome() {
 $('home-build-go').onclick = buildFromHome;
 $('home-want').onkeydown = (e) => { if (typedEnter(e)) buildFromHome(); };
 // ---- Home: where the answers come from ----
-const CANNOT = { intel: 'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.', macos: 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.' };
+const CANNOT = { intel: 'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.', macos: 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.', small: 'This computer has too little memory to run a model itself. Use Claude or ChatGPT with your own key.' };
 function drawWaysToAnswer() {
   const cannot = lm.get?.can === false, open = !cannot && Boolean(lm.unopened), url = cannot || open ? '' : lm.get?.url ?? '';
   $('lm-cannot').hidden = !cannot;
