@@ -7,7 +7,7 @@ import { watched } from './fixtures/watch.mjs';
 const PC = { from: 'computer', headers: { 'Content-Type': 'application/json' } };
 const PHONE = { headers: { 'X-Tools': Buffer.from('{}').toString('base64') } };
 const use = async (w, on, ...ids) => { for (const id of ids) assert.equal((await w.post('pc/assistant-may', { id, on }, PC)).status, 200, id); };
-const OFF = /is switched off for the assistant\. You can switch it on in Settings/;
+const OFF = /Switched off for the assistant: [^.]+\. You can switch it on in Settings/;
 
 test('said another way, or two orders at once: said as switched off, and no model is left to claim it', async (t) => {
   const w = await watched(t, { answer: 'NONE' });

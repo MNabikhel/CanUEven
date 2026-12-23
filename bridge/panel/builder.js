@@ -13,10 +13,17 @@ const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props,
 const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI' }, SHOWN = { anthropic: 'Claude', openai: 'GPT' };
 const OTHER = '*', FEW = 6;
 /** The order of the cards: the six that show best what the glasses are for come first. Any other comes after them. */
-const ORDER = ['two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'focus-tree', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'ready-together', 'look-up', 'friend-sky', 'score', 'spin-it', 'draw-this', 'mind-reader', 'three-cards'];
+const ORDER = ['home-by', 'two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'focus-tree', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'ready-together', 'look-up', 'friend-sky', 'score', 'spin-it', 'draw-this', 'mind-reader', 'three-cards'];
 const place = (a) => ORDER.indexOf(a.id) + 1 || ORDER.length + 1;
 /** Their pictures show made-up people, meetings or to-dos, and say so. */
-const PEOPLE = new Set(['next-meeting', 'day-board', 'promises', 'my-week', 'meeting-pilot', 'friend-sky']);
+const PEOPLE = new Set(['home-by', 'next-meeting', 'day-board', 'promises', 'my-week', 'meeting-pilot', 'friend-sky']);
+const NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+/** The line under the list, while some of these wait for something to be connected: [one of them, several]. */
+const NEEDS = {
+  calendar: ['{n} of these uses your calendar.', '{n} of these use your calendar.'],
+  todos: ['{n} of these uses your to-do list.', '{n} of these use your to-do list.'],
+  both: ['{n} of these uses your calendar or to-do list.', '{n} of these use your calendar or to-do list.'],
+};
 /** What happened to a build that is gone: [a build, a change]. */
 export const STOPPED = { closed: ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'], other: ['The build was stopped.', 'The change was stopped.'] };
 const USES = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };
@@ -39,6 +46,9 @@ const WAYS = { stronger: 'Use a stronger model', local: 'Load a stronger model i
  *  screen, back(): leave it. play(app, lang, left): run an app on the display that stands there, left() when it was
  *  closed on it; stop(): end it. model(): { ok, canStart } of the model that answers questions. startModel(): starts LM Studio's
  *  server, and answers what is wrong, or ''. spoken(t): called with the language's words when it is chosen. */
+/** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
+const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
+
 export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
@@ -78,7 +88,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (!text) { $('app-want').focus(); return; }
     const here = stays;
     const page = async () => { if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
-    if (where === 'computer') return page();
+    if (where === 'computer') { if (byKeys($('app-build'))) $('app-want').focus(); return page(); }      // the button goes once the field is empty
+    if (byKeys($('app-build-glasses'))) $('app-want').focus();                                                             // and this one is switched off
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
@@ -93,7 +104,11 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   $('app-want').addEventListener('input', () => { typed(); if (!$('app-want').value.trim()) { stays = false; showIdeas(); } else if (builder?.workIq) stays = true; });      // emptied: what comes now is new
   $('app-build').onclick = () => build('computer');
   $('app-want').onkeydown = (e) => { if (typedEnter(e)) build(''); };
-  $('own-back').onclick = () => act('glassapps-back', {}, t('They are back.'));
+  $('own-back').onclick = async () => {
+    const had = $('own-back').contains(document.activeElement);
+    await act('glassapps-back', {}, t('They are back.'));
+    if (had && $('own-back').hidden) $('app-want').focus();                 // the line that was pressed is gone
+  };
 
   // ideas: under the empty field, for as long as the keyboard is there
   const showIdeas = () => { $('app-ideas').hidden = Boolean($('app-want').value.trim()) || !ideas.length; };
@@ -163,13 +178,15 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   }
   /** The app a change is for, as far as the page knows it: a version of one's own is made of one with the same name. */
   const changed = (j) => apps.find((a) => a.id === j.id) ?? apps.find((a) => a.name === j.name);
+  /** To the field for a wish. While the chat's line stands for it, it is not on the screen and takes no keyboard: then to the title. */
+  const toWant = () => { const want = $('app-want'); want.focus(); if (document.activeElement !== want) $('apps').querySelector('h1')?.focus(); };
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
     if (watching === j.id) { watching = ''; seen = null; }
     if (!await act('own-apps-drop', { id: j.id })) return false;
     const at = back && j.change && !one && changed(j);
     if (at) { open(at.id); part = 'ask'; draft = j.request; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
-    if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else if (!j.change) $('app-want').focus();
+    if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
     return true;
   }
   // ---- the sketch: the first screen of an app that is still being written, as the glasses show it (builder/sketch.mjs) ----
@@ -223,7 +240,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   // ---- all apps ----
   function card(a, later) {
     const name = nameOf(a), short = SHORT[a.id], example = a.included ? PEOPLE.has(a.id) : Boolean(a.preview?.length);
-    const b = button('', '', a.id, 'open', () => open(a.id), t('Try {n} on this computer', { n: name })), title = make('span', { className: 'title' }, make('b', { textContent: name }));
+    const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${t('Example')}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
     if (example) title.append(make('small', { className: 'small soft', textContent: t('Example') }));
     b.append(pictureOf(a, later), title);
     return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }));
@@ -279,8 +296,9 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   function left(byHand) { if (byHand) back(); else if (here()) begin(); }
   $('app-back').onclick = () => back();
   $('app-one').addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
+    if (e.key !== 'Escape' || e.isComposing) return;           // it only shuts an input method's list of characters
+    if (asking) { asking = false; draw(); find('app-end', one, 'delete')?.focus(); }
+    else if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
     const id = one, r = await act('own-apps-change', { id, request: text });
@@ -501,7 +519,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   }
   function shut(focus = false) { formOpen = false; $('build-key').value = ''; note2(''); if (builder) drawForm(); if (focus) ($('app-want').value.trim() ? $('app-build-glasses') : $('build-choose')).focus(); }
   $('build-choose').onclick = () => choose();
-  $('build-form').addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(true); });
+  $('build-form').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) shut(true); });
   for (const r of document.getElementsByName('build')) r.onchange = () => { pick = r.value; note2(''); drawForm(); };
   $('build-model').onchange = () => { price(); $('build-name-row').hidden = $('build-model').value !== OTHER; if (!$('build-name-row').hidden) $('build-model-name').focus(); };
   $('build-other').onclick = () => { service = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-key').value = ''; note2(''); drawForm(); };

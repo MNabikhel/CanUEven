@@ -27,8 +27,8 @@ export function dropHeard(app) { for (const [t, h] of held) if (h.app === app) d
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 const SAY = {
-  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.' },
-  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间过了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。' },
+  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
+  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
 };
 
 /** Shows what would be, and does it at the tap. That tap covers only what was shown. */
@@ -43,12 +43,14 @@ async function visit(waits, ctx, yes = false) {
   const zh = ctx.lang !== 'en', t = SAY[zh ? 'zh' : 'en'];
   let { it } = waits, done = null;
   if (it.less && !yes) return ask(waits, it, ctx);
-  if (!it.sealed) done = await it.commit(ctx);
-  if (done && !done.ok) {
-    it = await waits.again();
-    if (it?.less) return ask(waits, it, ctx);                              // it is not what was shown any more
-    done = it && !it.sealed ? await it.commit(ctx) : null;
-  }
+  try {
+    if (!it.sealed) done = await it.commit(ctx);
+    if (done && !done.ok) {
+      it = await waits.again();
+      if (it?.less) return ask(waits, it, ctx);                            // it is not what was shown any more
+      done = it && !it.sealed ? await it.commit(ctx) : null;
+    }
+  } catch { return { reply: await ctx.script(t.notSaved.replace('{app}', waits.it.app.name)) }; }
   if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
   return { reply: it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n')), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };

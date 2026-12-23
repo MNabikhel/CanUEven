@@ -33,7 +33,6 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const wanted = async () => { try { return await get(`connect-wanted?page=${page}`); } catch { return {}; } };
 
   const note = make('p', { className: 'note', id: 'connect-note', hidden: true });
-  note.setAttribute('role', 'status');
   const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note'; if (text) say(text); };
   /** What is said stands where the button was pressed. */
   const noteIn = (place) => { if (note.parentElement !== place) { tell(''); place.append(note); } };
@@ -113,8 +112,11 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
         asking = opened = ''; if (r && fresh?.id === c.id) fresh = null;
         await load(); if (r) (list.querySelector('button') ?? address).focus({ preventScroll: true });
       });
-      buttons.append(sure, named(button('Keep it', () => { asking = ''; draw(); focusOn(c.id, 'off'); }), 'keep'));
-      part.append(make('p', { textContent: c.kind === 'example' || c.kind === 'program' ? 'Disconnect it?' : c.kind === 'calendar' ? 'Disconnect it? CanUEven forgets its address. Nothing in the calendar itself changes.' : 'Disconnect it? CanUEven forgets the sign-in. Nothing in the service itself changes.' }), buttons);
+      const keep = () => { asking = ''; draw(); focusOn(c.id, 'off'); };
+      buttons.append(sure, named(button('Keep it', keep), 'keep'));
+      buttons.setAttribute('role', 'group'); buttons.setAttribute('aria-labelledby', 'connect-asked');
+      buttons.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); keep(); } });
+      part.append(make('p', { id: 'connect-asked', textContent: c.kind === 'example' || c.kind === 'program' ? 'Disconnect it?' : c.kind === 'calendar' ? 'Disconnect it? CanUEven forgets its address. Nothing in the calendar itself changes.' : 'Disconnect it? CanUEven forgets the sign-in. Nothing in the service itself changes.' }), buttons);
     } else if (renaming === c.id) {
       const field = named(make('input', { type: 'text', value: c.name, maxLength: 40 }), 'field'); field.setAttribute('aria-label', 'Its name');
       const save = async () => { if (await act('connect-rename', { id: c.id, name: field.value }, { done: 'The name is changed.' })) { renaming = ''; await load(); focusOn(c.id, 'name'); } };

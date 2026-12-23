@@ -57,13 +57,14 @@ function itemsIn(text) {
 }
 
 app({
-  start(g) {
+  start(g) { this.read(g); this.draw(g); },
+  /** What was kept, on the day it is now. said() runs without start, so it reads it too. */
+  read(g) {
     const kept = g.load('kept'), ok = kept && typeof kept === 'object' && kept.v === 1 && Array.isArray(kept.done);
     if (!ITEMS.length) ITEMS.push(String(FIELDS.name || wordsOf(g).name));
     this.day = ok && typeof kept.day === 'string' ? kept.day : dayOf(g.now());
     this.done = new Set(ok ? kept.done.filter((t) => typeof t === 'string').slice(0, 40) : []);
     if (!this.today(g)) this.begin();
-    this.draw(g);
   },
   /** The first open line is the chosen one. */
   begin() { this.at = Math.max(0, ITEMS.findIndex((t) => !this.done.has(t))); this.calm = this.all(); },
@@ -93,7 +94,7 @@ app({
   /** 'I did my stretching', '我做完了拉伸'. found: { number, text }, what was already read out of it. */
   said(g, words, found) {
     const items = itemsIn(String(found?.text || words || '')); if (!items.length) return false;
-    this.today(g); for (const t of items) this.done.add(t);
+    this.read(g); for (const t of items) this.done.add(t);
     this.at = ITEMS.indexOf(items.at(-1)); this.calm = this.all(); this.save(g); this.draw(g); return true;
   },
   draw(g) {

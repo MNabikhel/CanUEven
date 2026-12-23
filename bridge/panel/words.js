@@ -59,13 +59,14 @@ export const ZH = {
   'A change makes a version of your own. The one that came with CanUEven stays.': '修改后会成为你自己的版本，CanUEven 自带的那个不变。',
   'What should be different?': '要改什么？', 'Make the text shorter': '把文字改短一点', Cancel: '取消',
   'The model is making your own version of "{n}". The one that came with CanUEven stays.': '模型正在为你另做一个“{n}”，自带的那个不变。', 'The model is changing it. Until then the app stays as it is.': '模型正在修改。改好之前，应用还是原来的样子。',
-  'Undo the last change': '撤销上次修改', '"{n}" is as it was before the last change. Under Change you can put it back.': '“{n}”已恢复到上次修改之前。在“修改”里可以改回来。', 'Put the undone change back': '恢复撤销的修改', '"{n}" has the change again.': '“{n}”又改回来了。',
+  'Undo the last change': '撤回上次修改', '"{n}" is as it was before the last change. Under Change you can put it back.': '“{n}”已恢复到上次修改之前。在“修改”里可以改回来。', 'Put the undone change back': '恢复撤回的修改', '"{n}" has the change again.': '“{n}”又改回来了。',
   'Stop it using {x}': '不再让它使用 {x}', '"{n}" has to ask again before it uses {x}.': '“{n}”要再次使用 {x} 之前，必须重新问你。',
   'Delete what it kept': '删除它保存的内容', "Delete it? It can't be brought back": '要删除吗？不能恢复', 'What "{n}" kept is deleted.': '“{n}”保存的内容已删除。',
   // games and apps for this computer
-  Open: '打开', 'Open again': '重新打开', Close: '关闭', 'Ask the AI to fix it': '让 AI 修好', 'Change something': '修改', 'Make the ball faster': '让球快一点',
+  Open: '打开', 'Open again': '重新打开', Close: '关闭', 'Press Esc to leave the app with the keyboard.': '用键盘时，按 Esc 离开应用。', 'Ask the AI to fix it': '让 AI 修好', 'Change something': '修改', 'Make the ball faster': '让球快一点',
+  "Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see your files, your settings or anything else on this computer.": '使用键盘前，请先点击应用里面。它在一个锁住的盒子里运行：不能上网，也看不到你的文件、设置和这台电脑上的其他内容。',
+  'The app hit a problem: {e}': '应用出错了：{e}', 'The model is changing it. The new version opens here when it is done.': '模型正在修改。改好后会在这里打开新版本。', 'The last change is undone.': '上次修改已撤回。',
   "Click inside the app to use the keyboard. Press Esc to leave the app. It has no internet and can't see your files.": '要用键盘，请先点击应用里面；按 Esc 离开应用。它不能上网，也看不到你的文件。',
-  'The app hit a problem: {e}': '应用出错了：{e}', 'The model is changing it. The new version opens here when it is done.': '模型正在修改。改好后会在这里打开新版本。', 'The last change is undone.': '上次修改已撤销。',
   // the model that builds
   'Built by: {m}.': '制作者：{m}。', 'the model on this computer': '这台电脑上的模型', 'An app costs roughly {cost}.': '每个应用大约 {cost}。', 'The wish is sent to {c}.': '你的要求会发送给 {c}。',
   'Better apps: Claude or ChatGPT, roughly {cents} each.': '想要更好的应用：用 Claude 或 ChatGPT，每个大约 {cents}。', '{m} may build better apps.': '{m} 可能做得更好。', Choose: '选择',
@@ -85,7 +86,8 @@ export const ZH = {
   // what the computer answers when something is wrong
   'It is not being built any more.': '它已经不在制作了。', 'There is no change waiting for this app.': '这个应用没有等着做的修改。',
   'Describe what to build first.': '请先写下要做什么。', 'Keep the description under 600 characters.': '描述请不要超过 600 个字符。', 'Three apps are being built already. Wait for one to finish.': '已经有三个应用在制作了。请等一个做完。',
-  'It is being changed right now. Wait for that to finish, then ask for the next change.': '现在正在修改。请等改完再提下一个修改。', 'It is being changed right now. Undo when that is done.': '现在正在修改。改完后再撤销。', 'It is being changed right now. Delete it when that is done.': '现在正在修改。改完后再删除。', 'It is being changed right now. Wait for that to finish.': '现在正在修改。请等它改完。',
+  'It is being changed right now. Wait for that to finish, then ask for the next change.': '现在正在修改。请等改完再提下一个修改。', 'It is being changed right now. Undo when that is done.': '现在正在修改。改完后再撤回。', 'It is being changed right now. Delete it when that is done.': '现在正在修改。改完后再删除。', 'It is being changed right now. Wait for that to finish.': '现在正在修改。请等它改完。',
+  'It is waiting for your answer to a question. Answer that first, under Apps on the computer.': '它在等你回答一个问题。请先在电脑上的“应用”里回答。',
   'The model ran out of room before the app was finished. Ask for something simpler, or choose another model to build apps.': '应用还没写完，模型就没有空间了。请要求简单一点，或者选择别的模型来制作。', 'The model declined to build this. Say it in other words, or choose another model to build apps.': '模型不愿意做这个。请换个说法，或者选择别的模型来制作。', 'The model could not get this app to work. Say it in other words, or ask for something simpler.': '模型没能让这个应用运行起来。请换个说法，或者要求简单一点。',
   'That question is not open any more.': '这个问题已经结束了。', 'That app is not here any more.': '这个应用已经不在了。', 'The model took too long to answer.': '模型太久没有回答。',
   [LM_OFF]: '电脑上的 LM Studio 服务器没有回应。请启动它的服务器：可以在 CanUEven 里按启动按钮，也可以打开 LM Studio，在 Developer 页里打开服务器。',
@@ -97,8 +99,10 @@ export const ZH = {
   'CanUEven has stopped. Double-click the start file again and leave its window open.': 'CanUEven 已经停止。请再次双击启动文件，并让它的窗口一直开着。',
   'This app was made or changed while Work IQ was on, or it is not known whether it was. Its words and code are not sent to a cloud service, so only a model on this computer can change it. To do that, open the screen Apps on the computer, press Change beside "Built by", and choose "On this computer".': '这个应用是在 Work IQ 开着时制作或修改的，或者不清楚是不是。它的文字和代码不会发送给云端服务，所以只有这台电脑上的模型可以修改它。请在电脑上打开“应用”页面，按“制作者”旁边的“修改”，再选择“在这台电脑上”。',
   'This app has not stopped with a mistake.': '这个应用没有出错。', 'There is no undone change to put back.': '没有可以恢复的修改。', 'There is no earlier version to go back to.': '没有更早的版本可以恢复。', 'The earlier version is damaged, so the app stays as it is.': '更早的版本已损坏，应用保持原样。', 'The files of this app are damaged. The screen Apps on the computer says what can be done.': '这个应用的文件已损坏。电脑上的“应用”页面会说明可以怎么办。', 'A file of this app could not be opened just now. Another program may be using it, such as a virus scanner or a backup. Nothing was changed. Try again in a moment.': '刚才无法打开这个应用的某个文件。可能有另一个程序正在使用它，例如杀毒软件或备份程序。什么都没有改动。请稍后再试。',
-  "The model's reply was not an app. Try again, or use a model that is better at writing code.": '模型写的不是应用。请再试一次，或者换一个更会写代码的模型。', 'The app the model wrote is too big to keep.': '模型写的应用太大，无法保存。',
+  "The model's reply was not an app. Try again, or use a model that is better at writing code.": '模型写的不是应用。请再试一次，或者换一个更会写代码的模型。', 'The app the model wrote is too big to keep.': '模型写的应用太大，无法保存。', 'The new version had a mistake in its code and could not start. Ask again, or ask for something smaller.': '新版本的代码有错误，无法启动。请再试一次，或者要求简单一点。',
   'The model stopped before the app was finished. Ask for something simpler, or give the model more room: raise its context length in LM Studio.': '应用还没写完，模型就停下了。请要求简单一点，或者在 LM Studio 里调大模型的上下文长度。', 'The model stopped before the app was finished. Ask for something simpler.': '应用还没写完，模型就停下了。请要求简单一点。',
+  'The file with these switches cannot be opened just now, so nothing was changed. Close programs that use it, then try again.': '暂时打不开保存这些开关的文件，所以什么都没有改。请关闭正在使用它的程序，然后再试一次。',
+  'This computer has too little memory to run a model itself. Use Claude or ChatGPT with your own key.': '这台电脑的内存太小，自己运行不了模型。请用你自己的密钥使用 Claude 或 ChatGPT。',
   'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   // the rebuilt screen and an app's own screen
@@ -121,9 +125,10 @@ export const ZH = {
   'Show all {n}': '显示全部 {n} 个',
   '{n} is as it was before the last change.': '“{n}”已恢复到上次修改之前。',
   'Make the text larger': '把文字改大一点',
-  'You get your own version. The original stays.': '你会得到自己的版本，原来的不变。', 'You can undo it.': '可以撤销。',
+  'You get your own version. The original stays.': '你会得到自己的版本，原来的不变。',
+  'You can undo it.': '可以撤回。',
   'Changed: {n}': '改好了：{n}',
-  'Undo': '撤销',
+  'Undo': '撤回',
   'Change it again': '再改一下',
   'Put {n} away? What it has kept is deleted.': '要把“{n}”收起来吗？它保存的内容会删除。',
   "Delete {n} for good? What it has kept goes too. It can't be brought back.": '要永久删除“{n}”吗？它保存的内容也会删除，而且不能恢复。',
@@ -164,7 +169,7 @@ export const ZH = {
  
   'This one is too much for the model on this computer.': '这个应用对这台电脑上的模型来说太难了。',
   'This change is too much for the model on this computer.': '这个修改对这台电脑上的模型来说太难了。',
-  'It was made or changed while Work IQ was on, so it is not sent to a cloud service.': '它是在 Work IQ 开着时制作或修改的，所以不会发送给云服务。',
+  'It was made or changed while Work IQ was on, so it is not sent to a cloud service.': '它是在 Work IQ 开着时制作或修改的，所以不会发送给云端服务。',
   'This app cannot be built.': '这个应用做不了。',
   'The change did not work.': '修改没有成功。',
   'This app could not be built.': '这个应用没有做成。',
@@ -179,15 +184,30 @@ export const ZH = {
 
 /** Whole sentences that the computer sends with something already in them. */
 export const FORMS = {
+  'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',
+  '{c} sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.': '{c} 发来的不是回答。请检查网络连接（访客 Wi-Fi 可能要你先登录），然后再试。',
+  'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.': '模型服务器发来的不是回答。请再试一次。如果一直这样，请重新启动模型服务器。',
+  '{c} stopped in the middle of its reply.': '{c} 回答到一半就停了。',
+  '{c} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at {d}.': '{c} 说：请求太多，或者账户余额用完了。请稍后再试。如果一直这样，请到 {d} 查看你的账户。',
+  '{c} had a problem answering (error {d}). Try again in a minute.': '{c} 回答时出了问题（错误 {d}）。请一分钟后再试。',
+  'That is too much for this {c} account to take at once. Ask something shorter.': '这个问题对这个 {c} 账户来说太长了。请问得短一些。',
+  '{c} could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.': '{c} 不能证明自己的身份，所以什么都没有发送。在酒店 Wi-Fi 上，请在浏览器里随便打开一个网站并登录。在公司网络上，请问 IT。',
+  'This network uses a proxy. CanUEven cannot use it for this yet. To use {c}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.': '这个网络使用代理服务器。CanUEven 目前还不能通过它完成这件事。要使用 {c}，请问 IT 部门这台电脑能否不经过代理直接连接它，或者在“设置”里选择 LM Studio。',
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
+  '{c} could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.': '无法安全地连接 {c}：在这台电脑看来，它的证书已经过期或还没生效。请确认电脑的日期和时间正确（打开自动设置时间），然后再试。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
+  'LM Studio is not answering yet. It may be starting or updating. Wait a minute, then try again.': 'LM Studio 还没有回应。它可能正在启动或更新。请等一分钟再试。',
+  'The model server is not answering yet. It may be starting or updating. Wait a minute, then try again.': '模型服务器还没有回应。它可能正在启动或更新。请等一分钟再试。',
+  'LM Studio put the model away before the answer was finished. Try again: CanUEven loads it again.': '回答还没写完，LM Studio 就把模型卸下了。请再试一次：CanUEven 会重新载入。',
+  'The model in LM Studio stopped working. Try again. If it happens again, choose a smaller model in Settings.': 'LM Studio 里的模型停止工作了。请再试一次。如果还是这样，请在“设置”里换一个小一点的模型。',
+  'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请在“试一试”里问一个问题，让 CanUEven 再试一次。',
   '{a} to {b} cents': '{a} 到 {b} 美分', 'about {a} cents': '约 {a} 美分', 'about ${a}': '约 ${a}', 'less than 1 cent': '不到 1 美分',
   'Roughly {cost} for each app and each change. The company charges your own API account.': '每做一个应用、每改一次，大约 {cost}，由该公司从你自己的 API 账户收取。',
 };
 /** The one line under each app that came with CanUEven: [English, Chinese]. */
 export const SHORT = {
-'two-hour-plan':['Your next two hours, in blocks','接下来两小时，分成几段'],'next-meeting':['What is next, and when','接下来是什么，还有多久'],'day-board':['Sort your to-dos with a swipe','滑一下，整理待办'],'work-bars':['Time spent on each project','每个项目做了多久'],'focus-tree':['A focus timer that grows a tree','专注计时，长出一棵树'],promises:['What you said you would do','你答应要做的事'],
+'home-by':['When you can really go home','今天几点能走'],'two-hour-plan':['Your next two hours, in blocks','接下来两小时，分成几段'],'next-meeting':['What is next, and when','接下来是什么，还有多久'],'day-board':['Sort your to-dos with a swipe','滑一下，整理待办'],'work-bars':['Time spent on each project','每个项目做了多久'],'focus-tree':['A focus timer that grows a tree','专注计时，长出一棵树'],promises:['What you said you would do','你答应要做的事'],
 'my-week':['Which days are full','哪几天最满'],'meeting-pilot':['The time left in your meeting','会议还剩多久'],habits:['Up to six small habits','最多六个小习惯'],'fair-talk':['Who has talked how long','谁说了多久'],'last-time':['When you last did it','上次是什么时候'],'ready-together':['When to start each dish','每道菜什么时候开始做'],'look-up':['Planets and stars tonight','今晚的行星和亮星'],'friend-sky':['Who to say hello to','该问候谁了'],score:['Tennis, padel and more','网球、乒乓球等'],'spin-it':['A wheel that decides for you','替大家做决定的转盘'],'draw-this':['You describe, a friend draws','你来描述，朋友来画'],'mind-reader':['Four party tricks','四个聚会把戏'],'three-cards':['Three cards, just for fun','三张牌，只是好玩'],
 };
 export const inWords = (lang) => wordsIn(lang, ZH, FORMS);

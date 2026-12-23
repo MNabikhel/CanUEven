@@ -255,6 +255,16 @@ test('the start window speaks Chinese on a computer set to Chinese, in the writi
   assert.match(firstStartNote({ platform: 'win32', firstTime: true, localOnly: false, lang: 'zh' }), /专用网络/);
   assert.equal(say('Starting CanUEven...', 'en'), 'Starting CanUEven...'); assert.equal(say('No such sentence', 'zh'), 'No such sentence');
   // every sentence with a translation is one the start window really prints
-  const source = ['../start.mjs', '../app/print.mjs', '../server.mjs'].map((f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('');
+  const source = ['../start.mjs', '../app/print.mjs', '../app/main.cjs', '../app/fetch-parts.mjs', '../server.mjs'].map((f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('');
   for (const english of Object.keys(ZH)) assert.ok(source.includes(english), english);
+});
+
+test('the window says in the same breath that the speech model is still on its way', () => {
+  const said = runningText({ opened: true, screen: 'x', coming: 77, lang: 'en' }).split('\n');
+  assert.match(said[1], /^CanUEven is running\./);
+  assert.equal(said[2], 'One part is still coming: the speech model (about 77 MB). You can already set up the rest.');
+  assert.match(runningText({ opened: false, screen: 'x', ways: [], coming: 77 }), /CanUEven is running\.\nOne part is still coming/);
+  assert.match(runningText({ opened: true, screen: 'x', coming: 77, lang: 'zh' }), /语音模型（约 77 MB）/);
+  assert.match(runningText({ opened: true, screen: 'x', coming: 77, lang: 'zh-Hant' }), /語音模型（約 77 MB）/);
+  assert.doesNotMatch(runningText({ opened: true, screen: 'x', lang: 'en' }), /still coming/);
 });

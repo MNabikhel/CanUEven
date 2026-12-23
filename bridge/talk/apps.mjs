@@ -35,7 +35,7 @@ const Z_QUESTION = /什么|怎么|为什么|为啥|多少|几[个点次]|谁|如
 // ---- the wrong one ----------------------------------------------------------------------------------
 const WRONG = /\bwrong (?:one|app|thing|game)\b|\bother one\b|\b(?:not|isn't|wasn't) (?:the |what |that |this |it$|it )|\bnot (?:that|this|it)$|\bi (?:said|say|meant|asked|wanted|had asked|was (?:asking|looking))\b|\bshow me the others?\b|\bdifferent\b|\binstead\b|^(?:no|nope|nah|naw)(?:$| (?:the|my|that|it's|i) )|\bthat's wrong\b|\b(?:misheard|mistake|(?:wh)?oops|should be)\b|^(?:no |sorry )*not(?: \S+){1,3}$|不是(?!吗)|错|不对|换成|另(?:外)?一个|换一?个|别的|我(?:说|要)的是/u;
 const WRONG_ONE = /\bwrong (?:one|app|thing|game)\b|\b(?:the|an) ?other (?:one|app)\b|\bthe others$|\b(?:another|different) (?:one|app)\b|\b(?:not|isn't|wasn't|didn't mean) (?:the |what )?(?:right |correct )?(?:that|this|the|it|one|app|what)(?: (?:one|app))?(?: i .*)?$|不是(?:这|那)一?个|[开搞弄选]错|这个不对|^.{0,5}(?:另(?:外)?一|换一?)个(?:应用|app)?$/u;
-const DENIED = new RegExp(`\\b(?:not|instead of|don't want|rather than|than|never) ${DET}$|(?:不是|不要|别|而不是)${Z_DET}$`, 'u'), ISNT = /^(?:(?:no|hey|but|oh) )*(?:that|this|it)(?:'s| is|) ?(?:not|isn't) (?:the |my )?$|^这个?不是$/u;
+const DENIED = new RegExp(`\\b(?:not|instead of|don't want|rather than|than|never) ${DET}$|(?:不是|不要|别|而不是|不用|甭|別)(?:再|给我|給我|帮我|幫我)?(?:(?:打开|打開|开启|開啟|启动|啟動|运行|運行|显示|顯示|开|開|玩|看)(?:一下)?)?${Z_DET}$`, 'u'), ISNT = /^(?:(?:no|hey|but|oh) )*(?:that|this|it)(?:'s| is|) ?(?:not|isn't) (?:the |my )?$|^这个?不是$/u;
 const FIXED = /(?:^| )(?:no|sorry|i mean|i meant|or rather|make that|wait)(?: no)? (?:(?:the|my|it's|that's) )*$|(?:不对|不是|不)[， ]*$/u;
 
 const say = (zh, a) => (zh ? `打开应用${a.zh?.name ?? a.name}` : `Open the app ${a.name}`);
@@ -87,7 +87,7 @@ function part(clauses, zh, now, wrong) {
   const apps = wrong && now.about?.kind === 'app' ? now.apps.filter((a) => a.id !== now.about.id) : now.apps, framed = wrong || clauses.some(frame);
   for (const c of clauses) {
     if (asks(c)) return null;
-    if (/\b(?:close|shut|quit|exit|delete|uninstall|remove|get rid|done with|build|make|create)\b|关(?:掉|闭|了|上)|退出|删|卸载|不要/u.test(c)) continue;
+    if (/\b(?:close|shut|quit|exit|delete|uninstall|remove|get rid|done with|build|make|create)\b|关(?:掉|闭|了|上)|退出|删|卸载|不要|^(?:先|请|你)*(?:别(?!的)|別(?!的)|不用|甭)/u.test(c)) continue;
     if (/\p{Script=Han}/u.test(c)) {
       const m = framed || ZB_WEAK.test(c.split(/那个/u)[0]) ? c.match(/(?:那个|这个)(.{2,6}?)(?:的?(?:那个)?(?:应用|app|小程序|程序|游戏)|的|那个|$)|(?:开|看|用|玩|要|找|是)(?:一下)?((?!那个|这个).{2,6}?)(?:的?那个|的?(?:应用|app|小程序))/u) : null, said = (m?.[1] ?? m?.[2] ?? '').trim();
       const got = said.length > 1 && !/^(?:我的|一个|一次|应用)$/u.test(said) ? apps.filter((a) => (a.zh?.name ?? a.name).includes(said)) : [];
@@ -106,7 +106,7 @@ function part(clauses, zh, now, wrong) {
     const strong = !kind && c.match(P_OPEN);
     if (!strong) continue;
     const heard = strong[1].replace(/ (?:for me|for us|now|again|up|right now|real quick|quickly)$/, '');
-    if (/^(?:papers?|notes|cards|timers?|captions|settings)$/.test(heard)) continue;   // "open my papers": CanUEven's own, not the app Paper Kites
+    if (/^(?:papers?|files|notes|cards|timers?|captions|settings)$/.test(heard)) continue;   // "open my papers": CanUEven's own, not the app Paper Kites
     const got = partly(heard, apps), near = got.apps.length && (got.whole || (got.apps.length < 4 && heard.split(' ').length < 3)) ? got.apps : now.typed ? [] : nearly(heard, apps);
     if (near.length) return open(zh, near, false);
   }

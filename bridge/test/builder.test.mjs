@@ -144,6 +144,12 @@ test('one question at most: the answer goes to the model, a second question gets
   assert.equal(v.maker.news(job.id).state, 'asking'); assert.equal(v.asked.length, 0);
   v.maker.answer(job.id, ''); assert.equal(v.maker.news(job.id).state, 'stopped', 'nothing was said about it: nothing is built');
 });
+test('a change that is waiting for an answer says so, not that it is being made', async () => {
+  const w = workshop([reply(), 'QUESTION: Which sport?']);
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  w.maker.begin('make it count sport', { id }); await until(() => w.maker.job(id)?.state === 'asking');
+  for (const ask of [() => w.maker.begin('shorter', { id }), () => w.maker.undo(id), () => w.maker.remove(id)]) assert.throws(ask, /waiting for your answer/);
+});
 test('a change is a new version that can be undone, what the app kept stays, and an open one is closed first', async () => {
   const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more'))]);
   const { id } = w.maker.begin('count my water'); await w.settled(id); w.store.keep(id, { n: 3 });
@@ -371,6 +377,16 @@ test('an undone change can be put back; reminders stay; an undo that is refused 
   w.maker.undo(id); assert.equal(w.store.code(id), COUNTER); assert.equal(w.maker.list()[0].canRedo, true);
   w.maker.redo(id); assert.match(w.store.code(id), /Tap: more/); assert.equal(w.maker.list()[0].canRedo, false); w.maker.undo(id); assert.equal(w.store.code(id), COUNTER);
 });
+test('two changes undone come back one at a time, and the newest is not lost', async () => {
+  const two = COUNTER.replace('one more', 'two'), three = COUNTER.replace('one more', 'three');
+  const w = workshop([reply(), reply('Water Count', two), reply('Water Count', three)]);
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  for (const wish of ['two', 'three']) { w.maker.begin(wish, { id }); await w.settled(id); }
+  w.maker.undo(id); w.maker.undo(id); assert.equal(w.store.code(id), COUNTER);
+  w.maker.redo(id); assert.equal(w.store.code(id), two); assert.equal(w.maker.list()[0].canRedo, true);
+  w.maker.redo(id); assert.equal(w.store.code(id), three); assert.equal(w.maker.list()[0].canRedo, false);
+  w.maker.undo(id); assert.equal(w.store.code(id), two, 'and they can be undone again');
+});
 test('what goes wrong is not in the log in words, and a wish made under Work IQ never goes to a cloud service', async () => {
   const said = [], w = workshop([new Error('Invalid prompt: count my\nsecret water')], {}, undefined, (line, text) => said.push([line, text]));
   await w.settled(w.maker.begin('count my secret water').id);
@@ -439,7 +455,7 @@ test('drawn screens: the four examples the model gets run as they are, and what 
   const example = [{ id: 'x', name: 'Example', kind: 'example', tools: (await (await import('../connectors/example.mjs')).exampleDriver({ now: Date.now }).tools()).map((t) => ({ name: t.name, about: t.description, reads: t.name === 'events', on: true, args: Object.entries(t.inputSchema.properties ?? {}).map(([name, a]) => ({ name, type: a.type, needed: Boolean(t.inputSchema.required?.includes(name)), about: '' })) })) }];
   for (const part of parts) {
     const r = readReply(part), seen = await checkApp({ code: r.code, about: r.about, connected: example, draws: true });
-    assert.deepEqual(seen.problems, [], r.about.name); assert.ok(seen.preview[0].shapes.length > 2 && seen.preview[0].words && seen.preview[0].bottom);
+    assert.deepEqual(seen.problems, [], r.about.name); assert.ok(seen.preview[0].shapes.length >= 2 && seen.preview[0].words && seen.preview[0].bottom);   // two: late in the day "Day Left" has only its moon and "Nothing more today"
   }
   const t = (text, at, more) => ({ text, at, size: 30, ...more });
   assert.match(drawingProblems([t('Coffee with Priya', [20, 100]), t('In 24 minutes', [40, 104])]).over, /over each other/);

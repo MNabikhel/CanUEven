@@ -69,6 +69,9 @@ const asksFor = (s) => (/\blast time (?:i|we|with)\b|\bwhen (?:did|have) (?:i|we
   : /\bhow long\b|\bhow much time\b|\bhow many (?:hours|minutes)\b|多久|多长时间|几个小时|多少(?:时间|小时)/iu.test(s) ? 'long' : /\bhow many\b|几|多少/iu.test(s) ? 'many' : '');
 const NUMBER = /\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|half|quarter|an?|once|twice|couple)\b|[一二两三四五六七八九十百半]/i;
 
+const SOFT_ONE = /一(?:点|點|下|些)/gu;                                    // "friendly一点" is no number
+const SUMS = /(?:\d+(?:\.\d+)?|[二两兩三四五六七八九十百]+)\s*(?:块|塊|元)|\$\s?\d+/gu;
+
 // ---- a phrase, taken apart once -----------------------------------------------------------------------------
 const known = new Map();
 /** Phrases that only open or show something, whatever they say of themselves. */
@@ -124,16 +127,20 @@ export async function likely(text, deeds) {
   const low = (await simple(s)).toLowerCase(), how = formOf(low, zh), out = [];
   if (!how) return [];
   const body = joined(how.body), said = new Set(zh ? [] : wordsOf(body).map(stem)), has = (w) => (zh ? body.includes(w) : said.has(w));
-  const mine = zh ? [] : myWords(body), asks = asksFor(body), digits = NUMBER.test(body), away = (zh ? TAKES_AWAY_ZH : TAKES_AWAY).test(low), stops = (zh ? STOPS_ZH : STOPS).test(low);
+  const mine = zh ? [] : myWords(body), asks = asksFor(body), digits = NUMBER.test(body.replace(SOFT_ONE, '')), away = (zh ? TAKES_AWAY_ZH : TAKES_AWAY).test(low), stops = (zh ? STOPS_ZH : STOPS).test(low);
   for (const d of deeds) {
     if (d.lang !== (zh ? 'zh' : 'en') || (d.of.id === 'own:cards' && OTHER_CARDS.test(low))) continue;
     const p = shapeOf(d), named = Boolean(d.named);   // the person named this app (apps.mjs): only its place on the menu, no permission
+    // an app's count, asked about by nobody: "how many boxes" is not "a caption for my cat in a box", and a sum is not it
+    if (p.kind === 'look' && d.of.kind === 'app' && !named && p.asks === 'many' && (asks !== 'many' || (body.match(/\d+|[二两三四五六七八九十百]+/gu)?.length ?? 0) > 1)) continue;
     if (how.form === 'not' || (how.form === 'ask' && p.kind !== 'look') || (how.form === 'did' && p.kind === 'look')) continue;
     if (how.form === 'order' && (p.kind === 'did' || (p.kind === 'look' && !(zh ? false : TELLS.has(how.verb) && (how.mine || how.told))))) continue;
     if (p.kind !== 'look' && ((p.number && !digits) || p.away !== away || p.stops !== stops)) continue;
     const verb = p.verb.some((v) => (how.verb ? verbsAlike(v, how.verb) : has(v)));
     if (p.kind !== 'look' && !zh && !verb && p.verb.length && !(p.groups[0]?.strong && p.groups[0].any.some((a) => a.every(has)))) continue;
     if (p.kind !== 'look' && p.puts && !(PUTS_ZH.test(body) && /[到进入里上在]|^把/u.test(body))) continue;
+    // an app not named: "how many ... are left" only for a sentence that asks how many, and never for a sum the sentence itself sets out
+    if (p.kind === 'look' && !named && d.of.kind === 'app' && ((p.asks === 'many' && asks !== 'many') || (body.match(SUMS)?.length ?? 0) > 1)) continue;
     let score = named ? 3 : 0, weak = 0, strong = 0;
     for (const g of p.groups) {
       const hit = g.any.some((a) => a.every(has)) || (verb && p.kind === 'order' && g.any.some((a) => p.verb.includes(a[0]))) || (p.puts && p.kind === 'order' && g.any.every((a) => PUTS_ZH.test(a[0])));

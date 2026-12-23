@@ -23,7 +23,7 @@ export function ring(share, { x, y, r } = RING, lit = true) {
   return [{ circle: [x, y, r], line: L.track, width: L.share }, ...(part >= 1 ? [{ circle: [x, y, r], line, width: L.share }] : part ? [{ arc: [x, y, r, 0, Math.round(3600 * part) / 10], line, width: L.share }] : [])];
 }
 /** An icon in a thin ring. lit: is it on, as a microphone is; light: another light for the icon alone. */
-export const sign = (icon, lit = true, light = lit ? L.on : L.quiet, { x, y, r } = SIGN) => [{ circle: [x, y, r], line: lit ? L.on : L.track, width: L.line }, { icon, at: [x, y], size: L.icon.sign, width: L.line, light }];
+export const sign = (icon, lit = true, light = lit ? L.on : L.quiet, { x, y, r } = SIGN) => [{ circle: [x, y, r], line: lit ? L.on : L.quiet, width: L.line }, { icon, at: [x, y], size: L.icon.sign, width: L.line, light }];
 /** A bar with round ends, in whole steps of 2 dots: a smaller change is not worth sending. */
 export function bar(share, y, { x = L.left, wide = L.wide, lit = true } = {}) {
   const from = x + L.share / 2, room = wide - L.share, long = 2 * Math.round((room * Math.max(0, Math.min(1, share))) / 2);

@@ -16,6 +16,7 @@ import {
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
   speechPartMessage, claudePartMessage, plainSaveError, savedKey,
 } from '../lib.mjs';
+import { readToolStream } from '../workiq.mjs';
 import { held, utf16 } from './helpers.mjs';
 
 // "npm test" names every check file by hand (a pattern would also run the stand-ins in
@@ -648,7 +649,7 @@ test('a file that could not be saved is told in plain words: a full disk, a lock
   assert.equal(plainSaveError({ code: 'ENOSPC', message: 'ENOSPC: no space left on device, write' }, folder), 'The disk is full. Free some space, then try again.');
   for (const code of ['EACCES', 'EPERM', 'EROFS']) {
     const out = plainSaveError({ code, message: `${code}: operation not permitted, open` }, folder);
-    assert.match(out, /did not let CanUEven save in its folder \(\/Users\/me\/CanUEven\/bridge\)\. Move the CanUEven folder somewhere you can save files/);
+    assert.match(out, /did not let CanUEven save in its folder \(\/Users\/me\/CanUEven\/bridge\)\. Move the CanUEven folder into your own user folder \(not Documents or Desktop\)/);
     assert.doesNotMatch(out, new RegExp(code));
   }
   assert.equal(plainSaveError({ code: 'EEXIST', message: 'EEXIST: file already exists, mkdir' }, folder), `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`);
@@ -840,6 +841,23 @@ test('readChatStream follows a streamed reply: thinking first, then the answer',
   ]);
   assert.equal(cleanReply(message), 'Paris.');
   assert.equal('stopped' in message, false, 'a reply that ended by itself is not marked as cut off');
+});
+
+// What fetch can do in Node.js 20, and 22 before 22.23.4, when a request is stopped after its reply has arrived: the
+// next read is never answered. The stand-in does that in every Node.js, so the check holds on all of them.
+test('a stopped request ends the reading of its reply, also when the reply itself never says so', async () => {
+  const silent = (text) => new ReadableStream({ start(c) { c.enqueue(Buffer.from(text)); } });
+  const inTime = async (p) => { let t; try { return await Promise.race([p, new Promise((_, no) => { t = setTimeout(no, 5000, new Error('the reading never ended')); })]); } finally { clearTimeout(t); } };
+  for (const read of [
+    (body, stop) => readChatStream(body, () => stop.abort(), stop.signal),
+    (body, stop) => readToolStream(body, { onProgress: () => stop.abort(), signal: stop.signal }),
+  ]) {
+    const stop = new AbortController(), text = `data: ${JSON.stringify({ choices: [{ delta: { content: 'Paris.' } }], type: 'message.delta', content: 'Paris.' })}\n\n`;
+    await assert.rejects(inTime(read(silent(text), stop)), { name: 'AbortError' });
+    const later = new AbortController();                                  // stopped from outside, while the next piece is waited for
+    setTimeout(() => later.abort(), 20);
+    await assert.rejects(inTime(read(silent(': nothing yet\n'), later)), { name: 'AbortError' });
+  }
 });
 
 test('readChatStream marks a reply cut off by the length limit, and throws an error sent in the middle', async () => {

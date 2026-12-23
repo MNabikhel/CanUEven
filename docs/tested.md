@@ -19,6 +19,13 @@ services, GitHub, Work IQ, the Even app, the connected services and the window p
 that were found, a check was shown to fail before the fix and to pass after it. GitHub runs them on Linux,
 Windows and a Mac for every proposed change; a few are left out on Windows, and the report of a run says why.
 
+**No reports from the speech library.** On GitHub's Windows machines, Windows itself lists no source of
+reports for the running library once CanUEven's switch is set, and lists one without it
+(`bridge/test/windows-reports.test.mjs`). The switch is one the library has for its own tests and does not
+promise to keep; the same file checks that the library still has it. The Windows run of the start file
+plays a recorded sentence to the app and compares the words, and fails if it cannot
+(`bridge/test/real-start.mjs`). No PC of a person's own was tried.
+
 **Even's simulator** (0.9.5) is virtual glasses on a computer. It was used on Linux with the real speech
 part. The model there was a small real one (Qwen2.5 of 0.5B or 1.5B, run by another program at LM Studio's
 address) or a stand-in. A computer voice spoke most sentences, and it is often misheard. Mandarin from a
