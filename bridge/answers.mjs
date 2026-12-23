@@ -110,7 +110,18 @@ const ZH_SAID = [
 ];
 /** A sentence that brings its own text (after a colon, in quotes, on a new line) is about that text,
  *  not about the last answer. A time such as 9:30 is no colon of that kind. */
-export const bringsText = (text) => /(?:(?<!\d)[:：]|[:：](?!\d))\s*\S|["“「『][^"“”」』]*\p{L}[^"“”」』]*["”」』]|\S[^\S\n]*\n\s*\S/u.test(String(text ?? '').trim());
+const MARKED = /(?:(?<!\d)[:：]|[:：](?!\d))\s*\S|["“「『][^"“”」』]*\p{L}[^"“”」』]*["”」』]|\S[^\S\n]*\n\s*\S/u;
+/** Spoken words have no colon: a comma or a pause after the request, and at least four words that are
+ *  not about how to do it ("make it shorter, please"), are the text just as well. */
+const REQUEST = /^(?:(?:please|can you|could you)\s+)*(?:summari[sz]e|translate|shorten|rewrite|rephrase|reword|proofread|polish|fix|correct|make (?:this|it|that)\b)|^(?:请|請|帮我|幫我|麻烦|麻煩)*(?:把.{0,6}?)?(?:翻译|翻譯|翻成|译成|譯成|总结|總結|概括|改写|改寫|润色|潤色|缩短|縮短|精简|精簡|改短|改正)/iu;
+const ABOUT_IT = /^(?:and|but|also|make|keep|use|with|without|not|no|please|so|in|into|to|if|as|the last|your last|the one|what you|thank)\b|^(?:但|别|別|不要|不用|再|请(?!问)|請(?!問)|并|並|而且|用|更|然后|然後|谢|謝|麻烦|麻煩|你刚|你剛|刚才|剛才|上一)/iu;
+function spokenWithText(text) {
+  const m = /^(.{2,40}?)(?:[,，、;；.。—–]|…|\s-\s)+\s*(\S[\s\S]*)$/u.exec(text);
+  if (!m || !REQUEST.test(m[1]) || ABOUT_IT.test(m[2])) return false;
+  const han = (m[2].match(/\p{Script=Han}/gu) ?? []).length;
+  return han >= 4 || (m[2].match(/[\p{L}\p{N}'’]+/gu) ?? []).length >= 4;
+}
+export const bringsText = (text) => { const t = String(text ?? '').trim(); return MARKED.test(t) || spokenWithText(t); };
 
 /** 'shorter', 'simply', 'mandarin', 'english', 'more', 'new' or 'wrong' when a sentence asks
  *  just that about the last answer; null for anything else. */
