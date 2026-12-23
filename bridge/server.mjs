@@ -1247,6 +1247,15 @@ function removeLeftHalves(dir) {
   }
 }
 
+/** .env and .bridge-token hold keys. Half saved, one is removed. Made by hand (a copy of .env.example), one is often
+ *  readable by every user of the computer: that is taken away. Windows goes by the folder's rights. */
+function ownFilesOnly(...files) {
+  for (const file of files) {
+    try { fs.rmSync(`${file}.new`, { force: true }); } catch { /* in use: next time */ }
+    if (process.platform !== 'win32') try { fs.chmodSync(file, 0o600); } catch { /* not there, or not ours to change */ }
+  }
+}
+
 // ---- status -------------------------------------------------------------------------
 /** Which connected services get words from a question (names only), and may a cloud model be told what the services answer?
  *  While Work IQ is on, no question is looked up at a service (features/connect.mjs). */
@@ -2013,6 +2022,7 @@ export const ready = new Promise((resolve) => {
     saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
+    ownFilesOnly(paths.settings, paths.token);
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();
