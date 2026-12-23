@@ -755,6 +755,7 @@ Outside the folder, and not under CanUEven's control:
 
 | What you see | What to do |
 | --- | --- |
+| Times or days are wrong after the computer changed its time zone, on a journey for example | Restart CanUEven: close its window and start it again. |
 | Home: the model is not ready | Open LM Studio, or press **Start LM Studio's server** on Home. Home notices by itself when it is back. |
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
