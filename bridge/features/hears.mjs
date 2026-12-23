@@ -38,7 +38,6 @@ async function ask(waits, it, ctx) {
   return { reply: await ctx.script(SAY[ctx.lang === 'en' ? 'en' : 'zh'].ask.replace('{app}', it.app.name)), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view: it.view, ticket, asks: true } };
 }
 
-<<<<<<< ours
 /** For "take that back" (takeback.mjs), said after a sentence an app was given: what "Up: undo" does.
  *  { nothing: true } when nothing was changed, and then nothing waits for a tap any more; { ok: false } when it can't
  *  be done; else { ok: true, app, view }. */
@@ -50,8 +49,6 @@ export async function takeHeard(ctx) {
   return r?.ok ? { ok: true, app: h.it.app, view: r.view } : { ok: false };
 }
 
-||||||| base
-=======
 /** "I'm leaving at seven" is Home By's when it has a day from today, and Door Run's otherwise. */
 function oneOfTheLeavers(mine, runner) {
   if (!['home-by', 'door-run'].every((id) => mine.some((w) => w.app === id))) return mine;
@@ -61,7 +58,6 @@ function oneOfTheLeavers(mine, runner) {
   return mine.filter((w) => w.app !== (has ? 'door-run' : 'home-by')).map((w) => ({ ...w, chosen: true }));
 }
 
->>>>>>> theirs
 /** Does what waits: { reply, tool }, the visit for the page. The app may have kept something else in between: then it is asked once more.
  *  yes: the person has tapped on what it would do. */
 async function visit(waits, ctx, yes = false) {
@@ -78,15 +74,9 @@ async function visit(waits, ctx, yes = false) {
   } catch { return { reply: await ctx.script(t.notSaved.replace('{app}', waits.it.app.name)) }; }
   if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
-<<<<<<< ours
   if (waits.order) waits.order.ticket = ticket;
-  return { reply: it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n')), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
-||||||| base
-  return { reply: it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n')), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
-=======
   const took = waits.chosen ? await ctx.script(zh ? `交给了“${it.app.name}”。` : `${it.app.name} took it.`) : '';
   return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
->>>>>>> theirs
 }
 
 export default {
