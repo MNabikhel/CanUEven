@@ -51,7 +51,7 @@ test('one request, the offer instead of the answer, the tag nowhere, and a quest
   let tag = '[order] ';
   const w = await watched(t, { answer: () => `${tag}Fine words.` });
   const got = await w.ask('we have run out of milk, sort it');
-  assert.equal(got.reply, 'Fine words.\n\nNothing was done. Did you mean: “show my list”?');
+  assert.equal(got.reply, 'Nothing was done. This is only an answer:\n\nFine words.\n\nDid you mean: “show my list”?');
   assert.deepEqual(got.tool.offers, [{ say: 'show my list', label: 'show my list' }]);
   assert.equal(w.model.asked.length, 1);
   assert.match(w.model.asked[0].messages[0].content, /\[order\]/);
@@ -61,7 +61,7 @@ test('one request, the offer instead of the answer, the tag nowhere, and a quest
   assert.doesNotMatch(JSON.stringify(w.model.asked[1].messages.slice(1)), NEVER);          // not in the conversation
   tag = '';
   assert.equal((await w.ask('water the tomatoes')).reply, 'Fine words.');                 // no tag: as before
-  assert.equal((await w.ask('unlock my bike')).reply, 'Fine words.');                 // no claim: shown
+  assert.equal((await w.ask('unlock my bike')).reply, 'Nothing was done. This is only an answer:\n\nFine words.');   // an order: said above
   tag = '[order] ';
   assert.equal((await w.ask('why is milk white?')).reply, 'Fine words.');                 // a question stays one
 });

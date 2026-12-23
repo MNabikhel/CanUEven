@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import * as OpenCC from 'opencc-js';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { meaning } from '../features/talk.mjs';
+import takeback, { noteOrder } from '../features/takeback.mjs';
 
 const tw = OpenCC.Converter({ from: 'cn', to: 'tw' }), cn = OpenCC.Converter({ from: 'tw', to: 'cn' });
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'first-day-'));
@@ -103,4 +105,28 @@ test('a timer of today is called off by its name or length', async () => {
 test('the to-do list that was added to is the one read', async () => {
   assert.equal((await say('待办事项加一个给车加油'))?.tool?.name, 'todo');
   for (const [text, trad] of both('我的待办有什么')) assert.deepEqual((await say(text, { trad }))?.tool, { kind: 'list', do: 'show', name: 'todo' }, text);
+});
+
+test('a timer called by its length is stopped, never set; a second length adds a timer; "别忘了…叫我" is a timer', async () => {
+  const running = { has: ['timer'] };
+  for (const words of ['把十分钟那个停掉', '帮我把十分钟那个停掉', '关掉十分钟那个', '取消十分钟的那个', '把十分钟的删掉', '删掉那个十分钟的', '十分钟那个不要了'])
+    for (const [text, trad] of both(words)) assert.deepEqual((await say(text, { trad, ...running }))?.tool, { kind: 'timer', do: 'stop', length: 600 }, text);
+  for (const [text, trad] of both('定个五分钟的')) { const { tool } = await say(text, { trad, ...running }); assert.deepEqual([tool.do, tool.seconds], ['start', 300], text); }
+  for (const words of ['别忘了二十分钟后叫我关火', '记得二十分钟后叫我关火', '记住二十分钟后提醒我关火'])
+    for (const [text, trad] of both(words)) { const { tool } = await say(text, { trad }); assert.deepEqual([tool?.do, tool?.seconds], ['start', 1200], text); }
+  for (const words of ['把十分钟那个停掉吗', '记得二十分钟后叫我关火吗']) for (const [text, trad] of both(words)) assert.equal(await say(text, { trad, ...running }), null, text);
+});
+
+test('words to stop or to set one give the running timer no other length', () => {
+  const timers = [{ seconds: 1200, label: '', left: 1190 }];
+  const there = { about: { kind: 'timer', timers, last: { kind: 'timer', did: 'start', label: '', at: Date.now() } }, has: ['timer'], timers, last: null, apps: [], calendar: false };
+  for (const words of ['把十分钟那个停掉', '十分钟那个关了吧', '定个五分钟的']) for (const [text] of both(words)) assert.notEqual(meaning(text, there)?.tool?.do, 'set', text);
+  assert.equal(meaning('改成十分钟', there).tool.do, 'set');
+});
+
+test('lines taken back with 撤销 are said to be taken back, not restored', async () => {
+  noteOrder({ feature: 'basics', tools: [{ kind: 'list', do: 'add', items: ['鸡蛋'] }] }, { about: null, has: [] });
+  const ctx = { tools: true, zh: true, lang: 'zh', has: ['list'], about: { kind: 'list', last: { kind: 'list', did: 'add', at: 5 } } };
+  assert.equal((await takeback.run(takeback.match('撤销', ctx), ctx)).reply, '已撤回。');
+  takeback.forget();
 });
