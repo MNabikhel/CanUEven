@@ -64,10 +64,13 @@ test('the keyboard is on "Stay with LM Studio", and Esc stays', async () => {
   const t = await open(); t.doc.button(/^Stay/).onclick(); await soon(); assert.deepEqual([t.answer, t.did], [false, []]);
 });
 
-test('the button names how many, and what was ticked is gone before the answer is "switch"', async () => {
+test('the other button says it deletes nothing, and what was ticked is gone before the answer is "switch"', async () => {
   const s = await open({ check: async () => {} });
   s.doc.tick('notes'); s.doc.tick('words');
-  const both = s.doc.button(/^Delete/); assert.equal(both.textContent, 'Delete what I ticked (4) and use ChatGPT');
+  const both = s.doc.button(/^Delete/); assert.equal(both.textContent, 'Delete what I ticked and use ChatGPT');
+  assert.ok(s.doc.button(/^Use ChatGPT, delete nothing$/)); s.doc.tick('notes', false); s.doc.tick('words', false); assert.ok(s.doc.button(/^Use ChatGPT$/)); s.doc.tick('notes'); s.doc.tick('words');
+  const info = await open({ info: true }); info.doc.tick('talk'); for (const words of ['Keep it as it is, delete nothing', 'Back to LM Studio, delete nothing', 'Delete what I ticked']) assert.ok(info.doc.button(new RegExp(`^${words}$`)), words);
+  globalThis.document = s.doc;
   both.onclick(); await soon();
   assert.deepEqual(s.did, [['check'], ['pc/kept-delete-all', { ids: ['a', 'b', 'c'] }], ['pc/words', { removeAll: true, words: ['Priya'] }]]);
   assert.equal(s.answer, true);

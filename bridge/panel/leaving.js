@@ -14,8 +14,8 @@ const WORDS = {
     other: (p, c) => `What you ask or say now goes to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
     never: 'Papers and pictures are never sent. What your apps saved is sent only if you allow it.',
     first: 'Delete personal info first?', already: 'Delete personal info?', all: 'All of it', gone: 'Deleted from this computer. This cannot be undone.',
-    stay: 'Stay with LM Studio', use: (p) => `Use ${p}`, both: (n, p) => (n ? `Delete what I ticked (${n}) and use ${p}` : `Delete what I ticked and use ${p}`),
-    del: (n) => (n ? `Delete what I ticked (${n})` : 'Delete what I ticked'), keep: 'Keep it as it is', back: 'Back to LM Studio',
+    stay: 'Stay with LM Studio', use: (p) => `Use ${p}`, both: (p) => `Delete what I ticked and use ${p}`, nothing: (words) => `${words}, delete nothing`,
+    del: 'Delete what I ticked', keep: 'Keep it as it is', back: 'Back to LM Studio',
     wait: 'One moment...', failed: (names) => `Not switched. Still on this computer: ${names}.`, left: (names) => `Still on this computer: ${names}.`,
     unread: 'cannot be read', and: ', ',
     talk: 'This conversation, and any timers and lists on the glasses', notes: 'Notes and remembered lines', reminders: 'Reminders for other days',
@@ -29,8 +29,8 @@ const WORDS = {
     other: (p, c) => `今后你问的、说的内容会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
     never: '文件和图片绝不会发送。应用里保存的内容，只有在你允许时才会发送。',
     first: '要先删除个人信息吗？', already: '要删除个人信息吗？', all: '全部', gone: '从这台电脑上删除，无法恢复。',
-    stay: '继续用 LM Studio', use: (p) => `使用 ${p}`, both: (n, p) => (n ? `删除勾选的（${n}项）并使用 ${p}` : `删除勾选的并使用 ${p}`),
-    del: (n) => (n ? `删除勾选的（${n}项）` : '删除勾选的'), keep: '保持原样', back: '改回 LM Studio',
+    stay: '继续用 LM Studio', use: (p) => `使用 ${p}`, both: (p) => `删除勾选的并使用 ${p}`, nothing: (words) => `${words}，什么都不删`,
+    del: '删除勾选的', keep: '保持原样', back: '改回 LM Studio',
     wait: '请稍候……', failed: (names) => `没有切换。这些还在电脑上：${names}。`, left: (names) => `这些还在电脑上：${names}。`,
     unread: '无法读取', and: '、',
     talk: '本次对话，以及眼镜上的计时和清单', notes: '笔记和记住的话', reminders: '其他日子的提醒',
@@ -76,9 +76,11 @@ export function leaving({ to, local = true, builds = false, info = false, langua
     let rows = [], ticks = [], all, busy = false, ended = false;
     const picked = () => rows.filter((r, i) => ticks[i]?.checked);
     const drawButtons = () => {
-      const some = picked(), n = some.reduce((sum, r) => sum + r.n, 0);
+      const some = picked();
       both.hidden = !some.length;
-      both.textContent = text(info ? W.del(n) : W.both(n, product));
+      both.textContent = text(info ? W.del : W.both(product));
+      // with something ticked, the buttons beside it say that they delete nothing: one is easily pressed by mistake
+      for (const [b, words] of info ? [[stay, W.keep], [use, W.back]] : [[use, W.use(product)]]) b.textContent = text(some.length ? W.nothing(words) : words);
       if (all) all.checked = ticks.every((t) => t.checked || t.disabled) && some.length > 0;
     };
     const line = (words, more) => { const tick = make('input', { type: 'checkbox' }); return [tick, make('label', { className: 'option' }, tick, make('span', { textContent: text(more ? `${words} · ${more}` : words) }))]; };
