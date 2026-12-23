@@ -87,7 +87,7 @@ const server = http.createServer((req, res) => {
     if (lm.refuse) return json(lm.refuse, 400);
     if (asked.stream && lm.events) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-      return res.end(lm.events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
+      return res.end(`${lm.events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')}data: [DONE]\n\n`);
     }
     json({ choices: [{ message: { role: 'assistant', content: 'Paris.' }, ...(lm.finish ? { finish_reason: lm.finish } : {}) }] });
   });
