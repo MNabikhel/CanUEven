@@ -318,3 +318,17 @@ test('notes off: moving a reminder of today does not say that it will not ring',
     assert.doesNotMatch(got.reply, /不会响起|不會響起/u);
   }
 });
+test('"还要买面包" adds 面包 to the shopping list, with the list just used or not', async () => {
+  const { follow, noteThing, forgetThread } = await import('../features/thread.mjs');
+  const spoken = (text) => { forgetThread(); noteThing({ tools: [{ kind: 'list', do: 'add', name: 'shopping', items: ['鸡蛋'] }] }, { zh: true, text: '把鸡蛋加到购物清单里' }); return follow(text, { zh: true, text })?.say; };
+  for (const [text, trad] of [['还要买面包', false], ['還要買麵包', true]]) {
+    assert.deepEqual((await say(text, { trad, has: [] }))?.tool?.items, [trad ? '麵包' : '面包'], text);
+    assert.equal(spoken(text), `把${trad ? '麵包' : '面包'}加到购物清单里`, text);
+  }
+  for (const [text, trad] of both('再买两个鸡蛋')) assert.equal((await say(text, { trad, has: [] }))?.tool?.items?.length, 1, text);
+  assert.equal(spoken('还要牛奶'), '把牛奶加到清单里');
+  forgetThread();
+  for (const words of ['还要买房子首付很难', '还要买什么？', '他还要买车', '还要买车']) for (const [text, trad] of both(words)) assert.equal(await say(text, { trad, has: [] }), null, text);
+  for (const words of ['还要买房子首付很难', '还要买什么？', '他还要买车']) for (const [text] of both(words)) assert.equal(spoken(text), undefined, text);
+  forgetThread();
+});
