@@ -90,7 +90,8 @@ export function listScene({ title, count, clock, before, chosen, after, more, no
 }
 
 /** One step: how far it is in the small ring, its words large where they fit. of: 0 while nobody knows how many there will be. null: too long for this, show the words. */
-export function stepScene({ at, of, title, clock, step, foot, words }) {
+export function stepScene({ at, of, title, clock, step = '', foot, words }) {
+  if (step.includes('\n')) return null;                 // lines of their own (a step out of a paper): the words show them
   const room = L.right - L.sign, end = L.foot - (foot.length - 1) * LINE - 6;
   const sizes = [Z.title, Z.text, Z.small].map((size) => [size, Math.min(size === Z.title ? 3 : 12, Math.floor((end - 70 + lineOf(size) / 2 - size / 2) / lineOf(size)))]).filter(([, n]) => n > 0), now = sizes.length ? fitted(step, room, sizes) : { fits: false };
   if (!now.fits) return null;
