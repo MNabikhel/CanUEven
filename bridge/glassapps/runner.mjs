@@ -72,6 +72,10 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   const homeOf = (app) => { const h = nextLine(homes.get(app) ?? null, now()); if (h) homes.set(app, h); else homes.delete(app); return h; };
 
   // ---- what apps keep: written a moment after the last change, and once more when they close ----------
+  const { storage, keys } = { ...LIMITS, ...limits };
+  const keptBytes = (map) => [...map].reduce((n, [k, v]) => n + Buffer.byteLength(k) + Buffer.byteLength(JSON.stringify(v)), 0);
+  /** Over the limit, and more than it was: what only makes it smaller is let through. */
+  const tooMuch = (next, was) => (next.size > keys && next.size > was.size) || (keptBytes(next) > storage && keptBytes(next) > keptBytes(was));
   function dataOf(id) {
     if (!datas.has(id)) datas.set(id, { map: new Map(Object.entries(store.kept(id))), timer: null, fresh: false });
     return datas.get(id);
@@ -410,6 +414,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         save: mine((changed) => {
           if (s.stale) return;                                                        // made from a copy that is behind: it would undo the newer one
           const d = dataOf(s.app); let news = false;
+          // each box holds only its own copy to the limit: two pages of one app must not keep more between them
+          if (tooMuch(new Map([...d.map, ...[...changed].map(([k, v]) => [k, JSON.parse(v)])]), d.map)) { s.stale = true; return; }
           for (const [k, v] of changed) { if (JSON.stringify(d.map.get(k)) !== v) news = true; d.map.set(k, JSON.parse(v)); }
           // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
           if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app && !o.waits.size && !o.dialogs.length) o.stale = true;

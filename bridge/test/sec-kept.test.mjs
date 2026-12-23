@@ -2,8 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import builder from '../features/builder.mjs';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { makeRunner } from '../glassapps/runner.mjs';
 import { watched } from './fixtures/watch.mjs';
 
 test('"Build this as an app?" waits for its tap for a short time, and then the wish is dropped', async (t) => {
@@ -39,4 +42,15 @@ test('a key or a code left half saved by a stop is removed at the next start', a
     },
   });
   for (const f of ['.env.new', '.bridge-token.new']) assert.ok(!fs.existsSync(path.join(w.dir, f)), `${f} is still there`);
+});
+
+test('an app open on two pages keeps no more than 64 KB between them', async (t) => {
+  const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sec-kept-')), dir = folder(), included = folder();
+  const store = makeGlassStore(dir, { included }), runner = makeRunner({ store }), ctx = { cfg: {}, script: async (x) => x, encrypted: true };
+  const id = store.save('', { name: 'My App' }, `app({ start(g) { g.show('x'); setTimeout(() => g.save('k' + Math.random(), 'y'.repeat(60000)), 500); } });`);
+  const pages = await Promise.all([1, 2, 3].map(() => runner.open(id, { lang: 'en', ctx })));
+  t.after(() => { for (const p of pages) runner.close(p.view.id); for (const d of [dir, included]) fs.rmSync(d, { recursive: true, force: true }); });
+  for (const end = Date.now() + 20000; !store.keptSize(id) && Date.now() < end;) await new Promise((r) => { setTimeout(r, 100); });
+  await new Promise((r) => { setTimeout(r, 2000); });
+  assert.ok(store.keptSize(id) > 60000 && store.keptSize(id) < 66 * 1024, `${store.keptSize(id)} bytes are kept`);
 });
