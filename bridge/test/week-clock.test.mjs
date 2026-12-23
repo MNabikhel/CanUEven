@@ -33,8 +33,8 @@ const focus = { kind: 'focus', do: 'start', work: 25, rest: 5, lang: 'en' };
 test('a clock set back makes no timer and no focus session longer', () => {
   const g = phone();
   g.tools.take(timer); g.pass(10); g.t -= HOUR; g.pass(289);
-  assert.doesNotMatch(g.screen, /Time's up!/);
-  g.pass(3); assert.match(g.screen, /Time's up!/);
+  assert.doesNotMatch(g.screen, /Time's up/);
+  g.pass(3); assert.match(g.screen, /Time's up/);
 
   const f = phone();
   f.tools.take(focus); f.pass(60); f.t -= HOUR; f.pass(60);
@@ -42,8 +42,8 @@ test('a clock set back makes no timer and no focus session longer', () => {
 
   const p = phone();                                                       // paused while the clock is set back
   p.tools.take(timer); p.pass(10); p.tools.tap(); p.t -= HOUR; p.pass(5); p.tools.tap(); p.pass(289);
-  assert.doesNotMatch(p.screen, /Time's up!/);
-  p.pass(3); assert.match(p.screen, /Time's up!/);
+  assert.doesNotMatch(p.screen, /Time's up/);
+  p.pass(3); assert.match(p.screen, /Time's up/);
 });
 
 test('a focus round and its rest that both ended while the phone slept: no rest begins hours later', () => {
@@ -142,8 +142,8 @@ test('"at 23:30" from a computer whose summer time is an hour off stays 23:30 on
     const g = phone();
     g.tools.take({ kind: 'timer', do: 'start', lang: 'en', timers: [{ seconds: 60, label: '', at: at.getTime(), clock: wanted.getHours() * 60 + wanted.getMinutes() }] });
     g.t = wanted.getTime() - 2000; g.tools.tick();
-    assert.doesNotMatch(g.tools.note || g.screen, /Time's up!/);
-    g.pass(3); assert.match(g.screen, /Time's up!/);
+    assert.doesNotMatch(g.tools.note || g.screen, /Time's up/);
+    g.pass(3); assert.match(g.screen, /Time's up/);
   }
 });
 

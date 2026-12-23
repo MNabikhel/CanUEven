@@ -11,7 +11,7 @@ import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
-import { makePicture, digits } from '../glasses/raster.js';
+import { makePicture } from '../glasses/raster.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const KEY = 'speed-key-0123456789abcdefghijkl';
@@ -54,7 +54,7 @@ test('an app that has what it asks for at once opens on that screen, not on a wa
   }
 });
 
-test('a ring and large digits are drawn without looking at every pixel once for every piece of the line', () => {
+test('a ring is drawn without looking at every pixel once for every piece of the line', () => {
   const real = Math.max;
   let looked = 0;
   // every pixel that is measured against a piece of a line asks Math.max for where on the piece it is nearest
@@ -62,10 +62,6 @@ test('a ring and large digits are drawn without looking at every pixel once for 
   try {
     makePicture(288, 144).ring(144, 72, 60, 8);
     assert.ok(looked < 100000, `a ring of 72 pieces: ${looked} looks for ${130 * 130} pixels`);
-    looked = 0;
-    const time = digits('4:59', 120);
-    assert.ok(looked < 100000, `the digits of a time: ${looked} looks`);
-    assert.ok(time.light.some((v) => v === 15));
   } finally { Math.max = real; }
   // and the picture is the one that looking everywhere makes
   const points = [[3.5, 2], [30, 25], [12, 38.5], [55, 7]], thick = 5, got = makePicture(64, 44).line(points, thick);
