@@ -50,7 +50,8 @@ export const FIXED = {
   dropped: say('Forgotten before it was answered.', '回答之前已经忘掉了。'),
   stillOn: say('Not taken back. To stop a timer, say: stop the timer.', '没有撤回。要停止计时器，请说“停止计时器”。'),
   stillListed: say('Not taken back. Say what to take off the list.', '没有撤回。请说要从清单里去掉什么。'),
-  noBack: say('There is nothing here to take back.', '这里没有可以撤回的。'),
+  noBack: say('Nothing was changed just now.', '刚才没有改动任何东西。'),
+  notBack: say('That cannot be taken back from here. Nothing was changed just now.', '这个在这里撤回不了。刚才没有改动任何东西。'),
   noYes: say('Nothing is waiting for a yes.', '现在没有等你确认的事。'),
   pressKeep: say('Press the button above to keep it.', '请按上面的按钮来保存。'),
   pressIt: say('Press its button to go ahead.', '请按那个按钮继续。'),
@@ -71,7 +72,7 @@ const PRAISE = /^(?:(?:that|this|it)(?:'s| is| looks) +)?(?:(?:so|very|really) +
 const NOT_HEAR = /^(?:please )?(?:i (?:don'?t|do not) want (?:it|you) to (?:hear|listen)(?: to)?(?: me)?|stop (?:listening|hearing)(?: to me)?)[\s.!]*$|^(?:我)?不想让它听(?:我)?(?:说话)?[\s。！]*$|^(?:别|不要)(?:再)?听(?:我)?(?:说话)?[了\s。！]*$/i;
 const BARE_OFF = /^(?:please )?(?:(?:turn|switch) (?:it|that|everything) off|(?:turn|switch) off (?:it|that|everything)|close the whole thing|throw that (?:thing )?(?:out|away)|get rid of (?:it|that))(?: please)?[\s.!]*$|^(?:把它)?(?:关掉|关了|扔掉)(?:它|吧)?[\s。！]*$/i;
 /** "Change it back", in words: what the "Take back" button does, for the newest change. */
-const BACK = /^(?:never ?mind[,. ]+)?(?:(?:change|put|set|switch|turn) (?:it|that) back|take (?:it|that) back|undo(?: that| it| the last (?:one|change))?)(?: please)?[\s.!。！]*$|^(?:改回去|撤回|撤销|撤銷|改回来|改回來)[\s.!。！]*$/i;
+const BACK = /^(?:(?:never ?mind|no|oh|oops|please|pls|can you|could you)[,. ]+)*(?:(?:change|put|set|switch|turn) (?:it|that|them|things) back|(?:take|change) (?:it|that) back|undo(?: that| it| this| the last (?:one|change|thing))?|revert(?: that| it)?|scrap (?:that|what i (?:just )?(?:did|changed|fiddled with))|go back to how it was)(?: (?:to )?(?:how|the way|as|like) (?:it|things) (?:was|were)(?: before)?| (?:like|as) before)?(?: please)?[\s.!?]*$|^(?:请|帮我)?(?:把它)?(?:改回去|撤回|撤销|撤銷|改回来|改回來|变回去|恢复原样|恢复原来的样子|改回原来的样子)(?:一下)?(?:吧)?[\s.!。！]*$/i;
 
 /** A bare yes: nothing is ever done by it. */
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;
@@ -258,7 +259,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     if (!at.app && LETTERS.test(text)) return add({ said: text, text: pick(language, FIXED.letters) });
     // "undo" or "yes" with nothing waiting for it: said here, and no model claims to have done something
-    if (BACK.test(text)) return add({ said: text, text: pick(language, FIXED.noBack) });
+    if (BACK.test(text)) return add({ said: text, text: pick(language, lines.some((l) => l.did) ? FIXED.notBack : FIXED.noBack) });
     if (YES.test(text)) {
       const last = lines.findLast((l) => l.text !== pick(language, FIXED.pressKeep)), keeps = [last?.tool, ...(last?.next ?? [])].some((t) => t?.kind === 'kept' && t.do === 'keep');
       if (keeps) return add({ said: text, text: pick(language, FIXED.pressKeep) });

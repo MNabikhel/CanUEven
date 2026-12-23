@@ -708,3 +708,12 @@ test('two things asked at once open no screen by themselves', async () => {
   const line = await standIn().engine.say({ text: TWO[0] }, {});
   assert.equal(line.show, undefined);
 });
+
+test('"put it back how it was" never reaches the model', async () => {
+  for (const said of ['put it back how it was', 'put it back the way it was', 'undo that', 'change it back please', 'scrap what i just fiddled with', '撤回', '恢复原样']) {
+    const s = standIn({ answer: { text: 'You put it back to how it was.', usedWorkIq: false } });
+    const line = await s.engine.say({ text: said }, {});
+    assert.equal(line.text, /\p{Script=Han}/u.test(said) ? FIXED.noBack.zh : FIXED.noBack.en, said);
+    assert.deepEqual([s.did.asked, s.did.written, s.did.saved], [[], [], []], said);
+  }
+});
