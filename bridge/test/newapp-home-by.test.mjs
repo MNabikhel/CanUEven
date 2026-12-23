@@ -28,7 +28,7 @@ async function started(w, more = {}) {
   await a.start();
   return a;
 }
-const bigTime = (a) => a.screen.shapes.find((s) => s.size === 96).text;
+const bigTime = (a) => { const s = a.screen.shapes, i = s.findIndex((x) => x.size === 112); return [s[i].text, ...(s[i + 1].size === 36 ? [s[i + 1].text] : [])].join(' '); };
 const line = (a) => a.screen.shapes.find((s) => s.size === 20 && s.at[1] === 238)?.text ?? '';
 /** Lets the picture on the way become the new one. */
 const settle = (a) => a.wait(0.02);
@@ -244,4 +244,27 @@ test('a long line keeps the time that "without" names', async () => {
   const { wide } = a.inside.D;
   assert.match(line(a), /running, without: \d+:\d\d\s?PM$/);
   assert.ok(wide(line(a), 20) <= 570, `${Math.round(wide(line(a), 20))}: ${line(a)}`);
+});
+
+test('a calendar and a list that are connected and cannot be read give no sample day', async () => {
+  const w = world(); w.calendar = no('failed', 'The calendar did not answer.'); w.list = no('failed', 'The list did not answer.');
+  const a = await started(w);
+  await a.tap();                                                               // the note about it
+  assert.doesNotMatch(a.text, /sample|No to-do list connected/i);
+  assert.match(a.text, /say a task/);
+});
+
+test('"leave at six" said at night is the evening, and "6 am" stays the morning', async () => {
+  const a = await started(world()), { parts } = await import('../glassapps/spoken.mjs');
+  const g = { parts: (s) => { const p = parts(s, at(1)); return { ...p, times: p.times.map((t) => new Date(t)) }; } };
+  assert.deepEqual(plain(a.inside.takeApart(g, 'leave at six')), [{ leave: 18 * 60 }]);
+  assert.deepEqual(plain(a.inside.takeApart(g, 'leave at 6 am')), [{ leave: 6 * 60 }]);
+});
+
+test('what came up yesterday is gone also when the app was open over midnight', async () => {
+  const kept = { day: { own: [{ id: 'c', name: 'Came up', min: 30, guess: false, came: true, day: '2026-12-22' }], todo: {}, leave: 1080 } };
+  const a = await started(world(), { at: new Date(at(23, 59)), kept });
+  assert.match(a.text, /Came up/);
+  await a.wait(2);
+  assert.doesNotMatch(a.text, /Came up/);
 });

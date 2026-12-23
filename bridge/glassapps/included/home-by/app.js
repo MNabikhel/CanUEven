@@ -6,7 +6,7 @@ const WORDS = {
   en: {
     by: 'Home by', about: 'Home by about', noCal: 'Home by, no calendar', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', spare: '{t} to spare', right: 'right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
     guess: 'guess', without: 'without: {t}', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
-    comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: say your own', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: choose',
+    now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: say your own', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: choose',
     add: 'Add: say a task and how long', empty: 'Tap, then say a task and how long', like: 'Like: "budget 45 minutes, email 20, leave at six"', noTodos: 'No to-do list connected: say your tasks.', hint: 'What is still to do? Like:\n"budget 45 minutes, email 20"', deaf: 'I did not hear anything. Tap to try again.',
     choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: 'Home by {t}, at {now}', wait: 'Looking at your day...',
     added: 'Added: {t}', leaves: 'You leave at {t}', see: 'Tap to see your home time', ask: 'When can you go home?',
@@ -14,14 +14,14 @@ const WORDS = {
   zh: {
     by: '可以下班', about: '大约下班', noCal: '下班时间（没有日历）', sample: '下班时间（示例）', asOf: '{t} 的数据', over: '超时{t}', spare: '富余{t}', right: '刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
     guess: '估计', without: '不做的话：{t}下班', more: '还有{n}项', unnamed: '{n}项没有日期，没算进去', meeting: '会议', task: '任务', came: '临时有事',
-    comma: '，', keys: '轻点：修改   滑动：下一项', keysMeet: '轻点：查看   滑动：下一项', keysAdd: '轻点：说话   滑动：下一项', keysTalk: '轻点：说说你的安排', keysBack: '轻点：返回', keysPick: '轻点：确定   滑动：选择',
+    now: '现在', comma: '，', keys: '轻点：修改   滑动：下一项', keysMeet: '轻点：查看   滑动：下一项', keysAdd: '轻点：说话   滑动：下一项', keysTalk: '轻点：说说你的安排', keysBack: '轻点：返回', keysPick: '轻点：确定   滑动：选择',
     add: '添加：说一件事和要多久', empty: '轻点，说一件事和要多久', like: '比如：“预算45分钟，邮件20分钟，六点下班”', noTodos: '没有连接待办清单：直接说出来。', hint: '还有什么要做？比如：\n“预算45分钟，邮件20分钟”', deaf: '什么也没听到。轻点再试一次。',
     choices: ['做完了', '现在开始', '多15分钟', '少15分钟', '今天不做', '返回'], planned: '安排在 {t}', running: '进行中', not: '没能勾掉。', home: '{t} 下班（{now} 算的）', wait: '正在看今天的安排……',
     added: '已加上：{t}', leaves: '记下了：打算{t}走', see: '轻点看几点能下班', ask: '几点能下班？',
   },
 };
 // the same words in traditional characters
-const PLAIN = '时间历据会议务临进连还点计划动说项删选择轻标记过办单听钟预邮长现开没结对认开终设气试应该约数余话确来么几', FULL = '時間曆據會議務臨進連還點計劃動說項刪選擇輕標記過辦單聽鐘預郵長現開沒結對認開終設氣試應該約數餘話確來麼幾';
+const PLAIN = '时间历据会议务临进连还点计划动说项删选择轻标记过办单听钟预邮长现开没结对认开终设气试应该约数余话确来么几刚户电灯', FULL = '時間曆據會議務臨進連還點計劃動說項刪選擇輕標記過辦單聽鐘預郵長現開沒結對認開終設氣試應該約數餘話確來麼幾剛戶電燈';
 const hant = (v) => (Array.isArray(v) ? v.map(hant) : v.replace(/./gu, (c) => FULL[PLAIN.indexOf(c)] ?? c));
 WORDS['zh-Hant'] = Object.fromEntries(Object.entries(WORDS.zh).map(([k, v]) => [k, hant(v)]));
 
@@ -121,8 +121,8 @@ function takeApart(g, said) {
     if (GOES.test(s)) {
       let m = null;
       if (p.times.length) m = p.times[0].getHours() * 60 + p.times[0].getMinutes(); else if (p.minutes === null && p.numbers.length && p.numbers[0] <= 23) m = (p.numbers[0] < 10 ? p.numbers[0] + 12 : p.numbers[0]) * 60;
-      // 六点下班, said after six in the morning, is the evening, not tomorrow morning
-      if (m !== null && m < 10 * 60 && /[\u3400-\u9fff]/.test(s) && !/早上|早晨|上午|凌晨/.test(s)) m += 12 * 60;
+      // "leave at six" or 六点下班, said after six in the morning, is the evening, not tomorrow morning
+      if (m !== null && m < 10 * 60 && !/\d\s*a\.?m\b|\bmorning\b|早上|早晨|上午|凌晨/i.test(s)) m += 12 * 60;
       if (m !== null) { out.push({ leave: m }); continue; }
     }
     const came = CAME.test(s), name = came ? '' : tidyName(p.words);
@@ -162,7 +162,7 @@ function add(g, items) {
 /** The tasks of today, in the order they are done: what runs, what came up, what was said, what is due. */
 function tasksNow() {
   const today = dayOf(now);
-  const mine = own.filter((t) => t.moved !== today);
+  const mine = own.filter((t) => t.moved !== today && (!t.came || t.day === today));   // also when open over midnight
   const due = list.filter((t) => !t.done && t.due && String(t.due).slice(0, 10) <= today).map((t) => ({ id: `t${t.id}`, name: t.text, ref: t.id, min: todo[t.id]?.min ?? GUESS, guess: todo[t.id]?.min === undefined }))
     .filter((t) => todo[t.ref]?.done !== today && todo[t.ref]?.skip !== today);
   const all = [...mine.filter((t) => t.came), ...mine.filter((t) => !t.came), ...due];
@@ -171,11 +171,14 @@ function tasksNow() {
   return [{ ...running, min: Math.max(LEFT_OVER, running.min - Math.floor((now - run.since) / MIN)), running: true }, ...all.filter((t) => t !== running)];
 }
 const undated = () => list.filter((t) => !t.done && !t.due).length;
-/** Nothing connected and nothing said: a day that shows what this does. */
+/** Nothing connected and nothing said: a day that shows what this does. Four meetings, four things to do, and
+ *  25 minutes too much: without the slides it would fit. */
 function sampleDay() {
   const h = (m) => Math.ceil(now / (15 * MIN)) * 15 * MIN + m * MIN, zh = w === WORDS.zh || w === WORDS['zh-Hant'];
-  return { meetings: [{ title: zh ? '例会' : 'Team meeting', start: h(30), end: h(75), allDay: false }, { title: zh ? '客户电话' : 'Client call', start: h(150), end: h(180), allDay: false }],
-    tasks: [{ id: 'x1', name: zh ? '预算' : 'Budget', min: 45 }, { id: 'x2', name: zh ? '邮件' : 'Email', min: 20 }, { id: 'x3', name: zh ? '幻灯片' : 'Slides', min: 45, guess: true }], leave: h(180) };
+  const meetings = [['Team meeting', '例会', 30, 60], ['Client call', '客户电话', 105, 135], ['Design review', '设计评审', 165, 195], ['One to one', '单独面谈', 225, 240]]
+    .map(([en, cn, from, to]) => ({ title: zh ? cn : en, start: h(from), end: h(to), allDay: false }));
+  const tasks = [['Budget', '预算', 60], ['Email', '邮件', 20], ['Slides', '幻灯片', 45, true], ['Report', '报告', 90]].map(([en, cn, min, guess], i) => ({ id: `x${i + 1}`, name: zh ? cn : en, min, guess: Boolean(guess) }));
+  return { meetings, tasks, leave: plan(now, h(360), meetings, tasks).finish - 25 * MIN };
 }
 /** All that the picture is made of. */
 function day() {
@@ -242,11 +245,12 @@ const put = (g, { words, bottom }, shapes) => {
 const Y = 178, X = 16, W = 544;
 /** What can be chosen on the strip, from left to right: each meeting and task once, then "+". */
 const stops = (d) => [...new Set(d.pieces.map((p) => p.id)), '+'];
-/** The day as a strip, from the hour it is now to the later of leaving and finishing. */
+/** The day as a strip, from now to the later of leaving and finishing, with room for the evening behind the leaving mark. */
 function strip(d, pick, slide) {
-  const from = new Date(now).setMinutes(0, 0, 0), to = Math.max(d.leave, d.finish) + 0, hour = 60 * MIN, end = Math.max(from + 2 * hour, Math.ceil(to / hour) * hour);
+  const from = Math.floor(now / MIN) * MIN, hour = 60 * MIN, end = Math.max(from + 2 * hour, d.finish, from + (d.leave - from) * 1.18);
   const x = (t) => Math.round(X + (Math.max(from, Math.min(end, t)) - from) / (end - from) * W);
   const ids = stops(d).slice(0, -1), first = Math.max(0, (pick === '+' ? ids.length : ids.indexOf(pick) + 1) - MOST), shown = ids.slice(first, first + MOST), out = [{ path: [X, Y, X + W, Y], line: 1, width: 3 }];
+  if (d.leave > from) out.push({ path: [x(d.leave), Y + 21, X + W, Y + 21], line: 4, width: 2 });
   for (const p of d.pieces) {
     if (!shown.includes(p.id)) continue;
     // a piece that goes on past the leaving time is cut there, and what is past it stands lower
@@ -259,15 +263,24 @@ function strip(d, pick, slide) {
     }
   }
   const gx = x(d.leave);
-  out.push({ path: [gx, Y - 20, gx, Y + 22], line: 15, width: 2, dash: [3, 5] }, { arc: [gx, Y - 22, 9, 270, 450], fill: 15 });
+  out.push({ path: [gx, Y - 20, gx, Y + 22], line: 15, width: 2, dash: [3, 5] });
+  // the evening: the sun on its horizon, and when the day fits, stars and a house with a light on
+  if (d.finish > d.leave) out.push({ arc: [gx, Y - 22, 9, 270, 450], fill: 15 });
+  else {
+    out.push({ arc: [gx + 18, Y + 20, 10, 270, 450], fill: 4 });
+    for (const [sx, dy] of [[gx + 36, -10], [500, -20], [520, -8]]) if (sx > gx + 8 && sx < 524) out.push({ circle: [sx, Y + dy, 2], fill: 4 });
+    if (pick !== '+' && gx < 500) out.push({ path: [526, Y + 8, 542, Y - 6, 558, Y + 8], line: 4, width: 2 }, { path: [530, Y + 5, 530, Y + 20, 554, Y + 20, 554, Y + 5], line: 4, width: 2 }, { box: [538, Y + 8, 8, 8], fill: 15 });
+  }
+  // where you are: the strip begins now
+  out.push({ area: [X - 7, Y + 25, X + 7, Y + 25, X, Y + 15], fill: 15 }, D.T(w.now, X - 6, 214, 20));
   const step = Math.max(1, Math.ceil((end - from) / hour / 6));
   const twelve = /[ap]\.?m|午/i.test(clock(now));                              // the hours are counted the way the clock is
-  for (let t = from; t <= end; t += step * hour) { const tx = x(t), h = new Date(t).getHours(); out.push(D.quiet(String(twelve ? h % 12 || 12 : h), tx, 214, 20,{ align: tx < 30 ? 'left' : tx > 546 ? 'right' : 'center' })); }
+  for (let t = new Date(from).setMinutes(0, 0, 0) + hour; t <= end; t += step * hour) { const tx = x(t); if (tx < 92) continue; const h = new Date(t).getHours(); out.push(D.quiet(String(twelve ? h % 12 || 12 : h), tx, 214, 20, { align: tx > 546 ? 'right' : 'center' })); }
   const rest = ids.length - MOST;
   // beside what the time means, so that neither runs into the leaving mark
-  if (rest > 0) out.push(D.quiet(say(w.more, { n: rest }), pick === '+' ? 524 : 560, 130, 20, { align: 'right' }));
-  if (pick && pick !== '+' && d.tasks.some((t) => t.id === pick)) { const wx = x(without(d, pick)); if (Math.abs(wx - gx) >= 16) out.push({ area: [wx - 7, Y - 34, wx + 7, Y - 34, wx, Y - 22], fill: 8 }); }
-  if (pick === '+') out.push({ icon: 'plus', at: [546, 130], size: 28, width: 3, light: 15 });
+  if (rest > 0) out.push(D.quiet(say(w.more, { n: rest }), pick === '+' ? 524 : 560, 146, 20, { align: 'right' }));
+  if (pick && pick !== '+' && d.tasks.some((t) => t.id === pick)) { const other = without(d, pick), wx = x(other); if (other !== d.finish && Math.abs(wx - gx) >= 16) out.push({ area: [wx - 7, Y - 34, wx + 7, Y - 34, wx, Y - 22], fill: 8 }); }
+  if (pick === '+') out.push({ icon: 'plus', at: [546, 146], size: 28, width: 3, light: 15 });
   return out;
 }
 function lower(d, pick) {
@@ -276,9 +289,18 @@ function lower(d, pick) {
   if (!p) return undated() ? say(w.unnamed, { n: undated() }) : '';
   if (p.kind === 'meeting') return [short(p.name || w.meeting, 26), ...(p.titles.length > 1 ? [say(w.more, { n: p.titles.length - 1 })] : []), `${clock(p.titles[0].start)} - ${clock(p.end)}`].join(w.comma);
   const t = d.tasks.find((x) => x.id === pick);
-  const rest = [span(t.min * MIN), ...(t.guess ? [w.guess] : []), ...(t.running ? [w.running] : []), say(w.without, { t: clock(without(d, pick)) })];
+  const other = without(d, pick);
+  const rest = [span(t.min * MIN), ...(t.guess ? [w.guess] : []), ...(t.running ? [w.running] : []), ...(other !== d.finish ? [say(w.without, { t: clock(other) })] : [])];
   let most = 20, line;
   do line = [short(t.name || w.task, most), ...rest].join(w.comma); while (D.wide(line, 20) > 570 && (most -= 2) >= 8);   // the name gives way, never the time
+  return line;
+}
+/** A meeting that was tapped: every title of what overlaps, its times and its length, on the one line. */
+function meetingLine(p) {
+  const titles = p.titles.slice(0, 4).map((m) => m.title || w.meeting), begin = p.titles[0].start;
+  const rest = [...(p.titles.length > 4 ? [say(w.more, { n: p.titles.length - 4 })] : []), `${clock(begin)} - ${clock(p.end)}`, span(p.end - begin)];
+  let most = 60, line;
+  do line = [...titles.map((t) => short(t, most)), ...rest].join(w.comma); while (D.wide(line, 20) > 560 && (most -= 2) >= 8);
   return line;
 }
 /** What the big time is: a sample, without a calendar, about, and from when if it is old. */
@@ -286,37 +308,42 @@ function titleOf(d) {
   const title = d.sample ? w.sample : !calendar ? w.noCal : d.guess ? w.about : w.by;
   return stale ? `${title}, ${say(w.asOf, { t: clock(read) })}` : title;
 }
-/** The big time, and what it means. */
+const WIDE = [0.66, 0.45, 0.61, 0.63, 0.66, 0.61, 0.63, 0.57, 0.63, 0.63];       // 0 to 9, in ems
+/** The big time, and what it means: the digits large, AM or PM small beside them, the rest at the right. */
 function head(d, shown) {
-  const late = Math.round((shown - d.leave) / MIN);
-  return [D.quiet(titleOf(d), X, 18, 20, { room: 440 }), D.quiet(clock(now), 560, 18, 20, { align: 'right' }),
-    D.T(clock(shown), X, 80, 96, { bold: true, room: 544 }),
-    late > 0 ? D.T(say(w.over, { t: span(late * MIN) }), X, 130, 24) : D.quiet(late < 0 ? say(w.spare, { t: span(-late * MIN) }) : w.right, X, 130, 24)];
+  const late = Math.round((shown - d.leave) / MIN), said = clock(shown);
+  const [, before, digits, after] = /^(\D*?)\s*(\d{1,2}[:.]\d\d)\s*(\D*)$/.exec(said) ?? [null, '', said, ''];
+  const out = [D.quiet(titleOf(d), X, 18, 20, { room: 440 }), D.quiet(clock(now), 560, 18, 20, { align: 'right' })];
+  let x = X;
+  if (before) { out.push(D.T(before, x, 112, 36)); x += Math.round(D.wide(before, 36)) + 10; }
+  out.push(D.T(digits, x, 86, 112, { bold: true }));
+  x += Math.round([...digits].reduce((n, c) => n + (WIDE[c] ?? 0.29), 0) * 112) + 12;   // the digits of this font are not equally wide
+  if (after) { out.push(D.T(after, x, 112, 36)); x += Math.round(D.wide(after, 36)); }
+  const means = late > 0 ? say(w.over, { t: span(late * MIN) }) : late < 0 ? say(w.spare, { t: span(-late * MIN) }) : w.right;
+  const size = [24, 20].find((s) => 560 - D.wide(means, s) >= x + 14);      // else above, under the clock
+  out.push((late > 0 ? D.T : D.quiet)(means, 560, size ? 116 : 50, size ?? 24, { align: 'right' }));
+  return out;
 }
 function draw(g, moving = null) {
   now = g.now().getTime();
   if (!loaded) return put(g, { words: w.wait, bottom: '' }, [...D.top(w.by), ...D.sign('clock', w.wait)]);
   if (note) return put(g, { words: `${w.by}\n${note}`, bottom: w.keysBack }, [...D.top(w.by, clock(now)), ...D.sign('speech', note)]);
   const d = day();
-  if (looking) {
-    const list2 = looking.titles.slice(0, 4).map((m) => short(m.title || w.meeting, 44)), when = `${clock(looking.titles[0].start)} - ${clock(looking.end)}`;
-    if (looking.titles.length > 4) list2.push(say(w.more, { n: looking.titles.length - 4 }));
-    return put(g, { words: [...list2, when].join('\n'), bottom: w.keysBack }, [...D.top(w.meeting, clock(now)), D.T(when, X, 66, 36), ...list2.map((t, i) => D.T(t, X, 108 + i * 32, 24, { room: 544 }))]);
-  }
   if (open) return task(g, d);
   if (d.empty) {
     const done = (doneDay === dayOf(now) || Object.values(todo).some((t) => t.done === dayOf(now)) || events.length);
-    const title = done ? w.done : w.empty, under = [done ? w.empty : w.like, ...(!todos && !broke ? [w.noTodos] : []), ...(undated() ? [say(w.unnamed, { n: undated() })] : [])].join(' ');
+    const title = done ? w.done : w.empty, under = [done ? w.empty : w.like, ...(!todos && !broke ? [w.noTodos] : []), ...(undated() ? [say(w.unnamed, { n: undated() })] : [])].join(w.comma === '，' ? '' : ' ');
     return put(g, { words: `${title}\n${under}`, bottom: w.keysAdd.split('   ')[0] }, [...D.top(w.by, clock(now)), ...D.sign(done ? 'check' : 'clock', title, under, true)]);
   }
   const all = stops(d);
   if (!all.includes(chosen)) chosen = firstChoice(d);
+  if (looking) chosen = looking.id;
   const shown = moving ? moving.from + Math.round((d.finish - moving.from) / 2 / MIN) * MIN : d.finish;
   shownFinish = d.finish;
-  const line = lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
-  const keys = d.sample ? w.keysTalk : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
+  const line = looking ? meetingLine(looking) : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
+  const keys = looking ? w.keysBack : d.sample ? w.keysTalk : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
   const late = Math.round((d.finish - d.leave) / MIN);
-  return put(g, { words: `${titleOf(d)} ${clock(d.finish)}\n${late > 0 ? say(w.over, { t: span(late * MIN) }) : say(w.spare, { t: span(-late * MIN) })}\n${short(line, 80)}`, bottom: keys },
+  return put(g, { words: `${titleOf(d)} ${clock(d.finish)}\n${late > 0 ? say(w.over, { t: span(late * MIN) }) : say(w.spare, { t: span(-late * MIN) })}\n${looking ? line : short(line, 80)}`, bottom: keys },
     [...head(d, shown), ...strip(d, chosen, moving?.slide), D.T(line, X, 238, 20, { room: 544 })]);
 }
 /** After a change the piece slides in and the time rolls to its new value: one picture on the way, then the new one. */
@@ -466,7 +493,7 @@ app({
       const came = found.text === undefined, name = came ? w.came : tidyName(found.text);
       if (!name || !(found.number > 0)) return false;
       add(g, [{ name, min: Math.min(600, Math.round(found.number)), guess: false, came }]);
-      return tell(say(w.added, { t: `${name}, ${say(w.min, { n: Math.round(found.number) })}` }));
+      return tell(say(w.added, { t: `${name}${w.comma}${say(w.min, { n: Math.round(found.number) })}` }));
     }
     const at1 = takeApart(g, /下班|走/.test(words) ? words : `leave at ${found.text}`).find((x) => x.leave !== undefined);
     if (!at1) return false;
