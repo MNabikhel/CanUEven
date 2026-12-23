@@ -58,3 +58,10 @@ test('"undo that" takes back the line just added, or says truthfully that it too
   assert.match((await a.say('undo that')).reply, /^Nothing was taken back/);
   assert.deepEqual(a.lines(), ['eggs', 'bred']);
 });
+
+test('"Remind me at eight" says eight, and the card holds eight to the millisecond', async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  const got = await w.ask('Remind me at eight', { from: 'computer', query: 'zone=UTC' });
+  assert.match(got.reply, /^20:00/);
+  assert.equal(new Date(got.tool.until).toISOString().slice(11), '20:00:00.000Z');
+});
