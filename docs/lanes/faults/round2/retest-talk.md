@@ -36,3 +36,36 @@ repeated on the last head.
 ## Not tried
 Most neighbours of "stop all", the night-time list, correction-in-new-timer and f.md neighbours: runs were cut
 by time. Half-ten-another-day and 算了/说错了 left to the other helper.
+
+## Retest of 072ceac4 (23 December, stand-ins, sentences by hold, clock 9:00 unless said)
+
+### STILL THERE
+1. Take-back deletes what was not just made (worst). "set a soap timer..." then any question the model or a rule
+   answers ("tell me about squid", "what time is it", "push the soap one back a bit", "take the squid off the list"),
+   then "actually no, put it back" / "no, change it back" / "no, put it back" -> "Back as it was.", soap timer gone.
+   Same with only "remind me at eleven to ring Bev" set: the reminder is gone.
+2. "stop all timers and reminders" and "cancel all my timers and reminders" (the first is what the app tells the
+   person to say) -> "There is no \"all timers and timer\"", nothing stopped.
+3. "remind me at eight to call Jo, change that to half seven" / "..., sorry, quarter past": set for 8 pm with the
+   correction left in the name.
+4. "明天下班前提醒我锁门" (notes on) offers 9:00 AM.
+
+### Also seen
+- "stop the soap timer", "put it back" -> "Nothing was changed just now.", the timer stays stopped.
+  ("take that back" and "undo" do bring it back.)
+- With a reminder for today running, "stop all the timers" / "cancel all timers" / "delete every timer" stop nothing,
+  the plain timers included, and name the sentence in item 2. With no reminder, "stop all the timers" works.
+- "make it half eleven" after a reminder for today goes to the model; the reminder is unchanged (after one for
+  tomorrow it moves it).
+
+### Held (tried)
+- "take that back" / "put it back" / "undo" after: "stop all ... but not the soap", "add gloves to the morning list",
+  "put the kettle one later", a refused "stop all", Chinese 撤销 / 撤回: timer and reminder kept.
+- Ordinary: take back a new timer (the older one stays), a new reminder, a reminder correction, stop, "stop all",
+  pause, a list add.
+- "cancel my reminders" (one reminder), "cancel the reminder to ring Bev", "cancel tomorrow's reminders" (lists them).
+- "tomorrow mid afternoon", "Friday first thing" ask the time. "at eleven" at 9:47 pm sets 11 PM; "at three" asks.
+- "actually half eleven" inside the order sets nothing and asks.
+
+### Not tried
+"after work" with notes on, "stop all timers and reminders" other wordings, take-backs after a ringing timer.
