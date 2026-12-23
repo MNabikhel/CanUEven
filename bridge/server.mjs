@@ -1759,6 +1759,8 @@ async function api(req, res, route, query) {
       ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
       : await readBody(req);
     const cameIn = forgotten;
+    const gone = new AbortController();                                  // the phone left: stop the model
+    res.on('close', () => { if (!res.writableEnded) gone.abort(); });    // before anything that waits: a close is told once
     if (route === 'ask-audio' && query.has('id')) {                       // the computer listened along: this is only the last piece
       const { id, from } = recordingPart(query);
       const all = await listening.take(id, from, body);
@@ -1788,8 +1790,6 @@ async function api(req, res, route, query) {
     const open = () => (page && cfg.workIq ? { source: 'open' } : {});
     const progress = live && ((p) => { if (!page || p.answer || cfg.showThinking) live.progress(p); });
     const finish = (obj) => (live ? live.end({ done: true, ...obj }) : json(res, 200, obj));
-    const gone = new AbortController();                                  // the phone left: stop the model
-    res.on('close', () => { if (!res.writableEnded) gone.abort(); });
     if (refused) {
       log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
       return finish({ heard: '', reply: NEEDS_ENCRYPTION, refused: true });
