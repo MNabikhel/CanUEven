@@ -145,8 +145,9 @@ cloud services, Microsoft's program and connected services.
   the reason. LM Studio, addresses in your home network, the phone, Work IQ, connected services
   and apps never go through it. A proxy that says no is not gone around. Its address and
   password are not shown or logged; a name and password that you put into `HTTPS_PROXY`
-  yourself are sent to that proxy, and not stored by CanUEven. Tried only with a stand-in proxy,
-  never on a company network.
+  yourself are sent to that proxy, and not stored by CanUEven. One exception: if `NODE_USE_ENV_PROXY` is set on the
+  computer, Node.js itself sends everything through the proxy except what `NO_PROXY` names, as
+  before. Tried only with a stand-in proxy, never on a company network.
 - **API keys stay put.** A cloud service's key is saved only in `bridge/.env` (on a Mac or Linux
   readable only by your user account). The app shows only its last four characters. It is never
   sent to the phone and never logged. The field on Home is emptied when the key is saved and when you leave the screen. The programs CanUEven starts, such as Microsoft's, a

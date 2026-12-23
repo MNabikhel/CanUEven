@@ -811,7 +811,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     try {
       try { reply = await run(full); } catch (e) {
         // An older Claude model can reject the extras above; ask again without them.
-        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e)) || reasonOf(e) === A_PAGE) throw e;
+        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e)) || reasonOf(e) === A_PAGE || reasonOf(e).startsWith(A_PROXY)) throw e;
         reply = await run(base);
       }
       if (!Array.isArray(reply?.content)) throw new Error('not a reply');

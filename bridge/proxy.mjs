@@ -12,6 +12,7 @@
 import { execFile } from 'node:child_process';
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
 import path from 'node:path';
 import tls from 'node:tls';
 import zlib from 'node:zlib';
@@ -28,7 +29,7 @@ const failed = (code, kind) => Object.assign(new TypeError('fetch failed', { cau
 /** This computer, the home network, a name without a dot: never through a proxy, whatever it says. */
 export function isNear(host) {
   const h = String(host).toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-  if (h === 'localhost' || /\.(localhost|local|lan|home|internal|home\.arpa)$/.test(h) || (!h.includes('.') && !h.includes(':'))) return true;
+  if (h === 'localhost' || /\.(localhost|local|lan|home|internal|home\.arpa|ts\.net)$/.test(h) || /(^|\.)fritz\.box$/.test(h) || (!h.includes('.') && !h.includes(':'))) return true;
   if (/^\d+(\.\d+){3}$/.test(h)) {
     const [a, b] = h.split('.').map(Number);
     return a === 0 || a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
@@ -74,7 +75,11 @@ export function fromMac(text) {
   if (value('ProxyAutoConfigEnable') === '1') return { unsupported: 'script' };
   return value('SOCKSEnable') === '1' ? { unsupported: 'socks' } : null;
 }
-const run = (file, args) => new Promise((done) => execFile(file, args, { timeout: 2000, windowsHide: true, encoding: 'utf8' }, (e, out) => done(e ? '' : out)));
+// reg.exe and scutil are handed none of the keys in the environment; one that cannot be started tells nothing
+const bare = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => /^(?:SystemRoot|windir|PATH|TEMP|TMP|HOME|USERPROFILE|LANG)$/i.test(name)));
+const run = (file, args) => new Promise((done) => {
+  try { execFile(file, args, { env: bare(), timeout: 2000, windowsHide: true, encoding: 'utf8' }, (e, out) => done(e ? '' : out)); } catch { done(''); }
+});
 let seen = null;                              // { at, got }: the settings are asked once a minute at most
 async function systemProxy(platform, ask) {
   const system = process.env;
@@ -86,8 +91,12 @@ async function systemProxy(platform, ask) {
   return got;
 }
 
+// SOCKS is a kind CanUEven does not speak. Anything else that cannot be read is a mistake in the setting: nothing is
+// sent past it.
+const use = (address) => readAddress(address) ?? (/^socks/i.test(address) ? { unsupported: 'socks' } : { broken: true });
+
 /** The proxy this address goes through: { host, port, tls, auth }, { unsupported } where one is set that cannot be
- *  used (the request then goes as it always did), or null. */
+ *  used (the request then goes as it always did), { broken } where it cannot be read (nothing is sent), or null. */
 export async function proxyFor(url, { env = process.env, platform = process.platform, ask = run } = {}) {
   let u;
   try { u = new URL(url); } catch { return null; }
@@ -98,11 +107,11 @@ export async function proxyFor(url, { env = process.env, platform = process.plat
   // Node.js told to use the variables itself: then fetch does it, as before
   if (named && env.NODE_USE_ENV_PROXY === '1' && (value('HTTPS_PROXY') || value('HTTP_PROXY'))) return null;
   if (listed(host, port, list(value('NO_PROXY')))) return null;
-  if (named) return readAddress(named) ?? { unsupported: 'socks' };
+  if (named) return use(named);
   const set = await systemProxy(platform, ask);
   if (!set || set.unsupported) return set;
   if (listed(host, port, set.except.filter((e) => e !== '<local>'))) return null;
-  return readAddress(set.address) ?? { unsupported: 'socks' };
+  return use(set.address);
 }
 
 // ---- through it ---------------------------------------------------------------------------------
@@ -122,7 +131,9 @@ function tunnel(proxy, host, port, signal, ca) {
     if (signal?.aborted) return stop();
     signal?.addEventListener('abort', stop);
     try {
-      req = (proxy.tls ? https : http).request({ host: proxy.host, port: proxy.port, method: 'CONNECT', path: to, agent: false, headers: { Host: to, ...(proxy.auth ? { 'Proxy-Authorization': proxy.auth } : {}) } });
+      req = (proxy.tls ? https : http).request({ host: proxy.host, port: proxy.port, method: 'CONNECT', path: to, agent: false, headers: { Host: to, ...(proxy.auth ? { 'Proxy-Authorization': proxy.auth } : {}) },
+        // an https proxy's certificate is checked against the proxy's own name, not the one in the Host line
+        ...(proxy.tls ? { servername: net.isIP(proxy.host) ? '' : proxy.host, ...(ca ? { ca } : {}) } : {}) });
     } catch { return end(failed('PROXY_UNREACHABLE', 'dead')); }
     req.on('error', () => end(failed('PROXY_UNREACHABLE', 'dead')));       // the error itself names the proxy
     req.on('connect', (res, raw) => {
@@ -174,6 +185,7 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca) {
 export async function netFetch(input, init, seams = {}) {
   const url = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
   let proxy = await proxyFor(url, seams);
+  if (proxy?.broken) throw failed('PROXY_ADDRESS', 'dead');
   if (!proxy || proxy.unsupported) return init === undefined ? fetch(input) : fetch(input, init);
   const how = init?.redirect ?? 'follow', body = init?.body;
   if (body != null && typeof body !== 'string' && !(body instanceof Uint8Array)) throw failed('PROXY_BODY', 'dead');
@@ -189,6 +201,7 @@ export async function netFetch(input, init, seams = {}) {
     if (r.status === 303 || ((r.status === 301 || r.status === 302) && method === 'POST')) { method = 'GET'; sent = undefined; }
     now = String(next);
     proxy = await proxyFor(now, seams);
+    if (proxy?.broken) throw failed('PROXY_ADDRESS', 'dead');
     if (!proxy || proxy.unsupported) return fetch(now, { ...init, method, headers, body: sent });
   }
   throw failed('TOO_MANY_REDIRECTS');

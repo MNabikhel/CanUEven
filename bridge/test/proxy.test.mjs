@@ -22,11 +22,13 @@ function env(t, settings) {
   t.after(() => { for (const n of NAMES) { if (before[n] === undefined) delete process.env[n]; else process.env[n] = before[n]; } });
 }
 
-let tlsPair = null;
+let tlsPair = null, own = null;
 try {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-proxy-'));
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=service.example', '-addext', 'subjectAltName=DNS:service.example,DNS:other.example,DNS:api.openai.com,DNS:api.anthropic.com,DNS:raw.githubusercontent.com', '-keyout', path.join(dir, 'k'), '-out', path.join(dir, 'c')], { stdio: 'ignore' });
   tlsPair = { key: fs.readFileSync(path.join(dir, 'k')), cert: fs.readFileSync(path.join(dir, 'c')) };
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=proxy', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', path.join(dir, 'pk'), '-out', path.join(dir, 'pc')], { stdio: 'ignore' });
+  own = { key: fs.readFileSync(path.join(dir, 'pk')), cert: fs.readFileSync(path.join(dir, 'pc')) };
   fs.rmSync(dir, { recursive: true, force: true });
 } catch { /* no openssl: the checks that need a certificate are skipped */ }
 const skip = tlsPair ? false : 'openssl is not here';
@@ -120,6 +122,9 @@ test('the cloud services and the update say what the proxy did, once, and never 
   const before = p.asked.length;
   await assert.rejects(anthropic({ wanted: '', maxTokens: 100, apiKey: 'sk-ant-test', checkMs: 2000 }).choices(), { message: proxyWords('refused', 'Anthropic') });
   assert.equal(p.asked.length - before, 1, 'the library does not try a refusal again');
+  const asked = p.asked.length;
+  await assert.rejects(anthropic({ wanted: 'claude-sonnet-5', maxTokens: 100, apiKey: 'sk-ant-test', checkMs: 2000 }).ask({ system: '', history: [{ role: 'user', content: 'hi' }] }), { message: proxyWords('refused', 'Anthropic') });
+  assert.equal(p.asked.length - asked, 1, 'one question, one try');
   await assert.rejects(checkForUpdate({ current: '0.5.0' }), { message: proxyWords('refused', 'GitHub') });
   assert.ok(p.asked.every((a) => !a.startsWith('plain')));
 });
@@ -131,4 +136,29 @@ test('LM Studio is asked directly while a proxy is set', async (t) => {
   env(t, { HTTPS_PROXY: 'http://127.0.0.1:1', HTTP_PROXY: 'http://127.0.0.1:1', ALL_PROXY: 'http://127.0.0.1:1' });
   const got = await openAiCompatible({ name: 'LM Studio', cloud: false, url: `http://127.0.0.1:${port}/v1`, wanted: '', maxTokens: 100 }).look();
   assert.doesNotMatch(String(got.problem ?? ''), /proxy/);
+});
+
+test('an https proxy is checked by its own name, not by the name of the service behind it', { skip }, async (t) => {
+  for (const [pair, right] of [[own, true], [tlsPair, false]]) {
+    const asked = [];
+    const proxy = https.createServer(pair);
+    proxy.on('connect', (req, client) => { asked.push(req.headers['proxy-authorization']); client.end('HTTP/1.1 403 No\r\n\r\n'); });
+    proxy.on('tlsClientError', () => {});
+    const port = await listen(proxy);
+    t.after(() => proxy.close());
+    await assert.rejects(netFetch('https://service.example/x', undefined, { env: { HTTPS_PROXY: `https://someone:pass-word@127.0.0.1:${port}` }, ca: [tlsPair.cert, own.cert] }), (e) => e.proxyKind === (right ? 'refused' : 'dead'));
+    assert.equal(asked.length, right ? 1 : 0, 'the password goes to no one who cannot prove who they are');
+  }
+});
+
+test('a setting that cannot be read sends nothing, and a program that cannot be started breaks nothing', async (t) => {
+  for (const HTTPS_PROXY of ['http://someone:pa#ss@proxy.invalid:8080', 'http://someone:pa%ss@proxy.invalid:8080', 'proxy.invalid:99999']) {
+    await assert.rejects(netFetch('https://service.example/x', undefined, { env: { HTTPS_PROXY } }), (e) => e.proxyKind === 'dead' && !/pa.ss|invalid/.test(`${e.message} ${e.cause.message}`), HTTPS_PROXY);
+  }
+  assert.deepEqual(await proxyFor('https://service.example', { env: { ALL_PROXY: 'socks5h://proxy.invalid:1' } }), { unsupported: 'socks' });
+  const before = process.env.SystemRoot;
+  process.env.SystemRoot = new URL(import.meta.url).pathname;
+  t.after(() => { if (before === undefined) delete process.env.SystemRoot; else process.env.SystemRoot = before; });
+  assert.equal(await proxyFor('https://service.example', { env: {}, platform: 'win32' }), null);
+  for (const host of ['fritz.box', 'nas.fritz.box', 'pc.tail1.ts.net']) assert.ok(isNear(host), host);
 });
