@@ -25,7 +25,7 @@ export function makeAssistant(hands) {
         if (tool?.kind === 'reminders') Object.assign(part, { text: reply.replace(BY_TAP, '').replace(`\n${tool.text}`, () => ''), next: [tool] });
         if (tool) Object.assign(part, { tool }, tool.kind === 'timer' ? { text: oneLine(reply) } : {});
         // a question said with the order is answered under what was done, also when the answer fails
-        if (ask) part.text = [part.text.replace(OPENS, ''), await at.answer(ask)].filter(Boolean).join('\n\n');
+        if (ask) { part.answered = await at.answer(ask); part.text = [part.text.replace(OPENS, ''), part.answered].filter(Boolean).join('\n\n'); }
         return part;
       }
       // the chat shows it, so it is seen: the same words typed again are a new order

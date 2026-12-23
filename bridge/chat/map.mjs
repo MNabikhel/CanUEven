@@ -2,6 +2,8 @@
 // selector is in panel/chat-page.js), the everyday words it is asked for with, and one line of what it does.
 // controls: '#id', 'name=' for a group of radios, 'go=' for a button that opens a screen, 'summary:' for a closed
 // line, 'text:' for a button without an id (test/chat-map.test.mjs reads panel.html for one that is missing).
+import { mender } from './alike.mjs';
+
 const at = (place, controls, en, zh, does) => ({ place, controls: controls.split(' ').filter(Boolean), en: en.split(';'), zh: zh.split(';'), does });
 
 export const MAP = [
@@ -131,8 +133,15 @@ const rare = new Map();                                        // a word few con
 for (const k of KNOWN) for (const p of k.all) rare.set(p, (rare.get(p) ?? 0) + 1);
 const worth = (p) => Math.log(1 + KNOWN.length / (rare.get(p) ?? KNOWN.length));
 
+const mend = mender(KNOWN.flatMap((k) => [...k.entry.en, k.entry.does]));
 /** Up to `n` controls whose everyday words are nearest the sentence; [] when nothing shares a telling word. */
 export function nearest(text, n = 3) {
+  // badly typed words too: this only offers. A question that names no control as it stands is left to be one,
+  // or "why is the sky blue" would be read as "say" and be offered buttons
+  const typed = near(text, n);
+  return !typed.length && /^\s*(?:why|what|how|where|who|when)\b/i.test(text) ? typed : near(mend(text), n);
+}
+function near(text, n) {
   const said = parts(text);
   const scored = KNOWN.map((k) => {
     const shared = [...said].filter((p) => k.all.has(p));

@@ -18,10 +18,13 @@ const WORDS = MAP.flatMap((entry) => [...entry.en, ...entry.zh].map((phrase) => 
   place: entry.place, re: pattern(phrase.toLowerCase()), weight: phrase.replace(/ /g, '').length * (HAN.test(phrase) ? 3 : 1),
 })));
 
+/** More than one thing asked for: no single screen is opened for it by itself. */
+const SEVERAL = /\b(?:and|then|also|plus|as well as)\b|[;；&]|[,，、]\s*(?:please\s+)?(?:open|show|add|order|send|buy|call|text|email|turn|put|delete|change|switch|book|pay|play|lock|feed|water|set|check|find|print)\b|[,，、](?:帮我|给|叫|订|发|打开|关|看|换)|[.。!?！？].*\p{L}|和|然后|并且|并|再|还有|顺便|同时/u;
+
 /** { place } for a wish about something on a screen, { place: '' } for one the program cannot do, or null. */
 export function walkTo(text) {
   const said = simplified(String(text ?? '').normalize('NFKC').toLowerCase()).replace(/’/g, "'").trim();
-  if (!said || said.length > 200 || !WISH.test(said)) return null;
+  if (!said || said.length > 200 || SEVERAL.test(said) || !WISH.test(said)) return null;
   let hit = null;
   for (const w of WORDS) if ((!hit || w.weight > hit.weight) && w.re.test(said)) hit = w;
   return hit ? { place: hit.place } : null;
