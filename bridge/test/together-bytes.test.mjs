@@ -199,4 +199,62 @@ test('the control for the clock: after nine quiet minutes the yes still holds', 
     assert.deepEqual(p.wrong, []);
   } finally { await p.g.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ---- everyday talk with a word an app also has ----
+const TALK = [
+  'my goal is to be in bed by ten', 'that was a long day', 'two days until the holiday', 'count me in', 'the line at the bank was so long', 'what a score last night',
+  'count the days until the divorce', 'keep my goal secret from Priya', 'his name escapes me', 'I will count on you', 'the total came to more than I thought',
+  'what a picture she is', 'my screen time is terrible', 'the colour of the sky tonight', 'I need a new font of patience', 'that button on my coat fell off',
+  'the text from my sister made me cry', 'one of these days I will quit', 'the days are getting shorter', 'we scored a great table', 'do not count your chickens',
+  'she changed her name after the wedding', 'the score is settled between us', 'put it on the line for him', 'I lost count of the glasses of wine',
+  'the number he gave me was wrong', 'tap water tastes odd here', 'our goal this year is a baby', 'that letter from the bank worries me', 'the app on my phone keeps crashing',
+  '我忘了他的名字', '今天真是漫长的一天', '我的目标是十点前睡觉', '还有两天就放假了', '银行排的队太长了', '昨晚的比分太精彩了', '他的电话号码我记错了', '这件衣服的颜色真好看', '总之今天太累了', '别忘了把我算上', '他的字写得真难看', '我数着日子等离婚',
+];
+
+test(`${TALK.length} everyday remarks under a live yes: none goes without a card, at once or later`, { timeout: 240000 }, async () => {
+  const p = await person(), sent = [], cloud = () => p.g.sent.filter((s) => s.who === 'cloud').map((s) => s.raw.toLowerCase()).join('\n');
+  try {
+    await shaping(p);
+    for (const said of TALK) {
+      await p.say('open Push-Ups');
+      const before = p.g.builds('cloud');
+      await p.say(said);
+      if (p.g.builds('cloud') !== before) { sent.push(`at once: ${said}`); await p.built(); }
+      else if (/Send (?:this )?to OpenAI|发给 OpenAI/.test(p.g.screen())) await p.g.doubleTap();      // a card: not answered
+    }
+    await p.say('open Push-Ups');
+    p.may.add('Zulu15'); const before = p.g.builds('cloud');
+    await p.say('Make the Zulu15 numbers bigger.'); await p.built();
+    assert.equal(p.g.builds('cloud'), before + 1, 'the yes is still live, so there was something for the remarks to go along with');
+    const all = cloud();
+    for (const said of TALK) if (all.includes(said.toLowerCase()) && !sent.includes(`at once: ${said}`)) sent.push(`later: ${said}`);
+    assert.deepEqual(sent, []);
+  } finally { await p.g.close(); }
+});
+
+// ---- a card of three pages, and of four ----
+for (const [count, pages] of [[60, 3], [100, 4]]) {
+  for (const spoken of [true, false]) {
+    test(`a card of ${pages} pages or more, ${spoken ? 'spoken' : 'tapped'}: every word is drawn before anything is sent`, { timeout: 180000 }, async () => {
+      const p = await person();
+      try {
+        await shaping(p);
+        await p.say("That's it."); await p.say('open Push-Ups'); p.may.clear();
+        const words = Array.from({ length: count }, (_, i) => `q${String(i + 1).padStart(3, '0')}`);
+        await p.say(`Change Push-Ups so that it shows ${words.join(' ')}.`);
+        const seen = [p.g.screen()], before = p.g.builds('cloud');
+        while (p.g.builds('cloud') === before && seen.length < 12) {
+          if (spoken) await p.g.say('yes'); else await p.g.tap();
+          await p.g.pass(2);
+          if (p.g.builds('cloud') === before) seen.push(p.g.screen());
+        }
+        assert.equal(p.g.builds('cloud'), before + 1, `sent in the end; the last screen: ${p.g.screen()}`);
+        const all = seen.join(' ').replace(/\s+/g, ' ');
+        assert.deepEqual(words.filter((w) => !all.includes(w)), [], `never drawn, of ${seen.length} screens`);
+        assert.match(all, /until you close it/i);
+        assert.ok(seen.length >= pages, `${seen.length} screens`);
+      } finally { await p.g.close(); }
+    });
+  }
+}
 });

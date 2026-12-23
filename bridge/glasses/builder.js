@@ -67,7 +67,7 @@ export function waitPicture({ title, wish = '', doing, step, time, written = 0, 
 }
 
 // ---- the sketch: the app's first screen, while the model still writes it (builder/sketch.mjs) ----
-const FLOOR = 254, SMALL = 18;               // a picture ends where the line with the touches begins
+export const FLOOR = 254, SMALL = 18;               // a picture ends where the line with the touches begins
 /** The same shape, no brighter than top: what is dimmer than the rest stays so. */
 export function dimmed(s, top) {
   const less = (level) => (level > 0 ? Math.max(1, Math.round((Math.min(15, level) * top) / 15)) : 0), out = { ...s };
@@ -79,7 +79,7 @@ export function dimmed(s, top) {
 }
 const lengthOf = (text, size, bold) => (pixelsOf(String(text)) * size * (bold ? 1.1 : 1)) / 17.5;
 /** The places the shapes take, roughly: [x, y, x2, y2] for each. */
-function placesOf(shapes, dx = 0, dy = 0, k = 1) {
+export function placesOf(shapes, dx = 0, dy = 0, k = 1) {
   return shapes.flatMap((s) => {
     if (s.group) return placesOf(s.group, dx + (s.at?.[0] ?? 0) * k, dy + (s.at?.[1] ?? 0) * k, k * (s.scale ?? 1));
     const edge = (s.fill === undefined || s.line !== undefined ? s.width ?? 2 : 0) / 2, [x = 0, y = 0] = s.at ?? [];
