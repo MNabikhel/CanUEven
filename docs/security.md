@@ -337,11 +337,17 @@ screen Apps.
 ### Apps that open on the computer
 
 Games that move, for example, are pages. You can ask for one from the glasses, but it opens only
-on the computer, inside a frame in the browser. The browser refuses it every connection, file,
+on the computer, inside a frame in the browser. The browser is told to refuse it every connection, file,
 pop-up and look at the screen around it. A script that CanUEven adds first also takes away WebRTC,
 a way for pages to connect directly to other computers. The page's address is a throwaway
 ticket, not the bridge key. Such a page keeps nothing and cannot use connected services. If it
 fails and you ask for a repair, the error message goes to the model that builds.
+
+**One gap, in some browsers.** A page can try to leave for an address, or ask the browser to get
+ready for one. The page at that address is never loaded, but the browser looks the name up and may
+greet it, so a few typed words put into a name can leave the computer. A recent Chrome or Chromium
+is told to refuse that too, and Chromium 159 did. Firefox, Safari and older browsers do not know
+that rule. Type nothing secret into a page app there.
 
 ### What the model that builds gets
 

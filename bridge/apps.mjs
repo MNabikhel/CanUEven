@@ -2,7 +2,7 @@
 //
 // An app is one HTML file, written by the model and kept in the "apps" folder inside the
 // project. It is only ever shown in a locked frame on this computer's own screen:
-//   - it cannot load or send anything over the network (APP_RULES below, and the script
+//   - it loads and sends nothing over the network (APP_RULES below, which says where that has a gap, and the script
 //     withReporter adds for what those rules do not cover),
 //   - it cannot see the bridge key, the settings or any other page: the frame has no
 //     origin of its own, and its address is a throwaway ticket, not the bridge key,
@@ -16,10 +16,13 @@ import { replaceFile } from './update.mjs';
 import { joined } from './builder/stays.mjs';
 
 /** The rules the browser enforces on a built app: scripts and styles from its own file
- *  only, pictures and fonts only if they are inside the file, and no connections at all. */
+ *  only, pictures and fonts only if they are inside the file, and no connections at all.
+ *  Connection-Allowlist: a policy alone still lets a page greet a name (a link, a move of the page, preconnect), which
+ *  carries whatever is in the name. This header stops that too, in browsers that know it: tried in Chromium 159. */
 export const APP_RULES = {
   'Content-Security-Policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
     + "img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+  'Connection-Allowlist': '()',
 };
 
 const MAX_APP = 400 * 1024;                // bytes; a small game is a few thousand

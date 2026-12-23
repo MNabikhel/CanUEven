@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
-import { appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, makeStore, BUILDER } from '../apps.mjs';
+import { APP_RULES, appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, makeStore, BUILDER } from '../apps.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -504,6 +504,7 @@ test('apps can be seen, built and opened only from this computer, and only from 
   assert.equal((await list(port)).length, 1, 'none of that built anything');
   const screen = await request(port, 'GET', 'panel');
   assert.ok(screen.headers['content-security-policy'].includes("frame-src 'self'"), 'the screen shows frames from the bridge only');
+  assert.equal(APP_RULES['Connection-Allowlist'], '()', 'a page cannot greet a name either, in a browser that knows this');
   const frameSrc = screen.headers['content-security-policy'].split(';').map((d) => d.trim()).find((d) => d.startsWith('frame-src'));
   assert.ok(!/\*|data:|blob:/.test(frameSrc), `the screen's ${frameSrc} would let an app's frame be sent to a page the bridge does not serve`);
   assert.match(screen.text, /id="apps"/);
