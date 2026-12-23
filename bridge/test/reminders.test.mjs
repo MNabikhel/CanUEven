@@ -148,6 +148,24 @@ test('it survives a restart, rings on time, and what was missed while closed is 
   setClock(NOW);
 });
 
+test('a tap sent again after a restart is not said to have failed when it was done', async () => {
+  const yes = async (id) => (await request('POST', 'do/reminders-yes', { id })).json;
+  const done = await say('remind me on Friday at nine to call Sam'), not = await say('remind me on Friday at ten to pay rent');
+  assert.deepEqual(await yes(done.tool.id), { ok: true });
+  const c = await say('cancel the reminder to call Sam');
+  await stopped(bridge); await start();
+  assert.deepEqual(await yes(done.tool.id), { ok: true }, 'it is set');
+  const lost = await yes(c.tool.id);
+  assert.equal(lost.ok, false, 'never removed, and the question is forgotten');
+  assert.equal(lost.en, 'Not done. Say it once more.');
+  assert.equal((await yes(not.tool.id)).ok, false, 'never set');
+  const again = await say('cancel the reminder to call Sam');
+  assert.deepEqual(await yes(again.tool.id), { ok: true });
+  await stopped(bridge); await start();
+  assert.deepEqual(await yes(again.tool.id), { ok: true }, 'it is removed');
+  assert.equal(items().length, 0);
+});
+
 test('"forget everything" removes them, and nothing of them is logged', async () => {
   const p = page();
   await set(p, 'remind me on Friday at nine to call Zebedee');
@@ -265,6 +283,14 @@ test('a timer of the computer\'s page says that it stops with the page', async (
   assert.equal(five.tool.kind, 'timer');
   assert.match(five.reply, /Runs while this page is open\.\nTo keep it when the page closes, open My things/);
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+});
+
+test('the computer\'s chat speaks only of what it knows: a sentence for the glasses is not done here', async () => {
+  const chat = async (text) => (await request('POST', 'chat/say', { text, language: 'en', zone: 'UTC', at: { screen: 'home' } }, false, { Origin: `http://localhost:${port}` })).json.line;
+  const not = await chat('set a 30 minute timer on my glasses to drink water');
+  assert.equal(not.text, 'I cannot reach your glasses from here. Say it there: “set a 30 minute timer to drink water”.');
+  assert.equal(not.tool, undefined);
+  assert.equal((await chat('cancel the rice timer')).text, 'It is on the drawn glasses on this page.', 'never "(Opens on the glasses.)": the page says when it has none');
 });
 
 // Last: it spoils the file of what is kept and puts it back.

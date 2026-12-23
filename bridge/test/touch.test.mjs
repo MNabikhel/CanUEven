@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import touch, { touchRequest, helpItems, helpGroups, heldLines, heldPages, report, furthest } from '../features/touch.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { sent } from '../providers.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { sayingsFor } from '../glasses/sayings.js';
 import { appRequest } from '../apps.mjs';
@@ -202,8 +203,24 @@ test('"forget everything" forgets at once, says what went and what stays; a new 
   const ctx = context('forget everything', { talk, apps: 1 }), r = await touch.run({ do: 'forget' }, ctx, [{ held: () => ({ en: 'What 14 apps have kept.', zh: '', few: { en: 'what 14 apps have kept', zh: '', at: 'Apps' } }) }, { held: () => ({ en: 'On disk: 3 notes.', zh: '3 条笔记', few: { en: '3 notes', zh: '3 条笔记', at: 'My things' } }) }, { held: () => ({ en: 'A file is damaged.', zh: '文件已损坏。' }) }]);
   assert.equal(ctx.forgot, 1); assert.match(r.reply, /last 2 questions and the answers are gone[^]*Still on the computer: what 14 apps have kept, 3 notes, 1 app\. Delete them there: Apps and My things\.\nStill on the computer:\nA file is damaged\./);
   assert.doesNotMatch(r.reply, /you asked for it/, 'nobody asked an app to keep something');
+  // flash cards and own words stand in the same line as notes, and Chinese names the screens as they are called there
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-stays-'));
+  try {
+    fs.mkdirSync(path.join(folder, 'cards'));
+    fs.writeFileSync(path.join(folder, 'cards', '0123456789ab.json'), JSON.stringify({ title: 'Birds', cards: [{ front: 'a', back: 'b' }] }));
+    fs.writeFileSync(path.join(folder, 'my-words.txt'), 'Nachtigallo\n');
+    const own = FEATURES.filter((f) => ['cards', 'speech'].includes(f.name)), gone = async (text) => (await touch.run({ do: 'forget' }, Object.assign(context(text), { folder }), own)).reply;
+    assert.match(await gone('x'), /Still on the computer: 1 set of flash cards, 1 name or word\. Delete them there: My things\./);
+    assert.match(await gone('忘掉所有'), /还留在电脑上：1 组卡片、1 个名字或词语。在电脑上删除：“我的内容”。/);
+    fs.rmSync(path.join(folder, 'my-words.txt'));
+    assert.match(await gone('x'), /1 set of flash cards\. Delete it there: My things\./);
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
   assert.equal(r.tool.do, 'forget');
-  assert.match((await touch.run({ do: 'forget' }, context('x', CLOUD), [])).reply, /already sent to OpenAI can't/);
+  // said only when something did go to the company, and never beside "there were no questions"
+  const asked = { ...CLOUD, talk }, told = async (c) => (await touch.run({ do: 'forget' }, context('x', c), [])).reply, was = sent.toCompany;
+  sent.toCompany = false; assert.doesNotMatch(await told(asked), /already sent/);
+  sent.toCompany = true; assert.match(await told(asked), /already sent to OpenAI can't/); assert.doesNotMatch(await told(CLOUD), /already sent/);
+  sent.toCompany = was;
   assert.match((await touch.run({ do: 'forget' }, context('x', { logText: true, talk: [{ role: 'user', content: 'a' }] }), [])).reply, /window on the computer still shows/);
   const only = context('new conversation', { talk }), n = await touch.run({ do: 'new' }, only);
   assert.equal(only.forgot, 1); assert.equal(n.tool.do, 'new'); assert.doesNotMatch(n.reply, /log files/);

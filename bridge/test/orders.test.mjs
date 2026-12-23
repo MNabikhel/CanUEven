@@ -154,7 +154,8 @@ test('on the glasses a reminder shows its hour, says once when it works, and is 
   tools.take({ kind: 'timer', do: 'start', seconds: 7800, at: t + 7800000, clock: clock(t + 7800000), label: 'call home', lang: 'en' });
   assert.match(text(), /^Call home\n/); assert.match(text(), /in 2 h 10\n/); assert.match(text(), /Works while CanUEven is open on the phone\./);
   tools.up(); assert.match(text(), /in 2 h 11/, 'a minute more');
-  t += 7860 * 1000; tools.tick(); assert.match(text(), /^█+  Time's up  █+\n\nCall home\n\d{1,2}:01\b[^]*Tap: stop {3}Up: \+1 min$/);
+  t += 7860 * 1000; tools.tick(); assert.match(text(), /^█+  Time's up  █+\n\nCall home\n\d{1,2}:\d\d\b[^]*Tap: stop {3}Up: \+1 min$/);
+  assert.match(text(), new RegExp(`\n\\d{1,2}:${String(new Date(t).getMinutes()).padStart(2, '0')}\\b`), 'the minute it is now: in some zones half an hour off');
   t += 700; tools.tap();
   tools.take({ kind: 'timer', do: 'start', seconds: 600, at: t + 600000, clock: clock(t + 600000), label: 'stir', lang: 'zh' });
   assert.match(text(), /还有10分钟/); assert.doesNotMatch(text(), /才会提醒/, 'said once');

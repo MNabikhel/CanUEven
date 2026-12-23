@@ -10,7 +10,7 @@ import { L } from './lens.js';
 const WORDS = {
   en: {
     timer: 'Timer', timers: '{n} timers', named: '{t} timer', paused: 'paused', upAt: 'up at {t}', timeUp: "Time's up", mins: '{m} min', isUp: 'Time is up: {n}', ago: '{t} ago', andMore: 'and {n} more', oneMore: 'One more is up too', more: '{n} more are up too',
-    timerKeys: 'Tap: pause   Swipe: 1 min more or less   Double tap: close', pausedKeys: 'Tap: go on   Swipe: 1 min more or less   Double tap: remove', ringKeys: 'Tap: stop   Up: +1 min',
+    removed: 'Removed: {n}', removedKeys: 'Tap: bring back   Double tap: close', timerKeys: 'Tap: pause   Swipe: 1 min more or less   Double tap: close', pausedKeys: 'Tap: go on   Swipe: 1 min more or less   Double tap: remove', ringKeys: 'Tap: stop   Up: +1 min',
     manyKeys: 'Tap: pause   Up: +1 min   Down: all {n}   Double tap: close', manyPaused: 'Tap: go on   Up: +1 min   Down: all {n}   Double tap: remove', atMany: 'Up: +1 min   Down: all {n}   Double tap: close', atOne: 'Up: +1 min   Double tap: close',
     listKeys: 'Tap: open   Swipe: move   Double tap: close', stepsKeys: 'Tap: open   Swipe: move   Double tap: back', backKeys: 'Tap: back to the steps   Up: +1 min   Down: pause', backPaused: 'Tap: back to the steps   Up: +1 min   Down: go on', backMany: 'Tap: back to the steps   Up: +1 min   Down: all {n}', backHere: 'Tap: back',
     stop: 'Which one should stop?', pause: 'Which one should pause?', resume: 'Which one should go on?', restart: 'Which one from the start?', add: 'Which one gets {t} more?', less: 'Which one gets {t} less?', set: 'Which one should be {t}?', back: 'Back: {n}', asWas: 'Back as it was.', nothing: 'There is nothing to take back.', pickKeys: 'Tap: choose   Swipe: move   Double tap: close',
@@ -20,7 +20,7 @@ const WORDS = {
   },
   zh: {
     timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到点', timeUp: '时间到', mins: '{m}分钟', isUp: '时间到：{n}', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
-    timerKeys: '轻点：暂停   上下滑：加减1分钟   点两下：关闭', pausedKeys: '轻点：继续   上下滑：加减1分钟   点两下：删除', ringKeys: '轻点：停止   上滑：加1分钟',
+    removed: '已删除：{n}', removedKeys: '轻点：找回   点两下：关闭', timerKeys: '轻点：暂停   上下滑：加减1分钟   点两下：关闭', pausedKeys: '轻点：继续   上下滑：加减1分钟   点两下：删除', ringKeys: '轻点：停止   上滑：加1分钟',
     manyKeys: '轻点：暂停   上滑：加1分钟   下滑：全部{n}个   点两下：关闭', manyPaused: '轻点：继续   上滑：加1分钟   下滑：全部{n}个   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
     listKeys: '轻点：打开   滑动：移动   点两下：关闭', stepsKeys: '轻点：打开   滑动：移动   点两下：返回', backKeys: '轻点：回到步骤   上滑：加1分钟   下滑：暂停', backPaused: '轻点：回到步骤   上滑：加1分钟   下滑：继续', backMany: '轻点：回到步骤   上滑：加1分钟   下滑：全部{n}个', backHere: '轻点：返回',
     stop: '停止哪一个？', pause: '暂停哪一个？', resume: '继续哪一个？', restart: '哪一个重新开始？', add: '哪一个加 {t}？', less: '哪一个减 {t}？', set: '哪一个改成 {t}？', back: '已恢复：{n}', asWas: '已恢复。', nothing: '没有可以撤销的。', pickKeys: '轻点：选择   滑动：移动   点两下：关闭',
@@ -30,7 +30,7 @@ const WORDS = {
   },
   'zh-Hant': {
     timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到點', timeUp: '時間到', mins: '{m}分鐘', isUp: '時間到：{n}', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
-    timerKeys: '輕點：暫停   上下滑：加減1分鐘   點兩下：關閉', pausedKeys: '輕點：繼續   上下滑：加減1分鐘   點兩下：刪除', ringKeys: '輕點：停止   上滑：加1分鐘',
+    removed: '已刪除：{n}', removedKeys: '輕點：找回   點兩下：關閉', timerKeys: '輕點：暫停   上下滑：加減1分鐘   點兩下：關閉', pausedKeys: '輕點：繼續   上下滑：加減1分鐘   點兩下：刪除', ringKeys: '輕點：停止   上滑：加1分鐘',
     manyKeys: '輕點：暫停   上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', manyPaused: '輕點：繼續   上滑：加1分鐘   下滑：全部{n}個   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
     listKeys: '輕點：打開   滑動：移動   點兩下：關閉', stepsKeys: '輕點：打開   滑動：移動   點兩下：返回', backKeys: '輕點：回到步驟   上滑：加1分鐘   下滑：暫停', backPaused: '輕點：回到步驟   上滑：加1分鐘   下滑：繼續', backMany: '輕點：回到步驟   上滑：加1分鐘   下滑：全部{n}個', backHere: '輕點：返回',
     stop: '停止哪一個？', pause: '暫停哪一個？', resume: '繼續哪一個？', restart: '哪一個重新開始？', add: '哪一個加 {t}？', less: '哪一個減 {t}？', set: '哪一個改成 {t}？', back: '已恢復：{n}', asWas: '已恢復。', nothing: '沒有可以撤銷的。', pickKeys: '輕點：選擇   滑動：移動   點兩下：關閉',
@@ -44,6 +44,8 @@ const ROWS = 6;                            // lines of the list in words
 const BLINKS = 30, SOON = 15;              // seconds the ring of a timer that is up blinks: there is no sound; and from when on it says how long ago that was
 const RANG_MS = 2 * 60000;                 // so long one that rang can still get more time
 const TAKEN_BACK_MS = 3 * 60000;           // so long the last change can be taken back
+const STAY = 'stay';                       // as in index.js, which imports this file
+const GONE_MS = 5000;                      // so long a removed timer can be brought back with a tap
 const SAID_MS = 4000;                      // so long "Back: Pasta" stands over the time
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
 /** The first reminder there ever was on this phone says when it works. Only that it was said is remembered. */
@@ -55,7 +57,9 @@ const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // The words for the last screen that drew with blocks: what a screen reader on the phone gets in their place.
 let blocks = { art: '', plain: '' };
 /** The words for a screen of blocks, or '' for any other text. */
-export const plainFor = (text) => (text === blocks.art ? blocks.plain : '');
+// The lowest line can have had "Hold: talk" put into it (app.html), so the digits above it are what is compared.
+const above = (s) => s.slice(0, s.lastIndexOf('\n') + 1);
+export const plainFor = (text) => (blocks.art && above(text) === above(blocks.art) ? blocks.plain : '');
 
 export default {
   kind: 'timer',
@@ -316,6 +320,7 @@ export default {
           if (!paint) return words;
           return ringScene({ title: up.at ? t.reminder : t.timer, clock: timeText(now(), { lang }), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
+        if (view.gone) return page([cut(fill(t.removed, { n: view.gone })), ''], [t.removedKeys]);
         if (!view.one && timers.length === 1 && !view.pick && !view.head) view = { at: timers[0].id, one: true };   // one is left: no list of one
         if (view.one) {
           const it = at(), many = timers.length > 1, n = timers.length, name = nameOf(it);
@@ -348,6 +353,7 @@ export default {
       words() {
         const t = w(), up = ringing();
         if (up) { const { name, lines, more } = upSaid(up); return [`${t.timeUp}: ${name}`, ...lines, more].filter(Boolean).join('\n'); }
+        if (view.gone) return fill(t.removed, { n: view.gone });
         if (view.one && at().at && !at().pausedAt) return `${nameOf(at())}: ${timeText(at().end, { lang })}, ${until(at())}${view.first ? `. ${t.whileOpen}` : ''}`;
         if (view.one) return `${nameOf(at())}: ${face(at())}${at().pausedAt ? `, ${t.paused}` : ''}`;
         return [view.head ?? (view.pick ? asks() : ''), ...sorted().map((each) => `${nameOf(each)}: ${face(each)}`)].filter(Boolean).join('\n');
@@ -363,6 +369,7 @@ export default {
           view = view.back;                                                // the timers were on the display when it went off
           return undefined;
         }
+        if (view.gone) { view = { at: 0 }; undo(); return undefined; }
         const it = at();
         if (view.pick) { const { pick, seconds } = view; view = { at: it.id, one: true }; return act(pick, it, seconds); }
         if (!view.one) { view = { at: it.id, one: true }; return undefined; }
@@ -378,16 +385,25 @@ export default {
       up() {
         const up = ringing();
         if (up) { changes('add', [up], 60); up.end = now() + 60000; up.rang = 0; view = { at: up.id, one: true }; const next = due(); if (next) next.rang = now(); return; }
+        if (view.gone) return;
         if (view.one) { changes('add', [at()], 60); at().end += 60000; return; }
         const all = sorted(); view.at = all[Math.max(0, all.indexOf(at()) - 1)].id;
       },
       /** A minute less, as long as more than one is left; to the list where there are several; in the list, one down. */
       down() {
-        if (ringing()) return;
+        if (ringing() || view.gone) return;
         const all = sorted();
         if (view.one) { if (all.length > 1) view = { at: at().id, one: false }; else if (at().at) return; else if (waiting()) toggle(at()); else if (left(at()) > 60) { changes('add', [at()], -60); at().end -= 60000; } } else view.at = all[Math.min(all.length - 1, all.indexOf(at()) + 1)].id;
       },
-      close() { const up = ringing(); if (up) over(up); else if (view.one && at()?.pausedAt && !waiting()) { changes('stop', [at()]); remove(at()); } },
+      close() {
+        const up = ringing();
+        if (up) { over(up); return undefined; }
+        const it = view.one && !view.gone && !waiting() ? at() : null;
+        if (!it?.pausedAt) return undefined;
+        changes('stop', [it]); remove(it);
+        view = { gone: nameOf(it), until: now() + GONE_MS };          // the taking back that "undo" does, a tap away
+        return STAY;
+      },
       away() { const up = ringing(); if (up) { const was = done; over(up); rangOut = { t: up, at: now(), was }; silenced = { t: up, when: now() }; } },
       holds: () => (ringing() ? `${ringing().id} ${ringing().rang}` : ''),
       keeps() {
@@ -409,6 +425,7 @@ export default {
         for (const t of timers) if (!t.pausedAt && left(t) <= 0) ranOut.add(t.id);
         const next = ringing() ? null : due(), back = isOpen() ? view : null;
         if (next) takeOver(() => { next.rang = now(); view = { ...view, back }; });
+        else if (view.gone && isOpen() && now() >= view.until) leave();
       },
     };
     return api;

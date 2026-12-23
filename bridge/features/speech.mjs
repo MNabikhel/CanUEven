@@ -65,7 +65,7 @@ export default {
   name: 'speech',
   held(ctx) {
     let n; try { n = readWords(ctx.folder, 0).length; } catch { return { en: 'On disk: names and words you added. The file cannot be read: see My things.', zh: '电脑上：你添加的名字和词语。文件无法读取，请看“我的内容”。' }; }
-    return n ? { en: `On disk: ${n} ${n === 1 ? 'name or word' : 'names and words'} you added. Delete under My things.`, zh: `电脑上：你添加的 ${n} 个名字或词语。可在“我的内容”里删除。` } : null;
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'name or word' : 'names and words'} you added. Delete under My things.`, zh: `电脑上：你添加的 ${n} 个名字或词语。可在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'name or word' : 'names and words'}`, zh: `${n} 个名字或词语`, at: 'My things' } } : null;
   },
   pc: {
     'GET words': (ctx) => view(ctx.folder),
