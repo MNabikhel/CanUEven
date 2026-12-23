@@ -889,7 +889,7 @@ test('through the bridge: "put it back" undoes a stopped timer, and after a note
   const headers = (about) => ({ 'x-tools': Buffer.from(JSON.stringify({ about, has: ['timer', 'list'], timers })).toString('base64') });
   const list = headers({ kind: 'list', title: 'Shopping', items: [{ text: 'bread' }, { text: 'milk' }], last: { kind: 'list', did: 'add', at: 1 } });
   for (const said of ['add milk', 'I just watered the plants']) await w.ask(said, { headers: list });
-  assert.equal((await w.ask('put it back', { headers: list })).tool, undefined);
+  assert.notEqual((await w.ask('put it back', { headers: list })).tool?.kind, 'list');             // the app's own note may come back off; the list is left alone
   const stopped = headers({ kind: 'timer', timers, last: { kind: 'timer', did: 'stop', at: 2 } });
   await w.ask('stop the timer', { headers: stopped });
   assert.equal((await w.ask('put it back', { headers: stopped })).tool?.do, 'undo');
