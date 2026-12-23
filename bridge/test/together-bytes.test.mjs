@@ -53,7 +53,7 @@ const off = async (p, on) => {
 // n: 0 the first time, 1 the second, so that a key and a company really are others then
 const ENDS = {
   '"that\'s it"': (p) => p.say("That's it."),
-  'a double tap out of the app': async (p) => { await p.g.doubleTap(); await wait(5500); await p.g.pass(2); },
+  'a double tap out of the app': async (p) => { await p.g.pass(3); await p.g.doubleTap(); await wait(5500); await p.g.pass(2); },
   '"close the app"': async (p) => { await p.say('close the app'); await wait(5500); },
   'another app': async (p, n) => { await p.say(`Make me an app that counts Zulu${n}8 ${['cups of water', 'pages read'][n]}.`); await p.yes(false, `Zulu${n}8`); },
   'forget everything': async (p) => { await p.say('Forget everything.'); await p.g.tap(); await p.g.pass(2); },
