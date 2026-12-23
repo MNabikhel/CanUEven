@@ -379,7 +379,7 @@ export function means(heard, now) {
   const onlyOne = (x) => { const found = going.filter((t) => t.label && t.label.toLowerCase() === x.toLowerCase()); return found.length === 1 ? found[0].label : null; };
   // "cancel the reminder to call the client" is the one of that name, set as a length of time too
   const about = /^(?:please )?(?:cancel|delete|stop|remove) (?:the |my )?reminder (?:to|about|for) (.{2,60}?)(?: please)?[.!]*$/i.exec(word);
-  if (about && onlyOne(about[1])) return { sure: true, say: `stop the ${onlyOne(about[1])} timer` };
+  if (about && onlyOne(about[1]) && !going.find((t) => t.label === onlyOne(about[1])).at) return { sure: true, say: `stop the ${onlyOne(about[1])} timer` };
   // "snooze": five more minutes for the one that has just rung
   const snooze = /^snooze(?: (?:it|that))?(?: (?:for )?([\w-]+) minutes?)?[.!]*$/i.exec(word);
   if (snooze && now.has.includes('timer')) {
