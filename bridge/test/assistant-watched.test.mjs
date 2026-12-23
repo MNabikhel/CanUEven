@@ -30,12 +30,13 @@ test('a cloud model and no tick: what apps, notes and papers hold is shown, and 
   assert.match(shown, new RegExp(MARKS.app), 'it was found: the check looks at something');
   for (const m of [MARKS.app, MARKS.note, MARKS.paper, MARKS.sealed]) { assert.equal(far.got(m), false, `${m} reached the cloud model`); w.stays(m, { in: FILES, also: [far.port], model: false }); }
   assert.equal(JSON.stringify(far.asked).includes('Garden Log: '), false, 'nor the phrases of the apps');
-  // there is no tick for this: asking for one does nothing, and a tick written into the file by hand counts for nothing
+  // the only way is the switch for the apps and a tap each time (apps-tap.test.mjs): another body does nothing, and a tick
+  // written into the file by hand counts for nothing
   assert.equal((await w.post('pc/assistant-may', { cloudApps: true }, { from: 'computer', headers: { 'Content-Type': 'application/json' } })).status, 400);
   fs.writeFileSync(path.join(w.dir, 'kept', 'assistant.json'), JSON.stringify({ off: [], cloudApps: 'OpenAI' }));
   for (const q of QUESTIONS) await w.ask(q);
   for (const m of [MARKS.app, MARKS.note, MARKS.paper, MARKS.sealed]) assert.equal(far.got(m), false, `${m} reached the cloud model`);
-  assert.equal((await w.get('pc/assistant-may', { from: 'computer' })).json.cloud, undefined, 'and the screen has nothing to tick');
+  assert.equal((await w.get('pc/assistant-may', { from: 'computer' })).json.appsSeen, false, 'and the switch is off');
 });
 
 test('switched off: not looked in, not shown, not told to the model on this computer, not changed', async (t) => {
