@@ -77,5 +77,5 @@ test('under an app builder question only a plain short answer goes to a cloud bu
 test('"add one push-up" is heard by a counter made at once', async () => {
   const { recipeFor, appOf } = await import('../builder/recipes.mjs');
   const { hears } = appOf(recipeFor('an app that counts my push-ups', 'en', new Date())).about;
-  assert.ok(hears.en.includes('add {number} push-up'), hears.en.join(' | '));
+  assert.ok(hears.en.includes('add {number} push-up') && hears.en.includes('add {number} to [my] push-up (counter|app)'), hears.en.join(' | '));
 });
