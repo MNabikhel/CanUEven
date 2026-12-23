@@ -40,8 +40,10 @@ export default {
       const yes = make('button', { type: 'button', className: 'btn', textContent: 'Delete all' });
       const back = () => { sure.hidden = true; all.hidden = false; all.focus(); };
       keep.onclick = back;
+      sure.onkeydown = (e) => { if (e.key === 'Escape') back(); };
+      sure.setAttribute('role', 'group'); sure.setAttribute('aria-labelledby', 'words-asked');
       yes.onclick = (e) => { if (e?.detail > 1) return; change({ removeAll: true }, 'All words were removed.').then(() => word.focus()); };
-      sure.replaceChildren(make('p', { textContent: 'Remove all of them?' }), make('div', { className: 'buttons' }, yes, keep));
+      sure.replaceChildren(make('p', { id: 'words-asked', textContent: 'Remove all of them?' }), make('div', { className: 'buttons' }, yes, keep));
       all.hidden = true; sure.hidden = false; keep.focus();
     };
     form.onsubmit = async (e) => {

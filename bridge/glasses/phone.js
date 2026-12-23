@@ -149,6 +149,10 @@ export function saidTwice(status, display, t = (text) => text, still = false) {
   return !plain(status) || DISPLAY_SAYS.test(status) || all.includes(plain(status)) || solid.includes(plain(t(status)).replaceAll(' ', ''));
 }
 
+/** What the page reads out, in the page's language: its own words, or a line that its status line says too (the reason it
+ *  is not ready can have a number in it). An answer is left as it came. */
+export const readOut = (said, status, t) => (Object.hasOwn(ZH, said) || said === status ? t(said) : said);
+
 /** The parts of the page whose words are the page's own. Not the lens, what is typed, or the examples (look.js). */
 const PARTS = ['next', 'title', 'hint', 'cloud', 'photo-off', 'photo-small', 'photo-done', 'answer-row', 'tool-ask', 'more-say', 'touch', 'running', 'tool-row', 'talk-row', 'typed', 'more-row'];
 /** The box in place of the Talk button, for look.js: an example that is to be read once more before it is sent. */
@@ -164,7 +168,7 @@ function start() {
 
   // ---- what is shown when ----
   function layout() {
-    const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('aria-pressed') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
+    const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('data-on') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
     if (!open) asking = false;
     // the display can be marked busy and get the question in one go: what it showed before is what was seen last
     if (!busy) { before = null; last = lens.textContent; } else before ??= last;
@@ -187,6 +191,9 @@ function start() {
   // the line of the touches is the quiet one, and so is the question over its answer
   function dress() {
     const text = lens.textContent;
+    // where a tap stops something (a build, a ringing timer), the button says so: nobody has to speak to stop it
+    const tap = $('t-tap'), does = /(?:Tap: stop|轻点：停止|輕點：停止)(?:\s|$)/m.test(text) ? 'Stop' : 'Tap';
+    if (tap.dataset.says !== does) { tap.dataset.says = does; tap.textContent = t(does); }
     if (!lens.firstElementChild && lens.className !== 'sr-only' && $('tool-row').hidden) {
       const [, asked = '', gap = '', rest] = /^(?:Q: ([^\n]+)(\n\n))?([^]*)$/.exec(text), [, said, touch = ''] = /^([^]*?)((?:\n(?:Tap to |轻点|輕點)[^\n]*)?)$/.exec(rest);
       const part = (name, words, hidden = false) => { const el = document.createElement('span'); el.className = name; el.textContent = words; el.hidden = hidden; return el; };
@@ -222,7 +229,7 @@ function start() {
   const watch = (el, does, what) => new MutationObserver(does).observe(el, what);
   watch(lens, () => { dress(); layout(); status(); checks(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
   for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden', 'data-tool'] });
-  watch($('b'), layout, { attributes: true, attributeFilter: ['aria-pressed'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
+  watch($('b'), layout, { attributes: true, attributeFilter: ['data-on'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
   watch($('checks'), checks, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
   function draw() {
@@ -243,7 +250,7 @@ function start() {
   });
   for (const id of PARTS) later.observe($(id), { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder', 'aria-label'] });
   watch($('st'), status, { childList: true });
-  watch($('say'), () => { if (lang !== 'en' && Object.hasOwn(ZH, $('say').textContent)) $('say').textContent = t($('say').textContent); }, { childList: true });
+  watch($('say'), () => { const said = $('say').textContent, mine = lang === 'en' ? said : readOut(said, $('st').textContent, t); if (mine !== said) $('say').textContent = mine; }, { childList: true });
   $('lang-en').onclick = () => { keepLanguage('en'); draw(); $('lang-zh').focus({ preventScroll: true }); };
   $('lang-zh').onclick = () => { keepLanguage('zh'); draw(); $('lang-en').focus({ preventScroll: true }); };
   // the keyboard of the phone covers the page on some phones instead of making it smaller: then the page does that itself

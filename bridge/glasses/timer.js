@@ -52,6 +52,11 @@ const KEY = 'reminded', once = { was: false,
   now() { once.was = true; try { localStorage.setItem(KEY, '1'); } catch { /* until the page is closed */ } } };
 const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+// The words for the last screen that drew with blocks: what a screen reader on the phone gets in their place.
+let blocks = { art: '', plain: '' };
+/** The words for a screen of blocks, or '' for any other text. */
+export const plainFor = (text) => (text === blocks.art ? blocks.plain : '');
+
 export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting, voice = () => false }) {
@@ -194,7 +199,9 @@ export default {
     /** "Back: Pasta", for a moment after "undo". */
     const said = () => (view.said && now() < view.until ? view.said : '');
 
-    return {
+    const inBlocks = (lines) => { blocks = { art: lines.join('\n'), plain: api.words() }; return lines; };
+
+    const api = {
       take(tool) {
         lang = tool.lang ?? lang;
         const t = w(), rang = rangOut && now() - rangOut.at < RANG_MS ? rangOut : null, late = rang?.t ?? null;
@@ -297,7 +304,7 @@ export default {
         const t = w(), up = ringing(), paint = canPaint();
         if (up) {
           const { name, lines, more } = upSaid(up), ago = Math.floor((now() - up.end) / 1000), rest = [...lines, more].filter(Boolean), off = ago < BLINKS && ago % 2 === 1;
-          const mark = off ? '\u3000'.repeat(5) : '█'.repeat(5), words = page([`${mark}  ${t.timeUp}  ${mark}`, '', ...wrap(name, LINE_WIDTH, 2), ...rest.map((l) => cut(l))], [t.ringKeys]);
+          const mark = off ? '\u3000'.repeat(5) : '█'.repeat(5), words = inBlocks(page([`${mark}  ${t.timeUp}  ${mark}`, '', ...wrap(name, LINE_WIDTH, 2), ...rest.map((l) => cut(l))], [t.ringKeys]));
           if (!paint) return words;
           return ringScene({ title: up.at ? t.reminder : t.timer, clock: timeText(now(), { lang }), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
@@ -396,5 +403,6 @@ export default {
         if (next) takeOver(() => { next.rang = now(); view = { ...view, back }; });
       },
     };
+    return api;
   },
 };

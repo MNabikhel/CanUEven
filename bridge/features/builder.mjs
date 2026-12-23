@@ -212,6 +212,12 @@ export default {
       if (made) return { id: made.id, name: made.name, made: true };
       try { return { id: ctx.maker.begin(o.wish, { lang: o.lang, from: 'glasses' }).id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
     },
+    /** Two taps on the building screen: the same as "stop", for somebody who does not speak. */
+    'POST builder-stop': (ctx, { body }) => {
+      const id = String(body?.id ?? '');
+      if (ctx.maker.jobs().some((j) => j.id === id && (j.state === 'building' || j.state === 'asking'))) ctx.maker.drop(id);
+      return { ok: true };
+    },
     /** "Just answer": the same sentence comes once more, for the AI this time. */
     'POST builder-ask': (ctx, { body }) => {
       // gone from here: the settings were changed since, and what was said while Work IQ was on goes to no other model by itself
