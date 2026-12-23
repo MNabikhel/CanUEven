@@ -199,6 +199,16 @@ test('what the computer answers when an app cannot be built or changed has its C
   for (const lang of ['en', 'zh']) assert.equal(inWords(lang)('Counts {x} for you'), 'Counts {x} for you');
 });
 
+test('a Chinese display says in Chinese why a cloud service did not answer', () => {
+  const credit = (c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings.`;
+  const said = [credit('Anthropic'), credit('OpenAI'), `${credit('Anthropic')} After adding credit, ask a question, so that CanUEven tries again.`,
+    'Anthropic is busy right now. Try again in a minute.', 'Anthropic had a problem answering. Try again in a minute.', 'Anthropic says: too many requests right now. Try again in a moment.'];
+  for (const lang of ['zh', 'zh-Hant']) {
+    const t = wordsIn(lang, phone.ZH, phone.FORMS);
+    for (const x of [...said, ...said.map((s) => `Not ready: ${s}`)]) { assert.ok(chinese(t(x)), `${lang}: ${t(x)}`); assert.doesNotMatch(t(x), /[a-z]{3,} [a-z]{2,}/, t(x)); }
+  }
+});
+
 test('the firewall note has its Chinese words on every kind of computer', () => {
   const code = read('panel.js'), from = code.indexOf('const fw = `') + 11, note = new Function('pc', `return ${code.slice(from, code.indexOf('`;', from) + 1)}`), t = wordsIn('zh', screens.ZH, screens.FORMS);
   for (const platform of ['win32', 'darwin', 'linux']) { const said = t(note({ port: 8787, platform })); assert.match(said, /8787/); assert.doesNotMatch(said, /[a-z]{3,} [a-z]{2,}/, said); }

@@ -821,7 +821,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     if (wrote && (!how || how === 'more')) {
       // the computer keeps what it had written then; before "more", the answer is there in any case
       const stopped = how === 'more' || [STOPPED, LOST, TOO_SLOW].includes(problem.message);
-      Object.assign(card, { parts: [...card.parts, card.fresh], fresh: '', writing: false, turn: stopped ? card.turn : '', note: problem.message === STOPPED ? wordsFor(card.lang).stopped : wordsFor(card.lang).cut });
+      Object.assign(card, { parts: [...card.parts, card.fresh], fresh: '', writing: false, turn: stopped ? card.turn : '', broken: !stopped, note: problem.message === STOPPED ? wordsFor(card.lang).stopped : wordsFor(card.lang).cut });
       menuLang = card.lang; menuChinese = isChinese(card.parts.at(-1));
       if (!closed) await showCard();
       problem.shown = true;
@@ -894,7 +894,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
     if (spoken && !stopped && ![CANT_REACH, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
-    if ([CANT_REACH, KEY_WRONG].includes(e.message)) checkHealth();         // nothing on the page says any longer that all is well
+    if (!stopped) checkHealth().then(upToDate);    // what went wrong may last (no credit, no model): a double tap must not say "ready"
     if (!closed) say(e.message);
     st(e.message, stopped ? 'stopped' : errorNote(e.message));
   }
@@ -1239,7 +1239,7 @@ async function change(how) {
   replacing = ''; finishing = null;
   if (tools.open) return notThis();
   endTool();
-  if (!card?.turn) return card ? show(wordsFor(card.lang).gone, { talks: true }) : showShort('noAnswer');
+  if (!card?.turn) return card ? show(wordsFor(card.lang)[card.broken ? 'broken' : 'gone'], { talks: true }) : showShort('noAnswer');
   working(true); st('Asking the model...', 'asking again');
   try {
     await turn('ask-again', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ how, turn: card.turn }) }, { again: how });

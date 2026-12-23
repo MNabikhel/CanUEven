@@ -394,6 +394,23 @@ test('a model this computer has no room for is not tried again at every sign of 
   assert.equal((await health()).llm.ok, true);
 });
 
+test('a question that finds the model put away and cannot load it is told so in the screens\' words', async () => {
+  const id = suggestModel().id;
+  find(id).loaded_instances = [];
+  lm.noRoom = true;
+  try {
+    const got = await ask('what is the capital of France');
+    assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
+    assert.doesNotMatch(got.json.error, /insufficient memory/);
+    assert.match(log, /LM Studio could not load the model \(.*insufficient memory.*\)/, 'the reason is in the window');
+    const h = await health();
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
+  } finally {
+    lm.noRoom = false;
+  }
+  assert.equal((await request('POST', 'lmstudio/reload')).status, 200);
+});
+
 test('LM Studio that asks for an API token: the screens say what to do, and a saved token is tried', async () => {
   lm.token = 'sk-lm-right';
   let h = await health();

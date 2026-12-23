@@ -1881,7 +1881,16 @@ const LM_STARTING = 'LM Studio is starting its server on the computer. This can 
 const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
 
 /** Marks an error from answering a question, so the window does not print what it says. */
-const fromQuestion = (e) => { throw Object.assign(e, { question: true }); };
+const fromQuestion = (e) => {
+  // The question found the model put away, and it would not load: the screens' own sentence rather than
+  // LM Studio's words, and the health answer agrees until a load works (the reason goes to the window).
+  if (e.noLoad && !e.code && !e.slow) {
+    log(`LM Studio could not load the model (${e.message})`);
+    loadFailed = true; autoLoadFailedAt = Date.now();
+    e = new Error(NOT_LOADED);
+  }
+  throw Object.assign(e, { question: true });
+};
 
 // Someone who opened the bridge by the computer's name (my-mac.local) or a name not added in
 // Settings sees this in the browser. Names are refused so that web pages cannot reach the bridge.
