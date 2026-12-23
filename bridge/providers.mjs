@@ -394,7 +394,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     try {
       let message, spent;
       if (streamed) {
-        ({ usage: spent, ...message } = await readChatStream(r.body, onProgress));
+        ({ usage: spent, ...message } = await readChatStream(r.body, onProgress, signal));
       } else {
         const said = await r.json(), choice = said?.choices?.[0];
         if (said?.error?.message || (!choice && said?.error)) throw inPlace(said.error);
@@ -443,7 +443,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     try {
       const streamed = (r.headers.get('content-type') || '').includes('text/event-stream');
       const got = streamed
-        ? await readToolStream(r.body, { onProgress, allowed: workIq.tools, onForbidden: () => { stopped = true; stop.abort(); } })
+        ? await readToolStream(r.body, { onProgress, signal, allowed: workIq.tools, onForbidden: () => { stopped = true; stop.abort(); } })
         : fromOutput((await r.json()).output);
       const off = got.used.find((tool) => !workIq.tools.includes(tool));
       if (off) throw Object.assign(new Error(`The answer was thrown away: the model used "${off}", which is not on the list of Work IQ tools it may use.`), { stopped: true });
@@ -487,7 +487,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         }
         if (!r.ok) throw await refused(r);
         try {
-          if ((r.headers.get('content-type') || '').includes('text/event-stream')) return await readChatStream(r.body, (p) => { time.piece(); show(p); });
+          if ((r.headers.get('content-type') || '').includes('text/event-stream')) return await readChatStream(r.body, (p) => { time.piece(); show(p); }, time.signal);
           const said = await r.json(), choice = said.choices?.[0];
           if (!choice && said.error) throw inPlace(said.error);
           return { ...(choice?.message ?? {}), ...(choice?.finish_reason === 'length' ? { stopped: 'length' } : {}) };

@@ -23,6 +23,9 @@ Short answers to what people looked for on their first day. Say the words in quo
 | change an answer? | "Shorter", "Tell me more", or "No, I said Australia" |
 | know what CanUEven can do? | "What can you do?" |
 
+**When an app is listening, you can type the answer instead.** Type it in the box on the phone and
+press **Say it**. The microphone goes off as soon as you start typing. Begin within 30 seconds.
+
 ## Set it up, step by step
 
 Steps 1 to 3 are on the computer and need no glasses, and so does the
