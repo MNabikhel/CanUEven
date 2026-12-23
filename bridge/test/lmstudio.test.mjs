@@ -394,6 +394,21 @@ test('a model this computer has no room for is not tried again at every sign of 
   assert.equal((await health()).llm.ok, true);
 });
 
+test('a model that a question could not load: the first screen does not stay ready', async () => {
+  const id = suggestModel().id;
+  find(id).loaded_instances = [];
+  lm.noRoom = true;
+  try {
+    assert.notEqual((await ask('Capital of France?')).status, 200);
+    const h = await health();
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded']);
+  } finally {
+    lm.noRoom = false;
+  }
+  assert.equal((await request('POST', 'lmstudio/reload')).status, 200);
+  assert.equal((await health()).llm.ok, true);
+});
+
 test('LM Studio that asks for an API token: the screens say what to do, and a saved token is tried', async () => {
   lm.token = 'sk-lm-right';
   let h = await health();
@@ -707,10 +722,10 @@ test('without LM Studio the start window says so at once, and never to wait for 
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: { ...env, PATH: empty } });
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { said += d; });
   try {
-    for (const t0 = Date.now(); !/Model server: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
+    for (const t0 = Date.now(); !/AI model: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
     assert.match(said, /^LM Studio was not found on this computer\. The app screen shows the ways to get answers\./);
     assert.doesNotMatch(said, /Asking LM Studio|LM Studio is starting|nothing to press/);
-    assert.match(said, /Model server: .*not chosen yet/);
+    assert.match(said, /AI model: not chosen yet/);
     await sleep(1500);                                                    // the start of the server has given up by now
     assert.equal(said.match(/LM Studio (was not found|is not on this computer)/g).length, 1, `said twice:\n${said}`);
     assert.doesNotMatch(said, /Developer tab/, 'nothing has to be set up inside LM Studio');
