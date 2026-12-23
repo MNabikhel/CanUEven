@@ -4,7 +4,7 @@
 //
 // The sound of the last turn stays in this page's memory until the next one, for "it was the other
 // one who spoke" (a swipe up), and to send it again when it did not get through. Closing the interpreter forgets everything.
-import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES, PASS } from './text.js';
+import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { keys } from './menu.js';
 import { canPaint } from './pick.js';
 import { listenScreen, startScreen, thinkScreen, pairPicture } from './voice.js';
@@ -189,9 +189,6 @@ export default {
         if (off()) return;
         // nobody has to say it twice: a swipe up sends the same again, as the same speaker's
         const words = pcm ? it.heard : '';
-        // the built-in recogniser is not ready: nothing here can listen, so the next tap is an ordinary one.
-        // The recording itself goes nowhere else: it may hold what the other person said.
-        if (pcm && !words) talk.stuck = /not ready|没有准备好|沒有準備好/.test(e.message);
         it.retry = () => take({ sound: pcm, role, typed, side: it.side, heard: words });
         phase = 'ready'; says = `${failure(talk.lang, e.message)}${it.heard && !(it.side === 'them' && talk.them.dark) ? `\n${labelled(w().heard, it.heard)}` : ''}`; show();
       }
@@ -306,8 +303,7 @@ export default {
         else if (phase === 'consent') {
           back = () => { halt(); talk.yes = ''; turn = null; waiting = then; phase = 'consent'; show(); };
           talk.yes = talk.online; phase = 'ready'; waiting = null; if (then) then(); else show();
-        } else if (phase === 'ready' && talk.stuck) { forget(); leave(true); return PASS; }   // nothing here can listen: the page does
-        else if (phase === 'ready') { back = null; go(listen); }
+        } else if (phase === 'ready') { back = null; go(listen); }
         else if (phase === 'listening') { back = () => { halt(); turn = was; phase = 'ready'; says = w().stopped; show(); }; send(); }
         // while it is at work a tap does nothing: the screen says what it is doing
       },
@@ -319,7 +315,7 @@ export default {
         if (!mic() || held !== round) return;                              // not begun by this hold, or over already
         if (phase === 'listening' && now() - since >= SHORT_MS) send(); else stop(w().tooShort);
       },
-      talk() { if (phase === 'ready' || phase === 'listening') return this.tap(); },
+      talk() { if (phase === 'ready' || phase === 'listening') this.tap(); },
       up() {
         if (phase === 'choose') { choice.at = Math.max(0, choice.at - 1); return; }
         if (phase === 'ready' && turn?.retry) return void turn.retry();
