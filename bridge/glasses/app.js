@@ -284,7 +284,11 @@ export default {
       due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when)} ${r.text.text.replace(/\s+/g, ' ')}` })),
       take(tool) {
         const lang = tool.lang ?? 'en';
-        if (tool.do === 'run') { begin(tool.app, lang, tool.view); if (tool.said) it.said = { text: tool.said, until: now() + SAID_MS }; return open(); }
+        if (tool.do === 'run') {
+          begin(tool.app, lang, tool.view); if (tool.said && it) it.said = { text: tool.said, until: now() + SAID_MS };
+          // closed before it got here (too many apps at once): the page's own screen takes its place
+          const shown = open(); if (shown && !it) leave(); return shown;
+        }
         if (tool.do === 'visit') { visit(tool); return open(); }
         passing = tool.do === 'list' && tool.apps.some((a) => a.ticket); passingAt = now();
         if (passing) under = behind(tool.apps.map((a) => a.id)); else { drop(session()); under = null; }

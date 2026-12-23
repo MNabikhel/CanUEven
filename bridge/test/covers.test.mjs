@@ -16,12 +16,12 @@ test('Draw This: the pencil rests after 20 seconds, on a whole drawing, and draw
     const a = open('draw-this'); await a.start();
     const aside = a.screen.shapes[1].at;                                     // where the pencil lies beside a whole picture
     await a.many('tick', start);
-    assert.ok(await moves(a, 20) > 3, 'it draws at first');
+    assert.ok(await moves(a, 20) > 1, 'it draws at first');
     await moves(a, 15);                                                      // a drawing that was begun is finished
     assert.equal(await moves(a, 600), 0);
     assert.deepEqual(a.screen.shapes[1].at, aside, 'half a picture is left standing');
     await a.up();
-    assert.ok(await moves(a, 15) > 3, 'a touch and it draws again');
+    assert.ok(await moves(a, 15) > 1, 'a touch and it draws again');                  // some pictures are one shape: two changes are all there is
   }
 });
 

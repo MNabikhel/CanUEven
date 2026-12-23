@@ -8,7 +8,7 @@ import { canPaint } from './pick.js';
 
 const WORDS = {
   en: {
-    timer: 'Timer', timers: '{n} timers', named: '{t} timer', paused: 'paused', upAt: 'up at {t}', timeUp: "Time's up", isUp: 'Time is up: {n}', ago: '{t} ago', andMore: 'and {n} more', oneMore: 'One more is up too', more: '{n} more are up too',
+    timer: 'Timer', timers: '{n} timers', named: '{t} timer', paused: 'paused', upAt: 'up at {t}', timeUp: "Time's up", mins: '{m} min', isUp: 'Time is up: {n}', ago: '{t} ago', andMore: 'and {n} more', oneMore: 'One more is up too', more: '{n} more are up too',
     timerKeys: 'Tap: pause   Swipe: 1 min more or less   Double tap: close', pausedKeys: 'Tap: go on   Swipe: 1 min more or less   Double tap: remove', ringKeys: 'Tap: stop   Up: +1 min',
     manyKeys: 'Tap: pause   Up: +1 min   Down: all {n}   Double tap: close', manyPaused: 'Tap: go on   Up: +1 min   Down: all {n}   Double tap: remove', atMany: 'Up: +1 min   Down: all {n}   Double tap: close', atOne: 'Up: +1 min   Double tap: close',
     listKeys: 'Tap: open   Swipe: move   Double tap: close', stepsKeys: 'Tap: open   Swipe: move   Double tap: back', backKeys: 'Tap: back to the steps   Up: +1 min   Down: pause', backPaused: 'Tap: back to the steps   Up: +1 min   Down: go on', backMany: 'Tap: back to the steps   Up: +1 min   Down: all {n}', backHere: 'Tap: back',
@@ -18,7 +18,7 @@ const WORDS = {
     reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
   },
   zh: {
-    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到时', timeUp: '时间到', isUp: '时间到：{n}', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
+    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到时', timeUp: '时间到', mins: '{m}分钟', isUp: '时间到：{n}', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
     timerKeys: '轻点：暂停   上下滑：加减1分钟   点两下：关闭', pausedKeys: '轻点：继续   上下滑：加减1分钟   点两下：删除', ringKeys: '轻点：停止   上滑：加1分钟',
     manyKeys: '轻点：暂停   上滑：加1分钟   下滑：全部{n}个   点两下：关闭', manyPaused: '轻点：继续   上滑：加1分钟   下滑：全部{n}个   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
     listKeys: '轻点：打开   滑动：移动   点两下：关闭', stepsKeys: '轻点：打开   滑动：移动   点两下：返回', backKeys: '轻点：回到步骤   上滑：加1分钟   下滑：暂停', backPaused: '轻点：回到步骤   上滑：加1分钟   下滑：继续', backMany: '轻点：回到步骤   上滑：加1分钟   下滑：全部{n}个', backHere: '轻点：返回',
@@ -28,7 +28,7 @@ const WORDS = {
     reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
   'zh-Hant': {
-    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到時', timeUp: '時間到', isUp: '時間到：{n}', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
+    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到時', timeUp: '時間到', mins: '{m}分鐘', isUp: '時間到：{n}', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
     timerKeys: '輕點：暫停   上下滑：加減1分鐘   點兩下：關閉', pausedKeys: '輕點：繼續   上下滑：加減1分鐘   點兩下：刪除', ringKeys: '輕點：停止   上滑：加1分鐘',
     manyKeys: '輕點：暫停   上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', manyPaused: '輕點：繼續   上滑：加1分鐘   下滑：全部{n}個   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
     listKeys: '輕點：打開   滑動：移動   點兩下：關閉', stepsKeys: '輕點：打開   滑動：移動   點兩下：返回', backKeys: '輕點：回到步驟   上滑：加1分鐘   下滑：暫停', backPaused: '輕點：回到步驟   上滑：加1分鐘   下滑：繼續', backMany: '輕點：回到步驟   上滑：加1分鐘   下滑：全部{n}個', backHere: '輕點：返回',
@@ -67,7 +67,10 @@ export default {
     const ringing = () => timers.find((t) => t.rang);
     const due = () => sorted().find((t) => !t.pausedAt && !t.rang && left(t) <= 0);
     /** In the last minute the display changes every second, before it every five: each change is a message to the glasses. */
-    const shown = (t) => { const s = Math.max(0, Math.ceil(left(t))); return s <= 60 || t.pausedAt ? s : Math.ceil(s / 5) * 5; };
+    const shown = (t) => { const s = Math.max(0, Math.ceil(left(t))), step = t.remind ? 60 : 5; return s <= 60 || t.pausedAt ? s : Math.ceil(s / step) * step; };
+    /** A reminder ("remind me in half an hour") is counted in whole minutes until the last one; a timer shows its seconds. */
+    const minutes = (t) => t.remind && !t.pausedAt && shown(t) > 60;
+    const face = (t) => (minutes(t) ? fill(w().mins, { m: shown(t) / 60 }) : clock(shown(t)));
     const at = () => timers.find((t) => t.id === view.at) ?? sorted()[0];
     const remove = (t) => { timers = timers.filter((other) => other !== t); };
     const show = (t) => { view = { at: t.id, one: true }; return open(); };
@@ -77,8 +80,8 @@ export default {
     // (the difference is taken the short way round the clock: 00:30 and 23:30 are one hour apart)
     const onThisClock = (at, clock) => { const d = new Date(at), off = ((d.getHours() * 60 + d.getMinutes() - clock + 2160) % 1440) - 720; return Math.abs(off) === 60 ? at - off * 60000 : at; };
     /** at: "remind me at three", the time of day in milliseconds: shown as that, and up when this phone's clock says so. */
-    function start(seconds, label = '', detail = '', at = 0) {
-      const t = { id: nextId++, label, detail, seconds, at: at > now(), end: at > now() ? at : now() + seconds * 1000, pausedAt: 0, rang: 0 };
+    function start(seconds, label = '', detail = '', at = 0, remind = false) {
+      const t = { id: nextId++, label, detail, remind, seconds, at: at > now(), end: at > now() ? at : now() + seconds * 1000, pausedAt: 0, rang: 0 };
       timers.push(t);
       return t;
     }
@@ -126,7 +129,7 @@ export default {
           const wanted = tool.timers ?? [tool];
           asked = [];
           if (timers.length + wanted.length > MOST) return tell(fill(t.tooMany, { n: MOST }));
-          const made = asked = wanted.map(({ seconds, label, at, clock }) => start(seconds, label, '', at && onThisClock(at, clock)));
+          const made = asked = wanted.map(({ seconds, label, at, clock, remind }) => start(seconds, label, '', at && onThisClock(at, clock), remind));
           view = { at: made[0].id, one: timers.length === 1 || Boolean(made[0].at), first: Boolean(made[0].at) && !once.said };
           if (made[0].at) once.now();
           return open();
@@ -186,14 +189,14 @@ export default {
             return paint ? clockScene({ title: t.reminder, clock: timeText(now()), time, lines: [{ text: name, lit: true }, ...when], foot: [keys], words }) : words;
           }
           const keys = fill(waiting() ? back(many ? t.backMany : it.pausedAt ? t.backPaused : t.backKeys) : many ? (it.pausedAt ? t.manyPaused : t.manyKeys) : it.pausedAt ? t.pausedKeys : t.timerKeys, { n });
-          const time = clock(shown(it)), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end) });
+          const time = face(it), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end) });
           const head = `${cut(it.label ? big(it.label) : t.timer, LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
-          const words = [head, '', ...bigDigits(time), keys];               // digits made of text, for glasses that take no picture
+          const words = [head, '', ...(minutes(it) ? [time] : bigDigits(time)), keys];               // digits made of text, for glasses that take no picture
           return paint ? timerScene({ title: t.timer, clock: timeText(now()), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));
         const head = view.head ?? (view.pick ? fill(t[view.pick], { t: clock(view.seconds ?? 0) }) : fill(t.timers, { n: all.length })), keys = view.pick ? t.pickKeys : waiting() ? t.stepsKeys : t.listKeys;
-        const lead = (each) => (each.at && !each.pausedAt ? timeText(each.end) : clock(shown(each))), said = (each, name = nameOf) => `${name(each)}${each.pausedAt ? `  (${t.paused})` : ''}`;
+        const lead = (each) => (each.at && !each.pausedAt ? timeText(each.end) : face(each)), said = (each, name = nameOf) => `${name(each)}${each.pausedAt ? `  (${t.paused})` : ''}`;
         const words = page([cut(head), ...all.slice(from, from + ROWS).map((each, i) => cut(`${from + i === here ? '>' : '  '} ${lead(each)}   ${said(each)}`))], [keys]);
         if (!paint || /\n/.test(head)) return words;
         const row = (each) => each && { lead: lead(each), text: said(each, lasts) };
@@ -204,8 +207,8 @@ export default {
         const t = w(), up = ringing();
         if (up) { const { name, lines, more } = upSaid(up); return [`${t.timeUp}: ${name}`, ...lines, more].filter(Boolean).join('\n'); }
         if (view.one && at().at && !at().pausedAt) return `${nameOf(at())}: ${timeText(at().end)}, ${until(at())}${view.first ? `. ${t.whileOpen}` : ''}`;
-        if (view.one) return `${nameOf(at())}: ${clock(shown(at()))}${at().pausedAt ? `, ${t.paused}` : ''}`;
-        return [view.head ?? (view.pick ? fill(t[view.pick], { t: clock(view.seconds ?? 0) }) : ''), ...sorted().map((each) => `${nameOf(each)}: ${clock(shown(each))}`)].filter(Boolean).join('\n');
+        if (view.one) return `${nameOf(at())}: ${face(at())}${at().pausedAt ? `, ${t.paused}` : ''}`;
+        return [view.head ?? (view.pick ? fill(t[view.pick], { t: clock(view.seconds ?? 0) }) : ''), ...sorted().map((each) => `${nameOf(each)}: ${face(each)}`)].filter(Boolean).join('\n');
       },
       tap() {
         before = { timers: timers.map((t) => ({ ...t, rang: 0 })), view: { ...view } };
