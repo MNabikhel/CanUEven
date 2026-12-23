@@ -93,8 +93,9 @@ export function workIqConfig(env, { cloud, llmUrl }) {
 // where its licence terms had not been accepted: an error whose text asks for "accept_eula".
 const NO_LICENCE = /accept the EULA|accept_eula/i;
 const LICENCE_NOTE = /\n*-{3,}\s*\*{0,2}Important:?\*{0,2}:? Continued usage of this tool constitutes acceptance[^\n]*\n*/gi;
-export const LICENCE_FIRST = "Work IQ's licence terms have not been accepted on this computer. Open a terminal there and run: "
-  + 'npx -y @microsoft/workiq accept-eula';
+export const LICENCE_FIRST = "Work IQ's licence terms have not been accepted on this computer. "
+  + "Read Microsoft's terms for Work IQ at https://github.com/microsoft/work-iq and decide whether you accept them (on a company computer: ask IT). "
+  + 'If you do, open a terminal there and run this command, which accepts them: npx -y @microsoft/workiq accept-eula';
 /** The longest look-up result handed to the model, in characters. Small models have little room. */
 const MOST_RESULT = 6000;
 /** What the model is told when its request had no question in it. Nothing was asked of the

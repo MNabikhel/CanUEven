@@ -162,7 +162,7 @@ test('talk: the point stands in the text that is there before the picture', () =
   }
 });
 test('cards: a long message after "Keep these cards" is not cut to the narrow room beside the ring', async () => {
-  const long = 'This computer did not let CanUEven save in its folder. Move the CanUEven folder somewhere you can save files, such as Documents.';
+  const long = 'This computer did not let CanUEven save in its folder. Move the CanUEven folder into your own user folder (not Documents or Desktop).';
   const short = 'Kept on the computer.', said = async (message) => {
     const g = worn({ post: () => { if (message === short) return { id: 'x' }; throw new Error(message); } });
     g.tools.take({ kind: 'cards', lang: 'en', title: 'Words', cards: [['a', 'b']], keep: true }); g.tools.tap(); g.tools.down(); g.tools.tap(); g.tools.up();
@@ -170,7 +170,7 @@ test('cards: a long message after "Keep these cards" is not cut to the narrow ro
     return g;
   };
   const g = await said(long), all = g.scene ? g.all() : g.text;
-  assert.match(all.replace(/\s+/g, ' '), /such as Documents\./, all); assert.match(all, /Keep these cards[^]*Close/); if (g.scene) fits(g.scene, 'long message');
+  assert.match(all.replace(/\s+/g, ' '), /not Documents or Desktop\)\./, all); assert.match(all, /Keep these cards[^]*Close/); if (g.scene) fits(g.scene, 'long message');
   assert.ok((await said(short)).scene, 'a short one is drawn beside the ring');
 });
 test('the yes: every word that is sent is drawn, and stands in the text that is there before the picture; what is too long is read page by page', async () => {
