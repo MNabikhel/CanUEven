@@ -19,6 +19,8 @@ export const STATES = {
   'two-lists': { setup: ['start a shopping list with milk and eggs', 'start a packing list with socks and a charger'] },
   app: { setup: ['open habits'] },
   answered: { setup: ['what is the capital of France?'] },
+  // in the middle of cooking: "add water" is a step, not a shopping list
+  recipe: { setup: ['how do I make pancakes?'] },
   builder: { setup: ['make me an app'] },
   workiq: { env: ({ folder }) => ({ WORK_IQ: '1', WORK_IQ_VIA: 'program', WORK_IQ_CMD: `"${process.execPath}" "${path.join(folder, 'test', 'fixtures', 'fake-workiq.mjs')}"` }) },
   chatgpt: { env: ({ at }) => ({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up-0000000000000000000000', OPENAI_BASE_URL: `${at}/cloud/v1` }) },
