@@ -441,12 +441,18 @@ test('no sound of the interpreter ever goes to a speech program: every hearing a
   }
 });
 
-test('when the recogniser is not ready the next tap is left to the page, as any tap: nothing of that turn is sent or asked', async () => {
-  for (const [lang, not] of [['en', 'The built-in one is not ready.'], ['zh', '内置的还没有准备好。']]) for (const once of [false, true]) {
-    const asked = [], g = setUp({ 'interpret-hear': new Error(not), 'interpret-say': { text: 'x', parts: [], check: [] } }, { ask: (t) => asked.push(t) });
-    g.tools.take(once ? { kind: 'interpreter', do: 'phrase', mine: lang, them: spanish, online: '', mark: '', lang, asked: 'pharmacy', text: 'farmacia', parts: [] } : { ...start, lang }); await settle();
-    await g.speak('other'); const before = g.posts.length;
-    assert.equal(g.tools.tap(), false, 'the page starts its ordinary listening'); await settle();
-    assert.equal(g.posts.length, before); assert.deepEqual(asked, []); assert.equal(g.mic, false); assert.equal(g.tools.listens, false);
+test('not ready, then ready, then you and the other in turn: no tap leaves a conversation, and nothing the other one says is asked', async () => {
+  for (const [lang, not] of [['en', 'The built-in one is not ready.'], ['zh', '内置的还没有准备好。']]) {
+    let ready = false;
+    const asked = [], g = setUp({ 'interpret-hear': (name) => (ready ? conversation['interpret-hear'](name.replace('role=self', 'side=me')) : new Error(not)), 'interpret-say': conversation['interpret-say'] }, { ask: (t) => asked.push(t) });
+    g.tools.take({ ...start, lang });
+    let ordinary = 0;
+    // as the page does it: a tap the tool leaves to it starts the ordinary listening
+    const tap = async () => { if (g.tools.tap() === false) ordinary++; await settle(); };
+    for (const [role, isReady] of [['other', false], ['other', false], ['other', true], ['self', true], ['other', true], ['self', true], ['other', true]]) {
+      ready = isReady; await tap(); assert.equal(g.mic, true, 'the interpreter listens'); g.onSound(new Uint8Array(3200), role); await tap(); await settle();
+    }
+    assert.equal(ordinary, 0); assert.deepEqual(asked, []);
+    assert.ok(g.posts.every(([n]) => /^interpret-(hear|say)/.test(n)), 'only the interpreter\'s own addresses');
   }
 });
