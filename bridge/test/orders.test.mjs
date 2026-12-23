@@ -208,3 +208,14 @@ test('a build is stopped by touch: a tap asks, a swipe goes on, the second tap s
   await open(); tools.tap(); t += 1000; tools.tap(); await settle();
   assert.deepEqual(posts, [['builder-stop', { id: 'j1' }]]); assert.equal(drawn.at(-1), 'Stopped. No app is built.');
 });
+
+test('a stop that comes a moment after the app was finished says so, and how to take it back', async () => {
+  let t = 1000000; const drawn = [], settle = () => new Promise((done) => setTimeout(done, 5));
+  for (const [change, line] of [[false, 'To drop it, say “delete this app”.'], [true, 'To take it back, say “undo that”.']]) {
+    const tools = makeTools({ draw: (s) => drawn.push([s].flat().join('\n')), now: () => t, sure: async () => true, get: async () => ({ state: 'building', step: 'writing' }), post: async () => ({ ok: true, finished: true, id: 'j1', name: 'Water Count', change }) });
+    tools.take({ kind: 'builder', do: 'watch', id: 'j1', lang: 'en' }); await settle(); t += 1000; tools.tap(); t += 1000; tools.tap(); await settle();
+    const said = drawn.at(-1).replace(/\n+/g, ' ');
+    assert.ok(said.startsWith('It was already finished.') && said.includes('Water Count') && said.includes('Tap: open'), said);
+    assert.ok(said.replace(/\s+/g, ' ').includes(line), said); assert.doesNotMatch(said, /No app is built/);
+  }
+});
