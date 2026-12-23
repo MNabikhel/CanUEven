@@ -560,6 +560,11 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     } catch (err) { saving = false; note2(t(err.message), 'bad'); say(t(err.message)); drawSave(); }
   };
   globalThis.addEventListener?.('pagehide', () => { $('build-key').value = ''; });
+  // what was asked for in the chat stands in the field, ready for the person's own press: nothing is sent here
+  globalThis.addEventListener?.('chat-show', ({ detail }) => {
+    if (detail?.wish) { putWish(detail.wish, Boolean(builder?.workIq)); setTimeout(() => $('app-build-glasses').focus({ preventScroll: true }), 250); }
+    else if (detail?.change && one) { part = 'ask'; draft = detail.change; draftStays = Boolean(builder?.workIq); draw(); find('app-part', one, 'change-text')?.focus(); }
+  });
   speak(lang);
   return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed, empty: () => { draft = ''; draftStays = false; unsent = null; },
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language
