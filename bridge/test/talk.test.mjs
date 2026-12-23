@@ -885,3 +885,8 @@ test('fresh readers: "eggs and bread" are two lines; "forget the tea" is not the
   assert.equal((await said('forget the tea', { timers: [{ seconds: 60, label: 'steak', left: 50 }] }))?.tool, undefined);
   assert.equal((await said('forget the bin', { timers: [{ seconds: 60, label: 'bins', left: 50 }] }))?.tool?.do, 'stop');
 });
+
+test('"Fish is up, kill the fish timer" names the fish timer, so no other one is stopped', () => {
+  const lamb = { about: { kind: 'timer', timers: [{ seconds: 1800, label: 'lamb', left: 1700 }] }, has: ['timer'], apps: [] };
+  assert.equal(meaning('Fish is up, kill the fish timer', lamb)?.say, 'kill the fish timer');
+});

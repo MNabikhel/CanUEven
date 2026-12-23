@@ -361,6 +361,9 @@ const NEW_AFTER_ALL = /^in [\w -]{1,30}?,? (?:no,? |sorry,? |or )?make (?:that|i
 // "stop all the timers, but not the soap": one is to stay, so nothing is stopped and it asks which
 const ALL_BUT_ONE = /\b(?:stop|cancel|clear|kill|delete|end|turn off)\b[^.]*\b(?:all|every(?:thing| timer)?|them|timers)\b.*\b(?:but|except|not (?:the|my|that)|leave|keep|apart from|other than|besides)\b|(?:全部|所有|都)[^。]*(?:除了|别停|不要停|别删|别关|留着|留下)|除了[^。]*(?:都|全部)(?:停|取消|删|关)/i;
 export function means(heard, now) {
+  // "Fish is up, kill the fish timer": the news before the order is not part of it
+  const news = /^[^,.!?]{1,30}(?:\b(?:is|are)|'s|'re) (?:up|done|ready|out|cooked)[,.!]+ +((?:please )?(?:kill|stop|cancel|clear|delete|remove|end|turn off)\b.+\btimer\b.*)$/i.exec(heard.raw.trim());
+  if (news) return { sure: true, say: news[1] };
   const afresh = !heard.zh && heard.raw.trim().match(NEW_AFTER_ALL);
   if (afresh) return { sure: true, reply: `Nothing was changed. Say it in one go, for example: remind me in ${afresh[1]} ${afresh[2]} to feed the cat.` };
   if (ALL_BUT_ONE.test(heard.raw) && (now.has.includes('timer') || now.about?.kind === 'timer')) return { sure: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
