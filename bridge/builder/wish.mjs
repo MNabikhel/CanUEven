@@ -92,6 +92,12 @@ const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?
 const ALSO_ASKS = /^(?:do (?:i|we|you)\b|should (?:i|we)\b|i wonder\b|explain\b|take a note\b|play (?:some )?music\b|read (?:that|it) again\b|start (?:a|the) (?:stopwatch|timer)\b|give me (?:a |an |the )?(?:synonym|definition|recipe)\b)|^(?:帮我|幫我)?(?:翻译|翻譯|查一下|记一下|記一下|开始计时|開始計時)|^开始计时|^開始計時|^(?:给我|給我)(?:讲|講)|(?:今天|明天)(?:我)?有什(?:么|麼)/i;
 // An answer, though it starts like a question
 const ANSWERS = /^(?:(?:how|what) about (?!the (?:weather|time)\b)|tell me (?:when to|whenever)\b|什(?:么|麼)都)/i;
+// In the form of a question ("what about my password ..."): it may not have been meant for the builder at all
+const QUESTION = /[?？]$|^(?:(?:and|so|ok|okay|hey)[\s,]+)?(?:how|what|why|which|would|will|can|could|should|shall|may|might|have|has|am|was|were)\b/i;
+export const asksLike = (text) => { const s = tidy(text); return !TELLS.test(s) && QUESTION.test(bare(s)); };
+/** The tap on "Use this as the answer?" says this. */
+export const YES_ANSWER = /^(?:answer|回答)\s*[:：]\s*/i;
+
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);
@@ -166,6 +172,8 @@ const about = (s, near) => {
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
  *  id of the one looked at last, or ''; open: it is on the display, or was a moment ago.
  *  { id, undo } or { id, redo } or { id, change }, or null. told: "change this: ...", which can mean nothing else. */
+// Their day, not the app's screen: "move my meeting with Dana to four o'clock". "This app" or "the app" says otherwise.
+export const IN_LIFE = /^(?!.*(?:\bapp\b|应用|應用)).*(?:\bmy (?:(?:next|first|last) )?(?:meetings?|appointments?|calendar|reminders?|alarm|flight|call|lunch|dinner)\b|\b(?:move|reschedule|cancel|postpone|book|schedule|push back|put off)\b.*\b(?:meeting|appointment|reminder|alarm|flight)\b|\b(?:move|reschedule|push|put off)\b.*\b(?:to|until) (?:\d{1,2}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock| thirty| fifteen| [ap]m)|noon|midnight)\b|(?:会议|會議|开会|開會|提醒|闹钟|鬧鐘|日程)[^，,]*(?:改到|挪到|推迟|推遲|取消)|(?:把|将|將)[^，,]*(?:会议|會議|开会|開會|提醒|闹钟|鬧鐘)[^，,]*(?:改|挪|移))/i;
 export function changeFor(text, { names = [], current = '', open = false } = {}) {
   const whole = bare(text);
   if (!whole || whole.length > MAX_REQUEST) return null;
@@ -195,5 +203,5 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   if (told) return { id: current, change: told, told: true };
   if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };
   if (REDO.test(s)) return { id: current, redo: true };
-  return about(s, open) ? { id: current, change: s } : null;
+  return !IN_LIFE.test(s) && about(s, open) ? { id: current, change: s } : null;
 }

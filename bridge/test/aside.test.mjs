@@ -70,3 +70,13 @@ test('a remark starts no build; an app described without asking is offered', asy
   assert.ok(offerFor('An app that counts my push-ups'));
   assert.ok(wishFor('Make me an app that counts my push-ups'));
 });
+
+test('under an app builder question a sentence in question form waits for a tap; "move my meeting to four" changes no app', async () => {
+  const { asksLike, changeFor, YES_ANSWER } = await import('../builder/wish.mjs');
+  for (const s of ['What about my password hunter2', 'How about badminton', 'Should it use my salary', 'Could it be Paris?']) assert.equal(asksLike(s), true, s);
+  for (const s of ['push-ups', 'How many glasses I drink', 'Tell me when to stretch', '每天八杯']) assert.equal(asksLike(s), false, s);
+  assert.equal('answer: How about badminton'.replace(YES_ANSWER, ''), 'How about badminton');
+  const open = { names: [], current: 'x', open: true };
+  for (const s of ["Move my meeting with Dana to four o'clock", 'Move lunch with Sam to 2 pm', 'Change my reminder to noon', 'Cancel the three o clock meeting', '把会议改到下午四点']) assert.equal(changeFor(s, open), null, s);
+  for (const s of ['move the total to the bottom', 'make the text shorter', 'Show only the first meeting']) assert.ok(changeFor(s, open), s);
+});
