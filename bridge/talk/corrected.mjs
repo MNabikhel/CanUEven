@@ -23,8 +23,14 @@ const BACK = `(?:${SAYS}+|[,.…;!-]\\s*${SAYS}*)${OVER}(?=$|\\s*[,.…;!-]|\\s+
 const GAP = '[\\s,.…;!-]*';
 
 function english(text) {
-  const s = text.replace(/[.!\s]+$/, '');
+  let s = text.replace(/[.!\s]+$/, '');
   if (!REMIND.test(s)) return null;
+  s = s.replace(/\bhalf (?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])(?![\w':])(?! (?:hours?|minutes?|of)\b))/gi, 'half past ')
+    ;
+  const unput = s;
+  // "at six to call Jo, no, in the morning": the half of the day goes to the time
+  s = s.replace(/\b(at (?:half past )?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2}(?::\d\d)?))\b(.*?),\s*(?:no|i mean|sorry),? (?:make (?:it|that) )?(in the (?:morning|afternoon|evening))$/i, '$1 $3$2');
+  s = s.replace(/\bat (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\b(.*?)[,.]? (?:no,? )?(?:make (?:it|that) )?half past$/i, 'at half past $1$2');
   // "half an hour from now remind me to …" is "remind me in half an hour to …"
   const ahead = s.match(/^((?:half an|an?|\d+|[a-z]+(?: a half an)?) (?:hours?|minutes?|mins?)) from now,? remind me (.+)$/i);
   if (ahead) return { text: `remind me in ${ahead[1]} ${ahead[2]}` };
@@ -34,8 +40,8 @@ function english(text) {
   if (rx(BACK).test(put)) return { unsure: true };
   // "at nine, no, ten to call Sam"
   let out = put.replace(rx(`\\b(at|by|in) (${WHEN}),?\\s+${MARK}(?:(?:at|by|in) )?(${WHEN})`), (all, at, was, is) => `${at} ${meant(was, is)}`);
-  const tail = out.match(rx(`^(.*?)(?:[,.]\\s*|\\s+(?=(?:no|i mean|sorry)\\b))${MARK}(?:(at|by|in|on) )?(${DAY}|${WHEN})(?: o'? ?clock)?(?: instead| please)?$`));
-  if (!tail) return out === s ? null : { text: out };
+  const tail = out.match(rx(`^(.*?)(?:[,.]\\s*|(?<!\\bor)\\s+(?=(?:no|i mean|sorry)\\b))${MARK}(?:(at|by|in|on) )?(${DAY}|${WHEN})(?: o'? ?clock)?(?: instead| please)?$`));
+  if (!tail) return out === unput ? null : { text: out };
   const [, before, word, is] = tail, day = rx(`^${DAY}$`).test(is);
   // "to buy eggs, actually twelve" may be about the eggs: a bare number after "actually" or "sorry" is not taken for a time
   if (!day && !word && !unit(is) && !half(is) && !/(?<![\w'])(?:no|nope|not that|i mean|i meant|never ?mind|make (?:it|that))(?![\w'])[^,]*(?:,\s*)?[\w:' ]*$/i.test(out.slice(before.length))) return { unsure: true };
