@@ -36,7 +36,7 @@ test('a take-back puts the order right, and is never a name', async () => {
     ['Set a timer for ten minutes, sorry, I mean five, and add milk to my list', ['start 300', 'add milk']],
     ['设一个五分钟的计时器，不对，十分钟，然后把牛奶加到清单', ['start 600', 'add 牛奶']]]) assert.deepEqual((await say(text)).did, did, text);
   for (const text of ['别设计时器，把牛奶加到清单', '计时十分钟，然后别把面包加到清单', 'Add ten to Push-ups and set a timer for one minute, no wait, forget the push-ups']) {
-    const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /nothing was done|什么都没有做/, text);
+    const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /nothing was done|什么都没有做/i, text);
   }
 });
 test('what is not understood beside an order is named', async () => {
@@ -99,4 +99,15 @@ test('an order and a line to take off the list: both are done, when there is a l
     assert.deepEqual([...r.did].sort(), [`change ${item}`, 'start 600'].sort(), text); assert.doesNotMatch(r.reply, /Not done|没有做/, text);
   }
   assert.match((await say('Set a timer for ten minutes and clear my shopping list', { has: ['list'] })).reply, /Not done: clear my shopping list/);
+});
+test('a "don\'t" of its own is left out and the rest is done; else nothing, and it is said why', async () => {
+  for (const [text, did] of [["add eggs to my list, don't add milk, and set a timer for one minute", ['add eggs', 'start 60']],
+    ["set a timer for one minute, but don't add milk to my list", ['start 60']], ["add eggs to my list but don't set a timer", ['add eggs']],
+    ['计时十分钟，别把面包加到清单', ['start 600']], ['把鸡蛋加到清单，但是不要设计时器', ['add 鸡蛋']]]) {
+    const r = await say(text); assert.deepEqual(r.did, did, text); assert.doesNotMatch(r.reply, /don't|took something back|别|不要/, text);
+  }
+  for (const text of ["don't add milk to my list, set a timer for one minute", "set a timer for one minute, don't add milk, eggs", "set a timer for one minute, don't add it to my list",
+    "set a timer for one minute, don't add milk or set another", '别设计时器，把牛奶加到清单', '计时十分钟，然后别把面包加到清单']) {
+    const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /^(?:You said don't\. Nothing was done\.|你说了不要。什么都没有做。)$/, text);
+  }
 });

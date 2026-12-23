@@ -45,10 +45,11 @@ export const wholly = {
   name: 'assistant', quiet: true, talks: true,
   match: (text, ctx) => (ctx.maker?.answering?.() ? null : takenBack(text)),
   async run(plan, ctx) {
-    if (plan.ask) return { reply: await ctx.script(words(ctx).takenBack) };
+    const no = words(ctx)[plan.dont ? 'saidDont' : 'takenBack'];
+    if (plan.ask) return { reply: await ctx.script(no) };
     const its = { ...ctx, text: plan.fixed };
     for (const feature of (ctx.features ?? []).filter((f) => f !== wholly)) { const asked = await feature.match?.(plan.fixed, its); if (asked) return feature.run(asked, its); }
-    return { reply: await ctx.script(words(ctx).takenBack) };
+    return { reply: await ctx.script(no) };
   },
 };
 export const everywhere = { name: 'assistant', quiet: true, talks: true, match: planWide, run: several.run };
