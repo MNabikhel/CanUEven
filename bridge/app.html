@@ -223,7 +223,7 @@ import { linesOf, ROOM_LINES, isChinese, waitingLang, wordsFor, menuFor, menuDoe
 import { makeTiles, imageObject, WIDTH, HEIGHT } from './glasses/tiles.js';
 import { mirror } from './glasses/blocks.js';
 import { VOICE, VOICE_TEXT, fewLines, listenShapes, thinkShapes, homePicture, firstPicture, shortPicture, homeKeys, voiceWords } from './glasses/voice.js';
-import { keys } from './glasses/menu.js';
+import { keys, withHold } from './glasses/menu.js';
 import { L } from './glasses/lens.js';
 import { cut, parted, timeText, twelve, seen } from './glasses/text.js';
 import { privacyOnPhone } from './glasses/privacy.js';
@@ -668,8 +668,16 @@ const report = (news) => {
 const DRAW_MS = 3000, DRAW_TRIES = 3, DRAW_AGAIN_MS = 300, DRAW_GIVE_UP = 40;
 let toolText = null, toolLoop = null;
 let cased = false;                         // the glasses lie in their case: nobody sees what changes by itself, so it is not sent
+// The lowest line of a tool's screen says how to talk there, where a tap is taken for something else.
+function sayingHold(text, drawn) {
+  if (!glasses || onSound || !tools.holdTalks) return { text, drawn };
+  const low = (s) => String(s).replace(/[^\n]+$/, (line) => withHold(line));
+  return { text: low(text), drawn: drawn && { ...drawn, ...(drawn.words ? { words: low([drawn.words].flat().join('\n')).split('\n') } : {}), texts: drawn.texts?.map((t) => ({ ...t, text: low(t.text) })) } };
+}
 function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null, told = false) {
-  toolText = { text, full, picture, drawn, talks, voice, told, at: draws };
+  const wrote = text;                  // the tool is told that its own words are on the glasses: it knows them without the line put in
+  ({ text, drawn } = sayingHold(text, drawn));
+  toolText = { text, wrote, full, picture, drawn, talks, voice, told, at: draws };
   if (unseen()) onPhone(text, drawn, picture);   // the phone shows it all the same
   drawWaiting();
 }
@@ -687,7 +695,7 @@ function drawWaiting() {
     for (let lost = 0; toolText !== null && !unseen();) {
       const t = toolText; toolText = null;
       const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false, told: t.told }), count = draws;   // counted now: what is drawn while this one is on its way is newer
-      if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.text, t.picture ?? t.voice ?? undefined); continue; }
+      if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.wrote ?? t.text, t.picture ?? t.voice ?? undefined); continue; }
       if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
       if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
       if (toolText === null) await sleep(Math.min(DRAW_AGAIN_MS * lost, 2000));

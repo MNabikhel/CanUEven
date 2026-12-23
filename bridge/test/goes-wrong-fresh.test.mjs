@@ -168,6 +168,36 @@ test('"Which one?" and "Delete it?" keep a reminder waiting for a short while on
   }
 });
 
+test('an app\'s reminder is never lost: over every screen, in every order with a timer and a question, it is there until its OK', async () => {
+  const which = { kind: 'app', do: 'list', apps: [{ id: 'a', name: 'Score', group: 'fun' }], lang: 'en' };
+  const screens = {
+    'which one': (p) => p.tools.take(which), 'delete it': (p) => p.tools.take({ kind: 'app', do: 'delete', ticket: 't', name: 'Score', lang: 'en' }),
+    'a list': (p) => p.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk'], lang: 'en' }), nothing: () => {},
+  };
+  const events = {
+    reminder: async (p) => { await p.wait(6000); await p.wait(2000); },
+    timer: async (p) => { p.tools.take({ kind: 'timer', do: 'start', seconds: 1, label: 'egg', lang: 'en' }); await p.wait(2000); await p.wait(1000); },
+    question: async (p) => { p.tools.take(offers[1][1]); await p.wait(1000); },
+  };
+  const orders = (left) => (left.length ? left.flatMap((e) => orders(left.filter((x) => x !== e)).map((rest) => [e, ...rest])) : [[]]);
+  const lost = [];
+  for (const [name, screen] of Object.entries(screens)) {
+    for (const order of orders(Object.keys(events))) {
+      const p = page(due());
+      await p.wait(1000);
+      screen(p);
+      for (const e of order) await events[e](p);
+      let seen = false;
+      for (let n = 0; n < 8 && !seen; n++) {
+        await p.wait(1000); await p.wait(11000);
+        if (/stand up/.test(p.text)) seen = true; else p.tools.close();
+      }
+      if (!seen) lost.push(`${name}: ${order.join(', ')}`);
+    }
+  }
+  assert.deepEqual(lost, []);
+});
+
 // ---- only what was really shown can be confirmed ----
 const LONG_NOTE = Array.from({ length: 14 }, (_, i) => `line ${i + 1} of the note about the boat`).join('. ');
 const forget = (text = 'the car is on level 3') => ({ kind: 'kept', do: 'forget', id: 'n1', items: [{ id: 'n1', text, at: NOW }], lang: 'en' });
