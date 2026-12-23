@@ -490,7 +490,19 @@ test('"Sent to" only for the company\'s own answer: not for a page or a proxy th
       assert.equal(r.ok, false, why);
       assert.doesNotMatch(r.reply, /Sent to/i, why);
       assert.match(r.reply, new RegExp(`^No answer came from ${company}\\. .*${reply[0]}.* Whether it arrived is not known\\.$`), why);
-      assert.equal((await tap(w, got)).json.reply, 'That question is no longer open. Ask again.', why);
+      // an old card says the same thing again
+      assert.equal((await tap(w, got)).json.reply, `No answer came from ${company}. Whether it arrived is not known.`, why);
+      await w.stop();
+    }
+  }
+});
+
+test('an answer that breaks off says only that: not also that the company was not reached', async (t) => {
+  for (const [company, env] of COMPANIES) {
+    for (const cut of ['{"id":"x","content":[{"type":"text","text":"Water the', '{"id":"x", nothing']) {
+      const { w } = await replying(t, company, env, [200, 'application/json', cut]);
+      const r = (await tap(w, await w.ask(Q))).json;
+      assert.equal(r.reply, `The answer from ${company} did not arrive whole.\n(Sent to ${company}: Garden Log)`, `${company} ${cut}`);
       await w.stop();
     }
   }

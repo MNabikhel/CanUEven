@@ -255,9 +255,9 @@ function start() {
     lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS);
     document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
     for (const id of PARTS) inPlace($(id), t);
-    for (const id of ['running', 'tool-ask']) $(id).dataset.says = '';
+    for (const id of ['running', 'tool-ask', 't-tap', 't-close']) $(id).dataset.says = '';
     $('lang-en').hidden = lang === 'en'; $('lang-zh').hidden = lang !== 'en';
-    checks(); layout(); status(); dispatchEvent(new Event('page-language'));
+    checks(); dress(); layout(); status(); dispatchEvent(new Event('page-language'));
   }
   // what the page's script writes later is put in Chinese as it comes
   const later = new MutationObserver((seen) => {

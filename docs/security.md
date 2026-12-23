@@ -114,12 +114,14 @@ anything.
   company itself sent back (a refused key, too many requests). If the request went out and nothing at
   all came back, you see "Sent to OpenAI. No answer came back." If a web page or plain text replied (a
   sign-in or block page, a proxy's "bad gateway", being sent on to another address), you see "No answer
-  came from OpenAI" and why, ending "Whether it arrived is not known." If it
+  came from OpenAI" and why, ending "Whether it arrived is not known." If the company's answer began
+  and then broke off, you see "The answer from OpenAI did not arrive whole." If it
   never got as far as a connection, you see an ordinary error. CanUEven tells the company's answer by
   its form (data, not a page), so a network box that replies in the same form would be taken for the
   company.
 - **A second tap**, on an old card too, sends nothing and says what became of the question: "Being sent.",
-  "Already sent to OpenAI." or "Nothing was sent. Ask again." After CanUEven was closed it says only that
+  "Already sent to OpenAI.", "Nothing was sent. Ask again." or "No answer came from OpenAI. Whether it
+  arrived is not known." After CanUEven was closed it says only that
   the question is no longer open. A double tap on the glasses while it says "Sending..." stops it if the
   request has not left yet ("Nothing was sent."); otherwise you see "Being sent.".
 - **How much.** At most 2,000 characters, in lines of one entry each, long words cut short. If the
@@ -141,7 +143,7 @@ in a second file of CanUEven's own, a random mark that belongs to it, so a copie
 saved yes written by hand turns nothing on. What it cannot notice: running an older version from
 **another folder** and then coming back to this one leaves it as it was; with a sign-in to Anthropic
 that is not a key or token, a change of account is not seen; and someone who can change CanUEven's
-files on this computer can switch it on.
+files on this computer (you, or a program running under your account) can switch it on.
 
 The sound does not go to them. While its screen or the phone page is open, CanUEven also asks
 the service about once a minute whether the model is available. That sends the key and the
