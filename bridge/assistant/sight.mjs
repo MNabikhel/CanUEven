@@ -217,6 +217,12 @@ export function appsNamed(text, ctx) {
       && said.toLowerCase().includes(long) && !said.toLowerCase().replaceAll(long, ' ').includes(short)))));
   } catch { return []; }
 }
+/** Does a sentence have to wait for the person? Not when it names no app, or one app with nothing saved: that one is
+ *  handled as with the switch off. Makes no question and no ticket. */
+export function waitsForTap(text, ctx) {
+  const found = appsNamed(text, ctx);
+  return found.length > 1 || (found.length === 1 && !holds(found[0], ctx, false)?.empty);
+}
 /** What a sentence that names an app is answered with while the switch is on. null: it names none.
  *  { two: true }, { nothing: true, name, long }, { empty: true, name } (nothing saved: an ordinary question), or { ticket, name, count, cut }: the question to put to the person. */
 export function askFirst(text, ctx, { zh = false, system = '' } = {}) {

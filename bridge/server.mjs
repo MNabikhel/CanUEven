@@ -56,7 +56,7 @@ import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY 
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
-import { sightOn, appsNamed, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
+import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { countingTakes } from './features/counting.mjs';
@@ -489,8 +489,9 @@ let aside = false;
 let unkept = false;
 const notKept = (text) => (isChinese(text) ? '用应用内容得到的回答不会保存，所以无法修改。请再问一次。' : 'An answer made from an app is not kept, so it cannot be changed. Ask your question again.');
 const sightCtx = () => ({ folder: paths.kept, appsFolder: paths.apps, cfg, simple: (s) => scriptNow(s, 'simplified') });
-/** The switch is on and this sentence names an app: then nothing of it is sent to the company before a tap. */
-const namesApp = (text) => Boolean(!cfg.workIq && cfg.provider.cloud && sightOn(paths.kept, cfg) && appsNamed(text, sightCtx()).length);
+/** The switch is on and this sentence names an app that may have something to send: then nothing goes to the company
+ *  before a tap. */
+const namesApp = (text) => Boolean(!cfg.workIq && cfg.provider.cloud && sightOn(paths.kept, cfg) && waitsForTap(text, sightCtx()));
 /** With the switch on, a sentence that names an app goes to no company: it is answered here, with a question that only a
  *  tap says yes to. null: the switch is off, or no app is named. joined: said in one breath with an order. */
 function sightFirst(text, { system, joined }) {

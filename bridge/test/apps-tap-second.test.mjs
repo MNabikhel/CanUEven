@@ -44,6 +44,20 @@ test('words to be written up or translated on a screen are your own: they run, a
   assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
 });
 
+test('an app with nothing saved: what CanUEven does with the sentence is done as with the switch off', async (t) => {
+  // no app of one's own: "Next Meeting" comes with CanUEven and has nothing saved
+  const far = await fakeModel('1. Read.\n2. Write.'), bare = await fakeModel('1. Read.\n2. Write.'); t.after(() => { far.close(); bare.close(); });
+  const w = await watched(t, { env: cloud(far) }), none = await watched(t, { env: cloud(bare) });
+  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
+  for (const q of ['How do I prepare for my next meeting, step by step', 'Write a reply to Priya about my next meeting', 'How do you say my next meeting is at five in French?']) {
+    await w.post('reset'); await none.post('reset');
+    const [a, b] = [far.asked.length, bare.asked.length];
+    const got = await w.ask(q, TOOLS), was = await none.ask(q, TOOLS);
+    assert.deepEqual([got.tool?.kind, got.tool?.do], [was.tool?.kind, was.tool?.do], `${q}: ${JSON.stringify(got)} / ${JSON.stringify(was)}`);
+    assert.equal(far.asked.length - a, bare.asked.length - b, q);
+  }
+});
+
 // one data folder for both: the apps of a process are opened once
 const d = fs.mkdtempSync(path.join(os.tmpdir(), 'second-'));
 test.after(() => fs.rmSync(d, { recursive: true, force: true }));
