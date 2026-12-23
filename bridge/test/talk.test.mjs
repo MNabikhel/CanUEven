@@ -844,3 +844,12 @@ test('"forget it" leaves a running timer alone; "make it twenty" answers "set a 
   assert.equal(meaning('make it twenty', { about: null, has: ['timer'], apps: [], last: { text: 'set a timer' } })?.tool?.seconds, 1200);
   assert.equal(meaning('明天早上八点', { about: null, has: ['timer'], apps: [], last: { text: 'remind me the bins' } })?.say, 'remind me the bins tomorrow at 8am');
 });
+
+test('"show my shopping list" finds the lines that were added with no list named', async () => {
+  const { default: list } = await import('../glasses/list.js');
+  const tool = list.create({ open: () => {}, tell: () => {} });
+  tool.put('', ['milk'], 'en');
+  tool.take({ kind: 'list', do: 'start', title: 'To do list', items: ['pay rent'], lang: 'en' });
+  tool.take({ kind: 'list', do: 'show', name: 'shopping', lang: 'en' });
+  assert.deepEqual(tool.about().items.map((i) => i.text), ['milk']);
+});
