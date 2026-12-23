@@ -9,8 +9,8 @@ import { watched } from './fixtures/watch.mjs';
 import { rememberTurn } from '../memory/note.mjs';
 import { all, setSettings } from '../memory/store.mjs';
 
-const EN = ['forget that', 'forget this', 'forget it', 'delete that', 'erase that', 'scratch that', "don't remember that", 'do not save this', "don't keep that", 'don’t record it', 'off the record', 'between us', 'between you and me', 'never mind', 'keep that to yourself', "don't tell anyone", "I didn't say that", 'remember that the code is new', 'make a note'];
-const ZH = ['别记', '不要记', '別記', '忘了', '忘掉', '当我没说', '當我沒說', '算了', '删掉这句', '刪掉', '别告诉别人', '保密', '记住', '记一下'];
+const EN = ['forget that', 'forget this', 'forget it', 'delete that', 'erase that', 'scratch that', "don't remember that", 'do not save this', "don't keep that", 'don’t record it', 'off the record', 'between us', 'between you and me', 'never mind', 'keep that to yourself', "don't tell anyone", "I didn't say that", 'remember that the code is new', 'make a note', 'forget what I told you', 'cancel that', 'ignore that', 'disregard that', "you don't have to save this", "don't share that", "you didn't hear that from me", 'I take that back'];
+const ZH = ['别记', '不要记', '別記', '忘了', '忘掉', '当我没说', '當我沒說', '算了', '删掉这句', '刪掉', '别告诉别人', '保密', '记住', '记一下', '别说出去', '不要外传', '取消', '撤销', '不用了'];
 const JOIN_EN = [' ', ', ', '. ', '! ', '? ', '; ', ' - ', ' and ', ' but ', ' so ', ' plus ', ' then ', ' actually ', '... '];
 const JOIN_ZH = ['', '，', '。', '！', '？', '、', '但是', '但', '所以', '然后', '再', '顺便', '还有', '另外', ' '];
 const LOCAL = { llmUrl: 'http://127.0.0.1:1234', provider: { cloud: false, name: 'lmstudio' } };
