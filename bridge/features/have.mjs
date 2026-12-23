@@ -46,6 +46,7 @@ function match(text, ctx) {
   if (one || all) {
     // without the word list, "did I add salt to the dough" is about cooking: answered from the list only when it is there
     const listed = /\blist\b|清单|清單|单子|單子/i.test(said);
+    if (one && /^(?:it|that|this|them|these|those)$/i.test(PLAIN(one.x))) return null;   // "is it on the list": what "it" is, the words do not say
     if (!held) return listed ? { reply: zh ? '现在还没有清单。' : 'There is no list yet.' } : null;
     if (!listed && one && !(list?.items ?? []).some((i) => String(i.text).toLowerCase().includes(PLAIN(one.x)))) return null;
     const show = { kind: 'list', do: 'show' };
