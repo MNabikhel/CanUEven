@@ -563,9 +563,19 @@ How an update is handled:
 
 ### Going back to 0.5.0
 
-Close CanUEven, unzip 0.5.0 over your folder and start it as usual: your settings, the phone's code
-and the pages the AI built stay. 0.5.0 does not show your glasses apps, your connections or **My
-things**; their files stay where they are and show again when you update.
+1. Close CanUEven.
+2. Download [0.5.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/13904e8af590b6a61a2487fabb5f1e8f5260e0ad.zip)
+   and unzip it next to your folder, not over it.
+3. From your `bridge` folder, copy `.env`, `.bridge-token`, `apps`, `kept` and `models` into the new
+   one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
+4. Start the new copy. Keep the old folder.
+
+Your settings, the phone's code and the pages the AI built come along. 0.5.0 does not show your
+glasses apps, your connections or anything kept under **My things**, and no reminder of theirs
+rings. Nothing of it is deleted: it shows again when you update.
+
+0.5.0 has a hearing fault: after a cut-off download of the speech model it can say it is ready and
+then write wrong words. If it does, delete `bridge/models` in that copy and start it again.
 
 ### Coming from a version before 0.4.0
 
