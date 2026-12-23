@@ -9,7 +9,7 @@ const WORDS = {
     choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: 'Home by {t}, at {now}', wait: 'Looking at your day...',
     added: 'Added: {t}', leaves: 'You leave at {t}', see: 'Tap to see your home time', ask: 'When can you go home?',
     del: 'Delete', isDone: '{name}: done?', keysUp: 'Tap: done   Up: 15 min more', tomorrow: 'Not for today: kept for tomorrow', other: 'Home By only plans today and tomorrow', later: 'A leaving time is only for today', heard: 'Heard: “{t}”. Nothing added.',
-    ask2: 'When do you want to leave? Say: leave at six', sure: 'Leave at {t}?', keysSure: 'Tap: yes   Swipe: no, it is a task', notTaken: 'Not taken: {t}', ticked: 'Done: {name}', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
+    ask2: 'When do you want to leave? Say: leave at six', sure: 'Leave at {t}?', onNext: ' tomorrow', keysOther: 'Tap: yes   Swipe: other time', which2: 'Say the time with am or pm: leave at 6 pm', keysSure: 'Tap: yes   Swipe: no, it is a task', notTaken: 'Not taken: {t}', ticked: 'Done: {name}', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
   },
   zh: {
     by: '可以下班', about: '大约下班', noCal: '下班时间（没有日历）', sample: '下班时间（示例）', asOf: '{t} 的数据', over: '超时{t}', spare: '富余{t}', past: '比{l}|晚{t}', before: '比{l}|早{t}', right: '刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
@@ -19,7 +19,7 @@ const WORDS = {
     choices: ['做完了', '现在开始', '多15分钟', '少15分钟', '今天不做', '返回'], planned: '安排在 {t}', running: '进行中', not: '没能勾掉。', home: '{t} 下班（{now} 算的）', wait: '正在看今天的安排……',
     added: '已加上：{t}', leaves: '记下了：打算{t}走', see: '轻点看几点能下班', ask: '几点能下班？',
     del: '删除', isDone: '{name}做完了吗？', keysUp: '轻点：做完了   上滑：再给15分钟', tomorrow: '不算今天：已留到明天', other: '几点下班只排今天和明天', later: '下班时间只记今天的', heard: '听到的是“{t}”，什么也没添加。',
-    ask2: '打算几点走？说：六点下班', sure: '{t}走吗？', keysSure: '轻点：是   滑动：不，是一件事', notTaken: '没记下：{t}', ticked: '做完了：{name}', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
+    ask2: '打算几点走？说：六点下班', sure: '{t}走吗？', onNext: '（明天）', keysOther: '轻点：是   滑动：换个时间', which2: '说时间时加上上午或下午：下午六点下班', keysSure: '轻点：是   滑动：不，是一件事', notTaken: '没记下：{t}', ticked: '做完了：{name}', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
   },
 };
 const PLAIN = '时间历据会议务临进连还点计划动说项删选择轻标记过办单听钟预邮长现开没结对认开终设气试应该约数余话确来么几刚户电灯评审独谈报销吗给经请', FULL = '時間曆據會議務臨進連還點計劃動說項刪選擇輕標記過辦單聽鐘預郵長現開沒結對認開終設氣試應該約數餘話確來麼幾剛戶電燈評審獨談報銷嗎給經請';
@@ -34,7 +34,7 @@ const atMinute = (now, m) => { const d = new Date(now); d.setHours(0, m, 0, 0); 
 const wall = (now, t) => { const d = new Date(t); return Math.round((new Date(t).setHours(12, 0, 0, 0) - new Date(now).setHours(12, 0, 0, 0)) / 86400000) * 1440 + d.getHours() * 60 + d.getMinutes(); };
 function nextTime(h, min, words, from) {
   const night = /midnight|午夜|半夜|零[点點]/i.test(words), noon = /\bnoon\b|\bmidday\b|中午/i.test(words);
-  const am = /\d\s*a\.?\s?m\b|\ba\.m\b|\bmorning\b|早上|早晨|上午|凌晨/i.test(words), late = /\btonight\b|\bat night\b|晚上|今晚|夜里|夜裡/i.test(words), pm = late || /\d\s*p\.?\s?m\b|\bp\.m\b|\bevening\b|\bafternoon\b|下午|傍晚/i.test(words);
+  const am = /\d\s*a\.?\s?m\b|\ba\.m\b|\bmorning\b|早上|早晨|上午|凌晨/i.test(words), late = /\btonight\b|\bat night\b|晚上|今晚|夜里|夜裡|半夜|午夜/i.test(words), pm = late || /\d\s*p\.?\s?m\b|\bp\.m\b|\bevening\b|\bafternoon\b|下午|傍晚/i.test(words);
   let hours;
   if (night && h % 12 === 0) hours = [0]; else if (noon && h % 12 === 0) hours = [12]; else if (am) hours = [h % 12];
   else if (late && (h % 12 === 0 || h % 12 < 5)) hours = [h % 12];
@@ -48,7 +48,7 @@ const EN_WHEN = '(?: today| tonight| in the (?:morning|evening|afternoon)| at ni
 const EN_LEAVE = new RegExp(`^(?:(?:ok|okay|so|and|today|tonight)[ ,]+)?(?:(?:(?:i|we)(?:'m|'ll| am| will)? )?(?:(?:need|have|want|got) to )?(?:(?:leave|leaving|finish(?: work)?|go(?:ing)? home|head(?:ing)? home|be home|be out|clock off|clock out|off|go)${EN_WHEN} (?:at|by|in)|(?:work(?:ing)?|here|stay(?:ing)?) (?:until|till))|(?:my )?(?:shift|day|work) (?:ends|finishes|is over) at|home by|until|till) (?:${EN_TIME}|${EN_LONG})${EN_WHEN}$`, 'i');
 const ZT = '(?:凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里|夜裡|今晚)?(?:(?:\\d{1,2}|[零一二两兩三四五六七八九十]{1,3})[点點:：](?:半|钟|鐘|\\d{1,2}分?|[零一二三四五六七八九十]{1,3}分?)?|午夜|半夜)';
 const ZGOING = '(?:下班|回家|走人|走)';
-const ZH_LEAVE = new RegExp(`^(?:我)?(?:今天|今晚)?(?:要|得|打算|准备|準備|想)?(?:(?:${ZT})(?:要|得|就|才|左右)?${ZGOING}|(?:加班到|干到|幹到)(?:${ZT})|${ZGOING}(?:时间|時間)?(?:是|改成|定在)?(?:${ZT})|[^，]{1,8}(?:之后|之後|以后|以後|后|後)(?:就)?(?:要|得)?${ZGOING}|再[过過][^，]{1,8}(?:就)?(?:要|得)?${ZGOING})(?:了|吧)?$`);
+const ZH_LEAVE = new RegExp(`^(?:我)?(?:今天|今晚)?(?:要|得|打算|准备|準備|想)?(?:(?:${ZT})(?:要|得|就|才|左右)?${ZGOING}|(?:加班到|干到|幹到)(?:${ZT})|${ZGOING}(?:时间|時間)?(?:是|改成|定在)?(?:${ZT})|[^，]{1,8}(?:之后|之後|以后|以後|后|後)(?:就)?(?:要|得)?${ZGOING}|再?[过過][^，]{1,8}(?:就)?(?:要|得)?${ZGOING})(?:了|吧)?$`);
 function corrected(said) {
   return said.replace(new RegExp(`(\\b(?:leav\\w*|finish\\w*|home|off)\\b[^,.]*?\\b(?:at|by) )${EN_TIME}[,.]?\\s+(?:no|sorry|actually|i mean|or rather|make (?:it|that))[,.]?\\s+(?:make (?:it|that) )?(?:at )?(?=${EN_TIME})`, 'gi'), '$1')
     .replace(new RegExp(`${ZT}((?:要|得)?(?:下班|回家|走)?)[，,。\\s]*(?:不对|不對|不是|哦不|改成|应该是|應該是)[，,\\s]*(${ZT})`, 'g'), '$2$1')
@@ -88,8 +88,8 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
   return { pieces, finish: Math.ceil(finish / MIN) * MIN, guess: tasks.some((x) => x.guess), empty: !pieces.length };
 }
 
-const CAME = /\b(?:came up|comes up|urgent)\b|临时|臨時|突然|急事/i, GOES = /\b(?:(?:shift|my day|my work) (?:ends|finishes|is over) at|i (?:finish|clock off|clock out)(?: work)? at|\bgo (?:at|by)|be out (?:at|by)|leav(?:e|ing)|go(?:ing)? home|head(?:ing)? (?:home|out)|off at|be home|home by|(?:done|finished) (?:at|by)|(?:work(?:ing)?|here|stay(?:ing)?|office) (?:until|till)|^(?:until|till)|^(?:and )?i(?:'ll| will)? (?:finish|get off) (?:at|by))\b|加班到|干到|(?:下班|回家)(?![前后後之])|走人|离开|離開|(?:\d:\d\d|[点點](?:半|钟|鐘|[\d一二三四五六七八九十]+分?)?)\s*(?:之?前)?(?:就|我)?(?:要|得)?走(?![查廊访訪])/i;
-const NOT_TASK = /^timer\b|\bwake me\b|\b(?:set (?:a |an )?(?:timer|alarm|reminder)|remind me|(?:minute|hour|second) timer|timer for)\b|计时|計時|定时|定時|提醒我|\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲|\b(?:is|are|it's|that's) (?:all )?done\b|^(?:i(?:'ve| have)? )?(?:just )?(?:done with|finished)\b|\bi(?:'m| am) leaving now\b|\btake the (?:afternoon|day|morning|evening) off\b|^(?:can|could|may|am|is|should|will|do|does) (?:i|we)\b|写完了|寫完了|搞定|弄好了|做好了|下班了|完成了$/i;
+const CAME = /\b(?:came up|comes up|urgent)\b|临时|臨時|突然|急事/i, GOES = /\b(?:(?:shift|my day|my work) (?:ends|finishes|is over) at|i (?:finish|clock off|clock out)(?: work)? at|\bgo (?:at|by)|be out (?:at|by)|out of here (?:at|by)|到家|leav(?:e|ing)|go(?:ing)? home|head(?:ing)? (?:home|out)|off at|be home|home by|(?:done|finished) (?:at|by)|(?:work(?:ing)?|here|stay(?:ing)?|office) (?:until|till)|^(?:until|till)|^(?:and )?i(?:'ll| will)? (?:finish|get off) (?:at|by))\b|加班到|干到|(?:下班|回家)(?![前后後之])|走人|离开|離開|(?:\d:\d\d|[点點](?:半|钟|鐘|[\d一二三四五六七八九十]+分?)?)\s*(?:之?前)?(?:就|我)?(?:要|得)?走(?![查廊访訪])/i;
+const NOT_TASK = /\bi left\b|yesterday|\bpercent\b|\d\s*%|百分之|电量|電量|^timer\b|\bwake me\b|\b(?:set (?:a |an )?(?:timer|alarm|reminder)|remind me|(?:minute|hour|second) timer|timer for)\b|计时|計時|定时|定時|提醒我|\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲|\b(?:is|are|it's|that's) (?:all )?done\b|^(?:i(?:'ve| have)? )?(?:just )?(?:done with|finished)\b|\bi(?:'m| am) leaving now\b|\btake the (?:afternoon|day|morning|evening) off\b|^(?:can|could|may|am|is|should|will|do|does) (?:i|we)\b|写完了|寫完了|搞定|弄好了|做好了|下班了|完成了$/i;
 const UNDOES = /^\W*(?:no\b|nothing\b|cancel\b|stop\b|remove\b|delete\b)|删掉|刪掉|删除|刪除|取消|不要那|没事|沒事/i;
 const ZN = '(?:\\d+(?:\\.\\d+)?|[零一二两兩三四五六七八九十百]+)';
 const ZLONG = new RegExp(`(?:(?:${ZN}|半)\\s*[个個]?半?\\s*(?:小时|小時|钟头|鐘頭)半?(?:\\s*零?${ZN}\\s*(?:分钟|分鐘|分))?|(?:${ZN}|半)\\s*(?:分钟|分鐘))`, 'g');
@@ -97,7 +97,7 @@ const ZGO = `(?:(?:\\d{1,2}[:：]\\d\\d|${ZN}[点點](?:半|钟|鐘|${ZN}分?)?)
 function zhCut(said) {
   if (!/[\u3400-\u9fff]/.test(said)) return said;
   const HOURS = '一二三四五六七八九十';
-  said = said.replace(/俩(?=个?小时|個?小時|钟头)/g, '两').replace(/(?<![还還])差(一刻|[二三四五]?十五?|五|\d{1,2})分?钟?([一二三四五六七八九十]{1,2}|\d{1,2})([点點])/g, (all, m, h, dian) => {
+  said = said.replace(/([一二两兩三四五六七八九十]{1,2}|\d{1,2})([点點])差(一刻|五|十五?|二十)分?/g, (all, h, dian, m) => `差${m}${h}${dian}`).replace(/俩(?=个?小时|個?小時|钟头)/g, '两').replace(/(?<![还還])差(一刻|[二三四五]?十五?|五|\d{1,2})分?钟?([一二三四五六七八九十]{1,2}|\d{1,2})([点點])/g, (all, m, h, dian) => {
     const hour = Number(h) || (h.startsWith('十') ? 10 + HOURS.indexOf(h[1] ?? '') + (h[1] ? 1 : 0) : HOURS.indexOf(h) + 1);
     const off = { 一刻: 15, 五: 5, 十: 10, 十五: 15, 二十: 20, 二十五: 25, 三十: 30, 四十: 40, 四十五: 45 }[m] ?? Number(m);
     return hour > 0 && off > 0 && off < 60 ? `${hour === 1 ? 12 : hour - 1}${dian}${60 - off}分` : all;
@@ -120,7 +120,7 @@ const named = (s) => Boolean(tidyName(s.replace(new RegExp(`\\b(?:${NUM}(?:[ -]$
 const UNITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const HALVES = new RegExp(`\\b(\\d{1,2}|${UNITS.join('|')}) and a half hours?\\b|\\b(\\d{1,2}|${UNITS.join('|')}) hours? and a half\\b`, 'gi');
 function enCut(said) {
-  return said.replace(HALVES, (_, a, b) => { const n = a ?? b; return `${(Number(n) || UNITS.indexOf(n.toLowerCase()) + 1) * 60 + 30} minutes`; }).replace(/\b([ap])\.\s?m\b\.?/gi, '$1m')
+  return said.replace(/\b(an?|one|two|three) hours? and a quarter\b/gi, (_, n) => `${({ two: 2, three: 3 }[n.toLowerCase()] ?? 1) * 60 + 15} minutes`).replace(HALVES, (_, a, b) => { const n = a ?? b; return `${(Number(n) || UNITS.indexOf(n.toLowerCase()) + 1) * 60 + 30} minutes`; }).replace(/\b([ap])\.\s?m\b\.?/gi, '$1m')
     .replace(/[,.]?\s*\b(?:um+|uh+|erm?)\b[,.]?/gi, '')
     .replace(/,?\s*\b(?:that|it|which)(?: will|'ll)? (?=takes?\b)/gi, ' ')
     .replace(/\b(?:(?:i|we)(?:'ve| have)? (?:need|have|want|got|should)(?: to)?|(?:i )?gotta|got to|i'd like to|i should|i'll|i will)\s+/gi, '')
@@ -170,7 +170,7 @@ function takeApart(g, said) {
       continue;
     }
     if (when === 'other') { out.push({ other: true }); continue; }
-    const p = g.parts(s), number = p.minutes ?? (!p.times.length && p.units.every((u) => !u || u === 'minutes' || u === 'min') ? p.numbers[0] : undefined);
+    const p = g.parts(s), number = p.minutes ?? (!p.times.length && p.units.every((u) => !u || u === 'minutes' || u === 'min') ? (p.numbers[0] <= 240 ? p.numbers[0] : undefined) : undefined);
     const plain = whole.replace(/[.!?。！？]+$/, '').replace(/\s+/g, ' ').trim(), closed = EN_LEAVE.test(plain) || ZH_LEAVE.test(plain.replace(/\s/g, ''));
     if (!closed && (NOT_TASK.test(s) || (!GOES.test(s) && finishedName(s) !== null))) { out.lost.push(whole); continue; }
     if (closed || GOES.test(s)) {
@@ -179,7 +179,9 @@ function takeApart(g, said) {
       const ts = long ? now + p.minutes * MIN : h === undefined ? null : nextTime(Math.floor(h), p.times[0]?.getMinutes() ?? 0, plain, now);
       if (ts !== null) {
         const at = wall(now, ts);
-        out.push(when === 'tomorrow' ? { later: true } : closed ? { leave: at } : { ask: at, text: whole });
+        // with no word for the half of the day, a time over eight hours away is a guess
+        const guess = closed && !long && h < 13 && ts - now > 8 * 60 * MIN && !/\d\s*[ap]\.?\s?m\b|\b[ap]\.m\b|morning|night|evening|afternoon|noon|早上|早晨|上午|凌晨|晚上|今晚|夜里|夜裡|下午|傍晚|半夜|午夜|中午|零[点點]/i.test(plain);
+        out.push(when === 'tomorrow' ? { later: true } : closed && !guess ? { leave: at } : { ask: at, text: whole, ...(guess ? { guess: true } : {}) });
         continue;
       }
     }
@@ -200,6 +202,10 @@ function takeApart(g, said) {
     if (!came && !(number > 0) && (UNSURE.test(s) || s.split(/\s+/).length > 8 || (s.match(/\p{Script=Han}/gu)?.length ?? 0) > 16)) { out.lost.push(whole); continue; }
     const min = number > 0 ? Math.min(600, Math.round(number)) : GUESS;
     out.push({ name, min, guess: !(number > 0), came, ...(when === 'tomorrow' ? { day: 'tomorrow' } : {}) });
+  }
+  if (/\bnot\b|n't\b|\bnever\b|\bif\b|\bwas\b|别|不要|不用|不是|算了|老板|[他她]/i.test(said) && out.some((x) => x.leave !== undefined || x.ask !== undefined)) {
+    const junk = out.filter((x) => x.guess && x.name !== undefined);
+    return Object.assign(out.filter((x) => !junk.includes(x)).map((x) => (x.leave !== undefined ? { ask: x.leave, text: said } : x)), { lost: [...out.lost, ...junk.map((x) => x.name)] });
   }
   return out;
 }
@@ -239,6 +245,7 @@ function lives(t) {
   if (leaveTs !== null && t > atMinute(leaveTs, 28 * 60)) leaveTs = null;
   leaveAt = leaveTs === null ? null : wall(t, leaveTs);
 }
+const question = (ts) => say(w.sure, { t: ampm(ts) + (dayOf(ts) === dayOf(now) ? '' : w.onNext) });
 const ampm = (ts) => {
   const d = new Date(ts), h = d.getHours(), t = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
   return w === WORDS.en ? `${t} ${h < 12 ? 'AM' : 'PM'}` : `${h < 12 ? '上午' : '下午'}${t}`;
@@ -249,7 +256,7 @@ function add(g, items) {
   const today = dayOf(now);
   for (const x of items) {
     if (x.leave !== undefined) { leaveTs = atMinute(now, x.leave); pending = null; lives(now); }
-    else if (x.ask !== undefined) pending = { ts: atMinute(now, x.ask), text: x.text };
+    else if (x.ask !== undefined) pending = { ts: atMinute(now, x.ask), text: x.text, ...(x.guess ? { guess: true } : {}) };
     else if (x.at !== undefined) own.push({ id: newId(), name: x.name || w.appt, at: x.at, min: x.min, guess: x.guess, day: today });
     else own.push({ id: newId(), name: x.name || w.came, min: x.min, guess: x.guess, came: x.came, day: x.day === 'tomorrow' ? dayOf(atMinute(now, 0) + 36 * 60 * MIN) : today });
   }
@@ -429,8 +436,8 @@ function draw(g, moving = null) {
   if (note) return put(g, { words: `${w.by}\n${note}`, bottom: w.keysBack }, [...D.top(w.by, clock(now)), ...D.sign('speech', note)]);
   const d = day();
   if (pending && !open) {
-    const q = say(w.sure, { t: ampm(pending.ts) });
-    return put(g, { words: `${q}\n${short(pending.text, 60)}`, bottom: w.keysSure }, [...D.top(w.by, clock(now)), ...D.sign('clock', q, short(pending.text, 60), true)]);
+    const q = question(pending.ts);
+    return put(g, { words: `${q}\n${short(pending.text, 60)}`, bottom: pending.guess ? w.keysOther : w.keysSure }, [...D.top(w.by, clock(now)), ...D.sign('clock', q, short(pending.text, 60), true)]);
   }
   if (open) return task(g, d);
   if (d.empty) {
@@ -636,7 +643,7 @@ function move(g, by) {
 function answer(g, yes) {
   const p = pending; pending = null; back = null;
   return change(g, () => {
-    if (yes) { leaveTs = p.ts; lives(now); heardBack = say(w.leaves, { t: ampm(p.ts) }); keep(g); } else add(g, [{ name: tidyName(p.text), min: GUESS, guess: true }]);
+    if (yes) { leaveTs = p.ts; lives(now); heardBack = say(w.leaves, { t: ampm(p.ts) }); keep(g); } else if (p.guess) { note = w.which2; keep(g); } else add(g, [{ name: tidyName(p.text), min: GUESS, guess: true }]);
   });
 }
 function begin(g) { heardBack = ''; spokeBack = null; ticked = ''; stood = null; asking = true; w = WORDS[g.lang] ?? WORDS.en; clock = (t) => g.time(t); now = g.now().getTime(); load(g); }
@@ -685,7 +692,7 @@ app({
       const tasks = all.filter((x) => x.name !== undefined && x.at === undefined && !x.day);
       add(g, [...tasks, ...going]);
       const first = going.at(-1);
-      return tell([...tasks.map((x) => `${x.name || w.came}${w.comma}${say(w.min, { n: x.min })}`), first.ask === undefined ? say(w.leaves, { t: ampm(atMinute(now, first.leave)) }) : say(w.sure, { t: ampm(atMinute(now, first.ask)) })].join(w.comma === '，' ? '；' : '; '));
+      return tell([...tasks.map((x) => `${x.name || w.came}${w.comma}${say(w.min, { n: x.min })}`), first.ask === undefined ? say(w.leaves, { t: ampm(atMinute(now, first.leave)) }) : question(atMinute(now, first.ask))].join(w.comma === '，' ? '；' : '; '));
     }
     const several = all.filter((x) => x.name !== undefined && !x.day && x.at === undefined);
     if (several.length > 1) {

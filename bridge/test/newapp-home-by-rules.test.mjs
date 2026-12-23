@@ -277,3 +277,29 @@ test('one rule for every clock time, a short list of sure forms, and a question 
   await a.tap(); await a.wait(1);
   assert.match(a.text, /You leave at 3:00 PM/, a.text);
 });
+
+test('a time with no am or pm that is over eight hours away is asked, not set', async () => {
+  const a = open('home-by', { at: new Date(2026, 11, 22, 18, 10), use: null });
+  await a.start(); await a.down(); await a.say('leave at six'); await a.wait(1);
+  assert.match(a.text, /Leave at 6:00 AM tomorrow\?/, a.text);
+  assert.match(a.text, /other time/);
+  await a.down(); await a.wait(1);
+  assert.equal(a.kept.day?.leaveTs, undefined); assert.equal(a.kept.day?.own?.length ?? 0, 0);
+  const b = open('home-by', { at: new Date(2026, 11, 22, 18, 10), use: null });
+  await b.start(); await b.down(); await b.say('leave at 6 am'); await b.wait(1);
+  assert.equal(new Date(b.kept.day.leaveTs).getHours(), 6);
+});
+
+test('someone else, "not", a second thought: asked, never set; numbers that are no length', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 17), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    return [a.kept.day?.leaveTs ? new Date(a.kept.day.leaveTs).toTimeString().slice(0, 5) : '', (a.kept.day?.own ?? []).map((x) => `${x.name}/${x.min}`), a];
+  };
+  for (const text of ['do not leave at 6', '别六点走', '老板八点走', '他四点下班', '六点走，算了还是六点半吧']) { const [leave, own] = await said(text); assert.deepEqual([leave, own], ['', []], text); }
+  assert.deepEqual((await said('七点差一刻走'))[0], '18:45');
+  assert.match((await said('I need to be out of here by 5:30'))[2].text, /Leave at 5:30 PM\?/);
+  for (const text of ['I left at 6 yesterday', '电量还剩45%', 'the battery is at 45 percent']) assert.deepEqual((await said(text))[1], [], text);
+  assert.deepEqual((await said('code review takes an hour and a quarter'))[1], ['Code review/75']);
+  assert.ok((await said('meet me in room 630'))[1].every((x) => !x.endsWith('/600')));
+});
