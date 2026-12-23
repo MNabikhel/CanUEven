@@ -24,12 +24,14 @@ const backs = (text) => BACK.test(text.trim());           // "never mind" takes 
 const list = (ctx) => ({ ...rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() }), ...(ctx.cfg?.provider?.cloud ? { cloud: ctx.cfg.provider.name, appsSeen: sightOn(ctx.folder, ctx.cfg) } : {}) });
 
 // "提醒我下午两点和四点喝水" is two reminders (several.mjs): never cut in two, where an app could take "四点喝水" for itself
+// "cancel all my timers and my reminders" is one order: cut in two, only the timers went
+const bothAtOnce = (text) => { if (!/\breminders\b|提醒/i.test(text)) return false; try { return toolRequest(text)?.both === true; } catch { return false; } };
 const twoTimes = (text) => isChinese(text) && toolRequest(text)?.do === 'several';
 export const several = {
   name: 'assistant', quiet: true, talks: true,                              // talks: talk.mjs does not ask it for half a sentence
   /** "Undo that" while a result is on the display means that result, and not the last change of an app's code. */
   onDisplay: (text, ctx) => ctx.about?.kind === 'did' && backs(text),
-  match: async (text, ctx) => (ctx.about?.kind === 'did' && backs(text) ? { back: String(ctx.about.id ?? '') } : reminderRequest(text)?.second || twoTimes(text) ? null : await planEarly(text, ctx) ?? planNamed(text, ctx)),     // two reminders, one for another day: reminders.mjs sets neither and says so
+  match: async (text, ctx) => (ctx.about?.kind === 'did' && backs(text) ? { back: String(ctx.about.id ?? '') } : reminderRequest(text)?.second || twoTimes(text) || bothAtOnce(text) ? null : await planEarly(text, ctx) ?? planNamed(text, ctx)),     // two reminders, one for another day: reminders.mjs sets neither and says so
   async run(plan, ctx) {
     if (plan.back === undefined) { const { reply, tool } = await run(plan, ctx); return { reply, ...(ctx.tools && tool ? { tool } : {}) }; }
     const { ok, own, again } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
