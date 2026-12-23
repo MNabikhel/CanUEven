@@ -151,3 +151,43 @@ test('timers and lists as a second wearer tried them', async () => {
   say({ do: 'add', seconds: -900 }); pass(2); say({ do: 'undo' });
   assert.match(shown, /^Back: Rice/, 'taking off too much is taken back');
 });
+
+test('a running timer is meant by its name, and only when one has that name', () => {
+  const timers = [{ seconds: 600, label: 'Mrs Kelly' }, { seconds: 600, label: 'blood pressure' }, { seconds: 300, label: '血压' }];
+  const of = (text, it = timers) => { const m = meaning(text, { about: null, has: ['timer'], timers: it, last: null, apps: [], calendar: false })?.tool; return m ? `${m.do} ${m.name} ${m.seconds ?? ''}`.trim() : null; };
+  for (const [said, want] of [["how long's left on Mrs Kelly", 'show Mrs Kelly'], ['how long left on the blood pressure', 'show blood pressure'], ['add five minutes to Mrs Kelly', 'add Mrs Kelly 300'],
+    ['take two minutes off the blood pressure', 'add blood pressure -120'], ['血压还有多久', 'show 血压'], ['还剩多久血压', 'show 血压'], ['给血压加五分钟', 'add 血压 300']]) assert.equal(of(said), want, said);
+  for (const q of ['how is Mrs Kelly', 'how long is Mrs Kelly', 'what is normal blood pressure', 'how long left on the blood pressure tablets', '血压多少正常']) assert.equal(of(q), null, q);
+  assert.equal(of('how long left on the blood pressure', []), null);
+});
+
+test('a paused timer behind the first screen goes on when it is told to', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  const t = makeTools({ draw: () => {}, home: () => {} });
+  t.take({ kind: 'timer', do: 'start', seconds: 600, label: 'tea', lang: 'en' });
+  t.away(); t.take({ kind: 'timer', do: 'pause', lang: 'en' });
+  t.away(); t.away();                                                      // and home again: nothing of it is on the display
+  assert.deepEqual(t.timers.map((x) => [x.label, x.paused]), [['tea', true]]);
+  for (const said of ['resume', 'unpause', 'go on']) assert.equal(meaning(said, { about: { last: { kind: 'timer', did: 'pause' } }, has: t.has, timers: t.timers, last: null, apps: [], calendar: false })?.say, 'Resume the timer', said);
+});
+
+test('"close the app", "go back": to the first screen, and nothing is stopped or made', () => {
+  const there = (about, has, answered) => ({ about, has, timers: [], last: answered ? { answered: true } : null, apps: [], calendar: false });
+  for (const said of ['close the app', 'close the quiz', 'go back', '关闭测验', '返回']) assert.equal(meaning(said, there(null, ['quiz']))?.leave, true, said);
+  assert.match(meaning('close the list', there({ kind: 'list', items: [] }, ['list'])).reply, /still there/);
+  assert.equal(meaning('close the app', there(null, [])), null, 'with nothing there it is for the model');
+  assert.equal(meaning('go back', there(null, ['list'], true)), null);
+  assert.equal(meaning('how do I close the app on my phone', there(null, ['quiz'])), null);
+});
+
+test('what cannot be done is said: a reminder that repeats, or one counted back from a time said before', () => {
+  for (const [said, what] of [['remind me every hour', 'repeat'], ['remind me every 20 minutes to stretch', 'repeat'], ['every hour remind me to stand up', 'repeat'], ['每小时提醒我喝水', 'repeat'], ['每隔一个小时提醒我喝水', 'repeat'],
+    ['remind me twenty minutes before', 'before'], ['remind me 20 minutes before that', 'before']]) assert.equal(timerRequest(said)?.do, what, said);
+  for (const said of ['remind me what I do every day', 'remind me to call every customer in ten minutes', 'how often should I drink water every hour', '每个小时提醒我喝水有用吗']) assert.ok(!['repeat', 'before'].includes(timerRequest(said)?.do), said);
+  assert.match(clockAnswer(timerRequest('remind me every hour'), { zh: false }).reply, /cannot repeat/);
+});
+
+test('subtitles are switched off in Chinese with the word first', async () => {
+  const { captionsRequest } = await import('../features/captions.mjs');
+  assert.equal(captionsRequest('字幕关掉'), 'stop');
+});
