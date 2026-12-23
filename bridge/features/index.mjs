@@ -119,6 +119,7 @@ import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import takeback from './takeback.mjs';
 import bare from '../assistant/bare.mjs';
+import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
@@ -129,6 +130,7 @@ export const FEATURES = [
   bare,                                    // "add three hundred": nothing for a shopping list
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
+  thread,                                  // "make it longer", "is it done yet": what was last spoken of
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation

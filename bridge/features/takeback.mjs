@@ -10,6 +10,7 @@ import kept, { noteKept, withdrawNote } from './kept.mjs';
 import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
+import { noteThing } from './thread.mjs';
 import { cancelWord, undoWord } from './calledoff.mjs';
 
 const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
@@ -24,6 +25,7 @@ let lastAsked;                             // when the last sentence was a quest
 
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
+  noteThing(done, ctx);                                                    // thread.mjs: what "it" means next
   lastAsked = done ? undefined : ctx?.about?.last?.at;
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
   just = done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null;
