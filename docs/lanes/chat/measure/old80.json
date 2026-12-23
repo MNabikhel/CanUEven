@@ -1,0 +1,602 @@
+[
+ {
+  "w": "make the writing bigger",
+  "kind": "window_text",
+  "ok": []
+ },
+ {
+  "w": "I can't read this, the letters are tiny",
+  "kind": "window_text",
+  "ok": []
+ },
+ {
+  "w": "make it dark",
+  "kind": "dark",
+  "ok": []
+ },
+ {
+  "w": "my eyes hurt, it's too white",
+  "kind": "dark",
+  "ok": []
+ },
+ {
+  "w": "I don't want it to hear me",
+  "kind": "mic",
+  "ok": []
+ },
+ {
+  "w": "stop listening to me",
+  "kind": "mic",
+  "ok": []
+ },
+ {
+  "w": "the other AI please",
+  "kind": "other",
+  "ok": [
+   "answers.from",
+   "answers.model",
+   "answers.cloud-model",
+   "home.choose",
+   "home.model"
+  ]
+ },
+ {
+  "w": "use the smart one from the internet",
+  "kind": "cloud",
+  "ok": [
+   "answers.from",
+   "answers.cloud",
+   "answers.key",
+   "home.choose",
+   "home.use-cloud",
+   "home.key"
+  ]
+ },
+ {
+  "w": "throw that thing out",
+  "kind": "throw",
+  "ok": []
+ },
+ {
+  "w": "why is it so slow",
+  "kind": "slow",
+  "ok": [
+   "answers.think",
+   "answers.model",
+   "answers.from",
+   "home.get-smaller",
+   "home.model"
+  ]
+ },
+ {
+  "w": "it keeps getting things wrong",
+  "kind": "wrong",
+  "ok": [
+   "hearing.better",
+   "hearing.words",
+   "hearing.language",
+   "answers.model",
+   "answers.think",
+   "answers.from"
+  ]
+ },
+ {
+  "w": "how do I put this on my glasses",
+  "kind": "glasses",
+  "ok": [
+   "home.connect",
+   "home.show-code"
+  ]
+ },
+ {
+  "w": "where's the square picture for my phone",
+  "kind": "glasses",
+  "ok": [
+   "home.connect",
+   "home.show-code"
+  ]
+ },
+ {
+  "w": "my phone can't find it",
+  "kind": "phone",
+  "ok": [
+   "home.connect-help",
+   "home.connect",
+   "home.show-code",
+   "away.address",
+   "home.trouble"
+  ]
+ },
+ {
+  "w": "forget everything I said",
+  "kind": "forgetall",
+  "ok": [
+   "things.notes-safe",
+   "things.notes",
+   "update.forget"
+  ]
+ },
+ {
+  "w": "did you keep what I asked",
+  "kind": "kept",
+  "ok": [
+   "things.notes"
+  ]
+ },
+ {
+  "w": "who can see my questions",
+  "kind": "who",
+  "ok": [
+   "privacy"
+  ]
+ },
+ {
+  "w": "is this costing me money",
+  "kind": "money",
+  "ok": [
+   "privacy",
+   "answers.from",
+   "answers.cloud",
+   "home.running",
+   "home.choose"
+  ]
+ },
+ {
+  "w": "I want to type a question and see the answer",
+  "kind": "try",
+  "ok": [
+   "try.ask",
+   "go.try"
+  ]
+ },
+ {
+  "w": "let me try it",
+  "kind": "try",
+  "ok": [
+   "go.try",
+   "try.ask",
+   "glasses.virtual",
+   "home.sayings"
+  ]
+ },
+ {
+  "w": "show me what it looks like on the glasses",
+  "kind": "try",
+  "ok": [
+   "glasses.virtual",
+   "go.try",
+   "home.sayings"
+  ]
+ },
+ {
+  "w": "speak Chinese to me",
+  "kind": "lang",
+  "ok": [
+   "page.language"
+  ]
+ },
+ {
+  "w": "change the words to English",
+  "kind": "lang",
+  "ok": [
+   "page.language"
+  ]
+ },
+ {
+  "w": "remind me to call mum at 5",
+  "kind": "act",
+  "ok": []
+ },
+ {
+  "w": "wake me in ten minutes",
+  "kind": "act",
+  "ok": []
+ },
+ {
+  "w": "what did I ask you to remember",
+  "kind": "q",
+  "ok": [
+   "things.notes",
+   "things.notes-find"
+  ]
+ },
+ {
+  "w": "where are my lists",
+  "kind": "q",
+  "ok": [
+   "things.notes",
+   "go.things"
+  ]
+ },
+ {
+  "w": "show me my notes",
+  "kind": "q",
+  "ok": [
+   "things.notes",
+   "go.things"
+  ]
+ },
+ {
+  "w": "get rid of the shopping list",
+  "kind": "act",
+  "ok": [
+   "things.notes"
+  ]
+ },
+ {
+  "w": "make me a thing that counts cups of tea",
+  "kind": "apps",
+  "ok": [
+   "apps.build",
+   "home.build"
+  ]
+ },
+ {
+  "w": "I want a little game",
+  "kind": "apps",
+  "ok": [
+   "apps.computer-games",
+   "apps.list",
+   "go.apps",
+   "apps.build",
+   "home.build",
+   "apps.for-computer"
+  ]
+ },
+ {
+  "w": "what little programs do I have",
+  "kind": "apps",
+  "ok": [
+   "apps.list",
+   "go.apps"
+  ]
+ },
+ {
+  "w": "delete the counter",
+  "kind": "act",
+  "ok": [
+   "apps.list",
+   "apps.open"
+  ]
+ },
+ {
+  "w": "can it tell me what the weather is",
+  "kind": "q",
+  "ok": [
+   "connect.list",
+   "connect.add",
+   "connect.other"
+  ]
+ },
+ {
+  "w": "hook up my calendar",
+  "kind": "conn",
+  "ok": [
+   "connect.calendar",
+   "connect.add"
+  ]
+ },
+ {
+  "w": "I want it to see my appointments",
+  "kind": "conn",
+  "ok": [
+   "connect.calendar",
+   "connect.add"
+  ]
+ },
+ {
+  "w": "connect my work email",
+  "kind": "conn",
+  "ok": [
+   "work.iq",
+   "connect.add",
+   "connect.other"
+  ]
+ },
+ {
+  "w": "unplug the calendar",
+  "kind": "conn",
+  "ok": [
+   "connect.list",
+   "connect.calendar",
+   "go.connectors"
+  ]
+ },
+ {
+  "w": "let it look at my files",
+  "kind": "q",
+  "ok": [
+   "things.papers",
+   "connect.add",
+   "assistant.may"
+  ]
+ },
+ {
+  "w": "the answers are too long",
+  "kind": "style",
+  "ok": []
+ },
+ {
+  "w": "keep it short",
+  "kind": "style",
+  "ok": []
+ },
+ {
+  "w": "answer like a pirate",
+  "kind": "style",
+  "ok": []
+ },
+ {
+  "w": "translate what people say to me",
+  "kind": "feat",
+  "ok": []
+ },
+ {
+  "w": "put subtitles on when someone talks",
+  "kind": "feat",
+  "ok": []
+ },
+ {
+  "w": "write down what people say",
+  "kind": "feat",
+  "ok": []
+ },
+ {
+  "w": "make it start by itself when I turn the computer on",
+  "kind": "start",
+  "ok": [
+   "window.shortcut"
+  ]
+ },
+ {
+  "w": "put an icon on my desktop",
+  "kind": "start",
+  "ok": [
+   "window.shortcut"
+  ]
+ },
+ {
+  "w": "is there a newer one",
+  "kind": "upd",
+  "ok": [
+   "update",
+   "update.check"
+  ]
+ },
+ {
+  "w": "update yourself",
+  "kind": "upd",
+  "ok": [
+   "update",
+   "update.check",
+   "update.get"
+  ]
+ },
+ {
+  "w": "turn it off",
+  "kind": "off",
+  "ok": []
+ },
+ {
+  "w": "close the whole thing",
+  "kind": "off",
+  "ok": []
+ },
+ {
+  "w": "I lost my phone, someone else might have it",
+  "kind": "lost",
+  "ok": []
+ },
+ {
+  "w": "start over from the beginning",
+  "kind": "reset",
+  "ok": [
+   "update.forget"
+  ]
+ },
+ {
+  "w": "it only hears me when I shout",
+  "kind": "hear",
+  "ok": [
+   "hearing.better",
+   "hearing.words",
+   "hearing.language"
+  ]
+ },
+ {
+  "w": "it doesn't understand my accent",
+  "kind": "hear",
+  "ok": [
+   "hearing.better",
+   "hearing.words",
+   "hearing.language"
+  ]
+ },
+ {
+  "w": "what can you do",
+  "kind": "help",
+  "ok": [
+   "home.sayings",
+   "try.more",
+   "go.try"
+  ]
+ },
+ {
+  "w": "where do I put the secret code from OpenAI",
+  "kind": "key",
+  "ok": [
+   "answers.key",
+   "home.key",
+   "answers.from"
+  ]
+ },
+ {
+  "w": "I don't want to pay, use the free one",
+  "kind": "free",
+  "ok": [
+   "answers.from",
+   "home.choose"
+  ]
+ },
+ {
+  "w": "go back",
+  "kind": "nav",
+  "ok": []
+ },
+ {
+  "w": "undo that",
+  "kind": "nav",
+  "ok": [
+   "settings.undo",
+   "apps.undo"
+  ]
+ },
+ {
+  "w": "help",
+  "kind": "help",
+  "ok": [
+   "home.sayings",
+   "try.more",
+   "go.try"
+  ]
+ },
+ {
+  "w": "take me to the first page",
+  "kind": "nav",
+  "ok": [
+   "go.home"
+  ]
+ },
+ {
+  "w": "how do I get new things for it",
+  "kind": "apps",
+  "ok": [
+   "apps.build",
+   "go.apps",
+   "apps.ideas",
+   "home.build",
+   "apps.list"
+  ]
+ },
+ {
+  "w": "the screen on my face is too bright",
+  "kind": "screen",
+  "ok": []
+ },
+ {
+  "w": "把字弄大一点",
+  "kind": "window_text",
+  "ok": []
+ },
+ {
+  "w": "我不想让它听我说话",
+  "kind": "mic",
+  "ok": []
+ },
+ {
+  "w": "换另一个人工智能",
+  "kind": "other",
+  "ok": [
+   "answers.from",
+   "answers.model",
+   "answers.cloud-model",
+   "home.choose",
+   "home.model"
+  ]
+ },
+ {
+  "w": "把那个东西扔掉",
+  "kind": "throw",
+  "ok": []
+ },
+ {
+  "w": "为什么这么慢",
+  "kind": "slow",
+  "ok": [
+   "answers.think",
+   "answers.model",
+   "answers.from",
+   "home.get-smaller",
+   "home.model"
+  ]
+ },
+ {
+  "w": "用中文显示",
+  "kind": "lang",
+  "ok": [
+   "page.language"
+  ]
+ },
+ {
+  "w": "怎么连到眼镜上",
+  "kind": "glasses",
+  "ok": [
+   "home.connect",
+   "home.show-code"
+  ]
+ },
+ {
+  "w": "把我说过的都忘掉",
+  "kind": "forgetall",
+  "ok": [
+   "things.notes",
+   "things.notes-safe",
+   "update.forget"
+  ]
+ },
+ {
+  "w": "帮我连上日历",
+  "kind": "conn",
+  "ok": [
+   "connect.calendar",
+   "connect.add"
+  ]
+ },
+ {
+  "w": "我想试试看",
+  "kind": "try",
+  "ok": [
+   "try.ask",
+   "go.try",
+   "glasses.virtual"
+  ]
+ },
+ {
+  "w": "做一个数喝水的小东西",
+  "kind": "apps",
+  "ok": [
+   "apps.build",
+   "home.build"
+  ]
+ },
+ {
+  "w": "我的清单在哪里",
+  "kind": "q",
+  "ok": [
+   "things.notes",
+   "go.things"
+  ]
+ },
+ {
+  "w": "回答短一点",
+  "kind": "style",
+  "ok": []
+ },
+ {
+  "w": "太黑了，亮一点",
+  "kind": "dark",
+  "ok": []
+ },
+ {
+  "w": "别记录我",
+  "kind": "log",
+  "ok": [
+   "privacy"
+  ]
+ },
+ {
+  "w": "怎么关掉它",
+  "kind": "off",
+  "ok": []
+ }
+]

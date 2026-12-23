@@ -1,0 +1,275 @@
+[
+ {
+  "w": "the thing on my face keeps mishearing me, can it listen more carefully",
+  "ok": [
+   "hearing.better",
+   "hearing.words",
+   "hearing.language"
+  ]
+ },
+ {
+  "w": "i mumble names of my coworkers and it spells them all wrong",
+  "ok": [
+   "hearing.words"
+  ]
+ },
+ {
+  "w": "i hate having to tap again after i finish talking",
+  "ok": [
+   "hearing.pause"
+  ]
+ },
+ {
+  "w": "我说的是普通话，它老当成英语",
+  "ok": [
+   "hearing.language"
+  ]
+ },
+ {
+  "w": "the characters come out in the mainland style, i grew up in taiwan",
+  "ok": [
+   "hearing.chinese"
+  ]
+ },
+ {
+  "w": "let it ponder a bit before blurting stuff out",
+  "ok": [
+   "answers.think"
+  ]
+ },
+ {
+  "w": "i got a long password from the openai people, where does it go",
+  "ok": [
+   "answers.key",
+   "home.key",
+   "answers.from"
+  ]
+ },
+ {
+  "w": "stop paying for this, keep it on my own machine",
+  "ok": [
+   "answers.from",
+   "home.choose"
+  ]
+ },
+ {
+  "w": "which brain is replying to me and can i swap it for another one",
+  "ok": [
+   "answers.model",
+   "answers.cloud-model",
+   "home.model",
+   "answers.from",
+   "home.running"
+  ]
+ },
+ {
+  "w": "i'm on the train and my phone can't reach my desktop at home",
+  "ok": [
+   "away.address"
+  ]
+ },
+ {
+  "w": "i'd rather this not live inside a browser tab",
+  "ok": [
+   "window.own"
+  ]
+ },
+ {
+  "w": "可以在桌面上放个图标，点一下就打开吗",
+  "ok": [
+   "window.shortcut"
+  ]
+ },
+ {
+  "w": "is there a newer one out yet",
+  "ok": [
+   "update.check",
+   "update"
+  ]
+ },
+ {
+  "w": "what's it allowed to poke around in",
+  "ok": [
+   "assistant.may"
+  ]
+ },
+ {
+  "w": "i want to ask stuff about my office emails",
+  "ok": [
+   "work.iq"
+  ]
+ },
+ {
+  "w": "make it remember that the wifi code at mum's is taped under the router",
+  "ok": [
+   "things.notes-add",
+   "things.notes"
+  ]
+ },
+ {
+  "w": "where's that thing i asked you to remember about the parking spot",
+  "ok": [
+   "things.notes-find",
+   "things.notes"
+  ]
+ },
+ {
+  "w": "別再記住我說的東西了",
+  "ok": [
+   "things.notes-on"
+  ]
+ },
+ {
+  "w": "got a pile of flashcards i want to drill on the glasses",
+  "ok": [
+   "things.cards"
+  ]
+ },
+ {
+  "w": "i want to look back at what was said in that meeting yesterday",
+  "ok": [
+   "things.talks"
+  ]
+ },
+ {
+  "w": "here's a long document, i want to ask things about it",
+  "ok": [
+   "things.papers"
+  ]
+ },
+ {
+  "w": "let it see when my dentist appointment is",
+  "ok": [
+   "connect.calendar",
+   "connect.add"
+  ]
+ },
+ {
+  "w": "谁在偷看或者连着我的东西",
+  "ok": [
+   "connect.seen",
+   "connect.list"
+  ]
+ },
+ {
+  "w": "something to tally my squats, can you whip that up",
+  "ok": [
+   "apps.build",
+   "home.build",
+   "apps.building"
+  ]
+ },
+ {
+  "w": "i can't think of anything, give me some inspiration",
+  "ok": [
+   "apps.ideas",
+   "apps.build"
+  ]
+ },
+ {
+  "w": "the thing i made yesterday broke after i fiddled with it, put it back how it was",
+  "ok": [
+   "apps.undo",
+   "apps.list",
+   "apps.open"
+  ]
+ },
+ {
+  "w": "i threw away one of the games by accident",
+  "ok": [
+   "apps.bring-back"
+  ]
+ },
+ {
+  "w": "有没有在电脑上玩的小游戏",
+  "ok": [
+   "apps.computer-games",
+   "apps.for-computer"
+  ]
+ },
+ {
+  "w": "show me every single one, not just these few",
+  "ok": [
+   "apps.show-all",
+   "apps.list"
+  ]
+ },
+ {
+  "w": "i don't own the glasses yet, can i have a go anyway",
+  "ok": [
+   "try.ask",
+   "go.try",
+   "glasses.virtual",
+   "home.sayings"
+  ]
+ },
+ {
+  "w": "what kind of stuff can i even say to it",
+  "ok": [
+   "try.more",
+   "home.sayings",
+   "go.try"
+  ]
+ },
+ {
+  "w": "pretend i'm swiping on the side of the frames",
+  "ok": [
+   "try.touch",
+   "go.try"
+  ]
+ },
+ {
+  "w": "手机要扫的那个方块图在哪",
+  "ok": [
+   "home.connect",
+   "home.show-code"
+  ]
+ },
+ {
+  "w": "scanned it and nothing happens on the phone",
+  "ok": [
+   "home.connect-help",
+   "home.connect",
+   "home.trouble"
+  ]
+ },
+ {
+  "w": "is everything ok with this thing right now",
+  "ok": [
+   "home.running",
+   "go.home"
+  ]
+ },
+ {
+  "w": "who gets to see what i ask",
+  "ok": [
+   "privacy"
+  ]
+ },
+ {
+  "w": "能不能换成中文界面",
+  "ok": [
+   "page.language"
+  ]
+ },
+ {
+  "w": "it's too big a model, my laptop is wheezing, something lighter",
+  "ok": [
+   "home.get-smaller",
+   "answers.model",
+   "home.model"
+  ]
+ },
+ {
+  "w": "i changed a bunch of switches, keep them",
+  "ok": [
+   "settings.save"
+  ]
+ },
+ {
+  "w": "oh no scrap what i just fiddled with on this page",
+  "ok": [
+   "settings.undo"
+  ]
+ }
+]
