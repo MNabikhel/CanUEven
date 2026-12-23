@@ -565,7 +565,7 @@ test('timer sentences of made-up people: names, a timer called by its name, and 
   const bare = { about: null, has: [], apps: [] };
   assert.equal(meaning('start a timer, I\'ve got twenty minutes parking', bare).say, 'Set a timer for 20 minutes for parking');
   assert.equal(meaning('Remind me after one hour for take the medicine of Mrs Brown', bare).say, 'Set a timer for 60 minutes for take the medicine of Mrs Brown');
-  assert.equal(meaning('定个十分钟的闹钟，煮着茶叶蛋呢', bare).say, '设一个10分钟的茶叶蛋计时器');
+  assert.equal(meaning('定个十分钟的闹钟，煮着茶叶蛋呢', bare).say, '10分钟后提醒我茶叶蛋');
   assert.equal(timerRequest("set a timer for fifteen minutes, it's my break").label, 'break');
   assert.equal(meaning('cancel everything, the timers I mean', there).say, 'Stop all timers');
 });
