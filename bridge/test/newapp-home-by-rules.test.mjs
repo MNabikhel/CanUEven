@@ -243,3 +243,17 @@ test('a task not ticked is carried one day over, not a week', async () => {
     assert.equal(/9:4/.test(a.text), there, `${day} ${a.text}`);
   }
 });
+
+test('round 1 retest: midnight by any name, quarter to, "be out by", "wake me", a task and a finish time in one closed sentence', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 21), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    return [a.kept.day?.leave ?? null, (a.kept.day?.own ?? []).length];
+  };
+  for (const text of ['I finish at twelve tonight', '半夜十二点走', '夜里12点下班', '我晚上12点才走']) assert.deepEqual(await said(text), [1440, 0], text);
+  assert.deepEqual(await said('差十五分钟六点下班'), [1065, 0]);
+  assert.deepEqual(await said('I have to be out by 2'), [840, 0]);
+  assert.deepEqual(await said('wake me in twenty minutes'), [null, 0]);
+  const r = await hears('home-by', 'I need half an hour for the price check and I finish at five', { at: new Date(2026, 11, 22, 15) });
+  assert.match(r.text, /Price check, 30 min/, r.text);
+});

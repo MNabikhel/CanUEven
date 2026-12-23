@@ -14,7 +14,7 @@
     "en": [
       { "say": "(when can I go home|when can I leave|can I go home yet|when am I done|am I done today|when do I finish)", "ask": true },
       "I need {number} (minutes|hours) for {text}",
-      "[I|I'm|I am] (leave|leaving) at {text}",
+      "[I|I'm|I am|I'll|I will] (leave|leaving|off) at {text}",
       "something came up for {number} minutes",
       "something came up for (half an hour|an hour and a half|an hour|a quarter of an hour)",
       "I need (half an hour|an hour and a half|an hour|a quarter of an hour) for {text}",

@@ -71,8 +71,8 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
 }
 
 // ---- what was said, taken apart: one sentence can hold the whole day
-const CAME = /\b(?:came up|comes up|urgent)\b|临时|臨時|突然|急事/i, GOES = /\b(?:(?:shift|my day|my work) (?:ends|finishes|is over) at|i (?:finish|clock off|clock out)(?: work)? at|\bgo (?:at|by)|leav(?:e|ing)|go(?:ing)? home|head(?:ing)? (?:home|out)|off at|be home|home by|(?:done|finished) (?:at|by)|(?:work(?:ing)?|here|stay(?:ing)?|office) (?:until|till)|^(?:until|till)|^(?:and )?i(?:'ll| will)? (?:finish|get off) (?:at|by))\b|加班到|干到|(?:下班|回家)(?![前后後之])|走人|离开|離開|(?:\d:\d\d|[点點](?:半|钟|鐘|[\d一二三四五六七八九十]+分?)?)\s*(?:之?前)?(?:就|我)?(?:要|得)?走(?![查廊访訪])/i;
-const NOT_TASK = /\b(?:set (?:a |an )?(?:timer|alarm|reminder)|remind me|(?:minute|hour|second) timer|timer for)\b|计时|計時|定时|定時|提醒我|\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲|\b(?:is|are|it's|that's) (?:all )?done\b|^(?:i(?:'ve| have)? )?(?:just )?(?:done with|finished)\b|\bi(?:'m| am) leaving now\b|\btake the (?:afternoon|day|morning|evening) off\b|^(?:can|could|may|am|is|should|will|do|does) (?:i|we)\b|写完了|寫完了|搞定|弄好了|做好了|下班了|完成了$/i;
+const CAME = /\b(?:came up|comes up|urgent)\b|临时|臨時|突然|急事/i, GOES = /\b(?:(?:shift|my day|my work) (?:ends|finishes|is over) at|i (?:finish|clock off|clock out)(?: work)? at|\bgo (?:at|by)|be out (?:at|by)|leav(?:e|ing)|go(?:ing)? home|head(?:ing)? (?:home|out)|off at|be home|home by|(?:done|finished) (?:at|by)|(?:work(?:ing)?|here|stay(?:ing)?|office) (?:until|till)|^(?:until|till)|^(?:and )?i(?:'ll| will)? (?:finish|get off) (?:at|by))\b|加班到|干到|(?:下班|回家)(?![前后後之])|走人|离开|離開|(?:\d:\d\d|[点點](?:半|钟|鐘|[\d一二三四五六七八九十]+分?)?)\s*(?:之?前)?(?:就|我)?(?:要|得)?走(?![查廊访訪])/i;
+const NOT_TASK = /^timer\b|\bwake me\b|\b(?:set (?:a |an )?(?:timer|alarm|reminder)|remind me|(?:minute|hour|second) timer|timer for)\b|计时|計時|定时|定時|提醒我|\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲|\b(?:is|are|it's|that's) (?:all )?done\b|^(?:i(?:'ve| have)? )?(?:just )?(?:done with|finished)\b|\bi(?:'m| am) leaving now\b|\btake the (?:afternoon|day|morning|evening) off\b|^(?:can|could|may|am|is|should|will|do|does) (?:i|we)\b|写完了|寫完了|搞定|弄好了|做好了|下班了|完成了$/i;
 const UNDOES = /^\W*(?:no\b|nothing\b|cancel\b|stop\b|remove\b|delete\b)|删掉|刪掉|删除|刪除|取消|不要那|没事|沒事/i;
 // Chinese is often said with no comma: a cut goes before the time of leaving, and after a length that has its name.
 const ZN = '(?:\\d+(?:\\.\\d+)?|[零一二两兩三四五六七八九十百]+)';
@@ -82,11 +82,11 @@ function zhCut(said) {
   if (!/[\u3400-\u9fff]/.test(said)) return said;
   const HOURS = '一二三四五六七八九十';
   // 俩小时 is two hours; 差一刻六点 is a quarter to six; 六点以前要走 is when you go
-  said = said.replace(/俩(?=个?小时|個?小時|钟头)/g, '两').replace(/差(一刻|[五十]|[二三]十|\d{1,2})分?钟?([一二三四五六七八九十]{1,2}|\d{1,2})([点點])/g, (all, m, h, dian) => {
+  said = said.replace(/俩(?=个?小时|個?小時|钟头)/g, '两').replace(/差(一刻|[二三四五]?十五?|五|\d{1,2})分?钟?([一二三四五六七八九十]{1,2}|\d{1,2})([点點])/g, (all, m, h, dian) => {
     const hour = Number(h) || (h.startsWith('十') ? 10 + HOURS.indexOf(h[1] ?? '') + (h[1] ? 1 : 0) : HOURS.indexOf(h) + 1);
-    const off = { 一刻: 15, 五: 5, 十: 10, 二十: 20, 三十: 30 }[m] ?? Number(m);
+    const off = { 一刻: 15, 五: 5, 十: 10, 十五: 15, 二十: 20, 二十五: 25, 三十: 30, 四十: 40, 四十五: 45 }[m] ?? Number(m);
     return hour > 0 && off > 0 && off < 60 ? `${hour === 1 ? 12 : hour - 1}${dian}${60 - off}分` : all;
-  }).replace(/([点點](?:半|钟|鐘)?)(?:以前|之前)(?=(?:就|我)?(?:要|得)?(?:走|下班|回家))/g, '$1');
+  }).replace(/(?:半夜|午夜|夜里|夜裡|晚上)(?:十二|12)(?=[点點])/g, '零').replace(/([点點](?:半|钟|鐘)?)[才就](?=走|下班|回家)/g, '$1').replace(/([点點](?:半|钟|鐘)?)(?:以前|之前)(?=(?:就|我)?(?:要|得)?(?:走|下班|回家))/g, '$1');
   // 花30分钟回邮件: 花 is spending, not a flower
   const s = said.replace(/(^|[,，。;；])(?:要)?花(?=[\d零一二两兩三四五六七八九十半])/g, '$1').replace(/([一三])刻[钟鐘]/g, (_, n) => (n === '三' ? '45分钟' : '15分钟')).replace(/左右/g, '')
     .replace(/(?:(?:帮我|幫我)(?:再)?(?:添加|加上?|记下?|記下?)(?:一下)?(?:一个|一個|个|個)?|(?:添加|加)(?:一个|一個|个|個))(?:任务|任務|待办|待辦)?[:：]?/g, '')
@@ -176,7 +176,7 @@ function takeApart(g, said) {
       if (p.times.length) m = p.times[0].getHours() * 60 + p.times[0].getMinutes(); else if (p.minutes === null && p.numbers.length && p.numbers[0] <= 23) m = (p.numbers[0] < 10 ? p.numbers[0] + 12 : p.numbers[0]) * 60;
       // "leave at six" or 六点下班, said after six in the morning, is the evening, not tomorrow morning
       if (m !== null && m < 10 * 60 && !/\d\s*a\.?m\b|\bmorning\b|早上|早晨|上午|凌晨/i.test(s)) m += 12 * 60;
-      if (m !== null && /midnight|午夜|半夜|零点|零點|(?:晚上|夜里|夜裡)(?:十二|12)[点點]/i.test(s)) m = 24 * 60; else if (m !== null && m < 4 * 60) m += 24 * 60;
+      if (m !== null && /midnight|午夜|半夜|零点|零點|(?:晚上|夜里|夜裡)(?:十二|12)[点點]|\b(?:twelve|12)(?::00)?(?: o'clock)? (?:tonight|at night)/i.test(whole)) m = 24 * 60; else if (m !== null && m < 4 * 60) m += 24 * 60;
       if (m !== null) { out.push(when === 'tomorrow' ? { later: true } : { leave: m, ...(TODAY.test(whole) ? { today: true } : {}) }); continue; }
     }
     // a clock time that is no leaving time: an appointment, which stands where it was said to be
@@ -693,7 +693,7 @@ app({
     if (found.ask) return tell(w.ask);
     const { when } = whenOf(words);
     const all = takeApart(g, words), several = all.filter((x) => x.name !== undefined && !x.day && x.at === undefined);
-    if (several.length > 1) {
+    if (several.length > 1 || (several.length && all.some((x) => x.leave !== undefined))) {
       add(g, [...several, ...all.filter((x) => x.leave !== undefined)]);
       return tell(say(w.added, { t: several.map((x) => `${x.name || w.came}${w.comma}${say(w.min, { n: x.min })}`).join(w.comma === '，' ? '；' : '; ') }));
     }
