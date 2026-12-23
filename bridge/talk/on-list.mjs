@@ -60,7 +60,7 @@ const RULES = [
   ['tick', `${MINE}${SO}${GOT} ${SO}(?<x>.+?)(?: ${CART}| with me| here| now)?`],
   ['tick', `(?:i|we)(?:'ve)? ${SO}(?:have|put) ${SO}(?<x>.+?)(?: ${CART}| with me| here| now)?`],
   ['tick', `(?<x>.+?)(?:'s| is| are| was| were)? ${MINE}${SO}(?:${GOT}|have|done|sorted|check|checked|ticked|complete|completed|ready|there|${CART})(?: already| it| them| off| now)*`],
-  ['add', `${MINE}${SO}(?:add|include|need|get|buy|grab|order|pick up|don't forget|do not forget|remember|forgot|missed|missing|(?:running |run |ran )?(?:out of|outta|low on))(?: also| to (?:get|buy|add)| on| in| me| us)* (?<y>.+?)`, 0, 'soft'],
+  ['add', `${MINE}${SO}(?:add|include|need|get|buy|grab|order|pick up|don't forget|do not forget|remember|forgot|missed|missing|(?:(?:are|am) )?(?:running |run |ran )?(?:out of|outta|low on))(?: also| to (?:get|buy|add)| on| in| me| us)* (?<y>.+?)`, 0, 'soft'],
   ['add', '(?:put|throw|chuck|stick|pop|toss|slap|write|jot|note|bung|whack)(?: (?:me|us|also|in|on|down))* (?<y>.+?)(?: (?:on|in|down)(?: there| too)*)?', 0, 'down'],
   ['add', '(?<y>.+?) (?:should|can|must|needs? to|has to|have to|goes|go) (?:also )?(?:go )?(?:on|be on|be there)'],
   ['add', "(?<y>.+?) (?:is|are) (?:missing|needed|also needed|lacking)"],

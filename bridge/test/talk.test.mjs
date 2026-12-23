@@ -1343,3 +1343,26 @@ test('"cancel the first one" just after a second timer stops the first, not the 
     assert.deepEqual(tools.timers.map((x) => x.seconds), left, said);
   }
 });
+
+test('round nine: "the potato timer" is the Potatoes, "we are out of bin bags" adds them, and taking off what is not there is no order', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    let got;
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of said) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, tools };
+  };
+  assert.equal((await day('set a timer for ten minutes for potatoes', 'pause the potato timer')).tools.timers[0].paused, true);
+  const list = 'make a shopping list: eggs, milk';
+  assert.deepEqual((await day(list, 'we are out of bin bags')).got.tool?.add, ['bin bags']);
+  const twice = await day(list, 'take the eggs off', 'take the eggs off');
+  assert.match(twice.got.reply, /no eggs on this list/);
+  assert.deepEqual((await day(list, 'take the eggs off', 'remove eggs', 'undo')).tools.list?.items.map((i) => i.text), ['eggs', 'milk']);
+});
