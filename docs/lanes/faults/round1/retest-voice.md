@@ -41,3 +41,20 @@ Each on "make a shopping list, apples and pears".
 
 ## Seen in passing
 "add washing powder, bin bags, ..." with no list made yet goes to the model (as did "add bin bags" alone); nothing is added.
+
+## Computer chat again, re-chat 948ee814: STILL HALF (replaces the chat result above)
+Same route, stand-in sorter replying `{"none":true}`, stand-in answer "ORDINARY ANSWER". Made-up sentences.
+
+Now answered by the model: the welder step, woodturning glasses, every "code" question, "why won't my phone charge", sleeping with a phone by the head, camera settings, photo settings for the moon, a cracked phone screen, "戴什么眼镜焊接比较好".
+
+Still pairing or set-up help, model never asked:
+- "are reading glasses bad for my eyes", "why do my glasses fog up", "how do I clean my glasses" (these three gave no pairing help at 268ba720), "how do I stop my glasses slipping down my nose", "where did I put my glasses", "what wine glasses go with port".
+- "how do I connect a hose to a tap", "can you scan a fax for viruses", "how do I install a shelf" (first-steps help).
+- "can I have that plan on the glasses, one section per screen" and the epoxy wish (the t3 "on the glasses" finding): pairing help again.
+
+Real set-up questions:
+- Working: pair my glasses, help me pair the glasses, connect my phone, QR code, where do I scan, cannot scan the code, camera will not read the code, glasses or phone will not connect, phone cannot reach or find the computer, nothing shows on my glasses, glasses blank, two phones, android app, iPhone blank page or "get it on my iphone", 手机连不上啊, 怎么连接眼镜.
+- Now missed (go to the model as ordinary questions): "how do I use this on my phone", "how do I set up my phone", "it stopped working on my phone today".
+- "how do I get this on my glasses": still "I don't know that, and I won't guess."
+
+Likely cause: the bare word `glasses` was added to `NEEDS['connect-phone']` in `bridge/chat/setup.mjs`, and `phone` was taken out of it.
