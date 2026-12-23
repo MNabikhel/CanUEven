@@ -40,6 +40,10 @@ const NOT_RUNNING = { en: 'The model could not get this app to work. Say it in o
 const TOO_SMALL = { en: 'The model on your computer is too small for this app. On the computer, open Apps and choose a stronger model.', zh: '你电脑上的模型太小，做不出这个应用。请在电脑上打开“应用”，选一个更强的模型。', 'zh-Hant': '你電腦上的模型太小，做不出這個應用。請在電腦上打開「應用」，選一個更強的模型。' };
 const OPEN_QUESTION = { en: 'What should the app do?', zh: '这个应用要做什么？', 'zh-Hant': '這個應用要做什麼？' };
 
+// Off means off: what is shown where a build was under way when its switch was pressed
+export const STOPPED_OFF = { en: 'Stopped: this app is switched off for the assistant.', zh: '已停止：这个应用对助手已关闭。', 'zh-Hant': '已停止：這個應用對助手已關閉。' };
+export const stoppedByWorkIq = (to) => ({ en: `Stopped: Work IQ was switched on, so nothing more goes to ${to}.`, zh: `已停止：Work IQ 已开启，不会再向 ${to} 发送任何内容。`, 'zh-Hant': `已停止：Work IQ 已開啟，不會再向 ${to} 傳送任何內容。` });
+
 // said at once, on the glasses and on the computer
 const NO_INTERNET = {
   en: ['An app has no internet, so it cannot show {t}. Ask for one that works with what you say, like a counter or a list.', { weather: 'the weather', scores: 'live scores', prices: 'live prices' }],
@@ -194,6 +198,17 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     drop(id);
     return {};
   }
+  /** Calls off the builds under way that which(job) names: no further request goes out, the app stays as it was, and
+   *  why(job) is shown where the build was. One whose new version is saved already is finished. */
+  function halt(which, why) {
+    for (const job of jobs.values()) {
+      if (!['building', 'asking'].includes(job.state) || job.saved || !which(job)) continue;
+      job.stop.abort();
+      if (waiting.id === job.id) waiting = { id: '', until: 0 };
+      const said = why(job);
+      Object.assign(job, { state: 'failed', error: said[job.lang] ?? said.en, kind: 'stopped', question: '', then: null, noModel: false });
+    }
+  }
   /** "Forget everything": what is being made, waits for an answer or did not work goes, with the wish in it, and so do
    *  undone changes. Finished apps stay. A new conversation: what is said next is no answer to a question from before. */
   function forget(why) {
@@ -233,6 +248,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
             most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
           model = got.model;
           used.in += got.usage?.in ?? 0; used.out += got.usage?.out ?? 0;
+          if (job.stop.signal.aborted) return;                                  // stopped while the reply was on its way
           if (got.refused) throw new Error(DECLINED);
           if (got.message?.stopped === 'length') throw new Error(RAN_OUT);
         } catch (e) {
@@ -270,6 +286,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
       const name = freeName(best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
       store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
+      job.saved = true;                                                       // from here on it is done: halt() leaves it
       let picture = best.preview?.[0]?.shapes ? best.preview[0] : null;
       if (job.change && picture) {
         picture = await keptPicture(job.id, best, job.lang, picture);
@@ -336,7 +353,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {
-    begin, atOnce, recipeChange, answer, expect, answering, look, drop, stop, forget, current: currentApp,
+    begin, atOnce, recipeChange, answer, expect, answering, look, drop, stop, halt, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
     passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
