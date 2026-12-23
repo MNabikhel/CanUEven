@@ -29,12 +29,23 @@ function given(s) {
     return /^\s+to\s/i.test(after) ? 'remind me in ' : 'set a timer for ';
   });
 }
+// Two orders said in one breath, a timer and a line for a list, get the comma that was not heard: else one order
+// swallows the other as its name or its line.
+const ZH_TIMED = '(?:计时器|計時器|定时器|定時器|分钟|分鐘|秒钟|秒鐘|秒|小时|小時|钟头)';
+const ZH_LISTS = '(?:清单|清單|列表)';
+const ZH_PUT = `(?:(?:把|将|將)[^，,。；]{1,30}?(?:加到|加入|放到|放进|放進|添加到)|(?:添加|加)[^，,。；分秒]{1,30}?(?:到|进|進))[^，,。；]{0,6}?${ZH_LISTS}`;
+const ZH_RUN_ON = [new RegExp(`((?:计时|計時|定时|定時|倒计时)[^，,。；]{0,14}?${ZH_TIMED}|${ZH_TIMED}的?(?:计时|計時|定时|定時|倒计时)器?)(?=(?:再)?${ZH_PUT})`, 'gu'),
+  new RegExp(`((?:加到|加入|放到|添加到)[^，,。；]{0,6}?${ZH_LISTS}(?:里|裡|中|上)?)(?=(?:再)?(?:提醒我|(?:设|設|定|开|開)?(?:一)?(?:个|個)?[^，,。；]{0,8}?(?:计时|計時|定时|定時|倒计时)))`, 'gu')];
+const A_LIST = '(?:to|on) (?:my|the) (?:[\\w-]+ )?list';
+const RUN_ON = [new RegExp(`(\\btimer (?:for )?[\\w-]+(?: and a half)? (?:minutes?|hours?|seconds?))\\s+(?=(?:add|put) [^,.;]+? ${A_LIST}\\b)`, 'gi'),
+  new RegExp(`(\\b(?:add|put) [^,.;]+? ${A_LIST})\\s+(?=(?:set|start) (?:a|an|another|the) (?:[\\w-]+ ){0,3}timer\\b|remind me\\b)`, 'gi')];
+
 /** The sentence without what only makes it polite. */
 export function cleaned(text) {
   const s = String(text ?? '');
-  if (/\p{Script=Han}/u.test(s)) return s.replace(ZH_OPENING, '').replace(ZH_GIVE, '计时') || s;
+  if (/\p{Script=Han}/u.test(s)) return ZH_RUN_ON.reduce((t, r) => t.replace(r, '$1，'), s.replace(ZH_OPENING, '').replace(ZH_GIVE, '计时')) || s;
   const plainer = s.replace(/[’‘]/g, "'").replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
-  return given(plainer).trim() || s;
+  return RUN_ON.reduce((t, r) => t.replace(r, '$1, '), given(plainer)).trim() || s;
 }
 // ---- the one rule for questions -----------------------------------------------------------
 // A sentence that opens as a question carries nothing out, whatever is named in it after the question. "Order, and

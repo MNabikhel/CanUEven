@@ -123,3 +123,9 @@ test('a timer with no length and a remark: how long is asked', async () => {
     const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, reply, text);
   }
 });
+test('two orders said without a comma: both happen', async () => {
+  for (const [text, did] of [['计时十分钟把牛奶加到清单', ['add 牛奶', 'start 600']], ['十分钟计时把牛奶加到清单', ['add 牛奶', 'start 600']], ['设一个十分钟的计时器把牛奶加到清单', ['add 牛奶', 'start 600']],
+    ['把牛奶加到清单计时十分钟', ['add 牛奶', 'start 600']], ['set a timer for ten minutes add milk to my list', ['add milk', 'start 600']], ['add milk to my list set a timer for ten minutes', ['add milk', 'start 600']]]) {
+    const r = await say(text); assert.deepEqual([...r.did].sort(), [...did].sort(), text); assert.doesNotMatch(r.reply, /Not done|没有做/, text);
+  }
+});
