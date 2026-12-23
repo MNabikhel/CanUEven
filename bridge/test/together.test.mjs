@@ -10,7 +10,7 @@ const APP = { id: 'a1', name: 'Push-Ups' };
 function world({ cloud = true, building = [] } = {}) {
   const begun = [], provider = { cloud };
   const maker = { answering: () => '', jobs: () => building, job: () => null, names: () => [APP], current: () => ({ id: '', open: false }), news: () => ({ state: 'ready' }), passed() {}, look() {}, expect() {}, waits: () => 0,
-    atOnce: async () => null, marked: () => false, recipeChange: () => null, begin: (words, how) => (begun.push([words, how]), { id: how.id || 'n1' }) };
+    atOnce: async () => null, marked: () => false, canUndo: () => true, recipeChange: () => null, begin: (words, how) => (begun.push([words, how]), { id: how.id || 'n1' }) };
   const ctx = (about = { kind: 'builder', id: APP.id }, more = {}) => ({ maker, lang: 'en', zh: false, tools: true, text: '', about, features: [], cfg: { builder: { provider, service: cloud ? 'openai' : '' } }, ...more });
   const say = async (text, about, more) => { const c = ctx(about, { ...more, text }), got = await builder.match(text, c); return got ? { got, ...(await builder.run(got, c)) } : null; };
   const tap = (ticket, about) => builder.phone['POST builder-start'](ctx(about), { body: { ticket } });
