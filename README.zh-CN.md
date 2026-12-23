@@ -18,6 +18,8 @@
 
 ## 轻触，说话，再轻触
 
+用你自己的话说想做什么，一句话里说几件事也行：“Put milk on my list and give me ten minutes for the pasta.” 眼镜会显示做了什么，向上滑动即可撤销。发送、删除、花钱，以及对已连接服务的任何改动，都要等你轻触确认。
+
 <p align="center"><img src="docs/readme/say-1.png" alt="眼镜屏幕上的一个问题和回答" width="640"><br>“Explain inflation in simple words”。可以用英语或普通话提问。</p>
 
 <p align="center"><img src="docs/readme/say-2.png" alt="眼镜屏幕上用一张小图回答“雨是怎么形成的”" width="640"><br>“How does rain form?” 回答是一张可以滑动翻看的图。</p>

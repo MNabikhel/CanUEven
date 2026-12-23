@@ -18,6 +18,8 @@
 
 ## Tap. Speak. Tap.
 
+Say what you want in your own words, also several things at once: "Put milk on my list and give me ten minutes for the pasta." The glasses show what was done, and a swipe up takes it back. Sending, deleting, spending and any change in a connected service wait for your tap.
+
 <p align="center"><img src="docs/readme/say-1.png" alt="Glasses screen with a question and its answer" width="640"><br>"Explain inflation in simple words." Ask in English or Mandarin.</p>
 
 <p align="center"><img src="docs/readme/say-2.png" alt="Glasses screen with a small picture that answers How does rain form" width="640"><br>"How does rain form?" An answer you can swipe through as a picture.</p>
