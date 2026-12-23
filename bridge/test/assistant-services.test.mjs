@@ -221,6 +221,17 @@ test('"put" on the to-do list beside an order that is not understood: the connec
     }
   } finally { await c.remove('example'); }
 });
+test('"her" after a person was named is that person for the calendar too', async () => {
+  await c.addExample();
+  try {
+    for (const q of ['What did I promise Priya, and when do I see her next?', '我答应了Priya什么，我下次什么时候见她？']) {
+      await say('I promised Priya the slides'); assistant.forget('new');
+      const r = await say(q);
+      assert.match(r.reply, /Coffee with Priya/, q); assert.doesNotMatch(r.reply, /found nothing|没有找到/, q);
+      store.forgetKept('promises'); assistant.forget('new');
+    }
+  } finally { await c.remove('example'); }
+});
 test('the switches: new ones are on, a damaged file means nothing may be used, and only the computer has the address', () => {
   assert.ok(mayUse(folder)('service:made-later')); setUse(folder, 'own:notes', false); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8')), { off: ['own:notes'] });
   for (const bad of ['{', 'null', '{"off":1}']) { fs.writeFileSync(path.join(folder, FILE), bad); assert.equal(mayUse(folder)('service:x'), false); const v = rows({ folder, apps: [] }); assert.equal(v.damaged, true); assert.ok(v.rows.every((r) => !r.on)); }

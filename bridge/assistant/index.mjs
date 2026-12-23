@@ -25,6 +25,7 @@ const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
 const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what have (I|we) got (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
   zh: ['我[这里|这儿|手上][都]有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料|记录|事|事情)', '(关于|有关){text}我[这里|这儿|手上][都]有(什么|哪些)(东西|内容|信息|资料|记录|事|事情|安排)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
+const PERSON = /^(?:her|him|them|[他她]们?)$/i;
 // asked for, not ordered: a question keeps its ordinary answer also when the model could not be used to choose
 const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多少|哪|几[个點点分]|幾|^(?:what|who|when|where|why|how|which)\b/iu;
 const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|發郵件|发短信|發短信|删|刪|预订|預訂|取消';
@@ -49,6 +50,8 @@ async function waysOf(part, ctx, may, before = {}, how = {}) {
   const own = named.length ? null : await byRule(part, c, may, { ...how, it: before.about });
   if (own?.opens) return [own];
   const app = named.length ? named : await byApp(part, c, opts), service = (todoRequest(part) ? !app.some((a) => a.named) : !app.length) ? await byService(part, c, may) : null;
+  // "... and when do I see her next": the calendar is not searched for "her" when a person was named just before
+  if (before.about && PERSON.test(service?.about ?? '')) return waysOf(part.replace(THEM, before.about), ctx, may, { app: before.app }, how);
   // "add milk to my to-do list" is for the connected one; an app that listens for the whole sentence comes before a guess of ours
   const all = [...app.filter((a) => a.named), ...(service ? [service] : []), ...(own ? [own] : []), ...app.filter((a) => !a.named)];
   if (all.length) return all;
