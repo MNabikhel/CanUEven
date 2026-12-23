@@ -36,4 +36,4 @@ simulator for t7 only; nothing on real glasses.
 | Home By 27e193fa (newer 608e4990, not retested) | main faults gone; leftovers sent back |
 | assistant d94c8ae0 | take-back gone; promises half; NEW: removes good answers. Sent back |
 | privacy d1f11787 | half: one path still sends Work IQ words to the cloud. Sent back |
-| lane-goes-wrong, lane-everybody, lane-screens | not retested |
+| lane-goes-wrong, lane-everybody, lane-screens | retested by the main chat's reviewers, not by us |

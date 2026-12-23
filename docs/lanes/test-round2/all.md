@@ -25,7 +25,7 @@ and you do not. You may read README.md and this page, and use docs/lanes/people-
 | e | never used such a thing | computer chat and phone page, first set-up | new |
 | f | cooks for many | timers, lists, apps | week old |
 | g | careful about what leaves the computer | notes, settings, services | new |
-| h | plans the day around leaving on time | Home By, reminders, calendar | week old |
+| h | plans the day around leaving on time | reminders and calendar first; Home By last, once it is in the head | week old |
 
 One second agent per two testers repeats every "a lot" before it counts.
 
