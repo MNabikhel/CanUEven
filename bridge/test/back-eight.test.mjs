@@ -31,3 +31,12 @@ test('"unpause it" lets the timer go on', async (t) => {
   const a = (await phone(t))(); await a.say('set a timer for 10 minutes'); await a.say('pause it'); await a.say('unpause it');
   assert.ok(!a.tools.timers[0].paused);
 });
+
+test('after "add five minutes", "make that two" and "actually two" change nothing and say so', async (t) => {
+  const page = await phone(t);
+  for (const said of ['make that two', 'actually two']) {
+    const a = page(); await a.say('set a timer for 10 minutes'); await a.say('add five minutes');
+    assert.match((await a.say(said)).reply, /^Nothing was changed/, said);
+    assert.ok(a.tools.about.timers[0].left > 890);
+  }
+});

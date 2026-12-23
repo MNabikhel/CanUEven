@@ -380,6 +380,10 @@ export function means(heard, now) {
   // "make that two instead" may mean the second one: a bare number that would cut a timer to under a third is not done
   const bare = /^(?:(?:no|oh|actually)[, ]+)?make (?:it|that) (\d{1,3}|[a-z]+)(?: instead)?[.!]*$/i.exec(told);
   const less = bare ? (/^\d+$/.test(bare[1]) ? Number(bare[1]) : number(bare[1].toLowerCase())) : 0;
+  // after "add five minutes", "make that two" or "actually two" may mean the five: nothing is changed
+  const amended = /^(?:(?:no|oh|actually|sorry)[, ]+)?(?:make that|actually) ([a-z]+|\d{1,3})(?: instead)?[.!]*$/i.exec(told)?.[1];
+  const meantN = amended ? (/^\d+$/.test(amended) ? Number(amended) : number(amended.toLowerCase())) : 0;
+  if (meantN > 0 && now.about?.last?.kind === 'timer' && now.about.last.did === 'add' && (now.about?.timers ?? now.timers ?? []).length) return { sure: true, whole: true, reply: `Nothing was changed. For ${meantN} ${meantN === 1 ? 'minute' : 'minutes'} in all, say: make it ${meantN} ${meantN === 1 ? 'minute' : 'minutes'}.` };
   // "set a fish timer for eight": eight minutes, and it keeps its name
   const named8 = /^(?:set|start|put on) (?:a|an) ([a-z]+) timer for (\d{1,3}|[a-z]+)[.!]*$/i.exec(told);
   if (named8 && !/^(?:new|second|another|little|quick|short|long)$/i.test(named8[1]) && (/^\d+$/.test(named8[2]) || number(named8[2].toLowerCase()) > 0)) return { sure: true, say: `set a ${named8[1]} timer for ${named8[2]} minutes` };
