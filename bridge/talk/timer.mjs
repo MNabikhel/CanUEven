@@ -107,8 +107,8 @@ function byName(said, timers) {
   return null;
 }
 
-const start = (seconds, name, zh) => (seconds > LONGEST ? { tool: { kind: 'timer', do: 'tooLong' }, reply: zh ? '计时最长 24 小时。' : 'A timer can run for 24 hours at most.' }
-  : { say: zh ? (name ? `${inWords(seconds, true)}后提醒我${name}` : `${inWords(seconds, true)}计时`) : `Set a timer for ${inWords(seconds)}${name ? ` for ${name}` : ''}` });
+const start = (seconds, name, zh, raw = '') => (seconds > LONGEST ? { tool: { kind: 'timer', do: 'tooLong' }, reply: zh ? '计时最长 24 小时。' : 'A timer can run for 24 hours at most.' }
+  : { say: zh ? (!name ? `${inWords(seconds, true)}计时` : /计时|計時|定时|定時|timer/iu.test(raw) && !/提醒|叫我|喊我|记得|記得|别忘|別忘|告诉我|告訴我|催/u.test(raw) ? `设一个${inWords(seconds, true)}的${name}计时器` : `${inWords(seconds, true)}后提醒我${name}`) : `Set a timer for ${inWords(seconds)}${name ? ` for ${name}` : ''}` });
 
 function starts(said, now) {
   const loose = measured(said, { bare: true }), right = loose.times.length > 1 ? putRight(loose, [], /\b(?:oops|whoops)\b/i.test(said.raw)) : null, sure = right ? { sure: true } : {};
@@ -126,14 +126,14 @@ function starts(said, now) {
   if (said.zh) {
     if (ZH_NO_START.test(m) || (ZH_TAKES.test(m) && !rx(ZH_TIMER, 'iu').test(m) && !/提醒|叫|喊/u.test(m)) || (/讲|写|读|故事|文章|作文|笑话|推荐|想学|视频/u.test(m) && !rx(ZH_TIMER, 'iu').test(m))) return null;
     if (!ZH_STARTS.some((r) => r.test(m) || each.some((c) => r.source[0] === '^' && r.test(c))) && !ZH_BITS.test(m)) return null;
-    return { ...start(seconds, name || (cooking ? all.text.slice(cooking.index).match(/着(.+?)呢/u)?.[1] ?? '' : ''), true), ...sure, ...(/记(?:一?下)?时间[，,\s]*~$/u.test(m) ? { sure: true } : {}) };     // or it would be a note
+    return { ...start(seconds, name || (cooking ? all.text.slice(cooking.index).match(/着(.+?)呢/u)?.[1] ?? '' : ''), true, said.raw), ...sure, ...(/记(?:一?下)?时间[，,\s]*~$/u.test(m) ? { sure: true } : {}) };     // or it would be a note
   }
   if (NO_START.test(m)) return null;
   const whole = each.filter((c) => !/^(?:yo|hey|excuse me|you|oh|ah|ai|eh|a|wait|sorry|no|nah|can|there|ready|go|a an)$/.test(c)).join(', ').replace(/ (?:ah|can|lah|leh)(?=,|$)/g, '');
   const strong = BESIDE.some((r) => r.test(m)) || each.some((c) => STARTS.some((r) => r.test(c)));
   // with an app or a quiz open, "pasta, ten minutes" can be for that
   if (!strong && (!BITS.some((r) => r.test(whole)) || now.about?.kind === 'app')) return null;
-  return { ...start(seconds, name, false), ...sure };
+  return { ...start(seconds, name, false, said.raw), ...sure };
 }
 
 // ---- two or more ---------------------------------------------------------------------------
@@ -401,7 +401,7 @@ export function means(heard, now) {
   // said twice in a row, "undo" puts it forward again; after anything else in between, nothing comes back by it
   if (/,\s*(?:(?:no|sorry|wait|actually|or rather|i mean|change (?:that|it) to|make (?:it|that))[, ]+)+(?:a )?(?:quarter|half|five|ten|twenty|twenty[- ]five) (?:past|to)[.!]*$/i.test(heard.raw)) return { sure: true, reply: 'Nothing was set. Say it all again with the new time.' };
   // the sentence the app tells people to say, before "和" makes two orders of it
-  if (heard.zh && /^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉)(?:所有|全部)的?(?:计时器?和提醒|計時器?和提醒|提醒和计时器?)(?:吧)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop', all: true, both: true }, reply: '所有计时和提醒都已停止。' };
+  if (heard.zh && /^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉)(?:所有|全部)的?(?:计时器?和提醒|計時器?和提醒|提醒和计时器?)(?:吧)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop', all: true, both: true }, reply: '（在眼镜上打开）' };
   // "cancel all the timers, no wait, just the bath one": which one is meant is asked, never all of them
   if (/\b(?:stop|cancel|clear|delete|remove|kill)\b[^.]*\b(?:all|every)\b[^.]*\btimers?\b.*(?:,|\.\.\.|…)\s*(?:(?:no|wait|sorry|actually|i mean)[, ]+)*(?:just|only|not) /i.test(heard.raw) || /(?:停|取消|删|关)[^。]*(?:所有|全部)[^。]*(?:计时|定时)[^。]*(?:不对|不是|等等|算了)[^。]*只/u.test(heard.raw)) return { sure: true, whole: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
   // "start another one, five minutes, for tea" is a new timer, never more time on the old one

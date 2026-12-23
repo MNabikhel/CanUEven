@@ -73,6 +73,8 @@ import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
+import { nothingDone } from './assistant/nothing.mjs';
+import { wishes } from './talk/two.mjs';
 import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -508,8 +510,10 @@ function sightFirst(text, { system, joined }) {
   const reply = got.two ? say('That names more than one app. Ask about one app at a time. Nothing was sent.', '这句话提到了不止一个应用。请一次只问一个应用。什么都没有发送。')
     : got.long ? say(`Nothing was sent. Your ${app} holds too much to send at once, and which of it is newest cannot be told.`, `没有发送任何内容。你的${appZh}里内容太多，一次发不完，也无法分辨哪些是最新的。`)
     : got.nothing ? say(`Nothing was sent. Your ${app} holds nothing that may go to ${provider.name}.`, `没有发送任何内容。你的${appZh}里没有可以发给 ${provider.name} 的内容。`)
-      : joined ? say(`Nothing of your ${app} was sent. Ask about it in a sentence of its own.`, `没有发送你的${appZh}里的任何内容。请单独用一句话问它。`)
+      : joined ? say('Your question was not sent: ask it in a sentence of its own.', '你的问题没有发送：请单独用一句话问它。')
         : say(`Send what your ${app} holds to ${provider.name}? ${got.cut ? `The newest ${got.count} of ${got.total} entries` : `${got.count} ${got.count === 1 ? 'line' : 'lines'}`}${got.part ? ', long texts only their end' : ''}.`, `把你的${appZh}里保存的内容发给 ${provider.name} 吗？${got.cut ? `共 ${got.total} 条，只发最新的 ${got.count} 条` : `共 ${got.count} 行`}${got.part ? '，长的文字只发末尾部分' : ''}。`);
+  // an order in the same breath was not carried out here: it is said, and there is nothing to tap
+  if (got.ticket && !joined && wishes(text) > 1 && nothingDone(text)) return { reply: say('Nothing was changed or sent. Say one thing at a time.', '什么都没有改动，也没有发送。请一次说一件事。'), model: '', usedWorkIq: false, unsent: true };
   aside = true; unkept = false;
   idleFromNow();
   return { reply, model: '', usedWorkIq: false, unsent: true, ...(got.ticket && !joined ? { sight: { ticket: got.ticket } } : {}) };
@@ -2262,7 +2266,7 @@ async function api(req, res, route, query) {
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
-        const theirs = fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
+        const theirs = fixesNote(text) || (!cameBefore?.answered && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }

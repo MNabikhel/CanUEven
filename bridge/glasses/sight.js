@@ -1,6 +1,7 @@
 // "Send what your Water app holds to OpenAI? 14 lines." (assistant/sight.mjs). Only a tap here says yes, and only for
 // that ticket. The answer is held by this tool alone: it is gone when it closes, and no later question knows it.
 import { wrap, inLanguage, PASS, STAY, LINE_WIDTH } from './text.js';
+import { pagesOf } from './kept.js';
 
 const WORDS = {
   en: { keys: "Tap: send   Double tap: don't", busy: 'Sending...', not: 'Nothing was sent.', close: 'Double tap: close', move: 'Swipe: more   Double tap: close', lost: 'No answer came from the computer.' },
@@ -25,8 +26,7 @@ export default {
   create({ now, open, redraw, isOpen, post, sure }) {
     let it = null;                           // { ticket, lang, ask, step: 'ask' | 'busy' | 'said', pages, page, at }
     let back = null;                         // takes the tap back while it can still be the first half of Even's menu
-    const pagesOf = (text) => { const lines = wrap(text, LINE_WIDTH), pages = []; for (let i = 0; i < lines.length; i += ROWS) pages.push(lines.slice(i, i + ROWS)); return pages; };
-    const say = (was, text) => { if (it !== was) return; Object.assign(was, { step: 'said', pages: pagesOf(text), page: 0 }); if (isOpen()) redraw('words'); else open(); };
+    const say = (was, text) => { if (it !== was) return; Object.assign(was, { step: 'said', pages: pagesOf(text ?? w().lost, ROWS), page: 0 }); if (isOpen()) redraw('words'); else open(); };
     const send = (ticket, yes) => Promise.resolve().then(() => post('sight-send', { ticket, send: yes }, undefined, WAIT_MS));
     const no = (ticket) => { send(ticket, false).catch(() => {}); };
     const drop = () => { if (it?.step === 'ask') no(it.ticket); it = null; back = null; };
@@ -74,7 +74,7 @@ export default {
           send(was.ticket, false).then((r) => { was.stopped = Boolean(r.stopped); if (was.step === 'stopping') say(was, r.reply); }, () => { if (was.step === 'stopping') say(was, w().lost); });
           return STAY;
         }
-        if (it?.step === 'ask') { const was = it; no(was.ticket); was.step = 'said'; was.pages = pagesOf(w().not); was.page = 0; return STAY; }
+        if (it?.step === 'ask') { const was = it; no(was.ticket); was.step = 'said'; was.pages = pagesOf(w().not, ROWS); was.page = 0; return STAY; }
         drop();
         return undefined;
       },

@@ -151,7 +151,8 @@ anything.
 - **What is not asked about.** A sentence that CanUEven or an app handles on this computer (a timer,
   an order it knows) is handled as before. A question that names no app goes where it always went,
   without anything your apps saved. A question that names an app and is said in one breath with an
-  order is not sent while the app has something saved: ask it on its own. An app whose
+  order is not sent while the app has something saved: ask it on its own. The name counts also
+  when only the order says it, as in "Open my Water app and what goes with fish?". An app whose
   `about.json` file is damaged is not recognised by its name: a question naming it goes to the AI like
   any other, without anything the app saved.
 

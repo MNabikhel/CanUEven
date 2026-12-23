@@ -110,3 +110,60 @@ test('what is nested too deep to read is not "nothing saved"', () => {
   setSight(ctx.folder, ctx.cfg, true, 'OpenAI');
   assert.deepEqual(askFirst('What is in my Deep Box app?', ctx), { nothing: true, name: 'Deep Box', long: false });
 });
+
+test('an order about an app that cannot use the AI says why, not "that did not work"', async (t) => {
+  const { far, w } = await on(t);
+  const got = await w.ask('Open my Garden Log app and how do I boil an egg step by step', TOOLS), said = JSON.stringify(got);
+  assert.doesNotMatch(said, /that did not work/i, said);
+  assert.match(said, /sentence of its own/, said);
+  assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
+});
+
+test('an order in the same sentence as a question about an app is not dropped in silence', async (t) => {
+  const { far, w, ours } = await on(t);
+  for (const q of ['Add milk to the shopping list and quiz me about my Garden Log app', 'Set a timer for five minutes and what is in my Garden Log app?']) {
+    await w.post('reset');
+    const at = far.asked.length, got = await w.ask(q), line = (await w.post('chat/say', { text: q, language: 'en' }, ours)).text;
+    assert.equal(far.asked.length, at, q);
+    if (got.sight) assert.fail(`${q}: ${got.reply}`);
+    assert.doesNotMatch(line, /Send what your/, line);
+  }
+  const got = await w.ask('Add milk to the shopping list and quiz me about my Garden Log app');
+  assert.match(got.reply ?? '', /Nothing was changed or sent\. Say one thing at a time\./, JSON.stringify(got));
+});
+
+test('after an order about an app, the line speaks of the question, which named none', async (t) => {
+  const { far, w } = await on(t);
+  const at = far.asked.length, got = JSON.stringify(await w.ask('Open my Garden Log app and what goes with fish?', TOOLS));
+  assert.equal(far.asked.length, at, got);
+  assert.match(got, /Your question was not sent: ask it in a sentence of its own\./, got);
+});
+
+test('a single order that names an app is one thing: it is asked about, not told to say one thing at a time', async (t) => {
+  const { far, w } = await on(t);
+  for (const q of ['Add milk to my Garden Log app', 'Add milk and eggs to my Garden Log app']) {
+    await w.post('reset');
+    const got = await w.ask(q);
+    assert.match(got.reply ?? '', /Send what your Garden Log app holds/, `${q}: ${JSON.stringify(got)}`);
+    assert.ok(got.sight?.ticket, q);
+  }
+  assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
+});
+
+test('a long answer after "Send" is all there on the glasses, over several pages, with "Sent to" last', async () => {
+  const { default: sight } = await import('../glasses/sight.js');
+  for (const [lang, reply] of [['en', `${Array.from({ length: 30 }, (_, i) => `Water plant number ${i + 1} in the morning.`).join('\n')}\n(Sent to OpenAI: Garden Log)`], ['zh', `${'早上给番茄和罗勒浇水，晚上看看土是不是干了。'.repeat(20)}\n(已发送给 OpenAI：菜园记录)`], ['en', undefined]]) {
+    let at = 0;
+    const tool = sight.create({ now: () => at, open: () => ({}), redraw: () => {}, isOpen: () => true, sure: () => true, post: async () => ({ reply }) });
+    tool.take({ ticket: 'a', ask: 'Send it?', lang });
+    at = 1000; tool.tap();
+    await new Promise((r) => { setImmediate(r); });
+    const seen = [];
+    for (let i = 0, was = ''; i < 40; i++, tool.down()) { const now = tool.screen(); if (now.join('\n') === was) break; was = now.join('\n'); assert.ok(now.length <= 9, was); seen.push(...now.slice(0, -2)); }
+    if (reply === undefined) continue;
+    const bare = (s) => s.replace(/\s+/g, '');
+    assert.equal(bare(seen.join('')), bare(reply), `${lang}: ${seen.join('|')}`);
+    assert.ok(seen.length > 7, `${lang}: one page only`);
+    assert.ok(seen.some((l) => l.startsWith('(')), `${lang}: "Sent to" begins no line of its own`);
+  }
+});

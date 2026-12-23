@@ -173,7 +173,7 @@ export default {
         return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
       },
       // of a list kept from before, that something was done and when, so that "undo" works: never its words
-      didLast: () => (done ? { kind: 'list', did: done.did, label: list?.held ? '' : done.label, at: done.at } : null),
+      didLast: () => (done ? { kind: 'list', did: done.did, label: list?.held && !['add', 'swap'].includes(done.did) ? '' : done.label, at: done.at } : null),
       screen() {
         if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;

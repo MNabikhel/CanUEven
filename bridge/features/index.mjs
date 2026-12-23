@@ -206,7 +206,10 @@ export async function featureFor(text, ctx, features = FEATURES) {
     features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
     // a question about one's own notes is one too, and is still not for a cloud service
     const held = features.includes(keptWords) ? keptWords.match(text, ctx) : null;
-    return held ? { feature: keptWords, asked: held } : null;
+    if (held) return { feature: keptWords, asked: held };
+    // "do I have any timers?" with one kept from before: this computer answers, never "none"
+    const old = features.find((f) => f.name === 'older'), about = old?.match(text, ctx);
+    return about ? { feature: old, asked: about } : null;
   }
   if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
   const got = await first(text, ctx, here, features, may);

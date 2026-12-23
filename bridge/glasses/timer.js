@@ -416,7 +416,7 @@ export default {
       forget() { timers = []; asked = []; done = rangOut = silenced = null; ranOut.clear(); },
       /** Work IQ went off: they run on and ring, and nothing about them goes with a question from now on. */
       older: () => ({ timers: timers.filter((t) => t.held && !t.at && !t.remind).length, reminders: timers.filter((t) => t.held && (t.at || t.remind)).length }),
-      shelve() { for (const t of timers) t.held = true; asked = []; done = silenced = null; },
+      shelve() { for (const t of timers) { t.held = true; t.rang = 0; } asked = []; done = silenced = null; },
       swipes: () => timers.some((t) => !t.rang),
       fromHome() { view = { at: sorted()[0].id, one: timers.length === 1 }; },
       note() {

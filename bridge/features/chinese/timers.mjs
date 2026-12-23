@@ -95,7 +95,9 @@ const BECAUSE = re(`^(?:${SIDE}|我(?:要|先|想)?.{0,4}(?:一下|一会儿?|�
 // "只是两分钟罢了": the length once more
 const AGAIN = re('^(?:只是|就是|就)~(?:罢了|而已|就好|就行)?$');
 
-const start = (s, name) => (name ? `${plain(s)}后提醒我${name}` : `设一个${plain(s)}的计时器`);
+// a named timer is a reminder only when a reminder was asked for: "取消所有计时器" leaves reminders
+const REMINDED = /提醒|叫我|喊我|记得|記得|别忘|別忘|告诉我|告訴我|催/u, COUNTED = /计时|計時|定时|定時|timer/iu;
+const start = (s, name, raw) => (!name ? `设一个${plain(s)}的计时器` : COUNTED.test(raw) && !REMINDED.test(raw) ? `设一个${plain(s)}的${name}计时器` : `${plain(s)}后提醒我${name}`);
 
 /** { seconds, name } when these parts ask for one timer, else null. corrected: "定五分钟" is enough. */
 function asks(said, list, corrected) {
@@ -133,7 +135,7 @@ function asks(said, list, corrected) {
 
 function starting(said, list) {
   const last = list.findLastIndex((p) => CORRECTED.test(p.m));
-  if (last < 0) { const got = asks(said, list, false); return got && start(got.seconds, got.name); }
+  if (last < 0) { const got = asks(said, list, false); return got && start(got.seconds, got.name, said.raw); }
   const left = (some) => some.filter((p) => !CORRECTED.test(p.m) && !/^(?:不是|不要)~(?:的)?(?:timer)?$/u.test(p.m)).map((p) => {
     const cut = p.m.match(/^(?:是|要|应该是|改成|改为|换成)(?=(?:设|定)?~)/u)?.[0].length ?? 0;
     return cut ? { m: p.m.slice(cut), from: p.from.slice(cut), times: p.times } : p;
@@ -141,7 +143,7 @@ function starting(said, list) {
   const after = left(list.slice(last + 1)), before = left(list.slice(0, last));
   const got = asks(said, after, true), first = before.length ? asks(said, before, true) : null;
   if (!got || (before.length && !first)) return null;
-  return start(got.seconds, got.name || first?.name);
+  return start(got.seconds, got.name || first?.name, said.raw);
 }
 
 // ---- the ones that run ------------------------------------------------------------------

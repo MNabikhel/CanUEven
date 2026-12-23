@@ -84,3 +84,64 @@ test('"cancel all timers" leaves the reminders and says so, "and reminders" take
   const c = await three(); await c.say('cancel all reminders'); assert.deepEqual(c.names(), []);
   for (const said of ['stop all timers and reminders', '取消所有计时器和提醒']) { const b = await three(); await b.say(said); assert.deepEqual(b.names(), [], said); }
 });
+
+test('"那个……算了，不用了" with nothing asked and nothing offered deletes no timer and no reminder', async (t) => {
+  const page = await phone(t);
+  const says = ['那个……算了，不用了', '那個……算了，不用了', '算了，不用了', '那个，不用了', '那個……算了'];
+  for (const said of says) {
+    for (const order of ['定一个十分钟的计时器', '十分钟后提醒我关火', '設一個十分鐘的計時器', '一小时后提醒我开会']) {
+      const a = page(); await a.say(order); await a.say(said);
+      assert.equal(a.tools.timers.length, 1, `${order} / ${said}`);
+    }
+    const two = page(); await two.say('定两个计时器：十分钟和二十分钟'); await two.say('停'); await two.say(said);
+    assert.equal(two.tools.timers.length, 2, `two timers, "停", ${said}`);
+  }
+  // an order to cancel is still one
+  for (const said of ['取消掉', '算了，取消吧', '不要了']) {
+    const a = page(); await a.say('定一个十分钟的计时器'); await a.say(said);
+    assert.equal(a.tools.timers.length, 0, said);
+  }
+});
+
+test('煮面八分钟计时 is a timer with a name, and "取消所有计时器" stops it; 提醒我 stays a reminder', async (t) => {
+  const page = await phone(t);
+  for (const all of ['取消所有计时器', 'cancel all timers', '全部停止']) {
+    const a = page(); await a.say('煮面八分钟计时'); await a.say('煮蛋三分钟计时');
+    assert.deepEqual(a.names(), ['煮蛋', '煮面'].sort(), all); await a.say(all);
+    assert.deepEqual(a.names(), [], all);
+  }
+  const b = page(); await b.say('八分钟后提醒我煮面'); await b.say('取消所有计时器');
+  assert.deepEqual(b.names(), ['煮面']);
+});
+
+test('"取消所有计时器和提醒" answers as neutrally as the English, saved reminders may stay', async (t) => {
+  const a = (await phone(t))(); await a.say('设一个十分钟的计时器');
+  assert.equal((await a.say('取消所有计时器和提醒')).reply, '（在眼镜上打开）');
+});
+
+test('a bare "stop" goes to the page when it holds older timers, and is "OK." when it holds none', async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  const say = (text, older) => w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: null, has: older ? ['timer'] : [], timers: [], older })).toString('base64') } });
+  for (const text of ['stop', 'stop everything', 'turn it off', '停止']) {
+    assert.equal((await say(text, { timers: 1, reminders: 0 })).tool?.do, 'stop', text);
+    assert.equal((await say(text)).tool, undefined, text);
+  }
+});
+
+test('"forget everything" with please, thanks or good night around it still clears here, and reaches no model', async () => {
+  const { touchRequest } = await import('../features/touch.mjs');
+  for (const s of ['forget everything, please. Good night', 'Good night. Forget everything.', 'thanks, forget everything', '忘掉一切，晚安', '请忘掉一切，谢谢', '請忘掉一切，謝謝', '晚安，忘掉一切']) assert.equal(touchRequest(s)?.do, 'forget', s);
+  for (const s of ['forget everything I said about Priya', "don't forget everything", 'did I forget everything?', 'forget everything else', 'forget everything and start a timer', '不要忘掉一切', 'good night', '晚安']) assert.notEqual(touchRequest(s)?.do, 'forget', s);
+});
+
+test('a clock time the speech model wrote without its colon is read like the written one, in reminders only', async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [bare, colon] of [['remind me at 238 pm to call Priya', 'remind me at 2:38 pm to call Priya'], ['remind me at 214 to call Priya', 'remind me at 2:14 to call Priya'], ['remind me tomorrow at 930 to call Sam', 'remind me tomorrow at 9:30 to call Sam']]) {
+    const one = await w.ask(bare, { query: 'zone=UTC' }); await w.ask('new conversation');
+    const two = await w.ask(colon, { query: 'zone=UTC' }); await w.ask('new conversation');
+    assert.deepEqual([one.reply, one.tool], [two.reply, two.tool], bare);
+  }
+  const { timerRequest } = await import('../features/timers.mjs');
+  assert.equal(timerRequest('remind me at 3 to call 214').label, 'call 214');
+  for (const s of ['remind me to call room 214', 'remind me in 2027 to renew', 'remind me to meet at 214 Baker Street', 'remind me to pay 450 to Sam', 'call me at 214']) assert.equal(timerRequest(s), null, s);
+});

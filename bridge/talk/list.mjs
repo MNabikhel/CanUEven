@@ -108,7 +108,10 @@ function wish(raw, zh, back) {
 // "Call them the Smiths", "this is Sarah": a name for somebody, and no line of a list
 const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)\b|this is\b|(?:叫|管)(?:他|她|它)们?|这是)/iu;
 export function means(said, now) {
-  const got = listed(said, now), tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
+  let got = listed(said, now);
+  // of a list whose lines are not here, only the glasses can say what was found on it
+  if (now.about?.held && got?.tool?.do === 'change' && ['off', 'tick', 'untick', 'swap'].some((k) => got.tool[k])) got = { ...got, reply: ZH.test(said.raw) ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+  const tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
   const at = tool?.[field]?.findIndex((x) => NAMING.test(x)) ?? -1;
   if (at < 0) return got;
   const kept = tool[field].slice(0, at), rest = { ...tool, [field]: kept };
@@ -171,8 +174,19 @@ function listed(said, now) {
   // "delete the last one" means the line that is last, not a line of that name
   const nth = about && lines.length && /^(?:please )?(?:delete|remove|cross off|take off|tick(?: off)?|scratch) (?:off )?the (last|first) (?:one|item|line|thing)[.!]*$/i.exec(s);
   if (nth) s = s.replace(/the (?:last|first) \w+[.!]*$/i, lines.at(nth[1].toLowerCase() === 'last' ? -1 : 0).text);
+  // of a list kept from before, whose lines are not here: without the word "list" only the plain "add x", "tick x",
+  // "take x off", with it on the display. Anything else could be ordinary talk and is left as it is.
+  const plainly = unseen && /^(?:please )?(?:take (?<off>.{1,40}?) off|(?:tick|check) off (?<tick>.{1,40}?)|(?:tick|check) (?<tick2>.{1,40}?) off|tick (?<tick3>.{1,40}?))[.!]*$/i.exec(s);
+  if (plainly && !/\blist\b/i.test(s)) {
+    const [does, said_] = Object.entries(plainly.groups).find(([, x]) => x !== undefined), named_ = things(said_);
+    if (named_) { const tool = { kind: 'list', do: 'change', [does.replace(/\d$/, '')]: named_.slice(0, MOST_ITEMS).map(back) }; return { sure: true, tool, reply: changeText(tool, zh) }; }
+  }
   if (!fresh && has) {
-    const did = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null, unseen);
+    // "make that jam" after "add butter": the one line known here is the one the wearer has just said
+    const fix = unseen && ['add', 'swap'].includes(last?.did) && last.label && /\bmake (?:that|it)\b/i.test(s) ? [{ text: last.label }] : null;
+    let did = changes(s, about ? lines : fix, about?.at, fix ? last.label : last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null);
+    // lines added are read as for any list; nothing else is, as no name can be checked. "Put the plums in a pan" is cooking
+    if (unseen && !did && !/^put\b/i.test(s)) { const more = changes(s, [], 0, null); if (more && Object.keys(more).join() === 'add') did = more; }
     if (did && !Object.keys(did).length) return show;
     if (did) {
       const own = (x) => (x.from ? { from: back(x.from), to: back(x.to) } : back(x)), tool = { kind: 'list', do: 'change', ...Object.fromEntries(Object.entries(did).map(([k, l]) => [k, l.slice(0, MOST_ITEMS).map(own)])) };
