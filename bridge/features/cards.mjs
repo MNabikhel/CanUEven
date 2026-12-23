@@ -241,7 +241,7 @@ export default {
     }
     if (cards.length < 2) return { reply: zh ? '模型没有写出卡片，请换个主题，或在电脑上换一个大一点的模型。' : 'The model could not write those cards. Try another subject, or a bigger model on the computer.' };
     const title = cut(big(topic), TITLE);
-    return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}`, tool: { kind: 'cards', do: 'start', title, cards, wanted: count, mark: ctx.mark, keep: !ctx.cfg.workIq } };
+    return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool: { kind: 'cards', do: 'start', title, cards, wanted: count, mark: ctx.mark, keep: !ctx.cfg.workIq } };
   },
   held(ctx) {
     let n; try { n = cardStore(ctx.folder).all(true).length; } catch { return { en: 'On disk: flash cards. Their folder cannot be opened: see My things.', zh: '电脑上：卡片。文件夹无法打开，请看“我的内容”。' }; }

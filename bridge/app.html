@@ -844,6 +844,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (r.heard) replacing = '';
   if (r.lang ?? r.tool?.lang) spokenIn(r.lang ?? r.tool.lang);
   if (r.forget || (r.tool?.kind === 'touch' && ['new', 'forget'].includes(r.tool.do))) { card = null; lastAsked = { q: '', turn: '' }; }
+  if (r.tool?.wiped) wipedSeen = r.tool.wiped;   // said here: this page clears itself
   if (r.gone && before) { card = { ...before, turn: '' }; return r; }
   if (r.tool || r.forget || r.refused || !(r.heard || question) || (r.nothing && !before)) { if (card !== null) card = before; return r; }
   if (r.nothing) {                                                         // nothing to add, or no shorter way to say it
@@ -1437,6 +1438,13 @@ let goesTo = '';                           // the sentences about where question
 // Checks overtake each other: one that was lost on the way fails a minute later. Only one that is newer
 // than the last one heard from counts.
 let healthAsked = 0, healthSeen = 0;
+// The computer's mark of the last "forget everything", as this page last heard it. null: not heard from yet.
+let wipedSeen = null;
+function heardWiped(wiped = '') {
+  const clear = wipedSeen !== null && wiped !== wipedSeen;       // also a mark that is gone: then nobody can tell
+  wipedSeen = wiped;
+  if (clear) { card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons(); }
+}
 async function checkHealth() {
   const mine = ++healthAsked;
   let now = null, failed = null;
@@ -1446,6 +1454,7 @@ async function checkHealth() {
   try {
     if (failed) throw failed;
     health = now;
+    heardWiped(health.wiped);
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     const work = Boolean(health.workIq?.on);                               // answers can hold company information
@@ -1564,6 +1573,7 @@ if (glasses) {
     else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { menuShut?.(); inFront = false; held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); stopped(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       menuShut?.(); held = 0; leaving = false;
+      checkHealth();                      // it may have been asleep while something was forgotten on another screen
       inFront = !tools.open;               // with a tool open, a touch has to say that it is the app that is back
       // The glasses' own menu has opened over a recording (the simulator sends "enter" then): the
       // display no longer says that the microphone is on, so it goes off.

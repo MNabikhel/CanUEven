@@ -79,6 +79,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   const homeOf = (app) => { const h = nextLine(homes.get(app) ?? null, now()); if (h) homes.set(app, h); else homes.delete(app); return h; };
 
   // ---- what apps keep: written a moment after the last change, and once more when they close ----------
+  const { storage, keys } = { ...LIMITS, ...limits };
+  const keptBytes = (map) => [...map].reduce((n, [k, v]) => n + Buffer.byteLength(k) + Buffer.byteLength(JSON.stringify(v)), 0);
+  /** Over the limit, and more than it was: what only makes it smaller is let through. */
+  const tooMuch = (next, was) => (next.size > keys && next.size > was.size) || (keptBytes(next) > storage && keptBytes(next) > keptBytes(was));
   function dataOf(id) {
     if (!datas.has(id)) datas.set(id, { map: new Map(Object.entries(store.kept(id))), timer: null, fresh: false });
     return datas.get(id);
@@ -279,6 +283,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       s.allowing[which] ??= (async () => {
         const known = await all.tools(c.id).catch(() => []), reads = (t) => known.find((x) => x.name === t)?.reads === true, changes = use.tools.some((t) => !reads(t)), looks = use.tools.some(reads);
         const others = s.about.uses.filter((u) => u !== use).map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
+        // and what it was allowed before a change took that out of "uses": it can still have kept something of it
+        const named = new Set(s.about.uses.flatMap((u) => (all.find?.(u.connector) ?? [{ id: u.connector }]).map((x) => x.id)));
+        for (const y of store.allowed(s.app).from) { const x = all.list().find((o) => o.id === y.connector && o.made === y.made); if (x && x.id !== c.id && x.kind !== 'example' && !named.has(x.id)) others.push(x.name); }
         const own = { calendar: w.calendar, todos: w.todos }[connector];
         const yes = await yesNo(s, own ? fill(looks ? w.lookIn : w.addIn, { app, what: own }) : fill(looks ? w.look : w.add, { app }), [...(!own ? [oneLine(c.name, 80), ...(use.why ? [use.why] : [])] : [...(use.why ? [fill(w.why, { why: use.why.replace(/[.。]$/, '') })] : []), fill(connector === 'calendar' ? w.calledCalendar : w.calledTodos, { name: oneLine(c.name, 80) })]), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow, own ? (connector === 'calendar' ? 'calendar' : 'list') : '');
         if (yes) {
@@ -426,6 +433,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         save: lasts((changed) => {
           if (s.stale) return;                                                        // made from a copy that is behind: it would undo the newer one
           const d = dataOf(s.app); let news = false;
+          // each box holds only its own copy to the limit: two pages of one app must not keep more between them
+          if (tooMuch(new Map([...d.map, ...[...changed].map(([k, v]) => [k, JSON.parse(v)])]), d.map)) { s.stale = true; return; }
           for (const [k, v] of changed) { if (JSON.stringify(d.map.get(k)) !== v) news = true; d.map.set(k, JSON.parse(v)); }
           // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
           if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app && !o.waits.size && !o.dialogs.length) o.stale = true;
@@ -703,6 +712,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
+      if (ctx.cfg?.workIq) store.heardWork(app);                              // only used while Work IQ is on: no cloud service later either
       if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
       draw(s);
       return { app: { id: app, name: about.name, about: about.about }, view: await answer(s) };
@@ -730,6 +740,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
+      if (ctx.cfg?.workIq) store.heardWork(s.app);
       s.coming = (s.coming ?? 0) + 1;
       try { return await take(s, touched); } finally { if (!--s.coming && leaving.has(s)) rest(s); }
     },

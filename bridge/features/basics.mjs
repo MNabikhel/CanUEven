@@ -264,7 +264,7 @@ export default {
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });
-    const made = (tool, check) => { const all = done({ ...tool, mark: check || ctx.mark }); return check ? { ...all, reply: `${all.reply}\n${check}` } : all; };
+    const made = (tool, check) => { const all = done({ ...tool, mark: check || ctx.mark }); return check || ctx.mark ? { ...all, reply: `${all.reply}\n${check || ctx.mark}` } : all; };
     if (asked.kind === 'list') {
       const { reply, raw, check } = await write({ system: LIST_RULES + (asked.picture ? LIST_SEEN : ''), want: ctx.text, enough: (t) => enough('list', t) });
       if (reply) return { reply };

@@ -122,6 +122,7 @@ export default {
         for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
         const ticket = crypto.randomBytes(9).toString('base64url');
         offers.set(ticket, { wish: asked.wish, lang: ctx.lang, until: Date.now() + WAITS_MS });
+        setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();         // the wish does not stay when nobody taps
         return { reply: `${w.offer}\n${asked.wish}`, tool: { kind: 'builder', do: 'offer', ticket, wish: asked.wish, ask: ctx.text, lang: ctx.lang } };
       }
       if (asked.do === 'answer') {

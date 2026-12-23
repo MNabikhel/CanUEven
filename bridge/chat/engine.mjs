@@ -65,7 +65,7 @@ const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
   let lines = [], work = [], seen = { ai: 'none', company: '', step: 'choose' };
-  let last = 0, until = 0, timer = null, busy = false, forgets = 0;
+  let last = 0, until = 0, timer = null, busy = false, forgets = 0, cleared = 0, saying = null;   // cleared: forgotten because somebody asked, not by the clock
   const taken = new Map();                  // line id -> { back: id in backs, change }
   const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
 
@@ -82,6 +82,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // ---- lines ----------------------------------------------------------------------------
   const newLine = (fields) => ({ id: `l${++last}`, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) });
   function keep(line) {
+    // "new conversation" or "forget everything" while this sentence was being worked on: answered, not kept
+    if (saying !== null && line.said && cleared !== saying) return line;
     lines.push(line);
     while (lines.length > MOST_LINES) taken.delete(lines.shift().id);
     const ms = Math.max(0, hands.forgetAfterMs());
@@ -95,6 +97,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
   function forget(why) {
     forgets += 1;
+    if (why !== 'idle') cleared += 1;
     lines = []; until = 0; taken.clear(); backs.clear(why); clearTimeout(timer);
     if (why === 'new' || why === 'everything') jobs.clear();
   }
@@ -147,7 +150,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   // ---- a sentence -------------------------------------------------------------------------
-  async function modelPick(text, state, signal) {
+  async function modelPick(text, state, signal, mark) {
+    // the AI was changed since the sentence was sent: it is not sorted by the new one (hands.ask says so)
+    if (mark && hands.mark().where !== mark.where) return { none: true };
     const near = state.ai === 'here';
     // what is switched off is not named to the model
     const names = state.names && Object.fromEntries(Object.entries(state.names).map(([k, v]) => [k, v.filter((x) => !state.off?.includes(`${k === 'apps' ? 'app' : 'service'}:${x?.id}`))]));
@@ -234,7 +239,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: pick(language, FIXED.setUp) }));
     }
 
-    const chosen = await modelPick(text, state, signal);
+    const chosen = await modelPick(text, state, signal, came.mark);
     // "New conversation" while it was being sorted: nothing more is done with it, and it is not kept
     if (forgets !== came.era) return newLine({ said: text, text: pick(language, FIXED.dropped) });
     if (chosen.action) {
@@ -264,6 +269,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
     if (busy) throw Object.assign(new Error(language === 'en' ? 'One sentence at a time.' : '一次只能处理一句话。'), { status: 409 });
     busy = true;
+    saying = cleared;
     // what was so when the sentence was sent: it goes nowhere else, and is not kept once forgotten
     const came = { era: forgets, mark: hands.mark?.() };
     try {
@@ -287,7 +293,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         if (signal?.aborted) return add({ said, text: pick(language, FIXED.stopped) });
         throw Object.assign(new Error(sentence(e, language)), { status: e?.status ?? 500 });
       }
-    } finally { busy = false; }
+    } finally { busy = false; saying = null; }
   }
 
   // ---- what is being made, and the news ------------------------------------------------------
@@ -337,7 +343,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     },
     view() {
       if (until && now() >= until) forget('idle');
-      return { lines: [...lines], work: [...work], state: { ...seen }, until };
+      return { lines: [...lines], work: [...work], state: { ...seen }, until, keepsMs: Math.max(0, hands.forgetAfterMs()) };
     },
     say: sayIt,
     /** A button of the chat, or a control in Settings. Only what the chat may run. */
