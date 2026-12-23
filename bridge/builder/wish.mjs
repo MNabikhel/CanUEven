@@ -166,7 +166,8 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   if (/[?？]$/.test(tidy(text)) && !(open && /^(?:can|could|would) you /i.test(whole) && (DRAWS.test(s) || LOOKS.test(s)))) return null;     // "Can you put a fish in the glass?" asks for one
   // Named: "change Next Up so that it shows three", "in Next Up, make the text shorter", "undo the change to Next Up"
   for (const { id, name } of [...names].sort((a, b) => b.name.length - a.name.length)) {
-    const n = escaped(bare(name));
+    // said without the hyphen or with one app for many: "my push-up app" is Push-Ups
+    const n = bare(name).split(/[\s-]+/).filter(Boolean).map((w) => `${escaped(w.replace(/(?<=[a-z]{2})(?<!s)s$/i, ''))}${/[a-z]$/i.test(w) ? 's?' : ''}`).join('[\\s-]?');
     if (!n) continue;
     // A name of one word is also just a word ("Score", "Promises"): it needs "app" beside it, or "so that" behind it
     const sure = String.raw`(?:(?:the |my )?${n} app|the app ${n})`, oneWord = /^[\w'-]+$/.test(bare(name)) && id !== current;
