@@ -2104,7 +2104,7 @@ async function api(req, res, route, query) {
         // and what is said about the memory ("forget what I said about shoes") is never a correction of the question before
         const theirs = Boolean(memoryRequest(text)) || fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
-        if (onDraft(tools.about) && correction(text, last?.text ?? '-')) unkeepLast(paths.kept, { misheard: true });      // the misheard words of a draft do not stay remembered
+        if (onDraft(tools.about) && correction(text, last?.text ?? '-')) unkeepLast(paths.kept);      // the misheard words of a draft do not stay remembered
         if (meant) { instead = last.timers; misheardTurn(paths.kept, last.turn); await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); misheardTurn(paths.kept, misheard); }
         lastAsked = { turn, text };

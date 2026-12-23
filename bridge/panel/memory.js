@@ -32,7 +32,7 @@ export default {
     box.append(make('label', { className: 'option' }, tick, make('span', { textContent: 'Remember what I say' })), onHelp,
       help("It is kept only on this computer, in CanUEven's folder. Anyone who can use your account here can read it. What looks like a password, a code or a card number is not kept."),
       help('Nothing is kept while Work IQ is on. Answers from your calendar, mail and notes are not kept, only that they were looked up.'),
-      help('Say "forget that" and the last thing is gone. You can read and delete everything here.'),
+      help('Say "forget that", then tap, and the last thing is gone. You can read and delete everything here.'),
       workIq, damagedSwitch, keeper, away, note, damaged, searcher, list, none, more, thisDay, all);
 
     const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note good'; if (text) say(text); };

@@ -42,7 +42,7 @@ test('off until switched on; then kept, found again, shown with the day, and for
   assert.equal(w.model.asked.at(-1).messages.at(-1).content.includes('Kumquat'), false, 'only the line that fits');
   // "forget that" takes the last one out
   await w.ask('I hid the spare key under the Kumquat pot');
-  assert.match((await w.ask('Forget that')).reply, /Forgotten/);
+  assert.ok((await w.ask('Forget that')).tapped);
   assert.equal(memoryText(w.dir).includes('spare key'), false);
   // "forget what I said about ..." shows them and waits for the tap
   const offer = await w.ask('Forget what I said about the kitchen', { query: 'x=1' });
@@ -166,20 +166,21 @@ test('forgetting takes what was just said or shown, never an older line by guess
   const there = (part) => memoryText(w.dir).includes(part);
   await w.ask('I hid the spare key in the shed');
   await w.ask('Remember that the bins go out on Thursday');
-  assert.match((await w.ask('Forget that')).reply, /nothing from just now/i, 'the sentence before left no line');
+  assert.match((await w.ask('Forget that')).reply, /not kept/i, 'the sentence before left no line');
   assert.ok(there('spare key'));
   await w.ask('How tall is Mount Fuji?');
   assert.match((await w.ask('Forget that')).reply, /Fuji/);
-  assert.match((await w.ask('Forget that')).reply, /nothing from just now/i, 'once');
+  assert.match((await w.ask('Forget that')).reply, /not kept/i, 'once');
   assert.ok(there('spare key') && !there('Fuji'));
   // two lines shown: "forget that" asks
   await w.ask('What did I say about the kitchen?');
-  const offer = await w.ask('Forget that');
+  const offer = await w.ask('Forget that', { tap: false });
   assert.equal(offer.tool.do, 'forget');
   assert.ok(there('tap drips'));
   await w.ask('New conversation');
   assert.equal((await w.post('do/kept-forget', { id: offer.tool.items[0].id }, { headers: json })).json.ok, true);
-  assert.equal(there('tap drips') || there('green kitchen'), false);
+  assert.equal(there('tap drips') && there('green kitchen'), false, 'the tapped one goes, only that one');
+  assert.ok(there('tap drips') || there('green kitchen'));
   assert.equal((await w.post('do/kept-forget', { id: 'mem:000000000000' }, { headers: json })).json.ok, false, 'nothing deleted is not "forgotten"');
   // liking somebody does not say who they are
   assert.equal((await w.ask('Who is Taylor Swift?')).reply.startsWith('Four.'), true);

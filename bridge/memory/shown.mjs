@@ -18,6 +18,4 @@ export const see = (ids) => { pending = ids?.length ? [...ids] : null; };
 /** A sentence is over: id of the line it left, or null. "Forget that" is about this one. */
 export const turnDone = (id) => { last = { id, shown: pending, at: Date.now() }; pending = null; };
 export const lastTurn = () => (last && Date.now() - last.at < JUST_MS ? last : null);
-/** The person swiped to one of the shown lines: that one is meant. */
-export const lookingAt = (id) => { if (last?.shown?.includes(id)) last.shown = [id]; };
 export const clearShown = () => { pending = null; if (last) last.shown = null; };

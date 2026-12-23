@@ -11,7 +11,7 @@ const PASS = 'pass', STAY = 'stay';        // as in index.js, which imports this
 const WORDS = {
   en: {
     keep: 'Keep this?', keepKeys: "Tap: keep   Double tap: don't", asked: 'You asked: ',
-    forget: 'Forget this?', forgetKeys: "Tap: forget   Double tap: don't", said: 'You said, {t}', answer: 'From the AI, {t}', none: 'Nothing is kept about that.', task: 'I cannot remind you of it by myself.',
+    forget: 'Forget this?', forgetKeys: "Tap: forget   Double tap: don't", olderKeys: 'Tap: forget   Swipe: older   Double tap: keep', said: 'You said, {t}', answer: 'From the AI, {t}', none: 'Nothing is kept about that.', task: 'I cannot remind you of it by myself.',
     busy: 'One moment...', kept: 'Kept.', undo: 'Tap: talk   Down: undo   Double tap: close', no: 'Not kept.', stays: 'It stays kept.', keepAll: "Tap: keep all {n} pages   Double tap: don't",
     forgotten: 'Forgotten.',
     more: 'swipe for more', slow: 'The computer does not answer, so this may not be done.',
@@ -19,7 +19,7 @@ const WORDS = {
   },
   zh: {
     keep: '要记下这个吗？', keepKeys: '轻点：记下   点两下：不记', asked: '你问的是：',
-    forget: '要忘掉这个吗？', forgetKeys: '轻点：忘掉   点两下：不忘', said: '你说过，{t}', answer: 'AI 的回答，{t}', none: '没有记过这件事。', task: '我不会主动提醒你。',
+    forget: '要忘掉这个吗？', forgetKeys: '轻点：忘掉   点两下：不忘', olderKeys: '轻点：忘掉   滑动：更早   点两下：不忘', said: '你说过，{t}', answer: 'AI 的回答，{t}', none: '没有记过这件事。', task: '我不会主动提醒你。',
     busy: '请稍等……', kept: '记下了。', undo: '轻点：说话   下滑：撤回   点两下：关闭', no: '没有记下。', stays: '还留着。', keepAll: '轻点：记下全部 {n} 页   点两下：不记',
     forgotten: '忘掉了。',
     more: '滑动看更多', slow: '电脑没有回应，可能没有完成。',
@@ -27,7 +27,7 @@ const WORDS = {
   },
   'zh-Hant': {
     keep: '要記下這個嗎？', keepKeys: '輕點：記下   點兩下：不記', asked: '你問的是：',
-    forget: '要忘掉這個嗎？', forgetKeys: '輕點：忘掉   點兩下：不忘', said: '你說過，{t}', answer: 'AI 的回答，{t}', none: '沒有記過這件事。', task: '我不會主動提醒你。',
+    forget: '要忘掉這個嗎？', forgetKeys: '輕點：忘掉   點兩下：不忘', olderKeys: '輕點：忘掉   滑動：更早   點兩下：不忘', said: '你說過，{t}', answer: 'AI 的回答，{t}', none: '沒有記過這件事。', task: '我不會主動提醒你。',
     busy: '請稍等……', kept: '記下了。', undo: '輕點：說話   下滑：撤回   點兩下：關閉', no: '沒有記下。', stays: '還留著。', keepAll: '輕點：記下全部 {n} 頁   點兩下：不記',
     forgotten: '忘掉了。',
     more: '滑動看更多', slow: '電腦沒有回應，可能沒有完成。',
@@ -139,7 +139,7 @@ export default {
         const words = lines.length + question.length < 6 ? ['', ...question, ...lines, ''] : [...question, ...lines, ''];
         const keys = (usual) => (it.step === 'ask' ? usual : t.busy);      // the words stay while the computer does it
         if (it.mode === 'show') return [(item.question ? t.answer : t.said).replace('{t}', dayOf(item.at, now(), it.lang)) + count, ...words, keys(touches(it.lang, it.ask ? 'askAi' : 'talk', many ? 'move' : 'close'))];
-        return [`${it.mode === 'keep' ? t.keep : t.forget}${count}${after ? `  ${t.more}` : ''}`, ...words, keys(it.mode === 'keep' ? (many ? t.keepAll.replace('{n}', it.pages.length) : t.keepKeys) : t.forgetKeys)];
+        return [`${it.mode === 'keep' ? t.keep : t.forget}${count}${after ? `  ${t.more}` : ''}`, ...words, keys(it.mode === 'keep' ? (many ? t.keepAll.replace('{n}', it.pages.length) : t.keepKeys) : many ? t.olderKeys : t.forgetKeys)];
       },
       tap() {
         if (it.step === 'busy' || it.step === 'undo') return undefined;

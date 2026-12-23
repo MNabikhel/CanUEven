@@ -11,7 +11,7 @@ import { settings, setSettings, all, remove, removeAll, wipe, damaged, memoryFol
 import { mayTellModel, modelHere } from '../memory/note.mjs';
 import { RECALL } from '../memory/recall.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
-import { offerForget, offered, takenBack, see, lastTurn, lookingAt, clearShown } from '../memory/shown.mjs';
+import { offerForget, offered, takenBack, see, lastTurn, clearShown } from '../memory/shown.mjs';
 import kept, { readKept, dropKept, fromMemory } from './kept.mjs';
 
 const MOST_SHOWN = 5;
@@ -24,7 +24,7 @@ const SAY = {
     empty: 'I remember nothing yet. What you say from now on is kept on your computer.',
     offNow: 'I am not remembering what you say. You can switch that on in CanUEven on the computer, under My things.',
     workIq: 'While Work IQ is on, nothing is remembered and what was remembered is not used. You can see and delete it in CanUEven on the computer, under My things.',
-    gone: (t) => `Forgotten, and deleted from the computer: "${t}"`, nothingJust: 'There is nothing from just now to forget. For something older say "forget what I said about ...".',
+    gone: (t) => `Forgotten, and deleted from the computer: "${t}"`, notKept: 'That was not kept.', nothingJust: 'There is nothing from just now to forget. For something older say "forget what I said about ...".',
     forgetHead: (n) => (n === 1 ? 'Forget this?' : `Forget these ${n}?`),
     forgetAll: (n) => `Delete all ${n} ${n === 1 ? 'thing' : 'things'} I remember you saying? Notes, papers, lists and what apps keep are not deleted.`,
     tap: '(Only a tap on the glasses forgets it. On this computer, use My things.)', more: (n) => `(and ${n} more)`,
@@ -40,7 +40,7 @@ const SAY = {
     empty: '我还什么都没记。从现在起你说的话会保存在你的电脑上。',
     offNow: '我没有在记你说的话。可以在电脑上的 CanUEven 里打开“我的内容”开启。',
     workIq: 'Work IQ 打开时，什么都不会记，记过的也不会使用。可以在电脑上的“我的内容”里查看和删除。',
-    gone: (t) => `已忘掉，并从电脑上删除：“${t}”`, nothingJust: '刚才没有可以忘掉的内容。要忘掉更早的，请说“忘掉我说的关于……的话”。',
+    gone: (t) => `已忘掉，并从电脑上删除：“${t}”`, notKept: '那句话没有记下。', nothingJust: '刚才没有可以忘掉的内容。要忘掉更早的，请说“忘掉我说的关于……的话”。',
     forgetHead: (n) => (n === 1 ? '要忘掉这条吗？' : `要忘掉这 ${n} 条吗？`),
     forgetAll: (n) => `要删除我记得你说过的全部 ${n} 条吗？记事、文件、清单和应用里保存的内容不会删除。`,
     tap: '（在眼镜上轻点才会删除。在这台电脑上，请用“我的内容”。）', more: (n) => `（还有 ${n} 条）`,
@@ -93,6 +93,17 @@ function answerWith(lines, ctx, head = []) {
   see(some.map((l) => l.id));
   return { reply: [...head, ...some.map((l) => lineText(l, ctx)), ...(lines.length > some.length ? [say.more(lines.length - some.length)] : [])].join('\n\n'), tool: shownTool(lines.slice(0, 20)) };
 }
+const MOST_OFFERED = 5;
+/** "Forget that": one line at a time, word for word, the meant one first; each goes only with its own tap. */
+async function offerOne(ctx, lines) {
+  const say = wordsFor(ctx.zh), said = (l) => (allowed(ctx) ? l.said : '...');
+  const items = [];
+  for (const l of lines) {
+    const note = l.id.startsWith('note:');
+    items.push({ id: offerForget({ ids: note ? [] : [l.id], notes: note ? [l.id.slice(5)] : [] }), at: l.at, text: await ctx.script(said(l)) });
+  }
+  return { reply: [say.forgetHead(1), `"${said(lines[0])}"`, say.tap].join('\n\n'), tool: { kind: 'kept', do: 'forget', items } };
+}
 /** "Forget this?": what goes waits here for the tap. */
 async function ask(ctx, lines, what) {
   const say = wordsFor(ctx.zh);
@@ -115,7 +126,6 @@ export function forgetOffered(ctx, id) {
   clearShown();
   return { ok: true };
 }
-export const seenOnGlasses = (id) => lookingAt(id.slice(4));
 
 /** For an ordinary question: what to tell the model beside it, and what to show under its answer. null: nothing. */
 export function material(question, { folder, cfg, lang = 'en', zh = isChinese(question) }) {
@@ -133,7 +143,7 @@ export function material(question, { folder, cfg, lang = 'en', zh = isChinese(qu
   } catch { return null; }                 // the question is answered without it
 }
 
-Object.assign(fromMemory, { forget: forgetOffered, seen: seenOnGlasses });
+Object.assign(fromMemory, { forget: forgetOffered });
 
 const MEMORY = {
   name: 'memory',
@@ -201,16 +211,13 @@ const MEMORY = {
     // with Work IQ on nothing remembered is shown, also not to ask what to forget
     if (ctx.cfg.workIq && (asked.do === 'forgetLast' || asked.do === 'forget')) return done({ reply: say.workIq });
     if (asked.do === 'forgetLast') {
-      // only the sentence just before this one, or the lines it showed: never something older by guess
-      const turn = lastTurn(), lines = together(folder), by = (id) => lines.find((l) => l.id === id);
-      const meant = [...new Set([...(turn?.shown ?? []), turn?.id].filter(Boolean))].map(by).filter(Boolean);      // what it showed, and the sentence itself
-      if (!meant.length) return done({ reply: say.nothingJust });
-      const ids = meant.filter((l) => !l.id.startsWith('note:')).map((l) => l.id), kept = meant.filter((l) => l.id.startsWith('note:')).map((l) => l.id.slice(5));
-      if (meant.length > 1) return done(await ask(ctx, meant, { ids, notes: kept }));
-      remove(folder, ids);
-      if (kept.length) dropKept(folder, kept);
-      clearShown();
-      return done({ reply: say.gone(allowed(ctx) ? short(meant[0].said, 60) : '...') });
+      // Nothing is deleted here: the line that is meant is shown, and only a tap on it deletes it
+      const turn = lastTurn(), lines = together(folder);
+      if (!turn) return done({ reply: say.nothingJust });
+      const meant = [...new Set([turn.id, ...(turn.shown ?? [])].filter(Boolean))].map((id) => lines.find((l) => l.id === id)).filter(Boolean);
+      if (!meant.length) return done({ reply: say.notKept });                 // and nothing older is offered by itself
+      const older = lines.filter((l) => l.at <= meant[0].at && !meant.includes(l)).reverse();      // a swipe: the one before
+      return done(await offerOne(ctx, [...meant, ...older].slice(0, MOST_OFFERED)));
     }
     if (asked.do === 'forgetAll') {
       const count = linesOf(folder).length + unreadable(folder);     // a damaged line holds words too

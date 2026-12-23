@@ -11,11 +11,11 @@ import { cancelWord, undoWord } from './calledoff.mjs';
 import { forgetsLast } from './memory.mjs';
 import { lastTurn } from '../memory/shown.mjs';
 
-/** "Forget that" while the memory holds something of the sentence just before (its line, or lines it showed): that is
- *  the memory's to answer (features/memory.mjs), whatever else the sentence did. */
+/** "Forget that" while the memory holds something of the sentence just before (its line, or lines it showed), or
+ *  nothing of it: that is the memory's to answer (features/memory.mjs), whatever else the sentence did. */
 function memorys(said, ctx) {
   const turn = lastTurn();
-  if (!(turn?.id || turn?.shown?.length)) return false;
+  if (!turn) return false;
   try { return forgetsLast(said, ctx); } catch { return false; }
 }
 const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;

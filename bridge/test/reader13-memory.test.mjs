@@ -50,7 +50,7 @@ test('2a after "forget that", a draft of those words can still be put on the com
   const w = await on(t, { answer: 'I leave Quastelhof in May.' });
   const d = await w.ask('Write a reply to Priya: I leave Quastelhof in May');
   const f = await w.ask('forget that');
-  assert.match(f.reply, /Forgotten/);
+  assert.ok(f.tapped, f.reply);
   const put = await w.post('do/desk-put', { id: d.tool.id }, { headers: { 'content-type': 'application/json' } });
   t.diagnostic(`${f.reply} | put: ${put.text} | desk: ${await desk(w)}`);
   assert.ok(!(await desk(w)).some((x) => x.includes('Quastelhof')));
@@ -68,7 +68,7 @@ test('2c "put that on my computer" after forgetting puts the forgotten words the
   const w = await on(t);
   await w.ask('My locker is at Quastelhof');
   const f = await w.ask('forget that');
-  assert.match(f.reply, /Forgotten/);
+  assert.ok(f.tapped, f.reply);
   const r = await w.ask('put that on my computer');
   t.diagnostic(`${r.reply} | desk: ${await desk(w)}`);
   assert.ok(!(await desk(w)).some((x) => x.includes('Quastelhof')));

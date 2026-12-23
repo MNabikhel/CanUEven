@@ -68,7 +68,7 @@ remember with "Remember what I say" stays too; "delete my memory" or My things d
 ## Words for README.md
 
 > **It remembers, if you want.** Say yes once, and later ask "What did I say about the kitchen last week?" or "What did
-> I ask you this morning?". "Forget that" takes it out again. It stays on your computer.
+> I ask you this morning?". "Forget that" shows it, and a tap takes it out again. It stays on your computer.
 
 In the table of files: `bridge/kept/memory/` | What you said, while "Remember what I say" is on | My things.
 In "What was tested, and what was not": the memory was checked with stand-ins for the model and speech; no real model,
@@ -133,3 +133,9 @@ it"), on purpose. Lines from before are deleted only by a sentence that is nothi
 through it. `test/marker-memory.test.mjs` puts a made-up word in through the ways in, deletes it, and looks for it in
 all files, screens and later model requests. `test/holders-memory.test.mjs` fails when a file holds or writes something
 new. Kept on purpose and left alone: notes, lists and steps, reminders set, apps (also the wish listed under Apps).
+
+## "Forget that" deletes nothing by itself
+
+It shows the line it means, word for word, and the lines before it (swipe). Only the tap on one deletes that one. When
+the last thing said was not kept, it says so and offers nothing older. The computer chat's sentences are never
+remembered, so there it says "That was not kept."

@@ -1,7 +1,7 @@
 // What goes into the memory, and who may get it. One place, so that the rules hold for every way in.
 import { keptRequest } from '../features/kept.mjs';      // used only when called: each loads the other
-import { settings, all, add, remove, removeWhere, wipedSince } from './store.mjs';
-import { notToKeep, isMemoryOrder, memoryRequest } from './sentences.mjs';
+import { settings, all, add, removeWhere, wipedSince } from './store.mjs';
+import { notToKeep, isMemoryOrder } from './sentences.mjs';
 import { turnDone, lastTurn } from './shown.mjs';
 import { isSecret } from './secrets.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
@@ -75,9 +75,6 @@ const PARTS = /[,;.!?，；。！？、]| and | then | also | plus | but | so /i
 const holdsANote = (said) => [said, ...String(said).split(PARTS)].some((part) => ['keep', 'keepLast'].includes(keptRequest(part.trim())?.do));
 let latest = null;                         // { turn, id, at }: so that a misheard sentence does not stay
 export function rememberTurn(folder, cfg, turn, what, more) {
-  // "forget that" said alone, answered by something else (it took an order back): the sentence before it goes all the same
-  const asked = what ? memoryRequest(what.said) : null;
-  if (asked?.do === 'forgetLast' && !asked.more) unkeepLast(folder);
   // askedAt: when everything was deleted while the answer was on its way, the question goes with it
   const stays = what && !wipedSince(folder, more?.askedAt) && !notToKeep(what.said) && !isMemoryOrder(what.said) && !NOISE.test(what.said) && !unsaid(what.said) && !holdsANote(what.said);
   const line = stays ? remember(folder, cfg, what, { log: more?.log }) : null;
@@ -85,12 +82,12 @@ export function rememberTurn(folder, cfg, turn, what, more) {
   if (line) latest = { turn, id: line.id, at: line.at };
   return line;
 }
-/** Deletes the line of the sentence just before this one, when it left one. misheard: it only goes from the memory,
- *  and the conversation and what waits stay, for the correction works on them. */
-export function unkeepLast(folder, { misheard = false } = {}) {
+/** A draft was corrected: the line of the sentence that was heard wrong goes. The conversation and what waits stay,
+ *  for the correction works on them. */
+export function unkeepLast(folder) {
   const id = lastTurn()?.id;
-  if (!id) return false;
-  try { return (misheard ? removeWhere(folder, (l) => l.id === id) : remove(folder, [id])) > 0; } catch { return false; }   // it stays, and can be deleted under My things
+  if (!id) return;
+  try { removeWhere(folder, (l) => l.id === id); } catch { /* it stays, and can be deleted under My things */ }
 }
 /** "No, I said ...": the line of the sentence that was heard wrong goes. turn: only that one. */
 export function misheardTurn(folder, turn) {

@@ -589,16 +589,16 @@ export default {
       return { ok: true };
     },
     'POST kept-forget': (ctx, { body }) => {
-      const off = ownOff(ctx, 'own:notes');
-      if (off) return tapOff(ctx, off);
       const id = String(body?.id ?? '');
       if (id.startsWith('mem:')) return fromMemory.forget(ctx, id);                 // "Forget these?" from the memory
+      const off = ownOff(ctx, 'own:notes');
+      if (off) return tapOff(ctx, off);
       if (readKept(ctx.folder).items.some((i) => i.id === id)) change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== id); });
       meant('');
       return { ok: true };
     },
     /** Which of several is on the display, for "forget that". */
-    'POST kept-seen': (ctx, { body }) => { const id = String(body?.id ?? ''); if (id.startsWith('mem:')) { fromMemory.seen(id); meant(''); } else meant(id); return { ok: true }; },
+    'POST kept-seen': (ctx, { body }) => { const id = String(body?.id ?? ''); meant(id.startsWith('mem:') ? '' : id); return { ok: true }; },
     /** "Ask the AI instead": the same question comes once more, and is not for here. */
     'POST kept-ask': (ctx, { body }) => { passOn = String(body?.text ?? ''); return { ok: true }; },
   },
