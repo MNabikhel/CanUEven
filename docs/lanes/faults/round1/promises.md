@@ -35,35 +35,49 @@ repeated: yes. app.html replaces the whole privacy list by the Work IQ sentence.
 repeated: yes (security.md 268; docs/connect.md 85 too). "what do I know about milk" searches every connected service.
 docs/lanes/board.md records the owner's decision (12-22) that it may: the words were not changed. Sentence, not code.
 
+### 8. The file of reminders is in neither table of files
+repeated: yes (security.md 136, "every file with something of yours in it"; README too). kept/reminders.json holds
+the reminder's words and time.
+
 ## Little
 
-### 8. A phone with the key can delete a kept note it was shown, and put away an app
+### 9. A phone with the key can delete a kept note it was shown, and put away an app
 repeated: yes (security.md 99-101 reads as if only the computer could). Lines 416-420 and docs say it is meant. Words.
 
-### 9. A recording stays after a hard kill, until the next start removes it
+### 10. A recording stays after a hard kill, until the next start removes it
 repeated: yes (security.md 54-55, "a minute at most"). Ctrl-C and closing remove it.
 
-### 10. After a tap, "Not done: there was no yes" when the service changed its tool meanwhile
+### 11. After a tap, "Not done: there was no yes" when the service changed its tool meanwhile
 repeated: yes. Nothing is sent, as promised; the words blame the person and give no next step.
 
-### 11. "Nothing goes to it until you tick that" is too absolute
+### 12. "Nothing goes to it until you tick that" is too absolute
 repeated: yes (239-240). A cloud builder gets the names and descriptions of connected services without that tick.
 Lines 281-371 say so openly. Words only; the name you gave the service goes too, which the table does not say.
 
-### 12. "CanUEven saves and logs no questions" with LOG_TEXT=1
+### 13. "CanUEven saves and logs no questions" with LOG_TEXT=1
 repeated: yes. The window prints them. Only somebody who edited the settings file gets there.
 
-### 13. "Questions go only to the model on your computer", then "also looked up in Microsoft 365"
+### 14. "Questions go only to the model on your computer", then "also looked up in Microsoft 365"
 repeated: yes. "what do you hold?" with Work IQ on. Wording.
 
-### 14. Host `[::1].evil.example` is accepted (with the key)
+### 15. Host `[::1].evil.example` is accepted (with the key)
 repeated: yes (security.md 95-96). No browser can send it. lib.mjs hostAllowed.
 
-### 15. `Expect: x` without the key answers 417, not "not found"
+### 16. `Expect: x` without the key answers 417, not "not found"
 repeated: yes (88-89). Node's own answer; names nothing.
 
-### 16. "To delete everything at once, press Delete what it kept" (security.md 334)
+### 17. "To delete everything at once, press Delete what it kept" (security.md 334)
 repeated: no. There is one such button per app, not one for everything.
 
-### 17. WORK_IQ_TOOLS written by hand accepts names that sound like changes (rename, purge, execute ...)
+### 18. WORK_IQ_TOOLS written by hand accepts names that sound like changes (rename, purge, execute ...)
 repeated: no. Seen by calling the settings function only; no such tool in the stand-in.
+
+### 19. "Forget everything" deletes a file, though the page says "It deletes no files"
+repeated: yes (security.md 162). It removes kept/reminders.json, and says the reminder is gone. Words.
+
+### 20. "I watered the plants" is written down without a tap, also with no app ever opened
+repeated: yes (security.md 128 and the table's "use one" for apps/). apps/last-time/data.json. Meant, and said on the
+screen and in docs/apps.md; the security words do not cover it.
+
+### 21. The switches file is named by neither spoken list
+repeated: yes (158, 162). kept/assistant.json holds only which switches are off.
