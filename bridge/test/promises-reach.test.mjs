@@ -21,9 +21,11 @@ const json = { headers: { 'Content-Type': 'application/json' } };
 const FOR_THE_PHONE = `POST quiz-more
 GET brief-more GET builder-news POST builder-start POST builder-then POST builder-ask POST builder-asked POST builder-decide
 GET captions POST captions-hear POST captions-missed POST captions-asked
-POST cards-keep POST cards-mark POST connect-yes POST connect-no
+POST cards-keep POST cards-mark POST connect-yes
+POST did-seen
+POST did-undo POST connect-no
 POST app-said POST app-undo POST app-open GET app-look POST app-touch POST app-sound POST app-close GET app-reminders POST app-due POST app-forget POST app-delete
-POST did-seen POST did-undo POST interpret-hear POST interpret-say POST kept-yes POST kept-no POST kept-forget POST kept-seen POST kept-ask
+POST interpret-hear POST interpret-say POST kept-yes POST kept-no POST kept-forget POST kept-seen POST kept-ask
 POST papers-plain GET photo-ready GET photo POST photo GET photo-read POST photo-done
 POST practice-hear POST practice-reply POST practice-end GET stage-talk POST stage-hear GET stage-wait POST stage-got
 GET shape-more POST connect-want GET connect-state POST connect-drop GET steps-more POST touch-hear POST seen`.match(/\S+ \S+/g);
