@@ -912,6 +912,8 @@ The short version. The full description is in [docs/security.md](docs/security.m
 - **On your computer by default.** After the one-time downloads, CanUEven makes no internet
   connections by itself. It contacts a cloud service, a connected service or GitHub (for updates) only
   after you chose that. The box at the side of its screen says where your questions and your voice go now.
+- **No reports to Microsoft from the speech library.** It would send reports on its own use; CanUEven
+  switches them off, on Windows too.
 - **Needs a key.** Every request must carry the bridge key, a long random value in the code the phone
   scans. For a new one, delete `bridge/.bridge-token` and start again.
 - **Settings only on the computer itself.** Its screens are never served to the phone or the network.
