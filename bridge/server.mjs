@@ -2033,6 +2033,19 @@ function undoPage(id) {
   jobs.delete(id);
 }
 
+// Which companies this computer's screen has been told about, before or after they were chosen (panel/leaving.js):
+// one that the settings file chose at the start is said once, on the screen.
+const toldFile = path.join(paths.kept, 'cloud-told');
+const told = () => { try { return fs.readFileSync(toldFile, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+function tell(name) {
+  if (!['openai', 'anthropic'].includes(name) || told().includes(name)) return;
+  try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(toldFile, `${[...told(), name].join('\n')}\n`, { mode: 0o600 }); } catch { /* said again at the next start */ }
+}
+const untold = () => {
+  const answers = cfg.provider.cloud ? serviceOf(env) : '', builds = cfg.builder.own && cfg.builder.provider.cloud ? cfg.builder.service : '';
+  return [answers && { to: answers, builds: false }, builds && { to: builds, builds: true }].find((c) => c && !told().includes(c.to)) || null;
+};
+
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
 async function pcOnly(req, res, route, query, version) {
   if (route === 'chat' || route.startsWith('chat/')) return helper.serve(req, res, route);   // chat:
@@ -2046,6 +2059,7 @@ async function pcOnly(req, res, route, query, version) {
       return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'update') return json(res, 200, updateView());
@@ -2055,7 +2069,7 @@ async function pcOnly(req, res, route, query, version) {
   if (req.method === 'POST' && route.startsWith('pc/')) return fromOwnScreen(req) ? featureAnswer('pc', req, res, route.slice(3), query) : send(res, 403, 'text/plain', 'not from this app');
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   const upd = route.match(/^update\/(check|download|forget)$/);
-  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload'].includes(route))) return false;
+  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -2080,8 +2094,13 @@ async function pcOnly(req, res, route, query, version) {
   }
   if (upd) { const found = await update(upd[1]); return json(res, 200, { ok: true, ...found, ...updateView() }); }
   if (route === 'settings/models') return json(res, 200, { ok: true, ...(await cloudChoices(await readJson(req))) });
+  if (route === 'holding/forget') { forgetAll('everything'); listening.clear(); return json(res, 200, { ok: true }); }
+  if (route === 'holding/told') { tell(String((await readJson(req))?.to)); return json(res, 200, { ok: true }); }
   if (route === 'settings') {
-    await applySettings(await readJson(req));
+    const asked = await readJson(req);
+    await applySettings(asked);
+    if (asked?.cloudOk === true) tell(String(asked.provider));
+    if (asked?.build?.cloudOk === true) tell(String(asked.build.provider));
     return json(res, 200, { ok: true, ...(await settingsNow()) });
   }
   if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });

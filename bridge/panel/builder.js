@@ -49,7 +49,7 @@ const WAYS = { stronger: 'Use a stronger model', local: 'Load a stronger model i
 /** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
 const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
 
-export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
+export function makeOwnApps({ $, get, post, call, leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
@@ -484,13 +484,12 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       $('build-key-help').replaceChildren(t('A key is a password for programs. A ChatGPT or Claude subscription is not a key.'), ' ', t('It is saved on this computer only and never shown again. Make one:'), ' ',
         ...['anthropic', 'openai'].flatMap((x, i) => [...(i ? [' · '] : []), make('a', { className: 'text', href: KEYS_AT[x], target: '_blank', rel: 'noopener', textContent: KEYS_AT[x].replace(/^https:\/\/|\/.*$/g, (m) => (m === 'https://' ? '' : '')) })]));
       $('build-costs').textContent = t(b.advice.costs); $('build-sends').textContent = t('Sent to {c}:', { c }); $('build-leaves').textContent = t(b.advice.leaves);
-      $('build-ok-row').hidden = using(); $('build-ok').checked = false; $('build-ok-text').textContent = t('Descriptions of apps and their code may be sent to {c}.', { c });
       const other = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-other-row').hidden = !b.services[other].key; $('build-other').textContent = t('Use {n} instead: a key is saved', { n: SHOWN[other] });
       drawModels(using() ? b.model : ''); if (pick === 'cloud' && s.key && !lists[service]) check();
     }
     drawSave();
   }
-  const mayUse = () => pick !== 'cloud' || ((Boolean($('build-key').value.trim()) || saved()) && ($('build-ok').checked || using()));
+  const mayUse = () => pick !== 'cloud' || ((Boolean($('build-key').value.trim()) || saved()) );
   function drawSave() {
     const b = $('build-save'), may = mayUse() && !saving;
     b.textContent = pick === 'cloud' ? t('Use {n}', { n: SHOWN[service] }) : t('Done'); b.setAttribute('aria-disabled', String(!may)); b.classList.toggle('next', may && pick === 'cloud');
@@ -523,7 +522,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       lists[mine] = { models: r.models, best: r.best };
       const had = $('build-model').value;
       drawModels(had !== OTHER && r.models.some((m) => m.id === had) ? had : '');
-      if (said === checks) note2(t(mayUse() ? 'The key works.' : 'The key works. Tick the box to go on.'));
+      if (said === checks) note2(t('The key works.'));
     } catch (e) { if (mine === service && said === checks) note2(t(e.message), 'bad'); }
   }
   const note2 = (text, kind = '') => noteIn('build-note', text, kind);
@@ -541,21 +540,21 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   $('build-model').onchange = () => { price(); $('build-name-row').hidden = $('build-model').value !== OTHER; if (!$('build-name-row').hidden) $('build-model-name').focus(); };
   $('build-other').onclick = () => { service = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-key').value = ''; note2(''); drawForm(); };
   $('build-key').oninput = () => {
-    const of = whoseKey($('build-key').value.trim()); $('build-ok').checked = false;                     // the yes was for the key and the company that stood there
+    const of = whoseKey($('build-key').value.trim());
     if (of && of !== service) { service = of; drawForm(); } else drawSave();
   };
   $('build-key').onchange = () => { if ($('build-key').value.trim()) check(); };
-  $('build-ok').onchange = drawSave;
   $('build-form').onsubmit = async (e) => {
     e?.preventDefault?.();
     if (saving) return;
-    if (!mayUse()) { ($('build-key').value.trim() || saved() ? $('build-ok') : $('build-key')).focus(); return; }       // what is still missing
+    if (!mayUse()) { $('build-key').focus(); return; }       // what is still missing
     if (pick !== 'cloud' && pick === current()) { shut(true); return; }                                          // as it was
     saving = true; checks++; drawSave();
     const m = $('build-model').value, cloud = pick === 'cloud';
+    if (cloud && !using() && !await leave(service, { builds: true, local: !builder.questionsCloud && !builder.cloud, check: () => post('settings/models', { provider: service, apiKey: $('build-key').value.trim() }) }).catch(() => false)) { saving = false; drawSave(); $('build-save').focus(); return; }
     note2(cloud ? t('Trying the model at {c}...', { c: COMPANY[service] }) : t('Saving...'));
     try {
-      await call('settings', { build: { provider: cloud ? service : pick, model: cloud ? (m === OTHER ? $('build-model-name').value.trim() : m) : '', apiKey: cloud ? $('build-key').value.trim() : '', cloudOk: $('build-ok').checked } });
+      await call('settings', { build: { provider: cloud ? service : pick, model: cloud ? (m === OTHER ? $('build-model-name').value.trim() : m) : '', apiKey: cloud ? $('build-key').value.trim() : '', cloudOk: cloud } });
       saving = false; turn++; await refresh(); shut(true); say($('build-now').textContent);
     } catch (err) { saving = false; note2(t(err.message), 'bad'); say(t(err.message)); drawSave(); }
   };
