@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeTools } from '../glasses/index.js';
-import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { LINES, LINE_WIDTH, widthOf, pixelsOf } from '../glasses/text.js';
 
 function glasses(news = [], answer = {}) {
   const drawn = [], pictures = [], posts = [], asks = []; let clock = 1e6;
@@ -187,4 +187,34 @@ test('nothing that would leave is cut off on the drawn card', () => {
   g.tools.take(offer({ covers: true, wish: 'count my push-ups every morning and evening, show how many days in a row' }));
   assert.equal(g.pictures.at(-1), null, 'two lines of words and what the yes covers are read as text');
   assert.match(g.on().replace(/\n/g, ' '), /days in a row[^]*until you close it/);
+});
+
+const LONGEST = 'Training Days and every single push-up!!';
+test('the company and the question are whole on a card, however long the app is called', async () => {
+  for (const lang of ['en', 'zh', 'zh-Hant']) {
+    for (const to of ['OpenAI', 'Anthropic', '']) {
+      for (const name of ['Training Days', LONGEST, '每天早晚做俯卧撑和仰卧起坐的记录应用还有目标和连续天数加油打气提醒功能']) {
+        for (const covers of to ? [false, true] : [false]) {
+          const g = glasses();
+          g.tools.take(offer({ lang, to, name, covers, wish: lang === 'en' ? 'show my best day' : '显示最好的一天' }));
+          const [title] = g.on().split('\n');
+          assert.ok(title.includes(to) && /[?？]$/.test(title), `${lang}: ${title}`);
+          fits(g.on(), `${lang} ${to} ${name}`);
+          const texts = (g.pictures.at(-1)?.shapes ?? []).filter((s) => s.text !== undefined);
+          assert.ok(texts.length, 'drawn');
+          for (const s of texts) if (s.text !== texts.at(-1).text || !covers) assert.ok((pixelsOf(s.text) * s.size * (s.bold ? 1.1 : 1)) / 17.5 <= s.room * (s.lines ?? 1), `${lang}: cut when drawn: ${s.text}`);
+          assert.ok(texts[0].text.includes(to) && /[?？]$/.test(texts[0].text), `drawn title: ${texts[0].text}`);
+          if (!texts[0].text.includes(name)) assert.ok(texts.some((s) => s.text.includes(name.slice(0, 13))), `the name is on the card: ${texts.map((s) => s.text)}`);
+        }
+      }
+    }
+  }
+});
+
+test('a change says "Changing" from its first screen on', async () => {
+  const g = glasses([{ id: 'a', state: 'building', step: 'writing', change: true }], { 'builder-start': { id: 'a' } });
+  g.tools.take(offer({ name: 'Push-Ups', to: '' })); await g.pass(1); g.tools.tap();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(!g.drawn.some((t) => /Building your app/.test(t)), g.drawn.join('\n---\n'));
+  assert.match(g.on(), /Changing your app/);
 });

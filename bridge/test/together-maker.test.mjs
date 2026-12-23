@@ -66,3 +66,29 @@ test('nothing is asked for on the computer screen, and SAY is not taken for a ne
   assert.equal(readReply('SAY: hello').say, undefined);
   assert.equal(readReply('SAY: hello', { talk: true }).say, 'hello');
 });
+
+const appWith = (start) => `NAME: Water Count\nABOUT: Counts glasses of water\n\`\`\`js\n${COUNTER.replace("this.n = g.load('n') || 0;", start)}\n\`\`\``;
+test('the picture of a changed app shows what it has kept; drawing it alters nothing and none of it leaves', async () => {
+  for (const cloud of [true, false]) {
+    const w = workshop([reply(), appWith("this.n = g.load('n') || 0; g.save('seen', 1);")], cloud);
+    const made = await w.make('count my water');
+    assert.match(made.first.words, /Glasses: 0/, 'a new app: as it will look');
+    w.store.keep(made.id, { n: 4711 }); w.sent.length = 0;
+    const changed = await w.make('bigger numbers', { id: made.id });
+    assert.match(changed.first.words, /Glasses: 4711/);
+    assert.deepEqual(w.store.kept(made.id), { n: 4711 }, 'what it kept is as it was');
+    assert.ok(!w.sent.join().includes('4711'), 'nothing of it goes to the builder');
+    assert.ok(!JSON.stringify(w.store.get(made.id).preview).includes('4711'), 'nor into the picture that is saved with the app');
+  }
+});
+
+test('a new version that does not show what was kept, or breaks on it, gets no picture instead of a made-up 0', async () => {
+  for (const start of ["this.n = g.load('m') || 0;", "this.n = g.load('n') || 0; if (this.n > 100) null.x();"]) {
+    const w = workshop([reply(), appWith(start)], false);
+    const made = await w.make('count my water');
+    w.store.keep(made.id, { n: 4711 });
+    const changed = await w.make('rewrite it', { id: made.id });
+    assert.deepEqual([changed.state, changed.first], ['ready', null], start);
+    assert.deepEqual(w.store.kept(made.id), { n: 4711 });
+  }
+});
