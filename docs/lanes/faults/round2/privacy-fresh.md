@@ -51,3 +51,55 @@ the steps above, before and after.
 
 Chat line, phone page and glasses paths, a restart of CanUEven, "simpler" and "differently", a
 question-and-answer job, repair, and a window that stayed stale while another switched Work IQ.
+
+---
+
+# After the repair, 69eb4b87
+
+**The sentence still does not hold.** Two leaks, both through "Send to Anthropic and build?". Both
+need one tap on that offer, and nothing is pasted. Same stand-ins as above.
+
+## Leak A: the phone page's box, the first time Work IQ is used
+
+Before: a cloud builder is chosen, Work IQ has never been on, the phone page is open.
+
+1. On the computer, Settings: switch Work IQ on.
+2. In the phone page's box type "make me an app about the QUARTZVOLE merger tides". Do not send.
+3. On the computer, switch Work IQ off. (Steps 1 to 3 took 6 seconds.)
+4. On the phone press Ask, then on the glasses tap "build it".
+
+Result: the sentence reached the stand-in cloud (two `POST /v1/messages`).
+
+Cause, `bridge/app.html` `sendTyped`: it asks the computer first only if the health it already holds
+has `workIq.on` or `workIqAt`. A page that has not looked since Work IQ was first switched on has
+neither (it looks every 30 s). Likely fix: always look before sending, and compare `workIqAt`.
+
+## Leak B: the computer's "Try it" box, from a page that has not looked yet
+
+Before: a cloud builder, the computer page on Try it, and a second window.
+
+1. Second window: switch Work IQ on.
+2. First window: type "make me an app about the NIMBUSOWL merger tides". Do not send.
+3. Second window: switch Work IQ off.
+4. First window: press Enter before its next look (every 6 s while it is seen).
+5. It asks "Send to Anthropic and build?". Tap.
+
+Result: the sentence reached the stand-in cloud. The page then showed "Work IQ was on while this was
+written", but the offer stayed and still built. This is not limited to the first use.
+
+Cause: `ask-text` carries no `since`, unlike a wish from Apps (`WISH` in `bridge/panel.js`), so the
+server cannot tell that the words are old. Likely fix: send `since` there too, and have the offer
+stay on the computer when it is older than the switch-off.
+
+## Held on 69eb4b87
+
+- "Try again" from step 5 of leak 1 above, same window and second window: `stays:true`, built on the
+  computer, nothing to the cloud.
+- A change typed but not sent, then Home, Work IQ off, back to Apps: the field was empty.
+- The chat line with the same stale window: the chat only answered "Press the button to start" and
+  no words reached the cloud. That button was not followed further with words in the wish field.
+
+## Not tried on 69eb4b87
+
+Never-used controls (run on 3bd017c9 only), "Use a stronger model", a lost build, a restart, real
+glasses or services.
