@@ -4,11 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listScene, stepScene, questionScene, answerScene, scoreScene, talkScene, ringScene, saidScene, cardScene, yesScene, severalScene } from '../glasses/scenes.js';
 import { pickOne } from '../glasses/pick.js';
-import { L, MARK, SIGN, RING } from '../glasses/lens.js';
+import { L, MARK, SIGN, RING, sign } from '../glasses/lens.js';
+import { linesOf, pagesOf, cardScreen, newCard, widthOf as dotsOf, PAGE_WIDTH } from '../glasses/card.js';
+import chartTool from '../glasses/bars.js';
 import { homePicture, firstPicture, shortPicture, pairPicture, listenShapes, thinkShapes } from '../glasses/voice.js';
 import { pieces } from '../glasses/display.js';
 import { makeTools } from '../glasses/index.js';
-import { parted, pixelsOf, widthOf, wrap, LINE_WIDTH } from '../glasses/text.js';
+import { parted, pixelsOf, widthOf, wrap, wrapDots, LINE_WIDTH } from '../glasses/text.js';
 
 const LONG = 'a very long line that goes on and on until it has been cut off somewhere, and then a little more of the same', ZH = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
 /** What in a picture has a size, a width, a light or a left edge that is not in lens.js, or stands too low: every screen is made of the same few numbers. */
@@ -70,6 +72,38 @@ test('the line with the touches is a line of its own at the lower edge, and a li
   for (const s of ['Mix it.\nAnd wait.', 'one line', 'Up: one line']) assert.equal(parted(s), null, s);
   const [line] = wrap('Lift the lid a little so that it lets the steam out, then wait until all of it is gone.'); assert.ok(line.length > 48 && pixelsOf(line) <= 540, line);
   assert.ok(widthOf(line) <= LINE_WIDTH);
+});
+
+test('no line begins with a comma, a full stop or a closing mark, in either language', () => {
+  const said = ['一二三四五六七八九十，一二三四五六七八九十。好！真的？对：是；', '我们用Python，然后用Excel。（好的）他说“可以”、「行」', '中文,中文.中文!中文?中文)中文'].map((s) => s.repeat(3));
+  const clean = (lines, s, why) => { for (const l of lines) assert.doesNotMatch(l.trim(), /^[，。、！？：；,.!?)）」”]|[（「“]$/, `${why}: ${s}: ${lines.join(' / ')}`); };
+  for (const s of said) {
+    for (let w = 8; w <= 30; w++) clean(wrap(s, w, 99), s, `wrap ${w}`);
+    for (let d = 140; d <= 540; d += 7) { clean(wrapDots(s, d, 99), s, `wrapDots ${d}`); const lines = linesOf(s, d); clean(lines, s, `card ${d}`); assert.equal(lines.join(''), s); }
+    clean(pagesOf(s.repeat(8)).flatMap((p) => linesOf(p)), s, 'pages');
+  }
+});
+test('a long title of a chart is one line, and the sign that is off can be seen', () => {
+  const tool = chartTool.create({ open: () => true }), title = 'Comparison of the energy used by household appliances in a year';
+  for (const [lang, name] of [['en', title], ['zh', '各类家用电器每年耗电量的详细比较和说明（千瓦时），按房间分开']]) {
+    tool.take({ lang, title: name, byAi: true, rows: [{ name: 'Oven', value: 1, text: '1' }] });
+    const s = tool.screen(); assert.ok(pixelsOf(s.texts[0].text) <= 540 && /\.\.\.$/.test(s.texts[0].text), s.texts[0].text);
+  }
+  for (const icon of ['cross', 'micOff']) assert.deepEqual(sign(icon, false).map((s) => s.line ?? s.light), [L.quiet, L.quiet]);
+});
+test('a bottom line that is too long keeps the touch that goes on; the end of the remark gives way', () => {
+  const long = { en: ['(not from Work IQ)', 'The model could not say it in Mandarin.', /Down: tell me more$/], zh: ['（未使用 Work IQ）', '模型没能用中文说，请换个说法再问一次试试看。', /下滑：说得更多$/] };
+  for (const [lang, [mark, note, hint]] of Object.entries(long)) {
+    const { bottom } = cardScreen(newCard('q', { lang, writing: false, turn: 't', parts: ['word '.repeat(200)], at: 9, mark, note }));
+    assert.match(bottom, hint); assert.ok(bottom.includes(mark) && /\d\/\d/.test(bottom) && /\.\.\./.test(bottom) && dotsOf(bottom) <= PAGE_WIDTH, bottom);
+  }
+});
+test('the yes: the first field name stays clear of the sign, and as much still fits', () => {
+  const at = (s, name) => JSON.parse(s.pictures[0].key)[0].group.find((x) => x.text === name).at[1];
+  const ask = (value, foot = ['k']) => yesScene({ icon: 'list', title: 'Do this?', head: 'Send a message', fields: [['channel', value]], all: ['a'], foot, words: [] });
+  assert.ok(at(ask('#team'), 'channel') - L.size.small / 2 >= SIGN.y + SIGN.r + L.line / 2 + 8);
+  let most = 0; while (ask('word '.repeat(most + 1).trim())) most++;          // a full screen still comes up where it did
+  assert.ok(at(ask('word '.repeat(most).trim()), 'channel') >= SIGN.y + SIGN.r + 14 && most > 30, `${most}`);
 });
 
 // ---- the tools where the glasses can take pictures (a stand-in canvas; nothing is painted here)

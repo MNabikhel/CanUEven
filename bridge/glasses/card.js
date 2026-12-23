@@ -8,6 +8,7 @@
 // than the room there is: text that does not fit makes the glasses scroll it, and a swipe then
 // never reaches the page.
 import { TOUCH } from './menu.js';
+import { held } from './text.js';
 
 export const PAGE_WIDTH = 540;
 export const PAGE_LINES = 7;               // lines of an answer on one page
@@ -39,8 +40,8 @@ export function linesOf(text, width = PAGE_WIDTH) {
   for (const part of String(text ?? '').split(/(?<=\n)/)) {
     let line = '', w = 0;
     const push = () => { lines.push(line); line = ''; w = 0; };
-    // words with the space after them; Chinese and Japanese break anywhere, but no line starts with a full stop
-    for (const word of part.match(/[^\s\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60]+[^\S\n]*|[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60][，。！？、：；）」』”’]*|\s/gu) ?? []) {
+    // words with the space after them; Chinese and Japanese break anywhere, but no line starts with a comma or a full stop
+    for (const word of held(part.match(/[^\s\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60]+[^\S\n]*|[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60][，。！？、：；）」』”’]*|\s/gu) ?? [], (t) => widthOf(t) <= width)) {
       const ww = widthOf(word.trimEnd());
       if (line && w + ww > width) push();
       if (ww <= width) { line += word; w += widthOf(word.replace(/\n$/, '')); continue; }
@@ -162,12 +163,18 @@ const line = (parts) => parts.filter(Boolean).join('   ');
 export function cardScreen(card, { back = false, wait = '' } = {}) {
   const w = wordsFor(card.lang), t = w.voice, pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last)), ends = at === last;
   const does = card.writing ? [t.stop] : !ends ? [back ? t.goBack : '', t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
-  const parts = [last > 0 ? `${at + 1}/${last + 1}` : '', card.mark, ends || card.writing ? card.note : '', !pages.length ? wait : ''], bottom = line([...parts, ...does]);
+  const count = last > 0 ? `${at + 1}/${last + 1}` : '', note = ends || card.writing ? card.note : '', waited = !pages.length ? wait : '';
+  let bottom = line([count, card.mark, note, waited, ...does]);
+  if (widthOf(bottom) > PAGE_WIDTH) {
+    // where an answer came from and how to go on are never cut: what a tap always does gives way first, then the end of the remark
+    const hint = does.at(-1) || does[0], others = widthOf(line([count, card.mark, 'x', waited, hint])) - widthOf('x'), room = PAGE_WIDTH - others;
+    bottom = line([count, card.mark, note, waited, hint]);
+    if (widthOf(bottom) > PAGE_WIDTH) bottom = line([count, card.mark, room > 80 ? oneLine(note, room) : '', waited, hint]);
+  }
   return {
     top: oneLine(card.q),
     main: pages.length ? pages[at] : card.thinking ? `${w.thinking}\n${card.thinking}` : w.thinking,
     tip: card.tip && ends && linesOf(pages[at] ?? '').length <= TIP_LINES ? oneLine(card.tip) : '',
-    // where an answer came from and what became of it are never cut: what a tap always does gives way first
-    bottom: widthOf(bottom) <= PAGE_WIDTH ? bottom : oneLine(line([...parts, does.at(-1) || does[0]])),
+    bottom: widthOf(bottom) <= PAGE_WIDTH ? bottom : oneLine(bottom),
   };
 }

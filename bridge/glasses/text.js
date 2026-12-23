@@ -1,6 +1,7 @@
 // Text for a small display: what fits on a line, breaking and cutting, and the time as a clock.
 // Every screen of a tool has to fit on the display. Text that does not fit makes the glasses
 // scroll it on a swipe, and the swipe then never reaches the page (measured in the simulator).
+import { NOT_FIRST, NOT_LAST } from './paint.js';
 
 // A Chinese, Japanese or Korean character takes the room of two Latin letters.
 const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
@@ -21,10 +22,21 @@ export function cut(s, width = LINE_WIDTH) {
   for (const ch of s) { n += widthOf(ch); if (n > width - widthOf('...')) break; out += ch; }
   return `${out.trimEnd()}...`;
 }
+/** The pieces a line may be broken between, with a comma, a full stop or a closing mark kept on the piece before it, and an
+ *  opening one on the piece after it: the rule of paint.js, so that no line begins with "，". fits(piece): short enough for a line. */
+export function held(pieces, fits) {
+  const out = [];
+  for (const piece of pieces) {
+    const last = out.at(-1);
+    if (last && !/\s$/.test(last) && !/^\s/.test(piece) && (NOT_FIRST.test(piece) || NOT_LAST.test(last)) && fits((last + piece).trimEnd())) out[out.length - 1] += piece;
+    else out.push(piece);
+  }
+  return out;
+}
 /** A text over at most `most` lines, broken between words where there are any. */
 export function wrap(s, width = LINE_WIDTH, most = 3) {
   const lines = [''];
-  for (const word of String(s ?? '').match(/[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+\s*|\s+|./gu) ?? []) {
+  for (const word of held(String(s ?? '').match(/[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+\s*|\s+|./gu) ?? [], (t) => widthOf(t) <= width)) {
     if (widthOf(lines.at(-1) + word.trimEnd()) > width && lines.at(-1)) lines.push('');
     lines[lines.length - 1] += lines.at(-1) ? word : word.trimStart();
   }
@@ -42,7 +54,7 @@ export function cutDots(s, dots = LINE_PIXELS) {
 }
 export function wrapDots(s, dots = LINE_PIXELS, most = 3) {
   const lines = [''];
-  for (const word of String(s ?? '').match(/[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+\s*|\s+|./gu) ?? []) {
+  for (const word of held(String(s ?? '').match(/[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+\s*|\s+|./gu) ?? [], (t) => pixelsOf(t) <= dots)) {
     if (pixelsOf(lines.at(-1) + word.trimEnd()) > dots && lines.at(-1)) lines.push('');
     lines[lines.length - 1] += lines.at(-1) ? word : word.trimStart();
   }

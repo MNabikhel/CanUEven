@@ -106,6 +106,8 @@ test('a long date over its dot keeps its whole number and its BC', () => {
     return JSON.parse(s.pictures.at(-1).key).find((x) => x.text)?.text;
   });
   assert.deepEqual(labels('300,000 years ago', '70,000 years ago', '4.6 billion years ago', '10,000 BC', '800-500 BC', '27 BC–AD 476', '14 July 1789'), ['300k ago', '70k ago', '4.6B ago', '10,000 BC', '800 BC', '27 BC', '1789']);
+  // Chinese: ten thousands and "ago" stay with the figures
+  assert.deepEqual(labels('约100万年前', '約7萬年前', '46亿年前', '公元前10000年', '10000年前', '约200万至100万年前', '公元前3200年', '约1440年', '3000年前后'), ['100万年前', '7萬年前', '46亿年前', '前10000年', '10000年前', '200万年前', '前3200年', '1440年', '3000年']);
 });
 test('a time from BC to AD stands where it begins', () => {
   for (const [said, want] of [['27 BC–AD 476', -27], ['30 BCE to 476 CE', -30], ['1,200 BC - 500 BC', -1200], ['公元前27年—公元476年', -27], ['前5-3世纪', yearOf('前5世纪')]]) assert.equal(yearOf(said), want, said);
@@ -144,7 +146,7 @@ function fits(s, note) {
   }
 }
 test('three to seven stations of every shape fit, with the shortest and the longest words, while they grow and when they are whole', () => {
-  const NAMES = ['Rain', 'Internationalisation of communication networks', 'A name that is as long as the reader lets it be, all sixty', '水', '一个非常非常长的站点名字放不下怎么办呢真的很长'], YEARS = ['1237', '27 BC', 'AD 117', '14 July 1789', 'A tiny fraction of a sec...', 'c. 3300 BC', '4.6 billion years ago', '公元前221年', ''];
+  const NAMES = ['Rain', 'Internationalisation of communication networks', 'A name that is as long as the reader lets it be, all sixty', '水', '一个非常非常长的站点名字放不下怎么办呢真的很长'], YEARS = ['1237', '27 BC', 'AD 117', '14 July 1789', 'A tiny fraction of a sec...', 'c. 3300 BC', '4.6 billion years ago', '公元前221年', '约100万年前', '公元前10000年', ''];
   const SAID = `${'Wide words want more room '.repeat(6)}`.slice(0, 147) + '...', SAID_ZH = '很长的一句话一直写下去写到电脑把它截断为止'.repeat(4).slice(0, 75);
   for (const kind of ['chain', 'circle', 'line']) for (const name of NAMES) for (const year of kind === 'line' ? YEARS : ['']) for (const icon of ['sun', '']) for (let n = 2; n <= 7; n++) {
     const stations = Array.from({ length: n }, (_, i) => ({ year, name, icon, text: i % 2 ? SAID : SAID_ZH })), base = { kind, title: name.repeat(3), stations, keys: 'Tap: ask', words: [] }, note = `${kind} ${n} ${name.slice(0, 8)} ${year}`;

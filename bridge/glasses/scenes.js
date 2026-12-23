@@ -168,11 +168,14 @@ export function yesScene({ icon, title, head, note = '', fields = [], all, foot,
   if (!now.fits || (said && !said.fits)) return null;
   const first = now.rows > 1 ? 72 : L.row, end = first + (now.rows - 1) * lineOf(now.size) + now.size / 2;
   const shapes = [...sign(icon, false, L.on), from(T, head, L.sign, first, now, room, { bold: true }), ...(note ? [quiet(note, L.sign, end + 22, said.size, { room })] : [])];
-  let y = Math.max(L.row + SIGN.r + 14, end + (note ? 50 : 16));
   const bottom = Math.min(L.last, L.foot - (foot.length - 1) * LINE - 4);
-  for (const [name, value] of fields) {
-    const n = fitted(name, L.sign - L.left - 10, [[Z.small, 1]]), v = fitted(value, room, [[Z.small, 9]]);
-    if (!n.fits || !v.fits) return null;
+  const sized = fields.map(([name, value]) => [name, value, fitted(name, L.sign - L.left - 10, [[Z.small, 1]]), fitted(value, room, [[Z.small, 9]])]);
+  if (sized.some(([, , n, v]) => !n.fits || !v.fits)) return null;
+  // the first field's name stays clear of the sign, as far as there is room under the fields for that
+  const high = sized.reduce((sum, [, , , v]) => sum + v.rows * lineOf(Z.small), 0), least = Math.max(L.row + SIGN.r + 14, end + (note ? 50 : 16));
+  const spare = bottom - (least + high - lineOf(Z.small) / 2 - 2);
+  let y = least + Math.max(0, Math.min(L.row + SIGN.r + 24 - least, spare));
+  for (const [name, value, , v] of sized) {
     shapes.push(quiet(name, L.left, y, Z.small, { room: L.sign - L.left - 10 }), from(T, value, L.sign, y, v, room));
     y += v.rows * lineOf(Z.small);
   }

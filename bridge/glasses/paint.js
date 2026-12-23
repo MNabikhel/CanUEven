@@ -64,7 +64,7 @@ function ink(c, path, s, scale = 1) {
 }
 
 // A Chinese line does not begin with one of the first, nor end with one of the second.
-const NOT_FIRST = /^[、。，．！？：；）］｝」』】》〉〕”’…·%,.!?:;)\]}]/, NOT_LAST = /[（［｛「『【《〈〔“‘(\[{]$/;
+export const NOT_FIRST = /^[、。，．！？：；）］｝」』】》〉〕”’…·%,.!?:;)\]}]/, NOT_LAST = /[（［｛「『【《〈〔“‘(\[{]$/;
 /** A text broken into lines. fits(line): is there room for it. */
 export function linesThatFit(words, fits) {
   const lines = []; let line = [];
