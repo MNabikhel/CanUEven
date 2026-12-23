@@ -247,6 +247,9 @@ const glassapps = {
   },
 };
 
+/** How many reminders apps have set: "forget everything" takes them. */
+export const appReminderCount = () => runner?.reminderCount() ?? 0;
+
 export default glassapps;
 
 /** The name of an app is said in full: asked before the features that would take the word "timer" in "open the Tea Timer"

@@ -841,6 +841,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       return null;
     },
     /** Of one app, or all of them. */
+    reminderCount: () => reminders.length,
     forgetReminders(app) { for (const x of [...leaving]) if (app === undefined || x.app === app) gone(x); if (app === undefined) homes.clear(); else homes.delete(app); reminders = app === undefined ? [] : reminders.filter((r) => r.app !== app); },
     /** What went wrong last in an app: { message, line, what, at }, or null. For whoever builds it. */
     fault: (app) => faults.get(app) ?? null,

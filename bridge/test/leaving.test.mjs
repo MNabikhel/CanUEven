@@ -95,8 +95,8 @@ test('from one company to another: the warning only; in Chinese, both scripts', 
 
 test('every way to a company on the computer goes through that screen before anything is saved', () => {
   const panel = read('panel.js'), builder = read('panel/builder.js');
-  assert.match(panel, /if \(!await askToLeave\(p, \{ check: [^\n]*\n\s+note\([^\n]*\n\s+settings = await post\('settings', \{ provider: p/);
-  assert.match(panel, /if \(switching && !await askToLeave\([^]*?settings = await post\('settings', \{ \.\.\.data, \.\.\.\(switching \? \{ cloudOk: true \}/);
+  assert.match(panel, /const answer = await askToLeave\(p, [^\n]*\n\s+if \(answer === null\) return;\n\s+if \(!answer\) [^\n]*\n\s+note\([^\n]*\n\s+settings = await post\('settings', \{ provider: p/);
+  assert.match(panel, /const answer = switching \? await askToLeave\([^]*?settings = await post\('settings', \{ \.\.\.data, \.\.\.\(switching \? \{ cloudOk: true \}/);
   assert.ok(builder.indexOf('await leave(service') > 0 && builder.indexOf('await leave(service') < builder.indexOf("await call('settings', { build:"));
   assert.doesNotMatch(read('panel.html'), /home-key-ok|cloud-ok|build-ok/, 'the tick boxes are gone');
 });
@@ -109,10 +109,50 @@ test('a company chosen by the settings file is said once; forget everything and 
   const at = `http://127.0.0.1:${port}/k/${token}/`;
   const ask = async (route, body, origin = `http://127.0.0.1:${port}`) => fetch(at + route, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) } : {});
   for (let i = 0; i < 100; i++) { try { if ((await ask('holding')).ok) break; } catch { /* not up yet */ } await new Promise((done) => setTimeout(done, 100)); }
-  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, untold: { to: 'openai', builds: false } });
+  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, texts: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
   assert.equal((await ask('holding/forget', {}, 'https://elsewhere.example')).status, 403);
   assert.equal((await ask('holding/told', { to: 'openai' })).status, 200);
   assert.equal((await (await ask('holding')).json()).untold, null);
   assert.equal((await ask('holding/forget', {})).status, 200);
   assert.deepEqual(await (await ask('pc/reminders')).json(), { ids: [] });
+});
+
+test('a second call while the screen is opening or open answers nothing, so no caller acts on it', async () => {
+  const s = await open();
+  let second = 'none';
+  leaving({ to: 'openai', get: async (route) => HELD[route], post: async () => ({}) }).then((a) => { second = a; });
+  await soon();
+  assert.equal(second, null); assert.equal(s.doc.all().filter((e) => e.tag === 'dialog').length, 1);
+  s.doc.button(/^Stay/).onclick(); await soon();
+  let third = 'none'; leaving({ to: 'openai', get: async (route) => HELD[route], post: async () => ({}) }).then((a) => { third = a; }); await soon();
+  assert.equal(third, 'none'); assert.equal(s.doc.all().filter((e) => e.tag === 'dialog').length, 1, 'closed, it opens again');
+  assert.match(read('panel.js'), /if \(answer === null\) return;/);
+});
+
+test('the conversation line names what else "forget everything" takes, and only what is there', async () => {
+  HELD.holding = { questions: 2, texts: 2, appReminders: 1, building: 1, picture: true };
+  try {
+    const words = (await open()).doc.words();
+    assert.ok(words.includes('This conversation, 2 texts waiting on Home, 1 reminder set by an app, 1 app being built, the picture in use, and any timers, lists and steps on the glasses · 2 questions'), words);
+    assert.match((await open({ language: 'zh' })).doc.words(), /本次对话、2 段在主页等着的文字、1 个应用设的提醒、1 个正在制作的应用、正在使用的图片，以及眼镜上的计时、清单和步骤/);
+  } finally { HELD.holding = { questions: 2 }; }
+});
+
+test('with a real server: a text waiting on Home is counted, forgetting takes it, and the key check the pages use is there', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leaving-')), port = await freePort(), token = 'made-up-token-0123456789abcdefgh';
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: { ...cleanEnv(), PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: token, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'),
+    LLM_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', OWN_WINDOW: '0', START_LM_STUDIO: '0' }, stdio: 'ignore' });
+  t.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const at = `http://127.0.0.1:${port}/k/${token}/`;
+  const ask = async (route, body) => fetch(at + route, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) } : {});
+  for (let i = 0; i < 100; i++) { try { if ((await ask('holding')).ok) break; } catch { /* not up yet */ } await new Promise((done) => setTimeout(done, 100)); }
+  const said = await (await ask('ask-text', { text: 'put on my computer: water the beds' })).json();
+  const held = await (await ask('holding')).json();
+  assert.deepEqual([held.texts, held.appReminders, held.building, held.picture], [1, 0, 0, false], JSON.stringify(said));
+  await ask('holding/forget', {});
+  assert.equal((await (await ask('holding')).json()).texts, 0);
+  // the builder's "delete and use" tries the key first: at the address of Settings, not under pc/
+  assert.notEqual((await ask('settings/models', { provider: 'openai', apiKey: '' })).status, 404);
+  assert.equal((await ask('pc/settings/models', { provider: 'openai', apiKey: '' })).status, 404);
+  for (const [file, route] of [['panel/builder.js', /leave\(service[^\n]*check: \(\) => call\('settings\/models'/], ['panel.js', /const post = async \(route, data\)/]]) assert.match(read(file), route, file);
 });

@@ -48,7 +48,7 @@ import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 import { typedHere } from './features/reminders.mjs';
-import { glassApps } from './features/glassapps.mjs';
+import { glassApps, appReminderCount } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED, stoppedByWorkIq } from './builder/maker.mjs';
 import { olderLine } from './features/older.mjs';
@@ -60,7 +60,7 @@ import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forget
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { countingTakes } from './features/counting.mjs';
-import { deskBefore, deskSaw, onDraft, forDesk } from './features/desk.mjs';
+import { deskBefore, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
@@ -2059,7 +2059,8 @@ async function pcOnly(req, res, route, query, version) {
       return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
-    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, untold: untold() });
+    // everything "forget everything" takes, counted, so that the line which offers it can name it all
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'update') return json(res, 200, updateView());

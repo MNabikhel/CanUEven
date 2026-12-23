@@ -394,7 +394,9 @@ $('home-key-use').onclick = async () => {
   if (!p || homeKeyBusy) return;
   homeKeyBusy = true; drawHomeKey();
   try {
-    if (!await askToLeave(p, { check: () => post('settings/models', { provider: p, apiKey: key }) })) { homeKeyBusy = false; drawHomeKey(); $('home-key-use').focus(); return; }
+    const answer = await askToLeave(p, { check: () => post('settings/models', { provider: p, apiKey: key }) });
+    if (answer === null) return;
+    if (!answer) { homeKeyBusy = false; drawHomeKey(); $('home-key-use').focus(); return; }
     note('home-key-note', `Checking with ${SERVICES[p].company}...`);
     settings = await post('settings', { provider: p, model: '', apiKey: key, cloudOk: true });
     forgetHomeKey(); note('home-key-note', '');
@@ -425,7 +427,7 @@ async function toldAlready() {
   const { untold } = await call('holding');
   if (!untold) return;
   const answer = await askToLeave(untold.to, { info: true, local: true, builds: untold.builds });
-  if (!answer) return;
+  if (!answer) return;                                         // closed, or the screen is there already
   if (answer === 'back') { settings = await post('settings', untold.builds ? { build: { provider: '' } } : { provider: 'lmstudio' }); drawSettings(); await refreshHealth(); }
   else await posted('holding/told', { to: untold.to });
 }
@@ -1375,7 +1377,9 @@ form.addEventListener('submit', async (e) => {
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const switching = cloud && settings?.provider !== p;
-  if (switching && !await askToLeave(p, { local: settings?.provider === 'lmstudio', check: () => post('settings/models', { provider: p, apiKey: data.apiKey }) })) {
+  const answer = switching ? await askToLeave(p, { local: settings?.provider === 'lmstudio', check: () => post('settings/models', { provider: p, apiKey: data.apiKey }) }) : true;
+  if (answer === null) return;                                 // Save pressed twice: the first one's screen decides
+  if (!answer) {
     form.elements.provider.value = settings.provider; drawProviderPart(); changed(); $('say').textContent = $('unsaved').textContent; return;
   }
   const sent = edits;
