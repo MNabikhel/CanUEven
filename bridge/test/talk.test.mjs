@@ -704,3 +704,10 @@ test('a reminder that is due over plain Wi-Fi is not deleted by the tap on a scr
   reminders.phone['POST reminders-seen']({ folder, encrypted: true }, { body: { ids: ['a'] } });
   assert.equal(items(), 0);
 });
+
+test('"yes or no by ten" is no correction, "actually, remind me" keeps its words clean, "no, in the morning" moves the time', () => {
+  const none = { about: null, has: [], apps: [] };
+  assert.equal(meaning('remind me at nine to say yes or no by ten', none)?.say, undefined);
+  assert.equal(timerRequest('actually, remind me at nine to ring Bo').label, 'ring Bo');
+  assert.equal(meaning('remind me on Monday at seven to ring Bo, no, in the evening', none)?.say, 'remind me on Monday at seven in the evening to ring Bo');
+});

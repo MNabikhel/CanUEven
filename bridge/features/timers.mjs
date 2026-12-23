@@ -67,7 +67,7 @@ function cannot(text) {
   return (zh ? ZH_BY_EVENT : BY_EVENT).test(s) ? { kind: 'timer', do: 'event' } : null;
 }
 export function timerRequest(text) {
-  const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '')));
+  const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '').replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '')));
   if (!s.trim() || s.length > 300) return null;
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
   if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
