@@ -298,7 +298,7 @@ export default {
       about: () => (shown?.id && ['building', 'asking', 'ready'].includes(shown.state) ? { kind: 'builder', id: shown.id } : null),
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
       forget() { stopping = null; waiting.length = 0; watched.clear(); shown = null; },
-      tick() { if (isOpen() && shown?.state === 'building') redraw(); if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },
+      tick() { if (isOpen() && shown?.state === 'building') redraw(); if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && Math.abs(now() - askedAt) >= ASK_EVERY) look(); },
     };
   },
 };

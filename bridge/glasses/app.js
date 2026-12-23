@@ -247,9 +247,11 @@ export default {
     function remind() {
       // one that has no words yet comes first: a talk that keeps the display clear says them all in its line
       const ready = (r) => r.at <= now() && !r.busy, due = reminders.find((r) => ready(r) && !r.text) ?? reminders.find(ready);
-      if (!due || it?.mode === 'remind' || (it?.mode === 'visit' && isOpen())) return;   // a visit is over in a moment
+      // It waits for what is being said to an app, and for a question of the app's own that is on the display.
+      const busy = () => Boolean(session()?.hearing) || (isOpen() && ['visit', 'list', 'delete'].includes(it?.mode));
+      if (!due || it?.mode === 'remind' || busy()) return;                               // a visit is over in a moment
       const show = () => {
-        if (it?.mode === 'visit' && isOpen()) return;
+        if (busy()) return;
         const shown = takeOver(() => { under = it?.mode === 'run' && !it.over && isOpen() ? it : passing ? under : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
         if (shown) reminders = reminders.filter((r) => r !== due);         // otherwise on the next second
       };

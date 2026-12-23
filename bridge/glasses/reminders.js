@@ -35,7 +35,7 @@ export default {
     const w = () => inLanguage(WORDS, view.lang);
     const lines = (text, most) => wrap(text, LINE_WIDTH, most);
     function look() {
-      if (asking || now() - asked < EVERY_MS) return;
+      if (asking || Math.abs(now() - asked) < EVERY_MS) return;
       asking = true; asked = now();
       Promise.resolve().then(() => get('reminders-due')).then((r) => {
         due = (r?.due ?? []).filter((d) => !seen.has(d.id));
