@@ -116,6 +116,9 @@ function zhRequest(whole) {
   const named = s.match(/^(?:做|列|写|寫|建|来|來)?(?:一)?(?:个|個|份|张|張)?((?:购物|購物|行李|待办|待辦|检查|檢查)(?:清单|清單))\s*[:：，,]\s*(.+)$/u);
   if (named && !/^[购購]/u.test(named[1]) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${named[2]}${named[1]}`, 200) };
   if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) });
+  // "开个购物清单" starts an empty list, as named: what goes on it is the wearer's, never the model's
+  const empty = s.match(/^(?:(?:开始记|開始記|开始|開始|新建|开|開|建|列|做|弄|记|記|来|來)(?:一)?(?:个|個|张|張|份)?)(?:新的?)?((?:购物|購物|买菜|買菜|待办|待辦|行李|打包|检查|檢查|旅行|出差|露营|露營)?(?:清单|清單))$/u);
+  if (empty) return { kind: 'list', do: 'start', title: empty[1], items: [] };
   const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,120}?(?:清单|清單))$/u);
   if (list && !/^(?:检查|檢查)?(?:清单|清單)$/u.test(list[1])) return { kind: 'list', do: 'make', topic: list[1] };
   const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(?!的(?!.*(?:知识|知識|水平)))的?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
