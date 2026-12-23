@@ -119,3 +119,10 @@ runs. A recalled line holding an order was not tried against a model that obeys 
 One line outside this lane's files matters to the joiner: `builder/check.mjs` `readProblems` lets an app ask for
 `memory`, which is CanUEven's own and not a connected service. `memory/find.mjs` builds its word lists at first use,
 because `features/kept.mjs` now loads the apps and so the memory again.
+
+## The rule for taking back (after readers 9 and 10)
+
+A take-back or "do not keep this" wording anywhere in a sentence, or a note said anywhere in it, means that nothing of
+the sentence is remembered. No part of it is picked out. Some lines worth keeping are lost this way ("I never forget
+it"), on purpose. Lines from before are deleted only by a sentence that is nothing but the order to forget.
+`bridge/test/unsaid-memory.test.mjs` tries the wordings in front, in the middle and at the end.

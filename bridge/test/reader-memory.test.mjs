@@ -50,7 +50,7 @@ test('harmless sentences with a number are not lost', () => {
   assert.deepEqual(['The garage is 200 metres away', 'The code review is at 1500', 'I read page 214 of the combination book'].filter(isSecret), []);
 });
 
-test('"Forget X and <another wish>" does not answer that there is nothing about X', async (t) => {
+test('"Forget X and <another wish>" does not delete anything, and says so', async (t) => {
   const w = await remembering(t);
   for (const [fact, order] of [
     ['Priya is my manager', 'Forget what I said about Priya and set a timer for five minutes'],
@@ -58,7 +58,8 @@ test('"Forget X and <another wish>" does not answer that there is nothing about 
   ]) {
     await w.fresh(); await w.ask(fact);
     const r = await w.ask(order);
-    assert.ok(r.tool?.do === 'forget' || r.also?.some((a) => a.tool?.do === 'forget'), `${order} -> ${r.reply}`);
+    assert.match(r.reply, /Nothing was done, deleted|没有删除/, `${order} -> ${r.reply}`);
+    assert.ok((await w.get('pc/memory', { from: 'computer' })).json.lines.some((l) => l.said === fact), `${order} deleted it`);
   }
 });
 

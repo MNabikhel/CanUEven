@@ -107,7 +107,7 @@ export function memoryRequest(text, now = Date.now()) {
   for (const then of AFTER) {
     const parts = String(text ?? '').split(then);
     const last = parts.length > 1 ? one(parts.at(-1), now) : null;
-    if (last && ['forget', 'forgetLast', 'forgetAll'].includes(last.do)) return { ...last, more: true, after: true };
+    if (last && ['forget', 'forgetLast', 'forgetAll'].includes(last.do)) return { ...last, more: true };
   }
   return one(text, now);
 }

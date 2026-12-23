@@ -195,8 +195,9 @@ const MEMORY = {
 
   async run(asked, ctx) {
     const say = wordsFor(ctx.zh), folder = ctx.folder;
-    const after = asked.more ? (ctx.zh ? '（后面那件事没有做，请单独再说一遍。）' : 'The other thing was not done: say it again on its own.') : '';
-    const done = async (r) => ({ ...r, reply: await ctx.script([r.reply, after].filter(Boolean).join('\n\n')) });
+    const done = async (r) => ({ ...r, reply: await ctx.script(r.reply) });
+    // Deleting takes a sentence that is nothing but the order to forget. With anything else in it, nothing is deleted.
+    if (asked.more) return done({ reply: ctx.zh ? '这句话里的事没有做，也没有删除或记下任何内容。请一件一件地单独再说一遍。' : 'Nothing was done, deleted or remembered. Say each thing again on its own.' });
     if (asked.do === 'start') return done({ reply: say.start });
     if (asked.do === 'stop') { setSettings(folder, { on: false }); return done({ reply: say.stopped }); }
     if (asked.do === 'off') return done({ reply: say.offNow });
@@ -204,8 +205,6 @@ const MEMORY = {
     if (asked.do === 'workiq') return done({ reply: say.workIq });
     // with Work IQ on nothing remembered is shown, also not to ask what to forget
     if (ctx.cfg.workIq && (asked.do === 'forgetLast' || asked.do === 'forget')) return done({ reply: say.workIq });
-    // "My boss is a liar, and forget that": "that" is what was just said with it, which is not kept. Nothing older goes.
-    if (asked.do === 'forgetLast' && asked.after) return done({ reply: ctx.zh ? '这句话没有记下。' : 'That was not kept.' });
     if (asked.do === 'forgetLast') {
       // only the sentence just before this one, or the lines it showed: never something older by guess
       const turn = lastTurn(), lines = together(folder), by = (id) => lines.find((l) => l.id === id);
