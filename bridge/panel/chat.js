@@ -128,7 +128,14 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     const places = tool?.kind === 'did' ? (tool.also ?? []).flatMap((a) => PLACES[a.kind] ?? []) : [];
     if (!one && !places.length) return line;
     const got = screened.get(line.id), not = (x, why = '') => `${t('notDone').replace('{x}', () => x)}${why}`.trim();
-    if (one) return got && !got.refused ? line : { ...line, text: not(line.said, got?.refused) };
+    if (one) {
+      if (!got || got.refused) return { ...line, text: not(line.said, got?.refused) };
+      if (!tool.until || tool.timers) return line;
+      // no ticking: the moment it rings, as this computer writes the time
+      const at = new Date(tool.until).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
+      const [first, ...rest] = String(line.text).split('\n');
+      return { ...line, text: [first, t('ringsAt').replace('{x}', () => at), ...rest].join('\n') };
+    }
     const parts = got?.told
       ? got.told.map((r) => ({ from: r.from, ok: !r.no, text: r.no && r.own ? not(r.asked ?? r.text, r.asked ? r.text : '') : r.text }))
       : (line.parts ?? []).map((p) => (places.includes(p.from) && p.ok !== false ? { from: '', ok: false, text: not(p.text) } : p));
@@ -393,7 +400,9 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function actions(line, style) {
     if (line.back) return [button(style, t('back'), () => takeBack(line.id))];
     if (line.open) return [button(style, t('open'), () => { open(line.open.place, line.show?.values).then(() => { draw(); toField(); }); })];
-    return (line.choose ?? []).slice(0, 3).map((c) => button(style, c.label, () => { answered(line.id); change(c.do.action, c.do.values); }));
+    const some = (line.choose ?? []).slice(0, 3).map((c) => button(line.also ? 'chat-link chat-also' : style, c.label, () => { answered(line.id); change(c.do.action, c.do.values); }));
+    // under an AI's answer: a small line, not a question
+    return line.also && some.length ? [make('span', 'chat-inapp', t('inApp')), ...some] : some;
   }
   function closeLine() { current = null; shownFor += 1; unmark(); draw(); toField(); }
   function dock() {

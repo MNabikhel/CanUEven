@@ -82,6 +82,10 @@ const BACK = /^(?:(?:never ?mind|no|oh|oops|please|pls|can you|could you)[,. ]+)
 
 /** "the lease paper", "my tax file": one of the person's own papers is meant. */
 const OF_MINE = /\b(?:the|my) (?:[\w'-]+ ){1,3}(?:paper|document|file)\b|文件|文档/i;
+/** A request for something else than this program: no line under its answer. */
+const OTHERS = /^(?:please |pls )?(?:(?:can|could|would) you )?(?:please )?(?:write|explain|summari[sz]e|translate|tell me|give me|find me|recommend|suggest|draft|compose|list|help me (?:write|with|understand|plan|cook|learn)|what(?:'s| is| are| does| was| were)\b|who|why (?:is|are|do|does|did) (?!it\b|this\b|my glasses)|how (?:do|does|can|should|would) (?:i|you|we)\b.*\b(?:iphone|ipad|android|windows|mac|word|excel|outlook|gmail|chrome|instagram|whatsapp|facebook|netflix|samsung|usb|tv|car|kitchen|garden))|^(?:what|which) \\w+(?: model)? (?:is|are|holds)\\b|^(?:did|does|should) (?:you|i) |^(?:remove|connect) (?:a|the) (?!phone|calendar|service)|^(?:请)?(?:解释|写|翻译|总结|推荐|告诉我|什么是|为什么(?!它)|如何|怎样)/i;
+/** How near a control's words must be for that line, when no wish about a screen is read in the sentence. */
+const UNDER = 14;
 /** The person's own words about a computer: a reply that repeats them is left as it is. */
 const AWAY_SAID = /(?:on|at) the computer|open canueven|在电脑/i;
 /** "add to notes …": the words are shown on a card, and kept by its button. */
@@ -376,10 +380,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
     // half sure it is about setting up: the model answers, and the help is one press away
     const near = setupNear(text) || topic || (mine ? '' : found(text, state, 3).find((f) => f.sure)?.id);
-    // and for what sounds like a wish about a control, the nearest ones: small, under the answer
-    const close_ = [...new Set([named, ...(to ? [entryAt(to.place), ...nearest(text)] : [])].filter(Boolean))].slice(0, 3);
-    const under_ = [...close_.map((e) => placeButton(e, language)), ...(near && words(near, state, language) ? [helpButton(near, language)] : [])];
-    const also = under_.length ? { choose: under_, offer: true } : {};
+    // and the controls of this program the sentence may mean: a small line under the answer, which stays whole
+    const close_ = OTHERS.test(text.trim()) ? [] : [...new Set([named, entryAt(to?.place), ...nearest(text, 3, to?.place ? 4 : UNDER)].filter(Boolean))].slice(0, 3);
+    const under_ = [...close_.map((e) => placeButton(e, language)), ...(near && mine && !OTHERS.test(text.trim()) && words(near, state, language) ? [helpButton(near, language)] : [])].slice(0, 3);
+    const also = under_.length ? { choose: under_, offer: true, also: true } : {};
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.

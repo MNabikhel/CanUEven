@@ -130,4 +130,4 @@ Tried in a browser with stand-ins, English and Chinese; not on glasses or the si
 Lists typed in the chat (the main chat's "done only if the person can see it"): the card shows the
 whole list and "Stays while this page is open."; after a reload or in another window it says the
 list is not there. Chosen over sessionStorage, so the "not saved" promise is not touched. A timer's
-card shows its length, not a running clock; the clock runs on Try it.
+card shows its length and when it rings ("Rings at 2:24 PM"), not a running clock; that runs on Try it.
