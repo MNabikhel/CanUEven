@@ -127,7 +127,7 @@ export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
-const CAME_MS = 600;
+const CAME_MS = 600, ASKS = new Set(['connect', 'builder', 'reminders', 'kept', 'plug', 'did', 'app']);
 const SET_BACK = 2000;                     // ms: a smaller step back is the clock being put right
 /** The tools of one page.
  *  draw(text, full, picture, drawn, voice): put this on the display; picture, drawn and voice are the same as shapes, as pictures or as a sign with words, or null. say(text): read it out (a screen reader on the phone).
@@ -146,19 +146,16 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
-  // One rule for every screen: when another screen has just taken its place without a touch asking for it (a timer
-  // rings, a reminder comes, what was covered is back), a tap or a double tap is still meant for the one before.
-  let cameAt = -Infinity, held = '';
+  // One rule for every screen that asks for a yes: when it is back after something covered it (a timer that rang),
+  // a tap or a double tap right then is still meant for what was there before.
+  let cameAt = -Infinity;
   const early = () => { const ago = now() - cameAt; return ago >= 0 && ago < CAME_MS; };      // not after the clock is set back
   { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
   const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
   const show = () => {
-    if (!open) { held = ''; return; }
-    const rings = tools[open].holds?.() || '';
-    if (rings !== held) cameAt = now();                   // it rings, the next one does, or what it rang over is back
-    held = rings;
+    if (!open) return;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
     const text = shownText = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
     if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
@@ -180,7 +177,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     let back = all ? null : covered, passed = !all && tools[open]?.passes?.();
     while (back?.which && tools[back.which].empty?.()) { passed ||= tools[back.which].passes?.(); back = back.then; }   // it ended while something else covered it
     deaf(); open = ''; last = ''; covered = back?.then ?? null;
-    if (back?.which) cameAt = now();
+    if (back?.which && ASKS.has(back.which)) cameAt = now();
     if (back?.which) openUp(back.which); else if (passed && !back && more.before?.()) return true; else if (!all && !back && waits()) openUp(under); else home(back?.text ?? '');
     return true;
   };
@@ -206,7 +203,6 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (open !== kind && tools[open]?.holds?.()) return null;
       if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
       before();
-      if (open !== kind) cameAt = now();
       return openUp(kind);
     },
   })]));
