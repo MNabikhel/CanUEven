@@ -6,6 +6,8 @@ import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
 import * as OpenCC from 'opencc-js';
+import { wordsIn } from '../glasses/language.js';
+import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
@@ -45,6 +47,8 @@ const CHANGE = /\b(?:make|add|change|remove|delete|use|show|put|turn|let|count|s
 const BACK = /^(?:never ?mind[,. ]+)?(?:(?:change|put|set|switch|turn) (?:it|that) back|take (?:it|that) back|undo(?: that| it| the last (?:one|change))?)(?: please)?[\s.!。！]*$|^(?:改回去|撤回|撤销|撤銷|改回来|改回來)[\s.!。！]*$/i;
 
 const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
+
+const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);        // the reasons the computer's screens have in Chinese
 
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
@@ -185,7 +189,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (state.ai === 'none') {
       const sure = found(text, state, 3).find((f) => f.sure);
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
-      const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${state.modelSays}`) : '';
+      const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
       return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: why || pick(language, FIXED.setUp) }));
     }
 
