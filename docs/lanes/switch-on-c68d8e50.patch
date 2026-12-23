@@ -1,7 +1,7 @@
 From 6b5f7fe22566cb4a6e4c9ed4a5fe7d89210f01be Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 15:17:41 +0000
-Subject: [PATCH 1/2] Apps switch: an order in the same breath is answered for,
+Subject: [PATCH 1/3] Apps switch: an order in the same breath is answered for,
  not dropped or misnamed
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -107,7 +107,7 @@ index abba84d8..4165b326 100644
 From e9b2adf5273279b3608eccd1d16c46f6cbfaf059 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 15:19:51 +0000
-Subject: [PATCH 2/2] Apps switch: "say one thing at a time" only where two
+Subject: [PATCH 2/3] Apps switch: "say one thing at a time" only where two
  things were said
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -170,6 +170,80 @@ index 4bbc85bf..8f8d5c4f 100644
 +    assert.ok(got.sight?.ticket, q);
 +  }
 +  assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
++});
+-- 
+2.43.0
+
+
+From 8699e177f30c7625722439d4c0ed575817f1b800 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 15:26:51 +0000
+Subject: [PATCH 3/3] Apps switch: the whole answer after "Send" is on the
+ glasses, over several pages
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/glasses/sight.js              |  6 +++---
+ bridge/test/apps-tap-second.test.mjs | 18 ++++++++++++++++++
+ 2 files changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/bridge/glasses/sight.js b/bridge/glasses/sight.js
+index f35e6f9b..5bd3d81f 100644
+--- a/bridge/glasses/sight.js
++++ b/bridge/glasses/sight.js
+@@ -1,6 +1,7 @@
+ // "Send what your Water app holds to OpenAI? 14 lines." (assistant/sight.mjs). Only a tap here says yes, and only for
+ // that ticket. The answer is held by this tool alone: it is gone when it closes, and no later question knows it.
+ import { wrap, inLanguage, PASS, STAY, LINE_WIDTH } from './text.js';
++import { pagesOf } from './kept.js';
+ 
+ const WORDS = {
+   en: { keys: "Tap: send   Double tap: don't", busy: 'Sending...', not: 'Nothing was sent.', close: 'Double tap: close', move: 'Swipe: more   Double tap: close', lost: 'No answer came from the computer.' },
+@@ -25,8 +26,7 @@ export default {
+   create({ now, open, redraw, isOpen, post, sure }) {
+     let it = null;                           // { ticket, lang, ask, step: 'ask' | 'busy' | 'said', pages, page, at }
+     let back = null;                         // takes the tap back while it can still be the first half of Even's menu
+-    const pagesOf = (text) => { const lines = wrap(text, LINE_WIDTH), pages = []; for (let i = 0; i < lines.length; i += ROWS) pages.push(lines.slice(i, i + ROWS)); return pages; };
+-    const say = (was, text) => { if (it !== was) return; Object.assign(was, { step: 'said', pages: pagesOf(text), page: 0 }); if (isOpen()) redraw('words'); else open(); };
++    const say = (was, text) => { if (it !== was) return; Object.assign(was, { step: 'said', pages: pagesOf(text ?? w().lost, ROWS), page: 0 }); if (isOpen()) redraw('words'); else open(); };
+     const send = (ticket, yes) => Promise.resolve().then(() => post('sight-send', { ticket, send: yes }, undefined, WAIT_MS));
+     const no = (ticket) => { send(ticket, false).catch(() => {}); };
+     const drop = () => { if (it?.step === 'ask') no(it.ticket); it = null; back = null; };
+@@ -74,7 +74,7 @@ export default {
+           send(was.ticket, false).then((r) => { was.stopped = Boolean(r.stopped); if (was.step === 'stopping') say(was, r.reply); }, () => { if (was.step === 'stopping') say(was, w().lost); });
+           return STAY;
+         }
+-        if (it?.step === 'ask') { const was = it; no(was.ticket); was.step = 'said'; was.pages = pagesOf(w().not); was.page = 0; return STAY; }
++        if (it?.step === 'ask') { const was = it; no(was.ticket); was.step = 'said'; was.pages = pagesOf(w().not, ROWS); was.page = 0; return STAY; }
+         drop();
+         return undefined;
+       },
+diff --git a/bridge/test/apps-tap-second.test.mjs b/bridge/test/apps-tap-second.test.mjs
+index 8f8d5c4f..a3a4356a 100644
+--- a/bridge/test/apps-tap-second.test.mjs
++++ b/bridge/test/apps-tap-second.test.mjs
+@@ -149,3 +149,21 @@ test('a single order that names an app is one thing: it is asked about, not told
+   }
+   assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
+ });
++
++test('a long answer after "Send" is all there on the glasses, over several pages, with "Sent to" last', async () => {
++  const { default: sight } = await import('../glasses/sight.js');
++  for (const [lang, reply] of [['en', `${Array.from({ length: 30 }, (_, i) => `Water plant number ${i + 1} in the morning.`).join('\n')}\n(Sent to OpenAI: Garden Log)`], ['zh', `${'早上给番茄和罗勒浇水，晚上看看土是不是干了。'.repeat(20)}\n(已发送给 OpenAI：菜园记录)`], ['en', undefined]]) {
++    let at = 0;
++    const tool = sight.create({ now: () => at, open: () => ({}), redraw: () => {}, isOpen: () => true, sure: () => true, post: async () => ({ reply }) });
++    tool.take({ ticket: 'a', ask: 'Send it?', lang });
++    at = 1000; tool.tap();
++    await new Promise((r) => { setImmediate(r); });
++    const seen = [];
++    for (let i = 0, was = ''; i < 40; i++, tool.down()) { const now = tool.screen(); if (now.join('\n') === was) break; was = now.join('\n'); assert.ok(now.length <= 9, was); seen.push(...now.slice(0, -2)); }
++    if (reply === undefined) continue;
++    const bare = (s) => s.replace(/\s+/g, '');
++    assert.equal(bare(seen.join('')), bare(reply), `${lang}: ${seen.join('|')}`);
++    assert.ok(seen.length > 7, `${lang}: one page only`);
++    assert.ok(seen.some((l) => l.startsWith('(')), `${lang}: "Sent to" begins no line of its own`);
++  }
 +});
 -- 
 2.43.0
