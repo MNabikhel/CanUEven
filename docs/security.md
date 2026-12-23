@@ -429,13 +429,14 @@ service only for building. That takes your own key and a tick. Your questions do
   deletes them, so "nothing is kept" above is true of CanUEven and not of LM Studio.
   With Work IQ on, what Work IQ returned is in those files too: in a test with made-up
   answers, both the questions and the look-up results were found there in plain text.
-- **The library that runs the speech models** (ONNX Runtime, made by Microsoft) reports on its own
-  use, such as that a model was started. On a Mac and on Linux, CanUEven switches these reports
-  off. On Windows there is no such switch: the library hands them to Windows, and Windows may pass
-  them on to Microsoft, depending on the PC's own setting for diagnostic data. By the
-  library's own source, they hold its version, the processor, memory and graphics driver, the
-  speech model's file name and description, how often and how fast it ran, and errors. They have no
-  place for sound or for what you said. This was read in the source, not seen on a Windows PC.
+- **The library that runs the speech models** (ONNX Runtime, made by Microsoft) would report on its
+  own use, such as that a model was started. CanUEven switches these reports off, also on Windows.
+  On a Mac and on Linux the library has an off switch for this. On Windows, the version used here
+  does not read it; CanUEven sets a switch the library has for its own tests, and then it does not
+  sign up as a source of reports to Windows. The library does not promise to keep that switch, so a
+  check on GitHub's Windows machines watches it: that the library still has it, that CanUEven sets
+  it, and that Windows no longer lists the library as such a source. Nobody has looked on a PC of
+  their own.
 - **Microsoft's Work IQ program**, if that way is chosen. It is Microsoft's software,
   fetched from the npm registry by `npx` each time a newer version is out, so this
   project does not fix which version runs. It holds the Microsoft sign-in, talks to
