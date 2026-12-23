@@ -45,7 +45,7 @@ export const ZH = {
   On: '开', 'On, and shown': '开，并显示过程', 'Set up': '已设置', 'Not set up': '未设置', 'Away from this Wi-Fi': '不在同一个 Wi-Fi 时', 'A window of its own': '独立窗口', 'Two lines for the terminal': '在终端里输入的两行',
   'What the assistant may use': '助手可以使用的内容', 'All on': '全部开启',
   'Your choices cannot be read, so the assistant uses nothing. Tick any box and the whole list is on again.': '无法读取你的选择，所以助手现在什么都不使用。勾选任意一项，整个列表就会重新开启。', 'What you open yourself still works.': '你自己打开的内容照常可用。',
-  'One app and one question for each tap, and at most 2,000 characters. Never sent: an app switched off below, one made or listened while Work IQ was on, one that has used a connected service, and your notes, papers, talks, timers and reminders. An app that asks the AI itself still sends its own question, also while this is off.': '每点一次只发一个应用、一个问题，最多 2000 个字符。绝不发送：下面关掉的应用、在开着 Work IQ 时做的或听过内容的应用、用过已连接服务的应用，以及你的笔记、文件、演讲稿、计时器和提醒。应用自己问 AI 时仍会发送它的问题，这个开关关着时也一样。',
+  'One app and one question for each tap, and at most 2,000 characters. Never sent: an app switched off under What the assistant may use, one made or listened while Work IQ was on, one that has used a connected service, and your notes, papers, talks, and CanUEven\u2019s own timers, reminders and lists. What an app has saved itself can contain words of a reminder or an appointment. An app that asks the AI itself still sends its own question, also while this is off.': '每点一次只发一个应用、一个问题，最多 2000 个字符。绝不发送：在“助手可以使用的内容”里关掉的应用、在开着 Work IQ 时做的或听过内容的应用、用过已连接服务的应用，以及你的笔记、文件、演讲稿，还有 CanUEven 自己的计时器、提醒和清单。应用自己保存的内容里可能有提醒或约会的字句。应用自己问 AI 时仍会发送它的问题，这个开关关着时也一样。',
   'The service was changed. Close Settings, open it again and look.': '服务已经换了。请关闭“设置”，重新打开看看。',
   'Let questions use Work IQ': '允许提问时使用 Work IQ', 'The Work IQ guide': 'Work IQ 说明',
   'Answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats. CanUEven never sees your Microsoft sign-in.': '根据你自己在 Microsoft 365 里的工作内容回答：邮件、日历、会议、文件和聊天。CanUEven 看不到你的 Microsoft 登录信息。',
@@ -104,6 +104,7 @@ export const ZH = {
 };
 /** Lines that come with something in them already. A longer one stands before a shorter one it begins with. */
 export const FORMS = {
+  'Your apps and {c}': '应用与 {c}',
   'Let {c} see what is in your apps, when you tap Send': '你点“发送”时，让 {c} 看到应用里的内容',
   'Off: your questions take nothing from your apps. On: a question that names an app asks you first, and what the app has saved goes to {c} only when you tap Send.': '关闭时：你的提问不会带走应用里的任何内容。开启时：点名某个应用的问题会先问你，只有你点“发送”，它保存的内容才会发给 {c}。',
   'Checking the new version: {n} of {m} files...': '正在核对新版本：{m} 个文件中的第 {n} 个……',

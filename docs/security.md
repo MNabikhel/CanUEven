@@ -124,9 +124,12 @@ anything.
   arrived is not known." After CanUEven was closed it says only that
   the question is no longer open. A double tap on the glasses while it says "Sending..." stops it if the
   request has not left yet ("Nothing was sent."); otherwise you see "Being sent.".
-- **How much.** At most 2,000 characters, in lines of one entry each, long words cut short. If the
-  app has saved more, only the newest go: the oldest are left out, by the time noted in them, or
-  where none is noted the ones saved first.
+- **How much.** At most 2,000 characters, in lines of one entry each, also for lists an app keeps
+  inside other lists. If the app has saved more, the newest stay and older entries are left out: by the
+  time noted in them, and where none is noted, those nearest the start of their list are taken as the
+  oldest. A long text keeps only its end, after "...". The question says so ("The newest 40 of 80
+  entries.", "long texts only their end") and so does what the AI is told. The number asked about is
+  the number sent.
 - **Never sent:** an app that was made or listened while Work IQ was on, an app that has used a
   connected service, an app switched off under **What the assistant may use**, your notes, papers,
   talks, the timers, reminders and lists of CanUEven itself, and what connected services answer.
