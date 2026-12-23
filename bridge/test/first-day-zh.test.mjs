@@ -287,6 +287,10 @@ test('a travel list does not take the shopping list away: emptying that one asks
   glasses.take({ kind: 'list', do: 'yes', lang: 'zh' });
   assert.equal(glasses.about().title, '购物清单');
   assert.deepEqual(glasses.about().items, []);
+  const other = list.create({ open: () => true, tell() {}, now: () => 1 });
+  other.take({ kind: 'list', do: 'start', title: '旅行清单', items: ['雨伞'], lang: 'zh' });
+  other.take({ kind: 'list', do: 'change', clear: true, name: 'shopping', ask: true, lang: 'zh' });
+  assert.equal(other.about().items.length, 1);
 });
 
 test('a line comes off the travel list by its name', async () => {
