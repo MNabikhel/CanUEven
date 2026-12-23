@@ -109,7 +109,8 @@ export default {
         const card = asking ?? left; left = null;
         if (tool.do === 'yes' || tool.do === 'no') { asking = tool.do === 'yes' ? card : null; if (asking) this.tap(); return list ? open() : false; }
         asking = null;
-        if (tool.ask && list) { asking = tool; list.lang = tool.lang; line = null; return open(); }
+        // the list asked about is brought forward first; with none of that kind, or nothing on it, there is nothing to ask
+        if (tool.ask && list && !(tool.clear && (bring(tool.name, false, true) === 'none' || !list.items.length))) { asking = tool; list.lang = tool.lang; line = null; return open(); }
         const words = inLanguage(WORDS, tool.lang);
         let then = null;
         line = null;

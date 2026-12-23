@@ -92,3 +92,29 @@ test('加一个任务给老板回邮件 puts the task on the to-do list', async 
   }
   for (const words of ['加一个任务栏', '加一个任务管理功能', '加一个任务的提醒', '加一个任务', '怎么加一个任务', '加一个任务吗', '加一个任务算了']) assert.equal((await say(words))?.tool?.kind, undefined, words);
 });
+
+test('"clear the shopping list" from home asks before it empties', async () => {
+  const made = (title) => { const list = listTool.create({ open: () => true, tell: () => false }); list.take({ kind: 'list', do: 'start', title, items: ['milk', 'eggs'], lang: 'en' }); return list; };
+  const left = (list) => list.about().items.map((i) => i.text);
+  for (const words of ['clear the shopping list', 'empty my list', 'delete the whole list', '清空购物清单', '清空清单']) {
+    const list = made('Shopping list'), got = await say(words, { behind: true });
+    assert.equal(got.tool.ask, true, words);
+    list.take({ ...got.tool, lang: 'en' });
+    assert.deepEqual(left(list), ['milk', 'eggs'], `${words}: not before the tap`);
+    assert.equal(list.about().asking, 'change', words);
+    list.down();
+    assert.deepEqual(left(list), ['milk', 'eggs'], `${words}: a swipe keeps it`);
+    list.take({ ...got.tool, lang: 'en' }); list.tap();
+    assert.deepEqual(left(list), [], words);
+  }
+  // with no shopping list there is nothing to ask about
+  const other = made('Packing list'), got = await say('clear the shopping list', { behind: true });
+  other.take({ ...got.tool, lang: 'en' });
+  assert.equal(other.about().asking, undefined);
+  assert.deepEqual(left(other), ['milk', 'eggs']);
+  // a shopping list that made room for another is the one asked about, not the one on top
+  const two = made('Shopping list');
+  two.take({ kind: 'list', do: 'start', title: 'Packing list', items: ['passport'], lang: 'en' });
+  two.take({ ...got.tool, lang: 'en' });
+  assert.match(two.screen().join('\n'), /^Delete Shopping list\? 2 things\./);
+});
