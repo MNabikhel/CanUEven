@@ -27,7 +27,7 @@ const MOST_MS = 30000, MOST_BYTES = 32000 * 30, START_MS = 8000, HEAR_MS = 90000
  *  page's box takes the answer. */
 // While a screen waits for an answer, a new question or an order is not one: it goes where every question goes.
 const ASKED = /^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:what(?:'s|\s+(?:is|are|do|does|did|can|will|would|should|was|were|time|day|a good|kind of))\b|who(?:'s| is| was)\b|how (?:do|does|can|should|would) (?:i|you|we)\b|how (?:far|tall|old|long) (?:is|does)\b|where (?:is|are|can|do)\b|why (?:is|are|do|does)\b|when (?:is|does|did)\b|(?:(?:can|could|will|would) you )?(?:please )?(?:tell me|give me|show me|define)\b)/i;
-const ORDER = /^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:(?:(?:can|could|will|would) you )?(?:please )?(?:tell me a joke|set (?:a|an|the|my) |start (?:a |the )?(?:timer|stopwatch)|open \S|remind me\b|turn (?:on|off)\b|translate\b|add .+ (?:to|on) (?:my|the) )|what time is it)/i;
+const ORDER = /^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:(?:(?:can|could|will|would) you )?(?:please )?(?:tell me a joke|set (?:(?:a|an|the|my|another) )?(?:[\w-]+[ -]){0,3}?(?:timer|alarm|stopwatch|reminder)\b|start (?:a |the )?(?:timer|stopwatch)|open \S|remind me\b|turn (?:on|off)\b|translate\b|add .+ (?:to|on) (?:my|the) )|what time is it)/i;
 const ZH_ASKED = /^(?:请|請|那)?(?:告诉我|告訴我|什么是|什麼是|怎么(?!说呢)|怎麼(?!說呢)|为什么|為什麼|谁是|誰是)/u;
 const ZH_ORDER = /^(?:请|請)?(?:(?:给我|給我)?(?:讲|講|说|說)(?:个|個|一个|一個)笑话|(?:给我|給我)?(?:讲|講|说|說)(?:个|個|一个|一個)笑話|现在几点|現在幾點|打开|打開|帮我(?:设|定)|幫我(?:設|定)|(?:设|設|定)(?:个|個|一个|一個)|提醒我|翻译|翻譯)/u;
 // An app that listens has its own words ("stop the round", "add five"): only these leave it.
