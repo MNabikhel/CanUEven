@@ -4,6 +4,7 @@
 
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
+  'Sample': '示例',
   'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
   'Needs the internet and your own key from OpenAI.': '需要网络，以及你自己在 OpenAI 的密钥。', 'Needs the internet and your own key from Anthropic.': '需要网络，以及你自己在 Anthropic 的密钥。', 'The model that answers': '回答问题的模型',
   'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '加载内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
@@ -251,7 +252,7 @@ Object.assign(ZH, {
   'That talk is not there any more.': '这个演讲已经不在了。', 'That talk is empty or its file was changed. Write it again on My things.': '这个演讲是空的，或者它的文件被改动过。请在“我的内容”里重新写。', 'There is no text yet. Write or paste it first.': '还没有文字。请先写下或粘贴。', 'Write at least one point first.': '请先写下至少一个要点。', 'Send sound.': '请发送声音。', 'That is more than 30 seconds of sound.': '声音超过了 30 秒。',
   // flash cards
   'Flash cards': '卡片', 'Practise what you want to know': '练习想记住的内容', 'Say "practise my cards" to the glasses: each card comes back on the day it is due, sooner if you missed it.': '对眼镜说“练习我的卡片”：每张卡片会在到期那天再出现，答错的会更早出现。', 'Spanish words': '西班牙语单词', 'gato = cat perro = dog': 'gato = 猫\nperro = 狗', 'Save cards': '保存卡片', 'Cards, one on each line, as: word = meaning': '卡片，每行一张，写成：词 = 意思', 'Write new cards': '写新的卡片',
-  'Left out: 1 line without "word = meaning", or there twice.': '跳过了 1 行：不是“词 = 意思”的写法，或者重复了。', 'Really delete?': '真的删除？', 'Really delete all?': '真的全部删除？', '1 card': '1 张卡片', 'none due today': '今天没有到期的', '(due today)': '（今天到期）', 'Say "teach me ten Spanish words" to the glasses and choose "Keep these cards" at the end, or write some here.': '对眼镜说“教我十个西班牙语单词”，最后选“保留这些卡片”；也可以在这里写。', 'Delete all cards': '删除所有卡片', 'All cards are deleted.': '所有卡片都已删除。',
+  'Left out: 1 line without "word = meaning", or there twice.': '跳过了 1 行：不是“词 = 意思”的写法，或者重复了。', 'Really delete?': '真的删除？', 'Really delete all?': '真的全部删除？', '1 card': '1 张卡片', 'none due today': '今天没有到期的', '(due today)': '（今天到期）', 'Say "teach me ten Spanish words" to the glasses and choose "Keep these cards" at the end, or write some here.': '对眼镜说“教我十个西班牙语单词”，最后选“保存这些卡片”；也可以在这里写。', 'Delete all cards': '删除所有卡片', 'All cards are deleted.': '所有卡片都已删除。',
   'Those cards are not here any more.': '这些卡片已经不在了。', 'Write at least one card, as: word = meaning': '请至少写一张卡片，写成：词 = 意思',
   // names
   Names: '名字', 'Names it should hear right': '让它听对人名', Add: '添加', Remove: '移除', 'Remove all': '全部移除', 'A name or a word, written the way you want to see it': '名字或词语，按你想看到的写法', 'What the glasses showed instead (you can leave this empty)': '眼镜显示成了什么（可以留空）',
@@ -268,7 +269,7 @@ Object.assign(FORMS, {
   'From the AI, kept {d}.': '来自 AI，{d} 记下。', 'Kept {d}.': '{d} 记下。', 'Changed {d}.': '{d} 更改。', 'Delete {n} things for good?': '要永久删除这 {n} 条吗？', 'Delete everything ({n})': '全部删除（{n}）', 'The file with what you kept cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开保存记事的文件：{f}。请关闭正在使用它的其他程序，然后再试。', 'The file with what you kept is damaged: {f}. Nothing was changed in it. Move it somewhere else to start again with an empty one.': '保存记事的文件已损坏：{f}。里面什么都没有改动。把它移到别处，就会从空的重新开始。',
   '{n} things are kept already. Delete some under My things on the computer first.': '已经记下了 {n} 条。请先在电脑上的“我的内容”里删除一些。', 'That is too long. {n} characters is the most.': '太长了。最多 {n} 个字符。',
   '{n} characters:': '{n} 个字：', '{n} words:': '{n} 个单词：', 'about {n} minutes at a calm pace.': '平稳地讲大约 {n} 分钟。', '{n} points.': '{n} 个要点。', '{n} points': '{n} 个要点', 'Script, {n} words': '讲稿，{n} 个词', '{n} min': '{n} 分钟', '"{n}" is saved.': '已保存“{n}”。', '"{n}" is deleted.': '已删除“{n}”。', 'That text is too long. At most {n} characters fit.': '文字太长了。最多 {n} 个字符。', 'Minutes can be 0 to {n}. Leave it empty to count up.': '分钟可以是 0 到 {n}。留空则从零开始计时。', 'There are {n} talks already. Delete one first.': '已经有 {n} 个演讲了。请先删除一个。',
-  'Change "{n}"': '更改“{n}”', 'Left out: {n} lines without "word = meaning", or there twice.': '跳过了 {n} 行：不是“词 = 意思”的写法，或者重复了。', '{n} cards, {d}': '{n} 张卡片，{d}', '1 card, {d}': '1 张卡片，{d}', '{n} cards': '{n} 张卡片', '{n}, {d} due today': '{n}，今天到期 {d}', '{n} due today': '今天到期 {n} 张', '(comes back {d})': '（{d} 再出现）', '{n} sets of cards are kept already. Delete one first.': '已经保留了 {n} 组卡片。请先删除一组。',
+  'Change "{n}"': '更改“{n}”', 'Left out: {n} lines without "word = meaning", or there twice.': '跳过了 {n} 行：不是“词 = 意思”的写法，或者重复了。', '{n} cards, {d}': '{n} 张卡片，{d}', '1 card, {d}': '1 张卡片，{d}', 'Write cards': '写卡片', '{n} cards': '{n} 张卡片', '{n}, {d} due today': '{n}，今天到期 {d}', '{n} due today': '今天到期 {n} 张', '(comes back {d})': '（{d} 再出现）', '{n} sets of cards are kept already. Delete one first.': '已经保留了 {n} 组卡片。请先删除一组。',
   '{n} was removed.': '已移除 {n}。', '{n} is on the list. Try it: ask something with it on the glasses.': '{n} 已在列表里。试一试：在眼镜上问一个含有它的问题。', 'Keep it under {n} characters: a name or a word, not a sentence.': '请少于 {n} 个字符：写名字或词语，不要写句子。', 'There is room for {n} words. Remove one you no longer need first.': '最多可以有 {n} 个词。请先移除一个不再需要的。',
 });
 Object.assign(ZH, { 'pictures of text': '文字的图片', 'unusual letters or pictures of text': '特殊的字或文字的图片' });
@@ -361,4 +362,4 @@ Object.assign(ZH, {
   'Delete this set of cards?': '删除这组卡片？', 'Delete all cards?': '删除所有卡片？', 'Remove all of them?': '全部移除吗？',
 });
 // short ones, which would also fit the beginning or the end of a longer line: after all the others
-Object.assign(FORMS, { 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });
+Object.assign(FORMS, { '{n} (loaded now)': '{n}（已加载）', 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });

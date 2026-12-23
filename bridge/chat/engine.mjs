@@ -5,25 +5,16 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
+
 import * as OpenCC from 'opencc-js';
-import { TAIWAN } from '../glasses/traditional.js';
+import { inTaiwan } from '../features/taiwan.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
-// The sentences are written in simplified characters; a traditional page gets them turned. Not with the page's own
-// character table (glasses/traditional.js): it only knows the words of the screens.
+// The sentences are written in simplified characters; a traditional page gets them turned, with Taiwan's words
+// (features/taiwan.mjs).
 let turn = null;
 const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(v) : v);
-/** The chat's own sentences also get the words Taiwan has of its own, as the screens do. What a person named or
- *  wrote (the Chinese among the values) is set aside first: it only changes its characters. */
-function own(lang, make, values) {
-  if (lang !== 'zh-Hant') return typeof make === 'function' ? make(values) : make;
-  const kept = [];
-  const aside = values && Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === 'string' && /[\u3400-\u9fff]/.test(v) ? `\u0001${kept.push(v) - 1}\u0001` : v]));
-  const said = typeof make === 'function' ? make(aside) : make;
-  if (typeof said !== 'string') return said;
-  return TAIWAN.reduce((t, [a, b]) => t.split(a).join(b), script(lang, said)).replace(/\u0001(\d+)\u0001/g, (all, i) => script(lang, kept[i]));
-}
 /** The sentences of design section 3, which the engine holds. */
 export const FIXED = {
   keySaid: say('A key was pasted', '粘贴了一个密钥'),
@@ -63,6 +54,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const taken = new Map();                  // line id -> { back: id in backs, change }
   const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
 
+  const own = (lang, make, values) => (lang === 'zh-Hant' ? inTaiwan(make, values) : typeof make === 'function' ? make(values) : make);
   const pick = (lang, t, values) => own(lang, lang === 'en' ? t.en : t.zh ?? t.en, values);
   /** An error as a sentence for the person. One that a screen would show is shown as it is. */
   function sentence(e, lang) {

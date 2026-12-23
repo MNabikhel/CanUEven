@@ -21,6 +21,7 @@ import { isChinese } from '../lib.mjs';
 import { lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
 import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn } from './hours.mjs';
 import connect from './connect.mjs';
+import { tableInTaiwan } from './taiwan.mjs';
 
 const LONGEST_TIMER = 24 * 3600;           // seconds
 const LONGEST_NAME = 40;                   // characters
@@ -300,12 +301,12 @@ const SAY = {
     when: 'When? Say, for example: remind me at three to call home.', far: 'That is too far ahead for a reminder here: it is lost when CanUEven closes.', todo: (l) => `Say: add ${l} to my to-do list.`,
     passed: (t) => `${t} has already passed today.` },
   zh: { wake: '眼镜没有声音，叫不醒你。请用手机闹钟。', alarm: '眼镜没有声音，闹钟请用手机。眼镜可以显示提醒，例如：三点提醒我打电话回家。',
-    when: '什么时候？例如：三点提醒我打电话回家。', far: '离现在太久了：CanUEven 一关闭，提醒就没了。', todo: (l) => `可以说：把${l}加到待办清单。`,
+    when: '什么时候？例如：三点提醒我打电话回家。', far: '超过 12 小时的提醒这里设不了：CanUEven 一关闭，提醒就没了。', todo: (l) => `可以说：把${l}加到待办清单。`,
     passed: (t) => `今天的${t}已经过了。` },
 };
 /** The answer to what names a time of day (do: 'clock', 'far', 'wake', 'alarm' or 'when'), or null for the other requests. */
 export function clockAnswer(asked, ctx, now = Date.now()) {
-  const say = ctx.zh ? SAY.zh : SAY.en, hasList = () => !ctx.cfg?.workIq && !connect.lacks(ctx).includes('todos');
+  const say = ctx.lang === 'zh-Hant' ? tableInTaiwan(SAY.zh) : ctx.zh ? SAY.zh : SAY.en, hasList = () => !ctx.cfg?.workIq && !connect.lacks(ctx).includes('todos');
   const far = () => ({ reply: [say.far, ...(asked.label && hasList() ? [say.todo(asked.label)] : [])].join('\n') });
   if (asked.do === 'far') return far();
   if (asked.do !== 'clock') return ['wake', 'alarm', 'when'].includes(asked.do) ? { reply: say[asked.do] } : null;

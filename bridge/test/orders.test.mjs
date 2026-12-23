@@ -139,7 +139,7 @@ test('a reminder says when it is, and what cannot be done is said in plain words
   assert.match(say('下午三点提醒我打电话回家', { zh: true, lang: 'zh', hour12: false }).reply, /15:00/);
   assert.match(say('remind me tomorrow to call Sam').reply, /^That is too far ahead for a reminder here: it is lost when CanUEven closes\.$/);
   assert.match(say('remind me tomorrow to call Sam', { folder: dirs.calendar }).reply, /too far ahead[^]*\nSay: add call Sam to my to-do list\.$/, 'a list that is connected keeps it');
-  assert.match(say('明天提醒我给Sam打电话', { zh: true, lang: 'zh', folder: dirs.calendar }).reply, /离现在太久了[^]*待办清单/);
+  assert.match(say('明天提醒我给Sam打电话', { zh: true, lang: 'zh', folder: dirs.calendar }).reply, /超过 12 小时的提醒这里设不了[^]*待办清单/);
   assert.match(say('Wake me at 7').reply, /make no sound, so they can't wake you\. Use an alarm on your phone/); assert.match(say('七点叫我起床', { zh: true }).reply, /没有声音，叫不醒你/);
   for (const text of ['Wake me at 7', 'remind me tomorrow to call Sam']) assert.equal(say(text).tool, undefined, `${text}: nothing starts`);
 });

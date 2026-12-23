@@ -6,6 +6,7 @@ import { isHere } from './said.mjs';
 import { heardWords } from './interpreter.mjs';
 import { GROUPS, SAYINGS } from '../glasses/sayings.js';
 import { askedBefore, pictureHeld } from './photo.mjs';
+import { inTaiwan } from './taiwan.mjs';
 
 // ---- what was asked for ---------------------------------------------------------------
 const POLITE = /^(?:(?:hey|ok|okay|please|now|so|can you|could you|would you|i want you to|i'd like you to)[\s,]+)*/i;
@@ -141,7 +142,7 @@ function span(ms, zh) {
 /** What CanUEven holds, in sentences: { lines, more }. lines: what is saved, what is remembered, where questions go. more: what
  *  starts a new screen. The page adds what it holds itself (a timer, a list) after the second line. */
 export async function heldPages(ctx, features = ctx.features ?? []) {
-  const zh = inChinese(ctx), { cfg } = ctx, { provider } = cfg, apps = ctx.apps?.() ?? 0, far = farAway(cfg), say = (en, chinese) => (zh ? chinese : en);
+  const zh = inChinese(ctx), { cfg } = ctx, { provider } = cfg, apps = ctx.apps?.() ?? 0, far = farAway(cfg), say = (en, chinese) => (!zh ? en : cfg.chinese === 'traditional' ? inTaiwan(chinese) : chinese);
   const { lines: kept, disk, questions: more } = await heldBy(ctx, features), n = questions(ctx) + more, short = inShort(disk, apps, zh), time = span(cfg.forgetAfterMs, zh);
   const onServer = cfg.sttMode === 'server' && !isHere(cfg.sttUrl), byCommand = cfg.sttMode === 'command', open = ctx.encrypted === false && !ctx.here;
   // what has no short form for the first line stands there itself, when it is all there is

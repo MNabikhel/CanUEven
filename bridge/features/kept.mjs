@@ -13,6 +13,7 @@ import { isChinese, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { photoRequest, pictureHeld } from './photo.mjs';
+import { tableInTaiwan } from './taiwan.mjs';
 
 export const FILE = 'remembered.json';
 export const LONGEST = 1500;               // characters in one thing kept
@@ -324,7 +325,8 @@ const SAY = {
     forget: '（在眼镜上轻点才会删除。在这台电脑上，请用“我的内容”。）', forgetHead: '要忘掉这个吗？', more: (n) => `（还有 ${n} 条，在“我的内容”里）`,
   },
 };
-const wordsFor = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
+let taiwan = null;
+const wordsFor = (ctx) => (ctx.lang === 'zh-Hant' ? (taiwan ??= tableInTaiwan(SAY.zh)) : ctx.zh ? SAY.zh : SAY.en);
 const forGlasses = ({ id, at, text, question }) => ({ id, at, text, ...(question ? { question } : {}) });
 
 function shown(items, asked, ctx) {

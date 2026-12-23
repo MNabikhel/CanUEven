@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { isChinese, plainSaveError, readText, removeFile } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, NUMBER, unbold } from './basics.mjs';
+import { inTaiwan } from './taiwan.mjs';
 
 const MOST = 20, USUAL = 10, FEWEST = 3;    // cards the model is asked for
 const FRONT = 80, BACK = 120, TITLE = 60;   // characters
@@ -217,10 +218,11 @@ export default {
     if (asked.do === 'open') {
       const store = cardStore(ctx.folder), sets = store.all(), set = whichSet(sets, asked.name, store.due);
       const unread = store.all(true).length - sets.length;
-      const sorry = !unread ? '' : zh ? `有 ${unread} 组卡片无法读取。请看电脑上的“我的内容”。` : `${unread === 1 ? '1 set of cards' : `${unread} sets of cards`} cannot be read. Look under My things on the computer.`;
+      const own = (text) => (ctx.lang === 'zh-Hant' ? inTaiwan(text) : text);
+      const sorry = !unread ? '' : zh ? own(`有 ${unread} 组卡片无法读取。请看电脑上的“我的内容”。`) : `${unread === 1 ? '1 set of cards' : `${unread} sets of cards`} cannot be read. Look under My things on the computer.`;
       if (!sets.length && unread) return { reply: sorry };
-      if (!sets.length) return { reply: zh ? '电脑上还没有保存的卡片。可以说“教我十个西班牙语单词”，最后选“保存这些卡片”。' : 'No cards are kept on the computer yet. Say "teach me ten Spanish words", and at the end choose "Keep these cards".' };
-      if (!set) return { reply: `${zh ? '没有找到这组卡片。现有：' : 'There are no cards by that name. You have: '}${sets.slice(0, 8).map((s) => s.title).join(zh ? '、' : ', ')}${sorry && `\n${sorry}`}` };
+      if (!sets.length) return { reply: zh ? own('电脑上还没有保存的卡片。可以说“教我十个西班牙语单词”，最后选“保存这些卡片”。') : 'No cards are kept on the computer yet. Say "teach me ten Spanish words", and at the end choose "Keep these cards".' };
+      if (!set) return { reply: `${zh ? own('没有找到这组卡片。现有：') : 'There are no cards by that name. You have: '}${sets.slice(0, 8).map((s) => s.title).join(zh ? '、' : ', ')}${sorry && `\n${sorry}`}` };
       const due = store.due(set), cards = (due.length ? due : set.cards).slice(0, MOST).map((c) => [c.front, c.back]);
       return { reply: `${set.title}\n${open}`, tool: { kind: 'cards', do: 'start', id: set.id, title: set.title, cards, early: !due.length } };
     }
