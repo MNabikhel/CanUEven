@@ -479,6 +479,7 @@ export async function serviceAnswer(c, conn, asked, ctx, lent) {
   const only = asked.thing || ctx.zh ? null : asksForList(asked.want, WHEN), list = only && asList(found, only.when, only.open, { ...lent, zh: ctx.zh, now }), tool = picked.tool.name;
   if (list) { hold(ctx, conn, list.things, { shown: true, tool }); return { reply: `${list.text}\n(${say.source(conn.name)})` }; }
   hold(ctx, conn, asked.thing ? [asked.thing] : found.things.length ? found.things : namesIn(found.words).map((title) => ({ title })), { tool: asked.thing ? asked.of : tool });
+  if (!c.mayTell(ctx.cfg)) return { reply: say.cloud(conn.name, ctx.cfg.provider.cloud ? ctx.cfg.provider.name : 'another computer') };   // the tick can be taken back while the service answered
   const mark = crypto.randomUUID().slice(0, 8);
   const reply = await ctx.write({
     show: true, most: 500,

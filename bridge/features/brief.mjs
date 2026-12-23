@@ -457,6 +457,8 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
     return job;
   }
   const none = (job) => job.done && !job.items.length && !job.came.length;
+  /** "Only over an encrypted connection" can be ticked after a brief was made: asked again of every place it looked in. */
+  const shut = (job, ctx) => job.places.some((p) => { try { return !['no', 'shut', 'off', 'hidden'].includes(p.state) && p.place.there({ ctx, mayUse: job.env.mayUse }) === 'hidden'; } catch { return true; } });
 
   return {
     name: 'brief',
@@ -497,7 +499,7 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
       'GET brief-more': async (ctx, { query }) => {
         drop();
         const job = jobs.get(String(query.get('id') ?? ''));
-        if (!job || (job.encrypted && !ctx.encrypted)) return { gone: true };
+        if (!job || (!ctx.encrypted && (job.encrypted || shut(job, ctx)))) return { gone: true };
         const v = await view(job);
         if (v.done && !job.fetched) { job.fetched = true; job.until = Math.min(job.until, now() + FETCHED_MS); setTimeout(drop, FETCHED_MS + 100).unref(); }
         return v;
