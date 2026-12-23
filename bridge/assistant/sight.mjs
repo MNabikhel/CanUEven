@@ -156,12 +156,31 @@ export function forgetAsked() {
   }
 }
 const hashOf = (q, got) => crypto.createHash('sha256').update(JSON.stringify([q.text, q.where, q.id, got.name, got.lines, got.total, got.part])).digest('hex');
+/** A sentence or a name as words: no accents, marks or capitals, "Push-ups" as "push ups", a plural as one. */
+const wordsOf = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/(\p{Script=Han})/gu, ' $1 ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  .split(' ').map((w) => w.replace(/(?<=\p{L}{2}(?:x|ch|sh|ss))es$/u, '').replace(/(?<=\p{L}{2})(?<!s)s$/u, '')).join(' ');
+/** More ways to name an app than the assistant takes for an order: its whole name, however long, beside "app" or
+ *  "application" ("my X apps", "the app called X", "X应用"), or a name of two words or more after "my". */
+function saidAsApp(said, name) {
+  const all = wordsOf(said).split(' '), want = wordsOf(name), flat = want.replaceAll(' ', ''), han = /\p{Script=Han}/u.test(want), two = !han && want.includes(' ');
+  if (!flat) return false;
+  for (let from = 0; from < all.length; from++) {
+    let got = '';
+    for (let to = from; to < all.length && got.length < flat.length; to++) {
+      got += all[to];
+      if (got !== flat) continue;
+      const before = ` ${all.slice(0, from).join(' ')}`, after = `${all.slice(to + 1).join(' ')} `;
+      if (/^(?:s )?(?:app|application) |^(?:应 用|應 用)/u.test(after) || / (?:app|application)(?: called| named)?$|(?:应 用|應 用)(?: 程 序| 程 式)?$/u.test(before) || (two && / my$/.test(before))) return true;
+    }
+  }
+  return false;
+}
 /** The ids of the apps a sentence names, by the rule the assistant has for that ("my Water app", "“Water”", "in Water, ..."). */
 export function appsNamed(text, ctx) {
   const simple = ctx.simple ?? ((s) => s);                                  // the rule for names knows the Simplified characters
   try {
     const said = simple(text), apps = glassApps(ctx).store.list().filter((a) => !a.broken).map((a) => ({ ...a, name: simple(a.name), zh: a.zh?.name ? { ...a.zh, name: simple(a.zh.name) } : a.zh }));
-    const found = [...namedApps([said], apps)], names = (id) => { const a = apps.find((x) => x.id === id); return [a.name, a.zh?.name].filter(Boolean).map((n) => n.toLowerCase()); };
+    const found = [...new Set([...namedApps([said], apps), ...apps.filter((a) => [a.name, a.zh?.name].some((n) => n && saidAsApp(said, n))).map((a) => a.id)])], names = (id) => { const a = apps.find((x) => x.id === id); return [a.name, a.zh?.name].filter(Boolean).map((n) => n.toLowerCase()); };
     // "my Work Log app" is not also the app "Log": a name that stands only inside a longer name that was said is not said
     return found.filter((id) => !names(id).some((short) => found.some((other) => other !== id && names(other).some((long) => long !== short && long.includes(short)
       && said.toLowerCase().includes(long) && !said.toLowerCase().replaceAll(long, ' ').includes(short)))));

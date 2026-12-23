@@ -486,6 +486,8 @@ let aside = false;
 let unkept = false;
 const notKept = (text) => (isChinese(text) ? '用应用内容得到的回答不会保存，所以无法修改。请再问一次。' : 'An answer made from an app is not kept, so it cannot be changed. Ask your question again.');
 const sightCtx = () => ({ folder: paths.kept, appsFolder: paths.apps, cfg, simple: (s) => scriptNow(s, 'simplified') });
+/** The switch is on and this sentence names an app: then nothing of it is sent to the company before a tap. */
+const namesApp = (text) => Boolean(!cfg.workIq && cfg.provider.cloud && sightOn(paths.kept, cfg) && appsNamed(text, sightCtx()).length);
 /** With the switch on, a sentence that names an app goes to no company: it is answered here, with a question that only a
  *  tap says yes to. null: the switch is off, or no app is named. joined: said in one breath with an order. */
 function sightFirst(text, { system, joined }) {
@@ -573,6 +575,7 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
 /** What a feature gets to work with: see features/index.mjs. */
 function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
+  let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
     page: phonePage(), text, zh, typed, tools, about, has, timers, older, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
@@ -603,48 +606,56 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     },
     stay(atLeast = 0) { longestHold = Math.max(longestHold, atLeast); usedNow(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
+    namesApp: () => namesApp(text), held: () => held,
     sendSight: (body) => sendSight(body, { cancel }),
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => inTurn(async () => {
-      // the settings can have changed while it waited: nothing goes to a service on the internet that is no longer chosen.
-      // The model of now takes over when it is nearer; what was asked of a near one never moves to the internet.
-      notElsewhere(cameWith, zh);
-      notElsewhere(now, zh);
-      const use = far(now) && !sameService(now, cfg) ? cfg : now;
-      const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
-      if (off.aborted) throw new Error('The question was cancelled.');
-      if (picture && far(use)) throw new Error('A picture is not sent to a cloud service.');
-      const messages = [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }];
-      if (picture) messages[0] = { role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: messages[0].content }] };
-      const stop = new AbortController();
-      let sofar = '', content, stopped = '';
-      await loadScripts();
-      startAnswer();
-      try {
-        let message, refused;
-        ({ message, refused } = await use.provider.ask({
-          system, history: messages, think: false, most, needs: 1,
-          cancel: AbortSignal.any([off, stop.signal]),
-          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else { const seen = typeof show === 'function' ? show(sofar) : show ? sofar : ''; if (seen) progress?.({ thinking: '', answer: scriptNow(seen, chinese) }); } },
-        }));
-        if (refused) throw new Error(`${decliner(use.provider)} declined to answer that.`);   // the note about it is no list, translation or line of a talk
-        stopped = message?.stopped;
-        content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
-      } catch (e) {
-        const cut = show && sofar && !off.aborted && (e.tooLong || e.slow);   // as in answer(): what is being read stays
-        if (!cut && (!stop.signal.aborted || off.aborted)) throw e;   // stopped here on purpose: everything needed has arrived
-        content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
-      } finally { endAnswer(); }
-      if (stopped === 'length') ranOut?.();                              // the longest length allowed: the end is missing
-      // the line it was in the middle of is no card, row, item or step
-      if (stopped === 'length' && !show && !asIs && content.includes('\n')) content = content.slice(0, content.lastIndexOf('\n') + 1);
-      if (whole && stopped === 'length') return '';
-      const { answer: said } = splitReply(content, '', { tidy: false });
-      return asIs ? said : inChosenScript(said, chinese);
-    }),
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => {
+      // every feature's way to the model: what was said names an app, so it waits for the question and the tap
+      if (namesApp(text)) {
+        held = true;
+        return Promise.reject(Object.assign(new Error(zh ? '没有发送任何内容。你提到了一个应用：请单独用一句话问它。' : 'Nothing was sent. You named one of your apps: ask about it in a sentence of its own.'), { held: true }));
+      }
+      return inTurn(async () => {
+        // the settings can have changed while it waited: nothing goes to a service on the internet that is no longer chosen.
+        // The model of now takes over when it is nearer; what was asked of a near one never moves to the internet.
+        notElsewhere(cameWith, zh);
+        notElsewhere(now, zh);
+        const use = far(now) && !sameService(now, cfg) ? cfg : now;
+        const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
+        if (off.aborted) throw new Error('The question was cancelled.');
+        if (picture && far(use)) throw new Error('A picture is not sent to a cloud service.');
+        const messages = [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }];
+        if (picture) messages[0] = { role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: messages[0].content }] };
+        const stop = new AbortController();
+        let sofar = '', content, stopped = '';
+        await loadScripts();
+        startAnswer();
+        try {
+          let message, refused;
+          ({ message, refused } = await use.provider.ask({
+            system, history: messages, think: false, most, needs: 1,
+            cancel: AbortSignal.any([off, stop.signal]),
+            onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else { const seen = typeof show === 'function' ? show(sofar) : show ? sofar : ''; if (seen) progress?.({ thinking: '', answer: scriptNow(seen, chinese) }); } },
+          }));
+          if (refused) throw new Error(`${decliner(use.provider)} declined to answer that.`);   // the note about it is no list, translation or line of a talk
+          stopped = message?.stopped;
+          content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
+        } catch (e) {
+          const cut = show && sofar && !off.aborted && (e.tooLong || e.slow);   // as in answer(): what is being read stays
+          if (!cut && (!stop.signal.aborted || off.aborted)) throw e;   // stopped here on purpose: everything needed has arrived
+          content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
+        } finally { endAnswer(); }
+        if (stopped === 'length') ranOut?.();                              // the longest length allowed: the end is missing
+        // the line it was in the middle of is no card, row, item or step
+        if (stopped === 'length' && !show && !asIs && content.includes('\n')) content = content.slice(0, content.lastIndexOf('\n') + 1);
+        if (whole && stopped === 'length') return '';
+        const { answer: said } = splitReply(content, '', { tidy: false });
+        return asIs ? said : inChosenScript(said, chinese);
+      });
+    },
   };
 }
 /** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
@@ -751,7 +762,9 @@ async function chatRules(text, at = {}) {
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text
-      const { reply, tool, still, also, ask } = await typedHere(await ran(wanted, ctx).finally(idleFromNow).catch(fromQuestion), wanted.asked, ctx);
+      const answered_ = await ran(wanted, ctx).finally(idleFromNow).catch((e) => (e.held ? null : fromQuestion(e)));
+      if (!answered_) return null;                                        // it names an app: the chat asks first, as for a question
+      const { reply, tool, still, also, ask } = await typedHere(answered_, wanted.asked, ctx);
       if (still) aside = ctx.aside;
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
@@ -801,7 +814,7 @@ const helper = makeChat({
   health, lm: { view: lmStudioView, start: startLm, reload: reloadLm }, update, updateView: () => updateView(), phone: pcView, simulator: openSimulator,
   pages: { list: appList, build: (wish) => startBuild(wish, '', { tapped: true }), undo: undoPage },       // a press in the chat
   feature: chatFeature, rules: chatRules, ask: chatAsk,
-  namesApp: (text) => Boolean(!cfg.workIq && cfg.provider.cloud && sightOn(paths.kept, cfg) && appsNamed(text, sightCtx()).length),   // then no model sorts the sentence
+  namesApp,                                                             // then no model sorts the sentence
   sight: async (input) => sendSight(input),                             // the two buttons under "Send what your app holds?"
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
   where: chatWhere, mark: chatMark,
@@ -2283,11 +2296,11 @@ async function api(req, res, route, query) {
     const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore });
     ctx.lastDeed = lastDeed;
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
-    if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
-      const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
-      unkept = false;
-      aside = true;                                                       // unless it goes into the conversation (keepInTalk)
-      const answered_ = await ran(wanted, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
+    const secret = wanted && (wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx));
+    if (wanted) { unkept = false; aside = true; }                         // unless it goes into the conversation (keepInTalk)
+    // null: it wanted the model for a sentence that names an app. That is asked about first, as a question (sightFirst)
+    const answered_ = wanted && await ran(wanted, ctx).finally(idleFromNow).catch((e) => (e.held ? null : fromQuestion(Object.assign(e, { unlogged: Boolean(secret) }))));
+    if (answered_) {                                                      // "set a timer for five minutes": a tool on the glasses
       let { reply, tool, still, leave, also, under, ask } = await typedHere(answered_, wanted.asked, ctx);
       if (still) aside = ctx.aside;
       if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool }, ctx);

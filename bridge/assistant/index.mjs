@@ -182,8 +182,8 @@ export async function planWide(text, ctx) {
   const plan = (more) => ({ text, steps: Object.assign([...steps, ...more, ...last], { wording: true }) });
   if (steps.some((s) => s.found && (all || s.ways[0].of.id !== 'own:notes')) || (steps.some((s) => s.found) && (away || !await theirs()))) return plan([]);
   if (all) return steps.length || last.length ? { text, steps: [...steps, ...last], nothing: about } : { text, nothing: about };
-  // words went to a service: that is said, with the ordinary answer
-  return away ? { text, steps: [...steps, ordinary(text, ctx), ...last] } : null;
+  // words went to a service: that is said, with the ordinary answer. A sentence that names an app is asked about first
+  return away && !ctx.namesApp?.() ? { text, steps: [...steps, ordinary(text, ctx), ...last] } : null;
 }
 /** Is this a question that is looked for everywhere? { values: { text } } or null. Never while Work IQ is on: "what do
  *  we know about X" is then a question about work, and looking through what is kept here would not ask Work IQ. */
@@ -202,6 +202,7 @@ export async function planLate(text, ctx) {
   const named = namedBy(text, ctx, may), one = await together([text], ctx, may, named, { whole: true });
   if (one) return { text, steps: one };
   if (HOLD_ON.test(plain(text))) return null;                             // nothing for the model to choose
+  if (ctx.namesApp?.()) return null;                                      // nor a menu for it before the tap (assistant/sight.mjs)
   const menu = await likely(text, [...ownDeeds().filter((d) => may(d.of.id)), ...appDeeds(ctx, may, named), ...serviceDeeds(ctx, may)]);
   if (!menu.length) return null;
   ctx.asks?.();                                                            // for measuring: the model is asked now
