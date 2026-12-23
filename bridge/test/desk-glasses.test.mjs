@@ -80,7 +80,7 @@ test('a tap puts the draft on the computer, once; a swipe takes it off, and it c
   g.t += 200; g.tools.tap(); g.tools.tap(); await settle(); assert.match(g.screen, /Yes, but only[^]*One moment\.\.\.$/); g.tools.tap(); await settle();
   assert.deepEqual(g.posts, [['desk-put', { id: 'd1' }]]);
   wait.yes({ ok: true }); await settle();
-  assert.equal(g.screen, 'On your computer. Nothing was sent.\n\nYes, but only from March.\n\nTo copy it, open Home in CanUEven there.\nTo change it, swipe down first.\n\n\nTap: talk   Down: take it off   Double tap: close');
+  assert.equal(g.screen, 'On your computer. Nothing was sent.\n\nYes, but only from March.\n\nCopy it on Home there, before you close CanUEven.\nTo change it, swipe down first.\n\n\nTap: talk   Down: take it off   Double tap: close');
   g.tools.down(); await settle(); assert.equal(g.posts.length, 1, 'a swipe that was on its way takes nothing off'); g.t += 1000;
   g.tools.down(); g.tools.down(); await settle(); assert.deepEqual(g.names(), ['desk-put', 'desk-off']);
   assert.match(g.screen, /^Taken off the computer\. Not sent\.\n\nYes, but only/); g.t += 1000;
@@ -233,7 +233,7 @@ test('where the glasses take pictures: a sign beside what was done or not, the s
   const g2 = setUp({}, { draw: (text, full, picture, scene) => scenes.push({ text, scene: scene ?? undefined }) });
   const now = () => scenes.at(-1), all = () => now().scene.texts.map((x) => x.text).join('\n');
   g2.take(DRAFT); assert.match(all(), /^Draft for Priya\. Not sent\./); assert.match(all(), /Tap: put on computer {3}Hold: change {3}Double tap: drop$/);
-  await g2.do('tap'); assert.match(all(), /^On your computer\. Nothing was sent\.[^]*Down: take it off/); assert.match(now().text, /To copy it[^]*To change it, swipe down first/);
+  await g2.do('tap'); assert.match(all(), /^On your computer\. Nothing was sent\.[^]*Down: take it off/); assert.match(now().text, /Copy it on Home there[^]*To change it, swipe down first/);
   await g2.do('down', 'close'); assert.match(all(), /^Draft dropped\. Nothing was sent\./);
   g2.take({ ...DRAFT, check: 'Check this, you did not say it: 3' }); assert.equal(now().scene, undefined, 'what to check stays words'); assert.match(now().text, /Check this/);
   g2.take({ ...DRAFT, text: LONG }); assert.equal(now().scene, undefined, 'pages stay words');

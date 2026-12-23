@@ -141,22 +141,22 @@ const SAY = {
   en: {
     draft: (to) => `Draft${to ? ` for ${to}` : ''}. Not sent.`, unsent: (to) => `Not sent. Draft${to ? ` for ${to}` : ''}.`, how: '(Say "put that on my computer", and you can copy it there.)', askWhat: (to) => `What should it say${to ? ` to ${to}` : ''}?`,
     hint: (to) => `Say it in one sentence, for example: "Write a reply${to ? ` to ${to}` : ' to Priya'}: yes, but only from March."`,
-    there: 'It waits on your computer, on Home in CanUEven, until you copy it there. Nothing was sent.',
+    there: 'It waits on your computer, on Home in CanUEven, until you copy it there or close CanUEven. Nothing was sent.',
     none: 'There is no answer to put on the computer. Ask a question first, or say "Put on my computer:" and then your own words.', own: 'Say "Put on my computer:" and then your own words.',
     workIq: 'Not done: Work IQ is on, so only your own words can be put on the computer. Say "Put on my computer:" and then what you want to find there.',
     full: `Not done: ${MOST} texts wait on the computer already. Copy or remove one there first.`, long: `Not done: that is too long. ${LONGEST} characters is the most.`,
-    late: 'Not done: that was too long ago. Say it once more.', gone: 'It is not on your computer any more.', failed: 'The model did not write the whole message. Ask for something short and try again.', same: 'Not changed. Say what to change, like "leave out the first sentence".',
+    late: 'Not done: CanUEven no longer has it. Say it once more.', gone: 'It is not on your computer any more.', failed: 'The model did not write the whole message. Ask for something short and try again.', same: 'Not changed. Say what to change, like "leave out the first sentence".',
     notSent: 'Not sent.', send: 'CanUEven sends nothing. Put it on your computer, then copy it there.', sendNot: 'CanUEven sends nothing. Copy it on your computer and send it yourself.', copied: 'It was copied on the computer already.', first: 'Not changed. It is on your computer: swipe down on that screen to take it off, then say it again.',
     check: (list) => `Check this, you did not say it: ${list}`,
   },
   zh: {
     draft: (to) => `${to ? `给${to}的` : ''}草稿，没有发送。`, unsent: (to) => `没有发送。${to ? `给${to}的` : ''}草稿。`, how: '（说“放到我的电脑上”，就可以在电脑上复制。）', askWhat: (to) => `想${to ? `对${to}` : ''}说什么？`,
     hint: (to) => `请用一句话说，例如：“给${to || '小李'}写个回复：可以，但要从三月开始。”`,
-    there: '文字在你的电脑上等着：打开 CanUEven 的“主页”就能复制。没有发送给任何人。',
+    there: '文字在你的电脑上等着：打开 CanUEven 的“主页”就能复制。关闭 CanUEven 后就没有了。没有发送给任何人。',
     none: '还没有可以放到电脑上的回答。先问一个问题，或者说“放到我的电脑上：”，再说你自己的话。', own: '请说“放到我的电脑上：”，再说你自己的话。',
     workIq: '没有放上去：Work IQ 已打开，只能放你自己说的话。请说“放到我的电脑上：”，再说你想放的内容。',
     full: `没有放上去：电脑上已经有 ${MOST} 段文字。请先在电脑上复制或移除一段。`, long: `没有放上去：太长了，最多 ${LONGEST} 个字。`,
-    late: '没有放上去：时间太久了，请再说一次。', gone: '电脑上已经没有这段文字了。', failed: '模型没有写出完整的信息。请让它写短一点，再试一次。', same: '没有改动。请说出要改什么，例如“去掉第一句”。',
+    late: '没有放上去：CanUEven 已经没有这段内容了，请再说一次。', gone: '电脑上已经没有这段文字了。', failed: '模型没有写出完整的信息。请让它写短一点，再试一次。', same: '没有改动。请说出要改什么，例如“去掉第一句”。',
     notSent: '没有发送。', send: 'CanUEven 不会发送。请放到电脑上，再在那里复制。', sendNot: 'CanUEven 不会发送。请在电脑上复制，再自己发送。', copied: '已经在电脑上复制了。', first: '没有改动。它已在电脑上：请先在那个画面下滑拿掉，再说一次。',
     check: (list) => `请核对，这不是你说的：${list}`,
   },
@@ -168,6 +168,8 @@ const wordsFor = (zh) => SAY[zh ? 'zh' : 'en'];
 const no = (ctx, why) => ({ ok: false, why, en: SAY.en[why], zh: ctx.script(SAY.zh[why]) });
 const answered = async (r) => ({ ...r, zh: await r.zh });
 
+// Refusals that are CanUEven's own sentences, and say what to do. Any other can repeat what the model was given.
+const KNOWN = ['unreachable', 'token', 'no credit', 'no model', 'model gone'];
 /** Has the model write or change a draft, and holds it. One more try when a number, a day or a month is in it that nobody
  *  said; if it stays, the glasses say so. A message that was cut off is none. accept(text): is it a change at all?
  *  Why a model server refused can repeat what it was given, which stays out of the log: only our own sentence goes on. */
@@ -176,7 +178,7 @@ async function compose(ctx, id, draft, ask, lang, accept = () => true) {
   const once = async (more = '') => {
     let reply;
     try { reply = await ctx.write({ system: ask.system, want: ask.want + more, most: 400, asIs: true, whole: true }); } catch (e) {
-      if (ctx.cancel?.aborted || ['unreachable', 'token'].includes(e.code)) throw e;
+      if (ctx.cancel?.aborted || KNOWN.includes(e.code)) throw e;
       throw Object.assign(new Error(await ctx.script(wordsFor(lang !== 'en').failed)), { code: e.code });
     }
     const read = ctx.script(readDraft(reply));

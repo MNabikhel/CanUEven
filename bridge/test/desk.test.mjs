@@ -63,7 +63,7 @@ test('a name without what it should say: the glasses ask, and the words that fol
   replies = ['See you there.'];
   const got = await press('desk-write', { id: tool.id, text: 'see you there' });
   assert.equal(got.tool.text, 'See you there.'); assert.equal(got.tool.to, 'Priya');
-  assert.match((await press('desk-write', { id: 'nothing', text: 'x' })).reply, /too long ago/);
+  assert.match((await press('desk-write', { id: 'nothing', text: 'x' })).reply, /no longer has it/);
   assert.equal((await press('desk-put', { id: (await ask('Write a reply to Tom')).tool.id })).ok, false, 'nothing written yet');
 });
 

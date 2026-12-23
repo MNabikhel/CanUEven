@@ -18,7 +18,7 @@ import { wordsIn, pageLanguage } from '../glasses/language.js';
 export const EVERY_MS = 3000;              // how often an open page that can be seen looks for news
 const LINES = 6;                           // of a long text, until "Show all"
 export const ZH = {
-  'From your glasses': '来自你的眼镜', 'Copy it to where you need it. CanUEven does not send it.': '复制到你需要的地方。CanUEven 不会发送。',
+  'From your glasses': '来自你的眼镜', 'Copy it to where you need it. CanUEven does not send it. It stays here only until CanUEven is closed.': '复制到你需要的地方。CanUEven 不会发送。它只在关闭 CanUEven 之前留在这里。',
   'Draft for {to}': '给{to}的草稿', Draft: '草稿', 'From {name}': '来自 {name}', 'From a connected service': '来自已连接的服务', 'An answer': '一个回答', 'Your own words': '你自己的话',
   Copy: '复制', Remove: '移除', 'Show all': '显示全部', 'Show less': '收起', 'Copied.': '已复制。', 'Removed.': '已移除。', 'Put it back': '放回来',
   'Not copied yet. The text is selected: press Ctrl+C.': '还没有复制。文字已选中：请按 Ctrl+C。', 'Not copied yet. The text is selected: press Cmd+C.': '还没有复制。文字已选中：请按 Cmd+C。',
@@ -72,7 +72,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
   language();
   const words = new Map(), list = make('ul', { style: STYLE.list });
   const title = write(words, make('h2', { tabIndex: -1 }), 'From your glasses');
-  place.replaceChildren(make('div', {}, title, write(words, make('p', { className: 'small soft' }), 'Copy it to where you need it. CanUEven does not send it.')), make('div', {}, list));
+  place.replaceChildren(make('div', {}, title, write(words, make('p', { className: 'small soft' }), 'Copy it to where you need it. CanUEven does not send it. It stays here only until CanUEven is closed.')), make('div', {}, list));
   place.classList.add('pair'); place.hidden = true;
   addEventListener('page-language', () => { language(); for (const all of [words, ...[...items.values()].map((i) => i.words)]) for (const [el, [text, values]] of all) write(all, el, text, values); });
   // the same sentence twice in a row is news to a screen reader only when the line was empty in between
