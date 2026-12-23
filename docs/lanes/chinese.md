@@ -1,7 +1,8 @@
 # Lane: Chinese
 
-State on 2026-12-23. Checked with typed sentences, a stand-in model and stand-in speech-to-text, and
-pictures from a browser. No real speech, no real glasses, and no native reader.
+State on 2026-12-23, 08:12 UTC (`40dc7b3c`; full `npm test` 4173 checks, 4168 pass, 0 fail). Checked with typed
+sentences, a stand-in model and stand-in speech-to-text, pictures from a browser, and on `3c227526` one first
+day in each script in Even's simulator. No real speech, no real glasses, and no native reader.
 
 ## What a person can do now
 
@@ -22,19 +23,20 @@ questions, made up):
 |---|---|---|
 | before this work | 44 of 335 | 213 of 215 (two were not counted as kept) |
 | lane-chinese with the joined work of 02:19 | 185 of 335 | 210 of 215 |
+| after "a question or a remark starts nothing" (`c4996e29`) | 180 of 335 | 213 of 215 |
 
 Do not tune rules on these lines: they are there to measure.
 
-Of the five questions taken for orders, two ask for a translation. Three are wrong: "怎样做checklist才不会漏东西"
-and "清单上的东西每次买超过budget，怎样control" make a list, "上字幕的軟體哪套比較好用" starts captions.
+The two questions still taken for orders ask for a translation. The counts were not repeated after `c4996e29`.
 
 ## Left
 
 - About four of ten unseen orders still go to the model. A model filling a checked form
   (lane-understands) is the way on, not more rules.
-- "老板就给我十分钟准备" (a remark) starts a ten-minute timer.
-- Round 1 faults in `faults/round1/chinese.md` that belong to others: two times in one sentence, a
-  corrected reminder taken back, "我有哪些提醒", Home By, the list of languages in Traditional.
+- On a timer or list screen a tap pauses or ticks instead of listening, and the screen does not say how to talk.
+- "明天" in a cancel sentence does not pick the day; "明天有什么提醒" lists all reminders.
+- "打開幾點下班了嗎" opens the app. "關掉記事功能" and "不要提醒我了" do nothing by voice.
+- 示例, 幻燈片 and 日曆, as the included apps draw them, are not yet Taiwan words.
 - Some server errors, and some sentences built from changing parts, are still in English or in
   mainland words. The start windows and start files are English.
 - Traditional is converted with a table of Taiwan words. Hong Kong wording has not been looked at.
@@ -42,7 +44,7 @@ and "清单上的东西每次买超过budget，怎样control" make a list, "上�
 ## Not tried
 
 Real G2 glasses, a real phone, speech recognition of any of these sentences, a real local model, Even's
-simulator after the last joins, a Mac or Windows PC.
+simulator after `3c227526`, press-and-hold to talk, a Mac or Windows PC.
 
 ## Needs a native reader
 

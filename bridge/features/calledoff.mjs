@@ -38,3 +38,6 @@ export const sameBreath = {
   match: async (text, ctx) => (await calledOffOrder(text, ctx) ? { do: 'nothing' } : null),
   run: async (asked, ctx) => ({ reply: ctx.zh ? '好的，那就不弄了。' : 'OK, nothing was set.' }),
 };
+
+/** "刚才那个不要了": takes back what was just done, as "撤回" does. */
+export const thatOneNotWanted = (text) => /^(?:把)?(?:刚刚?才?|剛剛?才?)(?:的|设的|設的)?那个?個?(?:提醒|计时器|計時器)?(?:就)?(?:不要|不用)了[吧啦]?$/u.test(String(text ?? '').trim().replace(/[.!。！\s]+$/u, ''));

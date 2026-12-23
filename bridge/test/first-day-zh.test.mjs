@@ -87,3 +87,20 @@ test('Traditional screens use Taiwan\'s words, and an app opens by the Taiwan wa
   assert.equal(screenConvert('日历 示例 幻灯片 后台 每屏 计划 记事功能'), '行事曆 範例 投影片 背景 每個畫面 計畫 筆記功能');
   assert.equal((await say('打開兩小時計畫', { trad: true }))?.tool?.app?.id, 'two-hour-plan');
 });
+
+test('a timer of today is called off by its name or length', async () => {
+  const timers = [{ seconds: 180, label: '泡面', left: 100 }, { seconds: 300, label: '', left: 200 }, { seconds: 600, label: '吃药', left: 500 }];
+  const off = async (text) => {
+    const ctx = { text, zh: true, lang: 'zh', cfg: { provider: { cloud: false, name: 'LM Studio' }, builder: {} }, script: async (t) => t, encrypted: true, tools: true, typed: true, about: { kind: 'timer', timers }, timers, has: ['timer'], mark: '', zone: '', folder, appsFolder: path.join(folder, 'apps'), talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
+    ctx.later = (more) => ({ ...ctx, ...more });
+    const hit = await featureFor(text, ctx);
+    return hit && (await hit.feature.run(hit.asked, ctx)).tool;
+  };
+  for (const [text, want] of [['把泡面的取消掉', { name: '泡面' }], ['取消五分钟的那个', { length: 300 }], ['不用提醒我吃药了', { name: '吃药' }], ['不用提醒我吃藥了', { name: '吃药' }]]) assert.deepEqual(await off(text), { kind: 'timer', do: 'stop', ...want }, text);
+  for (const text of ['要把泡面的取消掉吗', '泡面的取消了吗']) assert.ok(!(await off(text)), text);
+});
+
+test('the to-do list that was added to is the one read', async () => {
+  assert.equal((await say('待办事项加一个给车加油'))?.tool?.name, 'todo');
+  for (const [text, trad] of both('我的待办有什么')) assert.deepEqual((await say(text, { trad }))?.tool, { kind: 'list', do: 'show', name: 'todo' }, text);
+});

@@ -231,6 +231,22 @@ try {
     await page.close();
   }
 
+  // the line at the foot of the computer's screen: the work answer leaves "This conversation" too
+  {
+    await workIq(false); assert.equal((await post('settings', { provider: 'lmstudio' })).status, 200);
+    const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+    await page.goto(`${at}panel`); await sleep(1500);
+    await workIq(true); await sleep(300);
+    await page.locator('.chat-field input').fill('what did Victor22 say'); await page.locator('.chat-field input').press('Enter');
+    const seen = () => page.evaluate(() => document.body.textContent);
+    for (let i = 0; i < 60 && !(await seen()).includes('NAME: Walk'); i++) await sleep(250);
+    assert.ok((await seen()).includes('NAME: Walk'), 'answered');
+    assert.equal((await post('settings', { workIq: false, provider: 'openai', cloudOk: true })).status, 200);
+    for (let i = 0; i < 60 && (await seen()).includes('NAME: Walk'); i++) await sleep(250);
+    results.push(['the conversation on the computer after switching off', (await seen()).includes('NAME: Walk') ? 1 : 0, 0]);
+    await page.close();
+  }
+
   for (const [name, got, want] of results) console.log(`${got === want ? 'ok  ' : 'FAIL'} ${name}: ${got} at the cloud service (expected ${want})`);
   assert.deepEqual(results.filter(([, got, want]) => got !== want), []);
 } catch (e) {

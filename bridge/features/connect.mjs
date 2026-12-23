@@ -597,6 +597,8 @@ async function wanted(text, ctx) {
   const one = theList(c, may), todo = todoRequest(text);
   if (todo && one) return forList(one, todo, ctx);
   if (todo && listOff(c, may)) return { do: 'off', name: listOff(c, may) };
+  // no service, but a list is held on the glasses: "我的待办有什么" reads the to-do list that lines were added to
+  if (todo && !lists(c).length && ctx.has?.includes('list') && /待办|待辦/u.test(text) && /有什么|有什麼|有啥|有哪些|看|查|显示|顯示|打开|打開/u.test(text) && !/加|删|刪|完成/u.test(text)) return { do: 'own-list' };
   // Without a list a model would make one up. "What do I have to do today?" names no list: that stays a question.
   return todo && !lists(c).length && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'no-todos' } : null;
 }
@@ -667,6 +669,7 @@ const connect = {
     if (asked.do !== 'service') forgetThings();
     const question = String(ctx.text ?? '').trim().slice(0, 300);
     if (asked.do === 'none') return plugged(say.none, { kind: 'calendar', service: '', name: '' }, ctx, question);
+    if (asked.do === 'own-list') return { reply: await ctx.script('（在眼镜上打开）'), tool: { kind: 'list', do: 'show', name: 'todo' } };
     if (asked.do === 'no-todos') return plugged(say.noTodos, { kind: 'todos', service: '', name: '' }, ctx, question);
     if (asked.do === 'unnamed') return { reply: say.unnamed };
     if (asked.do === 'link') {

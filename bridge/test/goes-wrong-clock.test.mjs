@@ -40,7 +40,7 @@ function clockOf(t) {
 
 test('the computer clock set back an hour does not freeze an app on the glasses', async (t) => {
   const clock = clockOf(t);
-  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   runners.push(runner);
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   const id = store.save('', { name: 'Count' }, `app({ start(g) { this.n = 0; g.show('n0'); }, tick(g) { g.show('n' + (++this.n)); } });`);
@@ -109,7 +109,7 @@ test('a computer that thinks it is another year: "remind me at three" is still u
 });
 
 test("an app's reminder comes after the right time although the computer's date is years off", async () => {
-  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   runners.push(runner);
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   const id = store.save('', { name: 'Remind' }, `app({ start(g) { g.remind(g.now() + 10 * 60000, 'tea is ready'); g.show('ok'); } });`);
@@ -264,7 +264,7 @@ test('a cloud service that could not be reached is asked again after the compute
 
 test("the computer's clock set back does not leave an app running that nobody looks at", async (t) => {
   const clock = clockOf(t);
-  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   runners.push(runner);
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   const id = store.save('', { name: 'Count' }, `app({ start(g) { this.n = 0; g.show('n0'); }, tick(g) { g.show('n' + (++this.n)); } });`);
@@ -294,7 +294,7 @@ test("the computer's clock set back does not keep 'too often' or a failed downlo
 
 test("the computer's clock set back does not keep a tap good for the microphone", async (t) => {
   const clock = clockOf(t);
-  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   runners.push(runner);
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   const id = store.save('', { name: 'Later' }, `app({ start(g) { g.show('ready'); }, tap(g) { this.left = 2; g.show('tapped'); }, async tick(g) { if (this.left && !--this.left) await g.listen('Now'); } });`);
@@ -308,7 +308,7 @@ test("the computer's clock set back does not keep a tap good for the microphone"
 
 test("the computer's clock set back after a no does not stop the next tap from counting", async (t) => {
   const clock = clockOf(t);
-  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   runners.push(runner);
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   const id = store.save('', { name: 'Ask' }, `app({ start(g) { g.show('ready'); }, async tap(g) { g.show('heard:' + await g.listen('Now')); } });`);
