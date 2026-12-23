@@ -1280,6 +1280,7 @@ function servicesNow() {
 // quick: for the first look of this computer's screen, which is not kept waiting for a slow or silent LM Studio.
 // What the settings alone say is in the answer; llm.checking: the model is not known yet, and the screen asks again.
 const SOON_MS = 300;
+let stillAsking = null;                  // the question for the model that a quick answer did not wait for: the next look takes it over
 async function health(quick = false) {
   const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq, sendAfterPause } = cfg;
   const out = {
@@ -1292,11 +1293,14 @@ async function health(quick = false) {
   };
   try {
     let soon;
-    const asked = provider.model();
+    const asked = stillAsking?.provider === provider ? stillAsking.asked : provider.model();
     const m = await (quick ? Promise.race([asked, new Promise((r) => { soon = setTimeout(r, SOON_MS, null); })]) : asked);
     clearTimeout(soon);
-    if (!m) out.llm.checking = true;
-    else {
+    if (!m) {
+      out.llm.checking = true;
+      const mine = stillAsking = { provider, asked }, over = () => { if (stillAsking === mine) stillAsking = null; };
+      asked.then(over, over);
+    } else {
       Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
       if (m.loaded === true) loadFailed = false;
       else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
