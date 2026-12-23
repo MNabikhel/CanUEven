@@ -51,7 +51,12 @@ test('the first look at Settings does not wait for a silent LM Studio, and the l
   const quick = await (await fetch(`${base}settings?quick=1`)).json();
   assert.equal(quick.models, null, 'answered before the list was there');
   assert.equal(quick.provider, 'lmstudio');
+  // Home: what the settings say is told at once, and the model is said to be unknown, not missing
+  const soon = await (await fetch(`${base}health?quick=1`)).json();
+  assert.deepEqual([soon.llm.checking, soon.llm.ok, soon.llm.error, soon.llm.cloud, soon.llm.at, soon.stt.ok], [true, false, undefined, false, 'here', true]);
   held = false;
+  const known = await (await fetch(`${base}health?quick=1`)).json();
+  assert.deepEqual([known.llm.checking, known.llm.ok, known.llm.model], [undefined, true, 'stand-in'], 'a model that answers at once is told at once');
   const whole = await (await fetch(`${base}settings`)).json();
   assert.deepEqual(whole.models.map((m) => m.id), ['stand-in']);
   assert.deepEqual((await (await fetch(`${base}settings?quick=1`)).json()).models.map((m) => m.id), ['stand-in'], 'a list that comes at once is sent at once');
@@ -128,4 +133,16 @@ test('a page nobody sees stops asking while all is well, asks seldom while somet
     assert.ok(runs.health - before.health >= 100 && runs.health - before.health <= 125, `${runs.health - before.health} in an hour`);
     assert.equal(runs.apps, before.apps);
   } finally { globalThis.document = was; }
+});
+
+test('Home says where questions go while LM Studio has not answered yet, and says nothing about the model', async () => {
+  const drawn = [], asked = [];
+  const code = part('async function refreshHealth(', '// ---- LM Studio: what CanUEven');
+  const soon = { ok: false, llm: { checking: true, ok: false }, stt: { ok: true } };
+  const refresh = new Function('call', 'drawStatus', 'refreshLm', '$', 'drawPrivacy', `let health = null, lm = null, pc = {}, askedHealth = false; ${code}; return refreshHealth;`)(
+    (route) => { asked.push(route); return route === 'health?quick=1' ? Promise.resolve(soon) : new Promise(() => {}); },
+    () => drawn.push('all'), async () => {}, () => ({ hidden: true }), () => drawn.push('privacy'));
+  refresh();
+  await sleep(0);
+  assert.deepEqual([asked, drawn], [['health?quick=1', 'health'], ['privacy']]);
 });

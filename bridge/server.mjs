@@ -861,8 +861,14 @@ function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   ready.catch(() => speechModels.delete(name));                           // try again next time
   // week of use: once the better model is here the standard one is let go, or both would stay in memory
   // (about 1 GB for Whisper after its first recording). Needed for another language, it is opened again.
-  if (name === MODEL.name) ready.then(() => { if (cfg.sttModel === name) speechModels.delete(WHISPER); }, () => {});
+  if (name === MODEL.name) ready.then(letStandardGo, () => {});
   return ready;
+}
+/** One that is still being opened or downloaded is let go once it is here: taken out of the map before, the
+ *  next recording in another language would open it, or download it, a second time beside the first. */
+function letStandardGo() {
+  const standard = speechModels.get(WHISPER);
+  standard?.then(() => { if (cfg.sttModel === MODEL.name && speechModels.get(WHISPER) === standard) speechModels.delete(WHISPER); }, () => {});
 }
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {
@@ -1271,7 +1277,10 @@ function removeLeftHalves(dir) {
 function servicesNow() {
   try { const c = connectorsFor(paths.kept); return { outside: cfg.workIq ? [] : c.outside(), told: c.mayTell(cfg) }; } catch { return { outside: [], told: false }; }   // a damaged file: its screen says so
 }
-async function health() {
+// quick: for the first look of this computer's screen, which is not kept waiting for a slow or silent LM Studio.
+// What the settings alone say is in the answer; llm.checking: the model is not known yet, and the screen asks again.
+const SOON_MS = 300;
+async function health(quick = false) {
   const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq, sendAfterPause } = cfg;
   const out = {
     ok: false, showThinking,
@@ -1282,10 +1291,16 @@ async function health() {
     stt: { mode: sttMode, at: sttMode === 'server' ? whereIs(sttUrl) : 'here', model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
   };
   try {
-    const m = await provider.model();
-    Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
-    if (m.loaded === true) loadFailed = false;
-    else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
+    let soon;
+    const asked = provider.model();
+    const m = await (quick ? Promise.race([asked, new Promise((r) => { soon = setTimeout(r, SOON_MS, null); })]) : asked);
+    clearTimeout(soon);
+    if (!m) out.llm.checking = true;
+    else {
+      Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
+      if (m.loaded === true) loadFailed = false;
+      else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
+    }
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
@@ -1451,9 +1466,7 @@ async function applySettingsNow(input, overtaken) {
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
-// quick: for the first look at the screen Settings, which is not kept waiting for a slow or silent LM Studio.
-// models: null then, and the screen asks again for the list.
-const LIST_SOON_MS = 300;
+// quick: for the first look at the screen Settings. models: null then, and the screen asks again for the list.
 /** What is saved, as a short mark: a page sends it back with its save. Not the keys, and not the model that builds apps: those are saved apart. */
 const markOf = ({ keys, usual, ...saved }) => crypto.createHash('sha256').update(JSON.stringify([saved, windowNow().on])).digest('hex').slice(0, 16);
 const settingsNow = async (quick = false) => {
@@ -1461,7 +1474,7 @@ const settingsNow = async (quick = false) => {
   do {
     asked = cfg;
     let soon;
-    models = await (quick ? Promise.race([asked.provider.list(), new Promise((r) => { soon = setTimeout(r, LIST_SOON_MS, null); })]) : asked.provider.list());
+    models = await (quick ? Promise.race([asked.provider.list(), new Promise((r) => { soon = setTimeout(r, SOON_MS, null); })]) : asked.provider.list());
     clearTimeout(soon);
   } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
@@ -1723,7 +1736,7 @@ async function api(req, res, route, query) {
   if (part && fs.existsSync(path.join(here, 'glasses', part[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'glasses', part[1])));
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
   if (req.method === 'GET' && route === 'health') {
-    const h = await health();
+    const h = await health(local && query.has('quick'));
     // CanUEven is starting LM Studio's server (the bridge answers before it is done): the
     // phone and the glasses say so, rather than ask for a button the computer says not to press
     if (!h.llm.cloud && h.llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) {

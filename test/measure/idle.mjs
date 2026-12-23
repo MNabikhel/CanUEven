@@ -47,7 +47,8 @@ const panel = async (b) => {
   await page.goto(`${b.base}panel`);
   return { close: () => browser.close() };
 };
-const scenes = { alone: () => idle('alone'), panel: () => idle('panel', { open: panel }), glasses: () => idle('glasses', { open: (b) => openGlasses(b.base) }),
+const both = async (b) => { const p = await panel(b), g = await openGlasses(b.base); return { close: async () => { await p.close(); await g.close(); } }; };
+const scenes = { both: () => idle('both pages, nothing set up', { open: both }), alone: () => idle('alone'), panel: () => idle('panel', { open: panel }), glasses: () => idle('glasses', { open: (b) => openGlasses(b.base) }),
   full: () => idle('full: set up, both pages', { setup: true, open: async (b) => { const p = await panel(b), g = await openGlasses(b.base); return { close: async () => { await p.close(); await g.close(); } }; } }),
   async requests() {
     for (const setup of [false, true]) {

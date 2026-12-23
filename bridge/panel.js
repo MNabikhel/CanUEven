@@ -194,8 +194,8 @@ function drawGlass() {
   if (glassShown !== key && paintOn($('home-lens'), firstPicture({ lang, kind, words: '' }), { asSeen: true })) glassShown = key;
 }
 /** Private or not: in a few words, and pressed, all of it. Nothing is said while no AI is chosen. */
-function drawPrivacy(state) {
-  const h = health, box = $('privacy'), goes = privacyOf(h, pc?.wishesTo, inScreen);
+function drawPrivacy(state, h = health) {
+  const box = $('privacy'), goes = privacyOf(h, pc?.wishesTo, inScreen);
   $('speech-goes').textContent = speechGoes(h); $('speech-goes').hidden = !h || / no audio is sent\.$/.test(speechGoes(h));      // as usual: said where a cloud service is chosen
   box.hidden = state === 'choose' && !pc?.wishesTo;
   box.classList.toggle('away', Boolean(goes.kind)); box.classList.toggle('soft', !goes.kind);
@@ -331,7 +331,14 @@ $('use-cloud').onclick = async () => {
 };
 
 async function refreshHealth() {
-  try { health = await call('health'); } catch { health = null; }
+  if (!askedHealth) {
+    // the first look: a slow or silent LM Studio is not waited for before what is known without it is shown
+    const soon = await call('health?quick=1').catch(() => null);
+    if (soon?.llm.checking && !askedHealth) {
+      if (pc) drawPrivacy(null, soon);                               // not before it is known whether app wishes go to a company
+      try { health = await call('health'); } catch { health = null; }
+    } else health = soon;
+  } else try { health = await call('health'); } catch { health = null; }
   askedHealth = true;
   if (!$('try').hidden) showSayings();                          // Work IQ or the language may have changed
   if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) {
