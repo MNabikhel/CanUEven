@@ -78,8 +78,11 @@ curl -s "$API/screenshot/glasses" -o "$OUT/3-answer.png"
 # optional: a picture of the whole simulator window (phone page and glasses display)
 if [ -n "${WINDOW_SHOT:-}" ]; then sleep 1; import -display "$DISPLAY" -window root "$WINDOW_SHOT" || true; fi
 
-# 6. double tap leaves the app. Real glasses ask to confirm and then close it. The simulator would go blank
-#    and deaf, so there the app says that it was closed, and one more tap opens it again.
+# 6. a double tap on an answer goes back to the first screen, and one there leaves the app. Real glasses
+#    ask to confirm and then close it. The simulator would go blank and deaf, so there the app says that
+#    it was closed, and one more tap opens it again.
+first_screen() { console > "$WORK/console.txt" 2>/dev/null; grep -F 'display <- ' "$WORK/console.txt" | tail -n 1 | grep -qF 'Tap to talk.'; }
+tap double_click; wait_for first_screen 20; sleep 1
 tap double_click; wait_for "logged -F 'display <- \"Closed with a double tap.'" 20; sleep 1
 curl -s "$API/screenshot/glasses" -o "$OUT/4-after-double-tap.png"
 tap click; wait_for "logged -F 'closed'" 20; sleep 2
