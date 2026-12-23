@@ -75,11 +75,13 @@ const ORDER = {
   promises: { unknown: true },                                            // sorted by the day each is due
   'work-bars': { stays: ['work.projects'] },                              // the days name the projects only by a number
 };
-/** The latest moment noted anywhere in it (milliseconds, or a date written out); 0 when none is. The day something is
- *  due is not one: it would make an old entry look new. */
+/** The latest moment noted anywhere in it (milliseconds, or a date written out by itself); 0 when none is. The day
+ *  something is due is not one, nor is a time still to come or a date among other words: they would make an old entry
+ *  look new. */
 function timeOf(v, deep = 0) {
-  if (typeof v === 'number') return v > 1e11 && v < 1e13 ? v : 0;
-  if (typeof v === 'string') return (/^\d{4}-\d\d-\d\d/.test(v) && Date.parse(v)) || 0;
+  const past = (t) => (t <= Date.now() + 86400000 ? t : 0);                  // a day's room: a date alone is read as UTC
+  if (typeof v === 'number') return v > 1e11 && v < 1e13 ? past(v) : 0;
+  if (typeof v === 'string') return past((/^\d{4}-\d\d-\d\d(?:T[\d:.]+(?:Z|[+-]\d\d:?\d\d)?)?$/.test(v) && Date.parse(v)) || 0);
   return v && typeof v === 'object' && deep < 6 ? Object.entries(v).reduce((m, [k, x]) => (k === 'due' ? m : Math.max(m, timeOf(x, deep + 1))), 0) : 0;
 }
 /** On one line: a name or a text with a line break of any kind would be counted as one line and go as several. */

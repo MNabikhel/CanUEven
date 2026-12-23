@@ -93,3 +93,24 @@ test('included apps: the day numbers of Habits and Fridge Shelf go as dates, and
   const h = sent('habits', { habits: [{ n: 'read', i: 'book', d: [20810, 20811] }], away: [] });
   assert.ok(h.text.includes(`"d":["${day(20810)}","${day(20811)}"]`), h.text);
 });
+
+test('included apps: Money Tank, with more spends than fit, keeps the newest', async (t) => {
+  let kept = {};
+  for (let i = 0; i < 60; i++) {
+    const a = open('money-tank', { kept, at: new Date(+new Date(2026, 10, 1, 9) + i * 7 * 3600000) }); await a.start();
+    if (!i) await a.say('my budget is 5000 a month');
+    await a.say(`spent 3 on item number ${i}`);
+    kept = a.kept;
+  }
+  const got = sent('money-tank', kept);
+  assert.ok(got.cut && got.text.includes('item number 59"') && !got.text.includes('item number 0"') && got.text.includes('tank.budget: 5000'), got.text.slice(0, 600));
+});
+
+test('a time still to come, or a date inside the words, does not make an old entry the newest', () => {
+  const at = (i) => +new Date(2026, 0, 1) + i * 86400000, rows = Array.from({ length: 60 }, (_, i) => ({ at: at(i), v: `entry number ${i} of a long enough list` }));
+  rows[0].remind = +new Date(2031, 0, 1);
+  rows[1].v = '2031-05-01 passport runs out';
+  const got = newest({ log: rows });
+  const text = got.lines.join('\n');
+  assert.ok(got.cut && text.includes('number 59 ') && !text.includes('number 0 ') && !text.includes('passport'), text.slice(0, 300));
+});
