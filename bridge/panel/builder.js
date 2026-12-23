@@ -53,7 +53,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
-  let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
+  let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', draftStays = false, wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
   let out = false;                                             // the computer did not answer the last time it was asked
   let unsent = null;                                           // { id, text }: a change that is to be tried again, with a stronger model
   // ---- the language of this screen ----
@@ -185,8 +185,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (watching === j.id) { watching = ''; seen = null; }
     if (!await act('own-apps-drop', { id: j.id })) return false;
     const at = back && j.change && !one && changed(j);
-    if (at) { open(at.id); part = 'ask'; draft = j.request; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
-    if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
+    if (at) { open(at.id); part = 'ask'; draft = j.request; draftStays = j.stays === true; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
+    if (one) { draft = back ? j.request : ''; draftStays = back && j.stays === true; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
     return true;
   }
   // ---- the sketch: the first screen of an app that is still being written, as the glasses show it (builder/sketch.mjs) ----
@@ -217,7 +217,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
         stronger: async () => {
           const at = j.change ? one || changed(j)?.id : '';
           if (!await drop(j, !j.change)) return;
-          if (at) unsent = { id: at, text: j.request };
+          if (at) unsent = { id: at, text: j.request, stays: j.stays === true };
           if (one) { go('apps'); putWish(''); } choose('cloud');
         },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
@@ -275,9 +275,9 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const was = one;
     if (id === was) { if (!id && met) { if (fresh === met) fresh = ''; met = ''; } return false; }      // Apps was pressed again: what was ready has been seen
     if (!id && was) stop();
-    one = id; part = ''; draft = ''; asking = forgetting = details = false; from = ''; note('');
+    one = id; part = ''; draft = ''; draftStays = false; asking = forgetting = details = false; from = ''; note('');
     if (id === fresh || !id) { fresh = ''; met = ''; }
-    if (id && unsent?.id === id) { part = 'ask'; draft = unsent.text; unsent = null; }
+    if (id && unsent?.id === id) { part = 'ask'; draft = unsent.text; draftStays = unsent.stays; unsent = null; }
     $('apps-all').hidden = Boolean(id); $('app-one').hidden = !id;
     for (const k of ['now', 'one', 'part', 'end']) delete drawn[k];
     if (id) { $('app-now').replaceChildren(); details_.clear(); if (loaded) begin(); return false; }
@@ -301,9 +301,9 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     else if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
-    const id = one, r = await act('own-apps-change', { id, request: text });
+    const id = one, r = await act('own-apps-change', { id, request: text, stays: draftStays });
     if (!r) return;
-    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, change: true, updated: here()?.updated }; wish = text; part = draft = '';
+    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated: here()?.updated }; wish = text; part = draft = '';
     await refresh(); find('app-part', r.id, 'drop')?.focus();
   }
   /** Back to what it was before the change: the version before it, or for a version of one's own the app it was made of. */
@@ -356,7 +356,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       // damaged, with the version before still there: the way back is the next step, and it has no Change
       if (a.broken && a.canUndo && !busy) kids.push(make('p', {}, button(t('Bring back the version before'), 'btn next', id, 'back', async () => { if (await act('own-apps-undo', { id }, t('The version before is back.'))) { begin(); find('app-end', id, 'change')?.focus(); } })));
       if (missing.length) kids.push(button(t(CONNECT[missing[0]]), 'text', id, 'connect', () => go('connectors')));
-      if (!busy && !a.broken) { const b = button(t('Change'), 'text', id, 'change', () => { part = part === 'ask' ? '' : 'ask'; draft = ''; draw(); find('app-part', id, 'change-text')?.focus(); }); b.setAttribute('aria-expanded', String(part === 'ask')); kids.push(b); }
+      if (!busy && !a.broken) { const b = button(t('Change'), 'text', id, 'change', () => { part = part === 'ask' ? '' : 'ask'; draft = ''; draftStays = false; draw(); find('app-part', id, 'change-text')?.focus(); }); b.setAttribute('aria-expanded', String(part === 'ask')); kids.push(b); }
       if (!busy) kids.push(button(t(a.included ? 'Put away' : 'Delete'), 'text', id, 'delete', () => { asking = true; draw(); find('app-end', id, 'keep')?.focus(); }));
       const d = detailsOf(a);
       if (d && (d.facts.length || d.ways.length)) {
@@ -400,7 +400,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       const { request, change: ofApp, stays: marked } = seen ?? {}, gone = STOPPED[closed ? 'closed' : 'other'];
       const said = `${t(gone[ofApp ? 1 : 0])}${zh() ? '' : ' '}`;
       watching = ''; seen = null;
-      if (ofApp) { part = one ? 'ask' : ''; draft = request ?? ''; draw(); note(`${said}${t('The app is as it was.')}`); } else {
+      if (ofApp) { part = one ? 'ask' : ''; draft = request ?? ''; draftStays = marked === true; draw(); note(`${said}${t('The app is as it was.')}`); } else {
         const free = !$('app-want').value.trim(); if (free && request) putWish(request, marked === true);
         draw(); noteIn('app-note', `${said}${free ? t('Your wish is in the field again.') : ''}`, '');
       }

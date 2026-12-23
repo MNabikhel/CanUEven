@@ -596,6 +596,9 @@ test('Work IQ, the whole program: apps and pages made while it was on never reac
     for (const id of [p, old]) { assert.equal((await w.call(`apps/${id}/change`, { request: 'bigger' })).status, 200); await page(id); }
     assert.ok(w.lm.sent.length >= here + 3); assert.equal(w.cloud.sent.length, 0, 'nothing reached the cloud service');
     const free = (await w.call('pc/own-apps-build', { request: 'count my water and draw a wave', where: 'glasses' })).id; assert.equal((await app(free)).stays, false); assert.ok(w.cloud.sent.length >= 1, 'a new app does go there');
+    // words asked with Work IQ on that failed, and are filled in again by the screen: the screen says so with them
+    const sofar = w.cloud.sent.length; await w.call('pc/own-apps-change', { id: free, request: `show the ${SECRET} under it`, stays: true }); await app(free);
+    assert.equal(w.cloud.sent.length, sofar, 'they reach no cloud service, also for an app that was free until then');
     assert.ok(!run.log().includes(SECRET)); await run.stop();
     // and with no model here at all: a refusal in plain words
     const n = w.cloud.sent.length; run = await w.start({ PROVIDER: 'openai' });
