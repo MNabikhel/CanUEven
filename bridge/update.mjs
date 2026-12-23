@@ -335,6 +335,41 @@ export function npmInstall(bridgeDir, { withWindow = fs.existsSync(path.join(bri
 }
 
 /**
+ * Only one start at a time puts a version in place: two that did at once used the same folders,
+ * and the second said that nothing was installed while putting old files back. Another waits
+ * until the first has finished (and then finds nothing waiting). A turn left by a program that
+ * is gone, or older than a quarter of an hour, is taken over.
+ */
+function myTurn(localDir, log) {
+  const file = path.join(localDir, 'update-busy'), sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  for (let said = false; ;) {
+    try { fs.writeFileSync(file, String(process.pid), { flag: 'wx' }); return () => { try { fs.rmSync(file, { force: true }); } catch { /* taken over later */ } }; } catch (e) {
+      if (e.code !== 'EEXIST') return () => {};                        // a folder that cannot be written says so itself
+    }
+    const left = () => {                  // by a start that is gone
+      const pid = Number(fs.readFileSync(file, 'utf8'));
+      if (pid > 0) try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') return true; }
+      return Date.now() - fs.statSync(file).mtimeMs > 15 * 60000;
+    };
+    let stale = false;
+    try { stale = left(); } catch { sleep(50); continue; }             // just ended
+    if (stale) {
+      // one at a time, and looked at again: or a second start would remove the turn the first has just taken
+      const taking = `${file}.taking`;
+      try { fs.writeFileSync(taking, '', { flag: 'wx' }); } catch {
+        try { if (Date.now() - fs.statSync(taking).mtimeMs > 60000) fs.rmSync(taking, { force: true }); } catch { /* gone */ }
+        sleep(200); continue;
+      }
+      try { if (left()) fs.rmSync(file, { force: true }); } catch { sleep(200); } finally { fs.rmSync(taking, { force: true }); }
+      continue;
+    }
+    if (!said) log('  Update:      another start is installing the new version. Waiting for it...');
+    said = true;
+    sleep(500);
+  }
+}
+
+/**
  * If a checked version is waiting, put it in place. Returns
  *   { applied: false }                     nothing was waiting
  *   { applied: true, version, from }       done: start again with the new files
@@ -343,7 +378,14 @@ export function npmInstall(bridgeDir, { withWindow = fs.existsSync(path.join(bri
  *                                          it could not be done, and not every file could be put
  *                                          back: do not start; the next start tries again
  */
-export function applyStaged({ projectDir, localDir, installParts = npmInstall, log = console.log }) {
+export function applyStaged(options) {
+  const { localDir, log = console.log } = options;
+  if (!fs.existsSync(path.join(localDir, 'update', 'ready.json'))) return { applied: false };
+  const done = myTurn(localDir, log);
+  try { return applyWaiting(options); } finally { done(); }
+}
+
+function applyWaiting({ projectDir, localDir, installParts = npmInstall, log = console.log }) {
   const dir = path.join(localDir, 'update');
   const ready = readJson(path.join(dir, 'ready.json'));
   if (!ready) return { applied: false };
