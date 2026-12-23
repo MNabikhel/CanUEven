@@ -647,3 +647,31 @@ test('a key with a curly quote or another odd character is refused in plain word
     assert.match((await ask(b.port, 'hi')).json.error, odd, env.PROVIDER);
   }
 });
+
+test('the assistant\'s form is sent to a model on this computer only: to no cloud service and to no other computer', async () => {
+  const order = 'another one, eggs, six and a half minutes';
+  const form = (seen) => seen.filter((x) => JSON.stringify(x.body ?? {}).includes('Fill in the form'));
+  const model = (r, res) => (r.url.startsWith('/v1/chat') ? sendJson(res, 200, { choices: [{ message: { role: 'assistant', content: '{"orders":[{"do":"ask"}]}' } }] }) : sendJson(res, 200, { data: [{ id: 'm' }] }));
+  const here = standIn(model), there = standIn(model);
+  // 127.0.0.2 stands for another computer: a near address that is not this computer's own name (not there on a Mac)
+  const other = await new Promise((r) => there.server.once('error', () => r(0)).listen(0, '127.0.0.2', () => r(there.server.address().port)));
+  try {
+    const port = await here.listen();
+    const near = await startBridge({ LLM_URL: `http://127.0.0.1:${port}/v1` });
+    await ask(near.port, order);
+    assert.equal(form(here.seen).length, 1, 'a model on this computer is asked');
+    for (const [env, at] of [[{ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakeOpenAi.server.address().port}/v1` }, fakeOpenAi],
+      [{ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeClaude.server.address().port}` }, fakeClaude]]) {
+      const before = at.seen.length, b = await startBridge(env);
+      await ask(b.port, order);
+      assert.ok(at.seen.slice(before).some((x) => JSON.stringify(x.body ?? {}).includes(order)), 'the question itself went to the service');
+      assert.equal(form(at.seen.slice(before)).length, 0, env.PROVIDER);
+    }
+    if (other) {
+      const b = await startBridge({ LLM_URL: `http://127.0.0.2:${other}/v1` });
+      await ask(b.port, order);
+      assert.ok(there.seen.some((x) => JSON.stringify(x.body ?? {}).includes(order)), 'the question itself went there');
+      assert.equal(form(there.seen).length, 0, 'another computer');
+    }
+  } finally { here.server.close(); there.server.close(); here.server.closeAllConnections(); there.server.closeAllConnections(); }
+});

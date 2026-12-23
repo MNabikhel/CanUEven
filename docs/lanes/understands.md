@@ -65,7 +65,6 @@ Other models (Qwen3 1.7B, Qwen3.5 2B, Gemma 4 E2B and E4B) were downloaded and *
 ## Proposed words for docs/security.md (the main chat decides)
 
 > When a sentence may be an order that no built-in rule recognises, your words and a fixed list of what the app
-> can do are sent to the model once more, on their own, so that it can say which order was meant. Nothing else
-> goes with them: no notes, no list names, nothing from a connected service, nothing overheard. With a cloud
-> service chosen, this goes to that service, as your question does. With Work IQ on, it goes to the model on
-> your computer only.
+> can do are sent to the model once more, on their own, so that it can say which order was meant. This goes only
+> to a model on this computer, never to a cloud service or another computer. Nothing else goes with them: no
+> notes, no list names, nothing from a connected service, nothing overheard.

@@ -446,6 +446,9 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
       if (off.aborted) throw new Error('The question was cancelled.');
       if (picture && far(use)) throw new Error('A picture is not sent to a cloud service.');
+      // The assistant's form (assistant/form.mjs, the only caller with a format) goes to a model on this computer and to
+      // no other. Asked here, where the request leaves, so that no caller can forget it.
+      if (format && (use.provider.cloud || !onThisComputer(use.llmUrl))) throw new Error('The form is only for a model on this computer.');
       const messages = [...before, { role: 'user', content: want + (zh && !asIs ? languageNote(text, chinese) : '') }];
       if (picture) messages[0] = { role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: messages[0].content }] };
       const stop = new AbortController();
