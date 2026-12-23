@@ -290,7 +290,7 @@ export default {
   match(text, ctx) {
     const asked = pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
     // "cancel my alarm for 930" with no timer of that number: "No timer or reminder called …", not "No timer is running"
-    const number = ctx.tools && asked?.kind === 'timer' && asked.do === 'stop' && /^\D{0,2}?(\d{3,4})$/u.exec(asked.name ?? '')?.[1];
+    const number = ctx?.tools && asked?.kind === 'timer' && asked.do === 'stop' && /^\D{0,2}?(\d{3,4})$/u.exec(asked.name ?? '')?.[1];
     if (number && !(ctx.about?.timers ?? ctx.timers ?? []).some((t) => String(t.label ?? '').includes(number))) return isChinese(String(text)) ? { kind: 'none' } : null;
     // "budget 45 minutes, email 20" said to an open app is its own: a timer starts there only when a timer is asked for
     if (ctx?.about?.kind === 'app' && asked?.kind === 'timer' && asked.do === 'start' && !TIMER_WORD.test(text)) return null;
