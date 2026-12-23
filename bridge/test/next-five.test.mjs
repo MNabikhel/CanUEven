@@ -75,3 +75,12 @@ test('a snoozed timer or reminder shows its time and rings a second time', async
     await w.ask('new conversation');
   }
 });
+
+test('more ways to say no thank you and snooze; a cancel by number with no such timer says there is none', async (t) => {
+  const page = await phone(t);
+  for (const said of ['不用了，谢谢啊', '谢谢，不用了', '不用了，谢谢哈', '不用了，多谢']) assert.equal((await after(page, '设一个十分钟的计时器', said)).a.timers().length, 1, said);
+  for (const said of ['snooze the reminder', 'snooze that reminder', 'snooze for another five minutes']) assert.equal((await after(page, 'set a timer for 10 minutes', 'WAIT', said)).a.timers().length, 1, said);
+  const none = page();
+  assert.match((await none.say('cancel my alarm for 930')).reply, /^No timer or reminder called/);
+  assert.match((await none.say('取消930的闹钟')).reply, /没有这样的提醒或计时器/);
+});
