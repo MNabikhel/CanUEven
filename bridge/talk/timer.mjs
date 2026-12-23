@@ -385,7 +385,7 @@ export function means(heard, now) {
   if (now.about?.last?.kind === 'timer' && now.about.last.did === 'rang') {
     const snooze = told.match(/^(?:(?:ok|okay|please)[, ]+)?snooze(?: (?:(?:the|that) (?:timer|alarm|reminder)|it|that))?(?: (?:for )?(?:another )?(\d{1,2}|[a-z]+) (?:more )?minutes?)?(?: please)?[.!]*$/i);
     const n = !snooze ? 0 : !snooze[1] ? 5 : /^\d+$/.test(snooze[1]) ? Number(snooze[1]) : number(snooze[1].toLowerCase());
-    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
+    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true, snooze: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
     if (/^(?:please )?(?:stop|turn off|silence) (?:the |that )?(?:beeping|beep|ringing|noise)(?: please)?[.!]*$/i.test(told)) return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop' }, reply: '(Opens on the glasses.)' };
   }
   // "不用了，谢谢你" turns down an offer, not the timer that runs
