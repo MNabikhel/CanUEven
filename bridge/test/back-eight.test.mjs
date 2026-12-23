@@ -40,3 +40,12 @@ test('after "add five minutes", "make that two" and "actually two" change nothin
     assert.ok(a.tools.about.timers[0].left > 890);
   }
 });
+
+test('"stop" or "cancel the first one" just after a second timer takes neither unasked', async (t) => {
+  const page = await phone(t);
+  for (const said of ['stop', 'cancel the first one']) {
+    const a = page(); await a.say('set a pasta timer for 10 minutes'); await a.say('set a rice timer for 20 minutes');
+    assert.equal((await a.say(said)).reply, 'Which one should stop?', said);
+    assert.deepEqual(a.names(), ['pasta', 'rice'], said);
+  }
+});
