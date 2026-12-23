@@ -323,3 +323,33 @@ test('several reminders or timers in one sentence: all set and listed, or none a
     assert.equal(done.tool.timers.length, n, text);
   }
 });
+
+test('"stop" and "don\'t" end nothing that was not meant, and the last word holds', () => {
+  const timers = [{ label: 'take my meds', seconds: 1500, left: 800 }, { label: 'call the dentist', seconds: 11000, left: 9000, at: true }];
+  const there = { about: { kind: 'timer', timers, last: { kind: 'timer', did: 'start' } }, has: ['timer'], apps: [], last: { text: 'x', answered: true } };
+  const of = (t) => meaning(t, there);
+  for (const t of ["don't", "Don't save that", "stop, I'm serious", "stop it I'm talking to my boss", 'stop the music', 'stop talking', "don't stop the timer"]) assert.equal(of(t), null, t);
+  for (const t of ["stop please I'm done cooking", "oh stop that, I don't want it any more", 'Stop the timer it is finish']) assert.ok(of(t), t);
+  assert.equal(of('stop the timer, no wait, pause it, I\'m getting a coffee').say, 'Pause the timer');
+  // the length said twice over is for something else: the timer that runs keeps its own
+  assert.notEqual(meaning("Two minutes on the naughty step— no, I mean, time out, two minutes.", { ...there, about: { kind: 'timer', timers: [{ label: 'pasta', seconds: 540, left: 500 }], last: { kind: 'timer', did: 'start' } } })?.tool?.do, 'set');
+});
+
+test('timer sentences of made-up people: names, a timer called by its name, and a note beside the length', () => {
+  const timers = [{ label: 'blood pressure recheck', seconds: 300 }, { label: 'antibiotic for Mrs Patel', seconds: 900 }, { label: 'The Blue Anchor', seconds: 9000, at: true }, { label: 'parking', seconds: 1200 }];
+  const there = { about: null, has: ['timer'], apps: [], timers, last: null };
+  const tool = (t) => { const got = meaning(t, there)?.tool; return got && `${got.do} ${got.name}`; };
+  assert.equal(tool("cancel the blood pressure one, I've done it"), 'stop blood pressure recheck');
+  assert.equal(tool("cancel the Blue Anchor, they've called off"), 'stop The Blue Anchor');
+  assert.equal(tool('how long left on the antibiotic'), 'show antibiotic for Mrs Patel');
+  assert.equal(tool('parking, how long'), 'show parking');
+  assert.equal(tool('how long till the Blue Anchor'), 'show The Blue Anchor');
+  // only part of a name, or a "but": nothing is called off
+  for (const t of ['cancel the blood', 'cancel the other one', "cancel the parking one, but don't yet", 'cancel the gym', 'delete the boiler note']) assert.equal(tool(t) || null, null, t);
+  const bare = { about: null, has: [], apps: [] };
+  assert.equal(meaning('start a timer, I\'ve got twenty minutes parking', bare).say, 'Set a timer for 20 minutes for parking');
+  assert.equal(meaning('Remind me after one hour for take the medicine of Mrs Brown', bare).say, 'Set a timer for 60 minutes for take the medicine of Mrs Brown');
+  assert.equal(meaning('定个十分钟的闹钟，煮着茶叶蛋呢', bare).say, '10分钟后提醒我茶叶蛋');
+  assert.equal(timerRequest("set a timer for fifteen minutes, it's my break").label, 'break');
+  assert.equal(meaning('cancel everything, the timers I mean', there).say, 'Stop all timers');
+});
