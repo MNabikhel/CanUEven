@@ -21,3 +21,21 @@ test('under an app builder question a sentence that is plainly no answer waits f
   assert.deepEqual(await builder.match('answer: my password is hunter2', at(true)), { do: 'answer', id: 'j', text: 'my password is hunter2' });
   for (const s of ['push-ups', 'count my push-ups', 'how many glasses I drink', 'every 20 minutes', 'a countdown to Friday', 'the number of pages I read', 'show one stretch at a time', '每天八杯水', '记录我的俯卧撑', 'a password generator', '一个密码生成器']) assert.equal((await builder.match(s, at(true))).do, 'answer', s);
 });
+
+test('the answer to a bare "make me an app" is offered with the company and the words; only the tap builds (en, zh)', async () => {
+  const builder = (await import('../features/builder.mjs')).default;
+  for (const [lang, words] of [['en', 'a tracker for the birds I see'], ['zh', '记录我看到的鸟']]) {
+    const calls = [], maker = { job: () => ({ open: true, stays: false }), answer: () => calls.push('answer'), drop: () => calls.push('drop'), atOnce: async () => null };
+    const ctx = { maker, lang, zh: lang === 'zh', text: words, cfg: { builder: { provider: { cloud: true }, service: 'openai' } } };
+    const got = await builder.run({ do: 'answer', id: 'j', text: words }, ctx);
+    assert.equal(got.tool.do, 'offer', lang);
+    assert.ok(got.reply.includes('OpenAI') && got.reply.includes(words), got.reply);
+    assert.deepEqual(calls, ['drop'], 'nothing went to the builder');
+  }
+});
+
+test('under an app builder question a sentence that looks like a question waits too; ordinary answers do not', async () => {
+  const { looksAsked } = await import('../builder/wish.mjs');
+  for (const s of ['should I tell him about it', 'would that work', 'could it be the other one', 'is this thing on?', 'do you think he knows', 'i wonder if she left', '能不能帮我看看']) assert.equal(looksAsked(s), true, s);
+  for (const s of ['push-ups', 'count my push-ups', 'how many glasses I drink', 'do a countdown to Friday', 'have a list of my chores', 'a tracker for my sleep', 'what I eat each day', '每天八杯水', '记录我的俯卧撑']) assert.equal(looksAsked(s), false, s);
+});
