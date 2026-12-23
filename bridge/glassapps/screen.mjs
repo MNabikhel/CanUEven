@@ -68,13 +68,13 @@ export const underIsCut = (bottom, tag = '') => {
 };
 
 /** One screen: { lines, page, pages }. tag: a word that has to stand at the end of the top line ("Sample"), or ''. mark: a line that has to stand under the body, or ''. */
-export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Double tap: close', more = 'Swipe: more', mark = '', follow = false, tag = '' } = {}) {
-  const pages = pagesOf(linesOf(body), LINES - 2 - (mark ? 1 : 0));
+export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Double tap: close', more = 'Swipe: more', mark = '', note = '', follow = false, tag = '' } = {}) {
+  const pages = pagesOf(linesOf(body), LINES - 2 - (mark ? 1 : 0) - (note ? 1 : 0));
   // a list with a mark on the chosen line: the page is the one with that line
   const on = pages.flatMap((p, i) => p.filter((l) => /^\s*[>▶►→]\s*\S/.test(l)).map(() => i)), marked = follow && on.length === 1;
   if (marked) page = on[0];
   page = Math.max(0, Math.min(page, pages.length - 1));
-  const here = [...pages[page], ...(mark ? [oneLine(mark)] : [])], count = pages.length > 1 ? `${page + 1}/${pages.length}   ` : '';
+  const here = [...pages[page], ...(mark ? [oneLine(mark)] : []), ...(note ? [oneLine(note)] : [])], count = pages.length > 1 ? `${page + 1}/${pages.length}   ` : '';
   const said = top === null || top === undefined ? '' : cut(keysLine(top), LINE_WIDTH);      // "Look Up   0:51" keeps its gap
   const under = keysLine(bottom ?? '') || (count && (page < pages.length - 1 || !page) ? `${more}   ${close}` : close);
   // empty lines set the body apart while there is room for them

@@ -497,3 +497,12 @@ test('cards saved in one window are not written over by a window opened before',
   await a.press('Save cards'); assert.deepEqual(await stored(), ['gato'], 'a second Save is meant');
   fs.rmSync(ctx.folder, { recursive: true });
 });
+
+test('a typed card is never cut short without a word, and may have the same word on both sides', async () => {
+  const folder = temp(), ctx = context([], { folder }), save = (text) => cards.pc['POST cards-save'](ctx, { body: { title: 'Mine', text } });
+  await assert.rejects(save(`gato = cat\nlong = ${'y'.repeat(121)}`), /Not saved\. The card "long" is too long/);
+  await assert.rejects(save(`${'x'.repeat(81)} = short`), /Not saved/);
+  assert.equal(cardStore(folder).all().length, 0);
+  const got = await save(`taxi = taxi\nlong = ${'y'.repeat(120)}`);
+  assert.equal(got.left, 0); assert.deepEqual(got.sets[0].cards.map((c) => c.front), ['taxi', 'long']);
+});

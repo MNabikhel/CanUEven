@@ -335,7 +335,7 @@ test('an answer that comes after closing changes nothing, and closing forgets ev
 test('a timer that rings takes the display: the microphone goes off, and captions say so when they come back', async () => {
   const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: '', lang: 'en' }); await g.begin();
   await g.hear(11000, ROOM); assert.match(g.screen, /Time's up/); assert.ok(!g.micOn);
-  g.tools.tap(); assert.match(g.screen, /^Microphone off\nA timer rang/); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
+  await g.pass(700); g.tools.tap(); assert.match(g.screen, /^Microphone off\nA timer rang/); await g.pass(700); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
 });
 test('a slow computer gets fewer early looks and still every phrase', async () => {
   const g = setUp(); g.slow = 6000; await g.begin(); await g.say('One.'); const n = g.hears; await g.hear(5000, VOICE); assert.equal(g.hears, n, 'no early looks'); await g.hear(1500, ROOM); assert.equal(g.hears, n + 1);
@@ -548,7 +548,7 @@ test('closing it calls off what is under way and asks for nothing more, and noth
   }
 });
 test('the question leaves the display after two minutes, and the screen reader never gets it', async () => {
-  const g = await tapped({ words: Q, after: '' }); g.tools.up(); g.tools.down(); assert.match(flat(g), /how much notice/); assert.doesNotMatch(g.aloud.join('\n'), /notice/i); assert.match(g.aloud.at(-1), /^● MIC ON\nTap: back/);
+  const g = await tapped({ words: Q, after: '' }); g.tools.up(); g.tools.down(); assert.match(flat(g), /how much notice/); assert.doesNotMatch(g.aloud.join('\n'), /notice/i); assert.match(g.aloud.at(-1), /^● MIC ON\nWhat you were asked\nTap: back/);
   await g.hear(125000, ROOM); assert.match(g.screen, /Tap: what was I asked/); assert.ok(g.micOn); g.tools.down(); g.tools.up(); assert.doesNotMatch(g.screen, /notice/i);
 });
 // ---- through the real bridge ----------------------------------------------------------------
@@ -597,4 +597,22 @@ test('a long request is shortened before a point of the summary is left out, and
   assert.match(two, /Asked: Maria[\s\S]*\.\.\.\n- The meeting[\s\S]*- Bring 25 copies each\.\n\(AI/);
   const many = await show(['One point.', 'Another point.', 'A third point.', 'A fourth point.', 'A fifth point.']);
   assert.match(many, /- One point\.\n- Another point\.\n- A third point\.\n- A fourth point\.\.\.\n\(AI/);
+});
+
+test('a screen reader on the phone is told that the microphone is on, and that it went off and why', async () => {
+  for (const [end, why] of [[async (g) => g.tools.rest(), /You left this screen/], [async (g) => g.tools.rest('worn'), /taken off/], [async (g) => g.pass(8000), /stopped sending sound/]]) {
+    const g = setUp(); await g.begin();
+    assert.match(g.aloud.at(-1), /^● MIC ON\n/);
+    await g.say('Secret one.'); await end(g);
+    assert.match(g.aloud.at(-1), /^Microphone off\n/); assert.match(g.aloud.at(-1), why);
+    assert.ok(!g.aloud.join(' ').includes('Secret'), 'what others said is not read out');
+  }
+});
+
+test('a screen reader on the phone is told that what was missed has come onto the screen, without the lines themselves', async () => {
+  const g = setUp({ answer: { 'captions-missed': { lines: ['The secret moved'], here: true, words: '' } } }); await g.begin(); await g.say('Secret one.');
+  g.tools.tap(); await settle();
+  assert.match(g.screen, /The secret moved/);
+  assert.match(g.aloud.at(-1), /^● MIC ON\nWhat you missed\n/);
+  assert.ok(!g.aloud.join(' ').includes('ecret'), 'what others said is not read out');
 });

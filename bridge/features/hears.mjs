@@ -12,7 +12,8 @@ import { namedIn } from '../assistant/apps.mjs';
 import { appOff, offSaid, OFF } from './off.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
-const held = new Map();                    // ticket -> { it, app, again, timer }: again() asks the app once more
+const held = new Map();                    // ticket -> { it, app, again, order, timer }: again() asks the app once more
+let latest = null;                         // the last sentence an app was given: { ticket } of what it changed, once it has
 function hold(what, ms) {
   const ticket = crypto.randomBytes(9).toString('base64url'), timer = setTimeout(() => held.delete(ticket), ms);
   timer.unref?.();
@@ -33,8 +34,20 @@ const SAY = {
 
 /** Shows what would be, and does it at the tap. That tap covers only what was shown. */
 async function ask(waits, it, ctx) {
-  const ticket = hold({ it, app: it.app.id, again: waits.again, shown: { ...waits, it } }, WAIT_MS);
+  const ticket = hold({ it, app: it.app.id, again: waits.again, order: waits.order, shown: { ...waits, it } }, WAIT_MS);
   return { reply: await ctx.script(SAY[ctx.lang === 'en' ? 'en' : 'zh'].ask.replace('{app}', it.app.name)), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view: it.view, ticket, asks: true } };
+}
+
+/** For "take that back" (takeback.mjs), said after a sentence an app was given: what "Up: undo" does.
+ *  onlyWaiting: drop what waits for a tap and undo nothing.
+ *  { nothing: true } when nothing was changed, and then nothing waits for a tap any more; { ok: false } when it can't
+ *  be done; else { ok: true, app, view }. */
+export async function takeHeard(ctx, onlyWaiting = false) {
+  const order = latest;
+  for (const [t, h] of [...held]) if (h.again && order && h.order === order) drop(t);
+  if (onlyWaiting || !order?.ticket) return { nothing: true };
+  const h = held.get(order.ticket), r = h && await h.it.undo(lasting(ctx, ctx.lang));
+  return r?.ok ? { ok: true, app: h.it.app, view: r.view } : { ok: false };
 }
 
 /** "I'm leaving at seven" is Home By's when it has a day from today, and Door Run's otherwise. */
@@ -62,6 +75,7 @@ async function visit(waits, ctx, yes = false) {
   } catch { return { reply: await ctx.script(t.notSaved.replace('{app}', waits.it.app.name)) }; }
   if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
+  if (waits.order) waits.order.ticket = ticket;
   const took = waits.chosen ? await ctx.script(zh ? `交给了“${it.app.name}”。` : `${it.app.name} took it.`) : '';
   return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
 }
@@ -92,13 +106,15 @@ export default {
     return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;
   },
   async run({ waits, off }, ctx) {
+    latest = {};
     if (off) return offSaid(ctx, { en: off.name, zh: off.zh?.name ?? off.name });
+    waits = waits.map((w) => ({ ...w, order: latest }));
     if (waits.length === 1) return visit(waits[0], ctx);
     const note = await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].which);
     const apps = waits.map((w) => ({ id: w.app, name: w.it.app.name, about: w.it.app.about, ticket: hold(w, WAIT_MS) }));
     return { reply: `${note}\n${apps.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note, apps } };
   },
-  forget(why) { if (why !== 'idle') for (const t of [...held.keys()]) drop(t); },
+  forget(why) { if (why !== 'idle') { latest = null; for (const t of [...held.keys()]) drop(t); } },
   phone: {
     /** The one of several apps that was tapped: { tool }, or { reply } when it can't be done any more. Asked twice: done once. */
     'POST app-said': async (ctx, { body }) => {
