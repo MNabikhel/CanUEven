@@ -57,3 +57,26 @@ test('talk of what was done earlier starts and changes nothing', async () => {
   }
   for (const [text, trad] of both('刚才说错了，计时五分钟')) assert.equal((await say(text, { trad }))?.tool?.do, 'start', text);
 });
+
+test('two numbers joined by "and" are a sum, not an amount to add to something', async () => {
+  const { default: bare } = await import('../assistant/bare.mjs');
+  for (const text of ['add 15 and 8', 'add twelve and thirty']) assert.equal(bare.match(text, {}), null, text);
+  assert.ok(bare.match('add three hundred and fifty', {}));
+});
+
+test('a clear order to write a list wins over a question word in what it is about', async () => {
+  for (const words of ['去超市买什么，列个购物清单', '露营带什么，做个清单', '要买什么菜记到购物清单', '把要不要续约加到待办清单']) for (const [text, trad] of both(words)) assert.ok((await say(text, { trad }))?.tool, text);
+  for (const [text, trad] of both('怎么把牛奶加到清单')) assert.equal(await say(text, { trad }), null, text);
+});
+
+test('the names of events keep their own characters in a Traditional sentence, also in a list of them', async () => {
+  const { tableInTaiwan } = await import('../features/taiwan.mjs');
+  const table = tableInTaiwan({ isBusy: (all) => `没空。${all.map(([e, t]) => `${e}（到${t}）`).join('，')}。` });
+  assert.equal(table.isBusy([['地址', '15:00']]), '沒空。地址（到15:00）。');
+});
+
+test('"Some time today" after an order for the list is no line of it', async () => {
+  const { moreThings } = await import('../features/basics.mjs');
+  assert.equal(moreThings('Some time today.'), null);
+  assert.deepEqual(moreThings('And some eggs too.'), ['eggs']);
+});

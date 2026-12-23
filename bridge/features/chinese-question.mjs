@@ -27,9 +27,13 @@ const MAKES = /(?:帮我?|幫我?)(?:拉|列|出)[^。？?]{0,12}?(?:单子|清�
 const TAKES = /(?:提醒(?:我|一下我)|叫我|记一下|记下|记住|记个|记得|加到[^，,。]{0,6}[:：]|笔记[:：，,]|清单[:：，,]|翻译|教我|考考?我|帮我决定|一步一步|(?:做|写|造|生成)(?:一)?(?:个|款|份|张)?[^，,。？?]{0,12}?(?:应用|游戏|清单|测验|卡片))(?![是的吗么]|功能)/u;
 
 /** Is this Chinese sentence a question? */
+// "去超市买什么，列个购物清单", "要买什么菜记到购物清单": a clear order to write a list wins over a question word in what it is about
+const WRITE_LIST = /(?:[，,；;](?:那?就?(?:请|帮我|给我)*)(?:列|做|写|弄|整)(?:一)?(?:个|张|份)[^，,。]{0,8}(?:清单|单子)|(?:记|加|写|放)(?:到|进)(?:我的)?(?:购物|采购|买菜|待办|行李)?(?:清单|单子)(?:里|上|中)?)[吧啦]?[。.！!]*$/u;
+const ABOUT_WRITING = /^(?:请问)?(?:怎么|怎样|为什么|如何|能不能|可不可以|可以|要不要|是不是|是否|有没有|什么时候|谁|应该|我应该|你)|(?:吗|呢)[。.！!？?]*$/u;
 export async function asks(text) {
   if (!HAN.test(text)) return false;
   let s = (await simplifier())(String(text)).trim().replace(POLITE_END, '');
+  if (WRITE_LIST.test(s) && !ABOUT_WRITING.test(s)) return false;
   if (FRAMED.test(s)) s = s.replace(/[吗么](?<![什怎这那要多]么)[?？。.!！~～ ]*$/u, '');
   s = s.replace(ABLE, '').replace(/[?？。.!！~～ ]+$/u, '');
   const word = s.match(ASKING);
