@@ -371,6 +371,16 @@ test('an undone change can be put back; reminders stay; an undo that is refused 
   w.maker.undo(id); assert.equal(w.store.code(id), COUNTER); assert.equal(w.maker.list()[0].canRedo, true);
   w.maker.redo(id); assert.match(w.store.code(id), /Tap: more/); assert.equal(w.maker.list()[0].canRedo, false); w.maker.undo(id); assert.equal(w.store.code(id), COUNTER);
 });
+test('two changes undone come back one at a time, and the newest is not lost', async () => {
+  const two = COUNTER.replace('one more', 'two'), three = COUNTER.replace('one more', 'three');
+  const w = workshop([reply(), reply('Water Count', two), reply('Water Count', three)]);
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  for (const wish of ['two', 'three']) { w.maker.begin(wish, { id }); await w.settled(id); }
+  w.maker.undo(id); w.maker.undo(id); assert.equal(w.store.code(id), COUNTER);
+  w.maker.redo(id); assert.equal(w.store.code(id), two); assert.equal(w.maker.list()[0].canRedo, true);
+  w.maker.redo(id); assert.equal(w.store.code(id), three); assert.equal(w.maker.list()[0].canRedo, false);
+  w.maker.undo(id); assert.equal(w.store.code(id), two, 'and they can be undone again');
+});
 test('what goes wrong is not in the log in words, and a wish made under Work IQ never goes to a cloud service', async () => {
   const said = [], w = workshop([new Error('Invalid prompt: count my\nsecret water')], {}, undefined, (line, text) => said.push([line, text]));
   await w.settled(w.maker.begin('count my secret water').id);

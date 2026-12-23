@@ -72,7 +72,11 @@ function save(ctx, body) {
   if (!Number.isFinite(wanted) || wanted < 0 || wanted > LONGEST_TALK) throw refuse(`Minutes can be 0 to ${LONGEST_TALK}. Leave it empty to count up.`);
   if (kind === 'points' && !pointLines(text).length) throw refuse('Write at least one point first.');
   const title = oneLine(body.title, LONGEST_TITLE) || oneLine(text.split('\n')[0].replace(/^[-*•]\s*/, '').split('|')[0], 40) || 'Talk';
-  if (body.id) talkOf(ctx, body.id, 5);                                     // it was deleted in another window meanwhile: say so
+  if (body.id) {
+    const now = talkOf(ctx, body.id, 5), mark = (x) => JSON.stringify([x?.title, x?.kind, x?.minutes, x?.text]);   // it was deleted in another window meanwhile: say so
+    // was: the talk as the form got it. Changed since, and not to these very words: nothing is written over it
+    if (body.was && mark(now) !== mark(body.was) && mark(now) !== mark({ title, kind, minutes: Math.round(wanted), text })) return { changed: true, now };
+  }
   else if (allTalks(ctx).length >= MOST_TALKS) throw refuse(`There are ${MOST_TALKS} talks already. Delete one first.`);
   const id = body.id || crypto.randomBytes(6).toString('hex'), file = fileOf(ctx, id);
   try { writeText(file, writeTalk({ title, kind, minutes: Math.round(wanted), text })); }   // never half a talk, also when the computer stops now

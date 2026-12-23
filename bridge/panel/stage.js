@@ -39,7 +39,7 @@ async function sendAndWatch(page, body, note) {
 export const talks = {
   id: 'talks', name: 'Talks', about: 'Speak without notes',
   mount(box, page) {
-    let editing = '', asked = '';                                          // the talk in the form; the talk that is about to be deleted
+    let editing = '', asked = '', opened = null;                           // the talk in the form; the talk that is about to be deleted; editing as it was opened
     const list = el('ul', { className: 'things talks' }), note = noteLine(page), formNote = noteLine(page);
     const title = el('input', { type: 'text', maxLength: 60, autocomplete: 'off' }), minutes = el('input', { type: 'text', inputMode: 'numeric', maxLength: 3, autocomplete: 'off' });
     const text = el('textarea', { rows: 9, spellcheck: true }), count = el('p', { className: 'small soft' });
@@ -80,6 +80,7 @@ export const talks = {
     }
     function fill(t = null) {
       editing = t?.id ?? '';
+      opened = t;
       title.value = t?.title ?? ''; text.value = t?.text ?? ''; minutes.value = t?.minutes || '';
       kinds.querySelector(`input[value="${t?.kind ?? 'points'}"]`).checked = true;
       before = written();
@@ -93,7 +94,12 @@ export const talks = {
       if (m && !/^\d+$/.test(m)) { formNote.say('Write whole minutes, such as 10.', 'bad'); minutes.focus(); return false; }
       saving = true;
       try {
-        const saved = await page.post('stage-save', { id: editing || undefined, title: title.value, kind: kind(), minutes: Number(m || 0), text: text.value });
+        const saved = await page.post('stage-save', { id: editing || undefined, title: title.value, kind: kind(), minutes: Number(m || 0), text: text.value, was: editing ? opened : undefined });
+        if (saved.changed) {                                               // saved somewhere else since: a second Save is meant
+          opened = saved.now; await load();
+          formNote.say('This talk was changed somewhere else, so it was not saved. Your words are still here. Press Save again to put them in its place, or Cancel to keep the other one.', 'bad');
+          return false;
+        }
         fill(); await load(); open(false);
         done.say(`"${saved.title}" is saved.`, 'good');
         return true;

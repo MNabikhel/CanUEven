@@ -10,6 +10,7 @@ export default {
     const title = el('input', { type: 'text', id: 'cards-title', maxLength: 60, placeholder: 'Spanish words' });
     const text = el('textarea', { id: 'cards-text', rows: 8, placeholder: 'gato = cat\nperro = dog' });
     let editing = '', sets = [], today = '', before = '';
+    let opened = null;                                                     // the set in the form, as it was when the form got it
     /** Something in the form that no Save has taken. */
     const unsaved = () => JSON.stringify([title.value, text.value]) !== before;
     const heading = el('h3'), save = button('Save cards', keep), cancel = button('Cancel', () => { edit(null); open(false); });
@@ -23,6 +24,7 @@ export default {
     const tell = (words, bad = false) => { note.replaceChildren(...[words].flat().flatMap((w) => [w, ' '])); note.className = bad ? 'note bad' : 'note good'; note.hidden = !words; say([words].flat()[0]); };
     function edit(set) {
       editing = set?.id ?? '';
+      opened = set && { title: set.title, cards: set.cards.map((c) => [c.front, c.back]) };
       heading.textContent = set ? `Change "${set.title}"` : 'Write new cards';
       title.value = set?.title ?? '';
       text.value = (set?.cards ?? []).map((c) => `${c.front} = ${c.back}`).join('\n');
@@ -30,11 +32,22 @@ export default {
       if (set) { open(true); title.focus(); }
     }
     async function doing(work, done) {
-      try { const got = await work(); ({ sets, today } = got); draw(); if (done) tell(got.left ? [done, got.left === 1 ? 'Left out: 1 line without "word = meaning", or there twice.' : `Left out: ${got.left} lines without "word = meaning", or there twice.`] : done); return true; } catch (e) { tell(e.message, true); return false; }
+      try { const got = await work(); ({ sets, today } = got); draw(); if (typeof done === 'function') done = done(); if (done) tell(got.left ? [done, got.left === 1 ? 'Left out: 1 line without "word = meaning", or there twice.' : `Left out: ${got.left} lines without "word = meaning", or there twice.`] : done); return true; } catch (e) { tell(e.message, true); return false; }
     }
     async function keep() {
       save.disabled = true;
-      if (await doing(() => post('cards-save', { id: editing, title: title.value, text: text.value }), 'Saved.')) { edit(null); open(false); write.focus(); }
+      let changed = null;                                                  // saved somewhere else since: a second Save is meant
+      const send = async () => {
+        const got = await post('cards-save', { id: editing, title: title.value, text: text.value, was: opened ?? undefined });
+        if (got.changed) changed = got.sets.find((s) => s.id === editing);
+        return got;
+      };
+      if (await doing(send, () => (changed ? '' : 'Saved.'))) {
+        if (!changed) { edit(null); open(false); write.focus(); } else {
+          opened = { title: changed.title, cards: changed.cards.map((c) => [c.front, c.back]) };
+          tell('These cards were changed somewhere else, so they were not saved. What you wrote is still here. Press Save cards again to put it in their place, or Cancel to keep the others.', true);
+        }
+      }
       save.disabled = false;
     }
     /** The question stands where the button was, with the keyboard on the way out: what is deleted or thrown away

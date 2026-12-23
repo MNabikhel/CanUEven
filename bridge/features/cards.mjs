@@ -261,6 +261,11 @@ export default {
     'POST cards-save': async (ctx, { body }) => {
       const store = cardStore(ctx.folder);
       const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET);
+      // was: the set as the form got it. Changed since, and not to these very cards: nothing is written over it
+      if (body?.id && body.was) {
+        const now = store.read(body.id), mark = (title, cards) => JSON.stringify([title, cards]), there = mark(now.title, now.cards.map((c) => [c.front, c.back]));
+        if (there !== mark(body.was.title, body.was.cards) && there !== mark(cut(body.title, TITLE) || 'Cards', list)) return { ...summary(store), changed: true };
+      }
       store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: list });
       return { ...summary(store), left: Math.max(0, cardLines(text).length - list.length) };
     },

@@ -474,6 +474,13 @@ export default {
       return { ok: true };
     },
     'POST kept-delete': (ctx, { body }) => { change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== body?.id); }); return { ok: true }; },
-    'POST kept-delete-all': (ctx) => { offers.clear(); meant(''); change(ctx.folder, (kept) => { kept.items = []; kept.strange = []; }); return { ok: true }; },
+    /** ids: what the screen showed when the yes was given. What was kept since then stays; left: how many that is. */
+    'POST kept-delete-all': (ctx, { body }) => {
+      const ids = Array.isArray(body?.ids) ? new Set(body.ids) : null;
+      let left = 0;
+      offers.clear(); meant('');
+      change(ctx.folder, (kept) => { kept.items = ids ? kept.items.filter((i) => !ids.has(i.id)) : []; kept.strange = []; left = kept.items.length; });
+      return { ok: true, left };
+    },
   },
 };
