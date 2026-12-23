@@ -77,10 +77,11 @@ export function fromMac(text) {
 const run = (file, args) => new Promise((done) => execFile(file, args, { timeout: 2000, windowsHide: true, encoding: 'utf8' }, (e, out) => done(e ? '' : out)));
 let seen = null;                              // { at, got }: the settings are asked once a minute at most
 async function systemProxy(platform, ask) {
+  const system = process.env;
   if (platform !== 'win32' && platform !== 'darwin') return null;
   if (ask === run && seen && Date.now() - seen.at < 60000) return seen.got;
   const got = (async () => (platform === 'darwin' ? fromMac(await ask('/usr/sbin/scutil', ['--proxy']))
-    : fromWindows(await ask(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe'), ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings']))))();
+    : fromWindows(await ask(path.join(system.SystemRoot || system.SYSTEMROOT || 'C:\\Windows', 'System32', 'reg.exe'), ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings']))))();
   if (ask === run) seen = { at: Date.now(), got };
   return got;
 }
