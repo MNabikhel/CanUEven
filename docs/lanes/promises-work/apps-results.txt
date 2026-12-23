@@ -1,0 +1,36 @@
+app-read-first | an app looks only after your yes | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+app-yes-stays | a yes taken back is asked for again | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+build-talk | the model that builds does not get your questions | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+build-kept | the model that builds does not get what an app has kept | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+build-fault | the model that builds does not get the words of an error | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+build-calendar | the model that builds does not get addresses or keys | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+app-shared | an app sees nothing of another app | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+app-log | what an app hears or asks is not in the log | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+app-glog | what an app writes with g.log is not in the log | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+app-errlog | an error of an app is not in the log | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+app-otherfile | what an app keeps is in its own file only | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+app-home-file | a line for the first screen is in memory only | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+app-home-model2 | the first-screen line goes to no model (at once) | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+forget-button | "Delete what it kept" deletes it | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+disc-kept | Disconnect deletes what apps kept | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+disc-reminders | Disconnect takes the reminders of the app | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+disc-home | Disconnect takes the line on the first screen | promises-apps: FAILS: an app hears, asks, finds and keeps: in its own file and nowhere else, not in the log, not
+tp-all | Time Plan: the plan before the last one goes | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+wt-never | Work Time: times for four weeks | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+wt-early | Work Time: not shorter than four weeks | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+wt-project | Work Time: a project taken off goes with its times | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+wt-listed | Work Time: a project on the list stays | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+st-finish | Speaking Time: times go when the meeting is finished | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+st-2h | Speaking Time: times go after two hours | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+st-short | Speaking Time: within two hours it goes on | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+st-names | Speaking Time: names for 15 days | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+st-names-early | Speaking Time: names not gone before | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+db-words | Day Board: none of the words of the to-do list | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+db-ids | Day Board: one number for each to-do | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+db-done | Day Board: a finished card goes another day | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+db-left | Day Board: a card stays until finished | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+db-week | Day Board: how many is a number | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+mw-keeps | My Week keeps nothing | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+nm-title | Next Meeting: the name only as a number | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+nm-three | Next Meeting: two lines at most | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are
+nm-61 | Next Meeting: sixty names | promises-apps: FAILS: what the apps for work keep is what the table says, and what is too old goes when they are

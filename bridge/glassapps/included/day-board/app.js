@@ -65,8 +65,15 @@ function dueText(g, due) {
 }
 
 // ---- keeping: own cards with their words, cards of the list only as numbers
+// What was kept is looked at where it is read: what is sound stays, the rest is left out.
+const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d), listOf = (v) => (Array.isArray(v) ? v : []), PILES = ['', 'now', 'later', 'no', 'done'];
+const weekOf = (g) => Object.fromEntries(Object.entries({ ...g.load('week', {}) }).filter(([k, n]) => /^\d{4}-\d{2}-\d{2} (own|list)$/.test(k) && Number.isInteger(n) && n >= 0));
+function pilesOf(g) {
+  const k = g.load('piles', null);
+  return k && { day: isDay(k.day) ? k.day : '', at: listOf(k.at).filter((p) => typeof p?.[0] === 'string' && PILES.includes(p[1])), waits: listOf(k.waits).filter((x) => typeof x === 'string'), done: Number.isInteger(k.done) && k.done > 0 ? k.done : 0 };
+}
 function keep(g) {
-  const mine = cards.filter((c) => c.mine), done = (list) => list.filter((c) => c.pile === 'done').length, week = g.load('week', {});      // how many were done on each of the last seven days
+  const mine = cards.filter((c) => c.mine), done = (list) => list.filter((c) => c.pile === 'done').length, week = weekOf(g);      // how many were done on each of the last seven days
   week[`${day} own`] = done(mine); if (!own) week[`${day} list`] = done(cards) - done(mine);
   g.save('week', Object.fromEntries(Object.entries(week).sort().slice(-14)));
   g.save('own', { day, cards: mine.map(({ id, text, pile: p }) => ({ id, text, pile: p })) });
@@ -74,8 +81,9 @@ function keep(g) {
 }
 /** The cards said here; on a new day the finished ones are gone, and "not today" is over. */
 function ownCards(g) {
-  const kept = g.load('own', null);
-  return (Array.isArray(kept?.cards) ? kept.cards : []).filter((c) => c.text && (kept.day === day || c.pile !== 'done')).map((c) => ({ ...c, due: '', mine: true, pile: kept.day !== day && c.pile === 'no' ? '' : c.pile }));
+  const kept = g.load('own', null), old = isDay(kept?.day) && kept.day !== day; // a day that cannot be read takes nothing away
+  return listOf(kept?.cards).map((c, i) => ({ ...c, id: typeof c?.id === 'string' && c.id ? c.id : `kept ${i}`, due: '', mine: true, pile: PILES.includes(c?.pile) && !(old && c.pile === 'no') ? c.pile : '' }))
+    .filter((c) => typeof c.text === 'string' && c.text.trim() && !(old && c.pile === 'done'));
 }
 function openOwn(g) { own = true; more = 0; past = []; cards = ownCards(g); deal(g.load('own', null)?.day !== day); keep(g); settle(); }
 /** Which screen fits the cards. */
@@ -95,7 +103,7 @@ async function look(g, more_ = false) {
   try {
     const answer = await g.use('todos', 'todos', {});
     if (!Array.isArray(answer?.todos)) throw new Error('');
-    const kept = g.load('piles', null), same = kept?.day === day ? kept : null, at = new Map((kept?.at ?? []).filter(([, p]) => same || p !== 'no')), order = [...at.keys()], waited = new Set(same?.waits ?? []), date = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : '9999');
+    const kept = pilesOf(g), same = kept?.day === day ? kept : null, at = new Map((kept?.at ?? []).filter(([, p]) => same || p !== 'no')), order = [...at.keys()], waited = new Set(same?.waits ?? []), date = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : '9999');
     const all = answer.todos.filter((t) => t && !t.done && clean(t.text ?? t.title)).map((t) => ({ id: String(t.id), text: clean(t.text ?? t.title), due: String(t.due ?? '') }));
     if (!same) for (const c of all) if (pressing(c) && c.due > (kept?.day ?? '')) at.delete(mark(c.id));      // its day has come since: no longer Later
     const known = all.filter((c) => at.has(mark(c.id))).sort((a, b) => order.indexOf(mark(a.id)) - order.indexOf(mark(b.id)));
@@ -237,7 +245,7 @@ function nowScreen(g, part = '', gone = null) {
 }
 /** How many were done on each of the last seven days, today at the right; five fill a column. */
 function weekRow(g, x) {
-  const week = g.load('week', {});
+  const week = weekOf(g);
   return Array.from({ length: 7 }, (_, i) => {
     const d = g.now(); d.setDate(d.getDate() - 6 + i); const at = dayText(d), n = Math.min(5, (week[`${at} own`] ?? 0) + (week[`${at} list`] ?? 0)), on = i === 6;
     return [{ path: [x + i * 48, 164, x + i * 48, 204], line: 1, width: 8 }, ...(n ? [{ path: [x + i * 48, 204 - n * 8, x + i * 48, 204], line: on ? 15 : 4, width: 8 }] : []), (on ? D.T : D.quiet)(d.toLocaleDateString(zh ? 'zh-CN' : 'en-GB', { weekday: 'narrow' }), x + i * 48, 230, 20, { align: 'center', bold: on })];

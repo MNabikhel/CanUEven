@@ -1,0 +1,99 @@
+// What is true on this computer now, for the rules, the written help and the actions.
+// It holds names (apps, services, models): it stays on this computer. See forCloud.
+const HERE_MS = 75000;                     // the phone gives a sign of life every 30 seconds
+
+const quiet = async (ask, instead) => { try { return (await ask()) ?? instead; } catch { return instead; } };
+const oneLine = (v) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 40);
+
+function lmOf(answers, view) {
+  if (answers === 'claude' || answers === 'chatgpt') return '';
+  if (view.missing) return 'none';
+  if (view.unopened) return 'unopened';
+  if (!view.server) return 'off';
+  return view.code === 'no model' ? 'no-model' : 'ready';
+}
+
+function phoneOf(pc, now) {
+  const { phoneSeenAt: seen = 0, phoneRefusedAt: refused = 0, phoneOldCodeAt: old = 0 } = pc;
+  if (refused && refused >= seen && now - refused < HERE_MS) return 'refused';
+  if (old && old > seen && now - old < HERE_MS) return 'old-code';
+  if (seen) return now - seen < HERE_MS ? 'now' : 'earlier';
+  return 'never';
+}
+
+function glassesOf(setup, phone) {
+  if (['refused', 'lost'].includes(setup.glasses) || ['microphone', 'silent', 'failed'].includes(setup.asked)) return 'trouble';
+  if (setup.glasses === 'glasses') return phone === 'now' ? 'now' : 'never';
+  return 'never';
+}
+
+/** hands: see server.mjs. A part that cannot be asked keeps its quiet value. */
+export async function look(hands, { language = 'en', now = Date.now() } = {}) {
+  const [settings, health, pc, update] = await Promise.all([
+    quiet(() => hands.settings(), {}), quiet(() => hands.health(), {}), quiet(() => hands.phone(), {}), quiet(() => hands.updateView(), {}),
+  ]);
+  const [view, setup, own, connect, shortcut, may] = await Promise.all([
+    quiet(() => hands.lm.view(), {}), quiet(() => hands.feature('GET', 'setup'), {}), quiet(() => hands.feature('GET', 'own-apps'), {}),
+    quiet(() => hands.feature('GET', 'connect'), {}), quiet(() => hands.feature('GET', 'shortcut'), {}), quiet(() => hands.feature('GET', 'assistant-may'), null),
+  ]);
+  const where = await quiet(() => hands.where(), 'none');
+  const answers = settings.provider === 'anthropic' ? 'claude' : settings.provider === 'openai' ? 'chatgpt' : where === 'far' ? 'far' : 'here';
+  const modelReady = health.llm?.ok === true;
+  const phone = phoneOf(pc, now);
+  const jobs = own.jobs ?? [], apps = own.apps ?? [];
+  const state = {
+    system: pc.platform === 'win32' ? 'windows' : pc.platform === 'darwin' ? 'mac' : 'linux',
+    language, version: update.version ?? '', updateWaiting: Boolean(update.ready),
+    company: answers === 'claude' ? 'Anthropic' : answers === 'chatgpt' ? 'OpenAI' : '',
+    answers, ai: modelReady && where !== 'none' ? answers : 'none',
+    lm: lmOf(answers, view), modelReady, modelTooBig: Boolean(view.model?.tooBig), workIq: Boolean(settings.workIq?.on),
+    step: 'daily', trouble: '',
+    hearing: health.stt?.ok ? 'ready' : health.stt?.loading ? 'downloading' : 'trouble',
+    hears: settings.language ?? 'en,zh', chinese: settings.chinese ?? 'simplified',
+    better: Boolean(settings.betterHearing), afterPause: Boolean(settings.sendAfterPause), thinking: Boolean(settings.think), showsThinking: Boolean(settings.showThinking),
+    phone, glasses: glassesOf(setup, phone),
+    apps: apps.length, building: jobs.filter((j) => j.state === 'building').length,
+    calendar: Boolean(own.has?.includes('calendar')), todos: Boolean(own.has?.includes('todos')),
+    builder: settings.builds?.cloud ? 'cloud' : 'here',
+    window: settings.window?.on ? 'own' : 'browser', shortcut: shortcut.state === 'here',
+    names: {
+      apps: apps.map((a) => ({ id: a.id, name: oneLine(a.name), own: !a.included })),
+      services: (connect.list ?? []).map((c) => ({ id: c.id, name: oneLine(c.name) })),
+      models: (settings.models ?? []).map((m) => oneLine(m.id ?? m)),
+    },
+    // beside design 7.1, for holds(): never for a cloud model
+    away: Boolean(settings.away), assistantMay: Boolean(may),
+  };
+  state.trouble = trouble(state);
+  state.step = stepOf(state);
+  return state;
+}
+
+function stepOf(s) {
+  if (s.ai === 'none') {
+    if (s.answers !== 'here' && s.answers !== 'far') return 'trouble';
+    return s.lm === 'none' || s.lm === 'unopened' ? 'choose' : s.lm === 'no-model' ? 'model' : 'trouble';
+  }
+  if (s.phone === 'never') return 'connect';
+  return s.trouble ? 'trouble' : 'daily';
+}
+
+/** The first thing that is wrong, as a help id: the model, hearing, the phone, the glasses. */
+export function trouble(state) {
+  if (state.ai === 'none') {
+    if (state.answers === 'claude' || state.answers === 'chatgpt') return 'no-ai';
+    if (state.lm === 'none') return 'no-ai';
+    if (state.lm === 'unopened') return 'lm-unopened';
+    if (state.lm === 'off') return 'lm-server';
+    return state.modelTooBig ? 'lm-too-big' : 'lm-model';
+  }
+  if (state.modelTooBig) return 'lm-too-big';
+  if (state.hearing === 'trouble') return 'stt';
+  if (state.phone === 'never') return 'firewall';
+  if (state.phone === 'old-code') return 'old-code';
+  if (state.phone === 'refused') return 'phone-refused';
+  return state.glasses === 'trouble' ? 'glasses' : '';
+}
+
+/** What of the state may go to a model that is not on this computer. Nothing, until the owner agrees (design 6). */
+export function forCloud() { return {}; }

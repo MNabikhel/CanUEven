@@ -124,6 +124,8 @@ test('Ready Together hears dishes and minutes, however they are said', () => {
     ['chicken at 200 for 45 minutes', 'Chicken 45'], ['Chicken 75 minutes at 180', 'Chicken 75'], ['beans 8 to 10 minutes', 'Beans 10'], ['beans 8-10 minutes, rice 20', 'Beans 10 Rice 20'], ['Chicken 1 hour, 15 minutes, beans 8', 'Chicken 75 Beans 8'], ['rice for 4 people 20 minutes', 'Rice 20'], ['stew three quarters of an hour', 'Stew 45'], ['stew an hour and a quarter', 'Stew 75'],
     ['米饭二十分钟，六点三刻吃饭', '米饭 20', '18:45'], ['米饭二十分钟，中午一点吃饭', '米饭 20', '13:00'], ['米饭二十分钟，晚上十二点半吃饭', '米饭 20', '0:30'], ['鱼一刻钟', '鱼 15'], ['米饭二十分钟，两个小时后吃饭', '米饭 20', '19:00'],
     ['鸡75分钟，土豆40分钟，青菜8分钟', '鸡 75 土豆 40 青菜 8'], ['三文鱼二十分钟，米饭半个小时，六点半吃饭', '三文鱼 20 米饭 30', '18:30'], ['牛肉一个半小时，晚上七点开饭', '牛肉 90', '19:00'],
+    // the minutes of a clock time stay with it, and "吃饭" is no dish
+    ['土豆四十分钟，七点二十分吃饭', '土豆 40', '19:20'], ['土豆四十分钟，七点二十吃饭', '土豆 40', '19:20'], ['土豆四十分钟，七点四十五吃饭', '土豆 40', '19:45'], ['土豆四十分钟，六点五十开饭', '土豆 40', '18:50'], ['土豆40分钟，7点20分吃饭', '土豆 40', '19:20'], ['土豆四十分钟，七点二十上桌', '土豆 40', '19:20'], ['米饭二十分钟，七点二十左右吃饭', '米饭 20', '19:20'], ['米饭二十分钟，七点半吃饭', '米饭 20', '19:30'],
   ]) {
     const got = inside.understand(said, at);
     assert.equal(got.dishes.map((d) => `${d.name} ${d.min}`).join(' '), dishes, said); assert.equal(got.eat ? clock(got.eat) : '', eat, said);
@@ -147,6 +149,11 @@ test('Ready Together: one dish can be put right or taken away', async () => {
   const a = open('ready-together', { says: ['chicken 75, beans 80', 'beans 8', 'take it off', 'hm'] });
   await a.start(); await a.tap(); await a.many('up', 2); assert.match(a.text, /> Beans {2}80/); await a.tap(); assert.match(a.text, /Beans {2}8 min/);
   await a.many('up', 9); await a.tap(); assert.doesNotMatch(a.text, /Chicken/); assert.match(a.text, /Beans/);
+});
+test('Ready Together: with more than eight dishes the longest stay, and it says which were left out', async () => {
+  const a = open('ready-together', { says: ['beans 8, peas 5, rice 20, carrots 25, gravy 10, soup 30, corn 12, sprouts 15, turkey 180'] });
+  await a.start(); await a.tap(); assert.match(a.text, /Eight dishes are the most\. Left out:\s+Peas/);
+  await a.tap(); assert.match(a.text, /Turkey {2}180/); assert.equal(a.kept.plan.going ?? false, false, 'reading that screen starts nothing');
 });
 test('Ready Together: correcting a dish keeps the dish', async () => {
   for (const [said, is] of [['No, 50 minutes', 'Beans  50'], ['it takes 50 minutes', 'Beans  50'], ['make it 50', 'Beans  50'], ['beans without skin 40', 'Beans without skin  40'], ['8 to 10', 'Beans  10']]) {
@@ -174,6 +181,18 @@ test('Look Up finds the sky where it is', () => {
 test('Look Up knows the city in what was said', () => {
   const { inside } = open('look-up', { inside: ['cityIn'] });
   for (const [said, city] of [['London.', 'London'], ["I'm near New York City", 'New York'], ['São Paulo', 'Sao Paulo'], ['St. Louis', 'Saint Louis'], ['我在北京', 'Beijing'], ['東京', 'Tokyo'], ['紐約', 'New York'], ['Zürich', 'Zurich'], ['München', 'Munich'], ['Edin Borov.', 'Edinburgh'], ['NYC', 'New York'], ['Malmö', 'Malmo'], ['雪梨', 'Sydney'], ['紐奧良', 'New Orleans'], ['聖地牙哥', 'San Diego'], ['Little Snoring', null], ['What time is it', null], ['Yorkshire', null]]) assert.equal(inside.cityIn(said)?.en ?? null, city, said);
+  // cities that used to be taken for one that sounds alike: known by their own names now
+  for (const [said, city] of [['Hanover', 'Hanover'], ['Genoa', 'Genoa'], ['Bologna', 'Bologna'], ['Nantes', 'Nantes'], ['Darwin', 'Darwin'], ['Haifa', 'Haifa'], ['Lusaka', 'Lusaka'], ['Santos', 'Santos'], ['汉诺威', 'Hanover'], ['熱那亞', 'Genoa'], ['博洛尼亚', 'Bologna'], ['南特', 'Nantes'], ['達爾文', 'Darwin'], ['海法', 'Haifa'], ['盧薩卡', 'Lusaka'], ['桑托斯', 'Santos']]) { const got = inside.cityIn(said); assert.deepEqual([got?.en, got?.guess ?? false], [city, false], said); }
+});
+test('Look Up: a city that is only guessed from its sound is asked about before it is taken or kept', async () => {
+  const at = new Date(Date.UTC(2026, 11, 22, 22, 0));
+  const a = open('look-up', { at, says: ['Edin Borov', 'Edin Borov'] });
+  await a.start(); await a.tap(); assert.match(a.text, /Did you mean Edinburgh\?[^]*Tap: yes {3}Swipe: no/); assert.equal(a.kept.city, undefined);
+  await a.wait(5); assert.match(a.text, /Did you mean Edinburgh\?/, 'the question stays');
+  await a.down(); assert.match(a.text, /Say the big city/); assert.equal(a.kept.city, undefined);
+  await a.tap(); await a.tap(); assert.equal(a.kept.city, 'Edinburgh'); assert.match(a.text, /Up now/);
+  const b = open('look-up', { at, lang: 'zh', kept: { city: 'London' }, says: ['Edin Borov'] });
+  await b.start(); await b.tap(); assert.match(b.text, /是爱丁堡吗？[^]*轻点：是/); await b.up(); assert.doesNotMatch(b.text, /爱丁堡/); assert.equal(b.kept.city, 'London');
 });
 test('Look Up: by day it shows tonight, in the dark what is up now, and a town in the far north has no night in June', async () => {
   const a = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 13, 0)), says: ['London'] });
@@ -445,6 +464,10 @@ test('Promises: the days people say, on any day of the week and at the end of a 
   ]) for (const [words, due] of Object.entries(said)) { const got = all[/[a-z]/i.test(words) ? 'en' : 'zh'].understand(words, moment(clockIs)); if (got.text !== text || got.due !== due) wrong.push(`${clockIs} ${words} -> ${got.text} ${got.due}, not ${text} ${due}`); }
   assert.deepEqual(wrong, []);
 });
+test('Promises: a day of the month that this month does not have is kept for the next one that does', () => {
+  const { inside } = open('promises', { inside: ['understand'] });
+  for (const [clockIs, said, due] of [['2027-04-10 10:00', 'send it by the 31st', '2027-05-31'], ['2027-01-31 10:00', 'send it on the 30th', '2027-03-30'], ['2027-02-10 10:00', 'send it by the 29th', '2027-03-29']]) assert.equal(inside.understand(said, moment(clockIs)).due, due, said);
+});
 const theirs = (...list) => ({ items: list.map(([text, due = '']) => ({ text, due })) });
 test('Promises: one tap keeps it and shows it in the list, and from its menu it goes into the to-do list with its day', async () => {
   const a = open('promises', { says: ['send Priya the budget by Friday'], use: async () => ({ added: {} }) });
@@ -563,4 +586,11 @@ test('Ready Together: nothing heard keeps the plan, and the next tap asks for th
 test('Promises: a no to the question adds nothing, and says only that', async () => {
   const a = open('promises', { says: ['call the school'], use: () => { throw Object.assign(new Error('You said no to that.'), { code: 'said-no' }); } }); await a.start(); await a.many('tap', 3); await a.many('down', 2); await a.tap();
   assert.match(a.text, /Nothing was added\./); assert.doesNotMatch(a.text, /said no/);
+});
+
+test('Last Time: what is not surely one time asks when it was', () => {
+  const at = +new Date(2026, 11, 22, 17), last = open('last-time', { inside: ['understand'] }).inside, wrong = [];
+  for (const said of ['10 to 15 minutes ago fed the baby', 'took the pill two or three hours ago', 'took the pill more than an hour ago', 'called the pharmacy at 911', 'took the pill at 101']) { const u = last.understand(said, at); if (u.time !== -1) wrong.push(`${said} -> ${u.name} ${clock(u.time)}`); }
+  for (const [said, hour] of [['fed the baby at like eight', 8], ['fed the baby at approximately 3', 15], ['took the pill at 820 this morning', 8], ['took the pill at 1600', 16], ['walked the dog at 730', 7]]) { const u = last.understand(said, at); if (new Date(u.time).getHours() !== hour) wrong.push(`${said} -> ${u.name} ${u.time}`); }
+  assert.deepEqual(wrong, []);
 });

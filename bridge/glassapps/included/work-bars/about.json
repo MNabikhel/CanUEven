@@ -6,5 +6,26 @@
     "name": "工作时长",
     "about": "记下今天每个项目做了多久，画成横条"
   },
-  "uses": []
+  "uses": [],
+  "hears": {
+    "en": [
+      "(start|begin|continue|resume|switch to|go back to) working on {text}",
+      "I [just] (started|resumed) working on {text}",
+      "[I|I'm] [just] (stop|stopped|finished|done) working on {text}",
+      "(I|I'm) [just] (stopped|finished|done) working [for today]",
+      { "say": "how (long|much time) (did I work|have I worked|have I been working|did I spend|have I spent) on {text} [today|yesterday]", "ask": true },
+      { "say": "how long (did I work|have I worked|have I been working) [today|yesterday]", "ask": true },
+      { "say": "what am I working on", "ask": true }
+    ],
+    "zh": [
+      "[我][现在](开始|继续|接着)做{text}[了]",
+      "(切换到|换到|换成){text}(项目|这个项目)",
+      "[我][先|今天]不做{text}了",
+      "[我](停止做|结束做|做完了|做完){text}[了]",
+      "[我](停止工作|结束工作|收工)[了]",
+      { "say": "[我][今天|昨天][一共](工作|做)了(多久|多长时间)", "ask": true },
+      { "say": "[我][今天|昨天][做]{text}做了(多久|多长时间)", "ask": true },
+      { "say": "[我][今天|昨天]在{text}上花了(多久|多长时间|多少时间)", "ask": true }
+    ]
+  }
 }
