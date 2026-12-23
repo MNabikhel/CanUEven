@@ -191,8 +191,18 @@ export function seen(id) { if (last?.result.tool?.id === id) last.seen = true; }
 export function undo(id, ctx) {
   const d = done.get(String(id));
   if (!d || d.until < Date.now()) return Promise.resolve({ ok: false });
-  return d.undone ??= (async () => { let ok = true; for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok, ...(d.own ? { own: true } : {}) }; })()
-    .catch((e) => { d.undone = null; throw e; });                          // the disk was full: asked again, it is tried again
+  return d.undone ??= takeBack(d, String(id), ctx);
+}
+async function takeBack(d, id, ctx) {
+  const left = [], stuck = new Set(), before = d.undos.length;              // the newest first: what is under one that is stuck waits for it
+  for (const u of d.undos) {
+    if (stuck.has(u.name)) { left.push(u); continue; }
+    try { if (!(await u.undo(ctx)).ok) d.late = true; } catch { left.push(u); stuck.add(u.name); }
+  }
+  d.undos = left;
+  if (left.length < before && last?.result.tool?.id === id) last = null;
+  if (left.length) d.undone = null;
+  return { ok: !left.length && !d.late, ...(d.own ? { own: true } : {}), ...(left.length ? { again: true } : {}) };
 }
 export function forget(why) { if (why === 'idle') return; done.clear(); last = null; }
 export { mayUse, near, isNamed };

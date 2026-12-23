@@ -13,21 +13,21 @@ import { keys as touches } from './menu.js';
 const WORDS = {
   en: {
     go: 'Tap: go on', undo: 'Up: take back', more: 'Down: read on', up: 'Up: back', busy: 'One moment...',
-    back: 'Taken back.', late: 'That can not be taken back any more.', part: 'Only the timer, focus session or list was taken back.', lost: 'The computer does not answer. Swipe up to try again.',
+    back: 'Taken back.', unsaved: 'Not all of it was taken back: the computer could not save. Swipe up to try again.', late: 'That can not be taken back any more.', part: 'Only the timer, focus session or list was taken back.', lost: 'The computer does not answer. Swipe up to try again.',
     yes: 'Done. {x}', no: 'Not done. {x}', unsure: 'No answer yet. It may have been done: {x}', waits: 'This waits for your tap.',
     timer: 'Timer {t} {n}, running', plain: 'Timer {t}, running', at: 'Reminder at {t}: {n}', bare: 'Reminder at {t}', many: 'Timer {t} {n}: not started, too many are running', list: 'On your list: {x}', named: '{l}: {x}',
     stop: '{n}: stopped', pause: '{n}: paused', resume: '{n}: goes on', restart: '{n}: from the start', add: '{n}: {t} more', which: 'Timer: not clear which one. Nothing was changed there.', focus: 'Focus session', noFocus: 'Focus session: none is running that this could be done to.', cannot: 'One part can not be done here.', colon: ': ', comma: ', ',
   },
   zh: {
     go: '轻点：继续', undo: '上滑：撤回', more: '下滑：继续看', up: '上滑：返回', busy: '请稍等……',
-    back: '已撤回。', late: '已经不能撤回了。', part: '只撤回了计时、专注或清单。', lost: '电脑没有回复。上滑再试一次。',
+    back: '已撤回。', unsaved: '没有全部撤回：电脑无法保存。上滑再试一次。', late: '已经不能撤回了。', part: '只撤回了计时、专注或清单。', lost: '电脑没有回复。上滑再试一次。',
     yes: '完成了。{x}', no: '没有执行。{x}', unsure: '还没有回应，可能已经执行：{x}', waits: '等你轻点确认。',
     timer: '计时 {t} {n}，已开始', plain: '计时 {t}，已开始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '计时 {t} {n}：没有开始，计时太多了', list: '清单加上了：{x}', named: '{l}：{x}',
     stop: '{n}：已停止', pause: '{n}：已暂停', resume: '{n}：继续', restart: '{n}：重新开始', add: '{n}：加 {t}', which: '计时：不清楚是哪一个。那里什么都没有改。', focus: '专注', noFocus: '专注：现在没有可以这样做的专注时段。', cannot: '有一部分在这里做不了。', colon: '：', comma: '、',
   },
   'zh-Hant': {
     go: '輕點：繼續', undo: '上滑：撤回', more: '下滑：繼續看', up: '上滑：返回', busy: '請稍等……',
-    back: '已撤回。', late: '已經不能撤回了。', part: '只撤回了計時、專注或清單。', lost: '電腦沒有回覆。上滑再試一次。',
+    back: '已撤回。', unsaved: '沒有全部撤回：電腦無法儲存。上滑再試一次。', late: '已經不能撤回了。', part: '只撤回了計時、專注或清單。', lost: '電腦沒有回覆。上滑再試一次。',
     yes: '完成了。{x}', no: '沒有執行。{x}', unsure: '還沒有回應，可能已經執行：{x}', waits: '等你輕點確認。',
     timer: '計時 {t} {n}，已開始', plain: '計時 {t}，已開始', at: '{t} 提醒：{n}', bare: '{t} 提醒', many: '計時 {t} {n}：沒有開始，計時太多了', list: '清單加上了：{x}', named: '{l}：{x}',
     stop: '{n}：已停止', pause: '{n}：已暫停', resume: '{n}：繼續', restart: '{n}：重新開始', add: '{n}：加 {t}', which: '計時：不清楚是哪一個。那裡什麼都沒有改。', focus: '專注', noFocus: '專注：現在沒有可以這樣做的專注時段。', cannot: '有一部分在這裡做不了。', colon: '：', comma: '、',
@@ -133,7 +133,7 @@ export default {
       if (!rec.computer) return over(w().back);
       was.busy = true; was.page = 0;
       const t = w();
-      send('did-undo', { id: was.id }, UNDO_WAIT).then((r) => over(r.ok ? t.back : rec.own ? t.part : t.late), () => { was.note = t.lost; ended(); });
+      send('did-undo', { id: was.id }, UNDO_WAIT).then((r) => (r.again ? (was.note = t.unsaved, ended()) : over(r.ok ? t.back : rec.own ? t.part : t.late)), () => { was.note = t.lost; ended(); });
       return undefined;
     }
 
@@ -179,10 +179,19 @@ export default {
     return {
       take(tool) {
         const lang = tool.lang ?? 'en', id = String(tool.id ?? '');
+        if (tool.do === 'again') {                                         // said, and not all of it could be saved: the card stays, to try again
+          const rec = cards.get(id);
+          if (!rec) return false;
+          takeBack(rec); drop();
+          it = { id, lang, rec, page: 0, at: 0, next: [], open: null, q: null, note: w(lang).unsaved, busy: false, seen: true };
+          mark(); return open();
+        }
         if (tool.do === 'undone') {
           const rec = cards.get(id);
           if (!rec) return false;                                          // the page shows the reply
           takeBack(rec); rec.over = true; rec.main = [{ from: '', text: w(lang).back }];
+          // too late for the computer's part (also after a restart, when it no longer knows that the page had one): what went here is said
+          if (tool.late && rec.own) { rec.main = [{ from: '', text: w(lang).part }]; drop(); it = { id, lang, rec, page: 0, at: 0, next: [], open: null, q: null, note: '', busy: false, seen: true }; mark(); return open(); }
           if (rec.computer) return false;                                  // only the reply knows how that went
           drop(); it = { id, lang, rec, page: 0, at: 0, next: [], open: null, q: null, note: '', busy: false, seen: true };
           mark(); return open();

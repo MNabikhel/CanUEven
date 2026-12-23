@@ -21,8 +21,9 @@ export const several = {
   match: async (text, ctx) => (ctx.about?.kind === 'did' && BACK.test(text.trim()) ? { back: String(ctx.about.id ?? '') } : await planEarly(text, ctx) ?? planNamed(text, ctx)),
   async run(plan, ctx) {
     if (plan.back === undefined) { const { reply, tool } = await run(plan, ctx); return { reply, ...(ctx.tools && tool ? { tool } : {}) }; }
-    const { ok, own } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
-    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back } } : {}) };
+    const { ok, own, again } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
+    if (again) return { reply: await ctx.script(say.notBack), ...(ctx.tools ? { tool: { kind: 'did', do: 'again', id: plan.back } } : {}) };
+    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back, ...(ok ? {} : { late: true }) } } : {}) };
   },
   forget,
   phone: {

@@ -19,6 +19,8 @@ export function makeAssistant(hands) {
     },
     async undo(id) {
       const got = await hands.feature('POST', 'did-undo', { id });
+      // some of it is taken back: "nothing was changed" would not be true
+      if (got?.again) throw Object.assign(new Error('Not all of it was taken back: the computer could not save. Open the app to check.'), { said: true, none: { zh: '没有全部撤回：电脑无法保存。请打开应用看看。' } });
       return got?.ok !== false;                                             // these answer 200 also with { ok: false }
     },
   };

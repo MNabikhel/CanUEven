@@ -36,7 +36,8 @@ test('two orders in one sentence and the second cannot be written: the first is 
   assert.match(got.reply, /Drinks: not saved, so nothing was changed there/);
   assert.equal(got.tool.undo, true);
   full.add(eats);                                                          // the disk is full when it is taken back
-  await assert.rejects(undo(got.tool.id, ctx));
+  const stuck = await undo(got.tool.id, ctx);
+  assert.deepEqual([stuck.ok, stuck.again], [false, true]);
   full.clear();
   assert.equal((await undo(got.tool.id, ctx)).ok, true);                   // and it can be tried again
   assert.deepEqual(store.kept(eats), { list: ['jam'] });
