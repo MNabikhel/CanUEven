@@ -78,6 +78,10 @@
 
   /* ---- to press ---- */
   a { color: inherit; } a.btn { text-decoration: none; }
+  dialog.leaving { margin: auto; width: min(32rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 24px; border: 1px solid var(--fill-over); border-radius: 12px; background: var(--paper); color: inherit; }
+  dialog.leaving::backdrop { background: rgb(11 101 64 / .55); }
+  dialog.leaving h3 { margin: 0 0 12px; } dialog.leaving h4 { margin: 20px 0 4px; } dialog.leaving p { margin: 8px 0; }
+  dialog.leaving .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; } dialog.leaving .btn { white-space: normal; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 8px; background: var(--fill); font-weight: 600; white-space: nowrap; transition: background var(--quick), color var(--quick); }
   .btn:hover { background: var(--fill-over); }
   .btn.next { background: var(--next); color: var(--on-next); }
@@ -516,7 +520,6 @@
             <div class="arrive" id="home-key-part" style="margin-top:16px" hidden>
               <div class="care">
                 <p id="home-key-warn"></p>
-                <label class="option" style="margin-top:4px"><input type="checkbox" id="home-key-ok"><span id="home-key-ok-text"></span></label>
               </div>
               <p style="margin-top:16px"><button type="button" class="btn" id="home-key-use" aria-disabled="true"></button></p>
             </div>
@@ -663,7 +666,6 @@
             <div class="care">
               <p id="build-costs"></p>
               <p><span id="build-sends"></span> <span id="build-leaves"></span></p>
-              <label class="option" id="build-ok-row" style="margin-top:4px"><input type="checkbox" id="build-ok"><span id="build-ok-text"></span></label>
             </div>
             <details class="short" style="margin-top:12px"><summary><span>More</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary><div class="in">
               <label class="small soft" for="build-model" style="display:block; margin-bottom:6px">Model</label>
@@ -764,7 +766,6 @@
           </div>
           <div class="care" id="cloud-warn">
             <div id="cloud-warn-text"></div>
-            <label class="option" id="cloud-ok-row"><input type="checkbox" id="cloud-ok"><span id="cloud-ok-text"></span></label>
           </div>
         </div>
         <p class="small soft" id="build-goes"><span id="lm-fine" hidden>LM Studio is ready.</span> <button class="text" type="button" id="settings-build-go">Choose the model that builds apps</button></p>

@@ -1,16 +1,10 @@
-# Known faults of the version of 23 December 2026, afternoon
+# Known faults of the version of 23 December 2026, evening
 
 Checked on commit 033da78f by running the sentences through the real server and the real glasses code (a few on the computer page in a browser), with a stand-in model and made-up data. No real glasses and no real model were used, so what a real model does with a sentence that reaches it is not known.
 
 ## Wrong deed or data lost (worst first)
-- 不用了，谢谢你 with a timer running: the timer is stopped.
-- "we are out of butter" with a line "we need lemons" on the list: the lemons line is taken off, butter is not added.
-- A timer rings, say "snooze" or "stop the beeping": the ringing ends, no snooze is set, the words go to the AI.
-- After an answer, say "Summarize this: ..." or "Translate into English, ...": the earlier answer is changed (or "It is already short."), the new words are ignored.
 - "oh and we need lemons too": the list gets "we need lemons".
-- 还要买面包 right after adding to a list: saves 买面包.
 - "clear my shopping list" or 清空购物清单 with to-dos too: it is one list, and a yes empties both (it asks first and says how many).
-- "clear the shopping list" from the home screen: emptied without asking ("undo" brings it back).
 - 新建一个旅行清单 with a list open: the AI's new list takes its place on the screen (撤销 brings the old one back).
 
 ## Untrue words
@@ -19,7 +13,6 @@ Checked on commit 033da78f by running the sentences through the real server and 
 - "take the eggs off" twice, then "undo": "That cannot be taken back."
 
 ## Dead ends
-- 加五分钟 right after setting a timer: 没有"计时器 计时", nothing is added.
 - "another timer for five minutes": "How long for the five minutes?", no timer.
 - "pause the potato timer" with a timer "Potatoes": there is no "potato timer".
 - "delete the push-up app" or "open my push-up app" with an app "Push-Up Counter": there is no app "push-up".
@@ -52,6 +45,19 @@ Checked on commit 033da78f by running the sentences through the real server and 
 - "how do I connect my phone", when a phone cannot reach the computer: "Home says why", but Home shows the credit fault instead.
 - "how do I add credit?": only the credit message, none of the set-up steps.
 - "can you help me write a sick note": the built-in help offers unrelated things ("where are my notes", "an app for shopping").
+
+## Making an app by talking
+- With the yes given to a cloud service, a private sentence that sounds like a change ("add my blood pressure numbers") is sent without asking again. docs/security.md says so.
+- Not understood as a change: "say it more simply", 说简单一点, 恢复, 能加一行提醒吗, "get rid of it"; on the next day an opened app is not yet the subject.
+- With an answer shown over the app, "close the app" says "Kept. ..." instead of "... is closed" (it does close).
+- The picture shown while an app is being changed can show 0 for something it could only partly read; the saved count is not touched.
+- The checks in together-bytes.test.mjs can fail on a very busy computer and pass alone.
+
+## Timers and lists
+- "Stop it." closes the open app, also when it was said to somebody in the room.
+- "cancel the potato timer" said twice can stop "potato salad" the second time (alone, it is taken at once).
+- After "add reading to my to-dos and take email off", "undo" can say that it cannot be taken back, when a minute of the clock passed in between.
+- After "delete" on the screen before ChatGPT or Claude, timers and lists stay on the glasses for up to 30 seconds.
 
 ## Privacy and smaller things
 - A private-looking app wish is only spotted by a word list: "I have diabetes", answering the builder's question, goes to the chosen company.

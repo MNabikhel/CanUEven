@@ -183,7 +183,8 @@ test('the app rebuilt from the computer between two changes: the yes goes on, an
     p.may.add('Zulu12');                                                // typed on the computer and pressed there
     const got = await p.g.call('pc/own-apps-change', { id, request: 'Show the Zulu12 total in a corner.', stays: false, since: Date.now() });
     assert.ok(got.id, JSON.stringify(got));
-    await until(() => p.g.sent.some((s) => s.who === 'cloud' && s.raw.includes('Zulu12'))); await wait(1500); p.look('rebuilt on the computer');
+    await until(() => p.g.sent.some((s) => s.who === 'cloud' && s.raw.includes('Zulu12')));
+    await until(async () => !(await p.g.call('pc/own-apps')).jobs.some((j) => j.state === 'building'), 90000); await p.g.pass(2); p.look('rebuilt on the computer');      // done, not "a moment later"
     await p.say('open Push-Ups');
     const before = p.g.builds('cloud');
     p.may.add('Zulu13'); await p.say('Make the Zulu13 numbers bigger.'); await p.built(); p.look('the change after the rebuild');

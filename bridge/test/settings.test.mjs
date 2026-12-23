@@ -714,13 +714,13 @@ test('Settings says what is not saved: from any other screen in the menu, and be
   for (const id of ['saved', 'unsaved', 'save', 'undo']) assert.doesNotMatch($(id).textContent, /sk-typed/);
 });
 
-test('Save says what is still missing, and waits for the key and the yes', () => {
+test('Save says what is still missing, and waits for the key and the Work IQ yes', () => {
   const s = savePart(), { page, $ } = s, says = () => [$('unsaved').textContent, $('save').attrs['aria-disabled']];
   page.settings = { provider: 'lmstudio', keys: {}, workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()');
   $('language').value = 'zh'; s.run('changed()'); assert.deepEqual(says(), ['Not saved yet', 'false']);
-  page.form.elements.provider.value = 'openai'; s.run('changed()'); assert.deepEqual(says(), ['To save, add your key and tick the box.', 'true']); assert.equal(s.run('lacking()[0]'), 'api-key');
-  $('api-key').value = 'sk-typed-made-up'; s.run('changed()'); assert.deepEqual(says(), ['To save, tick the box.', 'true']);
-  $('api-key').value = ''; $('cloud-ok').checked = true; s.run('changed()'); assert.deepEqual(says(), ['To save, add your key.', 'true']);
+  page.form.elements.provider.value = 'openai'; s.run('changed()'); assert.deepEqual(says(), ['To save, add your key.', 'true']); assert.equal(s.run('lacking()[0]'), 'api-key');
+  $('api-key').value = 'sk-typed-made-up'; s.run('changed()'); assert.deepEqual(says(), ['Not saved yet', 'false'], 'the company is asked about on its own screen, at Save');
+  $('api-key').value = ''; s.run('changed()'); assert.deepEqual(says(), ['To save, add your key.', 'true']);
   page.settings.keys.openai = 'saved'; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false'], 'a key from before counts');
   // Work IQ asks for its yes when it is switched on, and not again while it is on
   page.form.elements.provider.value = 'lmstudio'; $('workiq').checked = true; s.run('changed()'); assert.deepEqual(says(), ['To save, tick the box.', 'true']);
