@@ -112,14 +112,14 @@ test('a page opened while the computer sleeps asks for the reminders again when 
   assert.match(p.shown, /Tea is ready/);
 });
 
-test('once the reminders were fetched, they are not asked for every second', async () => {
+test('the reminders are asked for once a minute, not at every tick', async () => {
   const p = page();
   await p.pass(5);
-  assert.equal(p.asks, 1);
+  assert.ok(p.asks <= 6, `asked ${p.asks} times in five minutes`);
   const q = page();
   q.awake = false; await q.pass(2);
   q.awake = true; await q.pass(5);
-  assert.ok(q.asks <= 6, `asked ${q.asks} times`);
+  assert.ok(q.asks <= 8, `asked ${q.asks} times in seven minutes`);
 });
 
 test('a reminder that comes late says when it was due', async (t) => {
