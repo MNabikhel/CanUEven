@@ -78,6 +78,8 @@ function cannot(text) {
 export function timerRequest(text) {
   const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '').replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '')));
   if (!s.trim() || s.length > 300) return null;
+  // "stop all timers and reminders", as the app itself says to: today's reminders are timers
+  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true };
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
   if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
   const found = many ?? cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));
@@ -259,7 +261,7 @@ function enTimer(text) {
   }
   const gone = s.match(new RegExp(`^forget(?: about)? ((?:(?:the|my|that|this|all|both)(?: the| my)? (?:[\\w'&-]+ ){0,2})?)${TIMER}$`, 'i'));
   if (gone) return { kind: 'timer', do: 'stop', ...which(gone[1]) };
-  if (/^(?:what|which|how many) (?:timers|reminders) (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^(?:what are my reminders|do i have any (?:reminders|timers)|my reminders)$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
+  if (/^(?:what|which|how many) (?:timers|reminders) (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^(?:what are my reminders|do i have any (?:reminders|timers)|my reminders|(?:what'?s|whats) (?:(?:are|on) )?(?:my|the) (?:timers?|reminders?)|any (?:timers|reminders)(?: (?:running|set|on))?)$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
   const left = s.match(new RegExp(`^how (?:much|long)\\b[^,]*?\\b(?:left|remains?|remaining|to go)\\b (?:on|in|for|of) ${THE}$`, 'i'))
     ?? s.match(new RegExp(`^how (?:much|long)(?: time| longer)? (?:is|does|do|has|have|until|till) ${THE}(?: (?:have|has|got|is))? ?(?:left|to go|remaining|to run|done)?$`, 'i'));
   if (left && (/\b(?:left|to go|remain)/i.test(s) || (!lengthOfTime(left[1]) && !/^an? /i.test(left[1])))) return { kind: 'timer', do: 'show', ...meantIn(left) };
@@ -446,7 +448,7 @@ export function clockAnswer(asked, ctx, now = Date.now()) {
   // a bare hour that lands on another day, or late at night, is not guessed: which one is asked
   if (!asked.half && !asked.day && asked.h >= 1 && asked.h <= 12) {
     const dayOf = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: zoneName(ctx.zone) || undefined }).format(t), clock = minutesIn(at, ctx);
-    if (dayOf(at) !== dayOf(now) || clock >= 22 * 60 || clock < 6 * 60) return { reply: say.which(`${asked.h}${asked.m ? `:${two(asked.m)}` : ''}`) };
+    if (at - now > 3 * 3600000 && (dayOf(at) !== dayOf(now) || clock >= 22 * 60 || clock < 6 * 60)) return { reply: say.which(`${asked.h}${asked.m ? `:${two(asked.m)}` : ''}`) };
   }
   const label = asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label;
   // seconds as well: a page from before this knows only those

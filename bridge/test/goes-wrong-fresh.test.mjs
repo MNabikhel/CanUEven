@@ -12,6 +12,7 @@ import { makeRunner } from '../glassapps/runner.mjs';
 import { cardStore } from '../features/cards.mjs';
 import { looksRight } from '../features/interpreter.mjs';
 import { homeState } from '../panel/setup.js';
+import { watched } from './fixtures/watch.mjs';
 
 const NOW = Date.parse('2026-12-23T14:00:00Z');
 const page = (answers = {}) => {
@@ -295,4 +296,43 @@ test('what another phone ticks while this one is listening is not written over, 
   await a.touch('tap'); await a.shows(/has tick/);
   await a.touch('down'); await a.shows(/Tap: talk/); await a.touch('tap'); await a.shows(/Listening/); await a.say('mine'); await a.shows(/has tick mine/);
   assert.deepEqual(runner.kept(id, 'list'), ['tick', 'mine']);
+});
+
+// ---- two phones at one computer: what waits for a tap, and the last deed, belong to the phone it came from ----
+const phone = async (t, items = []) => {
+  const w = await watched(t, { answer: 'From the model.', before: (dir) => { fs.mkdirSync(path.join(dir, 'kept'), { recursive: true }); fs.writeFileSync(path.join(dir, 'kept', 'remembered.json'), JSON.stringify({ on: true, items })); } });
+  const headers = (id) => ({ 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{}').toString('base64'), 'X-Page': id });
+  const as = (id) => ({ say: (text) => w.ask(text, { headers: headers(id) }), post: (route, body = {}) => w.post(route, body, { headers: headers(id) }).then((r) => r.json) });
+  for (let i = 0; i < 200; i++) { try { if ((await w.get('health')).status === 200) break; } catch { /* not up yet */ } await new Promise((r) => { setTimeout(r, 100); }); }
+  return { a: as('aaaaaaaa'), b: as('bbbbbbbb') };
+};
+
+test('a new conversation on one phone leaves what waits for a tap on another', async (t) => {
+  const { a, b } = await phone(t);
+  const note = await a.say('remember that I parked on level 3');
+  const reminder = await a.say('remind me on Friday at 9 to call Sam');
+  await b.post('reset');
+  await b.say('new conversation');
+  assert.deepEqual(await a.post('do/kept-yes', { id: note.tool.id }), { ok: true });
+  assert.deepEqual(await a.post('do/reminders-yes', { id: reminder.tool.id }), { ok: true });
+  const own = await a.say('remember that the key is under the pot');
+  await a.post('reset');
+  assert.equal((await a.post('do/kept-yes', { id: own.tool.id })).ok, false, 'its own new conversation still drops it');
+});
+
+test('"take that back" on one phone does not take back the order of another', async (t) => {
+  const { a, b } = await phone(t);
+  await a.say('remember that I parked on level 3');
+  assert.notEqual((await b.say('take that back')).reply, 'Not kept.');
+  assert.notEqual((await b.say('never mind')).reply, 'Not kept.');
+  assert.equal((await a.say('take that back')).reply, 'Not kept.');
+});
+
+test('"forget that" does not say OK when nothing was removed', async (t) => {
+  const { a, b } = await phone(t, [{ id: 'a1b2c3d4e5f60718', kind: 'said', text: 'The code is 4711', at: Date.now() }]);
+  await a.say('what do you remember?');
+  assert.notEqual((await b.say('forget that')).reply, 'OK.');
+  const mine = await a.say('forget that');
+  assert.notEqual(mine.reply, 'OK.');
+  assert.equal(mine.tool?.do, 'forget', 'the note this phone was just shown, after a tap');
 });

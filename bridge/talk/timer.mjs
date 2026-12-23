@@ -301,8 +301,8 @@ const ZH_SAYS = {
 };
 
 // ---- the last change ----------------------------------------------------------------------
-const UNDO = /^(?:(?:no|wait|oops|sorry|please|just|actually) )*(?:undo|un-do|and do|on do|revert|take (?:that|it) back|(?:put|bring|get|give) (?:it|that|them|those|the [\w'-]+(?: timer)?|my timers?)(?: me)? back|change (?:it|that) back|go back to (?:how|what) it was|(?:put|leave) it (?:how|the way|as) it was)(?: (?:it|that|this|the last (?:one|thing|change|bit)|how it was|the way it was|to how it was|again|what (?:i|you) (?:just )?did))*$/;
-const ZH_UNDO = /^(?:把?它?|刚才的|还是|给我|帮我|\s)*(?:撤销|撤消|撤回|还原|恢复原样|恢复|undo|退回去?|[改变调放弄]回[去来]|回到刚才)(?:一?下|刚才的?|上一?步|它|那个|\s|操作|计时器?|原来的?样子?|吧|了)*$/iu;
+export const UNDO = /^(?:(?:no|wait|oops|sorry|please|just|actually) )*(?:undo|un-do|and do|on do|revert|take (?:that|it) back|(?:put|bring|get|give) (?:it|that|them|those|the [\w'-]+(?: timer)?|my timers?)(?: me)? back|change (?:it|that) back|go back to (?:how|what) it was|(?:put|leave) it (?:how|the way|as) it was)(?: (?:it|that|this|the last (?:one|thing|change|bit)|how it was|the way it was|to how it was|again|what (?:i|you) (?:just )?did))*$/;
+export const ZH_UNDO = /^(?:把?它?|刚才的|还是|给我|帮我|\s)*(?:撤销|撤消|撤回|还原|恢复原样|恢复|undo|退回去?|[改变调放弄]回[去来]|回到刚才)(?:一?下|刚才的?|上一?步|它|那个|\s|操作|计时器?|原来的?样子?|吧|了)*$/iu;
 const OTHER = /^(?:(?:no|nah|not|that|this|one|it|sorry|wait|i|mean|meant|said|wanted|was) )*(?:the )?other (?:one|timer)(?: (?:please|i meant|i mean|instead))*$/, ZH_OTHER = /^(?:不是|不对|错了|不|这个|那个|我|说的?|要|是|\s)*(?:另外?一?个|另一个|别的那个)(?:计时器?|才对|啦|\s)*$/u;
 const THIS = /^(?:not (?:that|this)(?: one)?|no|nah|wrong one|sorry|wait|oops|不是|不对|错了|不|哎|不是(?:这|那)个)$/u;
 
@@ -334,7 +334,7 @@ const ZH_WAIT = /^((?:(?:不对|不|哎)[，, ]*)+)?(?:(?:等一?下|等等|等�
 // with nothing but reminders running, "timer for ten minutes" is a new one and never changes a reminder
 const TIMER_FOR = /^(?:(?:ok|okay|hey|please|can you|now) )*(?:set |start |put on )?(?:a |the |another )?(?:timer|countdown) (?:for|of)\b/i;
 // Said about something else, or by somebody else: nothing is started, changed or stopped for it
-const NOT_AN_ORDER = [
+const NOT_AN_ORDER = [/^都不要了[。！!\s]*$/u, 
   /^(?:(?:please|oh|no),? )?(?:don't|do not|never|there's no need to|no need to) (?:set|start|put on|run)\b/i,
   /^(?:(?:he|she|they|tom|mum|mom|dad|my [\w-]+|the [\w-]+) (?:told|asked) me to|(?:i|he|she|they) (?:set|started) (?:a|the|my|his|her) (?:[\w-]+ )?(?:timer|alarm|countdown)\b|(?:read|tell) me the part\b|write\b|i (?:love|like|hate)\b|is it possible to\b)/i,
   /\bit(?:'s| has) been\b[^,]*(?:minutes?|hours?)|\bwe (?:only )?(?:have|'ve got) [\w-]+ (?:minutes?|hours?)\b|(?:minutes?|hours?) (?:is|are|would be) (?:too (?:long|short)|plenty)\b|\bis plenty[.!]*$|(?:minutes?|hours?) should do(?: it)?[.!]*$|\b(?:minutes?|hours?),? then add\b|^(?:stop|quit) (?!the\b|my\b)\w+ing\b.*\bfor (?:a|one) (?:minute|second)\b|^take (?:five|ten)[.!]*$/i,
@@ -353,6 +353,27 @@ export function means(heard, now) {
   if (afresh) return { sure: true, reply: `Nothing was changed. Say it in one go, for example: remind me in ${afresh[1]} ${afresh[2]} to feed the cat.` };
   if (ALL_BUT_ONE.test(heard.raw) && (now.has.includes('timer') || now.about?.kind === 'timer')) return { sure: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
   // said twice in a row, "undo" puts it forward again; after anything else in between, nothing comes back by it
+  if (/,\s*(?:(?:no|sorry|wait|actually|or rather|i mean|change (?:that|it) to|make (?:it|that))[, ]+)+(?:a )?(?:quarter|half|five|ten|twenty|twenty[- ]five) (?:past|to)[.!]*$/i.test(heard.raw)) return { sure: true, reply: 'Nothing was set. Say it all again with the new time.' };
+  // the sentence the app tells people to say, before "和" makes two orders of it
+  if (heard.zh && /^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉)(?:所有|全部)的?(?:计时器?和提醒|計時器?和提醒|提醒和计时器?)(?:吧)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, say: '取消所有计时器' };
+  // "cancel all the timers, no wait, just the bath one": which one is meant is asked, never all of them
+  if (/\b(?:stop|cancel|clear|delete|remove|kill)\b[^.]*\b(?:all|every)\b[^.]*\btimers?\b.*(?:,|\.\.\.|…)\s*(?:(?:no|wait|sorry|actually|i mean)[, ]+)*(?:just|only|not) /i.test(heard.raw) || /(?:停|取消|删|关)[^。]*(?:所有|全部)[^。]*(?:计时|定时)[^。]*(?:不对|不是|等等|算了)[^。]*只/u.test(heard.raw)) return { sure: true, whole: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
+  // half said: nothing is picked for the rest of it
+  if (now.has.includes('timer') && /^(?:please )?(?:stop|delete|cancel|remove|clear|pause) the(?:[ ,]+(?:um+|uh+|er+))?[\s.…,-]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed. Say the whole sentence, for example: stop the pasta timer.' };
+  // "forget it" after half a reminder is about that reminder, not the timer that runs
+  if (now.last?.text && !now.last.ordered && /^remind me(?: to| about)?\b(?!.*\b(?:at|in) )/i.test(now.last.text) && /^(?:(?:oh|no|actually)[, ]+)?(?:forget (?:it|that|about it)|never ?mind|leave it|don'?t bother)[.!]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'OK.' };
+  // the answer to "How long?": a bare number is minutes, and the answer says so
+  const short = !heard.zh && now.last?.text && !now.last.ordered && /^(?:(?:set|start|put on) )?(?:a |the )?(?:([a-z]+) )?timer(?: please)?[.!?]*$/i.exec(now.last.text.trim());
+  const many = short && /^(\d{1,3}|[a-z]+(?:[- ][a-z]+)?)(?: (?:minutes?|mins?))?[.!]*$/i.exec(heard.raw.trim());
+  if (many) {
+    const n = /^\d+$/.test(many[1]) ? Number(many[1]) : number(many[1].toLowerCase()), name = /^(?:new|another|my)$/i.test(short[1] ?? '') ? '' : short[1] ?? '';
+    if (n > 0 && n <= 1440) return { sure: true, whole: true, tool: { kind: 'timer', do: 'start', seconds: n * 60, ...(name ? { label: name } : {}) }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'}${name ? ` for ${name}` : ''}.` };
+  }
+  // the answer to "When?": said with the reminder that was asked about
+  const waits = now.last?.text && !now.last.ordered ? now.last.text.replace(/[.!?。！？\s]+$/u, '') : '';
+  const asked = !heard.zh && /^remind me (?:to|about) /i.test(waits) && !/\b(?:at|in) (?:\d|a |an |one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)|\b(?:tomorrow|tonight)\b/i.test(waits) && /^(?:(at|in) (\d{1,4}(?::\d\d)?(?: ?[ap]m)?|[a-z]+(?: thirty| fifteen)?)( (?:minutes?|hours?|mins?))?|(\d{1,2}(?::\d\d)? ?[ap]m))[.!]*$/i.exec(heard.raw.trim());
+  if (asked) return { sure: true, whole: true, say: `${waits} ${asked[4] ? `at ${asked[4]}` : `${asked[1]} ${asked[2]}${asked[3] ?? (asked[1] === 'in' && /^\d+$/.test(asked[2]) ? ' minutes' : '')}`}` };
+  if (heard.zh && /^提醒我[^点分]+$/u.test(waits) && /^(?:今天|明天|后天)?(?:早上|上午|中午|下午|晚上)?[\d一二两三四五六七八九十]+点(?:半|[\d一二三四五六七八九十]+分?)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, say: `${heard.raw.trim().replace(/[。！!]+$/u, '')}${waits}` };
   const undoes = (t) => (heard.zh ? ZH_UNDO : UNDO).test(String(t ?? '').toLowerCase().replace(/[.!?。！？\s]+$/u, ''));
   if (now.about?.last?.kind === 'timer' && now.about.last.did === 'undo' && now.last?.text && !undoes(now.last.text) && undoes(heard.s)) return { reply: heard.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (namesClock(heard.s)) return null;               // "half past seven" is when, not how long: the timers' own, or the model's
@@ -388,19 +409,22 @@ export function means(heard, now) {
   // "another one, eggs, six minutes" may be a new timer or more time: the model's form reads it, nothing is guessed
   if (/^(?:and |plus )?another one\b(?!,? (?:more )?(?:minutes?|hours?|seconds?|min|sec)\b)/i.test(said.s)) return null;
   // after an answer, "undo" does not take a timer away that was only just started
-  if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (said.zh ? ZH_UNDO : UNDO).test(said.s)) return null;
   const each = parts(said.s), only = each.filter((c) => !THIS.test(c));
+  const asksBack = [said.s, ...(only.length === 1 ? only : [])].some((c) => (said.zh ? ZH_UNDO : UNDO).test(c));       // "no, put it back" too
+  if (last?.did === 'start' && now.last?.answered && !now.last.ordered && asksBack) return null;
   // "no wait", "sorry, wait wait" are somebody about to put something right; with a reminder there, no word of waiting pauses anything, so that it still rings
   const waiting = runs && (said.zh ? ZH_WAIT : WAIT).exec(said.raw.trim());
   if (waiting && (waiting[1] || (now.about?.timers ?? now.timers ?? []).some((t) => t.at))) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   // undo belongs to the last sentence: if that one did nothing, nothing older is touched
-  if (now.last && now.last.ordered === false && (said.zh ? ZH_UNDO : UNDO).test(said.s) && now.about?.last?.kind === 'timer' && !['add', 'set'].includes(now.about.last.did)) return { reply: said.zh ? '刚才什么都没有改。' : 'Nothing was changed just now.' };
+  // the same after a sentence about a list: "put it back" is not for the timer behind it
+  if (now.last?.text && asksBack && now.about?.last?.kind === 'timer' && (!now.last.ordered || (now.about.last.did === 'start' && /\blist\b|清单/i.test(now.last.text)))) return { reply: said.zh ? '刚才什么都没有改。' : 'Nothing was changed just now.' };
   if (only.length === 1 && last?.did === 'rang' && (said.zh ? ZH_UNDO : UNDO).test(only[0])) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (only.length === 1) {
     const [c] = only, tool = (what, reply) => ({ tool: { kind: 'timer', do: what }, reply });
     if ((last || here) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', !said.zh ? 'Back as it was.' : last?.did === 'start' ? '已撤回。' : '已恢复。');
     if ((last && !['start', 'rang'].includes(last.did)) || (kind === 'timer' && now.about.timers?.length > 1)) if ((said.zh ? ZH_OTHER : OTHER).test(c)) return tool('other', said.zh ? '换成另一个。' : 'The other one.');
   }
+  if (/\b(?:stop|cancel|clear|kill|delete|remove|end)\b[^.]*\b(?:all|every)\b[^.]*\btimers?\b|(?:停|取消|删|关)[^。]*(?:所有|全部)[^。]*(?:计时|定时)|(?:所有|全部)[^。]*(?:计时|定时)[^。]*(?:停|取消|删|关)/i.test(said.s) && !/remind|提醒/i.test(said.s) && (now.about?.timers ?? now.timers ?? []).some((t) => t.at)) return { sure: true, reply: said.zh ? '什么都没有改：这样会把提醒也删掉。要全删，请说“取消所有计时器和提醒”。' : 'Nothing was changed: that would remove your reminders too. To remove everything, say: stop all timers and reminders.' };
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };
