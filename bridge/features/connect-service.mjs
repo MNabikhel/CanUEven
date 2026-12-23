@@ -337,7 +337,7 @@ function unasked(got, spec, want, there) {
 /** Picks one tool and fills in its fields, before anything is looked up. */
 /** A question for one fact about somebody: "the email of Dana", "Dana's phone number". */
 const ASKS_OF = /\b(e-?mail|phone|address|birthday)(?: address| number)? (?:of|for) \S|['’]s (e-?mail|phone|address|birthday)\b/i;
-async function choose(c, conn, asked, ctx, { dates, dayName }) {
+export async function choose(c, conn, asked, ctx, { dates, dayName }) {
   // A question is offered only what looks. What changes something is offered only to an order to change it.
   const tools0 = await c.tools(conn.id, { signal: ctx.cancel }), on = tools0.filter((t) => t.on && !t.via), all = on.filter((t) => t.reads || asked.changes);
   if (!all.length) return { none: on.length && !tools0.some((t) => t.reads) ? 'silent' : tools0.some((t) => t.isNew && t.reads) ? 'new' : 'off' };
@@ -443,7 +443,7 @@ export async function serviceAnswer(c, conn, asked, ctx, lent) {
   if (asked.thing && asked.made !== conn.made) return { reply: say.whichOne };
   // "turn it off", with nothing shown before: there is no "it"
   if (asked.changes && !asked.thing && /^(?:\w+ ){1,2}(?:it|that|this|them)(?: (?:on|off|up|down|to\b.*|as\b.*))?$/i.test(asked.want)) return { reply: say.whichOne };
-  const picked = await choose(c, conn, asked, ctx, lent);
+  const picked = lent.picked ?? await choose(c, conn, asked, ctx, lent);      // picked: chosen already, by the assistant
   if (picked.none) return { reply: picked.none === 'lacks' ? (picked.what === 'thing' ? say.cannot(conn.name) : say.lacks(conn.name, picked.what)) : ({ silent: say.silent, prepares: say.prepares, new: say.newOnes }[picked.none] ?? say.noReads)(conn.name) };
   if (!picked.tool) return { reply: (asked.changes ? say.cannot : say.unsure)(conn.name) };
   const unit = unitOf(picked.on);

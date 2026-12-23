@@ -89,7 +89,7 @@ export const FORMS = {
   'The model in LM Studio needs more memory than this computer has. {m} ({n} GB) fits.': 'LM Studio 里的模型需要的内存比这台电脑的多。{m}（{n} GB）合适。',
   'With this choice, questions for the AI and its answers go to {c} over the internet, and {d} charges your account for each one.': '选择这一项后，给 AI 的问题和它的回答会通过互联网发送给 {c}，每个问题都由 {d} 从你的账户收费。',
   'Tick the box to confirm that questions may be sent to {c}.': '请勾选方框，确认可以把问题发送给 {c}。', '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。',
-  'This computer did not let CanUEven save in its folder ({f}). Move the CanUEven folder somewhere you can save files, such as Documents.': '这台电脑不允许 CanUEven 在它的文件夹（{f}）里保存。请把 CanUEven 文件夹移到可以保存文件的地方，例如“文档”。',
+  'This computer did not let CanUEven save in its folder ({f}). Move the CanUEven folder into your own user folder (not Documents or Desktop).': '这台电脑不允许 CanUEven 在它的文件夹（{f}）里保存。请把 CanUEven 文件夹移到你自己的用户文件夹里（不要放在“文档”或“桌面”）。',
   'I understand. Send questions to {c}.': '我明白。把问题发送给 {c}。', 'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a} (STT_URL), to be turned into text.': '语音会通过互联网发送到 {a}（STT_URL），在那里转成文字。',
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
   'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}', 'CanUEven is not answering. {h}': 'CanUEven 没有回应。{h}',

@@ -7,6 +7,7 @@ import { splitReply } from '../lib.mjs';
 import { kindsOf } from './kinds.mjs';
 import { SKETCH_RULE, withSketches, withoutSketch } from './sketch.mjs';
 import { keptForm } from './recipes.mjs';
+import { checkHears, hearsOf } from '../glassapps/hears.mjs';
 
 export const MAX_CODE = 100 * 1024;
 let api = '';
@@ -42,6 +43,7 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 ## The screen
 - Draw. The main screen is a g.draw with one hero that comes from the data: the ring, the line, the bars, the row of boxes that shows how much, how far, how many or when. A large number belongs in or beside such a picture. Lines of text with a small icon in the corner are not a drawing. g.show is for text that has to be read in full, such as an answer from g.ask, and for errors.
+- What is the wearer's own (their questions, their list, their people) starts empty, with one touch to tell it: never fill it with made-up entries.
 - The wearer looks for two seconds. The screen after opening already answers the wish, without a touch: what matters most is the largest and brightest, the rest smaller and dimmer, and what can be left out is left out. Before there is anything to show, draw the empty picture and say what to do first, with an example.
 - A length of time is one text of one size ("1 h 30"), and a time says what it is ("in 25 min", "until 14:30"). A number the app worked out or guessed says so ("about 117 kg").
 - Large filled areas glare: draw a glass, a jar, a card or a moon as an outline, or fill it with 1 or 2. Lines, letters and small spots get 12 to 15, bars that are the answer 6 to 9, the one that counts now 12 to 15, the empty frame behind them 2 to 4. On a fill use words of a clearly different brightness: bright on 1 to 3, light: 0 (black) on a bright one.
@@ -57,9 +59,10 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 ## Speaking
 - Speaking is the only way to enter words and the quick way to enter numbers: g.listen, called from tap, in try/catch, with an example of what to say. When the wish says "I tell it", build that, not swipes. Its own screen covers the app's, so draw again afterwards.
-- Never write a reader for numbers or times yourself: g.parts(said) does it. Use all the numbers it found, or say which one you took. When it says instead, the wearer corrects: replace the last entry, do not add one.
+- Never write a reader for numbers, times or days yourself: g.parts(said) does it. Use all the numbers it found, or say which one you took. Two amounts in one sentence are two entries: split it at "and" and the commas and take each piece apart.
+- When it says instead, the wearer corrects: replace the last entry, do not add one. A new total for a thing or a day replaces the old one; another set, purchase or visit is a new entry, so keep both.
+- People do not speak in your form. Never refuse or drop what was said: what you cannot split, keep whole and show. g.find(said, names) finds the kept entry it means.
 - Then show what was understood, in the words and numbers that are now kept ("Lunch 12.50"). When something is missing, keep nothing and say what was heard and what to say.
-- A name that is there already, in small or capital letters, is the same one.
 
 ## What stays
 - Keep with g.save what the wearer would be annoyed to lose, when it changes: there is no closing step. Use plain names for the keys and one function for each action.
@@ -84,13 +87,54 @@ Only start, tap, up, down and tick are called by the glasses; other functions ru
 `;
 
 // ---- the sketch (lane-instant-apps) ---- SKETCH_RULE before the examples, and withSketches() adds one to each; readReply() reads the app without it: builder/sketch.mjs has the words
+// ---- what an app declares for the assistant (glassapps/api.md, "hears"): this part, declared() and hearsIn() ----
+// Short: a model on this computer has little room (test/assistant-kit.test.mjs counts it).
+export const HEARS_PART = `# Sentences with the app's name
+
+"Add ten to Push-ups" works while the app is closed. If the app counts, keeps or starts something, put a few such sentences after USES, in English and Chinese, without the app's name:
+
+HEARS: add {number}
+HEARS: 加{number}个
+ASKS: how many have I done
+ASKS: 我做了多少个
+
+HEARS changes something, ASKS only looks. Gaps: {number}, {text}, {name}. No commas. said gets them, and runs instead of start:
+
+  said(g, words, found) {   // found.ask, found.number, found.text, found.name
+    const n = g.load('n', 0) + (found.ask ? 0 : found.number);
+    if (!found.ask) g.save('n', n);
+    return g.lang === 'en' ? \`\${n} so far\` : \`一共\${n}个\`;
+  },
+
+It answers how things stand now, or false: not for this app. No g.ask, g.use or g.listen here. found.say is the line. (The answers below leave these lines and said out. Do not.)`;
+/** The lines of an app as the model writes them. */
+const declared = (app) => hearsOf(app, { named: true }).map((l) => `${l.ask ? 'ASKS' : 'HEARS'}: ${l.say}`);
+/** HEARS and ASKS of a reply as `hears`, or null. A line that cannot be used is left out: it never costs the person the app. */
+function hearsIn(lines) {
+  const out = { en: [], zh: [] };
+  for (const l of lines) {
+    const m = l.length < 400 && /^(HEARS|ASKS)\b[^:：]{0,12}[:：](.+)$/i.exec(l);
+    if (!m) continue;
+    // several in one line, with | between them; one inside brackets belongs to the sentence
+    const says = m[2].replace(/\([^()]*\)|\[[^[\]]*\]/g, (x) => x.replaceAll('|', '\0')).split('|')
+      .map((x) => x.replaceAll('\0', '|').replace(/\{\s*(\w+)\s*\}/g, (_, gap) => `{${gap.toLowerCase()}}`).replace(/^[\s"'“”`*]+|[\s"'“”`*.!?。！？…]+$/g, '')).filter(Boolean);
+    if (says.length === 1 && /^(?:none|nothing|no|n\/a|-)$/i.test(says[0])) continue;
+    const mine = says.map((say) => [/\p{Script=Han}/u.test(say) ? 'zh' : 'en', /^a/i.test(m[1]) ? { say, ask: true } : say]);
+    try { for (const [lang, line] of mine) checkHears({ [lang]: [line] }); } catch { continue; }
+    for (const [lang, line] of mine) if (out[lang].length < 8 && !out[lang].some((x) => (x.say ?? x) === (line.say ?? line))) out[lang].push(line);
+  }
+  return checkHears(out);
+}
+
 // A wish for something the wearer tells: then the one example of a small model is the app that listens
 const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook|write down|jot|lists?|records?|diary|journal|spen[dt]|expenses?|names?|who|remember)\b|[说說讲講记記]|告[诉訴]|清[单單]|花了/i;
 const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
+// The table of limits is the longest part a small model can do without: the trial run tells it when an app goes over one.
+const fewLimits = (text) => text.replace(/\n## Limits\n[^]*?(?=\n## )/, '\n## Limits\n\nHalf a second of work for each call (waiting for `await g...` does not count). An app that hangs is stopped.\n');
 /** short: for a model on this computer, which has less room: one of the examples, the one nearest to the wish. */
 /** A model on this computer is told the names of the choices, so it is not told how to fetch them: it has less room. */
-const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`');
-export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? ownApi() : theApi()}\n\n${SKETCH_RULE}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
+const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`').replace(' It asks the wearer nothing: offer what needs it only then.', '');
+export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? fewLimits(ownApi()) : theApi()}\n\n${HEARS_PART}\n\n${SKETCH_RULE}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
 export const EXAMPLES = withSketches(ours('./examples.md').trim());
@@ -131,7 +175,7 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
   const lines = [connectorText(kindsOf(connected).told, wish, most), `The wearer's language: ${LANGUAGE[lang] ?? 'English'}.`, ''];
   if (current) {
     lines.push('Here is an app that exists:', '', `NAME: ${current.name}`, `ABOUT: ${current.about}`,
-      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), '```js', current.code.trim(), '```', '',
+      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), ...declared(current), '```js', current.code.trim(), '```', '',
       `The wearer wants this changed: ${wish}`, '',
       'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
     if (current.recipe) lines.push('', keptForm(current.recipe));            // lane-instant-apps: made without a model, and it has kept something
@@ -144,7 +188,7 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
 }
 /** What the trial run found, sent back to the model. again: the same faults as in the try before. runs: the app works, so
  *  the model may say that it finds no fault. */
-export const fixMessage = (problems, again = false, runs = false) => (again ? 'The last correction changed nothing about this, so the cause is somewhere else than where you looked. Go through the code step by step for the touches named here, and write that part in a new way.\n\n' : '') + `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, code).${runs ? '\n\nThe trial can be wrong. If you have gone through the code for what is named here and it does what it should, do not change it: answer with one line, NO FAULT: and the reason in one sentence.' : ''}`;
+export const fixMessage = (problems, again = false, runs = false) => (again ? 'The last correction changed nothing about this, so the cause is somewhere else than where you looked. Go through the code step by step for the touches named here, and write that part in a new way.\n\n' : '') + `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, HEARS, ASKS, code).${runs ? '\n\nThe trial can be wrong. If you have gone through the code for what is named here and it does what it should, do not change it: answer with one line, NO FAULT: and the reason in one sentence.' : ''}`;
 
 const marks = (s) => s.trim().replace(/^[*\s]+/, '').replace(/[*]+$/, '').trim();
 /** Without what a model can fill pages with: more than two empty lines in a row. */
@@ -190,5 +234,6 @@ export function readReply(reply, { wish = '', known = null } = {}) {
   const clean = (s) => s.replace(/^["'“”`]+|["'“”`.。]+$/g, '').trim();
   const guess = wish.replace(/^(?:an?|the)\s+/i, '').replace(/^(?:app|tool)\s+(?:that|which|to|for)\s+/i, '');
   const name = oneLine(clean(line('NAME')) || known?.name || guess, 40);
-  return { about: { kind: 'glasses', name: name.charAt(0).toUpperCase() + name.slice(1), about: oneLine(line('ABOUT') || known?.about || wish, 160), uses }, code };
+  const hears = hearsIn(lines);
+  return { about: { ...(hears ? { hears } : {}), kind: 'glasses', name: name.charAt(0).toUpperCase() + name.slice(1), about: oneLine(line('ABOUT') || known?.about || wish, 160), uses }, code };
 }

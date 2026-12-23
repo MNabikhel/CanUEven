@@ -27,16 +27,16 @@ double tap leaves it, and after 20 seconds without an answer nothing is done.
 
 ## Checks and tries
 
-- Full `npm test` on Linux with Node 22, with the development branch at 28afab1 merged.
+- Full `npm test` on Linux with Node 22, with lane-joined 5429ca7 and the newest development branch merged:
+  1826 passed, 0 failed, 4 skipped. The merge itself was not reviewed by a second reader.
 - lane-talk's `talk.jsonl`: none of its ordinary questions reaches an app (run with a copy).
 - Somebody who built none of it reviewed it and tried it in Chromium and in Even's simulator, with a
   stand-in model and typed sentences, before the last repairs. The repairs were checked by tests only.
 
 ## Left
 
-- lane-repair-keeping changes `last-time/app.js`, `store.mjs`, `glasses/app.js` and
-  `features/glassapps.mjs` too. The joining team asked: merge their finished head into this lane and put
-  said() on their Last Time. Their lane was not finished when this was written.
+- lane-repair-keeping's finished first part is in this lane (merged from lane-joined 5429ca7): said() now sits on
+  their new Last Time. What they finish later may collide again.
 - A timer or reminder that comes while the tap question is up takes the display; the question is dropped
   without a word and nothing is done.
 - A new question during a visit over an answer leads back to the first screen, not to that answer.

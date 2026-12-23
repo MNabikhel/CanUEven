@@ -42,6 +42,7 @@ const GO_ON = {
  *  goes at the end of the conversation. */
 export function askAgain(how, { question, answer }) {
   const chinese = isChinese(answer);
+  if (how === 'english' && !chinese && ENGLISH.test(answer)) how = 'simply';          // "in English, please", about English: in plain words
   if (how === 'more') return { want: (answer.endsWith('...') ? GO_ON : MORE)[chinese ? 'zh' : 'en'] };
   const words = REWRITE[how === 'mandarin' || (chinese && how !== 'english') ? 'zh' : 'en'];
   const translating = how === 'mandarin' || how === 'english';
@@ -95,7 +96,7 @@ const SAID = [
   ['mandarin', new RegExp(`^(?:(?:say|repeat|translate|give me|show me|put)?(?: ?${IT})?(?: again)? ?(?:in|into|to) (?:mandarin|chinese)(?: chinese)?)$`, 'i')],
   ['english', new RegExp(`^(?:(?:say|repeat|translate|give me|show me|put)?(?: ?${IT})?(?: again)? ?(?:in|into|to) english)$`, 'i')],
   ['more', /^(?:(?:tell|show|give) me more(?: about (?:it|that|this))?|say more(?: about (?:it|that|this))?|more(?: details?)?|more about (?:it|that|this)|go on|keep going|continue|and then)$/i],
-  ['new', /^(?:(?:start |begin )?(?:a )?new conversation|start over|start again from the beginning|new topic|change (?:the )?(?:topic|subject))$/i],
+  ['new', /^(?:(?:start |begin )?(?:a )?new conversation|start over|start again from the beginning|new topic|change (?:the )?(?:topic|subject)|forget what i(?: have|'ve)?(?: just)? (?:said|told you))$/i],
   ['wrong', /^(?:no[\s,]+)?(?:that'?s|that is|this is|it'?s) not what i (?:said|asked|meant)$|^(?:no[\s,]+)?i didn'?t (?:say|ask) (?:that|this)$|^you (?:misheard|heard) (?:me|that|me wrong|that wrong)$/i],
 ];
 const ZH_SAID = [
@@ -181,6 +182,21 @@ function rightNumber(question, meant) {
   return [...words.slice(0, old.i), put + (takes ? endOf(next) : old.end), ...words.slice(old.i + old.n + takes)].join(' ');
 }
 
+const sounds = (words) => words.map((w) => { const d = w.replace(/[.,!?;:]*$/, '').toLowerCase(); return spoken(d); });
+/** "fifty plus fifteen" for the thirty of "thirty plus fifteen?": what the question goes on with is not said twice. */
+function withoutTwice(right, rest) {
+  const words = right.split(' '), next = sounds(rest.trim().split(/\s+/));
+  for (let n = 1; n < words.length; n++) if (sounds(words.slice(n)).every((w, i) => w === next[i])) return words.slice(0, n).join(' ');
+  return right;
+}
+/** "not thirty, fifty" when the question has 30. */
+function swapNumber(question, wrong, right) {
+  const words = question.match(/\S+/g) ?? [], old = numbersIn(words).find((x) => x.sound.toLowerCase() === (numbersIn(wrong.split(' '))[0]?.sound ?? '').toLowerCase());
+  if (!old) return null;
+  const rest = words.slice(old.i + old.n);
+  return [...words.slice(0, old.i), old.before + withoutTwice(right, rest.join(' ')) + old.after + old.end, ...rest].join(' ');
+}
+
 /** Puts the words that were meant in the place of those that sound most like them. */
 function putRight(question, meant, enough) {
   const words = question.match(/\S+/g) ?? [], size = meant.split(' ').length;
@@ -196,19 +212,20 @@ function putRight(question, meant, enough) {
   return [...words.slice(0, best.i), meant.replace(/(?:'s)?$/, '') + end, ...words.slice(best.i + best.n)].join(' ');
 }
 
-const CHAT = /^(?:an?|the|so|yes|no|not|it|that|this|to|i|we|you|hi|hello|nothing|never|too|sorry|thanks?|please|ok|okay|stop|wait)\b/i;
+const CHAT = /^(?:an?|the|so|yes|no|not|it|that|this|to|i|we|you|hi|hello|nothing|never|too|sorry|thanks?|please|ok|okay|stop|wait|forget|cancel|leave|close|enough|don't|that's)\b/i;
 
 /** The question the wearer meant, when a sentence puts the last one right; else null.
  *  "No, I said Australia" after "What is the capital of Austria?" -> "What is the capital of Australia?" */
 export function correction(text, last) {
-  const s = tidy(text), was = String(last ?? '').replace(/’/g, "'").trim();
+  const s = tidy(text).replace(/\b[A-Z][a-z]{1,3}(?:-[a-z]{1,4}){2,}\b/g, (w) => w.replaceAll('-', '')), was = String(last ?? '').replace(/’/g, "'").trim();
   if (!s || !was || s.length > 300) return null;
   if (isChinese(s)) return zhCorrection(s, was);
   const swap = (wrong, right) => {
     // "not May, what about June?" is a new question
     if (ASKS.test(right) || /^(?:just|only|maybe|really|but|and)\b/i.test(right) || right.split(' ').length > wrong.split(' ').length + 2) return null;
     const at = was.toLowerCase().search(new RegExp(`(?<![\\p{L}\\p{N}])${wrong.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
-    return at === -1 ? null : was.slice(0, at) + right + was.slice(at + wrong.length);
+    if (at === -1) return NUMBER_WORD.test(wrong) || DIGITS.test(wrong) ? swapNumber(was, wrong, right) : null;
+    return was.slice(0, at) + withoutTwice(right, was.slice(at + wrong.length)) + was.slice(at + wrong.length);
   };
   // "not Austria, Australia" and "I said Australia, not Austria": only for words that were in the question
   const not = s.match(/^(?:no[\s,.]+)?(?:i (?:said|meant) )?not (.{1,60}?)(?:[,.;]\s*|\s+but\s+)(?:i (?:said|meant) )?(.{1,60})$/i);
@@ -216,7 +233,7 @@ export function correction(text, last) {
   const said = s.match(/^(no[\s,.]+(?:no[\s,.]+)?)?(?:sorry[\s,.]+)?(?:that'?s not what i said[\s,.]+)?i (?:said|meant|was saying|was asking(?: about)?|asked(?: about)?)[\s,:]+(.+)$/i);
   if (!said) {                                                            // just "No, Australia": only for what sounds a lot like it
     const [, word] = s.match(/^(?:no[\s,.]+)+(.{1,40})$/i) ?? [];
-    if (!word || word.split(' ').length > 3 || ASKS.test(word) || CHAT.test(word)) return null;
+    if (!word || /[,.;!?]/.test(word) || word.split(' ').length > 3 || ASKS.test(word) || CHAT.test(word)) return null;
     return rightNumber(was, word) ?? putRight(was, word, 0.6);
   }
   const but = said[2].match(/^(.{1,60}?)[,.;]?\s+not\s+(.{1,60})$/i);
@@ -229,6 +246,8 @@ export function correction(text, last) {
   // without "no" in front, everyday talk ("I said a lot", "I said yes") is not a correction
   if (!sure && (count > 3 || CHAT.test(meant))) return null;
   if (count > 6) return sure && alike(meant, was) >= SOUNDS_LIKE ? meant : null;
+  const first = meant.match(/^([^,.;!]+)[,.;!]/)?.[1], begins = first && first.split(' ').length <= 3 && putRight(was, first, SOUNDS_LIKE);     // "Australia, you know, Sydney"
+  if (begins) return begins;
   const right = rightNumber(was, meant) ?? putRight(was, meant, sure ? SOUNDS_LIKE : 0.6);
   if (right) return right;
   // nothing in the question sounds like it: the model is told both
@@ -237,14 +256,18 @@ export function correction(text, last) {
 const ZH_NUMBER = /[零一二两兩三四五六七八九十百千\d]+/u;
 function zhCorrection(s, was) {
   const swap = s.match(/^(?:不[对對]?[，, ]*)?(?:我(?:说|說|问|問)的)?不是(.{1,20}?)[，, ]+(?:我(?:说|說|问|問)的)?(?:而)?是(.{1,20})$/u) ;
-  if (swap && was.includes(swap[1])) return was.replace(swap[1], () => swap[2]);
+  if (swap && was.includes(swap[1]) && !/[，,]/u.test(swap[2])) {
+    // "五十加十五" for the 三十 of "三十加十五是多少": what the question goes on with is not said twice
+    const at = was.indexOf(swap[1]), rest = was.slice(at + swap[1].length), twice = [...Array(swap[2].length).keys()].find((n) => n && rest.startsWith(swap[2].slice(n)));
+    return was.slice(0, at) + swap[2].slice(0, twice) + rest;
+  }
   const said = s.match(/^(不(?:是|对|對)?[，, ]*)?(?:我(?:说|說|问|問)的是|我是(?:说|說))[，,：: ]*(.{1,60})$/u);
   if (!said) return null;
   const meant = said[2], chars = [...meant], old = [...was];
   if (/[吗嗎呢什谁誰哪几幾多怎]/u.test(meant) && chars.length >= 5) return meant;
   const number = meant.match(ZH_NUMBER);
   if (number?.index === 0) {                                              // "十五" for "五十": a number takes the place of a number
-    const share = (x) => [...x].filter((c) => number[0].includes(c)).length;
+    const share = (x) => [...x].filter((c) => number[0].includes(c)).length + [...x].filter((c, i) => c === number[0][i]).length * 1.5;       // 五十 is nearer to 三十 than to 十五
     const old = [...was.matchAll(new RegExp(ZH_NUMBER, 'gu'))].sort((a, b) => share(b[0]) - share(a[0]) || b[0].length - a[0].length)[0];
     const unit = meant.slice(number[0].length), rest = old && was.slice(old.index + old[0].length);
     if (old && old[0] !== number[0] && rest.startsWith(unit)) return was.slice(0, old.index) + meant + rest.slice(unit.length);

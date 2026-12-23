@@ -288,7 +288,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77,
           : withoutPaths(text).replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
   const wrongName = !isDefault && /Could not locate file/.test(text) && !full;
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
-    : refused ? 'Move the CanUEven folder somewhere you can save files, such as Documents, then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
+    : refused ? 'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
       : page ? 'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. '
     : noWay && proxy ? `${PROXY} On a company computer, ask IT whether this computer may reach huggingface.co without the proxy. CanUEven tries again in a few minutes or when you ask a spoken question. `
@@ -349,7 +349,7 @@ export function plainSaveError(e, folder) {
   if (e?.code === 'EDQUOT') return 'There is no more room for your files on this computer. Free some space, then try again.';
   if (e?.code === 'EBUSY') return 'Another program is using the file. Close it or wait a moment, then try again.';
   if (['EACCES', 'EPERM', 'EROFS'].includes(e?.code)) {
-    return `This computer did not let CanUEven save in its folder (${folder}). Move the CanUEven folder somewhere you can save files, such as Documents.`;
+    return `This computer did not let CanUEven save in its folder (${folder}). Move the CanUEven folder into your own user folder (not Documents or Desktop).`;
   }
   if (['EEXIST', 'ENOTDIR'].includes(e?.code)) {
     return `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`;

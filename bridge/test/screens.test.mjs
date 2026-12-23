@@ -761,3 +761,17 @@ test('a computer too small for any model: Home says so and offers the settings, 
   const is = setup.homeState({ health, pc: { targets: [{}] }, lm: { inUse: true, suggestion: null } });
   assert.deepEqual([is.state, is.lead], ['fault', error]);
 });
+
+test('no words of the app send anybody to Documents or Desktop, which are often copied to the internet, the keys along', () => {
+  for (const f of ['lib.mjs', 'panel.js', 'panel.html', 'app.html', 'panel/screens.js', 'panel/settings-words.js', 'panel/words.js', 'glasses/phone.js', 'glasses/traditional.js', 'app/say.mjs', 'app/fetch-parts.mjs']) {
+    for (const [at] of read(f).matchAll(/.{0,30}\bDocuments\b/g)) assert.match(at, /not Documents$/, `${f}: ${at}`);
+  }
+  for (const f of ['lib.mjs', 'panel/screens.js', 'panel/settings-words.js']) assert.match(read(f), /your own user folder \(not Documents or Desktop\)/, f);
+});
+
+test('the command that accepts Work IQ’s terms is named only after reading and deciding, and in Chinese too', async () => {
+  const { LICENCE_FIRST } = await import('../workiq.mjs');
+  assert.match(LICENCE_FIRST, /^Work IQ's [^.]*\. Read Microsoft's terms for Work IQ at https:\/\/github\.com\/microsoft\/work-iq and decide whether you accept them \(on a company computer: ask IT\)\.[\s\S]*accepts them[\s\S]*npx -y @microsoft\/workiq accept-eula$/);
+  const zh = wordsIn('zh', { ...screens.ZH }, screens.FORMS)(LICENCE_FIRST);
+  assert.match(zh, /github\.com\/microsoft\/work-iq[\s\S]*决定[\s\S]*IT[\s\S]*接受[\s\S]*accept-eula$/);
+});

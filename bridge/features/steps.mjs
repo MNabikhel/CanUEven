@@ -13,16 +13,15 @@ import { randomUUID } from 'node:crypto';
 import { isChinese, tidyForGlasses } from '../lib.mjs';
 import { papersWant, modelIsHere } from './papers.mjs';
 import { aroundStep, saidThere, aiStepsBegun } from './walk.mjs';
+import { leadThrough, doing } from '../talk/steps.mjs';
 import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh, settingsChanged } from './said.mjs';
+import { toolOff, ownOff, offSaid } from './off.mjs';
 
 export const MOST_STEPS = 15;
 const LONGEST_STEP = 200;                  // in Latin letters; a Chinese character counts as two
 const SHORTEST_TIMER = 20, LONGEST_TIMER = 4 * 3600;   // seconds: what a step offers a timer for
 
 // ---- what was asked for ---------------------------------------------------------------
-// words that end in -ing without being something to do
-const NOT_DOING = /^(?:any|every|some|no)?thing\b|^(?:during|king|ring|spring|string|morning|evening|building|ceiling|wedding|meeting|marketing|housing|nursing|shipping|clothing|farming|gaming|accounting|pricing|banking|engineering|manufacturing|advertising|funding|staffing|training|earning|earnings|beijing|sterling|sibling|existing|following|upcoming|remaining|ongoing|being|having|according|interesting|amazing)\b/i;
-const doing = (s) => /^[a-z]{2,}ing\b/.test(s) && (!NOT_DOING.test(s) || (/^(?:building|training|painting|manufacturing|wiring|lighting) (?:an?|the|my|your|our|some)\b/.test(s)));
 const URGENT = /\b(?:cpr|chok(?:e|ed|es|ing)|heart attack|cardiac arrest|a stroke|overdos\w*|poison\w*|seizure|unconscious|not breathing|heimlich|severe(?:ly)? bleeding|bleeding (?:badly|heavily)|recovery position|epipen|drown\w*)\b|心肺复苏|心肺復甦|急救|噎|窒息|中毒|昏迷|心脏病发|心臟病發|溺水|大出血|海姆立克/i;
 
 export const isUrgent = (text) => URGENT.test(text);
@@ -34,9 +33,14 @@ export const isUrgent = (text) => URGENT.test(text);
 export function stepsRequest(text) {
   const whole = String(text ?? '').trim();
   if (!whole || whole.length > 400) return null;
-  return isChinese(whole) ? zhRequest(whole) : enRequest(whole);
+  const asked = isChinese(whole) ? zhRequest(whole) : enRequest(whole), topic = asked ? '' : leadThrough(whole);
+  return topic.length > 1 ? make(topic, whole) : asked;
 }
-const make = (topic, whole) => ({ kind: 'steps', do: 'make', topic: short(topic.charAt(0).toUpperCase() + topic.slice(1), 100), urgent: URGENT.test(whole) });
+/** The title is without what was said around it: "bleeding a radiator, I've not got long". The model gets all of it. */
+const make = (topic, whole) => {
+  const brief = leadThrough(whole), title = brief && (topic.includes(brief) || /[，,]/u.test(topic)) ? brief : topic;
+  return { kind: 'steps', do: 'make', topic: short(title.charAt(0).toUpperCase() + title.slice(1), 100), urgent: URGENT.test(whole) };
+};
 const numbered = (word) => { const t = lengthOfTime(`${word} seconds`); return t && !/^(?:an?|a few|a couple of)$/i.test(word) ? t.seconds : 0; };
 const ORDER = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, last: 'last' };
 
@@ -132,7 +136,7 @@ function zhRequest(whole) {
   const rest = `${said.slice(0, mark.index)} ${said.slice(mark.index + mark[0].length)}`.replace(/\s+/g, ' ');
   const what = tidy(rest).replace(/^(?:请|請)?(?:教我|告诉我|告訴我|带我|帶我|带着我|帶著我|教教我|教|说说|說說)/u, '').replace(/^\s*(?:怎么样|怎麼樣|怎么|怎麼|如何|怎样|怎樣)/u, '').replace(/^(?:教我|做一下)|[\s，,]*(?:教我|教教我|来|來|告诉我|告訴我)$/gu, '');
   if (!/(?:教|带|怎么|如何|怎样|手把手)/u.test(s) || !tidy(what)) return null;
-  if (/是(?:怎么|如何|怎样)/u.test(s) || (/逐步/u.test(s) && !/教/u.test(s))) return null;   // how something came about, or "gradually"
+  if (/^我[在想要]?教(?!教)/u.test(s) || /是(?:怎么|如何|怎样)/u.test(s) || (/逐步/u.test(s) && !/教/u.test(s))) return null;   // how something came about, or "gradually"
   return make(tidy(what), whole);
 }
 
@@ -290,6 +294,8 @@ export default {
   },
   async run(asked, ctx) {
     // asking anything takes the exercise off the display, and that ends it (glasses/breathe.js): only say so
+    const off = toolOff(ctx, asked);
+    if (off) return offSaid(ctx, off);
     if (asked.kind === 'breathe' && asked.do === 'stop') return { reply: ctx.zh ? '呼吸练习已结束。' : 'The breathing exercise has ended.' };
     if (asked.do !== 'make') {
       const say = asked.kind === 'focus' && asked.do === 'start' ? (ctx.zh ? `专注 ${asked.work} 分钟，休息 ${asked.rest} 分钟，然后重复。\n` : `${asked.work} minutes of work, ${asked.rest} of rest, and again.\n`) : '';
@@ -362,6 +368,8 @@ export const aboutStep = {
   },
   async run(asked, ctx) {
     if (asked.do === 'found') return { reply: asked.found.map((p) => `“${p.key}”\n(${p.name})`).join('\n\n'), tool: { kind: 'papers', question: ctx.text, places: asked.found, loose: false, plain: false } };
+    const off = asked.do === 'timer' && ownOff(ctx, 'own:timers');
+    if (off) return offSaid(ctx, off);
     if (asked.do !== 'ask') return { reply: onGlasses(ctx.zh), tool: { kind: 'steps', ...asked } };
     const over = settingsChanged(ctx, ctx.about.since);
     if (over) { const text = await ctx.script(over); return { reply: text, tool: { kind: 'steps', do: 'stop', text } }; }   // the page lets go of them

@@ -1,0 +1,1920 @@
+{"p": "p01", "lang": "en", "s": "timer-start", "say": "Four minutes, tea.", "want": {"seconds": 240, "label": "tea"}}
+{"p": "p01", "lang": "en", "s": "timer-two", "say": "Two timers, five minutes and fifteen.", "want": {"timers": [300, 900]}}
+{"p": "p01", "lang": "en", "s": "timer-fix-in", "say": "Timer, twenty, no, thirty minutes.", "want": {"seconds": 1800}}
+{"p": "p01", "lang": "en", "s": "timer-left", "say": "How long's left?", "want": {}}
+{"p": "p01", "lang": "en", "s": "timer-add", "say": "Stick another five on.", "want": {"seconds": 300}}
+{"p": "p01", "lang": "en", "s": "timer-change", "say": "No, fifteen.", "want": {"seconds": 900}}
+{"p": "p01", "lang": "en", "s": "timer-stop", "say": "Right, done with that timer.", "want": {}}
+{"p": "p01", "lang": "en", "s": "timer-pause", "say": "Hold that a sec.", "want": {}}
+{"p": "p01", "lang": "en", "s": "timer-never", "say": "Actually no, don't bother.", "want": {}}
+{"p": "p01", "lang": "en", "s": "steps-make", "say": "Talk me through bleeding a radiator, one bit at a time, I've not got long.", "want": {"topic": "bleeding a radiator"}}
+{"p": "p01", "lang": "en", "s": "steps-next", "say": "Done, next.", "want": {}}
+{"p": "p01", "lang": "en", "s": "steps-back", "say": "Back one.", "want": {}}
+{"p": "p01", "lang": "en", "s": "steps-repeat", "say": "Say that again?", "want": {}}
+{"p": "p01", "lang": "en", "s": "steps-goto", "say": "Skip to step five.", "want": {"n": 5}}
+{"p": "p01", "lang": "en", "s": "steps-ask", "say": "How hot's the oven meant to be?", "want": {}}
+{"p": "p01", "lang": "en", "s": "steps-stop", "say": "That'll do, I know the rest.", "want": {}}
+{"p": "p01", "lang": "en", "s": "list-make", "say": "Packing list, weekend in Whitby, two kids.", "want": {"topic": "packing for a weekend in whitby with two kids"}}
+{"p": "p01", "lang": "en", "s": "list-said", "say": "List. Bin bags, washing up liquid, cat food.", "want": {"items": ["bin bags", "washing up liquid", "cat food"]}}
+{"p": "p01", "lang": "en", "s": "list-add", "say": "And teabags.", "want": {"items": ["teabags"]}}
+{"p": "p01", "lang": "en", "s": "list-tick", "say": "Got the bread.", "want": {"item": "bread"}}
+{"p": "p01", "lang": "en", "s": "list-fix", "say": "Scrap the apples, get bananas.", "want": {"remove": "apples", "add": "bananas"}}
+{"p": "p01", "lang": "en", "s": "list-show", "say": "Where's my list gone?", "want": {}}
+{"p": "p01", "lang": "en", "s": "app-open", "say": "Work Time, quick.", "want": {"app": "Work Time"}}
+{"p": "p01", "lang": "en", "s": "app-list", "say": "What apps have I got?", "want": {}}
+{"p": "p01", "lang": "en", "s": "app-close", "say": "Shut that.", "want": {}}
+{"p": "p01", "lang": "en", "s": "app-other", "say": "Not that one, My Week.", "want": {"app": "My Week"}}
+{"p": "p01", "lang": "en", "s": "cal-day", "say": "What've I got on Thursday?", "want": {"when": "thursday"}}
+{"p": "p01", "lang": "en", "s": "cal-next", "say": "What's next?", "want": {}}
+{"p": "p01", "lang": "en", "s": "cal-follow", "say": "Tomorrow?", "want": {"when": "tomorrow"}}
+{"p": "p01", "lang": "en", "s": "cal-free", "say": "Am I free Friday afternoon?", "want": {"when": "friday afternoon"}}
+{"p": "p01", "lang": "en", "s": "again-shorter", "say": "Too long. Short version.", "want": {}}
+{"p": "p01", "lang": "en", "s": "again-simple", "say": "In English, please, love.", "want": {}}
+{"p": "p01", "lang": "en", "s": "again-wrong", "say": "Australia, not Austria.", "want": {}}
+{"p": "p01", "lang": "en", "s": "again-follow", "say": "And Spain?", "want": {}}
+{"p": "p01", "lang": "en", "s": "nothing-never", "say": "Oh, nothing, sorry.", "want": {}}
+{"p": "p01", "lang": "en", "s": "stop-now", "say": "Yeah, enough.", "want": {}}
+{"p": "p01", "lang": "en", "s": "focus-start", "say": "Twenty minutes, no interruptions. Got notes to write up.", "want": {"minutes": 20}}
+{"p": "p01", "lang": "en", "s": "captions", "say": "Put up what they're saying, can't hear a thing in here.", "want": {}}
+{"p": "p01", "lang": "en", "s": "translate", "say": "Patient only speaks Polish, help me out.", "want": {"language": "polish"}}
+{"p": "p01", "lang": "en", "s": "two-wishes", "say": "Ten minute timer, and am I on tomorrow?", "want": {"first": "timer", "second": "calendar"}}
+{"p": "p02", "lang": "en", "s": "timer-start", "say": "Would you please set a timer for forty-five minutes for my banana bread?", "want": {"seconds": 2700, "label": "banana bread"}}
+{"p": "p02", "lang": "en", "s": "timer-two", "say": "I would like two timers, please, one for twelve minutes and the other for half an hour.", "want": {"timers": [720, 1800]}}
+{"p": "p02", "lang": "en", "s": "timer-fix-in", "say": "Please set a timer for twenty minutes. Oh, pardon me, I meant twenty-five minutes.", "want": {"seconds": 1500}}
+{"p": "p02", "lang": "en", "s": "timer-left", "say": "Could you tell me how much time remains on my timer, please?", "want": {}}
+{"p": "p02", "lang": "en", "s": "timer-add", "say": "I believe it needs a little longer. Would you add three more minutes, please?", "want": {"seconds": 180}}
+{"p": "p02", "lang": "en", "s": "timer-change", "say": "I'm sorry, dear, that should have been forty minutes.", "want": {"seconds": 2400}}
+{"p": "p02", "lang": "en", "s": "timer-stop", "say": "Thank you, you may turn the timer off now.", "want": {}}
+{"p": "p02", "lang": "en", "s": "timer-pause", "say": "Would you pause the timer for a moment, please? Somebody is at the door.", "want": {}}
+{"p": "p02", "lang": "en", "s": "timer-never", "say": "Oh, I'm so sorry, I don't need that timer after all.", "want": {}}
+{"p": "p02", "lang": "en", "s": "steps-make", "say": "I would like to learn how to repot an orchid. Could you please guide me through it, one step at a time?", "want": {"topic": "repotting an orchid"}}
+{"p": "p02", "lang": "en", "s": "steps-next", "say": "All right, I have finished that. What do I do next, please?", "want": {}}
+{"p": "p02", "lang": "en", "s": "steps-back", "say": "Could we go back to the previous step, please?", "want": {}}
+{"p": "p02", "lang": "en", "s": "steps-repeat", "say": "I'm afraid I didn't quite follow. Would you repeat that step for me?", "want": {}}
+{"p": "p02", "lang": "en", "s": "steps-goto", "say": "May I see the last step, please?", "want": {"n": "last"}}
+{"p": "p02", "lang": "en", "s": "steps-ask", "say": "May I ask, could I use margarine here instead of butter?", "want": {}}
+{"p": "p02", "lang": "en", "s": "steps-stop", "say": "Thank you kindly, I think I can manage on my own from here.", "want": {}}
+{"p": "p02", "lang": "en", "s": "list-make", "say": "Would you be so kind as to write me a checklist for hosting Thanksgiving dinner?", "want": {"topic": "hosting thanksgiving dinner"}}
+{"p": "p02", "lang": "en", "s": "list-said", "say": "Please make a list for me: birdseed, stamps, light bulbs, and a birthday card.", "want": {"items": ["birdseed", "stamps", "light bulbs", "birthday card"]}}
+{"p": "p02", "lang": "en", "s": "list-add", "say": "Would you add brown sugar and pecans to that, please?", "want": {"items": ["brown sugar", "pecans"]}}
+{"p": "p02", "lang": "en", "s": "list-tick", "say": "I have the eggs in my cart now, thank you.", "want": {"item": "eggs"}}
+{"p": "p02", "lang": "en", "s": "list-fix", "say": "I'm sorry, I don't need the bread after all. Could you take it off the list?", "want": {"remove": "bread"}}
+{"p": "p02", "lang": "en", "s": "list-show", "say": "May I see the list I made earlier, please?", "want": {}}
+{"p": "p02", "lang": "en", "s": "app-open", "say": "Would you please open the Focus Tree for me?", "want": {"app": "Focus Tree"}}
+{"p": "p02", "lang": "en", "s": "app-list", "say": "My grandson says there are little apps in here. Could you tell me which ones there are?", "want": {}}
+{"p": "p02", "lang": "en", "s": "app-close", "say": "You may close this app now, thank you.", "want": {}}
+{"p": "p02", "lang": "en", "s": "app-other", "say": "Oh, that isn't the one I asked for. I wanted Three Cards, please.", "want": {"app": "Three Cards"}}
+{"p": "p02", "lang": "en", "s": "cal-day", "say": "What do I have planned for this weekend, please?", "want": {"when": "this weekend"}}
+{"p": "p02", "lang": "en", "s": "cal-next", "say": "Could you tell me when my next appointment is?", "want": {}}
+{"p": "p02", "lang": "en", "s": "cal-follow", "say": "Thank you. And how does Wednesday look?", "want": {"when": "wednesday"}}
+{"p": "p02", "lang": "en", "s": "cal-free", "say": "My neighbor has invited me to lunch on Tuesday. Would I have time for that?", "want": {"when": "tuesday lunchtime"}}
+{"p": "p02", "lang": "en", "s": "again-shorter", "say": "That is a great deal to read. Could you shorten it for me, please?", "want": {}}
+{"p": "p02", "lang": "en", "s": "again-simple", "say": "Could you explain that the way you would to one of my fourth graders?", "want": {}}
+{"p": "p02", "lang": "en", "s": "again-wrong", "say": "Pardon me, I said Australia, with the kangaroos.", "want": {}}
+{"p": "p02", "lang": "en", "s": "again-follow", "say": "How lovely. And which river runs through it?", "want": {}}
+{"p": "p02", "lang": "en", "s": "nothing-never", "say": "Oh dear, I touched that by mistake. Please don't mind me.", "want": {}}
+{"p": "p02", "lang": "en", "s": "stop-now", "say": "Thank you, I have read it. You can put it away.", "want": {}}
+{"p": "p02", "lang": "en", "s": "focus-start", "say": "I would like to read my book undisturbed for an hour, please.", "want": {"minutes": 60}}
+{"p": "p02", "lang": "en", "s": "captions", "say": "My hearing isn't what it was. Could you please show me in writing what everyone at the table is saying?", "want": {}}
+{"p": "p02", "lang": "en", "s": "translate", "say": "The lady next door speaks only Ukrainian. Could you help the two of us have a conversation?", "want": {"language": "ukrainian"}}
+{"p": "p02", "lang": "en", "s": "two-wishes", "say": "Would you please add butter to my shopping list, and could you also tell me how many cups are in a quart?", "want": {"first": "list", "second": "question"}}
+{"p": "p03", "lang": "en", "s": "timer-start", "say": "Alright so I got the, Wyatt, get down from there, I got the cornbread in, gimme uh, twenty-two minutes on that.", "want": {"seconds": 1320, "label": "cornbread"}}
+{"p": "p03", "lang": "en", "s": "timer-two", "say": "Okay I need, hang on buddy, I need two timers, one's six minutes for the eggs and the other one, uh, the ribs, that's gonna be an hour and a half.", "want": {"timers": [360, 5400]}}
+{"p": "p03", "lang": "en", "s": "timer-fix-in", "say": "Set me one for uh, fifteen minutes, well no, the box says eighteen, make it eighteen.", "want": {"seconds": 1080}}
+{"p": "p03", "lang": "en", "s": "timer-left", "say": "How we doin' on that brisket, how much longer we got? No ma'am, no cookies before dinner.", "want": {}}
+{"p": "p03", "lang": "en", "s": "timer-add", "say": "Yeah it's still kinda pink in the middle, let's give her another, I dunno, seven minutes.", "want": {"seconds": 420}}
+{"p": "p03", "lang": "en", "s": "timer-change", "say": "Aw shoot, I said ten, didn't I, it's supposed to be thirty-five.", "want": {"seconds": 2100}}
+{"p": "p03", "lang": "en", "s": "timer-stop", "say": "Okay okay it's outta the oven, kill the timer.", "want": {}}
+{"p": "p03", "lang": "en", "s": "timer-pause", "say": "Whoa, hold up, stop the clock a minute, I gotta get the baby.", "want": {}}
+{"p": "p03", "lang": "en", "s": "timer-never", "say": "Ah you know what, forget it, your mama's already got one goin'.", "want": {}}
+{"p": "p03", "lang": "en", "s": "steps-make", "say": "So I told the kids we'd do, y'all quit it, we'd do homemade tortillas, and I ain't never done it, so just walk me through it, like one thing at a time.", "want": {"topic": "making homemade tortillas"}}
+{"p": "p03", "lang": "en", "s": "steps-next", "say": "Alrighty, that's in the bowl, what's next?", "want": {}}
+{"p": "p03", "lang": "en", "s": "steps-back", "say": "Wait wait, go back, what was the one before this, I think we skipped the, Emma did you put the salt in?", "want": {}}
+{"p": "p03", "lang": "en", "s": "steps-repeat", "say": "Hang on, somebody was hollerin', what'd it say to do now?", "want": {}}
+{"p": "p03", "lang": "en", "s": "steps-goto", "say": "We already did all this last week so just, uh, take me on down to number four.", "want": {"n": 4}}
+{"p": "p03", "lang": "en", "s": "steps-ask", "say": "Now how do I know when the oil's hot enough, 'cause I don't have a, a thermometer thing.", "want": {}}
+{"p": "p03", "lang": "en", "s": "steps-stop", "say": "Nah, we're done with this, we're orderin' pizza.", "want": {}}
+{"p": "p03", "lang": "en", "s": "list-make", "say": "Hey so we're takin' the kids campin' up by, uh, up by the lake, can you write me up a list of what all we need to bring?", "want": {"topic": "camping trip with kids by the lake"}}
+{"p": "p03", "lang": "en", "s": "list-said", "say": "Alright start me a list, we need charcoal, and uh, paper plates, hot dog buns, what else, oh, and juice boxes, yes baby, juice boxes.", "want": {"items": ["charcoal", "paper plates", "hot dog buns", "juice boxes"]}}
+{"p": "p03", "lang": "en", "s": "list-add", "say": "Oh and we're outta diapers, throw diapers on there, and some, uh, some of that barbecue sauce.", "want": {"items": ["diapers", "barbecue sauce"]}}
+{"p": "p03", "lang": "en", "s": "list-tick", "say": "Milk's in the buggy.", "want": {"item": "milk"}}
+{"p": "p03", "lang": "en", "s": "list-fix", "say": "Hey hold on, not regular milk, the little one can't have it, make that oat milk instead.", "want": {"remove": "milk", "add": "oat milk"}}
+{"p": "p03", "lang": "en", "s": "list-show", "say": "Now what was on that list I had you make, pull that back up for me.", "want": {}}
+{"p": "p03", "lang": "en", "s": "app-open", "say": "Okay kids, okay, we'll play the, uh, the drawin' one, where you draw this thing, open that up.", "want": {"app": "Draw This"}}
+{"p": "p03", "lang": "en", "s": "app-list", "say": "So what all's on this thing, like, what kinda apps you got in there?", "want": {}}
+{"p": "p03", "lang": "en", "s": "app-close", "say": "Alright game's over, y'all wash your hands, close that thing up.", "want": {}}
+{"p": "p03", "lang": "en", "s": "app-other", "say": "Naw, not that, I said Spin It, the spinny one, we're pickin' who does dishes.", "want": {"app": "Spin It"}}
+{"p": "p03", "lang": "en", "s": "cal-day", "say": "Hey what do we got goin' on Saturday, is that the, uh, is that the ball game or the birthday?", "want": {"when": "saturday"}}
+{"p": "p03", "lang": "en", "s": "cal-next", "say": "What's the next thing I gotta be at?", "want": {}}
+{"p": "p03", "lang": "en", "s": "cal-follow", "say": "Okay that ain't bad, and what about, Wyatt, inside voice, what about Monday?", "want": {"when": "monday"}}
+{"p": "p03", "lang": "en", "s": "cal-free", "say": "My brother wants to go fishin' Sunday mornin', I got anything then or am I good?", "want": {"when": "sunday morning"}}
+{"p": "p03", "lang": "en", "s": "again-shorter", "say": "Man, that's a whole book, I got a pan on fire here, just gimme the main thing.", "want": {}}
+{"p": "p03", "lang": "en", "s": "again-simple", "say": "Uh, you lost me, say it like you're talkin' to my six-year-old.", "want": {}}
+{"p": "p03", "lang": "en", "s": "again-wrong", "say": "No no, Australia, it's for her homework, Australia, down under.", "want": {}}
+{"p": "p03", "lang": "en", "s": "again-follow", "say": "Huh, okay, and how far's that from, uh, from London?", "want": {}}
+{"p": "p03", "lang": "en", "s": "nothing-never", "say": "No I wasn't talkin' to you, I was talkin' to the dog.", "want": {}}
+{"p": "p03", "lang": "en", "s": "stop-now", "say": "Alright alright, get that outta my face, I can't see the stove.", "want": {}}
+{"p": "p03", "lang": "en", "s": "focus-start", "say": "Okay the kids are down, I gotta do these taxes, so, uh, don't let nothin' bother me for like forty minutes.", "want": {"minutes": 40}}
+{"p": "p03", "lang": "en", "s": "captions", "say": "It's so dang loud in here, can you just, like, write out what folks are sayin' so I can read it?", "want": {}}
+{"p": "p03", "lang": "en", "s": "translate", "say": "Hey my wife's grandma's here and she only talks Spanish, and mine's, well, it's bad, can you help us out?", "want": {"language": "spanish"}}
+{"p": "p03", "lang": "en", "s": "two-wishes", "say": "Put tortillas on the grocery list, and uh, oh, gimme nine minutes on the beans while you're at it.", "want": {"first": "list", "second": "timer"}}
+{"p": "p04", "lang": "en", "s": "timer-start", "say": "Yo, three minutes for my noodles.", "want": {"seconds": 180, "label": "noodles"}}
+{"p": "p04", "lang": "en", "s": "timer-two", "say": "Can I get two timers, like, one for ninety seconds and one for ten minutes?", "want": {"timers": [90, 600]}}
+{"p": "p04", "lang": "en", "s": "timer-fix-in", "say": "Set an hour, nah wait, two hours.", "want": {"seconds": 7200}}
+{"p": "p04", "lang": "en", "s": "timer-left", "say": "How long have I got, bruv?", "want": {}}
+{"p": "p04", "lang": "en", "s": "timer-add", "say": "Bung another two minutes on that.", "want": {"seconds": 120}}
+{"p": "p04", "lang": "en", "s": "timer-change", "say": "Nah my bad, meant twelve.", "want": {"seconds": 720}}
+{"p": "p04", "lang": "en", "s": "timer-stop", "say": "Bin the timer, I'm eating already.", "want": {}}
+{"p": "p04", "lang": "en", "s": "timer-pause", "say": "Pause it real quick.", "want": {}}
+{"p": "p04", "lang": "en", "s": "timer-never", "say": "Actually, allow it, don't need it.", "want": {}}
+{"p": "p04", "lang": "en", "s": "steps-make", "say": "Mate, I've got a flat on my bike and I'm clueless, can you take me through fixing it step by step?", "want": {"topic": "fixing a flat bike tyre"}}
+{"p": "p04", "lang": "en", "s": "steps-next", "say": "Yep, sorted, what now?", "want": {}}
+{"p": "p04", "lang": "en", "s": "steps-back", "say": "Hold on, what was the last one again, the one before this?", "want": {}}
+{"p": "p04", "lang": "en", "s": "steps-repeat", "say": "Wait, what? One more time.", "want": {}}
+{"p": "p04", "lang": "en", "s": "steps-goto", "say": "Just jump to step three, I've done the rest.", "want": {"n": 3}}
+{"p": "p04", "lang": "en", "s": "steps-ask", "say": "Is it meant to smell like this though?", "want": {}}
+{"p": "p04", "lang": "en", "s": "steps-stop", "say": "Can't be arsed with this anymore, leave it.", "want": {}}
+{"p": "p04", "lang": "en", "s": "list-make", "say": "Do us a list of stuff I need for a festival, like a proper three day one.", "want": {"topic": "three day festival"}}
+{"p": "p04", "lang": "en", "s": "list-said", "say": "Right, need to get oat milk, crisps, loo roll and like, some washing tablets, jot that down.", "want": {"items": ["oat milk", "crisps", "loo roll", "washing tablets"]}}
+{"p": "p04", "lang": "en", "s": "list-add", "say": "Chuck pesto and some cheese on there too.", "want": {"items": ["pesto", "cheese"]}}
+{"p": "p04", "lang": "en", "s": "list-tick", "say": "Apples, done.", "want": {"item": "apples"}}
+{"p": "p04", "lang": "en", "s": "list-fix", "say": "Lose the eggs, my flatmate's got loads.", "want": {"remove": "eggs"}}
+{"p": "p04", "lang": "en", "s": "list-show", "say": "Get my list back up a sec?", "want": {}}
+{"p": "p04", "lang": "en", "s": "app-open", "say": "Open that Mind Reading thing, this is gonna blow her mind.", "want": {"app": "Mind Reader"}}
+{"p": "p04", "lang": "en", "s": "app-list", "say": "What else can I open on here?", "want": {}}
+{"p": "p04", "lang": "en", "s": "app-close", "say": "Get rid of this app, it's dead.", "want": {}}
+{"p": "p04", "lang": "en", "s": "app-other", "say": "Wrong one, innit. Friend Sky.", "want": {"app": "Friend Sky"}}
+{"p": "p04", "lang": "en", "s": "cal-day", "say": "What am I doing Friday?", "want": {"when": "friday"}}
+{"p": "p04", "lang": "en", "s": "cal-next", "say": "Where am I meant to be next?", "want": {}}
+{"p": "p04", "lang": "en", "s": "cal-follow", "say": "Calm. What about the weekend?", "want": {"when": "this weekend"}}
+{"p": "p04", "lang": "en", "s": "cal-free", "say": "Mates are going pub tomorrow night, am I about?", "want": {"when": "tomorrow evening"}}
+{"p": "p04", "lang": "en", "s": "again-shorter", "say": "Bit much, that. T L D R?", "want": {}}
+{"p": "p04", "lang": "en", "s": "again-simple", "say": "Didn't get a word of that, can you dumb it down?", "want": {}}
+{"p": "p04", "lang": "en", "s": "again-wrong", "say": "Nah nah, I said Australia, mate.", "want": {}}
+{"p": "p04", "lang": "en", "s": "again-follow", "say": "Is it expensive there, though?", "want": {}}
+{"p": "p04", "lang": "en", "s": "nothing-never", "say": "Ah, ignore me, didn't mean to press that.", "want": {}}
+{"p": "p04", "lang": "en", "s": "stop-now", "say": "Yeah cool, stop.", "want": {}}
+{"p": "p04", "lang": "en", "s": "focus-start", "say": "Need to smash out this essay, no distractions please.", "want": {}}
+{"p": "p04", "lang": "en", "s": "captions", "say": "Can you like, subtitle this guy? The lecturer's mumbling so bad.", "want": {}}
+{"p": "p04", "lang": "en", "s": "translate", "say": "There's this Italian bloke here and we've got no clue what each other's on about, translate for us?", "want": {"language": "italian"}}
+{"p": "p04", "lang": "en", "s": "two-wishes", "say": "Open Score, and like, who won the Champions League in twenty twelve?", "want": {"first": "app", "second": "question"}}
+{"p": "p05", "lang": "en", "s": "timer-start", "say": "Set a timer for six and a half minutes for the eggs.", "want": {"seconds": 390, "label": "eggs"}}
+{"p": "p05", "lang": "en", "s": "timer-two", "say": "Two separate timers please, one of eight minutes, and one of, let me see, twenty minutes.", "want": {"timers": [480, 1200]}}
+{"p": "p05", "lang": "en", "s": "timer-fix-in", "say": "Timer for ninety minutes, sorry, no, ninety seconds.", "want": {"seconds": 90}}
+{"p": "p05", "lang": "en", "s": "timer-left", "say": "Exactly how much time is left on that?", "want": {}}
+{"p": "p05", "lang": "en", "s": "timer-add", "say": "Extend it by five, no, by four minutes.", "want": {"seconds": 240}}
+{"p": "p05", "lang": "en", "s": "timer-change", "say": "Correction, that should be seven and a half minutes in total.", "want": {"seconds": 450}}
+{"p": "p05", "lang": "en", "s": "timer-stop", "say": "Cancel the timer.", "want": {}}
+{"p": "p05", "lang": "en", "s": "timer-pause", "say": "Stop the timer, well, not stop, pause it, I'll be back to it in a minute.", "want": {}}
+{"p": "p05", "lang": "en", "s": "timer-never", "say": "Scratch that, no timer.", "want": {}}
+{"p": "p05", "lang": "en", "s": "steps-make", "say": "Give me the procedure for changing the oil, sorry, the oil and the filter, on a diesel car, one step at a time.", "want": {"topic": "changing the oil and filter on a diesel car"}}
+{"p": "p05", "lang": "en", "s": "steps-next", "say": "Next step.", "want": {}}
+{"p": "p05", "lang": "en", "s": "steps-back", "say": "Previous step, please.", "want": {}}
+{"p": "p05", "lang": "en", "s": "steps-repeat", "say": "Show me the current step again, I didn't catch the end of it.", "want": {}}
+{"p": "p05", "lang": "en", "s": "steps-goto", "say": "Go to step six, sorry, seven, step seven.", "want": {"n": 7}}
+{"p": "p05", "lang": "en", "s": "steps-ask", "say": "What torque should I be tightening these wheel nuts to?", "want": {}}
+{"p": "p05", "lang": "en", "s": "steps-stop", "say": "End the instructions there, thanks.", "want": {}}
+{"p": "p05", "lang": "en", "s": "list-make", "say": "Draw up a checklist for handing back a rented flat, an unfurnished, no, sorry, a furnished one.", "want": {"topic": "handing back a furnished rented flat"}}
+{"p": "p05", "lang": "en", "s": "list-said", "say": "New list: masking tape, sandpaper, wood glue, and a four millimetre, no, a five millimetre drill bit.", "want": {"items": ["masking tape", "sandpaper", "wood glue", "five millimetre drill bit"]}}
+{"p": "p05", "lang": "en", "s": "list-add", "say": "Add rashers, brown bread and, eh, what was the other thing, tomatoes.", "want": {"items": ["rashers", "brown bread", "tomatoes"]}}
+{"p": "p05", "lang": "en", "s": "list-tick", "say": "Tick off the milk, no, sorry, the eggs. I have the eggs.", "want": {"item": "eggs"}}
+{"p": "p05", "lang": "en", "s": "list-fix", "say": "Replace bread with wraps.", "want": {"remove": "bread", "add": "wraps"}}
+{"p": "p05", "lang": "en", "s": "list-show", "say": "Go back to the list from earlier, would you?", "want": {}}
+{"p": "p05", "lang": "en", "s": "app-open", "say": "Open the Meeting Helper, eh, no, Meeting Pilot, that's what it's called.", "want": {"app": "Meeting Pilot"}}
+{"p": "p05", "lang": "en", "s": "app-list", "say": "List all the available apps.", "want": {}}
+{"p": "p05", "lang": "en", "s": "app-close", "say": "Close this one, please.", "want": {}}
+{"p": "p05", "lang": "en", "s": "app-other", "say": "That's the wrong app. I was looking for Speaking Time, not whatever this is.", "want": {"app": "Speaking Time"}}
+{"p": "p05", "lang": "en", "s": "cal-day", "say": "What's in my calendar next Tuesday, sorry, no, next week, the whole week?", "want": {"when": "next week"}}
+{"p": "p05", "lang": "en", "s": "cal-next", "say": "When's my next meeting, and who's it with?", "want": {}}
+{"p": "p05", "lang": "en", "s": "cal-follow", "say": "And the day after tomorrow?", "want": {"when": "the day after tomorrow"}}
+{"p": "p05", "lang": "en", "s": "cal-free", "say": "Have I a gap on Wednesday between two and four, or, well, any time that afternoon really?", "want": {"when": "wednesday afternoon"}}
+{"p": "p05", "lang": "en", "s": "again-shorter", "say": "Can you condense that to two sentences? Actually, one.", "want": {}}
+{"p": "p05", "lang": "en", "s": "again-simple", "say": "That's too technical, even for me. Put it in plain terms.", "want": {}}
+{"p": "p05", "lang": "en", "s": "again-wrong", "say": "You misheard me, or maybe I misspoke. The question was about Australia.", "want": {}}
+{"p": "p05", "lang": "en", "s": "again-follow", "say": "What's the population, the city proper, I mean, not the metro area?", "want": {}}
+{"p": "p05", "lang": "en", "s": "nothing-never", "say": "I was going to ask, eh, no, it's grand, I have it.", "want": {}}
+{"p": "p05", "lang": "en", "s": "stop-now", "say": "Clear the display.", "want": {}}
+{"p": "p05", "lang": "en", "s": "focus-start", "say": "Start a focus session, fifty minutes, no, make it fifty-five.", "want": {"minutes": 55}}
+{"p": "p05", "lang": "en", "s": "captions", "say": "Turn on live captions for the people around me.", "want": {}}
+{"p": "p05", "lang": "en", "s": "translate", "say": "I need to talk to a supplier who speaks Dutch, no, sorry, German, he's from Hamburg. Can you interpret?", "want": {"language": "german"}}
+{"p": "p05", "lang": "en", "s": "two-wishes", "say": "Check what I have on this afternoon, and then open Time Plan.", "want": {"first": "calendar", "second": "app"}}
+{"p": "p06", "lang": "en", "s": "timer-start", "say": "Um, help me set timer, twenty-five minute, for the rice.", "want": {"seconds": 1500, "label": "rice"}}
+{"p": "p06", "lang": "en", "s": "timer-two", "say": "I need two timer, one is six minutes for egg, another one is fifteen minutes for the dumpling.", "want": {"timers": [360, 900]}}
+{"p": "p06", "lang": "en", "s": "timer-fix-in", "say": "Timer for three minutes, uh no no no, four minutes.", "want": {"seconds": 240}}
+{"p": "p06", "lang": "en", "s": "timer-left", "say": "How many minutes still have?", "want": {}}
+{"p": "p06", "lang": "en", "s": "timer-add", "say": "Add five more minute.", "want": {"seconds": 300}}
+{"p": "p06", "lang": "en", "s": "timer-change", "say": "Oh sorry, should be fifteen minutes, not ten.", "want": {"seconds": 900}}
+{"p": "p06", "lang": "en", "s": "timer-stop", "say": "Okay okay, close the timer.", "want": {}}
+{"p": "p06", "lang": "en", "s": "timer-pause", "say": "Wait, pause first, I need to pick up the phone.", "want": {}}
+{"p": "p06", "lang": "en", "s": "timer-never", "say": "Ah, no need already.", "want": {}}
+{"p": "p06", "lang": "en", "s": "steps-make", "say": "Can you teach me how to change the winter tire, like, one step and one step? I never do it before, in China we don't have this.", "want": {"topic": "changing winter tires"}}
+{"p": "p06", "lang": "en", "s": "steps-next", "say": "Okay, next.", "want": {}}
+{"p": "p06", "lang": "en", "s": "steps-back", "say": "Go back to last one, I didn't finish see it.", "want": {}}
+{"p": "p06", "lang": "en", "s": "steps-repeat", "say": "Say again this step?", "want": {}}
+{"p": "p06", "lang": "en", "s": "steps-goto", "say": "Go to step number five.", "want": {"n": 5}}
+{"p": "p06", "lang": "en", "s": "steps-ask", "say": "How tight is tight? I'm afraid I will break the screw.", "want": {}}
+{"p": "p06", "lang": "en", "s": "steps-stop", "say": "Enough, I don't want to see the steps anymore.", "want": {}}
+{"p": "p06", "lang": "en", "s": "list-make", "say": "I will go back to Chengdu for three week, help me make a list what I should bring.", "want": {"topic": "packing for three weeks in chengdu"}}
+{"p": "p06", "lang": "en", "s": "list-said", "say": "Make a list, uh, soy sauce, ginger, green onion, and the, how to say, tofu.", "want": {"items": ["soy sauce", "ginger", "green onion", "tofu"]}}
+{"p": "p06", "lang": "en", "s": "list-add", "say": "Also need rice and the toilet paper.", "want": {"items": ["rice", "toilet paper"]}}
+{"p": "p06", "lang": "en", "s": "list-tick", "say": "Egg I already got.", "want": {"item": "eggs"}}
+{"p": "p06", "lang": "en", "s": "list-fix", "say": "Don't buy bread, change to noodle.", "want": {"remove": "bread", "add": "noodles"}}
+{"p": "p06", "lang": "en", "s": "list-show", "say": "Where is my list? The one I made just now, let me see it.", "want": {}}
+{"p": "p06", "lang": "en", "s": "app-open", "say": "Open Focus Tree.", "want": {"app": "Focus Tree"}}
+{"p": "p06", "lang": "en", "s": "app-list", "say": "What app do you have inside?", "want": {}}
+{"p": "p06", "lang": "en", "s": "app-close", "say": "Close this one.", "want": {}}
+{"p": "p06", "lang": "en", "s": "app-other", "say": "No, not this, I said My Week.", "want": {"app": "My Week"}}
+{"p": "p06", "lang": "en", "s": "cal-day", "say": "Thursday I have what?", "want": {"when": "thursday"}}
+{"p": "p06", "lang": "en", "s": "cal-next", "say": "When is my next meeting?", "want": {}}
+{"p": "p06", "lang": "en", "s": "cal-follow", "say": "Then Friday how about?", "want": {"when": "friday"}}
+{"p": "p06", "lang": "en", "s": "cal-free", "say": "My friend ask me to eat hot pot on Saturday night, do I have time?", "want": {"when": "saturday evening"}}
+{"p": "p06", "lang": "en", "s": "again-shorter", "say": "Too long, make it short.", "want": {}}
+{"p": "p06", "lang": "en", "s": "again-simple", "say": "Mm, I don't really understand, can you use more easy English?", "want": {}}
+{"p": "p06", "lang": "en", "s": "again-wrong", "say": "No, I mean Australia, not Austria. My pronounce is not so good.", "want": {}}
+{"p": "p06", "lang": "en", "s": "again-follow", "say": "And how about Spain?", "want": {}}
+{"p": "p06", "lang": "en", "s": "nothing-never", "say": "Oh, nothing nothing, I touch it wrong.", "want": {}}
+{"p": "p06", "lang": "en", "s": "stop-now", "say": "Okay, I finish reading, you can take it away.", "want": {}}
+{"p": "p06", "lang": "en", "s": "focus-start", "say": "I need to study for forty minutes, don't let anything disturb me.", "want": {"minutes": 40}}
+{"p": "p06", "lang": "en", "s": "captions", "say": "This people talk too fast, can you show me the words what they are saying?", "want": {}}
+{"p": "p06", "lang": "en", "s": "translate", "say": "My landlord only speak Portuguese, can you help me to talk with him?", "want": {"language": "Portuguese"}}
+{"p": "p06", "lang": "en", "s": "two-wishes", "say": "Set timer ten minutes and also put garlic on my shopping list.", "want": {"first": "timer", "second": "list"}}
+{"p": "p07", "lang": "en", "s": "timer-start", "say": "Timer, forty-five minutes.", "want": {"seconds": 2700}}
+{"p": "p07", "lang": "en", "s": "timer-two", "say": "Two timers please, one with ten minutes and one with thirty.", "want": {"timers": [600, 1800]}}
+{"p": "p07", "lang": "en", "s": "timer-fix-in", "say": "Please make a timer for twenty, no, wrong, for twenty-five minutes.", "want": {"seconds": 1500}}
+{"p": "p07", "lang": "en", "s": "timer-left", "say": "How long does it still go?", "want": {}}
+{"p": "p07", "lang": "en", "s": "timer-add", "say": "Two minutes more.", "want": {"seconds": 120}}
+{"p": "p07", "lang": "en", "s": "timer-change", "say": "That was wrong. It must be half an hour.", "want": {"seconds": 1800}}
+{"p": "p07", "lang": "en", "s": "timer-stop", "say": "Timer off.", "want": {}}
+{"p": "p07", "lang": "en", "s": "timer-pause", "say": "Stop the timer shortly, I continue it in a moment.", "want": {}}
+{"p": "p07", "lang": "en", "s": "timer-never", "say": "No, forget it, I don't need the timer.", "want": {}}
+{"p": "p07", "lang": "en", "s": "steps-make", "say": "Explain me step by step how I descale the coffee machine.", "want": {"topic": "descaling the coffee machine"}}
+{"p": "p07", "lang": "en", "s": "steps-next", "say": "Done. Next step.", "want": {}}
+{"p": "p07", "lang": "en", "s": "steps-back", "say": "One step back please.", "want": {}}
+{"p": "p07", "lang": "en", "s": "steps-repeat", "say": "Once more, this step.", "want": {}}
+{"p": "p07", "lang": "en", "s": "steps-goto", "say": "Jump to the last step, the rest I know already.", "want": {"n": "last"}}
+{"p": "p07", "lang": "en", "s": "steps-ask", "say": "Is it necessary that the machine is cold for this?", "want": {}}
+{"p": "p07", "lang": "en", "s": "steps-stop", "say": "So, that's enough. End the instruction.", "want": {}}
+{"p": "p07", "lang": "en", "s": "list-make", "say": "I need a checklist for the kickoff with a new customer, please only the important points.", "want": {"topic": "kickoff meeting with a new customer"}}
+{"p": "p07", "lang": "en", "s": "list-said", "say": "Write a list: beamer, extension cable, name tags, coffee, and water.", "want": {"items": ["beamer", "extension cable", "name tags", "coffee", "water"]}}
+{"p": "p07", "lang": "en", "s": "list-add", "say": "Quark is missing. And butter.", "want": {"items": ["quark", "butter"]}}
+{"p": "p07", "lang": "en", "s": "list-tick", "say": "Bread is done.", "want": {"item": "bread"}}
+{"p": "p07", "lang": "en", "s": "list-fix", "say": "The apples can go out. We have still enough at home.", "want": {"remove": "apples"}}
+{"p": "p07", "lang": "en", "s": "list-show", "say": "Show me again the list from before.", "want": {}}
+{"p": "p07", "lang": "en", "s": "app-open", "say": "Start please the Meeting Pilot.", "want": {"app": "Meeting Pilot"}}
+{"p": "p07", "lang": "en", "s": "app-list", "say": "Which apps are there?", "want": {}}
+{"p": "p07", "lang": "en", "s": "app-close", "say": "Close the app.", "want": {}}
+{"p": "p07", "lang": "en", "s": "app-other", "say": "This is the wrong app. I wanted the Work Time, not Time Plan.", "want": {"app": "Work Time"}}
+{"p": "p07", "lang": "en", "s": "cal-day", "say": "What appointments do I have on Monday?", "want": {"when": "monday"}}
+{"p": "p07", "lang": "en", "s": "cal-next", "say": "Next appointment?", "want": {}}
+{"p": "p07", "lang": "en", "s": "cal-follow", "say": "And how does it look on Wednesday?", "want": {"when": "wednesday"}}
+{"p": "p07", "lang": "en", "s": "cal-free", "say": "Am I free tomorrow between two and four? The colleague from purchasing wants to become a slot, eh, to get a slot.", "want": {"when": "tomorrow between two and four pm"}}
+{"p": "p07", "lang": "en", "s": "again-shorter", "say": "Shorter. Only the result.", "want": {}}
+{"p": "p07", "lang": "en", "s": "again-simple", "say": "That is too complicated. Explain it so that also a non-expert understands it.", "want": {}}
+{"p": "p07", "lang": "en", "s": "again-wrong", "say": "Not Austria. Australia, with the kangaroos.", "want": {}}
+{"p": "p07", "lang": "en", "s": "again-follow", "say": "Since when is it the capital?", "want": {}}
+{"p": "p07", "lang": "en", "s": "nothing-never", "say": "Has settled itself, thanks.", "want": {}}
+{"p": "p07", "lang": "en", "s": "stop-now", "say": "Stop.", "want": {}}
+{"p": "p07", "lang": "en", "s": "focus-start", "say": "I must concentrate me now for one hour. No disturbances please.", "want": {"minutes": 60}}
+{"p": "p07", "lang": "en", "s": "captions", "say": "I don't hear good in this hall. Please write with what the speaker says.", "want": {}}
+{"p": "p07", "lang": "en", "s": "translate", "say": "I have here a supplier from Poland and he speaks only Polish. Translate between us.", "want": {"language": "Polish"}}
+{"p": "p07", "lang": "en", "s": "two-wishes", "say": "First, what stands in my calendar for today, and second, start a timer with five minutes.", "want": {"first": "calendar", "second": "timer"}}
+{"p": "p08", "lang": "en", "s": "timer-start", "say": "Hey, so I'm doing brigadeiro, you know, the chocolate one, put for me twelve minutes there, please?", "want": {"seconds": 720, "label": "brigadeiro"}}
+{"p": "p08", "lang": "en", "s": "timer-two", "say": "Look, I need two at the same time, one of five minutes for the face mask and one of twenty for the hair, okay?", "want": {"timers": [300, 1200]}}
+{"p": "p08", "lang": "en", "s": "timer-fix-in", "say": "Put seven minutes, ai no, sorry, eight, eight minutes!", "want": {"seconds": 480}}
+{"p": "p08", "lang": "en", "s": "timer-left", "say": "How much time is missing?", "want": {}}
+{"p": "p08", "lang": "en", "s": "timer-add", "say": "Gimme more three minutes there.", "want": {"seconds": 180}}
+{"p": "p08", "lang": "en", "s": "timer-change", "say": "Ah no, I said wrong, it's forty minutes that I wanted.", "want": {"seconds": 2400}}
+{"p": "p08", "lang": "en", "s": "timer-stop", "say": "You can stop the timer, it's ready already, smells so good!", "want": {}}
+{"p": "p08", "lang": "en", "s": "timer-pause", "say": "Hold on hold on, pause it a little bit.", "want": {}}
+{"p": "p08", "lang": "en", "s": "timer-never", "say": "Ai, forget, I don't want it more.", "want": {}}
+{"p": "p08", "lang": "en", "s": "steps-make", "say": "So, my mother is coming on the weekend and I want to make a moqueca, but like, from zero, can you go with me step by step? Because last time was a disaster, my God.", "want": {"topic": "making moqueca"}}
+{"p": "p08", "lang": "en", "s": "steps-next", "say": "Made it! What's the next one?", "want": {}}
+{"p": "p08", "lang": "en", "s": "steps-back", "say": "Wait, come back one.", "want": {}}
+{"p": "p08", "lang": "en", "s": "steps-repeat", "say": "Sorry, I got distracted with the dog, what was it I have to do now?", "want": {}}
+{"p": "p08", "lang": "en", "s": "steps-goto", "say": "Let me see the step three, please.", "want": {"n": 3}}
+{"p": "p08", "lang": "en", "s": "steps-ask", "say": "If I don't have coconut milk, can I put normal cream, or it will stay weird?", "want": {}}
+{"p": "p08", "lang": "en", "s": "steps-stop", "say": "Ah, I'm tired of this, let's stop with the steps.", "want": {}}
+{"p": "p08", "lang": "en", "s": "list-make", "say": "Make me a list of things to take to the beach, with two kids, imagine!", "want": {"topic": "beach day with two kids"}}
+{"p": "p08", "lang": "en", "s": "list-said", "say": "Note there for me: markers, sticky notes, that thick paper, and double tape.", "want": {"items": ["markers", "sticky notes", "thick paper", "double tape"]}}
+{"p": "p08", "lang": "en", "s": "list-add", "say": "Oh, and cheese! And coffee, I can't live without coffee.", "want": {"items": ["cheese", "coffee"]}}
+{"p": "p08", "lang": "en", "s": "list-tick", "say": "I catched the milk already!", "want": {"item": "milk"}}
+{"p": "p08", "lang": "en", "s": "list-fix", "say": "Take off the eggs, my neighbor gave me a lot, and put yogurt in the place.", "want": {"remove": "eggs", "add": "yogurt"}}
+{"p": "p08", "lang": "en", "s": "list-show", "say": "My list, please?", "want": {}}
+{"p": "p08", "lang": "en", "s": "app-open", "say": "Let's play that one of drawing, how it's called, Draw This!", "want": {"app": "Draw This"}}
+{"p": "p08", "lang": "en", "s": "app-list", "say": "What do you have there of apps? I'm curious, tell me everything.", "want": {}}
+{"p": "p08", "lang": "en", "s": "app-close", "say": "Okay, bye bye app.", "want": {}}
+{"p": "p08", "lang": "en", "s": "app-other", "say": "No, that's not the one, I asked the Three Cards, the cards one!", "want": {"app": "Three Cards"}}
+{"p": "p08", "lang": "en", "s": "cal-day", "say": "What do I have this weekend? Please say nothing.", "want": {"when": "this weekend"}}
+{"p": "p08", "lang": "en", "s": "cal-next", "say": "What's my next thing today?", "want": {}}
+{"p": "p08", "lang": "en", "s": "cal-follow", "say": "And after tomorrow?", "want": {"when": "the day after tomorrow"}}
+{"p": "p08", "lang": "en", "s": "cal-free", "say": "A friend is inviting me for a samba class on Tuesday in the night, so, am I free or I have something?", "want": {"when": "tuesday evening"}}
+{"p": "p08", "lang": "en", "s": "again-shorter", "say": "Wow, so much text! Resume it for me.", "want": {}}
+{"p": "p08", "lang": "en", "s": "again-simple", "say": "I didn't understand nothing, explain like I'm five years.", "want": {}}
+{"p": "p08", "lang": "en", "s": "again-wrong", "say": "No, my love, Australia! Aus-tra-lia!", "want": {}}
+{"p": "p08", "lang": "en", "s": "again-follow", "say": "Nice, and is it very expensive to live there?", "want": {}}
+{"p": "p08", "lang": "en", "s": "nothing-never", "say": "Oh sorry, I was talking with my friend here, not with you.", "want": {}}
+{"p": "p08", "lang": "en", "s": "stop-now", "say": "Okay okay, enough, take this off from my face.", "want": {}}
+{"p": "p08", "lang": "en", "s": "focus-start", "say": "So I have to deliver this logo today and I keep looking the phone, help me to focus, like, fifty minutes, no messages, nothing.", "want": {"minutes": 50}}
+{"p": "p08", "lang": "en", "s": "captions", "say": "It's so noisy in this bar, can you write for me what they're talking?", "want": {}}
+{"p": "p08", "lang": "en", "s": "translate", "say": "There's a Japanese girl here, super nice, but she doesn't speak English, translate for us?", "want": {"language": "Japanese"}}
+{"p": "p08", "lang": "en", "s": "two-wishes", "say": "Open Spin It for us, and, ah, how many people live in Lisbon? We're having a discussion here.", "want": {"first": "app", "second": "question"}}
+{"p": "p09", "lang": "en", "s": "timer-start", "say": "Kindly set a timer for ninety seconds.", "want": {"seconds": 90}}
+{"p": "p09", "lang": "en", "s": "timer-two", "say": "Please put two timers, one for fifteen minutes and the other for one hour only.", "want": {"timers": [900, 3600]}}
+{"p": "p09", "lang": "en", "s": "timer-fix-in", "say": "Set it for thirty minutes, sorry, thirty-five minutes.", "want": {"seconds": 2100}}
+{"p": "p09", "lang": "en", "s": "timer-left", "say": "How much time is remaining?", "want": {}}
+{"p": "p09", "lang": "en", "s": "timer-add", "say": "Kindly extend it by ten minutes.", "want": {"seconds": 600}}
+{"p": "p09", "lang": "en", "s": "timer-change", "say": "No no, I was wanting twelve minutes only. Please correct it.", "want": {"seconds": 720}}
+{"p": "p09", "lang": "en", "s": "timer-stop", "say": "The timer is not required now. You may switch it off.", "want": {}}
+{"p": "p09", "lang": "en", "s": "timer-pause", "say": "One minute, hold the timer, a patient is calling me.", "want": {}}
+{"p": "p09", "lang": "en", "s": "timer-never", "say": "Leave it, leave it. Not needed.", "want": {}}
+{"p": "p09", "lang": "en", "s": "steps-make", "say": "Please guide me stepwise for making a proper masala dosa batter. My wife is out of station, you see, and I am having to manage the kitchen myself.", "want": {"topic": "making masala dosa batter"}}
+{"p": "p09", "lang": "en", "s": "steps-next", "say": "Yes, done. Proceed.", "want": {}}
+{"p": "p09", "lang": "en", "s": "steps-back", "say": "Please go to the previous step once.", "want": {}}
+{"p": "p09", "lang": "en", "s": "steps-repeat", "say": "Kindly repeat.", "want": {}}
+{"p": "p09", "lang": "en", "s": "steps-goto", "say": "Take me to step number seven, please.", "want": {"n": 7}}
+{"p": "p09", "lang": "en", "s": "steps-ask", "say": "For how many hours the batter should be kept for fermentation in this cold weather?", "want": {}}
+{"p": "p09", "lang": "en", "s": "steps-stop", "say": "That will be all. Please discontinue the steps.", "want": {}}
+{"p": "p09", "lang": "en", "s": "list-make", "say": "I am having a conference in Singapore next month. Please prepare a packing list for the same.", "want": {"topic": "packing for a conference in singapore"}}
+{"p": "p09", "lang": "en", "s": "list-said", "say": "Please note down the following: gloves, cotton swabs, thermometer, hand sanitizer, and one box of masks.", "want": {"items": ["gloves", "cotton swabs", "thermometer", "hand sanitizer", "masks"]}}
+{"p": "p09", "lang": "en", "s": "list-add", "say": "Add curd also.", "want": {"items": ["curd"]}}
+{"p": "p09", "lang": "en", "s": "list-tick", "say": "Apples I have taken.", "want": {"item": "apples"}}
+{"p": "p09", "lang": "en", "s": "list-fix", "say": "Instead of milk, please put buttermilk.", "want": {"remove": "milk", "add": "buttermilk"}}
+{"p": "p09", "lang": "en", "s": "list-show", "say": "Kindly show me that list once again, the one I had prepared in the morning.", "want": {}}
+{"p": "p09", "lang": "en", "s": "app-open", "say": "Please open the Promise app.", "want": {"app": "Promises"}}
+{"p": "p09", "lang": "en", "s": "app-list", "say": "May I know which all apps are available?", "want": {}}
+{"p": "p09", "lang": "en", "s": "app-close", "say": "You may close this application.", "want": {}}
+{"p": "p09", "lang": "en", "s": "app-other", "say": "This is not the correct one. I had asked for My Habits.", "want": {"app": "My Habits"}}
+{"p": "p09", "lang": "en", "s": "cal-day", "say": "What is my schedule for next week?", "want": {"when": "next week"}}
+{"p": "p09", "lang": "en", "s": "cal-next", "say": "What is my next appointment, please?", "want": {}}
+{"p": "p09", "lang": "en", "s": "cal-follow", "say": "And on Sunday?", "want": {"when": "sunday"}}
+{"p": "p09", "lang": "en", "s": "cal-free", "say": "Please check whether I am free on Friday forenoon. They want to prepone the board meeting, it seems.", "want": {"when": "friday morning"}}
+{"p": "p09", "lang": "en", "s": "again-shorter", "say": "Too lengthy. In brief, please.", "want": {}}
+{"p": "p09", "lang": "en", "s": "again-simple", "say": "I am not able to follow this. Kindly put it in simple words.", "want": {}}
+{"p": "p09", "lang": "en", "s": "again-wrong", "say": "I think you have misheard me. I was asking about Australia, not Austria.", "want": {}}
+{"p": "p09", "lang": "en", "s": "again-follow", "say": "What is the population of the same?", "want": {}}
+{"p": "p09", "lang": "en", "s": "nothing-never", "say": "Nothing, nothing. By mistake I have pressed.", "want": {}}
+{"p": "p09", "lang": "en", "s": "stop-now", "say": "Okay, fine, please remove it.", "want": {}}
+{"p": "p09", "lang": "en", "s": "focus-start", "say": "I have to complete my case notes. For the next half an hour, please see that nobody disturbs me.", "want": {"minutes": 30}}
+{"p": "p09", "lang": "en", "s": "captions", "say": "My hearing is little weak on the left side. Could you please display whatever the people around me are telling?", "want": {}}
+{"p": "p09", "lang": "en", "s": "translate", "say": "This patient is speaking only Tamil and I am knowing only Hindi and English. Kindly help us to converse.", "want": {"language": "Tamil"}}
+{"p": "p09", "lang": "en", "s": "two-wishes", "say": "Am I having any meeting today evening? And also do one thing, open the Last Time app.", "want": {"first": "calendar", "second": "app"}}
+{"p": "p10", "lang": "en", "s": "timer-start", "say": "Excuse me. Timer, three minutes, for ramen, please.", "want": {"seconds": 180, "label": "ramen"}}
+{"p": "p10", "lang": "en", "s": "timer-two", "say": "Two timers, please. Four minutes, and eleven minutes.", "want": {"timers": [240, 660]}}
+{"p": "p10", "lang": "en", "s": "timer-fix-in", "say": "Fifteen minutes... ah, sorry, fifty minutes, please.", "want": {"seconds": 3000}}
+{"p": "p10", "lang": "en", "s": "timer-left", "say": "How many minutes is left?", "want": {}}
+{"p": "p10", "lang": "en", "s": "timer-add", "say": "One more minute, please.", "want": {"seconds": 60}}
+{"p": "p10", "lang": "en", "s": "timer-change", "say": "I'm sorry, I made mistake. Seven minutes is correct.", "want": {"seconds": 420}}
+{"p": "p10", "lang": "en", "s": "timer-stop", "say": "Please finish timer.", "want": {}}
+{"p": "p10", "lang": "en", "s": "timer-pause", "say": "Please wait a moment. Timer also.", "want": {}}
+{"p": "p10", "lang": "en", "s": "timer-never", "say": "Ah, sorry, please cancel.", "want": {}}
+{"p": "p10", "lang": "en", "s": "steps-make", "say": "Could you please teach me how to replace bicycle chain? One by one, please.", "want": {"topic": "replacing a bicycle chain"}}
+{"p": "p10", "lang": "en", "s": "steps-next", "say": "Next, please.", "want": {}}
+{"p": "p10", "lang": "en", "s": "steps-back", "say": "Excuse me, previous one, please.", "want": {}}
+{"p": "p10", "lang": "en", "s": "steps-repeat", "say": "Sorry, one more time, please.", "want": {}}
+{"p": "p10", "lang": "en", "s": "steps-goto", "say": "Step four, please.", "want": {"n": 4}}
+{"p": "p10", "lang": "en", "s": "steps-ask", "say": "Excuse me, which direction should I turn?", "want": {}}
+{"p": "p10", "lang": "en", "s": "steps-stop", "say": "Thank you very much. Steps are enough.", "want": {}}
+{"p": "p10", "lang": "en", "s": "list-make", "say": "Um, next week I will move to new apartment. Could you make the list of what I must do?", "want": {"topic": "moving to a new apartment"}}
+{"p": "p10", "lang": "en", "s": "list-said", "say": "List, please. Umbrella, passport, and charger.", "want": {"items": ["umbrella", "passport", "charger"]}}
+{"p": "p10", "lang": "en", "s": "list-add", "say": "Please add green tea and, etto, fish.", "want": {"items": ["green tea", "fish"]}}
+{"p": "p10", "lang": "en", "s": "list-tick", "say": "I bought egg.", "want": {"item": "eggs"}}
+{"p": "p10", "lang": "en", "s": "list-fix", "say": "Sorry, not apple. Orange, please.", "want": {"remove": "apples", "add": "oranges"}}
+{"p": "p10", "lang": "en", "s": "list-show", "say": "May I see my list again?", "want": {}}
+{"p": "p10", "lang": "en", "s": "app-open", "say": "Speaking Timer, please.", "want": {"app": "Speaking Time"}}
+{"p": "p10", "lang": "en", "s": "app-list", "say": "What kind of application is there?", "want": {}}
+{"p": "p10", "lang": "en", "s": "app-close", "say": "I finished this app. Please close.", "want": {}}
+{"p": "p10", "lang": "en", "s": "app-other", "say": "Ah, I'm sorry, maybe different. Look Up, please.", "want": {"app": "Look Up"}}
+{"p": "p10", "lang": "en", "s": "cal-day", "say": "Could you tell me schedule of tomorrow?", "want": {"when": "tomorrow"}}
+{"p": "p10", "lang": "en", "s": "cal-next", "say": "Next meeting is what time?", "want": {}}
+{"p": "p10", "lang": "en", "s": "cal-follow", "say": "How about tomorrow?", "want": {"when": "tomorrow"}}
+{"p": "p10", "lang": "en", "s": "cal-free", "say": "Wednesday afternoon, do I have free time?", "want": {"when": "wednesday afternoon"}}
+{"p": "p10", "lang": "en", "s": "again-shorter", "say": "Sorry, a little shorter, please.", "want": {}}
+{"p": "p10", "lang": "en", "s": "again-simple", "say": "I'm sorry, it is difficult for me. Easy words, please.", "want": {}}
+{"p": "p10", "lang": "en", "s": "again-wrong", "say": "Sorry, my pronunciation was bad. Australia, please.", "want": {}}
+{"p": "p10", "lang": "en", "s": "again-follow", "say": "Is it far from Tokyo?", "want": {}}
+{"p": "p10", "lang": "en", "s": "nothing-never", "say": "Ah, sorry. It's okay.", "want": {}}
+{"p": "p10", "lang": "en", "s": "stop-now", "say": "Thank you, it's enough.", "want": {}}
+{"p": "p10", "lang": "en", "s": "focus-start", "say": "I would like to concentrate, please.", "want": {}}
+{"p": "p10", "lang": "en", "s": "captions", "say": "Excuse me, English of everyone is very fast, so, if possible, could you show me as the text?", "want": {}}
+{"p": "p10", "lang": "en", "s": "translate", "say": "Korean customer is here. Could you help our conversation, please?", "want": {"language": "Korean"}}
+{"p": "p10", "lang": "en", "s": "two-wishes", "say": "Timer five minutes, please. And, um, tomorrow's schedule also, please.", "want": {"first": "timer", "second": "calendar"}}
+{"p": "p11", "lang": "zh", "s": "timer-start", "say": "定个三分钟，泡面", "want": {"seconds": 180, "label": "泡面"}}
+{"p": "p11", "lang": "zh", "s": "timer-two", "say": "给我来俩表，一个五分钟一个十二分钟", "want": {"timers": [300, 720]}}
+{"p": "p11", "lang": "zh", "s": "timer-fix-in", "say": "倒计时十五分钟，哎不是，二十五分钟", "want": {"seconds": 1500}}
+{"p": "p11", "lang": "zh", "s": "timer-left", "say": "还剩多会儿啊", "want": {}}
+{"p": "p11", "lang": "zh", "s": "timer-add", "say": "再加五分钟呗", "want": {"seconds": 300}}
+{"p": "p11", "lang": "zh", "s": "timer-change", "say": "得，改成一刻钟吧", "want": {"seconds": 900}}
+{"p": "p11", "lang": "zh", "s": "timer-stop", "say": "行了行了，别计了", "want": {}}
+{"p": "p11", "lang": "zh", "s": "timer-pause", "say": "先停一下儿，我接个电话", "want": {}}
+{"p": "p11", "lang": "zh", "s": "timer-never", "say": "哎算了，不用定了", "want": {}}
+{"p": "p11", "lang": "zh", "s": "steps-make", "say": "那什么，你一步一步教我打个领带，我这儿赶着出门儿呢", "want": {"topic": "打领带"}}
+{"p": "p11", "lang": "zh", "s": "steps-next", "say": "好嘞，下一个", "want": {}}
+{"p": "p11", "lang": "zh", "s": "steps-back", "say": "等会儿，刚才那步再给我瞅瞅", "want": {}}
+{"p": "p11", "lang": "zh", "s": "steps-repeat", "say": "没看明白，这步再来一遍", "want": {}}
+{"p": "p11", "lang": "zh", "s": "steps-goto", "say": "直接跳第五步", "want": {"n": 5}}
+{"p": "p11", "lang": "zh", "s": "steps-ask", "say": "这螺丝是往左拧还是往右拧啊", "want": {}}
+{"p": "p11", "lang": "zh", "s": "steps-stop", "say": "不弄了不弄了，关了吧", "want": {}}
+{"p": "p11", "lang": "zh", "s": "list-make", "say": "我下礼拜去上海出差，你给我列个要带的东西的单子", "want": {"topic": "上海出差行李"}}
+{"p": "p11", "lang": "zh", "s": "list-said", "say": "记一下啊，啤酒、花生米、黄瓜，再来点儿酱牛肉", "want": {"items": ["啤酒", "花生米", "黄瓜", "酱牛肉"]}}
+{"p": "p11", "lang": "zh", "s": "list-add", "say": "再加个酸奶", "want": {"items": ["酸奶"]}}
+{"p": "p11", "lang": "zh", "s": "list-tick", "say": "牛奶拿了", "want": {"item": "牛奶"}}
+{"p": "p11", "lang": "zh", "s": "list-fix", "say": "苹果甭买了，换成橘子", "want": {"remove": "苹果", "add": "橘子"}}
+{"p": "p11", "lang": "zh", "s": "list-show", "say": "我刚才那单子呢", "want": {}}
+{"p": "p11", "lang": "zh", "s": "app-open", "say": "打开会议管家", "want": {"app": "Meeting Pilot"}}
+{"p": "p11", "lang": "zh", "s": "app-list", "say": "你这里头都有啥玩意儿啊", "want": {}}
+{"p": "p11", "lang": "zh", "s": "app-close", "say": "关了关了", "want": {}}
+{"p": "p11", "lang": "zh", "s": "app-other", "say": "不是这个，我说的是下个会议", "want": {"app": "Next Meeting"}}
+{"p": "p11", "lang": "zh", "s": "cal-day", "say": "明儿我有什么事儿没有", "want": {"when": "tomorrow"}}
+{"p": "p11", "lang": "zh", "s": "cal-next", "say": "我下个会几点来着", "want": {}}
+{"p": "p11", "lang": "zh", "s": "cal-follow", "say": "那后儿呢", "want": {"when": "the day after tomorrow"}}
+{"p": "p11", "lang": "zh", "s": "cal-free", "say": "周四下午我有空儿吗，哥几个想约个饭", "want": {"when": "thursday afternoon"}}
+{"p": "p11", "lang": "zh", "s": "again-shorter", "say": "太长了，挑重点说", "want": {}}
+{"p": "p11", "lang": "zh", "s": "again-simple", "say": "说人话行吗，没看懂", "want": {}}
+{"p": "p11", "lang": "zh", "s": "again-wrong", "say": "不是三十，五十，五十加十五", "want": {}}
+{"p": "p11", "lang": "zh", "s": "again-follow", "say": "那德国的呢", "want": {}}
+{"p": "p11", "lang": "zh", "s": "nothing-never", "say": "没事儿没事儿，碰着了", "want": {}}
+{"p": "p11", "lang": "zh", "s": "stop-now", "say": "行了，知道了，别显示了", "want": {}}
+{"p": "p11", "lang": "zh", "s": "focus-start", "say": "我得赶个报告，四十五分钟，谁也别烦我", "want": {"minutes": 45}}
+{"p": "p11", "lang": "zh", "s": "captions", "say": "这儿太吵了，他们说什么你给我打成字儿", "want": {}}
+{"p": "p11", "lang": "zh", "s": "translate", "say": "来一日本客户，你帮我翻译翻译", "want": {"language": "Japanese"}}
+{"p": "p11", "lang": "zh", "s": "two-wishes", "say": "定个十分钟的表，顺便看看我下午还有没有会", "want": {"first": "timer", "second": "calendar"}}
+{"p": "p12", "lang": "zh", "s": "timer-start", "say": "哎哟，我锅头炖起汤的，你帮我看到点儿时间嘛，一个半小时哈，莫给我炖干咯", "want": {"seconds": 5400, "label": "炖汤"}}
+{"p": "p12", "lang": "zh", "s": "timer-two", "say": "乖乖，我这边蒸蛋要八分钟，那边红烧肉要四十分钟，你两个都帮我记到嘛", "want": {"timers": [480, 2400]}}
+{"p": "p12", "lang": "zh", "s": "timer-fix-in", "say": "帮我喊一下，二十分钟，哦不对不对，医生说的是三十分钟，三十分钟哈", "want": {"seconds": 1800}}
+{"p": "p12", "lang": "zh", "s": "timer-left", "say": "还有好久嘛，我那个汤", "want": {}}
+{"p": "p12", "lang": "zh", "s": "timer-add", "say": "还没炖软得嘛，再多给它两分钟嘛", "want": {"seconds": 120}}
+{"p": "p12", "lang": "zh", "s": "timer-change", "say": "哎呀十分钟短了，要半个小时才得行", "want": {"seconds": 1800}}
+{"p": "p12", "lang": "zh", "s": "timer-stop", "say": "好了好了，汤都端上桌了，你不用数了，谢谢你哈", "want": {}}
+{"p": "p12", "lang": "zh", "s": "timer-pause", "say": "你等一哈哈儿，先莫走，有人敲门", "want": {}}
+{"p": "p12", "lang": "zh", "s": "timer-never", "say": "哦，我想起来了，火都还没开，那不要了嘛，麻烦你了哈", "want": {}}
+{"p": "p12", "lang": "zh", "s": "steps-make", "say": "我孙女儿喊我织个围巾给她，我好多年没织过了，你慢慢教我嘛，一样一样地来，莫着急", "want": {"topic": "织围巾"}}
+{"p": "p12", "lang": "zh", "s": "steps-next", "say": "嗯，这个我弄好了，然后呢", "want": {}}
+{"p": "p12", "lang": "zh", "s": "steps-back", "say": "哎呀，前头那个我没看清楚，你倒回去一下嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "steps-repeat", "say": "再说一遍嘛，婆婆记性不好", "want": {}}
+{"p": "p12", "lang": "zh", "s": "steps-goto", "say": "前面那些我都会，你给我看第三步就是了", "want": {"n": 3}}
+{"p": "p12", "lang": "zh", "s": "steps-ask", "say": "没得料酒咋个办呢，用白酒可不可以嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "steps-stop", "say": "算了嘛，今天不做了，我眼睛都看花了", "want": {}}
+{"p": "p12", "lang": "zh", "s": "list-make", "say": "过年娃娃些都要回来，你帮我想一下，年夜饭要准备些啥子，写个单子给我嘛", "want": {"topic": "年夜饭"}}
+{"p": "p12", "lang": "zh", "s": "list-said", "say": "我要去菜市场哈，你帮我记到，豆瓣，嗯，还有豌豆尖，还有那个，花椒，对了，再割点儿五花肉", "want": {"items": ["豆瓣", "豌豆尖", "花椒", "五花肉"]}}
+{"p": "p12", "lang": "zh", "s": "list-add", "say": "哦对了，还要买点儿豆腐跟小葱", "want": {"items": ["豆腐", "小葱"]}}
+{"p": "p12", "lang": "zh", "s": "list-tick", "say": "鸡蛋我捡好了哈，今天的鸡蛋还新鲜", "want": {"item": "鸡蛋"}}
+{"p": "p12", "lang": "zh", "s": "list-fix", "say": "面包就不要了，老头子不爱吃那个", "want": {"remove": "面包"}}
+{"p": "p12", "lang": "zh", "s": "list-show", "say": "我先头喊你记的那些菜呢，再给我看一眼嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "app-open", "say": "我孙儿给我说有个啥子，朋友星星，嗯，朋友星空，你给我打开看一下嘛", "want": {"app": "Friend Sky"}}
+{"p": "p12", "lang": "zh", "s": "app-list", "say": "乖乖，你这个眼镜都会些啥子嘛，有哪些可以耍的，给婆婆说一下", "want": {}}
+{"p": "p12", "lang": "zh", "s": "app-close", "say": "好了，不看这个了，收了嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "app-other", "say": "哎呀错了错了，我要的是一起上桌，喊他们吃饭那个", "want": {"app": "Ready Together"}}
+{"p": "p12", "lang": "zh", "s": "cal-day", "say": "星期三我是不是要去医院拿药哦，你帮我看下那天有啥子事", "want": {"when": "wednesday"}}
+{"p": "p12", "lang": "zh", "s": "cal-next", "say": "我接下来是要去哪儿嘛，跟哪个约的", "want": {}}
+{"p": "p12", "lang": "zh", "s": "cal-follow", "say": "明天呢，明天有没得事嘛", "want": {"when": "tomorrow"}}
+{"p": "p12", "lang": "zh", "s": "cal-free", "say": "张孃孃约我星期天上午去喝茶，你看我走得开不嘛", "want": {"when": "sunday morning"}}
+{"p": "p12", "lang": "zh", "s": "again-shorter", "say": "哎哟写这么多，我看得脑壳都昏了，说短点儿嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "again-simple", "say": "我没读过好多书，你说简单点儿嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "again-wrong", "say": "不是三十哦，我说的是五十，五十加十五，你听错了嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "again-follow", "say": "哦，巴黎啊，那儿冬天冷不冷嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "nothing-never", "say": "哦哟，我不是喊你，我在扶眼镜，没得事哈", "want": {}}
+{"p": "p12", "lang": "zh", "s": "stop-now", "say": "要得要得，我看完了，拿开嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "focus-start", "say": "我想安安静静念会儿经，半个钟头，莫让哪个来吵我嘛", "want": {"minutes": 30}}
+{"p": "p12", "lang": "zh", "s": "captions", "say": "我耳朵不好，他们说啥子我听不清，你写出来给我看嘛", "want": {}}
+{"p": "p12", "lang": "zh", "s": "translate", "say": "我孙女婿是法国人，他说的话我一句都听不懂，你帮我们两个摆一下龙门阵嘛", "want": {"language": "French"}}
+{"p": "p12", "lang": "zh", "s": "two-wishes", "say": "单子上给我添个醋嘛，哦还有，明天成都要不要下雨嘛", "want": {"first": "list", "second": "question"}}
+{"p": "p13", "lang": "zh", "s": "timer-start", "say": "计时二十五分钟", "want": {"seconds": 1500}}
+{"p": "p13", "lang": "zh", "s": "timer-two", "say": "两个计时，九十秒，四分钟", "want": {"timers": [90, 240]}}
+{"p": "p13", "lang": "zh", "s": "timer-fix-in", "say": "六分钟，错了，七分钟", "want": {"seconds": 420}}
+{"p": "p13", "lang": "zh", "s": "timer-left", "say": "剩多少", "want": {}}
+{"p": "p13", "lang": "zh", "s": "timer-add", "say": "加一分钟", "want": {"seconds": 60}}
+{"p": "p13", "lang": "zh", "s": "timer-change", "say": "改八分钟", "want": {"seconds": 480}}
+{"p": "p13", "lang": "zh", "s": "timer-stop", "say": "计时停掉", "want": {}}
+{"p": "p13", "lang": "zh", "s": "timer-pause", "say": "暂停", "want": {}}
+{"p": "p13", "lang": "zh", "s": "timer-never", "say": "取消", "want": {}}
+{"p": "p13", "lang": "zh", "s": "steps-make", "say": "手冲咖啡怎么弄，分步骤来", "want": {"topic": "手冲咖啡"}}
+{"p": "p13", "lang": "zh", "s": "steps-next", "say": "下一步", "want": {}}
+{"p": "p13", "lang": "zh", "s": "steps-back", "say": "上一步", "want": {}}
+{"p": "p13", "lang": "zh", "s": "steps-repeat", "say": "重复", "want": {}}
+{"p": "p13", "lang": "zh", "s": "steps-goto", "say": "最后一步", "want": {"n": "last"}}
+{"p": "p13", "lang": "zh", "s": "steps-ask", "say": "水温多少度", "want": {}}
+{"p": "p13", "lang": "zh", "s": "steps-stop", "say": "退出步骤", "want": {}}
+{"p": "p13", "lang": "zh", "s": "list-make", "say": "搬家检查清单，写一份", "want": {"topic": "搬家"}}
+{"p": "p13", "lang": "zh", "s": "list-said", "say": "清单，键盘，转接头，网线", "want": {"items": ["键盘", "转接头", "网线"]}}
+{"p": "p13", "lang": "zh", "s": "list-add", "say": "咖啡豆，燕麦奶，也加上", "want": {"items": ["咖啡豆", "燕麦奶"]}}
+{"p": "p13", "lang": "zh", "s": "list-tick", "say": "面包，好了", "want": {"item": "面包"}}
+{"p": "p13", "lang": "zh", "s": "list-fix", "say": "牛奶换豆浆", "want": {"remove": "牛奶", "add": "豆浆"}}
+{"p": "p13", "lang": "zh", "s": "list-show", "say": "清单调出来", "want": {}}
+{"p": "p13", "lang": "zh", "s": "app-open", "say": "工作时长", "want": {"app": "Work Time"}}
+{"p": "p13", "lang": "zh", "s": "app-list", "say": "有哪些应用", "want": {}}
+{"p": "p13", "lang": "zh", "s": "app-close", "say": "退出", "want": {}}
+{"p": "p13", "lang": "zh", "s": "app-other", "say": "开错了，专注树", "want": {"app": "Focus Tree"}}
+{"p": "p13", "lang": "zh", "s": "cal-day", "say": "周五日程", "want": {"when": "friday"}}
+{"p": "p13", "lang": "zh", "s": "cal-next", "say": "下个会什么时候", "want": {}}
+{"p": "p13", "lang": "zh", "s": "cal-follow", "say": "周一呢", "want": {"when": "monday"}}
+{"p": "p13", "lang": "zh", "s": "cal-free", "say": "明天上午有空档伐", "want": {"when": "tomorrow morning"}}
+{"p": "p13", "lang": "zh", "s": "again-shorter", "say": "一句话", "want": {}}
+{"p": "p13", "lang": "zh", "s": "again-simple", "say": "太绕了，讲简单点", "want": {}}
+{"p": "p13", "lang": "zh", "s": "again-wrong", "say": "五十，不是三十", "want": {}}
+{"p": "p13", "lang": "zh", "s": "again-follow", "say": "人口多少", "want": {}}
+{"p": "p13", "lang": "zh", "s": "nothing-never", "say": "误触", "want": {}}
+{"p": "p13", "lang": "zh", "s": "stop-now", "say": "清屏", "want": {}}
+{"p": "p13", "lang": "zh", "s": "focus-start", "say": "专注九十分钟", "want": {"minutes": 90}}
+{"p": "p13", "lang": "zh", "s": "captions", "say": "开字幕", "want": {}}
+{"p": "p13", "lang": "zh", "s": "translate", "say": "对面讲德语，翻一下", "want": {"language": "German"}}
+{"p": "p13", "lang": "zh", "s": "two-wishes", "say": "开工作时长，再计时五十分钟", "want": {"first": "app", "second": "timer"}}
+{"p": "p14", "lang": "zh", "s": "timer-start", "say": "你好，请帮我设一个四十分钟的计时器，学生们要开始考试了", "want": {"seconds": 2400, "label": "考试"}}
+{"p": "p14", "lang": "zh", "s": "timer-two", "say": "请同时设两个计时器，第一个十分钟，第二个二十分钟，谢谢", "want": {"timers": [600, 1200]}}
+{"p": "p14", "lang": "zh", "s": "timer-fix-in", "say": "请计时五分钟，抱歉，应该是八分钟", "want": {"seconds": 480}}
+{"p": "p14", "lang": "zh", "s": "timer-left", "say": "请问现在还剩下多少时间？", "want": {}}
+{"p": "p14", "lang": "zh", "s": "timer-add", "say": "孩子们还没有写完，请再延长三分钟", "want": {"seconds": 180}}
+{"p": "p14", "lang": "zh", "s": "timer-change", "say": "不好意思，请把时间改成十二分钟", "want": {"seconds": 720}}
+{"p": "p14", "lang": "zh", "s": "timer-stop", "say": "大家都交卷了，可以把计时器关掉了", "want": {}}
+{"p": "p14", "lang": "zh", "s": "timer-pause", "say": "请先暂停一下计时，有位同学要去洗手间", "want": {}}
+{"p": "p14", "lang": "zh", "s": "timer-never", "say": "对不起，这个计时器我不需要了，请取消吧", "want": {}}
+{"p": "p14", "lang": "zh", "s": "steps-make", "say": "我想带学生做一个小火山的实验，请你一步一步地教我，好吗？", "want": {"topic": "小火山实验"}}
+{"p": "p14", "lang": "zh", "s": "steps-next", "say": "这一步完成了，请继续", "want": {}}
+{"p": "p14", "lang": "zh", "s": "steps-back", "say": "请回到前面一步", "want": {}}
+{"p": "p14", "lang": "zh", "s": "steps-repeat", "say": "麻烦你把这一步再讲一遍，好吗？", "want": {}}
+{"p": "p14", "lang": "zh", "s": "steps-goto", "say": "请给我看一下第四步的内容", "want": {"n": 4}}
+{"p": "p14", "lang": "zh", "s": "steps-ask", "say": "请问这里为什么要先放小苏打呢？", "want": {}}
+{"p": "p14", "lang": "zh", "s": "steps-stop", "say": "谢谢你，后面的步骤就不用再看了", "want": {}}
+{"p": "p14", "lang": "zh", "s": "list-make", "say": "下周我们班要去春游，请帮我写一份需要准备的物品清单", "want": {"topic": "春游"}}
+{"p": "p14", "lang": "zh", "s": "list-said", "say": "请帮我记下来，我需要买彩笔、胶水、剪刀、卡纸和双面胶", "want": {"items": ["彩笔", "胶水", "剪刀", "卡纸", "双面胶"]}}
+{"p": "p14", "lang": "zh", "s": "list-add", "say": "请在购物清单里再加上面粉和白糖", "want": {"items": ["面粉", "白糖"]}}
+{"p": "p14", "lang": "zh", "s": "list-tick", "say": "苹果我已经买到了，请划掉", "want": {"item": "苹果"}}
+{"p": "p14", "lang": "zh", "s": "list-fix", "say": "请把面包改成馒头，谢谢", "want": {"remove": "面包", "add": "馒头"}}
+{"p": "p14", "lang": "zh", "s": "list-show", "say": "请把我刚才的那份清单再给我看一下", "want": {}}
+{"p": "p14", "lang": "zh", "s": "app-open", "say": "你好，请打开发言时间，我想看看每个同学讲了多久", "want": {"app": "Speaking Time"}}
+{"p": "p14", "lang": "zh", "s": "app-list", "say": "请问我可以使用哪些应用呢？", "want": {}}
+{"p": "p14", "lang": "zh", "s": "app-close", "say": "这个应用我用完了，请关闭它", "want": {}}
+{"p": "p14", "lang": "zh", "s": "app-other", "say": "不好意思，这个不对，我想打开的是你说我画", "want": {"app": "Draw This"}}
+{"p": "p14", "lang": "zh", "s": "cal-day", "say": "请问我下周有哪些安排？", "want": {"when": "next week"}}
+{"p": "p14", "lang": "zh", "s": "cal-next", "say": "请问我接下来的一个会议是什么？", "want": {}}
+{"p": "p14", "lang": "zh", "s": "cal-follow", "say": "那这个周末有什么安排呢？", "want": {"when": "this weekend"}}
+{"p": "p14", "lang": "zh", "s": "cal-free", "say": "有位家长想周二放学以后跟我见面，请看看我周二傍晚有没有时间", "want": {"when": "tuesday evening"}}
+{"p": "p14", "lang": "zh", "s": "again-shorter", "say": "内容有点多，请你简短地概括一下", "want": {}}
+{"p": "p14", "lang": "zh", "s": "again-simple", "say": "请用小学生能听懂的话再解释一次", "want": {}}
+{"p": "p14", "lang": "zh", "s": "again-wrong", "say": "抱歉，可能是我没有说清楚，我问的是五十加十五等于多少", "want": {}}
+{"p": "p14", "lang": "zh", "s": "again-follow", "say": "那么这座城市有哪些著名的博物馆呢？", "want": {}}
+{"p": "p14", "lang": "zh", "s": "nothing-never", "say": "不好意思，我不小心点到了，没有什么事", "want": {}}
+{"p": "p14", "lang": "zh", "s": "stop-now", "say": "好的，我明白了，请把它关掉吧", "want": {}}
+{"p": "p14", "lang": "zh", "s": "focus-start", "say": "我现在要批改作业，接下来的一个小时请不要打扰我", "want": {"minutes": 60}}
+{"p": "p14", "lang": "zh", "s": "captions", "say": "请把周围的人说的话用文字显示出来", "want": {}}
+{"p": "p14", "lang": "zh", "s": "translate", "say": "有一位学生的妈妈只会说韩语，请你帮我和她交流", "want": {"language": "Korean"}}
+{"p": "p14", "lang": "zh", "s": "two-wishes", "say": "请先告诉我明天有什么安排，然后再帮我列一份家长会的准备清单", "want": {"first": "calendar", "second": "list"}}
+{"p": "p15", "lang": "zh", "s": "timer-start", "say": "帮我，呃，计个时先，六分钟，煲水，不是，泡茶，泡茶用的", "want": {"seconds": 360, "label": "泡茶"}}
+{"p": "p15", "lang": "zh", "s": "timer-two", "say": "两个啊，一个十五分钟，另外一个，那个，一个钟，对，一个小时", "want": {"timers": [900, 3600]}}
+{"p": "p15", "lang": "zh", "s": "timer-fix-in", "say": "定四十分钟，不对不对，四十五，啊，还是五十分钟，就五十", "want": {"seconds": 3000}}
+{"p": "p15", "lang": "zh", "s": "timer-left", "say": "现在到哪里了，不是，我是说还有几分钟", "want": {}}
+{"p": "p15", "lang": "zh", "s": "timer-add", "say": "加多五分钟，呃，加多十分钟好了", "want": {"seconds": 600}}
+{"p": "p15", "lang": "zh", "s": "timer-change", "say": "不是十分钟啦，是四十分钟，你听成十了", "want": {"seconds": 2400}}
+{"p": "p15", "lang": "zh", "s": "timer-stop", "say": "那个计时不用了，客人走了", "want": {}}
+{"p": "p15", "lang": "zh", "s": "timer-pause", "say": "停，啊不是关掉，是停一下先，等下继续", "want": {}}
+{"p": "p15", "lang": "zh", "s": "timer-never", "say": "哎，搞错了，不要计时了", "want": {}}
+{"p": "p15", "lang": "zh", "s": "steps-make", "say": "收银机那个纸，打印的那个小票纸，怎么换啊，你一步步跟我说", "want": {"topic": "换收银机小票纸"}}
+{"p": "p15", "lang": "zh", "s": "steps-next", "say": "搞定，接着呢", "want": {}}
+{"p": "p15", "lang": "zh", "s": "steps-back", "say": "下一，不是，上一个，退回去上一个", "want": {}}
+{"p": "p15", "lang": "zh", "s": "steps-repeat", "say": "啊？什么，再讲一次这个", "want": {}}
+{"p": "p15", "lang": "zh", "s": "steps-goto", "say": "去第六步，呃，不是，第七步", "want": {"n": 7}}
+{"p": "p15", "lang": "zh", "s": "steps-ask", "say": "千斤顶，那个，放前面还是放，就是顶哪个位置才对啊", "want": {}}
+{"p": "p15", "lang": "zh", "s": "steps-stop", "say": "好了不用教了，我叫师傅来搞", "want": {}}
+{"p": "p15", "lang": "zh", "s": "list-make", "say": "我想要个单，就是开店，不是，关店之前要检查什么，你帮我写出来", "want": {"topic": "关店检查"}}
+{"p": "p15", "lang": "zh", "s": "list-said", "say": "要进货的，纸巾，矿泉水，还有可乐，不是可乐，是凉茶，就这三样", "want": {"items": ["纸巾", "矿泉水", "凉茶"]}}
+{"p": "p15", "lang": "zh", "s": "list-add", "say": "还有生抽，啊不，老抽，老抽加进去，还有姜", "want": {"items": ["老抽", "姜"]}}
+{"p": "p15", "lang": "zh", "s": "list-tick", "say": "牛奶有了，呃不是，是鸡蛋，鸡蛋有了", "want": {"item": "鸡蛋"}}
+{"p": "p15", "lang": "zh", "s": "list-fix", "say": "鸡蛋不要，家里还有，删掉它", "want": {"remove": "鸡蛋"}}
+{"p": "p15", "lang": "zh", "s": "list-show", "say": "回去那个，那个什么，买东西那张单", "want": {}}
+{"p": "p15", "lang": "zh", "s": "app-open", "say": "开那个计分的，记分牌，记分板是吧，我们打麻将用", "want": {"app": "Score"}}
+{"p": "p15", "lang": "zh", "s": "app-list", "say": "有什么功能，不是，有什么小程序，就是那些应用，给我看看", "want": {}}
+{"p": "p15", "lang": "zh", "s": "app-close", "say": "这个不要了，关掉它", "want": {}}
+{"p": "p15", "lang": "zh", "s": "app-other", "say": "哎不是这个啊，我要转一转，转盘那个，抽奖用的", "want": {"app": "Spin It"}}
+{"p": "p15", "lang": "zh", "s": "cal-day", "say": "看下我星期五，不对，星期六，星期六有什么安排", "want": {"when": "saturday"}}
+{"p": "p15", "lang": "zh", "s": "cal-next", "say": "等下我要见谁啊，下一个约的是谁", "want": {}}
+{"p": "p15", "lang": "zh", "s": "cal-follow", "say": "咁，那，下个星期呢", "want": {"when": "next week"}}
+{"p": "p15", "lang": "zh", "s": "cal-free", "say": "供货商想今天，不是今天，明天晚上过来，我有没有时间", "want": {"when": "tomorrow evening"}}
+{"p": "p15", "lang": "zh", "s": "again-shorter", "say": "哇，太多字了，我没空看，讲重点，短一点", "want": {}}
+{"p": "p15", "lang": "zh", "s": "again-simple", "say": "什么意思啊这个，看不明，你换个简单的说法", "want": {}}
+{"p": "p15", "lang": "zh", "s": "again-wrong", "say": "错了错了，是五十啊，五十加十五，我刚才讲的是五十", "want": {}}
+{"p": "p15", "lang": "zh", "s": "again-follow", "say": "那从广州飞过去要多久，呃，直飞的话", "want": {}}
+{"p": "p15", "lang": "zh", "s": "nothing-never", "say": "我想问那个，呃，算了，没什么", "want": {}}
+{"p": "p15", "lang": "zh", "s": "stop-now", "say": "得了得了，停，有客人来了", "want": {}}
+{"p": "p15", "lang": "zh", "s": "focus-start", "say": "我要对账，别让人吵我，安静一阵先", "want": {}}
+{"p": "p15", "lang": "zh", "s": "captions", "say": "那个客人讲话太小声了，你把他讲的，呃，他们讲的都写出来给我看", "want": {}}
+{"p": "p15", "lang": "zh", "s": "translate", "say": "有个客人讲西班牙语，不对，是葡萄牙语，巴西来的，你帮我跟他讲", "want": {"language": "Portuguese"}}
+{"p": "p15", "lang": "zh", "s": "two-wishes", "say": "帮我打开我的习惯，啊还有，单上面加个垃圾袋", "want": {"first": "app", "second": "list"}}
+{"p": "p16", "lang": "mix", "s": "timer-start", "say": "帮我 set 一个 timer，十五分钟，等一下 stand-up 用的", "want": {"seconds": 900, "label": "stand-up"}}
+{"p": "p16", "lang": "mix", "s": "timer-two", "say": "我要两个 timer 喔，一个三分钟泡茶，一个二十分钟，嗯，同时跑", "want": {"timers": [180, 1200]}}
+{"p": "p16", "lang": "zh", "s": "timer-fix-in", "say": "计时二十分钟，啊不对，二十五分钟", "want": {"seconds": 1500}}
+{"p": "p16", "lang": "zh", "s": "timer-left", "say": "还剩多久啊", "want": {}}
+{"p": "p16", "lang": "mix", "s": "timer-add", "say": "欸那个 timer 再 extend 五分钟好了", "want": {"seconds": 300}}
+{"p": "p16", "lang": "zh", "s": "timer-change", "say": "不是十分钟啦，我要十八分钟", "want": {"seconds": 1080}}
+{"p": "p16", "lang": "mix", "s": "timer-stop", "say": "OK 可以了，timer 关掉", "want": {}}
+{"p": "p16", "lang": "mix", "s": "timer-pause", "say": "先 hold 一下，有人找我", "want": {}}
+{"p": "p16", "lang": "mix", "s": "timer-never", "say": "啊算了算了，不用 timer 了，会议 cancel 了", "want": {}}
+{"p": "p16", "lang": "mix", "s": "steps-make", "say": "你可以 step by step 带我做那个，嗯，手冲咖啡吗", "want": {"topic": "手冲咖啡"}}
+{"p": "p16", "lang": "mix", "s": "steps-next", "say": "OK，next", "want": {}}
+{"p": "p16", "lang": "zh", "s": "steps-back", "say": "等等，刚刚上一步是什么", "want": {}}
+{"p": "p16", "lang": "mix", "s": "steps-repeat", "say": "sorry 我没 follow 到，这步再讲一次", "want": {}}
+{"p": "p16", "lang": "mix", "s": "steps-goto", "say": "直接跳到 step 四好了", "want": {"n": 4}}
+{"p": "p16", "lang": "zh", "s": "steps-ask", "say": "这个水温一定要九十度吗，我家的壶没有温度显示欸", "want": {}}
+{"p": "p16", "lang": "zh", "s": "steps-stop", "say": "好，后面我自己来就可以了，步骤收起来吧", "want": {}}
+{"p": "p16", "lang": "mix", "s": "list-make", "say": "下礼拜要去东京 business trip，帮我列一个 packing list", "want": {"topic": "东京出差行李"}}
+{"p": "p16", "lang": "mix", "s": "list-said", "say": "帮我开一个 list，嗯，要更新 roadmap、约 design review、还有回客户 email", "want": {"items": ["更新 roadmap", "约 design review", "回客户 email"]}}
+{"p": "p16", "lang": "zh", "s": "list-add", "say": "再加豆浆跟凤梨", "want": {"items": ["豆浆", "凤梨"]}}
+{"p": "p16", "lang": "zh", "s": "list-tick", "say": "面包拿到了", "want": {"item": "面包"}}
+{"p": "p16", "lang": "mix", "s": "list-fix", "say": "苹果改成芭乐好了，apple 最近太贵", "want": {"remove": "苹果", "add": "芭乐"}}
+{"p": "p16", "lang": "mix", "s": "list-show", "say": "我刚刚那个 list 咧，再 show 一下", "want": {}}
+{"p": "p16", "lang": "mix", "s": "app-open", "say": "开一下 Meeting Pilot", "want": {"app": "Meeting Pilot"}}
+{"p": "p16", "lang": "mix", "s": "app-list", "say": "这里面到底有哪些 app 可以用啊", "want": {}}
+{"p": "p16", "lang": "mix", "s": "app-close", "say": "这个 app 关掉，谢谢", "want": {}}
+{"p": "p16", "lang": "mix", "s": "app-other", "say": "不是这个啦，我是说 Speaking Time，发言时间那个", "want": {"app": "Speaking Time"}}
+{"p": "p16", "lang": "mix", "s": "cal-day", "say": "我礼拜四的 schedule 长怎样", "want": {"when": "thursday"}}
+{"p": "p16", "lang": "mix", "s": "cal-next", "say": "我下一个 meeting 是几点，跟谁", "want": {}}
+{"p": "p16", "lang": "zh", "s": "cal-follow", "say": "那明天呢", "want": {"when": "tomorrow"}}
+{"p": "p16", "lang": "mix", "s": "cal-free", "say": "我礼拜三下午有没有空档，想塞一个 user interview", "want": {"when": "wednesday afternoon"}}
+{"p": "p16", "lang": "mix", "s": "again-shorter", "say": "太长了啦，给我 TL;DR 就好", "want": {}}
+{"p": "p16", "lang": "mix", "s": "again-simple", "say": "嗯这个太 technical 了，可以讲白话一点吗，像跟我妈解释那样", "want": {}}
+{"p": "p16", "lang": "zh", "s": "again-wrong", "say": "我是说五十加十五，不是三十", "want": {}}
+{"p": "p16", "lang": "zh", "s": "again-follow", "say": "那意大利的首都呢", "want": {}}
+{"p": "p16", "lang": "zh", "s": "nothing-never", "say": "没事，不小心按到的", "want": {}}
+{"p": "p16", "lang": "mix", "s": "stop-now", "say": "好了好了 stop", "want": {}}
+{"p": "p16", "lang": "mix", "s": "focus-start", "say": "我要写 PRD，接下来五十分钟不要吵我，进 focus mode", "want": {"minutes": 50}}
+{"p": "p16", "lang": "mix", "s": "captions", "say": "可以把他们讲的话变成 caption 给我看吗，这边好吵我听不清楚", "want": {}}
+{"p": "p16", "lang": "mix", "s": "translate", "say": "对面这位是日本客户，帮我 translate 一下，日文", "want": {"language": "Japanese"}}
+{"p": "p16", "lang": "mix", "s": "two-wishes", "say": "帮我设十分钟 timer，然后顺便看一下我今天还有什么 meeting", "want": {"first": "timer", "second": "calendar"}}
+{"p": "p17", "lang": "en", "s": "timer-start", "say": "Eh, half-boiled egg ah, six minutes can?", "want": {"seconds": 360, "label": "half-boiled egg"}}
+{"p": "p17", "lang": "en", "s": "timer-two", "say": "set two timer lah, one is seven minutes, the other one half an hour", "want": {"timers": [420, 1800]}}
+{"p": "p17", "lang": "en", "s": "timer-fix-in", "say": "timer for forty minutes, eh no no, forty-five", "want": {"seconds": 2700}}
+{"p": "p17", "lang": "en", "s": "timer-left", "say": "still got how long ah?", "want": {}}
+{"p": "p17", "lang": "en", "s": "timer-add", "say": "not enough leh, add three more minutes", "want": {"seconds": 180}}
+{"p": "p17", "lang": "en", "s": "timer-change", "say": "aiyo, not ten lah, fifteen", "want": {"seconds": 900}}
+{"p": "p17", "lang": "en", "s": "timer-stop", "say": "okay okay done already, off the timer", "want": {}}
+{"p": "p17", "lang": "en", "s": "timer-pause", "say": "wait ah, pause first", "want": {}}
+{"p": "p17", "lang": "en", "s": "timer-never", "say": "eh never mind lah, don't need the timer", "want": {}}
+{"p": "p17", "lang": "en", "s": "steps-make", "say": "my mother-in-law coming, then I must cook laksa, you teach me one step one step can or not?", "want": {"topic": "cooking laksa"}}
+{"p": "p17", "lang": "en", "s": "steps-next", "say": "okay done, then?", "want": {}}
+{"p": "p17", "lang": "en", "s": "steps-back", "say": "go back one, just now that one I never see properly", "want": {}}
+{"p": "p17", "lang": "en", "s": "steps-repeat", "say": "huh? say again leh", "want": {}}
+{"p": "p17", "lang": "en", "s": "steps-goto", "say": "skip to the last step can", "want": {"n": "last"}}
+{"p": "p17", "lang": "en", "s": "steps-ask", "say": "no candlenut how? can use cashew or not?", "want": {}}
+{"p": "p17", "lang": "mix", "s": "steps-stop", "say": "算了 lah, don't want to cook already, close the steps", "want": {}}
+{"p": "p17", "lang": "en", "s": "list-make", "say": "help me do one list for reservist, like what to bring all that", "want": {"topic": "reservist packing"}}
+{"p": "p17", "lang": "en", "s": "list-said", "say": "make a list ah. Kopi powder, kaya, then uh, bread, and toilet paper", "want": {"items": ["kopi powder", "kaya", "bread", "toilet paper"]}}
+{"p": "p17", "lang": "mix", "s": "list-add", "say": "add 酱油 also, and the chilli padi", "want": {"items": ["酱油", "chilli padi"]}}
+{"p": "p17", "lang": "en", "s": "list-tick", "say": "eggs got already", "want": {"item": "eggs"}}
+{"p": "p17", "lang": "en", "s": "list-fix", "say": "apples don't want lah, my wife bought yesterday", "want": {"remove": "apples"}}
+{"p": "p17", "lang": "en", "s": "list-show", "say": "eh where's my list ah, show me again", "want": {}}
+{"p": "p17", "lang": "en", "s": "app-open", "say": "open that Spin It, we see who pay for lunch", "want": {"app": "Spin It"}}
+{"p": "p17", "lang": "en", "s": "app-list", "say": "got what app inside ah?", "want": {}}
+{"p": "p17", "lang": "en", "s": "app-close", "say": "close this one lah", "want": {}}
+{"p": "p17", "lang": "en", "s": "app-other", "say": "wrong one leh, I say Score, the one for keeping points", "want": {"app": "Score"}}
+{"p": "p17", "lang": "en", "s": "cal-day", "say": "Saturday I got anything on or not?", "want": {"when": "saturday"}}
+{"p": "p17", "lang": "en", "s": "cal-next", "say": "next meeting what time ah", "want": {}}
+{"p": "p17", "lang": "en", "s": "cal-follow", "say": "then tomorrow leh?", "want": {"when": "tomorrow"}}
+{"p": "p17", "lang": "mix", "s": "cal-free", "say": "星期五晚上 I free or not? My friend jio me for supper", "want": {"when": "friday evening"}}
+{"p": "p17", "lang": "en", "s": "again-shorter", "say": "wah so long, cut short can?", "want": {}}
+{"p": "p17", "lang": "en", "s": "again-simple", "say": "cheem sia, I don't understand, explain simple simple", "want": {}}
+{"p": "p17", "lang": "en", "s": "again-wrong", "say": "not Austria lah, Australia, the kangaroo one", "want": {}}
+{"p": "p17", "lang": "en", "s": "again-follow", "say": "then Italy leh?", "want": {}}
+{"p": "p17", "lang": "mix", "s": "nothing-never", "say": "没有没有, anyhow press only", "want": {}}
+{"p": "p17", "lang": "en", "s": "stop-now", "say": "okay enough lah, clear it", "want": {}}
+{"p": "p17", "lang": "en", "s": "focus-start", "say": "I need to chiong this report ah, one hour don't disturb me", "want": {"minutes": 60}}
+{"p": "p17", "lang": "en", "s": "captions", "say": "they talk so fast, can put the words on the screen for me to read or not", "want": {}}
+{"p": "p17", "lang": "en", "s": "translate", "say": "the uncle only speak Malay, can help me translate?", "want": {"language": "Malay"}}
+{"p": "p17", "lang": "en", "s": "two-wishes", "say": "put Milo in my shopping list, then ah, start ten minutes timer", "want": {"first": "list", "second": "timer"}}
+{"p": "p18", "lang": "mix", "s": "timer-start", "say": "帮我 set 个 timer，laundry 要四十分钟", "want": {"seconds": 2400, "label": "laundry"}}
+{"p": "p18", "lang": "mix", "s": "timer-two", "say": "可以开两个 timer 吗，一个 ten minutes 煮饺子，然后另外一个 one hour", "want": {"timers": [600, 3600]}}
+{"p": "p18", "lang": "mix", "s": "timer-fix-in", "say": "timer 半小时，呃 no wait，四十分钟", "want": {"seconds": 2400}}
+{"p": "p18", "lang": "mix", "s": "timer-left", "say": "timer 还有多少 minutes", "want": {}}
+{"p": "p18", "lang": "mix", "s": "timer-add", "say": "再给我 two more minutes 吧，还没熟", "want": {"seconds": 120}}
+{"p": "p18", "lang": "mix", "s": "timer-change", "say": "呃 actually 改成 half an hour", "want": {"seconds": 1800}}
+{"p": "p18", "lang": "mix", "s": "timer-stop", "say": "timer 可以停了 thanks", "want": {}}
+{"p": "p18", "lang": "mix", "s": "timer-pause", "say": "pause 一下 pause 一下，室友敲门", "want": {}}
+{"p": "p18", "lang": "mix", "s": "timer-never", "say": "哎 never mind，不用计时了", "want": {}}
+{"p": "p18", "lang": "mix", "s": "steps-make", "say": "那个，我想换 bike 的 inner tube，就是从来没弄过，能不能一步一步教我", "want": {"topic": "换自行车内胎"}}
+{"p": "p18", "lang": "mix", "s": "steps-next", "say": "done，下一步", "want": {}}
+{"p": "p18", "lang": "mix", "s": "steps-back", "say": "前一个 step 再给我看看", "want": {}}
+{"p": "p18", "lang": "mix", "s": "steps-repeat", "say": "啊？没看懂，this step again", "want": {}}
+{"p": "p18", "lang": "mix", "s": "steps-goto", "say": "回到 step two 吧，我好像做错了", "want": {"n": 2}}
+{"p": "p18", "lang": "mix", "s": "steps-ask", "say": "我没有那个 tyre lever 诶，用勺子可以吗", "want": {}}
+{"p": "p18", "lang": "mix", "s": "steps-stop", "say": "不弄了不弄了，我直接去 bike shop", "want": {}}
+{"p": "p18", "lang": "mix", "s": "list-make", "say": "周末跟朋友去 Great Ocean Road camping，要带什么，给我列个 checklist", "want": {"topic": "camping 要带的东西"}}
+{"p": "p18", "lang": "mix", "s": "list-said", "say": "写个 list：交 assignment，还 library 的书，然后还有，嗯，续 visa", "want": {"items": ["交 assignment", "还 library 的书", "续 visa"]}}
+{"p": "p18", "lang": "mix", "s": "list-add", "say": "还要 oat milk，对了，老干妈也加上", "want": {"items": ["oat milk", "老干妈"]}}
+{"p": "p18", "lang": "mix", "s": "list-tick", "say": "milk 我拿了", "want": {"item": "milk"}}
+{"p": "p18", "lang": "mix", "s": "list-fix", "say": "bread 不要了，换成 wraps 吧", "want": {"remove": "bread", "add": "wraps"}}
+{"p": "p18", "lang": "mix", "s": "list-show", "say": "刚才那个 shopping list 能再打开一下吗", "want": {}}
+{"p": "p18", "lang": "mix", "s": "app-open", "say": "我想看看我的 habits，就那个 My Habit app", "want": {"app": "My Habits"}}
+{"p": "p18", "lang": "mix", "s": "app-list", "say": "都有什么 apps 呀", "want": {}}
+{"p": "p18", "lang": "mix", "s": "app-close", "say": "退出这个 app 吧", "want": {}}
+{"p": "p18", "lang": "mix", "s": "app-other", "say": "诶 wrong app，我要的是专注树，Focus Tree", "want": {"app": "Focus Tree"}}
+{"p": "p18", "lang": "mix", "s": "cal-day", "say": "我 next week 都有什么安排，有没有 tute", "want": {"when": "next week"}}
+{"p": "p18", "lang": "mix", "s": "cal-next", "say": "下一个 appointment 是什么时候来着", "want": {}}
+{"p": "p18", "lang": "mix", "s": "cal-follow", "say": "那 Monday 呢", "want": {"when": "monday"}}
+{"p": "p18", "lang": "mix", "s": "cal-free", "say": "我 tomorrow morning 有空吗，我想去看 GP", "want": {"when": "tomorrow morning"}}
+{"p": "p18", "lang": "mix", "s": "again-shorter", "say": "能不能 shorter 一点，字太多了", "want": {}}
+{"p": "p18", "lang": "mix", "s": "again-simple", "say": "完全没 get 到，用简单点的 words 再说一遍呗", "want": {}}
+{"p": "p18", "lang": "mix", "s": "again-wrong", "say": "不是 Austria，是 Australia 啦，我就住这儿", "want": {}}
+{"p": "p18", "lang": "mix", "s": "again-follow", "say": "那边 population 大概多少啊", "want": {}}
+{"p": "p18", "lang": "mix", "s": "nothing-never", "say": "呃，sorry，按错了", "want": {}}
+{"p": "p18", "lang": "mix", "s": "stop-now", "say": "行了，close 吧", "want": {}}
+{"p": "p18", "lang": "mix", "s": "focus-start", "say": "我要赶 essay 了，due 今晚，让我 focus 九十分钟", "want": {"minutes": 90}}
+{"p": "p18", "lang": "mix", "s": "captions", "say": "这个 lecturer 口音好重，可以给我开 live captions 吗", "want": {}}
+{"p": "p18", "lang": "mix", "s": "translate", "say": "我 landlord 是意大利人，基本不讲 English，你帮我们翻一下 Italian 行吗", "want": {"language": "Italian"}}
+{"p": "p18", "lang": "mix", "s": "two-wishes", "say": "打开 My Week，然后，嗯，再 set 一个二十分钟的 timer", "want": {"first": "app", "second": "timer"}}
+{"p": "p19", "lang": "zh", "s": "timer-start", "say": "请你，嗯，计时七分钟，为了我的茶", "want": {"seconds": 420, "label": "茶"}}
+{"p": "p19", "lang": "zh", "s": "timer-two", "say": "我要两个计时，五分钟一个，十五分钟一个", "want": {"timers": [300, 900]}}
+{"p": "p19", "lang": "mix", "s": "timer-fix-in", "say": "十二分钟，不是，uh, 二十分钟的 timer", "want": {"seconds": 1200}}
+{"p": "p19", "lang": "zh", "s": "timer-left", "say": "多少分钟还有？", "want": {}}
+{"p": "p19", "lang": "zh", "s": "timer-add", "say": "请给四分钟更多", "want": {"seconds": 240}}
+{"p": "p19", "lang": "zh", "s": "timer-change", "say": "对不起，我想说三十分钟，不十分钟", "want": {"seconds": 1800}}
+{"p": "p19", "lang": "zh", "s": "timer-stop", "say": "计时停，谢谢", "want": {}}
+{"p": "p19", "lang": "mix", "s": "timer-pause", "say": "等一下，等一下，uh, pause the timer", "want": {}}
+{"p": "p19", "lang": "zh", "s": "timer-never", "say": "我不要计时了现在", "want": {}}
+{"p": "p19", "lang": "mix", "s": "steps-make", "say": "我想学做饺子，你可以教我，嗯，how do you say, 一步，一步？", "want": {"topic": "做饺子"}}
+{"p": "p19", "lang": "zh", "s": "steps-next", "say": "下一个，请", "want": {}}
+{"p": "p19", "lang": "en", "s": "steps-back", "say": "wait, um, go back to the one before", "want": {}}
+{"p": "p19", "lang": "zh", "s": "steps-repeat", "say": "请再说一次这个", "want": {}}
+{"p": "p19", "lang": "zh", "s": "steps-goto", "say": "我想看第五个步", "want": {"n": 5}}
+{"p": "p19", "lang": "mix", "s": "steps-ask", "say": "水要多少？I mean, 热的水还是冷的水？", "want": {}}
+{"p": "p19", "lang": "zh", "s": "steps-stop", "say": "我做完了，不要看这个了", "want": {}}
+{"p": "p19", "lang": "zh", "s": "list-make", "say": "我去中国下个月，请写一个单子，什么东西我应该带", "want": {"topic": "去中国旅行要带的东西"}}
+{"p": "p19", "lang": "zh", "s": "list-said", "say": "写一个单子，有米饭，有鸡肉，也有，嗯，白菜", "want": {"items": ["米饭", "鸡肉", "白菜"]}}
+{"p": "p19", "lang": "mix", "s": "list-add", "say": "我也要买 peanut butter 和茶", "want": {"items": ["peanut butter", "茶"]}}
+{"p": "p19", "lang": "zh", "s": "list-tick", "say": "苹果我有了", "want": {"item": "苹果"}}
+{"p": "p19", "lang": "zh", "s": "list-fix", "say": "不要牛奶，要豆浆", "want": {"remove": "牛奶", "add": "豆浆"}}
+{"p": "p19", "lang": "zh", "s": "list-show", "say": "我的单子在哪儿？我想再看", "want": {}}
+{"p": "p19", "lang": "zh", "s": "app-open", "say": "请开，嗯，三个牌？三张牌", "want": {"app": "Three Cards"}}
+{"p": "p19", "lang": "mix", "s": "app-list", "say": "你有什么 apps？告诉我都", "want": {}}
+{"p": "p19", "lang": "en", "s": "app-close", "say": "okay, close this app please", "want": {}}
+{"p": "p19", "lang": "mix", "s": "app-other", "say": "不对不对，我要那个 Mind Reader，读心，uh, 读心术", "want": {"app": "Mind Reader"}}
+{"p": "p19", "lang": "zh", "s": "cal-day", "say": "我有什么事在星期二？", "want": {"when": "tuesday"}}
+{"p": "p19", "lang": "zh", "s": "cal-next", "say": "我的下个会议是什么时候", "want": {}}
+{"p": "p19", "lang": "zh", "s": "cal-follow", "say": "和明天？", "want": {"when": "tomorrow"}}
+{"p": "p19", "lang": "zh", "s": "cal-free", "say": "我有时间吗这个周末？我想见我的中文老师", "want": {"when": "this weekend"}}
+{"p": "p19", "lang": "zh", "s": "again-shorter", "say": "太长了，我看得很慢，请短一点儿", "want": {}}
+{"p": "p19", "lang": "mix", "s": "again-simple", "say": "我不懂这个，太难，can you use easier words?", "want": {}}
+{"p": "p19", "lang": "zh", "s": "again-wrong", "say": "不对，我说错了，是五十，五十加十五", "want": {}}
+{"p": "p19", "lang": "zh", "s": "again-follow", "say": "多少人住在那儿？", "want": {}}
+{"p": "p19", "lang": "en", "s": "nothing-never", "say": "oh, sorry, I didn't mean to press that", "want": {}}
+{"p": "p19", "lang": "zh", "s": "stop-now", "say": "好，停", "want": {}}
+{"p": "p19", "lang": "zh", "s": "focus-start", "say": "我要学习汉字三十分钟，请别打扰我", "want": {"minutes": 30}}
+{"p": "p19", "lang": "mix", "s": "captions", "say": "他们说中文太快了，我想看他们说的字，like subtitles", "want": {}}
+{"p": "p19", "lang": "en", "s": "translate", "say": "um, my Chinese isn't good enough for this, can you help me talk to her in Mandarin?", "want": {"language": "Mandarin"}}
+{"p": "p19", "lang": "mix", "s": "two-wishes", "say": "今天我有什么会？And also, uh, 请开我的习惯", "want": {"first": "calendar", "second": "app"}}
+{"p": "p20", "lang": "en", "s": "timer-start", "say": "Timer, twelve minutes, client call.", "want": {"seconds": 720, "label": "client call"}}
+{"p": "p20", "lang": "en", "s": "timer-two", "say": "Two timers. Thirty minutes and fifty minutes.", "want": {"timers": [1800, 3000]}}
+{"p": "p20", "lang": "en", "s": "timer-fix-in", "say": "Give me six minutes, correction, sixteen minutes", "want": {"seconds": 960}}
+{"p": "p20", "lang": "en", "s": "timer-left", "say": "Time remaining?", "want": {}}
+{"p": "p20", "lang": "en", "s": "timer-add", "say": "Extend that by another quarter of an hour", "want": {"seconds": 900}}
+{"p": "p20", "lang": "en", "s": "timer-change", "say": "No, should be an hour", "want": {"seconds": 3600}}
+{"p": "p20", "lang": "en", "s": "timer-stop", "say": "kill the timer", "want": {}}
+{"p": "p20", "lang": "en", "s": "timer-pause", "say": "Hold the clock a second, I've got to take this", "want": {}}
+{"p": "p20", "lang": "mix", "s": "timer-never", "say": "Scrap that, 不用了", "want": {}}
+{"p": "p20", "lang": "en", "s": "steps-make", "say": "Walk me through tying a bow tie, one step at a time, I've a dinner in twenty minutes", "want": {"topic": "tying a bow tie"}}
+{"p": "p20", "lang": "en", "s": "steps-next", "say": "Right, next one", "want": {}}
+{"p": "p20", "lang": "mix", "s": "steps-back", "say": "上一步, the previous one please", "want": {}}
+{"p": "p20", "lang": "en", "s": "steps-repeat", "say": "Once more, same step", "want": {}}
+{"p": "p20", "lang": "en", "s": "steps-goto", "say": "Take me to step three", "want": {"n": 3}}
+{"p": "p20", "lang": "en", "s": "steps-ask", "say": "Which end is supposed to be longer, the left or the right?", "want": {}}
+{"p": "p20", "lang": "en", "s": "steps-stop", "say": "That'll do, I'll wear a normal tie. End this.", "want": {}}
+{"p": "p20", "lang": "en", "s": "list-make", "say": "Draft me a checklist for a property completion", "want": {"topic": "property completion"}}
+{"p": "p20", "lang": "en", "s": "list-said", "say": "New list. Signed contract, passport copy, cheque book, company chop.", "want": {"items": ["signed contract", "passport copy", "cheque book", "company chop"]}}
+{"p": "p20", "lang": "en", "s": "list-add", "say": "Add butter, sparkling water and, um, lemons", "want": {"items": ["butter", "sparkling water", "lemons"]}}
+{"p": "p20", "lang": "en", "s": "list-tick", "say": "Bread, done", "want": {"item": "bread"}}
+{"p": "p20", "lang": "en", "s": "list-fix", "say": "Strike the eggs, make it tofu instead", "want": {"remove": "eggs", "add": "tofu"}}
+{"p": "p20", "lang": "en", "s": "list-show", "say": "Bring that list back up", "want": {}}
+{"p": "p20", "lang": "mix", "s": "app-open", "say": "打开 Work Time, I need to see my hours", "want": {"app": "Work Time"}}
+{"p": "p20", "lang": "en", "s": "app-list", "say": "What apps do I have on this thing?", "want": {}}
+{"p": "p20", "lang": "en", "s": "app-close", "say": "Get rid of this app", "want": {}}
+{"p": "p20", "lang": "en", "s": "app-other", "say": "No, not that. Next Meeting, I said, not My Week.", "want": {"app": "Next Meeting"}}
+{"p": "p20", "lang": "en", "s": "cal-day", "say": "What have I got on the day after tomorrow?", "want": {"when": "the day after tomorrow"}}
+{"p": "p20", "lang": "en", "s": "cal-next", "say": "Who am I seeing next, and when", "want": {}}
+{"p": "p20", "lang": "en", "s": "cal-follow", "say": "And Friday?", "want": {"when": "friday"}}
+{"p": "p20", "lang": "en", "s": "cal-free", "say": "Opposing counsel wants a call Monday morning, am I available?", "want": {"when": "monday morning"}}
+{"p": "p20", "lang": "en", "s": "again-shorter", "say": "Too long. One sentence.", "want": {}}
+{"p": "p20", "lang": "en", "s": "again-simple", "say": "Plain English, please, I'm a lawyer, not an engineer", "want": {}}
+{"p": "p20", "lang": "en", "s": "again-wrong", "say": "I said Australia, not Austria", "want": {}}
+{"p": "p20", "lang": "en", "s": "again-follow", "say": "And how large is it compared with Hong Kong?", "want": {}}
+{"p": "p20", "lang": "zh", "s": "nothing-never", "say": "没事没事", "want": {}}
+{"p": "p20", "lang": "en", "s": "stop-now", "say": "Fine, thank you, that's enough", "want": {}}
+{"p": "p20", "lang": "en", "s": "focus-start", "say": "No interruptions until I've finished this affidavit, say two hours", "want": {"minutes": 120}}
+{"p": "p20", "lang": "en", "s": "captions", "say": "Transcribe what they're saying so I can read it, would you", "want": {}}
+{"p": "p20", "lang": "mix", "s": "translate", "say": "The witness speaks Korean, 帮我翻译一下", "want": {"language": "Korean"}}
+{"p": "p20", "lang": "en", "s": "two-wishes", "say": "What's the time difference with London, and am I free this afternoon?", "want": {"first": "question", "second": "calendar"}}
+{"p": "p21", "lang": "en", "s": "timer-start", "say": "glue's on, gimme twenty-five minutes", "want": {"seconds": 1500, "label": "glue"}, "held": true}
+{"p": "p21", "lang": "en", "s": "timer-two", "say": "two timers mate, half an hour and an hour and a half", "want": {"timers": [1800, 5400]}, "held": true}
+{"p": "p21", "lang": "en", "s": "timer-fix-in", "say": "timer for fifteen, nah, make it twenty minutes", "want": {"seconds": 1200}, "held": true}
+{"p": "p21", "lang": "en", "s": "timer-left", "say": "how long's that got", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "timer-add", "say": "chuck another five on", "want": {"seconds": 300}, "held": true}
+{"p": "p21", "lang": "en", "s": "timer-change", "say": "nah, should be forty", "want": {"seconds": 2400}, "held": true}
+{"p": "p21", "lang": "en", "s": "timer-stop", "say": "yeah righto, kill the timer", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "timer-pause", "say": "hang on, hold the clock a sec", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "timer-never", "say": "ah, don't worry about it", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "steps-make", "say": "walk me through hanging a door, one bit at a time", "want": {"topic": "hanging a door"}, "held": true}
+{"p": "p21", "lang": "en", "s": "steps-next", "say": "yep, next", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "steps-back", "say": "go back one", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "steps-repeat", "say": "say again?", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "steps-goto", "say": "skip to step six", "want": {"n": 6}, "held": true}
+{"p": "p21", "lang": "en", "s": "steps-ask", "say": "what size drill bit for that", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "steps-stop", "say": "I'm right from here, ta", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "list-make", "say": "need a list of what to take camping, uh, three nights up the Murray", "want": {"topic": "camping for three nights"}, "held": true}
+{"p": "p21", "lang": "en", "s": "list-said", "say": "write this down. screws, sandpaper, wood glue, and a new pencil", "want": {"items": ["screws", "sandpaper", "wood glue", "pencil"]}, "held": true}
+{"p": "p21", "lang": "en", "s": "list-add", "say": "snags and onions too", "want": {"items": ["snags", "onions"]}, "held": true}
+{"p": "p21", "lang": "en", "s": "list-tick", "say": "got the bread", "want": {"item": "bread"}, "held": true}
+{"p": "p21", "lang": "en", "s": "list-fix", "say": "scrap the eggs, we've got chooks", "want": {"remove": "eggs"}, "held": true}
+{"p": "p21", "lang": "en", "s": "list-show", "say": "where'd me list go", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "app-open", "say": "open Work Time", "want": {"app": "Work Time"}, "held": true}
+{"p": "p21", "lang": "en", "s": "app-list", "say": "what else have ya got on here", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "app-close", "say": "righto, shut that", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "app-other", "say": "nah mate, wrong one, I said Score", "want": {"app": "Score"}, "held": true}
+{"p": "p21", "lang": "en", "s": "cal-day", "say": "what've I got on Thursday", "want": {"when": "thursday"}, "held": true}
+{"p": "p21", "lang": "en", "s": "cal-next", "say": "where am I meant to be next", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "cal-follow", "say": "and Friday?", "want": {"when": "friday"}, "held": true}
+{"p": "p21", "lang": "en", "s": "cal-free", "say": "bloke wants a quote Tuesday arvo, am I free", "want": {"when": "tuesday afternoon"}, "held": true}
+{"p": "p21", "lang": "en", "s": "again-shorter", "say": "too long mate, gimme the guts of it", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "again-simple", "say": "yeah nah, in English", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "again-wrong", "say": "Australia, mate. not Austria", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "again-follow", "say": "how far's that from Melbourne", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "nothing-never", "say": "nah, nothing, bumped it with me glove", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "stop-now", "say": "yep, that'll do", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "focus-start", "say": "no interruptions for the next hour, I'm on the saw", "want": {"minutes": 60}, "held": true}
+{"p": "p21", "lang": "en", "s": "captions", "say": "can't hear a thing over the compressor, put up what he's saying", "want": {}, "held": true}
+{"p": "p21", "lang": "en", "s": "translate", "say": "the tiler only speaks Vietnamese, help us out", "want": {"language": "Vietnamese"}, "held": true}
+{"p": "p21", "lang": "en", "s": "two-wishes", "say": "ten minute timer, and put masking tape on the list", "want": {"first": "timer", "second": "list"}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-start", "say": "hey there, so I'm fixin' to hop on a call and I cannot let it run over, could you set me a timer for forty-five minutes, please and thank you", "want": {"seconds": 2700, "label": "call"}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-two", "say": "okay I need two timers, sweetie, one for twelve minutes for the biscuits and then another one for, let's see, thirty-five minutes for the chicken", "want": {"timers": [720, 2100]}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-fix-in", "say": "could you do a timer for thirty minutes, oh wait, no, he said twenty, twenty minutes", "want": {"seconds": 1200}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-left", "say": "how we doing on time, how much is left on that timer?", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-add", "say": "you know what, these folks are chatty, let's go ahead and add fifteen more minutes to that", "want": {"seconds": 900}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-change", "say": "oh shoot, I meant half an hour, not ten minutes, can you fix that for me", "want": {"seconds": 1800}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-stop", "say": "we wrapped up early, praise the Lord, so you can go ahead and turn that timer off", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-pause", "say": "pause that for me real quick, somebody's at the door", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "timer-never", "say": "oh you know what, never mind, I don't need that timer after all, sorry hon", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "steps-make", "say": "alright so my mother-in-law is coming Sunday and I have never made a peach cobbler in my life, can you take me through it step by step, nice and slow", "want": {"topic": "peach cobbler"}, "held": true}
+{"p": "p22", "lang": "en", "s": "steps-next", "say": "okay done with that, what's next?", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "steps-back", "say": "oh hold on now, can you take me back to the one before this", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "steps-repeat", "say": "I'm sorry, my phone was ringing, could you give me that step one more time?", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "steps-goto", "say": "I already did all this part last night, so can we just jump on down to step four", "want": {"n": 4}, "held": true}
+{"p": "p22", "lang": "en", "s": "steps-ask", "say": "now can I use frozen peaches for this or do they have to be fresh?", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "steps-stop", "say": "you know, I think I got it from here, we can stop with the steps, thank you so much", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "list-make", "say": "so I'm flying out to Dallas for the trade show, it's like four days, would you put together a packing list for me", "want": {"topic": "packing for a four day trade show in dallas"}, "held": true}
+{"p": "p22", "lang": "en", "s": "list-said", "say": "okay make me a list, I need business cards, uh, the banner, phone charger, breath mints, and oh, comfortable shoes", "want": {"items": ["business cards", "banner", "phone charger", "breath mints", "comfortable shoes"]}, "held": true}
+{"p": "p22", "lang": "en", "s": "list-add", "say": "ooh, and while I'm thinking of it, add sweet tea, paper plates and some of that pimento cheese", "want": {"items": ["sweet tea", "paper plates", "pimento cheese"]}, "held": true}
+{"p": "p22", "lang": "en", "s": "list-tick", "say": "alright, eggs are in the cart, check", "want": {"item": "eggs"}, "held": true}
+{"p": "p22", "lang": "en", "s": "list-fix", "say": "actually my husband can't do regular milk anymore, bless him, so swap the milk for oat milk", "want": {"remove": "milk", "add": "oat milk"}, "held": true}
+{"p": "p22", "lang": "en", "s": "list-show", "say": "can you pull my list back up please", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "app-open", "say": "I'm about to walk into this big client meeting, can you open up that Meeting Pilot for me", "want": {"app": "Meeting Pilot"}, "held": true}
+{"p": "p22", "lang": "en", "s": "app-list", "say": "so my colleague was telling me there's all kinds of apps on these things, like what all is there?", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "app-close", "say": "okay I'm done with this one, you can close it", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "app-other", "say": "oh no honey, that's not the one, I wanted Promises, the one with what I told people I'd do", "want": {"app": "Promises"}, "held": true}
+{"p": "p22", "lang": "en", "s": "cal-day", "say": "what's my Monday looking like?", "want": {"when": "monday"}, "held": true}
+{"p": "p22", "lang": "en", "s": "cal-next", "say": "who am I meeting with next, do you know?", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "cal-follow", "say": "okay that's not too bad, and what about tomorrow", "want": {"when": "tomorrow"}, "held": true}
+{"p": "p22", "lang": "en", "s": "cal-free", "say": "Denise wants to do lunch on Wednesday, do I have anything around noon or am I good?", "want": {"when": "wednesday around noon"}, "held": true}
+{"p": "p22", "lang": "en", "s": "again-shorter", "say": "whoa, that is a lot of words, and that's coming from me, can you give me the short version", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "again-simple", "say": "okay, now explain that to me like I'm five", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "again-wrong", "say": "oh no no, I'm sorry, I said Australia, like with the kangaroos, not Austria", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "again-follow", "say": "oh I would love to go, when's the best time of year to visit?", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "nothing-never", "say": "oh, I didn't mean to press that, I was just fixing my hair, never mind me", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "stop-now", "say": "okay that's plenty, thank you, you can take that down now", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "focus-start", "say": "alright, I have got to get this proposal done, so for the next ninety minutes don't let anybody bother me", "want": {"minutes": 90}, "held": true}
+{"p": "p22", "lang": "en", "s": "captions", "say": "it is so loud in this restaurant, can you show me what everybody's saying so I can keep up?", "want": {}, "held": true}
+{"p": "p22", "lang": "en", "s": "translate", "say": "I've got a buyer here from Mexico, sweetest man, but he only speaks Spanish, can you help the two of us talk", "want": {"language": "Spanish"}, "held": true}
+{"p": "p22", "lang": "en", "s": "two-wishes", "say": "tell me what I've got this afternoon, and oh, also pull up Speaking Time because I do go on", "want": {"first": "calendar", "second": "app"}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-start", "say": "timer, three minutes, noodles", "want": {"seconds": 180, "label": "noodles"}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-two", "say": "two timers, right, one for five minutes and one for eight", "want": {"timers": [300, 480]}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-fix-in", "say": "set it for six, naw wait, seven minutes", "want": {"seconds": 420}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-left", "say": "is it no done yet?", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-add", "say": "two more minutes", "want": {"seconds": 120}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-change", "say": "naw, fifteen, I said fifteen", "want": {"seconds": 900}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-stop", "say": "aye okay okay, stop the timer", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-pause", "say": "wait wait, pause it", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "timer-never", "say": "actually naw, bin it", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "steps-make", "say": "how do I fix a puncture, like, just tell me one thing at a time", "want": {"topic": "fixing a puncture"}, "held": true}
+{"p": "p23", "lang": "en", "s": "steps-next", "say": "aye, done, then what", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "steps-back", "say": "wait, what was the last one?", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "steps-repeat", "say": "eh? again", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "steps-goto", "say": "just show us the last step", "want": {"n": "last"}, "held": true}
+{"p": "p23", "lang": "en", "s": "steps-ask", "say": "what if I've no got tyre levers, can I just use a spoon or something", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "steps-stop", "say": "och this is taking ages, forget the steps", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "list-make", "say": "I'm going to a festival on Friday, make us a list of what to bring", "want": {"topic": "festival packing"}, "held": true}
+{"p": "p23", "lang": "en", "s": "list-said", "say": "put this in a list, crisps, Irn-Bru, pizza", "want": {"items": ["crisps", "irn-bru", "pizza"]}, "held": true}
+{"p": "p23", "lang": "en", "s": "list-add", "say": "stick chocolate on there an aw", "want": {"items": ["chocolate"]}, "held": true}
+{"p": "p23", "lang": "en", "s": "list-tick", "say": "milk, got it", "want": {"item": "milk"}, "held": true}
+{"p": "p23", "lang": "en", "s": "list-fix", "say": "naw, no apples, get grapes instead", "want": {"remove": "apples", "add": "grapes"}, "held": true}
+{"p": "p23", "lang": "en", "s": "list-show", "say": "show us that list again", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "app-open", "say": "Mind Reader, go", "want": {"app": "Mind Reader"}, "held": true}
+{"p": "p23", "lang": "en", "s": "app-list", "say": "what apps does this thing even have", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "app-close", "say": "boring, get rid of this", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "app-other", "say": "that's no what I said, I said Spin It", "want": {"app": "Spin It"}, "held": true}
+{"p": "p23", "lang": "en", "s": "cal-day", "say": "have I got anything on this weekend", "want": {"when": "this weekend"}, "held": true}
+{"p": "p23", "lang": "en", "s": "cal-next", "say": "what's next, like, in my calendar", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "cal-follow", "say": "right, and Saturday", "want": {"when": "saturday"}, "held": true}
+{"p": "p23", "lang": "en", "s": "cal-free", "say": "am I free the night? my pal wants to go to the pictures", "want": {"when": "tonight"}, "held": true}
+{"p": "p23", "lang": "en", "s": "again-shorter", "say": "I'm no reading all that. shorter", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "again-simple", "say": "pure don't get that, say it normal", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "again-wrong", "say": "Austra-lia. Australia!", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "again-follow", "say": "is it bigger than Glasgow?", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "nothing-never", "say": "wasn't talking to you", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "stop-now", "say": "aye right, enough, stop", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "focus-start", "say": "I need to study, so like, no notifications for forty minutes", "want": {"minutes": 40}, "held": true}
+{"p": "p23", "lang": "en", "s": "captions", "say": "can you put subtitles on my teacher, I cannae hear her at the back", "want": {}, "held": true}
+{"p": "p23", "lang": "en", "s": "translate", "say": "there's this exchange student and she's Italian, can you like translate for us", "want": {"language": "Italian"}, "held": true}
+{"p": "p23", "lang": "en", "s": "two-wishes", "say": "open Three Cards and set a timer for ten minutes, quick", "want": {"first": "app", "second": "timer"}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-start", "say": "please, the timer, eleven minutes for the soufflé", "want": {"seconds": 660, "label": "soufflé"}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-two", "say": "I need two timer in the same time, four minutes for the fish and, euh, eighteen for the potatoes", "want": {"timers": [240, 1080]}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-fix-in", "say": "put me one hour, ah non, pardon, one hour and a half for the oven", "want": {"seconds": 5400}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-left", "say": "it rests how much time?", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-add", "say": "it's not cooked enough, give me still three minutes more", "want": {"seconds": 180}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-change", "say": "ah no, not ten, it must be twelve minutes", "want": {"seconds": 720}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-stop", "say": "it's good, it's out of the oven, you can stop the time", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-pause", "say": "wait, wait, I open the oven, stop the timer one moment and after we continue", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "timer-never", "say": "euh, finally no, I don't need it, sorry", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "steps-make", "say": "I have a new boy in the kitchen, he must learn the hollandaise, you can explain step after step?", "want": {"topic": "hollandaise sauce"}, "held": true}
+{"p": "p24", "lang": "en", "s": "steps-next", "say": "voilà, the next one", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "steps-back", "say": "the step before, please", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "steps-repeat", "say": "pardon, I didn't read well, you can repeat this step?", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "steps-goto", "say": "go directly at the step three", "want": {"n": 3}, "held": true}
+{"p": "p24", "lang": "en", "s": "steps-ask", "say": "and if the sauce, how you say, it separates, what I do?", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "steps-stop", "say": "okay, stop the recipe, I am a chef, I know the rest", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "list-make", "say": "make me a list for the opening of the kitchen, all what we must check in the morning", "want": {"topic": "opening the kitchen in the morning"}, "held": true}
+{"p": "p24", "lang": "en", "s": "list-said", "say": "I need to order, euh, butter, cream, shallots, thyme, and two kilos of veal", "want": {"items": ["butter", "cream", "shallots", "thyme", "veal"]}, "held": true}
+{"p": "p24", "lang": "en", "s": "list-add", "say": "it misses the flour and the lemons", "want": {"items": ["flour", "lemons"]}, "held": true}
+{"p": "p24", "lang": "en", "s": "list-tick", "say": "the apples, I have them already", "want": {"item": "apples"}, "held": true}
+{"p": "p24", "lang": "en", "s": "list-fix", "say": "not the bread, the bread here is terrible, put brioche in the place", "want": {"remove": "bread", "add": "brioche"}, "held": true}
+{"p": "p24", "lang": "en", "s": "list-show", "say": "I want to see again the list from before", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "app-open", "say": "you can open the, euh, Ready Together? I have five dishes for the same table", "want": {"app": "Ready Together"}, "held": true}
+{"p": "p24", "lang": "en", "s": "app-list", "say": "which applications do I have in these glasses?", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "app-close", "say": "close the application, please", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "app-other", "say": "no no no, it's not this, I have asked the Last Time", "want": {"app": "Last Time"}, "held": true}
+{"p": "p24", "lang": "en", "s": "cal-day", "say": "what do I have in the agenda for next week?", "want": {"when": "next week"}, "held": true}
+{"p": "p24", "lang": "en", "s": "cal-next", "say": "my next rendezvous, it's when?", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "cal-follow", "say": "okay, and the day after tomorrow?", "want": {"when": "the day after tomorrow"}, "held": true}
+{"p": "p24", "lang": "en", "s": "cal-free", "say": "the fish supplier wants to come tomorrow morning, I have the time or not?", "want": {"when": "tomorrow morning"}, "held": true}
+{"p": "p24", "lang": "en", "s": "again-shorter", "say": "it's too long, I am in the service, just the important thing", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "again-simple", "say": "I don't understand all these words, you can say it more easy?", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "again-wrong", "say": "ah, it's my accent, I wanted to say Australia, not Austria", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "again-follow", "say": "ha, this one I know, and the second biggest city, it's Marseille or Lyon?", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "nothing-never", "say": "no, nothing, I have touched by mistake", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "stop-now", "say": "okay okay, take it off, I need to see my knife", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "focus-start", "say": "I write the new menu now, please, nobody disturbs me for half an hour", "want": {"minutes": 30}, "held": true}
+{"p": "p24", "lang": "en", "s": "captions", "say": "the English, they talk too fast, you can write for me what they say?", "want": {}, "held": true}
+{"p": "p24", "lang": "en", "s": "translate", "say": "my new dishwasher speaks only Portuguese, I must explain him the job, you translate?", "want": {"language": "Portuguese"}, "held": true}
+{"p": "p24", "lang": "en", "s": "two-wishes", "say": "add olive oil to the list, and tell me, how many grams is one ounce?", "want": {"first": "list", "second": "question"}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-start", "say": "timer twenty seconds, for sprint", "want": {"seconds": 20, "label": "sprint"}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-two", "say": "two timers. one minute and four minutes", "want": {"timers": [60, 240]}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-fix-in", "say": "timer two hours, no, sorry, three hours", "want": {"seconds": 10800}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-left", "say": "how much time left", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-add", "say": "plus ten minutes", "want": {"seconds": 600}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-change", "say": "mistake. should be one hour", "want": {"seconds": 3600}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-stop", "say": "timer off", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-pause", "say": "red light, pause timer", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "timer-never", "say": "no, I don't want timer", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "steps-make", "say": "chain is broken, show me how to repair, step by step", "want": {"topic": "repairing a bike chain"}, "held": true}
+{"p": "p25", "lang": "en", "s": "steps-next", "say": "okay, further", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "steps-back", "say": "back, please", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "steps-repeat", "say": "one more time this step", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "steps-goto", "say": "step number five", "want": {"n": 5}, "held": true}
+{"p": "p25", "lang": "en", "s": "steps-ask", "say": "in which direction I must turn it?", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "steps-stop", "say": "finish. bike is working", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "list-make", "say": "I go one week with bike to the mountains, make list what I must take", "want": {"topic": "one week bike trip in the mountains"}, "held": true}
+{"p": "p25", "lang": "en", "s": "list-said", "say": "list: pump, inner tube, bananas", "want": {"items": ["pump", "inner tube", "bananas"]}, "held": true}
+{"p": "p25", "lang": "en", "s": "list-add", "say": "also water and, uh, energy bars", "want": {"items": ["water", "energy bars"]}, "held": true}
+{"p": "p25", "lang": "en", "s": "list-tick", "say": "I have eggs already", "want": {"item": "eggs"}, "held": true}
+{"p": "p25", "lang": "en", "s": "list-fix", "say": "delete milk", "want": {"remove": "milk"}, "held": true}
+{"p": "p25", "lang": "en", "s": "list-show", "say": "my list, please", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "app-open", "say": "start the app My Habit", "want": {"app": "My Habits"}, "held": true}
+{"p": "p25", "lang": "en", "s": "app-list", "say": "show all apps", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "app-close", "say": "exit", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "app-other", "say": "not this. Look Up, please", "want": {"app": "Look Up"}, "held": true}
+{"p": "p25", "lang": "en", "s": "cal-day", "say": "what is in calendar on Sunday", "want": {"when": "sunday"}, "held": true}
+{"p": "p25", "lang": "en", "s": "cal-next", "say": "when is next meeting", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "cal-follow", "say": "and on Monday?", "want": {"when": "monday"}, "held": true}
+{"p": "p25", "lang": "en", "s": "cal-free", "say": "I want to ride on Saturday morning. do I have time?", "want": {"when": "saturday morning"}, "held": true}
+{"p": "p25", "lang": "en", "s": "again-shorter", "say": "I am riding, make it short", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "again-simple", "say": "too difficult. simple words please", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "again-wrong", "say": "no, no. I asked about Australia", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "again-follow", "say": "and Poland?", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "nothing-never", "say": "sorry, it was accident", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "stop-now", "say": "clear the screen", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "focus-start", "say": "I must work now, quiet please", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "captions", "say": "write what people say here, I don't understand them", "want": {}, "held": true}
+{"p": "p25", "lang": "en", "s": "translate", "say": "this man is speaking only German, help me to talk with him", "want": {"language": "German"}, "held": true}
+{"p": "p25", "lang": "en", "s": "two-wishes", "say": "will it rain today? and what do I have in calendar tomorrow", "want": {"first": "question", "second": "calendar"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-start", "say": "十五分钟，皮试", "want": {"seconds": 900, "label": "皮试"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-two", "say": "两个计时，一个五分钟，一个二十分钟", "want": {"timers": [300, 1200]}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-fix-in", "say": "计时二十，不对，三十分钟", "want": {"seconds": 1800}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-left", "say": "还剩多久", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-add", "say": "再加五分钟", "want": {"seconds": 300}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-change", "say": "改成十五分钟", "want": {"seconds": 900}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-stop", "say": "行了，计时关掉", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-pause", "say": "先停一下，我接个电话", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "timer-never", "say": "算了，不用计了", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "steps-make", "say": "家里净水器要换滤芯，你一步一步告诉我怎么弄", "want": {"topic": "换净水器滤芯"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "steps-next", "say": "下一步", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "steps-back", "say": "上一步", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "steps-repeat", "say": "没看清，这步再来一遍", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "steps-goto", "say": "直接到第五步", "want": {"n": 5}, "held": true}
+{"p": "p26", "lang": "zh", "s": "steps-ask", "say": "这个水阀往哪边拧是关？", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "steps-stop", "say": "可以了，后面的不看了", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "list-make", "say": "我后天去上海开会，两天，帮我列个行李清单", "want": {"topic": "去上海开会两天的行李"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "list-said", "say": "记一下啊，听诊器、充电宝、胸牌", "want": {"items": ["听诊器", "充电宝", "胸牌"]}, "held": true}
+{"p": "p26", "lang": "zh", "s": "list-add", "say": "加上酸奶", "want": {"items": ["酸奶"]}, "held": true}
+{"p": "p26", "lang": "zh", "s": "list-tick", "say": "牛奶买了", "want": {"item": "牛奶"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "list-fix", "say": "面包不要，换成馒头", "want": {"remove": "面包", "add": "馒头"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "list-show", "say": "刚才那个清单呢", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "app-open", "say": "打开今日卡片", "want": {"app": "Day Board"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "app-list", "say": "都有什么应用？", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "app-close", "say": "关了吧", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "app-other", "say": "不是这个，我要工作时长", "want": {"app": "Work Time"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "cal-day", "say": "周四我有什么安排", "want": {"when": "thursday"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "cal-next", "say": "下一个会几点", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "cal-follow", "say": "那明天呢", "want": {"when": "tomorrow"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "cal-free", "say": "嗯，主任问我周三下午能不能去会诊，我那会儿有空吗", "want": {"when": "wednesday afternoon"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "again-shorter", "say": "太长了，说重点", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "again-simple", "say": "这个我得讲给病人家属听，换个他们能懂的说法", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "again-wrong", "say": "不是三十，是五十加十五", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "again-follow", "say": "人口多少？", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "nothing-never", "say": "没事，碰着了", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "stop-now", "say": "好，停", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "focus-start", "say": "我要写病历，四十分钟别打扰我", "want": {"minutes": 40}, "held": true}
+{"p": "p26", "lang": "zh", "s": "captions", "say": "这屋太吵，把他们说的话打成字给我看", "want": {}, "held": true}
+{"p": "p26", "lang": "zh", "s": "translate", "say": "来了个俄罗斯病人，帮我翻译一下", "want": {"language": "russian"}, "held": true}
+{"p": "p26", "lang": "zh", "s": "two-wishes", "say": "计时十分钟，再看看我下午还有没有会", "want": {"first": "timer", "second": "calendar"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-start", "say": "那个，我这个排骨藕汤啊刚刚炖上，火也调小了，你给我记个时间，嗯，一个半小时吧，一个半小时差不多", "want": {"seconds": 5400, "label": "排骨藕汤"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-two", "say": "我这边两个锅，左边那个，不对，右边那个煮面，六分钟，左边那个蒸鱼，十二分钟，你两个都帮我看着", "want": {"timers": [360, 720]}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-fix-in", "say": "给我定个二十五分钟，哎不对不对，那是昨天的，今天三十五分钟，三十五", "want": {"seconds": 2100}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-left", "say": "哎，我那个定时啊，现在走到哪里了，还有几分钟哪？", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-add", "say": "我刚才尝了一下，还有点硬，再给它多个三分钟吧，不，四分钟，加四分钟", "want": {"seconds": 240}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-change", "say": "哎呀，我说错了，不是十分钟，应该是四十分钟，麻烦你改过来", "want": {"seconds": 2400}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-stop", "say": "好了好了，火我已经关了，这个钟不用再走了", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-pause", "say": "等一下等一下，有人敲门，你先把时间停在这里，我等下回来再接着走", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "timer-never", "say": "哦，我老伴说她已经在厨房看着了，那就不要定了，取消取消", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "steps-make", "say": "我家里那个水龙头啊，滴水，滴了有一个礼拜了，我想自己换个垫圈，你一步一步地教我，不要一下子全说出来", "want": {"topic": "换水龙头垫圈"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "steps-next", "say": "嗯，这个我弄好了，拧紧了，接下来呢？", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "steps-back", "say": "不对，我好像漏了点什么，你退回去，退到前头那一步我再看看", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "steps-repeat", "say": "你再说一遍，我刚才找老花镜去了", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "steps-goto", "say": "前面这些我都会，搞了一辈子机械，你直接跳到第三，呃，第四步", "want": {"n": 4}, "held": true}
+{"p": "p27", "lang": "zh", "s": "steps-ask", "say": "我问一下啊，这个垫圈是用橡胶的好，还是用那个四氟的好？", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "steps-stop", "say": "行，后面的我心里有数了，这个步骤就不用再放了", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "list-make", "say": "下个月我们几个老同事要去恩施，不是，去宜昌，坐船看三峡，你帮我写个单子，看要带些什么东西", "want": {"topic": "去宜昌坐船看三峡要带的东西"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "list-said", "say": "我跟你讲，你记下来，要买的有螺丝刀，生料带，还有那个，那个叫什么，哦，砂纸，就这三样", "want": {"items": ["螺丝刀", "生料带", "砂纸"]}, "held": true}
+{"p": "p27", "lang": "zh", "s": "list-add", "say": "还要莲藕，再来一点小葱，姜就不用了，姜家里有", "want": {"items": ["莲藕", "小葱"]}, "held": true}
+{"p": "p27", "lang": "zh", "s": "list-tick", "say": "鸡蛋我拿到了，挑了半天，你把鸡蛋划掉", "want": {"item": "鸡蛋"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "list-fix", "say": "苹果我看了，今天的不新鲜，不买苹果了，改买橘子吧，橘子好", "want": {"remove": "苹果", "add": "橘子"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "list-show", "say": "我早上不是让你写了个单子吗，拿出来我再看一眼", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "app-open", "say": "我们要打牌了，你把那个记分的，记分牌，还是记分板哪，反正就是那个，打开", "want": {"app": "Score"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "app-list", "say": "小同志，你这个眼镜里头到底装了哪些功能，哪些小程序，你给我报一报", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "app-close", "say": "这个看完了，把它收起来吧", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "app-other", "say": "哎，开错了开错了，我说的是上一次，就是看我上回什么时候换的滤芯的那个，不是这个", "want": {"app": "Last Time"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "cal-day", "say": "你帮我看看礼拜五，我记得是有个什么体检还是聚会来着，那天有些什么事？", "want": {"when": "friday"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "cal-next", "say": "我接下来头一件事是什么，几点钟哪？", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "cal-follow", "say": "哦，今天就这些，那后天呢，后天有没有事？", "want": {"when": "the day after tomorrow"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "cal-free", "say": "老张约我礼拜六，哦不是，礼拜天上午去钓鱼，你看我礼拜天上午有没有空", "want": {"when": "sunday morning"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "again-shorter", "say": "你怎么比我还啰嗦，简短一点，两句话说清楚", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "again-simple", "say": "你这里头好多新名词，我听不懂，你用大白话再跟我讲一遍", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "again-wrong", "say": "不对，你听错了，也可能是我没说清楚，我问的是五十，五十加十五，不是三十", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "again-follow", "say": "哦，巴黎，那它那个铁塔是哪一年修的？", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "nothing-never", "say": "呃，我本来想问个什么的，一下子忘记了，算了，不问了", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "stop-now", "say": "好，我晓得了，不用再说了", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "focus-start", "say": "我要安安静静看会儿图纸，一个钟头吧，这一个钟头里什么消息都不要给我弹出来", "want": {"minutes": 60}, "held": true}
+{"p": "p27", "lang": "zh", "s": "captions", "say": "我耳朵不太好，他们几个说话我听不清，你能不能把他们讲的写出来给我看", "want": {}, "held": true}
+{"p": "p27", "lang": "zh", "s": "translate", "say": "我那个孙女婿是德国人，他说德语，我跟他讲不通，你在中间帮我们翻一翻", "want": {"language": "german"}, "held": true}
+{"p": "p27", "lang": "zh", "s": "two-wishes", "say": "你先给我把酱油写到买菜的单子上，然后呢，我还想问一下，这个高压锅的胶圈一般几年换一次？", "want": {"first": "list", "second": "question"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-start", "say": "冷萃，倒计时，呃，四分钟", "want": {"seconds": 240, "label": "冷萃"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-two", "say": "帮我开俩计时呗，一个三十秒的，一个两分钟的", "want": {"timers": [30, 120]}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-fix-in", "say": "定个三分钟，啊不是，三分半", "want": {"seconds": 210}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-left", "say": "还有多久啊", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-add", "say": "再续两分钟", "want": {"seconds": 120}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-change", "say": "啊说错了，八分钟", "want": {"seconds": 480}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-stop", "say": "计时可以停啦", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-pause", "say": "哎哎先暂停，来客人了", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "timer-never", "say": "呃当我没说，不计了", "want": {}, "held": true}
+{"p": "p28", "lang": "mix", "s": "steps-make", "say": "教我做个 dirty 呗，一步一步来那种", "want": {"topic": "做dirty咖啡"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "steps-next", "say": "好了，然后呢", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "steps-back", "say": "等等，回到刚刚那步", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "steps-repeat", "say": "啥？再说一次", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "steps-goto", "say": "跳到最后一步看看", "want": {"n": "last"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "steps-ask", "say": "诶牛奶一定要冰的吗，常温行不行啊", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "steps-stop", "say": "不想弄了，关掉这个教程吧", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "list-make", "say": "周末去音乐节，帮我想想要带啥，列个单子", "want": {"topic": "去音乐节要带的东西"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "list-said", "say": "要补货，燕麦奶、纸杯、吸管、香草糖浆，记一下", "want": {"items": ["燕麦奶", "纸杯", "吸管", "香草糖浆"]}, "held": true}
+{"p": "p28", "lang": "zh", "s": "list-add", "say": "哦对还有薯片跟可乐", "want": {"items": ["薯片", "可乐"]}, "held": true}
+{"p": "p28", "lang": "zh", "s": "list-tick", "say": "面包拿到了", "want": {"item": "面包"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "list-fix", "say": "鸡蛋去掉吧，冰箱里还有一盒呢", "want": {"remove": "鸡蛋"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "list-show", "say": "我那个购物清单再给我瞅一眼", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "app-open", "say": "来玩你画我猜，就那个，你说我画", "want": {"app": "Draw This"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "app-list", "say": "你这儿都有啥好玩的", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "app-close", "say": "不玩了，退出", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "app-other", "say": "诶不是，我要的是读心术啦", "want": {"app": "Mind Reader"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "cal-day", "say": "这周末我有啥事没", "want": {"when": "this weekend"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "cal-next", "say": "我下一个安排是啥来着", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "cal-follow", "say": "周六呢？", "want": {"when": "saturday"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "cal-free", "say": "明天晚上我有空吧？朋友喊我去吃火锅", "want": {"when": "tomorrow evening"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "again-shorter", "say": "字太多了吧，短点短点", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "again-simple", "say": "没看懂诶，说人话", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "again-wrong", "say": "啊？我说的是五十加十五呀", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "again-follow", "say": "那意大利呢", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "nothing-never", "say": "啊不小心点到了，没事没事", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "stop-now", "say": "好啦好啦，关掉", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "focus-start", "say": "我要背拉花比赛的稿子了，开个专注，二十五分钟", "want": {"minutes": 25}, "held": true}
+{"p": "p28", "lang": "zh", "s": "captions", "say": "能给我开个字幕不，磨豆机一响我啥都听不见", "want": {}, "held": true}
+{"p": "p28", "lang": "zh", "s": "translate", "say": "有个韩国小姐姐来点单，快帮我翻译下", "want": {"language": "korean"}, "held": true}
+{"p": "p28", "lang": "zh", "s": "two-wishes", "say": "开一下转一转，然后顺便计时五分钟", "want": {"first": "app", "second": "timer"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-start", "say": "Set 一个 timer lah，四十五分钟，for the client presentation", "want": {"seconds": 2700, "label": "client presentation"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-two", "say": "我要两个 timer 哦，一个 ten minutes，一个半个钟", "want": {"timers": [600, 1800]}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-fix-in", "say": "Timer 十五分钟，eh no no，fifty，五十分钟", "want": {"seconds": 3000}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-left", "say": "Timer 还有几多分钟 left？", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-add", "say": "不够时间啦，extend 多十五分钟", "want": {"seconds": 900}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-change", "say": "Sorry sorry，change 去 twenty-five minutes", "want": {"seconds": 1500}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-stop", "say": "Okay 可以 off 掉那个 timer 了", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-pause", "say": "Pause 一下先", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "timer-never", "say": "Eh 不用了，cancel 掉它", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "steps-make", "say": "我想 cook 咖喱鸡，你可以 step by step 带我做吗？", "want": {"topic": "煮咖喱鸡"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "steps-next", "say": "Done，next", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "steps-back", "say": "Go back，前面那个 step 我要看回", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "steps-repeat", "say": "Sorry 哦，刚刚那个 step 可以 repeat 吗", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "steps-goto", "say": "Skip 去 step six 可以吗", "want": {"n": 6}, "held": true}
+{"p": "p29", "lang": "mix", "s": "steps-ask", "say": "没有 santan 的话，可以用 fresh milk 代替吗？", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "steps-stop", "say": "Okay lah，够了，我不要跟这个 steps 了", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "list-make", "say": "明天要去 site visit，帮我 prepare 一个 checklist，看工地要带什么、check 什么", "want": {"topic": "site visit checklist"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "list-said", "say": "帮我 list down，safety helmet、laser meter、那个 floor plan，还有 boots", "want": {"items": ["safety helmet", "laser meter", "floor plan", "boots"]}, "held": true}
+{"p": "p29", "lang": "mix", "s": "list-add", "say": "Add Milo 和 butter，还有香蕉", "want": {"items": ["milo", "butter", "香蕉"]}, "held": true}
+{"p": "p29", "lang": "mix", "s": "list-tick", "say": "苹果 got already，tick 掉", "want": {"item": "苹果"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "list-fix", "say": "牛奶不要 lah，put soy milk instead，我老婆 lactose intolerant 的", "want": {"remove": "牛奶", "add": "soy milk"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "list-show", "say": "Eh 我刚才那个 list 去了哪里？Show 我看回", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "app-open", "say": "等下要跟 contractor 开会，帮我开那个 Meeting Pilot", "want": {"app": "Meeting Pilot"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "app-list", "say": "你有什么 apps 的？", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "app-close", "say": "Close 这个 app", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "app-other", "say": "No lah，不是这个，我是讲 Time Plan", "want": {"app": "Time Plan"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "cal-day", "say": "Next week 我的 schedule 是怎样的？", "want": {"when": "next week"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "cal-next", "say": "我的 next meeting 是跟谁的，几点啊？", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "cal-follow", "say": "Then Monday 呢？", "want": {"when": "monday"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "cal-free", "say": "Tuesday 早上我 free 吗，client 想要约 site meeting", "want": {"when": "tuesday morning"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "again-shorter", "say": "太 long-winded 了，give me the summary 就好", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "again-simple", "say": "Huh，不明白 leh，可以 explain 简单一点吗？", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "again-wrong", "say": "Not Austria lah，我是讲 Australia，澳洲", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "again-follow", "say": "那边 population 有多少？", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "nothing-never", "say": "Nothing nothing，按错而已", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "stop-now", "say": "Okay stop，可以了", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "focus-start", "say": "我要赶 drawing，deadline 今晚，ninety minutes 不要 disturb 我 hor", "want": {"minutes": 90}, "held": true}
+{"p": "p29", "lang": "mix", "s": "captions", "say": "可以 on live captions 吗，他们讲话我 catch 不到", "want": {}, "held": true}
+{"p": "p29", "lang": "mix", "s": "translate", "say": "这个 supplier 是日本人，他只会讲 Japanese，help me translate 可以吗", "want": {"language": "japanese"}, "held": true}
+{"p": "p29", "lang": "mix", "s": "two-wishes", "say": "Check 一下我明天有什么 meeting，then 帮我开 Speaking Time", "want": {"first": "calendar", "second": "app"}, "held": true}
+{"p": "p30", "lang": "en", "s": "timer-start", "say": "Please, a timer of twenty minutes for the laundry", "want": {"seconds": 1200, "label": "laundry"}, "held": true}
+{"p": "p30", "lang": "en", "s": "timer-two", "say": "I need two alarms, no, two timers, one for seven minutes and other for one hour", "want": {"timers": [420, 3600]}, "held": true}
+{"p": "p30", "lang": "en", "s": "timer-fix-in", "say": "Put me fifteen minutes, ay no, perdón, twelve minutes", "want": {"seconds": 720}, "held": true}
+{"p": "p30", "lang": "en", "s": "timer-left", "say": "How much time it rests?", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "timer-add", "say": "Ten minutes more, please", "want": {"seconds": 600}, "held": true}
+{"p": "p30", "lang": "zh", "s": "timer-change", "say": "不是十分钟，是，嗯，二十分钟", "want": {"seconds": 1200}, "held": true}
+{"p": "p30", "lang": "en", "s": "timer-stop", "say": "Okay, it's ready, you can quit the timer", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "timer-pause", "say": "Wait wait, stop the time one moment, I come back now", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "timer-never", "say": "Ah, no, leave it, I don't need the timer", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "steps-make", "say": "I want to make a tortilla de patatas for my Chinese friends, can you guide me little by little?", "want": {"topic": "tortilla de patatas"}, "held": true}
+{"p": "p30", "lang": "en", "s": "steps-next", "say": "Vale, what's the next?", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "steps-back", "say": "Can you go to the before one? I went too fast", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "steps-repeat", "say": "Sorry, again this one, please", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "steps-goto", "say": "Go to the step number three", "want": {"n": 3}, "held": true}
+{"p": "p30", "lang": "en", "s": "steps-ask", "say": "And the onion, I put it at the same time than the potatoes, or after?", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "steps-stop", "say": "I finish here, no more steps", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "list-make", "say": "So, um, I go to Spain for Christmas, two weeks, and always I forget something, can you make me a list for the suitcase?", "want": {"topic": "packing for two weeks in spain at christmas"}, "held": true}
+{"p": "p30", "lang": "en", "s": "list-said", "say": "Write this for me: gloves, masks, hand cream, and, how do you say, the plasters", "want": {"items": ["gloves", "masks", "hand cream", "plasters"]}, "held": true}
+{"p": "p30", "lang": "en", "s": "list-add", "say": "Also olive oil, and tomatoes", "want": {"items": ["olive oil", "tomatoes"]}, "held": true}
+{"p": "p30", "lang": "en", "s": "list-tick", "say": "The milk I have it already", "want": {"item": "milk"}, "held": true}
+{"p": "p30", "lang": "en", "s": "list-fix", "say": "Take out the bread, better rice", "want": {"remove": "bread", "add": "rice"}, "held": true}
+{"p": "p30", "lang": "en", "s": "list-show", "say": "Can I see another time my shopping list?", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "app-open", "say": "Open the, uh, the one of the habits, My Habit", "want": {"app": "My Habits"}, "held": true}
+{"p": "p30", "lang": "en", "s": "app-list", "say": "Which applications do you have inside?", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "app-close", "say": "Close it, thanks", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "app-other", "say": "No, this is not, I said Friend Sky, the one with the stars", "want": {"app": "Friend Sky"}, "held": true}
+{"p": "p30", "lang": "en", "s": "cal-day", "say": "What I have the Wednesday?", "want": {"when": "wednesday"}, "held": true}
+{"p": "p30", "lang": "en", "s": "cal-next", "say": "At what hour is my next appointment?", "want": {}, "held": true}
+{"p": "p30", "lang": "zh", "s": "cal-follow", "say": "那，嗯，星期天呢？", "want": {"when": "sunday"}, "held": true}
+{"p": "p30", "lang": "en", "s": "cal-free", "say": "My colleague wants to change the shift with me, so, am I free on Friday in the night?", "want": {"when": "friday night"}, "held": true}
+{"p": "p30", "lang": "en", "s": "again-shorter", "say": "Uf, too much text. More short, please", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "again-simple", "say": "I don't understand this, my English is not so good, can you say it more easy?", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "again-wrong", "say": "No no, Australia, with the kangaroos", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "again-follow", "say": "And of Portugal?", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "nothing-never", "say": "Ay, nothing, I touched without wanting", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "stop-now", "say": "Enough, thank you", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "focus-start", "say": "I have to study for my HSK exam, please nobody bother me for a while", "want": {}, "held": true}
+{"p": "p30", "lang": "en", "s": "captions", "say": "The doctors speak very fast in the meeting, can you put me in letters what they are saying?", "want": {}, "held": true}
+{"p": "p30", "lang": "mix", "s": "translate", "say": "This grandma only speaks Chinese, 我的中文不好, can you help me to talk with her?", "want": {"language": "chinese"}, "held": true}
+{"p": "p30", "lang": "en", "s": "two-wishes", "say": "How many milligrams has one gram, and, ah, put also bananas in my shopping list", "want": {"first": "question", "second": "list"}, "held": true}
+{"lang": "en", "s": "question", "say": "Why is the sky darker blue when you're up in the mountains?"}
+{"lang": "en", "s": "question", "say": "What's the capital of Kazakhstan these days?"}
+{"lang": "en", "s": "question", "say": "Is it safe to eat rice that was left out overnight?"}
+{"lang": "en", "s": "question", "say": "How far away is the moon, roughly?"}
+{"lang": "en", "s": "question", "say": "My knee hurts when I go down the stairs, what could that be?"}
+{"lang": "en", "s": "question", "say": "Who wrote The Old Man and the Sea?"}
+{"lang": "en", "s": "question", "say": "What is difference between baking soda and baking powder?"}
+{"lang": "en", "s": "question", "say": "Can dogs eat blueberries?"}
+{"lang": "en", "s": "question", "say": "How do bees find their way home?"}
+{"lang": "en", "s": "question", "say": "I'm feeling a bit low today."}
+{"lang": "en", "s": "question", "say": "Write a short thank you note to my neighbour for watering the plants."}
+{"lang": "en", "s": "question", "say": "What's a good gift for a nine-year-old who likes dinosaurs?"}
+{"lang": "en", "s": "question", "say": "Why does my coffee taste so bitter?"}
+{"lang": "en", "s": "question", "say": "Explain inflation like I'm twelve."}
+{"lang": "en", "s": "question", "say": "How many people live in Vietnam?"}
+{"lang": "en", "s": "question", "say": "What is the correct way to use whom?"}
+{"lang": "en", "s": "question", "say": "Is a tomato a fruit or a vegetable, and who decided that?"}
+{"lang": "en", "s": "question", "say": "Tell me something interesting about octopuses."}
+{"lang": "en", "s": "question", "say": "What should I wear to a job interview at a bank?"}
+{"lang": "en", "s": "question", "say": "How does a heat pump work in winter?"}
+{"lang": "en", "s": "question", "say": "Which is healthier, butter or margarine?"}
+{"lang": "en", "s": "question", "say": "I want learn guitar but I am forty five, is it too late?"}
+{"lang": "en", "s": "question", "say": "What's the plot of Dune, without spoilers for the ending?"}
+{"lang": "en", "s": "question", "say": "Why do cats knock things off tables?"}
+{"lang": "en", "s": "question", "say": "How much water should a grown man drink?"}
+{"lang": "en", "s": "question", "say": "What does the word serendipity mean?"}
+{"lang": "en", "s": "question", "say": "Is Portugal cheaper than Spain for a holiday?"}
+{"lang": "en", "s": "question", "say": "Can you explain me how interest on a mortgage works?"}
+{"lang": "en", "s": "question", "say": "What happened to the Roman Empire in the west?"}
+{"lang": "en", "s": "question", "say": "How do I get red wine out of a white shirt?"}
+{"lang": "en", "s": "question", "say": "What's the tip custom in Japan?"}
+{"lang": "en", "s": "question", "say": "Do plants really grow better if you talk to them?"}
+{"lang": "en", "s": "question", "say": "Please write a polite email to my landlord about the broken heating."}
+{"lang": "en", "s": "question", "say": "Why do we have leap years?"}
+{"lang": "en", "s": "question", "say": "What is the best season for visiting Norway?"}
+{"lang": "en", "s": "question", "say": "How do vaccines actually train the immune system?"}
+{"lang": "en", "s": "question", "say": "My son is scared of the dark, how can I help him?"}
+{"lang": "en", "s": "question", "say": "What's the difference between a crocodile and an alligator?"}
+{"lang": "en", "s": "question", "say": "Is it rude to leave food on your plate in China?"}
+{"lang": "en", "s": "question", "say": "I had an argument with my sister and I don't know how to fix it."}
+{"lang": "en", "s": "question", "say": "What vegetables can I plant in March?"}
+{"lang": "en", "s": "question", "say": "Why is my bread so dense?"}
+{"lang": "en", "s": "question", "say": "How did people keep food cold before fridges?"}
+{"lang": "en", "s": "question", "say": "What does a product manager do all day?"}
+{"lang": "en", "s": "question", "say": "Is it true that goldfish have a bad memory?"}
+{"lang": "en", "s": "question", "say": "Give me some conversation topics for a dinner with strangers."}
+{"lang": "en", "s": "question", "say": "What is the population of Iceland compared to Malta?"}
+{"lang": "en", "s": "question", "say": "How do noise cancelling headphones work?"}
+{"lang": "en", "s": "question", "say": "Why do I sneeze when I look at the sun?"}
+{"lang": "en", "s": "question", "say": "What was the Cold War about in a few sentences?"}
+{"lang": "en", "s": "question", "say": "Can I put aluminium foil in an air fryer?"}
+{"lang": "en", "s": "question", "say": "How do I tell my boss that I'm overloaded?"}
+{"lang": "en", "s": "question", "say": "What's fifteen percent of two hundred and forty?"}
+{"lang": "en", "s": "question", "say": "How many kilometres is a marathon exactly?"}
+{"lang": "en", "s": "question", "say": "Why do onions make you cry?"}
+{"lang": "en", "s": "question", "say": "What is quantum computing good for?"}
+{"lang": "en", "s": "question", "say": "I moved to new country and it is hard to find friends, any advice?"}
+{"lang": "en", "s": "question", "say": "Do I need a visa for Turkey with a German passport?"}
+{"lang": "en", "s": "question", "say": "What's the oldest city in the world that people still live in?"}
+{"lang": "en", "s": "question", "say": "What does it feel like to be under anaesthetic?"}
+{"lang": "en", "s": "question", "say": "Write me a funny birthday message for a colleague who hates birthdays."}
+{"lang": "en", "s": "question", "say": "Why is English spelling so strange?"}
+{"lang": "en", "s": "question", "say": "What's a good beginner camera under five hundred euros?"}
+{"lang": "en", "s": "question", "say": "Are electric cars really better for the climate?"}
+{"lang": "en", "s": "question", "say": "What are the symptoms of low iron?"}
+{"lang": "en", "s": "question", "say": "How do you politely refuse a second helping?"}
+{"lang": "en", "s": "question", "say": "Tell me a joke about lawyers."}
+{"lang": "en", "s": "question", "say": "What do you think about pineapple on pizza?"}
+{"lang": "en", "s": "question", "say": "How should I prepare for my first half marathon?"}
+{"lang": "en", "s": "question", "say": "What is the meaning of the expression bite the bullet?"}
+{"lang": "en", "s": "question", "say": "Can you recommend a book similar to Sapiens?"}
+{"lang": "en", "s": "question", "say": "How do airplanes stay in the air?"}
+{"lang": "en", "s": "question", "say": "My laptop gets very hot, should I worry?"}
+{"lang": "en", "s": "question", "say": "What's the difference between affect and effect?"}
+{"lang": "en", "s": "question", "say": "Is it normal that my baby wakes up five times a night?"}
+{"lang": "en", "s": "question", "say": "How can I sound more confident on the phone?"}
+{"lang": "en", "s": "question", "say": "Why do people in Britain drive on the left?"}
+{"lang": "en", "s": "question", "say": "What's a substitute for eggs in a cake?"}
+{"lang": "en", "s": "question", "say": "I think I'm getting a cold."}
+{"lang": "en", "s": "question", "say": "Compare living in Berlin with living in Vienna."}
+{"lang": "en", "s": "question", "say": "Is the sun bigger than other stars?"}
+{"lang": "en", "s": "question", "say": "What's a fair price for a used bike?"}
+{"lang": "en", "s": "question", "say": "How do I know when an avocado is ripe?"}
+{"lang": "en", "s": "question", "say": "Thanks, that was really helpful, by the way."}
+{"lang": "en", "s": "question", "say": "Who is the main character in The Great Gatsby, Gatsby or Nick?"}
+{"lang": "en", "s": "question", "say": "What is the difference between HTTP and HTTPS?"}
+{"lang": "en", "s": "question", "say": "Should I repair my old washing machine or buy new one?"}
+{"lang": "en", "s": "question", "say": "Why does the wind make it feel colder?"}
+{"lang": "en", "s": "question", "say": "What did people do for fun in the Middle Ages?"}
+{"lang": "en", "s": "question", "say": "How can I improve my handwriting as an adult?"}
+{"lang": "en", "s": "question", "say": "What's the exchange rate usually like between the pound and the euro?"}
+{"lang": "en", "s": "question", "say": "How do I explain death to a four-year-old?"}
+{"lang": "en", "s": "question", "say": "What are some typical dishes from Ethiopia?"}
+{"lang": "en", "s": "question", "say": "What's the fastest land animal and how fast does it run?"}
+{"lang": "en", "s": "question", "say": "How do I say no to a friend who wants to borrow money?"}
+{"lang": "en", "s": "question", "say": "I don't understand cricket at all, can you explain the basics?"}
+{"lang": "en", "s": "question", "say": "What is the right order for skincare in the morning?"}
+{"lang": "en", "s": "question", "say": "How long should I boil an egg if I like the yolk runny?"}
+{"lang": "en", "s": "question", "say": "How many minutes does it take for light to reach us from the sun?"}
+{"lang": "en", "s": "question", "say": "What does it mean when someone won't open up to you?"}
+{"lang": "en", "s": "question", "say": "Why do kitchen timers tick so loudly?"}
+{"lang": "en", "s": "question", "say": "Who invented the egg timer?"}
+{"lang": "en", "s": "question", "say": "Is a pomodoro timer actually good for concentration?"}
+{"lang": "en", "s": "question", "say": "Why did they pick twenty-five minutes for the pomodoro technique?"}
+{"lang": "en", "s": "question", "say": "Is ten minutes of yoga a day enough to do anything?"}
+{"lang": "en", "s": "question", "say": "I've got twenty minutes and half a cabbage, what can I cook?"}
+{"lang": "en", "s": "question", "say": "How many calories do I burn in thirty minutes of swimming?"}
+{"lang": "en", "s": "question", "say": "How long is ninety minutes of football with injury time, usually?"}
+{"lang": "en", "s": "question", "say": "Can you learn anything useful in five minutes a day?"}
+{"lang": "en", "s": "question", "say": "Is it bad to nap for more than thirty minutes?"}
+{"lang": "en", "s": "question", "say": "Why does a watched pot feel like it takes twenty minutes longer?"}
+{"lang": "en", "s": "question", "say": "My train was forty minutes late, can I get money back?"}
+{"lang": "en", "s": "question", "say": "How many minutes are there in a week?"}
+{"lang": "en", "s": "question", "say": "What can you see in Rome if you've only got three hours?"}
+{"lang": "en", "s": "question", "say": "The doctor said to wait fifteen minutes after the shot, why is that?"}
+{"lang": "en", "s": "question", "say": "Two minutes of plank every day, does that give you abs?"}
+{"lang": "en", "s": "question", "say": "How long do you steep green tea before it goes bitter?"}
+{"lang": "en", "s": "question", "say": "When a bomb timer hits zero in movies, is that realistic at all?"}
+{"lang": "en", "s": "question", "say": "What's the set of all prime numbers below thirty?"}
+{"lang": "en", "s": "question", "say": "How do you set a dislocated finger, or should I never try that?"}
+{"lang": "en", "s": "question", "say": "What do you call a set of three books?"}
+{"lang": "en", "s": "question", "say": "Where is the movie Casablanca set?"}
+{"lang": "en", "s": "question", "say": "Why does jelly set in the fridge but not on the counter?"}
+{"lang": "en", "s": "question", "say": "Is concrete dry when it is set, or is that something different?"}
+{"lang": "en", "s": "question", "say": "How do I set healthy boundaries with my mother?"}
+{"lang": "en", "s": "question", "say": "What does a table setting look like at a formal dinner?"}
+{"lang": "en", "s": "question", "say": "How do I start a conversation with someone at a party?"}
+{"lang": "en", "s": "question", "say": "When did the First World War start and why?"}
+{"lang": "en", "s": "question", "say": "Can you start a discussion with me about whether zoos are ethical?"}
+{"lang": "en", "s": "question", "say": "I want to start running but I hate it, what do I do?"}
+{"lang": "en", "s": "question", "say": "What's a good way to start a cover letter?"}
+{"lang": "en", "s": "question", "say": "My car won't start when it's cold, what might be wrong?"}
+{"lang": "en", "s": "question", "say": "At what age do children start to read?"}
+{"lang": "en", "s": "question", "say": "How do I start over after a divorce?"}
+{"lang": "en", "s": "question", "say": "What do you need to start a podcast?"}
+{"lang": "en", "s": "question", "say": "Why do so many words start with the letter S?"}
+{"lang": "en", "s": "question", "say": "Should I start with chest or legs at the gym?"}
+{"lang": "en", "s": "question", "say": "How did life on Earth start?"}
+{"lang": "en", "s": "question", "say": "Is January really a good time to start a diet?"}
+{"lang": "en", "s": "question", "say": "Starting a sentence with and, is that allowed?"}
+{"lang": "en", "s": "question", "say": "I stopped smoking three weeks ago, how long until my lungs recover?"}
+{"lang": "en", "s": "question", "say": "How do I stop my dog from barking at the postman?"}
+{"lang": "en", "s": "question", "say": "What makes hiccups stop?"}
+{"lang": "en", "s": "question", "say": "Why did the Concorde stop flying?"}
+{"lang": "en", "s": "question", "say": "How can I stop overthinking at night?"}
+{"lang": "en", "s": "question", "say": "Does it hurt the engine to stop and start in traffic all day?"}
+{"lang": "en", "s": "question", "say": "What happens to your body when you stop eating sugar?"}
+{"lang": "en", "s": "question", "say": "Can the Earth stop spinning?"}
+{"lang": "en", "s": "question", "say": "My nose won't stop bleeding, what should I do?"}
+{"lang": "en", "s": "question", "say": "What should I do if the police stop me while driving in Italy?"}
+{"lang": "en", "s": "question", "say": "When did people stop wearing hats?"}
+{"lang": "en", "s": "question", "say": "How do I get my toddler to stop biting?"}
+{"lang": "en", "s": "question", "say": "Is it dangerous to stop taking antibiotics early?"}
+{"lang": "en", "s": "question", "say": "Why can't I stop yawning when other people yawn?"}
+{"lang": "en", "s": "question", "say": "Are shops in Germany open on Sundays?"}
+{"lang": "en", "s": "question", "say": "What does open source mean?"}
+{"lang": "en", "s": "question", "say": "How do you open a coconut without a machete?"}
+{"lang": "en", "s": "question", "say": "What do people mean by an open relationship?"}
+{"lang": "en", "s": "question", "say": "How do I open a bank account as a foreigner in the Netherlands?"}
+{"lang": "en", "s": "question", "say": "Why do my ears pop open on a plane?"}
+{"lang": "en", "s": "question", "say": "How can I open a jar that is stuck?"}
+{"lang": "en", "s": "question", "say": "Can you leave an open bottle of wine for a week?"}
+{"lang": "en", "s": "question", "say": "What's a good opening line for a wedding speech?"}
+{"lang": "en", "s": "question", "say": "How do I keep an open mind about people I disagree with?"}
+{"lang": "en", "s": "question", "say": "What's the best chess opening for beginners?"}
+{"lang": "en", "s": "question", "say": "Is it better to sleep with the window open or shut?"}
+{"lang": "en", "s": "question", "say": "How close did we come to nuclear war in 1962?"}
+{"lang": "en", "s": "question", "say": "What's the closest star to us after the sun?"}
+{"lang": "en", "s": "question", "say": "How do I close a business letter in English?"}
+{"lang": "en", "s": "question", "say": "Why do shops close so early in small towns?"}
+{"lang": "en", "s": "question", "say": "How do I get closer to my teenage daughter?"}
+{"lang": "en", "s": "question", "say": "What does closure mean after a breakup?"}
+{"lang": "en", "s": "question", "say": "What will be the next big thing after smartphones?"}
+{"lang": "en", "s": "question", "say": "Who was the next president after Lincoln?"}
+{"lang": "en", "s": "question", "say": "Give me an idea for the next step in my career."}
+{"lang": "en", "s": "question", "say": "What comes next in this row: two, six, twelve, twenty?"}
+{"lang": "en", "s": "question", "say": "Is there a next life in Buddhism?"}
+{"lang": "en", "s": "question", "say": "My next door neighbour plays drums at night, what are my rights?"}
+{"lang": "en", "s": "question", "say": "What do I do next if the insurance company refuses to pay?"}
+{"lang": "en", "s": "question", "say": "Next year I turn fifty and I have no idea how to celebrate."}
+{"lang": "en", "s": "question", "say": "When is the next total solar eclipse in Europe?"}
+{"lang": "en", "s": "question", "say": "Why does my lower back hurt after gardening?"}
+{"lang": "en", "s": "question", "say": "How do I get back into reading?"}
+{"lang": "en", "s": "question", "say": "Did they ever get back together, Ross and Rachel?"}
+{"lang": "en", "s": "question", "say": "What does it mean to have someone's back?"}
+{"lang": "en", "s": "question", "say": "How do I ask for my money back without sounding rude?"}
+{"lang": "en", "s": "question", "say": "Will mammoths ever come back?"}
+{"lang": "en", "s": "question", "say": "Is walking backwards good for your knees?"}
+{"lang": "en", "s": "question", "say": "What was life like back in the seventies?"}
+{"lang": "en", "s": "question", "say": "How did they get back from the moon without a big rocket?"}
+{"lang": "en", "s": "question", "say": "My ex wants to come back, what would you say to her?"}
+{"lang": "en", "s": "question", "say": "Will I ever feel normal again after burnout?"}
+{"lang": "en", "s": "question", "say": "What's the rule for i before e again, and does it really work?"}
+{"lang": "en", "s": "question", "say": "Who was that Greek guy again, the one with the bathtub?"}
+{"lang": "en", "s": "question", "say": "How did you get to that number, again?"}
+{"lang": "en", "s": "question", "say": "Could something like the pandemic happen again?"}
+{"lang": "en", "s": "question", "say": "What's on the list of the seven wonders of the ancient world?"}
+{"lang": "en", "s": "question", "say": "How do places get onto the UNESCO heritage list?"}
+{"lang": "en", "s": "question", "say": "Who's on the list of richest people in Africa?"}
+{"lang": "en", "s": "question", "say": "Is Schindler's List based on a true story?"}
+{"lang": "en", "s": "question", "say": "What does it mean when a building is listed in England?"}
+{"lang": "en", "s": "question", "say": "Why do people make bucket lists?"}
+{"lang": "en", "s": "question", "say": "What goes in first when you make a stir-fry, garlic or vegetables?"}
+{"lang": "en", "s": "question", "say": "What does the A-list mean in Hollywood?"}
+{"lang": "en", "s": "question", "say": "Is it considered weird to have a wish list for a wedding?"}
+{"lang": "en", "s": "question", "say": "When do I add the salt to pasta water?"}
+{"lang": "en", "s": "question", "say": "What happens if I add too much yeast?"}
+{"lang": "en", "s": "question", "say": "Does adding milk to tea cancel the health benefits?"}
+{"lang": "en", "s": "question", "say": "Do the angles of a triangle always add up to one hundred eighty?"}
+{"lang": "en", "s": "question", "say": "What could I add to a tomato soup to make it less sour?"}
+{"lang": "en", "s": "question", "say": "Why do they add fluoride to water?"}
+{"lang": "en", "s": "question", "say": "Your numbers don't add up, thirty and forty isn't eighty."}
+{"lang": "en", "s": "question", "say": "How do you make friends as an adult?"}
+{"lang": "en", "s": "question", "say": "What makes a good leader?"}
+{"lang": "en", "s": "question", "say": "Make that sentence sound friendlier: send me the report by Friday."}
+{"lang": "en", "s": "question", "say": "How is glass made?"}
+{"lang": "en", "s": "question", "say": "Does money make people happy?"}
+{"lang": "en", "s": "question", "say": "How much does a nurse make in Switzerland?"}
+{"lang": "en", "s": "question", "say": "Make a case for a four-day working week."}
+{"lang": "en", "s": "question", "say": "What would make you change your mind about that?"}
+{"lang": "en", "s": "question", "say": "Can you make up a bedtime story about a snail who wants to fly?"}
+{"lang": "en", "s": "question", "say": "How do they make decaf coffee?"}
+{"lang": "en", "s": "question", "say": "Why does alcohol make me sleepy and then wake me up?"}
+{"lang": "en", "s": "question", "say": "Make it rhyme, the birthday poem I mean, and mention her garden."}
+{"lang": "en", "s": "question", "say": "Tell me more about the Vikings in America."}
+{"lang": "en", "s": "question", "say": "Is it more expensive to rent or to buy in London?"}
+{"lang": "en", "s": "question", "say": "Why do women live longer, and is it the same in more countries?"}
+{"lang": "en", "s": "question", "say": "What's more important in a job, money or free time?"}
+{"lang": "en", "s": "question", "say": "The more I sleep the more tired I am, why is that?"}
+{"lang": "en", "s": "question", "say": "How do I speak more slowly when I'm nervous?"}
+{"lang": "en", "s": "question", "say": "I don't get it, say more about the part with the taxes."}
+{"lang": "en", "s": "question", "say": "Why are days shorter in winter?"}
+{"lang": "en", "s": "question", "say": "Was Napoleon actually shorter than average?"}
+{"lang": "en", "s": "question", "say": "Is the shorter route over the Alps also the faster one?"}
+{"lang": "en", "s": "question", "say": "Would a shorter haircut suit a round face?"}
+{"lang": "en", "s": "question", "say": "Do I get shorter as I get older?"}
+{"lang": "en", "s": "question", "say": "Does a shorter workout with more weight build more muscle?"}
+{"lang": "en", "s": "question", "say": "And how did the other countries react?"}
+{"lang": "en", "s": "question", "say": "What do the other planets smell like, do we know?"}
+{"lang": "en", "s": "question", "say": "Is there any other explanation than aliens?"}
+{"lang": "en", "s": "question", "say": "What's the other word for stubborn that sounds nicer?"}
+{"lang": "en", "s": "question", "say": "Who was the other guy with Watson who found DNA?"}
+{"lang": "en", "s": "question", "say": "On the other hand, wouldn't that be unfair to small companies?"}
+{"lang": "en", "s": "question", "say": "How do other languages say cheers?"}
+{"lang": "en", "s": "question", "say": "Why do twins sometimes feel what the other one feels?"}
+{"lang": "en", "s": "question", "say": "Which one is better for the back, swimming or cycling?"}
+{"lang": "en", "s": "question", "say": "Who won the second one, the war in 1939 I mean?"}
+{"lang": "en", "s": "question", "say": "Is the first Godfather better than the second one?"}
+{"lang": "en", "s": "question", "say": "One of my chickens has stopped laying, what can be the reason?"}
+{"lang": "en", "s": "question", "say": "Why is there only one Vatican?"}
+{"lang": "en", "s": "question", "say": "Which one is right, less people or fewer people?"}
+{"lang": "en", "s": "question", "say": "That sounds like a lot, is it really true?"}
+{"lang": "en", "s": "question", "say": "How is that possible?"}
+{"lang": "en", "s": "question", "say": "And why is that?"}
+{"lang": "en", "s": "question", "say": "Is that still the case today?"}
+{"lang": "en", "s": "question", "say": "That reminds me of my grandfather, he always said the same."}
+{"lang": "en", "s": "question", "say": "That's exactly what my teacher told us, but where does it come from?"}
+{"lang": "en", "s": "question", "say": "What do you mean by that?"}
+{"lang": "en", "s": "question", "say": "Isn't that illegal?"}
+{"lang": "en", "s": "question", "say": "Who said that, Churchill or Mark Twain?"}
+{"lang": "en", "s": "question", "say": "No, I don't think that's true, my book says something else."}
+{"lang": "en", "s": "question", "say": "No, I meant the city Georgia is next to, not the American state."}
+{"lang": "en", "s": "question", "say": "Why do some babies say no to everything?"}
+{"lang": "en", "s": "question", "say": "What is a nicer way to say no to an invitation?"}
+{"lang": "en", "s": "question", "say": "Is there no cure for tinnitus?"}
+{"lang": "en", "s": "question", "say": "No idea, what would you do in my place?"}
+{"lang": "en", "s": "question", "say": "Why is there no gravity on the space station, or is there?"}
+{"lang": "en", "s": "question", "say": "No wait, how can Australia be both a country and a continent?"}
+{"lang": "en", "s": "question", "say": "What did Einstein actually get wrong?"}
+{"lang": "en", "s": "question", "say": "Actually, how do submarines get fresh air?"}
+{"lang": "en", "s": "question", "say": "Did King Arthur actually exist?"}
+{"lang": "en", "s": "question", "say": "Actually I disagree, I think Messi was better."}
+{"lang": "en", "s": "question", "say": "Do carrots actually help your eyes?"}
+{"lang": "en", "s": "question", "say": "Actually, is it who or whom in that sentence I just said?"}
+{"lang": "en", "s": "question", "say": "What is wrong with saying irregardless?"}
+{"lang": "en", "s": "question", "say": "What's the most famous wrong prediction in history?"}
+{"lang": "en", "s": "question", "say": "You are wrong about Sydney, the capital is Canberra."}
+{"lang": "en", "s": "question", "say": "Why does my voice sound wrong on recordings?"}
+{"lang": "en", "s": "question", "say": "Is it wrong to read your kid's messages?"}
+{"lang": "en", "s": "question", "say": "I took the wrong medicine this morning, is that dangerous?"}
+{"lang": "en", "s": "question", "say": "I think you got the year wrong, wasn't it 1912?"}
+{"lang": "en", "s": "question", "say": "How do I cancel my gym membership if they don't answer emails?"}
+{"lang": "en", "s": "question", "say": "Can I cancel a contract I signed at the door?"}
+{"lang": "en", "s": "question", "say": "What does cancel culture mean?"}
+{"lang": "en", "s": "question", "say": "Which airlines give money back if they cancel your flight?"}
+{"lang": "en", "s": "question", "say": "Why did they cancel Firefly after one season?"}
+{"lang": "en", "s": "question", "say": "Write a message that I have to cancel dinner because my kid is sick."}
+{"lang": "en", "s": "question", "say": "Do two negatives cancel each other out in English?"}
+{"lang": "en", "s": "question", "say": "Why do we forget our dreams so fast?"}
+{"lang": "en", "s": "question", "say": "How do I forget someone I still love?"}
+{"lang": "en", "s": "question", "say": "Is it normal to forget names at thirty five?"}
+{"lang": "en", "s": "question", "say": "What does forget-me-not mean, the flower?"}
+{"lang": "en", "s": "question", "say": "Why do I forget what I wanted when I walk through a door?"}
+{"lang": "en", "s": "question", "say": "Is it possible to forget your mother tongue?"}
+{"lang": "en", "s": "question", "say": "Can you really be free if you have no money?"}
+{"lang": "en", "s": "question", "say": "Which museums in London are free?"}
+{"lang": "en", "s": "question", "say": "Is sugar-free chocolate really better for you?"}
+{"lang": "en", "s": "question", "say": "What does free will mean in philosophy?"}
+{"lang": "en", "s": "question", "say": "How do I free a ring that is stuck on my finger?"}
+{"lang": "en", "s": "question", "say": "Is there anything like a free lunch?"}
+{"lang": "en", "s": "question", "say": "Are free range eggs worth the extra money?"}
+{"lang": "en", "s": "question", "say": "What should I say in a meeting when I don't know the answer?"}
+{"lang": "en", "s": "question", "say": "How do I politely end a meeting that goes too long?"}
+{"lang": "en", "s": "question", "say": "Why are there so many pointless meetings in big companies?"}
+{"lang": "en", "s": "question", "say": "I'm meeting my girlfriend's parents for the first time, any tips?"}
+{"lang": "en", "s": "question", "say": "What happened at the meeting of Roosevelt and Stalin in Yalta?"}
+{"lang": "en", "s": "question", "say": "How do I stay awake in a boring meeting?"}
+{"lang": "en", "s": "question", "say": "What's the difference between a meeting and a workshop?"}
+{"lang": "en", "s": "question", "say": "Is it okay to eat during a video meeting?"}
+{"lang": "en", "s": "question", "say": "What if there were no tomorrow, how would you live?"}
+{"lang": "en", "s": "question", "say": "Who sang that song from Annie, Tomorrow?"}
+{"lang": "en", "s": "question", "say": "I have a job interview tomorrow and I'm really nervous."}
+{"lang": "en", "s": "question", "say": "Can I still eat this fish tomorrow?"}
+{"lang": "en", "s": "question", "say": "What does the film The Day After Tomorrow get wrong about climate?"}
+{"lang": "en", "s": "question", "say": "Why does everyone say tomorrow never comes?"}
+{"lang": "en", "s": "question", "say": "My daughter has a maths test tomorrow, how do I calm her down?"}
+{"lang": "en", "s": "question", "say": "How much does it cost to build an app?"}
+{"lang": "en", "s": "question", "say": "Are dating apps worth it if you're over fifty?"}
+{"lang": "en", "s": "question", "say": "What's an app, my grandmother asks, how do I explain it?"}
+{"lang": "en", "s": "question", "say": "Which app do people use for payments in China?"}
+{"lang": "en", "s": "question", "say": "Do meditation apps really do anything?"}
+{"lang": "en", "s": "question", "say": "Why does every app want to know my location?"}
+{"lang": "en", "s": "question", "say": "How many steps a day do you really need?"}
+{"lang": "en", "s": "question", "say": "What was the first step on the moon like for Armstrong?"}
+{"lang": "en", "s": "question", "say": "What does it mean to step up at work?"}
+{"lang": "en", "s": "question", "say": "Is a stepbrother a relative in the legal sense?"}
+{"lang": "en", "s": "question", "say": "Why are the steps of old castles so uneven?"}
+{"lang": "en", "s": "question", "say": "How do I get on with my stepson?"}
+{"lang": "en", "s": "question", "say": "What did Armstrong say exactly, one small step for man or for a man?"}
+{"lang": "en", "s": "question", "say": "What are the twelve steps in AA, and do they work?"}
+{"lang": "en", "s": "question", "say": "How do people translate poetry without losing the rhyme?"}
+{"lang": "en", "s": "question", "say": "Why do some movies have captions that don't match what they say?"}
+{"lang": "en", "s": "question", "say": "What's a clever caption for a photo of my cat in a box?"}
+{"lang": "en", "s": "question", "say": "Who came up with the calendar we use now?"}
+{"lang": "en", "s": "question", "say": "Why is the Chinese calendar different from ours?"}
+{"lang": "en", "s": "question", "say": "What was wrong with the Julian calendar?"}
+{"lang": "en", "s": "question", "say": "Is the last time zone in the world Samoa?"}
+{"lang": "en", "s": "question", "say": "When was the last time Halley's comet was visible?"}
+{"lang": "en", "s": "question", "say": "Why do good habits take so long to form?"}
+{"lang": "en", "s": "question", "say": "Can a person really read minds, or is it all a trick?"}
+{"lang": "en", "s": "question", "say": "How do tarot readers know so much from three cards?"}
+{"lang": "en", "s": "question", "say": "Why do politicians break their promises?"}
+{"lang": "en", "s": "question", "say": "What's the score you need to pass the TOEFL?"}
+{"lang": "en", "s": "question", "say": "What does a spin doctor do?"}
+{"lang": "en", "s": "question", "say": "Do people look up to teachers less than before?"}
+{"lang": "en", "s": "question", "say": "What should I say when someone says never mind but looks upset?"}
+{"lang": "en", "s": "question", "say": "Is Nevermind by Nirvana their best album?"}
+{"lang": "en", "s": "question", "say": "Why do people pause before they lie?"}
+{"lang": "en", "s": "question", "say": "How do I keep going when I've lost all motivation?"}
+{"lang": "en", "s": "question", "say": "What does it mean to repeat yourself in a story, is it always bad style?"}
+{"lang": "en", "s": "question", "say": "Why do my shoes always untie themselves, and which knot is better?"}
+{"lang": "en", "s": "question", "say": "What is dark matter and how do we know it's there?"}
+{"lang": "en", "s": "question", "say": "How old was Mozart when he died, and what did he die of?"}
+{"lang": "en", "s": "question", "say": "And then what happened to the crew?"}
+{"lang": "en", "s": "question", "say": "Why not just print more money?"}
+{"lang": "en", "s": "question", "say": "So who was right in the end?"}
+{"lang": "en", "s": "question", "say": "Really? I thought bats were blind."}
+{"lang": "en", "s": "question", "say": "And what about women, did they get to vote too?"}
+{"lang": "en", "s": "question", "say": "But why would anyone do that?"}
+{"lang": "en", "s": "question", "say": "Hm, and is it dangerous for children?"}
+{"lang": "zh", "s": "question", "say": "为什么天空是蓝色的"}
+{"lang": "zh", "s": "question", "say": "月亮离地球有多远啊"}
+{"lang": "zh", "s": "question", "say": "猫为什么喜欢钻纸箱子"}
+{"lang": "zh", "s": "question", "say": "咖啡喝多了心慌怎么办"}
+{"lang": "zh", "s": "question", "say": "长城到底有多长"}
+{"lang": "zh", "s": "question", "say": "嗯，那个，光合作用是怎么回事来着"}
+{"lang": "zh", "s": "question", "say": "世界上最深的湖是哪个"}
+{"lang": "zh", "s": "question", "say": "感冒了能不能吃海鲜"}
+{"lang": "zh", "s": "question", "say": "为什么飞机上的饭都不太好吃"}
+{"lang": "zh", "s": "question", "say": "李白和杜甫谁年纪大"}
+{"lang": "zh", "s": "question", "say": "第一次养狗，养什么品种比较省心"}
+{"lang": "zh", "s": "question", "say": "黄金为什么这么贵"}
+{"lang": "zh", "s": "question", "say": "通货膨胀是什么意思，说得简单点儿"}
+{"lang": "zh", "s": "question", "say": "我家孩子不爱吃青菜，有什么好办法吗"}
+{"lang": "zh", "s": "question", "say": "人为什么会打哈欠"}
+{"lang": "zh", "s": "question", "say": "打哈欠真的会传染吗"}
+{"lang": "zh", "s": "question", "say": "企鹅的膝盖长在哪儿"}
+{"lang": "zh", "s": "question", "say": "酱油和生抽有什么区别"}
+{"lang": "zh", "s": "question", "say": "冰岛说什么语言"}
+{"lang": "zh", "s": "question", "say": "去云南玩几月份最合适"}
+{"lang": "zh", "s": "question", "say": "你觉得人工智能会不会抢走我的工作"}
+{"lang": "zh", "s": "question", "say": "量子力学到底在讲什么"}
+{"lang": "zh", "s": "question", "say": "为什么海水是咸的"}
+{"lang": "zh", "s": "question", "say": "指甲上的白点是缺钙吗"}
+{"lang": "zh", "s": "question", "say": "给我讲个笑话吧"}
+{"lang": "zh", "s": "question", "say": "有没有什么适合睡前听的小故事"}
+{"lang": "zh", "s": "question", "say": "恐龙是怎么灭绝的"}
+{"lang": "zh", "s": "question", "say": "红酒开了以后能放几天"}
+{"lang": "zh", "s": "question", "say": "牛油果怎么看熟没熟"}
+{"lang": "zh", "s": "question", "say": "眼睛干涩是怎么回事"}
+{"lang": "zh", "s": "question", "say": "马拉松为什么是四十二公里"}
+{"lang": "zh", "s": "question", "say": "诺贝尔奖的奖金是谁出的"}
+{"lang": "zh", "s": "question", "say": "我最近老是失眠，怎么调整比较好"}
+{"lang": "zh", "s": "question", "say": "新加坡的首都是哪里"}
+{"lang": "zh", "s": "question", "say": "一公斤等于多少磅"}
+{"lang": "zh", "s": "question", "say": "十八乘以二十四是多少"}
+{"lang": "zh", "s": "question", "say": "三百块打七五折是多少钱"}
+{"lang": "zh", "s": "question", "say": "泰国菜为什么那么酸"}
+{"lang": "zh", "s": "question", "say": "端午节为什么要吃粽子"}
+{"lang": "zh", "s": "question", "say": "蚊子为什么专咬我不咬我老公"}
+{"lang": "zh", "s": "question", "say": "梵高为什么割掉自己的耳朵"}
+{"lang": "zh", "s": "question", "say": "血压一百四算高吗"}
+{"lang": "zh", "s": "question", "say": "多肉的叶子发黄了是水浇多了吗"}
+{"lang": "zh", "s": "question", "say": "哎，你说人死了以后意识去哪儿了"}
+{"lang": "zh", "s": "question", "say": "隔夜的米饭还能不能吃"}
+{"lang": "zh", "s": "question", "say": "绿茶跟红茶是同一种树上长的吗"}
+{"lang": "zh", "s": "question", "say": "丈母娘过六十大寿送什么好"}
+{"lang": "zh", "s": "question", "say": "坐飞机耳朵疼怎么缓解"}
+{"lang": "zh", "s": "question", "say": "为什么女生的衣服口袋都那么小"}
+{"lang": "zh", "s": "question", "say": "我跟同事闹别扭了，心里挺不舒服的"}
+{"lang": "zh", "s": "question", "say": "推荐一本好看的悬疑小说"}
+{"lang": "zh", "s": "question", "say": "三体讲的是个什么故事"}
+{"lang": "zh", "s": "question", "say": "贝多芬真的听不见吗"}
+{"lang": "zh", "s": "question", "say": "台风的名字是谁起的"}
+{"lang": "zh", "s": "question", "say": "高铁最快能跑多少"}
+{"lang": "zh", "s": "question", "say": "骆驼的驼峰里装的是水吗"}
+{"lang": "zh", "s": "question", "say": "基金和股票哪个风险大"}
+{"lang": "zh", "s": "question", "say": "为什么辣椒吃了会觉得热"}
+{"lang": "zh", "s": "question", "say": "西红柿算水果还是蔬菜"}
+{"lang": "zh", "s": "question", "say": "哈尔滨冬天能冷到什么程度"}
+{"lang": "zh", "s": "question", "say": "南极有没有人常住"}
+{"lang": "zh", "s": "question", "say": "帮我给老师写一句教师节的祝福"}
+{"lang": "zh", "s": "question", "say": "我女朋友生气了，我该怎么哄她"}
+{"lang": "zh", "s": "question", "say": "为什么左撇子比较少"}
+{"lang": "zh", "s": "question", "say": "地震的时候躲在桌子底下对不对"}
+{"lang": "zh", "s": "question", "say": "鲸鱼是怎么睡觉的"}
+{"lang": "zh", "s": "question", "say": "唐朝人平时都吃些什么"}
+{"lang": "zh", "s": "question", "say": "孩子发烧三十八度五要不要去医院"}
+{"lang": "zh", "s": "question", "say": "WiFi信号老是不好是什么原因"}
+{"lang": "zh", "s": "question", "say": "租房子签合同要注意什么"}
+{"lang": "zh", "s": "question", "say": "学吉他和学钢琴哪个容易上手"}
+{"lang": "zh", "s": "question", "say": "为什么有的人喝酒会脸红"}
+{"lang": "zh", "s": "question", "say": "外婆的妈妈应该叫什么"}
+{"lang": "zh", "s": "question", "say": "怎么夸一个人又不显得假"}
+{"lang": "zh", "s": "question", "say": "黑洞会不会把地球吸进去"}
+{"lang": "zh", "s": "question", "say": "鸡蛋放冰箱大头朝上还是朝下"}
+{"lang": "zh", "s": "question", "say": "手机充一晚上电伤不伤电池"}
+{"lang": "zh", "s": "question", "say": "我想减肥，但是又管不住嘴，唉"}
+{"lang": "zh", "s": "question", "say": "瑞士为什么是中立国"}
+{"lang": "zh", "s": "question", "say": "一个成年人一天该喝多少水"}
+{"lang": "zh", "s": "question", "say": "蜂蜜会不会过期"}
+{"lang": "zh", "s": "question", "say": "面试的时候被问到缺点怎么回答"}
+{"lang": "zh", "s": "question", "say": "古代人没有牙膏怎么刷牙"}
+{"lang": "zh", "s": "question", "say": "为什么下雨之前膝盖会疼"}
+{"lang": "zh", "s": "question", "say": "哪个国家的人最爱喝咖啡"}
+{"lang": "zh", "s": "question", "say": "买车是买油车还是电车好"}
+{"lang": "zh", "s": "question", "say": "小狗能不能吃葡萄"}
+{"lang": "zh", "s": "question", "say": "火星上有水吗"}
+{"lang": "zh", "s": "question", "say": "写一首关于秋天的短诗"}
+{"lang": "zh", "s": "question", "say": "普洱茶是越老越好吗"}
+{"lang": "zh", "s": "question", "say": "熬夜之后怎么补救比较好"}
+{"lang": "zh", "s": "question", "say": "为什么钱塘江的潮水那么大"}
+{"lang": "zh", "s": "question", "say": "日本人为什么那么长寿"}
+{"lang": "zh", "s": "question", "say": "你好呀，今天心情怎么样"}
+{"lang": "zh", "s": "question", "say": "相对论用一句话怎么解释"}
+{"lang": "zh", "s": "question", "say": "煮鸡蛋要煮几分钟才是溏心的"}
+{"lang": "zh", "s": "question", "say": "十分钟能走多远"}
+{"lang": "zh", "s": "question", "say": "一天有多少分钟啊"}
+{"lang": "zh", "s": "question", "say": "每天跳绳二十分钟能瘦吗"}
+{"lang": "zh", "s": "question", "say": "我只有十五分钟，中午能做点什么吃的"}
+{"lang": "zh", "s": "question", "say": "为什么数学课四十分钟那么难熬"}
+{"lang": "zh", "s": "question", "say": "两分钟自我介绍一般说些什么"}
+{"lang": "zh", "s": "question", "say": "心脏停跳几分钟大脑就会受损"}
+{"lang": "zh", "s": "question", "say": "冥想五分钟真的有用吗"}
+{"lang": "zh", "s": "question", "say": "迟到三分钟要不要跟老板解释"}
+{"lang": "zh", "s": "question", "say": "奥运会的计时精确到多少"}
+{"lang": "zh", "s": "question", "say": "古时候没有钟，人们是怎么计时的"}
+{"lang": "zh", "s": "question", "say": "沙漏计时准不准"}
+{"lang": "zh", "s": "question", "say": "计时工资和计件工资有什么不一样"}
+{"lang": "zh", "s": "question", "say": "番茄钟为什么是二十五分钟"}
+{"lang": "zh", "s": "question", "say": "篮球比赛什么情况下会停表"}
+{"lang": "zh", "s": "question", "say": "为什么我的闹钟有时候不响"}
+{"lang": "zh", "s": "question", "say": "泡面为什么都写着泡三分钟"}
+{"lang": "zh", "s": "question", "say": "高压锅定时三十分钟够不够炖牛腱子"}
+{"lang": "zh", "s": "question", "say": "足球伤停补时一般补几分钟"}
+{"lang": "zh", "s": "question", "say": "倒计时为什么会让人紧张"}
+{"lang": "zh", "s": "question", "say": "设计师平时都用什么软件"}
+{"lang": "zh", "s": "question", "say": "设身处地这个成语怎么用"}
+{"lang": "zh", "s": "question", "say": "假设我中了一百万，应该先干什么"}
+{"lang": "zh", "s": "question", "say": "为什么要设立最低工资"}
+{"lang": "zh", "s": "question", "say": "设想一下没有电的世界会是什么样"}
+{"lang": "zh", "s": "question", "say": "空调设多少度最省电"}
+{"lang": "zh", "s": "question", "say": "密码设成什么样才安全"}
+{"lang": "zh", "s": "question", "say": "他设了个圈套让我钻，我该怎么应对"}
+{"lang": "zh", "s": "question", "say": "孩子几岁开始学英语比较好"}
+{"lang": "zh", "s": "question", "say": "开始健身的人最容易犯什么错"}
+{"lang": "zh", "s": "question", "say": "宇宙是从什么时候开始的"}
+{"lang": "zh", "s": "question", "say": "万事开头难，怎么才能开始写作"}
+{"lang": "zh", "s": "question", "say": "我从上个月开始掉头发，正常吗"}
+{"lang": "zh", "s": "question", "say": "中年人重新开始还来得及吗"}
+{"lang": "zh", "s": "question", "say": "一段感情结束以后多久开始下一段合适"}
+{"lang": "zh", "s": "question", "say": "电影开始之前为什么要放那么多广告"}
+{"lang": "zh", "s": "question", "say": "聊聊人类是怎么开始说话的"}
+{"lang": "zh", "s": "question", "say": "雨什么时候会停你知道吗"}
+{"lang": "zh", "s": "question", "say": "为什么一紧张就停不下来地说话"}
+{"lang": "zh", "s": "question", "say": "我停药以后头疼，是正常反应吗"}
+{"lang": "zh", "s": "question", "say": "孩子哭个不停怎么办"}
+{"lang": "zh", "s": "question", "say": "地球要是停止转动会怎么样"}
+{"lang": "zh", "s": "question", "say": "停车费太贵了能投诉吗"}
+{"lang": "zh", "s": "question", "say": "侧方停车有什么窍门"}
+{"lang": "zh", "s": "question", "say": "为什么打嗝停不住"}
+{"lang": "zh", "s": "question", "say": "戒烟停了三个月，肺能恢复多少"}
+{"lang": "zh", "s": "question", "say": "调停和仲裁有什么区别"}
+{"lang": "zh", "s": "question", "say": "他总是停下来看手机，是不是不想跟我聊天"}
+{"lang": "zh", "s": "question", "say": "红灯停绿灯行是谁规定的"}
+{"lang": "zh", "s": "question", "say": "怎么打开一个内向的人的心扉"}
+{"lang": "zh", "s": "question", "say": "罐头打不开有什么妙招"}
+{"lang": "zh", "s": "question", "say": "打开窗户睡觉会不会着凉"}
+{"lang": "zh", "s": "question", "say": "打开天窗说亮话是什么意思"}
+{"lang": "zh", "s": "question", "say": "椰子怎么打开比较省力"}
+{"lang": "zh", "s": "question", "say": "潘多拉的盒子打开以后跑出来了什么"}
+{"lang": "zh", "s": "question", "say": "为什么一打开冰箱就忘了要拿什么"}
+{"lang": "zh", "s": "question", "say": "关系再好的朋友也会闹翻吗"}
+{"lang": "zh", "s": "question", "say": "关于丝绸之路你能给我讲讲吗"}
+{"lang": "zh", "s": "question", "say": "这件事跟我有什么关系"}
+{"lang": "zh", "s": "question", "say": "冰箱门没关严一晚上，里面的肉还能吃吗"}
+{"lang": "zh", "s": "question", "say": "晚上睡觉要不要关路由器"}
+{"lang": "zh", "s": "question", "say": "关节响是不是缺钙"}
+{"lang": "zh", "s": "question", "say": "为什么有些人关心别人却不关心自己"}
+{"lang": "zh", "s": "question", "say": "飞机起飞为什么要关手机"}
+{"lang": "zh", "s": "question", "say": "闭关锁国对清朝有什么影响"}
+{"lang": "zh", "s": "question", "say": "我职业生涯的下一步该怎么走"}
+{"lang": "zh", "s": "question", "say": "下一步房价是涨还是跌，你怎么看"}
+{"lang": "zh", "s": "question", "say": "跟她表白了，她没回我，下一步我该怎么办"}
+{"lang": "zh", "s": "question", "say": "美联储下一步可能会怎么做"}
+{"lang": "zh", "s": "question", "say": "下象棋怎么提前想到对手的下一步"}
+{"lang": "zh", "s": "question", "say": "人类登月以后，下一步是去火星吗"}
+{"lang": "zh", "s": "question", "say": "毕业了特别迷茫，不知道下一步往哪儿走"}
+{"lang": "zh", "s": "question", "say": "下一个闰年是哪一年"}
+{"lang": "zh", "s": "question", "say": "下一届世界杯在哪儿办"}
+{"lang": "zh", "s": "question", "say": "下一次日全食在什么时候"}
+{"lang": "zh", "s": "question", "say": "上一个冰河时期是什么时候结束的"}
+{"lang": "zh", "s": "question", "say": "我总是忘不掉上一个男朋友"}
+{"lang": "zh", "s": "question", "say": "面试官问我为什么离开上一家公司，怎么说好"}
+{"lang": "zh", "s": "question", "say": "上一辈人为什么那么爱存钱"}
+{"lang": "zh", "s": "question", "say": "新房子里还留着上一个租客的信，该怎么处理"}
+{"lang": "zh", "s": "question", "say": "上一次人类登月是哪一年"}
+{"lang": "zh", "s": "question", "say": "上一回中国男足进世界杯是什么时候"}
+{"lang": "zh", "s": "question", "say": "再见用法语怎么说"}
+{"lang": "zh", "s": "question", "say": "为什么他说再也不理我了又给我发消息"}
+{"lang": "zh", "s": "question", "say": "事不过三，再给他一次机会值得吗"}
+{"lang": "zh", "s": "question", "say": "剩菜再热一遍会不会没营养"}
+{"lang": "zh", "s": "question", "say": "再好的演员也会忘词吗"}
+{"lang": "zh", "s": "question", "say": "再贵的护肤品是不是成分都差不多"}
+{"lang": "zh", "s": "question", "say": "再别康桥是谁写的"}
+{"lang": "zh", "s": "question", "say": "断了的骨头再长好会更结实吗"}
+{"lang": "zh", "s": "question", "say": "联合国的世界遗产清单里中国有多少项"}
+{"lang": "zh", "s": "question", "say": "外贸里的装箱单和清单是一回事吗"}
+{"lang": "zh", "s": "question", "say": "有了购物清单是不是真的能少花钱"}
+{"lang": "zh", "s": "question", "say": "为什么有人那么喜欢列清单"}
+{"lang": "zh", "s": "question", "say": "辛德勒的名单是真实的故事吗"}
+{"lang": "zh", "s": "question", "say": "愿望清单跟目标有什么不同"}
+{"lang": "zh", "s": "question", "say": "遗愿清单那部电影讲了什么"}
+{"lang": "zh", "s": "question", "say": "加拿大的冬天有多长"}
+{"lang": "zh", "s": "question", "say": "加班太多对身体有什么影响"}
+{"lang": "zh", "s": "question", "say": "咖啡里加盐是什么味道"}
+{"lang": "zh", "s": "question", "say": "三加四乘以五等于多少"}
+{"lang": "zh", "s": "question", "say": "加州的房子为什么那么贵"}
+{"lang": "zh", "s": "question", "say": "怎么跟老板提加薪"}
+{"lang": "zh", "s": "question", "say": "牛奶里加茶还是茶里加牛奶"}
+{"lang": "zh", "s": "question", "say": "火锅里加什么汤底最鲜"}
+{"lang": "zh", "s": "question", "say": "女朋友加了前男友的微信，我该介意吗"}
+{"lang": "zh", "s": "question", "say": "参加婚礼穿黑色合适吗"}
+{"lang": "zh", "s": "question", "say": "加时赛踢平了怎么办"}
+{"lang": "zh", "s": "question", "say": "孙中山为什么把名字改成中山"}
+{"lang": "zh", "s": "question", "say": "北平是什么时候改成北京的"}
+{"lang": "zh", "s": "question", "say": "把这句话改成更礼貌的说法，你怎么还没交"}
+{"lang": "zh", "s": "question", "say": "姓能随便改吗"}
+{"lang": "zh", "s": "question", "say": "夏令时为什么要改时间"}
+{"lang": "zh", "s": "question", "say": "江山易改本性难移，你同意吗"}
+{"lang": "zh", "s": "question", "say": "我要不要改行去做程序员"}
+{"lang": "zh", "s": "question", "say": "商量好的价钱他又改口了，怎么办"}
+{"lang": "zh", "s": "question", "say": "换季的时候为什么容易过敏"}
+{"lang": "zh", "s": "question", "say": "换工作和换城市，哪个影响更大"}
+{"lang": "zh", "s": "question", "say": "牙刷多久换一次比较好"}
+{"lang": "zh", "s": "question", "say": "换位思考怎么教给小孩子"}
+{"lang": "zh", "s": "question", "say": "换个角度看，失败是不是也有好处"}
+{"lang": "zh", "s": "question", "say": "小孩几岁开始换牙"}
+{"lang": "zh", "s": "question", "say": "人民币换日元现在划算吗"}
+{"lang": "zh", "s": "question", "say": "器官移植换了心脏性格会变吗"}
+{"lang": "zh", "s": "question", "say": "手机用几年换比较合适"}
+{"lang": "zh", "s": "question", "say": "不是说喝红酒对心脏好吗"}
+{"lang": "zh", "s": "question", "say": "不是吧，西瓜居然有种冷的有种热的说法"}
+{"lang": "zh", "s": "question", "say": "不是，我就是想不通他为什么要骗我"}
+{"lang": "zh", "s": "question", "say": "蝙蝠是不是鸟"}
+{"lang": "zh", "s": "question", "say": "不是每个人都适合创业，你说对吧"}
+{"lang": "zh", "s": "question", "say": "我觉得不是这样的，明明是他先动的手"}
+{"lang": "zh", "s": "question", "say": "鲸不是鱼，那为什么叫鲸鱼"}
+{"lang": "zh", "s": "question", "say": "这难道不是歧视吗"}
+{"lang": "zh", "s": "question", "say": "不是冤家不聚头是什么意思"}
+{"lang": "zh", "s": "question", "say": "不对吧，我记得爱迪生不是第一个发明灯泡的"}
+{"lang": "zh", "s": "question", "say": "别人跟我说算了吧，我应该怎么回"}
+{"lang": "zh", "s": "question", "say": "有人欠我五百块，要不要就这么算了"}
+{"lang": "zh", "s": "question", "say": "算命到底准不准"}
+{"lang": "zh", "s": "question", "say": "每次吵架他都说算了，是不是不爱我了"}
+{"lang": "zh", "s": "question", "say": "什么时候该坚持，什么时候该算了"}
+{"lang": "zh", "s": "question", "say": "我这样算不算社恐"}
+{"lang": "zh", "s": "question", "say": "航班取消了能赔多少钱"}
+{"lang": "zh", "s": "question", "say": "取消订单以后钱多久退回来"}
+{"lang": "zh", "s": "question", "say": "婚礼临时取消，礼金要退吗"}
+{"lang": "zh", "s": "question", "say": "科举制度是哪一年取消的"}
+{"lang": "zh", "s": "question", "say": "朋友老是临时取消约会，我该怎么跟他说"}
+{"lang": "zh", "s": "question", "say": "奥运会有没有取消过"}
+{"lang": "zh", "s": "question", "say": "高考会不会有一天被取消"}
+{"lang": "zh", "s": "question", "say": "酒店预订取消不了怎么跟客服讲道理"}
+{"lang": "zh", "s": "question", "say": "人为什么会忘记小时候的事"}
+{"lang": "zh", "s": "question", "say": "怎么忘掉一个人"}
+{"lang": "zh", "s": "question", "say": "老是忘东忘西是不是老年痴呆的前兆"}
+{"lang": "zh", "s": "question", "say": "忘年交是什么意思"}
+{"lang": "zh", "s": "question", "say": "背单词背了就忘怎么办"}
+{"lang": "zh", "s": "question", "say": "我忘了同事的名字，怎么问才不尴尬"}
+{"lang": "zh", "s": "question", "say": "孟婆汤喝了真的会忘记一切吗"}
+{"lang": "zh", "s": "question", "say": "忘带身份证还能坐高铁吗"}
+{"lang": "zh", "s": "question", "say": "为什么刚做的梦一醒就忘了"}
+{"lang": "zh", "s": "question", "say": "开会的时候老犯困怎么办"}
+{"lang": "zh", "s": "question", "say": "遵义会议为什么重要"}
+{"lang": "zh", "s": "question", "say": "会议纪要和会议记录有什么区别"}
+{"lang": "zh", "s": "question", "say": "怎么委婉地拒绝一个没必要的会议"}
+{"lang": "zh", "s": "question", "say": "为什么公司里的会议总是那么没效率"}
+{"lang": "zh", "s": "question", "say": "在会议上被领导当众批评了，心里很难受"}
+{"lang": "zh", "s": "question", "say": "线上会议要不要开摄像头，你怎么看"}
+{"lang": "zh", "s": "question", "say": "明天和意外哪个先来，这句话是谁说的"}
+{"lang": "zh", "s": "question", "say": "明天要是第一天上班，穿什么比较得体"}
+{"lang": "zh", "s": "question", "say": "明天会更好这首歌是谁唱的"}
+{"lang": "zh", "s": "question", "say": "后天和明天哪个更适合搬家，老黄历怎么讲"}
+{"lang": "zh", "s": "question", "say": "我明天要去相亲，好紧张啊"}
+{"lang": "zh", "s": "question", "say": "明天考试，今晚是该熬夜还是早睡"}
+{"lang": "zh", "s": "question", "say": "别人问我有空吗，我不想去，该怎么回"}
+{"lang": "zh", "s": "question", "say": "有空的时候学点什么比较有用"}
+{"lang": "zh", "s": "question", "say": "问女生有没有空，怎么说不唐突"}
+{"lang": "zh", "s": "question", "say": "退休了天天有空反而觉得无聊怎么办"}
+{"lang": "zh", "s": "question", "say": "老板周末问我有没有空，这算加班吗"}
+{"lang": "zh", "s": "question", "say": "为什么越有空的人越觉得累"}
+{"lang": "zh", "s": "question", "say": "应用数学是学什么的"}
+{"lang": "zh", "s": "question", "say": "手机应用为什么老要访问我的位置"}
+{"lang": "zh", "s": "question", "say": "激光在医学上有哪些应用"}
+{"lang": "zh", "s": "question", "say": "学以致用和应用到底有啥不一样"}
+{"lang": "zh", "s": "question", "say": "开发一个手机应用大概要花多少钱"}
+{"lang": "zh", "s": "question", "say": "为什么有的应用删了还会收到推送"}
+{"lang": "zh", "s": "question", "say": "每天走一万步真的健康吗"}
+{"lang": "zh", "s": "question", "say": "跑步伤不伤膝盖"}
+{"lang": "zh", "s": "question", "say": "退一步海阔天空，真的是这样吗"}
+{"lang": "zh", "s": "question", "say": "五十步笑百步是什么典故"}
+{"lang": "zh", "s": "question", "say": "走路姿势不对，一步一步都疼，该挂哪个科"}
+{"lang": "zh", "s": "question", "say": "邯郸学步讲的是什么"}
+{"lang": "zh", "s": "question", "say": "怎么让自己每天进步一点点"}
+{"lang": "zh", "s": "question", "say": "散步和快走哪个更减脂"}
+{"lang": "zh", "s": "question", "say": "头发剪短一点会不会显脸圆"}
+{"lang": "zh", "s": "question", "say": "裤子短一点是不是更显高"}
+{"lang": "zh", "s": "question", "say": "冬天的白天为什么比夏天短一点"}
+{"lang": "zh", "s": "question", "say": "腿短的人适合什么样的裙子"}
+{"lang": "zh", "s": "question", "say": "人生这么短，应该怎么过才不后悔"}
+{"lang": "zh", "s": "question", "say": "双胞胎一个感冒了，另一个也会吗"}
+{"lang": "zh", "s": "question", "say": "两只袜子洗完总少一只，另一只到底去哪儿了"}
+{"lang": "zh", "s": "question", "say": "一只耳朵听不见，另一只会不会更灵"}
+{"lang": "zh", "s": "question", "say": "平行宇宙里真的有另一个我吗"}
+{"lang": "zh", "s": "question", "say": "两个工作机会，一个钱多，另一个离家近，选哪个"}
+{"lang": "zh", "s": "question", "say": "木星和土星哪个大，还有它们为什么有环"}
+{"lang": "zh", "s": "question", "say": "榴莲为什么那么臭，还有它热量高不高"}
+{"lang": "zh", "s": "question", "say": "珠峰有多高，第一个登上去的是谁"}
+{"lang": "mix", "s": "question", "say": "machine learning和deep learning到底有什么区别"}
+{"lang": "mix", "s": "question", "say": "我的resume上有一年gap，怎么解释比较好"}
+{"lang": "mix", "s": "question", "say": "那个，inflation高的时候该不该买房"}
+{"lang": "mix", "s": "question", "say": "WiFi和5G哪个更耗电"}
+{"lang": "mix", "s": "question", "say": "你觉得学Python还是学Java比较好找工作"}
+{"lang": "mix", "s": "question", "say": "为什么Netflix的剧老是拍到一半就烂尾"}
+{"lang": "mix", "s": "question", "say": "latte和flat white有什么不一样"}
+{"lang": "mix", "s": "question", "say": "我最近有点burnout，怎么调整啊"}
+{"lang": "mix", "s": "question", "say": "Bitcoin到底是谁发明的"}
+{"lang": "mix", "s": "question", "say": "跟客户small talk可以聊什么"}
+{"lang": "mix", "s": "question", "say": "Taylor Swift为什么这么火"}
+{"lang": "mix", "s": "question", "say": "keto diet真的能减肥吗"}
+{"lang": "mix", "s": "question", "say": "ETF是什么意思，适合新手买吗"}
+{"lang": "mix", "s": "question", "say": "imposter syndrome用中文怎么解释"}
+{"lang": "mix", "s": "question", "say": "Elon Musk是哪国人"}
+{"lang": "mix", "s": "question", "say": "我的skin特别dry，冬天用什么好"}
+{"lang": "mix", "s": "question", "say": "Airbnb和hotel哪个划算"}
+{"lang": "mix", "s": "question", "say": "帮我写一句LinkedIn的自我介绍，我是做marketing的"}
+{"lang": "mix", "s": "question", "say": "为什么英语里knife的k不发音"}
+{"lang": "mix", "s": "question", "say": "gluten free的面包是不是更健康"}
+{"lang": "mix", "s": "question", "say": "deadline前十分钟老板又改需求，怎么跟他沟通"}
+{"lang": "mix", "s": "question", "say": "每天做ten minutes的yoga有用吗"}
+{"lang": "mix", "s": "question", "say": "timer这个词在英语里还有别的意思吗"}
+{"lang": "mix", "s": "question", "say": "为什么microwave上的timer会越走越慢"}
+{"lang": "mix", "s": "question", "say": "presentation一般讲几分钟大家不会烦"}
+{"lang": "mix", "s": "question", "say": "stop loss在股票里是什么意思"}
+{"lang": "mix", "s": "question", "say": "stop doing和stop to do有什么区别"}
+{"lang": "mix", "s": "question", "say": "别人跟我说never mind，是不是生气了"}
+{"lang": "mix", "s": "question", "say": "open relationship是什么意思"}
+{"lang": "mix", "s": "question", "say": "open source的软件为什么免费"}
+{"lang": "mix", "s": "question", "say": "怎么跟别人open up，我总是憋在心里"}
+{"lang": "mix", "s": "question", "say": "start up公司的股权靠谱吗"}
+{"lang": "mix", "s": "question", "say": "我想start over，换个城市生活，你怎么看"}
+{"lang": "mix", "s": "question", "say": "career的下一步是做manager还是继续做技术"}
+{"lang": "mix", "s": "question", "say": "next generation的电池什么时候能普及"}
+{"lang": "mix", "s": "question", "say": "Spotify取消subscription以后歌单还在不在"}
+{"lang": "mix", "s": "question", "say": "flight被cancel了航空公司要赔酒店吗"}
+{"lang": "mix", "s": "question", "say": "cancel culture是怎么来的"}
+{"lang": "mix", "s": "question", "say": "meeting太多没时间干活，怎么跟boss讲"}
+{"lang": "mix", "s": "question", "say": "怎么在meeting里礼貌地打断别人"}
+{"lang": "mix", "s": "question", "say": "开meeting的时候英语听不懂，要不要直接说"}
+{"lang": "mix", "s": "question", "say": "tomorrow为什么有两个r"}
+{"lang": "mix", "s": "question", "say": "明天有个interview，我好nervous啊"}
+{"lang": "mix", "s": "question", "say": "问crush周末有没有空，发什么message比较自然"}
+{"lang": "mix", "s": "question", "say": "free will到底存不存在"}
+{"lang": "mix", "s": "question", "say": "sugar free的可乐真的没有糖吗"}
+{"lang": "mix", "s": "question", "say": "bucket list这个说法是怎么来的"}
+{"lang": "mix", "s": "question", "say": "A-list的明星是什么意思"}
+{"lang": "mix", "s": "question", "say": "做一个app一般要请几个developer"}
+{"lang": "mix", "s": "question", "say": "为什么dating app上的人聊着聊着就不见了"}
+{"lang": "mix", "s": "question", "say": "有些app会偷听我们说话，是真的吗"}
+{"lang": "mix", "s": "question", "say": "不是，我觉得这个theory根本说不通"}
+{"lang": "mix", "s": "question", "say": "actually这个词老外为什么说得那么多"}
+{"lang": "mix", "s": "question", "say": "我忘了password又忘了email，账号还能找回来吗"}
+{"lang": "mix", "s": "question", "say": "forget和forgive放在一起那句话是谁说的"}
+{"lang": "mix", "s": "question", "say": "把这句email改成friendly一点的语气，请尽快付款"}
+{"lang": "mix", "s": "question", "say": "twelve steps戒酒那个program有效吗"}
+{"lang": "mix", "s": "question", "say": "iPhone换电池还是直接换新的划算"}
+{"lang": "mix", "s": "question", "say": "AirPods丢了一只，另一只还能用吗"}
+{"lang": "mix", "s": "question", "say": "shorts为什么是复数，明明是一条裤子"}

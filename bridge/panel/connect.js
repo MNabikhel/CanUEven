@@ -88,7 +88,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     const ready = c.state === 'ready', open = opened === c.id;
     const changeIt = named(button(open ? 'Close' : 'Change', () => (open ? close(c.id) : change(c)), `${open ? 'Close' : 'Change'}: ${c.name}`), 'change');
     changeIt.setAttribute('aria-expanded', String(open));
-    const li = make('li', { className: ready ? '' : 'bad' }, make('b', { className: 'title', translate: false, textContent: c.name }), make('span', { className: 'about', textContent: about(c) }),
+    const li = make('li', { className: ready ? '' : 'bad' }, make('b', { className: 'title', translate: c.kind === 'example', textContent: c.name }), make('span', { className: 'about', textContent: about(c) }),
       make('span', { className: 'buttons' }, ...(!ready && c.again && !open ? [again(c)] : []), changeIt));
     li.dataset.id = c.id;
     if (open) li.append(inside(c));

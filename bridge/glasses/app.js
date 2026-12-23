@@ -18,7 +18,7 @@ const WORK = new Set(['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'nex
 const GROUPS = [['yours', 'pencil', (a) => a.own], ['work', 'flag', (a) => !a.own && !a.fun && WORK.has(a.id)], ['day', 'sun', (a) => !a.own && !a.fun && !WORK.has(a.id)], ['friends', 'people', (a) => a.fun]];
 /** What the list holds: { app } or { group, icon, apps }; inside an open group its apps. */
 function entries(list) {
-  if (list.apps.some((a) => a.ticket)) return list.apps.map((app) => ({ app }));   // "Which one?": only those, as they came
+  if (list.apps.some((a) => a.ticket)) return list.apps.map((app) => ({ app }));      // "Which one?": each that can do it, as they came
   const used = list.apps.filter((a) => a.used).sort((a, b) => a.used - b.used);
   if (list.apps.length <= ALL) return [...used, ...list.apps.filter((a) => !a.used)].map((app) => ({ app }));
   const groups = GROUPS.map(([group, icon, has]) => ({ group, icon, apps: list.apps.filter(has) })).filter((g) => g.apps.length);
@@ -344,7 +344,7 @@ export default {
         if (it.mode === 'list') {
           if (it.busy) return undefined;
           const one = entries(it)[it.at];
-          if (!one.app) { it.back = it.at; it.group = one.group; it.at = 0; it.note = ''; } else if (one.app.ticket) choose(it, one.app); else runApp(one.app, it.lang);
+          if (one.app?.ticket) choose(it, one.app); else if (one.app) runApp(one.app, it.lang); else { it.back = it.at; it.group = one.group; it.at = 0; it.note = ''; }
           return undefined;
         }
         if (it.mode === 'ready') { runApp(it.app, it.lang); return undefined; }

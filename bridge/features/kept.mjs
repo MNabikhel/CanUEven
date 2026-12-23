@@ -13,6 +13,9 @@ import { isChinese, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { photoRequest, pictureHeld } from './photo.mjs';
+import { ownOff, offSaid, OFF } from './off.mjs';
+import { glassApps } from './glassapps.mjs';
+import { mayHear, whatFits } from '../glassapps/hears.mjs';
 
 export const FILE = 'remembered.json';
 export const LONGEST = 1500;               // characters in one thing kept
@@ -89,6 +92,8 @@ function sweep() {
 }
 const until = () => Date.now() + WAITS_MS;
 const meant = (id) => { last = id ? { id, until: until() } : null; sweep(); };
+/** Only to try whether a sentence is for this feature (assistant/own.mjs): afterwards "forget that" means what it meant before. */
+export const tried = async (look) => { const was = [last, passOn]; try { return await look(); } finally { [last, passOn] = was; sweep(); } };
 function offer(o) {
   const id = crypto.randomBytes(8).toString('hex');
   offers.set(id, { ...o, until: until() });
@@ -120,6 +125,8 @@ function enRequest(said) {
   if (/^(?:forget|delete|remove|erase|scrap)(?: about)? (?:that|this|it|(?:that|this|the last) (?:one|note)|what i (?:just )?said)(?:,? please)?$/i.test(s)
     || /^(?:don't|do not) (?:keep|remember|save) (?:that|this|it)$/i.test(s)) return { do: 'forgetLast' };
 
+  if (/^(?:delete|erase|remove|clear|wipe)(?: all)?(?: of)? (?:my|the) notes$/i.test(s)) return { do: 'deleteAll' };
+
   // something to keep
   if ((!asked || ASKS_YOU.test(said) || /[,?.]\s*(?:ok|okay|alright)\s*\?$/i.test(said)) && !AND_THEN.test(s)) {
     const statement = (t, strict) => !/^(?:you|your|you're)\b/i.test(t) && !FOR_THE_MODEL.test(t) && !(A_MEMORY.test(t) && !(!strict && /^the /i.test(t) ? VERB : STATES).test(t));
@@ -138,6 +145,15 @@ function enRequest(said) {
     if (m && !/^(?:you|your|you're|that|this|when|how|what|who|where|why|which|if|me|it)\b/i.test(m[1]) && (VERB.test(m[1]) || /^(?:my|our|the)\b.*[:,]\s*\S/i.test(m[1])) && statement(m[1], true)) return { do: 'keep', text: words(m[1]) };
     m = s.match(/^(.+?)[,.;?]\s*(?:and |so |please |can you |could you |will you )*(?:remember|don't forget|do not forget|keep|save|note)(?: (?:that|this|it))?(?:,? please| for me)*$/is);
     if (m && VERB.test(m[1]) && !/^(?:what|who|where|when|why|how|which|is|are|do|does|did|can|could|will|would|should)\b/i.test(m[1]) && statement(m[1], true)) return { do: 'keep', text: words(m[1]) };
+    // "remember the gate code 4471": no verb, and nothing else to do with it
+    m = s.match(/^(?:remember|memori[sz]e)(?: for me)?\s+((?:my|the|our)\b[^,:]{0,30}\b(?:code|pin|number|locker|gate|room|seat|platform|bay)\b.{0,12}\d.*)$/is);
+    if (m && statement(m[1], true)) return { do: 'keep', text: words(m[1]) };
+  }
+
+  // "note the isolator is off", "note for the Acme invoice, it is overdue"
+  if (!asked) {
+    const m = s.match(/^(?:note|write down)\s+((?:the|his|her|their|my|our)\s+(?!difference\b|following\b).*\b(?:is|are|was|were)\b.+)$/is) ?? s.match(/^note (for [^,:]{2,40}[,:]\s*.+)$/is);
+    if (m) return { do: 'keep', text: words(m[1]) };
   }
 
   // something to forget
@@ -147,7 +163,7 @@ function enRequest(said) {
   if (m && !/^(?:everything|all|it|that|this)\b/i.test(m[1])) return { do: 'forget', about: m[1], ...(/\bpark/i.test(m[1]) ? { parking: true } : {}) };
 
   // everything, or one day's
-  m = s.match(/^(?:what (?:do|did|have) (?:you|i) (?:remember(?:ed)?|keep|kept|saved?)|what (?:have|did) i (?:ask(?:ed)?|tell|told) you to (?:remember|keep)|what(?:'s| is| are)(?: in)? my notes|(?:show me |read me |what was )?(?:my|the) last (?:note|thing i asked you to (?:remember|keep))|(?:show|read|open|list)(?: me)? (?:(?:everything|all|the things|all the things|what)(?: that)? (?:i|you|i've|you've|i have|you have) (?:kept|keep|saved|remembered|remember|asked you to (?:remember|keep))|(?:all )?my notes))( today| yesterday)?$/i);
+  m = s.match(/^(?:what (?:do|did|have) (?:you|i) (?:remember(?:ed)?|keep|kept|saved?)|what (?:have|did) i (?:ask(?:ed)?|tell|told) you to (?:remember|keep)|what(?:'s| is| are)(?: in)? my notes|(?:show me |read me |what was )?(?:my|the) last (?:note|thing i asked you to (?:remember|keep))|(?:show|read(?: back)?|open|list)(?: me)? (?:(?:everything|all|the things|all the things|what)(?: that)? (?:i|you|i've|you've|i have|you have) (?:kept|keep|saved|remembered|remember|asked you to (?:remember|keep))|(?:all )?my notes))( today| yesterday)?$/i);
   if (m) return { do: 'all', day: (m[1] ?? '').trim().toLowerCase() };
 
   // about something: in so many words a question for what is kept
@@ -186,6 +202,7 @@ function zhRequest(said) {
   own = own.slice(lead); s = s.slice(lead);
   if (!/吗$/u.test(s)) { const end = s.match(/(?:一下)?(?:吧|啊|哦|好吗|谢谢)$/u)?.[0].length ?? 0; if (end) { own = own.slice(0, -end); s = s.slice(0, -end); } }
   if (/^(?:记一下|记个笔记|做个笔记|写个笔记|新(?:建)?笔记|记录一下|记笔记)$/u.test(s) || /^记一下$/u.test(plainZh(said).replace(/[.!?。！？\s]+$/u, '').replace(ZH_POLITE, ''))) return { do: 'empty' };
+  if (/^(?:删除|删掉|清空|清除)(?:掉)?(?:我的)?(?:所有的?|全部的?)?(?:笔记|记事)$|^把(?:我的)?(?:所有的?|全部的?)?(?:笔记|记事)(?:都|全部?)?(?:删除|删掉|清空|清除)(?:掉)?$/u.test(s)) return { do: 'deleteAll' };
   if (new RegExp(`^(?:记住|记下|保存|留下|存下)(?:来)?${ZH_THIS}$|^把${ZH_THIS}(?:记住|记下来?|保存(?:下来|起来)?|存(?:下来|起来)|留下来?)$|^(?:记下来|保存下来|存下来|留下来)$`, 'u').test(s)) return { do: 'keepLast' };
   if (new RegExp(`^(?:忘掉|忘了|忘记|删掉|删除|去掉)${ZH_THIS}$|^把${ZH_THIS}(?:忘掉|忘了|忘记|删掉|删除|去掉)$|^(?:别|不要)(?:记|记住|保存)${ZH_THIS}$`, 'u').test(s)) return { do: 'forgetLast' };
   const after = s.match(/^(.{4,}?)[，,。 ]\s*(?:请|你|麻烦|帮我|给我)*(?:记住|记一下|记下来?|别忘了|不要忘了)(?:这个|它)?$/u);
@@ -193,7 +210,8 @@ function zhRequest(said) {
   const keep = s.match(/^(?:(?:记住|记下来?|记一下|别忘了|别忘记|不要忘记|不要忘了|记得)(?:这个|这件事)?[：:，, ]*|(?:做个笔记|记个笔记|新笔记|写下来|记录一下)(?:这个)?[：:，, ]+)(?=(.+)$)/u);
   const inOneWord = /(?:能不能|可不可以|你能|可以|能).*(?:记住|记一下|记下)/u.test(plainZh(said));
   if (keep && asked && inOneWord && /吗$/u.test(s)) { s = s.slice(0, -1); own = own.slice(0, -1); keep[1] = keep[1].replace(/吗$/u, ''); }
-  if (keep && (!asked || inOneWord) && !/^(?:你|您|用(?:中文|英文|简单)|回答)/u.test(keep[1]) && !/(?:什么|哪里|哪儿|怎么|多少|谁)$/u.test(keep[1])) return { do: 'keep', text: tidy(own.slice(keep[0].length)) };
+  // "记住单词的方法有哪些" asks, mark or none
+  if (keep && (!asked || inOneWord) && !/(?:有哪些|有什么)$|^(?!我).{0,12}的(?:方法|技巧|窍门|办法)$/u.test(keep[1]) && !/^(?:你|您|用(?:中文|英文|简单)|回答)/u.test(keep[1]) && !/(?:什么|哪里|哪儿|怎么|多少|谁)$/u.test(keep[1])) return { do: 'keep', text: tidy(own.slice(keep[0].length)) };
   let m = s.match(/^(?:忘掉|忘记|忘了|删掉|删除)(?:我(?:说|记|保存)(?:过|了)?的?)?(?:关于|有关)(.+?)(?:的(?:事情?|记录|笔记|内容|话|东西))?$/u);
   if (m) return { do: 'forget', about: m[1], sure: true };
   m = s.match(/^(?:忘掉|忘记|删掉|删除)(?!一切|所有|全部|密码)(.{2,12})$/u);
@@ -299,6 +317,7 @@ export function find(items, about, { part = false, others = false, parking = fal
 const SAY = {
   en: {
     off: 'Not kept: notes are switched off. On the computer, open My things and switch them on.', inOneGo: 'Say it in one go: take a note, buy ink.',
+    allStays: 'Nothing was deleted. Delete your notes on the computer, under My things.',
     noAnswer: 'There is no answer to keep yet. Ask a question first, then say "keep that".',
     notAnswer: 'That cannot be kept: only an answer from the AI can.\n\nTo keep something in your own words, say "remember that ..."',
     workIq: 'Not kept: Work IQ is on, and an answer can hold company information. You can still say "remember that ..." with your own words.',
@@ -312,6 +331,7 @@ const SAY = {
   },
   zh: {
     off: '没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。', inOneGo: '请一次说完：记一下，买墨水。',
+    allStays: '没有删除任何内容。请在电脑上的“我的内容”里删除笔记。',
     noAnswer: '还没有可以保存的回答。先问一个问题，再说“记住这个”。',
     notAnswer: '这个不能保存，只能保存 AI 的回答。\n\n想用自己的话记下什么，可以说“记住……”。',
     workIq: '没有保存：Work IQ 已打开，回答里可能有公司信息。你仍然可以用自己的话说“记住……”。',
@@ -334,6 +354,8 @@ function shown(items, asked, ctx) {
     ...(items.length > 5 ? [say.more(items.length - 5)] : []), ...(forget ? [say.forget] : [])].join('\n\n');
   return { reply, tool: { kind: 'kept', do: forget ? 'forget' : 'show', items: some.map(forGlasses), ...(asked.ask ? { ask: asked.ask } : {}) } };
 }
+
+const tapOff = async (ctx, off) => ({ ok: false, en: OFF.en(off.en), zh: await ctx.script(OFF.zh(off.zh)) });
 
 export default {
   name: 'kept',
@@ -367,11 +389,20 @@ export default {
     passOn = '';
     if (!asked || !asked.do.startsWith('forget')) meant('');               // "forget that" is about the thing just before it
     if (!asked || sentOn) return null;
+    // Switched off for the assistant: nothing is read. Only what is surely meant for the notes is answered; any other question stays one.
+    if (ownOff(ctx, 'own:notes')) {
+      const surely = ['keep', 'keepLast', 'deleteAll', 'empty', 'all'].includes(asked.do) || asked.sure || (asked.do === 'forgetLast' ? Boolean(before) : asked.own && asked.plain) || /\bnotes?\b|笔记|筆記/i.test(text);
+      if (!surely) return null;
+      // "when did I last water the plants?" is for the app that listens for it, when there is one (hears.mjs)
+      if (asked.do === 'show') for (const app of glassApps(ctx).store.list().filter(mayHear)) if (await whatFits(text, app, { script: ctx.script })) return null;
+      return { off: true };
+    }
     let kept;
     // a file that cannot be read must not stand in the way of ordinary questions
     try { kept = readKept(ctx.folder); } catch (e) { if (['keep', 'keepLast', 'all', 'forget'].includes(asked.do) || asked.sure) return { ...asked, problem: e }; return null; }
     // off: whoever asks for a note is told that it is not kept, for the model would say that it is
     if (asked.do === 'empty') return { ...asked, on: kept.on };
+    if (asked.do === 'deleteAll') return asked;
     if (!kept.on && asked.do === 'keepLast' && /^(?:save|store|write)\b(?!.* down\b)/i.test(text.replace(POLITE, ''))) return null;
     if (asked.do === 'keep' || asked.do === 'keepLast') return { ...asked, on: kept.on, already: Boolean(before) && kept.items.some((i) => i.id === before.id) };
     if (!kept.on) return null;
@@ -396,9 +427,11 @@ export default {
   },
 
   async run(asked, ctx) {
-    const say = wordsFor(ctx);
+    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes');
+    if (off) return offSaid(ctx, off);
     if (asked.problem) throw asked.problem;
     if (asked.do === 'empty') return { reply: asked.on ? say.inOneGo : say.off };
+    if (asked.do === 'deleteAll') return { reply: say.allStays };
     if (asked.do === 'keep' || asked.do === 'keepLast') {
       const still = asked.do === 'keepLast';                               // "keep that" again, once it is switched on, means the same answer
       if (!asked.on) return { reply: say.off, still };
@@ -424,6 +457,8 @@ export default {
   // wait here, so what is written down is what was offered.
   phone: {
     'POST kept-yes': (ctx, { body }) => {
+      const off = ownOff(ctx, 'own:notes');                                 // switched off between the question and the tap
+      if (off) return tapOff(ctx, off);
       const id = String(body?.id ?? ''), kept = readKept(ctx.folder);
       const no = (why) => ({ ok: false, en: SAY.en[why], zh: SAY.zh[why] });
       if (kept.items.some((i) => i.id === id)) { meant(id); return { ok: true }; }   // the answer to the first tap was lost on the way
@@ -447,6 +482,8 @@ export default {
       return { ok: true };
     },
     'POST kept-forget': (ctx, { body }) => {
+      const off = ownOff(ctx, 'own:notes');
+      if (off) return tapOff(ctx, off);
       const id = String(body?.id ?? '');
       if (readKept(ctx.folder).items.some((i) => i.id === id)) change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== id); });
       meant('');
