@@ -51,3 +51,36 @@ The claim "any doubt word asks" is not so: only the words on a list in `home-by/
   明早六点下班 is refused ("only kept for today"); "leave at sixish" becomes a task.
 - Not covered by the claim and not heard when held: "I might leave at six" and most English doubt sentences
   (Home By does not take them; tried in the fixture only).
+
+## Retest of a593091d (tree re-flag4)
+
+Test fixture only (not the rig), stand-ins, no glasses.
+
+### 40 new sentences (20 meant as leaving, 20 not), tap, clock 3:00 PM
+
+**Set right 15, asked 8, set wrongly 14, nothing changed 3.** Zero wrongly is not met.
+
+- Set right (15): off at half five, heading home, clock off 5:30, shift ends at seven, quarter past six, finish work
+  tonight, home by seven, leave at 5:45, 我五点半下班, 加班到八点, 我六点走人, 晚上七点回家, 改成六点半, 我得六点走, 五点四十五下班.
+- Asked (8): "out of here at six", "working until eight", 我打算六点下班了; not meant: "does the bus leave at six",
+  "Tom is going home at four", 小王五点下班, 他们七点回家, 我同事六点走.
+- Wrongly, a task nobody asked for (14, each a guessed 30 minutes, all but the last at the said time): the train,
+  "Sam leaves at five", the shop, "my wife gets home", the kids, "her flight", the meeting, the last bus, "we left
+  the office at six last night" (put on today), the parcel, 火车六点开, 超市九点关门, 孩子四点放学; and
+  "today I finish at half past five" sets 5:30 rightly but adds a task "Today".
+- Nothing (3): "I'm done at six", "I left at six yesterday", 昨天我六点下班.
+- **No sentence that was not meant set the leaving time.** Held: no wrong write at all (heard only the plain ones,
+  and asked for 小王 and 我同事).
+- The tap tasks are not new: the six tried at 115f84ba made the same tasks.
+
+### The doubt-word list again (clock 10:30 PM)
+
+- Gone: every doubt word BEFORE the time that made a task now asks (I may, I think, I guess, possibly, hopefully,
+  I plan, ideally; 或许, 应该, 估计, 说不定, 没准, 不一定, 争取, 打算 and the rest). 我们/好的/那我六点下班 make no
+  task. Task with length before the time and 写报告六点下班 set the time and keep the task.
+- **Still there, A LOT:** a doubt AFTER the time sets it and invents a task: "leave at six, possibly" / "we'll see" /
+  "inshallah" (tap and held); 六点下班，可能 / 也许 / 不一定 / 看情况 / 大概吧 / 我猜 (tap).
+- Still set without asking: "I should leave at six", "I want to leave at six", "leave at six?", 六点下班吧?.
+- Little: "okay / so / well I leave at six" by tap add a task "Okay" / "So" / "Well" (held does not).
+  开会六点下班 and "budget review leave at six" ask (no length).
+- Plain forms: all still set (七点 asks, as before).
