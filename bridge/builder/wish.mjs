@@ -166,6 +166,8 @@ const about = (s, near) => {
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
  *  id of the one looked at last, or ''; open: it is on the display, or was a moment ago.
  *  { id, undo } or { id, redo } or { id, change }, or null. told: "change this: ...", which can mean nothing else. */
+// Their day, not the app's screen: "move my meeting with Dana to four o'clock". "This app" or "the app" says otherwise.
+export const IN_LIFE = /^(?!.*(?:\bapp\b|应用|應用)).*(?:\bmy (?:(?:next|first|last) )?(?:meetings?|appointments?|calendar|reminders?|alarm|flight|call|lunch|dinner)\b|\b(?:move|reschedule|cancel|postpone|book|schedule|push back|put off)\b.*\b(?:meeting|appointment|reminder|alarm|flight)\b|\b(?:move|reschedule|push|put off)\b.*\b(?:to|until) (?:\d{1,2}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock| thirty| fifteen| [ap]m)|noon|midnight)\b|(?:会议|會議|开会|開會|提醒|闹钟|鬧鐘|日程)[^，,]*(?:改到|挪到|推迟|推遲|取消)|(?:把|将|將)[^，,]*(?:会议|會議|开会|開會|提醒|闹钟|鬧鐘)[^，,]*(?:改|挪|移))/i;
 export function changeFor(text, { names = [], current = '', open = false } = {}) {
   const whole = bare(text);
   if (!whole || whole.length > MAX_REQUEST) return null;
@@ -195,5 +197,5 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   if (told) return { id: current, change: told, told: true };
   if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };
   if (REDO.test(s)) return { id: current, redo: true };
-  return about(s, open) ? { id: current, change: s } : null;
+  return !IN_LIFE.test(s) && about(s, open) ? { id: current, change: s } : null;
 }

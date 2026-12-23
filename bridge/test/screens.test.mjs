@@ -811,3 +811,10 @@ test('the phone page: a change of language writes the Tap button anew, also whil
   const script = read('glasses/phone.js'), draw = script.slice(script.indexOf('  function draw() {'));
   assert.match(draw.slice(0, draw.indexOf('\n  }')), /'t-tap'(?:, 't-close')?\]\) \$\(id\)\.dataset\.says = '';[\s\S]*dress\(\);/);
 });
+
+test('the computer: an app asked for in the chat stands in the "Build it" field, and nothing is sent', () => {
+  const listener = /addEventListener\?\.\('chat-show'[\s\S]*?\n  \}\);/.exec(read('panel/builder.js'))?.[0] ?? '';
+  assert.match(listener, /detail\?\.wish\) \{ putWish\(detail\.wish, .*\$\('app-build-glasses'\)\.focus\(/);
+  assert.match(listener, /detail\?\.change && one/);
+  assert.doesNotMatch(listener, /post\(|call\(|build\(/);
+});

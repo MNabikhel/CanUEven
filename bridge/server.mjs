@@ -734,10 +734,12 @@ async function chatFeature(method, name, body) {
 }
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
 async function chatRules(text, at = {}) {
-  const ctx = featureContext({ text, typed: true, tools: true, ...(at.list ? { about: at.list, has: ['list'] } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  const ctx = featureContext({ text, typed: true, tools: true, ...(at.around ? fromTools(Buffer.from(JSON.stringify(at.around)).toString('base64')) : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
+  ctx.lastDeed = takeDeed();                                               // "cancel that", "undo": as for a sentence said to the glasses
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
+  if (!wanted) noteOrder(null, ctx);
   // "make the text bigger" said beside an app's page is a change to that app, not to the letters on the glasses
   if (!wanted || (wanted.feature.name === 'size' && at.app)) return null;
   // What is switched off under "What the assistant may use" is left alone when typed here too.
@@ -751,10 +753,13 @@ async function chatRules(text, at = {}) {
       aside = true;                                                       // as in ask-text
       const { reply, tool, still, also, ask } = await typedHere(await ran(wanted, ctx).finally(idleFromNow).catch(fromQuestion), wanted.asked, ctx);
       if (still) aside = ctx.aside;
+      const done = [tool, ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
+      if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: wanted.feature.name, tools: done }, ctx);
+      noteDeed(done);
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
       // which list: the one on this page, by its name
-      const named = at.list?.title && tool?.kind === 'list' ? `${at.list.title}: ${reply}` : reply;
+      const about = at.around?.about, named = about?.kind === 'list' && about.title && tool?.kind === 'list' ? `${about.title}: ${reply}` : reply;
       return { reply: await ctx.script(named), ...(tool ? { tool: shown(tool) } : {}), ...(also ? { also: also.map((a) => ({ ...a, tool: shown(a.tool) })) } : {}), ...(ask ? { ask } : {}) };
     },
   };
