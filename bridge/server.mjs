@@ -324,7 +324,7 @@ function notElsewhere(then, zh) {
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
 }
-async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, sort = false, system: own = '', joined = false }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, sort = false, system: own = '', joined = false, whole = '' }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   notElsewhere(cameWith, isChinese(text));
   const { provider, system = '', nameLanguage, chinese, forgetAfterMs, workIq, think } = { ...cfg, ...(own ? { system: own } : {}) };   // the settings as they are when the question starts
@@ -335,7 +335,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', usedWorkIq: false, refused: true };
   // "shorter" after an answer made from an app: it would work on the answer before, which is not the one meant
   if (unkept && aside && AGAIN.includes(spokenAgain(text))) return { reply: await inChosenScript(notKept(text), cfg.chinese), model: '', usedWorkIq: false, unsent: true };
-  const first = sightFirst(text, { system: own, joined });                // a sentence that names an app, while the switch is on
+  // a sentence that names an app, while the switch is on; of one with an order in it, the whole sentence counts
+  const first = sightFirst((joined && whole && namesApp(whole)) ? whole : text, { system: own, joined });
   if (first && !first.under) return first;
   startAnswer();                                                          // no timer forgets the conversation while it is in use
   const era = forgotten;
@@ -577,7 +578,7 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null, said = '' } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
@@ -618,7 +619,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => {
       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
-      if (namesApp(text)) {
+      if (namesApp(text) || namesApp(said)) {                             // said: the words a screen sent along (do/...)
         held = true;
         return Promise.reject(Object.assign(new Error(zh ? '没有发送任何内容。你提到了一个应用：请单独用一句话问它。' : 'Nothing was sent. You named one of your apps: ask about it in a sentence of its own.'), { held: true }));
       }
@@ -692,7 +693,7 @@ async function featureAnswer(where, req, res, name, query) {
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
-  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
+  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal, cameWith, said: typeof body?.text === 'string' ? body.text : '' }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -744,7 +745,7 @@ async function chatFeature(method, name, body) {
     || (key === 'POST assistant-may' && body?.appsSeen !== undefined);      // that switch is pressed in Settings only                  // a new note only: none is changed
   const fn = !tooMuch && where && featureRoute(where, method, name);
   if (!fn) throw new Error('That is not something the chat can do.');
-  return (await fn(featureContext({ here: true, encrypted: true }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
+  return (await fn(featureContext({ here: true, encrypted: true, said: typeof body?.text === 'string' ? body.text : '' }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
 }
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
 // a sentence about a list's lines: only then is the chat's rule told of the list this page holds
@@ -792,11 +793,11 @@ function chatOff({ feature, asked }) {
 /** For the chat on the computer, not the glasses: an AI told what it cannot do there guesses less. */
 const CHAT_SYSTEM = 'You are the chat inside the app CanUEven on the person\'s computer. You cannot see or change their settings, calendar, lists, notes or what is on their glasses, unless it is given to you here. Never say that you did, will do or remember something. About CanUEven\'s own settings, privacy, price or versions do not guess: say "I am not sure. Look at the buttons below or in the help." Otherwise answer normally and briefly, in plain text, in the language of the question.';
 /** An ordinary question, as one typed on this computer. */
-async function chatAsk(text, { signal = null, onWords, language, came = chatMark(), joined = false } = {}) {
+async function chatAsk(text, { signal = null, onWords, language, came = chatMark(), joined = false, whole = '' } = {}) {
   // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
   if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
   aside = true;
-  const got = await chat(text, { joined, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
+  const got = await chat(text, { joined, whole, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
@@ -2324,8 +2325,9 @@ async function api(req, res, route, query) {
       }
       // an order and a question in one sentence (features/talk.mjs): the order is done, now the question
       let looked = false;
+      const whole = text;                                             // all that was said
       if (ask) {
-        const answered = await chat(ask, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, joined: true }).catch((e) => {
+        const answered = await chat(ask, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, joined: true, whole }).catch((e) => {
           if (gone.signal.aborted) return fromQuestion(e);
           return { reply: e.message };                                    // what was ordered is done all the same
         });

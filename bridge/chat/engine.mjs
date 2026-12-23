@@ -295,7 +295,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // the glasses' own rules: timers, notes, the calendar, apps
     const answer = async (question) => {
-      try { return (await hands.ask(question, { signal, onWords, language, came: came.mark, joined: true })).text; } catch (e) { return sentence(e, language); }
+      try { return (await hands.ask(question, { signal, onWords, language, came: came.mark, joined: true, whole: text })).text; } catch (e) { return sentence(e, language); }
     };
     const looked = LOOKUPS.map(([re, to]) => [re.exec(text.trim()), to]).find(([m]) => m);
     const part = await assistant.order(looked ? looked[1](looked[0]) : text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });

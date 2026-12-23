@@ -79,9 +79,12 @@ const ORDER = {
  *  something is due is not one, nor is a time still to come or a date among other words: they would make an old entry
  *  look new. */
 function timeOf(v, deep = 0) {
-  const past = (t) => (t <= Date.now() + 86400000 ? t : 0);                  // a day's room: a date alone is read as UTC
+  const past = (t, room = 60000) => (t <= Date.now() + room ? t : 0);
   if (typeof v === 'number') return v > 1e11 && v < 1e13 ? past(v) : 0;
-  if (typeof v === 'string') return past((/^\d{4}-\d\d-\d\d(?:T[\d:.]+(?:Z|[+-]\d\d:?\d\d)?)?$/.test(v) && Date.parse(v)) || 0);
+  if (typeof v === 'string') {
+    if (/^\d{4}-\d\d-\d\d$/.test(v)) return past(Date.parse(v) || 0, 86400000);          // a date alone is read as UTC: a day's room
+    return past((/^\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:?\d\d)?$/.test(v) && Date.parse(v)) || 0);
+  }
   return v && typeof v === 'object' && deep < 6 ? Object.entries(v).reduce((m, [k, x]) => (k === 'due' ? m : Math.max(m, timeOf(x, deep + 1))), 0) : 0;
 }
 /** On one line: a name or a text with a line break of any kind would be counted as one line and go as several. */
@@ -93,12 +96,14 @@ const dayText = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getD
 const timeText = (d) => `${dayText(d)} ${two(d.getHours())}:${two(d.getMinutes())}`;
 const TIME_KEY = /^(?:at|ts|time|when|since|until|date|start|started|end|ended|last|created|updated|due)$|[a-z](?:At|Time|Ts|Date)$/;
 const ISO = /\b\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?/g;
-/** key: the name the value is kept under. days: the names under which this app keeps a day as a number. A number of
- *  thirteen digits is a time in milliseconds; a shorter one only counts as a time under a name that says so. */
+/** A moment from 2000 to five years from now: a number of thirteen digits in there is taken for a time also under a
+ *  name that does not say so. Another one is left as it is saved: a barcode or an order number. */
+const likely = (ms) => ms >= Date.UTC(2000, 0, 1) && ms <= Date.now() + 5 * 365.25 * 86400000;
+/** key: the name the value is kept under. days: the names under which this app keeps a day as a number. */
 function readable(v, key, days) {
   if (typeof v === 'string') return v.replace(ISO, (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : timeText(d); });
   if (typeof v !== 'number' || !Number.isFinite(v)) return v;
-  if (v >= 1e12 && v < 4e12) return timeText(new Date(v));
+  if (v >= 1e12 && v < 4e12 && (TIME_KEY.test(key) || likely(v))) return timeText(new Date(v));
   if (v >= 1e9 && v < 4e9 && TIME_KEY.test(key)) return timeText(new Date(v * 1000));
   if (days?.includes(key) && Number.isInteger(v) && v > 1e4 && v < 1e5) return new Date(v * 86400000).toISOString().slice(0, 10);
   return v;
@@ -161,7 +166,8 @@ function holds(id, ctx, zh) {
     if (a.looked || a.yes.length || a.from?.length) return null;
     const how = Object.hasOwn(ORDER, id) ? ORDER[id] : {}, got = newest(store.kept(id), how), name = nameOf(ctx, id, zh);
     if (!name) return null;
-    return got.lines.length ? { name, ...got, long: Boolean(how.unknown && got.cut) } : { name, empty: true };
+    if (got.lines.length) return { name, ...got, long: Boolean(how.unknown && got.cut) };
+    return store.keptAside(id) ? null : { name, empty: true };              // a damaged file is something, and may not go
   } catch { return null; }                                                 // an app that cannot be read is not sent
 }
 
@@ -181,7 +187,7 @@ export function forgetAsked() {
 }
 const hashOf = (q, got) => crypto.createHash('sha256').update(JSON.stringify([q.text, q.where, q.id, got.name, got.lines, got.total, got.part])).digest('hex');
 /** A sentence or a name as words: no accents, marks or capitals, "Push-ups" as "push ups", a plural as one. */
-const wordsOf = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/(\p{Script=Han})/gu, ' $1 ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const wordsOf = (s) => s.normalize('NFKD').replace(/[\p{M}'’‘ʼ´`]/gu, '').toLowerCase().replace(/(\p{Script=Han})/gu, ' $1 ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   .split(' ').map((w) => w.replace(/(?<=\p{L}{2}(?:x|ch|sh|ss))es$/u, '').replace(/(?<=\p{L}{2})(?<!s)s$/u, '')).join(' ');
 /** More ways to name an app than the assistant takes for an order: its whole name, however long, beside "app" or
  *  "application" ("my X apps", "the app called X", "X应用"), or a name of two words or more after "my". */

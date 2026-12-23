@@ -148,7 +148,9 @@ anything.
 - **What is not asked about.** A sentence that CanUEven or an app handles on this computer (a timer,
   an order it knows) is handled as before. A question that names no app goes where it always went,
   without anything your apps saved. A question that names an app and is said in one breath with an
-  order is not sent while the app has something saved: ask it on its own.
+  order is not sent while the app has something saved: ask it on its own. An app whose
+  `about.json` file is damaged is not recognised by its name: a question naming it goes to the AI like
+  any other, without anything the app saved.
 
 **When it turns off by itself.** Choosing another service, or another address or key (in Settings or
 the settings file), turns it off. So does an update, putting other files over CanUEven's folder (also
