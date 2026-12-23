@@ -173,7 +173,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
 
     // the glasses' own rules: timers, notes, the calendar, apps
-    const part = await assistant.order(text, { ...at, zone, signal, language, cloudBuilder: state.builder === 'cloud' });
+    const answer = async (question) => {
+      try { return (await hands.ask(question, { signal, onWords, language, came: came.mark })).text; } catch (e) { return sentence(e, language); }
+    };
+    const part = await assistant.order(text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
     if (part?.off) return keep(newLine({ said: text, text: pick(language, offSaid(part.off.en, part.off.zh)), open: { place: 'assistant.may' } }));
     // an answer to the builder's own question is typed where the question stands, and makes no new app
     if (part?.spends === 'answer') return keep(newLine({ said: text, text: pick(language, FIXED.answerThere), show: { place: 'apps.building' } }));
@@ -195,7 +198,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         if (tool?.kind === 'did' && tool.also?.length) change.screen = { kind: 'did', do: 'undone', id: tool.id };
         line.back = true; taken.set(line.id, { back: backs.hold(change), change });
       }
-      return keep(line);
+      // forgotten while its question was answered: answered, not kept
+      return forgets === came.era ? keep(line) : line;
     }
 
     if (!at.app && LETTERS.test(text)) return add({ said: text, text: pick(language, FIXED.letters) });

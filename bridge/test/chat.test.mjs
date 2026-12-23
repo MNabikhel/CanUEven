@@ -384,6 +384,14 @@ describe('the routes of the real bridge', () => {
     assert.ok(again.tool.id !== first.tool.id, 'a new order');
   });
 
+  test('a timer and a question in one sentence: the timer is started and the question is answered', async () => {
+    const tools = screenTools(), { line } = await said('set a timer for 10 minutes and what is basil');
+    assert.equal(line.text, 'Timer 10:00\n\nFour.');
+    assert.deepEqual([line.tool?.kind, line.tool?.do, line.tool?.seconds], ['timer', 'start', 600]);
+    tools.take(line.tool); tools.close();
+    assert.match(tools.note, /^10 min timer/);
+  });
+
   test('a typed timer is answered in one line', async () => {
     assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta');
     assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00');

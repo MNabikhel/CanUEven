@@ -16,9 +16,14 @@ export function makeAssistant(hands) {
       if (!wanted) return null;
       if (wanted.off) return { off: wanted.off };
       if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: wanted.does === 'answer' ? 'answer' : true, app: wanted.app };
-      const { reply = '', tool } = await wanted.run();
+      const got = await wanted.run(), { reply = '', ask } = got, tool = got.tool ?? got.also?.[0]?.tool;
       const part = { text: reply, usedWorkIq: false };
-      if (tool?.kind !== 'did') return tool ? { ...part, ...(tool.kind === 'timer' ? { text: oneLine(reply) } : {}), tool } : part;
+      if (tool?.kind !== 'did') {
+        if (tool) Object.assign(part, { tool }, tool.kind === 'timer' ? { text: oneLine(reply) } : {});
+        // a question said with the order is answered under what was done, also when the answer fails
+        if (ask) part.text = [part.text.replace(OPENS, ''), await at.answer(ask)].filter(Boolean).join('\n\n');
+        return part;
+      }
       // the chat shows it, so it is seen: the same words typed again are a new order
       await hands.feature('POST', 'did-seen', { id: tool.id });
       const parts = (tool.lines ?? []).map(asPart), cannot = NEEDS_GLASSES[tool.open?.kind];
