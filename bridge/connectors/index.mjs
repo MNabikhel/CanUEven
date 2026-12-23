@@ -224,7 +224,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       const got = await once.get(key).catch(() => null);
       if (!got || got.failed) throw Object.assign(plain(`Not done: ${c.name} could not be asked whether "${was.now.title}" is still the same, so nothing was sent. Try again.`, 'changed', 409), { gone: true });
       const is = found(got, was.id);
-      if (!is) throw Object.assign(plain(`Not done: "${was.now.title}" could not be found in ${c.name} any more, so nothing was sent. Look in ${c.name}.`, 'changed', 409), { gone: true });
+      if (!is) throw Object.assign(plain(`Not done: "${was.now.title}" could not be found in ${c.name} any more, so nothing was sent. Look there.`, 'changed', 409), { gone: true });
       if (JSON.stringify(is) !== JSON.stringify(was.now)) {
         shownBy.get(`${c.id} ${c.made}`)?.set(was.id, { now: is, read: was.read, args: was.args, at: now() });
         throw Object.assign(plain(`Not done: it changed in ${c.name} meanwhile, so nothing was sent. It is now: ${sayThing(is)}.`, 'changed', 409), { now: sayThing(is) });
@@ -285,7 +285,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       if (no?.partly) throw plain(`${c.name} did it only in part. Not done for: ${oneLine(secretsIn(seen(no.partly), true), 200)}.`, 'failed', 502);
       if (no && !no.later) throw plain(`${c.name} did not do that.${no.why ? ` It said: ${oneLine(secretsIn(seen(no.why), true), 300)}` : ` Look in ${c.name}.`}`, 'failed', 502);
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${whyNot(seenAll(r.data ?? null, secretsIn), text) || 'nothing'}`, 'failed', 502);
-      if (reads) remember(c, name, sent, { data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)), text });
+      if (reads) remember(c, name, sent, { data: r?.data === undefined ? null : seenAll(r.data, (x) => secretsIn(x)), text });
       return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)) };
     },
 

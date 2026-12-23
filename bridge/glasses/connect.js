@@ -32,7 +32,7 @@ export default {
     function go(was, over) {
       const slow = setTimeout(() => { if (was.step === 'busy') { over(w().slow); again(was); } }, SLOW_MS);
       const lasting = setTimeout(() => { if (was.step === 'busy') { was.lasting = true; if (it === was && isOpen()) redraw(); } }, WAITING_MS);
-      send('connect-yes', { id: was.id, lang: was.lang }).then((r) => { if (r.ok) { was.step = 'done'; was.doneAt = now(); } else if (r.again && it === was && isOpen()) asked(r.again); else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
+      send('connect-yes', was.lang.startsWith('zh') ? { id: was.id, lang: was.lang } : { id: was.id }).then((r) => { if (r.ok) { was.step = 'done'; was.doneAt = now(); } else if (r.again && it === was && isOpen()) asked(r.again); else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
         .then(() => { clearTimeout(slow); clearTimeout(lasting); again(was); });
     }
     const no = () => { send('connect-no', { id: it.id }).catch(() => {}); };
