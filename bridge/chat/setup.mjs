@@ -57,15 +57,15 @@ const TOPICS = [
 /* A common word alone is no plea about CanUEven ("what colour glasses should a welder wear", "a neural
  * network"): the sentence must also say something about this set-up. */
 // The bare noun is never enough: "why do my glasses fog up", "connect a hose to a tap", "scan a fax"
-const PHONE = /phone|fone|手机|安卓|android/u, GLASSES = /glasses|眼镜/u;
-const OF_APP = /canueven|even (?:app|hub)|computer|\bpc\b|电脑|\bqr\b|二维码|扫|\b(?:the|this|my) code\b|code (?:is|too|wo)|scanned|square thing/u;
-const WITH_PHONE = /glasses|眼镜|pair|conn?e?ct|conect|scan|扫|连|set(?:ting)? ?(?:up)?\b|use (?:this|it)|stopped working|install|\bapp\b|装|two|both|同时|两|可以吗/u;
+const PHONE = /phone|fone|iphone|手机|安卓|android/u, GLASSES = /glasses|眼镜/u;
+const OF_APP = /canueven|even (?:app|hub)|computer|\bpc\b|电脑|\bqr\b|二维码|扫|\b(?:the|this|my) code\b|code (?:is|too|wo)|scanned|square thing|where (?:do|can|should) i scan/u;
+const WITH_PHONE = /glasses|眼镜|pair|conn?e?ct|conect|scan|扫|连|set(?:ting)? ?(?:up)?\b|use (?:this|it)|stopped working|install|\bapp\b|装|two|both|同时|两|可以吗|blank|get (?:it|this) on/u;
 const WITH_GLASSES = /pair|conn?ect|conect|disconnect|nothing|blank|not (?:show|connect|work)|连|配对|不显示|没(?:显示|反应)/u;
 const NEEDS = {
   'connect-phone': (said) => OF_APP.test(said) || (PHONE.test(said) && WITH_PHONE.test(said)) || (GLASSES.test(said) && WITH_GLASSES.test(said)),
 };
 /** Words of a general question that a topic word can stand in. */
-const ELSEWHERE = /\b(?:python|java(?:script)?|postal|zip|area|morse|discount|loop|function|song|welder|wear|(?:not|won'?t) charge|charging|battery|sleep|充电|睡|role model|neural|song|piano|what company (?:makes|owns)|which company (?:makes|owns))\b|邮编|焊|传真/u;
+const ELSEWHERE = /\b(?:python|java(?:script)?|postal|zip|area|morse|discount|loop|function|song|welder|wear|(?:not|won'?t) charge|charging|battery|sleep|充电|睡|role model|neural|song|piano|what company (?:makes|owns)|which company (?:makes|owns))\b|邮编|焊|传真|repair|shel(?:f|ves)/u;
 
 /** The id of the passage for a sentence that asks for help with setting up, or ''. */
 export function setupHelp(text) {
