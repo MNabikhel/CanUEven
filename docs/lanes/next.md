@@ -57,6 +57,32 @@ passes. It will do the same after 23:45. Not repaired.
 
 Round ten was cut short: each evening is one person's find. It was not a clean round.
 
+## Plan B's known faults: which have a repair here
+
+The list is `docs/lanes/faults/open-tonight.md` on `claude/lane-people` (tonight's version,
+`5320acff`). "Repair here" means a commit on this branch is meant to mend it and the checks
+pass. **None of these sentences was typed or spoken again by the joining lane.**
+
+**Repair here:** "cancel all timers" leaves reminders; "we are out of butter"; "make that
+two" and "actually two"; "cancel the first one"; "stop" with two timers; "unpause it";
+"move my meeting" with an app open; 新建一个旅行清单; 清空购物清单 beside a to-do list; "oh and
+we need lemons too"; 还要买面包; 定个半小时; 取消提醒 with only a kitchen timer; swipe up after
+Work IQ is off; "take the eggs off" twice, then "undo"; "put the eggs back"; "cancel the
+reminder to call the client"; "the potato timer"; 加五分钟; spoken "Summarize this: …".
+
+**Not repaired:** "cancel that" after a reminder leaves it (removing by these words was
+taken out on purpose); the two app switch faults (an app's times reach the model as raw
+milliseconds with no date for today; an app that holds nothing only answers "Nothing was
+sent").
+
+**Not checked, so treat as open:** every other line of that list, among them: a reminder
+lost when Work IQ is switched off or ChatGPT chosen; the "note the difference between …"
+lists; "add bread" from the home screen; the ChatGPT out-of-credit and app-wish dead ends;
+the no-AI dead ends.
+
+Round ten's own list (`docs/lanes/faults/round10.md`, run on `42d6481d`) is covered above
+and under "Still open".
+
 ## For the owner before any merge
 
 - `docs/security.md` says new things about the app switch (also how much of an app's
