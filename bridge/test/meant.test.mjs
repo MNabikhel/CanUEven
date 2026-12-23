@@ -105,3 +105,8 @@ test('after an order nobody carried out, "I will" and "I can" are claims too; a 
   for (const reply of ["I will do that.", "I'll take care of it.", "I'll handle that.", 'I can cancel them for you.', 'Let me cancel those for you.', 'Okay, I will.', "Sure, I'll get right on it.", 'I will be cancelling them.']) assert.equal(claimsDeed('cancel all my meetings', reply), true, reply);
   for (const text of ['can you explain how a fridge works', 'what can you do', 'could you help me with my cv']) assert.equal(claimsDeed(text, 'I can do that. I will take care of it.'), false, text);
 });
+
+test('"I have added X to your list of ..." is a claim also after a sentence that only speaks of a list and a thing', () => {
+  for (const text of ['my list is missing milk', 'i am short of milk on the list']) assert.equal(claimsDeed(text, 'I have added milk to your list of things to buy.'), true, text);
+  assert.equal(claimsDeed('what is on a good packing list', 'I have added socks to your list of ideas.'), false);
+});

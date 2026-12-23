@@ -99,6 +99,8 @@ const DIDIT = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|s
 const AGREES = /^(?:\W*(?:ok(?:ay)?|sure(?: thing)?|yes|yep|alright|all right|got it|no problem|will do|of course|absolutely|certainly|right|(?:i )?can do(?: that| this)?|i can do that)\b)+\W*$|^[\s。，,!！]*(?:(?:好的?|行|可以|没问题|沒問題|嗯|收到)[\s。，,!！]*)+$/i;
 // "I'll take care of it", "I can cancel them": as untrue, when the answer is no more than that
 const WILL = /\b(?:I(?:'ll|’ll| will| shall| can|'m going to|’m going to| am going to)(?: (?:now|also|then|certainly|definitely|gladly))*(?: be)?|let me) (?:(?:do|doing|handle|handling|cancel|cancell?ing|delete|deleting|remove|removing|clear|clearing|add|adding|send|sending|book|booking|order|ordering|set|setting|schedule|scheduling) (?:that|this|it|them|him|her|the|your|all|those|these)\b|(?:take|taking) care of\b|(?:get|getting) (?:right )?on (?:it|that)\b)|^(?:(?:ok(?:ay)?|sure|yes|alright)[,.!\s]+)I will[.!]*$/i;
+// after a sentence about a list, "I have added milk to your list of ..." is a claim however the sentence is put
+const LISTED = /^\W*(?:(?:ok(?:ay)?|sure|yes|alright|done)[,.!\s]+)?I(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully))* added\b[^.!?]*\bto (?:your|the) (?:[\w-]+ )?list\b/i;
 // by its form: a short answer that says something is now done, whatever the verb
 const SHORT = /^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?已经?(?:经)?(?:成功)?(?:为您|为你|幫您|幫你|帮您|帮你|替你|替您)?(?:关闭|關閉|关掉|關掉|打开|打開|开启|開啟|取消|删除|刪除|添加|设置|設置|设定|設定|发送|發送|停止|暂停|暫停|保存|記下|记下)了?[。.!！\s]*$|^(?:(?:ok(?:ay)?|sure|done|all set|alright)[,.!\s]+)?(?:(?:done|all set)[.!]?$|i(?:'ve|’ve| have)\b.*|(?:\w+\s){1,3}(?:is|are) now (?:off|on|closed|open|locked|unlocked)[.!]?$)/i;
 
@@ -106,8 +108,10 @@ const SHORT = /^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?已经?(?
  *  for words only, is never judged: its answer is shown whole. */
 export function claimsDeed(text, reply) {
   const own = cleaned(String(text ?? '').trim());
-  if (/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own) || WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
+  if (/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own)) return false;
   const whole = String(reply ?? '').trim();
+  if (/\blist\b/i.test(own) && LISTED.test(whole)) return true;
+  if (WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
   if (AGREES.test(whole) && WANTS.test(own)) return true;
   if (whole.length <= 25 && SHORT.test(whole)) return true;
   if (whole.length <= 80 && WILL.test(whole)) return true;
