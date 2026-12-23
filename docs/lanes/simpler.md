@@ -131,3 +131,7 @@ Lists typed in the chat (the main chat's "done only if the person can see it"): 
 whole list and "Stays while this page is open."; after a reload or in another window it says the
 list is not there. Chosen over sessionStorage, so the "not saved" promise is not touched. A timer's
 card shows its length and when it rings ("Rings at 2:24 PM"), not a running clock; that runs on Try it.
+
+The page and the glasses keep timers and lists apart, and the chat now says so: with nothing of the
+kind on the page it answers "None on this page. What runs on your glasses is shown there.", and a
+sentence "on my glasses" about a timer or a list is not done, but quoted back to be said there.

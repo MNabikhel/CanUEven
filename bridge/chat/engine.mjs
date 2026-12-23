@@ -54,7 +54,8 @@ export const FIXED = {
   stillOn: say('Not taken back. To stop a timer, say: stop the timer.', '没有撤回。要停止计时器，请说“停止计时器”。'),
   stillListed: say('Not taken back. Say what to take off the list.', '没有撤回。请说要从清单里去掉什么。'),
   noBack: say('Nothing was changed just now.', '刚才没有改动任何东西。'),
-  onScreen: say('It is on the glasses drawn under Try it.', '在“试一试”里画出的眼镜上。'),
+  onScreen: say('It is on the drawn glasses on this page.', '在本页画出的眼镜上。'),
+  notMine: say((v) => `I cannot reach your glasses from here. Say it there: “${v.x}”.`, (v) => `这里连不到你的眼镜。请对眼镜说：“${v.x}”。`),
   keepNote: say('Keep this note?', '要保存这条记事吗？'),
   notesOff: say('Notes are off. Turn them on and keep this? Notes stay on this computer.', '记事功能没有打开。要打开并保存这条吗？记事只存在这台电脑上。'),
   keep: say('Keep', '保存'), turnAndKeep: say('Turn on and keep', '打开并保存'),
@@ -96,6 +97,13 @@ function unclaimed(reply, fromWork) {
   const rest = kept.join('').trim();
   return { reply: rest || String(reply ?? ''), claimed: kept.length < all.length };
 }
+const ON_GLASSES = /\s*\b(?:up )?on (?:my|the) (?:glasses|g2)\b|\s*(?:在|到)(?:我的?)?眼镜(?:上|里)/i;
+const THEIRS = /\b(?:timers?|alarms?|remind(?:er)?s?|list|stopwatch)\b|计时|定时|提醒|清单|闹钟/i;
+/** The order as it is said to the glasses themselves, or '' when the sentence is no order about their timers or lists. */
+function onGlasses(text) {
+  if (!ON_GLASSES.test(text) || !THEIRS.test(text) || /^(?:how|why|where|what|does|is|are)\b|怎么|为什么|吗/i.test(text.trim())) return '';
+  return text.replace(ON_GLASSES, '').replace(/^\s*(?:can|could|would) you (?:please )?/i, '').replace(/[.!?。！？\s]+$/u, '').trim();
+}
 /** "the lease paper", "my tax file": one of the person's own papers is meant. */
 const OF_MINE = /\b(?:the|my) (?:[\w'-]+ ){1,3}(?:paper|document|file)\b|文件|文档/i;
 /** A request for something else than this program: no line under its answer. */
@@ -110,6 +118,7 @@ const NOTE = /^(?:please )?(?:(?:add|write|put|jot|save) (?:this )?(?:down )?(?:
 const LOOKUPS = [
   [/^what(?:'?s| is| do i have)? on (?:the|my) (?:(shopping|grocery|packing|to-?do) )?list\s*\??$/i, (m) => `show my ${m[1] ? `${m[1]} ` : ''}list`],
   [/^(?:what'?s|what are)? ?my timers\s*\??$|^what timers (?:are|do i have)\b.{0,20}$/i, () => 'show my timers'],
+  [/^do i have any (reminders|timers)\s*\??$/i, (m) => `show my ${m[1].toLowerCase()}`],
   [/^what do i (?:have|need) to do (?:today)?\s*\??$/i, () => 'show my to-do list'],
   [/^(?:(购物|待办)清单上?(?:有什么|有哪些)|(?:购物|待办)清单)[?？。\s]*$/, (m) => `显示${m[1] ?? '购物'}清单`],
   [/^(?:现在)?(?:有哪些|有什么)计时器(?:在(?:走|跑|运行))?[?？。\s]*$/, () => '显示计时器'],
@@ -252,6 +261,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
     const state = await look(hands, { language, now: now() });
     const context = { said: text, state, language, at };
+    // a timer or a list "on my glasses": they keep their own, and nothing is sent to them from here
+    const there = !at.app && onGlasses(text);
+    if (there) return add({ said: text, text: pick(language, FIXED.notMine, { x: there }) });
     // with an AI ready, "no paper by that name" is said only of a sentence about this program
     const paper = () => { const p = paperWish(text, state); return p && (p.values.paper || state.ai === 'none' || aboutUs(text) || OF_MINE.test(text)) ? p : null; };
     const rule = understand.rulesFor(text, state, at) ?? paper();
@@ -295,7 +307,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         const first = here(all.slice(0, -answered.length)); return { ...first, text: first.text + answered }; };
       const said = [part.text, ...(part.parts ?? []).map((p) => p.text)].map(reword);
       const place = said.find((x) => x.place)?.place;
-      if (['timer', 'list'].includes(part.tool?.kind) && part.tool.do === 'show') said[0] = { text: pick(language, FIXED.onScreen) };
+      // "(Opens on the glasses.)" alone would say that the glasses have it
+      const kind = part.tool?.kind, bare = /^[(（][^)）]*(?:glasses|眼[镜鏡])[^)）]*[)）]$/.test(said[0].text);
+      if (['timer', 'list'].includes(kind) && (part.tool.do === 'show' || bare)) said[0] = { text: pick(language, FIXED.onScreen) };
       const line = newLine({
         said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
