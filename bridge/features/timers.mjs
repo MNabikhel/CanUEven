@@ -70,7 +70,7 @@ export function timerRequest(text) {
   const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '').replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '')));
   if (!s.trim() || s.length > 300) return null;
   // "stop all timers and reminders", as the app itself says to: today's reminders are timers
-  if (/^(?:please )?(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please)?[.!]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true };
+  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true };
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
   if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
   const found = many ?? cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));

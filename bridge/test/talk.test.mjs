@@ -774,3 +774,8 @@ test('round three: a half-said "stop the" and "forget it" after half a reminder 
   assert.match(meaning('stop the', two).reply, /^Nothing was changed/);
   assert.equal(meaning('forget it', { ...two, last: { text: 'remind me to' } })?.reply, 'OK.');
 });
+
+test('round three: "can you stop all timers and reminders now" stops all; "actually quarter past" is asked, not kept as words', () => {
+  assert.deepEqual(timerRequest('can you stop all timers and reminders now'), { kind: 'timer', do: 'stop', all: true });
+  for (const said of ['remind me at eight to ring Bo, actually quarter past', 'remind me at eight to ring Bo, sorry, ten past']) assert.match(meaning(said, { about: null, has: [], apps: [] })?.reply ?? '', /^Nothing was set/, said);
+});

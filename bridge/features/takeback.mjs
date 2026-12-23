@@ -34,7 +34,7 @@ export function noteDeed(tools) { if (tools.some((t) => !['show', 'undo'].includ
 function asksBack(text) {
   const s = String(text ?? '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.!?。！？\s]+$/u, '').replace(/^(?:(?:actually|no|nah|wait|oops|sorry|please|just|ok(?:ay)?|oh|um+)(?![\w'])[,.!\s]*|(?:不对|错了|等等|哎呀?)[，,。\s]*)+/u, '');
   if (/\bthe (?![\w' -]*timer)[\w' -]+ back$/.test(s)) return false;
-  return Boolean(s) && (UNDO.test(s) || ZH_UNDO.test(s) || /^(?:撤销|撤消|撤回)/u.test(s));
+  return Boolean(s) && (/^(?:scrap|bin|remove|delete) (?:that|it)$/.test(s) || UNDO.test(s) || ZH_UNDO.test(s) || /^(?:撤销|撤消|撤回)/u.test(s));
 }
 
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
