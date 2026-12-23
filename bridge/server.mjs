@@ -760,6 +760,7 @@ const LIST_TALK = /\b(?:remove|delete|cross off|take|tick|check off|bought|got)\
 async function chatRules(text, at = {}) {
   const list = at.around?.list?.kind === 'list' && LIST_TALK.test(text) ? at.around.list : null;
   const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  ctx.desk = true;                                                         // the chat on the computer, not the glasses
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);

@@ -67,7 +67,7 @@ function inHand(ctx, id = together.id()) {
   if (ctx.about?.kind === 'builder') return String(ctx.about.id) === id;
   if (ctx.about && !['app', 'meant'].includes(ctx.about.kind)) return false;
   if (ctx.about?.kind === 'app' && ctx.about.id && String(ctx.about.id) !== id) return false;
-  if (!ctx.about && ctx.typed && ctx.here) return false;                  // typed in the chat on the computer: not said to the glasses
+  if (ctx.desk) return false;                                             // typed in the chat on the computer: not said to the glasses
   try { return glassApps(ctx).runner.openNow().at(-1)?.app === id; } catch { return false; }
 }
 /** The one idea for an app that needed no model, as a line to show over it; '' for none. */
@@ -113,7 +113,7 @@ export default {
     if (ticket && offers.has(ticket) && SAID_YES.test(text.trim())) return { do: 'yes', ticket };
     if (ticket && offers.has(ticket) && SAID_NO.test(text.trim())) return { do: 'no', ticket };
     const mine = together.id(), near = inHand(ctx, mine);
-    if (mine && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !(ctx.typed && ctx.here)))) return { do: 'end', id: mine };
+    if (mine && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !ctx.desk))) return { do: 'end', id: mine };
     // "Stop building the app" from anywhere; "stop" and "never mind" only while the screen that shows it is on the display
     const under = maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking'), seen = ctx.about?.kind === 'builder' ? String(ctx.about.id) : '';
     const shown = under.find((j) => j.id === seen), stop = stopFor(text);

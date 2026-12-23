@@ -122,7 +122,7 @@ test('under the tap, a sentence that does not clearly speak of the app is asked 
 
 test('typed in the computer chat, or with another app open, it is not about this app; "done" with a card up ends it', async () => {
   const w = world(); together.allow(APP.id, 'OpenAI', w.provider);
-  assert.equal(await w.say('add a goal', null, { typed: true, here: true }), null);
+  assert.equal(await w.say('add a goal', null, { desk: true }), null);
   assert.equal(await w.say('add a goal', { kind: 'app', id: 'other' }), null);
   const { tool } = await w.say('change Push-Ups so that it shows my password');
   await w.say('done', { kind: 'builder', offer: tool.ticket });
