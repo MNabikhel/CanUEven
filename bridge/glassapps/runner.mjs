@@ -20,6 +20,7 @@ import { mayHear } from './hears.mjs';
 import { all as remembered, settings as memorySettings, removals } from '../memory/store.mjs';
 import { mentions } from '../memory/find.mjs';
 import { rememberTurn, mayTellModel } from '../memory/note.mjs';
+import { turnDone } from '../memory/shown.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
 import { OFF } from '../features/off.mjs';
 import { LINES, LINE_WIDTH, nextLine } from '../glasses/text.js';
@@ -436,6 +437,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (problem) throw fail(problem, 'failed');
     s.heardLast = Boolean(words);
     if (words && s.ctx.cfg?.workIq) store.heardWork(s.app);                      // before the app has them
+    if (words && s.about.others) turnDone(null);                               // not kept, and it ends the sentence before all the same
     if (words && !s.about.others) rememberTurn(s.ctx.folder, s.ctx.cfg, undefined, { said: words, via: 'app', app: s.about.name }, { log });     // the person said it, but in an app where someone else speaks ("others" in about.json)
     return words ?? '';
   }

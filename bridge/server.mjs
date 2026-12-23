@@ -65,7 +65,7 @@ import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/i
 import { material, warm } from './features/memory.mjs';
 import { memoryRequest } from './memory/sentences.mjs';
 import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering, mayTellModel, unkeepLast } from './memory/note.mjs';
-import { see } from './memory/shown.mjs';
+import { see, turnDone } from './memory/shown.mjs';
 import { holds } from './memory/holders.mjs';
 import { noteOrder } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
@@ -638,6 +638,9 @@ async function chatRules(text, at = {}) {
   const ctx = featureContext({ text, typed: true, tools: true, here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
+  // this window's sentences are not remembered, so "forget that" typed here is never about a line said on the glasses
+  const order = memoryRequest(text);
+  if (order?.do === 'forgetLast' && !order.more) turnDone(null);
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
   // "make the text bigger" said beside an app's page is a change to that app, not to the letters on the glasses
   if (!wanted || (wanted.feature.name === 'size' && at.app)) return null;
@@ -2046,7 +2049,11 @@ async function api(req, res, route, query) {
     // of a question asked, or answered, while Work IQ was on.
     see(null);                                  // what an earlier, unfinished answer showed is not this sentence's
     const askedUnder = cfg, via = route === 'ask-text' ? (onThisPc(req) ? 'computer' : 'typed') : 'spoken';
+    // "forget that" is about the sentence just before: one that failed, or left no line, ends the one before it too
+    let noted = false;
+    res.once('close', () => { if (!noted && text && route !== 'ask-again') turnDone(null); });
     const noteSaid = (what) => {
+      noted = true;
       const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via, ...(pictureHeld() ? { answer: '' } : {}) }, { log, askedAt });      // what a picture says is not written down
       if (line) usedInTalk.add(line.id);       // its words are in this conversation: a later answer may quote them
     };
