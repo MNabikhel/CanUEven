@@ -1,0 +1,43 @@
+# Round 1 retest: voice (re-talk 1c89ea54) and computer chat (re-chat 268ba720)
+
+Rig `docs/lanes/people-tools/rig.mjs`, stand-in model and speech, made-up data. No real model, glasses or speech.
+Glasses sentences were held, not tapped. Chat sentences went to the page's own route (`chat/say`), not typed in a browser.
+
+## Still there, or half
+
+### A bare "no wait" / "wait" pauses the reminder: HALF, and one wording is worse
+Each after "remind me at three to call Mrs Patel".
+- Gone: "no wait" and "oh hang on" say "Nothing was changed."
+- Still pauses it ("Tap: go on ... paused"): "wait" (named in the finding's title), "wait a second", "wait a minute", "hold on", "sorry wait wait", "no wait a second". "what reminders do I have" then shows it still paused.
+- Worse: "no no wait a second" turns the 3:00 PM reminder into a 1-second one. Screen: "Timer 0:01, Call Mrs Patel, up at 4:28 AM".
+
+### "set a timer for twenty minutes... no wait, ten" overwrites the reminder: HALF
+- Gone: the exact step (2 timers: 10 min and Call Mrs Patel). Also "set a twenty minute egg timer, no, make that ten" and "start a timer for twenty minutes, actually ten".
+- Still there: "timer for twenty minutes... no wait, ten" and "set the timer for twenty minutes... no wait, ten". The reminder becomes a 10 minute timer ("9:55, Call Mrs Patel, up at 4:37"). "stop the timer" says "Call Mrs Patel: stopped." and "what reminders do I have" says "No timer is running."
+
+### "never mind" inside a list order becomes an item: HALF
+- Gone: the exact step and "put ladder wax, forget it, on my shopping list" both say "OK, nothing was set."; no list is made.
+- Still there: "add rope, ladder wax, never mind, to the shopping list" lists rope / ladder wax / never mind.
+- Still there without commas (speech to text may give none): "add ladder wax never mind to the shopping list" lists "ladder wax never mind".
+- "add to the shopping list ladder wax, never mind": nothing added ("I could not work that out. Say one thing at a time.").
+
+### "bin bags" taken off the list: HALF (gone for bin bags and liners, not sacks)
+Each on "make a shopping list, apples and pears".
+- Gone: the exact step (bin bags stays once; tea, coffee, sugar added); "add washing powder, bin bags, a large pack of kitchen roll"; "add soap, black bin bags, tea"; "add eggs, bin bags, soap"; "put tea, a roll of bin bags, sugar on the list"; "put ham, bin liners and rice on the shopping list" (no list made first).
+- Still there: "add soap, bin sacks, tea" adds soap and tea only, "bin sacks" is silently lost.
+
+### Computer chat: ordinary question with "glasses" or "code": HALF
+- Gone for "code": "my door code question, is 4417 a prime number", "is 2931 a good door code", "what does error code 404 mean", the funeral dress code and the dialling code for France all reach the model and show its answer.
+- Still there for "glasses": the exact step "what colour glasses should a welder wear" no longer gives pairing help, but answers **"I don't know that, and I won't guess."** The model is asked only to sort the sentence, never to answer it. The same for "which glasses should I wear for woodturning", "are reading glasses bad for my eyes", "why do my glasses fog up", "how do I clean my glasses". Checked with a stand-in sorter replying `{"none":true}` and a ready answer, which was never asked for. Cause: `ABOUT_CANUEVEN` in `bridge/chat/engine.mjs` (lines 46 and 266) takes any sentence with "glasses" or "settings". The new test only checks `setupHelp`, so it does not see this.
+- "can I have that plan on the glasses, one section per screen" and the epoxy wish: no pairing help now, but the same "I don't know that".
+- "how do I get this on my glasses" now says "I don't know that" (stand-in; a real sorter may pick the pairing passage).
+- Still pairing help, model never asked: "why won't my phone charge", "is it bad to sleep with my phone by my head".
+
+## Plain intended uses: working
+- "set a timer for ten minutes, never mind": nothing set. "never mind" held after a list was made says "OK." and keeps it. After a timer was set it also says "OK." and the timer runs on.
+- "never mind the milk" and "bin the milk" take milk off.
+- "set a timer for twenty minutes" then "no wait, ten" makes it 10 minutes.
+- "how do I pair my glasses", "help me pair the glasses", "how do I connect my phone", "where is the QR code", "my glasses will not connect", "I cannot scan the code", "where do I scan": set-up help, no model.
+
+## Seen in passing
+"add washing powder, bin bags, ..." with no list made yet goes to the model (as did "add bin bags" alone); nothing is added.
