@@ -108,15 +108,31 @@ export function withdrawNote(ctx, id) {
 // With a cloud service chosen, a sentence that asks to keep something and that no feature took is not sent: it is
 // offered as a note on this computer, and the AI is asked only by a swipe. Unsure is offered; a question stays one.
 let askAnyway = '';                        // the sentence the swipe sends on
-const SENDS_NOT = /\bbetween (?:you and me|us|ourselves)\b|\bdon['’]?t (?:send|share|tell)\b|\bdo not (?:send|share|tell)\b|\bprivate note\b|\bfor the file\b|\bmy notes?\b|\b(?:delete|forget|remove|erase) (?:the|that|my) (?:[\p{L}'’-]+ ){0,3}note\b/iu;
+const SENDS_NOT = /\bbetween (?:you and me|us|ourselves)\b|\boff the record\b|^(?:private|confidential|note to self)(?= *[,:])|\bdon['’]?t (?:send|share|tell)\b|\bdo not (?:send|share|tell)\b|\bprivate note\b|\bfor the file\b|\bmy notes?\b|\b(?:delete|forget|remove|erase) (?:the|that|my) (?:[\p{L}'’-]+ ){0,3}note\b/iu;
 const KEEPS = /^(?:(?:please|ok(?:ay)?|so|hey|and|also)[, ]+)*(?:(?:can|could|would|will) you (?:please )?)?(?:remember(?! when\b)|note(?: (?:that|down))?\b|jot\b|write (?:(?:this|that|it) )?down\b|keep (?:a note|this|that|in mind)\b|save (?:this|that|a note)\b|(?:make|take|add) a note\b)|[,;:.] *(?:please )?(?:make a note(?: of (?:that|this|it))?|remember (?:that|this|it)|note (?:that|this)|write (?:that|this|it) down|keep (?:that|this|it) (?:private|to yourself|between us))\b|^(?:(?:please )?(?:remember this|private|confidential|note to self|off the record)\b)|[,;] *off the record\b/iu;
 const ASKS = /^(?:how|what|who|whose|when|where|why|which|is|are|am|was|were|do|does|did|can|could|would|will|should|shall|may|might|has|have|had)\b(?! you (?:please )?(?:remember|note|keep|save|jot|write|make|add|take|put)\b)|[?？] *$/i;
 const ZH_SENDS_NOT = /保密|私下|别告诉|别發|别发出去|不要告诉|不要发|別告訴|不要告訴|不要發|我的(?:笔记|筆記|备忘|備忘)|(?:删掉|删除|刪掉|刪除|忘掉).{0,8}(?:笔记|筆記)/;
 const ZH_KEEPS = /^(?:请|請|帮我|幫我|麻烦|麻煩|你)*(?:记住|記住|记一下|記一下|记下|記下|记个|記個|备注|備註|记到|記到|写下来|寫下來)|[，。；,;] *(?:请|請|帮我|幫我)?(?:记住|記住|记一下|記一下|记下来|記下來|备注一下|備註一下)/;
 const ZH_ASKS = /^(?:怎么|怎麼|如何|为什么|為什麼|什么|什麼|谁|誰|哪|你知道|有没有|有沒有)|[吗嗎呢？?] *[。.]?$/;
+// Such words count where they open the sentence or stand off by punctuation, and never in a plain question:
+// "how do I organize my notes?" and "don't tell me the ending" are for the AI.
+const ASKS_FIRST = /^(?:how|what|who|whose|when|where|why|which|is|are|am|was|were|does|did|do(?! not\b)|can|could|would|will|should|may|might|has|have|had)\b(?! you (?:please )?(?:keep|remember|note|save|delete|forget|remove|erase)\b)/i;
+const ZH_ASKS_FIRST = /^(?:怎么|怎麼|如何|为什么|為什麼|什么|什麼|谁|誰|哪|你知道|有没有|有沒有)/;
+// an order to put something in the notes, and the question what is in them
+const MY_NOTES = /^(?:(?:please|ok(?:ay)?|so|hey|and|also|(?:can|could|would|will) you(?: please)?)[, ]+)*(?:put|add|file|stick|save|write|log|pop|drop)\b.*\bmy notes?\b|^what(?:['’]s| is) in my notes?\b|^what do my notes? say\b/i;
+const OPENING = /(?:^(?:(?:please|ok(?:ay)?|so|hey|and|also|but|just|(?:can|could|would|will) you(?: please)?|请|請|麻烦|麻煩|帮我|幫我|你)[, ]*)*|[,;:.!—–，。；：！、] *)$/i;
+function saysNotToSend(s, words, asks) {
+  if (asks.test(s)) return false;
+  for (const m of s.matchAll(new RegExp(words.source, `g${words.flags.replace('g', '')}`))) {
+    const after = s.slice(m.index + m[0].length);
+    if (/^(?: me\b|我)/i.test(after)) continue;
+    if (OPENING.test(s.slice(0, m.index)) || /^ *(?:$|[,;:.!—–，。；：！])/.test(after)) return true;
+  }
+  return false;
+}
 export function asksToKeep(text) {
   const s = String(text).trim();
-  if (SENDS_NOT.test(s) || ZH_SENDS_NOT.test(s)) return true;
+  if (MY_NOTES.test(s) || saysNotToSend(s, SENDS_NOT, ASKS_FIRST) || saysNotToSend(s, ZH_SENDS_NOT, ZH_ASKS_FIRST)) return true;
   return (KEEPS.test(s) && !(ASKS.test(s))) || (ZH_KEEPS.test(s) && !ZH_ASKS.test(s));
 }
 const COMPANY = { openai: 'ChatGPT', anthropic: 'Claude' };
@@ -129,9 +145,17 @@ export const keptWords = {
   async run(asked, ctx) {
     const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = COMPANY[String(ctx.cfg.provider.name).toLowerCase()] ?? 'the AI';
     const not = ctx.zh ? `没有发送给 ${company}：这句话像是要记下的内容。` : `Not sent to ${company}: it sounds like something to keep.`;
-    if (off) return offSaid(ctx, off);
+    // asking the AI anyway is one tap away, also when the note cannot be kept: that tap is the person's choice
+    const anyway = { kind: 'kept', do: 'send', text: asked.text, ask: asked.text, company };
+    // a question about the notes is not offered to be kept: it is said why it was not sent, and can be sent
+    if (ASKS_FIRST.test(asked.text.trim()) || /什么|什麼|哪|[吗嗎？] *$/.test(asked.text)) {
+      let on = false; try { on = readKept(ctx.folder).on; } catch { /* said as switched off */ }
+      const why = ctx.zh ? `没有发送给 ${company}：这句话问的是你的记事。` : `Not sent to ${company}: it asks about your notes.`;
+      return { still: true, reply: off ? `${why}\n${offSaid(ctx, off).reply}` : on ? why : `${why}\n${say.off}`, tool: anyway };
+    }
+    if (off) return { still: true, reply: `${not}\n${offSaid(ctx, off).reply}`, tool: anyway };
     let on = false; try { on = readKept(ctx.folder).on; } catch { /* said as switched off */ }
-    if (!on || [...asked.text].length > LONGEST) return { reply: `${not}\n${on ? say.long : say.off}`, still: true };
+    if (!on || [...asked.text].length > LONGEST) return { still: true, reply: `${not}\n${on ? say.long : say.off}`, tool: anyway };
     const id = offer({ kind: 'said', text: asked.text });
     return { still: true, reply: `${not}\n${say.offer(asked.text)}`, tool: { kind: 'kept', do: 'keep', id, text: asked.text, ask: asked.text, company } };
   },
@@ -634,7 +658,14 @@ export default {
     /** Which of several is on the display, for "forget that". */
     'POST kept-seen': (ctx, { body }) => { meant(String(body?.id ?? '')); return { ok: true }; },
     /** "Ask the AI instead": the same question comes once more, and is not for here. */
-    'POST kept-ask': (ctx, { body }) => { passOn = String(body?.text ?? ''); return { ok: true }; },
+    'POST kept-ask': (ctx, { body }) => {
+      // the button named a company: if another one answers by now, nothing is passed on
+      const now = COMPANY[String(ctx.cfg?.provider?.name).toLowerCase()];
+      if (body?.company && ctx.cfg?.provider?.cloud && body.company !== (now ?? 'the AI')) {
+        return { ok: false, en: `Your AI is ${now ?? 'another one'} now. Ask again.`, zh: `现在回答的是 ${now ?? '另一个 AI'}。请再问一次。` };
+      }
+      passOn = String(body?.text ?? ''); return { ok: true };
+    },
   },
 
   pc: {

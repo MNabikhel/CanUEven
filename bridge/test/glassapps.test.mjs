@@ -190,7 +190,7 @@ test('apps are kept, changed, undone and deleted, and never reach outside their 
 // ---- an app that is open ----------------------------------------------------------------------------------
 /** A runner with one app, and a page that looks at it as the phone does. */
 async function opened(code, { uses = [], connectors = null, cfg = {}, write = async () => 'an answer', dir = folder(), limits, id: again = '', ...marks } = {}) {
-  const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, limits });
+  const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000, ...limits } });
   runners.push(runner);
   const ctx = { cfg, write, script: async (t) => t, hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' };
   const id = again || store.save('', { name: 'My App', uses, stays: 'stays' in marks ? marks.stays : false }, code), { view } = await runner.open(id, { lang: 'en', ctx });
@@ -319,7 +319,7 @@ test('a very long sentence is no wish for an app, and is put aside at once', () 
 });
 
 test('Traditional characters for who reads them, on the screen and in a reminder', async () => {
-  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null }); runners.push(runner);
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } }); runners.push(runner);
   const id = store.save('', { name: 'My App' }, `app({ start(g) { g.show({ body: ['简体'] }); g.remind(g.now() + 1000, '简体'); } });`), ctx = { cfg: {}, script: async (t) => t.replaceAll('简体', '簡體') };
   const { view } = await runner.open(id, { lang: 'zh-Hant', ctx });
   await until(async () => /簡體/.test(((await runner.look(view.id, -1, ctx)).lines ?? []).join()));
@@ -332,7 +332,7 @@ test('an app has its Chinese name, sentence and reason, and opens by either name
   const store = makeGlassStore(folder(), { included: folder() }), id = store.save('', ZH, `app({ async start(g) { g.show('x'); await g.use('calendar', 'events'); } });`), apps = store.list();
   for (const s of ['打开读心术', 'open Mind Reader', '打开 Mind Reader']) assert.equal(appWish(s, apps)?.app.id, id, s);
   assert.equal(appWish('删除读心术', apps).do, 'delete');
-  const runner = makeRunner({ store, connectors: () => standInConnectors() }), ctx = { cfg: {}, script: async (t) => t }; runners.push(runner);
+  const runner = makeRunner({ store, connectors: () => standInConnectors(), limits: { saidMs: 20000 } }), ctx = { cfg: {}, script: async (t) => t }; runners.push(runner);
   const { app, view } = await runner.open(id, { lang: 'zh', ctx }); assert.equal(app.name, '读心术');
   await until(async () => /“读心术”想查看[^]*用来显示/.test((await runner.look(view.id, -1, ctx)).lines.join('\n')));
   assert.equal(checkAbout({ name: 'x' }).zh, undefined);
@@ -1102,7 +1102,7 @@ test('g.parts: what each number counts, and the price among them', async () => {
 test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;
   const connectors = { list: () => list, find: () => list, tools: async () => [{ name: 'events', reads: true, on: true }], call: async () => ({ data: 'Kranichfeld' }), onRemoved(f) { removed = f; } };
-  const runner = makeRunner({ store, connectors: () => connectors }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000 } }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
   const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ async start(g) { g.show('wait'); g.save('k', await g.use('calendar', 'events')); g.show('read'); } });");
   await runner.watchSources(); let { view } = await runner.open(id, { ctx });
   const till = async (re) => { for (const end = Date.now() + 15000; !re.test(view.lines.join('\n')); view = await runner.look(view.id, -1, ctx)) { assert.ok(Date.now() < end, view.lines.join('\n')); await new Promise((r) => { setTimeout(r, 20); }); } };
@@ -1148,7 +1148,7 @@ test('a yes written before there was a list of sources still counts when it is t
 });
 test('Disconnect takes what an app kept also when the file that says what it may see is damaged', async (t) => {
   const dir = folder(), store = makeGlassStore(dir); let removed = null;
-  const runner = makeRunner({ store, connectors: () => ({ list: () => [], onRemoved(f) { removed = f; } }) }); t.after(() => runner.end());
+  const runner = makeRunner({ store, connectors: () => ({ list: () => [], onRemoved(f) { removed = f; } }), limits: { saidMs: 20000 } }); t.after(() => runner.end());
   const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ start(g) {} });");
   store.keep(id, { k: 'Kranichfeld' }); fs.writeFileSync(path.join(dir, id, 'allowed.json'), '{"loo');
   await runner.watchSources(); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' }, 'nothing was removed yet');

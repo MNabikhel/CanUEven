@@ -191,7 +191,7 @@ test('a sentence made for each line fits the app again, in English and both ways
     for (const l of hearsOf(app)) { const s = sentenceOf(l, VALUES[l.lang]); assert.ok(s, l.say); for (const text of l.lang === 'zh' ? [s, convert(s)] : [s]) assert.equal((await whatFits(text, app))?.found.ask, l.ask, `${id}: ${text}`); }
   }
 });
-const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-care-')), store = makeGlassStore(folder), runner = makeRunner({ store, connectors: () => null });
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-care-')), store = makeGlassStore(folder), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
 after(() => { runner.end(); fs.rmSync(folder, { recursive: true, force: true }); });
 test('in the real locked box: written at commit, and undo puts back what was there and shows it', async () => {
   const now = Date.now(), d = dayOf(new Date()), ctx = { cfg: {}, script: async (t) => t, encrypted: true };

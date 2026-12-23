@@ -149,6 +149,13 @@ test('the page on the phone: a question on its way is not said both in the displ
     $('lens').removeAttribute('aria-busy'); $('lens').textContent = 'Four.'; changed('lens');
     $('lens').setAttribute('aria-busy', 'true'); $('st').textContent = 'Asking the model...'; changed('lens'); changed('st');
     assert.equal(above(), true);
+    // the two buttons a tool has say what they are in the language of the page, also after it was changed back
+    // (a page that started in Chinese: its buttons were first written in Chinese)
+    $('lang-zh').onclick(); $('t-tap').dataset.says = $('t-close').dataset.says = ''; changed('tool-row');
+    for (const [press, tap, twice] of [['lang-en', 'Tap', 'Double tap'], ['lang-zh', '轻点', '点两下']]) {
+      $(press).onclick(); changed('tool-row');
+      assert.deepEqual([$('t-tap').textContent, $('t-close').textContent], [tap, twice], press);
+    }
   } finally { globalThis.document = had.document; globalThis.MutationObserver = had.MutationObserver; globalThis.addEventListener = had.add; globalThis.dispatchEvent = had.dispatch; }
 });
 

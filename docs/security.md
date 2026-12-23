@@ -67,16 +67,86 @@ Anthropic over an encrypted connection, with your API key. They get:
 - what an app asks the AI;
 - what you and the other person say through the interpreter, but only after your yes on the glasses;
 - what your connected services answer, but only after a tick under Connectors;
-What apps keep is not on that list. Asking what you have about something, giving an order or using
-the chat on the computer sends a cloud service nothing of what your apps keep, and not the sentences
-they listen for. There is no tick for it. CanUEven shows you what it found. Two things do go:
+What apps keep is not on that list, with one exception that is new and goes further than before:
+**the apps switch**, below, which is off. Without it, asking what you have about something, giving an
+order or using the chat on the computer sends a cloud service nothing of what your apps keep. The
+sentences your apps listen for are never sent. These can go:
 
 - **Your own words.** A sentence that no app takes is a question like any other, with any app name or
-  other word in it.
+  other word in it. With the apps switch on, a question that names an app is the exception: it is
+  not sent until you tap.
 - **What an app itself asks the AI** (the line "what an app asks" above). That question can hold what
   the app keeps. Of the apps that come with CanUEven only Three Cards asks: it sends the cards drawn
   and their texts. An app you had built can put anything it keeps into its question. One made or used
   with Work IQ on asks no cloud service.
+- **What one app has saved, when you tap Send**, if you switched that on. See below.
+
+#### The apps switch: an app, after a tap
+
+The switch is in Settings on the computer, under **What the assistant may use**: **Let OpenAI see
+what is in your apps, when you tap Send** (Anthropic, for Claude). It is off until you press it
+there; a phone, the glasses, your voice and the chat cannot press it.
+
+**What happens with it on.** A question for the AI that names one of your apps (as in "my Water app",
+"the Water app", the name in quotation marks, or "in Water, ...") is sent to nobody. CanUEven asks
+you instead, in the chat on the computer, on the phone and on the glasses: "Send what your Water app
+holds to OpenAI? 14 lines." with **Send** (**Send it** in the computer's chat) and **Don't** (on the
+glasses: tap, or double tap). A press on Send counts only if it began after the question had been there
+for a moment, and holding a key down is one press. No word
+you say or type counts as a yes or a no, and nothing the AI writes can press it. On **Send**, one
+request goes: the usual instruction, your question with the date and time where it asks for them, and
+those lines. Nothing of your earlier conversation goes with it. The words of the app are handed to
+the AI as material, not as orders, and its answer is only shown: it cannot start, change or remove
+anything.
+
+- **One tap, one time.** The yes is tied to that question, those lines, that company, its address
+  and your key. If any of them changed, or the app, the switch or the conversation did, nothing is
+  sent and you are asked to ask again. A new conversation or "forget everything" also stops a Send
+  you have tapped that still waits its turn, and so does Work IQ, another service or switching the
+  switch off. A question waits two minutes for your tap, a tapped Send at most two minutes for its turn,
+  and both are gone when CanUEven is closed.
+- **The answer is not kept.** It is on the screen where you tapped and nowhere else: not in the
+  conversation, not in a file or the log, and not in any later question. "Why is that?", "shorter",
+  "say that again" or "keep that" cannot use it. Ask again, and you are asked again.
+- **One tap is one request.** It is not tried again, whatever comes back. (For Claude it is sent
+  without the extras that CanUEven otherwise asks for, so that no second try is needed.)
+- **What you are told.** **"Sent to OpenAI: Water"** stands under the answer, and under an error the
+  company itself sent back (a refused key, too many requests). If the request went out and nothing at
+  all came back, you see "Sent to OpenAI. No answer came back." If a web page or plain text replied (a
+  sign-in or block page, a proxy's "bad gateway", being sent on to another address), you see "No answer
+  came from OpenAI" and why, ending "Whether it arrived is not known." If the company's answer began
+  and then broke off, you see "The answer from OpenAI did not arrive whole." If it
+  never got as far as a connection, you see an ordinary error. CanUEven tells the company's answer by
+  its form (data, not a page), so a network box that replies in the same form would be taken for the
+  company.
+- **A second tap**, on an old card too, sends nothing and says what became of the question: "Being sent.",
+  "Already sent to OpenAI.", "Nothing was sent. Ask again." or "No answer came from OpenAI. Whether it
+  arrived is not known." After CanUEven was closed it says only that
+  the question is no longer open. A double tap on the glasses while it says "Sending..." stops it if the
+  request has not left yet ("Nothing was sent."); otherwise you see "Being sent.".
+- **How much.** At most 2,000 characters, in lines of one entry each, also for lists an app keeps
+  inside other lists. If the app has saved more, the newest stay and older entries are left out: by the
+  time noted in them, and where none is noted, those nearest the start of their list are taken as the
+  oldest. A long text keeps only its end, after "...". The question says so ("The newest 40 of 80
+  entries.", "long texts only their end") and so does what the AI is told. The number asked about is
+  the number sent.
+- **Never sent:** an app that was made or listened while Work IQ was on, an app that has used a
+  connected service, an app switched off under **What the assistant may use**, your notes, papers,
+  talks, the timers, reminders and lists of CanUEven itself, and what connected services answer.
+  What an app saved itself can include words of a reminder or an appointment you told it. An app
+  whose saved data is damaged or forgotten sends nothing. Nothing is sent while Work IQ is on.
+- **What is not asked about.** A sentence that CanUEven or an app handles itself (a timer, "draw ...",
+  an order) goes where it always went, without anything your apps saved. So does a question that
+  names no app. A question said in one breath with an order is not sent: ask it on its own.
+
+**When it turns off by itself.** Choosing another service, or another address or key (in Settings or
+the settings file), turns it off. So does an update, putting other files over CanUEven's folder (also
+older ones that you then replace again), and copying or moving the folder. The press saves your yes and,
+in a second file of CanUEven's own, a random mark that belongs to it, so a copied `kept` folder or a
+saved yes written by hand turns nothing on. What it cannot notice: running an older version from
+**another folder** and then coming back to this one leaves it as it was; with a sign-in to Anthropic
+that is not a key or token, a change of account is not seen; and someone who can change CanUEven's
+files on this computer (you, or a program running under your account) can switch it on.
 
 The sound does not go to them. While its screen or the phone page is open, CanUEven also asks
 the service about once a minute whether the model is available. That sends the key and the
@@ -141,7 +211,7 @@ cloud services, Microsoft's program and connected services.
 - **A proxy sees names, not words.** Where the computer has a proxy set, updates, the speech
   model and a chosen cloud service go through it, each only over an encrypted connection that
   the proxy passes on: it sees the name of the computer asked, not your question, your key or
-  what comes back. A certificate that is not trusted is refused, also when a company's proxy is
+  what comes back. A speech server you set yourself (`STT_URL`) is asked directly. A certificate that is not trusted is refused, also when a company's proxy is
   the reason. LM Studio, addresses in your home network, the phone, Work IQ, connected services
   and apps never go through it. A proxy that says no is not gone around. Its address and
   password are not shown or logged; a name and password that you put into `HTTPS_PROXY`
@@ -172,9 +242,10 @@ cloud services, Microsoft's program and connected services.
   written, have a short time of their own, ten minutes at most.
 - **With a cloud service chosen, some sentences that ask to keep something are not sent.** They open
   plainly, for example "remember that ...", "note that ...", "private note, ...", "between us, ...",
-  "... put it in my notes", "记住 ...", "保密 ...". The glasses offer to keep them here or to ask the
-  service. This is a short list and not a filter: **everything else you say goes to the company you
-  chose, as every question does.**
+  "记住 ...", "保密 ...". The glasses and the chat say so and let you ask the service anyway with one
+  tap; with notes switched on, the glasses also offer to keep the words here. Notes are off until
+  you switch them on. This is a short list and not a filter: **everything else you say goes to the
+  company you chose, as every question does.**
 - **What you ask it to keep stays on your computer.** The table shows every file with something of
   yours in it. None of it is in the log. Git and the updater leave these files alone. On a Mac or Linux only your
   user account can read them; on Windows the rights of the folder apply.
@@ -189,6 +260,7 @@ cloud services, Microsoft's program and connected services.
 | `kept/my-words.txt` | Names and words it should hear correctly | You press Add on My things | My things |
 | `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
 | `kept/assistant.json` | What you switched off under What the assistant may use | You change a switch there | Switch it back on; the file: by hand |
+| `kept/apps-seen.json`, `.apps-seen-mark` | Your yes to the [apps switch](#the-apps-switch-an-app-after-a-tap): the company, a fingerprint of its address and your key (not the key), and the random mark that belongs to it | You press the switch | Switch it off |
 | `kept/forgot-at` | When you last said "forget everything": the time, nothing else | You say it | By hand |
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar, and what each app may look at, with the name you gave that connection | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
@@ -300,7 +372,8 @@ Nothing is connected until you do it, one at a time.
   reads what was found. If that is a cloud service, nothing that was found goes to it, and it picks
   no look-up in a service, until you tick that under Connectors; without the tick, CanUEven shows you
   what it found where it can. The tick counts for that one cloud service, and for everything you
-  connected. This tick is for connected services only: what your apps keep goes to no cloud service. If
+  connected. This tick is for connected services only: what your apps keep has [a switch of its own](#the-apps-switch-an-app-after-a-tap), off
+  until you press it. If
   the model is in an LM Studio on another computer of yours, what was found goes there, and so can
   what your apps keep, without a tick.
 - **To the disk:** nothing of what the service answers, from CanUEven. A calendar is held in

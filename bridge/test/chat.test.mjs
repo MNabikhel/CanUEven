@@ -734,21 +734,20 @@ test('a look-up is answered by the glasses\' own rules, never by the model', asy
   }
 });
 
-test('a free answer of the chat claims nothing, and privacy is not asked of the AI for the version', async () => {
+test('a free answer of the chat that claims a deed arrives whole under a line, and the version is not asked of the AI', async () => {
   const s = standIn({ answer: { text: 'I will remember that. Your dentist can tell you.', usedWorkIq: false } });
-  const line = await s.engine.say({ text: 'remember that my dentist is called Ana', language: 'en' }, {});
-  assert.equal(line.text, `${FIXED.onlyAnswer.en}\n\nYour dentist can tell you.`);
+  const line = await s.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {});
+  assert.equal(line.text, 'Nothing was done. This is only an answer:\n\nI will remember that. Your dentist can tell you.');
   const t = standIn();
   assert.equal((await t.engine.say({ text: 'what version is this', language: 'en' }, {})).text, 'This is CanUEven 1.0.0.');
   assert.deepEqual(t.did.asked, []);
 });
 
-test('a claim that was all of an answer is not given back, and no button is spoken of where none stands', async () => {
+test('an order answered only by a claim was not done; any other answer keeps every sentence', async () => {
   const claim = standIn({ answer: { text: 'I will remember that.', usedWorkIq: false } });
-  assert.match((await claim.engine.say({ text: 'remember that my dentist is called Ana', language: 'en' }, {})).text, /(?:You can do that here:|I did not do that\.)$/);
+  assert.match((await claim.engine.say({ text: 'send it to Sam', language: 'en' }, {})).text, /^I did not do that\./);
   const points = standIn({ answer: { text: 'It is a tree. Look at the buttons below.', usedWorkIq: false } });
-  const line = await points.engine.say({ text: 'what is an oak', language: 'en' }, {});
-  assert.deepEqual([line.text, line.choose], ['It is a tree.', undefined]);
+  assert.equal((await points.engine.say({ text: 'which tree stands on this app', language: 'en' }, {})).text, 'It is a tree. Look at the buttons below.');
 });
 
 test('the button that removes the key stands only where a sentence asks to take the key away', async () => {
@@ -765,6 +764,29 @@ test('an ordinary question keeps the AI\'s answer word for word', async () => {
     'why is the sky blue', 'how do you make a paper plane', 'what does it take to run a marathon', '请解释什么是租房合同', '晚饭吃什么好', 'I have a sore throat, what helps?']) {
     const s = standIn({ answer: { text: answer, usedWorkIq: false } });
     const line = await s.engine.say({ text, language: 'en' }, {});
-    assert.equal(line.text, answer, text);
+    assert.ok(line.text.endsWith(answer), `${text}: ${line.text}`);
+  }
+});
+
+test('sixty ordinary requests and every writing request keep the AI\'s words', async () => {
+  const fs = await import('node:fs');
+  const all = JSON.parse(fs.readFileSync(new URL('measure/ordinary-120.json', import.meta.url), 'utf8'));
+  const asked = [...all.filter((q) => !/\p{Script=Han}/u.test(q)).slice(0, 40), ...all.filter((q) => /\p{Script=Han}/u.test(q)).slice(0, 20),
+    'rewrite this: I will send the report tonight', 'turn this into a promise to my team', 'reply to Anna and say I will bring it on Friday'];
+  const answer = 'I will send it on Friday. Use the two buttons below the screen. 请使用下面的按钮。';
+  for (const text of asked) {
+    const s = standIn({ answer: { text: answer, usedWorkIq: false } });
+    const line = await s.engine.say({ text, language: 'en' }, {});
+    assert.ok(line.text.replace(/\s+/g, '').endsWith(answer.replace(/\s+/g, '')), `${text}: ${line.text}`);
+  }
+});
+
+test('with no AI chosen, something that needs one says so in Home\'s words, in all three languages', async () => {
+  const none = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開「主頁」，選擇由誰來回答。' };
+  for (const [language, said] of [['en', 'Walk me through changing a tyre'], ['zh', '一步一步教我换轮胎'], ['zh-Hant', '一步一步教我換輪胎']]) {
+    const s = standIn(), fail = () => Promise.reject(Object.assign(new Error(none.en), { code: 'unreachable', none }));
+    s.hands.ask = fail; s.hands.write = fail;
+    const line = await s.engine.say({ text: said, language }, {}).catch((e) => ({ text: e.message }));
+    assert.equal(line.text.includes(none[language]), true, `${language}: ${line.text}`);
   }
 });

@@ -286,3 +286,8 @@ test('with nothing said yet, "shorter" and "that is not what I said" are answere
 });
 
 test('an answer that was stopped is not noted as a fault', () => { assert.match(log, /stopped before the answer was finished/); assert.doesNotMatch(log, /code 500\).*cancelled/); });
+
+test('a sentence that brings its own text is about that text, not about the last answer', () => {
+  for (const said of ['Translate into English: je voudrais un café', '翻译成英文：我很想你', 'Make it shorter: we are open', 'Say it in English: 明天见', 'Make it shorter "we are open"', '翻译成英文「明天见」', '翻译成英文“明天见”', 'Make it shorter\nwe are open']) assert.equal(spokenAgain(said), null, said);
+  for (const said of ['Make it shorter', '翻译成英文', 'Shorter, please.']) assert.ok(spokenAgain(said), said);
+});

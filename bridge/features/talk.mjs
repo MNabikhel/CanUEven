@@ -67,7 +67,7 @@ async function wanted(text, ctx, sure) {
   if (ctx.maker?.answering?.()) return null;                              // an app that is being made has asked something: this is the answer
   const there = now(ctx), order = async (part) => {
     const its = { ...ctx, text: part };
-    for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept' && f.name !== 'hears')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
+    for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept' && f.name !== 'hears' && f.name !== 'keptWords')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
     const got = !REMARK.test(part.trim()) && meaning(part, there);        // "never mind, tell me ..." waves a thing off
     return got && !got.leave ? doer(got, ctx) : null;
   };

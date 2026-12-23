@@ -9,7 +9,7 @@ test('a model that claims a deed and leaves the word out is not believed', async
   const w = await watched(t, { answer: () => answer });
   for (const [said, reply] of [['the hall one, sort it', "I've added it."], ['fit me in a sprint block', 'Done.'], ['那个弄一下', '搞定'], ['那个弄一下吧', '已设置好了。']]) {
     answer = reply;
-    assert.match((await w.ask(said)).reply, /^(?:I did not do that\.|这件事我没有做。)/, `${said} -> ${reply}`);
+    assert.match((await w.ask(said)).reply, /^(?:I did not do that\.|这件事我没有做。|Nothing was done\. This is only an answer:|什么都没有做。以下只是回答：)/, `${said} -> ${reply}`);
   }
 });
 test('a question is answered, whatever word the model put first', async (t) => {

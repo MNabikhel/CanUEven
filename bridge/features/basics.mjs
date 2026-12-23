@@ -27,11 +27,13 @@ function aboutPicture({ kind, topic }) {
 }
 
 /** Things said one after another: "milk, eggs and bread" -> three lines. */
-export function saidItems(text) {
+export function saidItems(text, most = MOST_ITEMS) {
   const zh = isChinese(text);
   const parts = String(text ?? '').split(zh ? /[，,、；;]|(?:还有|還有|以及|和)/u : /[,;]|\band then\b|\band\b|\bplus\b/i);
-  return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
+  return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, most);
 }
+/** All that was said, for a list order: what is over the limit is said to be left out (withItems). */
+const allItems = (text) => saidItems(text, Infinity);
 /** What goes on with a list order: "and bread", "Butter. And some eggs too." Only things that are surely things
  *  (known by name, or said with "a" or "some"); null when anything else is in it. */
 export function moreThings(text) {
@@ -49,7 +51,8 @@ const OCCASION = /\b(?:weekends?|(?:one|two|three|four|five|six|seven|\d+|a few|
 /** "Packing list, weekend in Whitby, two kids": what the list is for, and nothing to put on it. A list of things to do names them. */
 export const isOccasion = (list, rest) => (/do|待办|待辦/iu.test(list) ? /^(?:for|before)\b/i.test(rest) : OCCASION.test(rest)) && !saidItems(rest).some((i) => thing(i) >= 0);
 
-const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' } : tool);
+const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' }
+  : tool.items.length > MOST_ITEMS ? { ...tool, items: tool.items.slice(0, MOST_ITEMS), over: tool.items.length - MOST_ITEMS } : tool);
 /** With a picture held, "a checklist of this page" is one to write from it, as "a checklist for this page" is. */
 function fromPicture(said) {
   const s = said.replace(/^(.*?list) (?:of|with) (?=\S)/i, '$1 for '), asked = toolRequest(s);
@@ -77,23 +80,23 @@ function enRequest(whole) {
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?\s?do |shopping |packing |grocery )?\s?list)$/i);
   // "bread on my to-do list and milk on my shopping list" is two orders, never one line
-  if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
+  if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: allItems(add[1]) });
   // several sentences in one breath, "add eggs to my list. Bread. And butter.": every thing goes on
   const on = (/^i (?:need|want) /i.test(whole) ? whole : s).match(/^(?:add|put|i need|i want)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?\s?do |shopping |packing |grocery )?\s?list)(?:\s*[.!;,]\s*|\s+(?=(?:and|plus)\b))(.+)$/i);
   const after = on && !/\blist\b/i.test(on[1]) && moreThings(on[3]);
-  if (after) return withItems({ kind: 'list', do: 'add', title: '', ...named_(on[2]), items: [...new Set([...saidItems(on[1]), ...after])].slice(0, MOST_ITEMS) });
+  if (after) return withItems({ kind: 'list', do: 'add', title: '', ...named_(on[2]), items: [...new Set([...allItems(on[1]), ...after])] });
   // "add to my list, umbrellas, and, and the tickets": the list first. And "add umbrellas to my list, and the tickets":
   // what is named after the list, with "a" or "the" before it, is a line too, unless it is an order of its own
   const first = s.match(/^(?:add|put) (?:to|on) (?:the |my )?((?:check|to-?\s?do |shopping |packing |grocery )?\s?list)\s*[,:]\s*(.+)$/i);
   const also = first ? null : s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?\s?do |shopping |packing |grocery )?\s?list)(?:\s*,\s*(?:and\b[\s,]*)*|\s+and\b[\s,]*(?:and\b[\s,]*)*)((?:also\s+)?(?:a|an|the|some)\s+.+)$/i);
   const more = first ? first[2] : also && !/\b(?:timers?|alarms?|countdown|reminder|list|set|start|add|put|remind|call|send|text|email|order|buy|cancel|stop|open|show|what|when|where|how|why|who)\b/i.test(also[3]) ? `${also[1]}, ${also[3].replace(/^also\s+/i, '')}` : '';
   if (more && !/\b(?:set|start|remind me|timer for|what|when|how)\b/i.test(more)) {
-    const items = saidItems(more.replace(/\band\b(?:[\s,]*\band\b)+/gi, 'and'));
+    const items = allItems(more.replace(/\band\b(?:[\s,]*\band\b)+/gi, 'and'));
     if (items.length) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first ? first[1] : also[2]), items });
   }
   const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
   if (named && /pack|do|check/i.test(named[1]) && /,|:|packing list of/i.test(s.slice(named[1].length, -named[2].length)) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${tidy(named[1])} for ${named[2]}`, 200) };
-  if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) });
+  if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: allItems(named[2]) });
   const list = s.match(/^(?:make|create|write|build|give|start|prepare)(?: me| us)?\s+(?:an?\s+|my\s+|the\s+|new\s+)*((?:[\w'-]+\s+){0,4}?)(check\s?-?list|packing list|shopping list|grocery list|to-?\s?do list)(?:\s+(?:for|to|about|of|on)\s+(.+))?$/i);
   if (list && (tidy(list[1]) || list[3] || !/^check|^to/i.test(list[2]))) return { kind: 'list', do: 'make', topic: short(`${tidy(list[1])} ${list[2]}${list[3] ? ` for ${list[3]}` : ''}`, 200) };
   const quiz = s.match(/^(?:quiz|test) me()(?:\s+(?:on|about|in|with)\s+(.+))?$/i)
@@ -109,13 +112,16 @@ function zhRequest(whole) {
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
   // "加到清单：牛奶": where it goes is said first
   const first = s.match(/^(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?\s*[:：，,]\s*(.+)$/u);
-  if (first) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first[1]), items: saidItems(first[2]) });
+  if (first) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first[1]), items: allItems(first[2]) });
   const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?$/u);
   // "昨天提醒我……，把牛奶加到清单" is two things, never two lines of a list
-  if (add) return /(?:提醒|计时|計時).*[，,；;。]\s*把|(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單)/u.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
+  if (add) return /(?:提醒|计时|計時).*[，,；;。]\s*把|(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單)/u.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: allItems(add[1]) });
   const named = s.match(/^(?:做|列|写|寫|建|来|來)?(?:一)?(?:个|個|份|张|張)?((?:购物|購物|行李|待办|待辦|检查|檢查)(?:清单|清單))\s*[:：，,]\s*(.+)$/u);
   if (named && !/^[购購]/u.test(named[1]) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${named[2]}${named[1]}`, 200) };
-  if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) });
+  if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: allItems(named[2]) });
+  // "开个购物清单" starts an empty list, as named: what goes on it is the wearer's, never the model's
+  const empty = s.match(/^(?:(?:开始记|開始記|开始|開始|新建|开|開|建|列|做|弄|记|記|来|來)(?:一)?(?:个|個|张|張|份)?)(?:新的?)?((?:购物|購物|买菜|買菜|待办|待辦|行李|打包|检查|檢查|旅行|出差|露营|露營)?(?:清单|清單))$/u);
+  if (empty) return { kind: 'list', do: 'start', title: empty[1], items: [] };
   const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,120}?(?:清单|清單))$/u);
   if (list && !/^(?:检查|檢查)?(?:清单|清單)$/u.test(list[1])) return { kind: 'list', do: 'make', topic: list[1] };
   const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(?!的(?!.*(?:知识|知識|水平)))的?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
@@ -140,18 +146,21 @@ export const QUIZ_RULES = `You write quizzes for a very small display. Write exa
 const QUIZ_SEEN = `${QUIZ_RULES.replace('about well-known facts you are sure of', 'only about what the picture shows')} The user has just taken the picture. If it cannot be read, write no questions.`;
 
 const BULLET = /^\s*(?:[-*•·–—]|\[[ xX]?\]|☐|□|\(?\d{1,2}[.):、]|[a-z][.)])\s*/u;
+/** Lines of a list the model wrote: far more than it is asked for, so that a model that writes too much loses none. */
+const MOST_WRITTEN = 60;
 /** The lines of a list out of the model's reply; [] if there are none to use. */
 /** "I'm sorry, but I can't help with that": a model that declines in words, with no list after it. */
 const DECLINES = /^(?:i['’]?m (?:sorry|not able|unable)|i am (?:sorry|not able|unable)|sorry[,.]|unfortunately,? i |i (?:can['’]?t|cannot|can not|won['’]?t|will not) (?:help|assist|make|create|provide|do|write|comply|list)|as an ai\b|(?:很|非常)?抱歉|对不起|對不起|我(?:无法|無法|不能)(?:帮|幫|协助|協助|提供|列|做|满足|滿足))/iu;
 export const declines = (reply) => { const lines = String(reply ?? '').split('\n').map((l) => l.trim()).filter(Boolean); return lines.filter((l) => BULLET.test(l)).length < 2 && DECLINES.test(lines[0] ?? ''); };
 
-export function readList(reply) {
+export function readList(reply, most = MOST_WRITTEN) {
   const lines = String(reply ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
   const marked = lines.filter((l) => BULLET.test(l));
   // where the model marks its lines, those without a mark are its introduction and goodbye
   const use = marked.length >= 2 ? marked : lines.filter((l) => !/[:：]$/u.test(l) && [...l].length <= 90);
-  const items = use.map((l) => { let was; do { was = l; l = l.replace(BULLET, ''); } while (l !== was); return short(l.replace(/\*\*/g, '')); });
-  return [...new Set(items.filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
+  const items = use.map((l) => { let was; do { was = l; l = l.replace(BULLET, ''); } while (l !== was); const text = l.replace(/\*\*/g, '');
+    return short(text, /\p{Script=Han}/u.test(text) ? 100 : 200); });   // the display shows the line one is on in full
+  return [...new Set(items.filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, most);                          // the list scrolls: nothing written is dropped
 }
 
 const SMALL = /\b(?:what|which|who|is|are|was|were|the|an?|of|known|for|having|has|have|does|do|called|named)\b/g;      // "Which planet has the most moons" is "What planet is known for having the most moons"
@@ -210,7 +219,7 @@ export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
     const last = whole.join('\n').split(/^\W*Q/im).at(-1), done = (last.match(/^\W*WRONG/gim)?.length ?? 0) >= 2 || (!/^\W*WRONG/im.test(last) && /[:：]\s*\(?[A-D]\)?\s*$/i.test(last));
     return (done && readQuiz(whole.join('\n'), { not }).length >= most) || whole.length > 60;
   }
-  return readList(whole.join('\n')).length >= 12 || whole.filter((l) => l.trim()).length > 25;
+  return readList(whole.join('\n')).length >= MOST_WRITTEN || whole.filter((l) => l.trim()).length > MOST_WRITTEN + 15;
 }
 
 /** What a change does to the list: "Added: butter. Taken off: milk." */
@@ -220,12 +229,15 @@ export function changeText({ add, off, tick, untick, swap }, zh = false) {
 }
 
 // ---- the same thing as plain text ------------------------------------------------------
+/** What a list did not take, said: nothing is dropped without a word. */
+const leftOut = ({ over, cut }, zh) => (over ? (zh ? `有 ${over} 项没有加上，请再说一次。\n` : `${over} more ${over === 1 ? 'line was' : 'lines were'} not taken. Say ${over === 1 ? 'it' : 'them'} again.\n`)
+  : cut ? (zh ? `清单太长，只取了前 ${MOST_WRITTEN} 项。\n` : `The list was longer: only the first ${MOST_WRITTEN} lines were taken.\n`) : '');
 // For a screen without the tools (Try it on the computer), and for a screen reader.
 export function toolText(tool, zh = false) {
   const onGlasses = zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';
   if (tool.kind === 'timer') return timerText(tool, zh, onGlasses);
   if (tool.kind === 'list' && tool.do === 'change') return changeText(tool, zh);
-  if (tool.kind === 'list' && tool.items) return `${tool.title ? `${tool.title}\n` : ''}${tool.items.map((i) => `- ${i}`).join('\n')}\n${onGlasses}`;
+  if (tool.kind === 'list' && tool.items) return `${tool.title ? `${tool.title}\n` : ''}${tool.items.map((i) => `- ${i}`).join('\n')}\n${leftOut(tool, zh)}${onGlasses}`;
   if (tool.kind === 'quiz') return `${tool.title}\n${tool.questions.map((q, i) => `${i + 1}. ${q.ask}\n${q.choices.map((c, n) => `   ${'ABCD'[n]}. ${c}`).join('\n')}`).join('\n')}\n${onGlasses}`;
   return onGlasses;
 }
@@ -302,8 +314,8 @@ export default {
       const { reply, raw, check } = await write({ system: LIST_RULES + (asked.picture ? LIST_SEEN : ''), want: ctx.text, enough: (t) => enough('list', t) });
       if (reply) return { reply };
       if (declines(raw)) return { reply: ctx.zh ? await ctx.script('模型不愿意写这个清单。请换个说法。') : 'The model declined to make that list. Say it in other words.' };
-      const items = readList(raw);
-      if (items.length) return made({ kind: 'list', do: 'start', title: title(asked.topic), items }, check);
+      const items = readList(raw, Infinity), more = items.length >= MOST_WRITTEN;                   // there, the model is stopped: more may have been coming
+      if (items.length) return made({ kind: 'list', do: 'start', title: title(asked.topic), items: items.slice(0, MOST_WRITTEN), ...(more ? { cut: true } : {}) }, check);
       return { reply: ctx.zh ? '模型没有写出清单，请换个说法。' : 'The model did not come up with a list. Say it another way.' };
     }
     const about = asked.picture ? (ctx.zh ? '图片里的内容' : 'what the picture shows') : asked.topic || (ctx.zh ? '常识' : 'general knowledge'), level = asked.level ?? '';

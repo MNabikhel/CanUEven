@@ -10,7 +10,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { netFetch, proxyFor, isNear, fromWindows, fromMac, proxyWords } from '../proxy.mjs';
+import { netFetch, proxyFor, readAddress, isNear, fromWindows, fromMac, proxyWords, following } from '../proxy.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
 import { checkForUpdate } from '../update.mjs';
 
@@ -63,7 +63,8 @@ test('this computer, the home network and LM Studio never go through a proxy', a
   assert.equal(await proxyFor('https://huggingface.co/x', { env: { HTTPS_PROXY: 'http://proxy.invalid:1', NO_PROXY: '.co' }, platform: 'linux' }), null);
   // the three, and nothing else, ask for it
   const uses = fs.readdirSync(new URL('..', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.mjs') && !/node_modules|^test/.test(f) && /from '\.\.?\/proxy\.mjs'/.test(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')));
-  assert.deepEqual(uses.sort(), ['lib.mjs', 'providers.mjs', 'server.mjs', 'update.mjs']);
+  // (assistant/sight.mjs makes no request: it only hears what became of the one after a tap)
+  assert.deepEqual(uses.map((f) => f.replaceAll('\\', '/')).sort(), ['assistant/sight.mjs', 'lib.mjs', 'providers.mjs', 'server.mjs', 'update.mjs']);
 });
 
 test('the settings of Windows and macOS are read; a script and SOCKS are not run', async () => {
@@ -97,6 +98,24 @@ test('through it: CONNECT only, the certificate is the service’s and is checke
   await assert.rejects(netFetch('https://wrong.example/x', undefined, p.seams), (e) => /ALTNAME/.test(e.cause.code));
 });
 
+test('through it, what became of one request is told: whether it went, and whether the service itself replied', { skip }, async (t) => {
+  const p = await standIn(t, null, (req, res) => {
+    if (req.url === '/drop') { req.on('data', () => req.socket.destroy()); return; }
+    req.resume();
+    req.on('end', () => { res.writeHead(req.url === '/page' ? 502 : 429, { 'content-type': req.url === '/page' ? 'text/html' : 'application/json' }); res.end('{}'); });
+  });
+  const after = async (address, seams = p.seams) => {
+    const seen = {};
+    await following.run(seen, () => netFetch(address, { method: 'POST', body: 'a question' }, seams)).then((r) => r.text(), () => {});
+    return seen;
+  };
+  assert.deepEqual(await after('https://service.example/data'), { gone: true, status: 429, theirs: true });
+  assert.deepEqual(await after('https://service.example/page'), { gone: true, status: 502 });
+  assert.deepEqual(await after('https://service.example/drop'), { gone: true });
+  const refused = await standIn(t, 403);
+  assert.deepEqual(await after('https://service.example/data', refused.seams), {});
+});
+
 test('403 and 407 are final, a dead or slow proxy is said, and none is named', { skip }, async (t) => {
   for (const status of [403, 407, 502]) {
     const p = await standIn(t, status);
@@ -117,6 +136,10 @@ test('a download cut off in the middle is an error, not a short file', { skip },
 test('the cloud services and the update say what the proxy did, once, and never go around it', { skip }, async (t) => {
   const p = await standIn(t, 403);
   env(t, { HTTPS_PROXY: p.url });
+  // nothing may leave but by the proxy: a request made directly is written down here and fails, as on a network that only has the proxy
+  const direct = [], real = globalThis.fetch;
+  globalThis.fetch = (to) => { direct.push(String(to)); return Promise.reject(new TypeError('fetch failed')); };
+  t.after(() => { globalThis.fetch = real; });
   const openai = (await openAiCompatible({ name: 'OpenAI', cloud: true, url: 'https://api.openai.com/v1', apiKey: 'sk-test', wanted: 'gpt-x', maxTokens: 100 }).look()).problem;
   assert.equal(openai, proxyWords('refused', 'OpenAI'));
   const before = p.asked.length;
@@ -127,6 +150,7 @@ test('the cloud services and the update say what the proxy did, once, and never 
   assert.equal(p.asked.length - asked, 1, 'one question, one try');
   await assert.rejects(checkForUpdate({ current: '0.5.0' }), { message: proxyWords('refused', 'GitHub') });
   assert.ok(p.asked.every((a) => !a.startsWith('plain')));
+  assert.deepEqual(direct, [], 'no request went around the proxy');
 });
 
 test('LM Studio is asked directly while a proxy is set', async (t) => {
@@ -152,8 +176,9 @@ test('an https proxy is checked by its own name, not by the name of the service 
 });
 
 test('a setting that cannot be read sends nothing, and a program that cannot be started breaks nothing', async (t) => {
-  for (const HTTPS_PROXY of ['http://someone:pa#ss@proxy.invalid:8080', 'http://someone:pa%ss@proxy.invalid:8080', 'proxy.invalid:99999']) {
-    await assert.rejects(netFetch('https://service.example/x', undefined, { env: { HTTPS_PROXY } }), (e) => e.proxyKind === 'dead' && !/pa.ss|invalid/.test(`${e.message} ${e.cause.message}`), HTTPS_PROXY);
+  for (const HTTPS_PROXY of ['http://someone:pa#ss@proxy.invalid:8080', 'http://someone:pa%ss@proxy.invalid:8080', 'proxy.invalid:99999', 'http://someone:12#x@proxy.invalid:8080', 'someone:12?x@proxy.invalid:8080', 'http://someone:12/x@proxy.invalid:8080', 'http://someone:12#x']) {
+    assert.equal(readAddress(HTTPS_PROXY), null, `nothing of it is taken for a computer's name: ${HTTPS_PROXY}`);
+    await assert.rejects(netFetch('https://service.example/x', undefined, { env: { HTTPS_PROXY } }), (e) => e.proxyKind === 'unread' && !/pa.ss|invalid/.test(`${e.message} ${e.cause.message}`), HTTPS_PROXY);
   }
   assert.deepEqual(await proxyFor('https://service.example', { env: { ALL_PROXY: 'socks5h://proxy.invalid:1' } }), { unsupported: 'socks' });
   const before = process.env.SystemRoot;
@@ -161,4 +186,41 @@ test('a setting that cannot be read sends nothing, and a program that cannot be 
   t.after(() => { if (before === undefined) delete process.env.SystemRoot; else process.env.SystemRoot = before; });
   assert.equal(await proxyFor('https://service.example', { env: {}, platform: 'win32' }), null);
   for (const host of ['fritz.box', 'nas.fritz.box', 'pc.tail1.ts.net']) assert.ok(isNear(host), host);
+});
+
+test('an empty address in the settings is no proxy, not the next line', () => {
+  const out = '    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    \r\n    ProxyOverride    REG_SZ    <local>\r\n';
+  assert.equal(fromWindows(out), null);
+  assert.equal(fromMac('  HTTPSEnable : 1\n  HTTPSProxy : \n  HTTPSPort : 8080\n'), null);
+});
+
+test('a download that stops sending ends; a slow one that still sends does not', { skip }, async (t) => {
+  const p = await standIn(t, null, (req, res) => {
+    res.writeHead(200);
+    res.write('a');
+    if (req.url === '/stalls') return;
+    let n = 0;
+    const each = setInterval(() => { res.write('a'); if (++n === 8) { clearInterval(each); res.end(); } }, 100);
+  });
+  const seams = { ...p.seams, idle: 500 };
+  await assert.rejects((await netFetch('https://service.example/stalls', undefined, seams)).arrayBuffer());
+  assert.equal(await (await netFetch('https://service.example/slow', undefined, seams)).text(), 'aaaaaaaaa');
+});
+
+test('a body given up early, or cut short, ends nothing but itself', { skip }, async (t) => {
+  const p = await standIn(t, null, (req, res) => {
+    if (req.url === '/cut') { res.writeHead(200); res.write('half'); return void setTimeout(() => res.socket.destroy(), 30); }
+    const packed = req.url === '/packed';
+    res.writeHead(200, packed ? { 'content-encoding': 'gzip' } : {});
+    res.end(packed ? zlib.gzipSync('a'.repeat(3e6)) : 'a'.repeat(3e6));
+  });
+  for (const at of ['/plain', '/packed']) {
+    await (await netFetch(`https://service.example${at}`, undefined, p.seams)).body.cancel();           // at once
+    const reader = (await netFetch(`https://service.example${at}`, undefined, p.seams)).body.getReader();
+    await reader.read();
+    await reader.cancel();                                                                                // in the middle
+    assert.equal((await (await netFetch(`https://service.example${at}`, undefined, p.seams)).text()).length, 3e6);
+  }
+  await assert.rejects((await netFetch('https://service.example/cut', undefined, p.seams)).text());
+  await new Promise((done) => setTimeout(done, 200));                                                     // anything thrown late shows now
 });

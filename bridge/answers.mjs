@@ -108,11 +108,15 @@ const ZH_SAID = [
   ['new', /^(?:(?:开始|開始|来|來)?(?:一)?(?:个|個)?新(?:的)?(?:对话|對話|话题|話題)|重新开始|重新開始|换个话题|換個話題)$/u],
   ['wrong', /^(?:不[是对對]?[，, ]*)?(?:我(?:说|說|问|問)的不是(?:这个|這個|这|這)|我(?:没|沒)(?:这么|這麼)?(?:说|說)(?:这个|這個)?|(?:你)?(?:听错|聽錯)(?:了)?)$/u],
 ];
+/** A sentence that brings its own text (after a colon, in quotes, on a new line) is about that text,
+ *  not about the last answer. A time such as 9:30 is no colon of that kind. */
+export const bringsText = (text) => /(?:(?<!\d)[:：]|[:：](?!\d))\s*\S|["“「『][^"“”」』]*\p{L}[^"“”」』]*["”」』]|\S[^\S\n]*\n\s*\S/u.test(String(text ?? '').trim());
+
 /** 'shorter', 'simply', 'mandarin', 'english', 'more', 'new' or 'wrong' when a sentence asks
  *  just that about the last answer; null for anything else. */
 export function spokenAgain(text) {
   const s = tidy(text);
-  if (!s || s.length > 60) return null;
+  if (!s || s.length > 60 || bringsText(text)) return null;
   if (isChinese(s)) {
     // "能简单一点说吗" asks for it; "简单吗" (is it simple?) is a question of its own
     const asks = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|能|可以)+/u;
