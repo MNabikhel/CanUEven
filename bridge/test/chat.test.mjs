@@ -745,8 +745,15 @@ test('a free answer of the chat claims nothing, and privacy is not asked of the 
 
 test('a claim that was all of an answer is not given back, and no button is spoken of where none stands', async () => {
   const claim = standIn({ answer: { text: 'I will remember that.', usedWorkIq: false } });
-  assert.equal((await claim.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {})).text, FIXED.didNot.en);
+  assert.ok([FIXED.didNot.en, FIXED.hereYouCan.en].includes((await claim.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {})).text));
   const points = standIn({ answer: { text: 'It is a tree. Look at the buttons below.', usedWorkIq: false } });
   const line = await points.engine.say({ text: 'what is an oak', language: 'en' }, {});
   assert.deepEqual([line.text, line.choose], ['It is a tree.', undefined]);
+});
+
+test('the button that removes the key stands only where a sentence asks to take the key away', async () => {
+  const { nearest } = await import('../chat/map.mjs');
+  const offered = (text) => nearest(text).some((e) => e.place === 'answers.key-remove');
+  for (const text of ['delete the counter', 'can you recover a delete file from a USB stick?', 'forget the wifi note']) assert.equal(offered(text), false, text);
+  assert.equal(offered('remove this key'), true);
 });

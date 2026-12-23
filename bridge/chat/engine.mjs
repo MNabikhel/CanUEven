@@ -5,7 +5,8 @@ import { here } from './here.mjs';
 import { walkTo } from './walk-to.mjs';
 import { ours, aboutUs } from './ours.mjs';
 import { NAMES } from './names.mjs';
-import { MAP, nearest, entryAt } from './map.mjs';
+import { traditional } from '../glasses/traditional.js';
+import { MAP, nearest, entryAt, mayOffer } from './map.mjs';
 import { paperWish } from './papers.mjs';
 import { languageOf } from './language.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
@@ -37,6 +38,7 @@ export const FIXED = {
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
   onlyAnswer: say('Nothing was done. This is only an answer.', '什么都没有做。下面只是回答。'),
   didNot: say('I did not do that.', '这个我没有做。'),
+  hereYouCan: say('You can do that here:', '可以在这里做：'),
   notSure: say('I am not sure.', '我不确定。'),
   noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
   oneOfThese: say('Is it one of these?', '是下面哪一个？'),
@@ -196,7 +198,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     return keep(newLine({ said, text: `${pick(language, on ? FIXED.keepNote : FIXED.notesOff)}\n“${words_}”`,
       choose: [{ label: pick(language, on ? FIXED.keep : FIXED.turnAndKeep), do: { action: 'note.keep', values: { text: words_ } } }] }));
   }
-  const placeButton = (e, language) => ({ label: script(language, NAMES[e.place]?.[language === 'en' ? 0 : 1] ?? e.does), do: { action: 'map.show', values: { id: e.place } } });
+  const placeButton = (e, language) => ({ label: ((name) => (language === 'zh-Hant' ? traditional(name) : name))(NAMES[e.place]?.[language === 'en' ? 0 : 1] ?? e.does), do: { action: 'map.show', values: { id: e.place } } });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {
     const more = found(text, state, 3).map((f) => f.id).concat('first-step', 'what-can-you-do').filter((x) => x !== id && words(x, state, language));
@@ -416,8 +418,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // half sure it is about setting up: the model answers, and the help is one press away
     const near = setupNear(text) || topic || (mine ? '' : found(text, state, 3).find((f) => f.sure)?.id);
     // and the controls of this program the sentence may mean: a small line under the answer, which stays whole
-    const closest = (least) => (OTHERS.test(text.trim()) ? [] : [...new Set([entryAt(to?.place), ...nearest(text, 3, to?.place ? 4 : least)].filter(Boolean))].slice(0, 3));
-    const close_ = closest(UNDER);
+    const closest = (least) => (OTHERS.test(text.trim()) ? [] : [...new Set([entryAt(to?.place), ...nearest(text, 3, to?.place ? 4 : least)].filter((e) => e && mayOffer(e.place, text)))].slice(0, 3));
+    // the ones the chat without an AI would show, for a sentence about this program; else only very near ones
+    const close_ = closest(ours(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim()) ? 4 : UNDER);
     const under_ = [...close_.map((e) => placeButton(e, language)), ...(near && mine && !OTHERS.test(text.trim()) && words(near, state, language) ? [helpButton(near, language)] : [])].slice(0, 3);
     const also = under_.length ? { choose: under_, offer: true, also: true } : {};
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
@@ -430,7 +433,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
     const doubts = after.all || UNSURE.test(after.reply);
     const buttons = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
-    let reply = after.all ? pick(language, FIXED.didNot) : after.reply;
+    let reply = after.all ? pick(language, buttons.length ? FIXED.hereYouCan : FIXED.didNot) : after.reply;
     if (!buttons.length && !got.usedWorkIq) reply = reply.split(SENTENCES).filter((x) => !POINTS.test(x)).join('').trim() || pick(language, FIXED.notSure);
     const words_ = after.claimed && !after.all && !first.note ? pick(language, FIXED.onlyAnswer) : script(language, first.note);
     const line = newLine({ said: text, text: [words_, reply].filter(Boolean).join('\n\n'), ...(buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
