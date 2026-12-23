@@ -65,3 +65,16 @@ test('what was not bought stays on the list', async (t) => {
     assert.deepEqual(a.lines().map((l) => l[0]), before, said);
   }
 });
+
+test('"I don\'t need the tea timer" stops that one, and takes no other away', async (t) => {
+  const page = await phone(t);
+  const two = async () => { const a = page(); await a.say('set a tea timer for 5 minutes'); await a.say('set a timer for 20 minutes'); return a; };
+  const both = [['', 20], ['tea', 5]];
+  for (const [said, left] of [["I don't need the tea timer", [['', 20]]], ['I do not want the tea timer any more', [['', 20]]], ["I don't need the five minute timer anymore", [['', 20]]], ["we don't need the 20 minute timer now", [['tea', 5]]],
+    ["I don't need the egg timer", both], ['no more timer', both], ['no more timers', both], ["I don't need the timer", both]]) {
+    const a = await two(); await a.say(said);
+    assert.deepEqual(a.times(), left, `${said}: ${a.screen()}`);
+  }
+  const one = page(); await one.say('set a timer for 20 minutes'); await one.say("I don't need the timer"); assert.deepEqual(one.times(), []);
+  const none = page(); await none.say("I don't need the five minute timer anymore"); assert.deepEqual(none.times(), []);
+});
