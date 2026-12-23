@@ -56,12 +56,15 @@ import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
+import { countingTakes } from './features/counting.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
+import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { material, warm } from './features/memory.mjs';
 import { memoryRequest } from './memory/sentences.mjs';
 import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering } from './memory/note.mjs';
+import { noteOrder } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
@@ -422,11 +425,11 @@ let aside = false;
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, tools, about, has, last, hour12, encrypted, here, cancel, zone, aside, cfg: now, since, features: FEATURES,
+    text, zh, typed, tools, about, has, timers, last, hour12, encrypted, here, cancel, zone, aside, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -495,12 +498,12 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     }),
   };
 }
-/** What the page with the tools says with a question: { about, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
+/** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
 function fromTools(header) {
   if (!header) return {};
-  let about = null, has = [], hour12;
-  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; } catch { /* not ours: an ordinary question */ }
-  return { tools: true, about, has, hour12 };
+  let about = null, has = [], timers = [], hour12;
+  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = said.timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about, has, timers, hour12 };
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
 async function featureAnswer(where, req, res, name, query) {
@@ -571,7 +574,8 @@ async function chatRules(text, at = {}) {
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
-  if (!wanted) return null;
+  // "make the text bigger" said beside an app's page is a change to that app, not to the letters on the glasses
+  if (!wanted || (wanted.feature.name === 'size' && at.app)) return null;
   // What is switched off under "What the assistant may use" is left alone when typed here too.
   const off = chatOff(wanted);
   if (off) return { off };
@@ -581,9 +585,11 @@ async function chatRules(text, at = {}) {
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text
-      const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      const { reply, tool, still, also, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
       if (still) aside = ctx.aside;
-      return { reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}) };
+      const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
+      // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
+      return { reply: await ctx.script(reply), ...(tool ? { tool: shown(tool) } : {}), ...(also ? { also: also.map((a) => ({ ...a, tool: shown(a.tool) })) } : {}), ...(ask ? { ask } : {}) };
     },
   };
 }
@@ -1845,12 +1851,14 @@ async function api(req, res, route, query) {
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const forApp = route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
     const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
-    const cameBefore = last && { text: last.text, timers: last.timers, ordered: last.ordered, answered: Boolean(answerOf(last.turn)) };
+    const cameBefore = last && { turn: last.turn, text: last.text, timers: last.timers, ordered: last.ordered, answered: Boolean(answerOf(last.turn)) };
     if (route !== 'ask-again' && !forApp) {
       let said = spokenAgain(text) ?? againIn(text, featureContext({ text, ...tools, last: cameBefore }));
       if ((onStep(tools.about) || tools.about?.kind === 'shape') && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step or the picture on the display (aboutStep, aboutShape), not an older answer
-      // "keep going" with a paused timer on the display is for the timer (talk/timer.mjs)
-      if (said === 'more' && tools.about?.kind === 'timer' && tools.about.timers?.some((t) => t?.paused) && /继续|繼續|keep going|go on|carry on|continue|resume/i.test(text)) said = null;
+      if (said && countingTakes(text, { ...tools, last: cameBefore })) said = null;      // "resume", "start over": for the stopwatch or the count
+      // "keep going" with a paused timer on the display, or behind the first screen with no answer to go on with, is for the timer (talk/timer.mjs)
+      const paused = tools.about?.kind === 'timer' ? tools.about.timers : !tools.about?.kind && !cameBefore?.answered && !tools.has?.includes('steps') ? tools.timers : null;
+      if (said === 'more' && paused?.some((t) => t?.paused) && /继续|繼續|keep going|go on|carry on|continue|resume/i.test(text)) said = null;
       if (said === 'wrong') {
         if (last) { await dropTurn(last.turn); misheardTurn(paths.kept, last.turn); }
         const started = last?.timers;                                     // it must not ring for something that was never said
@@ -1873,14 +1881,17 @@ async function api(req, res, route, query) {
       }
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
-        // what is said about the memory ("forget what I said about shoes") is never a correction of the question before
-        const meant = memoryRequest(text) ? null : correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : '');          // only a question, never an order                       // "No, I said Australia"
+        // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again;
+        // and what is said about the memory ("forget what I said about shoes") is never a correction of the question before
+        const theirs = Boolean(memoryRequest(text)) || fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
+        const meant = !theirs && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { instead = last.timers; misheardTurn(paths.kept, last.turn); await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); misheardTurn(paths.kept, misheard); }
         lastAsked = { turn, text };
       }
     }
     if (again) {
+      noteOrder(null);
       const before = answerOf(turn), q = before ? history[history.indexOf(before) - 1]?.content ?? '' : '';
       if (before) live?.write({ heard: q, again, ...about(q), ...open() });
       const changed = await changeAnswer(again, turn, { onProgress: progress, cancel: gone.signal, encrypted, cameWith }).catch(fromQuestion);
@@ -1914,7 +1925,15 @@ async function api(req, res, route, query) {
       ctx.from = wanted.asked?.feature?.name ?? wanted.feature.name;       // talk.mjs passes on what another feature does
       let { reply, tool, still, leave, also, under, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
       if (still) aside = ctx.aside;
-      const started = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : []), ...(also ?? []).map((a) => a.tool)].filter((t) => t?.kind === 'timer' && t.do === 'start');      // several orders in one sentence
+      // what "never mind" would take back next; with a question asked along, the words are about its answer
+      const done = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : []), ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
+      if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: (wanted.asked.two?.order ?? wanted.asked).feature?.name ?? wanted.feature.name, tools: done }, ctx);
+      const started = done.filter((t) => t.kind === 'timer' && t.do === 'start');      // several orders in one sentence too
+      // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
+      if (wanted.asked.redo && lastAsked?.turn === turn) {
+        Object.assign(lastAsked, { text: started.length ? wanted.asked.redo : ctx.last.text, timers: ctx.last.timers });
+        if (started.length) instead = ctx.last.timers;
+      }
       if (started.length) {
         if (instead) started[0].instead = instead;                        // the page takes those away (glasses/timer.js)
         if (lastAsked?.turn === turn) lastAsked.timers = started.flatMap((t) => t.timers ?? [t]).map(({ seconds, label }) => ({ seconds, label }));
@@ -1946,6 +1965,7 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
+    noteOrder(null);
     const { reply, own, outside, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:

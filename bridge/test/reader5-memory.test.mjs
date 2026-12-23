@@ -24,7 +24,7 @@ for (const [before, sentence, label] of [
   test(`"${sentence}" with a timer on the display stops it, memory on as off`, async (t) => {
     const about = { kind: 'timer', timers: [{ seconds: 300, label, left: 200, paused: false }] };
     const { on, off } = await both(t, before, sentence, about, ['timer']);
-    assert.equal(did(off), 'timer:stop');
+    if (sentence !== 'forget that') assert.equal(did(off), 'timer:stop');      // "forget that" is the take-back's (features/takeback.mjs): only on and off are compared
     assert.equal(did(on), did(off), `memory on answered: ${on.reply}`);
   });
 }

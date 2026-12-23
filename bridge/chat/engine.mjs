@@ -176,7 +176,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
 
     // the glasses' own rules: timers, notes, the calendar, apps
-    const part = await assistant.order(text, { ...at, zone, signal, language, cloudBuilder: state.builder === 'cloud' });
+    const answer = async (question) => {
+      try { return (await hands.ask(question, { signal, onWords, language, came: came.mark })).text; } catch (e) { return sentence(e, language); }
+    };
+    const part = await assistant.order(text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
     if (part?.off) return keep(newLine({ said: text, text: pick(language, offSaid(part.off.en, part.off.zh)), open: { place: 'assistant.may' } }));
     // an answer to the builder's own question is typed where the question stands, and makes no new app
     if (part?.spends === 'answer') return keep(newLine({ said: text, text: pick(language, FIXED.answerThere), show: { place: 'apps.building' } }));
@@ -189,14 +192,17 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
       const line = newLine({
-        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
+        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, from: script(language, p.from), text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
       });
       if (part.parts?.length || tool) line.did = true;
       if (part.back) {
         const change = { is: true, read: async () => true, undo: async () => { if (!await assistant.undo(part.undoId)) throw new Error('not undone'); } };
+        // what the screen started, the screen takes back
+        if (tool?.kind === 'did' && tool.also?.length) change.screen = { kind: 'did', do: 'undone', id: tool.id };
         line.back = true; taken.set(line.id, { back: backs.hold(change), change });
       }
-      return keep(line);
+      // forgotten while its question was answered: answered, not kept
+      return forgets === came.era ? keep(line) : line;
     }
 
     if (!at.app && LETTERS.test(text)) return add({ said: text, text: pick(language, FIXED.letters) });
@@ -363,7 +369,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     let got;
     try { got = await backs.take(one.back); } catch (e) { return add({ said: '', text: sentence(e, language) }); }
     if (got !== 'done') return add({ said: '', text: pick(language, got === 'changed' ? FIXED.changed : FIXED.tooLate) });
-    const how = one.change.now?.();
-    return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken) });
+    const how = one.change.now?.(), screen = one.change.screen;
+    return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken), tool: screen && { ...screen, lang: language } });
   }
 }

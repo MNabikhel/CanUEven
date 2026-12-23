@@ -776,4 +776,4 @@ const connect = {
 };
 export default connect;
 // for the assistant (assistant/services.mjs)
-export { calendarAnswer, theList, todosPlain, todoRequest, offer, offerOwn, easyTodo, squash, onlyOn, lentTo, dayIn };
+export { calendarAnswer, theList, todosPlain, todoRequest, offer, offerOwn, easyTodo, squash, onlyOn, lentTo, dayIn, listOff };
