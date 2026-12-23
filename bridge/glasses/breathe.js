@@ -40,7 +40,8 @@ export default {
         if (at.done) return page(['', '', t.done], [t.doneKeys]);
         const line = at.ready ? t.ready : `${t[at.what]}   ${Math.ceil(at.left)}`;
         const count = at.ready ? it.breaths : at.breaths;
-        return [count === 1 ? t.one : t.left.replace('{n}', count), it.pausedAt ? t.paused : line, '', ...hill(at.ready ? 0 : smooth(at.full)), it.pausedAt ? t.pausedKeys : t.keys];
+        // before the first breath there is no last one to speak of
+        return [count === 1 ? (at.ready ? '' : t.one) : t.left.replace('{n}', count), it.pausedAt ? t.paused : line, '', ...hill(at.ready ? 0 : smooth(at.full)), it.pausedAt ? t.pausedKeys : t.keys];
       },
       words() { const at = where(), t = w(); return it.pausedAt ? t.paused : at.done ? t.done : at.ready ? t.ready : t[at.what]; },
       tap() {

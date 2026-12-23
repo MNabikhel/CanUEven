@@ -240,3 +240,40 @@ test('"make it ten" changes what was just started, and "undo" puts it back, a ti
   say('chuck some bread on there'); assert.match(g.screen, /bread/);
   say('undo'); assert.doesNotMatch(g.screen, /\] bread/); assert.match(g.screen, /\] eggs/);
 });
+
+test('a long name gives way, never the fact: that a timer is paused and at what, on the first screen and in the list', () => {
+  const long = "grandmother's slow beef stew in the oven with all the vegetables";
+  const g = setUp();
+  g.tools.take({ ...five, label: long });
+  g.tools.tap(); g.tools.away();
+  assert.match(g.tools.note, /\.\.\.: paused at 5:00$/);
+  g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'tea', lang: 'en' });
+  g.tools.take({ kind: 'timer', do: 'show', lang: 'en' });
+  assert.match(g.screen.split('\n').find((l) => l.includes('5:00')), /\.\.\.  \(paused\)$/);
+});
+
+test('timer: a list in words that does not hold them all says how many more there are', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'timer', do: 'start', timers: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ seconds: n * 60, label: '' })), lang: 'en' });
+  assert.match(g.screen, /and 2 more/);
+  assert.ok(g.screen.split('\n').length <= LINES);
+});
+
+test('a reminder is still called one while it is paused', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: '', at: g.t + 600000, lang: 'en' });
+  g.tools.take({ kind: 'timer', do: 'pause', lang: 'en' });
+  assert.match(g.screen, /^Reminder  \(paused\)/);
+});
+
+test('focus: a pause keeps the round in sight; breathing: no "last breath" before the first one', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'focus', do: 'start', work: 25, rest: 5, lang: 'en' });
+  g.tools.tap();
+  assert.match(g.screen, /^Focus, paused\nRound 1\n/);
+  const b = setUp();
+  b.tools.take({ kind: 'breathe', do: 'start', pattern: [4, 0, 6, 0], breaths: 1, lang: 'en' });
+  assert.doesNotMatch(b.screen, /Last breath/);
+  b.t += 5000; b.tools.tap();                  // paused, which draws it again
+  assert.match(b.screen, /^Last breath/);
+});

@@ -69,9 +69,9 @@ export default {
           return paint ? ringScene({ ...top, share: left() > 0 ? Math.ceil(left() / 60) / it.rest : 0, icon: 'cup', blank: dark(), name: t.restNow, lines: [{ text: time, lit: true }, fill(t.doneRound, { n })], keys: t.restKeys, words, page: 'rest' }) : words;
         }
         const minutes = Math.ceil(left() / 60), off = Boolean(it.pausedAt), keys = off ? joined(t.pausedKeys, t.closeEnd) : joined(t.keys, t.hide), title = off ? t.paused : fill(t.work, { n });
-        const words = page([title, '', '', minutes > 1 || off ? fill(t.left, { n: minutes }) : t.soon], [keys]);
+        const words = page([title, off ? fill(t.round, { n }) : '', '', minutes > 1 || off ? fill(t.left, { n: minutes }) : t.soon], [keys]);
         // once a minute the ring and the number change, and nothing else does
-        return paint ? ringScene({ ...top, share: minutes / it.work, number: String(minutes), unit: t.min, name: off ? t.stands : fill(t.round, { n }), lines: off ? [] : [fill(t.until, { t: timeText(it.end) })], dim: off, keys, words, page: 'work' }) : words;
+        return paint ? ringScene({ ...top, share: minutes / it.work, number: String(minutes), unit: t.min, name: off ? t.stands : fill(t.round, { n }), lines: off ? [fill(t.round, { n })] : [fill(t.until, { t: timeText(it.end) })], dim: off, keys, words, page: 'work' }) : words;
       },
       words() {
         const t = w(), n = it.round;

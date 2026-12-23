@@ -1,10 +1,11 @@
 // Timers: several at once, each with a name if it was given one. They run on behind other screens,
 // and one that is up takes the display. One timer is shown with digits large enough to read at
 // a glance, over a bar for what is left; several are a list, the one that is up first at the top.
-import { cut, wrap, clock, page, inLanguage, timeText, LINE_WIDTH, PASS } from './text.js';
+import { cut, cutDots, pixelsOf, wrap, clock, page, inLanguage, timeText, LINE_WIDTH, LINE_PIXELS, PASS } from './text.js';
 import { bigDigits } from './blocks.js';
 import { timerScene, clockScene, listScene, ringScene } from './scenes.js';
 import { canPaint } from './pick.js';
+import { L } from './lens.js';
 
 const WORDS = {
   en: {
@@ -255,7 +256,7 @@ export default {
           const { name, lines, more } = upSaid(up), ago = Math.floor((now() - up.end) / 1000), rest = [...lines, more].filter(Boolean), off = ago < BLINKS && ago % 2 === 1;
           const mark = off ? '\u3000'.repeat(5) : '█'.repeat(5), words = page([`${mark}  ${t.timeUp}  ${mark}`, '', ...wrap(name, LINE_WIDTH, 2), ...rest.map((l) => cut(l))], [t.ringKeys]);
           if (!paint) return words;
-          return ringScene({ title: t.timer, clock: timeText(now()), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
+          return ringScene({ title: up.at ? t.reminder : t.timer, clock: timeText(now()), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
         if (view.one) {
           const it = at(), many = timers.length > 1, n = timers.length, name = nameOf(it);
@@ -267,16 +268,19 @@ export default {
           }
           const keys = fill(waiting() ? back(many ? t.backMany : it.pausedAt ? t.backPaused : t.backKeys) : many ? (it.pausedAt ? t.manyPaused : t.manyKeys) : it.pausedAt ? t.pausedKeys : t.timerKeys, { n });
           const time = clock(shown(it)), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end) });
-          const head = `${cut(said() || (it.label ? big(it.label) : t.timer), LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
+          const head = `${cut(said() || (it.label ? big(it.label) : it.at ? t.reminder : t.timer), LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
           const words = [head, '', ...bigDigits(time), keys];               // digits made of text, for glasses that take no picture
-          return paint ? timerScene({ title: said() || t.timer, clock: timeText(now()), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
+          return paint ? timerScene({ title: said() || (it.at ? t.reminder : t.timer), clock: timeText(now()), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));
         const head = view.head ?? (view.pick ? asks() : fill(t.timers, { n: all.length })), keys = view.pick ? t.pickKeys : waiting() ? t.stepsKeys : t.listKeys;
-        const lead = (each) => (each.at && !each.pausedAt ? timeText(each.end) : clock(shown(each))), called = (each, name = nameOf) => `${name(each)}${each.pausedAt ? `  (${t.paused})` : ''}`;
-        const words = page([cut(head), ...all.slice(from, from + ROWS).map((each, i) => cut(`${from + i === here ? '>' : '  '} ${lead(each)}   ${called(each)}`))], [keys]);
+        const lead = (each) => (each.at && !each.pausedAt ? timeText(each.end) : clock(shown(each))), hidden = all.length - ROWS;
+        /** A long name is shortened, never that it is paused. */
+        const called = (each, name, room) => { const end = each.pausedAt ? `  (${t.paused})` : ''; return end ? `${cutDots(name(each), room - pixelsOf(end))}${end}` : name(each); };
+        const line = (each, i) => { const start = `${from + i === here ? '>' : '  '} ${lead(each)}   `; return cut(`${start}${called(each, nameOf, LINE_PIXELS - pixelsOf(start))}`); };
+        const words = page([cut(head), ...all.slice(from, from + ROWS).map(line), ...(hidden > 0 ? [`     ${fill(t.andMore, { n: hidden })}`] : [])], [keys]);
         if (!paint || /\n/.test(head)) return words;
-        const row = (each) => each && { lead: lead(each), text: called(each, lasts) };
+        const row = (each) => each && { lead: lead(each), text: called(each, lasts, L.right - L.sign) };
         return listScene({ title: head, count: `${here + 1}/${all.length}`, before: row(all[here - 1]), chosen: row(all[here]), after: all.slice(here + 1).map(row), more: (n) => fill(t.andMore, { n }), keys, words });
       },
       /** The large digits are a picture: this is what they say. */
@@ -328,7 +332,7 @@ export default {
       keeps() {
         if (!timers.length) return '';
         const each = sorted().map((t) => `${clock(Math.max(0, left(t)))}${t.label ? ` (${t.label})` : ''}`).join(', ');
-        return `${timers.length === 1 ? w().timer : `${fill(w().timers, { n: timers.length })}:`} ${each}`;
+        return `${timers.length === 1 ? (timers[0].at ? w().reminder : w().timer) : `${fill(w().timers, { n: timers.length })}:`} ${each}`;
       },
       forget() { timers = []; asked = []; done = rangOut = null; ranOut.clear(); },
       swipes: () => timers.some((t) => !t.rang),
@@ -336,10 +340,9 @@ export default {
       note() {
         const t = w(), all = sorted().filter((each) => !each.rang), next = all.find((each) => !each.pausedAt) ?? all[0];
         if (!next) return '';
-        if (next.pausedAt) return cut(fill(t.pausedAt, { n: lasts(next), t: clock(left(next)) }));
-        // the time it is up, not what is left: this line is not drawn again as time goes by
-        const values = { n: cut(lasts(next), 22), k: all.length, t: timeText(next.end) };
-        return cut(fill(all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
+        // the time it is up, not what is left: this line is not drawn again as time goes by. The name gives way, not the fact
+        const values = { n: cut(lasts(next), 22), k: all.length, t: next.pausedAt ? clock(left(next)) : timeText(next.end) };
+        return cut(fill(next.pausedAt ? t.pausedAt : all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
       },
       tick() {
         for (const t of timers) if (!t.pausedAt && left(t) <= 0) ranOut.add(t.id);
