@@ -944,3 +944,17 @@ test('words for a cloud builder are free only with a page\'s own word for it: no
     assert.ok(w.cloud.sent.some((x) => JSON.stringify(x).includes('about tea')), 'a clean page is served as before');
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
+test('an opener asks what the app should do, on this computer: a company that builds is sent nothing', async () => {
+  const w = await twoModels(), run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' });
+  try {
+    for (const text of ["Let's make an app together", 'Can we make something for my plants?']) {
+      w.cloud.sent.length = 0;
+      const said = await w.call('ask-text', { text });
+      assert.equal(said.tool?.do, 'watch', said.reply); await w.call('do/builder-asked', { id: said.tool.id });
+      assert.equal((await w.call(`do/builder-news?id=${said.tool.id}`)).state, 'asking', text);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(w.cloud.sent.filter((s) => !/"max_tokens":1,/.test(s)).length, 0, `${text} sent nothing`);
+      await w.call('ask-text', { text: 'never mind' });
+    }
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});

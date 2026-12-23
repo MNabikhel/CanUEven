@@ -270,10 +270,15 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
       const name = freeName(best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
       store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
+      let picture = best.preview?.[0]?.shapes ? best.preview[0] : null;
+      if (job.change && picture) {
+        picture = await keptPicture(job.id, best, job.lang, picture);
+        if (jobs.get(job.id) !== job) return;                                  // deleted or forgotten while it was drawn
+      }
       jobs.delete(job.id); undone.delete(job.id);
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
       const next = idea(job, best.next);
-      done.set(job.id, { name, change: job.change, note, ...(next ? { idea: next } : {}), first: best.preview?.[0]?.shapes ? best.preview[0] : null, then: job.then, at: now() });
+      done.set(job.id, { name, change: job.change, note, ...(next ? { idea: next } : {}), first: picture, then: job.then, at: now() });
       look(job.id);
       logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
@@ -281,6 +286,17 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     }
   }
 
+  /** The picture of a changed app, with what it has kept. A copy is shown to a trial run on this computer and nowhere
+   *  else. null when the new version breaks on it, or draws as if there were nothing: then no made-up "0" is shown. */
+  async function keptPicture(id, { code, about }, lang, empty) {
+    try {
+      const kept = runner.keptAll?.(id) ?? store.kept(id);
+      if (!Object.keys(kept).length) return empty;
+      const draw = async (data) => { const seen = await tryApp({ code, about, lang, steps: [], kept: structuredClone(data) }); return seen.ok && seen.screens[0]?.shapes ? seen.screens[0] : null; };
+      const mine = await draw(kept), none = await draw({}), looks = (s) => JSON.stringify([s?.shapes, s?.words]);
+      return mine && looks(mine) !== looks(none) ? { shapes: mine.shapes, bottom: mine.bottom, words: mine.words } : null;
+    } catch { return null; }
+  }
   /** Another version is in its place. What it kept and will remind of stays. */
   function changed(id) { runner.drop(id, { keep: true }); jobs.delete(id); done.delete(id); look(id); return store.get(id); }
 
