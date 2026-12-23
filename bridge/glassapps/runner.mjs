@@ -316,7 +316,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   }
   async function listen(s, { hint }) {
     if (s.noAt && s.noAt >= s.touchAt) return '';                                // after a no, the next question needs a touch in the app
-    const mayNow = s.tapAt && now() - s.tapAt < TOUCH_MS && !s.touchUsed;
+    const mayNow = s.tapAt && now() >= s.tapAt && now() - s.tapAt < TOUCH_MS && !s.touchUsed;    // before the tap: the clock was set back
     s.touchUsed = true;
     if (!mayNow && !await put(s, { kind: 'speak', hint })) return '';
     s.touchUsed = true;

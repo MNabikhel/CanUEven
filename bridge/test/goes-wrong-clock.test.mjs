@@ -287,3 +287,17 @@ test("the computer's clock set back does not keep 'too often' or a failed downlo
   now -= 86400e3;
   await read();
 });
+
+test("the computer's clock set back does not keep a tap good for the microphone", async (t) => {
+  const clock = clockOf(t);
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  runners.push(runner);
+  const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
+  const id = store.save('', { name: 'Later' }, `app({ start(g) { g.show('ready'); }, tap(g) { this.left = 2; g.show('tapped'); }, async tick(g) { if (this.left && !--this.left) await g.listen('Now'); } });`);
+  let { view } = await runner.open(id, { lang: 'en', ctx });
+  view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 1000 }, ctx);
+  clock.set(-86400e3);                                                    // as much as a day later, by the computer's clock
+  for (let i = 0; i < 20 && !view.asks; i++) view = await Promise.race([runner.look(view.id, view.n, ctx), sleep(3000).then(() => view)]);
+  assert.ok(view.asks, 'it asks something');
+  assert.equal(view.hear, '', 'the microphone waits for a tap of its own');
+});
