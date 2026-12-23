@@ -39,3 +39,31 @@ test('under an app builder question a sentence that looks like a question waits 
   for (const s of ['should I tell him about it', 'would that work', 'could it be the other one', 'is this thing on?', 'do you think he knows', 'i wonder if she left', '能不能帮我看看']) assert.equal(looksAsked(s), true, s);
   for (const s of ['push-ups', 'count my push-ups', 'how many glasses I drink', 'do a countdown to Friday', 'have a list of my chores', 'a tracker for my sleep', 'what I eat each day', '每天八杯水', '记录我的俯卧撑']) assert.equal(looksAsked(s), false, s);
 });
+
+const asking = (open) => ({ answering: () => 'j', jobs: () => [{ id: 'j', state: 'asking' }], job: () => ({ open }), names: () => [], current: () => ({ id: '', open: false }), news: () => ({}), passed() {}, look() {}, expect() {} });
+const cloudCtx = (open, about) => ({ maker: asking(open), features: [], about, cfg: { builder: { provider: { cloud: true }, service: 'openai' } } });
+
+test('while "Use this as the answer?" is up, yes is the held sentence and no drops the card; neither is ever the answer', async () => {
+  const builder = (await import('../features/builder.mjs')).default, card = { kind: 'meant', held: 'my password is hunter2' };
+  for (const s of ['yes', 'Yes.', 'OK', '是的', '好']) assert.deepEqual(await builder.match(s, cloudCtx(false, card)), { do: 'answer', id: 'j', text: card.held }, s);
+  for (const s of ['no', 'No.', 'never mind', '不要', '取消']) assert.deepEqual(await builder.match(s, cloudCtx(false, card)), { do: 'keep', id: 'j' }, s);
+  for (const s of ['yes', 'no']) assert.deepEqual(await builder.match(s, cloudCtx(false)), { do: 'answer', id: 'j', text: s }, `${s} without the card`);
+  const meant = (await import('../glasses/meant.js')).default.create({ open: () => true, ask() {} });
+  meant.take({ kind: 'meant', use: true, offers: [{ say: 'answer: x', label: 'x' }] });
+  assert.deepEqual(meant.about(), card && { kind: 'meant', held: 'x' });
+});
+
+test('a question about "my list" or "a phone number" is not held for the builder; a private statement still is', async () => {
+  const builder = (await import('../features/builder.mjs')).default;
+  for (const s of ['what about my list', 'how about my timer', 'what is a phone number']) assert.equal(await builder.match(s, cloudCtx(false)), null, s);
+  for (const s of ['my password is hunter2', 'should I tell him']) assert.equal((await builder.match(s, cloudCtx(false))).do, 'confirm', s);
+});
+
+test('the computer chat does not send a held sentence, and the offer after it carries no "answer:"', async () => {
+  const { makeAssistant } = await import('../chat/assistant.mjs');
+  const got = await makeAssistant({ rules: async () => ({ name: 'builder', does: 'confirm', spends: true, run: async () => assert.fail('not run') }) }).order('x', { cloudBuilder: true });
+  assert.equal(got.spends, 'answer');
+  const builder = (await import('../features/builder.mjs')).default;
+  const out = await builder.run({ do: 'answer', id: 'j', text: 'a bird list' }, { maker: { job: () => ({ open: true }), drop() {}, atOnce: async () => null }, lang: 'en', text: 'answer: a bird list', cfg: { builder: { provider: { cloud: true }, service: 'openai' } } });
+  assert.equal(out.tool.ask, 'a bird list');
+});

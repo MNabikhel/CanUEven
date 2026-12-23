@@ -20,7 +20,7 @@ export function makeAssistant(hands) {
       const wanted = await hands.rules(text, at);
       if (!wanted) return null;
       if (wanted.off) return { off: wanted.off };
-      if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: wanted.does === 'answer' ? 'answer' : true, app: wanted.app };
+      if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: ['answer', 'confirm'].includes(wanted.does) ? 'answer' : true, app: wanted.app };
       const got = await wanted.run();
       if (!got) return null;
       const { reply = '', ask } = got, tool = got.tool ?? got.also?.[0]?.tool;
