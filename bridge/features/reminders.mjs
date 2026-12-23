@@ -448,7 +448,9 @@ export const calledByName = {
     if (!ctx.tools || ctx.about?.kind === 'list') return null;
     const word = String(text ?? '').trim().match(/^(?:(?:no|oh|actually)[, ]+)?(?:please )?(?:cancel|forget)(?: about)? (?:the|my) ([\w' -]{2,30}?)(?: (?:timer|reminder))?(?: please)?[.!]*$/i)?.[1].toLowerCase();
     if (!word || /\b(?:meeting|appointment|order|subscription|booking|flight|list|note|notes|picture|photo|image|answer|conversation|chat|question|all|timers?|reminders?|last|other)\b/.test(word)) return null;
-    const holds = (label) => String(label ?? '').toLowerCase().includes(word);
+    // whole words only, one or many: "the tea" is not in "steak"
+    const named = new RegExp(`(?<![a-z])${word.replace(/s$/, '')}(?:e?s)?(?![a-z])`);
+    const holds = (label) => named.test(String(label ?? '').toLowerCase());
     let all = [];
     try { all = readReminders(ctx.folder); } catch { return null; }
     const timers = ctx.about?.timers ?? ctx.timers ?? [], found = all.filter((i) => holds(i.label)), today = timers.filter((t) => holds(t.label));
