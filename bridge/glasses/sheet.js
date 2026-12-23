@@ -17,7 +17,8 @@ const STYLE = `
 #sheet #sheet-talk { flex: 2; font-weight: 600; color: #fff; background: #0a5c2b; border-color: #0a5c2b; }
 #sheet input { flex: 2; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 6px 10px; font: 16px system-ui, sans-serif; color: #000; background: #fff; border: 1px solid #666; border-radius: 8px; }
 #sheet button:focus-visible, #sheet input:focus-visible { outline: 3px solid #06c; outline-offset: 1px; }
-@media (max-height: 460px) and (min-width: 560px) { #sheet-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }`;
+@media (max-height: 460px) and (min-width: 560px) { #sheet-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (forced-colors: active) { #sheet.on #sheet-text::before { background: CanvasText; } }`;
 const LARGEST = 160, SMALLEST = 22;        // pixels
 
 /** makeSheet({ tap, typed }) -> sheet(what). what: { language, text, sound, quiet, on, talk, type, labels }
@@ -28,7 +29,7 @@ const LARGEST = 160, SMALLEST = 22;        // pixels
  *    type: [{ side, name }], a button for each of the two who may have typed; or null: away with it.
  *  sheet.note(text): something for whoever holds the phone, above the buttons until the next sheet. */
 export function makeSheet({ tap, typed, doc = document, win = window }) {
-  let root = null, el = null, hidden = '', last = null, before = null;
+  let root = null, el = null, hidden = '', last = null, before = null, covered = [];
   const make = (tag, id, props = {}) => Object.assign(doc.createElement(tag), id ? { id } : {}, props);
   function build() {
     doc.head.append(make('style', '', { textContent: STYLE }));
@@ -76,8 +77,10 @@ export function makeSheet({ tap, typed, doc = document, win = window }) {
     if (on === !root.hidden) return;
     root.hidden = !on; if (on) el.show.hidden = true;
     if (on) before = doc.activeElement;
-    for (const c of doc.body.children ?? []) if (c !== root && c !== el.show && c.id !== 'say') c.inert = on;
-    if (on) { el.talk.hidden ? el.hide.focus() : el.talk.focus(); } else before?.focus?.();
+    // the page underneath is out of the keyboard's and a screen reader's reach; what it announces is still heard
+    if (on) covered = [...(doc.body.children ?? [])].filter((c) => c !== root && c !== el.show && !c.inert && c.id !== 'say' && !c.hasAttribute?.('aria-live'));
+    for (const c of covered) c.inert = on;
+    if (on) (el.talk.hidden || el.talk.disabled ? el.hide : el.talk).focus(); else before?.focus?.();
   }
   function sheet(what) {
     note('');

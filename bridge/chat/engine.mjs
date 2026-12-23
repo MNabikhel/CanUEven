@@ -6,8 +6,10 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
-
+import { nothingDone } from '../assistant/nothing.mjs';
 import * as OpenCC from 'opencc-js';
+import { wordsIn } from '../glasses/language.js';
+import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 import { inTaiwan } from '../features/taiwan.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
@@ -21,6 +23,7 @@ export const FIXED = {
   keySaid: say('A key was pasted', '粘贴了一个密钥'),
   key: say('That was a key. It was not sent or saved. Choose who it is from, then paste it there.', '这是一个密钥，没有发送，也没有保存。请先选好是哪家的，再粘贴到那里。'),
   dontKnow: say("I don't know that, and I won't guess.", '这个我不知道，也不乱猜。'),
+  noAnswer: say('That got no answer.', '没有得到回答。'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
   stopped: say('Stopped.', '已停止。'),
   changed: say('It changed since then, so I left it.', '之后又改过，所以没有动。'),
@@ -29,7 +32,7 @@ export const FIXED = {
   tooLate: say('That can no longer be taken back.', '这个已经不能撤回了。'),
   meant: say('Do you mean this?', '是要这样做吗？'),
   asks: say('One question before it is built.', '制作前有一个问题。'),
-  answerThere: say('The app builder asked you something. Answer it where the question stands.', '做应用时问了你一个问题，请在问题那里回答。'),
+  answerThere: say('The app builder asked you something. Answer it on the Apps screen.', '做应用时问了你一个问题，请在“应用”页面回答。'),
   notYet: say('That is not built yet.', '这个还没有做好。'),
   notBuilt: say('The app was not made. The Apps screen says why.', '应用没有做成。原因在“应用”页面上。'),
   dropped: say('Forgotten before it was answered.', '回答之前已经忘掉了。'),
@@ -62,10 +65,12 @@ const LETTERS = /^(?:(?:can|could) you )?(?:make (?:the )?(?:letters|text|font|w
 
 const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
 
+const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);        // the reasons the computer's screens have in Chinese
+
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
   let lines = [], work = [], seen = { ai: 'none', company: '', step: 'choose' };
-  let last = 0, until = 0, timer = null, busy = false, forgets = 0;
+  let last = 0, until = 0, timer = null, busy = false, forgets = 0, cleared = 0, saying = null;   // cleared: forgotten because somebody asked, not by the clock
   const taken = new Map();                  // line id -> { back: id in backs, change }
   const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
 
@@ -82,6 +87,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // ---- lines ----------------------------------------------------------------------------
   const newLine = (fields) => ({ id: `l${++last}`, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) });
   function keep(line) {
+    // "new conversation" or "forget everything" while this sentence was being worked on: answered, not kept
+    if (saying !== null && line.said && cleared !== saying) return line;
     lines.push(line);
     while (lines.length > MOST_LINES) taken.delete(lines.shift().id);
     const ms = Math.max(0, hands.forgetAfterMs());
@@ -95,6 +102,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
   function forget(why) {
     forgets += 1;
+    if (why !== 'idle') cleared += 1;
     lines = []; until = 0; taken.clear(); backs.clear(why); clearTimeout(timer);
     if (why === 'new' || why === 'everything') jobs.clear();
   }
@@ -147,7 +155,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   // ---- a sentence -------------------------------------------------------------------------
-  async function modelPick(text, state, signal) {
+  async function modelPick(text, state, signal, mark) {
+    // the AI was changed since the sentence was sent: it is not sorted by the new one (hands.ask says so)
+    if (mark && hands.mark().where !== mark.where) return { none: true };
     const near = state.ai === 'here';
     // what is switched off is not named to the model
     const names = state.names && Object.fromEntries(Object.entries(state.names).map(([k, v]) => [k, v.filter((x) => !state.off?.includes(`${k === 'apps' ? 'app' : 'service'}:${x?.id}`))]));
@@ -176,7 +186,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
 
     // the glasses' own rules: timers, notes, the calendar, apps
-    const part = await assistant.order(text, { ...at, zone, signal, language, cloudBuilder: state.builder === 'cloud' });
+    const answer = async (question) => {
+      try { return (await hands.ask(question, { signal, onWords, language, came: came.mark })).text; } catch (e) { return sentence(e, language); }
+    };
+    const part = await assistant.order(text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
     if (part?.off) return keep(newLine({ said: text, text: pick(language, offSaid(part.off.en, part.off.zh)), open: { place: 'assistant.may' } }));
     // an answer to the builder's own question is typed where the question stands, and makes no new app
     if (part?.spends === 'answer') return keep(newLine({ said: text, text: pick(language, FIXED.answerThere), show: { place: 'apps.building' } }));
@@ -189,14 +202,17 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
       const line = newLine({
-        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
+        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, from: script(language, p.from), text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
       });
       if (part.parts?.length || tool) line.did = true;
       if (part.back) {
         const change = { is: true, read: async () => true, undo: async () => { if (!await assistant.undo(part.undoId)) throw new Error('not undone'); } };
+        // what the screen started, the screen takes back
+        if (tool?.kind === 'did' && tool.also?.length) change.screen = { kind: 'did', do: 'undone', id: tool.id };
         line.back = true; taken.set(line.id, { back: backs.hold(change), change });
       }
-      return keep(line);
+      // forgotten while its question was answered: answered, not kept
+      return forgets === came.era ? keep(line) : line;
     }
 
     if (!at.app && LETTERS.test(text)) return add({ said: text, text: pick(language, FIXED.letters) });
@@ -225,10 +241,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     if (state.ai === 'none') {
       const sure = found(text, state, 3).find((f) => f.sure);
-      return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: pick(language, FIXED.setUp) }));
+      // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
+      const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
+      return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: why || pick(language, FIXED.setUp) }));
     }
 
-    const chosen = await modelPick(text, state, signal);
+    const chosen = await modelPick(text, state, signal, came.mark);
     // "New conversation" while it was being sorted: nothing more is done with it, and it is not kept
     if (forgets !== came.era) return newLine({ said: text, text: pick(language, FIXED.dropped) });
     if (chosen.action) {
@@ -248,8 +266,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow) });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
-    const got = await hands.ask(text, { signal, onWords, language, came: came.mark });
-    const line = newLine({ said: text, text: got.text });
+    // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
+    const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
+    const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
+    const line = newLine({ said: text, text: under(got.text) });
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
@@ -258,6 +278,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
     if (busy) throw Object.assign(new Error(language === 'en' ? 'One sentence at a time.' : '一次只能处理一句话。'), { status: 409 });
     busy = true;
+    saying = cleared;
     // what was so when the sentence was sent: it goes nowhere else, and is not kept once forgotten
     const came = { era: forgets, mark: hands.mark?.() };
     try {
@@ -281,7 +302,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         if (signal?.aborted) return add({ said, text: pick(language, FIXED.stopped) });
         throw Object.assign(new Error(sentence(e, language)), { status: e?.status ?? 500 });
       }
-    } finally { busy = false; }
+    } finally { busy = false; saying = null; }
   }
 
   // ---- what is being made, and the news ------------------------------------------------------
@@ -331,7 +352,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     },
     view() {
       if (until && now() >= until) forget('idle');
-      return { lines: [...lines], work: [...work], state: { ...seen }, until };
+      return { lines: [...lines], work: [...work], state: { ...seen }, until, keepsMs: Math.max(0, hands.forgetAfterMs()) };
     },
     say: sayIt,
     /** A button of the chat, or a control in Settings. Only what the chat may run. */
@@ -363,7 +384,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     let got;
     try { got = await backs.take(one.back); } catch (e) { return add({ said: '', text: sentence(e, language) }); }
     if (got !== 'done') return add({ said: '', text: pick(language, got === 'changed' ? FIXED.changed : FIXED.tooLate) });
-    const how = one.change.now?.();
-    return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken) });
+    const how = one.change.now?.(), screen = one.change.screen;
+    return add({ said: '', text: how ? `${pick(language, FIXED.taken)} ${pick(language, how)}` : pick(language, FIXED.taken), tool: screen && { ...screen, lang: language } });
   }
 }

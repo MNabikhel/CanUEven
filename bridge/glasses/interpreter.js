@@ -19,11 +19,11 @@ const WORDS = {
   en: {
     you: 'English', title: 'Interpreter', both: '{a} and {b}', start: 'Tap, then one of you speaks', phone: 'Their words here, yours on the phone',
     wasMe: 'Up: I spoke', wasThem: 'Up: they spoke', resend: 'Up: send again',
-    starting: 'Wait...', listening: 'Listening...', tooShort: 'Hold, speak, then let go.', hearing: 'Reading the words...', translating: 'Translating...',
+    starting: 'Wait...', listening: 'Listening...', tooShort: 'Hold, speak, then let go.', hearing: 'Writing it out...', translating: 'Translating...',
     means: 'Means:', heard: 'Heard:', onPhone: '(The words are on the phone.)', checkBack: 'Checking what it means...', noBack: '(Could not check the meaning.)',
-    nothing: 'No words were heard.\nSpeak close by, then tap.', failed: 'The model could not translate this.\nTry shorter words, or a bigger\nmodel on the computer.',
+    nothing: 'No words were heard.\nSpeak close by, then tap.', failed: 'Could not translate that.\nSay less at once, or use a bigger\nmodel on the computer.',
     noMic: "The microphone didn't start.\nCheck its permission in the Even app.", typeIt: 'Voice needs the glasses.\nType on the phone instead.', stopped: 'The microphone went off.\nWhat it heard was thrown away.',
-    numbers: 'Numbers: ', lost: 'CHECK: ', same: 'Same in both: ', ask: 'What you both say will be sent to\n{name} over the internet.\nAsk the other person first.', yes: "Tap: yes, go on   Double tap: don't",
+    numbers: 'Numbers: ', lost: 'CHECK: ', same: 'Not translated: ', ask: 'What you both say will be sent to\n{name} over the internet.\nAsk the other person first.', yes: "Tap: yes, go on   Double tap: don't",
     which: 'Which language?', answer: 'Tap: hear an answer',
     buttons: { sheet: 'For the other person', talk: 'Talk', send: 'Translate', turn: 'Turn around', hide: 'Hide', back: 'Show large words', yes: 'Yes, go on', type: 'Or type here', say: 'Say something in {name}' },
   },
@@ -198,7 +198,16 @@ export default {
     /** The pages of the last turn: arrays of lines that fit between the first line and the last. */
     function pages() {
       const t = w(), me = turn.side === 'me', out = [], room = LINES - 2;
-      const inPages = (lines, step = 1) => { const n = room - (room % step); for (let i = 0; i < lines.length; i += n) out.push(lines.slice(i, i + n)); };
+      /** tail: how many of the last lines are marks. kept: lines that stay free on the first of these pages. */
+      const inPages = (lines, step = 1, tail = 0, kept = 0) => {
+        for (let from = 0, to; from < lines.length; from = to) {
+          const free = room - (from ? 0 : kept);
+          to = from + free - (free % step);
+          // the last page is not left with marks alone, or one line: two lines go along from the page before
+          if (step === 1 && lines.length > to && lines.length - to <= tail + 1) to -= 2;
+          out.push(lines.slice(from, to));
+        }
+      };
       const marks = [turn.lost?.length ? cut(t.lost + turn.lost.join(', ')) : '', turn.same?.length ? cut(t.same + turn.same.join(', ')) : '', turn.check?.length && !turn.tried ? cut(t.numbers + turn.check.join('  ')) : '', talk.mark].filter(Boolean);
       if (me) {
         const back = turn.tried ? wrap(turn.back ? labelled(t.means, turn.back) : t.noBack, LINE_WIDTH, 40) : [t.checkBack];
@@ -206,9 +215,16 @@ export default {
         // on one page if they fit there together: that is where a mistake is noticed
         // what was heard too: turning it back compares with that, so it cannot show a sentence that was misheard
         const asHeard = turn.sound && !turn.phrase ? wrap(labelled(t.heard, turn.heard), LINE_WIDTH, 40) : [];
-        if (said.length + asHeard.length + back.length + marks.length < room) out.push([...said, '', ...asHeard, ...back, ...marks]);
-        else { inPages(said, paired && !talk.them.dark ? 2 : 1); inPages([...asHeard, ...back, ...marks]); }
-      } else inPages([...wrap(turn.text, LINE_WIDTH, 80), ...marks]);
+        const all = said.length + asHeard.length + back.length + marks.length;
+        if (all <= room) out.push([...said, ...(all < room ? [''] : []), ...asHeard, ...back, ...marks]);
+        else {
+          // the warning that a word was lost is on the first page: nobody may turn on to it
+          const warning = turn.lost?.length ? marks[0] : '';
+          inPages(said, paired && !talk.them.dark ? 2 : 1, 0, warning ? 1 : 0);
+          if (warning) out[0].push(warning);
+          inPages([...asHeard, ...back, ...marks], 1, marks.length);
+        }
+      } else inPages([...wrap(turn.text, LINE_WIDTH, 80), ...marks], 1, marks.length);
       if (turn.heard && !turn.phrase) inPages([t.heard, ...(talk.them.dark && !me ? [t.onPhone] : wrap(turn.heard, LINE_WIDTH, 80))]);
       return out;
     }

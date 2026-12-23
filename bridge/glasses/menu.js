@@ -31,9 +31,10 @@ export const touchWords = (lang) => TOUCH[lang] ?? TOUCH.en;
 export const keys = (lang, ...which) => which.filter(Boolean).map((k) => touchWords(lang)[k]).join('   ');
 
 export const MENU_KEYS = Object.fromEntries(Object.keys(TOUCH).map((lang) => [lang, keys(lang, 'choose', 'move')]));
-export function makeMenu(items) {
+/** start: the line the > begins on, counted among the items that are there. */
+export function makeMenu(items, start = 0) {
   items = items.filter(Boolean);
-  let at = 0;
+  let at = Math.max(0, Math.min(items.length - 1, start));
   return {
     lines: () => items.map((item, i) => `${i === at ? '>' : '  '} ${cut(item.text, LINE_WIDTH - 4)}`),
     up() { at = Math.max(0, at - 1); },

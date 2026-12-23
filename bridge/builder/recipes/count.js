@@ -87,11 +87,12 @@ function numberIn(words) {
 }
 
 app({
-  start(g) {
+  start(g) { this.read(g); this.today(g); this.draw(g); },
+  /** What was kept. said() runs without start, so it reads it too: else one spoken sentence would begin the count at 0. */
+  read(g) {
     const kept = g.load('kept'), ok = kept && typeof kept === 'object' && kept.v === 1 && /^\d{4}-\d\d-\d\d$/.test(kept.day);
     this.day = ok ? kept.day : dayOf(g.now()); this.n = ok ? whole(kept.n, MOST) : 0; this.past = {};
     if (ok && kept.past && typeof kept.past === 'object') for (const [day, n] of Object.entries(kept.past)) if (/^\d{4}-\d\d-\d\d$/.test(day) && whole(n, MOST)) this.past[day] = whole(n, MOST);
-    this.today(g); this.draw(g);
   },
   /** A new day begins at 0, and the old one goes to the others. True when it did. */
   today(g) {
@@ -116,7 +117,7 @@ app({
     if (found?.text && !numberIn(`1 ${found.text}`)) return false;
     const given = typeof found?.number === 'string' ? numberIn(found.number) : found?.number, n = given ?? numberIn(words);
     if (!Number.isInteger(n) || n < 1 || n > MOST) return false;
-    this.change(g, n); return true;
+    this.read(g); this.change(g, n); return true;
   },
   draw(g) {
     const w = wordsOf(g), now = g.now(), n = this.n, done = GOAL > 0 && n >= GOAL, [x, y, r] = RING, name = String(FIELDS.name || w.name), number = String(n);

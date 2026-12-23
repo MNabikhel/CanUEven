@@ -79,7 +79,7 @@ export function appsMeant(state, asked, at) {
   return apps.filter((a) => a.name && (a.name.toLowerCase().includes(want) || want.includes(a.name.toLowerCase())));
 }
 /** What is switched off under "What the assistant may use": the answer, with the way to the switch. */
-export const offSaid = (en, zh = en) => say(`${en} is switched off for the assistant. You can switch it on in Settings.`, `“${zh}”对助手是关闭的。可以在设置里打开。`);
+export const offSaid = (en, zh = en) => say(`Switched off for the assistant: ${en}. You can switch it on in Settings.`, `“${zh}”对助手是关闭的。可以在设置里打开。`);
 /** Runs fn with the one app that is meant; otherwise asks which. */
 async function onApp(hands, id, values, fn) {
   const found = appsMeant(hands.state, values.app, hands.at);
@@ -117,7 +117,7 @@ function changing(hands, id, before) {
     note: now,                                                              // the engine looks when the app is ready, so a later change is noticed
   };
 }
-const BEING_BUILT = say('It is being built. That takes a few minutes, and you can go on.', '正在制作。需要几分钟，你可以接着做别的事。');
+const BEING_BUILT = say('It is being built. That takes a few minutes.', '正在制作，需要几分钟。');
 
 // ---- what is wrong --------------------------------------------------------------------
 export const WRONG = {
@@ -127,7 +127,7 @@ export const WRONG = {
   'lm-model': say('No model is ready to answer.', '还没有可以回答的模型。', { place: 'home.model' }),
   'lm-too-big': say('The model is too big for this computer.', '这个模型对这台电脑来说太大了。', { place: 'answers.model' }),
   stt: say('Hearing is not ready.', '语音识别还没有准备好。', { place: 'home.trouble' }),
-  firewall: say('No phone has reached this computer yet.', '还没有手机连到这台电脑。', { place: 'home.connect' }),
+  firewall: say('No phone has reached this computer yet.', '还没有手机连到这台电脑。', { place: 'home.connect-help' }),   // opens "It does not connect": what to allow is there
   'old-code': say('A phone came with an old code. Scan the code on Home again.', '有手机用了旧的码。请重新扫描主页上的二维码。', { place: 'home.connect' }),
   'phone-refused': say('A phone was turned away: with Work IQ on, the connection has to be encrypted.', '有手机被拒绝：Work IQ 打开时，连接必须加密。', { place: 'home.connect' }),
   glasses: say('The phone is here, but the glasses do not show the answers.', '手机连上了，但眼镜没有显示回答。', { place: 'home.trouble' }),

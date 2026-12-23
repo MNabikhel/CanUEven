@@ -79,27 +79,56 @@ export async function pipeline(task, name, opts) {
   if (fail === 'no-internet') throw new TypeError('fetch failed');
   if (fail !== 'files' && env.allowRemoteModels) bring(path.join(env.cacheDir, name), JSONS);
 
+  // the library's own way: it reads the sound itself (the bridge takes it for more than Whisper takes at once)
   const asr = async (audio, options) => {
     record({ call: 'asr', samples: audio.length, options });
     return { text: 'hello' };
   };
-  // Asked for the first word, the model scores every token; the language marks are among them.
+  // Whisper in its two halves. 'read' is the first half, which turns the sound into what the words are written from:
+  // it is written down each time it runs, so a test can count it. The stand-in's numbers hold the length of the sound.
+  const read = (features) => {
+    const samples = features.data[0];
+    record({ call: 'read', samples });
+    return { samples };
+  };
+  // as in the library: generate() passes on only what forward_params names, and reads the sound itself without it
+  const written = (features, encoded) => encoded ?? read(features);
   asr.model = async (inputs) => {
+    // Asked for the first word, the model scores every token; the language marks are among them.
+    written(inputs.input_features, inputs.encoder_outputs);
     record({ call: 'model', decoder_input_ids: inputs.decoder_input_ids?.dims });
     const scores = new Float32Array(Object.keys(LANGS).length + 1).fill(1);
     scores[LANGS[`<|${process.env.FAKE_ASR_LANG || 'en'}|>`] ?? 0] = 5;
     return { logits: { data: scores } };
   };
+  asr.model.config = { model_type: /whisper/i.test(name) ? 'whisper' : 'other' };
+  asr.model.forward_params = ['input_features', 'decoder_input_ids'];
   asr.model.generation_config = { is_multilingual: true, lang_to_id: LANGS };
-  asr.processor = async () => ({ input_features: {} });
-  // told some names first, it writes down what it was told; a token is one character
-  asr.model.generate = async ({ decoder_input_ids: ids }) => {
-    record({ call: 'generate', told: ids.filter((t) => t >= 100).map((t) => String.fromCodePoint(t - 100)).join('') });
-    return { tolist: () => [[...ids, ...[...'hello Priya'].map((c) => BigInt(c.codePointAt(0) + 100))]] };
+  asr.model._prepare_encoder_decoder_kwargs_for_generation = async ({ model_inputs }) => ({ ...model_inputs, encoder_outputs: read(model_inputs.input_features) });
+  const extractor = async (audio, { max_length = 480000 } = {}) => {
+    const frames = Math.floor(Math.min(audio.length > max_length ? audio.length : max_length, 480000) / 160);
+    const data = new Float32Array(80 * frames);
+    data[0] = audio.length;
+    return { input_features: new Tensor('float32', data, [1, 80, frames]) };
   };
+  extractor.config = { hop_length: 160, n_samples: 480000, nb_max_frames: 3000 };
+  asr.processor = async (audio) => extractor(audio);
+  asr.processor.feature_extractor = extractor;
+  // told some names first, it writes down what it was told; a token is one character
+  const tokens = (text) => [...text].map((c) => BigInt(c.codePointAt(0) + 100));
+  asr.model.generate = async ({ input_features, inputs, encoder_outputs, decoder_input_ids: ids, language }) => {
+    const { samples } = written(input_features ?? inputs, asr.model.forward_params.includes('encoder_outputs') ? encoder_outputs : null);
+    if (!ids) {
+      record({ call: 'asr', samples, options: language ? { language } : {} });
+      return { tolist: () => [tokens('hello')] };
+    }
+    record({ call: 'generate', told: ids.filter((t) => t >= 100).map((t) => String.fromCodePoint(t - 100)).join('') });
+    return { tolist: () => [[...ids, ...tokens('hello Priya')]] };
+  };
+  const decode = (ids) => ids.map(Number).filter((t) => t >= 100).map((t) => String.fromCodePoint(t - 100)).join('');
   asr.tokenizer = {
-    convert_tokens_to_ids: () => [0], encode: (text) => [...text].map((c) => c.codePointAt(0) + 100),
-    decode: (ids) => ids.filter((t) => t >= 100).map((t) => String.fromCodePoint(t - 100)).join(''),
+    convert_tokens_to_ids: () => [0], encode: (text) => [...text].map((c) => c.codePointAt(0) + 100), decode,
+    _decode_asr: ([{ tokens: ids }]) => [decode(ids), {}],
   };
   return asr;
 }

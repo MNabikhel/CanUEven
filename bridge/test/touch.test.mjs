@@ -108,7 +108,7 @@ test('help is short enough to swipe through: the best first, nothing called "Mor
       // nothing is connected: how to do it, and no question that can not be answered yet
       const mine = () => helpGroups(ctx)[1].items, has = () => mine().filter((i) => /calendar|to-do|我明天|待办/.test(i.say));
       assert.equal(has().length, 0); assert.match(JSON.stringify(helpGroups(ctx).at(-1)), text === '帮助' ? /“连接”/ : /Connectors/);
-      fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: false, items: [] })); assert.ok(!ids().includes('mine'), 'nothing of their own yet: no such group');
+      fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: false, items: [] })); assert.ok(mine().every((i) => /computer|Priya|电脑|小李/.test(i.say)), 'nothing of their own yet: only the texts for the computer (desk)');
       const c = connectorsFor(folder), id = await c.addExample();
       assert.equal(ids()[1], 'mine', 'then it comes right after the apps'); assert.doesNotMatch(JSON.stringify(helpGroups(ctx)), /Connectors|“连接”/);
       const asks = has(); assert.equal(asks.length, 2);
@@ -320,7 +320,7 @@ const A = 'Because.', HOLD = 'Tip: hold to speak, let go to send.';
 test('the first question is guided, once', async () => {
   const f = await starter('');
   assert.match(f.ready('Local AI ready.'), /Your first question:[\s\S]*Why is the sky blue/); fits(f.ready('Local AI with Work IQ ready.'));
-  assert.match(f.listening(false), /Why is the sky blue[\s\S]*tap once to send/); assert.match(f.listening(true), /Let go to send/);
+  assert.match(f.listening(false), /Why is the sky blue[\s\S]*tap to send/); assert.match(f.listening(true), /Let go to send/);
   f.silent(); assert.match(f.ready('R'), /first question/, 'not over until something was answered');
   assert.equal(f.answered(A), HOLD); assert.equal((await starter('')).answered(A, { byHold: true }), 'Tip: ask "What can you do?"', 'who holds already need not be told');
   assert.equal(f.ready('R'), 'R\nTap to talk.');
@@ -437,7 +437,7 @@ test('bridge: help needs no model, and "forget everything" empties the conversat
   await say('what comes after three'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
   assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /No questions are remembered/);
   assert.equal(asked, 1); assert.ok(!log.includes('what comes after three') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);
-  assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), [], 'nothing is written down');
+  assert.deepEqual(fs.existsSync(path.join(dir, 'kept')) ? fs.readdirSync(path.join(dir, 'kept')) : [], ['forgot-at'], 'nothing you said is written down, only when you said "forget everything"');
 });
 
 test("bridge: the phone's report reaches Home, the simulator's does not, and the phone can't read it", async () => {

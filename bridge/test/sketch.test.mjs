@@ -166,7 +166,7 @@ test('the glasses: today\'s screen first, then the sketch, a change said meanwhi
   const clock = { now: 1e6 }, w = workshop([[HEAD, HALF, whole().slice(0, -10), whole()], [HEAD, whole().replace('Tap: one more', 'Tap: go')]], { now: () => clock.now }), g = glasses(w, clock);
   await g.say('make me an app that times my tea'); await w.writes(); await g.pass(4);
   assert.ok(wordsOf(g.shows()).includes('Building your app'));
-  await w.next(); await g.pass(6); assert.ok(wordsOf(g.shows()).includes('Sketch')); assert.ok(wordsOf(g.shows()).includes('Sent to Anthropic')); assert.ok(!wordsOf(g.shows()).includes('Building your app')); assert.equal(g.shows().bottom, 'Double tap: hide');
+  await w.next(); await g.pass(6); assert.ok(wordsOf(g.shows()).includes('Sketch')); assert.ok(wordsOf(g.shows()).includes('Sent to Anthropic')); assert.ok(!wordsOf(g.shows()).includes('Building your app')); assert.equal(g.shows().bottom, 'Tap: stop   Double tap: hide');
   assert.match(g.shows().words, /Building your app[^]*The wish goes to Anthropic/, 'the words version');
   // an ordinary sentence is none; one about the app is kept
   assert.equal(await g.say('what time is it'), null);

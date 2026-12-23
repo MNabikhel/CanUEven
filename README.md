@@ -10,8 +10,8 @@ G2** glasses an AI that runs on **your own computer**, in LM Studio.
   notes for a talk: [everything the glasses can do](docs/glasses.md).
 - **Say which app you want, and get it.** "Make me an app that counts my push-ups." The AI writes it,
   and it draws its own screens on your glasses: [apps, and how to ask for one](docs/apps.md).
-- **19 apps are already there**, most of them for work: your week as columns, a plan for the next two
-  hours, who talks how long in a meeting.
+- **28 apps are already there**, most of them for work: when you can really go home, your week as
+  columns, who talks how long in a meeting.
 - **Connect your own things:** your calendar, to-dos, notes and home. Nothing is changed without your
   tap: [connectors](docs/connect.md).
 - **It all runs on your computer.** Nothing goes to an AI service on the internet unless you switch
@@ -425,10 +425,15 @@ medicine, allergies, contracts or an emergency.
 
 ## Apps, included and made for you
 
-**19 apps are included.** Say "show my apps", or "open" and a name. For work and your day: Time Plan,
+**28 apps are included.** Say "show my apps", or "open" and a name. For work and your day: Home By,
+Time Plan,
 Work Time, My Week, Speaking Time, Next Meeting, Meeting Pilot, Day Board, Promises, Focus Tree, My
-Habits, Last Time, Ready Together. With friends, and for fun: Friend Sky, Look Up, Score, Draw This,
-Spin It, Mind Reader, Three Cards. A double tap closes an app.
+Habits, Last Time, Ready Together, Far Windows, Paper Kites, Big Climb, Door Run, Money Tank, Fridge
+Shelf. With friends, and for fun: Friend Sky, Score, Spin It, Draw This, Three Cards, Mind Reader,
+Look Up, Fair Split, Coffee Round. A double tap closes an app.
+
+**When an app is listening, you can type the answer instead.** Type it in the box on the phone and
+press **Say it**. The microphone goes off as soon as you start typing. Begin within 30 seconds.
 
 **Want another one? Say so.** "Make me an app that counts my push-ups." You can go on asking other
 things; the display says when it is ready. To change it, hold the touchpad while it is open and say
@@ -449,7 +454,7 @@ The model in LM Studio builds apps too, at no charge and without the internet. I
 ones and fails more often. An app runs in a locked box on your computer, without internet or your
 files, and asks on the glasses before it may look at anything you connected.
 
-**[All 19 apps in pictures, and how to ask for a good one](docs/apps.md)**
+**[All the apps, pictures of them, and how to ask for a good one](docs/apps.md)**
 
 ## Connect your own things
 
@@ -813,6 +818,8 @@ Don't share them.
 | `bridge/kept/cards/` | Flash cards you kept | My things |
 | `bridge/kept/my-words.txt` | Names and words it should hear correctly | My things |
 | `bridge/kept/connectors.json` | What you connected, with its address, key or sign-in | Connectors |
+| `bridge/kept/assistant.json` | What you switched off under What the assistant may use | That screen; switch it back on |
+| `bridge/kept/forgot-at` | The time you last said "forget everything", nothing else | By hand |
 
 These are ordinary files and not encrypted. Whoever can use your account on the computer can read
 them, so keep no passwords or card numbers there.
@@ -954,7 +961,7 @@ In short. The details, with dates and figures, are in [docs/tested.md](docs/test
 | The start files and an update | For real, by a program, on GitHub's Windows machine and Mac, and on Linux. Nobody has double-clicked them. Linux on an ARM chip was not tried. |
 | LM Studio | Its real server on Linux with small models, for version 0.5.0. Newer tools were tried with small models in another program, or with stand-ins. |
 | The screens on the computer, the page on the phone | Chromium on Linux, wide and narrow |
-| The 19 included apps | Their own checks, random touches, and painted pictures. The first seven were also used by voice in the simulator, and Spin It and My Week opened there. |
+| The 28 included apps | Their own checks and painted pictures; most also random touches. Seven were also used by voice in the simulator, and Spin It and My Week opened there. Home By's connected calendar and to-do list were tried with made-up ones only. |
 | Building apps | Helper AIs in the place of a paid model, given exactly what it would get. A real 7B model made 3 of 8 simple apps right the first time. |
 | Connectors | Stand-ins, and the made-up calendar |
 
@@ -1016,7 +1023,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
 | `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
-| `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 19 included ones (`included/`) |
+| `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 28 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
 | `bridge/papers/` | Reads PDF and Word files and finds the sentence that answers |
