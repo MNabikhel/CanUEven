@@ -127,6 +127,21 @@ says it forgot; "where did I park?" lists other notes first.
 For the main chat: README.md says pages are kept with up to ten earlier versions; an app for the
 computer keeps one.
 
+### Round 7 (on claude/lane-hunt)
+
+Repaired: a briefly locked file of assistant switches was written over with everything on; a
+question called off while the computer listened along was still asked; Ready Together replaced a
+dish on "5 more minutes" and "delete this one"; meeting points said the evening before were thrown
+away; "a week from Friday" was kept as this Friday; Escape inside a Chinese input method threw typed
+words away.
+
+With their lanes: chat (two orders done in words only; a failed "Do this" says nothing changed;
+praise rebuilds an app; typed "undo" takes back an older thing), lane-assistant (a switched-off app
+is still read and written from the glasses; "jot milk down" with Checklists off; "give me 5 minutes"
+with Timers off), lane-talk (ordinary remarks stop a running timer; 加油 is added to the list;
+"Remove the lid first, then what?" is taken as a list order; remarks about subtitles open captions;
+半分钟; "and in 2 hours?" after another city's time).
+
 ## Not looked at, or not tried
 
 - Real glasses, Even's simulator, a real model, real services, Windows and macOS.
