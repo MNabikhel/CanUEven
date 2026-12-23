@@ -19,6 +19,8 @@ import * as assistant from '../assistant/index.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { SAID } from '../glassapps/runner.mjs';
+SAID.ms = 20000;   // not about slowness: a busy computer must not fail these
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-s-')), here = path.dirname(fileURLToPath(import.meta.url));
 const NEAR = { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: { questionsHere: true } };

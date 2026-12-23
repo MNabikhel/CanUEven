@@ -54,8 +54,12 @@ test('what is not understood beside an order is named', async () => {
   // the question about the time and what was not done are one row, not two failures
   const rows = (await say('remind me yesterday to call Sam and add milk to my list')).reply.split('\n');
   assert.equal(rows.findIndex((l) => l.startsWith('When?')) + 1, rows.findIndex((l) => l.startsWith('Not done:')));
-  const r = await say('Set a timer for the pasta, add milk to my list, and remind me at five to call Priya');
-  assert.match(r.reply, /How long for the pasta\?/); assert.equal(r.did[0], 'add milk'); assert.equal(r.did.length, 2);
+  // in the morning: said late in the day, "at five" is tomorrow's and is answered differently
+  const real = Date.now; Date.now = () => new Date(2026, 11, 22, 8, 0).getTime();
+  try {
+    const r = await say('Set a timer for the pasta, add milk to my list, and remind me at five to call Priya');
+    assert.match(r.reply, /How long for the pasta\?/); assert.equal(r.did[0], 'add milk'); assert.equal(r.did.length, 2);
+  } finally { Date.now = real; }
 });
 test('two named timers are two', async () => {
   for (const text of ['Start the pasta timer for ten minutes and the egg timer for five', 'Start a pasta timer for ten minutes and an egg timer for five']) assert.deepEqual((await say(text)).did, ['start 600 pasta', 'start 300 egg'], text);
