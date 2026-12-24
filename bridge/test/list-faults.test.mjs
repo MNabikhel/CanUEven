@@ -145,6 +145,6 @@ test('a sentence that begins with cancel or stop never starts a timer', async ()
     }
     assert.deepEqual((await say('cancel timer 10 minutes', { way, more: { timers } }))?.tool, { kind: 'timer', do: 'stop', length: 600 });
     assert.deepEqual((await say('cancel timer pasta', { way, more: { timers } }))?.tool, { kind: 'timer', do: 'stop', name: 'pasta' });
-    assert.equal((await say('cancel timer 930', { way, more: { timers } }))?.reply, 'No timer or reminder called 930.');
+    assert.equal((await say('cancel timer 930', { way, more: { timers } }))?.reply, 'Nothing is set for 9:30.');
   }
 });

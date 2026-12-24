@@ -91,6 +91,7 @@ import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
 import basics, { stopsOnly } from './basics.mjs';
+import stopAt from './stop-at.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
@@ -143,6 +144,7 @@ export const FEATURES = [
   desk,                                    // before the others: "put that on my computer" is a whole sentence of its own
   walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,
+  stopAt,                                  // "cancel my 9:30 alarm": before reminders and basics, which would take the time for a name
   reminders,                               // before basics: a reminder for another day; times within today stay timers
   waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one

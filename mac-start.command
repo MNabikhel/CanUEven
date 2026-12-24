@@ -75,7 +75,8 @@ get_node() {
   if [ "$got" != "$sum" ]; then stop "The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed."; fi
   echo "  Node.js:     unpacking, this can take a minute..."
   tar -xzf "$new/$file" -C "$new/node" --strip-components 1 2>/dev/null || stop "Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."
-  [ -d .local/node ] || mv "$new/node" .local/node || stop "$(why 23)"
+  # a second start can put its copy there between the look and the move: then that one is used
+  [ -d .local/node ] || mv "$new/node" .local/node 2>/dev/null || [ -x .local/node/bin/node ] || stop "$(why 23)"
   rm -rf "$new"
   export PATH="$PWD/.local/node/bin:$PATH"
   echo

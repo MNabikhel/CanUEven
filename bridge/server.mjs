@@ -48,9 +48,9 @@ import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 import { typedHere } from './features/reminders.mjs';
-import { glassApps } from './features/glassapps.mjs';
+import { glassApps, appReminderCount } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
-import { makeMaker, DECLINED } from './builder/maker.mjs';
+import { makeMaker, DECLINED, stoppedByWorkIq } from './builder/maker.mjs';
 import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
@@ -60,7 +60,7 @@ import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forget
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { countingTakes } from './features/counting.mjs';
-import { deskBefore, deskSaw, onDraft, forDesk } from './features/desk.mjs';
+import { deskBefore, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
@@ -587,12 +587,12 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], alarms = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, has, timers, older, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, has, timers, alarms, older, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -675,9 +675,13 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
 /** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
 function fromTools(header) {
   if (!header) return {};
-  let about = null, has = [], timers = [], older = null, hour12;
-  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = said.timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
-  return { tools: true, about, has, timers, older, hour12 };
+  let about = null, has = [], timers = [], alarms = [], older = null, hour12;
+  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = said.timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8); alarms = timeReminders(said.alarms); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about, has, timers, alarms, older, hour12 };
+}
+/** The reminders for a time of day a typed page on this computer holds: only for "cancel my 9:30 alarm" (features/stop-at.mjs). */
+function timeReminders(list) {
+  return (Array.isArray(list) ? list : []).filter((t) => t && Number.isInteger(t.clock) && typeof t.label === 'string').slice(0, 8).map(({ label, clock }) => ({ label, clock, at: true }));
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
 /** Is a typed wish free to go to a cloud service that builds? Only with the page's own word for it: stays: false, from a
@@ -765,7 +769,7 @@ const LIST_ADD = /^(?:(?:(?:can|could|would) you|please|and|also|then|oh),? +)*a
 const addsBought = (text) => { const m = LIST_ADD.exec(String(text).trim()); return Boolean(m && things(m[1] ?? m[2])?.every((x) => thing(x) >= 0)); };
 async function chatRules(text, at = {}) {
   const list = at.around?.list?.kind === 'list' && (LIST_TALK.test(text) || addsBought(text)) ? at.around.list : null;
-  const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), alarms: timeReminders(at.around?.alarms), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
   ctx.desk = true;                                                         // the chat on the computer, not the glasses
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
@@ -815,7 +819,7 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   aside = true;
   const got = await chat(text, { joined, whole, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
-    else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
+    else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code, none: e.none });
     throw Object.assign(e, { said: true, question: true });
   });
   const meant = got.order || got.offered ? offers(text, mayUse(paths.kept)) : [];
@@ -1814,6 +1818,7 @@ async function applySettingsNow(input, overtaken) {
   sightOn(paths.kept, cfg);                                               // another service, address or key: the switch for the apps is off again
   markPages();
   if (otherWorkIq) { workIqChanged.abort(); workIqChanged = new AbortController(); }
+  if (otherWorkIq && cfg.workIq) maker.halt((job) => job.to, (job) => stoppedByWorkIq(job.to));   // a cloud service at work on an app
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
   // Work IQ is on: a phone that was let in over plain Wi-Fi until now gets no more answers. Home
   // says so at once, not only after the phone's next sign of life, up to half a minute later.
@@ -2028,6 +2033,19 @@ function undoPage(id) {
   jobs.delete(id);
 }
 
+// Which companies this computer's screen has been told about, before or after they were chosen (panel/leaving.js):
+// one that the settings file chose at the start is said once, on the screen.
+const toldFile = path.join(paths.kept, 'cloud-told');
+const told = () => { try { return fs.readFileSync(toldFile, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+function tell(name) {
+  if (!['openai', 'anthropic'].includes(name) || told().includes(name)) return;
+  try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(toldFile, `${[...told(), name].join('\n')}\n`, { mode: 0o600 }); } catch { /* said again at the next start */ }
+}
+const untold = () => {
+  const answers = cfg.provider.cloud ? serviceOf(env) : '', builds = cfg.builder.own && cfg.builder.provider.cloud ? cfg.builder.service : '';
+  return [answers && { to: answers, builds: false }, builds && { to: builds, builds: true }].find((c) => c && !told().includes(c.to)) || null;
+};
+
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
 async function pcOnly(req, res, route, query, version) {
   if (route === 'chat' || route.startsWith('chat/')) return helper.serve(req, res, route);   // chat:
@@ -2041,6 +2059,8 @@ async function pcOnly(req, res, route, query, version) {
       return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
+    // everything "forget everything" takes, counted, so that the line which offers it can name it all
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'update') return json(res, 200, updateView());
@@ -2050,7 +2070,7 @@ async function pcOnly(req, res, route, query, version) {
   if (req.method === 'POST' && route.startsWith('pc/')) return fromOwnScreen(req) ? featureAnswer('pc', req, res, route.slice(3), query) : send(res, 403, 'text/plain', 'not from this app');
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   const upd = route.match(/^update\/(check|download|forget)$/);
-  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload'].includes(route))) return false;
+  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -2075,8 +2095,13 @@ async function pcOnly(req, res, route, query, version) {
   }
   if (upd) { const found = await update(upd[1]); return json(res, 200, { ok: true, ...found, ...updateView() }); }
   if (route === 'settings/models') return json(res, 200, { ok: true, ...(await cloudChoices(await readJson(req))) });
+  if (route === 'holding/forget') { forgetAll('everything'); listening.clear(); return json(res, 200, { ok: true }); }
+  if (route === 'holding/told') { tell(String((await readJson(req))?.to)); return json(res, 200, { ok: true }); }
   if (route === 'settings') {
-    await applySettings(await readJson(req));
+    const asked = await readJson(req);
+    await applySettings(asked);
+    if (asked?.cloudOk === true) tell(String(asked.provider));
+    if (asked?.build?.cloudOk === true) tell(String(asked.build.provider));
     return json(res, 200, { ok: true, ...(await settingsNow()) });
   }
   if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });
@@ -2281,6 +2306,7 @@ async function api(req, res, route, query) {
         lastAsked = { turn, text };
       }
     }
+    if (page) req.glassesText = text;      // a question that fails for want of an AI says what works without one
     if (again) {
       noteOrder(null);
       const before = answerOf(turn), q = before ? history[history.indexOf(before) - 1]?.content ?? '' : '';
@@ -2371,7 +2397,7 @@ async function api(req, res, route, query) {
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
       if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
-      else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code });
+      else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code, none: e.none });
       return fromQuestion(e);
     });
     if (refusedLater) {                                                   // Work IQ was switched on while the question waited
@@ -2422,6 +2448,20 @@ const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. Thi
 /** Marks an error from answering a question, so the window does not print what it says. */
 /** A feature may give back a value or a promise, or throw: the caller takes all three alike. */
 const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.run(wanted.asked, ctx)); });
+/** A question from the glasses that needs the AI that is not there: what to do, and two things that work without it. */
+function needsAi(e, text) {
+  const script = isChinese(text) ? (cfg.chinese === 'traditional' ? 2 : 1) : 0;
+  const elsewhere = !e.none && !onThisComputer(cfg.llmUrl);     // nothing on Home starts a server on another computer
+  const what = elsewhere ? ['That needs the AI, and it is not answering: check that it is running on its computer.',
+    '这个问题要用 AI，但它没有回应：请检查它所在的电脑上它是否在运行。', '這個問題要用 AI，但它沒有回應：請檢查它所在的電腦上它是否在執行。']
+    : e.none ? ['That needs an AI, and none is chosen yet: choose one on CanUEven\'s Home screen on the computer.',
+    '这个问题要用 AI，还没有选好：请在电脑上打开 CanUEven 的“主页”选一个。', '這個問題要用 AI，還沒有選好：請在電腦上打開 CanUEven 的「主頁」選一個。']
+    : ['That needs the AI, and it is not answering: on CanUEven\'s Home screen on the computer, press Start LM Studio\'s server.',
+      '这个问题要用 AI，但它没有回应：请在电脑上 CanUEven 的“主页”按“启动 LM Studio 的服务器”。', '這個問題要用 AI，但它沒有回應：請在電腦上 CanUEven 的「主頁」按「啟動 LM Studio 的伺服器」。'];
+  const now = ['These work now: “set a timer for 5 minutes”, “what time is it”.', '现在可以说：“定一个5分钟的计时器”“现在几点”。', '現在可以說：「定一個5分鐘的計時器」「現在幾點」。'];
+  return `${what[script]}\n${now[script]}`;
+}
+
 const fromQuestion = (e) => {
   // a mistake in the program is for the window; the person reads a sentence
   if ((e.name === 'TypeError' || e.name === 'ReferenceError') && /is not (?:a function|defined|iterable)|Cannot (?:read|set|convert)|undefined/.test(e.message)) {
@@ -2468,11 +2508,13 @@ async function handle(req, res) {
   } catch (e) {
     // Why a question failed can repeat the question, or what Work IQ found: the asker gets the
     // reason, the window only says that it happened (the details need LOG_TEXT=1, Work IQ off).
+    if (e.question && e.code === 'unreachable' && req.glassesText !== undefined && !cfg.provider.cloud && e.message !== LM_STARTING_ASKED)
+      e = Object.assign(new Error(needsAi(e, req.glassesText)), { code: e.code, question: true, noAi: true, unlogged: e.unlogged });
     if (res.destroyed) log('a question was stopped before the answer was finished');
     else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, e.unlogged ? '' : `| ${e.message}`, req.cameWith);
     else log(`error: ${e.message}`);
-    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}) });
-    else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message }) + '\n');   // a live reply that failed part-way
+    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}), ...(e.noAi ? { noAi: true } : {}) });
+    else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message, ...(e.noAi ? { noAi: true } : {}) }) + '\n');   // a live reply that failed part-way
   }
 }
 

@@ -18,6 +18,8 @@ export function makeTogether({ now = Date.now } = {}) {
     end,
     /** The app that is the subject: its id, or ''. An app that was just closed is not. */
     id: () => (live() && !s.closedAt ? s.id : ''),
+    /** Is it this app's session, also one that was closed a moment ago? (switching it off ends that one too) */
+    of: (id) => live()?.id === id,
     /** Something else is over the app; and it is on the display again (the page looks at it, or touches it). */
     away() { if (s) s.away = true; },
     back(id) { if (s?.id === id) s.away = false; },
@@ -66,9 +68,9 @@ export const together = makeTogether();
 // ---- what is said about the app, beyond the changes the builder already knows ----
 /** "that's it": the app is kept as it is, and is not the subject any more. */
 export const ENDS = /^(?:ok(?:ay)?[,. ]+)?(?:that(?:['’]?s| is) (?:it|all)|done|i['’]?m done|好了|就这样|就這樣|完成了)[.!。！]?$/i;
-/** Words that close what is open, without its name: the yes ends at once. */
+/** Words that close what is open, without its name: the yes ends at once, if the app is what is on the display. */
 export const CLOSES = /^(?:(?:ok(?:ay)?|please|now)[,. ]+)*(?:(?:close|quit|exit|leave)(?: (?:it|this|that|(?:the |this )?app))?|go (?:back )?(?:to (?:the )?)?home(?: screen)?)(?: please)?[.!]?$|^(?:请|請|帮我|幫我)*(?:(?:关闭|關閉|关掉|關掉|退出)(?:它|这个|這個)?(?:应用|應用)?|回(?:到)?(?:主页|主頁|首页|首頁|主屏幕))[。！]?$/i;
-export const DISLIKES = /^(?:(?:no|ugh),? )?(?:(?:i )?(?:do not|don['’]?t) like (?:it|that)|not like that|that['’]?s (?:not right|wrong|worse)|put it back|我不喜欢|我不喜歡|不是这样的?|不是這樣的?|不要这样|不要這樣)[.!。！]?$/i;
+export const DISLIKES = /^(?:(?:no|ugh),? )?(?:(?:i )?(?:do not|don['’]?t) like (?:it|that)|not like that|that['’]?s (?:not right|wrong|worse)|put it back|(?:this is|that(?:['’]?s| is)) (?:rubbish|garbage|terrible|awful)|i hate (?:it|this|that)|go back|我不喜欢|我不喜歡|不是这样的?|不是這樣的?|不要这样|不要這樣)[.!。！]?$/i;
 export const HOW_LONG = /^(?:how long(?: (?:will|does|is) (?:it|this)(?: going to)?(?: take)?| left| now)?|is it (?:ready|done)(?: yet)?|还要多久|還要多久|要多久|好了吗|好了嗎)[?.!。！？]?$/i;
 // what only the app on the display can be meant by; lists, timers and the calendar keep their own words
 const ELSEWHERE = /\b(?:lists?|timers?|alarms?|calendar|meetings?|reminders?|remind|shopping|notes?|messages?|e-?mails?)\b|清单|清單|计时|計時|闹钟|鬧鐘|日历|日曆|会议|會議|提醒|笔记|筆記|邮件|郵件/i;
@@ -100,10 +102,16 @@ const WORLD = /^(?:so tired,? )?(?:who|whos|what|whats|when|where|why|which|how|
 const OF_THE_APP = /\b(?:could|can|should|does|did|will|would) (?:it|we|this|the app)\b|\bwhy (?:is |does |is not )?(?:it|this|the app|the screen)\b|^is (?:it|this) (?:showing|blank|empty|broken|wrong)\b|\bwhat (?:else )?(?:could|can|should|does) (?:it|we|this)\b/i;
 const TO_SOMEBODY = /^(?:honey|mom|mum|dad|sweetie|guys)\b|^(?:(?:can|could|will|would) you )?(?:please )?(?:pass|grab|get|bring|hand me|open the|close the|turn (?:on|off)|help me|wait|come|look at|listen|hold on)\b|^(?:maybe we|can we (?:get|go|eat|have|leave)|we (?:should|have to|need to)|let me|let us|let's (?:go|get|eat|leave)|i need (?:a|some|to)|i have to|i(?:'ll| will)\b|i(?:'m| am) (?!not)|give it to me|i (?:can'?t|cannot) believe|it looks like (?:rain|snow)|see\b|tell (?:me|him|her|them)|translate|give me|explain|define|spell|remind|call (?!it\b)|text |email |send |search|google|play |talk to)\b|\bhow (?:do|can|to)\b|\bfor (?:dinner|lunch|breakfast)\b|\bmake me a (?:sentence|poem|joke|list)\b|\binto (?:spanish|french|german|chinese|english)\b/i;
 const ZH_NOT = /什么|什麼|怎么|怎麼|怎样|多少|多久|多远|多遠|哪|谁|誰|为什么|為什麼|几点|幾點|等于|[吗嗎呢][？?]?$|^(?:谢谢|謝謝|你好|早上好|晚安|好的|好啊|算了|没事|沒事|哦|嗯|讲|講|说个|說個|给.{0,4}起|帮我把|幫我把|把.{0,8}翻译|翻译|翻譯|提醒我|打电话|发消息|我们走|我們走)|天气|天氣|明天|衣服|闹钟|鬧鐘|[灯燈窗门門]/;
+const SIGH = /^(?:(?:oh|ah|well)[ ,]+)?(?:that(?:['’]?s| is) (?:(?:a )?shame|too bad)|what a shame|too bad|真?可惜|好吧)[.!。！]*$/i;
+// what says that a sentence may be about the app on the display, when nothing else does
+const SIGN = /\b(?:it|this|that one|app|screen|instead|best|simpler|bigger|smaller|reminder)\b|\bbit (?:less|more)\b|\b(?:don['’]?t|do not) like\b|它|不喜欢|不喜歡|不是这样|不是這樣|不要这样|不要這樣|大|小|改|加|标题|標題|简单|簡單|连续|連續/i;
+export const signOfApp = (text) => shapes(text) || SIGN.test(text) || PARTS.test(text) || FEEDBACK.test(String(text).trim()) || WHAT_ELSE.test(text);
+// said to somebody in the room, or about food and shopping: a name of endearment, "your ...", "no more"
+export const IN_THE_ROOM = /\b(?:sweetie|sweetheart|honey|darling|buddy)\b|\byour (?!app\b)\w+|\bno more[.!]?$|\b(?:eggs?|butter|milk|bread|flour|sugar|groceries)\b/i;
 export function plainlyNot(text) {
   const t = String(text).trim().replace(/\b(?:um+|uh+|er+)\b[, ]*/gi, '');
   if (shapes(t)) return false;
-  if (!t || HI.test(t) || (t.match(/\S+/g) ?? []).length > 16) return true;
+  if (!t || SIGH.test(t) || IN_THE_ROOM.test(t) || HI.test(t) || (t.match(/\S+/g) ?? []).length > 16) return true;
   if (/\p{Script=Han}/u.test(t)) return ZH_NOT.test(t) || t.length > 24;
   return TO_SOMEBODY.test(t) || (WORLD.test(t) && !OF_THE_APP.test(t));
 }
@@ -112,5 +120,17 @@ export const FEEDBACK = /^(?:(?:a )?(?:bit |little )?(?:smaller|bigger)|(?:the )
 const WHAT_ELSE = /\bwhat (?:else )?(?:could|can|should) (?:it|we)\b|\b(?:could|can|should) (?:it|we) (?:also |else )?(?:do|add|show|have|count|put|make)\b|\bthe app\b|它还能|它還能|还能(?:加|做)什么|還能(?:加|做)什麼/i;
 // what an app is made of: a change that names one of these clearly speaks of the app
 const PARTS = /\b(?:app|screen|display|numbers?|digits?|title|name|buttons?|colou?rs?|font|text|letters?|goal|score|count(?:er)?|total|picture|icon|lines?|tap|swipe|days?|streak)\b|^(?:please )?make (?:it|that) (?:bigger|smaller)\b|应用|應用|屏幕|螢幕|数字|數字|标题|標題|名字|按钮|按鈕|颜色|顏色|字|目标|目標|分数|分數|次数|次數|总数|總數|图|圖|天数|天數/i;
+// Under the yes a sentence goes with no card only if it is an order about something the app is made of. In doubt, the card.
+const AIMED = /^(?:(?:and|also|now|then|please|ok|okay)[, ]+)*(?:(?:can|could|would) you (?:please )?)?(?:make|turn|put|show|add|remove|move|change|hide|use|keep|count)\b|^(?:请|請|帮我|幫我|再)?(?:把|加|放|改|换|換|去掉|删|刪|显示|顯示)/i;
+const THE_APP = /\bthe (?:app|screen)\b|应用|應用|屏幕|螢幕/i;
+// one's own affairs, a day to come, somebody's name after "from": these are asked about, whatever else they say
+const DOUBT = /\b(?:secret|until|till|password|him|her|them|phone)\b|\bfrom [A-Z]/;
 /** Does the tap that was made cover this sentence? Only when it clearly speaks of the app; else one card asks again. */
-export const clearly = (text, name = '') => PARTS.test(text) || WHAT_ELSE.test(text) || FEEDBACK.test(text) || (Boolean(name) && String(text).toLowerCase().includes(String(name).toLowerCase()));
+export function clearly(text, name = '') {
+  const t = String(text).trim();
+  if (FEEDBACK.test(t)) return true;
+  if (DOUBT.test(t) || ELSEWHERE.test(t)) return false;
+  if (WHAT_ELSE.test(t) || THE_APP.test(t) || (name && t.toLowerCase().includes(String(name).toLowerCase()))) return true;
+  const aimed = AIMED.exec(t);
+  return Boolean(aimed) && PARTS.test(t.slice(aimed[0].length));
+}

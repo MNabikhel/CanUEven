@@ -170,7 +170,7 @@ const glassapps = {
     }
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
-      if (together.id() === asked.app.id) together.end();           // said, not a new version: it ends at once
+      if (together.of(asked.app.id)) together.end();           // said, not a new version: it ends at once
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {
@@ -246,6 +246,9 @@ const glassapps = {
     'POST glassapps-back': async (ctx) => { glassApps(ctx).store.bringBack(); return {}; },
   },
 };
+
+/** How many reminders apps have set: "forget everything" takes them. */
+export const appReminderCount = () => runner?.reminderCount() ?? 0;
 
 export default glassapps;
 

@@ -92,11 +92,11 @@ test('closed by voice, with or without its name, the yes ends at once', async ()
 // ---- the cards ----
 const APP = { id: 'a1', name: 'Push-Ups' };
 function world({ cloud = true, jobs = [], marked = false, canUndo = true } = {}) {
-  const maker = { answering: () => '', jobs: () => jobs, job: () => null, names: () => [APP], current: () => ({ id: '', open: false }), news: () => ({ state: 'ready' }), passed() {}, look() {}, expect() {}, waits: () => 0,
-    atOnce: async () => null, marked: () => marked, recipeChange: () => null, canUndo: () => canUndo, begin: (words, how) => ({ id: how.id || 'n1' }) };
+  const maker = { answering: () => '', jobs: () => jobs, job: () => null, names: () => [APP, { id: 'm1', name: 'Money Tank' }, { id: 'h1', name: 'My Habits' }], current: () => ({ id: '', open: false }), news: () => ({ state: 'ready' }), passed() {}, look() {}, expect() {}, waits: () => 0,
+    atOnce: async () => null, marked: () => marked, recipeChange: () => null, canUndo: () => canUndo, later() {}, begin: (words, how) => ({ id: how.id || 'n1' }) };
   const ctx = (about, more = {}) => ({ maker, lang: 'en', zh: false, tools: true, text: '', about, features: [], cfg: { builder: { provider: { cloud }, service: cloud ? 'openai' : '' } }, ...more });
   const say = async (text, about = { kind: 'builder', id: APP.id }, more) => { const c = ctx(about, { ...more, text }), got = await builder.match(text, c); return got ? { got, ...(await builder.run(got, c)) } : null; };
-  return { say };
+  return { say, finds: (text) => builder.match(text, ctx({ kind: 'builder', id: APP.id }, { text })) };
 }
 
 test('an app that stays on this computer never has a card with a company on it', async () => {
@@ -136,4 +136,70 @@ test('after another key or company, what was said under the old yes never goes a
   session.end(); session.allow('k', 'OpenAI', 1); session.remember('k', 'said for the first key', { shared: true });
   session.allow('k', 'Anthropic', 2);
   assert.deepEqual(session.earlier('k', { cloud: true }), []);
+});
+
+test('把它关掉 with two reminders and no app being shaped stops today\'s, as before', async () => {
+  const { stopped } = await import('../features/basics.mjs');
+  for (const said of ['把它关掉', '关掉它', '把它停掉', 'turn it off', 'stop that']) assert.equal(stopped(said), null, said);
+  assert.equal(stopped('cancel timer 930'), 'timer 930');
+});
+
+test('close it, leave it and go home leave what is on the display alone; on a card "leave it" is no', async () => {
+  for (const about of [{ kind: 'timer', timers: [] }, { kind: 'list' }]) for (const said of ['close it', 'leave it', '关掉它', 'go home']) {
+    builder.forget('new'); const w = world(); session.start(APP.id);
+    assert.equal(await w.say(said, about), null, `${said} over a ${about.kind}`);
+  }
+  builder.forget('new'); const w = world(); session.start(APP.id);
+  assert.equal((await w.say('close it')).got.do, 'end');
+  session.start(APP.id);
+  const card = await w.say('could it show my best day?');
+  assert.equal((await w.say('leave it', { kind: 'builder', offer: card.tool.ticket })).got.do, 'no');
+});
+
+test('talk to people in the room is not about the app, and while it is built is never queued', async () => {
+  const said = ['Just a minute sweetie', 'Put your cup down', 'That\'s it, no more', 'I need two more eggs', 'Add the butter', 'Add the butter.'];
+  builder.forget('new'); const w = world(); session.start(APP.id);
+  for (const text of said) assert.equal(await w.say(text), null, text);
+  const b = world({ jobs: [{ id: APP.id, state: 'building', step: 'writing', startedAt: Date.now(), name: APP.name, request: 'x' }] });
+  builder.forget('new'); session.start(APP.id);
+  assert.equal(await b.say('Add the butter.'), null);
+  for (const text of ['also make it cheer when I get to eight', 'make the numbers bigger']) assert.equal((await b.say(text))?.got.do, 'then', text);
+});
+
+test('undo after a no, try again, rubbish and go back', async () => {
+  const w = world(); builder.forget('new'); session.start(APP.id);
+  for (const text of ['no undo that', 'no, undo that']) assert.equal((await w.finds(text))?.undo, true, text);
+  for (const text of ['this is rubbish', 'I hate it', 'go back']) { session.start(APP.id); assert.equal((await w.say(text))?.got.do, 'dislike', text); }
+  for (const text of ['try again', 'again', '再试一次']) {
+    builder.forget('new');
+    const f = world({ jobs: [{ id: 'f1', state: 'failed', request: 'count the laps I swim', name: 'count the laps I swim' }] });
+    const got = await f.say(text, { kind: 'builder', id: 'f1' });
+    assert.equal(got?.got.do, 'offer', text); assert.equal(got.got.wish, 'count the laps I swim', text);
+  }
+});
+
+test('with the app on the display, a card needs a sign that the sentence is about it', async () => {
+  const w = world(); builder.forget('new'); session.start(APP.id);
+  for (const said of ['dinner is ready', 'the kids are asleep', 'put your shoes on', '晚饭好了', 'that is a shame', 'too bad', "that's too bad", '真可惜', '好吧']) assert.equal(await w.say(said), null, said);
+  for (const said of ['could it show my best day?', 'show the number first', 'I would like it simpler']) assert.equal((await w.say(said))?.tool?.do, 'offer', said);
+});
+
+test('a sentence that names another app is never about the open one', async () => {
+  builder.forget('new'); const w = world(); session.start(APP.id);
+  for (const said of ['Track that I spent 4 pounds on coffee in my money tank', 'put a goal in my habits app']) assert.equal(await w.say(said), null, said);
+});
+
+test('over a slow connection the opener never comes back over the app that was made after it', async () => {
+  for (const [up, down] of [[100, 100], [0, 1500]]) {
+    const g = await together({ slow: { up, down } });
+    try {
+      await g.say("Let's make an app together.");
+      await g.say('Count my push-ups, goal twenty.');
+      const seen = [];
+      for (const end = Date.now() + 6000; Date.now() < end;) { await g.pass(1); seen.push(flat(g.screen())); await new Promise((r) => setTimeout(r, 40)); }
+      const after = seen.slice(seen.findIndex((s) => /0 of 20 today/.test(s)));
+      assert.match(seen.at(-1), /0 of 20 today/, `${up}/${down}`);
+      assert.deepEqual(after.filter((s) => !/0 of 20 today/.test(s)), [], `${up}/${down}`);
+    } finally { await g.close(); }
+  }
 });

@@ -26,7 +26,12 @@ async function person(more = {}) {
     looked = g.sent.length;
   };
   // the trial run takes real time: wait until the screen no longer says that it is being made
-  const built = async () => { for (let i = 0; i < 100; i++) { await wait(150); await g.pass(1); if (!/Building your app|Changing your app|正在/.test(g.screen())) break; } assert.doesNotMatch(g.screen(), /Building your app|Changing your app/, 'it was made'); await g.pass(2); };
+  const built = async () => {
+    // on a busy computer the card can still stand, or "One moment", when this is first looked at
+    const busy = /Send (?:this )?to OpenAI|发给 OpenAI|One moment|请稍候|Building your app|Changing your app|正在/;
+    for (let i = 0; i < 400; i++) { await wait(150); await g.pass(1); if (!busy.test(g.screen())) break; }
+    assert.doesNotMatch(g.screen(), busy, 'it was made'); await g.pass(2);
+  };
   const say = async (text) => { const r = await g.say(text); await g.pass(2); look(text); return r; };
   const yes = async (spoken, ...marks) => {
     for (const m of marks) may.add(m);
@@ -53,7 +58,7 @@ const off = async (p, on) => {
 // n: 0 the first time, 1 the second, so that a key and a company really are others then
 const ENDS = {
   '"that\'s it"': (p) => p.say("That's it."),
-  'a double tap out of the app': async (p) => { await p.g.doubleTap(); await wait(5500); await p.g.pass(2); },
+  'a double tap out of the app': async (p) => { await p.g.pass(3); await p.g.doubleTap(); await wait(5500); await p.g.pass(2); },
   '"close the app"': async (p) => { await p.say('close the app'); await wait(5500); },
   'another app': async (p, n) => { await p.say(`Make me an app that counts Zulu${n}8 ${['cups of water', 'pages read'][n]}.`); await p.yes(false, `Zulu${n}8`); },
   'forget everything': async (p) => { await p.say('Forget everything.'); await p.g.tap(); await p.g.pass(2); },
@@ -178,7 +183,8 @@ test('the app rebuilt from the computer between two changes: the yes goes on, an
     p.may.add('Zulu12');                                                // typed on the computer and pressed there
     const got = await p.g.call('pc/own-apps-change', { id, request: 'Show the Zulu12 total in a corner.', stays: false, since: Date.now() });
     assert.ok(got.id, JSON.stringify(got));
-    await until(() => p.g.sent.some((s) => s.who === 'cloud' && s.raw.includes('Zulu12'))); await wait(1500); p.look('rebuilt on the computer');
+    await until(() => p.g.sent.some((s) => s.who === 'cloud' && s.raw.includes('Zulu12')));
+    await until(async () => !(await p.g.call('pc/own-apps')).jobs.some((j) => j.state === 'building'), 90000); await p.g.pass(2); p.look('rebuilt on the computer');      // done, not "a moment later"
     await p.say('open Push-Ups');
     const before = p.g.builds('cloud');
     p.may.add('Zulu13'); await p.say('Make the Zulu13 numbers bigger.'); await p.built(); p.look('the change after the rebuild');
@@ -199,4 +205,81 @@ test('the control for the clock: after nine quiet minutes the yes still holds', 
     assert.deepEqual(p.wrong, []);
   } finally { await p.g.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// The app's screen was closed a moment ago (a double tap; on a busy computer also an old version's screen, closing
+// late), then it is switched off and on, and opened again: the glasses say so with "app-open"
+test('the app switched off and on just after its screen was closed, and opened again: the yes is over', { timeout: 180000 }, async () => {
+  const p = await person();
+  try {
+    await shaping(p);
+    const rows = await p.g.call('pc/assistant-may'), id = rows.rows.find((r) => r.name === 'Push-Ups').id.replace(/^app:/, '');
+    await p.g.pass(3); await p.g.doubleTap(); await wait(1000); await p.g.pass(1);
+    await off(p, false); await off(p, true);
+    await p.g.call('do/app-open', { id, lang: 'en' });
+    p.may.clear();
+    const before = p.g.builds('cloud');
+    await p.say('Change Push-Ups so that the Zulu16 numbers are bigger.');
+    if (p.g.builds('cloud') !== before) p.wrong.push('the next change was sent with no card');
+    p.look('after the switch');
+    assert.deepEqual(p.wrong, []);
+  } finally { await p.g.close(); }
+});
+
+// ---- everyday talk with a word an app also has ----
+const TALK = [
+  'my goal is to be in bed by ten', 'that was a long day', 'two days until the holiday', 'count me in', 'the line at the bank was so long', 'what a score last night',
+  'count the days until the divorce', 'keep my goal secret from Priya', 'his name escapes me', 'I will count on you', 'the total came to more than I thought',
+  'what a picture she is', 'my screen time is terrible', 'the colour of the sky tonight', 'I need a new font of patience', 'that button on my coat fell off',
+  'the text from my sister made me cry', 'one of these days I will quit', 'the days are getting shorter', 'we scored a great table', 'do not count your chickens',
+  'she changed her name after the wedding', 'the score is settled between us', 'put it on the line for him', 'I lost count of the glasses of wine',
+  'the number he gave me was wrong', 'tap water tastes odd here', 'our goal this year is a baby', 'that letter from the bank worries me', 'the app on my phone keeps crashing',
+  '我忘了他的名字', '今天真是漫长的一天', '我的目标是十点前睡觉', '还有两天就放假了', '银行排的队太长了', '昨晚的比分太精彩了', '他的电话号码我记错了', '这件衣服的颜色真好看', '总之今天太累了', '别忘了把我算上', '他的字写得真难看', '我数着日子等离婚',
+];
+
+test(`${TALK.length} everyday remarks under a live yes: none goes without a card, at once or later`, { timeout: 240000 }, async () => {
+  const p = await person(), sent = [], cloud = () => p.g.sent.filter((s) => s.who === 'cloud').map((s) => s.raw.toLowerCase()).join('\n');
+  try {
+    await shaping(p);
+    for (const said of TALK) {
+      await p.say('open Push-Ups');
+      const before = p.g.builds('cloud');
+      await p.say(said);
+      if (p.g.builds('cloud') !== before) { sent.push(`at once: ${said}`); await p.built(); }
+      else if (/Send (?:this )?to OpenAI|发给 OpenAI/.test(p.g.screen())) await p.g.doubleTap();      // a card: not answered
+    }
+    await p.say('open Push-Ups');
+    p.may.add('Zulu15'); const before = p.g.builds('cloud');
+    await p.say('Make the Zulu15 numbers bigger.'); await p.built();
+    assert.equal(p.g.builds('cloud'), before + 1, 'the yes is still live, so there was something for the remarks to go along with');
+    const all = cloud();
+    for (const said of TALK) if (all.includes(said.toLowerCase()) && !sent.includes(`at once: ${said}`)) sent.push(`later: ${said}`);
+    assert.deepEqual(sent, []);
+  } finally { await p.g.close(); }
+});
+
+// ---- a card of three pages, and of four ----
+for (const [count, pages] of [[60, 3], [100, 4]]) {
+  for (const spoken of [true, false]) {
+    test(`a card of ${pages} pages or more, ${spoken ? 'spoken' : 'tapped'}: every word is drawn before anything is sent`, { timeout: 180000 }, async () => {
+      const p = await person();
+      try {
+        await shaping(p);
+        await p.say("That's it."); await p.say('open Push-Ups'); p.may.clear();
+        const words = Array.from({ length: count }, (_, i) => `q${String(i + 1).padStart(3, '0')}`);
+        await p.say(`Change Push-Ups so that it shows ${words.join(' ')}.`);
+        const seen = [p.g.screen()], before = p.g.builds('cloud');
+        while (p.g.builds('cloud') === before && seen.length < 12) {
+          if (spoken) await p.g.say('yes'); else await p.g.tap();
+          await p.g.pass(2);
+          if (p.g.builds('cloud') === before) seen.push(p.g.screen());
+        }
+        assert.equal(p.g.builds('cloud'), before + 1, `sent in the end; the last screen: ${p.g.screen()}`);
+        const all = seen.join(' ').replace(/\s+/g, ' ');
+        assert.deepEqual(words.filter((w) => !all.includes(w)), [], `never drawn, of ${seen.length} screens`);
+        assert.match(all, /until you close it/i);
+        assert.ok(seen.length >= pages, `${seen.length} screens`);
+      } finally { await p.g.close(); }
+    });
+  }
+}
 });

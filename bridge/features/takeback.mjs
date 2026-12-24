@@ -74,6 +74,7 @@ const SAY = {
   notKept: ['Not kept.', '没有记下。'], kept: ['It is already kept. To remove it, say "forget that".', '已经记下了。要删除，请说“忘掉这个”。'],
   set: ['That reminder is already set. To remove it, say "cancel the reminder" and what it is about.', '这个提醒已经设好了。要取消，请说“取消提醒”和提醒的内容。'],
   removed: ['That reminder is removed. To have it again, say the whole reminder.', '这个提醒已经取消了。要恢复，请把提醒再完整说一遍。'],
+  snooze: ['The snooze cannot be taken back: the timer runs on and will ring again. To stop it, say: stop the timer.', '小睡没法撤销：计时器还在走，到时会再响。要停掉，请说“停止计时器”。'],
   cannot: ['That cannot be taken back.', '这个没法撤销。'], ok: ['OK.', '好的。'],
   lines: ['Nothing was changed. To take it back, say: undo.', '什么都没有改。要撤回，请说：撤销。'],
   kept2: ['Nothing was taken back. To remove a line, say which one to take off the list.', '什么都没有撤回。要删掉某一项，请说从清单上去掉哪一项。'],
@@ -95,6 +96,10 @@ function reverse(tool, ctx, just, phrase) {
     return { say: withdrawNote(ctx, tool.id) === 'gone' ? SAY.notKept : SAY.kept };
   }
   if (kind === 'kept') return { say: /^forget/i.test(phrase) ? SAY.unchanged : SAY.ok };   // only shown, or "Forget this?" which is left: nothing was forgotten
+  // a snoozed timer: taking the minutes off again would only make it ring at once
+  if (tool.snooze) return { say: SAY.snooze };
+  // "yes" to "Delete the list?": it is the list that was cleared then that comes back
+  if (kind === 'list' && tool.do === 'yes' && last?.kind === 'list' && last.did === 'off' && last.at !== just.before) return { say: SAY.back, tool: { kind, do: 'undo' } };
   if (CHANGES[kind]) {
     if (tool.do === 'show') return { say: SAY.ok };
     // the page says what it did last: nothing new there means that the order changed nothing
