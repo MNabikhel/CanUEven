@@ -24,8 +24,13 @@ const DOING = '(?:set|start|put (?:on|up)|add|remind|open|launch|bring|show|stop
 const DECLINED = new RegExp(`^(?:(?:there(?:'s| is)|it(?:'s| is)|that(?:'s| is)) )?(?:(?:really|actually) )?(?:(?:no need(?: for you)?|not necessary|not needed|no point|no reason) (?:to (?:\\w+ly )?${DOING}(?![\\w'])|(?:in )?\\w+ing\\b|for (?:a |an )?(?:timer|alarm|reminder|countdown)\\b)|(?:you (?:(?:do not|don't) (?:need|have) to|needn't)|i (?:do not|don't) (?:need|want) you to|i(?:'d| would) rather (?:you (?:did not|didn't)|you not|we didn't)) (?:(?:\\w+ly) )?${DOING}(?![\\w'])|don't (?:bother|worry about) (?:setting|starting|adding|opening|stopping|cancell?ing|deleting|removing|clearing|reminding|(?:with )?(?:a |the )?(?:timer|alarm|reminder|countdown)))`, 'i');
 const ORDER = /^(?:(?:so|and|then|but|also|now|please|just|oh|ok(?:ay)?|can you|could you|will you|would you)[, ]+)*(?:set|start|add|put|stop|cancel|delete|remove|clear|remind|give|make|open|tick|cross|mark|take|write|jot|wake|buzz|ping|show|pause|resume|undo|restart|time|tell me|let me know)\b/i;
 
+// "can I cancel the tea timer?" asks whether one can; "can I get a timer" and "can you cancel it" ask for it
+const MAY_I = /^(?:can|could|may|might) (?:i|we) (?!(?:(?:please|just) )?(?:have|get|see|hear|check)(?![\w']))|^(?:am i able to|is it (?:possible|ok|okay|all right) (?:for me )?to|would i be able to|how do i|do i need to)(?![\w'])/i;
+const ZH_MAY_I = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以|能否|是否可以)(?!看|听|要|有)[^，,。]*(?:[吗么]|不)[?？]*$|^(?:请问)?(?:我)?(?:可不可以|能不能)(?:取消|删|停|关|清)[^，,。]*[?？]+$/u;
+
 function english(text) {
   const s = text.replace(/[’‘]/g, "'").trim().replace(BEFORE, '');
+  if (MAY_I.test(s)) return true;
   const clauses = s.split(/[.,;:!?…—]+(?=\s|$)|\s+(?=(?:so|but) )/).map((c) => c.trim()).filter(Boolean);
   // "the recipe says, set a timer": what follows a bare "says" is what it says
   const quoted = /(?:says?|said)$/i.test(clauses[0] ?? '');
@@ -56,7 +61,7 @@ function chinese(text) {
   const clauses = s.split(/[，,。.；;！!？?：:…]+/u).map((c) => c.trim()).filter(Boolean);
   const quoted = /(?:说|写着)$/u.test(clauses[0] ?? '');
   if (!quoted && clauses.slice(1).some((c) => ZH_ORDER.test(c))) return false;
-  if (ZH_DECLINED.test(s)) return true;
+  if (ZH_DECLINED.test(s) || ZH_MAY_I.test(s)) return true;
   return ZH_TOLD.test(s) && !ZH_STILL.test(s);
 }
 
