@@ -57,7 +57,13 @@ export const isOccasion = (list, rest) => (/do|待办|待辦/iu.test(list) ? /^(
 const ABOUT_THE_LIST = /\b(?:add|put|write|jot|stick|note|chuck|pop) (?:down )?(?:it|that|them|those)\b|(?:记|加|写)(?:到|在|进)(?:我的)?(?:购物|采购|买菜|待办|行李)?(?:清单|单子)|帮我记/iu;
 // "妈妈说鸡蛋没了，鸡蛋加到清单上": what she said is no line beside the thing
 const SPOKEN = /^(?:(?:我)?(?:妈妈?|爸爸?|老公|老婆|老板|老师|同事|朋友|室友|孩子|他|她|他们|她们|小[\u4e00-\u9fff])(?:说|讲|要求)|(?:mum|mom|dad|he|she|they|my \w+) (?:says?|said)\b)/iu;
-const spoken = (items) => { const rest = items.filter((i) => !SPOKEN.test(i)); return rest.length ? rest : items; };
+// Only a remark that names another thing of the same list, or speaks of the list, is left out: "小米说明书" and
+// "my sister said hot sauce" are things, and nothing is left out in silence
+const spoken = (items) => {
+  const others = items.filter((i) => !SPOKEN.test(i));
+  const names = (i, o) => (isChinese(o) ? i.includes(o) : ` ${i.toLowerCase()} `.includes(` ${o.toLowerCase()} `));
+  return items.filter((i) => !SPOKEN.test(i) || !(ABOUT_THE_LIST.test(i) || others.some((o) => names(i.replace(SPOKEN, ''), o))));
+};
 const withItems = ({ ...tool }) => ((tool.items = spoken(tool.items)), tool.items.some((i) => ONLY_POINTS.test(i) || ABOUT_THE_LIST.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' }
   : tool.items.length > MOST_ITEMS ? { ...tool, items: tool.items.slice(0, MOST_ITEMS), over: tool.items.length - MOST_ITEMS } : tool);
 /** With a picture held, "a checklist of this page" is one to write from it, as "a checklist for this page" is. */
@@ -85,7 +91,9 @@ const NEEDED = /^(?:(?:i|we)(?:'ve| have|'d| would)? (?:really |also |still )?(?
 const RUN_OUT = /^(?:(?:we|i)(?:'re|'m| are| am) (?:all |nearly |almost )?out of |(?:we(?:'ve| have) )?run out of )/i;
 const NOT_A_WISH = /[?]|\b(?:do not|don't|not|never|didn't|said|says|told|was|were)\b|^(?:did|do|does|should|can|could|would|will|is|are|am|has|if|when|why|what|how|who|where|which|whose|have you)\b/i;
 const ZH_POINTED = /^(?<x>[^，,。；;？?]+)[，,。]\s*(?:所以|那就?|就)?(?:请|麻烦|帮我|给我|你)*(?:把(?:它们?|这个|那个|这些))?(?:记|加|写|放|添)(?:一下)?(?:到|进|在|上)(?:我的)?(?:(?<list>购物|采购|买菜|行李|打包)?(?:清单|单子|列表)|(?<todo>待办)(?:清单|单子|列表)?)(?:里面?|上面?|中)?[吧啦]?[。！!]*$/u;
-const ZH_NEED = /^(?:(?:我们?|家里|对了|哦|那)(?:现在|还)?)*(?:没有?(?<gone>[^了没有]{1,12})了|(?<out>[^了没快不]{1,12}?)(?:也)?(?:快要|快|已经|马上要)?(?:用完|用光|喝完|喝光|吃完|吃光|没有|没)了|(?:(?:要|想要?|得|需要|打算|应该|还要|还得)(?:去)?)(?<need>.{1,20})|(?<buy>买.{1,20}))$/u;
+const ZH_NEED = /^(?:(?:我们?|家里|对了|哦|那)(?:现在|还)?)*(?:没有?(?<gone>[^了没有]{1,12})了|(?<out>[^了没快不]{1,12}?)(?:也|都|全|快要|快|已经|马上要)*(?:用完|用光|喝完|喝光|吃完|吃光|没有|没)了|(?:(?:要|想要?|得|需要|打算|应该|还要|还得)(?:去)?)(?<need>.{1,20})|(?<buy>买.{1,20}))$/u;
+// "we finished the coffee, add it to the list", "the milk's gone off, put it on the list": the thing is to be bought
+const HAD_UP = /^(?:(?:we|i)(?:['’]ve| have)?(?: just)? (?:finished|used up) (?:all )?(?:of )?(?:(?:the|our|my) )?(.+)|(?:(?:the|our|my) )?(.+?)(?:['’]s| is| has|['’]ve| have) gone (?:off|bad|sour|mouldy|moldy|stale))$/i;
 function pointed(whole) {
   if (isChinese(whole)) {
     const got = whole.replace(/^(?:(?:嗯+|呃+|啊|哦|那个|对了)[，,。、\s]*)+/u, '').match(ZH_POINTED), need = got?.groups.x.match(ZH_NEED);
@@ -99,6 +107,9 @@ function pointed(whole) {
   const { list } = got.groups, x = got.groups.x.replace(/^(?:(?:oh|so|and|also|ok|okay|actually)[, ]+)+/i, '').replace(/[, ]+(?:as well|too)$/i, '').trim();
   if (NOT_A_WISH.test(x) || /^order\b/i.test(x) || /[,;]\s*(?:(?!and\b)\w+ ){4,}/i.test(x)) return null;
   const out = x.match(RUN_OUT), need = x.match(NEEDED), name = /to-?\s?do/i.test(list ?? '') ? { name: 'todo' } : /shop|grocer/i.test(list ?? '') ? { name: 'shopping' } : /pack/i.test(list ?? '') ? { name: 'packing' } : {};
+  // only where every one is a thing known by name: "the alarm's gone off" and "we finished the report" are not taken here
+  const had = x.match(HAD_UP), used = had && !/todo|packing/.test(name.name ?? '') ? allItems(had[1] ?? had[2]) : [];
+  if (used.length && used.every((i) => thing(i) >= 0)) return withItems({ kind: 'list', do: 'add', title: '', ...(list ? name : { name: 'shopping' }), items: used });
   let rest = x.slice((out ?? need)?.[0].length ?? 0);
   if (name.name === 'todo') return rest.split(' ').length <= 10 && !/,/.test(rest) ? withItems({ kind: 'list', do: 'add', title: '', ...name, items: [rest] }) : null;
   rest = rest.replace(/^(?:to )?(?:buy|get|pick up|grab) (?:(?:some|more) )?/i, '');

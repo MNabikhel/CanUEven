@@ -50,8 +50,12 @@ const ZH_QUOTES = /(?:说[过了]?|写着|写的是?|写了|讲了?|让我|叫�
 const NAMES_HERE = /\b(?:timers?|alarms?|countdown|reminders?|lists?|remind|apps?)\b|计时|定时|倒计时|闹钟|清单|提醒|应用/iu;
 const FOR_THEM = /\b(?:remind|wake) (?:her|him|them)\b|(?<!(?:提醒|叫|告诉)我[^，,。]*)(?:提醒|叫|喊|通知|告诉)(?:一下)?[他她]/iu;
 const GOES_ON = /^(?:(?:(?:and )?then|first)\b|然后|再|先)/iu;                  // the rest of what they said
+// Each clause is read by itself and with all before it, so a sentence of very many holds the server for seconds. Such a
+// one is not judged: it is left to the features, as before this file.
+const MOST_CLAUSES = 20;
 /** Is one of the later clauses an order to a feature? Never a length of time alone. */
 async function ordered(clauses, { takes, reported, habit, told }) {
+  if (clauses.length > MOST_CLAUSES) return true;
   for (let i = 1; takes && i < clauses.length; i++) {
     const before = clauses.slice(0, i), said = before.some((c) => reported.test(c));
     if (said && before.some((c) => QUOTES.test(c) || ZH_QUOTES.test(c) || (reported.test(c) && NAMES_HERE.test(c)))) return false;

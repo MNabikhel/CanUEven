@@ -67,17 +67,18 @@ export async function offerStated(text, got, ctx, timers, mayTimers) {
 
 // "another quarter of an hour" for a timer that runs, by its name
 const EN_MORE = (name) => [`^(?:the |my )?${name} (?:(?:could|can|may|might|will) (?:do with|use|have|need) |needs |wants |gets )?another (.+?)(?: or so)?$`,
-  `^(?:give |add )?(?:the |my )?${name} another (.+?)$`, `^another (.+?) (?:on|for|to) (?:the |my )?${name}$`];
+  `^(?:give |add )?(?:the |my )?${name} another (.+?)$`, `^another (.+?) (?:on|for|to) (?:the |my )?${name}$`,
+  `^([\\w ]{1,20}?) more (minutes?|seconds?|hours?) (?:on|for) (?:the |my )?${name}$`];          // "two more minutes on the stew"
 const ZH_MORE = (name) => [`^(?:再给|给)?${name}(?:的计时器?)?(?:可以|还可以|得|要|需要)?再(?:来|加|给|炖|煮|蒸|烤|焖|煲|热)?(.+?)(?:吧)?$`, `^再?给${name}(?:再)?(?:加|来)?(.+?)(?:吧)?$`];
 const literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** { name, seconds } when the sentence gives a running timer of that name another length of time, or null. */
 export function another(text, timers) {
-  const zh = /\p{Script=Han}/u.test(text), s = (zh ? simplified(text) : text).trim().replace(/^(?:(?:please|oh|ok(?:ay)?|and)[, ]+)+/i, '').replace(/[.。!！\s]+$/u, '');
-  if (!(zh ? /再/u : /\banother\b/i).test(s)) return null;
+  const zh = /\p{Script=Han}/u.test(text), s = (zh ? simplified(text) : text).trim().replace(/^(?:(?:please|oh|ok(?:ay)?|and)[, ]+)+/i, '').replace(/[.。!！\s]+$/u, '').replace(/[, ]+please$/i, '');
+  if (!(zh ? /再/u : /\b(?:another|more)\b/i).test(s)) return null;
   for (const t of timers) {
     if (!t.label) continue;
     for (const way of (zh ? ZH_MORE : EN_MORE)(literal(zh ? simplified(t.label) : t.label))) {
-      const m = new RegExp(way, 'iu').exec(s), seconds = m ? lengthIn(m[1]) : 0;
+      const m = new RegExp(way, 'iu').exec(s), seconds = m ? lengthIn(m[2] ? `${m[1]} ${m[2]}` : m[1]) : 0;
       if (seconds) return { name: t.label, seconds };
     }
   }
