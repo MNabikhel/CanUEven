@@ -53,3 +53,28 @@ test('after an order for a list, talk that begins with "and" adds nothing', asyn
     assert.equal(changed(await say(words, { behind: true })), null, words);
   }
 });
+
+// ---- 加一个任务…… / "add a task: ..." ----
+test('adding a task is said in many ways, and only the task goes on the to-do list', async () => {
+  for (const opts of [{ behind: true }, { lines: ['milk'] }]) {
+    for (const [words, task] of [
+      ['加一个任务给老板回邮件', '给老板回邮件'], ['再加一个任务给老板回邮件', '给老板回邮件'], ['还要加个任务给老板回邮件', '给老板回邮件'], ['也加一个任务给妈妈打电话', '给妈妈打电话'],
+      ['添加任务：交电费', '交电费'], ['记一个任务给老板回邮件', '给老板回邮件'], ['对了，再加个任务交电费', '交电费'],
+      ['add a task to email the boss', 'email the boss'], ['add a task: pay the rent', 'pay the rent'], ['new task: call mum', 'call mum'],
+      ['oh and add a task to pay the bill too', 'pay the bill'], ['add a to-do to book the flights', 'book the flights'], ['add another task, water the plants', 'water the plants'],
+    ]) {
+      const got = changed(await say(words, opts));
+      assert.deepEqual([got?.do, got?.name, got?.items], ['add', 'todo', [task]], `${words} ${JSON.stringify(got)}`);
+    }
+  }
+});
+
+test('a question, a refusal or a remark about a task adds no line', async () => {
+  for (const opts of [{ behind: true }, { lines: ['milk'] }]) {
+    await same([
+      '怎么加一个任务', '加一个任务吗', '不要加任务', '别再加任务了', '昨天加了一个任务', '他说要加一个任务', '添加任务栏', '再加一个任务管理功能', '加一个任务算了', '还要加任务吗',
+      'how do I add a task', 'did you add a task?', "don't add a task", 'I added a task to email the boss', 'she wants to add a task to the plan', 'can I add a task?',
+      'add a task to my calendar', 'add a task bar to the app', 'they added a task yesterday', 'add a task',
+    ], opts);
+  }
+});

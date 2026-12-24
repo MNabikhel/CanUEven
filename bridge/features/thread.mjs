@@ -82,11 +82,12 @@ const NO_LINE = /^(?:(?:the|my|our) )?(?:kids?|children|baby|mum|mom|dad|dog|cat
 /** The line in what follows "and", or null when it is talk and no line. */
 function bare(line, asked) {
   if (/[\u3400-\u9fff]/u.test(line)) {
+    if (!things(line)) return null;
     const zh = /^多?[买買](?:一?[点點]儿?|些)?(.+)$/u.exec(line)?.[1];       // only what everybody buys: 买车 can be the thing to do
     return zh && thing(zh.replace(/^(?:[一二两兩三四五六七八九十半\d]+)[个個盒瓶包斤袋箱块塊罐条條把]/u, '')) >= 0 ? zh : line;
   }
   const wanted = WANTS.exec(line), it = (wanted?.[1] ?? line).replace(/^(?:some|more) /, ''), all = things(it);
-  if (NO_LINE.test(it) || TALK.test(it) || /^to /.test(it) || (wanted && !all)) return null;
+  if (/^(?:add|put|remove|delete|remind|set|start|cancel|show|open) /.test(it) || NO_LINE.test(it) || TALK.test(it) || /^to /.test(it) || (wanted && !all)) return null;
   // "oh mum", with no "and" and no "too": only what everybody buys
   if (asked && !all?.every((x) => thing(x) >= 0)) return null;
   // "get the car washed" is a thing to do, as it stands

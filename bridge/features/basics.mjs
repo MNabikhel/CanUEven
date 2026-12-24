@@ -75,10 +75,15 @@ export function toolRequest(text) {
 
 const named_ = (phrase) => { const name = listType(phrase); return name ? { name } : {}; };     // which list was named
 
+const TASK = /^(?:(?:oh|and|also)[, ]+)*(?:(?:add|create|make|put in)\s+(?:a|another|one more)(?:\s+new)?\s+(?:task|to-?\s?do)(?:\s+item)?(?:\s*[:,]\s*|\s+(?=to\s))|new (?:task|to-?\s?do)\s*[:,]\s*)(.+)$/i;
+const NO_TASK = /^(?:my|the|this|that|our|an?|it)\b|\b(?:list|calendar|apps?)$|\bremind me\b/i;
 function enRequest(whole) {
   const s = whole.replace(POLITE, '');
   const seen = s.match(/^(?:show|open|see|go back to|bring up|read)(?: me)? (?:the |my )?((?:check|to-?\s?do |shopping |packing |grocery )?\s?list)$/i);
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
+  // "add a task: pay the rent", "new task, call mum": one line on the to-do list, never cut at an "and"
+  const task = s.match(TASK)?.[1].replace(/^to\s+/i, '').replace(/,?\s+(?:too|as well|please)$/i, '').trim();
+  if (task && !NO_TASK.test(task)) return withItems({ kind: 'list', do: 'add', title: '', name: 'todo', items: [task] });
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?\s?do |shopping |packing |grocery )?\s?list)$/i);
   // "bread on my to-do list and milk on my shopping list" is two orders, never one line
   if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: allItems(add[1]) });
