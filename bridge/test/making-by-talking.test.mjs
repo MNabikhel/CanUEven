@@ -1,4 +1,4 @@
-// Faults found in making an app by talking (docs/lanes/faults/open-tonight.md). All words and apps are made up.
+// Faults found in making an app by talking. All words and apps are made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { wishFor, changeFor } from '../builder/wish.mjs';
