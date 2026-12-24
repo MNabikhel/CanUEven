@@ -59,7 +59,12 @@ export function pagesOf(lines, room) {
 }
 
 /** The line with the touches alone, as it stands under a picture. tag: a word that has to be in it, or ''. */
-export const under = (bottom, close, tag = '') => light(cut([tag, keysLine(bottom ?? '') || close].filter(Boolean).join('   '), LINE_WIDTH));
+export const under = (bottom, close, tag = '') => {
+  const parts = [tag, ...(keysLine(bottom ?? '') || close).split('   ')].filter(Boolean);
+  // too long: whole touches are left out from the end, rather than one of them cut in the middle
+  while (parts.length > (tag ? 2 : 1) && (widthOf(parts.join('   ')) > LINE_WIDTH || bytes(parts.join('   ')) > LINE_BYTES)) parts.pop();
+  return light(cut(parts.join('   '), LINE_WIDTH));
+};
 
 /** Would that line be cut? Measured before it is, so that one that only ends in "..." is not taken for a cut one. */
 export const underIsCut = (bottom, tag = '') => {

@@ -36,6 +36,7 @@ const fail = (message, status = 400) => Object.assign(new Error(message), { stat
 
 const RAN_OUT = 'The model ran out of room before the app was finished. Ask for something simpler, or choose another model to build apps.';
 export const DECLINED = 'The model declined to build this. Say it in other words, or choose another model to build apps.';
+const FORGETS = 'The new version does not show what the old code saves. Go on reading and writing the same keys with g.load and g.save, in the same form, so that the wearer keeps their count or their list.';
 const NOT_RUNNING = { en: 'The model could not get this app to work. Say it in other words, or ask for something simpler.', zh: '模型没能让这个应用运行起来。请换个说法，或者要一个简单一点的。', 'zh-Hant': '模型沒能讓這個應用運作起來。請換個說法，或者要一個簡單一點的。' };
 const TOO_SMALL = { en: 'The model on your computer is too small for this app. On the computer, open Apps and choose a stronger model.', zh: '你电脑上的模型太小，做不出这个应用。请在电脑上打开“应用”，选一个更强的模型。', 'zh-Hant': '你電腦上的模型太小，做不出這個應用。請在電腦上打開「應用」，選一個更強的模型。' };
 const OPEN_QUESTION = { en: 'What should the app do?', zh: '这个应用要做什么？', 'zh-Hant': '這個應用要做什麼？' };
@@ -266,14 +267,17 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         if (!best && read.cannot) { job.state = 'failed'; job.cannot = true; job.kind = 'cannot'; job.error = read.cannot; log(`no app: the model said it cannot be done (${now() - t0} ms)`); return; }
         if (!best && read.question && !job.asked) { job.state = 'asking'; job.question = read.question; log('the model asks one question first'); return; }
         // It runs, and the model has looked again and stands by it: believed. "best" is then the version it was asked about, or a better one
-        if (read.fine && best && !best.broken) { best.problems = []; log('the model finds no fault in what the trial run named; the app is kept'); break; }
+        if (read.fine && best && !best.broken) { best.problems = []; best.forgets = false; log('the model finds no fault in what the trial run named; the app is kept'); break; }
         job.step = 'trying';
         const seen = read.code ? await check({ code: read.code, about: read.about, lang: job.lang, connected: there, draws: provider.cloud && !job.change && !job.round })
           : { problems: [read.question ? 'No more questions: decide yourself, and answer with the finished app.' : read.problem ?? 'That was not an app. Answer with the finished app.'], broken: true, nothing: true };
+        if (was && read.code && !seen.broken && hasKept(job.base) && await forgetsKept({ about: was, code: store.code(job.base) }, { about: read.about, code: read.code }, job.lang)) {
+          seen.forgets = true; seen.problems.unshift(FORGETS);
+        }
         if (job.stop.signal.aborted) return;
         nearly ||= Boolean(seen.nearly);
         // Faults that can be lived with are kept only when nothing better comes; a later try can be worse.
-        if (!seen.nothing && (!best || (best.broken && !seen.broken) || (best.broken === seen.broken && seen.problems.length < best.problems.length))) best = { ...read, ...seen };
+        if (!seen.nothing && (!best || (best.broken && !seen.broken) || (best.broken === seen.broken && (!seen.forgets && best.forgets || seen.forgets === best.forgets && seen.problems.length < best.problems.length)))) best = { ...read, ...seen };
         if (!seen.problems.length) break;
         logOf(job, `the app has ${seen.broken ? 'a fault' : 'small faults'} (try ${job.round + 1})`, `| ${flat(seen.problems.join(' | '))}`);
         const again = same(seen.problems, lastFaults); lastFaults = seen.problems;
@@ -293,14 +297,30 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         if (jobs.get(job.id) !== job) return;                                  // deleted or forgotten while it was drawn
       }
       jobs.delete(job.id); undone.delete(job.id);
+      const lost = best.forgets === true;
+      if (lost) picture = null;
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
       const next = idea(job, best.next);
-      done.set(job.id, { name, change: job.change, note, ...(next ? { idea: next } : {}), first: picture, then: job.then, at: now() });
+      done.set(job.id, { name, change: job.change, note, ...(lost ? { forgets: true } : {}), ...(next ? { idea: next } : {}), first: picture, then: job.then, at: now() });
       look(job.id);
       logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
       failed(job, e);
     }
+  }
+
+  /** Has the person anything saved in it? Read here to decide whether there is anything to lose. */
+  const hasKept = (id) => { try { return Object.keys(runner.keptAll?.(id) ?? store.kept(id)).length > 0; } catch { return false; } };
+  /** Would this new version no longer show what the old one had saved? Both are tried with data that the old one made
+   *  from made-up touches: nothing the person kept is read, and nothing of it goes anywhere. */
+  async function forgetsKept(old, fresh, lang) {
+    try {
+      const made = await tryApp({ ...old, lang, steps: ['tap', 'tap', 'tap', 'up'], answers: { listen: 'milk' } });
+      if (!made.ok || !Object.keys(made.kept).length) return false;
+      const looks = async (app, kept) => { const seen = await tryApp({ ...app, lang, steps: [], kept: structuredClone(kept) }); return seen.ok && seen.screens[0] ? JSON.stringify([seen.screens[0].shapes ?? seen.screens[0].lines, seen.screens[0].words]) : null; };
+      const [was, none, now, empty] = [await looks(old, made.kept), await looks(old, {}), await looks(fresh, made.kept), await looks(fresh, {})];
+      return was !== none && now !== null && now === empty;
+    } catch { return false; }
   }
 
   /** The picture of a changed app, with what it has kept. A copy is shown to a trial run on this computer and nowhere
@@ -398,7 +418,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       const job = jobs.get(id), drawn = sketchOf(job);
       if (job) return { ...view(job), ...(drawn && drawn.n !== sketch ? { drawn } : {}) };      // its shapes only when they are other ones
       const d = done.get(id);
-      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first, then: changeOf(d)?.text ?? '', ...(d.say ? { say: d.say } : {}), ...(d.idea ? { idea: d.idea } : {}) } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
+      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, ...(d.forgets ? { forgets: true } : {}), first: d.first, then: changeOf(d)?.text ?? '', ...(d.say ? { say: d.say } : {}), ...(d.idea ? { idea: d.idea } : {}) } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
     sketch: (id) => sketchOf(jobs.get(id)),
     later, goOn,
