@@ -8,7 +8,7 @@ import { ways } from './split.mjs';
 import { plain, fits } from './phrases.mjs';
 import { mayUse, near } from './allowed.mjs';
 import { byRule, deeds as ownDeeds, HOLD_ON } from './own.mjs';
-import { byApp, usable, isNamed, namedApps, deeds as appDeeds } from './apps.mjs';
+import { byApp, usable, isNamed, namedApps, eitherWay, deeds as appDeeds } from './apps.mjs';
 import { byService, everywhere, deeds as serviceDeeds } from './services.mjs';
 import { ownThings } from './things.mjs';
 import { likely, choose } from './pick.mjs';
@@ -114,6 +114,8 @@ async function partly(parts, ctx, may, named) {
   let takes = false;                                  // the part before is a note or a reminder: what follows may be its words
   for (const part of parts) {
     if (await together([part], ctx, may, named)) { sure.push(part); takes = TAKES_REST.test(part); continue; }
+    const either = await eitherWay(part, ctx, may);    // "10 minutes for the pasta": a timer or Home By, said and not done
+    if (either) { lines.push(either); continue; }
     const p = plain(part), bare = NO_LENGTH.exec(p);
     if (takes || /[?？]\s*$/.test(part)) return null;
     if (/^[把将將给給][^放加发發送扔删刪改清记記写寫说說打开開关關停]{1,10}$/u.test(p)) return null;   // "把邮件再加五分钟" is one order: "把邮件" is no order of its own

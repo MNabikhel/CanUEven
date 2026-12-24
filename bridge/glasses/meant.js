@@ -8,6 +8,9 @@ const HEAD = { en: 'I did not do that. Did you mean:', zh: '这件事我没有�
 
 const USE = { en: 'Use this as the answer? Tap: yes', zh: '要把这句话当作回答吗？轻点：要', 'zh-Hant': '要把這句話當作回答嗎？輕點：要' };
 
+// two things the sentence may as well be: neither is done before the tap (features/home-or-timer.mjs)
+const WHICH = { en: 'Which one? Nothing is done yet.', zh: '要哪一个？现在还什么都没做。', 'zh-Hant': '要哪一個？現在還什麼都沒做。' };
+
 export default {
   kind: 'meant',
   create(page) {
@@ -16,7 +19,7 @@ export default {
     const rows = () => [...it.head, ...it.offers.map((o, i) => `${i === it.on ? '>' : ' '} ${o.label ?? o.say}`)];
     return {
       take(tool) {
-        it = { use: tool.use === true, lang: tool.lang ?? 'en', head: wrap(inLanguage(tool.use ? USE : HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
+        it = { use: tool.use === true, lang: tool.lang ?? 'en', head: wrap(inLanguage(tool.use ? USE : tool.which ? WHICH : HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
         return open();
       },
       screen() {

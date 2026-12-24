@@ -323,6 +323,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       // words that were not sent: the button that sends them after all
       const held = part.tool?.kind === 'kept' && part.tool.ask && part.tool.company ? part.tool : null;
       const line = newLine({
+        ...(kind === 'meant' && part.tool.which ? { choose: part.tool.offers.map((o) => ({ label: o.label, say: o.say })) } : {}),
         ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask, company: held.company }] } : {}),
         said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
