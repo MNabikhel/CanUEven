@@ -140,8 +140,15 @@ test('"forget everything" with please, thanks or good night around it still clea
 test('a clock time the speech model wrote without its colon is read like the written one, in reminders only', async (t) => {
   const w = await watched(t, { answer: 'MODEL' });
   for (const [bare, colon] of [['remind me at 238 pm to call Priya', 'remind me at 2:38 pm to call Priya'], ['remind me at 214 to call Priya', 'remind me at 2:14 to call Priya'], ['remind me tomorrow at 930 to call Sam', 'remind me tomorrow at 9:30 to call Sam']]) {
+    const from = Date.now();
     const one = await w.ask(bare, { query: 'zone=UTC' }); await w.ask('new conversation');
     const two = await w.ask(colon, { query: 'zone=UTC' }); await w.ask('new conversation');
+    // the moment it rings (at) is the same; the seconds until then run on between the two questions
+    if (one.tool?.at) {
+      const less = one.tool.seconds - two.tool.seconds;
+      assert.ok(less >= 0 && less <= Math.ceil((Date.now() - from) / 1000), `${bare}: ${less} seconds apart`);
+      one.tool.seconds = two.tool.seconds;
+    }
     assert.deepEqual([one.reply, one.tool], [two.reply, two.tool], bare);
   }
   const { timerRequest } = await import('../features/timers.mjs');
