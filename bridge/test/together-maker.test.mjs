@@ -92,3 +92,13 @@ test('a new version that does not show what was kept, or breaks on it, gets no p
     assert.deepEqual(w.store.kept(made.id), { n: 4711 });
   }
 });
+
+test('a new version that reads only some of what was kept, and shows 0 for the rest, gets no picture either', async () => {
+  const half = appWith("this.n = g.load('m') || 0; this.t = g.load('n') || 0;").replaceAll("'Glasses: ' + this.n", "'Glasses: ' + this.n + ' of ' + this.t");
+  const w = workshop([reply(), half], false);
+  const made = await w.make('count my water');
+  w.store.keep(made.id, { n: 4711 });
+  const changed = await w.make('show today and the total', { id: made.id });
+  assert.deepEqual([changed.state, changed.first], ['ready', null]);
+  assert.deepEqual(w.store.kept(made.id), { n: 4711 });
+});

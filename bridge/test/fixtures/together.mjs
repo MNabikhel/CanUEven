@@ -23,7 +23,7 @@ export const until = async (fn, ms = 60000) => { const end = Date.now() + ms; fo
 
 /** cloud: the builder is OpenAI, chosen with a made-up key; else the model "on this computer". */
 /** nodeArgs, env: more for the bridge, such as a clock the check can move or a stand-in for Work IQ. */
-export async function together({ cloud = false, nodeArgs = [], env = {}, slow = null } = {}) {
+export async function together({ cloud = false, nodeArgs = [], env = {}, slow = null, busy = 0 } = {}) {
   const sent = [], answers = [];                                        // every request to a model; the builder's replies, in turn
   const model = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
@@ -56,12 +56,21 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
   if (cloud) { const r = await call('settings', { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: CLOUD_KEY, cloudOk: true } }); if (r.error) throw new Error(r.error); }
 
   const drawn = []; let clock = 1e6;
-  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`)), post: (name, body) => late(() => call(`do/${name}`, body ?? {})), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
+  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`), true), post: (name, body) => late(() => call(`do/${name}`, body ?? {})), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
   const asked = [];
   // slow: { up, down } milliseconds, as a poor connection between the glasses and the computer
   const nap = (ms) => new Promise((r) => setTimeout(r, ms));
-  const late = async (go) => { if (!slow) return go(); await nap(slow.up); const got = await go(); await nap(slow.down); return got; };
-  const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await new Promise((r) => setTimeout(r, 30)); } };
+  // busy: every answer takes so many milliseconds longer, as on a computer that has much else to do
+  let waiting = 0;
+  const late = async (go, held = false) => {
+    if (slow) { await nap(slow.up); const got = await go(); await nap(slow.down); return got; }
+    if (held) { if (busy) await nap(busy); return go(); }            // a question the computer may keep until there is news
+    waiting++;
+    try { if (busy) await nap(busy); return await go(); } finally { waiting--; }
+  };
+  // A second on the glasses is 30 ms here, and then what they asked the computer for is waited for: a busy computer takes
+  // longer than that, and the check would look at a screen that is still the old one. A slow connection is not waited for.
+  const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await nap(30); for (const end = Date.now() + 5000; waiting && Date.now() < end;) await nap(10); } };
   const g = {
     tools, sent, answers, call, asked, log: () => out,
     screen: () => String(drawn.at(-1) ?? ''),

@@ -29,6 +29,8 @@ export function makeTogether({ now = Date.now } = {}) {
       if (live()?.id !== id) s = { id, at: now(), consent: null, said: [], ideas: [], idea: '', ignored: 0, closedAt: 0, away: false };
       s.at = now(); s.closedAt = 0; s.away = false;
     },
+    /** It was opened: the subject when no app is. No yes comes with it, and another app's session stays. */
+    look(id) { if (!live()) this.start(id); },
     /** The tap, or the yes: changes to this app may go to this company, with this key, until the session ends. */
     allow(id, company, key) {
       this.start(id);
@@ -102,6 +104,8 @@ const WORLD = /^(?:so tired,? )?(?:who|whos|what|whats|when|where|why|which|how|
 const OF_THE_APP = /\b(?:could|can|should|does|did|will|would) (?:it|we|this|the app)\b|\bwhy (?:is |does |is not )?(?:it|this|the app|the screen)\b|^is (?:it|this) (?:showing|blank|empty|broken|wrong)\b|\bwhat (?:else )?(?:could|can|should|does) (?:it|we|this)\b/i;
 const TO_SOMEBODY = /^(?:honey|mom|mum|dad|sweetie|guys)\b|^(?:(?:can|could|will|would) you )?(?:please )?(?:pass|grab|get|bring|hand me|open the|close the|turn (?:on|off)|help me|wait|come|look at|listen|hold on)\b|^(?:maybe we|can we (?:get|go|eat|have|leave)|we (?:should|have to|need to)|let me|let us|let's (?:go|get|eat|leave)|i need (?:a|some|to)|i have to|i(?:'ll| will)\b|i(?:'m| am) (?!not)|give it to me|i (?:can'?t|cannot) believe|it looks like (?:rain|snow)|see\b|tell (?:me|him|her|them)|translate|give me|explain|define|spell|remind|call (?!it\b)|text |email |send |search|google|play |talk to)\b|\bhow (?:do|can|to)\b|\bfor (?:dinner|lunch|breakfast)\b|\bmake me a (?:sentence|poem|joke|list)\b|\binto (?:spanish|french|german|chinese|english)\b/i;
 const ZH_NOT = /什么|什麼|怎么|怎麼|怎样|多少|多久|多远|多遠|哪|谁|誰|为什么|為什麼|几点|幾點|等于|[吗嗎呢][？?]?$|^(?:谢谢|謝謝|你好|早上好|晚安|好的|好啊|算了|没事|沒事|哦|嗯|讲|講|说个|說個|给.{0,4}起|帮我把|幫我把|把.{0,8}翻译|翻译|翻譯|提醒我|打电话|发消息|我们走|我們走)|天气|天氣|明天|衣服|闹钟|鬧鐘|[灯燈窗门門]/;
+// 能加一行提醒吗 asks for a line on the screen, question mark and all. Not an alarm or a timer: those are CanUEven's
+const ZH_CAN = /^(?:能不能|可不可以|能|可以)(?:帮我|幫我)?(?:再)?(?:加上?|显示|顯示)(?:一)?(?:行|个目标|個目標)(?!.{0,8}(?:闹钟|鬧鐘|计时|計時|清单|清單|日历|日曆))/u;
 const SIGH = /^(?:(?:oh|ah|well)[ ,]+)?(?:that(?:['’]?s| is) (?:(?:a )?shame|too bad)|what a shame|too bad|真?可惜|好吧)[.!。！]*$/i;
 // what says that a sentence may be about the app on the display, when nothing else does
 const SIGN = /\b(?:it|this|that one|app|screen|instead|best|simpler|bigger|smaller|reminder)\b|\bbit (?:less|more)\b|\b(?:don['’]?t|do not) like\b|它|不喜欢|不喜歡|不是这样|不是這樣|不要这样|不要這樣|大|小|改|加|标题|標題|简单|簡單|连续|連續/i;
@@ -110,7 +114,7 @@ export const signOfApp = (text) => shapes(text) || SIGN.test(text) || PARTS.test
 export const IN_THE_ROOM = /\b(?:sweetie|sweetheart|honey|darling|buddy)\b|\byour (?!app\b)\w+|\bno more[.!]?$|\b(?:eggs?|butter|milk|bread|flour|sugar|groceries)\b/i;
 export function plainlyNot(text) {
   const t = String(text).trim().replace(/\b(?:um+|uh+|er+)\b[, ]*/gi, '');
-  if (shapes(t)) return false;
+  if (shapes(t) || ZH_CAN.test(t)) return false;
   if (!t || SIGH.test(t) || IN_THE_ROOM.test(t) || HI.test(t) || (t.match(/\S+/g) ?? []).length > 16) return true;
   if (/\p{Script=Han}/u.test(t)) return ZH_NOT.test(t) || t.length > 24;
   return TO_SOMEBODY.test(t) || (WORLD.test(t) && !OF_THE_APP.test(t));

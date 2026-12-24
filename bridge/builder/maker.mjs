@@ -323,6 +323,9 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     } catch { return false; }
   }
 
+  /** Where a picture says 0 (not 10, not 0:00). One that stands there with nothing kept too may be for a thing that was
+   *  kept and is not read: it cannot be told apart, so such a picture is not shown. */
+  const zeros = (screen) => { const all = (list) => list.flatMap((x) => (x.group ? all(x.group) : /(?<![\d.,:])0(?![\d.,:])/.test(x.text ?? '') ? [String(x.at)] : [])); return all(screen?.shapes ?? []); };
   /** The picture of a changed app, with what it has kept. A copy is shown to a trial run on this computer and nowhere
    *  else. null when the new version breaks on it, or draws as if there were nothing: then no made-up "0" is shown. */
   async function keptPicture(id, { code, about }, lang, empty) {
@@ -331,7 +334,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       if (!Object.keys(kept).length) return empty;
       const draw = async (data) => { const seen = await tryApp({ code, about, lang, steps: [], kept: structuredClone(data) }); return seen.ok && seen.screens[0]?.shapes ? seen.screens[0] : null; };
       const mine = await draw(kept), none = await draw({}), looks = (s) => JSON.stringify([s?.shapes, s?.words]);
-      return mine && looks(mine) !== looks(none) ? { shapes: mine.shapes, bottom: mine.bottom, words: mine.words } : null;
+      if (!mine || looks(mine) === looks(none) || zeros(mine).some((z) => zeros(none).includes(z))) return null;
+      return { shapes: mine.shapes, bottom: mine.bottom, words: mine.words };
     } catch { return null; }
   }
   /** Another version is in its place. What it kept and will remind of stays. */

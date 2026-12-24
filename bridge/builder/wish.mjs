@@ -20,9 +20,11 @@ const SOMETHING = /^(?:(?:hey|ok|okay|please|can you|could you|would you|i want 
 const BARE = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*(app|application|tool)(?:\s+(?:for|on)\s+(?:me|(?:my|the) glasses|work|home|the house))?(?:\s+please)?$/i;
 // 开发一个手机应用大概要花多少钱, 做一个应用难吗: about apps, not for one. 做一个应用，告诉我还剩多少天 is for one
 const ZH_ABOUT_APPS = /^[^，,：:]*(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:大概|大约|大約|一般|通常|到底|真的)*(?:(?:要|需要|得|能|会|會|可以)*(?:花|用|学|學|赚|賺)?(?:多少|多久|多长|多長|几|幾|什么|什麼|哪)|(?:很|会|會)?(?:难|難|贵|貴)(?:不|吗|嗎|$))/u;
-const ZH_WANT = /^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$/u;
+// 应用程序员, 应用开发工程师: a person's job, as in a résumé, and no app
+const ZH_NOT_APP = '[题題文数數员員]|程|[开開][发發](?:工程|人员|人員|者|岗|崗)|工程师|工程師|设计师|設計師|[经經]理';
+const ZH_WANT = new RegExp(`^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?!${ZH_NOT_APP})[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$`, 'u');
 // 做一个应用，显示我接下来的两个会议: what it does comes after the word for it, with or without a comma
-const ZH_MAKE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[，,、：:]?[^？?]{2,300})$/u;
+const ZH_MAKE = new RegExp(`^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?!${ZH_NOT_APP})[，,、：:]?[^？?]{2,300})$`, 'u');
 const ZH_ONE_THAT = /^(?:一个|一個|一款)(?!很|非常|好|不错|不錯|最|更|新|旧|舊|老|有名|著名|有趣|免费|免費|流行|常用|[我你他她](?!的)|大家)([^？?，,。]{2,60}的小?(?:应用|應用|小程序|小程式))$/u;
 const ZH_SOMETHING = /^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我|给我|給我)?(?:做|弄)(?:一个|一個|个|個|点|點)?小?(?:东西|東西)(?:来|來)?[，, ]*((?:帮我|幫我|给我|給我|能|可以|用来|用來)*(?:记|記|数|數|提醒|统计|統計).{1,200})$/u;
 const ZH_BARE = /^(?:请|請|帮我|幫我|给我|給我)*(?:做|创建|創建|制作|製作)(?:一个|一個|个|個)?(?:眼镜|眼鏡)?(?:上的)?(?:小)?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)(?:吧)?$/u;
@@ -200,6 +202,7 @@ const ZH_JUST_NOW = /^(?:让它|讓它|把它|它应该|它應該|它要|改成|
 const ZH_ASKS = /什么|什麼|怎么|怎麼|多少|为什么|為什麼|吗|嗎|呢$|哪|几|幾|方法|翻译|翻譯/u;
 const UNDO = new RegExp(String.raw`^(?:undo(?: (?:it|that|this|the (?:last )?change|the last one))?|(?:change|put|take|switch) it back|(?:go|change it|put it|take it|switch) back to (?:the (?:version|way it was) before|the (?:last|earlier|previous|old) (?:one|version)|how it was|what it was)|(?:i )?liked? it better before|(?:the )?(?:previous|earlier|last) version(?: please)?)$`, 'i');
 const ZH_UNDO = /^(?:撤销|撤銷|撤回|取消(?:刚才的|剛才的)?(?:修改|更改)|(?:恢复|恢復|回到|改回|退回)(?:到)?(?:上一个|上一個|上个|上個|之前的?|原来的?|原來的?)(?:版本|样子|樣子)?|还是之前的好|還是之前的好)$/u;
+const ZH_BACK = /^(?:恢复|恢復|还原|還原)(?:一下)?$/u;
 const REDO = /^(?:redo(?: (?:it|that|this|the (?:last )?change))?|put the (?:last )?change back|undo the undo|重做|(?:恢复|恢復)(?:刚才的|剛才的)?(?:修改|更改)|把(?:修改|更改)(?:加|改)回(?:来|來))$/iu;
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const about = (s, near) => {
@@ -247,7 +250,8 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   if (DIARY_MOVED.test(s)) return null;
   const told = (s.match(TOLD) ?? s.match(ZH_TOLD))?.[1];
   if (told) return { id: current, change: told, told: true };
-  if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };
+  // 恢复 alone also starts a stopped timer again: the app's only while it is on the display
+  if (UNDO.test(s) || ZH_UNDO.test(s) || (open && ZH_BACK.test(s))) return { id: current, undo: true };
   if (REDO.test(s)) return { id: current, redo: true };
   return about(s, open) ? { id: current, change: s } : null;
 }

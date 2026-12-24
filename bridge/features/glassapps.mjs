@@ -127,6 +127,11 @@ export const lasting = (ctx, lang) => {
   return Object.assign(kept, { zoneLine: zoneLine({ zone: ctx.zone, zh: kept.zh }) });
 };
 
+/** An app of one's own that is opened is the one that is talked about, also on another day (build-with-me). */
+function subject(ctx, id) {
+  if (glassApps(ctx).store.list().some((a) => a.id === id && !a.included)) together.look(id);
+}
+
 const glassapps = {
   name: 'app', group: 'apps',
   says: (ctx) => {
@@ -158,6 +163,7 @@ const glassapps = {
     if (asked.app) asked = { ...asked, app: await inWords(asked.app, ctx.lang, ctx.script) };
     if (asked.do === 'open') {
       used(asked.app.id);
+      if (ctx.tools !== false && !ctx.desk) subject(ctx, asked.app.id);
       const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) });
       const hint = ctx.tools !== false && !view.closed ? howTo(apps, asked.app.id, ctx.lang) : '';
       return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view: hint ? { ...view, hint } : view } };
@@ -194,6 +200,7 @@ const glassapps = {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
+      subject(ctx, String(id));
       together.opened(String(id)); together.back(String(id));
       const got = await run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
       const hint = got?.view && !got.view.closed ? howTo(glassApps(ctx).store, String(id), l) : '';

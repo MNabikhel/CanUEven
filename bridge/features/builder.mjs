@@ -19,7 +19,7 @@ const WORDS = {
     atOnce: (n) => `"${n}" is ready.`, changedAtOnce: (n) => `"${n}" is changed.`,
     going: 'Building it now.', finished: (n) => `It was already finished: ${n}`, already: () => 'It is already like that.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'Stopped. No app is built.', kept: (n) => `Stopped. ${n} is as it was.`, nothing: 'No app is being built right now.',
     offer: 'Build this as an app?', offerTo: (c) => `Send this to ${c} and build it?`, forApp: (n) => `For your app ${n}?`, sendFor: (c, n) => `Send to ${c} for ${n}?`, covers: 'What you say about this app goes there too, until you close it.',
-    kept1: 'Kept.', keptAs: (n) => `Kept. Say "open ${n}" any time.`, noSend: 'All right, nothing was sent.', soFar: (t) => `Still being built, ${t} so far. I cannot say how long it takes.`, still: 'Your app is still being built. To stop it, say "stop building the app".', back: 'Put it back as it was', which: (n) => `Which app? Say its name, like: delete ${n}.`, then: (c) => `Then: ${c}. It is offered when the app is ready.`,
+    kept1: 'Kept.', closed: (n) => `${n} is closed.`, keptAs: (n) => `Kept. Say "open ${n}" any time.`, noSend: 'All right, nothing was sent.', soFar: (t) => `Still being built, ${t} so far. I cannot say how long it takes.`, still: 'Your app is still being built. To stop it, say "stop building the app".', back: 'Put it back as it was', which: (n) => `Which app? Say its name, like: delete ${n}.`, then: (c) => `Then: ${c}. It is offered when the app is ready.`,
     here: 'It was made or changed while Work IQ was on, so the model on this computer does it.', stays: (n) => `"${n}" was made or changed while Work IQ was on. Only a model on this computer may change it. Choose "On this computer" on the screen Apps.`,
   },
   zh: {
@@ -27,7 +27,7 @@ const WORDS = {
     atOnce: (n) => `“${n}”做好了。`, changedAtOnce: (n) => `“${n}”改好了。`,
     going: '现在开始制作。', finished: (n) => `已经做好了：${n}`, already: () => '已经是这样了。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '已停止，没有制作应用。', kept: (n) => `已停止，“${n}”没有改动。`, nothing: '现在没有正在制作的应用。',
     offer: '要做成应用吗？', offerTo: (c) => `发给 ${c} 制作？`, forApp: (n) => `给你的应用“${n}”？`, sendFor: (c, n) => `为“${n}”发给 ${c}？`, covers: '关闭这个应用之前，你关于它说的话也会发给它。',
-    kept1: '已保留。', keptAs: (n) => `已保留。随时说“打开${n}”。`, noSend: '好的，什么都没有发送。', soFar: (t) => `还在制作，已经 ${t}。说不好还要多久。`, still: '应用还在制作中。要停止，请说“停止制作应用”。', back: '改回原来的样子', which: (n) => `哪个应用？请说出名字，例如：删掉${n}。`, then: (c) => `然后：${c}。应用做好后会问你。`,
+    kept1: '已保留。', closed: (n) => `“${n}”已关闭。`, keptAs: (n) => `已保留。随时说“打开${n}”。`, noSend: '好的，什么都没有发送。', soFar: (t) => `还在制作，已经 ${t}。说不好还要多久。`, still: '应用还在制作中。要停止，请说“停止制作应用”。', back: '改回原来的样子', which: (n) => `哪个应用？请说出名字，例如：删掉${n}。`, then: (c) => `然后：${c}。应用做好后会问你。`,
     here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在“应用”页面选择“在这台电脑上”。`,
   },
   'zh-Hant': {
@@ -35,7 +35,7 @@ const WORDS = {
     atOnce: (n) => `「${n}」做好了。`, changedAtOnce: (n) => `「${n}」改好了。`,
     going: '現在開始製作。', finished: (n) => `已經做好了：${n}`, already: () => '已經是這樣了。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '已停止，沒有製作應用。', kept: (n) => `已停止，「${n}」沒有改動。`, nothing: '現在沒有正在製作的應用。',
     offer: '要做成應用嗎？', offerTo: (c) => `發給 ${c} 製作？`, forApp: (n) => `給你的應用「${n}」？`, sendFor: (c, n) => `為「${n}」發給 ${c}？`, covers: '關閉這個應用之前，你關於它說的話也會發給它。',
-    kept1: '已保留。', keptAs: (n) => `已保留。隨時說「打開${n}」。`, noSend: '好的，什麼都沒有發送。', soFar: (t) => `還在製作，已經 ${t}。說不好還要多久。`, still: '應用還在製作中。要停止，請說「停止製作應用」。', back: '改回原來的樣子', which: (n) => `哪個應用？請說出名字，例如：刪掉${n}。`, then: (c) => `然後：${c}。應用做好後會問你。`,
+    kept1: '已保留。', closed: (n) => `「${n}」已關閉。`, keptAs: (n) => `已保留。隨時說「打開${n}」。`, noSend: '好的，什麼都沒有發送。', soFar: (t) => `還在製作，已經 ${t}。說不好還要多久。`, still: '應用還在製作中。要停止，請說「停止製作應用」。', back: '改回原來的樣子', which: (n) => `哪個應用？請說出名字，例如：刪掉${n}。`, then: (c) => `然後：${c}。應用做好後會問你。`,
     here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在「應用」頁面選擇「在這台電腦上」。`,
   },
 };
@@ -152,7 +152,8 @@ export default {
     if (ticket && offers.has(ticket) && SAID_YES.test(text.trim())) return ctx.about.unread ? { do: 'more', ticket, page: Number(ctx.about.page) || 1 } : { do: 'yes', ticket };
     if (ticket && offers.has(ticket) && SAID_NO.test(text.trim())) return { do: 'no', ticket };
     const mine = together.id(), near = inHand(ctx, mine);
-    if (mine && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !ctx.desk))) return { do: 'end', id: mine };
+    // (an app that was only opened has nothing to keep: "done" stays its own word)
+    if (mine && together.held() && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !ctx.desk))) return { do: 'end', id: mine };
     // "close the app", "go home": closed by voice it ends as with the double tap, and at once
     // ("close it" over a timer, a list or an answer is about that: what is on the display comes first)
     if (mine && CLOSES.test(text.trim()) && !ctx.desk && (onTop(ctx) || /\bapp\b|应用|應用/i.test(text))) return { do: 'end', id: mine, shut: true };
@@ -217,6 +218,8 @@ export default {
     const aside = plain && !plain.told && IN_THE_ROOM.test(text) && !clearly(text, names.find((a) => a.id === current)?.name);   // "add the butter"
     const change = mended ?? (aside || (plain && !plain.told && kept && namesAnother(ctx, text, mine)) ? null : plain);
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
+    // 恢复 alone, with nothing to go back to, is not about the app
+    if (change?.undo && /^(?:恢复|恢復|还原|還原)/u.test(text.trim()) && !canUndo(ctx, change.id)) return null;
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
     if (offer && (oneThing(text) || !await others())) return { do: 'offer', wish: offer };
@@ -257,7 +260,8 @@ export default {
       if (asked.do === 'end') {
         const name = maker.names().find((a) => a.id === asked.id)?.name; together.end();
         if (asked.shut) { const { runner } = glassApps(ctx); for (const s of runner.openNow()) if (s.app === asked.id) await runner.close(s.session); }
-        return { reply: name ? w.keptAs(name) : w.kept1 };
+        // "close the app", with an answer over it, is told the same as with nothing over it
+        return { reply: !name ? w.kept1 : asked.shut ? w.closed(name) : w.keptAs(name) };
       }
       if (asked.do === 'still') return { reply: w.still };
       if (asked.do === 'how') {
