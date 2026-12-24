@@ -2,6 +2,7 @@
 // downloaded: curl, tar, the checksum tool, npm, and a Node.js that is too old. standIns() puts
 // them in a folder for the front of the PATH, on Windows as .cmd files. What each does is said
 // in variables: CURL, CURL_WAITS, TAR, SUM_IS and NPM. Each writes down in STUB_LOG that it ran.
+// OTHER_START: a second start has put its whole Node.js in place by the time curl or tar runs here.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,10 +23,13 @@ export const ran = (log, name = '') => (fs.existsSync(log) ? fs.readFileSync(log
 if (process.argv[1] === me) {
   const { env } = process, [name, ...args] = process.argv.slice(2), after = (word) => args[args.indexOf(word) + 1];
   fs.appendFileSync(env.STUB_LOG, `${[name, ...args].join(' ')}\n`);
+  // the folder the start file works in is bridge/
+  const other = () => { if (!env.OTHER_START) return; const to = path.join(process.cwd(), '.local', 'node', ...(windows ? [] : ['bin'])); program(to, 'node', `"${process.execPath}"`); program(to, 'npm'); };
   const works = {
     node: () => (env.NODE_OLD && args[0] === '--version' ? 0 : 1),         // does not run at all, or with NODE_OLD is too old
     async curl() {
       if (env.CURL_WAITS) for (fs.writeFileSync(`${env.CURL_WAITS}.here`, ''); !fs.existsSync(env.CURL_WAITS);) await new Promise((r) => setTimeout(r, 50));
+      if (Number(env.CURL)) other();
       if (env.CURL === '18') fs.writeFileSync(after('-o'), 'half');
       if (Number(env.CURL)) return Number(env.CURL);
       fs.writeFileSync(after('-o'), path.basename(args.at(-1)).replace(/\.(zip|tar\.gz)$/, ''));
@@ -34,7 +38,7 @@ if (process.argv[1] === me) {
     tar() {                                                               // node comes early in the archive, npm late
       const to = windows ? path.join(after('-C'), fs.readFileSync(args[1], 'utf8')) : path.join(after('-C'), 'bin');
       program(to, 'node', `"${process.execPath}"`);
-      if (env.TAR === 'breaks') { console.error('tar: npm: Cannot write: No space left on device'); return 1; }
+      if (env.TAR === 'breaks') { other(); console.error('tar: npm: Cannot write: No space left on device'); return 1; }
       program(to, 'npm');
     },
     async npm() {

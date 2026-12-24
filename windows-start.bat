@@ -8,6 +8,7 @@ set "OLD="
 set "NEW="
 set "PROBLEM="
 set "SEEN="
+set "STUCK="
 title CanUEven
 cd /d "%~dp0bridge" 2>nul
 if not exist "app\launch.mjs" goto alone
@@ -47,10 +48,12 @@ rem It is put together in a folder of its own, NEW, with the first number that i
 rem name only when it is whole, so a start that breaks off does no harm. One that does not work goes
 rem away first, so that at the end only a second start can have put one there: that one is whole,
 rem may be in use by now, and stays.
+rem .local is there first: while it is not, "mkdir" of a folder inside it can say yes to two starts at once.
+mkdir ".local" 2>nul
 for /l %%i in (1,1,99) do if not defined NEW mkdir ".local\node-new-%%i" 2>nul && set "NEW=.local\node-new-%%i"
 set "CODE=23"
 if not defined NEW goto not_fetched
-if defined OLD move ".local\node" "%NEW%\old" >nul 2>nul
+if defined OLD move ".local\node" "%NEW%\old" >nul 2>nul || if exist ".local\node" set "STUCK=1"
 call curl -fL --progress-bar -o "%NEW%\node.zip" "https://nodejs.org/dist/%NODE_VERSION%/%NODE_DIR%.zip"
 set "CODE=%errorlevel%"
 if not "%CODE%"=="0" goto not_fetched
@@ -62,6 +65,9 @@ if errorlevel 1 goto not_unpacked
 rem Windows does not move a folder while a virus scanner still reads the new files in it, so this
 rem is tried ten times.
 for /l %%i in (1,1,10) do if not exist ".local\node" move "%NEW%\%NODE_DIR%" ".local\node" >nul 2>nul || ping -n 2 127.0.0.1 >nul
+:there
+rem of two starts, the later move can land inside the folder of the earlier one
+if exist ".local\node\%NODE_DIR%" rmdir /s /q ".local\node\%NODE_DIR%" 2>nul
 rmdir /s /q "%NEW%" 2>nul
 echo.
 if exist ".local\node\npm.cmd" set "PATH=%CD%\.local\node;%PATH%"
@@ -102,6 +108,8 @@ goto stop
 
 rem Why the download of Node.js failed, from curl's code
 :not_fetched
+rem Here and below: if a second start has put a whole Node.js in place meanwhile, that one is used.
+if not defined STUCK if exist ".local\node\npm.cmd" goto there
 echo.
 set "TEXT=Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code %CODE%)"
 if "%CODE%"=="5" set "TEXT=This computer is set to use a proxy that could not be found. On a company computer, ask IT."
@@ -114,11 +122,13 @@ echo %TEXT%
 goto stop
 
 :not_official
+if not defined STUCK if exist ".local\node\npm.cmd" goto there
 echo The download does not match Node.js's official checksum, so it was not used.
 echo Try again. On a company computer, ask IT whether nodejs.org is allowed.
 goto stop
 
 :not_unpacked
+if not defined STUCK if exist ".local\node\npm.cmd" goto there
 echo Node.js could not be unpacked. The disk may be full: free about 1 GB, then double-click this file again.
 goto stop
 

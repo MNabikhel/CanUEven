@@ -173,13 +173,22 @@ test('the other start puts its Node.js there between the look and the move: that
   assert.deepEqual([none.code, none.launched], [1, 0]);
 });
 
+test('a second start has its Node.js in place when this one\'s download or unpacking fails: it goes on, and says nothing of a full disk', { skip }, async () => {
+  for (const more of [{ TAR: 'breaks' }, { CURL: '23' }]) {
+    const c = copy(), r = await c.run({ ...more, OTHER_START: '1' });
+    assert.deepEqual([r.code, r.launched], [0, 1], `${JSON.stringify(more)}:\n${r.out}`);
+    assert.doesNotMatch(r.out, /disk|could not|Could not/, JSON.stringify(more));
+  }
+});
+
+// ten times on Windows, where one of the two once ended with "could not be unpacked"
 test('two first starts at once: both open the app, and the parts are fetched once', { skip }, async () => {
-  const c = copy(), other = `${c.dir}.second`;
-  fs.writeFileSync(other, '');
-  const both = await Promise.all([c.run(), c.run()]);
-  for (const r of both) assert.equal(r.code, 0, both.map((b) => b.out).join('\n----\n'));
-  assert.deepEqual(c.local(), ['deps-5', 'node']);
-  assert.equal(both.filter((r) => /App parts: +downloaded\./.test(r.out)).length, 1);
+  for (let i = 0; i < (windows ? 10 : 1); i++) {
+    const c = copy(), both = await Promise.all([c.run(), c.run()]);
+    for (const r of both) assert.equal(r.code, 0, both.map((b) => b.out).join('\n----\n'));
+    assert.deepEqual(c.local(), ['deps-5', 'node']);
+    assert.equal(both.filter((r) => /App parts: +downloaded\./.test(r.out)).length, 1);
+  }
 });
 
 test('a folder name with the character that stands between folders in the PATH: said before anything is fetched', { skip }, async () => {

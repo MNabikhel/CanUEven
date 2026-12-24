@@ -36,10 +36,13 @@ const hhmm = (clock) => `${String(Math.floor(clock / 60)).padStart(2, '0')}:${St
 /** A page of its own. say(text) sends one sentence as the phone does; press and twice tap the glasses. */
 async function page() {
   let time = Date.now();
-  const tools = makeTools({ draw() {}, kinds, now: () => time, get: async () => ({}), post: async (name, body) => (await w.post(`do/${name}`, body ?? {}, { headers: { 'Content-Type': 'application/json' } })).json });
+  const posts = [];                                                       // what the page has sent the computer and not yet heard back about
+  const send = async (name, body) => (await w.post(`do/${name}`, body ?? {}, { headers: { 'Content-Type': 'application/json' } })).json;
+  const tools = makeTools({ draw() {}, kinds, now: () => time, get: async () => ({}), post: (name, body) => { const sent = send(name, body); posts.push(sent.catch(() => {})); return sent; } });
   await w.post('reset', {});
   fs.rmSync(path.join(w.dir, 'kept', 'reminders.json'), { force: true });
-  const settle = () => new Promise((r) => setTimeout(r, 60));
+  // until every post is answered, and whatever the page sends because of an answer: not a fixed time, which a slow computer outlasts
+  const settle = async () => { do { await Promise.all(posts.splice(0)); await new Promise((r) => setImmediate(r)); } while (posts.length); };
   return {
     tools,
     async press() { time += 1000; tools.tap(); await settle(); },

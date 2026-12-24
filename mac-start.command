@@ -49,6 +49,16 @@ why() {
   esac
 }
 
+# Fetches and unpacks Node.js into $new/node. When that does not work, $trouble says why.
+fetch_node() {
+  download "$new/$file" "https://nodejs.org/dist/$NODE_VERSION/$file"; code=$?
+  if [ $code != 0 ]; then trouble=$(why $code); return 1; fi
+  if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$new/$file" | cut -d' ' -f1); else got=$(sha256sum "$new/$file" | cut -d' ' -f1); fi
+  if [ "$got" != "$sum" ]; then trouble="The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed."; return 1; fi
+  echo "  Node.js:     unpacking, this can take a minute..."
+  tar -xzf "$new/$file" -C "$new/node" --strip-components 1 2>/dev/null || { trouble="Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."; return 1; }
+}
+
 # A private copy of Node.js inside this folder, so nothing has to be installed. It is put
 # together in a folder of its own ($new) and gets its name only when it is whole, so a start that
 # breaks off does no harm. One that does not work goes away first, so that at the end only a
@@ -68,15 +78,16 @@ get_node() {
   new=".local/node-new-$$"
   trap 'rm -rf "$new"' EXIT
   mkdir -p "$new/node" 2>/dev/null || stop "$(why 23)"
-  if [ -n "$old" ]; then mv .local/node "$new/old" 2>/dev/null; fi
-  download "$new/$file" "https://nodejs.org/dist/$NODE_VERSION/$file"; code=$?
-  if [ $code != 0 ]; then stop "$(why $code)"; fi
-  if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$new/$file" | cut -d' ' -f1); else got=$(sha256sum "$new/$file" | cut -d' ' -f1); fi
-  if [ "$got" != "$sum" ]; then stop "The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed."; fi
-  echo "  Node.js:     unpacking, this can take a minute..."
-  tar -xzf "$new/$file" -C "$new/node" --strip-components 1 2>/dev/null || stop "Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."
-  # a second start can put its copy there between the look and the move: then that one is used
-  [ -d .local/node ] || mv "$new/node" .local/node 2>/dev/null || [ -x .local/node/bin/node ] || stop "$(why 23)"
+  stuck=""
+  if [ -n "$old" ]; then mv .local/node "$new/old" 2>/dev/null || { [ -d .local/node ] && stuck=1; }; fi
+  if fetch_node; then
+    # a second start can put its copy there between the look and the move: then that one is used
+    [ -d .local/node ] || mv "$new/node" .local/node 2>/dev/null || [ -x .local/node/bin/node ] || stop "$(why 23)"
+    if [ -d .local/node/node ]; then rm -rf .local/node/node; fi          # ours, moved into theirs
+  else
+    # whatever went wrong here: if a second start has put a whole Node.js there meanwhile, that one is used
+    [ -z "$stuck" ] && [ -x .local/node/bin/node ] || stop "$trouble"
+  fi
   rm -rf "$new"
   export PATH="$PWD/.local/node/bin:$PATH"
   echo
