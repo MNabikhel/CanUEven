@@ -220,14 +220,15 @@ export default {
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     // 恢复 alone, with nothing to go back to, is not about the app
     if (change?.undo && /^(?:恢复|恢復|还原|還原)/u.test(text.trim()) && !canUndo(ctx, change.id)) return null;
-    if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
+    if (change) return change.told || (near && shapes(text)) || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
     if (offer && (oneThing(text) || !await others())) return { do: 'offer', wish: offer };
     // With the app on the display a sentence is about it unless it plainly is not; with something over it, only what
     // surely sounds like it. One card asks, and nothing has left before its tap.
     const other = kept && namesAnother(ctx, text, mine);
     const about = !other && kept && shown?.state !== 'building' && passOn !== text && (onTop(ctx) ? !plainlyNot(text) && (mightShape(text) || signOfApp(text)) : mightShape(text));
-    if (about && !notForBuilder(text) && !await others()) {
+    // (a sentence that is surely about the screen is not handed to another feature: "put the name on top")
+    if (about && !notForBuilder(text) && (shapes(text) || !await others())) {
       // under the yes, what clearly speaks of the app needs no second card; short words about what was just made go at once
       const covered = companyOf(ctx) && together.allowed(mine, companyOf(ctx), chosenIn(ctx)?.provider) && clearly(text, names.find((a) => a.id === mine)?.name);
       return { do: covered || FEEDBACK.test(text.trim()) ? 'change' : 'might', id: mine, change: text };

@@ -88,7 +88,8 @@ export function linesThatFit(words, fits) {
  *  its way out is meant to. wide: what it measures. */
 export function fitted(s, wide) {
   const x = num(s.at?.[0]), most = s.align === 'center' ? 2 * Math.min(x, WIDTH - x) - 16 : s.align === 'right' ? x - 8 : WIDTH - x - 8;
-  return x >= 0 && x <= WIDTH && most >= 120 && wide > most + 16 && /\S\s+\S|[\u3400-\u9fff]{4}/.test(String(s.text)) ? most : 0;
+  // one long figure too, when it is wider than the whole picture: nobody means both its ends to be off it
+  return x >= 0 && x <= WIDTH && most >= 120 && wide > most + 16 && (/\S\s+\S|[\u3400-\u9fff]{4}/.test(String(s.text)) || (s.align === 'center' && wide > WIDTH)) ? most : 0;
 }
 
 const KINDS = {
@@ -109,6 +110,8 @@ const KINDS = {
     const as = num(s.room, 0, 0, 2000) ? null : c.getTransform?.();
     const room = num(s.room, 0, 0, 2000) || (as && as.b === 0 && as.e === 0 ? fitted(s, c.measureText(words).width) : 0);
     if (!room) { c.fillText(words, x || 0, y || 0); return; }
+    // a figure that was given its room here: smaller, all of it, never "98765…"
+    if (!num(s.room, 0, 0, 2000) && /^[\d.,:+%-]+$/.test(words)) { c.font = c.font.replace(/[\d.]+px/, `${Math.floor((size * room) / c.measureText(words).width)}px`); c.fillText(words, x || 0, y || 0); return; }
     const most = Math.round(num(s.lines, 1, 1, 12)); let own = size, lines = linesThatFit(words, (t) => c.measureText(t).width <= room);
     // a little smaller rather than cut: a name nobody could foresee ("Printer cartridges black") is then read in full
     while (lines.length > most && own * 0.93 >= Math.max(18, size * 0.74)) { own *= 0.93; c.font = c.font.replace(/[\d.]+px/, `${own}px`); lines = linesThatFit(words, (t) => c.measureText(t).width <= room); }

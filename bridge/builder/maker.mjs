@@ -31,6 +31,8 @@ const same = (now, before) => Boolean(before) && now.length > 0 && now.length >=
 /** Nothing is wrong with the wish: no model is there to build it. */
 const NO_MODEL = new Set(['unreachable', 'token', 'no model', 'model gone']);
 const flat = (s) => String(s).replace(/\s+/g, ' ');
+// "call it Morning Reps": only then does a change give an app another name (a model likes to, also into another language)
+const RENAMES = /\b(?:re-?name|called|call (?:it|this|that|the app)|name (?:it|this|that|the app)|(?:new|different|another|better|shorter|longer) (?:name|title)|change (?:the |its )?(?:app['’]?s? )?(?:name|title)|(?:name|title) (?:to|should be))\b|改名|名字(?:改|换|換|叫)|(?:改|换|換)(?:个|個)?名|叫(?:它|做|作)|(?:标题|標題)(?:改[成为為]|换成|換成)/i;
 const newId = () => crypto.randomBytes(6).toString('hex');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -289,7 +291,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       }
       if (!best || best.broken) { const why = provider.cloud || nearly ? NOT_RUNNING : TOO_SMALL; throw Object.assign(new Error(why[job.lang] ?? why.en), { kind: why === TOO_SMALL ? 'small' : 'broken' }); }
       if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
-      const name = freeName(best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
+      const name = freeName(job.change && !RENAMES.test(job.wish) ? was.name : best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
       store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
       job.saved = true;                                                       // from here on it is done: halt() leaves it
       let picture = best.preview?.[0]?.shapes ? best.preview[0] : null;
