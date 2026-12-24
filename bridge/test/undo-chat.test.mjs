@@ -84,6 +84,31 @@ test('an "undo" that brings back a timer or a list is not shown as "none on this
   assert.deepEqual(a.items(), ['milk']); assert.doesNotMatch(got.shown, /none on this page/i);
 });
 
+test('"undo" does not take back what was changed by hand since', async (t) => {
+  const { open } = await windows(t), a = await open();
+  await a.say('make a shopping list: milk');
+  await a.say('add bread');
+  a.tools.tap();                                            // a line ticked on the drawn glasses
+  refused(await a.say('undo'));
+  assert.deepEqual(a.items(), ['milk', 'bread']);
+  assert.ok(a.tools.list.items.some((x) => x.done), 'the tick stays');
+  await a.say('set a pasta timer for ten minutes');
+  a.tools.tap();                                            // paused by hand
+  refused(await a.say('undo'));
+  assert.deepEqual(a.timers(), ['pasta']);
+});
+
+test('"undo" for a sentence that did two things is for the window that carried them out', async (t) => {
+  const { open } = await windows(t), a = await open(), b = await open();
+  const card = await a.say('set an egg timer for five minutes and make a shopping list: milk');
+  assert.equal(card.line.tool?.kind, 'did', card.line.text);
+  refused(await b.say('undo'));
+  refused(await (await open()).say('undo'));                // loaded again
+  assert.deepEqual(a.timers(), ['egg']); assert.deepEqual(a.items(), ['milk']);
+  assert.equal((await a.say('undo')).line.tool?.do, 'undone');
+  assert.deepEqual(a.timers(), []);
+});
+
 test('"undo" in odd places: after a question, after two orders, in a window opened again, after "forget everything"', async (t) => {
   const { open } = await windows(t), a = await open();
   await a.say('set a pasta timer for ten minutes');

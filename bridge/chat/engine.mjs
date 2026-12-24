@@ -169,9 +169,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
   // ---- lines ----------------------------------------------------------------------------
   const newLine = (fields) => ({ id: `l${++last}`, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) });
+  const onScreenToo = (line) => line?.tool?.kind === 'did' && Boolean(line.tool.also?.length);
   function keep(line) {
-    // a timer's or a list's line: the page that carries it out names it again for "undo" (never the same twice, also after a restart)
-    if (line.tool?.kind === 'timer' || line.tool?.kind === 'list') line.mark = randomUUID().slice(0, 8);
+    // a timer's or a list's line, or a card that started some on the page: the page that carries it out names it again for "undo" (never the same twice, also after a restart)
+    if (line.tool?.kind === 'timer' || line.tool?.kind === 'list' || onScreenToo(line)) line.mark = randomUUID().slice(0, 8);
     // "new conversation" or "forget everything" while this sentence was being worked on: answered, not kept
     if (saying !== null && line.said && cleared !== saying) return line;
     lines.push(line);
@@ -513,6 +514,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (BACK.test(said)) {
         // only the last thing: typed "undo" must not reach an older change and, say, set an address again
         const newest = [...lines].reverse().find((l) => l.back || l.did);
+        // a card that also started a timer or list lines is taken back only by the page that did that: elsewhere "Taken back" would not be true
+        if (newest?.back && taken.has(newest.id) && onScreenToo(newest) && !(newest.mark && around?.did === newest.mark)) {
+          const has = (kind) => newest.tool.also.some((x) => x.kind === kind);
+          return add({ said, text: pick(language, has('timer') ? FIXED.stillOn : has('list') ? FIXED.stillListed : FIXED.notBack) });
+        }
         if (newest?.back && taken.has(newest.id)) return await takeBack({ id: newest.id, language });
         // what the screen started is not taken back from here, and a bare "OK" would sound as if it were
         const kind = newest?.tool?.kind;

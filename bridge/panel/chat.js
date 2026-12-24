@@ -242,6 +242,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       const undone = line.tool.do === 'undo';
       if (ran) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused, none: undone ? !changed : onPage(line.tool) && lacks(before, line.tool), list: kind === 'list' ? after?.list : null });
       if (kind) carried = ran && changed && !undone ? { mark: line.mark, kind, stamp } : null;
+      // a card that started a timer or list lines here: "undo" for it is for this page
+      else if (line.tool.kind === 'did' && line.mark) carried = ran ? { mark: line.mark } : null;
       if (gone) return;
     }
     upsert(line);
@@ -295,7 +297,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       // what this page's glasses hold: "take milk off the list" typed below is about it, and an app may be waiting for words
       const has = await held();
       // "undo" reaches a timer or a list only when this page made that change and nothing has touched it since
-      const around = carried && has?.marks?.[carried.kind] === carried.stamp ? { ...has.around, did: carried.mark } : has?.around;
+      const around = carried && (!carried.kind || has?.marks?.[carried.kind] === carried.stamp) ? { ...has.around, did: carried.mark } : has?.around;
       const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.alarms || around?.did ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {

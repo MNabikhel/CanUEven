@@ -227,7 +227,8 @@ export default {
       // with a list there, a line added before the question stays: "nothing to take back" would not be true
       return { reply: said(ctx.has?.includes('list') || ctx.about?.kind === 'list' ? SAY.kept2 : SAY.none) };
     }
-    const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx, just, asked.phrase));
+    // just is null when what cannot be taken back was a tap, with a question since
+    const real = asked.nothing || !just ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx, just, asked.phrase));
     if (asked.back) return { reply: said(SAY.back), tool: { kind: asked.back, do: 'undo' } };
     if (asked.cannot) return { reply: said(SAY[asked.cannot === true ? 'cannot' : asked.cannot]) };
     // "take the eggs off", said twice: the second changed nothing, and what the first took off is what is meant
