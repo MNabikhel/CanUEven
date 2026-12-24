@@ -619,10 +619,30 @@ function behind(text) {
   const t = tidied(text), got = (isChinese(t) ? plainZh(simplifiedNow(t)) : t).match(BEHIND);
   return got && thatReminder(got[1]) ? got[2].trim() : null;
 }
-/** "Cancel that reminder, it can stay": a reminder called off with words behind it that keep it. */
+// The one short list of takings-back, for every order that stops, deletes, ticks off or clears. It is closed: a reason
+// ("it's done", 不用了), thanks or a second order is not on it, and neither is a "no" that goes on ("no, the pasta one").
+const TAKING = "(?:it can stay|keep it|(?:i(?:'ve| have)? )?changed my mind|(?:(?:i|we) )?still need it|not yet|no|don't|(?:i'm|i am|just|only) joking|(?:that )?is what (?:he|she) said"
+  + '|先[别別]|[别別]|不行|[还還]是留[着著]吧?|[还還]要用|(?:我)?[开開]玩笑的)';
+const TAKEN = new RegExp(`(?:\\s*[,.;:!?，。；：！？…—]+|\\s+-|\\s+(?=(?:that )?is what ))\\s*(?:(?:oh|actually|wait|sorry|but)[, ]+)?${TAKING}[吧啊啦呀]?(?:[\\s,.;:!?，。；：！？…—]+${TAKING}[吧啊啦呀]?)*[\\s.!。！…]*$`, 'iu');
+// does what stands before it stop or delete something?
+const REMOVES = /(?:^|[,.;:!?]|\b(?:and|then))\s*(?:(?:no|oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|you can|we can|can you|could you|would you|will you|um+|uh+)[, ]+)*(?:(?:stop|cancel|delete|remove|clear|erase|wipe|scrap|drop|forget|kill|end|close|dismiss|silence|tick|untick|uncheck|cross|strike|get rid of|(?:turn|switch|shut) off)\b|(?:take|check|mark|rub)\b[^,.;]*?\b(?:off|out|done|bought)\b)/i;
+const ZH_REMOVES = /停(?![车車])|取消|[删刪]|[划劃](?:掉|去)|勾(?:掉|上)|去掉|拿掉|清(?:空|掉|除)|[关關](?:掉|[闭閉])|忘掉/u;
+const ZH_MAKES = /^(?:请|請|帮我|幫我)?(?:加|添加|[记記]|[写寫]|提醒我|定|[设設]|[开開])/u;
+function removalTakenBack(text) {
+  const t = tidied(text), got = TAKEN.exec(t);
+  if (!got) return false;
+  const order = t.slice(0, got.index);
+  return isChinese(order) ? ZH_REMOVES.test(order) && !ZH_MAKES.test(order) : REMOVES.test(order);
+}
+
+/**
+ * An order that was taken back in the same breath. 'all': one that stops or deletes, with words of the short list behind
+ * it: nothing at all is done. 'reminder': "cancel that reminder" with words behind it that keep it (KEEPS above).
+ */
 export function keptAfterAll(text) {
+  if (removalTakenBack(text)) return 'all';
   const tail = behind(text);
-  return tail !== null && KEEPS.test(tail) && !NEXT_ORDER.test(tail);
+  return tail !== null && KEEPS.test(tail) && !NEXT_ORDER.test(tail) ? 'reminder' : '';
 }
 const calledOffWith = (text) => {
   const tail = behind(text);

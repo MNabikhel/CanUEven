@@ -216,6 +216,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const offer = !ctx.maker?.answering?.() && await offered(text, ctx, features);
   const stays = !ctx.maker?.answering?.() && keptAfterAll(text);       // "cancel that reminder, it can stay"
   if (offer) return offer;
+  // "stop the timer, it can stay", 把面包删掉，别: said here for every feature, before any of them sees the order
+  if (stays === 'all') { for (const feature of features) feature.passed?.(); return { feature: leftAlone, asked: { do: 'nothing' } }; }
   const builds = features.find((f) => f.name === 'builder'), shaping = builds?.keeps?.(text, ctx) === true;
   const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got)) && !((told || stays) && acts(got.feature) && !saysOnly(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
@@ -288,6 +290,8 @@ async function adds(order, ctx, features) {
   }
   return false;
 }
+
+const leftAlone = { name: 'takeback', quiet: true, run: async (asked, ctx) => ({ reply: await ctx.script(ctx.zh ? '你收回了，所以什么都没有做。' : 'You took that back, so nothing was done.') }) };
 // opening an app changes nothing, but "no need to open it" turns that down too
 const saysOnly = (got) => onlyReads(got) && !(got.asked.do === 'open' || got.asked.asked?.do === 'open');
 async function first(text, ctx, here, features, may) {
