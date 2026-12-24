@@ -52,7 +52,7 @@ const LEAST = Math.min(...RANGE.map((r) => r[0])), MOST = Math.max(...RANGE.map(
 export const ADVICE = {
   /** The least and the most an app costs with the two models that are recommended. */
   range: RANGE_TEXT,
-  costs: `Roughly ${RANGE_TEXT} for each app and each change. The company charges your own API account.`,
+  costs: `Roughly ${RANGE_TEXT} for each app and each change, which can take several requests. The company charges your own API account.`,
   leaves: "Your description of the app, its code, what went wrong when it was tried with made-up data, and what your connectors can do. Never what is in your calendar, mail or notes.",
   points: [
     ['Your questions', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.'],

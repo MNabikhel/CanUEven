@@ -28,3 +28,17 @@ test('"there is no app called ..." on the glasses is in traditional Chinese for 
   assert.match(got.reply, /沒有叫“體重”的應用/);
   if (got.tool) assert.match(got.tool.note, /沒有叫/);
 });
+
+test('the card before the first yes says it can take several requests that are charged, and it fits', async () => {
+  const fs = await import('node:fs'), { wrap, LINE_WIDTH } = await import('../glasses/text.js');
+  for (const file of ['glasses/builder.js', 'features/builder.mjs']) {
+    const covers = [...fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').matchAll(/covers: '([^']*)'/g)].map((m) => m[1]);
+    assert.equal(covers.length, 3, file);
+    for (const [i, t] of covers.entries()) {
+      assert.match(t, [/several paid requests/, /发几次.*收费/, /發幾次.*收費/][i], file);
+      assert.ok(wrap(t, LINE_WIDTH, 9).length <= 2, `two lines: ${t}`);
+    }
+  }
+  const costs = fs.readFileSync(new URL('../builder/model.mjs', import.meta.url), 'utf8');
+  assert.match(costs, /several requests/);
+});

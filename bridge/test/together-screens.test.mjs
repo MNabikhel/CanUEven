@@ -24,7 +24,7 @@ const fits = (screen, what, most = 6) => {
   assert.ok(lines.filter(Boolean).length <= most, `${what} has too many lines:\n${screen}`);
 };
 const offer = (more) => ({ kind: 'builder', do: 'offer', ticket: 't1', wish: 'count my push-ups', to: 'OpenAI', ask: 'count my push-ups', lang: 'en', ...more });
-const COVERS = { en: /What you say about this app goes there/, zh: /这个应用的话也会发/, 'zh-Hant': /這個應用的話也會發/ };
+const COVERS = { en: /Your words about it go there until you close it/, zh: /相关内容也会发去/, 'zh-Hant': /相關內容也會發去/ };
 
 test('the first card for a company says what one yes covers, and that it can be said', async () => {
   for (const lang of ['en', 'zh', 'zh-Hant']) {
@@ -36,7 +36,7 @@ test('the first card for a company says what one yes covers, and that it can be 
     fits(g.on(), `the ${lang} card`);
     const words = g.pictures.at(-1)?.words;
     assert.ok(words && words === g.on().split('\n').filter(Boolean).join('\n'), 'the picture carries the same words');
-    assert.ok(JSON.stringify(g.pictures.at(-1).shapes).includes(lang === 'en' ? 'until you close it' : lang === 'zh' ? '直到' : '直到'), 'and draws them');
+    assert.ok(JSON.stringify(g.pictures.at(-1).shapes).includes(lang === 'en' ? 'until you close it' : lang === 'zh' ? '可能要发几次' : '可能要發幾次'), 'and draws them');
   }
 });
 
