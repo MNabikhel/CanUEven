@@ -304,7 +304,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     drawResult(); drawCalendars(); drawServices();
     safe.checked = all.encryptedOnly; work.hidden = !all.workIq;
     cloudRow.hidden = !all.cloud || !all.list.length; reads.hidden = Boolean(all.cloud); cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
-    if (all.cloud) cloudText.textContent = `Let ${all.cloud} read what my services answer, to answer my questions`;
+    if (all.cloud) cloudText.textContent = `Let ${all.cloud} read what my services answer, for my questions and for apps I let look`;
   }
   // ---- a paste outside a field: an address of a calendar goes into its field; any other text is left alone ----
   document.addEventListener?.('paste', (e) => {

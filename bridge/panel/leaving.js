@@ -12,7 +12,7 @@ const WORDS = {
     goes: (p, c) => `LM Studio keeps your questions on this computer. ${p} does not: what you ask or say to it goes to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
     builds: (p, c) => `LM Studio builds your apps on this computer. ${p} does not: what you say an app should do, and its code, go to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
     other: (p, c) => `What you ask or say now goes to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
-    never: 'Papers and pictures are never sent. What your apps saved is sent only if you allow it.',
+    never: 'Papers and pictures are never sent. What an app saved can go along when that app asks the AI, or when you tap Send.', unsent: 'Papers and pictures are never sent.',
     first: 'Delete personal info first?', already: 'Delete personal info?', all: 'All of it', gone: 'Deleted from this computer. This cannot be undone.',
     stay: 'Stay with LM Studio', use: (p) => `Use ${p}`, both: (p) => `Delete what I ticked and use ${p}`, nothing: (words) => `${words}, delete nothing`,
     del: 'Delete what I ticked', keep: 'Keep it as it is', back: 'Back to LM Studio',
@@ -32,7 +32,7 @@ const WORDS = {
     goes: (p, c) => `LM Studio 把你的问题留在这台电脑上。${p} 不是这样：你问的、说的内容会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
     builds: (p, c) => `LM Studio 在这台电脑上制作应用。${p} 不是这样：你对应用的要求和应用的代码会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
     other: (p, c) => `今后你问的、说的内容会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
-    never: '文件和图片绝不会发送。应用里保存的内容，只有在你允许时才会发送。',
+    never: '文件和图片绝不会发送。应用向 AI 提问时，或你点“发送”时，应用里保存的内容可能一起发送。', unsent: '文件和图片绝不会发送。',
     first: '要先删除个人信息吗？', already: '要删除个人信息吗？', all: '全部', gone: '从这台电脑上删除，无法恢复。',
     stay: '继续用 LM Studio', use: (p) => `使用 ${p}`, both: (p) => `删除勾选的并使用 ${p}`, nothing: (words) => `${words}，什么都不删`,
     del: '删除勾选的', keep: '保持原样', back: '改回 LM Studio',
@@ -142,7 +142,7 @@ function screen({ to, local = true, builds = false, info = false, language = 'en
     box.oncancel = (e) => { e?.preventDefault?.(); if (!busy) end(info ? null : false); };
     box.onclose = () => end(info ? null : false);
     const said = make('p', { textContent: text(local ? (builds ? W.builds : W.goes)(product, company) : W.other(product, company)) });
-    box.append(title, said, make('p', { className: 'small soft', textContent: text(W.never) }), part, note, make('div', { className: 'buttons' }, stay, use, both));
+    box.append(title, said, make('p', { className: 'small soft', textContent: text(local && builds ? W.unsent : W.never) }), part, note, make('div', { className: 'buttons' }, stay, use, both));
     const open = () => { document.body.append(box); box.showModal(); stay.focus(); };
     if (local) draw().then(open); else open();
   });

@@ -547,6 +547,18 @@ test('asking the model: not a cloud service, once the app has looked at a connec
   await yes.page.shows(/wants to look/); await yes.page.touch('tap'); await until(() => yes.store.allowed(yes.id).looked); await yes.page.touch('tap'); await yes.page.shows(/an answer/);
 });
 
+test('what the screens promise about a cloud service is what an app does: what it saved goes along when it asks, and so may what it looked up after the tick', async () => {
+  const asked = [], write = async ({ want }) => { asked.push(want); return 'an answer'; }, cloud = { provider: { cloud: true, name: 'Anthropic' } };
+  // no tick, no Send: an app that asks the AI puts what it saved into its question
+  const own = await opened(`app({ start(g) { g.save('note', 'blue bicycle'); g.show('hi'); }, async tap(g) { g.show(await g.ask('about ' + g.load('note'))); } });`, { cfg: cloud, write });
+  await own.page.touch('tap'); await own.page.shows(/an answer/);
+  assert.match(asked.join(), /blue bicycle/);
+  const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  assert.match(read('panel/leaving.js'), /never: 'Papers and pictures are never sent\. What an app saved can go along when that app asks the AI, or when you tap Send\.'/);
+  // and the tick under Connectors is also for an app that was let look: the box says so
+  assert.match(read('panel/connect.js'), /read what my services answer, for my questions and for apps I let look/);
+});
+
 test('Work IQ: an app that was made, changed or used while it was on asks no model that is not on this computer', async () => {
   const asked = [], write = async ({ want }) => { asked.push(want); return 'an answer'; }, code = `app({ start(g) { g.show('hi'); }, async tap(g) { try { g.show(await g.ask('sum up')); } catch (e) { g.show(e.code); } } });`;
   const cloud = { provider: { cloud: true } }, elsewhere = { provider: { cloud: false }, builder: { questionsHere: false } }, here = { provider: { cloud: false }, builder: { questionsHere: true } };

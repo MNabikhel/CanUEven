@@ -164,3 +164,10 @@ test('the line for the conversation is always there: the timers and lists on a p
     assert.match((await open()).doc.words(), /Delete personal info first\?[^]*This conversation, and any timers and lists on the glasses/);
   } finally { for (const k of Object.keys(HELD)) delete HELD[k]; Object.assign(HELD, before); }
 });
+
+test('where only the builder of apps changes, nothing is said about what apps ask: that stays on this computer', async () => {
+  const apps = await open({ builds: true });
+  assert.match(apps.doc.words(), /Papers and pictures are never sent\./);
+  assert.doesNotMatch(apps.doc.words(), /What an app saved/);
+  apps.doc.box().oncancel(); await soon();
+});
