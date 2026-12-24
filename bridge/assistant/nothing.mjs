@@ -74,7 +74,7 @@ export function notUsed(text, result) {
     const count = COUNT[plain.trim().split(/\s+/)[0]];
     const found = words.some((w) => used.includes(w)) || (!words.length && (length.length ? length.some((l) => seconds.has(l.seconds)) || !seconds.size : !count || [60, 3600, 1].some((n) => seconds.has(count * n))));
     // "add another task, water the plants": the first part only says what the second one is
-    if (/^(?:(?:oh|and|also) )*(?:add|create|make) (?:a|another|one more) (?:new )?(?:task|to-?do)$/.test(plain.trim()) && tools.some((t) => t.kind === 'list' && t.name === 'todo')) { done++; continue; }
+    if (/^(?:(?:oh|and|also) )*(?:(?:add|create|make|put in) (?:a|another|one more) (?:new )?|new )(?:task|to-?do)(?: item)?\s*[:,]?$/.test(plain.trim()) && tools.some((t) => t.kind === 'list' && t.name === 'todo')) { done++; continue; }
     const order = (zh ? ZH_WISH : WISH).test(plain.trim());
     // not called "not done" unless it has an order of its own, or a length or a count that nothing done has
     const belongs = !order && length.length > 0 && length.every((l) => seconds.has(l.seconds)) && !ASKING.test(plain.trim());

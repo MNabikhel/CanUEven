@@ -31,9 +31,9 @@ const MAY_I = /^(?:can|could|may|might) (?:i|we) (?!(?:(?:please|just) )?(?:have
 const ZH_MAY_I = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以|能否|是否可以)(?!看|听|要|有)[^，,。]*(?:[吗么]|不)[?？]*$|^(?:请问)?(?:我)?(?:可不可以|能不能)(?:取消|删|停|关|清)[^，,。]*[?？]+$/u;
 
 // "can we start a timer for ten minutes" asks for that timer. Without a length, or with more that is asked about, it is a question
-const TIMER_WISH = /^(?:can|could|may) (?:i|we) (?:(?:please|just|also) )?(?:set(?: up)?|start|have|get) (?:(?:a|an|another|the|my|our|one|two|three)\b[^,.;?!]*?\btimers?\b|(?:a )?countdown\b)/i;
+const TIMER_WISH = /^(?:can|could|may) (?:i|we) (?:(?:please|just|also|quickly|quick|real quick) )*(?:ask you to (?:(?:please|just|quickly) )*)?(?:set(?: up)?|start|have|get|put) (?:(?:a|an|another|the|my|our|one|two|three)\b[^,.;?!]*?\btimers?\b|(?:a )?countdown\b)/i;
 const MORE_ASKED = /\b(?:or|without|while|if|when|whether|how|still|at the same time|more than|longer than)\b/i;
-const ZH_TIMER_WISH = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以)(?:请你?)?(?:设|定|开)(?:置)?(?:一)?个?(?=[^，,。？?]*(?:计时|定时|倒计时))(?![^，,。]*(?:同时|还是|或者|超过))/u;
+const ZH_TIMER_WISH = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以)(?![^，,。]*(?:同时|还是|或者|超过))(?:请你?|帮我)?(?:(?:设|定|开)(?:置)?(?:一)?个?(?=[^，,。？?]*(?:计时|定时|倒计时))|(?=[0-9零一二两三四五六七八九十百半]+个?半?(?:秒钟?|分钟|小时|钟头)的?(?:计时|定时|倒计时)))/u;
 const lengthy = (s) => Boolean(lengthOfTime(s));
 
 // ---- a later clause, as an order by itself ----------------------------------------------
@@ -43,27 +43,49 @@ const THEN = /^(?:(?:and )?then\b|然后)/iu;                                   
 const bareLength = (c) => { const rest = c.replace(FILLER, ''), got = lengthOfTime(rest); return got !== null && got.from === 0 && got.to === rest.length; };
 // "ten minutes is nothing", 十分钟很快: it says something about it, and orders nothing
 const STATES = /\b(?:is|are|was|were|isn't|aren't|wasn't|takes|took|has|had|did|does|didn't|doesn't|will|would)\b|\b(?:it|that)'s\b|而已|就够|很|太|了$/iu;
-/** Is one of the later clauses an order to a feature? Never after "she said", and never a length of time alone. */
+// Somebody else's words stay theirs: after a lead-in that only says who speaks ("my mum said, ...", 妈妈说，...) or that
+// orders something itself, and a reminder for them ("提醒她"). After what they only tell ("饭快好了"), the rest is the wearer's.
+const QUOTES = /(?:says?|said|told (?:me|us)|asked (?:me|us)|wrote|reads|goes|words were)$|^according to [^,]+$/i;
+const ZH_QUOTES = /(?:说[过了]?|写着|写的是?|写了|讲了?|让我|叫我|要我|建议)$/u;
+const NAMES_HERE = /\b(?:timers?|alarms?|countdown|reminders?|lists?|remind|apps?)\b|计时|定时|倒计时|闹钟|清单|提醒|应用/iu;
+const FOR_THEM = /\b(?:remind|wake) (?:her|him|them)\b|(?<!(?:提醒|叫|告诉)我[^，,。]*)(?:提醒|叫|喊|通知|告诉)(?:一下)?[他她]/iu;
+const GOES_ON = /^(?:(?:(?:and )?then|first)\b|然后|再|先)/iu;                  // the rest of what they said
+/** Is one of the later clauses an order to a feature? Never a length of time alone. */
 async function ordered(clauses, { takes, reported, habit, told }) {
   for (let i = 1; takes && i < clauses.length; i++) {
-    if (clauses.slice(0, i).some((c) => reported.test(c))) return false;
+    const before = clauses.slice(0, i), said = before.some((c) => reported.test(c));
+    if (said && before.some((c) => QUOTES.test(c) || ZH_QUOTES.test(c) || (reported.test(c) && NAMES_HERE.test(c)))) return false;
     const c = clauses[i];
-    if (CARRIES_ON.test(c) || STATES.test(c) || bareLength(c) || (habit && THEN.test(c)) || await told(c)) continue;
+    if (CARRIES_ON.test(c) || STATES.test(c) || bareLength(c) || (habit && THEN.test(c)) || (said && (GOES_ON.test(c) || FOR_THEM.test(c))) || await told(c)) continue;
     if (await takes(c)) return true;
   }
   return false;
 }
-const REPORTED = new RegExp(`${SAYS.source}|(?:says?|said|told (?:me|us)|asked (?:me|us)|wrote|reads|goes|words were)$`, 'i');
+const REPORTED = new RegExp(`${SAYS.source}|${QUOTES.source}`, 'i');
 const ZH_REPORTED = /说(?!明)|写着|写的|让我|叫我(?!起|醒)|要我|要求|建议/u;
+
+// ---- no comma, as speech-to-text writes it: "the packet says 9 minutes set a timer" --------------------------------
+const AN_ORDER = '(?=(?:set|start) (?:a|an|another|the) (?:[\\w-]+ ){0,3}(?:timer|countdown|alarm)\\b)';
+const AFTER_WORDS = new RegExp(`(?<=\\b(?:seconds?|minutes?|mins?|hours?|forg[eo]t|forgetting))\\s+${AN_ORDER}`, 'i');
+// "I put the kettle on a timer for 3 minutes", "I put the eggs on and set a timer": not of a habit, and not of the past
+const AFTER_PUT = new RegExp(`(?<=\\b(?:on|in|off))\\s+(?=(?:a|an) (?:[\\w-]+ ){0,3}timer for\\b)|\\s+and\\s+${AN_ORDER}`, 'i');
+const PAST = /\b(?:yesterday|last (?:night|week|month|year|time|\w+day)|ago|earlier|this (?:morning|afternoon)|when|once|added|started|cancell?ed|deleted|removed|stopped|opened|cleared|forgot|was|did|had)\b/i;
+// "I put the eggs on and set a timer": heard as the comma sentence, so that the timer starts and is the eggs'
+const PUT_AND = new RegExp(`^((?:i|we)(?:'ve| have)?(?: just)? put [^,.;]{1,40}? (?:on|in|in the oven|on the (?:stove|hob))),? and ${AN_ORDER}`, 'i');
+export const unjoined = (text) => (PAST.test(text) ? text : text.replace(PUT_AND, '$1, '));
+const runOn = (s, habit) => {
+  const put = !habit && /^(?:i|we)\b/i.test(s) && !PAST.test(s);
+  return s.split(AFTER_WORDS).flatMap((c) => (put ? c.split(AFTER_PUT) : [c])).map((c) => c.trim()).filter(Boolean);
+};
 
 async function english(text, takes) {
   const s = text.replace(/[’‘]/g, "'").trim().replace(BEFORE, '');
   if (MAY_I.test(s)) return !(TIMER_WISH.test(s) && lengthy(s) && !MORE_ASKED.test(s));
-  const clauses = s.split(/[.,;:!?…—]+(?=\s|$)|\s+(?=(?:so|but) )/).map((c) => c.trim()).filter(Boolean);
+  const habit = HABIT.test(s);
+  const clauses = s.split(/[.,;:!?…—]+(?=\s|$)|\s+(?=(?:so|but) )/).flatMap((c) => runOn(c.trim(), habit));
   // "the recipe says, set a timer": what follows a bare "says" is what it says
   const quoted = /(?:says?|said)$/i.test(clauses[0] ?? '');
   if (!quoted && clauses.slice(1).some((c) => ORDER.test(c))) return false;
-  const habit = HABIT.test(s);
   if (!(SAYS.test(s) || NAMED_SAYS.test(s) || DECLINED.test(s) || ((habit || DID.test(s)) && ABOUT_HERE.test(s)))) return false;
   return NAMED_SAYS.test(s) || !await ordered(clauses, { takes, reported: REPORTED, habit, told: (c) => english(c) });
 }
@@ -106,6 +128,16 @@ export function askedToAdd(text) {
   const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(BEFORE, '');
   const got = (HAN.test(s) ? ZH_MAY_ADD : MAY_ADD).exec(s);
   return got && !NOT_ONE_THING.test(got[1]) ? got[1] : '';
+}
+
+// "my wife wants me to set a timer for ten minutes", 老婆让我定…: somebody else's wish, offered and never done unasked
+const WISHED = new RegExp(`^(?:it|${OTHERS}|(?!(?:I|We|You)\\b)[A-Z][a-z]+) (?:wants?|wanted|asks|asked|tells|told) (?:me|us) to ([^,.;!?]+)[.!\\s]*$`, 'i');
+const ZH_WISHED = new RegExp(`^(?:${WHO.replace('我们?|', '')}|小[\\u4e00-\\u9fff])(?:刚才|刚刚)?(?:让|叫|要)我(?!们)([^，,。？?；;]+?)[。！!\\s]*$`, 'u');
+/** The order in somebody else's wish, or ''. */
+export function wished(text) {
+  const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(BEFORE, '');
+  const got = (HAN.test(s) ? ZH_WISHED : WISHED).exec(s);
+  return got && !PAST.test(got[1]) ? got[1].trim() : '';
 }
 
 /** Is this only told, or turned down, so that nothing is to be done? takes(clause): is that an order by itself? */

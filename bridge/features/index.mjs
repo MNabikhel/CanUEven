@@ -118,7 +118,7 @@ import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
-import { onlyTold, acts, askedToAdd } from './told.mjs';
+import { onlyTold, acts, askedToAdd, wished, unjoined } from './told.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
@@ -214,7 +214,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const builds = features.find((f) => f.name === 'builder'), shaping = builds?.keeps?.(text, ctx) === true;
   const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got)) && !(told && acts(got.feature) && !saysOnly(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
-  const bare = renamed(cleaned(text).replace(A_LOOK, '$1'));
+  const bare = renamed(unjoined(cleaned(text)).replace(A_LOOK, '$1'));
   if (bare !== text) { text = bare; ctx.text = bare; }
   // "write a message because I forgot to add Sam to the list" asks for a text: its later words order nothing
   if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
@@ -255,13 +255,14 @@ async function takes(clause, ctx, features) {
   }
   return false;
 }
-// "can I add bread to my list?": nothing is added, and the order stands there to be tapped (glasses/meant.js)
+// "can I add bread to my list?" and "my wife wants me to set a timer": nothing is done, and the order stands there
+// to be tapped (glasses/meant.js)
 async function offered(text, ctx, features) {
-  const order = askedToAdd(text), basics = order && features.find((f) => f.name === 'basics');
+  const add = askedToAdd(text), order = add || wished(text), basics = order && features.find((f) => f.name === 'basics');
   const would = basics && await basics.match(order, { ...ctx, text: order });
-  if (!would || (would.tool ?? would).do !== 'add') return null;
+  if (!would || (add ? (would.tool ?? would).do !== 'add' : onlyReads({ feature: basics, asked: would }))) return null;
   for (const other of features) other.passed?.();
-  const say = await ctx.script(order), reply = await ctx.script(ctx.zh ? `什么都还没有加。要加，请轻点，或说“${order}”。` : `Nothing is added yet. Tap for it, or say “${order}”.`);
+  const say = await ctx.script(order), reply = await ctx.script(ctx.zh ? `什么都还没有做。要做，请轻点，或说“${order}”。` : `Nothing is done yet. Tap for it, or say “${order}”.`);
   return { feature: { name: 'offer', run: () => ({ reply, tool: { kind: 'meant', do: 'show', lang: ctx.lang, offers: [{ say, label: say }] } }) }, asked: { do: 'ask' } };
 }
 // opening an app changes nothing, but "no need to open it" turns that down too

@@ -55,7 +55,10 @@ export const isOccasion = (list, rest) => (/do|待办|待辦/iu.test(list) ? /^(
 
 // words about the list are never a line on it: "olive oil put it", "write that down"
 const ABOUT_THE_LIST = /\b(?:add|put|write|jot|stick|note|chuck|pop) (?:down )?(?:it|that|them|those)\b|(?:记|加|写)(?:到|在|进)(?:我的)?(?:购物|采购|买菜|待办|行李)?(?:清单|单子)|帮我记/iu;
-const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i) || ABOUT_THE_LIST.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' }
+// "妈妈说鸡蛋没了，鸡蛋加到清单上": what she said is no line beside the thing
+const SPOKEN = /^(?:(?:我)?(?:妈妈?|爸爸?|老公|老婆|老板|老师|同事|朋友|室友|孩子|他|她|他们|她们|小[\u4e00-\u9fff])(?:说|讲|要求)|(?:mum|mom|dad|he|she|they|my \w+) (?:says?|said)\b)/iu;
+const spoken = (items) => { const rest = items.filter((i) => !SPOKEN.test(i)); return rest.length ? rest : items; };
+const withItems = ({ ...tool }) => ((tool.items = spoken(tool.items)), tool.items.some((i) => ONLY_POINTS.test(i) || ABOUT_THE_LIST.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' }
   : tool.items.length > MOST_ITEMS ? { ...tool, items: tool.items.slice(0, MOST_ITEMS), over: tool.items.length - MOST_ITEMS } : tool);
 /** With a picture held, "a checklist of this page" is one to write from it, as "a checklist for this page" is. */
 function fromPicture(said) {

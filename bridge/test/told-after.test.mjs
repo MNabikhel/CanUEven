@@ -5,6 +5,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { watched } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
+import { wishFor, changeFor } from '../builder/wish.mjs';
 
 const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
 let w;
@@ -74,7 +75,7 @@ test('a line taken off or ticked after something told', async () => {
 test('told talk and reported speech still change nothing', async () => {
   await nothing(TIMER, [
     'I set a timer for ten minutes yesterday', 'yesterday I set a timer, ten minutes', 'I set a timer for ten minutes yesterday, about ten minutes', 'I always set a timer when I cook rice, it helps',
-    'I put the eggs on earlier, and the timer never rang', 'I usually set a timer, and then a ten minute timer for the sauce', 'the box says it needs stirring, a timer for 30 minutes',
+    'I put the eggs on earlier, and the timer never rang', 'I usually set a timer, and then a ten minute timer for the sauce', 'the box says, a timer for 30 minutes',
     'my mum said, timer for 5 minutes', 'Tom told me, a ten minute timer', 'the recipe reads, 40 minute timer', 'I added milk to the list, not the eggs', 'she stopped the timer, never mind',
     'I changed the timer earlier, it was too short', 'we already set a timer, the one for 5 minutes was enough', 'I never use a timer, the oven has one', 'no need for a timer, ten minutes is nothing',
     'I set a timer yesterday, the eggs take 6 minutes', 'I always set a timer, five minutes is plenty', "I never use the list, milk and eggs are easy to remember",
@@ -113,4 +114,63 @@ test('"can I add ... to my list" is offered with one tap, and nothing is added b
     'can I add bread to the soup', 'can I add a task?', 'can I add it to my list?', 'can I add more than one thing to my list?', 'can I add things to the list', 'how do I add bread to my list',
     'did you add bread to my list?', 'can I add bread to my list without the app?', '我可以添加东西到清单吗', '怎么把面包加到购物清单',
   ]);
+});
+
+// ---- what somebody said, and the rest of the sentence is the wearer's ------------------------------------------
+test('after what somebody only tells, an order with a time or a thing in front is done', async () => {
+  await done([], [
+    ['妈妈说饭快好了，十分钟后提醒我关火', ['关火 600']], ['老板要求今天交，半小时后叫我', ['- 1800']], ['小王说他快到了，面条计时五分钟', ['- 300']], ['妈妈说饭快好了，十分钟计时', ['- 600']],
+    ['同事说会议改了，二十分钟后提醒我发邮件', ['发邮件 1200']], ['my mum says dinner is nearly ready, 5 minute timer', ['- 300']],
+  ]);
+  await done([], [['妈妈说鸡蛋没了，鸡蛋加到清单上', ['鸡蛋']], ['爸爸说牛奶喝完了，牛奶加到购物清单', ['牛奶']]], 'lines');
+});
+
+test('and what somebody else ordered, or ordered for themselves, stays told', async () => {
+  await nothing([], [
+    '妈妈说，十分钟后提醒她关火', '妈妈说十分钟后提醒她关火', '妈妈说饭快好了，十分钟后提醒她关火', '爸爸说他很累，半小时后叫他', '妈妈说，十分钟计时', '老板说：半小时后叫我', '妈妈让我定计时器，十分钟计时',
+    '菜谱说要先煮五分钟，然后计时三分钟', 'my mum said, 5 minute timer', 'dad says he is tired, remind him in 10 minutes', 'the recipe says to boil it first, then a timer for 3 minutes',
+  ]);
+});
+
+test('an order with no comma, as speech-to-text writes it', async () => {
+  await done([], [
+    ['the packet says 9 minutes set a timer', ['- 540']], ['I always forget set a timer for ten minutes', ['- 600']], ['I put the kettle on a timer for 3 minutes', ['kettle 180']],
+    ['I put the eggs on and set a timer for 6 minutes', ['eggs 360']], ['we just put the rice on and set a timer for 12 minutes', ['rice 720']],
+  ]);
+  await nothing([], [
+    'I set a timer for ten minutes', 'I always set a timer for ten minutes', 'yesterday I put the eggs on and set a timer for 6 minutes', 'I always put the eggs on and set a timer for 6 minutes',
+    'I added the eggs and started a timer', 'she put the eggs on and set a timer for 6 minutes', 'the packet says set a timer for 9 minutes', 'I put the kettle on a timer for 3 minutes yesterday',
+  ]);
+});
+
+test('with a length, more ways of asking for a timer are orders; cancel and the rest stay questions', async () => {
+  await done([], [
+    ['can I just set a timer for 5 minutes', ['- 300']], ['can I quickly set a timer for 5 minutes', ['- 300']], ['can I ask you to set a timer for 5 minutes', ['- 300']],
+    ['can I put a timer on for 45 minutes', ['- 2700']], ['could I quickly put a 2 minute timer on', ['- 120']], ['我可以十分钟计时吗', ['- 600']],
+  ]);
+  await nothing(['set a tea timer for 4 minutes', 'add milk to my shopping list'], [
+    'can I just cancel the tea timer?', 'can I quickly pause the timer', 'can I ask you to stop the timer after 5 minutes?', 'can I just tick milk off the list?', 'can I ask you how to set a timer for 5 minutes', '我可以暂停计时器吗',
+  ]);
+});
+
+test("somebody else's wish that I do it is offered with one tap", async () => {
+  for (const [said, say] of [['my wife wants me to set a timer for ten minutes', 'set a timer for ten minutes'], ['mum asked me to add bread to the list', 'add bread to the list'], ['老婆让我定一个十分钟的计时器', '定一个十分钟的计时器']]) {
+    const got = await session([said]);
+    assert.deepEqual(got.is, got.was, `${said}: ${got.reply}`);
+    assert.deepEqual([got.tool?.kind, got.tool?.offers?.[0]?.say], ['meant', say], `${said}: ${got.reply}`);
+  }
+  await nothing([], ['my wife wants me to call her mother', 'she told me to set a timer yesterday', 'he wants me to be there in ten minutes', '老婆让我早点回家', '他说定一个五分钟的计时器']);
+});
+
+test('the words that open a task are not said to be left over', async () => {
+  for (const said of ['add a task: order the paint', 'new task: order the paint', 'add another to-do: order the paint', 'create a new task: order the paint']) {
+    const got = await session([said]);
+    assert.deepEqual(got.is.lines, ['order the paint'], `${said}: ${got.reply}`);
+    assert.doesNotMatch(got.reply, /Not done/, said);
+  }
+});
+
+test('an app that counts is built, and a job with the word in it is none', () => {
+  for (const said of ['做一个应用程序数俯卧撑', '做一个应用程序数喝了几杯水', '做個應用程式數伏地挺身，每天晚上八點提醒我', '帮我做个应用程序数深蹲', '我想要一个应用程序数步数']) assert.ok(wishFor(said), said);
+  for (const said of ['帮我做个应用程序员的简历', '帮我写一个应用开发工程师的简历', '做一个应用数学的总结', '帮我做一个应用题', '做一个应用程序设计师的名片']) assert.equal(wishFor(said), null, said);
 });
