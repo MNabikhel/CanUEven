@@ -96,3 +96,29 @@ test('what is not done, asked, or about something else ticks nothing', async () 
     'she called the bank', 'I should have called the bank', 'I paid for lunch', 'call the bank when you can, I said', 'I will call the bank',
   ], { lines: TODOS });
 });
+
+// ---- "put the eggs back on the list" ----
+test('"put ... back on the list" puts it on the list', async () => {
+  for (const opts of [{ lines: ['milk'] }, { behind: true }, {}]) {
+    for (const [words, item] of [
+      ['put the eggs back on the list', 'eggs'], ['put eggs back on my list', 'eggs'], ['add the eggs back to the list', 'eggs'], ['oh, put the eggs back on the list', 'eggs'],
+      ['stick the milk back on my shopping list', 'milk'], ['把鸡蛋放回清单', '鸡蛋'], ['把鸡蛋加回购物清单', '鸡蛋'],
+    ]) {
+      const got = changed(await say(words, opts));
+      assert.deepEqual(got?.items ?? got?.add, [item], `${words} ${JSON.stringify(opts)} ${JSON.stringify(got)}`);
+    }
+  }
+  const off = { lines: ['milk'], last: { did: 'off', label: 'eggs' } };
+  for (const [words, item] of [['put the eggs back', 'eggs'], ['add the eggs back', 'eggs'], ['鸡蛋加回去', '鸡蛋']]) {
+    const got = changed(await say(words, words === '鸡蛋加回去' ? { ...off, last: { did: 'off', label: '鸡蛋' } } : off));
+    assert.ok((got?.items ?? got?.add)?.includes(item) || got?.do === 'undo', `${words} ${JSON.stringify(got)}`);
+  }
+});
+
+test('putting something back somewhere else changes nothing', async () => {
+  await same([
+    'put the eggs back in the fridge', 'put the milk back', 'put the eggs back on the shelf', 'did you put the eggs back on the list?', "don't put the eggs back on the list",
+    'I put the eggs back on the shelf', 'should I put the eggs back on the list', 'can the eggs go back on the list?', 'he said to put eggs back on the list', 'why are the eggs back on the list',
+    '别把鸡蛋放回清单', '把鸡蛋放回冰箱', '鸡蛋放回去了吗', '把鸡蛋放回去', 'get back on the list', 'put your name back on the list?',
+  ], { lines: ['milk'], last: { did: 'add', label: 'milk' } });
+});

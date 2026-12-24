@@ -14,6 +14,11 @@ const ZH_ENOUGH = /^(?:算了|关掉|关闭|关上|关了|够了|不用了|收�
 const LEFT = /^(?:what(?:'s| is| else is)? (?:left|missing|still (?:open|left|missing|to (?:get|buy|do)))(?: on (?:the|my) list| to (?:get|buy|do))?|what (?:else )?do (?:i|we) still (?:need|have)(?: to (?:get|buy|do))?|what else do (?:i|we) need(?: to (?:get|buy))?|(?:我们?|单子上|清单上)?(?:还差|还剩|还缺|还要买|还有)(?:什么|哪些|哪几[样个])(?:没买|没拿|要买|要拿|东西)?)$/u;
 const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|删掉?|删除|不要)了?|(?:清空|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
 
+// "put the eggs back on the list", 把鸡蛋加回清单. Without the list named it can be said of the milk in one's hand, so
+// only what was just taken off goes back then. "back in the fridge" matches neither.
+const BACK = new RegExp(`^(?:(?:oh|and|also|actually|sorry|no|wait|ok|okay),? )*(?:please )?(?:put|add|get|bring|stick|chuck|pop) (?<x>.+?) back(?<list> (?:on|onto|to|in|into)(?: to)? (?:the|my|our|that) (?:${TYPE} ?)?list)?(?: (?:again|too|as well|please))*$`);
+const ZH_BACK = new RegExp(`^(?:(?:哦|对了|还是)[，,]?)*(?:把)?(?<x>.+?)(?:重新|再|还是)?(?:放回|加回|添回)(?:到|去|来)?(?<list>(?:我的)?(?:购物|采购|买菜|行李|待办|任务)?(?:清单|单子|列表)(?:里面?|上|中)?)?(?:去|来)?$`, 'u');
+
 // ---- "where's my list gone?" ---------------------------------------------------------------
 const MINE = new RegExp(`\\b(?:my|the|that|this|our)\\b (?:(?:last|old|same|previous|whole|current|little|other|first) )?(?:${TYPE} ?)?list\\b(?! of\\b)`);
 const SEE = /\b(?:see|show|where|pull|bring|get|go|look|read|display|open|again|back|gone|view|give|there|what (?:was|is)|what's|what do (?:i|we) have|need|check(?= (?:my|the)\b))\b|^is .+ on my\b/;
@@ -150,6 +155,16 @@ function listed(said, now) {
   }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   if (about && LEFT.test(loose)) return show;
+  const put = !/[?？]\s*$/.test(whole) && loose.match(zh ? ZH_BACK : BACK);
+  if (put) {
+    const off = last?.did === 'off' ? String(last.label ?? '').split(', ').filter(Boolean) : [];
+    if (off.length && /^(?:it|them|that|those|它们?|这个|那个)$/u.test(put.groups.x) && put.groups.list) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
+    const again = zh && /[别把没]/u.test(put.groups.x) ? null : things(put.groups.x);
+    if (again && (put.groups.list || (off.length && again.every((x) => findLine(off, x) !== -1)))) {
+      const items = again.map(back), name = listType(put.groups.list);
+      return { sure: true, tool: { kind: 'list', do: 'add', ...(name ? { name } : {}), items }, reply: changeText({ add: items }, zh) };
+    }
+  }
   // "取消鸡蛋的打勾" keeps the line; "not the eggs, the bread" after a tick moves the tick
   const off = about && zh && s.match(/^(?:把)?(?:取消(?:打勾|勾选|打钩)(.+)|取消(.+?)的(?:打勾|勾选|打钩)|(.+?)(?:的勾取消|(?:不要|别|取消)(?:打勾|勾选|打钩)了?))$/u), moved = about && last?.did === 'tick' && loose.match(/^(?:(?:no|actually|sorry|wait),? )*not (?:the )?(.+?),? (?:but )?(?:the )?([^,]+)$/);
   const swapTick = off ? [[back(off[1] ?? off[2] ?? off[3])], []] : moved ? [[back(moved[1])], [back(moved[2])]] : null;

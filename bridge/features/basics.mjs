@@ -86,7 +86,9 @@ function enRequest(whole) {
   if (task && !NO_TASK.test(task)) return withItems({ kind: 'list', do: 'add', title: '', name: 'todo', items: [task] });
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?\s?do |shopping |packing |grocery )?\s?list)$/i);
   // "bread on my to-do list and milk on my shopping list" is two orders, never one line
-  if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: allItems(add[1]) });
+  // "put the eggs back on the list": "back" is no part of the line. "add call Sam back to my list" keeps it
+  const again = add?.[1].match(/^(.+?) back$/i)?.[1], gone = again && allItems(again).every((x) => thing(x) >= 0) ? again : null;
+  if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: allItems(gone ?? add[1]) });
   // several sentences in one breath, "add eggs to my list. Bread. And butter.": every thing goes on
   const on = (/^i (?:need|want) /i.test(whole) ? whole : s).match(/^(?:add|put|i need|i want)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?\s?do |shopping |packing |grocery )?\s?list)(?:\s*[.!;,]\s*|\s+(?=(?:and|plus)\b))(.+)$/i);
   const after = on && !/\blist\b/i.test(on[1]) && moreThings(on[3]);
