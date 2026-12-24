@@ -181,3 +181,11 @@ test('off means off: no move is offered with the timers off', async (t) => {
   assert.doesNotMatch(w.model.asked.at(-1).messages.at(-1).content, /\[order\]|reminder/, 'no forms for what is switched off');
   assert.ok(!got.tool?.offers?.length, JSON.stringify(got.tool));
 });
+
+test('暫停米飯計時器, in traditional characters, pauses it and does not stop it', async (t) => {
+  const w = await bridge(t), timers = [one('米饭'), one('雞蛋')];
+  for (const [said, what] of [['暫停米飯計時器', 'pause'], ['暫停雞蛋計時器', 'pause'], ['繼續米飯計時器', 'resume'], ['停止米飯計時器', 'stop'], ['刪除雞蛋計時器', 'stop']]) {
+    const got = await w.send(said, '', timers);
+    assert.equal(got.tool?.do, what, `${said}: ${JSON.stringify(got.tool)}`);
+  }
+});

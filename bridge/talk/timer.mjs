@@ -396,7 +396,7 @@ const THIS = /^(?:not (?:that|this)(?: one)?|no|nah|wrong one|sorry|wait|oops|�
 
 const PAUSE_AFTER_ALL = /\b(?:stop|cancel)\b[^,.]*[,.] ?(?:no,? wait|no|wait|actually|sorry|i mean)[,.]? (?:just )?pause(?: it| that| the timer)?(?=$|[,.])/;
 /** Traditional characters that the rules above need and said.mjs does not turn into Simplified ones. */
-const HAN = new Map([...'銷錯應該換對過減長時間總結醒響關閉謝煩飯燒雞餅湯調變縮'].map((c, i) => [c, [...'销错应该换对过减长时间总结醒响关闭谢烦饭烧鸡饼汤调变缩'][i]]));
+const HAN = new Map([...'銷錯應該換對過減長時間總結醒響關閉謝煩飯燒雞餅湯調變縮暫繼續復恢刪'].map((c, i) => [c, [...'销错应该换对过减长时间总结醒响关闭谢烦饭烧鸡饼汤调变缩暂继续复恢删'][i]]));
 // "别停计时器" keeps it running
 // ... and "我没有取消" says that it was not done, which is no order to do it
 const ZH_KEEP = /(?:(?:别|不要|不用|不能|不准|不许|甭)[^，,。；;！!了]{0,6}?|(?:[没沒]有?|未)(?:要|想|叫你|让你)?(?:把[^，,。；;！!了]{0,8}?)?)(?:停|取消|关|删|清)/u;
