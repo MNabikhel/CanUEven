@@ -32,6 +32,7 @@ import * as apps from '../talk/apps.mjs';
 import * as calendar from '../talk/calendar.mjs';
 import * as answers from '../talk/answers.mjs';
 import * as more from '../talk/more.mjs';
+import { inWords } from '../talk/times.mjs';
 import { orderAndQuestion, twoOrders } from '../talk/two.mjs';
 import { REMARK } from '../talk/answers.mjs';
 import { calendarOpen } from './connect.mjs';
@@ -80,7 +81,10 @@ async function wanted(text, ctx, sure) {
     const two = await orderAndQuestion(text, order, hears); if (two) return { two }; }
   // "the stew could do with another quarter of an hour": the stew's timer, when one runs
   const longer = another(text, there.timers);
-  if (longer) return doer({ whole: true, tool: { kind: 'timer', do: 'add', ...longer }, reply: ctx.zh ? `给${longer.name}加时间。` : `More time for ${longer.name}.` }, ctx);
+  if (longer) {                                                           // the amount is said back, so that a wrong one is seen
+    const reply = ctx.zh ? `加${inWords(longer.seconds, true)}。` : `${inWords(longer.seconds).replace(/^1 minutes/, '1 minute')} more.`;
+    return doer({ whole: true, tool: { kind: 'timer', do: 'add', ...longer }, reply }, ctx);
+  }
   let got = meaning(text, there, sure);
   // "cancel timer 930" is never read as a timer to start (features/basics.mjs answers it)
   if (got && stopped(text) && ((got.tool?.kind === 'timer' && got.tool.do === 'start') || /^set a\b|计时|后提醒我|計時/iu.test(got.say ?? ''))) got = null;

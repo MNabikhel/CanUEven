@@ -205,6 +205,9 @@ const renamed = (text) => {
 };
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // a long run of spaces says nothing, and holds several rules for long: none of them sees it
+  const close = text.replace(/\s{20,}/g, ' ');
+  if (close !== text) { text = close; ctx.text = close; }
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
