@@ -165,3 +165,16 @@ test('a name that is not asked for, or not quite one of them, changes nothing', 
   await nothing(open, [...TWO, 'stop'], ['soup', 'not the pasta', 'pasta?', 'pasta or rice', 'I had pasta for lunch']);
   await nothing(open, ZH_TWO, ['拍嗝', '别把拍嗝那个关掉', '把灯关掉', '把空调那个关掉', '拍嗝那个关掉了吗', '把煮面关掉']);
 });
+
+// ---- what timers there are, in Chinese --------------------------------------------------------------------------
+test('asking in Chinese what timers run is answered on the glasses', async (t) => {
+  const open = await phone(t);
+  for (const said of ['我有哪些计时器', '我有哪些计时器？', '有什么计时器', '现在有哪些定时器', '我设了哪些闹钟', '计时器有哪些', '我有几个计时器', '看看我的计时器', '有哪些倒计时', '我现在有什么计时器']) {
+    const a = await open(ZH_TWO), was = a.timers(), got = await a.say(said);
+    assert.equal(got.tool?.do, 'show', `${said}: ${got.reply}`); assert.deepEqual(a.timers(), was, said);
+  }
+  for (const said of ['计时器有什么用', '哪些计时器应用比较好', '我有哪些计时器应用', '怎么设计时器', '他有哪些闹钟', '为什么计时器不响', '什么是倒计时', '计时器是谁发明的', '我有哪些问题', '有哪些好用的闹钟铃声']) {
+    const a = await open(ZH_TWO), got = await a.say(said);
+    assert.notEqual(got.tool?.do, 'show', `${said}: ${got.reply}`); assert.equal(a.timers().length, 2, said);
+  }
+});

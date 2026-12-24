@@ -124,6 +124,10 @@ function byItsName(said, now) {
   return label && (that || !verb.startsWith('关')) ? tool(ZH_DOES[verb] ?? 'stop', label) : null;
 }
 
+// 我有哪些计时器, 现在有几个闹钟, 计时器有哪些: asked of one's own, and nothing else in the sentence
+const ZH_THEM = '(?:计时器|定时器|倒计时|闹钟)';
+const ZH_WHICH = new RegExp(`^(?:请|帮我|给我)?(?:看看|看一下|查看|查一下|告诉我)?(?:我)?(?:现在|目前)?(?:(?:还|都)?(?:有|设了|定了|开了)(?:哪些|哪几个|什么|几个|多少个?)${ZH_THEM}|(?:的)?${ZH_THEM}(?:都)?有(?:哪些|几个)|(?<=(?:看看|看一下|查看|查一下|告诉我)我?)(?:的)?${ZH_THEM})(?:啊|呢)?[?？。！!]*$`, 'u');
+
 /** Only the whole sentence, and only with the name of a timer that runs: otherwise "how long left on the lease" is a question. */
 function byName(said, timers) {
   const dots = (t) => t.replace(/\b(mrs?|ms|dr)\./g, '$1'), read = measured(said);
@@ -559,5 +563,6 @@ export function means(heard, now) {
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };
+  if (said.zh && ZH_WHICH.test(said.s.trim())) return { sure: true, tool: { kind: 'timer', do: 'show' }, reply: '（在眼镜上打开）' };
   return byItsName(said, now) ?? calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
 }
