@@ -208,7 +208,7 @@ export default {
     }
     const names = maker.names(), named = passOn === text ? null : changeFor(text, { names });
     if (named) return { do: 'change', ...named };
-    const wish = wishFor(text);
+    const wish = passOn === text ? null : wishFor(text);      // sent on to the AI from a card: no card for it again
     if (wish) return wish.where === 'glasses' ? { do: 'build', ...wish } : null;
     // said right after a build that failed, with that on the display: the wish again, in other words
     const failed = seen ? maker.jobs().find((j) => j.id === seen && j.state === 'failed') : null;
