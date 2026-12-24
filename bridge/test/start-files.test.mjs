@@ -120,7 +120,7 @@ const CHECKS_FILE = [
   '  checks:',
   '    name: ${{ matrix.system }}, Node.js ${{ matrix.called }}',
   '    runs-on: ${{ matrix.machine }}',
-  '    timeout-minutes: 30',
+  '    timeout-minutes: 45',
   '    strategy:',
   '      fail-fast: false',
   '      matrix:',
