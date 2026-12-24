@@ -29,13 +29,16 @@ export function topLine(title, clock = '') {
 }
 /** "Shopping list   1/5": the count is never cut. */
 const counted = (title, count, room) => (count ? `${cutDots(title, room - pixelsOf(`   ${count}`))}   ${count}` : title);
+const titleRoom = (clock) => (clock ? WIDE - CLOCK - 16 : WIDE - 12);
+/** Is all of this title on the top line, beside the count? Where it is a refusal and is not, the words are shown. */
+export const titleFits = (title, count, clock = '') => cutDots(title, titleRoom(clock) - (count ? pixelsOf(`   ${count}`) : 0)) === title;
 /** foot: one line or more, the last one with the touches. under: [x, y, lines], the words of the picture. ask: ordinary text above
  *  the picture, which then begins further down (from). */
 function scene({ title = '', count = '', clock = '', shapes, from: top = BODY, under = null, ask = null, foot, words, page, pictures }) {
   const y = L.foot - (foot.length - 1) * LINE, high = Math.min(L.last, y - 2) - top;
   return {
     words, ...(page === undefined ? {} : { page }),
-    texts: [...topLine(counted(title, count, clock ? WIDE - CLOCK - 16 : WIDE - 12), clock), ...(ask ? [ask] : []), ...(under ? [text(under[0], under[1], L.right - under[0] + 8, under[2], { dim: false, under: true })] : []), text(L.left, y, WIDE, foot)],
+    texts: [...topLine(counted(title, count, titleRoom(clock)), clock), ...(ask ? [ask] : []), ...(under ? [text(under[0], under[1], L.right - under[0] + 8, under[2], { dim: false, under: true })] : []), text(L.left, y, WIDE, foot)],
     pictures: pictures ?? [region(0, top, 576, high - (high % 2), shapes)],
   };
 }

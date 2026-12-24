@@ -137,7 +137,7 @@ function timeAsked(names, ctx, zh, hit, withHere = false, meant = false) {
   const it = tool(cities, ctx), notes = notShown(bad, left, zh);
   const rows = it.places.map((p) => { const w = wall(p, ctx.now); return `${p.here ? (zh ? '这里' : 'Here') : p.name}${zh ? '：' : ': '}${hourText(w.min, zh)}${zh ? `，周${ZH_WEEK[(w.day + 4) % 7]}` : `, ${WEEK[(w.day + 4) % 7]}`}`; });
   const text = [...rows, ...notes].join('\n');
-  return { text, zones: { ...it, head: headLine(bad, left, zh), answer: text, listed: true } };
+  return { text, zones: { ...it, head: headLine(bad, left, zh), answer: text, listed: true, ...(notes.length ? { must: notes } : {}) } };
 }
 
 // ---- morning, evening ... -------------------------------------------------------------------------
@@ -189,7 +189,10 @@ function callAsked(names, ctx, zh, isNow) {
       : [...(isNow ? [`Not now: ${theirs((p) => clock(p, ctx.now, zh, false))}`] : []), `Call ${who}: ${span(here, first, zh)} here, ${day}`, `There: ${theirs((p) => span(p, first, zh))}`];
   }
   const text = [...lines, ...notes].join('\n');
-  return { text, zones: { ...it, head: headLine(bad, left, zh) || (first ? '' : lines[0]), answer: text, ...(first && !fair && !isNow ? { at: first[0] } : {}) } };
+  // what the line above the bands, or else the words alone, has to say: the yes or no to "can I call now", why no hour
+  // suits, and what is not shown
+  const must = [...(!first ? lines : isNow ? [lines[0]] : []), ...notes];
+  return { text, zones: { ...it, head: headLine(bad, left, zh) || (first && !isNow ? '' : lines[0]), answer: text, ...(must.length ? { must } : {}), ...(first && !fair && !isNow ? { at: first[0] } : {}) } };
 }
 
 // ---- the sentences --------------------------------------------------------------------------------
