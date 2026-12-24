@@ -70,6 +70,9 @@ const RULES = [
 ].map(([does, r, sure, how]) => ({ does, r: new RegExp(`^${r}$`), sure: Boolean(sure), how }));
 const V = '(?:买|拿|捡|装|找|放|带|搞|收|挑|称|取|完成|打包|勾|划|弄)', WHO = '(?:我们?|咱们?|都|已经|也|刚刚?|刚才|全|就|给我|还|可以|先|这次)*';
 const ZH_RULES = [
+  // "交电费做完了": a thing to do is done. "做" alone is none of V: "做了鸡蛋" cooks them, and ticks nothing
+  ['untick', `(?<x>.+?)${WHO}(?:还没有?|没有?)(?:做完|做好|办完|办好|弄完|干完)`],
+  ['tick', `(?<x>.+?)${WHO}(?:做完|做好|办完|办好|弄完|干完)(?:了|啦)`],
   ['swap', '(?:不要|别买|不买|不是)(?<x>.+?)(?:而是|要|换成?|改成?|买|是)(?<y>.+)'],
   ['swap', `(?<x>.*?)${WHO}(?:改为|换为|换做|换成?|改成?|替换成?|替换为|变成|写成|应该是|其实是)(?:买)?(?<y>.+?)`],
   ['swap', '(?:用|拿|买)?(?<y>.+?)(?:代替|替换|取代|而不是)(?<x>.+)'],
@@ -88,6 +91,22 @@ const ZH_RULES = [
 const ALL = /^(?:everything|all(?: of (?:it|them))?|them all|the lot|全部|所有(?:的|东西)?|都)(?:(?:'s| is| are)? (?:in|done|here))?(?: (?:except|but|apart from|other than)(?: for)? (?<but>.+))?$/;
 
 const ON_LIST = new RegExp(`,? ?(?:\\b(to|on|onto|in|into|from|off|off of|out of) )?(?:the|my|that|this|our) (?:${TYPE} ?)?list\\b(?! of\\b)`), ZH_ON_LIST = new RegExp(`(?:在|到|往|从)?(?:我的|这个|那个|这张|那张)?${ZH_LIST}(?:里面?|上面?|中)?的?`, 'u');
+// "I paid the electricity bill" for "pay the electricity bill", 交了电费 for 交电费: the line itself, said as done.
+// Only the whole line, word for word: "she called the bank" and "I called the bank yesterday" are other sentences.
+const PAST = { pay: 'paid', buy: 'bought', send: 'sent', get: 'got', take: 'took', make: 'made', do: 'did', feed: 'fed', write: 'wrote', ring: 'rang', find: 'found', give: 'gave', tell: 'told', sell: 'sold', bring: 'brought', fix: 'fixed', sweep: 'swept', build: 'built', choose: 'chose', drop: 'dropped', stop: 'stopped', plan: 'planned', ship: 'shipped', mop: 'mopped' };
+const past = (verb) => PAST[verb] ?? (/[^aeiou]y$/.test(verb) ? `${verb.slice(0, -1)}ied` : `${verb}${verb.endsWith('e') ? 'd' : 'ed'}`);
+const bareLine = (x) => plain(x).replace(/\b(?:the|a|an|my|our) /g, '').replace(/\s+/g, ' ').trim();
+function saidDone(b, lines, zh) {
+  if (zh) {
+    const said = plain(b).replace(/^我们?(?:已经|刚刚?|刚才)?/u, ''), at = said.indexOf('了');
+    if (at < 1 || at === said.length - 1) return null;                       // "交电费了" is also "time to pay"
+    const is = said.slice(0, at) + said.slice(at + 1);
+    return lines.find((l) => plain(l.text) === is);
+  }
+  const done = /^(?:(?:i|we)(?:'ve| have)? )?(?:(?:just|already|finally|now|also) )*([a-z]+) (.+)$/.exec(bareLine(b.replace(/(?: (?:too|as well|already|now))+$/, '')));
+  return done && lines.find((l) => { const [verb, ...rest] = bareLine(l.text).split(' '); return rest.length && past(verb) === done[1] && rest.join(' ') === done[2]; });
+}
+
 /** What the clauses do to the list: { add, off, tick, untick, swap }, or null. lines: what is on it (null: not known here). */
 export function changes(raw, lines, at = 0, lastly = null) {
   const zh = ZH.test(raw), out = { add: [], off: [], tick: [], untick: [], swap: [] }, text = (i) => lines[i].text;
@@ -157,6 +176,8 @@ export function changes(raw, lines, at = 0, lastly = null) {
   // "we are out of milk, call a plumber": what is said beside it is no line, so the whole is the model's
   if (!zh && clauses.some((c) => OUT_OF.test(c)) && !clauses.every((c) => OUT_OF.test(c) || COURTESY.test(c) || things(c.match(ADD_TOO)?.[1] ?? c)?.every((t) => thing(t) >= 0))) return null;
   for (const c of clauses) {
+    const told = lines && !/[?？]\s*$/.test(raw) && saidDone(c.replace(/^(?:(?:oh|and|also)[, ]+)+/, ''), lines, zh);
+    if (told) { put('tick', [told.text]); continue; }
     if (zh ? ZH_ASKS.test(c) : ASKS.test(c) && !SMALL_TALK.test(c)) return null;
     if (FIX.test(c)) { fix = did; continue; }
     if (/^add (?:me|us) on /i.test(c)) return null;                          // a way to reach somebody

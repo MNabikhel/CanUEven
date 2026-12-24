@@ -78,3 +78,21 @@ test('a question, a refusal or a remark about a task adds no line', async () => 
     ], opts);
   }
 });
+
+// ---- 交电费做完了 ----
+const TODOS = ['交电费', '给老板回邮件', 'call the bank', 'pay the electricity bill', 'email the school'];
+test('a task that is said to be done is ticked', async () => {
+  for (const [words, line] of [
+    ['交电费做完了', '交电费'], ['交电费做好了', '交电费'], ['交电费办完了', '交电费'], ['交了电费', '交电费'], ['我交了电费', '交电费'], ['回邮件做完了', '给老板回邮件'], ['给老板回了邮件', '给老板回邮件'],
+    ['I paid the electricity bill', 'pay the electricity bill'], ["we've paid the electricity bill", 'pay the electricity bill'], ['I called the bank', 'call the bank'],
+    ['I just called the bank', 'call the bank'], ['already emailed the school', 'email the school'], ['oh and I emailed the school too', 'email the school'],
+  ]) assert.deepEqual(changed(await say(words, { lines: TODOS }))?.tick, [line], words);
+});
+
+test('what is not done, asked, or about something else ticks nothing', async () => {
+  await same([
+    '交电费做完了吗', '交电费做完了没有？', '交电费还没做完', '没交电费', '别交了电费', '昨天他交了电费', '交电费做完了才能走', '作业做完了', '做了鸡蛋', '交电费了',
+    'did you call the bank?', 'have I paid the electricity bill', "I didn't call the bank", 'I never emailed the school', 'I called the bank yesterday and they were rude',
+    'she called the bank', 'I should have called the bank', 'I paid for lunch', 'call the bank when you can, I said', 'I will call the bank',
+  ], { lines: TODOS });
+});
