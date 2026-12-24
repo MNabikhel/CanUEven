@@ -65,8 +65,9 @@ go now; with a speech program of your own it says "Heard by a program you set up
 Anthropic over an encrypted connection, with your API key. They get:
 
 - the question, the last few questions and answers, and the instruction to answer briefly;
-- with a request about a timer, a reminder or a list that CanUEven did not understand, a few fixed
-  words under your question, asking for it to be said again in a plain form;
+- with a sentence about a timer, a reminder or a list that CanUEven did not understand, also one
+  that only tells of something, a few fixed words under it, asking for it to be said again in a
+  plain form;
 - the date and time, when the question is about "today" or "now";
 - what you say in a practice talk, your steps when you ask about one of them, and the subject of
   a quiz, a list or flash cards that it writes;
