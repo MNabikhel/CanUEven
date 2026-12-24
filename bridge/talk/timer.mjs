@@ -240,6 +240,14 @@ const meantWhole = (each, { far, here }) => { const is = (c) => [...far, ...here
 // "what is 15 plus 8", answered, then "make it 20": that is the sum's, and no timer's
 const SUM = /\b(?:plus|minus|times|multiplied|divided|percent)\b|\d\s*(?:[+*×÷/%]|[-x]\s*\d)|[加减乘]|除以|百分之/i;
 
+// 会议提前十分钟吧 moves a meeting, and no timer. 提前 is a timer's when nothing else is named, or the reminder that runs
+function otherThing(s, timers) {
+  let rest = s.replace(/提前(?:了)?[\d.一二两兩三四五六七八九十半几]+(?:个|個)?(?:半)?(?:分钟|分鐘|分|秒钟|秒|小时|小時|钟头)?(?:半)?|提前一(?:点|會|会)(?:儿)?/u, '')
+    .replace(/计时器?|定时器?|倒计时|闹钟/gu, '');
+  if (/提醒/u.test(rest)) for (const t of timers) if ((t.at || t.remind) && t.label) rest = rest.replace(t.label, '');
+  return !/^(?:那个|那個|这个|這個|那|就|请|帮我|给我|把|它|的|我|叫|喊|提醒|时间|吧|啊|呀|一下|再|得|要|可以|改成?|调|设|[，,。！!\s])*$/u.test(rest);
+}
+
 /** Everything said to a timer that is there. here: it is what the sentence is about, on the display or just now changed. */
 function running(said, now, here) {
   const { zh } = said, last = now.about?.last, timers = now.about?.timers ?? now.timers ?? [], was = timers.map((t) => t.seconds);
@@ -251,6 +259,7 @@ function running(said, now, here) {
   // a reminder at three o'clock: "make it four" is an hour, and not four minutes
   if ((timers[0]?.at || last?.clock) && read.times.length && read.times.every((t) => t.bare)) return null;
   if (now.last?.answered && SUM.test(now.last.text ?? '') && read.times.length && read.times.every((t) => t.bare)) return null;
+  if (zh && /提前/u.test(said.s) && otherThing(said.s, timers)) return null;
   const each = parts(read.m), adds = (m) => (zh ? ZH_MORE : MORE).test(m) || (!zh && /\bmore\b/.test(said.s));
   const weak = /^(?:wait|hang on|hold on|(?:just )?(?:one|a) (?:sec|second|minute|moment)|等一?下|等等)$/u;
   const got = (list) => list.some((r) => each.some((c) => r.test(c)));
