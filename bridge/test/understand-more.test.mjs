@@ -43,7 +43,7 @@ async function page() {
   return {
     tools,
     async press() { time += 1000; tools.tap(); await settle(); },
-    async twice() { time += 1000; tools.doubleTap(); await settle(); },
+    async twice() { time += 1000; tools.close(); await settle(); },
     now: () => ({ timers: tools.timers.map((t) => `${t.label || '-'} ${t.at ? `at ${hhmm(t.clock)}` : t.seconds}`), lines: (tools.list?.items ?? []).map((i) => `${i.text}${i.done ? ' *' : ''}`), saved: saved() }),
     async say(text) {
       time += 1000;
@@ -172,4 +172,38 @@ test('and what does not say so ticks and swaps nothing', async () => {
     const got = await session([setup, said]);
     assert.ok(!changed(got), `${setup} / ${said}: ${got.reply} ${JSON.stringify(got.is)}`);
   }
+});
+
+// ---- "all reminders" are today's too, and no plain timer -------------------------------------------
+const MINE = ['set a timer for 10 minutes', 'remind me to call mom at 5pm', 'remind me to water the roses in two hours'];
+const TOMORROW = 'remind me to book the dentist tomorrow at 9am';
+
+test('"remove all reminders" takes today\'s and the saved ones on one tap', async () => {
+  for (const said of ['delete all my reminders', 'remove all reminders', 'clear all of my reminders', 'get rid of all my reminders', 'cancel every reminder', 'wipe my reminders', '把提醒全部取消', '删除所有提醒']) {
+    const got = await session([...MINE, TOMORROW, said]);
+    assert.deepEqual([got.is.saved.length, got.is.timers.length, got.tool?.kind, got.tool?.count], [1, 3, 'reminders', 3], `${said}: ${got.reply} ${JSON.stringify(got.is)}`);
+    await got.page.press();
+    assert.deepEqual([got.page.now().saved, got.page.now().timers], [[], ['- 600']], said);
+    await got.page.say('undo that');
+  }
+});
+
+test('with none saved, only today\'s reminders stop and the plain timer runs on', async () => {
+  for (const said of ['delete all my reminders', 'clear my reminders', 'get rid of every reminder', 'scrap all the reminders', 'cancel all reminders', '删除所有提醒', '把提醒都删掉', '取消全部提醒']) {
+    const got = await session([...MINE, said]);
+    assert.deepEqual(got.is.timers, ['- 600'], `${said}: ${got.reply}`);
+    const back = await got.page.say(/[a-z]/.test(said) ? 'undo' : '撤销');
+    assert.equal(got.page.now().timers.length, 3, `${said} / undo: ${back.reply}`);
+  }
+  for (const said of ['delete all my reminders', 'clear my reminders', '删除所有提醒']) assert.deepEqual((await session(['set a timer for 10 minutes', said])).is.timers, ['- 600'], said);
+});
+
+test('nothing is removed by a question, a refusal or a remark about reminders, or before the tap', async () => {
+  await nothing([...MINE, TOMORROW], [
+    "don't delete all my reminders", 'did you delete all my reminders?', 'how do I clear my reminders', 'no need to remove all reminders', 'he deleted all my reminders', 'I never clear my reminders',
+    'the app says remove all reminders', 'what are all my reminders', '不要删除所有提醒', '怎么删除所有提醒', '他把提醒全部取消了', '以前我总是删掉所有提醒', '没必要删除所有提醒',
+  ]);
+  const got = await session([...MINE, TOMORROW, 'delete all my reminders']);
+  await got.page.twice();
+  assert.deepEqual([got.page.now().saved.length, got.page.now().timers.length], [1, 3]);
 });

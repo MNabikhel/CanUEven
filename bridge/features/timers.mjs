@@ -172,6 +172,8 @@ function enOne(m, verb = `${VERB}?`) {
   return null;
 }
 
+/** "cancel all reminders", "clear my reminders": every reminder, and no plain timer. */
+const ofReminders = (s, w) => /\breminders?$/i.test(s) && !w.name && !w.length && !w.order && (w.all || /\breminders$/i.test(s));
 /** Which timer is meant, out of what stands before "timer": {} for "the timer", { all }, { name }, { length } or { order }. */
 function which(words) {
   const w = tidy(String(words ?? '').replace(/^(?:(?:the|my|a|an|that|this|running|current)\b\s*)+/i, ''));
@@ -274,8 +276,14 @@ function enTimer(text) {
   if (both) return both;
   for (const [does, words] of DOES) {
     const got = s.match(new RegExp(`^${words} ${THE}$`, 'i'));
-    if (got && !(got[2] && lengthOfTime(got[2]))) { const w = meantIn(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
+    if (got && !(got[2] && lengthOfTime(got[2]))) {
+      const w = meantIn(got);
+      if (does === 'stop' && ofReminders(s, w)) return { kind: 'timer', do: 'stop', all: true, reminders: true };
+      return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) };
+    }
   }
+  const wiped = s.match(/^(?:wipe|scrap|drop|get rid of) (?:all|every(?: single)?)(?: (?:of )?(?:my|the))? reminders?$/i);
+  if (wiped) return { kind: 'timer', do: 'stop', all: true, reminders: true };
   const gone = s.match(new RegExp(`^forget(?: about)? ((?:(?:the|my|that|this|all|both)(?: the| my)? (?:[\\w'&-]+ ){0,2})?)${TIMER}$`, 'i'));
   if (gone) return { kind: 'timer', do: 'stop', ...which(gone[1]) };
   if (/^(?:what|which|how many) (?:timers|reminders) (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^(?:what are my reminders|do i have any (?:reminders|timers)|my reminders|(?:what'?s|whats) (?:(?:are|on) )?(?:my|the) (?:timers?|reminders?)|any (?:timers|reminders)(?: (?:running|set|on))?)$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
@@ -372,8 +380,10 @@ function zhTimer(text) {
   if (off && !off.from && off.to === less[2].length) return { kind: 'timer', do: 'add', seconds: -off.seconds, ...meant(less) };
   for (const [does, words] of ZH_DOES) {
     const got = s.match(new RegExp(`^${words}${ZH_WHICH}${ZH_TIMER}$`, 'du')) ?? s.match(new RegExp(`^把${ZH_WHICH}${ZH_TIMER}(?:都)?${words}$`, 'du'));
+    if (got && does === 'stop' && /(?:所有|全部)(?:的)?提醒|提醒(?:都|全部)/u.test(s)) return { kind: 'timer', do: 'stop', all: true, reminders: true };
     if (got) { const w = meant(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
   }
+  if (/^把(?:我的)?(?:(?:所有|全部)(?:的)?提醒(?:都|全部?)?|提醒(?:都|全部))(?:给我)?(?:取消|删除|删掉|清除|清空)(?:掉|了)?$/u.test(s)) return { kind: 'timer', do: 'stop', all: true, reminders: true };
   // 忘了 is also "I forgot to": then only the timer itself
   const gone = s.match(new RegExp(`^(?:忘掉(?!关于|有关)${ZH_WHICH}|(?:忘了|忘记)((?:所有|全部|我|那个|这个)?)的?)${ZH_TIMER}$`, 'du')) ?? s.match(new RegExp(`^把${ZH_WHICH}${ZH_TIMER}(?:都)?(?:忘掉|忘了|忘记)$`, 'du'));
   if (gone) return { kind: 'timer', do: 'stop', ...(gone[1] === undefined ? zhWhich(gone[2]) : meant(gone)) };

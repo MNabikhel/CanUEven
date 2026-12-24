@@ -278,13 +278,13 @@ function asksFor(text) {
   if (isChinese(text)) {
     const s = plainZh(bareZh(text).s);
     if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$/u.test(s)) return { do: 'list' };
-    if (/^(?:取消|删除|删掉|清除|清空)(?:掉)?(?:我的)?(?:所有|全部)(?:的)?提醒$/u.test(s)) return { do: 'cancel', all: true };
+    if (/^(?:取消|删除|删掉|清除|清空)(?:掉)?(?:我的)?(?:所有|全部)(?:的)?提醒$|^把(?:我的)?(?:(?:所有|全部)(?:的)?提醒(?:都|全部?)?|提醒(?:都|全部))(?:给我)?(?:取消|删除|删掉|清除|清空)(?:掉|了)?$/u.test(s)) return { do: 'cancel', all: true };
     const m = s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒(?:我)?[：:，, ]*(.+)$/u) ?? s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的|那个|这个)?(?:关于)?(.+?)的提醒$/u);
     return m ? { do: 'cancel', name: m[1], sure: /^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒/u.test(s) } : null;
   }
   const s = bare(text);
   if (/^(?:(?:what|which) reminders (?:do i have|have i got|are (?:there|set|coming up))(?: (?:set|coming up))?|what are my reminders|(?:show|list|read)(?: me)? (?:my|all(?: my)?|the) reminders|do i have any reminders|my reminders)$/i.test(s)) return { do: 'list' };
-  if (/^(?:cancel|delete|remove|clear|forget)(?: all)?(?: of)?(?: (?:my|the))? reminders$/i.test(s)) return { do: 'cancel', all: true };
+  if (/^(?:cancel|delete|remove|clear|forget|wipe|scrap|drop|get rid of)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? reminders$|^(?:cancel|delete|remove|clear|wipe|scrap|drop|get rid of) every(?: single)?(?: one of my)? reminder$/i.test(s)) return { do: 'cancel', all: true };
   // one day's only: they are listed, for one to be chosen
   if (/^(?:cancel|delete|remove|clear)(?: all)?(?: of)? (?:tomorrow|today|[a-z]+day)'s reminders$/i.test(s)) return { do: 'list' };
   const verb = '^(?:cancel|delete|remove|stop|clear|forget(?: about)?)';
@@ -678,11 +678,13 @@ const reminders = {
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };
     if (!asked.all && found.length > 1) return { reply: [say.which, ...some(found)].join('\n') };
-    const head = found.length > 1 ? say.cancelAll(found.length) : say.cancel, words = some(found).join('\n');
-    const today = asked.all && ctx.has?.includes('timer') ? [say.stopToday] : [];
+    // "all reminders" are today's too: they run on the glasses, and go on the same tap
+    const running = asked.all ? (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => ({ label: t.label, at: now + (t.left ?? t.seconds) * 1000 })) : [];
+    const all = [...running, ...found], head = all.length > 1 ? say.cancelAll(all.length) : say.cancel, words = some(all).join('\n');
+    const today = asked.all && !running.length && ctx.has?.includes('timer') ? [say.stopToday] : [];
     const id = offer({ ids: found.map((i) => i.id) });
     latest = { turn: ctx.turn, asked: null, item: null, id, until: now + WAITS_MS };       // "cancel that" is not for a timer
-    return { reply: [head, words, ...today, say.tapCancel].join('\n'), tool: tool({ do: 'cancel', id, text: words, count: found.length }) };
+    return { reply: [head, words, ...today, say.tapCancel].join('\n'), tool: tool({ do: 'cancel', id, text: words, count: all.length, ...(running.length ? { today: true } : {}) }) };
   },
 
   /** For "what do you hold?": how many, never what. "Forget everything" removes them: this is asked just before. */
