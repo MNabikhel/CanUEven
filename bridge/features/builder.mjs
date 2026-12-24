@@ -342,7 +342,7 @@ export default {
       }
       const name = maker.names().find((a) => a.id === asked.id)?.name ?? '';
       if (asked.undo || asked.redo) {
-        maker[asked.undo ? 'undo' : 'redo'](asked.id);
+        maker[asked.undo ? 'putBack' : 'redo'](asked.id);
         const called = maker.names().find((a) => a.id === asked.id)?.name ?? name, text = w[asked.undo ? 'undone' : 'redone'](called);     // the change may have given it another name
         if (glassApps(ctx).store.get(asked.id).recipe) return { reply: text, tool: (await glassapps.run({ do: 'open', app: { id: asked.id, name: called } }, ctx)).tool };   // there at once: stay in the app
         return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name: called, text } };
