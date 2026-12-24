@@ -236,3 +236,31 @@ test('without an order or a length, "another" starts nothing', async (t) => {
   await nothing(open, ['set a timer for five minutes'], ['another timer', "don't set another timer for five minutes", 'do I need another timer for five minutes?', 'another one for five minutes',
     'another timer would be nice', 'we waited another five minutes', 'another five minutes of this meeting', '再设一个计时器', '别再设一个五分钟计时器']);
 });
+
+// ---- an order for the timers while the app builder asks ---------------------------------------------------------
+const asks = (q) => (/Reply with exactly/.test(q) ? 'MODEL' : 'QUESTION: What should it count?');
+async function building(t) {
+  const open = await phone(t, { answer: (q, request) => (JSON.stringify(request.messages).includes('water') ? 'QUESTION: What should it count?' : asks(q)) });
+  return async (setup) => { const a = await open(setup); await a.say('stop building the app'); await a.say('make me an app that counts my glasses of water'); await a.say('yes'); return a; };
+}
+test('"cancel both" stops the timers while the app builder waits for an answer', async (t) => {
+  const open = await building(t);
+  for (const said of ['cancel both', 'stop everything', 'cancel them all', 'cancel both timers', 'stop both', 'cancel everything', '全部取消', '都取消']) {
+    const a = await open(TWO), got = await a.say(said);
+    assert.deepEqual(a.timers(), [], `${said}: ${got.reply}`);
+  }
+});
+
+test('an answer to the app builder leaves the timers', async (t) => {
+  const open = await building(t);
+  await nothing(open, TWO, ['both', 'count both of them', 'glasses and cups, both', 'everything I drink', 'add a button to cancel both', 'it should stop everything at midnight', "don't cancel both", 'stop at eight', '两个都要', '全部都记下来']);
+});
+
+// ---- sentences of the list that already work --------------------------------------------------------------------
+test('"potato" pauses "Potatoes", and "my alarm for 930" stops "catch bus 930"', async (t) => {
+  const open = await phone(t);
+  const a = await open(['set a timer for Potatoes for 10 minutes']); await a.say('pause the potato timer'); assert.ok(a.one('Potatoes').paused);
+  const b = await open(['set a timer for catch bus 930 for 10 minutes']); await b.say('cancel my alarm for 930'); assert.deepEqual(b.timers(), []);
+  const c = await open(['remind me at 11 pm to catch bus 930']); await c.say('cancel my alarm for 930'); assert.deepEqual(c.timers(), []);
+  await nothing(open, ['set a potato salad timer for 10 minutes'], ['pause the potatoes timer', 'cancel my alarm for 930', "don't pause the potato timer"]);
+});
