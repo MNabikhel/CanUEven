@@ -638,12 +638,12 @@ const reminders = {
     if (ctx.tools && ctx.about?.last?.did !== 'rang' && !follow(text, ctx) && (thatReminder(text) || calledOffWith(text))) {
       const timers = ctx.about?.timers ?? ctx.timers ?? [];
       // typed on the computer by a page that did not say what it holds: its own glasses code decides
-      if (timers.some((t) => t.at || t.remind) || ctx.timersUnknown) return { do: 'today' };
+      // Nor does the computer offer one of another day for "that reminder": the page says that it runs none
+      if (timers.some((t) => t.at || t.remind) || ctx.desk) return { do: 'today' };
       let kept = [];
       try { kept = readReminders(ctx.folder); } catch { return { do: 'unreadable' }; }
       // one saved for another day is offered, and goes on its tap
-      // on the computer the glasses on the phone may run one that nothing here knows of: the page says what it holds
-      return kept.length ? { do: 'cancel', found: kept } : ctx.desk ? { do: 'today' } : { do: 'none', timers: timers.length > 0 };
+      return kept.length ? { do: 'cancel', found: kept } : { do: 'none', timers: timers.length > 0 };
     }
     // right after one was offered or set, "move it" is about that one (follow); else the one the words name
     const next = follow(text, ctx);

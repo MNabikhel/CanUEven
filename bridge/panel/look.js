@@ -163,6 +163,8 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   const alarms = () => { const got = tools.timers.filter((t) => t.at).map(({ label, clock }) => ({ label, clock })); return got.length ? { alarms: got } : {}; };
   return {
     sayings,
+    /** "Do this" was pressed in the chat and the computer did it (panel/chat-page.js). */
+    confirmed(entry) { tools.answeredElsewhere(entry); buttons(); },
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
     open(tool) {
       if (tool?.kind === 'app' && tool.do === 'words') { this.speakTo(tool.words); return true; }   // typed into the chat for the open app

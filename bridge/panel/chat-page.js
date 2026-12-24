@@ -91,7 +91,16 @@ export function markPlaces(doc = document) {
 
 /** page: $(id), go(name), openTool(tool), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
  *  go to a cloud service?). Answers the chat, or throws: then the page stays as it is without one. */
-export function mountChat({ $, go, openTool, held, post, changed, way, cloudBuild, answered }) {
+/** What "Do this" under a line does. done(entry): the computer did it; the page puts its own glasses right. */
+export const makeConfirm = ({ post, language, done = async () => {} }) => async (entry) => {
+  const connect = entry.kind === 'connect', lang = language();
+  const r = await post(`do/${connect ? 'connect-yes' : entry.kind === 'reminders' ? 'reminders-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });
+  if (r.again) return { again: r.again };
+  if (r.ok !== false && entry.kind === 'reminders') await done(entry);                  // "Done." only when it is
+  // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done
+  return r.ok !== false || { why: (lang === 'en' ? r.en : r.zh) ?? '', unsure: r.unsure === true };
+};
+export function mountChat({ $, go, openTool, held, post, changed, way, cloudBuild, answered, confirmed }) {
   const screen = () => ['home', 'try', 'apps', 'things', 'connectors', 'settings'].find((id) => !$(id).hidden) ?? 'home';
   const at = () => {
     markPlaces();
@@ -114,13 +123,7 @@ export function mountChat({ $, go, openTool, held, post, changed, way, cloudBuil
     held,
     answered,
     shows: (words) => Boolean(words) && $('say').textContent.includes(words),
-    confirm: async (entry) => {
-      const connect = entry.kind === 'connect', lang = pageLanguage();
-      const r = await post(`do/${connect ? 'connect-yes' : entry.kind === 'reminders' ? 'reminders-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });
-      if (r.again) return { again: r.again };
-      // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done
-      return r.ok !== false || { why: (lang === 'en' ? r.en : r.zh) ?? '', unsure: r.unsure === true };
-    },
+    confirm: makeConfirm({ post, language: pageLanguage, done: confirmed }),
     changed: () => { changed(); look(); },
   });
   document.body.classList.add('has-chat');

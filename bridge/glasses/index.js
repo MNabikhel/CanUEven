@@ -297,6 +297,14 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     clicked() { tapped = ''; },
     /** The last tap was the first half of Even's own menu: what it did on a tool is taken back. */
     untap() { const t = tools[tapped]; tapped = ''; t?.untap?.(); show(); },
+    /** "Do this" for a question of a tool was pressed on the computer's screen: the same question closes here, and
+     *  today's reminders that run here go with the saved ones, as on a tap. */
+    answeredElsewhere({ kind, id, today } = {}) {
+      if (kind !== 'reminders') return;
+      if (today) tools.timer?.dropReminders?.();
+      tools.reminders?.answered?.(id);
+      show();
+    },
     /** A double tap: back to the page's own screen. */
     close() {
       tapped = '';

@@ -564,7 +564,11 @@ export function means(heard, now) {
   if (/^\s*(?:(?:hey|oh|um|and|ok(?:ay)?|wait|can you|could you|please|just)[ ,]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|min|mo|sec(?:ond)?|moment)(?:[ ,]+please)?[\s.?!]*$|^\s*(?:请|請)?[给給]我一(?:分[钟鐘]|秒[钟鐘]?)(?:吧|好[吗嗎]|行[吗嗎])?[\s.。!！?？]*$/iu.test(said.raw ?? said.s) || /[一二两兩三四五六七八九十\d]分[还還]是/u.test(said.s)) return null;
   const last = now.about?.last?.kind === 'timer' ? now.about.last : null, kind = now.about?.kind;
   const here = kind === 'timer' || (last && !kind && (last.did === 'rang' || now.has.includes('timer'))), runs = here || now.has.includes('timer');
-  if (last?.did === 'add' && OFF_AGAIN.test(said.s.trim())) return { sure: true, whole: true, tool: { kind: 'timer', do: 'undo' }, reply: 'Back as it was.' };
+  // only minutes just put on the timer that is meant: with the list or the stopwatch in view, "it" is something of theirs
+  if (here && last?.did === 'add' && OFF_AGAIN.test(said.s.trim())) {
+    // after time was taken off there is nothing to take off again, and the words must not reach the rules that stop a timer
+    return last.how > 0 ? { sure: true, whole: true, tool: { kind: 'timer', do: 'undo' }, reply: 'Back as it was.' } : { sure: true, whole: true, reply: 'Nothing was changed. To stop the timer, say: stop the timer.' };
+  }
   if (last?.did === 'start' && LEAVE_NEW.test(heard.raw.trim())) return { sure: true, whole: true, reply: '什么都没有改。' };
   if (/^(?:打开|启动|开启|open|launch)/i.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;      // 打开两小时计划 is an app
   if (FOCUS.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;
