@@ -11,7 +11,7 @@
 
 <p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>Download (ZIP)</b></a> · <a href="#start">How to start</a> · <a href="docs/guide.md">Guide</a></p>
 
-<p align="center"><b>Nobody has tried it on real glasses yet.</b> The pictures are simulated, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
+<p align="center"><b>This is a beta. Nobody has tried it on real glasses yet.</b> The pictures are simulated, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
 
 <p align="center"><img src="docs/readme/assistant.webp" width="600" alt="Say it once: set a ten minute timer for the pasta, add milk to my list, and remind me at five to call Priya. The glasses show all three done."></p>
 
@@ -107,7 +107,7 @@ The same Wi-Fi is not encrypted, so use a network you trust. For any internet co
 **Making an app by talking to the glasses** was checked with a stand-in for the AI that builds, on Even's
 simulator and with made-up sentences. Nobody has tried it on real glasses, or with a real ChatGPT or Claude key.
 
-Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), the assistant did what was asked in about one of three freely worded instructions, and got about one in four wrong; plain orders like the ones on this page do not need the model. A larger model should do better, but was not measured. [The details](docs/tested.md).
+Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), the assistant did what was asked in about one of three freely worded instructions, and got about one in four wrong; plain orders like the ones on this page do not need the model. A larger model should do better, but was not measured. [The details](docs/tested.md) · [Known faults](docs/known-faults.md).
 
 ## Updating CanUEven
 

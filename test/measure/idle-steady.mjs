@@ -1,5 +1,5 @@
 // What CanUEven uses while nobody asks anything, and per request and per question. Unfinished measuring tool of
-// lane "steady". node test/measure/idle-steady.mjs [alone,panel,glasses,full,requests,questions]   DUR=<seconds, 120>
+// node test/measure/idle-steady.mjs [alone,panel,glasses,full,requests,questions]   DUR=<seconds, 120>
 // MEASURE_MODELS=<folder with the speech model>. Counts come from idle-preload.mjs inside the bridge.
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,4 +1,4 @@
-// Unfinished (speed-glasses). How many times the model is asked for one ordinary question (for the assistant of lane-assistant).
+// Unfinished (speed-glasses). How many times the model is asked for one ordinary question (for the assistant).
 import { alone, standInModel, startBridge, sleep } from './rig.mjs';
 await alone();
 const seen = [];

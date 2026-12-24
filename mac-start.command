@@ -1,6 +1,6 @@
 #!/bin/bash
 # Double-click this file to start CanUEven on a Mac. On Linux, linux-start.sh runs it.
-# The first time, macOS may ask for permission: see "First start on a Mac" in README.md.
+# The first time, macOS may ask for permission: see "First start on a Mac" in docs/guide.md.
 #
 # Everything this downloads or saves stays inside this project folder.
 # Each start first checks what is already here, and downloads only what is missing.

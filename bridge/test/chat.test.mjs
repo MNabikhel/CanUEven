@@ -1,4 +1,4 @@
-// The chat's engine and its routes (docs/lanes/chat/design.md, section 5: 1 to 4 and 6 to 8).
+// The chat's engine and its routes.
 import test, { describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -770,7 +770,7 @@ test('an ordinary question keeps the AI\'s answer word for word', async () => {
 
 test('sixty ordinary requests and every writing request keep the AI\'s words', async () => {
   const fs = await import('node:fs');
-  const all = JSON.parse(fs.readFileSync(new URL('measure/ordinary-120.json', import.meta.url), 'utf8'));
+  const all = JSON.parse(fs.readFileSync(new URL('fixtures/ordinary-120.json', import.meta.url), 'utf8'));
   const asked = [...all.filter((q) => !/\p{Script=Han}/u.test(q)).slice(0, 40), ...all.filter((q) => /\p{Script=Han}/u.test(q)).slice(0, 20),
     'rewrite this: I will send the report tonight', 'turn this into a promise to my team', 'reply to Anna and say I will bring it on Friday'];
   const answer = 'I will send it on Friday. Use the two buttons below the screen. 请使用下面的按钮。';

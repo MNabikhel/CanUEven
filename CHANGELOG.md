@@ -4,6 +4,47 @@ The version of your copy is shown at the bottom left of the app, and under
 **Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
 see [Updating CanUEven](README.md#updating-canueven).
 
+## 0.6.0
+
+This is a beta: nobody has used it on real glasses yet.
+
+- **Make your own app by talking.** Tell the glasses what you want, then say what to change.
+  The AI builds it; a small model on your computer often fails at this.
+- **Apps come ready.** 28 of them, shown on the screen **Apps**. **Home By** says when you can
+  really go home, from your meetings and what is left to do.
+- **An assistant for everyday things.** Timers, lists and reminders by saying so, several in
+  one sentence; "undo" takes a timer or list change back. With your calendar connected, ask
+  what is next or when you could meet. It does not always understand. The assistant may use
+  your apps and lists unless you switch that off.
+- **More on the glasses.** Sums and times, pictures that explain, captions, an interpreter,
+  help with giving a talk, and questions about your own papers. See
+  [everything the glasses can do](docs/glasses.md).
+- **My things.** Notes, reminders for another day, flash cards, talks, names and papers, kept
+  on your computer. Nothing is kept until you ask for it.
+- **Connectors.** Connect a calendar or another service if you choose to. None is switched on
+  for you.
+- **A chat line on the computer.** Type what you want done, or ask where something is, without
+  the glasses. Some of it works with no AI chosen.
+- **Before ChatGPT or Claude**, the computer's screen says to assume nothing is private there.
+  When you switch from LM Studio there, it also offers to delete personal information first.
+- **Ask ChatGPT or Claude about one of your apps**, only after you switch this on. Each time
+  it asks before anything saved in the app is sent.
+- **A fault of 0.5.0 is repaired:** after a download that was cut off, CanUEven could say it
+  was ready to hear you and then write wrong words.
+- **Updating is sturdier:** an update fetches fewer files to check itself, and a dropped
+  connection is tried again. (This helps from the update after this one.)
+- **With a proxy** set by its address, updates, the speech model and a cloud service now go
+  through it. Automatic proxy scripts and SOCKS proxies are not used.
+- Your settings, keys, the phone's code, the speech model and the pages the AI built stay as
+  they were. No connector and no cloud service is switched on by itself. If you use Work IQ
+  together with a speech server on the internet, read
+  [this first](docs/guide.md#new-after-an-update-from-050-or-earlier).
+
+**Good to know.** With ChatGPT, Claude or another service on the internet, assume that nothing
+you say or type is private. What has not been tried is listed in
+[what was tested](docs/tested.md), and what is known to go wrong in the
+[known faults](docs/known-faults.md).
+
 ## 0.5.0
 
 - **Nothing of Electron unless you ask for it.** CanUEven opens in the web browser. The

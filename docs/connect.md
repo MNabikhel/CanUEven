@@ -92,7 +92,7 @@ Not on the list, because their makers let in only programs they know, offer noth
 set-up than we could make easy: Google's own connectors (Gmail, Drive, Calendar), Outlook.com mail, Microsoft
 To Do, Apple Reminders, Slack, Zoom, Asana, Jira, HubSpot, Salesforce, QuickBooks, Dropbox, Spotify, Google
 Home. Which others were looked at, and which of them can probably be added by their address, is in
-[lanes/connect-more.md](lanes/connect-more.md).
+[other services](other-services.md).
 
 ## Nothing changes without your tap
 

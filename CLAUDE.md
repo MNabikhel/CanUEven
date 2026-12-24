@@ -1,14 +1,16 @@
 # CanUEven
 
 Answers for Even Realities G2 glasses from a model in LM Studio on the owner's own
-computer. README.md explains the product and how it is built. This file holds only what
-the code and the README do not show.
+computer. README.md explains the product, docs/guide.md how it is built,
+docs/product.md and docs/design.md what it decides by. This file holds only what they and
+the code do not show.
 
 ## Run the checks
 
     cd bridge && npm ci && npm test
 
-They take about a minute and use stand-ins for LM Studio, GitHub, the cloud services
+They take about 25 minutes in one go (the `verify` skill in `.claude/skills/verify` has a quicker
+way, and says which check fits which change) and use stand-ins for LM Studio, GitHub, the cloud services
 and the window program, so they need no keys and no network. Use plain `npm ci`: the
 start files install with `--omit=dev`, which leaves out a part the checks need.
 
@@ -39,7 +41,7 @@ a minute, and there it also presses the buttons in a browser.
   whatever version `bridge/package.json` holds on the default branch, on every copy whose
   owner presses the button. So the default branch always has to start and pass the
   checks, and the version is raised (with a CHANGELOG.md entry) only when the owner wants
-  a release. README.md, "For developers", has the steps; the push to the default branch
+  a release. docs/guide.md, "For developers", has the steps; the push to the default branch
   is the owner's to make.
 - **The repository is public, and a push cannot be taken back.** Keep out of every file
   and commit message: keys, tokens, `.env` values, and anything about the owner's

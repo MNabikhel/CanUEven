@@ -148,7 +148,7 @@ test('only a handful of ways, and a long or odd text takes no time', () => {
 
 // ---- everything together ------------------------------------------------------------------------------------
 const TALK = process.env.CANUEVEN_TALK || fileURLToPath(new URL('./fixtures/talk.jsonl', import.meta.url));
-test('no question of the collected sentences asks the model which deed is meant', { skip: fs.existsSync(TALK) ? false : 'test/fixtures/talk.jsonl is not here yet (the piece lane-talk brings it); CANUEVEN_TALK=<file> runs this with another copy' }, async () => {
+test('no question of the collected sentences asks the model which deed is meant', { skip: fs.existsSync(TALK) ? false : 'test/fixtures/talk.jsonl is not here; CANUEVEN_TALK=<file> runs this with another copy' }, async () => {
   await connectorsFor(folder).addExample();
   const lines = fs.readFileSync(TALK, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.s === 'question'), asked = [];
   assert.ok(lines.length > 100);

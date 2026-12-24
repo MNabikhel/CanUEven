@@ -1,7 +1,7 @@
 {
   "name": "canueven",
   "productName": "CanUEven",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "CanUEven: an app that lets Even Realities G2 glasses talk to a model in LM Studio on your own computer (or, if you choose, to a cloud model)",
