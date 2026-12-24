@@ -183,13 +183,13 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const oneMore = make('details', {}, make('summary', {}, make('span', { textContent: 'Add one more calendar' }), make('span', {}, make('span'), chevron()))), calendar = make('section', { className: 'gap' }, first);
   const moreBody = make('div', { className: 'in' }); oneMore.append(moreBody);
   function drawCalendars() {
-    const c = all.calendars.find((x) => x.id === which) ?? all.calendars[0], has = all.list.some((x) => x.kind === 'calendar');
+    const c = all.calendars.find((x) => x.id === which) ?? all.calendars[0], has = all.list.some((x) => x.kind === 'calendar' || x.kind === 'example');
     // one is connected: the way to another is one line
     if (has !== calendar.contains(oneMore)) { if (has) { moreBody.append(calendarIn); calendar.replaceChildren(oneMore); oneMore.open = false; } else { firstBody.append(calendarIn); calendar.replaceChildren(first); } }
     sample.hidden = all.list.length > 0;
     choice.replaceChildren(...all.calendars.map((x) => { const b = make('button', { type: 'button', textContent: TABS[x.id] ?? x.name }); b.addEventListener('click', () => { which = x.id; if (note.parentElement === calendarSays) tell(''); drawCalendars(); choice.querySelector('[aria-pressed=true]').focus(); }); b.setAttribute('aria-pressed', String(x === c)); return b; }));
     steps.replaceChildren(...[...(c.open ? [link(c.open, c.link)] : []), ...c.steps.map((s) => make('span', { textContent: s }))].map((s) => { if (s.tag === 'a' || s.tagName === 'A') s.className = 'text'; return make('li', {}, make('span', {}, s)); }));
-    warns.textContent = c.note; warns.hidden = !c.note; leak.hidden = !c.leak; leak.textContent = c.leak;
+    warns.textContent = c.note; warns.hidden = !c.note; leak.hidden = !c.leak || !has; leak.textContent = c.leak;                  // only once there is an address to leak
   }
 
   // ---- services with a sign-in, another one by its address, a program ----
@@ -303,7 +303,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     mine.hidden = !all.list.length && !(note.parentElement === mine && !note.hidden);
     drawResult(); drawCalendars(); drawServices();
     safe.checked = all.encryptedOnly; work.hidden = !all.workIq;
-    cloudRow.hidden = !all.cloud; reads.hidden = Boolean(all.cloud); cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
+    cloudRow.hidden = !all.cloud || !all.list.length; reads.hidden = Boolean(all.cloud); cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
     if (all.cloud) cloudText.textContent = `Let ${all.cloud} read what my services answer, to answer my questions`;
   }
   // ---- a paste outside a field: an address of a calendar goes into its field; any other text is left alone ----

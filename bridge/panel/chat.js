@@ -34,7 +34,7 @@ const PLACES = { timer: ['Timers', '计时', '計時'], focus: ['Timers', '计�
 
 /** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), shows(words) -> the screen says those words itself, confirm(tool) -> boolean or { again: tool },
  *  changed(). Gives back { did, change, look, close }. */
-export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {}, held = async () => null }) {
+export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {}, held = async () => null, answered: toPage = () => {} }) {
   const t = (key) => {
     const lang = language();
     if (lang === 'en') return WORDS.en[key];
@@ -310,7 +310,11 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       current = local({ said: text, text: t('stopped') }).id;
       draw();
       announce(t('stopped'));
-    } else if (line) await arrived(line);
+    } else if (line) {
+      // words the AI wrote (they came piece by piece) are also what the glasses would show
+      if (mine.words && !line.tool) toPage(text, line.text);
+      await arrived(line);
+    }
     else await failed(error, text);
     changed();
     toField();

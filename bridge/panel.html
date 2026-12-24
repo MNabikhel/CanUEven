@@ -281,6 +281,11 @@
     .gap { margin-top: 40px; } #stopped { margin-top: 0; }
     .near, .stage { margin-top: 24px; }
     .setup, .pair, .stage { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
+    /* Try it: the line one types in is at the foot, so the display comes down to it, under the sentences */
+    #try:not([hidden]) { display: flex; flex-direction: column; }
+    #try-stage { display: contents; }
+    #try #glasses { order: 1; margin-top: 24px; scroll-margin-bottom: var(--chat-h, 0px); }
+    #try #said-first { margin-top: 24px !important; }
     .setup { row-gap: 32px; }                                                 /* the white border of the code lies outside its column */
     .pair { row-gap: 16px; } .pair > :first-child { padding: 0; }
     .setup .code { width: min(240px, calc(100vh - 48px)); }

@@ -367,7 +367,8 @@ function drawHomeKey() {
   $('lm-get').classList.toggle('next', !some || !p);
   $('home-key-use').classList.toggle('next', may); $('home-key-use').setAttribute('aria-disabled', String(!may));
   if (!p) return;
-  const said = cloudWarning(SERVICES[p].company), warn = $('home-key-warn');
+  // the screen before the company says the rest (panel/leaving.js): here one line stays
+  const said = [cloudWarning(SERVICES[p].company)[2]], warn = $('home-key-warn');
   if (wrote.get(warn) !== said.join(' ')) { wrote.set(warn, said.join(' ')); warn.replaceChildren(...said.map((s) => `${s} `)); }
   news($('home-key-use'), p === 'anthropic' ? 'Use Claude' : 'Use ChatGPT');
   if (opening) $('home-key-use').scrollIntoView?.({ block: 'nearest' });    // its button came below the window
@@ -400,6 +401,7 @@ $('home-key-use').onclick = async () => {
     note('home-key-note', `Checking with ${SERVICES[p].company}...`);
     settings = await post('settings', { provider: p, model: '', apiKey: key, cloudOk: true });
     forgetHomeKey(); note('home-key-note', '');
+    chat?.screen();                                            // it asks the computer again which AI answers
     // something typed in Settings and not saved yet stays there; only the choice of the service is the new one
     if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); asSaved = ''; changed(); } else drawSettings();   // what is saved is another now: only Save or Undo ends the open change
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
@@ -1393,6 +1395,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const windowWas = Boolean(settings?.window?.on);
     settings = await post('settings', { ...data, ...(switching ? { cloudOk: true } : {}), mark: settings?.mark });
+    if (switching) chat?.screen();
     windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
       ? settings.window.problem
         ? `Saved, but the window cannot be fetched yet: ${settings.window.problem}. Until then CanUEven opens in the web browser.`
@@ -1505,6 +1508,9 @@ go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
   chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), held, post,
+    // on Try it a typed question's answer stands on the display too, which says it appears there
+    answered: (said, text) => { if ($('try').hidden) return; look?.away(); lens(`Q: ${said}\n\n${text}`);
+      if (innerWidth <= 800) $('lens').parentElement.scrollIntoView({ block: 'nearest' }); },
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });
