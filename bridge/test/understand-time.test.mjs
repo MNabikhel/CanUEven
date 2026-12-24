@@ -19,7 +19,8 @@ async function phone(t, how = {}) {
   const stored = async () => (await w.get('pc/reminders', { from: 'computer' })).json.ids;
   return async (setup = []) => {
     await w.post('pc/reminders-clear', { ids: await stored() }, PC);
-    const tools = makeTools({ draw() {}, kinds, post: async (name, body) => (await w.post(`do/${name}`, body, JSON_)).json, get: async (name) => (await w.get(`do/${name}`)).json });
+    let drawn = '';
+    const tools = makeTools({ draw(text) { drawn = text; }, kinds, post: async (name, body) => (await w.post(`do/${name}`, body, JSON_)).json, get: async (name) => (await w.get(`do/${name}`)).json });
     let offered = null;
     const say = async (text) => {
       tools.away();
@@ -29,7 +30,7 @@ async function phone(t, how = {}) {
       return got;
     };
     const page = {
-      say, tools, w,
+      say, tools, w, screen: () => String(drawn),
       yes: () => w.post('do/reminders-yes', { id: offered.id }, JSON_),
       timers: () => tools.timers.map((x) => `${x.label}|${x.seconds}|${x.paused ? 'paused' : 'runs'}${x.at ? `|${x.clock}` : ''}`).sort(),
       one: (label) => tools.timers.find((x) => x.label === label),
@@ -198,4 +199,24 @@ test('what does not ask for both leaves the reminder', async (t) => {
     const a = await open(BOTH); await a.say(said);
     assert.ok(a.one('call mum'), said);
   }
+});
+
+// ---- "cancel everything", with reminders saved for another day --------------------------------------------------
+test('"cancel everything" says that the reminders saved for another day stay', async (t) => {
+  const open = await phone(t), saved = 'remind me tomorrow at 9 to call the client';
+  for (const said of ['cancel everything', 'stop everything', 'cancel them all', 'stop all timers and reminders', 'cancel all my timers, and my reminders']) {
+    const a = await open([saved, ...BOTH]), got = await a.say(said);
+    assert.deepEqual(a.timers(), [], `${said}: ${got.reply}`);
+    assert.equal((await a.stored()).length, 1, said);
+    assert.match(got.reply, /another day stay/, said); assert.match(a.screen(), /another\s+day\s+stay/, said);
+  }
+  for (const said of ['cancel everything', '全部取消']) {
+    const a = await open([saved]), got = await a.say(said);
+    assert.equal((await a.stored()).length, 1, said); assert.match(got.reply, /another day stay|其他日子的提醒/, `${said}: ${got.reply}`);
+  }
+  for (const [first, said] of [[BOTH, 'cancel everything'], [BOTH, 'stop all timers and reminders'], [ZH_TWO, '全部取消']]) {
+    const a = await open(first), got = await a.say(said);
+    assert.doesNotMatch(got.reply, /another day|其他日子/, `${said}: nothing is saved`);
+  }
+  await nothing(open, [saved, ...BOTH], ["don't cancel everything", 'did you cancel everything?', 'I cancelled everything', 'everything is cancelled at work', 'should we cancel everything?', 'cancel everything on my calendar']);
 });

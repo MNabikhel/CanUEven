@@ -427,6 +427,13 @@ async function move({ found, when }, ctx) {
   return { reply, tool: { kind: 'timer', do: 'move', label, name: label, of: timer.seconds, at, clock: c.hour * 60 + c.minute, seconds: Math.max(1, Math.round((at - now) / 1000)) } };
 }
 
+/** "Cancel everything" stops what runs on the glasses. Said with it: the reminders saved for another day stay. */
+export async function savedStay(tool, ctx) {
+  if (tool?.kind !== 'timer' || tool.do !== 'stop' || !tool.all || tool.only || !ctx.folder) return '';
+  try { if (!readReminders(ctx.folder).some((i) => i.at > Date.now())) return ''; } catch { return ''; }
+  return ctx.zh ? (ctx.script ? await ctx.script(SAY.zh.stay) : SAY.zh.stay) : SAY.en.stay;
+}
+
 // ---- what is said back -----------------------------------------------------------------
 const SAY = {
   en: {
@@ -443,6 +450,7 @@ const SAY = {
     bad: 'There is no such date. Say, for example: remind me on the 3rd of January at two to call Sam.',
     passed: 'That time has already passed.', far: 'A reminder can be at most five years ahead.', full: `There are ${MOST} reminders already. Cancel some first.`,
     late: 'Not done: that was too long ago. Say it once more.', unknown: 'Not done. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
+    stay: 'Reminders saved for another day stay. To remove them, say: cancel all reminders.',
     noMove: 'There is no reminder like that. Nothing was changed.', ampm: 'AM or PM? Nothing was changed. Say it again with one of the two.', passedMove: 'That time has already passed. Nothing was changed.',
     cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
     second: (p) => `Nothing set. "${p}" sounds like a second reminder. Say each one by itself.`,
@@ -464,6 +472,7 @@ const SAY = {
     passed: '这个时间已经过了。', far: '提醒最多可以设在五年以内。', full: `已经有 ${MOST} 个提醒了。请先取消一些。`,
     late: '没有完成：时间太久了，请再说一次。', unknown: '没有完成，请再说一次。',
     empty: '你没有提醒。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
+    stay: '其他日子的提醒还在。要删除，请说“取消所有提醒”。',
     noMove: '没有这样的提醒，什么都没有改。', ampm: '上午还是下午？什么都没有改。请带上再说一遍。', passedMove: '这个时间已经过了。什么都没有改。',
     cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
     second: (p) => `一个也没设。“${p}”像是第二个提醒。请一个一个地说。`,

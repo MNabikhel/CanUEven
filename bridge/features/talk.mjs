@@ -24,6 +24,7 @@ import { stopped } from './basics.mjs';
 import { loosen } from '../talk/words.mjs';
 import * as redo from '../talk/redo.mjs';
 import * as timer from '../talk/timer.mjs';
+import { savedStay } from './reminders.mjs';
 import * as list from '../talk/list.mjs';
 import * as steps from '../talk/steps.mjs';
 import * as apps from '../talk/apps.mjs';
@@ -89,7 +90,11 @@ async function wanted(text, ctx, sure) {
   if (sure && !got.whole && it?.feature && JSON.stringify(await it.feature.match?.(text, ctx)) === JSON.stringify(it.asked)) return null;
   return it;
 }
-const run = async (it) => (toolOff(it.ctx, it.tool) ? offSaid(it.ctx, toolOff(it.ctx, it.tool)) : it.feature ? it.feature.run(it.asked, it.ctx) : { reply: it.reply ?? '', ...(it.tool ? { tool: it.tool } : {}), ...(it.leave ? { leave: true } : {}) });
+const run = async (it) => (toolOff(it.ctx, it.tool) ? offSaid(it.ctx, toolOff(it.ctx, it.tool)) : it.feature ? it.feature.run(it.asked, it.ctx) : withStay(it));
+async function withStay({ reply = '', tool, leave, ctx }) {
+  const stays = await savedStay(tool, ctx);
+  return { reply: stays ? `${stays}\n${reply}` : reply, ...(tool ? { tool: stays ? { ...tool, stays } : tool } : {}), ...(leave ? { leave: true } : {}) };
+}
 
 // A timer or a list runs on behind what is read, with a few words over the answer: "Timer 10:00", "+ milk, eggs".
 const quiet = ({ tool }) => (tool?.kind === 'timer' && tool.do === 'start') || (tool?.kind === 'list' && ['start', 'add'].includes(tool.do));

@@ -14,6 +14,7 @@ import { apart, thing } from '../talk/things.mjs';
 import { TIMER_WORD } from '../talk/timer.mjs';
 import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
 import { toolOff, offSaid } from './off.mjs';
+import { savedStay } from './reminders.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
 
 export const MOST_ITEMS = 20;              // lines in a list
@@ -356,6 +357,8 @@ export default {
     if (only && (ctx.about?.timers ?? ctx.timers ?? []).some((t) => t.at || t.remind)) {
       return { reply: `${ctx.zh ? '提醒还在。要一起取消，请说“取消所有计时器和提醒”。' : 'Your reminders stay. To stop them too, say: stop all timers and reminders.'}\n${toolText(asked, ctx.zh)}`, tool: asked };
     }
+    const stays = await savedStay(asked, ctx);                                    // "stop all timers and reminders", with one saved
+    if (stays) return { reply: `${stays}\n${toolText(asked, ctx.zh)}`, tool: { ...asked, stays } };
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });

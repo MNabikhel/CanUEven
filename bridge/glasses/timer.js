@@ -285,7 +285,7 @@ export default {
           if (!meant(tool).includes(late)) remove(late);
           else { late.rang = 0; if (tool.do === 'add') late.end = now(); if (!tool.all && !tool.name && !tool.length && !tool.order) return act(tool.do, late, tool.seconds); }
         }
-        if (!timers.length) return no(t.noTimer);
+        if (!timers.length) return no(tool.stays ?? t.noTimer);
         // a reminder of today moved to another time of day (features/reminders.mjs): that one, told by its name and length
         if (tool.do === 'move') {
           const it = timers.find((each) => (each.at || each.remind) && each.label === tool.label && each.seconds === tool.of);
@@ -307,7 +307,7 @@ export default {
           // "all timers" leaves the reminders, unless both were asked for or one of them is ringing
           const kept = tool.do === 'stop' && tool.only ? timers.filter((x) => (x.at || x.remind) && !x.rang) : [];
           if (tool.do !== 'show') changes(tool.do, timers.filter((x) => !kept.includes(x)), tool.seconds);
-          if (tool.do === 'stop') { timers = kept; return tell(kept.length ? t.allOffKept : t.allOff); }
+          if (tool.do === 'stop') { timers = kept; return tell(kept.length ? t.allOffKept : [t.allOff, tool.stays].filter(Boolean).join('\n')); }
           for (const each of timers) DO[tool.do]?.(each, tool.seconds);
           return showAll();
         }
