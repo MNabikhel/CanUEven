@@ -122,10 +122,22 @@ function reverse(tool, ctx, just, phrase) {
   return { say: SAY.cannot };
 }
 
+// other everyday ways to ask for the last change back, put into "undo"
+const BEFORE_UNDO = /^(?:(?:oh|no|wait|oops|sorry|actually)[,.! ]+)*(?:(?:i (?:wanted|needed) (?:that|it|those|them)(?: back)?|not that(?: one)?|my mistake|that was a mistake)[,.;! ]+)*/i;
+const UNDO_TOO = /^(?:please )?(?:undo (?:the )?(?:last )?(?:clearing|removal|removing|delet(?:ion|ing|e)|adding|addition|change|action|step|thing)|(?:take back|reverse|revert) (?:the |that )?(?:last )?(?:thing|change|one|action)|(?:remove|delete|take off|undo) what (?:you|i) (?:just )?(?:added|did|changed|put (?:on|there))|(?:that|the last one) (?:doesn't|does not|didn't) count)(?: please)?$/i;
+const ZH_UNDO_TOO = /^(?:(?:不对|等等?|哎呀?|哦)[，,。 ]*)*(?:刚才|刚刚)(?:那个|那次|那一下|的)?(?:不算(?:数|了)?|作废)(?:吧)?$/u;
+function plainUndo(said) {
+  const s = said.replace(/[.!。！\s]+$/u, '');
+  if (ZH_UNDO_TOO.test(s)) return '撤销';
+  const rest = s.replace(BEFORE_UNDO, '');
+  return UNDO_TOO.test(rest) || (rest !== s && /^(?:please )?undo(?: (?:that|it))?$/i.test(rest)) ? 'undo' : said;
+}
+
 function match(text, ctx) {
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
   let said = String(text ?? '').trim();
+  said = plainUndo(said);
   if (thatOneNotWanted(said) && just && Date.now() - just.at <= JUST_NOW_MS) said = '撤回';   // with nothing just done, it means nothing here
   const phrase = said.match(PHRASE)?.[1] ?? (letGo(said) ? '算了' : undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
