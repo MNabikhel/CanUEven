@@ -517,25 +517,26 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
     for (const again of [1, 2, 3]) { await say(said); assert.deepEqual(timers(), ['pasta'], `${said} ${again}`); }
   }
   await clear();
-  // the chat on the computer takes back the timer or list change of the sentence just before, on its own screen, once
+  // the chat on the computer takes back a timer or list change only for the page that says it carried it out (by the line's
+  // mark), once; test/undo-chat.test.mjs has it with the page itself
   const typed = async (text, at = {}) => {
     const r = await fetch(`http://localhost:${port}/k/${KEY}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${port}` }, body: JSON.stringify({ text, language: 'en', zone: 'UTC', at }) });
     const got = (await r.text()).trim().split('\n').map((l) => JSON.parse(l)).at(-1);
     assert.ok(got.line, JSON.stringify(got)); return got.line;
   };
+  const by = (line) => ({ around: { did: line.mark } });
   for (const [order, said, kind] of [['set a pasta timer for ten minutes', 'take that back', 'timer'], ['set an egg timer for five minutes', 'undo', 'timer'], ['make a shopping list: milk, eggs', '撤销', 'list']]) {
-    assert.equal((await typed(order)).tool?.kind, kind);
-    const back = await typed(said);
+    const line = await typed(order); assert.equal(line.tool?.kind, kind);
+    const back = await typed(said, by(line));
     assert.deepEqual([back.tool?.kind, back.tool?.do], [kind, 'undo'], `${said}: ${back.text}`);
-    const again = await typed('undo');
+    const again = await typed('undo', by(line));
     assert.equal(again.tool, undefined, again.text); assert.match(again.text, /^Not taken back\.|^没有撤回/, again.text);
   }
-  // the page saw that the sentence before left its list as it was
-  await typed('make a shopping list: milk, eggs');
-  assert.equal((await typed('undo', { around: { missed: true } })).tool, undefined);
-  // only the sentence just before
-  await typed('set a rice timer for twenty minutes'); await typed('why are bananas good for you');
-  const late = await typed('undo');
+  // only the sentence just before, and only from the page that carried it out
+  const rice = await typed('set a rice timer for twenty minutes');
+  assert.equal((await typed('undo')).tool, undefined);
+  await typed('why are bananas good for you');
+  const late = await typed('undo', by(rice));
   assert.equal(late.tool, undefined, late.text); assert.match(late.text, /^Not taken back\./);
   // two times in one Chinese sentence are two reminders, no app takes the second half, and undo takes both
   for (const [said, back] of [['提醒我下午两点和四点喝水', '撤回'], ['下午两点和四点提醒我喝水', 'take that back']]) {

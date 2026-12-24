@@ -268,6 +268,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
     /** How many timers, and whether a list, are kept from before and say nothing about themselves: a number, no words. */
     get older() { const { timers = 0, reminders = 0 } = tools.timer?.older?.() ?? {}, list = Boolean(tools.list?.older?.()); return timers || reminders || list ? { timers, reminders, list } : undefined; },
+    /** A stamp of the last change of the timers and of the list: the same as long as nothing changed them. The computer's chat
+     *  takes back only its own last change (panel/chat.js). */
+    get marks() { return Object.fromEntries(['timer', 'list'].map((kind) => { const did = tools[kind]?.didLast?.(); return [kind, did ? `${did.did} ${did.at}` : '']; })); },
     /** The list this page holds, for the computer's chat to show on its card. */
     get list() { const held = tools.list?.about?.() ?? null; return held?.held ? null : held; },
     get open() { return open; },

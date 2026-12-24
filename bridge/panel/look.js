@@ -178,7 +178,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
      *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
     held: () => {
       const screen = $('lens').textContent, talk = tools.open === 'app' && /Tap: talk|轻点：说话|輕點：說話/.test(screen) ? screen.split('\n')[0].trim() : '';
-      return { list: tools.list, timers: tools.timers, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), ...alarms() } };
+      return { list: tools.list, timers: tools.timers, marks: tools.marks, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), ...alarms() } };
     },
     /** The open app waits for a tap before it listens: tapped, and the words are typed to it. */
     async speakTo(words) {

@@ -72,7 +72,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
   // longer than that, and the check would look at a screen that is still the old one. A slow connection is not waited for.
   const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await nap(30); for (const end = Date.now() + 5000; waiting && Date.now() < end;) await nap(10); } };
   const g = {
-    tools, sent, answers, call, asked, log: () => out,
+    tools, sent, answers, call, asked, log: () => out, base: `http://127.0.0.1:${port}`, key: KEY,
     screen: () => String(drawn.at(-1) ?? ''),
     /** The requests that would build or change an app. */
     builds: (who) => sent.filter((s) => s.building && (!who || s.who === who)).length,

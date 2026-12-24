@@ -1,5 +1,6 @@
 // What happens to a sentence (design 4.3), and what the chat holds of it: the lines and the take-backs, in memory
 // only. Nothing here is written to a file, and the log gets "chat: <action id>" and nothing else.
+import { randomUUID } from 'node:crypto';
 import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { here } from './here.mjs';
 import { walkTo } from './walk-to.mjs';
@@ -169,6 +170,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // ---- lines ----------------------------------------------------------------------------
   const newLine = (fields) => ({ id: `l${++last}`, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) });
   function keep(line) {
+    // a timer's or a list's line: the page that carries it out names it again for "undo" (never the same twice, also after a restart)
+    if (line.tool?.kind === 'timer' || line.tool?.kind === 'list') line.mark = randomUUID().slice(0, 8);
     // "new conversation" or "forget everything" while this sentence was being worked on: answered, not kept
     if (saying !== null && line.said && cleared !== saying) return line;
     lines.push(line);
@@ -515,7 +518,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         const kind = newest?.tool?.kind;
         // a timer or a list of the sentence just before is on this page: taken back there, once, as soon after as on the glasses
         if ((kind === 'timer' || kind === 'list') && newest === lines.at(-1) && !newest.also && CHANGED[kind].includes(newest.tool.do)
-          && now() - (madeAt.get(newest.id) ?? 0) <= BACK_FOR_MS && !around?.missed) {
+          && now() - (madeAt.get(newest.id) ?? 0) <= BACK_FOR_MS && newest.mark && around?.did === newest.mark) {
           const line = newLine({ said, text: pick(language, FIXED.taken), tool: { kind, do: 'undo', lang: language } });
           return keep(line);
         }
