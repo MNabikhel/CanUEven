@@ -373,6 +373,7 @@ function moveSaid(text) {
   // "the reminder to call mum to quarter to ten": the first "to" behind which only a time stands
   for (const gap of tail.matchAll(/ (?:to|for|until|till) /gi)) {
     const before = tail.slice(0, gap.index), after = before ? before.match(/^ (?:to|about|for) (.+)$/i)?.[1] : '';
+    if (after === '' && !got[1] && /\b(?:set|put) (?:the|my|that) reminder\b/i.test(said)) continue;
     const when = after !== undefined && newTime(tail.slice(gap.index + gap[0].length));
     if (when) return { name: got[1] ?? after, when };
   }

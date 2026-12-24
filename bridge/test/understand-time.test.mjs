@@ -84,6 +84,8 @@ test('what only speaks of moving a reminder moves none', async (t) => {
   await nothing(open, ['remind me at 9 pm to call mum'], ["don't move the call mum reminder to 10 pm", 'did you move the call mum reminder to 10 pm?', 'should I move the call mum reminder to 10 pm?', 'I moved the call mum reminder to 10 pm',
     'why did you move the reminder to 10?', 'she told me to move the reminder to 10', 'move the dentist reminder to 10 pm', 'move the call mum reminder to the kitchen', 'move the call mum reminder to my list', 'can I move a reminder to another time?',
     'move the call mum reminder to tomorrow', 'move the call mum reminder to 8 am', '别把关火的提醒改到晚上十一点', '关火的提醒能改到十一点吗？']);
+  const c = await open(['remind me at 9 pm to call mum']); await c.say('set my reminder for 11 pm');
+  assert.equal(c.one('call mum').clock, 1260, 'one that names no reminder sets its own');
   await nothing(open, ['remind me at 9 pm to call mum', 'remind me at 10 pm to feed the cat', 'what is 2 plus 2'], ['move the reminder to 11 pm', 'move my reminder to 11 pm', 'change the reminder to 8']);
 });
 
