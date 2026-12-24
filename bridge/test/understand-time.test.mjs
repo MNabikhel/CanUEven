@@ -85,3 +85,20 @@ test('what only speaks of moving a reminder moves none', async (t) => {
     'move the call mum reminder to tomorrow', 'move the call mum reminder to 8 am', '别把关火的提醒改到晚上十一点', '关火的提醒能改到十一点吗？']);
   await nothing(open, ['remind me at 9 pm to call mum', 'remind me at 10 pm to feed the cat', 'what is 2 plus 2'], ['move the reminder to 11 pm', 'move my reminder to 11 pm', 'change the reminder to 8']);
 });
+
+// ---- "actually make that ten o'clock" ---------------------------------------------------------------------------
+test('the reminder just set takes the time said after it', async (t) => {
+  const open = await phone(t);
+  for (const [first, said] of [['remind me at 9 pm to call mum', "actually make that ten o'clock"], ['remind me at 9 pm to call mum', "make it ten o'clock"], ['remind me at 9 pm to call mum', "no, make that 10 o'clock instead"],
+    ['remind me at 9 pm to call mum', 'actually 10 pm'], ['remind me at 9 to call mum', "actually make that ten o'clock"], ['晚上九点提醒我关火', '算了，还是十点吧'], ['晚上九点提醒我关火', '还是十点吧'], ['晚上九点提醒我关火', '不对，改到十点']]) {
+    const a = await open([first]), got = await a.say(said);
+    assert.deepEqual(a.timers().map((x) => x.split('|')[3]), ['1320'], `${first} / ${said}: ${got.reply}`);
+  }
+});
+
+test('what is no new time leaves the reminder just set', async (t) => {
+  const open = await phone(t);
+  await nothing(open, ['remind me at 9 pm to call mum'], ["is that ten o'clock?", "I said ten o'clock to Sam yesterday", "it is ten o'clock", "don't make that ten o'clock", "the meeting is at ten o'clock", "actually what happens at ten o'clock?",
+    "she can make it at ten o'clock", "make that ten dollars", "ten o'clock news is on", 'actually never mind']);
+  await nothing(open, ['晚上九点提醒我关火'], ['还是十点吗？', '算了', '现在十点了', '他十点才来', '十点的会议取消了']);
+});
