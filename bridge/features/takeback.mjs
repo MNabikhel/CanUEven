@@ -21,7 +21,7 @@ const BACK = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+
 const JUST_NOW_MS = 3 * 60000;             // as long as the page holds what a tool did last (glasses/index.js)
 const CLOSES = /^(?:never ?mind|不用了|算了)$/i;          // these may close without a word; the others ask for something to be undone
 const MINE = ['timer', 'list', 'stopwatch', 'counter'];
-const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other'], list: ['start', 'add', 'change'] };
+const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other', 'move'], list: ['start', 'add', 'change'] };
 
 // Each phone has its own (phonePage in lib.mjs), the last few of them:
 //   just: what its last sentence ordered: { at, feature, tools, before, has }, or null

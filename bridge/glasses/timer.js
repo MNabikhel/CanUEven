@@ -286,6 +286,15 @@ export default {
           else { late.rang = 0; if (tool.do === 'add') late.end = now(); if (!tool.all && !tool.name && !tool.length && !tool.order) return act(tool.do, late, tool.seconds); }
         }
         if (!timers.length) return no(t.noTimer);
+        // a reminder of today moved to another time of day (features/reminders.mjs): that one, told by its name and length
+        if (tool.do === 'move') {
+          const it = timers.find((each) => (each.at || each.remind) && each.label === tool.label && each.seconds === tool.of);
+          if (!it) return no(fill(t.noSuch, { n: `"${tool.label || t.reminder}"` }));
+          changes('move', [it]);                                            // "undo" brings the time back
+          ranOut.delete(it.id);
+          Object.assign(it, { at: true, from: now(), end: meantAt(tool.at, tool.seconds, tool.clock), seconds: tool.seconds, pausedAt: 0, rang: 0 });
+          return show(it);
+        }
         if (tool.all) {
           // "all timers" leaves the reminders, unless both were asked for or one of them is ringing
           const kept = tool.do === 'stop' && tool.only ? timers.filter((x) => (x.at || x.remind) && !x.rang) : [];
