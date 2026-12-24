@@ -534,7 +534,7 @@ export function means(heard, now) {
   // "给我一分钟" asks a person to wait, and "得一分还是两分" asks about points: neither starts a timer
   if (/^给我一分钟[。.！!]*$|[得给扣][一二两三四五六七八九十\d]+分还是/u.test(heard.raw.trim())) return null;
   // "give me a minute (to think)" asks a person to wait as well
-  if (/^(?:(?:just|please|hang on|wait)[, ]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|moment|second|sec)(?:$|[.!]|,? to \b)/i.test(heard.raw.trim())) return null;
+  if (/^(?:(?:just|please|hang on|wait)[, ]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|moment|second|sec)\b(?!,? (?:for|on)\b)/i.test(heard.raw.trim())) return null;
   // what is to be kept running is left out; "不要停，加五分钟" still adds
   let all = heard;
   // "I don't need the tea timer" is "stop the tea timer": it takes back no start and starts none
@@ -554,7 +554,7 @@ export function means(heard, now) {
   }
   const said = all.zh ? { ...all, s: [...all.s].map((c) => HAN.get(c) ?? c).join('') } : all;
   // "give me a minute" asks somebody to wait, and "one point or two" is a question: neither wants a timer
-  if (/^\s*(?:(?:hey|ok(?:ay)?|wait|can you|could you|please|just)[ ,]+)*give me (?:a|one) (?:minute|sec(?:ond)?|moment)(?:[ ,]+please)?[\s.?!]*$|^\s*(?:请|請)?[给給]我一(?:分[钟鐘]|秒[钟鐘]?)(?:吧|好[吗嗎]|行[吗嗎])?[\s.。!！?？]*$/iu.test(said.raw ?? said.s) || /[一二两兩三四五六七八九十\d]分[还還]是/u.test(said.s)) return null;
+  if (/^\s*(?:(?:hey|oh|um|and|ok(?:ay)?|wait|can you|could you|please|just)[ ,]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|min|mo|sec(?:ond)?|moment)(?:[ ,]+please)?[\s.?!]*$|^\s*(?:请|請)?[给給]我一(?:分[钟鐘]|秒[钟鐘]?)(?:吧|好[吗嗎]|行[吗嗎])?[\s.。!！?？]*$/iu.test(said.raw ?? said.s) || /[一二两兩三四五六七八九十\d]分[还還]是/u.test(said.s)) return null;
   const last = now.about?.last?.kind === 'timer' ? now.about.last : null, kind = now.about?.kind;
   const here = kind === 'timer' || (last && !kind && (last.did === 'rang' || now.has.includes('timer'))), runs = here || now.has.includes('timer');
   if (/^(?:打开|启动|开启|open|launch)/i.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;      // 打开两小时计划 is an app
