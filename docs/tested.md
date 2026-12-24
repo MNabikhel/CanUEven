@@ -46,7 +46,7 @@ plays a recorded sentence to the app and compares the words, and fails if it can
 ## The automated checks
 
 `npm test` in `bridge` runs them. The last full count written down is from Linux, on
-December 23, 2026: 4,500 passed, 0 failed, 5 left out. Shortly before, about 13,900 made-up cases were run side
+December 23, 2026: 4,501 passed, 0 failed, 5 left out. Shortly before, about 13,900 made-up cases were run side
 by side with an earlier version, and 27 made-up evenings were played on both, always with stand-ins and
 without glasses. What is still wrong is in [the list of known faults](known-faults.md).
 The stand-ins are for LM Studio, the cloud services, GitHub, Work IQ, the Even app, the connected services

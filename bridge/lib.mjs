@@ -300,11 +300,13 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77,
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
   const refused = !noWay && /\b(?:EACCES|EPERM|EROFS)\b/.test(text);          // the folder, or a program that guards it; not a connection a firewall refused
   const page = /\bweb page\b/.test(text);                                        // see isWebPage
+  const busy = /\((?:429|5\d\d)\)|Internal server error|Bad gateway|Service unavailable|Gateway timeout|Request timeout/i.test(text);
   const reason = full ? 'the disk is full'
     : page ? 'this network showed a web page instead, as a sign-in page or a block page does'
     : refused ? 'this computer did not let CanUEven save it in its folder'
     : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
+        : busy ? 'huggingface.co is too busy right now'
         : noWay
           ? 'huggingface.co could not be reached from this computer'
           : withoutPaths(text).replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
@@ -313,6 +315,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77,
     : refused ? 'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
       : page ? 'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. '
+    : busy ? 'Leave CanUEven open: it tries again in a few minutes or when you ask a spoken question. '
     : noWay && proxy ? `${PROXY} On a company computer, ask IT whether this computer may reach huggingface.co without the proxy. CanUEven tries again in a few minutes or when you ask a spoken question. `
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
         + 'On a company computer, ask IT whether huggingface.co is allowed. ';

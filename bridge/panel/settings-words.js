@@ -142,7 +142,8 @@ export const FORMS = {
   'The speech model (about {n} MB) is downloaded once from huggingface.co, and that did not work: {w}. {r}': '语音识别模型（约 {n} MB）要从 huggingface.co 下载一次，但没有成功：{w}。{r}', 'The speech model is downloaded once from huggingface.co, and that did not work: {w}. {r}': '语音识别模型要从 huggingface.co 下载一次，但没有成功：{w}。{r}', 'the speech model named in STT_MODEL ({m}) was not found there': '在那里找不到 STT_MODEL 里写的语音识别模型（{m}）',
 };
 Object.assign(ZH, {
-  'the download was refused (a company network may block it)': '下载被拒绝（可能是公司网络不允许）', 'the speech model was not found there': '在那里找不到语音识别模型', 'huggingface.co could not be reached from this computer': '这台电脑连不上 huggingface.co', 'a part of it did not arrive': '有一部分没有下载到',
+  'the download was refused (a company network may block it)': '下载被拒绝（可能是公司网络不允许）', 'the speech model was not found there': '在那里找不到语音识别模型', 'huggingface.co could not be reached from this computer': '这台电脑连不上 huggingface.co', 'a part of it did not arrive': '有一部分没有下载到', 'huggingface.co is too busy right now': 'huggingface.co 现在太忙',
+  'Leave CanUEven open: it tries again in a few minutes or when you ask a spoken question. Typed questions on Try it still work.': '请让 CanUEven 开着：它会在几分钟后或你说话提问时再试。在“试一试”里仍然可以打字提问。',
   'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on Try it still work.': '请腾出一些磁盘空间，CanUEven 会在几分钟后或你说话提问时再试。在“试一试”里仍然可以打字提问。',
   'this network showed a web page instead, as a sign-in page or a block page does': '这个网络发来的是一个网页，登录页面和拦截页面就是这样',
   'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. Typed questions on Try it still work.': '请在浏览器里随便打开一个网站，如果要求登录就登录，CanUEven 会在几分钟后或你说话提问时再试。在公司电脑上，请问 IT 是否允许访问 huggingface.co。在“试一试”里仍然可以打字提问。',
