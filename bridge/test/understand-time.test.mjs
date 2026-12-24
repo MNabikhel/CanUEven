@@ -220,3 +220,19 @@ test('"cancel everything" says that the reminders saved for another day stay', a
   }
   await nothing(open, [saved, ...BOTH], ["don't cancel everything", 'did you cancel everything?', 'I cancelled everything', 'everything is cancelled at work', 'should we cancel everything?', 'cancel everything on my calendar']);
 });
+
+// ---- "another timer for five minutes" ---------------------------------------------------------------------------
+test('"another timer" with its length starts it', async (t) => {
+  const open = await phone(t);
+  for (const said of ['another timer for five minutes', 'another timer for 5 minutes please', 'another five minute timer', 'and another timer for five minutes', 'one more timer for five minutes', 'another timer, five minutes',
+    'set another timer for five minutes', '再设一个五分钟计时器', '再来一个五分钟的计时器', '另外定一个五分钟计时器']) {
+    const a = await open(['set a timer for five minutes']), got = await a.say(said);
+    assert.equal(a.timers().length, 2, `${said}: ${got.reply}`);
+  }
+});
+
+test('without an order or a length, "another" starts nothing', async (t) => {
+  const open = await phone(t);
+  await nothing(open, ['set a timer for five minutes'], ['another timer', "don't set another timer for five minutes", 'do I need another timer for five minutes?', 'another one for five minutes',
+    'another timer would be nice', 'we waited another five minutes', 'another five minutes of this meeting', '再设一个计时器', '别再设一个五分钟计时器']);
+});
