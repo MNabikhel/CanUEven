@@ -172,7 +172,7 @@ test('both start files use the Node.js they fetched only after its checksum fitt
   // the run below and start-runs try only the start file of the computer they are on: these two read both everywhere
   const bat = read('windows-start.bat').split(/\r?\n/), sum = bat.findIndex((l) => l === 'call certutil -hashfile "%NEW%\\node.zip" SHA256 | findstr /i /c:"%NODE_SUM%" >nul');
   assert.ok(sum > 0 && bat[sum + 1] === 'if errorlevel 1 goto not_official' && sum < bat.findIndex((l) => /^call tar /.test(l)), 'windows-start.bat');
-  const mac = read('mac-start.command').split('\n'), check = mac.findIndex((l) => /^\s*if \[ "\$got" != "\$sum" \]; then stop /.test(l));
+  const mac = read('mac-start.command').split('\n'), check = mac.findIndex((l) => /^\s*if \[ "\$got" != "\$sum" \]; then trouble=.*; return 1; fi$/.test(l));
   assert.ok(check > 0 && check < mac.findIndex((l) => /^\s*tar -x/.test(l)), 'mac-start.command');
 });
 
