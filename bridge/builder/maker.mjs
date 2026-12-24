@@ -68,7 +68,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   const jobs = new Map();                  // id -> what is being made, waits for an answer, or did not work
   const done = new Map();                  // id -> { name, change, note, at }: finished a moment ago, for the glasses
   const offered = new Map();               // app id -> ideas already offered, none of them twice
-  const stopped = new Set(), undone = new Map();                             // ids; id -> [{ about, code }]: what undos took away, the last one at the end
+  const stopped = new Set(), undone = new Map();                             // ids; id -> [[{ about, code }]]: what each undo took away, the last one at the end
   let current = { id: '', at: 0 }, waiting = { id: '', until: 0 };
 
   // "Make the text shorter" is about the app that was open last
@@ -234,6 +234,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       let named = !provider.cloud, there = named ? real : withoutNames(real);
       const was = job.base ? store.get(job.base) : null;
       const talking = job.from === 'glasses';
+      // an earlier change hid what was saved: the version that still showed it says whether it stays hidden
+      const shown = job.change && was?.hides ? store.shown(job.base) : null;
       // to a cloud service no private-sounding sentence from before, and not what a model offered
       const first = () => firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) },
         talk: talking, earlier: provider.cloud ? job.earlier.filter((s) => !notForBuilder(s)) : job.earlier, ideas: provider.cloud ? [] : offered.get(job.id) ?? [] });
@@ -269,13 +271,17 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         }
         if (!best && read.cannot) { job.state = 'failed'; job.cannot = true; job.kind = 'cannot'; job.error = read.cannot; log(`no app: the model said it cannot be done (${now() - t0} ms)`); return; }
         if (!best && read.question && !job.asked) { job.state = 'asking'; job.question = read.question; log('the model asks one question first'); return; }
-        // It runs, and the model has looked again and stands by it: believed. "best" is then the version it was asked about, or a better one
-        if (read.fine && best && !best.broken) { best.problems = []; best.forgets = false; log('the model finds no fault in what the trial run named; the app is kept'); break; }
+        // It runs, and the model has looked again and stands by it: believed. "best" is then the version it was asked about, or a better one.
+        // What it hides of the saved things is still said: the model cannot know what the wearer had.
+        if (read.fine && best && !best.broken) { best.problems = []; log('the model finds no fault in what the trial run named; the app is kept'); break; }
         job.step = 'trying';
         const seen = read.code ? await check({ code: read.code, about: read.about, lang: job.lang, connected: there, draws: provider.cloud && !job.change && !job.round })
           : { problems: [read.question ? 'No more questions: decide yourself, and answer with the finished app.' : read.problem ?? 'That was not an app. Answer with the finished app.'], broken: true, nothing: true };
-        if (was && read.code && !seen.broken && hasKept(job.base) && await forgetsKept({ about: was, code: store.code(job.base) }, { about: read.about, code: read.code }, job.lang)) {
-          seen.forgets = true; seen.problems.unshift(FORGETS);
+        if (was && read.code && !seen.broken && hasKept(job.base)) {
+          const fresh = { about: read.about, code: read.code };
+          seen.hidden = Boolean(shown) && await forgetsKept(shown, fresh, job.lang);
+          // Only what this change hides is asked to be corrected. Going back to what was shown before is no fault.
+          if ((!shown || seen.hidden) && await forgetsKept({ about: was, code: store.code(job.base) }, fresh, job.lang)) { seen.forgets = true; seen.problems.unshift(FORGETS); }
         }
         if (job.stop.signal.aborted) return;
         nearly ||= Boolean(seen.nearly);
@@ -292,7 +298,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       if (!best || best.broken) { const why = provider.cloud || nearly ? NOT_RUNNING : TOO_SMALL; throw Object.assign(new Error(why[job.lang] ?? why.en), { kind: why === TOO_SMALL ? 'small' : 'broken' }); }
       if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
       const name = freeName(job.change && !RENAMES.test(job.wish) ? was.name : best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
-      store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
+      const lost = best.forgets === true || best.hidden === true;
+      store.save(job.id, { ...best.about, hides: job.change && lost ? true : undefined, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
       job.saved = true;                                                       // from here on it is done: halt() leaves it
       let picture = best.preview?.[0]?.shapes ? best.preview[0] : null;
       if (job.change && picture) {
@@ -300,7 +307,6 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         if (jobs.get(job.id) !== job) return;                                  // deleted or forgotten while it was drawn
       }
       jobs.delete(job.id); undone.delete(job.id);
-      const lost = best.forgets === true;
       if (lost) picture = null;
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
       const next = idea(job, best.next);
@@ -340,6 +346,22 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       if (!mine || looks(mine) === looks(none) || zeros(mine).some((z) => zeros(none).includes(z))) return null;
       return { shapes: mine.shapes, bottom: mine.bottom, words: mine.words };
     } catch { return null; }
+  }
+  /** One version back; all: and on, past every change that hides what was saved. */
+  function takeBack(id, all) {
+    if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Undo when that is done.'), 409);
+    const current = () => { try { return { about: store.get(id), code: store.code(id) }; } catch (e) { if (e.code === 'held') throw e; return null; } };      // damaged: nothing to put back later
+    const back = () => store.undo(id, (name) => freeName(name, id));         // it can refuse: only then is an open one closed
+    const was = current(), group = was ? [was] : [];
+    back();
+    if (all && was?.about.hides && hasKept(id)) {
+      for (let now = current(); now?.about.hides && now.about.canUndo; now = current()) {
+        try { back(); } catch { break; }                                    // an earlier one is damaged: this far, then
+        group.unshift(now);
+      }
+    }
+    if (was) undone.set(id, [...(undone.get(id) ?? []), group]); else undone.delete(id);
+    return changed(id);
   }
   /** Another version is in its place. What it kept and will remind of stays. */
   function changed(id) { runner.drop(id, { keep: true }); jobs.delete(id); done.delete(id); look(id); return store.get(id); }
@@ -388,19 +410,15 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     /** Its words stay out of the log and away from cloud services. */
     marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch (e) { return e.status !== 404; } },      // cannot be read: rather too careful
     names: () => store.list().map(({ id, name, included }) => ({ id, name, included })),
-    undo(id) {
-      if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Undo when that is done.'), 409);
-      let was = null;                                                      // damaged: nothing to put back later
-      try { was = { about: store.get(id), code: store.code(id) }; } catch (e) { if (e.code === 'held') throw e; }
-      store.undo(id, (name) => freeName(name, id)); if (was) undone.set(id, [...(undone.get(id) ?? []), was]); else undone.delete(id);      // it can refuse: only then is an open one closed
-      return changed(id);
-    },
-    /** The change that was undone, once more. Kept until CanUEven closes. */
+    undo: (id) => takeBack(id, false),
+    /** Said by talking, "undo that": where the last changes hide what was saved, back to the version that showed it. */
+    putBack: (id) => takeBack(id, true),
+    /** What the last undo took away, once more. Kept until CanUEven closes. */
     redo(id) {
-      const was = undone.get(id)?.at(-1);
-      if (!was) throw fail('There is no undone change to put back.', 409);
+      const group = undone.get(id)?.at(-1);
+      if (!group) throw fail('There is no undone change to put back.', 409);
       if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Wait for that to finish.'), 409);
-      store.save(id, { ...was.about, name: freeName(was.about.name, id) }, was.code);
+      while (group.length) { const was = group[0]; store.save(id, { ...was.about, name: freeName(was.about.name, id) }, was.code); group.shift(); }
       undone.get(id).pop(); if (!undone.get(id).length) undone.delete(id);
       return changed(id);
     },

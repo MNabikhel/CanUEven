@@ -814,6 +814,19 @@ test('from Work IQ to a cloud service: what a practice talk, steps or a quiz on 
     assert.ok(!(await w.call('do/practice-reply', { ...sends.talk, about: 'coffee', talk: [{ me: 'Hello' }], since: now })).over, 'a new talk goes on');
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
+test('"just answer" on the card for a company answers that sentence: the same card does not come back', async () => {
+  const w = await twoModels(), run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' });
+  try {
+    for (const text of ['make me an app that keeps a diary of my sourdough starter', '做一个记录酸面团喂养情况的应用', '做一個記錄酸麵團餵養情況的應用']) {
+      const { tool } = await w.call('ask-text', { text }); assert.equal(tool.do, 'offer', text);
+      assert.ok(text.includes(tool.wish), `the card shows other words than were said: ${tool.wish}`);
+      await w.call('do/builder-ask', { ticket: tool.ticket, text: tool.ask });            // the double tap
+      const said = await w.call('ask-text', { text: tool.ask });
+      assert.equal(said.tool, undefined, `"${text}" was answered with the card again`);
+    }
+    assert.deepEqual([(await w.call('pc/own-apps')).jobs, w.cloud.sent.length], [[], 0], 'nothing is built, and nothing goes to the company');
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
 test('"forget everything" takes a wish that waits for an answer, and a build under way, with it', async () => {
   const w = await twoModels(), WISH = 'my ZORBLAX pills'; w.cloud.says = () => 'QUESTION: Which medicine is it?';
   const run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' }), jobs = async () => (await w.call('pc/own-apps')).jobs;

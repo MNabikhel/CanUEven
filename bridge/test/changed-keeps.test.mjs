@@ -44,3 +44,25 @@ test('a number wider than the whole display is made to fit; a figure on its way 
   assert.equal(fitted(figure(560, '12'), 160), 0);
   assert.equal(fitted(figure(288, '1234'), 310), 0);
 });
+
+// The main chat's condition: such a sentence goes to a cloud builder only under a yes for this app that is still open.
+test('"put the name on top" leaves the computer under an open yes for that app, not once it is closed or the yes has ended', { timeout: 180000 }, async () => {
+  const g = await together({ cloud: true });
+  try {
+    const first = await g.say('Make me an app that counts Quastel push-ups.');
+    if (first.tool?.do === 'offer') await g.tap();
+    assert.ok(await g.shows(/is ready|Tap: one more/), g.screen()); if (/Tap: open/.test(g.screen())) await g.tap();
+    const at = g.builds('cloud');
+    g.answers.push(reply('Push-Ups', 'v1'));
+    const r = await g.say('put the name on top');
+    if (r.tool?.do === 'offer') await g.tap();                                  // the yes for this app
+    assert.ok(await g.shows(/is changed/), g.screen()); assert.ok(g.builds('cloud') > at, 'under the yes it goes'); await g.tap();
+    for (const end of ['close the app', 'new conversation']) {
+      await g.say(end);
+      const before = g.builds('cloud');
+      const after = await g.say('put the name on top');
+      assert.notEqual(after.tool?.do, 'watch', `${end}: ${after.reply}`);
+      assert.equal(g.builds('cloud'), before, `${end}: it left`);
+    }
+  } finally { await g.close(); }
+});
