@@ -373,6 +373,10 @@ const ZH_SAYS = {
 export const UNDO = /^(?:(?:no|wait|oops|sorry|please|just|actually) )*(?:undo|un-do|and do|on do|revert|take (?:that|it) back|(?:put|bring|get|give) (?:it|that|them|those|the [\w'-]+(?: timer)?|my timers?)(?: me)? back|change (?:it|that) back|go back to (?:how|what) it was|(?:put|leave) it (?:how|the way|as) it was)(?: (?:it|that|this|the last (?:one|thing|change|bit)|how it was|the way it was|to how it was|again|what (?:i|you) (?:just )?did))*$/;
 export const ZH_UNDO = /^(?:把?它?|刚才的|还是|给我|帮我|\s)*(?:撤销|撤消|撤回|收回|复原|还原|恢复原样|恢复|undo|退回去?|[改变调放弄]回[去来]|回到刚才)(?:一?下|刚才的?|上一?步|它|那个|\s|操作|计时器?|原来的?样子?|吧|了)*$/iu;
 const OTHER = /^(?:(?:no|nah|not|that|this|one|it|sorry|wait|i|mean|meant|said|wanted|was) )*(?:the )?other (?:one|timer)(?: (?:please|i meant|i mean|instead))*$/, ZH_OTHER = /^(?:不是|不对|错了|不|这个|那个|我|说的?|要|是|\s)*(?:另外?一?个|另一个|别的那个)(?:计时器?|才对|啦|\s)*$/u;
+// after more time was added, this takes back that and leaves the timer
+const OFF_AGAIN = /^(?:(?:no|nah|oh|actually|wait|sorry|oops)[, ]+)*(?:please )?take (?:it|that|them|those) off(?: again)?(?: please)?[.!]*$/;
+// about a timer that was just set: it is to be left as it is
+const LEAVE_NEW = /^(?:不是[^，,。]{0,8}(?:计时器?|計時器?|定时器?|定時器?)[，,。\s]*)?(?:别动[它他]|別動[它他]|不用管[它他]|别管[它他]|別管[它他])(?:了|啊)?[。.！!]*$/u;
 const THIS = /^(?:not (?:that|this)(?: one)?|no|nah|wrong one|sorry|wait|oops|不是|不对|错了|不|哎|不是(?:这|那)个)$/u;
 
 const PAUSE_AFTER_ALL = /\b(?:stop|cancel)\b[^,.]*[,.] ?(?:no,? wait|no|wait|actually|sorry|i mean)[,.]? (?:just )?pause(?: it| that| the timer)?(?=$|[,.])/;
@@ -560,6 +564,8 @@ export function means(heard, now) {
   if (/^\s*(?:(?:hey|oh|um|and|ok(?:ay)?|wait|can you|could you|please|just)[ ,]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|min|mo|sec(?:ond)?|moment)(?:[ ,]+please)?[\s.?!]*$|^\s*(?:请|請)?[给給]我一(?:分[钟鐘]|秒[钟鐘]?)(?:吧|好[吗嗎]|行[吗嗎])?[\s.。!！?？]*$/iu.test(said.raw ?? said.s) || /[一二两兩三四五六七八九十\d]分[还還]是/u.test(said.s)) return null;
   const last = now.about?.last?.kind === 'timer' ? now.about.last : null, kind = now.about?.kind;
   const here = kind === 'timer' || (last && !kind && (last.did === 'rang' || now.has.includes('timer'))), runs = here || now.has.includes('timer');
+  if (last?.did === 'add' && OFF_AGAIN.test(said.s.trim())) return { sure: true, whole: true, tool: { kind: 'timer', do: 'undo' }, reply: 'Back as it was.' };
+  if (last?.did === 'start' && LEAVE_NEW.test(heard.raw.trim())) return { sure: true, whole: true, reply: '什么都没有改。' };
   if (/^(?:打开|启动|开启|open|launch)/i.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;      // 打开两小时计划 is an app
   if (FOCUS.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;
   if (TWO_HERE.test(said.s)) return null;
