@@ -153,7 +153,7 @@ export default {
     if (ticket && offers.has(ticket) && SAID_NO.test(text.trim())) return { do: 'no', ticket };
     const mine = together.id(), near = inHand(ctx, mine);
     // (an app that was only opened has nothing to keep: "done" stays its own word)
-    if (mine && together.held() && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !ctx.desk))) return { do: 'end', id: mine };
+    if (mine && !together.onlyOpened() && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !ctx.desk))) return { do: 'end', id: mine };
     // "close the app", "go home": closed by voice it ends as with the double tap, and at once
     // ("close it" over a timer, a list or an answer is about that: what is on the display comes first)
     if (mine && CLOSES.test(text.trim()) && !ctx.desk && (onTop(ctx) || /\bapp\b|应用|應用/i.test(text))) return { do: 'end', id: mine, shut: true };

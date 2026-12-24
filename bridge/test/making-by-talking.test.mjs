@@ -27,7 +27,7 @@ test('"恢复" alone takes the change back only with the app on the display', ()
 test('an app that is opened is the subject only when no other is, and with no yes', () => {
   let t = 0;
   const s = makeTogether({ now: () => t });
-  s.look('a'); assert.equal(s.id(), 'a'); assert.equal(s.allowed('a', 'OpenAI', 'k'), false);
+  s.look('a'); assert.equal(s.id(), 'a'); assert.equal(s.onlyOpened(), true); assert.equal(s.allowed('a', 'OpenAI', 'k'), false);
   s.allow('a', 'OpenAI', 'k'); s.look('b'); assert.equal(s.id(), 'a', 'opening another takes nothing over'); assert.equal(s.allowed('a', 'OpenAI', 'k'), true);
   t += 11 * 60000; s.look('b'); assert.equal(s.id(), 'b'); assert.equal(s.allowed('b', 'OpenAI', 'k'), false);
 });

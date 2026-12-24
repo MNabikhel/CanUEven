@@ -27,10 +27,12 @@ export function makeTogether({ now = Date.now } = {}) {
     /** An app is built or changed from the glasses, or said something about. The same one: it goes on. */
     start(id) {
       if (live()?.id !== id) s = { id, at: now(), consent: null, said: [], ideas: [], idea: '', ignored: 0, closedAt: 0, away: false };
-      s.at = now(); s.closedAt = 0; s.away = false;
+      s.at = now(); s.closedAt = 0; s.away = false; s.looked = false;
     },
     /** It was opened: the subject when no app is. No yes comes with it, and another app's session stays. */
-    look(id) { if (!live()) this.start(id); },
+    look(id) { if (!live()) { this.start(id); s.looked = true; } },
+    /** Only opened: nothing was built or said about it. */
+    onlyOpened: () => Boolean(live()?.looked),
     /** The tap, or the yes: changes to this app may go to this company, with this key, until the session ends. */
     allow(id, company, key) {
       this.start(id);
@@ -42,7 +44,7 @@ export function makeTogether({ now = Date.now } = {}) {
     /** A sentence about the app. shared: it was said under the consent, so it may go to a cloud service later. */
     remember(id, text, { shared = false } = {}) {
       if (live()?.id !== id) return;
-      s.at = now();
+      s.at = now(); s.looked = false;
       s.said = [...s.said, { text: String(text), shared }].slice(-KEPT);
     },
     /** The sentences said before, for the model that makes the change. cloud: only the ones that may go. */
