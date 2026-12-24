@@ -362,12 +362,15 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const sorts = sort && !workIq;                                        // the model says "order" or "question" first (assistant/meant.mjs)
     // an order about a timer, a reminder or a list: asked to write it again in a form the rules know (assistant/reword.mjs)
-    const forms = sorts && offerTo ? await formsOf(text, offerTo) : [];
+    // What leaves this computer says nothing of what is kept or running here: elsewhere the forms are chosen by the
+    // words alone, as if there were a timer and a list. offerOf throws away what does not fit
+    const far = provider.cloud || !onThisComputer(llmUrl);
+    const forms = sorts && offerTo ? await formsOf(text, far ? { ...offerTo, running: 1, listed: true } : offerTo) : [];
     const added = note + noteFor(forms, isChinese(text));
     const asked = added ? [...asBefore.slice(0, -1), { role: 'user', content: text + added }] : asBefore;
     // It may be an order: a short request asks that first. A line that may be offered is offered at once; anything else,
     // and the sentence is asked as before. Only to a model on this computer: nothing is sent anywhere else twice
-    if (forms.length && !provider.cloud && onThisComputer(llmUrl)) {
+    if (forms.length && !far) {
       const short = await provider.ask({ system: system + SORT, history: [{ role: 'user', content: text + note + firstNoteFor(forms, isChinese(text)) }], onProgress: onProgress && ((p) => onProgress({ ...p, answer: '' })), cancel: until.cancel, needs: 1, think: false, most: 80 });
       const { said, message } = untagMessage(short.message);
       const line = said === 'order' && !short.refused && !noAnswer(message) ? lineOf(splitReply(message.content, message.reasoning_content || message.reasoning).answer) : '';

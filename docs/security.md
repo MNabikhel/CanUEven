@@ -67,7 +67,8 @@ Anthropic over an encrypted connection, with your API key. They get:
 - the question, the last few questions and answers, and the instruction to answer briefly;
 - with a sentence about a timer, a reminder or a list that CanUEven did not understand, also one
   that only tells of something, a few fixed words under it, asking for it to be said again in a
-  plain form;
+  plain form. A time or a length of time in the sentence can be enough for that. Which words are
+  added depends on your sentence alone, not on your timers or your lists;
 - the date and time, when the question is about "today" or "now";
 - what you say in a practice talk, your steps when you ask about one of them, and the subject of
   a quiz, a list or flash cards that it writes;
