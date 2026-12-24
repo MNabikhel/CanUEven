@@ -271,8 +271,9 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         }
         if (!best && read.cannot) { job.state = 'failed'; job.cannot = true; job.kind = 'cannot'; job.error = read.cannot; log(`no app: the model said it cannot be done (${now() - t0} ms)`); return; }
         if (!best && read.question && !job.asked) { job.state = 'asking'; job.question = read.question; log('the model asks one question first'); return; }
-        // It runs, and the model has looked again and stands by it: believed. "best" is then the version it was asked about, or a better one
-        if (read.fine && best && !best.broken) { best.problems = []; best.forgets = false; log('the model finds no fault in what the trial run named; the app is kept'); break; }
+        // It runs, and the model has looked again and stands by it: believed. "best" is then the version it was asked about, or a better one.
+        // What it hides of the saved things is still said: the model cannot know what the wearer had.
+        if (read.fine && best && !best.broken) { best.problems = []; log('the model finds no fault in what the trial run named; the app is kept'); break; }
         job.step = 'trying';
         const seen = read.code ? await check({ code: read.code, about: read.about, lang: job.lang, connected: there, draws: provider.cloud && !job.change && !job.round })
           : { problems: [read.question ? 'No more questions: decide yourself, and answer with the finished app.' : read.problem ?? 'That was not an app. Answer with the finished app.'], broken: true, nothing: true };

@@ -125,3 +125,12 @@ test('by talking: the warning stays, and "No, put it back how it was" brings the
     assert.match(g.screen(), /\b3\b/, g.screen());
   } finally { await g.close(); }
 });
+
+test('a model that answers "no fault" keeps its app, and the hidden numbers are still said', async () => {
+  const w = workshop(), id = await counted(w, 'count my push-ups');
+  const got = await w.change(id, 'make it green', reply(counter('total')), 'NO FAULT: the new key is on purpose.');
+  assert.equal(got.state, 'ready'); assert.match(w.store.code(id), /total/);
+  assert.equal(got.forgets, true); assert.equal(got.first, null);
+  w.maker.putBack(id);
+  assert.match(await w.shows(id), /7/);
+});
