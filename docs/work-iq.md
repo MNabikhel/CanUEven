@@ -81,8 +81,8 @@ sequenceDiagram
    ![The Work IQ box in Settings, with what switching it on means](app-workiq.png)
 
 4. **Open Try it and ask "When is my next meeting?".** While Work IQ is on, every
-   answer ends with a line that says where it came from: `(from Work IQ)` if it was
-   looked up, `(not from Work IQ)` if the model answered on its own (`（来自 Work IQ）`
+   answer to a question ends with a line that says where it came from: `(from Work IQ)` if
+   it was looked up, `(not from Work IQ)` if the model answered on its own (`（来自 Work IQ）`
    and `（未使用 Work IQ）` under a Chinese answer; `（來自 Work IQ）` in place of the
    first when Traditional characters are chosen in Settings). A work answer that ends
    with `(not from Work IQ)` is a guess: don't rely on it. This check stays on the
@@ -90,12 +90,13 @@ sequenceDiagram
 5. **For the glasses**, set up the encrypted connection ([From anywhere](../README.md#from-anywhere))
    and scan the code on **Home** again. With Work IQ on, Home (and `npm run qr` and
    `npm run url` in a terminal) offers only the encrypted ways in, and a phone on plain
-   Wi-Fi gets no answers. When no encrypted way is set up, they and the start window say
+   Wi-Fi gets no answers. When no encrypted way is set up, they say
    so and point to [From anywhere](../README.md#from-anywhere).
 
 To switch it off, untick the box in Settings and save. CanUEven stops the program,
-questions go to the model alone again, and the conversation so far is forgotten. A
-question that was being answered at that moment makes no more look-ups: it ends with
+questions go to the model alone again, and the conversation so far is forgotten. A practice
+talk, steps or a quiz from before get no more answers from the model: start them again. A question
+that was being answered at that moment makes no more look-ups: it ends with
 `Work IQ was switched off or changed in Settings while this question was being answered.
 Ask the question again.` The same happens when Settings is changed to reach Work IQ
 through LM Studio instead.
@@ -224,7 +225,7 @@ alone again, and the conversation so far is forgotten.
 ## What CanUEven enforces
 
 Each of these is in code (`bridge/workiq.mjs`, `bridge/mcp.mjs`, `bridge/providers.mjs`
-and `bridge/server.mjs`) and has an automated test (`bridge/test/workiq.test.mjs` and
+and `bridge/server.mjs`) and has an automated test (most of them in `bridge/test/workiq.test.mjs` and
 `bridge/test/workiq-program.test.mjs`).
 
 - **Off unless you switch it on**, with a tick that says your company allows it.
@@ -232,15 +233,17 @@ and `bridge/server.mjs`) and has an automated test (`bridge/test/workiq.test.mjs
   Claude: company information is never sent to a cloud AI service. Choosing one switches
   Work IQ off. LM Studio must be on the same computer as CanUEven: `LLM_URL` has to use
   `localhost` or an address such as 127.0.0.1, not a name that only looks like one.
+- **No speech service on the internet.** What you say is turned into text on this computer or in
+  your own network. With a speech address on the internet (`STT_URL`), Work IQ cannot be on.
 - **Read-only.** The model is offered one tool, `ask`. The Work IQ tools that create,
   change, delete or send cannot be put on the list, under any of the names Microsoft
   gives them (`create_entity`, `update_entity`, `delete_entity`, `do_action`, `create`,
   `update`, `delete`, `do-action`). If the model asks for a tool that is not on the
   list, or LM Studio reports the use of one, the question is stopped.
-- **Every answer says where it came from.** While Work IQ is on, an answer ends with
+- **Every answer to a question says where it came from.** While Work IQ is on, it ends with
   `(from Work IQ)` if a look-up was made for it, and with `(not from Work IQ)` if the
   model answered on its own. Only CanUEven writes that line: if a model writes one
-  itself, it is taken out.
+  itself, it is taken out. An answer from a service you connected yourself names that service.
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers while Work IQ is
   on, only a line saying why. Answers go out only through the `https://` address or over
   a private VPN such as Tailscale. A VPN counts only when its connection's name shows it
@@ -253,8 +256,14 @@ and `bridge/server.mjs`) and has an automated test (`bridge/test/workiq.test.mjs
   are never printed in CanUEven's output, even if `LOG_TEXT=1` is set. When Work IQ could
   not answer, the reason goes back only to where the question was asked; the note about
   it on Home is shown on this computer only, and is forgotten with the conversation:
-  after the idle time, and when Work IQ or the model is changed in Settings.
-- **Apps the AI builds never use it.**
+  after the idle time, and when Work IQ or the model is changed in Settings. While Work IQ is on,
+  "keep that" does not save an answer, and flash cards made on the glasses are not saved. Your
+  own words after "remember that ..." still can be.
+- **Apps the AI builds never use it.** While it is on, only a model on this computer builds apps.
+  An app made or changed in that time never goes to a cloud service, also not after you switch
+  Work IQ off.
+- **Connected services are separate.** While Work IQ is on, "my calendar" means the one from work.
+  If you name a service from the screen Connectors in a question, your words go to that service.
 - **No Microsoft sign-in in CanUEven.** There is nothing to steal from its files.
 
 With Microsoft's program, also:
@@ -344,13 +353,13 @@ Microsoft's Work IQ program:
   It then answered "Do I have any unread mail?" with "Yes, you have 2 unread emails in
   your inbox", without a look-up: made up. That is why every answer now says whether it
   was looked up. Use a model that handles tools well; of the two tried, that was Qwen3.
-- **The rules above**, in 18 automated checks against the stand-in.
+- **The rules above**, in automated checks against the stand-in.
 - **The Settings screen**, in a browser: the choice between the two ways, the refusal
   when the terms are not accepted, the tick, and what gets saved.
 
 Through LM Studio:
 
-- **The rules above**, in 16 automated checks, against a stand-in that answers the way
+- **The rules above**, in automated checks, against a stand-in that answers the way
   LM Studio's documentation describes.
 - **A real LM Studio (0.4, without its window) that had not been set up for it.**
   Switching Work IQ on was refused at once with the two switches to turn on, and

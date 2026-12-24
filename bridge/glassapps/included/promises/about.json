@@ -1,0 +1,32 @@
+{
+  "kind": "glasses",
+  "name": "Promises",
+  "about": "What you said you would do, with the day worked out, and what is late on top",
+  "zh": {
+    "name": "承诺",
+    "about": "你答应要做的事，自动算好日期，晚了的排在最前"
+  },
+  "uses": [
+    {
+      "connector": "todos",
+      "tools": [
+        "add_todo"
+      ],
+      "why": "to add a promise when you ask for it",
+      "whyZh": "你要求时，把承诺加到待办"
+    }
+  ],
+  "hears": {
+    "en": [
+      { "say": "what (did I promise|have I promised|are my promises) [to do]", "ask": true },
+      { "say": "what (did I promise|have I promised) {name}", "ask": true },
+      "I [just] promised {name} {text}"
+    ],
+    "zh": [
+      { "say": "我[都]答应(了|过)[谁](什么|什么事|哪些事|做什么)", "ask": true },
+      { "say": "我[都]有(什么|哪些)承诺", "ask": true },
+      { "say": "我[都]答应(了|过){name}(什么|什么事|哪些事|做什么)", "ask": true },
+      "我[刚|刚刚]答应[了|过]{name}{text}"
+    ]
+  }
+}

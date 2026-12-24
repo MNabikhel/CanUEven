@@ -3,9 +3,9 @@
 # push to the default branch, and when someone presses "Run workflow" on the Actions page.
 #
 # Each run does what a person does by hand: in the bridge folder, "npm ci", then
-# "npm test". One run on Windows and one on a Mac then also use the start file the way a new
-# owner does: a first start without Node.js, a second one, and an update. Those two download
-# what a first start downloads. The checks use stand-ins and made-up values, so nothing here
+# "npm test". One run on each system then also uses the start file the way a new owner does: a
+# first start without Node.js, one that is cut off, a second one, and an update. Those three
+# download what a first start downloads. The checks use stand-ins and made-up values, so nothing here
 # needs a key, a secret or a sign-in, and the runs may only read the repository. Keep it that
 # way: no secrets, no permission to write, and no step that publishes, pushes or deploys.
 #
@@ -41,7 +41,7 @@ jobs:
   checks:
     name: ${{ matrix.system }}, Node.js ${{ matrix.called }}
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       # One system failing does not stop the others: each says for itself what it found.
       fail-fast: false
@@ -52,7 +52,7 @@ jobs:
           # newest long-term version, which is what the README tells people to install.
           # 20.17.0 is the oldest version the app accepts.
           - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)' }
-          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)' }
+          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }
           - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version' }
           - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }
           - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version' }
@@ -85,10 +85,16 @@ jobs:
       # The start file itself, on the systems it is made for. It is given a computer without
       # Node.js and goes through what bridge/test/real-start.mjs says at its top. This is a
       # step and not a run of its own, because GitHub often has few Macs free.
-      - name: Start it, start it again, update it (Windows and macOS)
+      - name: Use the start file (first start, cut off, twice at once, update)
         if: ${{ matrix.start }}
         working-directory: bridge
         run: node test/real-start.mjs
+      # A whole day with the app, with stand-ins for everything outside it (what it does is at
+      # the top of bridge/test/real-day.mjs).
+      - name: Live a day with the app
+        if: ${{ matrix.start }}
+        working-directory: bridge
+        run: node test/real-day.mjs
 
   # One line that says whether every run above passed, so that a rule on the default
   # branch has a single name to ask for however the list above changes. It always runs,

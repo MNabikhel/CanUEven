@@ -9,15 +9,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { openAiCompatible } from '../providers.mjs';
+import { privacyOf, privacyOnPhone } from '../glasses/privacy.js';
 import { workIqConfig, transcript, workIqProblem, fromOutput, withSource, WORK_IQ_SYSTEM, NEEDS_ENCRYPTION, writtenToolCall } from '../workiq.mjs';
 import { settingsChanges, settingsView, readSettings } from '../settings.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -28,7 +29,6 @@ const ZH_MEETING = '下午三点开会。';
 const ZH_OWN = '台北是首都。（来自 Work IQ）';                               // the model's own words, falsely marked as looked up
 const SECRET_QUESTION = 'when is my next meeting about the secret merger';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 // What a real LM Studio answered (Dec 14, 2026) when its settings did not allow it:
 const DENIED = { error: { message: "Permission denied to use plugin 'mcp/workiq'. Ensure that the server configuration allows plugin usage and, if using an API token, it has the necessary permissions.", type: 'invalid_request', param: 'integrations', code: null } };
@@ -50,6 +50,7 @@ const fakeLm = http.createServer((req, res) => {
     const asked = JSON.parse(Buffer.concat(body).toString() || '{}');
     if (req.url === '/v1/chat/completions') {
       lm.completions.push(asked);
+      if (lm.words) return out(200, { choices: [{ message: { role: 'assistant', content: lm.words } }] });
       return out(200, { choices: [{ message: { role: 'assistant', content: asked.max_tokens === 1 ? '' : '<!doctype html><html><head><title>Tip Sheet</title></head><body><h1>Tips</h1><script>1</script></body></html>' } }] });
     }
     if (req.url !== '/api/v1/chat') return out(404, { error: 'not found' });
@@ -104,14 +105,14 @@ const fakeLm = http.createServer((req, res) => {
     for (const ev of events) {
       if (res.destroyed) return;
       res.write(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
-      await sleep(lm.mode === 'write-tool' ? 40 : 2);
+      await sleep(ev.content?.startsWith('Your next') && lm.slow ? lm.slow : lm.mode === 'write-tool' ? 40 : 2);
     }
     res.end();
   });
 });
 const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port)));
 const lmUrl = `http://127.0.0.1:${lmPort}/v1`;
-const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false, hold: null, held: 0, dropped: 0 });
+const reset = (mode = 'ok') => Object.assign(lm, { mode, chats: [], completions: [], auth: [], cutOff: false, hold: null, held: 0, dropped: 0, words: '', slow: 0 });
 
 const started = [];
 const settingsFiles = [], dataDirs = [];
@@ -349,7 +350,7 @@ test('with Work IQ on: answered on this computer and over the encrypted address,
   const before = lm.chats.length;
   const wifi = await ask(b.port, 'what is in my inbox', onWifi(b.port));
   assert.equal(wifi.status, 200);
-  assert.deepEqual(wifi.json, { heard: '', reply: NEEDS_ENCRYPTION });
+  assert.deepEqual(wifi.json, { heard: '', reply: NEEDS_ENCRYPTION, refused: true });
   assert.equal(lm.chats.length, before);
   assert.equal((await request(b.port, 'GET', 'health', { headers: onWifi(b.port) })).json.workIq.needsEncryption, true);
   assert.equal((await request(b.port, 'GET', 'health', { headers: viaRemote })).json.workIq.needsEncryption, undefined);
@@ -368,12 +369,42 @@ test('with Work IQ on: answered on this computer and over the encrypted address,
   assert.match(b.log, /not answered: Work IQ is on/);
 });
 
+test('with Work IQ on: the page is told the source is open, and what came from company data stays marked, also after a stop and in other words', async () => {
+  const b = await startBridge({ WORK_IQ: '1', REMOTE_URL: `https://${REMOTE}` });
+  const lines = (r) => r.text.trim().split('\n').map((l) => JSON.parse(l));
+  const live = async (route, body, headers = {}) => lines(await request(b.port, 'POST', `${route}?stream=live`, { headers: { ...json, ...headers }, body: JSON.stringify(body) }));
+  reset('zh-own');                                                          // the model's own words: no look-up
+  const first = await live('ask-text', { text: 'what is the capital' });
+  assert.equal(first[0].source, 'open', 'known before the first word is shown');
+  const { turn } = first.at(-1);
+
+  // "more" looks something up and is stopped halfway
+  reset(); lm.slow = 1500;
+  await new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: `/k/${KEY}/ask-again?stream=live`, headers: { Host: `localhost:${b.port}`, ...json } }, (res) => {
+      let got = '';
+      res.on('data', (d) => { got += d; if (got.includes('Your next meeting')) { r.destroy(); resolve(); } });
+      res.on('end', () => reject(new Error(got)));
+    });
+    r.on('error', () => {}); r.end(JSON.stringify({ how: 'more', turn }));
+  });
+  for (let i = 0; i < 50 && !lm.cutOff; i++) await sleep(40);
+  reset(); lm.words = 'Budget review.';
+  const short = (await live('ask-again', { how: 'shorter', turn }, viaRemote)).at(-1);
+  assert.equal(short.reply, 'Budget review.\n(from Work IQ)');
+
+  const before = lm.completions.length;                                     // plain Wi-Fi gets nothing of it
+  assert.deepEqual((await live('ask-again', { how: 'shorter', turn }, onWifi(b.port))), [{ done: true, heard: '', reply: NEEDS_ENCRYPTION, refused: true }]);
+  assert.equal(lm.completions.length, before);
+  assert.doesNotMatch(b.log, /Budget/);
+});
+
 test('with Traditional characters chosen, the mark is written in them, and a made-up mark from the model is taken out', async () => {
   const b = await startBridge({ WORK_IQ: '1', STT_CHINESE: 'traditional' });
   reset('zh');
   assert.equal((await ask(b.port, '下午幾點開會')).json.reply, '下午三點開會。\n（來自 Work IQ）');
   reset('zh-own');
-  assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '臺北是首都。\n（未使用 Work IQ）');
+  assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '台北是首都。\n（未使用 Work IQ）');
 });
 
 test('with Work IQ on and no encrypted address, Home has no code to offer and says why', async () => {
@@ -441,7 +472,7 @@ test('Settings: Work IQ is switched on only after LM Studio allows it, shows a f
   assert.equal(off.json.workIq.on, false);
   assert.equal(readSettings(b.settingsFile).WORK_IQ, undefined);
   reset();
-  await ask(b.port, 'what is two plus two');
+  await ask(b.port, 'what comes after three');
   assert.equal(lm.chats.length, 0);
   assert.equal(lm.completions.length, 1);
   assert.doesNotMatch(JSON.stringify(lm.completions[0].messages), /Budget review/, 'what Work IQ answered earlier is not carried over');
@@ -490,7 +521,7 @@ async function everywhere(b, { on, server = 'workiq' }, what) {
   assert.equal(file.WORK_IQ_SERVER, server === 'workiq' ? undefined : server, `${what}: the server name in the settings file`);
   assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, on, `${what}: the running app`);
   const chats = lm.chats.length, completions = lm.completions.length;
-  const r = await ask(b.port, 'when is my next meeting');
+  const r = await ask(b.port, 'which meeting is about the budget');
   assert.equal(r.status, 200, `${what}: the next question is answered`);
   if (on) {
     assert.equal(lm.chats.length, chats + 1, `${what}: the next question goes to Work IQ`);
@@ -535,7 +566,7 @@ test('Settings, two saves at once: the window whose change was not saved shows t
     let pressed;
     Object.assign(page, {
       form: { addEventListener: (kind, f) => { pressed = f; }, elements: {} }, $: (id) => (fields[id] ??= { value: '', checked: false }),
-      chosen: () => 'lmstudio', SERVICES: {}, thinkOwn: false, windowSaved: '', drawWindow() {},
+      chosen: () => 'lmstudio', SERVICES: {}, windowSaved: '', asSaved: '', drawWindow() {}, drawLines() {}, drawUnsaved() {}, lacking: () => [], filledIn: () => ({ provider: 'lmstudio' }), setTimeout() {},
       post: async () => { if (typeMore) { page.dirty = true; page.edits += 1; } return outcome(); },
     });
     vm.runInContext(`${part}; ${submit}`, page);
@@ -626,3 +657,79 @@ for (const form of ['part', 'whole']) {
     assert.doesNotMatch(b.log, /Unhandled|unhandled|TypeError/, b.log);
   });
 }
+test('Work IQ and a speech server on the internet: refused at the start and when Settings are saved; one in the own network is fine', async () => {
+  const both = refusesToStart({ WORK_IQ: '1', STT_CMD: '', STT_URL: 'https://speech.example.com/v1', ALLOW_REMOTE: '1' });
+  assert.equal(both.status, 1); assert.match(both.stderr, /Refusing to start.*Work IQ is on.*STT_URL \(speech\.example\.com\) is on the internet.*bridge\/\.env.*starts with STT_URL.*WORK_IQ=1/s);   // Settings cannot be opened then, so the lines are named
+  const b = await startBridge({ STT_CMD: '', STT_URL: 'https://speech.example.com/v1', ALLOW_REMOTE: '1' });
+  const { json: now } = await request(b.port, 'GET', 'settings');
+  const r = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify(wholeForm(now, { workIq: true, workIqVia: 'lmstudio', workIqServer: 'workiq', workIqOk: true })) });
+  assert.equal(r.status, 400); assert.match(r.json.error, /speech must be turned into text/);
+  assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, false); assert.equal(readSettings(b.settingsFile).WORK_IQ, undefined);
+  assert.equal((await startBridge({ WORK_IQ: '1', STT_CMD: '', STT_URL: 'http://192.168.1.50:9000/v1' })).child.exitCode, null);
+});
+
+test('the program\'s own screen says where questions and speech really go', async () => {
+  const says = (llm, stt = 'here', workIq = false) => { const h = llm && { llm: { cloud: false, provider: 'LM Studio', ...llm }, stt: { mode: 'x', at: stt }, workIq: { on: workIq } }, { title, text } = privacyOf(h); return `${title}: ${text}`; };
+  assert.equal(says({ at: 'here' }), 'Private: Answered on this computer.');
+  assert.match(says({ at: 'network' }), /another computer in your network/); assert.match(says({ at: 'llm.example.com' }), /over the internet to llm\.example\.com/);
+  for (const at of ['network', 'llm.example.com']) assert.doesNotMatch(says({ at }), /Private|this computer/);
+  assert.match(says({ at: 'here' }, 'speech.example.com'), /^Speech goes to the internet: .*speech\.example\.com/); assert.match(says({ at: 'here' }, 'network'), /another computer in your network/);
+  assert.match(says({ cloud: true, provider: 'OpenAI' }), /go to OpenAI/); assert.match(says(null), /Not running/); assert.match(says({ at: 'here' }, 'here', true), /^Work IQ is on/);
+  // a wish for an app that goes to a company is added to it, unless that company gets the questions anyway
+  const wish = (llm, to) => { const { title, text } = privacyOf({ llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' } }, to); return `${title}: ${text}`; };
+  assert.equal(wish({}, 'Anthropic'), 'Private questions: Answered on this computer. App wishes go to Anthropic.');
+  assert.match(wish({ at: 'network' }, 'OpenAI'), /in your network\. App wishes go to OpenAI\.$/);
+  assert.doesNotMatch(wish({ cloud: true, provider: 'OpenAI' }, 'OpenAI'), /App wishes/);
+  // a service that is not on this computer gets words from questions: said by name, on the phone's page too
+  const h = (more = {}, llm = {}) => ({ llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' }, services: { outside: [], told: false, ...more } });
+  const asks = 'To look something up, words from your question can go to Todoist, Notion.';
+  assert.deepEqual(privacyOf(h()), { title: 'Private', text: 'Answered on this computer.', kind: '' }); assert.deepEqual(privacyOnPhone(h()), []);
+  assert.deepEqual(privacyOf(h({ outside: ['Todoist', 'Notion'] })), { title: 'Private questions', text: `The model runs on this computer. ${asks}`, kind: '' });
+  assert.deepEqual(privacyOnPhone(h({ outside: ['Todoist', 'Notion'] })), ['The model runs on the computer.', asks]);
+  // a company's model: the calendar and the to-dos stay away from it unless that was allowed, and papers always do
+  for (const say of [(x) => privacyOf(x).text, (x) => privacyOnPhone(x).join(' ')]) {
+    const cloud = { cloud: true, provider: 'OpenAI', at: undefined };
+    assert.match(say(h({}, cloud)), /go to OpenAI\. Your papers never do\. Your calendar and to-dos do not, unless you allow it under Connectors\. .*unless that is approved/);
+    assert.match(say(h({ told: true }, cloud)), /Your papers never do\. What your calendar and services answer can go there too: you allowed it/);
+    assert.match(say(h({ outside: ['Todoist'] }, cloud)), /can go to Todoist\./);
+  }
+  // before the program has answered, nothing is promised
+  const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy" hidden><summary id="privacy-short"><\/summary><div class="in" id="privacy-all"><\/div>/); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
+  // and the program tells it
+  const b = await startBridge({ LLM_URL: 'https://llm.example.com/v1', ALLOW_REMOTE: '1' }), near = await startBridge({ LLM_URL: 'http://192.168.1.50:1234/v1' });
+  assert.deepEqual([(await request(b.port, 'GET', 'health')).json.llm.at, (await request(near.port, 'GET', 'health')).json.llm.at], ['llm.example.com', 'network']);
+});
+test('the status names the services that get words from questions: not the calendar, the sample or what runs here, and no address', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-services-')); dataDirs.push(dir);
+  fs.mkdirSync(path.join(dir, 'kept'), { recursive: true });
+  const one = (id, name, kind, address) => ({ id, name, kind, made: 1, off: [], seen: {}, ...(address ? { secret: { address } } : {}) });
+  const write = (list, more = {}) => fs.writeFileSync(path.join(dir, 'kept', 'connectors.json'), JSON.stringify({ encryptedOnly: false, cloudOk: '', list, ...more }));
+  const b = await startBridge({ DATA_DIR: dir }), services = async () => (await request(b.port, 'GET', 'health')).json.services;
+  assert.deepEqual(await services(), { outside: [], told: true });
+  write([one('example', 'Sample', 'example'), one('cal', 'My calendar', 'calendar', 'https://calendar.example/secret-1'), one('own', 'Own tool', 'web', 'http://127.0.0.1:9/mcp'), one('todoist', 'Todoist', 'web', 'https://todo.example/secret-2')]);
+  const got = await services(); assert.deepEqual(got, { outside: ['Todoist'], told: true }); assert.doesNotMatch(JSON.stringify(got), /secret|example/);
+});
+test('without LM Studio on this computer it says that no AI is chosen, not to press a button that is not there; a Chinese question gets it in Chinese', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-nohome-')); dataDirs.push(home);
+  const nowhere = { LLM_URL: `http://127.0.0.1:${await freePort()}/v1`, HOME: home, USERPROFILE: home, LOCALAPPDATA: home, ProgramFiles: home, PATH: '' };
+  const b = await startBridge(nowhere), ask = async (text) => (await request(b.port, 'POST', 'ask-text', { headers: json, body: JSON.stringify({ text }) })).json.error;
+  const words = 'No AI is chosen yet. Open Home and choose where the answers come from.', { llm } = (await request(b.port, 'GET', 'health')).json;
+  assert.equal(llm.error, words); assert.equal(llm.code, 'unreachable'); assert.match(llm.none.zh, /还没有选择 AI/);
+  assert.equal(await ask('Why is the sky blue?'), words); assert.match(await ask('天空为什么是蓝色的？'), /^还没有选择 AI。/);
+  fs.mkdirSync(path.join(home, '.lmstudio'));                                                       // installed meanwhile
+  assert.match((await request(b.port, 'GET', 'health')).json.llm.error, /Press Start LM Studio's server/);
+});
+
+test('with LOG_TEXT=1: a question asked while Work IQ was on is not printed, also when it is switched off before the answer is finished', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', LOG_TEXT: '1' });
+  lm.slow = 800;                                                            // the answer stops half-way for a moment
+  const asked = ask(b.port, 'when is my secret merger meeting');
+  for (let i = 0; i < 100 && !lm.chats.length; i++) await sleep(20);
+  assert.equal(lm.chats.length, 1, 'the question is with the model');
+  const off = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: false }) });
+  assert.equal(off.json.workIq.on, false);
+  await asked;
+  await sleep(100);
+  assert.doesNotMatch(b.log, /secret merger|Budget review/);
+});

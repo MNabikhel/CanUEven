@@ -1,0 +1,46 @@
+{
+  "kind": "glasses",
+  "name": "My Habits",
+  "about": "Up to six small habits: a tap closes today's ring, and the days become a starry sky",
+  "zh": {
+    "name": "我的习惯",
+    "about": "最多六个小习惯：轻点合上今天的圆环，日子变成星空"
+  },
+  "uses": [],
+  "hears": {
+    "en": [
+      "I [just] (did|finished|completed) [my] {text}",
+      "I [just|already] (read|drank|went|wrote|played|practiced|walked|ran|tidied|called|ate|took) {text}",
+      "I [just|already] (meditated|exercised|stretched|studied|trained|journaled|worked) {text}",
+      "I [just|already] (meditated|exercised|stretched|studied|trained|walked|ran|journaled|worked out|tidied up|tidied|read)",
+      {
+        "say": "(did|have) I [already] (do|finish|done|finished) [my] {text}",
+        "ask": true
+      },
+      {
+        "say": "did I [already] {text} today",
+        "ask": true
+      },
+      {
+        "say": "(which|what) habits are [still] (left|open) [today]",
+        "ask": true
+      }
+    ],
+    "zh": [
+      "我[今天|刚|刚刚|刚才|已经](做完|完成)了[今天的]{text}",
+      "我[今天|刚|刚刚|刚才|已经](做|读|看|跑|喝|写|练|背|走|散|听|弹|学|收拾|打扫|冥想|锻炼|健身|打坐|运动|拉伸)[了|完|过]{text}[了]",
+      {
+        "say": "我[今天](做完|完成)[了]{text}[了](吗|没有|没)",
+        "ask": true
+      },
+      {
+        "say": "我今天{text}了(吗|没有|没)",
+        "ask": true
+      },
+      {
+        "say": "[我]今天[还有](哪些|什么)习惯没(做|完成)",
+        "ask": true
+      }
+    ]
+  }
+}

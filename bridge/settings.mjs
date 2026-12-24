@@ -4,10 +4,9 @@
 // never committed. The bridge reads it at start, and rewrites single lines of it when a
 // setting is changed in the app. An API key is only ever written there: no screen, log or
 // reply of the bridge shows one.
-import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { isLocalHost, speechLanguages } from './lib.mjs';
+import { isLocalHost, speechLanguages, readLines, writeText, oddKey, oddKeyWords } from './lib.mjs';
 
 /** Where this computer's own files are kept. Everything the app saves or downloads stays
  *  inside the project folder: the settings, the bridge key, the speech model, apps the AI
@@ -17,28 +16,36 @@ export function dataPaths(here, env = process.env) {
   const dir = env.DATA_DIR || here;
   return {
     dir, settings: env.SETTINGS_FILE || path.join(dir, '.env'), token: path.join(dir, '.bridge-token'),
-    models: path.join(dir, 'models'), apps: path.join(dir, 'apps'), local: path.join(dir, '.local'), temp: path.join(dir, '.local', 'tmp'),
+    models: path.join(dir, 'models'), apps: path.join(dir, 'apps'), kept: path.join(dir, 'kept'), local: path.join(dir, '.local'), temp: path.join(dir, '.local', 'tmp'),
   };
 }
 
-// CanUEven's own secrets: the keys and the bridge key are loaded into its environment, and
-// would otherwise reach every program it starts.
-const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY)$/;
+// Secrets: CanUEven's keys and the bridge key are loaded into its environment, and would otherwise
+// reach every program it starts. So would keys that were set on the computer for something else.
+// Held back by the end of the name, in capitals or not: Windows does not tell those apart.
+const SECRET = /(?:KEY|TOKEN|SECRET|PASSWORD)$/i;
+/** npm's own: Microsoft's Work IQ program is started through npx, which needs them where a company has its own registry. */
+const NPM_NEEDS = /^(?:npm_config_.*|NPM_TOKEN|NODE_AUTH_TOKEN)$/i;
+/** No secret: what server.mjs tells the speech library on Windows, and no business of another program. */
+const OURS = /^ORT_RUNNING_UNIT_TESTS$/i;
 
-/** A copy of the environment without CanUEven's own secrets, for the programs it starts
+/** A copy of the environment without keys and passwords, for the programs CanUEven starts
  *  (the Work IQ program, the simulator, a speech command, LM Studio's lms). */
 export function withoutSecrets(env = process.env) {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
+  return Object.fromEntries(Object.entries(env).filter(([name]) => (!SECRET.test(name) || NPM_NEEDS.test(name)) && !OURS.test(name)));
 }
 
-// The file as text. Windows Notepad and PowerShell can save it with a byte-order mark in
-// front, which Node's reader would take as part of the first setting's name.
-const readText = (file) => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-
-/** Load the settings file into the environment, without replacing what is already set there. */
+/** Load the settings file into the environment, without replacing what is already set there.
+ *  One that is there and holds nothing that can be read is said once, never with what is in it. */
+const told = new Set();
 export function loadSettings(file) {
+  const tell = (what) => { if (!told.has(file)) console.log(`${what}, so CanUEven uses its usual settings now: ${file}`); told.add(file); };
   let text;
-  try { text = readText(file); } catch { return; /* no settings saved yet: use the defaults */ }
+  try { text = readLines(file); } catch (e) {
+    if (e.code !== 'ENOENT') tell(e.code === 'DAMAGED' ? 'The settings file is damaged' : 'The settings file cannot be opened');
+    return;                                                                // ENOENT: no settings saved yet
+  }
+  if (!text) tell('The settings file is empty');
   for (const [name, value] of Object.entries(parseEnv(text))) if (!(name in process.env)) process.env[name] = value;
 }
 
@@ -65,9 +72,10 @@ const line = (name, value) => {
  *  changes: { NAME: 'value' }; an empty value removes the line. Only this user may read the file. */
 export function saveSettings(file, changes) {
   let lines = [];
-  try { lines = readText(file).split(/\r?\n/); } catch (e) {
+  try { lines = readLines(file).split(/\r?\n/); } catch (e) {
     // Only a missing file is a first save: writing over a file that is there but could not be
     // read would throw away every key and setting in it.
+    if (e.code === 'DAMAGED') throw Object.assign(new Error(`The settings file is damaged, so nothing was changed. Correct it in a text editor, or move it somewhere else to start with new settings: ${file}`), { status: 500 });
     if (e.code !== 'ENOENT') throw Object.assign(new Error('The settings file could not be read, so nothing was changed. Check that this computer user may open it, then try again.'), { status: 500 });
   }
   if (lines.at(-1) === '') lines.pop();
@@ -80,17 +88,13 @@ export function saveSettings(file, changes) {
     lines = lines.filter((l, i) => (value && i === at) || !match.test(l));
     if (value && at < 0) lines.push(line(name, value));
   }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = `${file}.new`;
-  fs.writeFileSync(temp, lines.join('\n') + '\n', { mode: 0o600 });
-  fs.renameSync(temp, file);
-  fs.chmodSync(file, 0o600);
+  writeText(file, lines.join('\n') + '\n');
 }
 
 /** What the file holds now (for tests and tools). Copied into a plain object: from Node.js 26
  *  on, the reader hands back one that is not, and the two do not compare as equal. */
 export function readSettings(file) {
-  try { return { ...parseEnv(readText(file)) }; } catch { return {}; }
+  try { return { ...parseEnv(readLines(file)) }; } catch { return {}; }
 }
 
 // ---- the choices on the Settings screen ---------------------------------------------
@@ -102,7 +106,7 @@ export const SERVICES = {
 export const serviceOf = (env) => ({ '': 'lmstudio', local: 'lmstudio', chatgpt: 'openai', claude: 'anthropic' }[(env.PROVIDER || '').toLowerCase()] ?? (env.PROVIDER || '').toLowerCase());
 export const chineseOf = (env) => (/^trad/i.test(env.STT_CHINESE || '') ? 'traditional' : 'simplified');
 // The instruction given to the model when SYSTEM is not set (also shown in .env.example).
-export const DEFAULT_SYSTEM = 'You answer on smart glasses with a small display. Reply in at most 2 short sentences, in plain text with no markdown or lists. Answer in the language of the question.';
+export const DEFAULT_SYSTEM = 'You answer on smart glasses with a small display. Put the answer itself in the first sentence. Reply in at most 2 short sentences, more only when asked for more, in plain text with no markdown or lists. Answer in the language of the question. You can only answer: never say that you set, sent, saved, ordered or changed anything. Apps can be made for these glasses: if asked for one, tell them to say "make me an app that" and what it should do.';
 
 /** What the Settings screen shows. Never includes an API key, only whether one is saved. */
 export function settingsView(env) {
@@ -111,7 +115,8 @@ export function settingsView(env) {
   try { language = speechLanguages(env.STT_LANGUAGE).join(',') || 'auto'; } catch { /* shown as the default */ }
   return {
     provider: serviceOf(env), model: env.LLM_MODEL || '', language, chinese: chineseOf(env),
-    showThinking: env.SHOW_THINKING === '1', think: env.THINK === '1', remoteUrl: env.REMOTE_URL || '',
+    showThinking: env.SHOW_THINKING === '1', think: env.THINK === '1', sendAfterPause: env.SEND_AFTER_PAUSE === '1', betterHearing: env.BETTER_HEARING === '1',
+    ownSpeech: ['STT_CMD', 'STT_URL', 'STT_MODEL'].find((name) => env[name]) ?? '', remoteUrl: env.REMOTE_URL || '',
     workIq: { on: env.WORK_IQ === '1', via: env.WORK_IQ_VIA === 'program' ? 'program' : 'lmstudio', server: env.WORK_IQ_SERVER || 'workiq' },
     keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY'), lmstudio: saved('LLM_API_KEY') },
     usual: { openai: SERVICES.openai.usual, anthropic: SERVICES.anthropic.usual },
@@ -135,7 +140,19 @@ export function keyToTry(input, env) {
   if (/\s/.test(typed)) fail('An API key has no spaces in it. Paste it again.');
   const key = typed || env[service.keyName] || '';
   if (!key) fail(`Paste your ${service.company} API key first.`);
+  if (oddKey(key)) fail(oddKeyWords());                                    // typed or saved: see lib.mjs
   return { which, service, key };
+}
+
+/** "Remove this key": the change for the settings file. Not while the key is in use: something else is chosen first,
+ *  so that the glasses never end up without a model by this button. saved: what the settings file holds. builds: whose model builds the apps, or ''. */
+export function keyRemoval(which, env, saved, builds = '') {
+  const service = Object.hasOwn(SERVICES, String(which)) ? SERVICES[which] : null;
+  if (!service?.cloud) fail('Choose ChatGPT or Claude first.');
+  if (serviceOf(env) === which) fail('This key answers your questions now. Choose something else above and save, then remove the key.');
+  if (builds === which) fail('This key builds your apps. Under Apps, choose something else that builds them, then remove the key.');
+  if (env[service.keyName] && !(service.keyName in saved)) fail(`This key was not saved here: it is set on this computer as ${service.keyName}, outside CanUEven, and is removed there.`);
+  return { [service.keyName]: '' };
 }
 
 /** Turn what the Settings screen sent into changes for the settings file.
@@ -153,6 +170,7 @@ export function settingsChanges(input, env) {
   if (service.cloud) {
     const key = plain(input.apiKey, 400, 'The API key');
     if (/\s/.test(key)) fail('An API key has no spaces in it. Paste it again.');
+    if (oddKey(key)) fail(oddKeyWords());                                  // see lib.mjs
     if (key) changes[service.keyName] = key;
     // Switching to a cloud service sends questions off this PC: it must be asked for in so many words.
     if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${service.company}.`);
@@ -163,6 +181,7 @@ export function settingsChanges(input, env) {
   if (!service.cloud && input.lmToken !== undefined) {
     const token = plain(input.lmToken, 400, 'The API token');
     if (/\s/.test(token)) fail('An API token has no spaces in it. Paste it again.');
+    if (oddKey(token)) fail(oddKeyWords('token'));                         // see lib.mjs
     if (token) changes.LLM_API_KEY = token;
   }
 
@@ -194,6 +213,8 @@ export function settingsChanges(input, env) {
     if (!['simplified', 'traditional'].includes(input.chinese)) fail('Choose Simplified or Traditional.');
     changes.STT_CHINESE = input.chinese === 'traditional' ? 'traditional' : '';
   }
+  if (input.betterHearing !== undefined) changes.BETTER_HEARING = input.betterHearing === true ? '1' : '';
+  if (input.sendAfterPause !== undefined) changes.SEND_AFTER_PAUSE = input.sendAfterPause === true ? '1' : '';
   if (input.showThinking !== undefined) changes.SHOW_THINKING = input.showThinking === true ? '1' : '';
   if (input.think !== undefined) changes.THINK = input.think === true ? '1' : '';
 

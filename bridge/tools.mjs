@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrTerminal } from './lib.mjs';
+import { phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrTerminal, savedKey } from './lib.mjs';
 import { dataPaths, loadSettings, withoutSecrets } from './settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -20,11 +20,10 @@ const [cmd, ...rest] = process.argv.slice(2);
 const port = Number(process.env.PORT || 8787);
 
 function token() {
-  if (process.env.BRIDGE_TOKEN) return process.env.BRIDGE_TOKEN;
-  try { return fs.readFileSync(paths.token, 'utf8').trim(); } catch {
-    console.error('No bridge key yet. Start the bridge once first.');
-    process.exit(1);
-  }
+  let key;
+  try { key = process.env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(e.message); process.exit(1); }
+  if (!key) { console.error('No bridge key yet. Start the bridge once first.'); process.exit(1); }
+  return key;
 }
 
 async function targets() {
@@ -66,7 +65,7 @@ if (cmd === 'url') {
   console.log(`\n${t.url}`);
 } else if (cmd === 'sim') {
   try { await fetch(`http://127.0.0.1:${port}/k/${token()}/`, { signal: AbortSignal.timeout(5000) }); } catch {
-    console.error('The bridge is not running on this computer. Start the app first (windows-start.bat or\nmac-start.command, or "npm start"), and then open the simulator again.');
+    console.error('The bridge is not running on this computer. Start the app first (windows-start.bat, mac-start.command or\nlinux-start.sh, or "npm start"), and then open the simulator again.');
     process.exit(1);
   }
   console.log('Opening the simulator. It shows the phone page on the left and the glasses display on the right.');

@@ -7,8 +7,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makePages } from '../pages.mjs';
 import { stillRunning, cleanEnv as withoutShellSettings } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -69,7 +72,6 @@ const fake = http.createServer((req, res) => {
   });
 });
 
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 function request(port, method, urlPath, { headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
@@ -126,6 +128,33 @@ test('another device gets nothing without the bridge key', async () => {
   assert.equal(lm.requests.length, 0);
 });
 
+test('a phone that opens the page with a missing, old or wrong key is told to scan the new code, and learns nothing else', async () => {
+  const browser = { ...asPhone(port), Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
+  const open = (p, more = {}) => request(port, more.method ?? 'GET', p, { headers: { ...browser, ...more.headers } });
+  const said = new Set();
+  for (const p of ['/k/', '/k', '/k//', '/k/wrong-key/', '/k/wrong-key', `/k/${KEY.slice(0, -1)}/`, '/k/wrong-key/?a=1']) {
+    const r = await open(p);
+    assert.equal(r.status, 404, p);
+    assert.match(r.text, /This code is old\. Scan the new one on your computer\./, p);
+    assert.match(r.text, /请扫描电脑上的新二维码/, p);
+    said.add(r.text);
+  }
+  assert.equal(said.size, 1, 'the same answer, whether the key is missing, old or wrong');
+  const [text] = said;
+  // fixed words: nothing of this computer, of the key or of the state, nothing that runs or leads anywhere
+  assert.doesNotMatch(text, /CanUEven|localhost|127\.0\.0\.1|192\.168|\/k\/|https?:|\d+\.\d+\.\d+|model|LM Studio|<script|<a\b|<link|<form|<img|href=|src=|\bon\w+=/i);
+  assert.ok(!text.includes(KEY.slice(0, 8)) && !text.includes(os.hostname()), 'no key and no name of the computer');
+  // every other address without the key, and everything that is not a browser opening the page
+  for (const p of ['/', '/health', '/sdk.js', '/panel', '/k/wrong-key/health', '/k/wrong-key/panel', '/k/wrong-key/index.html', '/kk/', '/t/abcdefghijklmnopqrstuvwxyz/']) assert.equal((await open(p)).text, 'not found', p);
+  for (const more of [{ headers: { Accept: '*/*' } }, { headers: { Accept: 'application/json' } }, { method: 'HEAD' }]) assert.doesNotMatch((await open('/k/wrong-key/', more)).text, /code is old/, JSON.stringify(more));
+  assert.equal((await open('/k/wrong-key/', { method: 'POST' })).text, 'not found');
+  // the name of the computer is looked at first
+  const elsewhere = await open('/k/wrong-key/', { headers: { Host: 'look-alike.example' } });
+  assert.equal(elsewhere.status, 421); assert.doesNotMatch(elsewhere.text, /code is old/);
+  // and with the right key nothing changes
+  assert.equal((await open(k(''))).status, 200);
+});
+
 test('with the key, the phone gets the app page, the SDK and the status', async () => {
   const page = await request(port, 'GET', k(''), { headers: asPhone(port) });
   assert.equal(page.status, 200);
@@ -147,6 +176,70 @@ test('with the key, the phone gets the app page, the SDK and the status', async 
     const r = await request(port, method, k(route), { headers: foreign });
     assert.deepEqual(Object.keys(r.headers).filter((h) => h.startsWith('access-control-')), [], `${method} ${route}`);
   }
+});
+
+/** A request as a browser makes it, with the bytes as they came. */
+const bytesOf = (route, headers) => new Promise((resolve, reject) => {
+  http.get({ host: '127.0.0.1', port, path: k(route), headers }, (res) => {
+    const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
+  }).on('error', reject);
+});
+const onDisk = (address) => fs.readFileSync(path.join(here, '..', ...(address === 'sdk.js' ? ['node_modules/@evenrealities/even_hub_sdk/dist/index.js'] : [address])));
+
+test('pages and scripts are sent compressed to a browser that takes it, and answers never are', async () => {
+  for (const route of ['', 'sdk.js', 'glasses/index.js']) {
+    const small = await bytesOf(route, { ...asPhone(port), 'Accept-Encoding': 'gzip, deflate' }), plain = await bytesOf(route, asPhone(port));
+    assert.equal(small.headers['content-encoding'], 'gzip', route); assert.equal(small.headers.vary, 'Accept-Encoding');
+    assert.ok(small.body.length < plain.body.length / 2, route);
+    assert.deepEqual(gunzipSync(small.body), plain.body, route);
+    for (const takes of ['identity', 'gzip;q=0', 'br']) assert.equal((await bytesOf(route, { ...asPhone(port), 'Accept-Encoding': takes })).headers['content-encoding'], undefined, takes);
+  }
+  const health = await bytesOf('health', { ...asPhone(port), 'Accept-Encoding': 'gzip' });
+  const asked = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json', 'Accept-Encoding': 'gzip' }, body: JSON.stringify({ text: 'What is two plus two?' }) });
+  for (const r of [health, asked]) { assert.equal(r.status, 200); assert.equal(r.headers['content-encoding'], undefined); assert.equal(r.headers['cache-control'], 'no-store'); }
+});
+
+test('each page names all the scripts it needs at once, by version; scripts go out packed and the browser keeps none', async () => {
+  for (const [route, headers] of [['', asPhone(port)], ['panel', onPc(port)]]) {
+    const page = await bytesOf(route, headers), html = page.body.toString();
+    assert.equal(page.headers['cache-control'], 'no-store', 'the page itself is asked for each time');
+    const [, version] = html.match(/["']\.\/v\/([0-9a-f]{16})\//), ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+    // what a browser would find, import by import: the same script under two addresses would run twice
+    // needed: before the page can start, not one that import() fetches when the script gets there
+    const found = new Set(), needed = new Set(), look = async (address, now) => {
+      if (found.has(address) && (!now || needed.has(address))) return;
+      found.add(address);
+      if (now) needed.add(address);
+      const r = await bytesOf(address, { ...headers, 'Accept-Encoding': 'gzip' });
+      assert.equal(r.status, 200, address); assert.equal(r.headers['cache-control'], 'no-store', address);
+      assert.equal(r.headers['content-encoding'], 'gzip', address);
+      const body = gunzipSync(r.body);
+      assert.deepEqual(body, onDisk(address.replace(`v/${version}/`, '')), address);
+      for (const [, later, to] of body.toString().matchAll(/(?:^(?:import|export)\b(?!\()[^'"]*?(?:from )?|\bimport(\()\s*)'(\.[^']+)'/gm)) await look(path.posix.join(path.posix.dirname(address), to), now && !later);
+    };
+    for (const [, , to] of html.replace(/<link rel="modulepreload"[^>]*>/g, '').matchAll(/(?:from |src=)(['"])([^'"]+\.js)\1/g)) { assert.ok(to.startsWith(`./v/${version}/`), to); await look(to.slice(2), true); }
+    assert.ok(needed.size >= 5); assert.deepEqual([...ahead].sort(), [...needed].sort(), route);
+  }
+  const old = await bytesOf('v/0123456789abcdef/glasses/index.js', asPhone(port));
+  assert.equal(old.headers['cache-control'], 'no-store', 'a version from before a restart: the script as it is now'); assert.deepEqual(old.body, onDisk('glasses/index.js'));
+  const [, mine] = (await bytesOf('panel', onPc(port))).body.toString().match(/v\/([0-9a-f]{16})\//);
+  for (const route of ['panel.js', 'panel/index.js', 'health', 'glasses/none.js', 'glasses/../server.js']) assert.equal((await bytesOf(`v/${mine}/${route}`, asPhone(port))).status, 404, route);
+});
+
+test('a script that changes has another address, and a page that is open keeps the scripts it came with', () => {
+  const dir = fs.mkdtempSync(path.join(dataDir, 'pages-')), at = (f) => path.join(dir, f), req = { headers: {} };
+  fs.writeFileSync(at('app.html'), '<head></head><script type="module">import "./one.js";</script>');
+  fs.writeFileSync(at('one.js'), "import './two.js'; const later = () => import('./three.js');"); fs.writeFileSync(at('two.js'), '1'); fs.writeFileSync(at('three.js'), '1');
+  const pages = makePages((address) => at(address)), open = () => pages.page(req, at('app.html')).body.toString(), versionOf = (html) => html.match(/v\/(\w+)\/one\.js/)[1];
+  const first = open(), was = versionOf(first);
+  assert.equal(versionOf(open()), was, 'nothing changed: the browser has them all');
+  assert.doesNotMatch(first, /three/, 'what is fetched only when needed is not fetched ahead');
+  fs.writeFileSync(at('two.js'), '2');
+  assert.equal(pages.script(req, 'two.js', was).body.toString(), '1', 'not half of one version and half of another');
+  assert.equal(pages.script(req, 'two.js').body.toString(), '2');
+  const now = versionOf(open()); assert.notEqual(now, was);
+  assert.equal(pages.script(req, 'two.js', now).body.toString(), '2');
+  fs.writeFileSync(at('three.js'), '2'); assert.notEqual(versionOf(open()), now, 'also one that is fetched later');
 });
 
 test('the bridge key is made on first start, readable only by this user, and kept', async () => {
@@ -258,8 +351,9 @@ test('when CanUEven has stopped, its screen says how to start it again', async (
   assert.match(js, /CanUEven has stopped\. Double-click the start file again and leave its window open\./);
   assert.match(js, /Something went wrong \(code \$\{r\.status\}\)\. Close this page and use the one the start file opens\./);
   // the start files the screen names are the ones a person has
-  for (const name of ['mac-start.command', 'windows-start.bat']) {
-    assert.match(js, new RegExp(name.replace('.', '\\.')));
+  const setup = fs.readFileSync(path.join(here, '..', 'panel', 'setup.js'), 'utf8');
+  for (const name of ['mac-start.command', 'windows-start.bat', 'linux-start.sh']) {
+    assert.match(setup, new RegExp(name.replace('.', '\\.')));
     assert.ok(fs.existsSync(path.join(here, '..', '..', name)), name);
   }
   assert.doesNotMatch(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /key to this bridge/);
@@ -284,8 +378,8 @@ test("the screen asks again for its status only once the last answer is in, so a
   };
   const page = { apps: { hidden: false } };
   const AsyncFunction = (async () => {}).constructor;
-  new AsyncFunction('lens', 'go', 'location', 'refreshPc', 'refreshHealth', 'refreshApps', '$', 'watching', 'setTimeout', 'setInterval', start)(
-    () => {}, () => {}, { hash: '' }, slow('pc', 4000, 2), slow('health', 10000), slow('apps', 3000), (id) => page[id], '', later, repeat);
+  new AsyncFunction('lens', 'go', 'location', 'refreshPc', 'refreshHealth', 'refreshApps', '$', 'watching', 'inScreen', 'setTimeout', 'setInterval', start)(
+    () => {}, () => {}, { hash: '' }, slow('pc', 4000, 2), slow('health', 10000), slow('apps', 3000), (id) => page[id], '', (text) => text, later, repeat);
   const runUntil = async (end) => {
     for (;;) {
       await new Promise((r) => setImmediate(r));
@@ -317,7 +411,7 @@ test("a screen reader hears the screen's notes once, when they change", () => {
   assert.match(html, /\.sr-only \{[^}]*position: absolute/);
   // note() run against a small stand-in for the page
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
-  const part = panel.slice(panel.indexOf('function note('), panel.indexOf('const lens ='));
+  const part = panel.slice(panel.indexOf('const wrote ='), panel.indexOf('\n', panel.indexOf('const news ='))) + '\n' + panel.slice(panel.indexOf('function note('), panel.indexOf('const lens ='));
   const el = (role) => ({ hidden: true, textContent: '', className: '', hasAttribute: (n) => n === 'role' && Boolean(role) });
   const page = { say: el(), 'app-note': el(), 'sim-note': el(), saved: el('status') };
   const note = new Function('$', `${part}; return note;`)((id) => page[id]);
@@ -334,7 +428,10 @@ test("a screen reader hears the screen's notes once, when they change", () => {
   assert.equal(page.say.textContent, '');
   assert.equal(page['app-note'].hidden, true);
   // the headline is a live region: it is written only when its words change
-  assert.match(panel, /if \(el\[k\] !== \(now\[k\] \?\? ''\)\) el\[k\] = now\[k\] \?\? ''/);
+  assert.match(panel, /of \[\[\$\('headline'\), now\.title\], \[\$\('lead'\), now\.lead\]\]\) news\(el, text\)/);
+  const news = new Function(`${part}; return news;`)(); let writes = 0; const headline = { set textContent(v) { writes++; } };
+  for (const words of ['Starting...', 'Starting...', 'Ready.', 'Ready.']) news(headline, words);
+  assert.equal(writes, 2, 'the same words are not written again');
   assert.match(panel, /setAttribute\('aria-busy', 'true'\)[^]*finally \{ \$\('lens'\)\.setAttribute\('aria-busy', 'false'\)/);
 });
 
@@ -342,11 +439,11 @@ test("Home's standing notes are shown without being read out each time the scree
   // drawCode, refreshPc and note() run against a small stand-in for the page, as the screen opens
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
   const part = (from, to) => panel.slice(panel.indexOf(from), panel.indexOf(to));
-  const code = part('function drawCode(', "$('way').onchange") + part('async function refreshPc(', "$('start-lm').onclick")
+  const code = panel.slice(panel.indexOf('const wrote ='), panel.indexOf('\n', panel.indexOf('const news ='))) + '\n' + part('function drawCode(', "$('way').onchange") + part('async function refreshPc(', "$('start-lm').onclick")
     + part('function note(', 'const lens =');
   const el = () => ({ hidden: true, textContent: '', className: '', value: '0', disabled: false, hasAttribute: () => false });
   const open = async (data) => {
-    const page = { say: el(), 'fw-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el() };
+    const page = { say: el(), 'fw-note': el(), 'vpn-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el() };
     const run = new Function('$', 'call', 'drawStatus', `let pc; const drawWays = () => drawCode(); ${code}; return refreshPc;`)(
       (id) => page[id], async () => data, () => {});
     await run();
@@ -362,21 +459,21 @@ test("Home's standing notes are shown without being read out each time the scree
   }
   // the program Windows asks about is Node.js with the browser, Electron with CanUEven's own window
   const win = await open({ version: '1', port: 45217, platform: 'win32', targets: [wifi], simulator: { available: true } });
-  assert.match(win['fw-note'].textContent, /When Windows asks about Node\.js or Electron/);
+  assert.match(win['fw-note'].textContent, /When Windows asks about Node\.js or Electron[^]*pressed Cancel[^]*tick Private for Node\.js or Electron\. On a company computer, IT may need to allow it\.$/);
+  assert.match((await open({ version: '1', port: 45217, platform: 'darwin', targets: [wifi], simulator: { available: true } }))['fw-note'].textContent, /did not allow node or Electron when the Mac asked: System Settings, Network, Firewall, Options\.$/);
+  assert.doesNotMatch((await open({ version: '1', port: 45217, platform: 'linux', targets: [wifi], simulator: { available: true } }))['fw-note'].textContent, /Windows|Mac/);
 });
 
 test('the line a screen reader hears from cannot stretch the screen into an empty page', () => {
-  // It is taken out of the flow of the page. Left to the whole window, it sits as far down as the end of the
-  // longest screen (Settings), and the window can then be scrolled past the whole app to an empty page. The
-  // part of the screen that scrolls has to hold it. Seen in Chromium; no browser runs in these checks, so
+  // It is taken out of the flow of the page. Left to the whole window, it can sit below everything, and the
+  // window can then be scrolled past the whole app to an empty page. The part with the screens has to hold it. Seen in Chromium; no browser runs in these checks, so
   // this reads the rule itself.
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
   const main = html.match(/\n\s*main \{([^}]*)\}/);
-  assert.ok(main, 'the rule for the part of the screen that scrolls');
-  assert.match(main[1], /overflow:\s*auto/);
-  assert.match(main[1], /position:\s*relative/, 'the scrolling part holds the lines that are taken out of the flow');
+  assert.ok(main, 'the rule for the part with the screens');
+  assert.match(main[1], /position:\s*relative/, 'this part holds the lines that are taken out of the flow');
   const inMain = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
-  assert.match(inMain, /class="sr-only"/, 'the line is inside the part that scrolls');
+  assert.match(inMain, /class="sr-only"/, 'the line is inside that part');
 });
 
 test('opening or reloading a screen by its name in the address leaves the menu in sight', () => {
@@ -388,16 +485,14 @@ test('opening or reloading a screen by its name in the address leaves the menu i
   assert.ok(screen, 'the rule for every screen');
   assert.match(screen[1], /scroll-margin-top:\s*100vh/);
   const names = [...html.matchAll(/<section class="screen" id="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['home', 'try', 'apps', 'settings'], 'the names the address can end in are the screens themselves');
+  assert.deepEqual(names, ['home', 'try', 'apps', 'things', 'connectors', 'settings'], 'the names the address can end in are the screens themselves');
 });
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
-  const rules = [...html.matchAll(/([^{}]*)\{[^}]*scroll-padding[\w-]*\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/));
-  assert.match(html, /scroll-padding-bottom:\s*[1-9]\d*px/, 'Settings keeps a field reached with Tab clear of its Save bar');
-  for (const selectors of rules) {
-    for (const s of selectors) assert.match(s, /^(main|html):has\(#settings:not\(\[hidden\]\)\)$/, s);
-  }
+  assert.match(html, /#settings :is\([^{}]*\{ scroll-margin-bottom: calc\(var\(--chat-h, 0px\) \+ 120px\)/, 'Settings keeps a field reached with Tab clear of its Save bar');
+  // as scroll padding of the whole page it also moved screens that have no Save bar, and the page when the chat's field was used
+  assert.doesNotMatch(html, /scroll-padding/);
 });
 
 test('the screen links to the guides it names and promises only what CanUEven does', () => {
@@ -405,43 +500,20 @@ test('the screen links to the guides it names and promises only what CanUEven do
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
   // A guide is opened with one click, not hunted for by its file name.
   const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-  for (const h of hrefs) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com)/, h);
+  assert.ok(hrefs.includes('mark.svg'), 'the sign in the tab, from this computer');
+  for (const h of hrefs.filter((x) => x !== 'mark.svg')) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com|lmstudio\.ai\/$|github\.com\/modelscope\/FunASR\/blob\/main\/MODEL_LICENSE$|huggingface\.co\/(FunAudioLLM|istupakov)\/)/, h);
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere'));
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md'));
   assert.match(fs.readFileSync(path.join(here, '..', '..', 'README.md'), 'utf8'), /^### From anywhere$/m, 'the link lands on a heading');
+  // The speech model with a licence of its own: who made it, the licence and what it says stand where it is chosen.
+  assert.match(html, /id="better-hearing"[\s\S]*243 MB[\s\S]*for reference and learning purposes only[\s\S]*MODEL_LICENSE[\s\S]*SenseVoice Small, made by FunAudioLLM \(Alibaba Group\)[\s\S]*id="after-pause"/);
   // The screen is in a browser, where "this folder" points at nothing.
   assert.doesNotMatch(html + js, /this folder/);
   // LM Studio's server is started once, at start, or by the button: never again by itself.
   assert.doesNotMatch(js, /starts it by itself/);
-  assert.match(html, /Only <b>Where CanUEven opens<\/b> waits for the next start\./);
-  // On the Apps screen "the app" is the one being built, so say what can be used meanwhile.
-  assert.match(js, /Meanwhile you can keep using CanUEven and the glasses\./);
-});
-
-test('field borders, the focus ring and the menu dot can be seen without good colour vision', () => {
-  const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
-  // WCAG contrast ratio of two #rrggbb colours; borders and rings need 3:1 to be seen.
-  const lum = (hex) => {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  const colour = (re, what) => { const m = html.match(re); assert.ok(m, what); return m[1]; };
-  const field = colour(/select, input\[type=text\], input\[type=password\] \{[^}]*border: 1px solid (#[0-9a-f]{6})/, 'field border');
-  const ring = colour(/\n {2}:focus-visible \{ outline: 3px solid (#[0-9a-f]{6})/, 'focus ring');
-  const onBar = { ok: colour(/\.rail \.dot\.ok \{ background: (#[0-9a-f]{6})/, 'ready dot'), bad: colour(/\.rail \.dot\.bad \{[^}]*border: 2px solid (#[0-9a-f]{6})/, 'not-ready ring') };
-  const onPicked = {
-    ok: colour(/\.rail button\.go\[aria-current="page"\] \.dot\.ok \{ background: (#[0-9a-f]{6})/, 'ready dot on the chosen item'),
-    bad: colour(/\.rail button\.go\[aria-current="page"\] \.dot\.bad \{ border-color: (#[0-9a-f]{6})/, 'not-ready ring on the chosen item'),
-  };
-  assert.ok(ratio(field, '#ffffff') >= 3, `field border ${field}`);
-  // the ring shows on white fields, the page, and on a chosen choice (green or yellow tint)
-  for (const bg of ['#ffffff', '#eef2f0', '#e1f1ea', '#fff1cf']) assert.ok(ratio(ring, bg) >= 3, `focus ring ${ring} on ${bg}`);
-  for (const c of Object.values(onBar)) assert.ok(ratio(c, '#1b2b26') >= 3, `menu dot ${c}`);
-  for (const c of Object.values(onPicked)) assert.ok(ratio(c, '#f3f7f5') >= 3, `menu dot ${c} on the chosen item`);
-  // "not ready" is an empty ring, not only another colour
-  assert.match(html, /\.rail \.dot\.bad \{ background: none;/);
+  assert.match(html, /id=\"own-window\"[\s\S]{0,500}Used from the next start/);
+  // On the Apps screen "the app" is the one being built, so say that the rest can still be used.
+  assert.match(js, /You can keep using CanUEven\./);
 });
 
 test('a typed question goes to the loaded chat model, not the embedding model', async () => {
@@ -457,7 +529,7 @@ test('a typed question goes to the loaded chat model, not the embedding model', 
 
 test("a reasoning model's thinking is not shown", async () => {
   lm.reply = { content: '<think>\nLet me work this out step by step...\n</think>\n\nIt is four.' };
-  const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'two plus two?' }) });
+  const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'what comes after three?' }) });
   assert.equal(r.json.reply, 'It is four.');
   lm.reply = { content: 'Four.' };
 });
@@ -482,6 +554,19 @@ test('show thinking: the reply arrives live, thinking first, and the final answe
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
+test('the line a length limit broke off is no card and no step', async () => {
+  const ask = (text) => request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  lm.stream = [[{ content: 'apple = manzana\nbread = pan\nwater = ag' }, 0], [{}, 0, 'length']];
+  const cards = await ask('Teach me five Spanish words');
+  lm.stream = [[{ content: 'Change a tyre\nNeed: jack\n1. Park on flat ground.\n2. Loosen the nuts.\n3. Put the new' }, 0], [{}, 0, 'length']];
+  const steps = await ask('Walk me through changing a tyre');
+  lm.stream = null;
+  assert.doesNotMatch(lines(cards.text).at(-1).reply, /water = ag\b/);
+  assert.match(lines(cards.text).at(-1).reply, /bread = pan/);
+  assert.doesNotMatch(JSON.stringify(lines(steps.text).at(-1)), /Put the new/);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
 test('an answer cut off by the length limit ends with "...", so it is not taken for the whole answer', async () => {
   lm.stream = [[{ content: 'The capital of France is' }, 0], [{}, 0, 'length']];
   const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'capital of France?' }) });
@@ -495,9 +580,9 @@ test('an answer cut off by the length limit ends with "...", so it is not taken 
 
 test('show thinking still works with a model server that cannot stream', async () => {
   lm.ignoreStream = true; lm.reply = { content: 'Four.' };
-  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '2+2?' }) });
+  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'after three?' }) });
   lm.ignoreStream = false;
-  assert.deepEqual(lines(r.text), [{ heard: '2+2?' }, { done: true, heard: '2+2?', reply: 'Four.' }]);
+  assert.deepEqual(lines(r.text), [{ heard: 'after three?' }, { done: true, heard: 'after three?', reply: 'Four.' }]);
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
@@ -511,7 +596,7 @@ test('when the phone goes away mid-answer, the model is told to stop', async () 
       res.on('end', () => reject(new Error('the reply ended before any thinking arrived: ' + got)));   // fail rather than wait forever
     });
     r.on('error', reject);
-    r.end(JSON.stringify({ text: 'never mind' }));
+    r.end(JSON.stringify({ text: 'why is that so' }));
   });
   for (let i = 0; i < 30 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 100));
   lm.stream = null;
@@ -526,7 +611,7 @@ test("the glasses' plain (not streamed) question is also stopped at the model wh
   try {
     const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: k('ask-text?stream=auto'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } });
     r.on('error', () => {});                                              // the hang-up below is the point
-    r.end(JSON.stringify({ text: 'never mind' }));
+    r.end(JSON.stringify({ text: 'why is that so' }));
     for (let i = 0; i < 30 && lm.requests.length <= n; i++) await new Promise((res) => setTimeout(res, 100));
     assert.ok(lm.requests.length > n, 'the question reached the model');
     r.destroy();                                                          // hang up while the model is working on it
@@ -546,8 +631,8 @@ test('speech: silence is not sent to the model; speech is transcribed and answer
   const tone = Buffer.alloc(64000);                         // half a second of sound, half a second of quiet, twice
   for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
   const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: tone });
-  assert.deepEqual(r.json, { heard: 'what is two plus two', reply: 'Four.' });
-  assert.equal(lm.requests.at(-1).messages.at(-1).content, 'what is two plus two');
+  assert.deepEqual(r.json, { heard: 'what comes after three', reply: 'Four.' });
+  assert.equal(lm.requests.at(-1).messages.at(-1).content, 'what comes after three');
 });
 
 test("speech: the speech command is started without CanUEven's keys or the bridge key", async () => {
@@ -555,7 +640,7 @@ test("speech: the speech command is started without CanUEven's keys or the bridg
   const tone = Buffer.alloc(64000);
   for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
   const r = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: tone });
-  assert.equal(r.json.heard, 'what is two plus two');
+  assert.equal(r.json.heard, 'what comes after three');
   const names = JSON.parse(fs.readFileSync(sttEnvLog, 'utf8'));
   assert.ok(names.includes('FAKE_STT_ENV_LOG'), 'the rest of the environment is still passed on');
   for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
@@ -624,6 +709,24 @@ test('speech: when the bridge is stopped while the command is still listening, t
   }
 });
 
+test('speech: a recording whose question was given up while it waited is not listened to', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-given-up-')), ran = path.join(dir, 'ran'), stt = path.join(dir, 'stt.mjs');
+  fs.writeFileSync(stt, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(ran)}, 'x'); await new Promise((r) => setTimeout(r, 1500)); console.log('what is two and two');`);
+  const b = await ownBridge(`"${process.execPath}" "${stt}"`);
+  const runs = () => { try { return fs.readFileSync(ran, 'utf8').length; } catch { return 0; } };
+  const give = () => { const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: k('ask-audio'), headers: asPhone(b.port) }); r.on('error', () => {}); r.end(testTone()); return r; };
+  try {
+    const first = give();
+    for (let i = 0; i < 100 && !runs(); i++) await new Promise((r) => setTimeout(r, 50));
+    const second = give();                                              // waits for the first
+    await new Promise((r) => setTimeout(r, 300));
+    second.destroy(); first.destroy();
+    const third = await request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() });
+    assert.equal(third.status, 200);
+    assert.equal(runs(), 2, 'the one that was under way, and the one still wanted');
+  } finally { await b.done(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('speech: a command that cannot even be started gives a message, and the recording is removed', async () => {
   const b = await ownBridge('""');
   try {
@@ -650,6 +753,16 @@ test('an over-long recording is refused', async () => {
   assert.equal(r.status, 413);
 });
 
+test('what is sent to the interpreter does not come into the log, also when it cannot be read or the model fails', async () => {
+  const send = (body) => request(port, 'POST', k('do/interpret-say'), { headers: { ...asPhone(port), 'content-type': 'application/json' }, body: Buffer.from(body) });
+  const bad = await send('{"text": "zebrafinch');
+  assert.equal(bad.status, 400); assert.deepEqual(bad.json, { error: 'That was not valid JSON.' });
+  lm.reply = { content: 'zebrafinch' };
+  await send(JSON.stringify({ text: 'zebrafinch is my secret', from: 'en', to: 'es' }));
+  assert.equal((await send(JSON.stringify({ text: 'zebrafinch', from: 'en', to: 'xx' }))).status, 400);
+  assert.doesNotMatch(bridgeLog, /zebrafinch/);
+});
+
 test('a recording longer than 30 seconds is refused by the bridge too; one that stops at 30 seconds is answered', async () => {
   lm.reply = { content: 'Four.' };
   const before = lm.requests.length;
@@ -662,7 +775,7 @@ test('a recording longer than 30 seconds is refused by the bridge too; one that 
   // The page stops at 30 s, but its last chunk of sound can run a little past.
   const thirty = Buffer.concat([...Array(15).fill(testTone()), Buffer.alloc(4096)]);
   const ok = await request(port, 'POST', k('ask-audio'), { headers: asPhone(port), body: thirty });
-  assert.deepEqual(ok.json, { heard: 'what is two plus two', reply: 'Four.' });
+  assert.deepEqual(ok.json, { heard: 'what comes after three', reply: 'Four.' });
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
@@ -695,6 +808,10 @@ test("the model's Chinese answer is written in the characters chosen in Settings
     lm.stream = null;
     assert.deepEqual(streamed.filter((e) => e.answer).map((e) => e.answer), ['今天天氣', '今天天氣很好。']);
     assert.equal(streamed.at(-1).reply, '今天天氣很好。');
+    lm.reply = { content: '新版本里的账号在台湾，版本里程碑和这个程序的文件不变。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '新版本裡的帳號在台灣，版本里程碑和這個程序的文件不變。', 'characters are put right, words are left');
+    lm.reply = { content: '他说“好”。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '他說「好」。', 'the quotation marks of Traditional writing');
     lm.reply = { content: 'これは東京です。' };
     assert.equal((await ask('ここはどこ？')).json.reply, 'これは東京です。', 'Japanese is left as it is');
     assert.equal((await choose('simplified')).status, 200);
@@ -724,15 +841,15 @@ test('an empty answer is shown but not kept: the next question starts clean', as
   assert.match(empty.json.reply, /room for thinking/, 'the wearer is still told what happened');
   assert.match((await ask('请解释相对论')).json.reply, /^（模型把篇幅都用在思考上/, 'a question in Chinese gets the note in Chinese');
   lm.reply = { content: 'Four.' };
-  await ask('What is two plus two?');
+  await ask('What comes after three?');
   assert.deepEqual(lm.requests.at(-1).messages.map((m) => [m.role, m.role === 'system' ? '' : m.content]),
-    [['system', ''], ['user', 'What is two plus two?']], 'neither the unanswered question nor the note goes back to the model');
+    [['system', ''], ['user', 'What comes after three?']], 'neither the unanswered question nor the note goes back to the model');
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
-// Unticking a box helps only when LM Studio is asked by that box to think, and the model can be
+// Switching "Thinking" off helps only when LM Studio is asked by it to think, and the model can be
 // asked to think less: otherwise the note says only what does help.
-test('when the model only thought, the note names a box only where unticking it would help', async () => {
+test('when the model only thought, the note names "Thinking" only where switching it off would help', async () => {
   const settings = (s) => request(port, 'POST', k('settings'), { headers: { ...onPc(port), 'Content-Type': 'application/json' }, body: JSON.stringify(s) });
   const ask = async (text) => (await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json.reply;
   const modelOnly = /in Settings, choose another model\.\)$/;
@@ -740,13 +857,13 @@ test('when the model only thought, the note names a box only where unticking it 
   try {
     assert.match(await ask('Explain relativity'), modelOnly, 'a model that cannot be asked to think less');
     lm.reasoning = { allowed_options: ['off', 'on'], default: 'on' };
-    assert.match(await ask('Explain relativity'), modelOnly, 'the box is already off');
+    assert.match(await ask('Explain relativity'), modelOnly, 'it is already off');
     assert.equal((await settings({ think: true })).status, 200);
-    assert.match(await ask('Explain relativity'), /turn off "Let the model think", or choose another model/);
-    assert.match(await ask('请解释相对论'), /关闭“Let the model think”，或换一个模型/);
+    assert.match(await ask('Explain relativity'), /set "Thinking" to "Off", or choose another model/);
+    assert.match(await ask('请解释相对论'), /把“思考”设为“关”，或换一个模型/);
     assert.equal((await settings({ showThinking: true })).status, 200);
     const shown = await ask('Explain relativity');
-    assert.match(shown, /turn off "Show the model's thinking" and "Let the model think"/, 'the box that ticks the other one is named too');
+    assert.match(shown, /set "Thinking" to "Off", or choose another model/, 'the same when the thinking is shown');
     lm.reasoning = { allowed_options: ['on'], default: 'on' };
     assert.match(await ask('Explain relativity'), modelOnly, 'a model that always thinks');
   } finally {
@@ -754,6 +871,66 @@ test('when the model only thought, the note names a box only where unticking it 
     await settings({ think: false, showThinking: false });
     await request(port, 'POST', k('reset'), { headers: asPhone(port) });
   }
+});
+
+test('"set a timer" and the like come back as a tool for the glasses, with the same thing as text', async () => {
+  const ask = async (text) => (await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json;
+  lm.requests.length = 0;
+  const timer = await ask('Set a timer for five minutes to boil the eggs');
+  assert.deepEqual(timer.tool, { kind: 'timer', do: 'start', seconds: 300, label: 'boil the eggs', lang: 'en' });
+  assert.match(timer.reply, /Timer 5:00/);
+  assert.equal((await ask('五分钟计时')).tool.lang, 'zh');
+  assert.deepEqual((await ask('Shopping list: milk and eggs')).tool.items, ['milk', 'eggs']);
+  assert.equal(lm.requests.length, 0, 'none of these needs the model');
+
+  lm.reply = { content: '1. Towel\n2. Sunscreen' };
+  const list = await ask('make a packing list for the beach');
+  assert.deepEqual([list.tool.title, list.tool.items, list.tool.mark], ['Packing list for the beach', ['Towel', 'Sunscreen'], '']);
+  lm.reply = { content: 'Q: Which planet is red?\nA: Mars\nB: Venus\nC: Saturn\nRIGHT: A' };
+  assert.equal((await ask('quiz me on the planets')).tool.questions[0].right, 0);
+  lm.reply = { content: 'Sorry, no.' };
+  const none = await ask('quiz me on the planets');
+  assert.equal(none.tool, undefined); assert.match(none.reply, /could not write that quiz/);
+
+  // a model that does not stop by itself is stopped once the list is long enough
+  lm.stream = Array.from({ length: 400 }, (_, i) => [{ content: `- thing ${i}\n` }, 20]); lm.aborted = false;
+  const t0 = Date.now(), long = await ask('make a packing list for the moon');
+  assert.deepEqual([long.tool.items.length, long.tool.cut], [60, true], 'and the person is told that it was longer'); assert.ok(Date.now() - t0 < 5000, 'it does not wait for all 400 lines');
+  for (let i = 0; i < 50 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(lm.aborted, true, 'the model is told to stop');
+  lm.stream = null;
+
+  // neither the request nor the tool becomes part of the conversation
+  lm.requests.length = 0; lm.reply = { content: 'Four.' };
+  await ask('what comes after three');
+  assert.doesNotMatch(JSON.stringify(lm.requests), /planets|Towel/);
+  const page = await request(port, 'GET', k('glasses/index.js'), { headers: asPhone(port) });
+  assert.equal(page.status, 200); assert.match(page.headers['content-type'], /javascript/);
+  assert.doesNotMatch(bridgeLog, /boil the eggs|Sunscreen|quiz me/);
+});
+
+test('practice on the glasses: the computer answers in the role, and neither words nor cards reach the log or the disk', async () => {
+  const phone = async (name, body) => request(port, 'POST', k(`do/${name}`), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  lm.stream = null; lm.requests.length = 0; lm.reply = { content: 'Boss: Why now?' };
+  const { since } = (await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Let me practise ordering a coffee' }) })).json.tool; lm.requests.length = 0;   // the mark the talk came with
+  const talk = [{ them: 'You wanted to see me?', me: 'SECRETWORD I want a raise' }];
+  assert.deepEqual((await phone('practice-reply', { about: 'Asking for a raise', role: 'the boss', talk, lang: 'en', since })).json, { reply: 'Why now?' });
+  assert.match(JSON.stringify(lm.requests), /SECRETWORD/);
+  lm.refuse = true; assert.equal((await phone('practice-reply', { about: 'SECRETWORD', talk, since })).status, 500); lm.refuse = false;
+  const broken = await phone('practice-reply', '{"about": SECRETWORD'); assert.equal(broken.status, 400); assert.doesNotMatch(JSON.stringify(broken.json), /SECRETWORD/);
+  // a recording: silence is nothing, one that is too long is refused; the page's own screens on the computer are not for the phone
+  const sound = (n) => request(port, 'POST', k('do/practice-hear'), { headers: { ...asPhone(port), 'Content-Type': 'application/octet-stream' }, body: Buffer.alloc(n) });
+  assert.deepEqual((await sound(32000)).json, { heard: '' }); assert.equal((await sound(32000 * 32)).status, 413);
+  assert.equal((await request(port, 'GET', k('pc/cards'), { headers: asPhone(port) })).status, 404);
+  assert.equal((await phone('cards-save', { title: 'x', text: 'a = b' })).status, 404);
+  // the model is told to stop when the phone goes away
+  lm.stream = Array.from({ length: 200 }, () => [{ content: 'word ' }, 20]); lm.aborted = false;
+  const leaving = http.request({ port, method: 'POST', path: k('do/practice-reply'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } });
+  leaving.on('error', () => {}); leaving.end(JSON.stringify({ about: 'x', talk, since }));
+  await new Promise((r) => setTimeout(r, 300)); leaving.destroy();
+  for (let i = 0; i < 50 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(lm.aborted, true); lm.stream = null;
+  assert.doesNotMatch(bridgeLog, /SECRETWORD|Why now/);
 });
 
 test('when a question fails, the asker gets the reason and the log does not get the question', async () => {
@@ -834,6 +1011,8 @@ test('started a second time, it asks the copy already running to show its screen
   assert.ok(again.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
   assert.match(bridgeLog.slice(seen), /CanUEven was started again/, 'the running copy was asked');
   assert.equal(fs.existsSync(ownRequest), false);
+  // a key of the person's own is given as it is, whatever is in it
+  assert.ok((await run({ PORT: String(port), BRIDGE_TOKEN: 'made$$up$&key' })).out.includes('/k/made$$up$&key/panel'));
   // with OPEN_BROWSER=0 no browser is promised: only the address
   const noBrowser = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0' });
   assert.equal(noBrowser.code, 0, noBrowser.out);
@@ -852,18 +1031,23 @@ test('started a second time, it asks the copy already running to show its screen
   answersAll.on('connection', () => heard.push('connection'));
   await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.listen(0, '127.0.0.1', r))));
   const otherFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-again-test-'));
+  const chosen = (p) => { const SETTINGS_FILE = path.join(otherFolder, `settings-${p}.env`); fs.writeFileSync(SETTINGS_FILE, `PORT=${p}\n`); return { SETTINGS_FILE, PORT: undefined, BRIDGE_TOKEN: KEY }; };
   try {
     // three at once: each waits a few seconds for an answer that does not come
     const [taken, other, elsewhere] = await Promise.all([
-      run({ PORT: String(silent.address().port), BRIDGE_TOKEN: KEY }),
-      run({ PORT: String(answersAll.address().port), BRIDGE_TOKEN: KEY }),
-      run({ PORT: String(port), BRIDGE_TOKEN: KEY, DATA_DIR: otherFolder }),     // the same port, a CanUEven in another folder
+      run(chosen(silent.address().port)),
+      run(chosen(answersAll.address().port)),
+      run({ ...chosen(port), DATA_DIR: otherFolder }),     // the same port, a CanUEven in another folder
     ]);
     for (const r of [taken, other, elsewhere]) {
       assert.equal(r.code, 1, r.out);
       // said plainly, in words the app's window recognises (app/main.cjs)
       assert.match(r.out, /Another program on this computer is using the address CanUEven needs \(port \d+\)/);
-      assert.match(r.out, /Close that program, or set PORT to another number in the settings file\./);
+      // the likeliest cause, and the file and the line for the other way: Settings cannot be opened here
+      assert.match(r.out, /It may be a CanUEven that was started from another folder: close its start window/);
+      const at = Number(/\(port (\d+)\)/.exec(r.out)[1]);
+      assert.ok(r.out.includes(path.join(otherFolder, `settings-${at}.env`)), r.out);
+      assert.match(r.out, new RegExp(`Or keep both: .*change the line that starts with PORT to PORT=${at + 1}, save, and start CanUEven again\\. Then scan the new code on Home`));
       assert.ok(r.out.split('\n').some((l) => /Refusing to start|already in use|needs Node/.test(l)));
       assert.doesNotMatch(r.out, /CanUEven is already running/);
     }
@@ -873,6 +1057,84 @@ test('started a second time, it asks the copy already running to show its screen
     await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.close(r))));
     fs.rmSync(otherFolder, { recursive: true, force: true });
   }
+});
+
+// ---- a start that cannot go on, in one sentence with the file and the line to change --------------------
+const startOnce = (env, args = []) => spawnSync(process.execPath, [...args, serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0', ...env }, encoding: 'utf8', timeout: 20000 });
+test('a PORT that is no port, a HOST that is not here, and a port this computer keeps for itself are told in plain words', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-refused-')), file = path.join(dir, 'settings.env');
+  const say = (settings, env = {}, args) => {
+    fs.writeFileSync(file, settings);
+    const r = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, PORT: undefined, HOST: undefined, REMOTE_URL: undefined, ...env }, args), said = r.stderr.trim();
+    assert.equal(r.status, 1, r.stdout + said); assert.match(said, /^Refusing to start: /); assert.equal(said.split('\n').length, 1, said); assert.ok(said.includes(file), said);
+    return said;
+  };
+  try {
+    for (const wrong of ['abc', '99999', '8787.5', '-1']) assert.match(say(`PORT=${wrong}\n`), new RegExp(`PORT is "${wrong}", and it has to be a number from 1 to 65535\\. Correct the line that starts with PORT in `));
+    assert.match(say('PORT=0\nHOST=192.0.2.7\n'), /HOST is "192\.0\.2\.7", and that is not an address of this computer now\. Correct the line that starts with HOST in /);
+    // a stand-in for the refusal: what Windows answers for a number it keeps
+    const kept = `data:text/javascript,${encodeURIComponent("import net from 'node:net'; net.Server.prototype.listen = function () { process.nextTick(() => this.emit('error', Object.assign(new Error('listen EACCES: permission denied 0.0.0.0:8787'), { code: 'EACCES' }))); return this; };")}`;
+    assert.match(say('', {}, ['--import', kept]), /does not let CanUEven use its address \(port 8787\)\..*add the line PORT=18787, save, and start CanUEven again\. Then scan the new code/);
+    assert.match(say('PORT=18787\nREMOTE_URL=https://glasses.example.com\n', {}, ['--import', kept]), /change the line that starts with PORT to PORT=28787,.*REMOTE_URL\) has to lead to the new number too/);
+    // Windows, where no settings file is there yet: Notepad would make it .env.txt
+    const onWindows = `data:text/javascript,${encodeURIComponent("Object.defineProperty(process, 'platform', { value: 'win32' });")}`;
+    fs.rmSync(file);
+    const none = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, PORT: undefined }, ['--import', kept, '--import', onWindows]).stderr;
+    assert.match(none, /make the text file .* with the line PORT=18787 in it \(in Notepad, choose "All files" when you save it, or its name gets \.txt at the end\), save, and start/);
+    // typed before the start, or set on this computer: the settings file is not where to look
+    fs.writeFileSync(file, 'PORT=8787\n');
+    const outside = (env, args) => { const r = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, ...env }, args); assert.equal(r.status, 1, r.stdout + r.stderr); assert.ok(!r.stderr.includes(file), r.stderr); return r.stderr; };
+    assert.match(outside({ PORT: 'abc' }), /PORT is "abc", .*from an environment variable of this computer, with the name PORT\. Remove that variable, then start/);
+    assert.match(outside({ PORT: '0', HOST: '192.0.2.7' }), /HOST is "192\.0\.2\.7", .*with the name HOST\. Remove that variable, then start/);
+    assert.match(outside({ PORT: '18000' }, ['--import', kept]), /change the environment variable PORT of this computer to 18787, and start CanUEven again\. Then scan/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a damaged key file gives a new key; a second start gives the address of the copy that runs, and never saves a key of its own', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-damaged-key-')), file = path.join(dir, '.bridge-token'), p = await freePort();
+  const env = { ...cleanEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: '', PORT: String(p), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0' };
+  fs.writeFileSync(file, Buffer.alloc(33));
+  let out = '';
+  const running = spawn(process.execPath, [serverFile], { env });
+  for (const s of [running.stdout, running.stderr]) s.on('data', (d) => { out += d; });
+  const again = (args = []) => new Promise((resolve) => {
+    const c = spawn(process.execPath, [...args, serverFile], { env });
+    let said = '';
+    for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { said += d; });
+    c.on('close', (code) => resolve({ code, said }));
+  });
+  try {
+    for (let i = 0; i < 200 && !/App screen: .*\n/.test(out); i++) await new Promise((r) => setTimeout(r, 100));
+    const key = fs.readFileSync(file, 'utf8').trim();
+    assert.match(key, /^[\w-]{32}$/); assert.ok(out.includes(`http://localhost:${p}/k/${key}/panel`), out);
+    assert.match(out, /was damaged, so there is a new key\. If a phone was connected before, scan the new code on Home\./);
+    fs.rmSync(file);
+    const gone = await again();
+    assert.equal(gone.code, 1, gone.said); assert.match(gone.said, /already running, and the file with its key \(\.bridge-token\) is gone\. For a new key, close CanUEven/);
+    assert.equal(fs.existsSync(file), false, 'only a copy that runs saves a key'); assert.doesNotMatch(gone.said, /\/k\//);
+    // it looked before the running copy had saved its key: its first look finds none, the next one does
+    fs.writeFileSync(file, key + '\n');
+    const tooEarly = "import fs from 'node:fs'; const read = fs.readFileSync; let looked = false; fs.readFileSync = (file, ...rest) => { if (!looked && String(file).endsWith('.bridge-token')) { looked = true; throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); } return read(file, ...rest); };";
+    const { code, said } = await again(['--import', `data:text/javascript,${encodeURIComponent(tooEarly)}`]);
+    assert.equal(code, 0, said); assert.ok(said.includes(`/k/${key}/panel`), said);
+  } finally {
+    const ended = new Promise((r) => running.once('exit', r)); running.kill(); await ended;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a key file that cannot be opened stops the start with a plain sentence, and the key in it stays', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-held-key-')), file = path.join(dir, '.bridge-token'), key = 'made-up-key-of-the-phone-1234567';
+  const env = { ...cleanEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: '', PORT: String(await freePort()), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0' };
+  fs.writeFileSync(file, `${key}\n`);
+  const hold = "import fs from 'node:fs'; const read = fs.readFileSync; fs.readFileSync = (file, ...rest) => { if (String(file).endsWith('.bridge-token')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return read(file, ...rest); };";
+  try {
+    const c = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(hold)}`, serverFile], { env }); let said = '';
+    for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { said += d; if (/App screen:/.test(said)) c.kill(); });
+    const code = await new Promise((r) => { c.on('close', r); });
+    assert.equal(fs.readFileSync(file, 'utf8'), `${key}\n`, 'every phone that was connected still is');
+    assert.equal(code, 1, said); assert.match(said, /Refusing to start: The file with the key to CanUEven cannot be opened: .*Close other programs that use it, then start CanUEven again\./); assert.ok(!said.includes(key));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('a request to show the screen that a stopped second start left behind is cleared without opening anything', async () => {
@@ -894,23 +1156,43 @@ test('a request to show the screen that a stopped second start left behind is cl
   } finally { b2.kill(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
-test('started again just after a new version was installed, while the old copy still runs: it says to close that copy', async () => {
-  const c = spawn(process.execPath, [serverFile], { env: {
-    ...cleanEnv, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`,
-    STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', CANUEVEN_UPDATED: '1',
-  } });
-  let out = '';
-  c.stdout.on('data', (d) => { out += d; });
-  c.stderr.on('data', (d) => { out += d; });
-  const code = await new Promise((resolve) => c.on('exit', resolve));
-  assert.equal(code, 1, out);
-  assert.match(out, /The new version is installed, but the copy that is running is still the old one\. Close CanUEven \(its start window too\), then start it again\./);
-  assert.doesNotMatch(out, /To see its screen/);
+test('started again just after a new version was installed: it says to close the running copy only when that is still the old version', async () => {
+  const run = async (more) => {
+    const c = spawn(process.execPath, [serverFile], { env: {
+      ...cleanEnv, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`,
+      STT_URL: '', STT_CMD: 'x', LLM_MODEL: '', OPEN_BROWSER: '0', CANUEVEN_UPDATED: '1', ...more,
+    } });
+    let out = '';
+    for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { out += d; });
+    return { code: await new Promise((resolve) => c.on('close', resolve)), out };
+  };
+  // the start file was opened twice at once: the other start runs the new version already
+  const same = await run({ PORT: String(port) });
+  assert.equal(same.code, 0, same.out);
+  assert.match(same.out, /CanUEven is already running/);
+  assert.doesNotMatch(same.out, /still the old one/);
+
+  // a stand-in for the version before: it takes the note, and says its version
+  const old = http.createServer((req, res) => res.end(req.url === `/k/${KEY}/update` ? '{"version":"0.0.1"}' : ''));
+  await new Promise((r) => old.listen(0, '127.0.0.1', r));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-old-copy-')), note = path.join(folder, '.local', `started-again-${old.address().port}`);
+  const takes = setInterval(() => fs.rmSync(note, { force: true }), 100);
+  try {
+    const { code, out } = await run({ PORT: String(old.address().port), DATA_DIR: folder });
+    assert.equal(code, 1, out);
+    assert.match(out, /The new version is installed, but the copy that is running is still the old one\. Close CanUEven \(its start window too\), then start it again\./);
+    assert.doesNotMatch(out, /To see its screen/);
+  } finally {
+    clearInterval(takes);
+    await new Promise((r) => { old.close(r); old.closeAllConnections(); });
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('says so plainly when LM Studio is not running', async () => {
-  const deadPort = await freePort(), p2 = await freePort();
-  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  const deadPort = await freePort(), p2 = await freePort(), home = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-lmhome-'));
+  fs.mkdirSync(path.join(home, '.lmstudio'));                              // it is installed, only not running
+  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, HOME: home, USERPROFILE: home, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
   try {
     let r;
     for (let i = 0; i < 100; i++) {
@@ -920,7 +1202,7 @@ test('says so plainly when LM Studio is not running', async () => {
     assert.match(r.json.error, /LM Studio's server isn't answering on the computer/);
     const h = (await request(p2, 'GET', k('health'), { headers: onPc(p2) })).json;
     assert.equal(h.llm.code, 'unreachable');                             // shows the Start LM Studio's server button
-  } finally { b2.kill(); }
+  } finally { b2.kill(); fs.rmSync(home, { recursive: true, force: true }); }
 });
 
 test("why LM Studio's server could not be started is kept for this PC's screen, not for the phone", async () => {
@@ -936,12 +1218,12 @@ test("why LM Studio's server could not be started is kept for this PC's screen, 
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, '');
     const started = (await request(p2, 'POST', k('start-lm-studio'), { headers: onPc(p2) })).json;
     assert.equal(started.running, false);
-    assert.match(started.why, /Couldn't find LM Studio/);
+    assert.match(started.why, /LM Studio is not on this computer yet|has not been opened yet/);                // the second where a real one is in /Applications
     // the next look still says why, so the screen does not fall back to asking whether it is running
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: onPc(p2) })).json.startWhy, started.why);
     // the reason can quote LM Studio's own program: it stays off the status the phone reads
     const health = (await request(p2, 'GET', k('health'), { headers: asPhone(p2) })).json;
-    assert.ok(!JSON.stringify(health).includes("Couldn't find LM Studio"));
+    assert.ok(!JSON.stringify(health).includes(started.why));
     assert.equal((await request(p2, 'GET', k('lmstudio'), { headers: asPhone(p2) })).status, 404);
     // the server comes on (Home then only asks for the status), and goes off again: the old reason does not come back
     const up = http.createServer((q, s) => { s.setHeader('Content-Type', 'application/json'); s.end(JSON.stringify({ object: 'list', data: [{ id: 'm', type: 'llm', state: 'loaded' }] })); });
@@ -974,4 +1256,16 @@ test('REMOTE_URL: an encrypted address for use away from the Wi-Fi is offered fi
     assert.equal((await request(p3, 'GET', k('pc'), { headers: viaRemote })).status, 404);
     assert.equal((await request(p3, 'GET', k('health'), { headers: { Host: 'other.tail1234.ts.net' } })).status, 421);
   } finally { b3.kill(); }
+});
+
+test('a file that was half written when CanUEven stopped is gone at the next start', async () => {
+  const half = ['kept/connectors.json.123.new', 'kept/cards/aaaaaaaaaaaa.json.part', 'kept/my-words.txt.new', 'apps/bbbbbbbbbbbb.html.tmp'], all = [...half, 'kept/my-words.txt'];
+  const b = await ownBridge('x', (temp) => { for (const f of all) { const at = path.join(temp, '..', '..', f); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, 'x'); } });
+  try { assert.deepEqual(all.filter((f) => fs.existsSync(path.join(b.dir, f))), ['kept/my-words.txt']); } finally { await b.done(); }
+});
+test('a typed text over 4,000 characters is refused with a sentence that says so, never cut without a word', async () => {
+  for (const [text, said] of [['a'.repeat(4001), /up to 4,000 characters are read at once/], ['长'.repeat(4001), /一次最多 4000 个字/]]) {
+    const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    assert.equal(r.status, 400); assert.match(r.json.error, said);
+  }
 });

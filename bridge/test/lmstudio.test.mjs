@@ -7,23 +7,25 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
-import { SUGGESTIONS, suggestModel, wantedContext, CONTEXT } from '../lmstudio.mjs';
+import { SUGGESTIONS, suggestModel, smallerModel, freeSpace, tooFull, lmStudioHere, lmStudioState, lmStudioFor, isTranslated, NOT_OPENED, wantedContext, CONTEXT } from '../lmstudio.mjs';
 import { fitsMemory, modelFacts, contextsToTry, pickModel } from '../lib.mjs';
 import { NOTE_NAME, rememberNoWindow, programOnDisk, windowNodeProblem } from '../app/window.mjs';
 import { readSettings } from '../settings.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const GB = 2 ** 30;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+
+// the person running the checks has LM Studio where every user of this computer finds it: no made-up home folder hides that
+const realLmStudio = lmStudioHere({ home: path.join(os.tmpdir(), 'no-such-home'), system: { LOCALAPPDATA: process.env.LOCALAPPDATA, ProgramFiles: process.env.ProgramFiles } });
 
 // ---- the parts that need no bridge ---------------------------------------------------------
 test('the model offered when LM Studio has none follows the computer\'s memory', () => {
@@ -31,12 +33,43 @@ test('the model offered when LM Studio has none follows the computer\'s memory',
   assert.equal(suggestModel(11.7 * GB).id, 'google/gemma-4-e4b', 'a "12 GB" computer reports a little less');
   assert.equal(suggestModel(15.4 * GB).id, 'google/gemma-4-e4b');
   assert.equal(suggestModel(31 * GB).id, 'google/gemma-4-12b');
-  assert.equal(suggestModel(2 * GB).id, 'google/gemma-4-e2b', 'never nothing');
+  assert.equal(suggestModel(2 * GB).id, 'google/gemma-4-e2b', 'never nothing (whether it is offered is the bridge\'s to say)');
   assert.deepEqual(Object.keys(suggestModel(16 * GB)), ['id', 'name', 'gb']);
   for (const s of SUGGESTIONS) {
     assert.match(s.id, /^[a-z0-9-]+\/[a-z0-9.-]+$/, 'a name from LM Studio\'s catalogue, not an address');
     assert.ok(s.gb * 1e9 < s.fromGb * GB || s.fromGb === 0, `${s.id} is smaller than the memory it is offered for`);
   }
+});
+
+test('the smaller model beside it, and whether the disk has room for a download', () => {
+  assert.equal(smallerModel(8 * GB), null, 'nothing smaller than the smallest');
+  assert.equal(smallerModel(16 * GB).name, 'Gemma 4 E2B'); assert.equal(smallerModel(32 * GB).name, 'Gemma 4 E4B');
+  assert.equal(freeSpace({ home: '/x', ask: (dir) => { assert.equal(dir, '/x'); return { bavail: 1000, bsize: 4096, blocks: 9000 }; } }), 4096000);
+  assert.equal(freeSpace({ ask: () => { throw new Error('ENOSYS'); } }), null); assert.equal(freeSpace({ ask: () => ({ bavail: 0, bsize: 4096, blocks: 0 }) }), null, 'a disk that does not say its size');
+  assert.equal(freeSpace({ ask: () => ({ bavail: 0, bsize: 4096, blocks: 5 }) }), 0, 'a full one');
+  const real = freeSpace({ home: os.tmpdir() }); assert.ok(real === null || real >= 0, String(real));
+  assert.equal(tooFull(9.2e9, 6.3), true); assert.equal(tooFull(9.4e9, 6.3), false); assert.equal(tooFull(0, 4.4), true); assert.equal(tooFull(null, 6.3), false, 'not known: nothing is said');
+});
+
+test('is LM Studio here, was it ever opened: only files are looked for, on Windows, a Mac and Linux', () => {
+  const at = (platform, ...found) => { const win = platform === 'win32'; return lmStudioState({ platform, home: win ? 'C:\\Users\\a' : '/home/a', system: win ? { Path: 'C:\\bin;D:\\tools', LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' } : { PATH: '/bin:/opt/tools' }, there: (p) => found.includes(p) }); };
+  for (const p of ['linux', 'darwin', 'win32']) assert.equal(at(p), 'none', p);
+  assert.equal(at('win32', 'C:\\Users\\a\\AppData\\Local\\Programs\\LM Studio'), 'unopened'); assert.equal(at('darwin', '/Applications/LM Studio.app'), 'unopened'); assert.equal(at('linux', '/home/a/.lmstudio'), 'unopened');
+  for (const lms of ['C:\\Users\\a\\.lmstudio\\bin\\lms.exe', 'C:\\Users\\a\\.cache\\lm-studio\\bin\\lms.exe', 'D:\\tools\\lms.exe']) assert.equal(at('win32', lms), 'ready', lms);
+  for (const p of ['linux', 'darwin']) for (const lms of ['/home/a/.lmstudio/bin/lms', '/home/a/.cache/lm-studio/bin/lms', '/opt/tools/lms']) assert.equal(at(p, '/home/a/.lmstudio', lms), 'ready', `${p} ${lms}`);
+});
+
+test('the LM Studio for this computer, and an honest word where it does not run', async () => {
+  const get = (platform, arch, release, translated) => lmStudioFor({ platform, arch, release, translated }), at = 'https://lmstudio.ai/download/latest/';
+  assert.deepEqual(get('win32', 'x64', '10.0.26100'), { can: true, url: `${at}win32/x64` }); assert.deepEqual(get('win32', 'arm64', '10.0.26100'), { can: true, url: `${at}win32/arm64` });
+  assert.deepEqual(get('darwin', 'arm64', '23.0.0'), { can: true, url: `${at}darwin/arm64` }); assert.deepEqual(get('darwin', 'arm64', '25.1.0'), { can: true, url: `${at}darwin/arm64` });
+  assert.deepEqual(get('darwin', 'x64', '24.0.0', false), { can: false, why: 'intel' }); assert.deepEqual(get('darwin', 'arm64', '22.6.0'), { can: false, why: 'macos' });
+  assert.deepEqual(get('darwin', 'x64', '24.0.0', true), { can: true, url: `${at}darwin/arm64` }, 'a Node.js for Intel chips on a newer Mac'); assert.deepEqual(get('darwin', 'x64', '22.0.0', true), { can: false, why: 'macos' });
+  for (const [p, a] of [['linux', 'x64'], ['linux', 'arm64'], ['win32', 'ia32']]) assert.deepEqual(get(p, a, '6.1.0'), { can: true, url: '' }, `${p} ${a}: LM Studio's own page says how`);
+  let asked = 0; const ask = (answer) => async () => { asked++; if (answer instanceof Error) throw answer; return answer; };
+  assert.equal(await isTranslated({ platform: 'darwin', arch: 'arm64', ask: ask({ ok: true, out: '1' }) }), false); assert.equal(await isTranslated({ platform: 'win32', arch: 'x64', ask: ask({ ok: true, out: '1' }) }), false); assert.equal(asked, 0, 'asked only on a Mac with a Node.js for Intel chips');
+  const mac = (answer) => isTranslated({ platform: 'darwin', arch: 'x64', ask: ask(answer) });
+  assert.equal(await mac({ ok: true, out: '1\n' }), true); for (const no of [{ ok: true, out: '0\n' }, { ok: true, out: '' }, { ok: false, out: 'unknown oid' }, { missing: true, out: '' }, new Error('x')]) assert.equal(await mac(no), false);
 });
 
 test('the room a model is loaded with: 16,384 tokens unless the settings file says otherwise', () => {
@@ -350,11 +383,33 @@ test('a model this computer has no room for is not tried again at every sign of 
     const before = loads();
     assert.equal((await request('POST', 'lmstudio/reload')).status, 400, 'Reload still tries, and says why it failed');
     assert.ok(loads() > before, 'Reload tried at once');
+    const h = await health();
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
+    assert.match(h.llm.error, /could not load the model\. Choose a smaller one/);
   } finally {
     lm.noRoom = false;
   }
   assert.equal((await request('POST', 'lmstudio/reload')).status, 200);
   assert.equal(find(id).loaded_instances.length, 1, 'the model is in memory again for what follows');
+  assert.equal((await health()).llm.ok, true);
+});
+
+test('a question that finds the model put away and cannot load it is told so in the screens\' words', async () => {
+  const id = suggestModel().id;
+  find(id).loaded_instances = [];
+  lm.noRoom = true;
+  try {
+    const got = await ask('what is the capital of France');
+    assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
+    assert.doesNotMatch(got.json.error, /insufficient memory/);
+    assert.match(log, /LM Studio could not load the model \(.*insufficient memory.*\)/, 'the reason is in the window');
+    const h = await health();
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
+  } finally {
+    lm.noRoom = false;
+  }
+  assert.equal((await request('POST', 'lmstudio/reload')).status, 200);
+  assert.equal((await health()).llm.ok, true);
 });
 
 test('LM Studio that asks for an API token: the screens say what to do, and a saved token is tried', async () => {
@@ -484,7 +539,7 @@ test("the button that starts LM Studio's server: each answer, and the lms it ask
     let closed = await freePort();
     got = await startInChild(`http://127.0.0.1:${closed}/v1`, folder('home3'), [emptyPath]);
     assert.equal(got.running, false);
-    assert.match(got.why, /Couldn't find LM Studio on this computer/);
+    assert.match(got.why, realLmStudio ? /has not been opened yet/ : /LM Studio is not on this computer yet/);
 
     // 4. lms in LM Studio's own folder refuses: it is asked for this port, and its last line is passed on.
     home = folder('home4');
@@ -656,6 +711,33 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
   }
 });
 
+test('without LM Studio the start window says so at once, and never to wait for it', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-no-lms-')), empty = path.join(home, 'empty');
+  fs.mkdirSync(empty);
+  if (lmStudioState({ home, system: { PATH: empty } }) !== 'none') { fs.rmSync(home, { recursive: true, force: true }); return t.skip('LM Studio is installed for everybody on this computer'); }
+  let said = '';
+  // Windows writes it Path; a program gets one of the two
+  const env = cleanEnv({
+    HOME: home, USERPROFILE: home, LOCALAPPDATA: empty, ProgramFiles: empty, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
+    PORT: String(await freePort()), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', LLM_URL: `http://127.0.0.1:${await freePort()}/v1`, STT_URL: '', STT_CMD: 'x',
+  });
+  for (const name of Object.keys(env)) if (name.toUpperCase() === 'PATH') delete env[name];
+  const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: { ...env, PATH: empty } });
+  for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { said += d; });
+  try {
+    for (const t0 = Date.now(); !/AI model: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
+    assert.match(said, /^LM Studio was not found on this computer\. The app screen shows the ways to get answers\./);
+    assert.doesNotMatch(said, /Asking LM Studio|LM Studio is starting|nothing to press/);
+    assert.match(said, /AI model: not chosen yet/);
+    await sleep(1500);                                                    // the start of the server has given up by now
+    assert.equal(said.match(/LM Studio (was not found|is not on this computer)/g).length, 1, `said twice:\n${said}`);
+    assert.doesNotMatch(said, /Developer tab/, 'nothing has to be set up inside LM Studio');
+  } finally {
+    const ended = new Promise((r) => child.once('exit', r)); child.kill(); await ended;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test("with START_LM_STUDIO=0 the window still says the model server is not ready", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-off-'));
   const starts = path.join(home, 'starts');
@@ -707,4 +789,194 @@ test("lms is started without CanUEven's keys or the bridge key", { skip: process
     assert.ok(names.includes('LMS_TEST_NOTE'), 'the rest of the environment is still passed on');
     for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+// ---- from nothing to a model that works, on a made-up computer ---------------------------------
+/** A small stand-in for LM Studio that can be switched on and off at one port. */
+function smallLm(models = []) {
+  const out = { models, asked: [], chats: 0 }, server = http.createServer((req, res) => {
+    let text = ''; req.on('data', (c) => { text += c; });
+    req.on('end', () => {
+      const answer = (o, status = 200) => { res.writeHead(status, json); res.end(JSON.stringify(o)); }, asked = text ? JSON.parse(text) : {};
+      if (req.url === '/api/v1/models') return answer({ models: out.models });
+      if (req.url === '/api/v1/models/download') { out.asked.push(asked.model); return answer({ job_id: 'j', status: 'downloading' }); }
+      if (req.url.startsWith('/api/v1/models/download/status/')) return answer({ job_id: 'j', status: 'downloading', downloaded_bytes: 1, total_size_bytes: 2 });
+      if (req.url === '/api/v1/chat') { const m = out.models.find((x) => x.key === asked.model); if (m && !out.noRoom) { m.loaded_instances = [{ id: m.key, config: { context_length: 16384 } }]; return answer({ model_instance_id: m.key, output: [] }); } return answer({ error: { type: 'model_load_failed', message: 'insufficient memory' } }, 500); }
+      if (req.url === '/v1/chat/completions') { out.chats++; return answer({ choices: [{ message: { role: 'assistant', content: 'Paris.' } }] }); }
+      answer({}, 404);
+    });
+  });
+  out.on = (at = 0) => new Promise((r) => { server.listen(at, '127.0.0.1', () => r(server.address().port)); });
+  out.off = () => new Promise((r) => { server.closeAllConnections(); server.close(r); });
+  return out;
+}
+/** A bridge on a computer of its own: an empty home folder, nothing on PATH. */
+async function ownBridge(extra = {}, pretend = null) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-first-')), at = await freePort(), out = { home, log: '' };
+  const child = spawn(process.execPath, [...(pretend ? ['--import', pathToFileURL(path.join(here, 'fixtures', 'pretend-computer.mjs')).href] : []), serverFile], { env: cleanEnv({
+    HOME: home, USERPROFILE: home, PATH: home, Path: undefined, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(at), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, STT_CMD: 'x', LM_FETCH_EVERY_MS: '60', PRETEND: JSON.stringify(pretend ?? {}), ...extra }) });
+  child.stdout.on('data', (d) => { out.log += d; }); child.stderr.on('data', (d) => { out.log += d; });
+  out.ask = (method, route, body) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: at, method, path: `/k/${KEY}/${route}`, headers: { Host: `localhost:${at}`, ...json } }, (res) => { let said = ''; res.on('data', (d) => { said += d; }); res.on('end', () => { let data = null; try { data = JSON.parse(said); } catch { /* not JSON */ } resolve({ status: res.statusCode, json: data }); }); });
+    r.on('error', reject); r.end(body === undefined ? undefined : JSON.stringify(body));
+  });
+  out.view = async () => (await out.ask('GET', 'lmstudio')).json;
+  out.stop = async () => { const gone = new Promise((r) => { child.on('exit', r); }); if (child.exitCode === null) { child.kill(); await gone; } fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); };
+  await until('a bridge of its own starting', async () => { try { return (await out.ask('GET', 'health')).status === 200; } catch { return false; } }, 20000);
+  return out;
+}
+const noLms = { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' };
+/** LM Studio was opened: its lms is there. It writes a line each time it is run. */
+function openLmStudio(home, code = 0) {
+  const starts = path.join(home, 'starts'), dir = path.join(home, '.lmstudio', 'bin');
+  fs.mkdirSync(dir, { recursive: true });
+  // put in place whole: the bridge may look at any moment
+  fs.writeFileSync(path.join(dir, 'new'), `#!/bin/sh\necho "$@" >> "${starts}"\n${code ? 'echo "Error: not yet"\n' : ''}exit ${code}\n`, { mode: 0o755 }); fs.renameSync(path.join(dir, 'new'), path.join(dir, 'lms'));
+  return () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n') : []);
+}
+
+test('LM Studio is installed, then opened, while Home is open: its server starts by itself, once, and the model is loaded', noLms, async () => {
+  const closed = await freePort(), l = smallLm([{ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] }]), b = await ownBridge({ LLM_URL: `http://127.0.0.1:${closed}/v1` });
+  try {
+    let v = await b.view();
+    if (!realLmStudio) { assert.equal(v.missing, true); assert.equal(v.unopened, false); assert.equal(v.startWhy, ''); }
+    assert.equal(typeof v.get.can, 'boolean');
+    fs.mkdirSync(path.join(b.home, '.lmstudio'));                            // installed, not opened
+    v = await b.view(); assert.equal(v.missing, false); assert.equal(v.unopened, true); assert.equal(v.startWhy, NOT_OPENED);
+    assert.deepEqual((await b.ask('POST', 'start-lm-studio')).json, { running: false, why: NOT_OPENED, missing: true }, 'nobody is sent back to install it');
+    const starts = openLmStudio(b.home);
+    v = await b.view(); assert.equal(v.unopened, false); assert.equal(v.get, null);
+    await until('lms being asked, without a press', () => starts().length);
+    await l.on(closed);
+    await until('the model being loaded', async () => { await b.view(); return l.models[0].loaded_instances.length; }, 15000);
+    assert.equal((await b.view()).server, true);
+    await l.off();                                                           // the person switches it off
+    for (let i = 0; i < 4; i++) { v = await b.view(); assert.equal(v.server, false); assert.equal(v.starting, false); await sleep(50); }
+    assert.deepEqual(starts(), [`server start --port ${closed}`], 'once, and never after it was switched off');
+  } finally { await l.off().catch(() => {}); await b.stop(); }
+});
+
+test('lms that cannot be run yet, because LM Studio is still putting it in place, is tried once more; one this computer refuses is not', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-half-')), dir = path.join(home, '.lmstudio', 'bin'), url = `http://127.0.0.1:${await freePort()}/v1`;
+  // a child whose spawn answers as Windows does for a file that is still being written, then as lms that has a reason of its own
+  const at = (code) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; import { EventEmitter } from 'node:events';
+      let runs = 0; cp.spawn = () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); const first = ++runs === 1;
+        setImmediate(() => { if (first) c.emit('error', Object.assign(new Error('x'), { code: ${JSON.stringify(code)} })); else { c.stdout.emit('data', 'Error: not yet'); c.emit('close', 1, null); } }); return c; };
+      syncBuiltinESMExports();
+      const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = await startLmStudio(${JSON.stringify(url)}); process.stdout.write(JSON.stringify({ ...r, runs }), () => process.exit(0));`], { env: cleanEnv({ HOME: home, USERPROFILE: home }) });
+    let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+    child.on('close', () => { try { resolve(JSON.parse(out)); } catch { reject(new Error(out)); } });
+  });
+  try {
+    fs.mkdirSync(dir, { recursive: true }); for (const name of ['lms', 'lms.exe']) fs.writeFileSync(path.join(dir, name), '');
+    const [busy, refused] = await Promise.all([at('EBUSY'), at('EACCES')]);
+    assert.equal(busy.runs, 2); assert.match(busy.why, /it said: Error: not yet/);
+    assert.equal(refused.runs, 1); assert.match(refused.why, /did not let CanUEven run/);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('LM Studio is not started by itself when it was there from the first look, when that is switched off, or for a cloud service', noLms, async () => {
+  const at = async () => `http://127.0.0.1:${await freePort()}/v1`, port5 = await freePort();
+  const [there, off, cloud, fails, on] = await Promise.all([ownBridge({ LLM_URL: await at() }), ownBridge({ LLM_URL: await at(), START_LM_STUDIO: '0' }),
+    ownBridge({ LLM_URL: await at(), PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up', ANTHROPIC_BASE_URL: `http://127.0.0.1:${await freePort()}` }), ownBridge({ LLM_URL: await at() }), ownBridge({ LLM_URL: `http://127.0.0.1:${port5}/v1` })]);
+  const l = smallLm(), look = async (b) => { for (let i = 0; i < 3; i++) { await b.view(); await sleep(60); } };
+  try {
+    const first = openLmStudio(there.home); await look(there); assert.deepEqual(first(), [], 'never at first sight');
+    await off.view(); const second = openLmStudio(off.home); await look(off); assert.deepEqual(second(), [], 'START_LM_STUDIO=0');
+    await cloud.view(); const third = openLmStudio(cloud.home); await look(cloud); assert.deepEqual(third(), [], 'a cloud service');
+    await fails.view(); const fourth = openLmStudio(fails.home, 1);
+    const v = await until('the reason showing', async () => { const x = await fails.view(); return x.startWhy.includes('it said: Error: not yet') && x; });
+    assert.equal(v.missing || v.unopened, false, 'so that the ordinary button shows'); await look(fails); assert.equal(fourth().length, 1, 'not tried again');
+    // the person switched the server on and off between two looks: only the status saw it
+    await on.view(); await l.on(port5); await on.ask('GET', 'health'); await l.off(); const fifth = openLmStudio(on.home); await look(on); assert.deepEqual(fifth(), [], 'it was switched off on purpose');
+  } finally { await Promise.all([there, off, cloud, fails, on].map((b) => b.stop())); }
+});
+
+test('two sizes are offered and a page cannot name another; a nearly full disk is said and stops nothing', async () => {
+  const l = smallLm(), LLM_URL = `http://127.0.0.1:${await l.on()}/v1`, all = [];
+  const at = async (pretend) => { const b = await ownBridge({ LLM_URL }, pretend); all.push(b); return b; };
+  try {
+    const [b, unknown, tiny] = await Promise.all([at({ memory: 16 * GB, free: 5e9 }), at({ memory: 16 * GB, free: null }), at({ memory: 8 * GB, free: 9e8 })]);
+    const v = await b.view(); assert.equal(v.suggestion.name, 'Gemma 4 E4B'); assert.equal(v.smaller.name, 'Gemma 4 E2B'); assert.deepEqual(v.low, { freeGb: 5, smaller: true });
+    assert.equal((await unknown.view()).low, null); const t = await tiny.view(); assert.equal(t.smaller, null); assert.deepEqual(t.low, { freeGb: 0.9, smaller: false });
+    for (const which of ['google/gemma-4-12b', 'constructor', 0, null]) assert.equal((await b.ask('POST', 'lmstudio/download', { which })).status, 400, String(which));
+    assert.equal((await tiny.ask('POST', 'lmstudio/download', { which: 'smaller' })).status, 400, 'there is none'); assert.deepEqual(l.asked, []);
+    assert.equal((await b.ask('POST', 'lmstudio/download', { which: 'smaller', id: 'x/y' })).json.download.name, 'Gemma 4 E2B');
+    assert.equal((await tiny.ask('POST', 'lmstudio/download', { which: 'usual' })).status, 200, 'the models can be on another disk: it is allowed');
+    assert.deepEqual(l.asked, ['google/gemma-4-e2b', 'google/gemma-4-e2b']);
+  } finally { await Promise.all(all.map((b) => b.stop())); await l.off(); }
+});
+
+test('the only model is too big for this computer: one that fits is offered, unless the big one was chosen in Settings', async () => {
+  const l = smallLm([{ type: 'llm', key: 'big', display_name: 'Big', size_bytes: 12e9, loaded_instances: [] }]), LLM_URL = `http://127.0.0.1:${await l.on()}/v1`, all = [];
+  l.noRoom = true;
+  const at = async (more, memory = 8) => { const b = await ownBridge({ LLM_URL, ...more }, { memory: memory * GB, free: 9e11 }); all.push(b); return b; };
+  try {
+    const [b, chosen, less] = await Promise.all([at({}), at({ LLM_MODEL: 'big' }), at({}, 4)]);
+    const v = await b.view(); assert.equal(v.model.tooBig, true); assert.equal(v.suggestion.name, 'Gemma 4 E2B'); assert.equal(v.low, null);
+    const c = await chosen.view(); assert.equal(c.model.id, 'big'); assert.equal(c.suggestion, null);
+    const no = await chosen.ask('POST', 'lmstudio/download', { which: 'usual' }); assert.equal(no.status, 409); assert.deepEqual(l.asked, [], 'a model chosen in Settings is not replaced');
+    assert.equal((await less.view()).suggestion, null, 'nothing is said to fit that does not');
+    assert.equal((await b.ask('POST', 'lmstudio/download', { which: 'usual' })).status, 200); assert.deepEqual(l.asked, ['google/gemma-4-e2b']);
+    // the model the person has is still tried, and used if it loads after all
+    l.noRoom = false; assert.equal((await b.ask('POST', 'ask-text', { text: 'Capital of France?' })).json.reply, 'Paris.');
+    const now = await b.view(); assert.equal(now.model.loaded, true); assert.equal(now.suggestion, null);
+    // LM Studio puts it away after an idle hour: it did load here, so nobody is told that it is too big
+    l.models[0].loaded_instances = []; const away = await b.view(); assert.equal(away.model.loaded, false); assert.equal('tooBig' in away.model, false); assert.equal(away.suggestion, null);
+    // also when nobody looked while it was in memory
+    assert.equal((await less.ask('POST', 'lmstudio/reload')).status, 200); l.models[0].loaded_instances = []; assert.equal('tooBig' in (await less.view()).model, false);
+  } finally { await Promise.all(all.map((x) => x.stop())); await l.off(); }
+});
+
+test('an app that only the model on this computer may change gets the room too, while a cloud service builds the others', async () => {
+  const { makeGlassStore } = await import('../glassapps/store.mjs');
+  const one = async (kind) => {
+    const urls = [], m = { type: 'llm', key: 'here', display_name: 'Here', size_bytes: 2e9, max_context_length: 131072, loaded_instances: [{ id: 'here', config: { context_length: 4096 } }] };
+    const code = "app({ start(g) { this.n = 0; g.show(String(this.n)); }, tap(g) { this.n++; g.show(String(this.n)); } });";
+    const server = http.createServer((req, res) => {
+      let text = ''; req.on('data', (c) => { text += c; });
+      req.on('end', () => {
+        const answer = (o, status = 200) => { res.writeHead(status, json); res.end(JSON.stringify(o)); };
+        if (req.method === 'POST') urls.push(req.url);
+        if (req.url === '/api/v1/models') return answer({ models: [m] });
+        if (req.url === '/api/v1/models/unload') { m.loaded_instances = []; return answer({ instance_id: 'here' }); }
+        if (req.url === '/api/v1/chat') { m.loaded_instances = [{ id: 'here', config: { context_length: JSON.parse(text).context_length } }]; return answer({ model_instance_id: 'here', output: [] }); }
+        if (req.url === '/v1/chat/completions') return answer({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: kind === 'page' ? '<!doctype html><html><head><title>Two</title></head><body><p>2</p></body></html>' : `NAME: Two\nABOUT: Counts\n\`\`\`js\n${code}\n\`\`\`` } }] });
+        answer({}, 404);
+      });
+    });
+    await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
+    const b = await ownBridge({ PROVIDER: 'lmstudio', LLM_URL: `http://127.0.0.1:${server.address().port}/v1`, BUILD_PROVIDER: 'openai', OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: 'http://127.0.0.1:9/v1' });
+    try {
+      let id = 'a'.repeat(12);
+      if (kind === 'page') { fs.mkdirSync(path.join(b.home, 'apps'), { recursive: true }); fs.writeFileSync(path.join(b.home, 'apps', `${id}.json`), JSON.stringify({ name: 'One', request: 'one', model: 'x', stays: true })); fs.writeFileSync(path.join(b.home, 'apps', `${id}.html`), '<p>1</p>'); }
+      else id = makeGlassStore(path.join(b.home, 'apps'), { included: path.join(b.home, 'none') }).save('', { kind: 'glasses', name: 'One', about: '', uses: [], stays: true }, code);
+      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger', stays: false, since: Date.now() + 1 }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger', stays: false, since: Date.now() + 1 });
+      assert.equal(r.status, 200, JSON.stringify(r));
+      await until('the change', () => urls.includes('/v1/chat/completions'), 20000);
+      assert.deepEqual(urls.slice(0, 3), ['/api/v1/models/unload', '/api/v1/chat', '/v1/chat/completions'], `${kind}: loaded again first`); assert.equal(m.loaded_instances[0].config.context_length, 16384);
+    } finally { await b.stop(); server.closeAllConnections(); await new Promise((r) => { server.close(r); }); }
+  };
+  await Promise.all(['page', 'glasses'].map(one));
+});
+
+test('a computer too small for any model is offered no download, and told what works instead', async () => {
+  const l = smallLm(), at = await l.on();
+  const b = await ownBridge({ LLM_URL: `http://127.0.0.1:${at}/v1` }, { memory: 4 * GB, free: 100 * GB });
+  try {
+    const h = (await b.ask('GET', 'health')).json, v = await b.view();
+    assert.equal(h.llm.code, 'no model');
+    assert.match(h.llm.error, /too little memory[^]*ChatGPT or Claude/);
+    assert.doesNotMatch(h.llm.error, /download/);
+    assert.equal(v.suggestion, null, 'nothing that cannot run is offered');
+    assert.equal((await b.ask('POST', 'lmstudio/download', {})).status, 409);
+    assert.deepEqual(l.asked, [], 'and nothing is fetched');
+  } finally { await l.off(); await b.stop(); }
+});
+
+test('the smallest size the words go by is the smallest model offered', () => {
+  const least = SUGGESTIONS[0].gb * 1e9;
+  assert.throws(() => pickModel({ native: { models: [] }, memory: least / 0.8 }), /has no chat model yet/);
+  assert.throws(() => pickModel({ native: { models: [] }, memory: least / 0.8 - 1e7 }), /too little memory/);
 });

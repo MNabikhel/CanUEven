@@ -1,0 +1,107 @@
+// Reminders for another day (features/reminders.mjs). "Set this reminder?" and "Remove this
+// reminder?" wait for a tap. While the page is open it asks the computer every few seconds what is
+// due, and shows it as soon as the display is free; a tap says it was seen.
+import { wrap, inLanguage, LINE_WIDTH } from './text.js';
+import { dayOf } from './kept.js';
+
+const STAY = 'stay';                       // as in index.js, which imports this file
+const EVERY_MS = 10000, EARLY_MS = 600, MOST_SHOWN = 2;
+
+const WORDS = {
+  en: {
+    set: 'Set this reminder?', cancel: 'Remove this reminder?', setKeys: "Tap: set   Double tap: don't", cancelKeys: "Tap: remove   Double tap: don't",
+    busy: 'One moment...', done: 'Reminder set.', removed: 'Removed.', not: 'Not done.', open: 'It rings only while CanUEven is open.',
+    due: 'Reminder', missed: 'Missed reminder', more: '{n} more after this', hidden: 'Open "From anywhere" to read it.', ok: 'Tap: OK', close: 'Double tap: close', retry: 'Tap: try again   Double tap: close', noWords: '(no words)',
+  },
+  zh: {
+    set: '要设置这个提醒吗？', cancel: '要取消这个提醒吗？', setKeys: '轻点：设置   点两下：不设', cancelKeys: '轻点：取消提醒   点两下：保留',
+    busy: '请稍等……', done: '提醒已设置。', removed: '已取消。', not: '没有改动。', open: '只有打开着 CanUEven 时才会提醒。',
+    due: '提醒', missed: '错过的提醒', more: '后面还有 {n} 个', hidden: '请用“在任何地方”打开后查看。', ok: '轻点：知道了', close: '点两下：关闭', retry: '轻点：再试一次   点两下：关闭', noWords: '（没有内容）',
+  },
+  'zh-Hant': {
+    set: '要設定這個提醒嗎？', cancel: '要取消這個提醒嗎？', setKeys: '輕點：設定   點兩下：不設', cancelKeys: '輕點：取消提醒   點兩下：保留',
+    busy: '請稍等……', done: '提醒已設定。', removed: '已取消。', not: '沒有改動。', open: '只有打開著 CanUEven 時才會提醒。',
+    due: '提醒', missed: '錯過的提醒', more: '後面還有 {n} 個', hidden: '請用「在任何地方」打開後查看。', ok: '輕點：知道了', close: '點兩下：關閉', retry: '輕點：再試一次   點兩下：關閉', noWords: '（沒有內容）',
+  },
+};
+
+export default {
+  kind: 'reminders',
+  create({ now, open, leave, redraw, isOpen, takeOver, get, post }) {
+    let view = null;                       // { mode: 'offer', ... } or { mode: 'ring', items }
+    let due = [], asked = -Infinity, asking = false;
+    const missed = new Map();              // id -> was it missed when first heard of
+    const seen = new Set();
+    const w = () => inLanguage(WORDS, view.lang);
+    const lines = (text, most) => wrap(text, LINE_WIDTH, most);
+    function look() {
+      if (asking || Math.abs(now() - asked) < EVERY_MS) return;
+      asking = true; asked = now();
+      Promise.resolve().then(() => get('reminders-due')).then((r) => {
+        due = (r?.due ?? []).filter((d) => !seen.has(d.id));
+        for (const d of due) if (!missed.has(d.id)) missed.set(d.id, d.missed);
+      }).catch(() => {}).then(() => { asking = false; });
+    }
+    function ring() {
+      const ids = new Set(view?.mode === 'ring' ? view.items.map((i) => i.id) : []);
+      if (!due.length || (isOpen() && (view?.mode !== 'ring' || due.slice(0, MOST_SHOWN).every((d) => ids.has(d.id))))) return;
+      takeOver(() => { view = { mode: 'ring', items: due.slice(0, MOST_SHOWN), lang: due[0].lang ?? 'en', at: now() }; });
+    }
+    function seenAll() {
+      const ids = view.items.map((i) => i.id);
+      for (const id of ids) seen.add(id);
+      due = due.filter((d) => !seen.has(d.id));
+      // not told: it is due again at the next start, which is better than lost
+      Promise.resolve().then(() => post('reminders-seen', { ids })).catch(() => {});
+      view = null;
+    }
+    function yes() {
+      const was = view; was.step = 'busy';
+      const show = () => { if (view === was && isOpen()) redraw(); };
+      Promise.resolve().then(() => post('reminders-yes', { id: was.id })).then((r) => {
+        if (r.ok) was.step = 'done'; else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; }
+      }, (e) => { was.step = 'failed'; was.why = e.message; }).then(show);
+    }
+    return {
+      take(tool) {
+        view = { mode: 'offer', what: tool.do, id: tool.id, text: tool.text, lang: tool.lang ?? 'en', step: 'ask', at: now(), why: '' };
+        return open();
+      },
+      screen() {
+        if (!view) return [''];
+        const t = w();
+        if (view.mode === 'ring') {
+          const late = view.items.some((i) => missed.get(i.id));
+          const left = due.length - view.items.length;
+          return [late ? t.missed : t.due, '', ...view.items.flatMap((i) => [dayOf(i.at, now(), view.lang), ...lines(i.hidden ? t.hidden : i.label || t.noWords, view.items.length > 1 ? 2 : 4)]),
+            ...(left > 0 ? [t.more.replace('{n}', left)] : []), '', t.ok];
+        }
+        const words = view.text.split('\n').flatMap((l) => lines(l, 2)).slice(0, 5), set = view.what === 'set';
+        if (view.step === 'ask' || view.step === 'busy') return [set ? t.set : t.cancel, '', ...words, ...(set ? [t.open] : []), '', view.step === 'busy' ? t.busy : set ? t.setKeys : t.cancelKeys];
+        if (view.step === 'done') return [set ? t.done : t.removed, '', ...words, ...(set ? ['', t.open] : []), '', t.close];
+        if (view.step === 'not') return [t.not, '', ...words, '', t.close];
+        return [...lines(view.why, 6), '', view.step === 'failed' ? t.retry : t.close];
+      },
+      tap() {
+        if (!view) return leave();
+        if (now() - view.at < EARLY_MS) return undefined;
+        if (view.mode === 'ring') { seenAll(); leave(); return undefined; }
+        if (view.step === 'failed') { view.step = 'ask'; view.at = now(); }           // the words again, before anything is done
+        else if (view.step === 'ask') yes();
+        else if (view.step !== 'busy') { view = null; leave(); }
+        return undefined;
+      },
+      asks: () => view?.mode === 'offer' && view.step === 'ask',
+      close() {
+        if (view?.mode === 'ring') { seenAll(); return undefined; }
+        if (view?.step === 'ask') { const { id } = view; view.step = 'not'; Promise.resolve().then(() => post('reminders-no', { id })).catch(() => {}); return STAY; }
+        view = null;
+        return undefined;
+      },
+      away() { view = null; },             // what was not tapped comes again (due), an offer does not
+      empty: () => !view,
+      tick() { look(); ring(); },
+      forget() { view = null; due = []; },
+    };
+  },
+};

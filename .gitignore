@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 *.log
 *.wav
 *.pcm
@@ -10,10 +10,14 @@ __pycache__/
 .env.*
 !.env.example
 .bridge-token
+.bridge-token.*
+.apps-seen-mark
+.apps-seen-mark.*
 
 # downloaded or made on this computer: the speech model, the app window's own data,
-# a private copy of Node.js, and apps the AI built
+# a private copy of Node.js, apps the AI built, and what the owner asked to keep
 bridge/models/
 bridge/.local/
 bridge/apps/
+bridge/kept/
 bridge/window-not-available.txt

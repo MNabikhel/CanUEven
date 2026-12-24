@@ -11,11 +11,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
   wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
-  languageNote, isChinese, qrSvg, qrTerminal, phoneAddresses, defaultRouteAddress, lanAddresses, isVpnAddress,
+  languageNote, isChinese, qrSvg, qrTerminal, sortWays, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
-  speechPartMessage, claudePartMessage, plainSaveError,
+  speechPartMessage, claudePartMessage, plainSaveError, savedKey,
 } from '../lib.mjs';
+import { readToolStream } from '../workiq.mjs';
+import { held, utf16 } from './helpers.mjs';
 
 // "npm test" names every check file by hand (a pattern would also run the stand-ins in
 // test/fixtures, and Node.js 20 does not expand one), so a new file left out never runs.
@@ -95,6 +97,15 @@ test('pickModel prefers the chat model that is loaded and never picks an embeddi
   assert.throws(() => pickModel({ native: { models: [native.models[0]] } }), /no chat model/);
 });
 
+test('pickModel says so when nothing is chosen or loaded and every model is too big, and only then', () => {
+  const big = { type: 'llm', key: 'big', size_bytes: 12e9, loaded_instances: [] }, small = { type: 'llm', key: 'small', size_bytes: 4e9, loaded_instances: [] }, memory = 8 * 2 ** 30;
+  const p = pickModel({ native: { models: [big] }, memory }); assert.equal(p.id, 'big', 'it is tried all the same'); assert.equal(p.tooBig, true);
+  assert.equal('tooBig' in pickModel({ native: { models: [big, small] }, memory }), false); assert.equal(pickModel({ native: { models: [big, small] }, memory }).id, 'small');
+  assert.equal('tooBig' in pickModel({ native: { models: [big] }, wanted: 'big', memory }), false, 'chosen in Settings: never doubted');
+  assert.equal('tooBig' in pickModel({ native: { models: [{ ...big, loaded_instances: [{ id: 'big' }] }] }, memory }), false, 'it is in memory: it fits');
+  assert.equal('tooBig' in pickModel({ native: { models: [big] } }), false, 'memory not known');
+});
+
 test('pickModel falls back to the OpenAI-style list and honours LLM_MODEL', () => {
   const openai = { data: [{ id: 'text-embedding-nomic-embed-text-v1.5' }, { id: 'gemma-3-1b' }] };
   assert.equal(pickModel({ openai }).id, 'gemma-3-1b');
@@ -160,29 +171,22 @@ test('cleanReply shows the answer and hides the thinking', () => {
 // not a line in bridge/.env, and comes in Chinese when the question was asked in Chinese.
 test('cleanReply: the note in place of an answer says what to do, in the question\'s language', () => {
   const thinkingOnly = { content: '<think>still thinking when the tokens ran out' };
-  const note = cleanReply(thinkingOnly, { untick: 'think' });
+  const note = cleanReply(thinkingOnly, { lessHelps: true });
   assert.doesNotMatch(note, /MAX_TOKENS/);
-  assert.match(note, /Let the model think/);
-  assert.equal(cleanReply(thinkingOnly, { question: 'What is the capital of France?', untick: 'think' }), note);
-  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？', untick: 'think' }),
-    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Let the model think”，或换一个模型。）');
-  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional', untick: 'think' }),
-    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Let the model think」，或換一個模型。）');
-  // a box is named only where unticking it would help: "Show the model's thinking" ticks the
-  // other box too, and where no box would help (a cloud service, Work IQ, a model that always
-  // thinks, the boxes already off), only another model is suggested
-  assert.equal(cleanReply(thinkingOnly, { untick: 'shown' }),
-    '(The model used all its room for thinking and gave no answer. On the computer, in Settings, turn off "Show the model\'s thinking" and "Let the model think", or choose another model.)');
-  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？', untick: 'shown' }),
-    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Show the model\'s thinking”和“Let the model think”，或换一个模型。）');
-  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional', untick: 'shown' }),
-    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Show the model\'s thinking」和「Let the model think」，或換一個模型。）');
+  assert.match(note, /in Settings, set "Thinking" to "Off", or choose another model/);
+  assert.equal(cleanReply(thinkingOnly, { question: 'What is the capital of France?', lessHelps: true }), note);
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？', lessHelps: true }),
+    '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的“设置”里把“思考”设为“关”，或换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional', lessHelps: true }),
+    '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的「設定」裡把「思考」設為「關」，或換一個模型。）');
+  // named only where switching it off would help; otherwise (a cloud service, Work IQ, a model that always
+  // thinks, off already) only another model is suggested
   assert.equal(cleanReply(thinkingOnly),
     '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)');
-  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？' }), '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里换一个模型。）');
-  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡換一個模型。）');
-  assert.equal(cleanReply({ content: 'Paris.' }, { untick: 'think' }), 'Paris.', 'an answer is shown as it is');
-  assert.equal(cleanReply(undefined, { untick: 'think' }), '(The model gave no answer. Ask again.)', 'no thinking: no box to name');
+  assert.equal(cleanReply(thinkingOnly, { question: '法国的首都是哪里？' }), '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的“设置”里换一个模型。）');
+  assert.equal(cleanReply(thinkingOnly, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的「設定」裡換一個模型。）');
+  assert.equal(cleanReply({ content: 'Paris.' }, { lessHelps: true }), 'Paris.', 'an answer is shown as it is');
+  assert.equal(cleanReply(undefined, { lessHelps: true }), '(The model gave no answer. Ask again.)', 'no thinking: nothing to switch off');
   assert.equal(cleanReply({ content: '' }, { question: '法国的首都是哪里？' }), '（模型没有回答，请再问一次。）');
   assert.equal(cleanReply(undefined, { question: '法國的首都是哪裡？', script: 'traditional' }), '（模型沒有回答，請再問一次。）');
   // an English question that only names a Chinese word keeps the English note
@@ -271,6 +275,14 @@ test('the glasses get fractions with their grouping kept, so the value does not 
   for (const text of [...fractions.map(([before]) => before), ...kept]) {
     assert.equal(tidyForGlasses(tidyForGlasses(text)), tidyForGlasses(text), `tidying twice changes nothing: ${text}`);
   }
+});
+
+test('powers written with two stars keep them, and bold text still loses its marks', () => {
+  for (const text of ['2**8 is 256 and 2**10 is 1024.', '2**3**2 is 512', 'x**2 + y**2 = z**2', '(a+b)**2 = a**2 + 2ab + b**2', '2 ** 8 is 256, 2 ** 10 is 1024', '2**8 is 256\nand 2**10 is 1024', '**2**8 = 256**']) {
+    assert.equal(tidyForGlasses(text), text, text);
+  }
+  for (const [before, after] of [['**Note: **hi', 'Note: hi'], ['**Note:**hi', 'Note:hi'], ['这是**巴黎**的', '这是巴黎的'], ['(**a**)', '(a)'], ['Note:**a**', 'Note:a'], ['**a** and **b**, **c**', 'a and b, c'],
+    ['2**8 is **256**', '2**8 is 256'], ['**2**8** is 256', '**2**8** is 256'], ['**two\nlines**', 'two\nlines'], ['***both***', 'both']]) assert.equal(tidyForGlasses(before), after, before);
 });
 
 test('the glasses show words, brackets and small spaces in a formula without their markup', () => {
@@ -379,9 +391,9 @@ test('square and round brackets side by side keep both factors, and a real link 
   }
 });
 
-// How far the care for paths goes, which README ("What was tested, and what was not") says in words: the
+// How far the care for paths goes, which docs/tested.md says in words: the
 // formula rules leave a path alone from a drive letter or \\server up to the first space. A change that makes
-// one of these lines fail changes what the README has to say.
+// one of these lines fail changes what that page has to say.
 test('the formula rules keep a Windows path as written from its drive letter or network name up to its first space, and no further', () => {
   const kept = ['C:\\Users\\Jane\\pi\\notes.txt', '\\\\server\\share\\ge\\q3.xlsx',
     // a folder or file whose name starts with a bracket, and shares named with a dollar sign
@@ -605,6 +617,16 @@ test('the conversation is forgotten when the idle time runs out, not when the ne
   forgetting.stop();
 });
 
+test('speechModelProblem: a busy huggingface.co is said as that, without its long address', () => {
+  const at = 'occurred while trying to load file: "https://huggingface.co/Xenova/whisper-base/resolve/main/onnx/decoder_model_merged_quantized.onnx".';
+  for (const why of [`Error (429) ${at}`, `Error (502) ${at}`, `Internal server error error ${at}`, `Service unavailable ${at}`, `Bad gateway error ${at}`]) {
+    const said = speechModelProblem(why, 'Xenova/whisper-base', { isDefault: true });
+    assert.match(said, /did not work: huggingface\.co is too busy right now\. Leave CanUEven open: it tries again in a few minutes/, why);
+    assert.doesNotMatch(said, /https?:|onnx|\(\d{3}\)/, why);
+  }
+  assert.match(speechModelProblem(`Forbidden access to file ${at}`, 'm', { isDefault: true }), /the download was refused/, 'a refusal stays a refusal');
+});
+
 test('speechModelProblem says in plain words why the speech model could not be downloaded, and what to do', () => {
   const say = (message, model = 'Xenova/whisper-base') => speechModelProblem(message, model, { isDefault: model === 'Xenova/whisper-base' });
   assert.match(say('fetch failed'), /that did not work: huggingface\.co could not be reached from this computer\. Connect to the internet/);
@@ -613,7 +635,13 @@ test('speechModelProblem says in plain words why the speech model could not be d
   assert.match(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /the speech model named in STT_MODEL \(Xenova\/whisper-tiny\) was not found there\. Check the name in STT_MODEL/);
   assert.doesNotMatch(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /Connect to the internet/, 'a wrong name is not fixed by the internet');
   assert.match(say('ENOSPC: no space left on device, write'), /the disk is full\. Free some space on the disk/);
-  assert.match(say('Internal server error error occurred while trying to load file: "x"'), /did not work: Internal server error error occurred while trying to load file: "x"\./, 'an unknown reason is kept');
+  assert.match(say("EPERM: operation not permitted, open 'C:\\Users\\sam\\x' EPERM"), /did not let CanUEven save it in its folder\. Move the CanUEven folder .*ask IT whether a security tool stopped it\. Typed/);
+  assert.match(say('fetch failed EACCES'), /huggingface\.co could not be reached/, 'a connection that a firewall refused is not about the folder');
+  assert.match(say('Something new occurred while trying to load file: "x"'), /did not work: Something new occurred while trying to load file: "x"\./, 'an unknown reason is kept');
+  for (const place of ['/Users/sam/CanUEven/bridge/models/a.onnx', 'C:\\Users\\sam\\models\\a.onnx', 'C:/Users/sam/a.onnx', '\\\\server\\sam\\a.onnx', 'file:///home/sam/a.onnx']) {
+    const out = say(`Load model from ${place} failed:Protobuf parsing failed.`);
+    assert.match(out, /did not work: the speech model could not be opened\./); assert.doesNotMatch(out, /sam/, 'a folder of this computer is not named');
+  }
   const long = say('x'.repeat(300) + '\nsecond line');
   assert.ok(long.includes('x'.repeat(160)) && !long.includes('x'.repeat(161)) && !long.includes('second line'), 'kept to one short line');
   assert.match(say('fetch failed'), /\(about 77 MB\)/);
@@ -631,11 +659,29 @@ test('a file that could not be saved is told in plain words: a full disk, a lock
   assert.equal(plainSaveError({ code: 'ENOSPC', message: 'ENOSPC: no space left on device, write' }, folder), 'The disk is full. Free some space, then try again.');
   for (const code of ['EACCES', 'EPERM', 'EROFS']) {
     const out = plainSaveError({ code, message: `${code}: operation not permitted, open` }, folder);
-    assert.match(out, /did not let CanUEven save in its folder \(\/Users\/me\/CanUEven\/bridge\)\. Move the CanUEven folder somewhere you can save files/);
+    assert.match(out, /did not let CanUEven save in its folder \(\/Users\/me\/CanUEven\/bridge\)\. Move the CanUEven folder into your own user folder \(not Documents or Desktop\)/);
     assert.doesNotMatch(out, new RegExp(code));
   }
   assert.equal(plainSaveError({ code: 'EEXIST', message: 'EEXIST: file already exists, mkdir' }, folder), `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`);
   assert.equal(plainSaveError(new Error('something else'), folder), 'something else');
+  for (const [code, words] of [['EBUSY', /^Another program is using the file\./], ['EDQUOT', /^There is no more room.*Free some space/], ['EIO', /^The file could not be saved \(EIO\)\. Try again\./]]) assert.match(plainSaveError(Object.assign(new Error(`${code}: x, rename '/a' -> '/b'`), { code, syscall: 'rename' }), folder), words);
+});
+
+test('a file that holds no bridge key counts as none', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-saved-key-')), file = path.join(dir, 'key'), key = newToken();
+  try {
+    assert.equal(savedKey(file), '');
+    for (const [holds, is] of [[`${key}\n`, key], [`\uFEFF${key}\r\n`, key], [Buffer.alloc(33), ''], ['', ''], ['two\nlines of something', ''], ['<html>', ''], [`${key.slice(0, 20)}\0\0`, '']]) { fs.writeFileSync(file, holds); assert.equal(savedKey(file), is); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a bridge key that another program holds is waited for, and never taken for none', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-held-key-')), file = path.join(dir, 'key'), key = newToken(); fs.writeFileSync(file, `${key}\n`);
+  try {
+    const free = held(t, file); assert.throws(() => savedKey(file), (e) => /cannot be opened: .*Close other programs that use it, then start CanUEven again\.$/.test(e.message) && !e.message.includes(key)); free();
+    const soon = held(t, file, { times: 2, code: 'EBUSY' }); assert.equal(savedKey(file), key); soon();
+    fs.writeFileSync(file, utf16(`${key}\r\n`)); assert.equal(savedKey(file), key);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('a missing speech or Claude part is told with a step a person can take, and Intel Macs are told plainly', () => {
@@ -644,12 +690,25 @@ test('a missing speech or Claude part is told with a step a person can take, and
   const onIntel = speechPartMessage(intel, 'darwin', 'x64');
   assert.match(onIntel, /Intel/);
   assert.match(onIntel, /Typed questions/);
+  // an Apple chip, and only the Node.js is one for Intel chips: that can be put right
+  const translated = speechPartMessage(intel, 'darwin', 'x64', true);
+  assert.match(translated, /this Mac has Apple silicon.*Typed questions.*install the LTS version of Node\.js from https:\/\/nodejs\.org.*delete the folder node_modules.*untick "Open using Rosetta"/);
+  assert.doesNotMatch(translated, /on a Mac with an Intel chip|npm install/); assert.equal(speechPartMessage(missing, 'win32', 'x64', true), speechPartMessage(missing, 'win32', 'x64'));
   assert.doesNotMatch(onIntel, /node_modules|STT_URL|STT_CMD/, 'fetching the part again cannot help on an Intel Mac');
   for (const [platform, arch] of [['darwin', 'arm64'], ['win32', 'x64'], ['win32', 'arm64']]) {
     const out = speechPartMessage(missing, platform, arch);
     assert.doesNotMatch(out, /Intel/);
     assert.match(out, /Typed questions on Try it still work\..*delete the folder node_modules inside the bridge folder/);
   }
+  // a file that was cut short, or one file that is gone, is repaired by the next start; a program file is not
+  const at = '/x/bridge/node_modules/y/';
+  for (const e of [new SyntaxError('Unexpected end of input'), new Error(`Cannot find module '${at}dist/a.js' imported from ${at}b.js`), new Error("Cannot find module 'C:\\\\x\\\\a.js'"), new Error("Cannot find module './a.js'")]) {
+    for (const out of [speechPartMessage(e, 'win32', 'x64'), claudePartMessage(e)]) {
+      assert.match(out, /is damaged\..*close CanUEven and start it again while connected to the internet/);
+      assert.doesNotMatch(out, /node_modules/);
+    }
+  }
+  for (const e of [new Error(`Cannot find module '${at}bin/onnxruntime_binding.node'`), new Error('libonnxruntime.so.1: cannot open shared object file'), new Error("Cannot find module '@img/sharp-linux-x64'")]) assert.match(speechPartMessage(e, 'linux', 'x64'), /delete the folder node_modules/);
   const claude = claudePartMessage();
   assert.match(claude, /Choose another model service in Settings/);
   for (const out of [onIntel, speechPartMessage(missing, 'darwin', 'arm64'), claude]) assert.doesNotMatch(out, /npm install/);
@@ -749,6 +808,10 @@ test('hasSpeech tells speech from silence and steady noise', () => {
   const r = hasSpeech(wordy);
   assert.equal(r.speech, true, 'speech-like');
   assert.equal(r.seconds, 4);
+  // one word, and then nobody taps: the microphone stays on for its 30 seconds
+  assert.equal(hasSpeech(make(30, (i) => noise() * 0.004 + (i > 16000 && i < 28000 ? Math.sin(i / 6) * 0.2 : 0))).speech, true, 'one word in half a minute');
+  assert.equal(hasSpeech(make(30, (i) => noise() * 0.004 + (i > 16000 && i < 17000 ? Math.sin(i / 6) * 0.2 : 0))).speech, false, 'a click in half a minute');
+  assert.equal(hasSpeech(make(30, () => noise() * 0.03)).speech, false, 'half a minute of hiss');
 });
 
 test('pcmStats and wavFromPcm', () => {
@@ -788,6 +851,23 @@ test('readChatStream follows a streamed reply: thinking first, then the answer',
   ]);
   assert.equal(cleanReply(message), 'Paris.');
   assert.equal('stopped' in message, false, 'a reply that ended by itself is not marked as cut off');
+});
+
+// What fetch can do in Node.js 20, and 22 before 22.23.4, when a request is stopped after its reply has arrived: the
+// next read is never answered. The stand-in does that in every Node.js, so the check holds on all of them.
+test('a stopped request ends the reading of its reply, also when the reply itself never says so', async () => {
+  const silent = (text) => new ReadableStream({ start(c) { c.enqueue(Buffer.from(text)); } });
+  const inTime = async (p) => { let t; try { return await Promise.race([p, new Promise((_, no) => { t = setTimeout(no, 5000, new Error('the reading never ended')); })]); } finally { clearTimeout(t); } };
+  for (const read of [
+    (body, stop) => readChatStream(body, () => stop.abort(), stop.signal),
+    (body, stop) => readToolStream(body, { onProgress: () => stop.abort(), signal: stop.signal }),
+  ]) {
+    const stop = new AbortController(), text = `data: ${JSON.stringify({ choices: [{ delta: { content: 'Paris.' } }], type: 'message.delta', content: 'Paris.' })}\n\n`;
+    await assert.rejects(inTime(read(silent(text), stop)), { name: 'AbortError' });
+    const later = new AbortController();                                  // stopped from outside, while the next piece is waited for
+    setTimeout(() => later.abort(), 20);
+    await assert.rejects(inTime(read(silent(': nothing yet\n'), later)), { name: 'AbortError' });
+  }
 });
 
 test('readChatStream marks a reply cut off by the length limit, and throws an error sent in the middle', async () => {
@@ -842,7 +922,7 @@ test("the web browser is opened without CanUEven's keys or the bridge key", { sk
   const r = spawnSync(process.execPath, ['--input-type=module', '-e',
     `process.stdout.isTTY = true; const { openInBrowser } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL('../lib.mjs', import.meta.url))).href)}); openInBrowser('http://localhost:18998/k/x/panel');`], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, OPEN_BROWSER: '', BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', OPEN_TEST_NOTE: 'kept' },
+    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, DISPLAY: ':0', OPEN_BROWSER: '', BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', OPEN_TEST_NOTE: 'kept' },
   });
   assert.equal(r.status, 0, r.stderr);
   let names = null;                                                        // the opener runs on its own
@@ -854,12 +934,71 @@ test("the web browser is opened without CanUEven's keys or the bridge key", { sk
   for (const secret of ['BRIDGE_TOKEN', 'LLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'STT_API_KEY']) assert.ok(!names.includes(secret), secret);
 });
 
-test('phoneAddresses puts the default connection first', async () => {
-  assert.deepEqual(phoneAddresses(['172.20.0.1', '192.168.1.7', '192.168.1.7'], '192.168.1.7'), ['192.168.1.7', '172.20.0.1']);
-  assert.deepEqual(phoneAddresses(['10.0.0.5'], null), ['10.0.0.5']);
-  assert.deepEqual(phoneAddresses(['10.0.0.5'], '192.168.9.9'), ['10.0.0.5']);
-  const mine = await defaultRouteAddress();
-  assert.ok(mine === null || lanAddresses().includes(mine));
+test('the web browser counts as opened only where the person sees it; it is asked everywhere, as before', { skip: process.platform === 'win32' && 'the stand-in for the browser opener is a shell script' }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-seen-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const empty = path.join(dir, 'empty'); fs.mkdirSync(empty);
+  for (const name of ['xdg-open', 'open']) fs.writeFileSync(path.join(dir, name), '#!/bin/sh\n: > "$ASKED"\n', { mode: 0o755 });
+  const opened = (name, more) => {
+    const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, ASKED: path.join(dir, name), OPEN_BROWSER: '' };
+    for (const n of ['DISPLAY', 'WAYLAND_DISPLAY', 'BROWSER', 'SSH_CONNECTION']) delete env[n];
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e',
+      `process.stdout.isTTY = true; const { openInBrowser } = await import(${JSON.stringify(new URL('../lib.mjs', import.meta.url).href)}); process.stdout.write(String(openInBrowser('http://localhost:18998/k/x/panel')));`], { encoding: 'utf8', env: { ...env, ...more } });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  const asked = async (name) => { for (let i = 0; i < 200 && !fs.existsSync(path.join(dir, name)); i++) await sleep(50); return fs.existsSync(path.join(dir, name)); };
+  assert.equal(opened('desktop', { DISPLAY: ':0' }), 'true'); assert.ok(await asked('desktop'));
+  // Over SSH the screen would open on the other computer: the person needs the whole text and the phone's code.
+  assert.equal(opened('ssh', { DISPLAY: ':0', SSH_CONNECTION: '192.0.2.1 50000 192.0.2.2 22' }), 'false'); assert.ok(await asked('ssh'));
+  if (process.platform === 'linux') { assert.equal(opened('bare', {}), 'false'); assert.ok(await asked('bare'), 'Linux inside Windows can open a browser without a desktop of its own'); }
+  assert.equal(opened('none', { DISPLAY: ':0', PATH: empty }), 'false', 'nothing to open it with');
+});
+
+const WIFI = '255.255.255.0', ONE = '255.255.255.255', NO_MAC = '00:00:00:00:00:00';
+const adapter = (name, address, netmask = WIFI, mac = 'a4:00:00:00:00:01') => ({ name, address, netmask, mac });
+// made-up computers: [what it is, its connections as the system lists them, the default one, the order for the phone]
+const COMPUTERS = [
+  ['Windows, Wi-Fi with WSL and VMware', [adapter('vEthernet (WSL (Hyper-V firewall))', '172.28.0.1', '255.255.240.0'), adapter('VMware Network Adapter VMnet8', '192.168.88.1'), adapter('Ethernet 2', '169.254.7.7', '255.255.0.0'), adapter('Wi-Fi', '192.168.1.20')], '192.168.1.20', ['Wi-Fi', 'vEthernet (WSL (Hyper-V firewall))', 'VMware Network Adapter VMnet8', 'Ethernet 2']],
+  ['Windows, a work VPN as the default', [adapter('Ethernet 5', '10.20.30.40', ONE), adapter('VirtualBox Host-Only Network', '192.168.56.1'), adapter('Wi-Fi', '192.168.1.20')], '10.20.30.40', ['Wi-Fi', 'Ethernet 5', 'VirtualBox Host-Only Network']],
+  ['Windows, Hyper-V has taken over the network card', [adapter('vEthernet (Default Switch)', '172.20.0.1'), adapter('vEthernet (Office)', '192.168.1.20')], '192.168.1.20', ['vEthernet (Office)', 'vEthernet (Default Switch)']],
+  ['Windows, cable and Wi-Fi with Tailscale', [adapter('Tailscale', '100.101.1.2', ONE), adapter('Wi-Fi', '192.168.1.20'), adapter('Ethernet', '192.168.1.21')], '192.168.1.21', ['Ethernet', 'Wi-Fi', 'Tailscale']],
+  ['Mac, a work VPN beside Tailscale', [adapter('utun4', '10.20.30.40', ONE, NO_MAC), adapter('utun5', '100.101.1.2', ONE, NO_MAC), adapter('bridge100', '192.168.64.1'), adapter('en0', '192.168.1.20')], '10.20.30.40', ['en0', 'utun5', 'utun4', 'bridge100']],
+  ['Mac, Tailscale with an exit node', [adapter('utun5', '100.101.1.2', ONE, NO_MAC), adapter('en0', '192.168.1.20')], '100.101.1.2', ['en0', 'utun5']],
+  ['Mac, a hotspot that hands out the range Tailscale uses', [adapter('en0', '100.72.10.5')], '100.72.10.5', ['en0']],
+  ['Linux, GlobalProtect and Docker', [adapter('gpd0', '10.20.30.40', ONE, NO_MAC), adapter('docker0', '172.17.0.1', '255.255.0.0'), adapter('br-1a2b3c', '172.18.0.1', '255.255.0.0'), adapter('wlan0', '192.168.1.20')], '10.20.30.40', ['wlan0', 'gpd0', 'docker0', 'br-1a2b3c']],
+  ['Linux, WireGuard, ZeroTier and OpenVPN', [adapter('tun0', '10.9.0.2', WIFI, NO_MAC), adapter('ztabc123', '10.147.17.5'), adapter('wg0', '10.8.0.1', WIFI, NO_MAC), adapter('eth0', '192.168.1.20')], '192.168.1.20', ['eth0', 'ztabc123', 'wg0', 'tun0']],
+  ['a VPN with an address like those of Tailscale', [adapter('gpd0', '100.72.10.5', ONE, NO_MAC), adapter('ztun0', '100.64.0.9', ONE, NO_MAC), adapter('wlan0', '192.168.1.20')], '100.72.10.5', ['wlan0', 'gpd0', 'ztun0']],
+  ['Linux, a mobile network card', [adapter('wwan0', '10.133.7.9', '255.255.255.252', NO_MAC), adapter('eth0', '192.168.1.20')], '10.133.7.9', ['eth0', 'wwan0']],
+  ['only a VPN', [adapter('cscotun0', '10.20.30.40', ONE, NO_MAC)], '10.20.30.40', ['cscotun0']],
+  ['only a virtual adapter', [adapter('docker0', '172.17.0.1')], null, ['docker0']],
+  ['no network', [], null, []],
+];
+const ownVpn = (name) => /Tailscale|utun5|^zta|^wg/.test(name), notForPhone = (name) => /VMware|VirtualBox|WSL|Default Switch|Ethernet 5|utun4|bridge100|gpd|docker|br-|tun0|wwan/.test(name);
+
+test('the connections: those a phone most likely reaches come first, and none is dropped', async () => {
+  for (const [what, list, usual, order] of COMPUTERS) {
+    const sorted = sortWays(list, usual);
+    assert.deepEqual(sorted.map((a) => a.name), order, what);
+    const ways = await phoneTargets({ port: 1, token: 'K', mine: list, usual });
+    assert.deepEqual(ways.map((w) => w.label), sorted.map(({ name, address }) => `${notForPhone(name) ? 'Another connection, probably not for the phone' : ownVpn(name) ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`), what);
+  }
+  const real = await defaultRouteAddress(); assert.ok(real === null || lanAddresses().includes(real));
+  const twice = [adapter('eth0', '10.0.0.5'), adapter('eth1', '10.0.0.5')]; assert.equal((await phoneTargets({ port: 1, token: 'K', mine: twice, usual: null })).length, 1, 'one address is one way');
+});
+
+test('the new order and the new labels leave alone what counts as encrypted', async () => {
+  for (const [what, list, usual] of COMPUTERS) {
+    const ways = await phoneTargets({ port: 1, token: 'K', mine: list, usual });
+    for (const { name, address } of list) assert.equal(ways.find((w) => w.url === `http://${address}:1/k/K/`).kind, /tailscale|zerotier|wireguard|^(wg|tun|utun|zt)\d*/i.test(name) ? 'vpn' : 'wifi', `${what}: ${name}`);
+    assert.ok(!onlyEncrypted(ways, true).some((w) => /gpd0|cscotun0|Ethernet 5/.test(w.label)), 'a work VPN with a name nobody knows is not offered with Work IQ on');
+    assert.deepEqual(ways.filter((w) => w.otherVpn).map((w) => /\((.*)\)$/.exec(w.label)[1]).sort(), list.map((a) => a.name).filter((n) => /Ethernet 5|utun4|gpd|cscotun|tun0/.test(n)).sort(), what);
+  }
+});
+
+// What adapters are really called on GitHub's machines: names and kinds, no addresses. Nothing is printed elsewhere.
+test('the names of the connections of this machine', { skip: !process.env.GITHUB_ACTIONS && "only on GitHub's machines" }, async (t) => {
+  for (const a of sortWays(lanInterfaces(), await defaultRouteAddress())) t.diagnostic(`${process.platform}: "${a.name}" is ${a.sort}`);
 });
 
 test('cameOverVpn needs the phone itself on the VPN, not on the same Wi-Fi as this PC', () => {

@@ -1,0 +1,44 @@
+{
+  "kind": "glasses",
+  "name": "Day Board",
+  "about": "Your to-dos, sorted into now and later. One tap, and you see only the one for now",
+  "zh": {
+    "name": "今日卡片",
+    "about": "待办已分成现在和稍后；轻点一下，只看现在这一件"
+  },
+  "uses": [
+    {
+      "connector": "todos",
+      "tools": [
+        "todos",
+        "finish_todo"
+      ],
+      "why": "to show your to-dos and tick one off when you tap",
+      "whyZh": "显示你的待办，轻点时勾掉一件"
+    }
+  ],
+  "hears": {
+    "en": [
+      {
+        "say": "(what is|what's) [left|still] on my [day] board",
+        "ask": true
+      },
+      {
+        "say": "(what|which) cards (do I have|are left) [today|on my board]",
+        "ask": true
+      },
+      "(move|put|push) {text} to (this afternoon|later today|later|tonight|tomorrow|not today|the top)",
+      "(leave|keep|save) {text} for (this afternoon|later|tonight|tomorrow)",
+      "do {text} (first|later|this afternoon|tonight|tomorrow)"
+    ],
+    "zh": [
+      {
+        "say": "[我的|我|今天的|今天](今日卡片|卡片)[上|里](有什么|还有什么|有哪些|还有哪些)",
+        "ask": true
+      },
+      "把{text}(移到|挪到|放到|改到)(今天下午|下午|稍后|晚点|晚上|明天|今天不做|现在)",
+      "{text}(今天下午|下午|稍后|晚点|晚上|明天)再做",
+      "先做{text}"
+    ]
+  }
+}

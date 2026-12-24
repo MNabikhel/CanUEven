@@ -5,13 +5,15 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM } from '../settings.mjs';
-import { cleanEnv, SETTING_NAMES } from './helpers.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
+import { KEYS_AT } from '../panel/keys.js';
+import { cleanEnv, SETTING_NAMES, held, fullDisk, utf16 } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -20,7 +22,6 @@ const OPENAI_KEY = 'sk-test-openai-SECRETSECRET-wxyz';
 const settingsFile = path.join(os.tmpdir(), `g2-settings-test-${process.pid}.env`);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-settings-'));   // a data folder of the checks' own, not the app's
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 const k = (route) => `/k/${KEY}/${route}`;
 
@@ -50,7 +51,7 @@ const fakeLm = http.createServer((req, res) => {
 });
 
 // ---- stand-in for OpenAI: accepts one key ---------------------------------------------
-const cloud = { requests: [], listed: 0, down: false };
+const cloud = { requests: [], listed: 0, down: false, slow: 0 };
 const fakeOpenAi = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
@@ -66,7 +67,7 @@ const fakeOpenAi = http.createServer((req, res) => {
         { id: 'gpt-newest', created: 300 }, { id: 'gpt-newest-realtime', created: 310 }, { id: 'o9-thinker', created: 200 }, { id: 'dall-e-9', created: 600 },
       ] });
     }
-    if (req.url === '/v1/chat/completions') { cloud.requests.push(JSON.parse(Buffer.concat(body).toString())); return out(200, { choices: [{ message: { role: 'assistant', content: 'Answer from the cloud.' } }] }); }
+    if (req.url === '/v1/chat/completions') { cloud.requests.push(JSON.parse(Buffer.concat(body).toString())); return setTimeout(out, cloud.slow, 200, { choices: [{ message: { role: 'assistant', content: 'Answer from the cloud.' } }] }); }
     out(404, { error: { message: 'not found' } });
   });
 });
@@ -321,6 +322,18 @@ test('a cloud service is only switched on with a clear yes and a key that works;
   assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY, 'the key stays saved for next time');
 });
 
+test('what waited while the service was changed goes to the model of now, not to the cloud', async () => {
+  const chosen = await save(port, { provider: 'openai', model: '', apiKey: OPENAI_KEY, cloudOk: true }); assert.equal(chosen.json.provider, 'openai', chosen.text);
+  cloud.requests.length = 0; cloud.slow = 1500;
+  try {
+    const first = ask(port, 'the first question'); await sleep(300);
+    const steps = ask(port, 'Walk me through changing a tyre'); await sleep(200);   // waits for its turn
+    assert.equal((await save(port, { provider: 'lmstudio', model: '' })).status, 200);
+    const got = await Promise.all([first, steps]); assert.equal(got[0].json.reply, 'Answer from the cloud.');
+    assert.doesNotMatch(JSON.stringify(cloud.requests), /tyre/); assert.match(JSON.stringify(lm.requests.slice(-3)), /tyre/);
+  } finally { cloud.slow = 0; await save(port, { provider: 'lmstudio', model: '' }); }
+});
+
 test('a cloud key is tried first, and the model is then chosen from the ones that key can use', async () => {
   const models = (data, headers = {}) => request(port, 'POST', 'settings/models', { headers: { ...json, ...headers }, body: JSON.stringify(data) });
   const before = { disk: JSON.stringify(onDisk()), view: (await request(port, 'GET', 'settings')).text, questions: cloud.requests.length };
@@ -354,6 +367,23 @@ test('a cloud key is tried first, and the model is then chosen from the ones tha
   assert.equal(log.includes(OPENAI_KEY), false);
 });
 
+test('"Remove this key" takes the saved key off this computer, but not while it is in use', async () => {
+  await save(port, { provider: 'openai', apiKey: OPENAI_KEY, model: '', cloudOk: true }); assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY);
+  const inUse = await save(port, { removeKey: 'openai' }); assert.equal(inUse.status, 400); assert.match(inUse.json.error, /answers your questions now/); assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY);
+  await save(port, { provider: 'lmstudio', model: '' });
+  for (const odd of ['lmstudio', 'constructor', '', null]) assert.equal((await save(port, { removeKey: odd })).status, 400, String(odd));
+  const gone = await save(port, { removeKey: 'openai' }); assert.equal(gone.status, 200, gone.text); assert.equal(gone.json.keys.openai, ''); assert.equal(gone.json.provider, 'lmstudio');
+  assert.equal(onDisk().OPENAI_API_KEY, undefined); assert.equal((await request(port, 'GET', 'settings')).json.keys.openai, '');
+  // the model that builds apps can use the same key, and a key can come from outside CanUEven
+  assert.throws(() => keyRemoval('anthropic', { ANTHROPIC_API_KEY: 'x' }, { ANTHROPIC_API_KEY: 'x' }, 'anthropic'), /builds your apps/);
+  assert.throws(() => keyRemoval('anthropic', { ANTHROPIC_API_KEY: 'x' }, {}), /outside CanUEven/);
+  const page = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(page, /id="key-remove" hidden>Remove this key</);
+});
+test('the address where a key is created is the same everywhere', () => {
+  const at = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  for (const file of ['panel.js', 'panel/builder.js']) assert.doesNotMatch(at(file), /https:\/\/platform\.(?:claude|openai)\.com[^']*key/, file);
+  for (const url of Object.values(KEYS_AT)) assert.ok(at('../README.md').includes(url), url);
+});
 test('a cloud key with no key at all is asked for, not guessed', async () => {
   const empty = `${settingsFile}.none`;                                   // a computer where no key was ever saved
   const fresh = await startBridge({ ...unset, SETTINGS_FILE: empty });
@@ -522,6 +552,36 @@ test('the settings file: one saved with a byte-order mark (Windows Notepad) lose
   fs.rmSync(f);
 });
 
+test('the settings file: UTF-16 is read and written back clean, zero bytes are said, and a damaged or held one is said and left alone', (t) => {
+  const f = path.join(os.tmpdir(), `g2-settings-kinds-${process.pid}.env`), name = `CANUEVEN_TEST_KINDS_${process.pid}`, lines = [];
+  const log = t.mock.method(console, 'log', (...said) => lines.push(said.join(' '))), said = (file) => { lines.length = 0; loadSettings(file); loadSettings(file); return lines.join('\n'); };
+  try {
+    fs.writeFileSync(f, utf16(`${name}=from-file\r\nOPENAI_API_KEY=made-up-key-1234\r\n`));
+    assert.equal(said(f), ''); assert.equal(process.env[name], 'from-file');
+    saveSettings(f, { SHOW_THINKING: '1' }); assert.equal(fs.readFileSync(f, 'utf8'), `${name}=from-file\nOPENAI_API_KEY=made-up-key-1234\nSHOW_THINKING=1\n`);
+    const held1 = held(t, f), closed = said(f); held1(); assert.equal(closed, `The settings file cannot be opened, so CanUEven uses its usual settings now: ${f}`, 'once, and nothing of what is in it');
+    const soon = held(t, f, { times: 2, code: 'EBUSY' }); assert.equal(readSettings(f).SHOW_THINKING, '1', 'busy for a moment only'); soon();
+    const empty = `${f}.empty`, half = `${f}.half`;
+    try {
+      fs.writeFileSync(empty, Buffer.alloc(50)); assert.match(said(empty), /^The settings file is empty, so [^\n]*$/); saveSettings(empty, { SHOW_THINKING: '1' }); assert.equal(fs.readFileSync(empty, 'utf8'), 'SHOW_THINKING=1\n');
+      const cut = 'OPENAI_API_KEY=made-up-key-1234\n\0\0\0'; fs.writeFileSync(half, cut); assert.match(said(half), /^The settings file is damaged, so [^\n]*$/); assert.doesNotMatch(lines.join(), /made-up/);
+      assert.throws(() => saveSettings(half, { SHOW_THINKING: '1' }), (e) => e.status === 500 && /is damaged, so nothing was changed/.test(e.message)); assert.equal(fs.readFileSync(half, 'utf8'), cut);
+    } finally { for (const x of [empty, half]) fs.rmSync(x, { force: true }); }
+  } finally { log.mock.restore(); for (const n of [name]) delete process.env[n]; delete process.env.OPENAI_API_KEY; fs.rmSync(f, { force: true }); }
+});
+
+test('the settings file: a save that does not work leaves the key in no file, and one that is busy for a moment works', (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-settings-busy-')), f = path.join(folder, '.env'), rename = fs.renameSync, key = { OPENAI_API_KEY: 'made-up-key-1234567890' };
+  let times = Infinity; fs.writeFileSync(f, 'THINK=1\n');
+  const m = t.mock.method(fs, 'renameSync', (...a) => { if (times-- > 0) throw Object.assign(new Error('EBUSY: resource busy or locked, rename'), { code: 'EBUSY', syscall: 'rename' }); return rename(...a); });
+  try {
+    assert.throws(() => saveSettings(f, key), { code: 'EBUSY' }); assert.deepEqual(fs.readdirSync(folder), ['.env']); assert.equal(fs.readFileSync(f, 'utf8'), 'THINK=1\n');
+    const free = fullDisk(t); assert.throws(() => saveSettings(f, key), { code: 'ENOSPC' }); free(); assert.deepEqual(fs.readdirSync(folder), ['.env']);
+    times = 2; saveSettings(f, key); assert.equal(readSettings(f).OPENAI_API_KEY, key.OPENAI_API_KEY); assert.deepEqual(fs.readdirSync(folder), ['.env']);
+    if (process.platform !== 'win32') assert.equal(fs.statSync(f).mode & 0o777, 0o600);
+  } finally { m.mock.restore(); fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
 test('the settings file: a setting written twice by hand is changed or removed everywhere', () => {
   // The last copy is the one read at start, so leaving it would undo the change after a restart.
   const f = path.join(os.tmpdir(), `g2-settings-twice-${process.pid}.env`);
@@ -574,9 +634,15 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
   const bridge = path.join(here, '..');
   // Read only from the environment, by the start files or the checks: not for a person to set in .env.
   const INTERNAL = new Set([
+    'ONNXRUNTIME_NODE_INSTALL',       // a setting of one of the parts, read while they are fetched
+    'ORT_DISABLE_TELEMETRY',          // set by the bridge itself: the speech library sends no reports
+    'ORT_RUNNING_UNIT_TESTS',         // set by the bridge itself on Windows, for the same
+    'NODE_USE_ENV_PROXY',             // a setting of Node.js itself, only looked at before a sentence about a proxy
     'APP_WINDOW', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED',
+    'ANTHROPIC_AUTH_TOKEN',           // the Anthropic library reads it itself; looked at only to notice that it changed
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
-    'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'UPDATE_TEST_SOURCE',
+    'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks
+    'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
   ]);
   const readBy = namesTheBridgeReads();
   const documented = new Set([...fs.readFileSync(path.join(bridge, '.env.example'), 'utf8').matchAll(/^#?([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));
@@ -618,4 +684,106 @@ test('what the screen may change is a short, checked list', () => {
   assert.deepEqual(Object.keys(changes).sort(), ['LLM_MODEL', 'PROVIDER'], 'where the model server is, the bridge key and the safety switches are not on the list');
   assert.throws(() => settingsChanges({ provider: 'openai', apiKey: 'has space' }, {}), /no spaces/);
   assert.deepEqual(settingsView({ PROVIDER: 'claude', ANTHROPIC_API_KEY: 'short' }).keys, { openai: '', anthropic: 'saved', lmstudio: '' });
+});
+
+/** The part of panel.js that knows what is saved and what is not, with a form that only remembers its values. */
+function savePart() {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), els = {}, events = {};
+  const el = () => ({ value: '', checked: false, hidden: false, textContent: '', attrs: {}, classList: { toggle() {} }, setAttribute(k, v) { this.attrs[k] = v; }, contains: () => false, querySelector: (q) => (this_[q] ??= el()), open: false }), this_ = {};
+  const $ = (id) => (els[id] ??= Object.assign(el(), { querySelector: () => (els[`${id} how`] ??= el()) })), menu = el();
+  const page = vm.createContext({ $, SERVICES: { openai: {} }, chosen: () => page.form.elements.provider.value, modelWanted: () => $('cloud-model').value, pauseWanted: false, settings: null, edits: 0, dirty: false,
+    form: { elements: { provider: { value: 'lmstudio' }, workiqVia: { value: 'program' }, thinks: { value: 'off' } } }, news: (e, t) => { e.textContent = t; }, note: (id, t) => { $(id).textContent = t; $(id).hidden = !t; },
+    document: { activeElement: null, querySelector: () => menu }, addEventListener: (name, f) => { events[name] = f; } });
+  const from = js.indexOf('/** The rare choices, a line each'), to = js.indexOf('\n// ', js.indexOf("addEventListener('beforeunload'"));
+  vm.runInContext(`let asSaved = '', asNow = '';\n${js.slice(from, to)}\nfunction saved() { drawLines(); asSaved = asNow = JSON.stringify(filledIn()); dirty = false; drawUnsaved(); }`, page);
+  return { page, $, menu, leave: () => { let asked = false; events.beforeunload({ preventDefault() { asked = true; } }); return asked; }, run: (code) => vm.runInContext(code, page) };
+}
+
+test('Settings says what is not saved: from any other screen in the menu, and before the page is closed', () => {
+  const s = savePart(), { page, $, menu } = s;
+  page.settings = { workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('settings').hidden = false; $('language').value = 'en,zh'; s.run('saved()');
+  assert.deepEqual([$('save').hidden, $('undo').hidden, $('unsaved').hidden, s.leave()], [true, true, true, false], 'nothing to save: no bar, and the page closes');
+  $('language').value = 'zh'; s.run('changed()');
+  assert.deepEqual([$('save').hidden, $('undo').hidden, $('unsaved').hidden, s.leave(), menu.textContent], [false, false, false, true, 'Settings: not saved'], 'also on Settings itself');
+  $('settings').hidden = true; s.run('drawUnsaved()'); assert.equal(menu.textContent, 'Settings: not saved', 'on another screen'); assert.equal(s.leave(), true, 'it waits');
+  $('settings').hidden = false; s.run('drawUnsaved()'); assert.equal($('save').hidden, false, 'back again: still there');
+  $('language').value = 'en,zh'; s.run('changed()'); assert.deepEqual([$('save').hidden, s.leave(), menu.textContent], [true, false, 'Settings'], 'put back by hand');
+  // a key that was typed counts, and stands nowhere but in its field
+  page.form.elements.provider.value = 'openai'; s.run('saved()'); $('api-key').value = 'sk-typed-made-up'; s.run('changed()'); $('settings').hidden = true; s.run('drawUnsaved()');
+  assert.equal(s.leave(), true); assert.equal(menu.textContent, 'Settings: not saved');
+  for (const id of ['saved', 'unsaved', 'save', 'undo']) assert.doesNotMatch($(id).textContent, /sk-typed/);
+});
+
+test('Save says what is still missing, and waits for the key and the Work IQ yes', () => {
+  const s = savePart(), { page, $ } = s, says = () => [$('unsaved').textContent, $('save').attrs['aria-disabled']];
+  page.settings = { provider: 'lmstudio', keys: {}, workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()');
+  $('language').value = 'zh'; s.run('changed()'); assert.deepEqual(says(), ['Not saved yet', 'false']);
+  page.form.elements.provider.value = 'openai'; s.run('changed()'); assert.deepEqual(says(), ['To save, add your key.', 'true']); assert.equal(s.run('lacking()[0]'), 'api-key');
+  $('api-key').value = 'sk-typed-made-up'; s.run('changed()'); assert.deepEqual(says(), ['Not saved yet', 'false'], 'the company is asked about on its own screen, at Save');
+  $('api-key').value = ''; s.run('changed()'); assert.deepEqual(says(), ['To save, add your key.', 'true']);
+  page.settings.keys.openai = 'saved'; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false'], 'a key from before counts');
+  // Work IQ asks for its yes when it is switched on, and not again while it is on
+  page.form.elements.provider.value = 'lmstudio'; $('workiq').checked = true; s.run('changed()'); assert.deepEqual(says(), ['To save, tick the box.', 'true']);
+  page.settings.workIq.on = true; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false']);
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'); assert.match(js.slice(js.indexOf("form.addEventListener('submit'")), /const \[missing\] = lacking\(\);\s+if \(missing\) \{[^\n]*\$\(missing\)\.focus\(\); return; \}/, 'pressed all the same, it goes to what is missing');
+});
+
+test('while a save is under way, Undo cannot be pressed: it could not call the save back', async () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), from = js.indexOf("form.addEventListener('submit'"), code = js.slice(from, js.indexOf('\n// ---- Settings: updates', from));
+  for (const fails of [false, true]) {
+    const s = savePart(), { page, $ } = s; let submit, answer, refuse;
+    Object.assign(page, { sleep: () => null, showOtherSave: async () => {}, windowSaved: '', waysKey: '', drawSettings: () => { page.dirty = false; }, drawWindow() {}, setTimeout() {}, refreshHealth() {}, refreshPc() {}, refreshLm() {},
+      post: () => new Promise((ok, no) => { answer = ok; refuse = no; }) });
+    page.form.addEventListener = (name, f) => { submit = f; };
+    page.settings = { workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()'); $('language').value = 'zh'; s.run('changed()');
+    s.run(code);
+    const done = submit({ preventDefault() {} });
+    assert.deepEqual([$('save').disabled, $('undo').disabled], [true, true]);
+    if (fails) refuse(new Error('CanUEven has stopped.')); else answer({ window: { on: false }, remoteUrl: '', workIq: { on: false } });
+    await done;
+    assert.deepEqual([$('save').disabled, $('undo').disabled], [false, false], fails ? 'after a failure both work again' : 'and after a save');
+  }
+});
+
+test('a window that was open while another one saved does not put the old settings back', async () => {
+  const port = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.two` }), at = (await request(port, 'GET', 'settings')).json;
+  const form = { provider: 'lmstudio', model: '', language: 'en,zh', chinese: 'simplified', think: false, showThinking: false, workIq: false, remoteUrl: '' };
+  assert.match(at.mark, /^[0-9a-f]{16}$/);
+  const other = await save(port, { ...form, think: true, language: 'en', mark: at.mark }); assert.equal(other.status, 200, other.text); assert.notEqual(other.json.mark, at.mark);
+  const late = await save(port, { ...form, remoteUrl: 'https://a.example.ts.net', mark: at.mark }); assert.equal(late.status, 409, late.text);
+  const now = (await request(port, 'GET', 'settings')).json; assert.deepEqual([now.think, now.language, now.remoteUrl, now.mark], [true, 'en', '', other.json.mark]);
+  assert.equal((await save(port, { ...form, remoteUrl: 'https://a.example.ts.net', mark: now.mark })).status, 200, 'looked over, and saved again');
+  assert.equal((await save(port, { language: 'zh', provider: 'lmstudio' })).status, 200, 'without a mark as before');
+});
+
+test('the one choice about thinking writes the same two settings as before, and the lines say what is saved', () => {
+  const s = savePart(), { page, $ } = s, sent = (v) => { page.form.elements.thinks.value = v; const { think, showThinking } = s.run('filledIn()'); return [think, showThinking]; };
+  assert.deepEqual([sent('off'), sent('first'), sent('shown')], [[false, false], [true, false], [true, true]]);
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), line = /form\.elements\.thinks\.value = (settings\.[^;]+);/.exec(js)[1];
+  const shows = (env) => new Function('settings', `return ${line}`)(settingsView(env));
+  assert.deepEqual([{}, { THINK: '1' }, { SHOW_THINKING: '1' }, { THINK: '1', SHOW_THINKING: '1' }].map(shows), ['off', 'first', 'shown', 'shown'], 'also for settings from before');
+  page.settings = { showThinking: true, think: true, workIq: { on: true }, window: { on: false }, remoteUrl: 'https://my-pc.example.ts.net' }; s.run('drawLines()');
+  const said = (id) => $(`line-${id} how`).textContent;
+  assert.deepEqual(['workiq', 'thinking', 'remote', 'window'].map(said), ['On', 'On, and shown', 'Set up', 'Off']);
+  assert.deepEqual(['workiq', 'thinking', 'remote', 'window'].map((id) => $(`line-${id}`).open), [true, true, true, false], 'one that is on is open the first time');
+  $('line-workiq').open = false; s.run('drawLines()'); assert.equal($('line-workiq').open, false, 'and stays as the person left it');
+});
+
+test('Settings can be changed only once the saved settings are there, and a service chosen on Home does not end an open change', () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
+  assert.match(html, /<form id="form"[^>]* inert>/); assert.match(js, /function drawSettings\(\) \{\s+form\.inert = false;/);
+  // the line Home runs when something is open in Settings
+  const line = /if \(dirty\) \{ (form\.elements\.provider\.value = settings\.provider;[^}]*) \} else drawSettings/.exec(js)[1], s = savePart(), { page, $ } = s;
+  page.drawProviderPart = () => {}; page.settings = { workIq: {}, window: {}, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()');
+  $('language').value = 'zh'; s.run('changed()'); page.settings.provider = 'openai'; s.run(line);
+  page.form.elements.provider.value = 'lmstudio'; $('language').value = 'en'; s.run('changed()');
+  assert.equal(page.dirty, true, 'LM Studio is no longer what is saved: choosing it is a change'); assert.equal($('save').hidden, false);
+});
+
+test('"LM Studio is ready." is not said while a cloud service is chosen', () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), els = {}, $ = (id) => (els[id] ??= { hidden: false, checked: false, textContent: '' });
+  const lm = { inUse: true, server: true, token: 'none', model: { name: 'A', loaded: true, context: 32768 }, wantedContext: 32768 }, chosen = { now: 'lmstudio' };
+  const page = vm.createContext({ $, lm, settings: {}, SERVICES: { openai: {} }, chosen: () => chosen.now, form: { elements: { workiqVia: { value: 'program' } } }, lmDoing: '', lmError: '', lmErrorFor: '', check() {}, fetching: () => false, news() {} });
+  const from = js.indexOf('function drawLm() {'); vm.runInContext(`${js.slice(from, js.indexOf("let lmErrorFor = ''", from))}\ndrawLm();`, page);
+  assert.equal($('lm-fine').hidden, false); chosen.now = 'openai'; vm.runInContext('drawLm()', page); assert.equal($('lm-fine').hidden, true);
 });

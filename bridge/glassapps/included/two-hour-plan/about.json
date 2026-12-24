@@ -1,0 +1,40 @@
+{
+  "kind": "glasses",
+  "name": "Time Plan",
+  "about": "Say what you want to do, and your next two hours become blocks with the time left in each",
+  "zh": {
+    "name": "两小时计划",
+    "about": "说出想做的事，接下来两小时就分成几段，每段还剩多久一看就知道"
+  },
+  "uses": [],
+  "hears": {
+    "en": [
+      {
+        "say": "(what is|what's) [now|next|left|still] (in|on) my [time] plan",
+        "ask": true
+      },
+      "start my [time] plan",
+      "plan {text}",
+      "(add|put) {text} (to|in|into) my [time] plan",
+      "(take|remove|drop) {text} (off|from|out of) my [time] plan",
+      "skip {text}",
+      "give {text} more minutes"
+    ],
+    "zh": [
+      {
+        "say": "我的(计划|计画)[里](现在|接下来|还|还剩)(是什么|有什么|什么)",
+        "ask": true
+      },
+      {
+        "say": "我的(计划|计画)里有什么",
+        "ask": true
+      },
+      "开始我的(计划|计画)",
+      "(计划|计画)[一下]{text}",
+      "[在|往|给]我的(计划|计画)[里](加上|加一个|加){text}",
+      "把{text}从我的(计划|计画)[里](去掉|删掉|拿掉)",
+      "跳过{text}",
+      "[把|给]{text}(再加|多加|延长|多){number}分钟"
+    ]
+  }
+}

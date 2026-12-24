@@ -1,0 +1,10 @@
+{
+  "kind": "glasses",
+  "name": "Draw This",
+  "about": "A party game: describe a secret picture without naming it, while a friend draws it",
+  "zh": {
+    "name": "你说我画",
+    "about": "聚会游戏：不说出名字，描述一张秘密图片，让朋友画出来"
+  },
+  "uses": []
+}

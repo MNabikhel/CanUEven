@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
-import net from 'node:net';
+import { freePort } from './fixtures/port.mjs';
 import { NOTE_NAME, programOnDisk, programPath, partsHere, windowChoice, windowPlan, windowView, plainReason, fetchProgram,
   rememberNoWindow, noted, noteReason, forgetNoWindow, windowNodeProblem } from '../app/window.mjs';
 
@@ -244,8 +244,10 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
         wc.emit('will-navigate', { preventDefault: () => { stopped = true; } }, name.startsWith('app/') ? local(name) : name);
         prevented[name] = stopped;
       }
+      // a change in Settings that is not saved: the page asks to stay, and the person is asked (this stand-in says: go back)
+      const { dialog } = require('electron'); const leaves = [1, 0].map((said) => { let gone = false; dialog.showMessageBoxSync = () => said; wc.emit('will-prevent-unload', { preventDefault: () => { gone = true; } }); return gone; });
       const answers = ['media', 'geolocation', 'notifications'].map((p) => { let a; seen.permissionHandler(wc, p, (v) => { a = v; }); return a; });
-      console.log(JSON.stringify({ webPreferences: win.options.webPreferences, opens, openedFromLinks, openedFromNavigation: seen.opened, prevented, answers, paths: seen.paths, loaded: seen.loaded }));
+      console.log(JSON.stringify({ webPreferences: win.options.webPreferences, opens, openedFromLinks, openedFromNavigation: seen.opened, prevented, leaves, answers, paths: seen.paths, loaded: seen.loaded }));
     });`;
   const r = spawnSync(process.execPath, ['-r', path.join(fixtures, 'electron-preload.cjs'), '-e', script], {
     encoding: 'utf8', timeout: 30000, env: { ...process.env, DATA_DIR: dataDir },
@@ -268,11 +270,28 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
     'app/splash.html?x=1#y': false,
   }, 'the window stays on the bridge it started and on its own start page, and never shows other files of this computer');
   assert.deepEqual(facts.openedFromNavigation, ['https://evil.example/'], 'a web page it was steered to opens in the normal browser instead');
+  assert.deepEqual(facts.leaves, [false, true], 'an unsaved change is left behind only when the person says so');
   assert.deepEqual(facts.answers, [false, false, false], 'camera, microphone, location and notifications are refused');
   assert.ok(facts.loaded.includes('http://127.0.0.1:8787/k/x/panel'), 'the bridge screen was shown once it was ready');
   assert.ok(facts.paths.length > 0, 'the window was told where to keep its data');
   for (const p of facts.paths) assert.ok(p.startsWith(dataDir + path.sep), `the window keeps its data inside the data folder, not ${p}`);
   assert.deepEqual(fs.readdirSync(dataDir), [], 'loading the window code writes nothing');
+});
+
+// Seen with the real program behind a logging proxy: it asked Google (redirector.gvt1.com) for a spelling
+// list at the first start, and the network for a "wpad" computer where the system looks for a proxy by itself.
+test('the window fetches no spelling list and looks for no proxy: both are settled before it is made', () => {
+  const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+  const order = (platform) => {
+    const r = spawnSync(process.execPath, ['-r', path.join(fixtures, 'electron-preload.cjs'), '-e', `
+      Object.defineProperty(process, 'platform', { value: ${JSON.stringify(platform)} });
+      require(${JSON.stringify(path.join(fixtures, '..', '..', 'app', 'main.cjs'))});
+      setImmediate(() => console.log(JSON.stringify(require('electron').seen.order)));`], { encoding: 'utf8', timeout: 30000, env: { ...process.env, DATA_DIR: tempDir('quiet') } });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout.trim().split('\n').at(-1));
+  };
+  for (const platform of ['win32', 'linux']) assert.deepEqual(order(platform), ['switch no-proxy-server', 'ready', 'spelling []', 'window'], platform);
+  assert.deepEqual(order('darwin'), ['switch no-proxy-server', 'ready', 'window'], 'a Mac checks spelling itself, with its own list');
 });
 
 // The start screen's own script, run with a stand-in page: what it shows for the line the bridge
@@ -292,10 +311,10 @@ test("the couldn't-start screen tells another copy of CanUEven apart from anothe
   const copy = await splashSays('CanUEven is already running, so port 8787 is already in use.');
   assert.equal(copy.title, "CanUEven couldn't start");
   assert.match(copy.what, /Another copy seems to be running already/);
-  const other = await splashSays('Another program on this computer is using the address CanUEven needs (port 8787), so it is already in use. Close that program, or set PORT to another number in the settings file.');
+  const other = await splashSays('Another program on this computer is using the address CanUEven needs (port 8787), so it is already in use. It may be a CanUEven that was started from another folder: close its start window, then start this one again.');
   assert.equal(other.title, "CanUEven couldn't start");
   assert.match(other.what, /Another program on this computer is using the address CanUEven needs \(port 8787\)/);
-  assert.match(other.what, /Close that program, or set PORT to another number/);
+  assert.match(other.what, /It may be a CanUEven that was started from another folder/);
   assert.doesNotMatch(other.what, /Another copy/, 'no copy of CanUEven is running, so none is to be closed');
   const refused = await splashSays('Refusing to start: LLM_URL is on the internet.');
   assert.equal(refused.what, 'LLM_URL is on the internet.');
@@ -311,8 +330,9 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   const root = tempDir('launch');
   const bridge = path.join(root, 'CanUEven', 'bridge'), electron = path.join(bridge, 'node_modules', 'electron'), bin = path.join(root, 'bin');
   fs.mkdirSync(path.join(bridge, 'app'), { recursive: true });
-  for (const file of ['app/launch.mjs', 'app/window.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
+  for (const file of ['app/launch.mjs', 'app/window.mjs', 'app/parts.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
   fs.writeFileSync(path.join(bridge, 'package.json'), '{ "name": "canueven", "version": "0.5.0", "type": "module" }\n');
+  fs.copyFileSync(path.join(bridgeDir, 'app', 'fetch-parts.mjs'), path.join(bridge, 'app', 'fetch-parts.mjs'));
   // what the fetching parts ask of Node.js: any version, unless a check says otherwise
   fs.writeFileSync(path.join(bridge, 'package-lock.json'), JSON.stringify({ packages: {
     'node_modules/electron': { engines: { node: `>= ${needsNode}` } }, 'node_modules/@electron/get': { engines: { node: `>=${needsNode}` } } } }));
@@ -325,14 +345,14 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
     fs.writeFileSync(path.join(electron, 'dist', 'electron'), `#!/bin/sh\necho started >> "${root}/program-starts.txt"\nexit ${program === 'fails' ? 1 : 0}\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(electron, 'path.txt'), 'electron');
   }
-  // npm: notes how it was called, and brings the parts of the window (or fails to)
+  // npm: notes how it was called, and brings all the parts, the window's too (or fails to)
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "$@" >> "${root}/npm-calls.txt"\n${npm === 'works'
-    ? `mkdir -p node_modules/electron && cp "${fixture}" node_modules/electron/install.js` : 'echo "npm error code E403" >&2; exit 1'}\n`, { mode: 0o755 });
+    ? `mkdir -p node_modules/electron && cp "${fixture}" node_modules/electron/install.js && echo '{}' > node_modules/electron/package.json && cp -R "${bridgeDir}/node_modules/qrcode-generator" node_modules/ && echo '{ "packages": {} }' > node_modules/.package-lock.json` : 'echo "npm error code E403" >&2; exit 1'}\n`, { mode: 0o755 });
   const start = (how = 'refused') => {
     const r = spawnSync(process.execPath, [path.join(bridge, 'app', 'launch.mjs')], {
       encoding: 'utf8', timeout: 60000,
-      env: cleanEnv({ PATH: `${bin}${path.delimiter}${process.env.PATH}`, DATA_DIR: '', SETTINGS_FILE: '', CANUEVEN_UPDATED: '', OWN_WINDOW: undefined, APP_WINDOW: undefined,
+      env: cleanEnv({ PATH: `${bin}${path.delimiter}${process.env.PATH}`, DATA_DIR: '', SETTINGS_FILE: '', PORT: '0', CANUEVEN_UPDATED: '', OWN_WINDOW: undefined, APP_WINDOW: undefined,   // PORT 0: whatever runs on this computer does not matter
         FAKE_FETCH: how, FAKE_FETCH_INTO: electron, FAKE_PROGRAM_RUNS: '1' }),
     });
     return `${r.stdout}${r.stderr}`;
@@ -341,7 +361,7 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   const programStarts = () => { try { return fs.readFileSync(path.join(root, 'program-starts.txt'), 'utf8').trim().split('\n').length; } catch { return 0; } };
   return { root, bridge, electron, note: path.join(bridge, NOTE_NAME), start, npmCalls, programStarts };
 }
-const leftBehind = (p) => fs.readdirSync(p.bridge).filter((n) => !['app', 'node_modules', 'package.json', 'package-lock.json', 'start.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs', '.env'].includes(n));
+const leftBehind = (p) => fs.readdirSync(p.bridge).filter((n) => !['app', 'node_modules', 'package.json', 'package-lock.json', 'start.mjs', 'update.mjs', 'proxy.mjs', 'settings.mjs', 'lib.mjs', '.env'].includes(n));
 
 test('a new copy starts in the web browser: nothing is fetched for a window and nothing is said about one', { skip: notOnWindows }, () => {
   const p = project();
@@ -407,7 +427,7 @@ test('switched on in Settings: its parts are fetched, then the program, and it o
   const p = project({ settings: 'OWN_WINDOW=1\n' });
   const said = p.start('works');
   assert.match(said, /App window: {2}switched on in Settings\. Fetching its parts into this folder \(one time\)/);
-  assert.deepEqual(p.npmCalls(), ['install --no-audit --no-fund'], 'all the parts this time, the window\'s included');
+  assert.deepEqual(p.npmCalls().map((c) => c.replace(/ --maxsockets=.*/, '')), ['install --no-audit --no-fund'], 'all the parts this time, the window\'s included');
   assert.match(said, /App window: {2}fetching it into this folder \(about 100 MB, one time\)/);
   assert.match(said, /It is open\./);
   assert.doesNotMatch(said, /THE APP STARTED, FOR THE WEB BROWSER/);
@@ -474,7 +494,7 @@ test('Settings, from the real server: a Node.js too old to fetch the window is s
     'node_modules/electron': { engines: { node: `>= ${version}` } }, 'node_modules/@electron/get': { engines: { node: `>=${version}` } } } }));
   needs('99.0.0');
   const KEY = 'test-key-0123456789abcdefghijklmn', settingsFile = path.join(root, 'settings.env');
-  const free = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const free = await freePort();
   const child = spawn(process.execPath, [path.join(bridge, 'server.mjs')], { stdio: 'ignore', env: cleanEnv({
     SETTINGS_FILE: settingsFile, DATA_DIR: '', PORT: String(free), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
     OWN_WINDOW: undefined, APP_WINDOW: undefined, PROVIDER: '', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x' }) });

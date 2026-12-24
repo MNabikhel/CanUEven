@@ -11,8 +11,9 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import {
   REPO, updateSource, isVersion, compareVersions, safePath, isProtected, readTar,
   checkForUpdate, downloadUpdate, updateState, forgetUpdate, applyStaged, isCheckout,
@@ -24,7 +25,6 @@ const SHA = '4f'.repeat(20);
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const temps = [];
 const tempDir = (name) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), `canueven-${name}-`)); temps.push(d); return d; };
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const isBat = (p) => /\.(bat|cmd)$/i.test(p);
 const crlf = (data) => Buffer.from(data.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1');
 
@@ -83,10 +83,11 @@ const EXEC = new Set(['mac-start.command']);
 
 // ---- the stand-in for GitHub --------------------------------------------------------
 // repo.files is what "GitHub holds"; the other fields bend single answers for a test.
-const repo = { files: version('0.5.0'), sha: SHA, entries: null, commit: SHA, packed: null, raw: null, status: 0, asked: [] };
-function reset(files = version('0.5.0')) { Object.assign(repo, { files, sha: SHA, entries: null, commit: SHA, packed: null, raw: null, status: 0, asked: [] }); }
+const repo = { files: version('0.5.0'), sha: SHA, entries: null, commit: SHA, packed: null, raw: null, status: 0, asked: [], drop: new Map() };
+function reset(files = version('0.5.0')) { Object.assign(repo, { files, sha: SHA, entries: null, commit: SHA, packed: null, raw: null, status: 0, asked: [], drop: new Map() }); }
 const gitHub = http.createServer((req, res) => {
   repo.asked.push(req.url);
+  for (const [part, times] of repo.drop) if (times > 0 && req.url.endsWith(part)) { repo.drop.set(part, times - 1); return req.socket.destroy(); }   // an answer that never comes
   if (repo.status) { res.writeHead(repo.status); return res.end('<html>blocked</html>'); }
   if (req.url === `/files/${REPO}/tar.gz/HEAD`) {
     const entries = repo.entries ?? [...repo.files].map(([p, data]) => ({ path: p, data, exec: EXEC.has(p) }));
@@ -261,7 +262,10 @@ test('downloading: every file is compared with what GitHub holds, then kept for 
   // GitHub was asked for the download and for each file of exactly that version, and nothing else
   assert.equal(repo.asked[0], `/files/${REPO}/tar.gz/HEAD`);
   assert.ok(repo.asked.slice(1).every((u) => u.startsWith(`/raw/${REPO}/${SHA}/`)), repo.asked.join('\n'));
-  assert.equal(repo.asked.length, 1 + repo.files.size);
+  // a file that is here already, byte for byte, is not asked for
+  const same = ['mac-start.command', 'windows-start.bat', 'bridge/.env.example'];
+  for (const p of same) assert.ok(!repo.asked.some((u) => u.endsWith(`/${p}`)), p);
+  assert.equal(repo.asked.length, 1 + repo.files.size - same.length);
 
   forgetUpdate(copy.local);
   assert.deepEqual(updateState(copy.local), { ready: '', failed: null });
@@ -314,6 +318,51 @@ test('downloading: once one file is refused, the others are no longer fetched', 
   await new Promise((r) => setTimeout(r, 300));
   assert.ok(at < 20, `${at} requests before the refusal`);
   assert.ok(repo.asked.length - at <= 6, `${repo.asked.length - at} more requests after the refusal`);
+});
+
+const many = () => version('0.5.0', Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`bridge/f${i}.mjs`, `// file ${i}\n`])));
+const fetched = (part) => repo.asked.filter((u) => u.endsWith(part)).length;
+
+test('downloading: an answer that is dropped is asked for again, up to four times more', async () => {
+  reset(many());
+  repo.drop = new Map([['/tar.gz/HEAD', 2], ['/bridge/f7.mjs', 4]]);
+  const copy = installed(), seen = [];
+  await downloadUpdate({ current: '0.4.0', projectDir: copy.dir, localDir: copy.local, source, pauseMs: 1, onProgress: (done, total) => seen.push([done, total]) });
+  assert.equal(fetched('/tar.gz/HEAD'), 3);
+  assert.equal(fetched('/bridge/f7.mjs'), 5);
+  assert.deepEqual(updateState(copy.local), { ready: '0.5.0', failed: null });
+  // how far it is: from the files that are here already to all of them
+  assert.deepEqual(seen[0], [3, repo.files.size]);
+  assert.deepEqual(seen.at(-1), [repo.files.size, repo.files.size]);
+  assert.ok(seen.every(([done], i) => !i || done === seen[i - 1][0] + 1));
+});
+
+test('downloading: what is not there is not asked for again', async () => {
+  reset();
+  repo.raw = new Map(repo.files); repo.raw.delete('bridge/server.mjs');
+  const copy = installed();
+  await assert.rejects(downloadUpdate({ current: '0.4.0', projectDir: copy.dir, localDir: copy.local, source, pauseMs: 1 }), /GitHub does not have in this version/);
+  assert.equal(fetched('/bridge/server.mjs'), 1);
+});
+
+test('downloading: trying again goes on where it stopped, and still refuses a wrong file', async () => {
+  reset(many());
+  repo.drop = new Map([['/bridge/f0.mjs', 99]]);             // the first in the archive is compared last
+  const copy = installed(), again = () => downloadUpdate({ current: '0.4.0', projectDir: copy.dir, localDir: copy.local, source, pauseMs: 1 });
+  await assert.rejects(again(), /Can't reach GitHub|stopped part-way/);
+  assert.equal(fetched('/bridge/f0.mjs'), 5);
+  assert.deepEqual(updateState(copy.local), { ready: '', failed: null });
+  repo.asked = []; repo.drop = new Map();
+  await again();
+  assert.ok(repo.asked.length <= 9, `only what was missing is asked for: ${repo.asked.join(' ')}`);
+  assert.equal(fetched('/bridge/f0.mjs'), 1);
+  assert.equal(fs.existsSync(path.join(copy.local, 'update-checked.json')), false);
+  // what was remembered is for that very file: another content under the same version is compared again
+  reset(many()); forgetUpdate(copy.local);
+  repo.drop = new Map([['/bridge/f0.mjs', 99]]);
+  await assert.rejects(again());
+  repo.drop = new Map(); repo.entries = [...repo.files].map(([p, data]) => ({ path: p, data: p === 'bridge/f9.mjs' ? Buffer.from('// changed on the way\n') : data }));
+  await assert.rejects(again(), /"bridge\/f9\.mjs" in the download is not the file GitHub holds/);
 });
 
 test('downloading: a version already waiting is kept when a newer download fails', async (t) => {
@@ -383,6 +432,40 @@ test('downloading: a full disk gives a plain reason and leaves nothing half-kept
 });
 
 // ---- putting it in place, at the next start ---------------------------------------------
+test('a second start waits for the one that is installing, and does not call it a failure', async () => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const turn = path.join(copy.local, 'update-busy');
+  fs.writeFileSync(turn, String(process.pid));                        // a start that is installing just now
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `import { applyStaged } from ${JSON.stringify(new URL('../update.mjs', import.meta.url).href)};
+    console.log(JSON.stringify(applyStaged({ projectDir: ${JSON.stringify(copy.dir)}, localDir: ${JSON.stringify(copy.local)}, installParts: () => true, log: () => {} })));`], { env: cleanEnv() });
+  let out = ''; child.stdout.on('data', (d) => { out += d; });
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(out, '', 'it waits');
+  fs.rmSync(turn);
+  await new Promise((r) => child.on('close', r));
+  assert.match(out, /"applied":true/);
+  assert.equal(fs.existsSync(turn), false);
+  fs.writeFileSync(turn, '999999999');                                // left by one that is gone
+  assert.deepEqual(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }), { applied: false });
+  // two starts that both find it left over: only one at a time takes it over
+  reset();
+  const other = installed();
+  await download(other);
+  const left = path.join(other.local, 'update-busy');
+  fs.writeFileSync(left, '999999999');
+  fs.writeFileSync(`${left}.taking`, '');                            // the other one is at it
+  const second = spawn(process.execPath, ['--input-type=module', '-e', `import { applyStaged } from ${JSON.stringify(new URL('../update.mjs', import.meta.url).href)};
+    console.log(JSON.stringify(applyStaged({ projectDir: ${JSON.stringify(other.dir)}, localDir: ${JSON.stringify(other.local)}, installParts: () => true, log: () => {} })));`], { env: cleanEnv() });
+  let answered = ''; second.stdout.on('data', (d) => { answered += d; });
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(answered, '', 'it leaves the turn to the other');
+  fs.rmSync(`${left}.taking`);
+  await new Promise((r) => second.on('close', r));
+  assert.match(answered, /"applied":true/);
+});
+
 test('installing: the new files are put in place, and what belongs to this computer is not touched', async () => {
   reset(version('0.5.0', { 'bridge/new-part.mjs': '// new in 0.5.0\n', 'docs/new/guide.md': 'new guide\n' }));
   const copy = installed();
@@ -538,6 +621,25 @@ test('installing: a file that cannot be replaced is explained in plain words', a
   await failing('EBUSY', /another program had it open .*close other CanUEven windows first.*\[EBUSY\]/);
 });
 
+test('installing: on a full disk the new files go before the old ones come back, which need their room', async (t) => {
+  reset(version('0.5.0', { 'bridge/a-new-file.mjs': '// takes room\n', 'bridge/b-new-file.mjs': '// takes the last of it\n' }));
+  const copy = installed();
+  await download(copy);
+  const { renameSync, copyFileSync } = fs;
+  const full = () => Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' });
+  t.mock.method(fs, 'renameSync', (from, to) => { if (String(from).endsWith('b-new-file.mjs.updating')) throw full(); return renameSync(from, to); });
+  t.mock.method(fs, 'copyFileSync', (from, to) => {
+    const takesRoom = fs.readdirSync(copy.dir, { recursive: true }).some((n) => /a-new-file\.mjs$|\.updating$/.test(n) && !String(n).includes('.local'));
+    if (String(from).includes(path.join('previous', 'files')) && takesRoom) { fs.writeFileSync(to, ''); throw full(); }   // as a copy on a full disk ends
+    return copyFileSync(from, to);
+  });
+  const done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts });
+  t.mock.restoreAll();
+  assert.equal(done.applied, false);
+  for (const [p, data] of version('0.4.0')) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), `${p} is back`);
+  assert.equal(read(copy.dir, 'bridge/a-new-file.mjs'), null);
+});
+
 test('installing: other parts are fetched only when the version needs other parts', async () => {
   const lock = (v, part) => JSON.stringify({ name: 'canueven', version: v, packages: { '': { name: 'canueven', version: v }, 'node_modules/part': { version: part } } });
   // only the app's own version number changed in the lock file: nothing to fetch
@@ -650,6 +752,64 @@ test('installing: an install cut off at its very end is finished at the next sta
   for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
 });
 
+test('installing: a disk that is full at the very last step does not turn an installed version into "nothing was changed"', async (t) => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const write = fs.writeFileSync;
+  t.mock.method(fs, 'writeFileSync', (file, ...rest) => {
+    if (String(file).endsWith('installed.json.new')) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+    return write(file, ...rest);
+  });
+  let done;
+  try { done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }); } finally { t.mock.restoreAll(); }
+  assert.deepEqual(done, { applied: true, version: '0.5.0', from: '0.4.0' });
+  assert.equal(read(copy.dir, 'bridge/server.mjs'), '// the server of 0.5.0\n');
+  // with room again, the next start writes what was left to write
+  assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts, log: () => {} }).applied, true);
+  assert.equal(JSON.parse(read(copy.local, 'installed.json')).version, '0.5.0');
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, true);
+  assert.equal(fs.existsSync(path.join(copy.local, 'update', 'ready.json')), false);
+});
+
+test('installing: when a file cannot be put back either, the install is not called undone, and the next start finishes it', async (t) => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const { renameSync, copyFileSync } = fs;
+  const busy = () => Object.assign(new Error('EBUSY: busy'), { code: 'EBUSY' });
+  t.mock.method(fs, 'renameSync', (from, to) => { if (String(from).endsWith('server.mjs.updating')) throw busy(); return renameSync(from, to); });
+  t.mock.method(fs, 'copyFileSync', (from, to) => {
+    if (String(from).includes(path.join('previous', 'files')) && String(to).endsWith('README.md')) throw busy();   // replaced, and now busy
+    return copyFileSync(from, to);
+  });
+  let done;
+  try { done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }); } finally { t.mock.restoreAll(); }
+  assert.equal(read(copy.dir, 'README.md'), 'CanUEven 0.5.0\n', 'one file is still the new one');
+  assert.equal(done.applied, false);
+  assert.equal(done.half, true);
+  assert.equal(JSON.parse(read(copy.local, 'previous/previous.json')).finished, false);
+  assert.ok(fs.existsSync(path.join(copy.local, 'update', 'ready.json')), 'still waiting');
+  assert.equal(applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }).applied, true);
+  for (const [p, data] of repo.files) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), p);
+  assert.equal(read(copy.local, 'previous/files/README.md'), 'CanUEven 0.4.0\n');
+});
+
+test('installing: a file held by another program, which therefore never changed, does not count as not put back', async (t) => {
+  reset();
+  const copy = installed();
+  await download(copy);
+  const { renameSync, copyFileSync } = fs;
+  const held = () => Object.assign(new Error('EPERM: held'), { code: 'EPERM' });
+  t.mock.method(fs, 'renameSync', (from, to) => { if (String(from).endsWith('server.mjs.updating')) throw held(); return renameSync(from, to); });
+  t.mock.method(fs, 'copyFileSync', (from, to) => { if (String(to) === path.join(copy.dir, 'bridge', 'server.mjs')) throw held(); return copyFileSync(from, to); });
+  let done;
+  try { done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts }); } finally { t.mock.restoreAll(); }
+  assert.equal(done.half, undefined);
+  assert.equal(updateState(copy.local).failed.version, '0.5.0');
+  for (const [p, data] of version('0.4.0')) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), `${p} is back`);
+});
+
 test('installing: a Git checkout is never changed', async () => {
   reset();
   const copy = installed();
@@ -721,6 +881,7 @@ function copyWithLauncher() {
     'bridge/app/launch.mjs': fs.readFileSync(path.join(bridgeDir, 'app', 'launch.mjs'), 'utf8'),
     'bridge/app/window.mjs': fs.readFileSync(path.join(bridgeDir, 'app', 'window.mjs'), 'utf8'),
     'bridge/update.mjs': fs.readFileSync(path.join(bridgeDir, 'update.mjs'), 'utf8'),
+    'bridge/proxy.mjs': fs.readFileSync(path.join(bridgeDir, 'proxy.mjs'), 'utf8'),
     'bridge/settings.mjs': fs.readFileSync(path.join(bridgeDir, 'settings.mjs'), 'utf8'),
     'bridge/lib.mjs': fs.readFileSync(path.join(bridgeDir, 'lib.mjs'), 'utf8'),
     'bridge/start.mjs': "console.log('THE APP OF 0.4.0 STARTED');\n",
@@ -764,6 +925,24 @@ test('at the next start, a version that cannot be installed is said in one line,
   const again = launch(copy);
   assert.doesNotMatch(again.stdout, /Update:/, 'it is said once, not at every start');
   assert.match(again.stdout, /THE APP OF 0\.4\.0 STARTED/);
+});
+
+test('the launcher does not say "nothing was changed" when a file could not be put back, and does not start', async () => {
+  const copy = copyWithLauncher();
+  reset(version('0.5.0', { 'bridge/app/launch.mjs': "console.log('THE LAUNCHER OF 0.5.0 RUNS');\n" }));
+  await download(copy);
+  const busy = path.join(tempDir('busy'), 'busy.mjs');
+  fs.writeFileSync(busy, `import fs from 'node:fs';
+    const { renameSync, copyFileSync } = fs;
+    const no = () => { throw Object.assign(new Error('EBUSY: busy'), { code: 'EBUSY' }); };
+    fs.renameSync = (from, to) => String(from).endsWith('server.mjs.updating') ? no() : renameSync(from, to);
+    fs.copyFileSync = (from, to) => String(from).includes('previous') && String(to).endsWith('README.md') ? no() : copyFileSync(from, to);`);
+  const r = launch(copy, { NODE_OPTIONS: `--import ${pathToFileURL(busy)}` });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /Update: +version 0\.5\.0 is only partly installed: a file could not be replaced .*\[EBUSY\]\./);
+  assert.match(r.stdout, /start CanUEven again/);
+  assert.doesNotMatch(r.stdout, /Nothing was changed|STARTED|RUNS/);
+  assert.match(launch(copy).stdout, /THE LAUNCHER OF 0\.5\.0 RUNS/, 'with nothing in the way, the next start finishes it');
 });
 
 test('a start while CanUEven is still running leaves the waiting version for the next start', async () => {

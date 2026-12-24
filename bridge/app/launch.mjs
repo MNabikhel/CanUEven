@@ -10,12 +10,16 @@
 // download is not tried again at every start. Nothing here tries a way around a block.
 // Where the window was in use before it became a choice, it stays in use.
 //
-// Before any of that: if a new version was downloaded from Settings, it is put in place
-// here, and the launcher then runs again from the new files.
+// Before any of that:
+//   * if a new version was downloaded from Settings, it is put in place here, and the
+//     launcher then runs again from the new files
+//   * parts that are damaged are fetched again (parts.mjs)
+//   * if another program holds CanUEven's usual port, CanUEven moves to the next free one
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import util from 'node:util';   // not { parseEnv }: before Node.js 20.12 that import fails, ahead of the sentence below
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 20 || (major === 20 && minor < 17)) {
@@ -26,13 +30,24 @@ if (major < 20 || (major === 20 && minor < 17)) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const base = path.join(here, '..');
 
-/** True when the port the bridge is about to use is taken on this computer. The port and
- *  address are read the way the bridge reads them: typed before starting, else the settings file. */
-async function portTaken() {
-  const { dataPaths, readSettings } = await import('../settings.mjs');
-  const file = readSettings(dataPaths(base).settings);
-  const port = Number((process.env.PORT ?? file.PORT) || 8787);
-  const host = (process.env.HOST ?? file.HOST) || '0.0.0.0';
+const USUAL_PORT = 8787, LAST_PORT = 8807;
+const ASK_TIMES = 5;                                                      // of 4 seconds each: a CanUEven that is just loading its speech model answers late
+const dataDir = process.env.DATA_DIR || base, localDir = path.join(dataDir, '.local');
+/** A setting the way the bridge reads it: typed before starting, else from the settings file.
+ *  Not through settings.mjs: that needs a part (node_modules), which may be damaged here. Like
+ *  there (lib.mjs, asText), a file that Windows saved as UTF-16 means the same. */
+let settingsHeld = false;                                                 // there, and could not be opened: nothing may be decided from it
+function setting(name) {
+  if (process.env[name] !== undefined) return process.env[name];
+  try {
+    const bytes = fs.readFileSync(process.env.SETTINGS_FILE || path.join(dataDir, '.env'));
+    return util.parseEnv(bytes.toString(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf16le' : 'utf8').replace(/^\uFEFF/, ''))[name];
+  } catch (e) { if (e.code !== 'ENOENT') settingsHeld = true; return undefined; }
+}
+
+/** True when the port the bridge is about to use (or the one given) is taken on this computer. */
+async function portTaken(port = Number(setting('PORT') || USUAL_PORT)) {
+  const host = setting('HOST') || '0.0.0.0';
   if (!Number.isInteger(port) || port < 1 || port > 65535) return false;   // not a port number: the bridge says what is wrong itself
   const net = await import('node:net');
   // Asked by connecting, never by listening: a listen on all addresses would make the
@@ -48,17 +63,26 @@ async function portTaken() {
   });
 }
 
+/** An install was cut off, so some files are new and some old: that is finished also while the
+ *  port is taken, unless it is CanUEven itself that holds it. */
+async function otherThanCutOff() {
+  try {
+    if (JSON.parse(fs.readFileSync(path.join(localDir, 'previous', 'previous.json'), 'utf8')).finished !== false) return false;
+    const { runningCopyAnswers } = await import('./again.mjs');
+    return !(await runningCopyAnswers(localDir, Number(setting('PORT') || USUAL_PORT), 'here'));
+  } catch { return false; }
+}
+
 // A version that was downloaded and checked in Settings is waiting: put it in place now,
 // while nothing of the app is loaded yet. If that fails, everything is put back.
 if (process.env.CANUEVEN_UPDATED !== '1') {
   let done = { applied: false };
-  const localDir = path.join(process.env.DATA_DIR || base, '.local');
   try {
     // Not while CanUEven is still running (closed only its browser tab, then started again):
     // its files would be replaced under it, and it would carry on as the old version. Whether
     // its port is taken is asked of this computer only, by trying to connect to it for a moment;
     // nothing is sent to whatever holds it. The waiting version stays for the next start.
-    if (fs.existsSync(path.join(localDir, 'update', 'ready.json')) && await portTaken()) {
+    if (fs.existsSync(path.join(localDir, 'update', 'ready.json')) && await portTaken() && !(await otherThanCutOff())) {
       console.log('  Update:      a new version is waiting. It is installed at the next start when CanUEven\'s port is free: close CanUEven if it is running (its start window too), then start it again.');
     } else {
       const { applyStaged } = await import('../update.mjs');
@@ -70,12 +94,62 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
     const again = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { stdio: 'inherit', env: { ...process.env, CANUEVEN_UPDATED: '1' } });
     process.exit(again.status ?? 1);
   }
+  if (done.half) {                                 // some files are new and some old: that is not started
+    console.log(`  Update:      version ${done.version} is only partly installed: ${done.error}.`);
+    console.log(`${' '.repeat(15)}CanUEven is not started like this. Close other programs that may use its folder`);
+    console.log(`${' '.repeat(15)}(if the disk is full, free some space), then start CanUEven again.`);
+    console.log(`${' '.repeat(15)}If this comes again: download CanUEven's ZIP from its project page and unzip it`);
+    console.log(`${' '.repeat(15)}next to this folder, not over it. README.md, "Updating CanUEven", says which of`);
+    console.log(`${' '.repeat(15)}your things to copy across. Keep this folder until the new one works.`);
+    process.exit(1);
+  }
   if (done.error) {
     console.log(`  Update:      the downloaded version was not installed: ${done.error}.`);
     console.log(`${' '.repeat(15)}Nothing was changed. CanUEven starts as it was; Settings can download it again.`);
   }
 }
-const { dataPaths, readSettings } = await import('../settings.mjs');
+
+/** Is it CanUEven itself that holds its port? Asked through its data folder (again.mjs), and with
+ *  patience: what follows a "no" (another port for good, other parts) must not hit a running copy. */
+let itself = false;
+async function running() {
+  const { runningCopyAnswers } = await import('./again.mjs');
+  for (let i = 0; i < ASK_TIMES && !itself && await portTaken(); i++) {   // free meanwhile: it was just closing
+    if (i === 1) console.log("  Address:     CanUEven's port is in use. Looking whether that is CanUEven itself (some seconds)...");
+    itself = await runningCopyAnswers(localDir, Number(setting('PORT') || USUAL_PORT), 'here');
+  }
+  return itself;
+}
+
+// Parts that are damaged stop everything below, so they are looked at first. A fault in the
+// look itself stops nothing.
+try {
+  const { lookAfterParts } = await import('./parts.mjs');
+  await lookAfterParts({ base, running });
+} catch { /* the start goes on */ }
+
+const { dataPaths, readSettings, saveSettings } = await import('../settings.mjs');
+
+// Another program holds the usual port: take the next free one and keep it, so the phone's
+// code changes once and not at every start. Not when a port was chosen (from then on this one
+// is), nor with an address of the person's own that leads to the usual one. Where it does not
+// work out, the bridge says what is wrong.
+if (process.env.PORT === undefined && !setting('PORT') && !setting('REMOTE_URL') && !settingsHeld && await portTaken() && !(await running()) && await portTaken()) {   // asked once more: one that was just closing is gone by now
+  let port = USUAL_PORT + 1;
+  while (port <= LAST_PORT && await portTaken(port)) port++;
+  try {
+    if (port <= LAST_PORT) {
+      saveSettings(dataPaths(base).settings, { PORT: String(port) });
+      console.log([
+        `  Address:     Another program on this computer is using port ${USUAL_PORT}, so CanUEven uses ${port} from now on.`,
+        'If CanUEven is still open in another window, close that one.',
+        'If a phone was connected before, scan the new code on Home.',
+        `On a company computer, the number IT needs to allow is now ${port}.`,
+      ].join(`\n${' '.repeat(15)}`));
+    }
+  } catch { /* the settings file cannot be written */ }
+}
+
 const { NOTE_NAME, programPath, programOnDisk, partsHere, windowChoice, windowPlan, windowNodeProblem, OLD_NODE, fetchProgram, rememberNoWindow, noted } = await import('./window.mjs');
 const paths = dataPaths(base);
 const note = path.join(paths.dir, NOTE_NAME);

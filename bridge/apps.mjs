@@ -2,7 +2,7 @@
 //
 // An app is one HTML file, written by the model and kept in the "apps" folder inside the
 // project. It is only ever shown in a locked frame on this computer's own screen:
-//   - it cannot load or send anything over the network (APP_RULES below, and the script
+//   - it loads and sends nothing over the network (APP_RULES below, which says where that has a gap, and the script
 //     withReporter adds for what those rules do not cover),
 //   - it cannot see the bridge key, the settings or any other page: the frame has no
 //     origin of its own, and its address is a throwaway ticket, not the bridge key,
@@ -11,13 +11,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
-import { splitReply } from './lib.mjs';
+import { splitReply, plainSaveError } from './lib.mjs';
+import { replaceFile } from './update.mjs';
+import { joined } from './builder/stays.mjs';
 
 /** The rules the browser enforces on a built app: scripts and styles from its own file
- *  only, pictures and fonts only if they are inside the file, and no connections at all. */
+ *  only, pictures and fonts only if they are inside the file, and no connections at all.
+ *  Connection-Allowlist: a policy alone still lets a page greet a name (a link, a move of the page, preconnect), which
+ *  carries whatever is in the name. This header stops that too, in browsers that know it: tried in Chromium 159. */
 export const APP_RULES = {
   'Content-Security-Policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
     + "img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+  'Connection-Allowlist': '()',
 };
 
 const MAX_APP = 400 * 1024;                // bytes; a small game is a few thousand
@@ -108,7 +113,11 @@ export function appRequest(text) {
     if (before.some((word) => NOT_THE_THING.has(word))) return null;
     if (before.some((word, i) => ONLY_MENTIONED.has(word) && (i === before.length - 1 || MENTION.test(before[i + 1])
       || (/ing$/.test(before[i + 1]) && MENTION.test(before[i + 2] ?? ''))))) return null;
+  // "Can you make a living writing an app?" asks about a living: unsure is never a build
+  if (/\b(?:make|earn)\b.{0,40}\b(?:living|career|business|money|income|fortune|(?:a|per) (?:day|week|month|year))\b.{0,20}\b(?:writing|building|making|creating|selling|coding)\b/i.test(String(text))) return null;
     if (/s$/i.test(noun[1]) && !COUNT.test(before[0] ?? '')) return null;
+    // "a living writing apps", "a career making apps": one thing, then many. Nobody asks for "a apps"
+    if (/s$/i.test(noun[1]) && /^an?$/.test(before[0]) && before[1] !== 'few') return null;
     return en[1].replace(/^(an?|the|some)\s+/i, '').trim();
   }
   if (ZH_QUESTION.test(s)) return null;
@@ -176,6 +185,8 @@ export function appProblem(html) {
   return '';
 }
 
+export const NOT_AN_APP = "The model's reply was not an app. Try again, or use a model that is better at writing code.";
+
 /** The HTML file out of the model's reply. Throws a sentence a person can act on.
  *  local: the model runs in LM Studio, whose context length is then worth raising. */
 export function extractHtml(reply, { local = true } = {}) {
@@ -194,7 +205,7 @@ export function extractHtml(reply, { local = true } = {}) {
   if (end !== -1) text = text.slice(0, end + 7);
   text = text.trim();
   if (!/<(?:script|canvas|body|button|svg)\b/i.test(text)) {
-    throw new Error("The model's reply was not an app. Try again, or use a model that is better at writing code.");
+    throw new Error(NOT_AN_APP);
   }
   const opened = (text.match(/<script\b/gi) || []).length, closed = (text.match(/<\/script>/gi) || []).length;
   if (opened !== closed) {
@@ -284,6 +295,32 @@ export function withReporter(html) {
 }
 
 export const newAppId = () => crypto.randomBytes(6).toString('hex');
+
+// ---- files that are there but cannot be opened (a virus scanner, a backup, another program) ----
+let patient = 0;                           // no waiting before this: one that stays held does not hold every page up
+const wait = (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+/** Reads; null when nothing is there. Whatever else keeps it from being opened is an error (code "held") after a few
+ *  short tries, never "nothing there": who takes it for empty writes over it. */
+export function readOrNone(read) {
+  for (let tries = 0; ; tries++) {
+    try { return read(); } catch (e) {
+      if (['ENOENT', 'ENOTDIR'].includes(e.code)) return null;
+      if (['EBUSY', 'EPERM', 'EACCES'].includes(e.code) && Date.now() >= patient) {
+        if (tries < 3) { wait(50); continue; }
+        patient = Date.now() + 10000;
+      }
+      throw Object.assign(new Error('A file of this app could not be opened just now. Another program may be using it, such as a virus scanner or a backup. Nothing was changed. Try again in a moment.'), { status: 503, code: 'held' });
+    }
+  }
+}
+/** The text of a file, without the mark some editors put at its start; null when it is not there. */
+export const readKept = (file) => readOrNone(() => fs.readFileSync(file, 'utf8'))?.replace(/^\uFEFF/, '') ?? null;
+/** How an app whose files cannot be read stands in the lists. e: why; canUndo: a version before it is there. */
+export const unreadable = (id, e, canUndo) => (e.code === 'held'
+  ? { id, name: 'An app that cannot be opened now', about: 'Its files could not be opened just now. Another program may be using them, such as a virus scanner or a backup. Nothing is lost.', updated: 0, broken: true, held: true, canUndo: false }
+  : { id, name: 'A damaged app', about: canUndo ? 'Its files are damaged, but the version before the last change is still there.' : 'Its files cannot be read. It can only be deleted.', updated: 0, broken: true, canUndo });
+export const damaged = () => Object.assign(new Error('The files of this app are damaged. The screen Apps on the computer says what can be done.'), { status: 409, code: 'damaged' });
+
 const missing = () => Object.assign(new Error('That app is not here any more.'), { status: 404 });
 
 /** The apps on disk: "<id>.html" and "<id>.json" (its name and the request it came from). */
@@ -293,36 +330,62 @@ export function makeStore(dir) {
     return path.join(dir, `${id}.${ext}`);
   };
   const write = (target, text) => {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(`${target}.tmp`, text, { mode: 0o600 });
-    fs.renameSync(`${target}.tmp`, target);
+    const fresh = `${target}.${process.pid}.new`;
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(fresh, text, { mode: 0o600, flush: true });
+      replaceFile(fresh, target);
+    } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw Object.assign(new Error(plainSaveError(e, dir)), { status: 500 }); }
   };
+  const away = (files) => { try { for (const f of files) fs.rmSync(f, { force: true, maxRetries: 3, retryDelay: 50 }); } catch (e) { throw Object.assign(new Error(plainSaveError(e, dir)), { status: 500 }); } };
   const earlier = (id) => ['html', 'json'].every((ext) => fs.existsSync(file(id, `prev.${ext}`)));
   function get(id) {
-    try { return { id, ...JSON.parse(fs.readFileSync(file(id, 'json'), 'utf8')), canUndo: earlier(id) }; } catch { throw missing(); }
+    const text = readKept(file(id, 'json'));
+    if (text === null && !fs.existsSync(file(id, 'html'))) throw missing();
+    let meta = null;
+    try { meta = JSON.parse(text); } catch { /* told below */ }
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) throw damaged();
+    return { id, ...meta, canUndo: earlier(id) };
   }
   return {
     get,
-    html(id) { try { return fs.readFileSync(file(id, 'html'), 'utf8'); } catch { throw missing(); } },
+    html(id) { const text = readKept(file(id, 'html')); if (text === null) throw missing(); return text; },
     list() {
       let names = [];
       try { names = fs.readdirSync(dir); } catch { return []; }
-      return names.filter((n) => /^[a-f0-9]{12}\.json$/.test(n)).map((n) => { try { return get(n.slice(0, 12)); } catch { return null; } })
+      return [...new Set(names.filter((n) => /^[a-f0-9]{12}\.(?:json|html)$/.test(n)).map((n) => n.slice(0, 12)))].map((id) => { try { return get(id); } catch (e) { return e.status === 404 ? null : unreadable(id, e, earlier(id)); } })
         .filter(Boolean).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     },
     /** keep: set the version there is now aside first, so that a change can be undone. */
     save(id, meta, html, keep = false) {
-      if (keep) for (const ext of ['html', 'json']) write(file(id, `prev.${ext}`), fs.readFileSync(file(id, ext), 'utf8'));
+      if (keep) meta = { ...meta, stays: joined(get(id).stays, meta.stays) };
+      // the mark first: if the rest cannot be written, new code never stands beside an old "free"
+      if (keep) { const { id: _, canUndo, ...now } = get(id); if (now.stays !== meta.stays) write(file(id, 'json'), JSON.stringify({ ...now, stays: meta.stays }, null, 1)); }
+      if (keep) for (const ext of ['html', 'json']) { const text = readKept(file(id, ext)); if (text === null) throw missing(); write(file(id, `prev.${ext}`), text); }
       write(file(id, 'html'), html);
-      write(file(id, 'json'), JSON.stringify(meta, null, 1));
+      try { write(file(id, 'json'), JSON.stringify(meta, null, 1)); }
+      catch (e) { if (!keep) try { away([file(id, 'html')]); } catch { /* the first problem is the one to tell */ } throw e; }   // no page alone: it would be listed as a damaged app
     },
     /** Go back to the version from before the last change. */
     undo(id) {
+      let stays = true, old = null;                                        // a damaged one: its mark is not known, so it stays here
+      try { ({ stays } = get(id)); } catch (e) { if (e.code !== 'damaged') throw e; }
       if (!earlier(id)) throw Object.assign(new Error('There is no earlier version to go back to.'), { status: 409 });
-      for (const ext of ['html', 'json']) fs.renameSync(file(id, `prev.${ext}`), file(id, ext));
+      const html = readKept(file(id, 'prev.html')), meta = readKept(file(id, 'prev.json'));
+      try { old = JSON.parse(meta); } catch { /* told below */ }
+      if (html === null || !old || typeof old !== 'object' || Array.isArray(old)) throw Object.assign(new Error('The earlier version is damaged, so the app stays as it is.'), { status: 409 });
+      write(file(id, 'html'), html);
+      write(file(id, 'json'), JSON.stringify({ ...old, stays: joined(old.stays, stays) }, null, 1));      // the mark does not go away with the change
+      away(['prev.html', 'prev.json'].map((ext) => file(id, ext)));                                       // last: until here it can be done again
+    },
+    /** Those from before there was a mark (builder/stays.mjs) are marked: Work IQ is or was in use here. */
+    markUnknown() {
+      let failed = null;
+      for (const { id, stays, canUndo, ...meta } of this.list()) if (meta.broken) { if (meta.held) failed ??= new Error(meta.about); } else if (stays !== true && stays !== false) try { write(file(id, 'json'), JSON.stringify({ ...meta, stays: true }, null, 1)); } catch (e) { failed = e; }
+      if (failed) throw failed;                                            // the others are marked all the same
     },
     remove(id) {
-      for (const ext of ['html', 'json', 'prev.html', 'prev.json']) fs.rmSync(file(id, ext), { force: true });
+      away(['prev.html', 'prev.json', 'html', 'json'].map((ext) => file(id, ext)));
     },
   };
 }

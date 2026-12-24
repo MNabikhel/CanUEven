@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
-import { appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, BUILDER } from '../apps.mjs';
+import { APP_RULES, appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, makeStore, BUILDER } from '../apps.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -22,7 +22,6 @@ const LIBRARY = PONG.replace('<script>', '<script src="https://cdn.jsdelivr.net/
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-apps-test-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 // ---- stand-in for LM Studio: answers a build request with a small game ---------------
 // A build asked "slowly" thinks out loud first, then waits until the check calls lm.release().
@@ -43,6 +42,9 @@ const fakeLm = http.createServer((req, res) => {
       if (/too long/.test(said)) { reply = '<!doctype html><html><body><script>let a = 1;'; finish = 'length'; }   // stopped by the length limit
       else if (/broken/.test(said)) reply = 'Sure! You could use a canvas and move two paddles with the keyboard.';
       else if (/cut off/.test(said)) reply = '<!doctype html><html><body><script>let a = 1;';
+      else if (/add a slip/.test(said)) reply = SLIP.replace('<title>Pong</title>', '<title>Twice</title>');   // and its correction is no better
+      else if (/answer in words/.test(said)) reply = 'I cannot add sound here. To change the colour, edit the <body> style yourself.';
+      else if (/send only a button/.test(said)) reply = '```html\n<button onclick="start()">Again</button>\n```';
       else if (/with a slip/.test(said) && !said.startsWith('Here is an app:')) reply = SLIP.replace('<title>Pong</title>', /slip twice/.test(said) ? '<title>Twice</title>' : /cut short/.test(said) ? '<title>Short</title>' : '<title>Once</title>');
       else if (said.startsWith('Here is an app:') && said.includes('<title>Twice</title>')) reply = SLIP;
       else if (said.startsWith('Here is an app:') && said.includes('<title>Short</title>')) { reply = PONG; finish = 'length'; }   // a correction stopped by the length limit
@@ -128,6 +130,7 @@ test('a question that only mentions apps, games or tools does not start a build'
   assert.equal(appRequest('create a to-do list app'), 'to-do list app');
   assert.equal(appRequest('create a to do list app'), 'to do list app');
   assert.equal(appRequest('make some mini games for my kids'), 'mini games for my kids');
+  assert.equal(appRequest('make a few mini games'), 'few mini games');
   assert.equal(appRequest('你能帮我做一个游戏吗'), '游戏');
   assert.equal(appRequest('写一个井字棋游戏吧'), '井字棋游戏');
   assert.equal(appRequest('做一个关于太空的游戏'), '关于太空的游戏');
@@ -150,7 +153,8 @@ test('a question that only mentions apps, games or tools does not start a build'
     'can you make a living from games?', 'can you make friends through a game?', 'can you make a website without a tool?',
     'can you generate income from an app?', 'can you build a business around an app?',
     'can you build muscle with a fitness app?', 'can you make money by building an app?',
-    'can you make money with my app?']) assert.equal(appRequest(no), null, no);
+    'can you make money with my app?', 'Can you make a living writing apps?', 'Can you make a living writing an app?', 'Can you make a living building a game?', 'Can you make two hundred a month writing apps?', 'Can you build a career making apps?',
+    'can you build a business selling apps?']) assert.equal(appRequest(no), null, no);
 });
 
 test("the app is taken out of the model's reply, and a reply that is not an app is refused", () => {
@@ -300,7 +304,7 @@ test('a person using the keyboard can always leave an app: the game skeleton kee
   assert.match(handler, /e\.source !== frame\.contentWindow/);
   assert.match(handler, /canueven === 'leave'\) \{ if \(document\.activeElement === frame\) \$\('player-close'\)\.focus\(/, 'only an Esc pressed in the app moves the keyboard');
   assert.match(handler, /canueven !== 'error'/);
-  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app with the keyboard/);
+  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app\./);
 });
 
 test('the Apps list keeps the keyboard where it was while it is polled, and Delete asks first', async () => {
@@ -354,7 +358,7 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   page.document.on.pointerup?.();
   await new Promise((r) => setTimeout(r, 10));
   assert.notEqual(list.children[1], held, 'redrawn once it is let go');
-  assert.match(list.children[0].text(), /Built by T\./);
+  assert.doesNotMatch(list.children[0].text(), /characters/);          // it is ready: no progress any more
   assert.equal(page.document.activeElement, button('aaa', 'open'), 'and the keyboard is back on the same button');
   show(400);
 
@@ -371,12 +375,15 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   button('aaa', 'delete-yes').onclick();
   assert.deepEqual(removed, ['aaa'], 'Delete, then Delete again, deletes it');
   assert.doesNotMatch(panel, /\bconfirm\(/, 'no pop-up question');
+  page.list = [{ id: 'ccc', name: 'A damaged app', about: 'Its files cannot be read. It can only be deleted.', broken: true, state: 'ready', canUndo: false }]; vm.runInContext('apps = list; drawApps()', page);
+  assert.deepEqual([button('ccc', 'open'), button('ccc', 'back')], [undefined, undefined], 'a damaged one is not opened'); assert.ok(button('ccc', 'delete')); assert.match(list.children[0].text(), /only be deleted/);
+  page.list = [{ ...page.list[0], canUndo: true }]; vm.runInContext('apps = list; drawApps()', page); assert.ok(button('ccc', 'back'));
 });
 
 test('while an app is built or changed the Apps list stays put, and a finished change is heard', async () => {
   // The Apps part of the screen and its notes, run against a very small stand-in for the page.
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
-  const part = panel.slice(panel.indexOf('function note('), panel.indexOf('const lens'))
+  const part = panel.slice(panel.indexOf('const wrote ='), panel.indexOf('\n', panel.indexOf('const news ='))) + '\n' + panel.slice(panel.indexOf('function note('), panel.indexOf('const lens'))
     + panel.slice(panel.indexOf('// ---- Apps:'), panel.indexOf('function closeApp('))
     + panel.slice(panel.indexOf('async function change('), panel.indexOf("$('app-change-go').onclick"));
   class Node {
@@ -418,7 +425,7 @@ test('while an app is built or changed the Apps list stays put, and a finished c
   // the code is being written: only the count in the status line changes
   for (const written of [100, 900]) await poll({ id: 'bbb', name: 'snake', request: 'snake', state: 'building', written }, pong);
   assert.equal(list.children[1], row);
-  assert.match(list.children[0].text(), /900 characters written/);
+  assert.match(list.children[0].text(), /the model is writing it, 900 characters\./);
   assert.equal(page.moves, 0);
 
   // a change asked for twice in a row: each time it is done, a screen reader hears it
@@ -497,6 +504,7 @@ test('apps can be seen, built and opened only from this computer, and only from 
   assert.equal((await list(port)).length, 1, 'none of that built anything');
   const screen = await request(port, 'GET', 'panel');
   assert.ok(screen.headers['content-security-policy'].includes("frame-src 'self'"), 'the screen shows frames from the bridge only');
+  assert.equal(APP_RULES['Connection-Allowlist'], '()', 'a page cannot greet a name either, in a browser that knows this');
   const frameSrc = screen.headers['content-security-policy'].split(';').map((d) => d.trim()).find((d) => d.startsWith('frame-src'));
   assert.ok(!/\*|data:|blob:/.test(frameSrc), `the screen's ${frameSrc} would let an app's frame be sent to a page the bridge does not serve`);
   assert.match(screen.text, /id="apps"/);
@@ -515,9 +523,9 @@ test('saying "create a ping pong game" builds it instead of chatting about it', 
   assert.equal(lm.requests.at(-1).messages[0].content, BUILDER);
   const zh = await post(port, 'ask-text', { text: '做一个乒乓球游戏' });
   assert.match(zh.json.reply, /正在制作/);
-  // the computer's window is in English, so the page is named as it shows there
-  assert.match(zh.json.reply, /打开 Apps 页|打開 Apps 頁/);
-  assert.equal(/[“”]/.test(zh.json.reply), false);
+  // the page is named as the computer's window shows it in Chinese
+  assert.match(zh.json.reply, /打开“应用”就能用/);
+  assert.doesNotMatch(zh.json.reply.replace('“应用”', ''), /[“”]|Apps/);
   for (let i = 0; i < 100 && (await list(port)).some((a) => a.state === 'building'); i++) await sleep(50);
   const plain = await post(port, 'ask-text', { text: 'make a game plan for Monday' });
   assert.equal(plain.json.reply, 'Paris.', 'an ordinary question is still answered');
@@ -541,7 +549,11 @@ test('an app can be changed: the model gets the app and the wish, and the new ve
 test('a change can be undone, once', async () => {
   assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
   assert.equal((await post(port, `apps/${pong}/undo`, {}, phone)).status, 404, 'not from the phone');
-  assert.equal((await post(port, `apps/${pong}/undo`)).status, 200);
+  const stale = await post(port, `apps/${pong}/undo`, { seen: 1 });
+  assert.equal(stale.status, 409, 'a window that shows an older app takes nothing back');
+  assert.match(stale.json.error, /changed somewhere else/);
+  assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
+  assert.equal((await post(port, `apps/${pong}/undo`, { seen: (await list(port)).find((a) => a.id === pong).updated })).status, 200);
   const back = (await list(port)).find((a) => a.id === pong);
   assert.equal(back.name, 'Pong');
   assert.equal(back.canUndo, false);
@@ -680,6 +692,21 @@ test('the model corrects a slip in its own code once; if that does not work, the
   assert.equal(filesOnDisk().length, count);
 });
 
+test('a change that cannot start, or that is not a whole app, leaves the app as it was', async () => {
+  const count = filesOnDisk().length;
+  const made = await settled(port, (await post(port, 'apps', { request: 'a ping pong game' })).json.id);
+  const file = path.join(dataDir, 'apps', `${made.id}.html`), was = fs.readFileSync(file, 'utf8');
+  for (const request of ['add a slip', 'answer in words', 'send only a button']) {
+    await post(port, `apps/${made.id}/change`, { request });
+    const after = await settled(port, made.id);
+    assert.equal(fs.readFileSync(file, 'utf8'), was, request);
+    assert.ok(after.error, `${request}: the person is told`);
+    assert.equal(after.canUndo, false, 'nothing was changed, so there is nothing to undo');
+  }
+  assert.equal((await post(port, `apps/${made.id}/delete`)).status, 200);
+  assert.equal(filesOnDisk().length, count);
+});
+
 test('an app that loads a library from the internet is corrected once, and the correction is kept', async () => {
   const count = filesOnDisk().length;
   lm.requests.length = 0;
@@ -701,7 +728,42 @@ test('deleting an app removes its files and closes its address', async () => {
   assert.ok(!(await list(port)).some((a) => a.id === pong));
 });
 
+test('pages on disk: a damaged one is shown and can go or come back, a busy file loses nothing, and no half file is left', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-pages-')), pages = makeStore(dir), [a, b, c, d] = ['a', 'b', 'c', 'd'].map((x) => x.repeat(12)), at = (f) => path.join(dir, f), read = (f) => fs.readFileSync(at(f), 'utf8');
+  try {
+    pages.save(a, { name: 'Pong', stays: false }, '<p>1'); pages.save(a, { name: 'Pong 2', stays: false }, '<p>2', true);
+    pages.save(b, { name: 'B' }, '<p>'); fs.writeFileSync(at(`${b}.json`), '{"na'); fs.writeFileSync(at(`${c}.html`), '<p>alone'); pages.save(d, { name: 'D', updated: 5 }, '<p>'); fs.writeFileSync(at(`${d}.json`), `\uFEFF${read(`${d}.json`)}`);
+    const of = (id) => pages.list().find((x) => x.id === id);
+    assert.deepEqual([b, c].map((id) => [of(id)?.broken, of(id)?.canUndo]), [[true, false], [true, false]]); assert.equal(of(d).name, 'D', 'a mark at the start is no damage');
+    pages.markUnknown(); assert.equal(read(`${b}.json`), '{"na', 'nothing is written over a damaged one'); assert.equal(pages.get(d).stays, true);
+    for (const id of [b, c]) pages.remove(id); assert.deepEqual(pages.list().map((x) => x.id).sort(), [a, d]);
+    // busy: nothing is taken for gone or damaged, and nothing is written
+    const real = { readFileSync: fs.readFileSync, renameSync: fs.renameSync }, busy = (name, which, fn) => { fs[name] = (f, ...more) => { if (which.test(name === 'renameSync' ? String(more[0]) : String(f))) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return real[name](f, ...more); }; try { fn(); } finally { fs[name] = real[name]; } };
+    busy('readFileSync', /a\.json$/, () => { assert.doesNotMatch(of(a).name + of(a).about, /damaged|deleted/); for (const f of [() => pages.get(a), () => pages.undo(a), () => pages.save(a, { name: 'x', stays: false }, 'y', true), () => pages.markUnknown()]) assert.throws(f, /could not be opened/); });
+    assert.deepEqual([pages.get(a).name, pages.html(a)], ['Pong 2', '<p>2']);
+    busy('renameSync', /a\.json$/, () => assert.throws(() => pages.undo(a)));
+    assert.equal(pages.get(a).canUndo, true, 'an undo that stopped half way can be done again'); assert.ok(!fs.readdirSync(dir).some((f) => /new|tmp/.test(f)));
+    fs.writeFileSync(at(`${a}.json`), '[]'); assert.deepEqual([of(a).broken, of(a).canUndo], [true, true]);
+    pages.undo(a); assert.deepEqual([pages.get(a).name, pages.html(a), pages.get(a).stays, pages.get(a).canUndo], ['Pong', '<p>1', true, false]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test('a damaged page stands in the list with its own words, and can be brought back or deleted, not opened', async () => {
+  const id = 'e'.repeat(12), at = (f) => path.join(dataDir, 'apps', `${id}.${f}`); fs.mkdirSync(path.join(dataDir, 'apps'), { recursive: true });
+  for (const [f, text] of [['html', '<p>2'], ['json', '{"na'], ['prev.html', '<p>1'], ['prev.json', '{"name":"Back","request":"back","stays":false}']]) fs.writeFileSync(at(f), text);
+  const a = (await list(port)).find((x) => x.id === id); assert.deepEqual([a?.broken, a?.canUndo, a?.name], [true, true, 'A damaged app']); assert.match(a.about, /still there/);
+  assert.notEqual((await post(port, `apps/${id}/open`)).status, 200);
+  assert.equal((await post(port, `apps/${id}/undo`)).status, 200); assert.equal((await list(port)).find((x) => x.id === id).name, 'Back');
+  assert.equal((await post(port, `apps/${id}/delete`)).status, 200); assert.ok(!(await list(port)).some((x) => x.id === id));
+});
 test('descriptions are not written to the log', () => {
   assert.ok(!/ping pong|乒乓/.test(log), log);
   assert.match(log, /app built by test\/coder/);
+});
+
+test('a page app that could not be saved leaves no page alone, which would be listed as a damaged app', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-half-')), pages = makeStore(dir), id = 'e'.repeat(12), write = fs.writeFileSync;
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const m = t.mock.method(fs, 'writeFileSync', (file, ...rest) => { if (String(file).includes(`${id}.json`)) throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC', syscall: 'write' }); return write(file, ...rest); });
+  assert.throws(() => pages.save(id, { name: 'Game' }, '<p>x</p>'), /disk is full/); m.mock.restore();
+  assert.deepEqual(fs.readdirSync(dir), []); assert.deepEqual(pages.list(), []);
 });

@@ -6,6 +6,7 @@
 // whole file is reported as cancelled. Keep every file far below it: pages or programs that
 // do not depend on each other can be started together, and a long wait belongs only in the
 // one check that is about it.
+import './fixtures/no-proxy.mjs';
 import fs from 'node:fs';
 
 /** True while the program with this process id still runs. One that has ended but has not been
@@ -24,13 +25,16 @@ export function stillRunning(pid) {
  *  the checks (WORK_IQ=1, a PROVIDER, a DATA_DIR) cannot change what is checked. A check in
  *  settings.test.mjs keeps this list complete. */
 export const SETTING_NAMES = [
-  'ALLOWED_HOSTS', 'ALLOW_REMOTE', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'APP_WINDOW',
-  'BRIDGE_TOKEN', 'CANUEVEN_UPDATED', 'DATA_DIR', 'FORGET_AFTER_MIN', 'G2_NO_CONFIRM', 'HOST', 'LLM_API_KEY',
-  'LLM_CONTEXT', 'LLM_MODEL', 'LLM_URL', 'LM_FETCH_EVERY_MS', 'LOG_TEXT', 'MAX_TOKENS', 'OPENAI_API_KEY',
-  'OPENAI_BASE_URL', 'OPEN_BROWSER', 'OWN_WINDOW', 'PORT', 'PROVIDER', 'REMOTE_URL', 'SDK_PATH', 'SETTINGS_FILE',
-  'SHOW_THINKING', 'SIMULATOR_ARGS', 'START_LM_STUDIO', 'STT_API_KEY', 'STT_CHINESE', 'STT_CMD', 'STT_LANGUAGE',
+  'ALLOWED_HOSTS', 'ALLOW_REMOTE', 'ANSWER_MOST_MS', 'ANSWER_MS', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'APP_WINDOW',
+  'BETTER_HEARING', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED', 'DATA_DIR', 'FORGET_AFTER_MIN', 'G2_NO_CONFIRM', 'HOST', 'LLM_API_KEY',
+  'LLM_CONTEXT', 'LLM_MODEL', 'BUILD_PROVIDER', 'BUILD_MODEL', 'LLM_URL', 'LM_FETCH_EVERY_MS', 'LOG_TEXT', 'MAX_TOKENS', 'OPENAI_API_KEY',
+  'OPENAI_BASE_URL', 'OPEN_BROWSER', 'OWN_WINDOW', 'PORT', 'PROVIDER', 'REMOTE_URL', 'SDK_PATH', 'SEND_AFTER_PAUSE', 'SETTINGS_FILE',
+  'SHOW_THINKING', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'START_LM_STUDIO', 'STT_API_KEY', 'STT_CHINESE', 'STT_CMD', 'STT_LANGUAGE',
   'STT_MODEL', 'STT_URL', 'SYSTEM', 'THINK', 'UPDATE_TEST_SOURCE', 'WORK_IQ', 'WORK_IQ_CMD', 'WORK_IQ_SERVER',
   'WORK_IQ_TOOLS', 'WORK_IQ_VIA',
+  'ORT_DISABLE_TELEMETRY', 'ORT_RUNNING_UNIT_TESTS', 'ONNXRUNTIME_NODE_INSTALL',
+  // a proxy changes what a failed download or a cloud service is said to be
+  'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_USE_ENV_PROXY',
 ];
 
 /** A copy of this process's environment without any of SETTING_NAMES, and without the names
@@ -48,4 +52,35 @@ export function cleanEnv(extra = {}) {
     if (value === undefined) delete env[name]; else env[name] = value;
   }
   return env;
+}
+
+// Ends a program a check has started, and waits until it is gone. One that ended by itself is gone already: waiting
+// for its 'exit' then would never end, and the reason it stopped would stay unsaid.
+export async function stopped(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const gone = new Promise((r) => { child.once('exit', r); }); child.kill(); await gone;
+}
+
+/** Until restored, this file cannot be opened: what a virus scanner, a backup or an editor that holds it does on Windows. (Taking away
+ *  the right to read it does nothing there, nor for an administrator elsewhere.) times: only so often, then it is free again. */
+export function held(t, file, { times = Infinity, code = 'EACCES' } = {}) {
+  const read = fs.readFileSync, open = fs.openSync, refuse = (p) => { if (String(p) === file && times-- > 0) throw Object.assign(new Error(`${code}: held, open`), { code, syscall: 'open' }); };
+  const mocks = [t.mock.method(fs, 'readFileSync', function (p, ...rest) { refuse(p); return read.call(this, p, ...rest); }), t.mock.method(fs, 'openSync', function (p, ...rest) { refuse(p); return open.call(this, p, ...rest); })];
+  return () => mocks.forEach((m) => m.mock.restore());
+}
+/** Until restored, the disk is full: a file is begun and nothing fits in it. */
+export function fullDisk(t, code = 'ENOSPC') {
+  const write = fs.writeFileSync;
+  const m = t.mock.method(fs, 'writeFileSync', (file, data, ...rest) => { write(file, '', ...rest); throw Object.assign(new Error(`${code}: no space left on device, write`), { code, syscall: 'write' }); });
+  return () => m.mock.restore();
+}
+/** What Windows calls "Unicode": UTF-16 with its mark. */
+export const utf16 = (text) => Buffer.from(`\ufeff${text}`, 'utf16le');
+
+/** Reads a folder that a running program still writes in. A file that is gone between being listed and being read (one
+ *  that got its real name just then) has the whole folder looked at once more, so no file is left unread. */
+export function lookAgain(read) {
+  for (let again = 50; ; again--) {
+    try { return read(); } catch (e) { if (e.code !== 'ENOENT' || !again) throw e; }
+  }
 }

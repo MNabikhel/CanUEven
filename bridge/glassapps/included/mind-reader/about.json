@@ -1,0 +1,10 @@
+{
+  "kind": "glasses",
+  "name": "Mind Reader",
+  "about": "Four party tricks: any birthday, a perfect memory, an impossible root, a magic square",
+  "zh": {
+    "name": "读心术",
+    "about": "四个聚会把戏：任何生日、完美记忆、不可能的开方、幻方"
+  },
+  "uses": []
+}

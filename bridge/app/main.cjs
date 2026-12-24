@@ -5,7 +5,7 @@
 // the window stops the bridge. The window can only show this bridge: any other link opens
 // in the normal web browser, and the page gets no access to this computer beyond what
 // the bridge offers it.
-const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell, utilityProcess } = require('electron');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 
@@ -21,7 +21,17 @@ app.setPath('sessionData', path.join(local, 'app-data'));
 app.setPath('crashDumps', path.join(local, 'app-data', 'crashes'));
 app.setAppLogsPath(path.join(local, 'logs'));
 
+// The window shows only this computer's own pages. Without this, where the system looks for a proxy by itself
+// (usual on Windows), it would ask the network for a computer named "wpad".
+app.commandLine.appendSwitch('no-proxy-server');
+
 let win = null, bridge = null, screenUrl = '', problem = '', quitting = false;
+// The window's own words in the computer's language (say.mjs). English until they are read, a moment after the start.
+let say = (english) => english;
+const worded = import('./say.mjs').then((m) => { say = m.say; }).catch(() => {});
+// what the starting screen puts in that language (splash.html)
+const SPLASH = ['Starting CanUEven', 'Getting the model and speech-to-text ready. The first start downloads a speech model, which can take a minute.', 'Starting', 'Try again', 'Quit',
+  "CanUEven couldn't start", 'Another copy seems to be running already, perhaps in a terminal window. Close it, then try again.'];
 const lines = [];
 
 const toSplash = (channel, value) => { if (win && !win.isDestroyed() && !screenUrl) win.webContents.send(channel, value); };
@@ -51,7 +61,7 @@ function startBridge() {
     bridge = null;
     if (quitting) return;
     screenUrl = '';
-    problem = lines.findLast((l) => /Refusing to start|already in use|needs Node/.test(l)) || `The bridge stopped${code ? ` (code ${code})` : ''}.`;
+    problem = lines.findLast((l) => /Refusing to start|already in use|needs Node/.test(l)) || `${say('CanUEven stopped.')}${code ? ` (code ${code})` : ''}`;
     win?.loadFile(path.join(__dirname, 'splash.html'));
   });
 }
@@ -85,7 +95,7 @@ function openOutside(url) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1080, height: 780, minWidth: 640, minHeight: 520, show: false, title: NAME, backgroundColor: '#eef2f0',
+    width: 1080, height: 780, minWidth: 640, minHeight: 520, show: false, title: NAME, backgroundColor: nativeTheme?.shouldUseDarkColors ? '#15191c' : '#e9ecee',
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -96,10 +106,18 @@ function createWindow() {
   win.on('close', (e) => {
     if (quitting || !screenUrl || process.env.G2_NO_CONFIRM === '1') return;
     const choice = dialog.showMessageBoxSync(win, {
-      type: 'question', buttons: ['Quit', 'Keep running'], defaultId: 1, cancelId: 1,
-      message: `Quit ${NAME}?`, detail: 'The glasses stop getting answers until you start it again.',
+      type: 'question', buttons: [say('Quit'), say('Keep running')], defaultId: 1, cancelId: 1,
+      message: say('Quit CanUEven?'), detail: say('The glasses stop getting answers until you start it again.'),
     });
     if (choice === 1) e.preventDefault();
+  });
+  // Something on the screen is not saved (panel.js, panel/): the window would otherwise stay as it is and not say why.
+  // While CanUEven stops, or has stopped, nothing can be saved any more: then it goes on without asking.
+  win.webContents.on('will-prevent-unload', (e) => {
+    if (quitting || !bridge || process.env.G2_NO_CONFIRM === '1' || dialog.showMessageBoxSync(win, {
+      type: 'question', buttons: [say('Leave without saving'), say('Go back')], defaultId: 1, cancelId: 1,
+      message: say('Settings has a change that is not saved.'), detail: say('Go back and press Save to keep it.'),
+    }) === 0) e.preventDefault();
   });
   win.on('closed', () => { win = null; });
   win.loadFile(path.join(__dirname, 'splash.html'));
@@ -117,11 +135,14 @@ else {
     stopBridge().then(() => app.quit());
   });
 
-  ipcMain.handle('state', () => ({ lines: [...lines], problem }));
+  ipcMain.handle('state', async () => { await worded; return { lines: [...lines], problem, words: Object.fromEntries(SPLASH.map((english) => [english, say(english)])) }; });
   ipcMain.on('retry', () => { if (!bridge) { startBridge(); win?.loadFile(path.join(__dirname, 'splash.html')); } });
   ipcMain.on('quit', () => app.quit());
 
   app.whenReady().then(() => {
+    // Before the window is made, or it fetches a spelling list from Google. spellcheck: false and
+    // setSpellCheckerEnabled(false) do not stop that. A Mac has its own list and fetches none.
+    if (process.platform !== 'darwin') session.defaultSession.setSpellCheckerLanguages([]);
     // The screen needs no camera, microphone, location or notifications: refuse them all.
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false));
     Menu.setApplicationMenu(Menu.buildFromTemplate([
