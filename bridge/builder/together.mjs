@@ -107,9 +107,19 @@ export function setsIt(text) {
 const MORE_OF_IT = /^(?:(?:and|oh|ok(?:ay)?|please|now|then)[, ]+)*also (?:show|add|display|count|include)\b(?! me\b)|^(?:另外|顺便|順便)?(?:也|还要|還要|同时|同時)(?:要)?(?:显示|顯示)(?!.*[吗嗎][？?]?$)/i;
 export const adds = (text) => MORE_OF_IT.test(String(text).trim()) && !ELSEWHERE.test(text) && !IN_THE_ROOM.test(text) && !/\bhow to\b/i.test(text);
 // a new name asked for, in the words of a longer wish
-const RENAMES = /\b(?:re-?name|called|call (?:it|this|that|the app)|name (?:it|this|that|the app)|(?:new|different|another|better|shorter|longer) (?:name|title)|change (?:the |its )?(?:app['’]?s? )?(?:name|title)|(?:name|title) (?:to|should be))\b|改名|名字(?:改|换|換|叫)|(?:改|换|換)(?:个|個)?名|叫(?:它|做|作)|(?:标题|標題)(?:改[成为為]|换成|換成)/i;
+// Only the app's own name: "add a button called Clear" and "rename the button" name something else.
+const IT = String.raw`(?:it|this|that|(?:the |this |my )?app)`, NOT_OF_ANOTHER = String.raw`(?! (?:to|in|on|of|for) (?!it\b|(?:the |this )?app\b))`;
+const RENAMES = new RegExp([String.raw`\bre-?name ${IT}\b`, String.raw`\bre-?name (?:to|as)\b`, String.raw`\bcall ${IT}\b`, String.raw`\bname ${IT}\b`,
+  String.raw`\b(?:be|have (?:it|the app)|make (?:it|the app)|it(?:['’]s| is)?|app(?: is)?) called\b(?! it\b)`,
+  String.raw`\b(?:new|different|another|better|shorter|longer) (?:name|title)\b${NOT_OF_ANOTHER}`,
+  String.raw`\bchange (?:the |its |this )?(?:app(?:['’]s|s)? )?(?:name|title)\b${NOT_OF_ANOTHER}`,
+  String.raw`(?:^|\b(?:its|the|app(?:['’]s)?) )(?:name|title) (?:to|should be|is)\b`].join('|'), 'i');
+const ZH_RENAMES = /改名|名字(?:改|换|換|叫)|(?:改|换|換)(?:个|個)?名|叫(?:它|做|作)|(?:标题|標題)(?:改[成为為]|换成|換成)/;
+const ZH_ANOTHER = /按钮|按鈕|列表|清单|清單|一行|那行|这行|這行|添加|增加|新增|加(?:上)?(?:一)?[个個]/, ZH_ITS = /(?:应用|應用|它)的?名字/;
+const ADDED = /\b(?:add|put|create|show)\b.*\band (?:call|name) (?:it|that|this)\b/i;
 /** Is a new name asked for in it? The forms that are kept while an app is made (setsIt) count, and the ones above. */
-export const renames = (wish) => String(wish).split(/[;；] ?/).some((part) => setsIt(part) === 'name' || RENAMES.test(part));
+export const renames = (wish) => String(wish).split(/[;；] ?/).some((part) => setsIt(part) === 'name'
+  || (RENAMES.test(part) && !ADDED.test(part)) || (ZH_RENAMES.test(part) && (ZH_ITS.test(part) || !ZH_ANOTHER.test(part))));
 /** The change that waits, with one more: settings and "also show" are added to it, and the same setting again takes its
  *  place. Anything else: the newest alone, as before. */
 export function joined(waiting, change) {
