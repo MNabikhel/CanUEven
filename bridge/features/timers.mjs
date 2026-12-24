@@ -179,6 +179,8 @@ function which(words) {
   const w = tidy(String(words ?? '').replace(/^(?:(?:the|my|a|an|that|this|running|current)\b\s*)+/i, ''));
   if (!w) return {};
   if (/^(?:all|both|every|all of|both of|all the|all my|both the|both my|all of the|all of my|both of the|both of my|所有|全部)$/i.test(w)) return { all: true };
+  if (/^all(?: of)? (?:those|these|them)$/i.test(w)) return { all: true };
+  if (/^(?:both(?: of)?(?: (?:those|these|them))?(?: two)?|两个|兩個)$/i.test(w)) return {};       // no name: a third may be running, so it asks which
   // "the first timer": in the order they were started. "The other one" is asked back
   const order = ['first', 'second', 'third', 'fourth'].indexOf(w.toLowerCase()) + 1;
   if (order) return { order };
