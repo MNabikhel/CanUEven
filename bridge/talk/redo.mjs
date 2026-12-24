@@ -19,9 +19,9 @@ const NAME = new RegExp(`^(?:${NO}[,.]? )+(?:(?:make|change) (?:it|that) |it(?:'
 const NOT_A_NAME = new RegExp(`^(?:how|what|why|when|where|who|which|is|are|do|does|can|the other|another|stop|cancel|me|it|that|now|later|good|sure|real|be|you|your|my mind)\\b|\\b(?:how|what|why|honest|fair|clear|exact|precise)\\b|\\b(?:${HOUR}|noon|midnight|tomorrow|today|tonight|\\d+)\\b`, 'i');
 
 const ZH_LEAD = '(?:(?:不对|不是|不|错了|等等|哦|啊|算了)[，,。 ]*)*';
-export const ZH_TIME = new RegExp(`^(${ZH_LEAD})((?:改成|改到|改为|换成|挪到|调到|移到|应该是|我是说|还是|是)[，, ]*)?(?:不是${plain(ZH_HOUR)}[，, ]*(?:是|而是)?)?(${plain(ZH_HOUR)})(?:吧|才对|啊)?$`, 'u');
+export const ZH_TIME = new RegExp(`^(${ZH_LEAD})((?:改成|改到|改为|换成|挪到|调到|移到|应该是|我是说|还是|是)[，, ]*)?(?:不是${plain(ZH_HOUR)}[，, ]*(?:是|而是|改成|改到|改为|换成|应该是)?[，, ]*)?(${plain(ZH_HOUR)})(?:吧|才对|啊)?$`, 'u');
 export const ZH_DAY = /^(?:(?:不对|不是|不|错了)[，,。 ]*)*(?:(?:下?(?:周|星期|礼拜)[一二三四五六日天]|今天|明天)[，, ]*)?(?:是|改成|改到|换成)((?:下?(?:周|星期|礼拜)[一二三四五六日天])|明天|后天)吧?$/u;
-const ZH_NAME = /^(?:不对|不是|不|错了)[，,。 ]*(?:应该)?是(?!不是)(.{2,20}?)(?:才对)?$/u;
+const ZH_NAME = /^(?:不对|不是(?![^，,。 ])|不(?!是)|错了)[，,。 ]*(?:应该)?是(?!不是)(.{2,20}?)(?:才对)?$/u;
 const ZH_NOT_A_NAME = /[点吗呢？?]|分钟|小时|秒|周|星期|明天|今天|什么|怎么/u;
 
 export function means(said, now) {
@@ -33,7 +33,8 @@ export function means(said, now) {
   if (before?.length !== 1 || !now.has.includes('timer')) return null;
   const [{ label }] = before, old = timerRequest(now.last.text), zh = said.zh;
   const reminder = old?.do === 'clock' ? old : now.about?.timers?.some((t) => t.at && t.label === label) ? { half: '' } : null;
-  const s = said.s.replace(/[.!。！\s]+$/u, ''), text = said.text.replace(/[.!。！\s]+$/u, '');
+  // 不是三點，改成四點: the times are read in either script
+  const s = said.s.replace(/[.!。！\s]+$/u, '').replace(/[點對應該換調還兩]/gu, (c) => '点对应该换调还两'['點對應該換調還兩'.indexOf(c)]), text = said.text.replace(/[.!。！\s]+$/u, '');
   const again = (say) => ({ say, redo: true, sure: true });
   if (reminder) {
     const day = s.match(zh ? ZH_DAY : OTHER_DAY);
@@ -42,7 +43,7 @@ export function means(said, now) {
     // "actually 10 pm": the word that puts it right is taken off the sentence before it comes here
     // "it is ten o'clock" alone says what the time is now
     const tells = !zh && at && !at[1] && /^it(?:'s| is) /i.test(s) && /o'? ?clock/i.test(at[3]) && !/^(?:no|sorry|actually|wait)\b/i.test(said.raw.trim());
-    if (at && !tells && (at[1] || at[2] || (!zh && (at[4] || /^not /.test(s) || /^(?:no|sorry|actually)\b/i.test(said.raw.trim()))))) {
+    if (at && !tells && (at[1] || at[2] || (zh && /^不是/u.test(s)) || (!zh && (at[4] || /^not /.test(s) || /^(?:no|sorry|actually)\b/i.test(said.raw.trim()))))) {
       // "at 3 pm", "make it four": four in the afternoon too
       if (zh) return again(`${/^\d|^[一二两三四五六七八九十零]/u.test(at[3]) ? { am: '早上', pm: '下午' }[reminder.half] ?? '' : ''}${at[3]}提醒我${label}`);
       const says = /[ap]\.? ?m\b|morning|afternoon|evening|night|noon|midnight|midday/.test(at[3]);
