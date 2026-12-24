@@ -52,7 +52,7 @@ const RULES = [
   ['tick', `(?:tick|check|cross|mark)(?: off| out)? (?<x>.+?)(?: off| out| as (?:done|bought|got))?`, 1],
   ['off', '(?:remove|delete|scratch|strike|scrap|erase|get rid of|take (?:off|out|away))(?: out| off)? (?<x>.+?)(?: off| out| away)?', 1],
   ['off', '(?:take|knock|kick|get|leave) (?<x>.+?) (?:off|out|away)', 1],
-  ['off', '(?:drop|lose|skip|ditch|bin(?! (?:bags?|liners?|sacks?|lids?|rolls?)(?![a-z]))|cancel|forget(?: about)?|leave out|cut|never mind)(?: out)? (?<x>.+?)'],
+  ['off', '(?:drop|lose|skip|ditch|bin(?! (?:bags?|liners?|sacks?|lids?|rolls?)(?![a-z]))|cancel|forget(?: about)?|leave out|cut|never mind)(?: out)? (?<x>.+?)(?: off| out)?'],
   ['off', `(?!.*(?:did not|didn't) (?:\\w+ )?(?:get|buy) )${MINE}${SO}${NOT_WANTED} ${SO}(?:need|want|buy|get|require|bother with|take|add|have to (?:buy|get))(?: to (?:buy|get|have))? (?<x>.+?)`],
   ['off', '(?:not|no|no more|no need (?:for|of|to buy|to get)|instead of|without|except) (?<x>.+)', 0, 'from'],
   ['off', `(?<x>.+?) (?:can (?:go|come off|be (?:removed|deleted|dropped))|(?:has|have) to go|(?:is|are) (?:out|off|not needed|unnecessary|no longer needed|not necessary)|isn't needed|aren't needed|not needed|no need|no more|${MINE}(?:don't|do not) (?:want|need|buy)|don't have to be there|${MINE}(?:still )?(?:have|got) .*(?:at home|enough|plenty|loads))(?: .*)?`],
@@ -112,7 +112,9 @@ export function changes(raw, lines, at = 0, lastly = null) {
   const zh = ZH.test(raw), out = { add: [], off: [], tick: [], untick: [], swap: [] }, text = (i) => lines[i].text;
   const listed = (zh ? ZH_ON_LIST : ON_LIST).test(raw);
   if (!lines && !listed) return null;
-  const clauses = raw.split(zh ? /[，,。；;！!？?：:…]+|\s{2,}/u : /[.,;:!?]+(?=\s|$)|(?<!everything|all)\s+but\s+|\s+(?:and then|and also)\s+|\s+(?=(?:because|'?cause|since)\s)|\s+(?:and|then)\s+(?=(?:add|put|take|remove|delete|drop|lose|scrap|skip|scratch|strike|forget|leave|chuck|stick|buy|grab|mark|untick|cross|tick|check|change|swap|replace|get rid|get|throw|make|i|we)\b)/).map((c) => c.trim()).filter(Boolean);
+  // "scratch the onions, the coffee and the rice from the list": the commas are between the things to go
+  const many = !zh && /^(?:(?:please|can you|could you)[, ]+)*(?:remove|delete|lose|ditch|drop|scratch|strike|scrap|bin|skip|erase|get rid of|take off|cross off|tick off)\b.*,.*\b(?:from|off) (?:the|my|our) [\w -]*list\b/i.test(raw);
+  const clauses = (many ? raw.replace(/,(?: and)? (?=(?:(?:the|my|some) )?[\w'-]+(?: [\w'-]+){0,3}?(?:,| and | from | off ))/g, ' and ') : raw).split(zh ? /[，,。；;！!？?：:…]+|\s{2,}/u : /[.,;:!?]+(?=\s|$)|(?<!everything|all)\s+but\s+|\s+(?:and then|and also)\s+|\s+(?=(?:because|'?cause|since)\s)|\s+(?:and|then)\s+(?=(?:add|put|take|remove|delete|drop|lose|scrap|skip|scratch|strike|forget|leave|chuck|stick|buy|grab|mark|untick|cross|tick|check|change|swap|replace|get rid|get|throw|make|i|we)\b)/).map((c) => c.trim()).filter(Boolean);
   let loose = [], ref = [], fix = false, last = null, froms = false, did = false, talk = false, nothing = false;      // talk: something else was said before
   /** The lines that this names, or null. */
   const on = (x, sure) => {
@@ -123,7 +125,8 @@ export function changes(raw, lines, at = 0, lastly = null) {
     if (lines && /^(?:这个?|那个?|this|that) ?one$/.test(c)) return lines[at] ? [text(at)] : null;
     // "the bread because we have some", and a full stop that was not heard: "lose the eggs my flatmate has loads"
     const cut = c.match(/^(.+?) (?:my|i|we|he|she|they|because|cause|'cause|since|as|the|it's|for|today)\b/)?.[1];
-    const names = things(x) ?? (lines && findLine(lines, c) !== -1 ? [c] : cut && lines && things(cut)?.every((t) => findLine(lines, t) !== -1) ? things(cut) : null);
+    // "onions and coffee" is two lines: one of them is never taken for both
+    const names = things(x) ?? (lines && findLine(lines, c) !== -1 && !(/\band\b|[,、和]/u.test(c) && !lines.some((l) => plain(l.text) === plain(c))) ? [c] : cut && lines && things(cut)?.every((t) => findLine(lines, t) !== -1) ? things(cut) : null);
     if (!names) return null;
     if (!lines) return names;
     const found = names.map((n) => { const i = findLine(lines, n); return i !== -1 ? i : lines.findIndex((l) => thing(n) >= 0 && thing(l.text) === thing(n)); });

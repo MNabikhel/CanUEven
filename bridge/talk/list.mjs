@@ -41,7 +41,7 @@ const ZH_MINE = new RegExp(`${ZH_LIST}|(?:记|列|写)(?:下来?|好|过)?的(?:
 function shows(s, zh) {
   if (s.length > 160) return false;
   if (zh) return ZH_MINE.test(s) && !ZH_NOT_SEE.test(s) && (ZH_SEE.test(s) || new RegExp(`^(?:我的|这个?|那个?|刚才的?)*${ZH_LIST}(?:(?:里|上)面?有(?:些)?(?:什么|哪些|啥).*)?$`, 'u').test(s));
-  return MINE.test(s) && !NOT_SEE.test(s) && (SEE.test(s) || new RegExp(`^(?:the|my|that) (?:${TYPE} ?)?list(?: again| from (?:before|earlier))?$`).test(s));
+  return MINE.test(s) && !NOT_SEE.test(s) && !/\bget rid\b/.test(s) && (SEE.test(s) || new RegExp(`^(?:the|my|that) (?:${TYPE} ?)?list(?: again| from (?:before|earlier))?$`).test(s));
 }
 
 // ---- "make a list, uh, soy sauce, ginger" ---------------------------------------------------
