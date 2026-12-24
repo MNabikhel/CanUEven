@@ -248,3 +248,19 @@ test('a paused timer taken off with a double tap comes back by "undo"', async ()
     assert.equal(got.page.now().timers.length, 0, said);
   }
 });
+
+test('asked which is meant, a reminder is called a reminder and never a timer', async () => {
+  for (const [start, other, said, answer, want] of [
+    ['两个小时后提醒我开会', '记一下钥匙在门口', '关掉', '提醒', 0], ['两个小时后提醒我开会', '记一下钥匙在门口', '停掉', '开会提醒', 0],
+    ['两个小时后提醒我交电费', '把牛奶加到清单里', '暂停', '交电费', 1], ['remind me in two hours to call mom', 'take a note: the keys are by the door', 'stop it', 'the reminder', 0],
+  ]) {
+    const p = await page();
+    await p.say(start); await p.say(other);
+    const got = await p.say(said);
+    assert.doesNotMatch(got.reply, /计时器|\btimer\b/i, got.reply);
+    assert.match(got.reply, /提醒|reminder/i, got.reply);
+    assert.equal(p.now().timers.length, 1, `${said}: asking changes nothing`);
+    await p.say(answer);
+    assert.equal(p.now().timers.length, want, answer);
+  }
+});

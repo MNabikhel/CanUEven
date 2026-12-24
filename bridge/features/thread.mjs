@@ -108,12 +108,13 @@ function called(t, ctx) {
 }
 function appName(t, ctx) { try { const a = glassApps(ctx).store.list().find((x) => x.id === t.id); return a ? (ctx.zh && a.zh?.name) || a.name : ''; } catch { return ''; } }
 /** Is the answer to "A or B?" this one? Its name and nothing else: a new sentence that holds the word is not an answer. */
-const names = (r, ...words) => words.some((w) => w && new RegExp(`^(?:the )?${w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: (?:one|timer)|的?(?:那个|那個|计时器|計時器))?$`, 'u').test(r));
+const names = (r, ...words) => words.some((w) => w && new RegExp(`^(?:the )?${w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: (?:one|timer|reminder)|的?(?:那个|那個|计时器|計時器|提醒))?$`, 'u').test(r));
 const which = (ctx, a, b) => (ctx.zh ? `你是说${a}还是${b}？什么都没有改。` : `Do you mean ${a} or ${b}? Nothing was changed.`);
 
 /** How a timer is told from the others: by its name, else by its length. */
 function ref(t, all, zh) {
   const label = t?.label ?? '';
+  if (t?.at || t?.remind) return zh ? `${label}提醒` : label ? `the ${label} reminder` : 'the reminder';
   if (label) return zh ? `${label}计时器` : `the ${label} timer`;
   const m = t?.seconds / 60;
   if (all.length > 1 && Number.isInteger(m)) return zh ? `${m}分钟计时器` : `the ${m} minute timer`;
@@ -142,8 +143,10 @@ export function follow(text, ctx) {
   const notThis = (kind, make) => {
     const other = t.kind === kind ? null : t, its = was?.kind === kind ? was : kind === 'timer' && running.length ? { kind, label: running[0].label } : null;
     if (!other || !its || !called(other, here)) return null;
-    asked = { at: Date.now(), take: (r) => (names(r, ...(kind === 'timer' ? ['timer', '计时器', '計時器', its.label] : ['list', '清单', '清單'])) ? { say: make(its) } : null) };
-    return { ask: which(here, called(its, here), called(other, here)) };
+    // one that was asked for as a reminder is called one, never a timer
+    const rang = kind === 'timer' && running.find((x) => x.label === its.label && (x.at || x.remind));
+    asked = { at: Date.now(), take: (r) => (names(r, ...(rang ? ['reminder', '提醒'] : []), ...(kind === 'timer' ? ['timer', '计时器', '計時器', its.label] : ['list', '清单', '清單'])) ? { say: make(its) } : null) };
+    return { ask: which(here, rang ? called({ kind: 'reminder', label: its.label }, here) : called(its, here), called(other, here)) };
   };
   const onTimer = (make) => {
     if (t.kind !== 'timer') return notThis('timer', (it) => make(ref(it, running, zh)));
