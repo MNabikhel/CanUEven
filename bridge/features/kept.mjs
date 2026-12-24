@@ -460,6 +460,13 @@ export function find(items, about, { part = false, others = false, parking = fal
 }
 
 // ---- what is said back --------------------------------------------------------------------------
+// "三点该给花浇水了，帮我记着": a time, something that is to be done then, and "keep it in mind for me" ask to be told
+// at that time, not to have a note. Left to the model, which offers the reminder (assistant/reword.mjs). Not where the
+// sentence may not go to it: a cloud service, Work IQ, or a screen or a switch with no reminders. unplain: the words as said,
+// before chinese.mjs made "记住：..." of them
+const DUE = /[\d一二两兩三四五六七八九十]+[点點][^，,。？?]{0,4}?(?:该|該|要|得)[^。？?]*[，,]\s*(?:你)?(?:帮我|幫我)?记[着著][。！!]*$/u;       // 帮我 is cut off before this is asked
+const forAReminder = (text, ctx) => ctx.tools && !ctx.cfg?.provider?.cloud && !ctx.cfg?.workIq && DUE.test(ctx.unplain ?? text) && !ownOff(ctx, 'own:timers');
+
 const SAY = {
   en: {
     off: 'Not kept: notes are switched off. On the computer, open My things and switch them on.', inOneGo: 'Say it in one go: take a note, buy ink.',
@@ -551,7 +558,7 @@ export default {
     const asked = put ? { do: 'keep', text: put, replaces: [note.id, ...note.replaces] } : lost ? { do: 'unclear', note } : keptRequest(text);
     askAnyway = sentOn ? text : ''; passOn = ''; fixable = lost ? note : null;
     if (!asked || !asked.do.startsWith('forget')) meant('');               // "forget that" is about the thing just before it
-    if (!asked || sentOn) return null;
+    if (!asked || sentOn || (asked.do === 'keep' && forAReminder(text, ctx))) return null;
     // Switched off for the assistant: nothing is read. Only what is surely meant for the notes is answered; any other question stays one.
     if (ownOff(ctx, 'own:notes')) {
       const surely = ['keep', 'keepLast', 'deleteAll', 'empty', 'all'].includes(asked.do) || asked.sure || (asked.do === 'forgetLast' ? Boolean(before) : asked.own && asked.plain) || /\bnotes?\b|笔记|筆記/i.test(text);

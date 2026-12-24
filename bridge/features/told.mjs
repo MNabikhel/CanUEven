@@ -31,7 +31,7 @@ const MAY_I = /^(?:can|could|may|might) (?:i|we) (?!(?:(?:please|just) )?(?:have
 const ZH_MAY_I = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以|能否|是否可以)(?!看|听|要|有)[^，,。]*(?:[吗么]|不)[?？]*$|^(?:请问)?(?:我)?(?:可不可以|能不能)(?:取消|删|停|关|清)[^，,。]*[?？]+$/u;
 
 // "can we start a timer for ten minutes" asks for that timer. Without a length, or with more that is asked about, it is a question
-const TIMER_WISH = /^(?:can|could|may) (?:i|we) (?:(?:please|just|also|quickly|quick|real quick) )*(?:ask you to (?:(?:please|just|quickly) )*)?(?:set(?: up)?|start|have|get|put) (?:(?:a|an|another|the|my|our|one|two|three)\b[^,.;?!]*?\btimers?\b|(?:a )?countdown\b)/i;
+const TIMER_WISH = /^(?:can|could|may) (?:i|we) (?:(?:please|just|also|quickly|quick|real quick) )*(?:ask you to (?:(?:please|just|quickly) )*)?(?:(?:set(?: up)?|start|have|get|put) (?:(?:a|an|another|the|my|our|one|two|three)\b[^,.;?!]*?\btimers?\b|(?:a )?countdown\b)|add (?:a|an|another) (?:(?!(?:to|more)\b)[\w-]+ ){0,3}(?:timer|countdown)\b)/i;
 const MORE_ASKED = /\b(?:or|without|while|if|when|whether|how|still|at the same time|more than|longer than)\b/i;
 const ZH_TIMER_WISH = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以)(?![^，,。]*(?:同时|还是|或者|超过))(?:请你?|帮我)?(?:(?:设|定|开)(?:置)?(?:一)?个?(?=[^，,。？?]*(?:计时|定时|倒计时))|(?=[0-9零一二两三四五六七八九十百半]+个?半?(?:秒钟?|分钟|小时|钟头)的?(?:计时|定时|倒计时)))/u;
 const lengthy = (s) => Boolean(lengthOfTime(s));
@@ -123,14 +123,18 @@ async function chinese(text, takes) {
   return !await ordered(clauses, { takes, reported: ZH_REPORTED, habit: new RegExp(ZH_HABIT, 'u').test(clauses[0] ?? ''), told: (c) => chinese(c) });
 }
 
-// ---- "can I add bread to my list?": asked, so nothing is added, and it is offered to be tapped -----------------
-const MAY_ADD = /^(?:can|could|may) (?:i|we) (?:(?:please|just|also) )?((?:add|put|stick) .+? (?:to|on|onto) (?:my|the|our) (?:[\w-]+ ){0,2}list)(?: (?:too|as well|please))*[?.!\s]*$/i;
-const ZH_MAY_ADD = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以)(?:再)?((?:把[^，,。]+?(?:加|添加|记|放|写)(?:到|进|在|上)|(?:添加|加)[^，,。]+?(?:到|进))[^，,。]{0,8}(?:清单|单子|列表)(?:里面?|上面?|中)?)(?:吗|么)?[?？。\s]*$/u;
-const NOT_ONE_THING = /\b(?:more than|multiple|several|many|anything|something|things?|items?|stuff|how|or|if|when|without)\b|东西|几个|多个/iu;
+// ---- "can I add bread to my list?": asked, so nothing is made yet, and it is offered to be tapped -----------------
+// Only an order that adds something (features/index.mjs looks at what it would do): never one that takes away
+const MAY_ADD = /^(?:can|could|may) (?:i|we) (?:(?:please|just|also|quickly) )*((?:add|put|stick|make|create|start|set|write|jot|give|extend)\b[^?!]+?)(?: (?:too|as well|please))*[?.!\s]*$/i;
+const ZH_MAY_ADD = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以)(?:再)?((?:给[^，,。？?]{0,12}?加|添加|加|把|记|写|列|做|建|设|定|开始)[^。？?]+?)(?:吗|么)?[?？。\s]*$/u;
+const NOT_ONE_THING = /\b(?:more than|multiple|several|many|anything|something|things?|items?|stuff|how|or|if|when|while|whether|without|still|at the same time|longer than)\b|东西|几个|多个|同时|还是|或者|超过|时候/iu;
 /** The order that is asked about, as it would be said, or ''. */
 export function askedToAdd(text) {
   const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(BEFORE, '');
-  const got = (HAN.test(s) ? ZH_MAY_ADD : MAY_ADD).exec(s);
+  const zh = HAN.test(s);
+  // a timer with a length is not asked about: it is an order (TIMER_WISH)
+  if ((zh ? ZH_TIMER_WISH : TIMER_WISH).test(s) && lengthy(s) && !MORE_ASKED.test(s)) return '';
+  const got = (zh ? ZH_MAY_ADD : MAY_ADD).exec(s);
   return got && !NOT_ONE_THING.test(got[1]) ? got[1] : '';
 }
 

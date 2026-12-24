@@ -95,7 +95,7 @@ test('"can we set a timer for ..." with a length is an order', async () => {
 test('and without a length, or about something else, it stays a question', async () => {
   await nothing(['set a tea timer for 4 minutes'], [
     'can I cancel the tea timer?', 'can I set a timer?', 'could we start a timer', 'can we set a timer without a length?', 'can I set a timer for more than 24 hours?', 'can I start a timer for 5 minutes while the other one runs?',
-    'can we change the timer to 10 minutes?', 'could I add 5 minutes to the timer', 'can I stop the timer after 5 minutes?', '我可以取消计时器吗', '我能不能设一个计时器',
+    'can we change the timer to 10 minutes?', 'can I stop the timer after 5 minutes?', '我可以取消计时器吗', '我能不能设一个计时器',
   ]);
 });
 
@@ -114,6 +114,49 @@ test('"can I add ... to my list" is offered with one tap, and nothing is added b
     'can I add bread to the soup', 'can I add a task?', 'can I add it to my list?', 'can I add more than one thing to my list?', 'can I add things to the list', 'how do I add bread to my list',
     'did you add bread to my list?', 'can I add bread to my list without the app?', '我可以添加东西到清单吗', '怎么把面包加到购物清单',
   ]);
+});
+
+// ---- "can I ..." with an order that adds, and can be taken back ------------------------------------------------
+async function offeredThenTapped(setup, cases) {
+  for (const [said, say] of cases) {
+    const got = await session([...setup, said]);
+    assert.deepEqual(got.is, got.was, `${said}: ${got.reply}`);
+    assert.deepEqual([got.tool?.kind, got.tool?.offers?.[0]?.say], ['meant', say], `${said}: ${got.reply}`);
+    const tapped = await session([...setup, say]);
+    assert.ok(tapped.tool?.do === 'add' || JSON.stringify(tapped.is) !== JSON.stringify(tapped.was), `${say}: ${tapped.reply}`);
+  }
+}
+
+test('"can I ..." with an order that adds is offered with one tap', async () => {
+  await offeredThenTapped(['set a pasta timer for 8 minutes'], [
+    ['can I add two minutes to the pasta timer', 'add two minutes to the pasta timer'], ['could I add 5 minutes to the timer', 'add 5 minutes to the timer'],
+    ['can we extend the timer by 3 minutes?', 'extend the timer by 3 minutes'], ['can I give the pasta timer another minute', 'give the pasta timer another minute'],
+  ]);
+  await offeredThenTapped([], [
+    ['can I make a packing list with socks and a charger', 'make a packing list with socks and a charger'], ['can we start a shopping list with eggs', 'start a shopping list with eggs'],
+    ['could I add a reminder to call mum at 5pm?', 'add a reminder to call mum at 5pm'],
+    ['我可以做一个装袜子和充电器的打包清单吗', '做一个装袜子和充电器的打包清单'], ['我能列一个购物清单：鸡蛋和面包吗', '列一个购物清单：鸡蛋和面包'],
+  ]);
+  await offeredThenTapped(LIST, [['could I add olive oil?', 'add olive oil'], ['can we add a task: order paint', 'add a task: order paint']]);
+  await offeredThenTapped(ZH_LIST, [['我可以加橄榄油吗', '加橄榄油']]);
+  await offeredThenTapped(['定一个意面计时器8分钟'], [['我可以给意面计时器加两分钟吗', '给意面计时器加两分钟']]);
+  await offeredThenTapped(['把牛奶加到購物清單'], [['我可以加橄欖油嗎', '加橄榄油'], ['我可以把麵包加到購物清單嗎', '把面包加到购物清单']]);
+});
+
+test('"can I add a timer for ..." with a length is an order, as "can I set" is', async () => {
+  await done([], [['can I add a timer for 5 minutes', ['- 300']], ['could we add another 10 minute timer?', ['- 600']]]);
+});
+
+test('and a real question, or one that takes something away, offers nothing', async () => {
+  await nothing([...LIST, 'set a pasta timer for 8 minutes'], [
+    'can I add salt to the water while it boils?', 'can I add olive oil to this recipe?', 'can I add an egg to the batter', 'can I add more time if it is not done?', 'can I put the kettle on',
+    'can I make a sandwich', 'can we start a diet', 'can I make pasta without a list', 'can I cancel the pasta timer?', 'can I pause the timer', 'can I tick milk off the list?',
+    'can I remove milk from my list', 'could I delete the shopping list', 'can I put a line through milk', 'can I set the timer to 3 minutes or 4?',
+  ]);
+  await nothing([], ['could I add olive oil?', 'could I add olive oil to this recipe?', 'can I make a list of reasons to quit']);
+  await nothing(ZH_LIST, ['煮水的时候可以加盐吗', '我可以在菜里加橄榄油吗', '我可以删掉牛奶吗', '我可以把牛奶划掉吗', '我可以取消计时器吗', '我可以加几个东西吗']);
+  await nothing(['把牛奶加到購物清單'], ['我可以在菜裡加橄欖油嗎', '我可以刪掉牛奶嗎']);
+  await nothing([], ['我可以加橄榄油吗', '我可以做饭吗']);
 });
 
 // ---- what somebody said, and the rest of the sentence is the wearer's ------------------------------------------
