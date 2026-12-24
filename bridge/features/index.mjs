@@ -117,6 +117,7 @@ import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
+import { onlyTold, acts } from './told.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
@@ -195,8 +196,10 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
+  // what is only told ("he set a timer", "the box says ...", "no need to ...") does nothing, in either language (told.mjs)
+  const told = !ctx.maker?.answering?.() && await onlyTold(text);
   const builds = features.find((f) => f.name === 'builder'), shaping = builds?.keeps?.(text, ctx) === true;
-  const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got)) && !(told && acts(got.feature) && !saysOnly(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
@@ -224,6 +227,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const off = await offPart(text, ctx);
   return off ? { feature: switchedOff, asked: off } : null;
 }
+// opening an app changes nothing, but "no need to open it" turns that down too
+const saysOnly = (got) => onlyReads(got) && !(got.asked.do === 'open' || got.asked.asked?.do === 'open');
 async function first(text, ctx, here, features, may) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);

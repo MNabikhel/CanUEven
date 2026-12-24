@@ -1,0 +1,126 @@
+// Everyday sentences by family: the rule that was missing, said with other verbs and other things than the ones that showed
+// it, in English and Chinese. In each family about half must change nothing. Said to the real server, with the real timer,
+// list and reminders of the glasses and a stand-in model.
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { watched } from './fixtures/watch.mjs';
+import { makeTools } from '../glasses/index.js';
+
+const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default, (await import('../glasses/reminders.js')).default];
+const APPS = [['a1a1a1a1a1a1', 'Water Counter'], ['b2b2b2b2b2b2', 'Dice Roller'], ['c3c3c3c3c3c3', 'Push Up Tally'], ['d4d4d4d4d4d4', '喝水记录']];
+// a zone in which it is now about ten in the morning, so that "at 5pm" is later today
+let hours = new Date().getUTCHours() - 10; if (hours > 12) hours -= 24;
+const ZONE = hours === 0 ? 'UTC' : `Etc/GMT${hours > 0 ? '+' : ''}${hours}`;
+let w;
+const ends = [];
+before(async () => {
+  w = await watched({ after: (fn) => ends.push(fn) }, {
+    answer: 'MODEL', env: { TZ: ZONE },
+    before: (dir) => {
+      fs.mkdirSync(path.join(dir, 'kept'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'kept', 'remembered.json'), JSON.stringify({ on: true, items: [] }));
+      for (const [id, name] of APPS) {
+        fs.mkdirSync(path.join(dir, 'apps', id), { recursive: true });
+        fs.copyFileSync(new URL('../glassapps/included/score/app.js', import.meta.url), path.join(dir, 'apps', id, 'app.js'));
+        fs.writeFileSync(path.join(dir, 'apps', id, 'about.json'), JSON.stringify({ kind: 'glasses', name, about: 'A small app', uses: [] }));
+      }
+    },
+  });
+});
+after(async () => { for (const end of ends) await end(); });
+
+const saved = () => { try { return JSON.parse(fs.readFileSync(path.join(w.dir, 'kept', 'reminders.json'), 'utf8')).items.map((i) => i.label); } catch { return []; } };
+const hhmm = (clock) => `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}`;
+/** A page of its own. say(text) sends one sentence as the phone does; press and twice tap the glasses. */
+async function page() {
+  let time = Date.now();
+  const tools = makeTools({ draw() {}, kinds, now: () => time, get: async () => ({}), post: async (name, body) => (await w.post(`do/${name}`, body ?? {}, { headers: { 'Content-Type': 'application/json' } })).json });
+  await w.post('reset', {});
+  fs.rmSync(path.join(w.dir, 'kept', 'reminders.json'), { force: true });
+  const settle = () => new Promise((r) => setTimeout(r, 60));
+  return {
+    tools,
+    async press() { time += 1000; tools.tap(); await settle(); },
+    async twice() { time += 1000; tools.doubleTap(); await settle(); },
+    now: () => ({ timers: tools.timers.map((t) => `${t.label || '-'} ${t.at ? `at ${hhmm(t.clock)}` : t.seconds}`), lines: (tools.list?.items ?? []).map((i) => `${i.text}${i.done ? ' *' : ''}`), saved: saved() }),
+    async say(text) {
+      time += 1000;
+      tools.away();
+      const got = await w.ask(text, { query: `zone=${encodeURIComponent(ZONE)}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      for (const a of got.also ?? []) tools.behind(structuredClone(a.tool));
+      if (got.tool) tools.take(structuredClone(got.tool));
+      await settle();
+      return got;
+    },
+  };
+}
+/** Says one after the other; "Set this reminder?" of all but the last is tapped (the last too with tap). */
+async function session(said, { tap = false } = {}) {
+  const p = await page();
+  let got, was;
+  for (const [n, text] of said.entries()) {
+    was = p.now();
+    got = await p.say(text);
+    if ((n < said.length - 1 || tap) && got.tool?.kind === 'reminders') await p.press();
+  }
+  const opened = got.tool?.kind === 'app' && ['run', 'visit'].includes(got.tool.do) ? got.tool.app?.name ?? '?' : '';
+  return { page: p, reply: got.reply, tool: got.tool, was, is: p.now(), opened };
+}
+const changed = (got) => JSON.stringify(got.was) !== JSON.stringify(got.is) || Boolean(got.opened) || got.tool?.kind === 'reminders' || (got.tool?.kind === 'app' && got.tool.do === 'delete');
+async function nothing(setup, sentences) {
+  for (const text of sentences) {
+    const got = await session([...setup, text]);
+    assert.ok(!changed(got), `"${text}" must change nothing: ${got.reply} ${JSON.stringify([got.was, got.is, got.tool])}`);
+  }
+}
+
+const EN = ['set a timer for 10 minutes', 'add milk to my shopping list'], ZH = ['定一个10分钟的计时器', '把牛奶加到购物清单'];
+
+// ---- what is told, or turned down, does nothing -------------------------------------------------
+test('what was done earlier, or is a habit, is only told', async () => {
+  await nothing(EN, [
+    'last night I set a timer for an hour and fell asleep', 'this morning I set a ten minute timer', 'I always set a timer for ten minutes when I cook', 'sometimes I set a timer for 5 minutes and forget it',
+    'he set another timer for five minutes', 'she started a countdown for twenty minutes', 'my brother usually cancels the timer', 'yesterday we stopped the timer too early',
+    'last week my dad deleted the dice roller app', 'we never set an alarm for 6',
+  ]);
+  await nothing(ZH, ['以前我总是忘记关计时器', '他经常忘记关计时器', '平时我会把计时器关掉', '昨天我定了二十分钟计时器，结果睡着了', '上次他把计时器关了', '我每天早上都定一个闹钟', '刚才妈妈开了一个五分钟的计时器', '昨天我们把牛奶删了']);
+});
+
+test('what somebody else or a packet says is no order', async () => {
+  await nothing(EN, [
+    'the recipe says set a timer for 40 minutes', 'the instructions say to start a timer for 3 minutes', 'the box says to add milk to the list', 'she wants me to set a timer for 10 minutes',
+    'according to the packet, it says set a timer for 12 minutes', 'Tom said to set a timer for four minutes', 'the video says, start a 7 minute timer', 'my coach told me to set a 30 second timer',
+    'dad asked me to stop the timer',
+  ]);
+  await nothing(ZH, ['菜谱上写着定时40分钟', '包装上说要定时三分钟', '妈妈让我把鸡蛋加到清单里', '老师说把计时器关掉', '说明书上写着定时一小时', '他说定一个五分钟的计时器', '视频里让定八分钟的计时器']);
+});
+
+test('"no need to" turns it down', async () => {
+  await nothing(EN, [
+    'no need to open the dice roller right now', 'no need to launch the water counter', "you don't have to set a timer", "there's no point opening the dice roller", 'no need for a timer today',
+    "don't bother setting a timer for that", "i'd rather you didn't stop the timer", "it's not necessary to clear the list", "no thanks, you needn't start a five minute timer",
+  ]);
+  await nothing(ZH, ['不用打开喝水记录了', '没必要定计时器', '现在不用清空清单', '不必把计时器关掉', '用不着定一个五分钟的计时器']);
+});
+
+test('and the same words asked for are done', async () => {
+  for (const [setup, text, key, want] of [
+    [[], 'I need a 25 minute timer', 'timers', ['- 1500']],
+    [[], 'the oven is hot, set a timer for 12 minutes', 'timers', ['- 720']],
+    [[], 'my mum says dinner is nearly ready, set a timer for 5 minutes', 'timers', ['- 300']],
+    [[], 'no need to hurry, set a timer for 20 minutes', 'timers', ['- 1200']],
+    [['set a timer for 10 minutes'], 'set another timer for five minutes', 'timers', ['- 300', '- 600']],
+    [[], 'I always burn rice, set a timer for 11 minutes', 'timers', ['- 660']],
+    [[], '妈妈说饭快好了，定一个五分钟的计时器', 'timers', ['- 300']],
+    [[], '我经常忘记时间，定一个十分钟的计时器', 'timers', ['- 600']],
+    [['定一个10分钟的计时器'], '昨天我定的那个计时器取消掉', 'timers', []],
+    [['add milk to my shopping list'], 'we no longer need milk', 'lines', []],
+  ]) {
+    const got = await session([...setup, text]);
+    assert.deepEqual(got.is[key], want, `${text}: ${got.reply}`);
+  }
+  const got = await session(['open the dice roller']);
+  assert.equal(got.opened, 'Dice Roller', got.reply);
+});
