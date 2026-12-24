@@ -83,6 +83,9 @@ const PRAISE = /^(?:(?:that|this|it)(?:'s| is| looks) +)?(?:(?:so|very|really) +
 const NOT_HEAR = /^(?:please )?(?:i (?:don'?t|do not) want (?:it|you) to (?:hear|listen)(?: to)?(?: me)?|stop (?:listening|hearing)(?: to me)?)[\s.!]*$|^(?:我)?不想让它听(?:我)?(?:说话)?[\s。！]*$|^(?:别|不要)(?:再)?听(?:我)?(?:说话)?[了\s。！]*$/i;
 const BARE_OFF = /^(?:please )?(?:(?:turn|switch) (?:it|that|everything) off|(?:turn|switch) off (?:it|that|everything)|close the whole thing|throw that (?:thing )?(?:out|away)|get rid of (?:it|that))(?: please)?[\s.!]*$|^(?:把它)?(?:关掉|关了|扔掉)(?:它|吧)?[\s。！]*$/i;
 /** "Change it back", in words: what the "Take back" button does, for the newest change. */
+// what "undo" takes back on this page's screen, and for how long (as features/takeback.mjs has it for the glasses)
+const CHANGED = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other', 'move', 'chosen'], list: ['start', 'add', 'change'] };
+const BACK_FOR_MS = 3 * 60000;
 const BACK = /^(?:(?:never ?mind|no|oh|oops|please|pls|can you|could you)[,. ]+)*(?:(?:change|put|set|switch|turn) (?:it|that|them|things) back|(?:take|change) (?:it|that) back|undo(?: that| it| this| the last (?:one|change|thing))?|revert(?: that| it)?|scrap (?:that|what i (?:just )?(?:did|changed|fiddled with))|go back to how it was)(?: (?:to )?(?:how|the way|as|like) (?:it|things) (?:was|were)(?: before)?| (?:like|as) before)?(?: please)?[\s.!?]*$|^(?:请|帮我)?(?:把它)?(?:改回去|撤回|撤销|撤銷|改回来|改回來|变回去|恢复原样|恢复原来的样子|改回原来的样子)(?:一下)?(?:吧)?[\s.!。！]*$|^(?:把?(?:刚才|剛才|刚刚|剛剛)(?:的|那个|那個)*)?(?:改回去|撤回|撤销|撤銷|收回|复原|復原|改回来|改回來)(?:(?:刚才|剛才|刚刚|剛剛)(?:的|那个|那個)*)?[\s.!。！]*$/i;
 
 /** Who sees a question, what is kept, which AI: asked of this program, answered by its written help. */
@@ -148,6 +151,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
   let lines = [], work = [], seen = { ai: 'none', company: '', step: 'choose' };
   let last = 0, until = 0, timer = null, busy = false, forgets = 0, cleared = 0, saying = null;   // cleared: forgotten because somebody asked, not by the clock
+  const madeAt = new Map();                 // line id -> when it was kept
   const taken = new Map();                  // line id -> { back: id in backs, change }
   const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
 
@@ -168,7 +172,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // "new conversation" or "forget everything" while this sentence was being worked on: answered, not kept
     if (saying !== null && line.said && cleared !== saying) return line;
     lines.push(line);
-    while (lines.length > MOST_LINES) taken.delete(lines.shift().id);
+    madeAt.set(line.id, now());
+    while (lines.length > MOST_LINES) { const gone = lines.shift().id; taken.delete(gone); madeAt.delete(gone); }
     const ms = Math.max(0, hands.forgetAfterMs());
     until = now() + ms;
     clearTimeout(timer);
@@ -181,7 +186,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   function forget(why) {
     forgets += 1;
     if (why !== 'idle') cleared += 1;
-    lines = []; until = 0; taken.clear(); backs.clear(why); clearTimeout(timer);
+    lines = []; until = 0; taken.clear(); madeAt.clear(); backs.clear(why); clearTimeout(timer);
     if (why === 'new' || why === 'everything') jobs.clear();
   }
 
@@ -507,6 +512,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         if (newest?.back && taken.has(newest.id)) return await takeBack({ id: newest.id, language });
         // what the screen started is not taken back from here, and a bare "OK" would sound as if it were
         const kind = newest?.tool?.kind;
+        // a timer or a list of the sentence just before is on this page: taken back there, once, as soon after as on the glasses
+        if ((kind === 'timer' || kind === 'list') && newest === lines.at(-1) && !newest.also && CHANGED[kind].includes(newest.tool.do)
+          && now() - (madeAt.get(newest.id) ?? 0) <= BACK_FOR_MS && !around?.missed) {
+          const line = newLine({ said, text: pick(language, FIXED.taken), tool: { kind, do: 'undo', lang: language } });
+          return keep(line);
+        }
         if (kind === 'timer' || kind === 'list') return add({ said, text: pick(language, kind === 'timer' ? FIXED.stillOn : FIXED.stillListed) });
       }
       try {

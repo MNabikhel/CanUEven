@@ -42,6 +42,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   };
   let lines = [];                       // oldest first: the computer's, and those made here (local: true)
   let current = null;                   // the id of the line that is shown
+  let latest = null;                    // the id of the newest reply, shown or closed
   let busy = null;                      // { said, words, stop } while a sentence is at work
   let whole = false, chat = null, gone = false;
   let version = 0;                      // counts what changed here: an older answer to "GET chat" is dropped
@@ -229,16 +230,20 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     version += 1;
     if (move && line.tool) {
       // what this page had before, for a sentence about a timer or a list: it may run on the glasses, which this page cannot see
-      const before = onPage(line.tool) ? await held() : null;
+      const before = onPage(line.tool) || line.tool.kind === 'list' ? await held() : null;
+      // as it was before, to know afterwards whether the list changed at all
+      const items = JSON.stringify(before?.list?.items ?? null);
       let done;
       opening = true;
       try { done = tool(line.tool); } finally { opening = false; }
       screenWas = where();
       if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused, none: onPage(line.tool) && lacks(before, line.tool), list: line.tool.kind === 'list' ? (await held())?.list : null });
+      const got = screened.get(line.id);
+      if (got && line.tool.kind === 'list' && JSON.stringify(got.list?.items ?? null) === items) got.still = true;
       if (gone) return;
     }
     upsert(line);
-    current = line.id;
+    current = latest = line.id;
     whole = false;
     const place = line.press?.place ?? line.show?.place;
     // a control that is not on the screen just now is not said to be there
@@ -286,8 +291,10 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     let line = null, error = null;
     try {
       // what this page's glasses hold: "take milk off the list" typed below is about it, and an app may be waiting for words
-      const around = (await held())?.around;
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.alarms ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
+      const got = (await held())?.around;
+      // the last sentence left the list as it was: "undo" must not take back the change before it
+      const around = screened.get(latest)?.still ? { ...got, missed: true } : got;
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.alarms || around?.missed ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();
