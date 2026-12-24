@@ -194,6 +194,14 @@ function asksForText(text) {
 }
 // "can I see the water counter for a sec": the second is how one asks, and no length of time
 const A_LOOK = /^((?:(?:can|could|may) (?:i|we|you) |(?:please |just )*(?:let me )?)(?:just |please )?(?:see|show(?: me)?|open|view|check|look at|peek at|have a (?:look|peek) at|bring up|pull up)\b(?![^,]*\b(?:timer|countdown|alarm)\b).*?) (?:just )?(?:for )?(?:a|one) (?:quick )?(?:sec|second|mo|moment|minute|bit)(?= please\b|[?.!]*$)/i;
+// "a timer for the concrete, no, the kettle": the name that was taken back goes with its "no"
+const NOT_A_THING = /\d|\b(?:seconds?|minutes?|hours?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|half|no|not|don't|stop|cancel|wait|please|thanks|thank you|never ?mind|set|start|add|and)\b/i;
+const RENAMED = /(\b(?:timer|countdown)\b[^,]*?\bfor )((?:(?:the|my) )?[a-z' -]{2,30}?), ?(?:(?:no|nope|sorry|i mean|i meant|actually|or rather|make that)(?:[, ]+wait)?[, ]+)+(?:for )?((?:(?:the|my) )?[a-z' -]{2,30}?)(?=[.!]*$|,)/i;
+const ZH_RENAMED = /给([^，,。]{1,8}?)[，, ]+(?:(?:不对|不是|说错了|不)[，, ]*)+(?:是)?(?:给)?(?=[^，,。定设开]{1,8}(?:定|设|开|[。！!]*$))/u;
+const renamed = (text) => {
+  const zh = /定|计时|计時/u.test(text) && !/提醒/u.test(text) ? text.replace(ZH_RENAMED, '给') : text;
+  return zh.replace(RENAMED, (all, head, was, is) => (NOT_A_THING.test(was) || NOT_A_THING.test(is) ? all : `${head}${is}`));
+};
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
@@ -204,7 +212,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const builds = features.find((f) => f.name === 'builder'), shaping = builds?.keeps?.(text, ctx) === true;
   const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got)) && !(told && acts(got.feature) && !saysOnly(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
-  const bare = cleaned(text).replace(A_LOOK, '$1');
+  const bare = renamed(cleaned(text).replace(A_LOOK, '$1'));
   if (bare !== text) { text = bare; ctx.text = bare; }
   // "write a message because I forgot to add Sam to the list" asks for a text: its later words order nothing
   if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
