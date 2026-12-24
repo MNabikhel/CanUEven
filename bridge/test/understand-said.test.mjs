@@ -83,3 +83,35 @@ test('nothing older, and nothing that was not done, is taken back by it', async 
     assert.equal(got.timers, 0, `${said.join(' / ')}: ${got.reply}`);
   }
 });
+
+// ---- "say: undo" is said only where "undo" then brings something ----------------------------------
+test('"scratch that" after an order that changed nothing offers no "undo"', async () => {
+  for (const [said, off] of [[['add milk to my list', 'take the eggs off'], 'scratch that'], [['add milk to my list', 'add milk to my list'], 'cancel that'], [['add milk to my list', 'show my list'], 'scratch that'],
+    [['add milk to my list', 'remove the bread'], 'forget that'], [['add milk to my list', 'take the jam off', 'scratch that'], 'scratch that'],
+    [['添加牛奶到清单', '把鸡蛋去掉'], '取消'], [['添加牛奶到清单', '添加牛奶到清单'], '取消']]) {
+    const zh = /\p{Script=Han}/u.test(off), got = await session(...said, off);
+    assert.deepEqual([got.reply, got.lines], zh ? ['什么都没有改。', ['牛奶']] : ['Nothing was changed.', ['milk']], `${said.join(' / ')} / ${off}`);
+    const then = await session(...said, off, zh ? '撤销' : 'undo');
+    assert.deepEqual(then.lines, zh ? ['牛奶'] : ['milk'], `${said.join(' / ')} / ${off} / undo: ${then.reply}`);
+  }
+});
+
+test('and where lines can be brought back, "undo" brings them or offers them', async () => {
+  for (const [said, lines] of [
+    [[BOTH, 'take the eggs off', 'scratch that', 'undo'], ['milk', 'eggs']],
+    [[BOTH, 'got the eggs', 'cancel that', 'undo'], ['milk', 'eggs']],
+    [[ZH_BOTH, '把鸡蛋去掉', '取消', '撤销'], ['牛奶', '鸡蛋']],
+  ]) {
+    const got = await session(...said);
+    assert.deepEqual(got.lines, lines, `${said.join(' / ')}: ${got.reply}`);
+  }
+  // said twice, the second time changed nothing: what the first took off is offered back, by a tap
+  for (const said of [['take the eggs off', 'take the eggs off', 'undo'], ['take the eggs off', 'take the eggs off', 'undo that'], ['remove eggs', 'remove eggs', 'undo'], ['take the eggs off', 'take the eggs off', 'scratch that', 'undo']]) {
+    const got = await session(BOTH, ...said);
+    assert.deepEqual([got.asks, got.lines], [true, ['milk']], `${said.join(' / ')}: ${got.reply}`);
+  }
+  for (const off of ['scratch that', 'cancel that']) {
+    const got = await session(BOTH, 'take the eggs off', 'take the eggs off', off);
+    assert.equal(got.reply, 'Nothing was changed. To take it back, say: undo.', off);
+  }
+});

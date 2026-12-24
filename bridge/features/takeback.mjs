@@ -230,7 +230,8 @@ export default {
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone
     // lines just added stay (only "undo" takes them off), and it is said how: nothing about a timer
-    if (nothing && !CLOSES.test(asked.phrase) && just?.tools.length && just.tools.every((t) => t.kind === 'list')) return { reply: said(SAY.lines) };
+    // ("say: undo" only where it brings something: not after an order that changed nothing, unless lines went before it)
+    if (nothing && !CLOSES.test(asked.phrase) && just?.tools.length && just.tools.every((t) => t.kind === 'list')) return { reply: said(last?.at === just.before && !offered ? SAY.unchanged : SAY.lines) };
     if (nothing && !CLOSES.test(asked.phrase)) {
       // "undo" said once more after this reaches nothing older either
       if (asked.undo) done();
