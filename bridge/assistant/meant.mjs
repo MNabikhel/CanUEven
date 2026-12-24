@@ -46,13 +46,14 @@ const asReminder = (t, zh) => {
   return say !== t && (reminderRequest(say)?.do === 'set' || toolRequest(say)?.kind === 'timer') ? say : null;
 };
 const asNote = (t, zh) => { const say = zh ? `记一下：${t}` : `make a note: ${t.replace(/[.!]+$/, '')}`; return keptRequest(say)?.do === 'keep' ? say : null; };
+// Showing something is never offered for an order: the order was to change it. Nor a new timer for one that is to go
+const UNDOES = /\b(?:cancel\w*|stop\w*|delete|remove|clear|kill|pause|no longer|don'?t need)\b|取消|删|停|关掉|不要了|不用了/i;
 // [the switch it belongs to, words of the sentence that are near it, what is offered in English, in Chinese]
 const NEAR = [
   ['own:timers', /\b(?:timer|countdown|eggs?|pasta|rice|oven|boil|bake|brew|steep|simmer|nap)\b|\b(?:minutes?|hours?|seconds?)\b|计时|计个时|分钟|小时后|鸡蛋|烤|煮|焖|蒸|泡茶/i,
-    (t) => { const l = lengthOfTime(t); if (!l) return 'show my timer'; const [n, en] = span(l.seconds); return `set a timer for ${n} ${en}${n === 1 ? '' : 's'}`; },
-    (t) => { const l = lengthOfTime(t); if (!l) return '打开计时器'; const [n, , zh] = span(l.seconds); return `设一个${n}${zh}的计时器`; }],
+    (t) => { const l = !UNDOES.test(t) && lengthOfTime(t); if (!l) return ''; const [n, en] = span(l.seconds); return `set a timer for ${n} ${en}${n === 1 ? '' : 's'}`; },
+    (t) => { const l = !UNDOES.test(t) && lengthOfTime(t); if (!l) return ''; const [n, , zh] = span(l.seconds); return `设一个${n}${zh}的计时器`; }],
   ['own:timers', /\b(?:nudge|ping|buzz|poke|prod|alert|warn|tell) me\b|\bforget\b|叫我|喊我|催我|别让我忘|別讓我忘/i, (t) => asReminder(t, false), (t) => asReminder(t, true)],
-  ['own:lists', /\b(?:list|shopping|groceries|grocery|buy|milk|eggs|bread|ran out|run out|out of|stock up|pick up|packing|to-?dos?|chores?)\b|清单|买(?![房车])|购物|没了|用完|快没|采购|待办/i, () => 'show my list', () => '打开清单'],
   ['own:notes', /\b(?:note|notes|remember|jot|memo|scribble|save)\b|\bwrite (?:this|that|it) down\b|记一|记下|记住|笔记|备忘/i, (t) => asNote(t, false), (t) => asNote(t, true)],
   ['own:captions', /\b(?:captions?|subtitles?|hard of hearing|can'?t hear|transcribe)\b|字幕|听不清|听不见/i, () => 'captions', () => '打开字幕'],
   ['own:interpreter', /\b(?:interpret(?:er)?|translat\w*|french|spanish|german|italian|japanese)\b|翻译|口译|法语|西班牙语|德语|日语/i, () => 'interpreter', () => '开始翻译'],

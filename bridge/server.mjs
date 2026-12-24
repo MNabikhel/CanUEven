@@ -79,6 +79,7 @@ import { wishes } from './talk/two.mjs';
 import { things } from './talk/on-list.mjs';
 import { thing } from './talk/things.mjs';
 import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
+import { formsOf, noteFor, offerOf, lineOf, isLine, startsLine, mayBeLine } from './assistant/reword.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -329,7 +330,7 @@ function notElsewhere(then, zh) {
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
 }
-async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, sort = false, system: own = '', joined = false, whole = '' }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, sort = false, system: own = '', joined = false, whole = '', offerTo = null }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   notElsewhere(cameWith, isChinese(text));
   const { provider, system = '', nameLanguage, chinese, forgetAfterMs, workIq, think } = { ...cfg, ...(own ? { system: own } : {}) };   // the settings as they are when the question starts
@@ -358,11 +359,14 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   try {
     const asBefore = forModel(talk);
     const note = nowNote(text, Date.now(), zone, chinese) + (nameLanguage ? languageNote(text, chinese) : '');     // for the model only: not shown, not kept
-    const asked = note ? [...asBefore.slice(0, -1), { role: 'user', content: text + note }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const sorts = sort && !workIq;                                        // the model says "order" or "question" first (assistant/meant.mjs)
+    // an order about a timer, a reminder or a list: asked to write it again in a form the rules know (assistant/reword.mjs)
+    const forms = sorts && offerTo ? await formsOf(text, offerTo) : [];
+    const added = note + noteFor(forms, isChinese(text));
+    const asked = added ? [...asBefore.slice(0, -1), { role: 'user', content: text + added }] : asBefore;
     // while it streams, nothing is seen that is replaced later: an answer that may get the line above it is held
-    const progress = onProgress && ((p) => { const now = sort && !workIq ? untag(p.answer) : null, said = now && above(text, now.text, now.said) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
+    const progress = onProgress && ((p) => { const now = sort && !workIq ? untag(p.answer) : null, held = forms.length && (now.said !== 'question' || mayBeLine(now.text)), said = held || (now && above(text, now.text, now.said)) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message: written, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system: sorts ? system + SORT : system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     const { said: verdict, message } = sorts ? untagMessage(written) : { said: '', message: written };
@@ -377,6 +381,16 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
     // no answer came, only a note for the wearer (also when the service declined): keep neither it nor
     // the question, so the model does not see the note as its own words and copy it next time
+    // the plain form that was asked for is never shown and never kept: it is checked, and offered to be tapped
+    if (forms.length && !refused && !noAnswer(message)) {
+      const written_ = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
+      if (verdict === 'order' || isLine(written_) || (!verdict && startsLine(written_))) {
+        talk.splice(talk.indexOf(mine), 1);
+        if (workIq) workIqError = '';
+        const meant = await offerOf(lineOf(written_), text, offerTo);
+        return { reply: meantLine(text, meant), model, usedWorkIq: false, order: true, meant: meant.length ? meant : null };
+      }
+    }
     // the answer arrives whole. After an order nobody took, or a claim, a line stands above it (assistant/meant.mjs);
     // where all of it claims or agrees to an order, it was not done, and neither is kept
     const kind = sort && !refused && !tools?.used?.length && !noAnswer(message) ? above(text, reply, verdict) : '';
@@ -2346,7 +2360,8 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`, cameWith);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore });
+    const from = { ...tools, encrypted, here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore };
+    const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });
     ctx.lastDeed = lastDeed;
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     const secret = wanted && (wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx));
@@ -2398,7 +2413,12 @@ async function api(req, res, route, query) {
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
     noteOrder(null, ctx);
-    const { reply, model, usedWorkIq, order, offered, refused: refusedLater, unsent, sight } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true }).catch((e) => {
+    // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
+    const offerTo = {
+      may: mayUse(paths.kept), ctx, listed: Boolean(tools.has?.includes('list') || tools.about?.kind === 'list'), running: (tools.about?.timers ?? tools.timers ?? []).length,
+      understand: (line) => featureFor(line, { ...featureContext({ ...from, text: line, typed: true }), write: () => Promise.reject(new Error('No model is asked about an offer.')) }),
+    };
+    const { reply, model, usedWorkIq, order, offered, refused: refusedLater, unsent, sight, meant } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true, offerTo }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
@@ -2417,7 +2437,7 @@ async function api(req, res, route, query) {
     }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`, cameWith);
     if (order) {                                                          // not done: what is nearest is offered to be tapped
-      const found = offers(text, mayUse(paths.kept));
+      const found = meant ?? offers(text, mayUse(paths.kept));
       const tool = found.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(found.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
       return finish({ heard: text, reply: await ctx.script(meantLine(text, found)), ...tool });
     }

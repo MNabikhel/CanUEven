@@ -9,11 +9,11 @@ import { featureFor } from '../features/index.mjs';
 const NEVER = /\[(?:order|question)\]/i;
 // orders no feature takes, and what should be offered for each ('' : nothing is near)
 const ORDERS = [
-  ['my pasta needs watching for 9 minutes', 'set a timer for 9 minutes'], ['nudge me at five to call mum', 'remind me at five to call mum'], ['we have run out of milk, sort it', 'show my list'],
+  ['my pasta needs watching for 9 minutes', 'set a timer for 9 minutes'], ['nudge me at five to call mum', 'remind me at five to call mum'], ['we have run out of milk, sort it', ''],
   ['memorise that the gate code is 4411, save it', 'make a note: memorise that the gate code is 4411, save it'], ['these letters are too small for me, fix that', 'make the words bigger'], ['sort out subtitles, I am hard of hearing', 'captions'],
-  ['get me an interpreter for the plumber', 'interpreter'], ['time how long I hold this plank', 'start the stopwatch'], ['help me calm down, I am stressed', ''], ['keep an eye on the eggs for me', 'show my timer'],
+  ['get me an interpreter for the plumber', 'interpreter'], ['time how long I hold this plank', 'start the stopwatch'], ['help me calm down, I am stressed', ''], ['keep an eye on the eggs for me', ''],
   ['dim the lamp in the hall', ''], ['water the tomatoes', ''], ['print my boarding pass', ''], ['fetch the parcel from the porch', ''],
-  ['面要煮8分钟，帮我看着', '设一个8分钟的计时器'], ['下午三点叫我给妈妈打电话', '下午三点提醒我给妈妈打电话'], ['家里牛奶用完了，处理一下', '打开清单'], ['门禁密码是4411，给我记住', '记一下：门禁密码是4411，给我记住'],
+  ['面要煮8分钟，帮我看着', '设一个8分钟的计时器'], ['下午三点叫我给妈妈打电话', '下午三点提醒我给妈妈打电话'], ['家里牛奶用完了，处理一下', ''], ['门禁密码是4411，给我记住', '记一下：门禁密码是4411，给我记住'],
   ['这字太小了看不清，调一下', '字大一点'], ['我听不清，弄个字幕', '打开字幕'], ['帮我给地板打蜡', ''],
 ];
 const QUESTIONS = [
@@ -37,7 +37,10 @@ test('a choice between two things is a question', () => assert.deepEqual(offers(
 test('in doubt it is a question, even when the model calls it an order', () => {
   for (const text of ['I am feeling anxious tonight', 'my boss was rude to me today', 'two eggs and flour, what now', '帮我想个办法应对面试']) assert.equal(isOrder(text, 'order'), false, text);
 });
-test('what is switched off is not offered', () => assert.deepEqual(offers('we have run out of milk, sort it', (id) => id !== 'own:lists'), []));
+test('what is switched off is not offered', () => assert.deepEqual(offers('my pasta needs watching for 9 minutes', (id) => id !== 'own:timers'), []));
+test('nothing is offered that only shows, nor a new timer for one that is to go', () => {
+  for (const text of ['cancel the 10 minute one', 'the pasta timer for 10 minutes can go, stop it', 'we need more coffee', 'that countdown is no use']) assert.deepEqual(offers(text), [], text);
+});
 
 test('the tag is taken off however it is written, and an answer is left alone', () => {
   for (const r of ['[order] Sure.', '[ORDER]\nSure.', '**[order]** Sure.', '【order】Sure.', 'ORDER: Sure.', 'ORDER Sure.', 'order\nSure.', '[order][order] Sure.']) assert.deepEqual(untag(r), { said: 'order', text: 'Sure.' }, r);
@@ -50,9 +53,9 @@ test('the tag is taken off however it is written, and an answer is left alone', 
 test('one request, the offer instead of the answer, the tag nowhere, and a question stays one', async (t) => {
   let tag = '[order] ';
   const w = await watched(t, { answer: () => `${tag}Fine words.` });
-  const got = await w.ask('we have run out of milk, sort it');
-  assert.equal(got.reply, 'Nothing was done. This is only an answer:\n\nFine words.\n\nDid you mean: “show my list”?');
-  assert.deepEqual(got.tool.offers, [{ say: 'show my list', label: 'show my list' }]);
+  const got = await w.ask('these letters are too small for me, fix that');
+  assert.equal(got.reply, 'Nothing was done. This is only an answer:\n\nFine words.\n\nDid you mean: “make the words bigger”?');
+  assert.deepEqual(got.tool.offers, [{ say: 'make the words bigger', label: 'make the words bigger' }]);
   assert.equal(w.model.asked.length, 1);
   assert.match(w.model.asked[0].messages[0].content, /\[order\]/);
   tag = '[question] ';
@@ -66,16 +69,16 @@ test('one request, the offer instead of the answer, the tag nowhere, and a quest
   assert.equal((await w.ask('why is milk white?')).reply, 'Fine words.');                 // a question stays one
 });
 test('streamed, spoken and typed on the computer: no tag anywhere', async (t) => {
-  const w = await watched(t, { answer: '[order] Fine words.', heard: 'we have run out of milk, sort it' });
-  for (const r of [await w.post('ask-text?stream=1', { text: 'we have run out of milk, sort it' }), await w.post('ask-audio?stream=1', Buffer.alloc(32000, 40))]) assert.doesNotMatch(r.text, NEVER);
-  const chat = await w.post('chat/say', { text: 'we have run out of milk, sort it' }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } });
+  const w = await watched(t, { answer: '[order] Fine words.', heard: 'these letters are too small for me, fix that' });
+  for (const r of [await w.post('ask-text?stream=1', { text: 'these letters are too small for me, fix that' }), await w.post('ask-audio?stream=1', Buffer.alloc(32000, 40))]) assert.doesNotMatch(r.text, NEVER);
+  const chat = await w.post('chat/say', { text: 'these letters are too small for me, fix that' }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } });
   assert.doesNotMatch(chat.text, NEVER);
-  assert.match(chat.text, /"say":"show my list"/);                             // offered by tap
+  assert.match(chat.text, /"say":"make the words bigger"/);                             // offered by tap
 });
 test('a cloud service gets the instruction and nothing else new', async (t) => {
   const service = await fakeModel('[order] Fine words.'); t.after(() => service.close());
   const w = await watched(t, { env: cloud(service) });
-  const got = await w.ask('we have run out of milk, sort it');
+  const got = await w.ask('these letters are too small for me, fix that');
   assert.match(got.reply, /Nothing was done\./); assert.doesNotMatch(got.reply, NEVER);
   assert.equal(service.asked.length, 1);
 });

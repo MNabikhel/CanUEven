@@ -37,6 +37,7 @@ import { REMARK } from '../talk/answers.mjs';
 import { calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
 import { toolOff, offSaid } from './off.mjs';
+import { offerStated, another } from './stated-time.mjs';
 
 const AREAS = [redo, again, answers, timer, steps, list, apps, calendar, more];
 const LONGEST = 400;                       // characters: who talks longer than that does not want a timer
@@ -77,6 +78,9 @@ async function wanted(text, ctx, sure) {
   };
   if (sure && !BUSY.includes(there.about?.kind)) { const hears = (part) => ctx.features.find((f) => f.name === 'hears')?.match(part, { ...ctx, text: part });
     const two = await orderAndQuestion(text, order, hears); if (two) return { two }; }
+  // "the stew could do with another quarter of an hour": the stew's timer, when one runs
+  const longer = another(text, there.timers);
+  if (longer) return doer({ whole: true, tool: { kind: 'timer', do: 'add', ...longer }, reply: ctx.zh ? `给${longer.name}加时间。` : `More time for ${longer.name}.` }, ctx);
   let got = meaning(text, there, sure);
   // "cancel timer 930" is never read as a timer to start (features/basics.mjs answers it)
   if (got && stopped(text) && ((got.tool?.kind === 'timer' && got.tool.do === 'start') || /^set a\b|计时|后提醒我|計時/iu.test(got.say ?? ''))) got = null;
@@ -85,8 +89,12 @@ async function wanted(text, ctx, sure) {
   if (photo && photo.do !== 'ask') return null;
   // a rule that does one half of "set a timer and add milk" loses the other: the assistant's, or the model's, whole
   // after "make a list:" every comma is between two lines of it, also before "pay" or "call"
-  if (!got || (!got.whole && !/^(?:please )?(?:make|start|create)(?: me)? (?:a|my) [\w -]{0,20}list ?:/i.test(text) && !BUSY.includes(there.about?.kind) && await twoOrders(text, order))) return null;
-  const it = await doer(got, ctx);
+  const offer = (it) => offerStated(text, it, ctx, there.timers, !toolOff(ctx, { kind: 'timer', do: 'start' }));
+  // only said how long it takes: offered to be tapped, not started. A card for what would start nothing comes after all others
+  if (!got) return sure ? null : offer(null);
+  if (!got.whole && !/^(?:please )?(?:make|start|create)(?: me)? (?:a|my) [\w -]{0,20}list ?:/i.test(text) && !BUSY.includes(there.about?.kind) && await twoOrders(text, order)) return null;
+  const it = await doer(got, ctx), card = it && await offer(it);
+  if (card !== it) return card;
   // not ours when the feature does the very same with the sentence as it was said
   if (sure && !got.whole && it?.feature && JSON.stringify(await it.feature.match?.(text, ctx)) === JSON.stringify(it.asked)) return null;
   return it;

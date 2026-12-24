@@ -41,7 +41,8 @@ async function goes(text, more, features = FEATURES) {
   const wish = wishFor(text);
   if (wish?.where !== 'glasses' && (wish?.wish || appRequest(text))) return no('a new app');
   const got = await featureFor(text, ctxFor(text, more), features);
-  return got ? { who: got.feature.name, apps: got.feature.name === 'hears' ? got.asked.waits.map((w) => w.app) : [] } : no('');
+  // with Home By closed, "I need ... for ..." is offered to be tapped: a timer, or Home By (test/home-or-timer.test.mjs)
+  return got ? { who: got.feature.name, apps: got.feature.name !== 'hears' ? [] : got.asked.two?.tool?.which ? ['home-by'] : got.asked.waits?.map((w) => w.app) ?? [] } : no('');
 }
 
 /** Several at once: an app takes a moment to be asked. */

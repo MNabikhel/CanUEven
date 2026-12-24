@@ -10,6 +10,9 @@ import { glassApps, lasting } from './glassapps.mjs';
 import { mayHear, whatFits } from '../glassapps/hears.mjs';
 import { namedIn } from '../assistant/apps.mjs';
 import { appOff, offSaid, OFF } from './off.mjs';
+import { mayUse } from '../assistant/allowed.mjs';
+import { namedApps } from '../assistant/apps.mjs';
+import { HOME, forHome, unclear, notNow, usedToday, choices } from './home-or-timer.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
 const held = new Map();                    // ticket -> { it, app, again, order, timer }: again() asks the app once more
@@ -53,9 +56,7 @@ export async function takeHeard(ctx, onlyWaiting = false) {
 /** "I'm leaving at seven" is Home By's when it has a day from today, and Door Run's otherwise. */
 function oneOfTheLeavers(mine, runner) {
   if (!['home-by', 'door-run'].every((id) => mine.some((w) => w.app === id))) return mine;
-  const day = runner.kept('home-by', 'day'), now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const has = Boolean(day) && (day.leaveDay === today || day.done === today || (day.askedOn ?? []).includes(today) || (day.own ?? []).some((t) => t.day === today));
+  const has = usedToday(runner);
   return mine.filter((w) => w.app !== (has ? 'door-run' : 'home-by')).map((w) => ({ ...w, chosen: true }));
 }
 
@@ -91,7 +92,26 @@ export default {
     if (!text || text.length > 200) return null;
     const { store, runner } = glassApps(ctx), fits = [];
     const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
-    for (const app of all.filter((a) => !off.includes(a)).filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
+    const told = forHome(text), heard = all.filter((a) => !off.includes(a)).filter(mayHear);
+    if (told) {                                                        // the tap on "Add to Home By", or the same said
+      if (off.some((a) => a.id === HOME)) return { off: off.find((a) => a.id === HOME) };
+      const app = heard.find((a) => a.id === HOME), f = app && await whatFits(told, app, { script: ctx.script });
+      if (f) fits.push({ app, ...f });
+    } else {
+      for (const app of heard) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
+    }
+    // a thing and how long it takes, with Home By closed: a timer or a task? Nothing is done before the tap
+    const home = !told && fits.find((f) => f.app.id === HOME && unclear(text, f));
+    const shown = home && ctx.about?.kind === 'app' && ctx.about.app === HOME && runner.openNow().some((o) => o.app === HOME);
+    if (home && !shown && !namedApps([text], heard).has(HOME)) {
+      // refused, or about another time: said here, for the timers' looser rules would start one for "... yesterday"
+      if (notNow(text) && fits.length === 1) return { two: { reply: await ctx.script(ctx.zh ? '什么都没有改。' : 'Nothing was changed.') } };
+      if (notNow(text)) fits.splice(fits.indexOf(home), 1);
+      else if (fits.length === 1 && (!ctx.folder || mayUse(ctx.folder)('own:timers'))) {
+        const two = await choices({ text, fit: home, app: home.app, runner }, ctx);
+        if (two) return { two };
+      }
+    }
     if (!fits.length) {
       // the sentence was for an app that is switched off (it says which, or the app listens for it): said, and nothing is asked of it
       const called = off.length ? namedIn(text, off) : null;
@@ -105,8 +125,9 @@ export default {
     const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
     return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;
   },
-  async run({ waits, off }, ctx) {
+  async run({ waits, off, two }, ctx) {
     latest = {};
+    if (two) return two;
     if (off) return offSaid(ctx, { en: off.name, zh: off.zh?.name ?? off.name });
     waits = waits.map((w) => ({ ...w, order: latest }));
     if (waits.length === 1) return visit(waits[0], ctx);
