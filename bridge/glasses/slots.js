@@ -2,6 +2,7 @@
 // with a bar of that day's hours. Large, because the wearer reads them out while looking at somebody.
 // The computer sends finished words; no title of a meeting is among them.
 import { keys } from './menu.js';
+import { cutsShort } from './pick.js';
 import { cut, pixelsOf, LINE_WIDTH, LINE_PIXELS, LINES, PASS } from './text.js';
 
 const BACK_MS = 5 * 60000;                 // as long as "not on Friday" is about them
@@ -45,7 +46,11 @@ export default {
     return {
       take(tool) { it = { lang: tool.lang ?? 'en', slots: Array.isArray(tool.slots) ? tool.slots : [], at: 0, big: tool.big ?? '', under: tool.under ?? '', notes: tool.notes ?? '' }; until = now() + BACK_MS; return open(); },
       screen: () => { const all = lines(); return [...all, ...(all.length < LINES - 1 ? [''] : []), bottom()].join('\n'); },
-      picture: () => ({ shapes: slotShapes(view()), bottom: bottom(), words: [...lines(), bottom()].join('\n') }),
+      picture() {
+        const shapes = slotShapes(view());
+        // why there is no free time, and what was not looked at, are never cut short
+        return !it.slots.length && cutsShort(shapes) ? null : { shapes, bottom: bottom(), words: [...lines(), bottom()].join('\n') };
+      },
       words: () => (it.slots.length ? [it.slots[it.at].title, ...it.slots.slice(Math.floor(it.at / ROWS) * ROWS).slice(0, ROWS).map((s) => `${s.day} ${s.time}`), it.slots[it.at].about, it.notes].filter(Boolean).join('. ') : lines().join(' ')),
       tap: () => PASS,
       up() { it.at = Math.max(0, it.at - 1); },

@@ -1,6 +1,7 @@
 // "No to-do list yet": something was asked that needs a calendar or a service that is not connected (features/connect.mjs).
 // A tap puts the button for it on the screen Connectors on the computer and keeps the question. When it is connected,
 // this says so, and a tap asks the question in the ordinary way. Nothing is looked up before that tap.
+import { cutsShort } from './pick.js';
 import { wrap, cut, inLanguage, LINE_WIDTH, PASS } from './text.js';
 
 const EARLY_MS = 600, OPEN_MS = 2000, AWAY_MS = 10000, CLOSING_MS = 700, ALONE_MS = 3000, NEWS_MS = 10 * 60000;
@@ -89,13 +90,15 @@ export default {
       picture() {
         const said = under(), more = other(), closing = it.step === 'connected' || it.step === 'late';
         const apart = !closing ? (it.step === 'shown' ? 34 : 16) : now() - it.done < CLOSING_MS ? 8 : 0;
-        return { words: this.screen().filter(Boolean).join('\n'), bottom: bottom(), shapes: [
+        const shapes = [
           ...plug(apart),
           { text: title(), at: [192, 62], size: 32, bold: true, room: 372, lines: 2 },
           { text: said[0] ?? '', at: [192, 140], size: 23, light: 11, room: 372, lines: it.step === 'connected' ? 3 : 2 },
           ...(said[1] ? [{ text: said[1], at: [192, 196], size: 23, light: 11, room: 372, lines: 2 }] : []),
           ...(more ? [{ text: more, at: [192, 236], size: 20, light: 8, room: 372 }] : []),
-        ] };
+        ];
+        // what to press on the computer is never cut short
+        return cutsShort(shapes) ? null : { words: this.screen().filter(Boolean).join('\n'), bottom: bottom(), shapes };
       },
       tap() {
         if (!it) return PASS;
