@@ -137,6 +137,7 @@ test('"undo that" stays in an app made at once', async () => {
 test('while another app is being made and on the display, nothing said changes or deletes the app under it', async () => {
   const under = { current: () => ({ id: 'push', open: true }), names: () => [{ id: 'push', name: 'Push-Ups' }], recipeChange: () => ({}), jobs: () => [{ id: 'j', state: 'building', name: '', request: 'tea' }], job: () => null, answering: () => '', news: () => ({ state: 'building' }) };
   const ctx = { maker: under, features: [], about: { kind: 'builder', id: 'j' } };
-  assert.equal(await builder.finds('goal 50', ctx), null);
+  // a setting waits for the app that is being made (while-building.test.mjs); the one under it is left alone
+  assert.deepEqual(await builder.finds('goal 50', ctx), { do: 'then', id: 'j', change: 'goal 50' });
   assert.equal((await builder.finds('delete this app', ctx))?.do, 'which');
 });
