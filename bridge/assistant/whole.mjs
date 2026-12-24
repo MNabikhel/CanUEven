@@ -25,7 +25,7 @@ function given(s) {
     const after = rest.slice(t.to);
     if (/^\s+(?:for|to)\s+(?:it|that|this|them)\b/i.test(after)) return all;
     if (!/^(?:\s*$|\s*[,.;!?]|\s+(?:for|on|to|and|then|now|please|plus)\b)/i.test(after)) return all;
-    if (/^an? (?:minute|second)s?$/i.test(rest.slice(t.from, t.to)) && !/^\s+(?:for|on)\b/i.test(after)) return all;
+    if (/^(?:an?|one) (?:minute|second|sec|moment|min|mo)s?$/i.test(rest.slice(t.from, t.to)) && !/^\s+(?:for|on)\b/i.test(after)) return all;   // "give me a sec" is "hang on"
     return /^\s+to\s/i.test(after) ? 'remind me in ' : 'set a timer for ';
   });
 }

@@ -74,6 +74,23 @@ export function named(apps, said, { heard = false, sure = false } = {}) {
 }
 /** The apps whose name sounds like this, but for so many sounds. */
 const byEar = (apps, said, most) => apps.filter((a) => [a.name, a.zh?.name].some((n) => n && soundsApart(n, said) <= most));
+// words that say which app without naming one: "the last app", "the new app", 这个应用
+const NO_NAME = /^(?:first|last|next|new|old|other|another|same|right|wrong|best|good|main|little|small|more|whole|only|this|that|web|phone|mobile|free|daily|store|game|all|any|one|two|fun|own|its|our|the)$|^(?:一|这|這|那|新|旧|舊|其他|别|別|手机|手機|网页|網頁|所有|什么|什麼)/iu;
+/** "the push-up app" for Push-Up Counter. holds: the apps with these words, whole and in a row, somewhere in a longer name
+ *  (of Chinese, these characters); begins: those whose name starts with them. Only for what is said with the word "app". */
+function partly(apps, said) {
+  const part = said.replace(/^(?:(?:the|my|our) |我的)/i, '').trim(), want = soundOf(part), han = /\p{Script=Han}/u.test(part);
+  if (NO_NAME.test(part) || want.length < (han ? 2 : 3)) return { begins: [], holds: [] };
+  // where in the name they stand: 0 at its start, above 0 further on, -1 nowhere
+  const at = (name) => {
+    if (han) return /\p{Script=Han}/u.test(name) && soundOf(name) !== want ? soundOf(name).indexOf(want) : -1;
+    const words = name.split(/\s+/);
+    for (let from = 0; from < words.length; from++) for (let to = from + 1; to <= words.length; to++) if (to - from < words.length && soundOf(words.slice(from, to).join(' ')) === want) return from;
+    return -1;
+  };
+  const where = apps.map((app) => ({ app, at: [app.name, app.zh?.name].filter(Boolean).map(at).filter((n) => n >= 0) })).filter((x) => x.at.length);
+  return { begins: where.filter((x) => x.at.includes(0)).map((x) => x.app), holds: where.map((x) => x.app) };
+}
 /** What is asked for: { do: 'list' }, { do: 'open' | 'delete' | 'close', app }, { do: 'none', said }, or null. */
 export function appWish(text, apps, { heard = false } = {}) {
   if (String(text).length > 200) return null;
@@ -97,6 +114,11 @@ export function appWish(text, apps, { heard = false } = {}) {
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);
+      // the first words of one app's name, and of no other's: that one (a deletion still asks, with the whole name). Of several,
+      // opening asks which; deleting takes none
+      const { begins, holds } = partly(apps, inner);
+      if (begins.length === 1 && holds.length === 1) return found(begins[0]);
+      if (begins.length && what === 'open') return { do: 'several', what: 'near', apps: holds };
       // "open the Promise app": nearly the name, and the word "app"
       const bareName = inner.replace(/^(?:the|my) /i, ''), like = what === 'open' && how.sure ? namesIn(bareName.toLowerCase(), apps).filter((m) => m.to - m.from === bareName.length) : [];
       if (like.length === 1) return found(like[0].app);

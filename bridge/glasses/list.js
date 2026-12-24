@@ -83,10 +83,13 @@ export default {
     }
     const within = (l) => { l.at = Math.max(0, Math.min(l.at, l.items.length - 1)); };
     /** Lines go, are ticked, become another or are added. A name that is not there is said, not guessed. */
-    function change({ add = [], off = [], tick = [], untick = [], swap = [] }) {
+    function change({ add = [], off = [], tick = [], untick = [], swap = [], offAt, tickAt }) {
       const was = copy(), missing = [], there = [], names = [];
       let what = '';
       list ??= { id: ++lists, title: '', items: [], at: 0 };
+      // "the first one", said of a list whose words only the glasses have (talk/list.mjs)
+      const placed = (which) => (which && list.items.length ? [list.items.at(which === 'last' ? -1 : 0).text] : []);
+      off = [...off, ...placed(offAt)]; tick = [...tick, ...placed(tickAt)];
       const note = (how, name) => { names.push(name); what = what && what !== how ? 'change' : how; };
       const each = (which, how, act) => { for (const x of which) { const at = findLine(list.items, x.from ?? x); if (at === -1) missing.push(x.from ?? x); else { act(at, x); note(how, x.to ?? x); } } };
       each(tick, 'tick', (at) => { list.items[at].done = true; list.at = at; });

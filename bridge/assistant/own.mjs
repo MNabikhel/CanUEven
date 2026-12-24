@@ -121,7 +121,7 @@ export const PHRASES = [
   { of: PAPERS, near: /papers|文件/, looks: true, menu: true, en: [['[open|see|check] my papers', 'show my papers'], ['(look at|pull up) my papers', 'show my papers'], ...goTo('papers', 'show my papers')], zh: [['[打开|看看|显示]我的文件', MY_PAPERS], ...zhGoTo('文件', MY_PAPERS)] },
 ];
 
-export const HOLD_ON = /^(?:(?:hey|ok(?:ay)?|wait|can you|could you|please|just)[ ,]+)*give me (?:a|one) (?:minute|sec(?:ond)?|moment)(?:[ ,]+please)?[\s.?!]*$|^(?:请|請)?[给給]我一(?:分[钟鐘]|秒[钟鐘]?)(?:吧|好[吗嗎]|行[吗嗎])?[\s.。!！?？]*$/iu;     // "hang on", as people say it: not a timer
+export const HOLD_ON = /^(?:(?:hey|oh|um|and|hang on|ok(?:ay)?|wait|can you|could you|please|just)[ ,]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|min|mo|sec(?:ond)?|moment)(?:[ ,]+please)?[\s.?!]*$|^(?:请|請)?[给給]我一(?:分[钟鐘]|秒[钟鐘]?)(?:吧|好[吗嗎]|行[吗嗎])?[\s.。!！?？]*$/iu;     // "hang on", as people say it: not a timer
 const IT = /^(?:it|that|this|them|these|those|这个|那个|它)$/iu, NOW = /\s+(?:please|(?:starting |right |from )?now)$/i, ASKED = /[?？]\s*$/;
 /** The sentences for a feature that these words are another way to say. before: what the part before it was about, for a bare "it". */
 async function otherWays(part, ctx, before = '') {

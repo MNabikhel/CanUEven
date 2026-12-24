@@ -20,6 +20,7 @@ import { zoneName } from './sure/times.mjs';
 import { simplifiedNow } from './chinese.mjs';
 import { thatOneNotWanted } from './calledoff.mjs';
 import { readKept, find, FILE as KEPT_FILE } from './kept.mjs';
+import { toolOff, offSaid } from './off.mjs';
 
 export const FILE = 'reminders.json';
 const MOST = 200, LONGEST_LABEL = 120;
@@ -277,13 +278,13 @@ function asksFor(text) {
   if (isChinese(text)) {
     const s = plainZh(bareZh(text).s);
     if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$/u.test(s)) return { do: 'list' };
-    if (/^(?:取消|删除|删掉|清除|清空)(?:掉)?(?:我的)?(?:所有|全部)(?:的)?提醒$/u.test(s)) return { do: 'cancel', all: true };
+    if (/^(?:取消|删除|删掉|清除|清空)(?:掉)?(?:我的)?(?:所有|全部)(?:的)?提醒$|^把(?:我的)?(?:(?:所有|全部)(?:的)?提醒(?:都|全部?)?|提醒(?:都|全部))(?:给我)?(?:取消|删除|删掉|清除|清空)(?:掉|了)?$/u.test(s)) return { do: 'cancel', all: true };
     const m = s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒(?:我)?[：:，, ]*(.+)$/u) ?? s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的|那个|这个)?(?:关于)?(.+?)的提醒$/u);
     return m ? { do: 'cancel', name: m[1], sure: /^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒/u.test(s) } : null;
   }
   const s = bare(text);
   if (/^(?:(?:what|which) reminders (?:do i have|have i got|are (?:there|set|coming up))(?: (?:set|coming up))?|what are my reminders|(?:show|list|read)(?: me)? (?:my|all(?: my)?|the) reminders|do i have any reminders|my reminders)$/i.test(s)) return { do: 'list' };
-  if (/^(?:cancel|delete|remove|clear|forget)(?: all)?(?: of)?(?: (?:my|the))? reminders$/i.test(s)) return { do: 'cancel', all: true };
+  if (/^(?:cancel|delete|remove|clear|forget|wipe|scrap|drop|get rid of)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? reminders$|^(?:cancel|delete|remove|clear|wipe|scrap|drop|get rid of) every(?: single)?(?: one of my)? reminder$/i.test(s)) return { do: 'cancel', all: true };
   // one day's only: they are listed, for one to be chosen
   if (/^(?:cancel|delete|remove|clear)(?: all)?(?: of)? (?:tomorrow|today|[a-z]+day)'s reminders$/i.test(s)) return { do: 'list' };
   const verb = '^(?:cancel|delete|remove|stop|clear|forget(?: about)?)';
@@ -345,6 +346,95 @@ function follow(text, ctx) {
 }
 const same = (a, b) => a.at === b.at && a.label === b.label;
 
+// ---- "move the call mum reminder to ten" -------------------------------------------------------
+// One reminder named by what it is for, today's or a saved one, and another time or day. Only an order that begins
+// the sentence; of two that fit, none is moved.
+const MOVE = /^(?:(?:ok|okay|hey|please|oh|actually|no|and|can you|could you|would you|will you)\b[,.]? *)*(?:move|change|push|put|shift|set|switch|reschedule|bring) (?:the|my|that) (?:(?!reminder\b)([\w' -]{2,40}?) )??reminder\b(.*)$/i;
+const ZH_MOVE = /^(?:请|帮我|麻烦你?)?(?:把)?(.{0,20}?)的?提醒(?:的时间|时间)?(?:改|挪|调|移|换|推迟|延)(?:到|成|为|至)(.+?)(?:吧)?$/u;
+/** { day, part, time } when the words say a time or a day and nothing else. */
+function newTime(words) {
+  const got = takeWhen(words, true), bare = got.rest && !got.time && got.rest.match(new RegExp(`^(?:at )?${T}$`, 'i'));
+  const time = bare ? clockOf(bare.groups) : got.time, rest = bare ? '' : got.rest;
+  return !rest && (time || got.day) && !got.day?.repeat && !got.day?.vague ? { day: got.day, part: got.part, time } : null;
+}
+/** { name, when } of a sentence that moves a reminder, or null. */
+function moveSaid(text) {
+  if (isChinese(text)) {
+    const got = plainZh(bareZh(text).s).replace(/[.!。！\s]+$/u, '').match(ZH_MOVE);
+    if (!got || /[别不没]|[吗嘛?？]/u.test(got[1] + got[2])) return null;
+    const when = zhWhen(got[2]), name = got[1].replace(/^(?:那个|那条|这个|我的)+/u, '').replace(/的$/u, '');
+    return when.used === got[2].length && (when.time || when.day) && !when.day?.repeat && !when.day?.vague ? { name, when } : null;
+  }
+  const said = halfPast(String(text).trim()).replace(/[’‘]/g, "'");
+  if (/\?$/.test(said) && !/\b(?:can|could|would|will) you\b/i.test(said)) return null;
+  const got = said.replace(/[.!?\s]+$/u, '').replace(/(?:[, ]+(?:please|instead|thanks|thank you|now))+$/i, '').match(MOVE);
+  if (!got) return null;
+  const tail = got[2].replace(/^ (?:back|forward|up)\b/i, '');
+  // "the reminder to call mum to quarter to ten": the first "to" behind which only a time stands
+  for (const gap of tail.matchAll(/ (?:to|for|until|till) /gi)) {
+    const before = tail.slice(0, gap.index), after = before ? before.match(/^ (?:to|about|for) (.+)$/i)?.[1] : '';
+    if (after === '' && !got[1] && /\b(?:set|put) (?:the|my|that) reminder\b/i.test(said)) continue;
+    const when = after !== undefined && newTime(tail.slice(gap.index + gap[0].length));
+    if (when) return { name: got[1] ?? after, when };
+  }
+  return null;
+}
+/** Is the name said in this reminder's words? Whole words; Chinese has no spaces. */
+const holdsName = (label, name) => (/\p{Script=Han}/u.test(name) ? plainZh(String(label)).includes(name)
+  : new RegExp(`(?<![a-z0-9'])${name.toLowerCase().replace(/^(?:the|my) /, '').replace(/[^a-z0-9' ]/g, '')}(?![a-z0-9'])`).test(String(label).toLowerCase()));
+function movesOne(text, ctx) {
+  if (!ctx.tools || ctx.about?.kind === 'list' || ctx.about?.last?.did === 'rang') return null;
+  const got = moveSaid(String(text ?? ''));
+  // "the 9 pm reminder" and "my next reminder" are not names by their words
+  if (!got || /^(?:next|last|first|second|other|new)$|\d/i.test(got.name ?? '')) return null;
+  const { name = '', when } = got, now = Date.now();
+  let kept = [];
+  try { kept = readReminders(ctx.folder); } catch { return null; }
+  const all = [...(ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((timer) => ({ label: timer.label, timer })), ...kept.filter((i) => i.at > now).map((item) => ({ label: item.label, item }))];
+  if (!all.length) return null;
+  const exact = name ? all.filter((i) => i.label && flat(i.label) === flat(name)) : [];
+  const found = exact.length ? exact : all.filter((i) => !name || (i.label && holdsName(i.label, name)));
+  return { do: 'move', found, when };
+}
+/** "Ten", said of one at nine in the evening, is ten in the evening: the nearer of the two, and of two as near, neither. */
+function halfNear(time, part, clock) {
+  if (time.half) return time.half;
+  if (part) return part === 'morning' ? 'am' : part === 'night' && time.h % 12 < 5 ? 'am' : 'pm';
+  const am = (time.h % 12) * 60 + time.m, away = (c) => Math.min(Math.abs(c - clock), 1440 - Math.abs(c - clock));
+  return away(am) === away(am + 720) ? '' : away(am) < away(am + 720) ? 'am' : 'pm';
+}
+async function move({ found, when }, ctx) {
+  const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now();
+  if (!found.length) return { reply: say.noMove };
+  if (found.length > 1) return { reply: say.which };
+  const [{ timer, item }] = found, read = wallClock(ctx.zone);
+  const was = read(item ? item.at : now + (timer.left ?? 0) * 1000), clock = timer?.at ? timer.clock : was.hour * 60 + was.minute;
+  const half = when.time ? halfNear(when.time, when.part, clock) : '';
+  if (when.time && !half) return { reply: say.ampm };
+  if (item) {
+    // the saved one stays until the tap on the new words, which then takes its place
+    latest = { turn: ctx.turn, item, before: [] };
+    const day = when.day ?? { date: was.day, month: was.month, year: was.year };
+    return reminders.run({ do: 'set', day, part: when.time ? '' : when.part, time: when.time ? { ...when.time, half } : { h: was.hour, m: was.minute, half: 'exact' }, label: item.label, again: true }, ctx);
+  }
+  // one on the glasses runs within today: another day is said again whole
+  if (!when.time || (when.day && when.day.plus !== 0)) return { reply: say.cannot };
+  const off = toolOff(ctx, { kind: 'timer', do: 'move' });
+  if (off) return offSaid(ctx, off);
+  const { at } = nextTime({ ...when.time, half, day: 'today' }, { zone: ctx.zone, now });
+  if (!at) return { reply: say.passedMove };
+  const c = read(at), label = timer.label;
+  const reply = [timeIn(at, ctx), label && label[0].toUpperCase() + label.slice(1), ctx.zh ? await ctx.script('（在眼镜上打开）') : '(Opens on the glasses.)'].filter(Boolean).join('\n');
+  return { reply, tool: { kind: 'timer', do: 'move', label, name: label, of: timer.seconds, at, clock: c.hour * 60 + c.minute, seconds: Math.max(1, Math.round((at - now) / 1000)) } };
+}
+
+/** "Cancel everything" stops what runs on the glasses. Said with it: the reminders saved for another day stay. */
+export async function savedStay(tool, ctx) {
+  if (tool?.kind !== 'timer' || tool.do !== 'stop' || !tool.all || tool.only || !ctx.folder) return '';
+  try { if (!readReminders(ctx.folder).some((i) => i.at > Date.now())) return ''; } catch { return ''; }
+  return ctx.zh ? (ctx.script ? await ctx.script(SAY.zh.stay) : SAY.zh.stay) : SAY.en.stay;
+}
+
 // ---- what is said back -----------------------------------------------------------------
 const SAY = {
   en: {
@@ -361,6 +451,8 @@ const SAY = {
     bad: 'There is no such date. Say, for example: remind me on the 3rd of January at two to call Sam.',
     passed: 'That time has already passed.', far: 'A reminder can be at most five years ahead.', full: `There are ${MOST} reminders already. Cancel some first.`,
     late: 'Not done: that was too long ago. Say it once more.', unknown: 'Not done. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
+    stay: 'Reminders saved for another day stay. To remove them, say: cancel all reminders.',
+    noMove: 'There is no reminder like that. Nothing was changed.', ampm: 'AM or PM? Nothing was changed. Say it again with one of the two.', passedMove: 'That time has already passed. Nothing was changed.',
     cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
     second: (p) => `Nothing set. "${p}" sounds like a second reminder. Say each one by itself.`,
     head: 'Your reminders:', none: 'There is no reminder like that.', which: 'More than one reminder is like that. Say more of its words.', nothing: 'Reminder', missed: ' (missed)',
@@ -381,6 +473,8 @@ const SAY = {
     passed: '这个时间已经过了。', far: '提醒最多可以设在五年以内。', full: `已经有 ${MOST} 个提醒了。请先取消一些。`,
     late: '没有完成：时间太久了，请再说一次。', unknown: '没有完成，请再说一次。',
     empty: '你没有提醒。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
+    stay: '其他日子的提醒还在。要删除，请说“取消所有提醒”。',
+    noMove: '没有这样的提醒，什么都没有改。', ampm: '上午还是下午？什么都没有改。请带上再说一遍。', passedMove: '这个时间已经过了。什么都没有改。',
     cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
     second: (p) => `一个也没设。“${p}”像是第二个提醒。请一个一个地说。`,
     head: '你的提醒：', none: '没有这样的提醒。', which: '不止一个提醒符合。请多说几个字。', nothing: '提醒', missed: '（错过了）',
@@ -509,10 +603,12 @@ const reminders = {
       try { kept = readReminders(ctx.folder); } catch { kept = null; }
       if (kept && !kept.length && timers.length && timers.every((t) => !t.label && !t.at)) return { do: 'none' };
     }
-    let asked = follow(text, ctx) ?? reminderRequest(text);
+    // right after one was offered or set, "move it" is about that one (follow); else the one the words name
+    const next = follow(text, ctx);
+    let asked = (next && next.do !== 'cannot' ? next : movesOne(text, ctx) ?? next) ?? reminderRequest(text);
     // chinese.mjs leaves "下班前" out of its plain words: a time was said, so it is asked and not made 9:00
     if (asked?.do === 'set' && !asked.time && !asked.second && /(?:下班|放工|午饭|晚饭)(?:以后|之后|以前|之前|后|前)/u.test(ctx.unplain ?? '')) asked = { ...asked, unread: true };
-    if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
+    if (!asked || ['set', 'back', 'cannot', 'move'].includes(asked.do)) return asked;
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
     // asked for with none at all: said here, so that the model never makes some up
@@ -527,6 +623,7 @@ const reminders = {
   },
 
   async run(asked, ctx) {
+    if (asked.do === 'move') return move(asked, ctx);
     if (asked.do === 'none') return { reply: await ctx.script('没有提醒。计时器没有动。') };
     const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now(), kept = switches(ctx.folder);
     if (asked.problem) throw asked.problem;
@@ -581,11 +678,13 @@ const reminders = {
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };
     if (!asked.all && found.length > 1) return { reply: [say.which, ...some(found)].join('\n') };
-    const head = found.length > 1 ? say.cancelAll(found.length) : say.cancel, words = some(found).join('\n');
-    const today = asked.all && ctx.has?.includes('timer') ? [say.stopToday] : [];
+    // "all reminders" are today's too: they run on the glasses, and go on the same tap
+    const running = asked.all ? (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => ({ label: t.label, at: now + (t.left ?? t.seconds) * 1000 })) : [];
+    const all = [...running, ...found], head = all.length > 1 ? say.cancelAll(all.length) : say.cancel, words = some(all).join('\n');
+    const today = asked.all && !running.length && ctx.has?.includes('timer') ? [say.stopToday] : [];
     const id = offer({ ids: found.map((i) => i.id) });
     latest = { turn: ctx.turn, asked: null, item: null, id, until: now + WAITS_MS };       // "cancel that" is not for a timer
-    return { reply: [head, words, ...today, say.tapCancel].join('\n'), tool: tool({ do: 'cancel', id, text: words, count: found.length }) };
+    return { reply: [head, words, ...today, say.tapCancel].join('\n'), tool: tool({ do: 'cancel', id, text: words, count: all.length, ...(running.length ? { today: true } : {}) }) };
   },
 
   /** For "what do you hold?": how many, never what. "Forget everything" removes them: this is asked just before. */

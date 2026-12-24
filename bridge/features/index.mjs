@@ -90,7 +90,8 @@ import { onlyAsks, cleaned } from '../assistant/whole.mjs';
 import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
-import basics, { stopsOnly } from './basics.mjs';
+import basics, { stopsOnly, listSaidWhole } from './basics.mjs';
+import { saidWhole } from '../talk/again.mjs';
 import stopAt from './stop-at.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
@@ -117,6 +118,7 @@ import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
+import { onlyTold, acts } from './told.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
@@ -190,21 +192,33 @@ function asksForText(text) {
   if (TEXT_EN.test(s)) return !STILL_EN.test(s);
   return TEXT_ZH.test(s) && !STILL_ZH.test(s);
 }
+// "can I see the water counter for a sec": the second is how one asks, and no length of time
+const A_LOOK = /^((?:(?:can|could|may) (?:i|we|you) |(?:please |just )*(?:let me )?)(?:just |please )?(?:see|show(?: me)?|open|view|check|look at|peek at|have a (?:look|peek) at|bring up|pull up)\b(?![^,]*\b(?:timer|countdown|alarm)\b).*?) (?:just )?(?:for )?(?:a|one) (?:quick )?(?:sec|second|mo|moment|minute|bit)(?= please\b|[?.!]*$)/i;
+// "a timer for the concrete, no, the kettle": the name that was taken back goes with its "no"
+const NOT_A_THING = /\d|\b(?:seconds?|minutes?|hours?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|half|no|not|don't|stop|cancel|wait|please|thanks|thank you|never ?mind|set|start|add|and)\b/i;
+const RENAMED = /(\b(?:timer|countdown)\b[^,]*?\bfor )((?:(?:the|my) )?[a-z' -]{2,30}?), ?(?:(?:no|nope|sorry|i mean|i meant|actually|or rather|make that)(?:[, ]+wait)?[, ]+)+(?:for )?((?:(?:the|my) )?[a-z' -]{2,30}?)(?=[.!]*$|,)/i;
+const ZH_RENAMED = /给([^，,。]{1,8}?)[，, ]+(?:(?:不对|不是|说错了|不)[，, ]*)+(?:是)?(?:给)?(?=[^，,。定设开]{1,8}(?:定|设|开|[。！!]*$))/u;
+const renamed = (text) => {
+  const zh = /定|计时|计時/u.test(text) && !/提醒/u.test(text) ? text.replace(ZH_RENAMED, '给') : text;
+  return zh.replace(RENAMED, (all, head, was, is) => (NOT_A_THING.test(was) || NOT_A_THING.test(is) ? all : `${head}${is}`));
+};
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
+  // what is only told ("he set a timer", "the box says ...", "no need to ...") does nothing, in either language (told.mjs)
+  const told = !ctx.maker?.answering?.() && await onlyTold(text);
   const builds = features.find((f) => f.name === 'builder'), shaping = builds?.keeps?.(text, ctx) === true;
-  const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got)) && !(told && acts(got.feature) && !saysOnly(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
-  const bare = cleaned(text);
+  const bare = renamed(cleaned(text).replace(A_LOOK, '$1'));
   if (bare !== text) { text = bare; ctx.text = bare; }
   // "write a message because I forgot to add Sam to the list" asks for a text: its later words order nothing
   if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
-  const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
+  const plain = !here.length && !ctx.maker?.answering?.() && !listSaidWhole(text) && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
   // (the builder keeps a question about the app being shaped: "what could we add?")
   if (!plain && onlyAsks(text) && !ctx.maker?.answering?.() && !here.some((f) => f.name === 'builder') && !shaping) {
@@ -224,6 +238,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const off = await offPart(text, ctx);
   return off ? { feature: switchedOff, asked: off } : null;
 }
+// opening an app changes nothing, but "no need to open it" turns that down too
+const saysOnly = (got) => onlyReads(got) && !(got.asked.do === 'open' || got.asked.asked?.do === 'open');
 async function first(text, ctx, here, features, may) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
@@ -242,7 +258,7 @@ async function first(text, ctx, here, features, may) {
 const STARTED = { timer: ['start'], list: ['start', 'add'] };
 function whole(feature, said) {
   // only these start a timer or a list from a whole sentence; and one part alone leaves nothing over
-  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said)) return feature;
+  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said) || listSaidWhole(said) || saidWhole(said)) return feature;
   return {
     ...feature,
     async run(asked, ctx) {

@@ -27,7 +27,7 @@ const WORDS = {
 
 export default {
   kind: 'reminders',
-  create({ now, open, leave, redraw, isOpen, takeOver, get, post }) {
+  create({ now, open, leave, redraw, isOpen, takeOver, get, post, other }) {
     let view = null;                       // { mode: 'offer', ... } or { mode: 'ring', items }
     let due = [], asked = -Infinity, asking = false;
     const missed = new Map();              // id -> was it missed when first heard of
@@ -59,12 +59,12 @@ export default {
       const was = view; was.step = 'busy';
       const show = () => { if (view === was && isOpen()) redraw(); };
       Promise.resolve().then(() => post('reminders-yes', { id: was.id })).then((r) => {
-        if (r.ok) was.step = 'done'; else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; }
+        if (r.ok) { was.step = 'done'; if (was.today) other('timer')?.dropReminders?.(); } else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; }
       }, (e) => { was.step = 'failed'; was.why = e.message; }).then(show);
     }
     return {
       take(tool) {
-        view = { mode: 'offer', what: tool.do, id: tool.id, text: tool.text, lang: tool.lang ?? 'en', step: 'ask', at: now(), why: '' };
+        view = { mode: 'offer', what: tool.do, id: tool.id, today: Boolean(tool.today), text: tool.text, lang: tool.lang ?? 'en', step: 'ask', at: now(), why: '' };
         return open();
       },
       screen() {

@@ -65,7 +65,7 @@ import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
-import { noteDeed, noteOrder, takeDeed } from './features/takeback.mjs';
+import { noteDeed, noteOrder, stillThere, takeDeed } from './features/takeback.mjs';
 import { ofAThing } from './features/thread.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -2281,6 +2281,8 @@ async function api(req, res, route, query) {
         log(`${route === 'ask-text' ? 'typed' : how} -> misheard`);
         // the page takes them away without a word and shows the reply (glasses/timer.js)
         const wrong = started && tools.tools ? { tool: { kind: 'timer', do: 'stop', instead: started, lang: featureContext({ text }).lang } } : {};
+        // what else that sentence did stays for "undo"; a timer that goes now must not be started again by it
+        if (!wrong.tool) stillThere(lastDeed);
         return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}), ...wrong });
       }
       if (said && said !== 'new' && unkept && aside && !pictureHeld()) {                 // "shorter" after an answer made from an app

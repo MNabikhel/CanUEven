@@ -1,0 +1,76 @@
+// What is told and not ordered, in English and Chinese: what was done earlier, what somebody does as a habit,
+// what somebody else or a packet says, and "no need to ...". Nothing is made, changed, opened or removed by it
+// (features/index.mjs): the sentence goes to the model. An order in the same breath keeps it an order:
+// "my mum says we are out of milk, add it".
+import { simplifier } from './chinese.mjs';
+
+const HAN = /[\u3400-\u9fff]/u;
+
+// ---- English --------------------------------------------------------------------------
+const BEFORE = /^(?:(?:oh|so|well|and|but|um+|uh+|actually|honestly|yeah|you know|no(?: thanks| thank you)?(?! (?:need|point|reason)\b)|nah|ok(?:ay)?|please)(?![\w'])[,.!\s]*)+/i;
+const WHEN = '(?:(?:yesterday|last (?:night|week|month|year|time|\\w+day)|the other (?:day|night|week)|this (?:morning|afternoon)|earlier(?: today| on)?|once|back then|when i was [^,]{1,30}?|(?:an? (?:week|month|year)|\\w+ (?:days|weeks|years)) ago),? )';
+// a person, or a thing that says something: never "I" where somebody else's words are meant
+const OTHERS = "(?:he|she|they|someone|somebody|everyone|mum|mom|dad|grandma|grandpa|(?:my|the|this|his|her|our|their|a|an) [\\w'-]+(?: (?!(?:says?|said|told|tells|asked|asks|wants?|wanted)\\b)[\\w'-]+)?)";
+const ANYBODY = `(?:i|we|you|${OTHERS})`;
+const SO = "(?:(?:already|just|also|then|once|even|actually) )*";
+const OFTEN = '(?:always|usually|normally|sometimes|often|never|generally|typically|only ever)';
+const HABIT = new RegExp(`^${WHEN}?(?:(?:sometimes|usually|normally|often|generally|typically) ${ANYBODY}\\b|${ANYBODY} ${SO}(?:${OFTEN}|used to|tend(?:s|ed)? to|keep(?:s)? (?=\\w+ing\\b)|kept (?=\\w+ing\\b)|would always)(?![\\w']))`, 'i');
+const DID = new RegExp(`^${WHEN}?${ANYBODY}(?:'ve| have| has| had)? ${SO}(?:set|added|put|started|cancell?ed|deleted|removed|stopped|opened|cleared)\\b(?! (?:to|up|off) )`, 'i');
+const ABOUT_HERE = /\b(?:timers?|alarms?|countdowns?|reminders?|lists?|apps?|undo)\b/i;       // a habit or a deed counts only when it names one of these
+const SAYS = new RegExp(`^${WHEN}?(?:according to [^,:]{1,40}[,:] )?(?:it|${OTHERS}) (?:also )?(?:says?|said|reads|tells? (?:me|us|you)|told (?:me|us|you)|asks? (?:me|us)|asked (?:me|us)|wants? (?:me|us) to|wanted (?:me|us) to|suggest(?:s|ed)|recommend(?:s|ed)|reckons?)(?![\\w'])`, 'i');
+const NAMED_SAYS = /^[A-Z][a-z]+ (?:says|said|told (?:me|us)|asked (?:me|us)|wants (?:me|us) to)\b/;
+// "no need to open it", "you don't have to remind me": turned down. "No need for milk" is about the milk: a list's own words
+const DOING = '(?:set|start|put (?:on|up)|add|remind|open|launch|bring|show|stop|cancel|delete|remove|clear|undo|pause|resume|tick|run|time|make|create|write|wake|turn)';
+const DECLINED = new RegExp(`^(?:(?:there(?:'s| is)|it(?:'s| is)|that(?:'s| is)) )?(?:(?:really|actually) )?(?:(?:no need(?: for you)?|not necessary|not needed|no point|no reason) (?:to (?:\\w+ly )?${DOING}(?![\\w'])|(?:in )?\\w+ing\\b|for (?:a |an )?(?:timer|alarm|reminder|countdown)\\b)|(?:you (?:(?:do not|don't) (?:need|have) to|needn't)|i (?:do not|don't) (?:need|want) you to|i(?:'d| would) rather (?:you (?:did not|didn't)|you not|we didn't)) (?:(?:\\w+ly) )?${DOING}(?![\\w'])|don't (?:bother|worry about) (?:setting|starting|adding|opening|stopping|cancell?ing|deleting|removing|clearing|reminding|(?:with )?(?:a |the )?(?:timer|alarm|reminder|countdown)))`, 'i');
+const ORDER = /^(?:(?:so|and|then|but|also|now|please|just|oh|ok(?:ay)?|can you|could you|will you|would you)[, ]+)*(?:set|start|add|put|stop|cancel|delete|remove|clear|remind|give|make|open|tick|cross|mark|take|write|jot|wake|buzz|ping|show|pause|resume|undo|restart|time|tell me|let me know)\b/i;
+
+// "can I cancel the tea timer?" asks whether one can; "can I get a timer" and "can you cancel it" ask for it
+const MAY_I = /^(?:can|could|may|might) (?:i|we) (?!(?:(?:please|just) )?(?:have|get|see|hear|check)(?![\w']))|^(?:am i able to|is it (?:possible|ok|okay|all right) (?:for me )?to|would i be able to|how do i|do i need to)(?![\w'])/i;
+const ZH_MAY_I = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以|能否|是否可以)(?!看|听|要|有)[^，,。]*(?:[吗么]|不)[?？]*$|^(?:请问)?(?:我)?(?:可不可以|能不能)(?:取消|删|停|关|清)[^，,。]*[?？]+$/u;
+
+function english(text) {
+  const s = text.replace(/[’‘]/g, "'").trim().replace(BEFORE, '');
+  if (MAY_I.test(s)) return true;
+  const clauses = s.split(/[.,;:!?…—]+(?=\s|$)|\s+(?=(?:so|but) )/).map((c) => c.trim()).filter(Boolean);
+  // "the recipe says, set a timer": what follows a bare "says" is what it says
+  const quoted = /(?:says?|said)$/i.test(clauses[0] ?? '');
+  if (!quoted && clauses.slice(1).some((c) => ORDER.test(c))) return false;
+  if (SAYS.test(s) || NAMED_SAYS.test(s) || DECLINED.test(s)) return true;
+  return (HABIT.test(s) || DID.test(s)) && ABOUT_HERE.test(s);
+}
+
+// ---- Chinese --------------------------------------------------------------------------
+const WHO = '(?:我们?|他们?|她们?|大家|妈妈|爸爸|老公|老婆|老板|老师|同事|朋友|孩子|小[\\u4e00-\\u9fff])';
+const ZH_WHEN = '(?:昨天|昨晚|前天|上次|上周|上个?星期|上个月|那天|今天早上|早上|刚才|刚刚)';
+const ZH_HABIT = '(?:以前|从前|过去|平时|平常|通常|一般|一直|总是|老是|经常|常常|每次|有时候?|向来|从来|每天)';
+const ZH_TOLD = new RegExp(`^(?:${[
+  // a habit: "以前我总是……", "他经常……". "每天早上8点提醒我" asks for something, so somebody has to stand with it
+  `${ZH_HABIT}[，, ]?${WHO}`, `${WHO}${ZH_HABIT}`, `(?:以前|从前|平时|平常|通常|经常|常常)(?:我)?(?:总是|老是|会|都)`,
+  `(?:${ZH_WHEN}[，, ]?)${WHO}[^，,。]*(?:了|过|忘)`, `${WHO}${ZH_WHEN}[^，,。]*(?:了|过|忘)`,
+  // what somebody or something says
+  `(?:菜谱|食谱|书|包装盒?|包装袋|说明书?|盒子|瓶子|网|视频|这里|上面|通知|短信)(?:上面?|里面?)?(?:写着|写的是?|写了|说的?是?|让|叫|要求|建议)`,
+  `${WHO.replace('我们?|', '')}(?:${ZH_WHEN})?(?:说(?!的那)|让我|叫我(?!起|醒)|要我|要求|建议)`,
+].join('|')})`, 'u');
+const ZH_DECLINED = /^(?:现在|今天|这次|其实|那)?(?:就)?(?:不用|不必|没必要|没有必要|用不着|无需|犯不着|大可不必)(?:特意|专门|现在|再|帮我|给我|麻烦)*(?:(?:定|设|开|加|记|提醒|打开|关|停|取消|删|清|启动|撤)|把.*(?:删|去掉|关|停|取消|清))/u;
+const ZH_ORDER = /^(?:(?:所以|那么?|然后|就|也|再|现在|请|麻烦你?|你)[，,]?)*(?:帮|给我|提醒|设|定|开|打开|加|记|停|关|删|取消|清|撤|写|列|把)/u;
+// "昨天我定的那个取消掉": it names an earlier thing in order to change it
+const ZH_STILL = /请|帮我|麻烦|给我|吧[。！!]*$|的(?:那[个条])?[^，,。]{0,8}(?:删|取消|停|关|撤)(?:掉|了|一下)?[。！!]*$/u;
+
+function chinese(text) {
+  const s = text.trim().replace(/^(?:(?:那个|就是|对了|哦|啊|嗯+|呃+)[，,。\s]*)+/u, '');
+  const clauses = s.split(/[，,。.；;！!？?：:…]+/u).map((c) => c.trim()).filter(Boolean);
+  const quoted = /(?:说|写着)$/u.test(clauses[0] ?? '');
+  if (!quoted && clauses.slice(1).some((c) => ZH_ORDER.test(c))) return false;
+  // 不用提醒我喂猫了 calls a reminder off (features/reminders.mjs): that is an order
+  if ((ZH_DECLINED.test(s) && !/^(?:现在|今天)?(?:就)?(?:不用|不必)(?:再)?提醒我.+了[吧啦]?[。！!]*$/u.test(s)) || ZH_MAY_I.test(s)) return true;
+  return ZH_TOLD.test(s) && !ZH_STILL.test(s);
+}
+
+/** Is this only told, or turned down, so that nothing is to be done? */
+export async function onlyTold(text) {
+  const s = String(text ?? '');
+  return HAN.test(s) ? chinese((await simplifier())(s)) : english(s);
+}
+// the features whose work a told sentence must not start: an app that listens (hears.mjs) still hears it
+const ACTS = new Set(['basics', 'talk', 'reminders', 'app', 'glassapps', 'thread', 'takeback', 'older', 'assistant', 'stopwatch', 'counter', 'calledoff']);
+export const acts = (feature) => ACTS.has(feature.name);

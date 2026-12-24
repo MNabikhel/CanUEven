@@ -4,15 +4,35 @@ import { LOST, loosen } from './words.mjs';
 import { plain, thing } from './things.mjs';
 import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
 import { findLine, listType, otherThanShopping } from '../glasses/list.js';
-import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest } from '../features/basics.mjs';
+import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest, listSaidWhole } from '../features/basics.mjs';
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const UNDO = /^(?:no,? )?(?:un-?do|re-?do|revert|(?:take|put|bring|change) (?:that|it|this|them) back(?: (?:how|as|the way) it was)?|un-?do (?:that|it|this|the last (?:one|change|thing))|put (?:it|that) back in|that was (?:a mistake|an accident|wrong)|i (?:did not|didn't) (?:mean|want) (?:that|to do that))(?: again)?$/;
+const UNDO = /^(?:no,? )?(?:un-?do|re-?do|revert|(?:take|put|bring|change) (?:that|it|this|them) back(?: (?:how|as|the way) it was)?|(?:put|bring|get) (?:it|them|that|those|everything) all back|(?:put|bring|get) all of (?:it|them) back|un-?do (?:that|it|this|the last (?:one|change|thing))|put (?:it|that) back in|that was (?:a mistake|an accident|wrong)|i (?:did not|didn't) (?:mean|want) (?:that|to do that))(?: again)?$/;
 const ZH_UNDO = /^(?:把|将)?(?:刚才的?|刚刚的?|上一步|那个|它|这个)*(?:撤销|撤消|撤回|收回|复原|还原|恢复|重做|放回去|加回来|加回去|改回去|改回来|退回去)(?:一下|上一步|刚才的?|它|吧|修改|操作)*$/u;
+// "不清了，撤销", "don't clear it, undo": what stands before "undo" only says that the change is not wanted
+const REGRET = /^(?:(?:no|oh|wait|actually|sorry|never ?mind|on second thoughts?|i changed my mind|keep (?:it|that|them|the list)|(?:do not|don't) (?:clear|empty|delete|wipe|remove) (?:it|that|them|(?:the|my) (?:[\w-]+ )?list)),? +)+/;
+const ZH_REGRET = /^(?:(?:不清空?了|不删掉?了|别清空?了|别删掉?了|不要清空?了?|不要删了|算了|不对|哦不|啊不|等等|等一下)[，,。、\s]*)+/u;
 const ENOUGH = /^(?:never ?mind|stop|(?:close|hide)(?: (?:this|that|it|the list|my list))?|enough|that(?:'s| is) (?:all|it|enough|everything)|go away|(?:i(?:'m| am) )?(?:done|finished) with (?:this|it|that|the list|my list|shopping)|put (?:it|the list|this) away)$/;
 const ZH_ENOUGH = /^(?:算了|关掉|关闭|关上|关了|够了|不用了|收起来|就这些|就这样|退出|停)(?:它|清单|这个|单子)*(?:了|吧)?$/u;
 const LEFT = /^(?:what(?:'s| is| else is)? (?:left|missing|still (?:open|left|missing|to (?:get|buy|do)))(?: on (?:the|my) list| to (?:get|buy|do))?|what (?:else )?do (?:i|we) still (?:need|have)(?: to (?:get|buy|do))?|what else do (?:i|we) need(?: to (?:get|buy))?|(?:我们?|单子上|清单上)?(?:还差|还剩|还缺|还要买|还有)(?:什么|哪些|哪几[样个])(?:没买|没拿|要买|要拿|东西)?)$/u;
-const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|删掉?|删除|不要)了?|(?:清空|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
+const ZH_SHOPPING = /(?:要买的?东西的?|要买的|买东西的|买菜的)(?=清单|单子|列表)/u;
+const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|清掉|删掉?|删除|不要)了?|(?:清空|清掉|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
+
+const LONE = /^(?:(?:oh|and|also),? )*(?:(?:remove|delete|cross off) (?<off>.{1,40}?)|take (?<off2>.{1,40}?) off|add (?<add>.{1,40}?))(?: (?:too|as well|please))*$/;
+const ZH_LONE = /^(?:(?:哦|对了|再|还要|也)[，,]?)*(?:(?:删掉|删除|去掉)(?<off>.{1,20}?)|(?:添加|加上|加)(?<add>.{1,20}?))$/u;
+const COOKING = new Set(['salt', 'water', 'sugar', 'pepper', 'oil', 'olive oil', 'flour', 'vinegar', 'soy sauce', 'ginger', 'garlic', 'honey', 'cream', 'butter', 'tea', 'wine', 'yeast', 'vanilla', 'cinnamon'].map(thing));
+
+// "delete the first one", 删掉最后一个: the line in that place. 划掉 and "cross off" tick it, as they do a line by name
+const PLACE = /^(?:(?:oh|and|also),? )*(?:please )?(?<how>delete|remove|take off|scratch|cross off|tick off|check off|tick) (?:off )?the (?<which>first|last) (?:one|item|line|thing)(?: off)?(?: (?:too|as well|please))*$/;
+const ZH_PLACE = /^(?:(?<how>删掉|删除|去掉|划掉)(?<which>第一|最后一)[个项条]|(?:把)?(?<which2>第一|最后一)[个项条](?<how2>删掉|删了|去掉|划掉))$/u;
+// of a list whose lines are not here: said to be had or done, of what everybody buys. "The food is done" is none
+const HAD = /^(?:(?:oh|and|also|ok|okay|right),? )*(?:(?:(?:i|we)(?:'ve| have)? )?(?:(?:just|already|finally) )?(?:got|bought|grabbed|picked up) (?:the |some |my )?(?<x>.{1,30}?)(?: (?:now|too|as well))*|(?:the )?(?<y>.{1,30}?) (?:is|are) (?:done|bought|in the (?:cart|basket|trolley|bag)))$/;
+const ZH_HAD = /^(?:(?:哦|对了)[，,]?)*(?:(?:我们?)?(?:已经)?(?:买到|买了|拿到|拿了)(?<x>.{1,12}?)了?|(?<y>.{1,12}?)(?:已经)?(?:买到了|拿到了|买了|拿了))$/u;
+
+// "put the eggs back on the list", 把鸡蛋加回清单. Without the list named it can be said of the milk in one's hand, so
+// only what was just taken off goes back then. "back in the fridge" matches neither.
+const BACK = new RegExp(`^(?:(?:oh|and|also|actually|sorry|no|wait|ok|okay),? )*(?:please )?(?:put|add|get|bring|stick|chuck|pop) (?<x>.+?) back(?<list> (?:on|onto|to|in|into)(?: to)? (?:the|my|our|that) (?:${TYPE} ?)?list)?(?: (?:again|too|as well|please))*$`);
+const ZH_BACK = new RegExp(`^(?:(?:哦|对了|还是)[，,]?)*(?:把)?(?<x>.+?)(?:重新|再|还是)?(?:放回|加回|添回)(?:到|去|来)?(?<list>(?:我的)?(?:购物|采购|买菜|行李|待办|任务)?(?:清单|单子|列表)(?:里面?|上|中)?)?(?:去|来)?$`, 'u');
 
 // ---- "where's my list gone?" ---------------------------------------------------------------
 const MINE = new RegExp(`\\b(?:my|the|that|this|our)\\b (?:(?:last|old|same|previous|whole|current|little|other|first) )?(?:${TYPE} ?)?list\\b(?! of\\b)`);
@@ -22,7 +42,7 @@ const ZH_MINE = new RegExp(`${ZH_LIST}|(?:记|列|写)(?:下来?|好|过)?的(?:
 function shows(s, zh) {
   if (s.length > 160) return false;
   if (zh) return ZH_MINE.test(s) && !ZH_NOT_SEE.test(s) && (ZH_SEE.test(s) || new RegExp(`^(?:我的|这个?|那个?|刚才的?)*${ZH_LIST}(?:(?:里|上)面?有(?:些)?(?:什么|哪些|啥).*)?$`, 'u').test(s));
-  return MINE.test(s) && !NOT_SEE.test(s) && (SEE.test(s) || new RegExp(`^(?:the|my|that) (?:${TYPE} ?)?list(?: again| from (?:before|earlier))?$`).test(s));
+  return MINE.test(s) && !NOT_SEE.test(s) && !/\bget rid\b/.test(s) && (SEE.test(s) || new RegExp(`^(?:the|my|that) (?:${TYPE} ?)?list(?: again| from (?:before|earlier))?$`).test(s));
 }
 
 // ---- "make a list, uh, soy sauce, ginger" ---------------------------------------------------
@@ -105,12 +125,27 @@ function wish(raw, zh, back) {
   return '';
 }
 
+// 待办清单给我看看: the list is to be seen. No line is made of it, and none is written
+const ZH_SEE_IT = new RegExp(`^(?:请|帮我|给我|让我)*(?:把)?(?:我的)?${ZH_LIST}(?:里面?|上面?|中)?[，, ]*(?:请|帮我|给我|让我)*(?:看看|看一?下|看一看|瞧瞧|瞧一下|念|读|报)(?:一?下|一?遍)?(?:给我)?(?:听听|听|看看|看)?[吧啊呀]?[。！!]*$`, 'u');
+/** "Room is done, tick it off", 房租交完了，打个勾: the one line that was said to be done, or null. */
+function doneLine(s, zh, lines) {
+  const got = s.match(zh ? /^(.+?)[，,。]\s*(?:帮我|给我|就)?(?:打个?勾|勾掉|勾上|划掉|划了)(?:吧|一下)?[。！!]*$/u : /^(.+?)[,.;]\s*(?:so |and |then )?(?:please )?(?:(?:tick|cross|check) (?:it|that) off|(?:tick|cross) off (?:it|that)|mark (?:it|that)(?: as)? done)[.!]*$/);
+  if (!got || !lines.length) return null;
+  if (!zh) { const did = changes(got[1], lines); return did?.tick?.length === 1 && Object.keys(did).length === 1 ? did.tick[0] : null; }
+  if (/没|不|别|吗/u.test(got[1])) return null;
+  const core = got[1].replace(/^(?:我们?)?(?:已经|刚刚?)?/u, '').replace(/(?:已经)?(?:做|办|弄|干)?[完好过]?了/u, '');
+  // the object said first: 房租交 is the line 交房租
+  const found = lines.filter((l) => [...core].some((_, i) => `${core.slice(i)}${core.slice(0, i)}` === l.text));
+  return found.length === 1 ? found[0].text : null;
+}
 // "Call them the Smiths", "this is Sarah": a name for somebody, and no line of a list
 const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)\b|this is\b|(?:叫|管)(?:他|她|它)们?|这是)/iu;
 export function means(said, now) {
   let got = listed(said, now);
+  if (got?.say && listSaidWhole(said.raw)) return null;
+  if (got?.tool && ['start', 'add'].includes(got.tool.do) && listSaidWhole(said.raw)) return null;        // features/basics.mjs
   // of a list whose lines are not here, only the glasses can say what was found on it
-  if (now.about?.held && got?.tool?.do === 'change' && ['off', 'tick', 'untick', 'swap'].some((k) => got.tool[k])) got = { ...got, reply: ZH.test(said.raw) ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+  if (now.about?.held && got?.tool?.do === 'change' && ['off', 'tick', 'untick', 'swap', 'offAt', 'tickAt'].some((k) => got.tool[k])) got = { ...got, reply: ZH.test(said.raw) ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   const tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
   const at = tool?.[field]?.findIndex((x) => NAMING.test(x)) ?? -1;
   if (at < 0) return got;
@@ -121,6 +156,8 @@ export function means(said, now) {
   return { ...got, tool: rest, reply: `${changeText({ add: kept }, ZH.test(said.raw))} ${ZH.test(said.raw) ? `没有做：${left}。` : `Not done: ${left}.`}`.trim() };
 }
 function listed(said, now) {
+  // 买东西的清单, 买菜的单子: the shopping list by another name, and none of those words is a line
+  if (said.zh && ZH_SHOPPING.test(said.raw)) said = Object.fromEntries(Object.entries(said).map(([k, v]) => [k, typeof v === 'string' ? v.replace(ZH_SHOPPING, '购物') : v]));
   const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
   const spoken = whole.replace(/^(?:naw|nah|nope)\b[,.]?\s*/i, '').replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
   // "note the differences between affect and effect" asks for something to be explained: it is no list
@@ -134,7 +171,8 @@ function listed(said, now) {
   if (/^(?:oh )?no\b[^,.]{0,30}\bfor me\b(?!.*\b(?:take|remove|delete|cross)\b)|^(?:oh |hey |so )?got [a-z' ]+\?$|\b(?:clear|empty|wipe|delete|scrap)\b[^,.]{0,20}\blist\b.*(?:\band\b|\bthen\b|,).*\b(?:add|put)\b|(?:清空|清掉|删掉).*[，,].*(?:加|放)/i.test(whole)) return null;
   // after an answer, "undo" does not take a whole new list away
   if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (UNDO.test(loose) || ZH_UNDO.test(loose))) return null;
-  if (last && (UNDO.test(loose) || ZH_UNDO.test(loose))) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
+  const turned = loose.replace(zh ? ZH_REGRET : REGRET, '');
+  if (last && (UNDO.test(loose) || ZH_UNDO.test(loose) || UNDO.test(turned) || ZH_UNDO.test(turned))) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
   if ((about || unseen) && (ENOUGH.test(loose) || ZH_ENOUGH.test(loose))) return { leave: true, reply: zh ? '好的，清单还在。' : 'OK. The list is still there.' };
   // "And bread", right after an order for a list that is not on the display, goes on with that list
   const before = !about && has && !now.last?.answered && /^and\b/i.test(spoken) ? toolRequest(now.last?.text) : null;
@@ -142,14 +180,31 @@ function listed(said, now) {
     const items = moreThings(spoken.replace(/[.!\s]+$/, ''));
     if (items) return { tool: { kind: 'list', do: 'add', ...(before.name ? { name: before.name } : {}), items }, reply: changeText({ add: items }, zh), sure: true };
   }
-  // "remove milk" with no list anywhere: only of what everybody buys. "Add salt" may be cooking, and goes to the model
-  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:删掉|删除|去掉)(.{1,20})$/u : /^(?:remove|delete|cross off) (.{1,40})$/);
-  const wanted = lone && things(lone[1]);
-  if (wanted && wanted.every((x) => thing(x) >= 0) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
-    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.', none: true };
+  // "remove milk", "add bread" with no list anywhere: only of what everybody buys, and only said to add or remove.
+  // Said so, with how to start one: not guessed, and no "I did not do that". "Add salt" may be cooking: the model's
+  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? ZH_LONE : LONE);
+  const wanted = lone && things(lone.groups.off ?? lone.groups.off2 ?? lone.groups.add);
+  if (wanted && wanted.every((x) => thing(x) >= 0 && !(lone.groups.add && COOKING.has(thing(x)))) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
+    const how = !lone.groups.add ? '' : zh ? `要新建一个，可以说“把${wanted.map(back).join('和')}加到购物清单”。` : ` To start one, say: add ${wanted.map(back).join(' and ')} to my shopping list.`;
+    return { reply: `${zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.'}${how}`, none: true };
   }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+  if (zh && ZH_SEE_IT.test(said.s.trim())) return has || unseen ? { ...show, sure: true } : { sure: true, reply: '还没有清单，什么都没有改。', none: true };
+  const done = about && doneLine(loose, zh, lines);
+  if (done) { const tool = { kind: 'list', do: 'change', tick: [done] }; return { sure: true, whole: true, tool, reply: changeText(tool, zh) }; }
+  const meantIs = zh && about && ['add', 'swap'].includes(last?.did) && lines.some((l) => l.text === last.label) && loose.match(/^(?:不对|不是|错了|说错了)[，,。 ]*(?:应该是|我(?:刚才)?(?:说|要|讲)的是|我是说)([^，,。吗呢不]{1,12})$/u)?.[1];
+  if (meantIs && !lines.some((l) => l.text === meantIs)) { const tool = { kind: 'list', do: 'change', swap: [{ from: last.label, to: back(meantIs) }] }; return { sure: true, whole: true, tool, reply: changeText(tool, zh) }; }
   if (about && LEFT.test(loose)) return show;
+  const put = !/[?？]\s*$/.test(whole) && loose.match(zh ? ZH_BACK : BACK);
+  if (put) {
+    const off = last?.did === 'off' ? String(last.label ?? '').split(', ').filter(Boolean) : [];
+    if (off.length && /^(?:it|them|that|those|它们?|这个|那个)$/u.test(put.groups.x) && put.groups.list) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
+    const again = zh && /[别把没]/u.test(put.groups.x) ? null : things(put.groups.x);
+    if (again && (put.groups.list || (off.length && again.every((x) => findLine(off, x) !== -1)))) {
+      const items = again.map(back), name = listType(put.groups.list);
+      return { sure: true, tool: { kind: 'list', do: 'add', ...(name ? { name } : {}), items }, reply: changeText({ add: items }, zh) };
+    }
+  }
   // "取消鸡蛋的打勾" keeps the line; "not the eggs, the bread" after a tick moves the tick
   const off = about && zh && s.match(/^(?:把)?(?:取消(?:打勾|勾选|打钩)(.+)|取消(.+?)的(?:打勾|勾选|打钩)|(.+?)(?:的勾取消|(?:不要|别|取消)(?:打勾|勾选|打钩)了?))$/u), moved = about && last?.did === 'tick' && loose.match(/^(?:(?:no|actually|sorry|wait),? )*not (?:the )?(.+?),? (?:but )?(?:the )?([^,]+)$/);
   const swapTick = off ? [[back(off[1] ?? off[2] ?? off[3])], []] : moved ? [[back(moved[1])], [back(moved[2])]] : null;
@@ -160,6 +215,15 @@ function listed(said, now) {
   // the list is held but not on the display: the page empties it, as the words of its lines are not here
   // of one kept from before the number of lines is not known either: it asks for the tap, as for any list on the display
   if (unseen && CLEAR.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: zh ? '要删除整个清单吗？请看眼镜。' : 'Delete the whole list? Look at the glasses.' };
+  const place = (about || unseen) && loose.match(zh ? ZH_PLACE : PLACE);
+  if (place) {
+    const off = /delete|remove|take off|scratch|删|去掉/.test(place.groups.how ?? place.groups.how2), which = /last|最后/.test(place.groups.which ?? place.groups.which2) ? 'last' : 'first';
+    // on a kept list the glasses know which line that is; here the English way on the display is read further down
+    if (unseen) return { sure: true, tool: { kind: 'list', do: 'change', [off ? 'offAt' : 'tickAt']: which }, reply: '' };
+    if (zh && lines.length) { const tool = { kind: 'list', do: 'change', [off ? 'off' : 'tick']: [lines.at(which === 'last' ? -1 : 0).text] }; return { sure: true, tool, reply: changeText(tool, zh) }; }
+  }
+  const had = unseen && !/[?？]\s*$/.test(whole) && loose.match(zh ? ZH_HAD : HAD), named_ = had ? things(had.groups.x ?? had.groups.y) : null;
+  if (named_?.every((x) => thing(x) >= 0)) return { sure: true, tool: { kind: 'list', do: 'change', tick: named_.map(back) }, reply: '' };
   // from home too a whole list waits for the tap
   if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '要删除整个清单吗？在眼镜上轻点确认，滑动则保留。' : 'Delete the whole list? Tap the glasses for yes, swipe for no.' };
   // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list

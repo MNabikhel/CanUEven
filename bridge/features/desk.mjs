@@ -146,7 +146,7 @@ const SAY = {
     workIq: 'Not done: Work IQ is on, so no drafts or answers go to the computer. Switch Work IQ off in Settings to have them back. Your own words still go: say "Put on my computer:" and the words.',
     full: `Not done: ${MOST} texts wait on the computer already. Copy or remove one there first.`, long: `Not done: that is too long. ${LONGEST} characters is the most.`,
     late: 'Not done: CanUEven no longer has it. Say it once more.', gone: 'It is not on your computer any more.', failed: 'The model did not write the whole message. Ask for something short and try again.', same: 'Not changed. Say what to change, like "leave out the first sentence".',
-    notSent: 'Not sent.', send: 'CanUEven sends nothing. Put it on your computer, then copy it there.', sendNot: 'CanUEven sends nothing. Copy it on your computer and send it yourself.', copied: 'It was copied on the computer already.', first: 'Not changed. It is on your computer: swipe down on that screen to take it off, then say it again.',
+    kept: 'OK. Nothing was put on your computer.', notSent: 'Not sent.', send: 'CanUEven sends nothing. Put it on your computer, then copy it there.', sendNot: 'CanUEven sends nothing. Copy it on your computer and send it yourself.', copied: 'It was copied on the computer already.', first: 'Not changed. It is on your computer: swipe down on that screen to take it off, then say it again.',
     check: (list) => `Check this, you did not say it: ${list}`,
   },
   zh: {
@@ -157,12 +157,14 @@ const SAY = {
     workIq: '没有放上去：Work IQ 已打开，不写草稿，也不把回答放到电脑上。在设置里关闭 Work IQ 就可以了。你自己的话仍然能放：请说“放到我的电脑上：”，再说内容。',
     full: `没有放上去：电脑上已经有 ${MOST} 段文字。请先在电脑上复制或移除一段。`, long: `没有放上去：太长了，最多 ${LONGEST} 个字。`,
     late: '没有放上去：CanUEven 已经没有这段内容了，请再说一次。', gone: '电脑上已经没有这段文字了。', failed: '模型没有写出完整的信息。请让它写短一点，再试一次。', same: '没有改动。请说出要改什么，例如“去掉第一句”。',
-    notSent: '没有发送。', send: 'CanUEven 不会发送。请放到电脑上，再在那里复制。', sendNot: 'CanUEven 不会发送。请在电脑上复制，再自己发送。', copied: '已经在电脑上复制了。', first: '没有改动。它已在电脑上：请先在那个画面下滑拿掉，再说一次。',
+    kept: '好的。没有放到电脑上。', notSent: '没有发送。', send: 'CanUEven 不会发送。请放到电脑上，再在那里复制。', sendNot: 'CanUEven 不会发送。请在电脑上复制，再自己发送。', copied: '已经在电脑上复制了。', first: '没有改动。它已在电脑上：请先在那个画面下滑拿掉，再说一次。',
     check: (list) => `请核对，这不是你说的：${list}`,
   },
 };
 // "Send it" on a draft: CanUEven does not send, and the model is not asked to pretend
 const SEND = /^(?:(?:ok(?:ay)?|yes|yeah|now|please|just|and|can you|could you|go ahead and)[,]? )*(?:send(?: (?:that|this) one)?(?: (?:now|please))?[.!?]*$|(?:send|e-?mail|text) (?:it|this|that|(?:(?:her|him|them) )?(?:the|that|this) (?:message|reply|draft|e-?mail|text|note)|(?:her|him|them) it)(?: (?:to|off)(?: [^?]{1,40}?)?)??(?: (?:now|please|for me|tonight|today|tomorrow))*[.!?]*$)|^(?:请|請|帮我|幫我|现在|現在)?(?:把(?:它|这个|這個|信息|訊息|回复|回覆))?(?:发|發)(?:送|出去|了|一下|给.{1,8}|給.{1,8})?吧?[。！!]*$/iu;
+// the whole of it calls the draft off: "don't mention the price" changes it
+const NOT_THIS = /^(?:(?:no|nah|oh|ok(?:ay)?|actually|sorry)[,.! ]+)*(?:no|don'?t|do not|never ?mind|forget (?:it|that|about it)|cancel(?: (?:it|that))?|scrap (?:it|that)|leave it|don'?t (?:send|write|bother)(?: (?:it|that))?|no need|stop)(?:[, ]+(?:thanks|thank you|please|don'?t|never ?mind))*[.!]*$|^(?:(?:不|哦|啊|那)[，, ]*)*(?:算了|不用了|不要了|不写了|不发了|别写了|别发了|取消(?:吧)?)[吧啦。！!]*$/iu;
 const sends = (text) => SEND.test(String(text).trim()) && deskRequest(text)?.do !== 'that';
 const wordsFor = (zh) => SAY[zh ? 'zh' : 'en'];
 const no = (ctx, why) => ({ ok: false, why, en: SAY.en[why], zh: ctx.script(SAY.zh[why]) });
@@ -233,9 +235,10 @@ export default {
     { en: 'Put on my computer: ...', zh: '放到我的电脑上：……', about: { en: 'Your own words, ready to copy there.', zh: '把你自己的话放到电脑上，方便复制。' }, like: { en: 'call the plumber at nine', zh: '九点给水管工打电话' } },
   ],
   /** On the display a draft comes first: "shorter" is about it, not about an older answer. */
-  onDisplay: (text, ctx) => (onPut(ctx?.about) && (draftChange(text)?.how ?? 'words') !== 'words') || (onDraft(ctx?.about) && (Boolean(draftChange(text)) || sends(text) || deskRequest(text)?.do === 'that')) || Boolean(ctx?.maker?.answering?.() && deskRequest(text)),
+  onDisplay: (text, ctx) => (onDraft(ctx?.about) && NOT_THIS.test(String(text ?? '').trim())) || (onPut(ctx?.about) && (draftChange(text)?.how ?? 'words') !== 'words') || (onDraft(ctx?.about) && (Boolean(draftChange(text)) || sends(text) || deskRequest(text)?.do === 'that')) || Boolean(ctx?.maker?.answering?.() && deskRequest(text)),
   match(text, ctx) {
     if (sends(text) && (onDraft(ctx?.about) || ctx.before?.desk || texts.length)) return { do: 'send', id: onDraft(ctx?.about) ? ctx.about.id : '' };      // right after a text for the computer too
+    if (onDraft(ctx?.about) && NOT_THIS.test(String(text ?? '').trim())) return { do: 'leave' };     // no words for the draft
     if (onPut(ctx?.about) && (draftChange(text)?.how ?? 'words') !== 'words') return { do: 'first' };
     const change = onDraft(ctx?.about) ? draftChange(text) : null;
     if (change) return { do: 'change', id: ctx.about.id, ...change };
@@ -244,6 +247,7 @@ export default {
   },
   async run(asked, ctx) {
     const say = wordsFor(ctx.zh), workIq = Boolean(ctx.cfg?.workIq);
+    if (asked.do === 'leave') return { reply: say.kept, leave: true };
     if (asked.do === 'own') return asked.text ? there({ id: newId(), kind: 'own', text: asked.text }, ctx) : { reply: say.own, still: true };
     if (workIq) return { reply: asked.send ? `${say.notSent}\n${say.workIq}` : say.workIq, still: true };
     if (asked.do === 'first') return { reply: say.first, still: true };
@@ -272,6 +276,7 @@ export default {
     /** The answer to "What should it say?": the words, as they were heard or typed. */
     'POST desk-write': async (ctx, { body }) => {
       const d = draftOf(body?.id), words = String(body?.text ?? '').trim().slice(0, LONGEST), zh = d ? d.lang !== 'en' : isChinese(words), say = wordsFor(zh);
+      if (d && NOT_THIS.test(words)) return { why: 'late', reply: await ctx.script(say.kept) };         // "never mind" is no message
       if (!d || !words || ctx.cfg?.workIq) { const why = !d || !words ? 'late' : 'workIq'; return { why, reply: await ctx.script(say[why]) }; }
       const draft = { ...d, words }, made = await compose(ctx, String(body.id), draft, askDraft(draft), d.lang);
       if (!made.text) { const why = made.over ? 'late' : 'failed'; return { why, reply: await ctx.script(say[why]) }; }

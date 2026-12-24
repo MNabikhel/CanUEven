@@ -21,7 +21,7 @@ const BACK = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+
 const JUST_NOW_MS = 3 * 60000;             // as long as the page holds what a tool did last (glasses/index.js)
 const CLOSES = /^(?:never ?mind|不用了|算了)$/i;          // these may close without a word; the others ask for something to be undone
 const MINE = ['timer', 'list', 'stopwatch', 'counter'];
-const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other'], list: ['start', 'add', 'change'] };
+const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other', 'move', 'chosen'], list: ['start', 'add', 'change'] };
 
 // Each phone has its own (phonePage in lib.mjs), the last few of them:
 //   just: what its last sentence ordered: { at, feature, tools, before, has }, or null
@@ -48,6 +48,12 @@ export function takeDeed() {
 export function noteDeed(tools) {
   const done = tools.filter((t) => !['show', 'undo'].includes(t.do));
   if (done.length) keep({ deed: { at: Date.now(), kinds: [...new Set(done.map((t) => t.kind))] } });
+}
+
+/** For a sentence that was only about the one before it, and changed nothing: "that is not what I said", "scratch that",
+ *  "never mind". What the sentence before really did (takeDeed) stays what "undo" takes back. */
+export function stillThere(deed) {
+  if (deed) keep({ deed });
 }
 
 /** "undo", "put it back", "撤回", with "no," or "actually" before it. "put the milk back" is an order for a list. */
@@ -104,7 +110,7 @@ function reverse(tool, ctx, just, phrase) {
     if (tool.do === 'show') return { say: SAY.ok };
     // the page says what it did last: nothing new there means that the order changed nothing
     const changed = CHANGES[kind].includes(tool.do) && last?.kind === kind && last.at !== just.before
-      && (tool.do === 'other' || tool.do === 'change' ? last.did !== 'undo' : last.did === tool.do);
+      && (['other', 'change', 'chosen'].includes(tool.do) ? last.did !== 'undo' : last.did === tool.do);
     // a new timer or line is taken back: in Chinese 恢复 would say that it is there again
     return changed ? { say: (last.did === 'start' || (kind === 'list' && last.did === 'add') ? [SAY.back[0], '已撤回。'] : SAY.back), tool: { kind, do: 'undo' } } : { say: SAY.cannot };
   }
@@ -116,10 +122,22 @@ function reverse(tool, ctx, just, phrase) {
   return { say: SAY.cannot };
 }
 
+// other everyday ways to ask for the last change back, put into "undo"
+const BEFORE_UNDO = /^(?:(?:oh|no|wait|oops|sorry|actually)[,.! ]+)*(?:(?:i (?:wanted|needed) (?:that|it|those|them)(?: back)?|not that(?: one)?|my mistake|that was a mistake)[,.;! ]+)*/i;
+const UNDO_TOO = /^(?:please )?(?:undo (?:the )?(?:last )?(?:clearing|removal|removing|delet(?:ion|ing|e)|adding|addition|change|action|step|thing)|(?:take back|reverse|revert) (?:the |that )?(?:last )?(?:thing|change|one|action)|(?:remove|delete|take off|undo) what (?:you|i) (?:just )?(?:added|did|changed|put (?:on|there))|(?:that|the last one) (?:doesn't|does not|didn't) count)(?: please)?$/i;
+const ZH_UNDO_TOO = /^(?:(?:不对|等等?|哎呀?|哦)[，,。 ]*)*(?:刚才|刚刚)(?:那个|那次|那一下|的)?(?:不算(?:数|了)?|作废)(?:吧)?$/u;
+function plainUndo(said) {
+  const s = said.replace(/[.!。！\s]+$/u, '');
+  if (ZH_UNDO_TOO.test(s)) return '撤销';
+  const rest = s.replace(BEFORE_UNDO, '');
+  return UNDO_TOO.test(rest) || (rest !== s && /^(?:please )?undo(?: (?:that|it))?$/i.test(rest)) ? 'undo' : said;
+}
+
 function match(text, ctx) {
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
   let said = String(text ?? '').trim();
+  said = plainUndo(said);
   if (thatOneNotWanted(said) && just && Date.now() - just.at <= JUST_NOW_MS) said = '撤回';   // with nothing just done, it means nothing here
   const phrase = said.match(PHRASE)?.[1] ?? (letGo(said) ? '算了' : undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
@@ -160,6 +178,8 @@ function match(text, ctx) {
     if (fresh) return { ...asked, heard: true, undo: undo || scrap };
     if (undo || scrap) return { ...asked, heard: true, late: true, undo: true };     // too long ago: said, and never a bare "OK"
   }
+  // a timer stopped by a touch since the last order (a double tap on a paused one): that is what "undo" brings back
+  if (undo && about?.last?.kind === 'timer' && about.last.did === 'stop' && about.last.at > (just?.at ?? 0) + 500 && !just?.tools.some((t) => t.kind === 'timer' && t.do === 'stop')) return null;
   // after only a question, unless a touch changed something since: a list or timer from before it stays
   const touched = about?.last && about.last.at !== lastAsked;
   if (!just && (undo || scrap) && ctx.last?.answered && !ctx.last.ordered && !touched && [undefined, ...MINE].includes(about?.kind)) return { ...asked, nothing: true, none: true };
@@ -218,10 +238,14 @@ export default {
       return { reply: said(SAY.justNow) };
     }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
+    // "never mind" and its like that dropped nothing are no sentence of their own: "undo" still reaches what was done before
+    const remark = nothing && !asked.undo && !asked.nothing;
+    if (remark) stillThere(ctx.lastDeed);
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone
     // lines just added stay (only "undo" takes them off), and it is said how: nothing about a timer
-    if (nothing && !CLOSES.test(asked.phrase) && just?.tools.length && just.tools.every((t) => t.kind === 'list')) return { reply: said(SAY.lines) };
+    // ("say: undo" only where it brings something: not after an order that changed nothing, unless lines went before it)
+    if (nothing && !CLOSES.test(asked.phrase) && just?.tools.length && just.tools.every((t) => t.kind === 'list')) return { reply: said(last?.at === just.before && !offered ? SAY.unchanged : SAY.lines) };
     if (nothing && !CLOSES.test(asked.phrase)) {
       // "undo" said once more after this reaches nothing older either
       if (asked.undo) done();
@@ -229,7 +253,7 @@ export default {
     }
     const reply = nothing ? said(SAY.ok) : [...new Set(real.map((d) => said(d.say)))].join(' ');
     // once taken back, the same words again must not bring it back, nor reach an older one
-    done();
+    if (!remark) done();
     if (!first) return { reply, ...(nothing || real.every((d) => d.say === SAY.ok) ? { leave: true } : {}) };
     return { reply, tool: first.tool, ...(rest.length ? { also: rest.map((d) => ({ reply, tool: { ...d.tool, lang: ctx.lang } })) } : {}) };
   },
