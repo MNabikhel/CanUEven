@@ -228,7 +228,7 @@ export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
 }
 
 // "cancel all timers" and nothing else: these words leave the reminders
-export const ALL_TIMERS = /^(?:(?:(?:can|could|would) you |please )*(?:stop|cancel|clear)(?: all)?(?: (?:of )?(?:my|the))? timers(?: please)?|(?:请|帮我)?(?:取消|停止|删掉|关掉)所有(?:的)?(?:计时器|计时))[.!?。！？]*$/i;
+export const ALL_TIMERS = /^(?:(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: (?:of )?(?:my|the))? timers(?:[,.]? (?:please|now|for me|thanks|thank you|too))*|(?:请|帮我)?(?:取消|停止|删掉|关掉)所有(?:的)?(?:计时器|计时)(?:[，,]?(?:谢谢|謝謝))?)[.!?。！？]*$/i;
 
 /** What a change does to the list: "Added: butter. Taken off: milk." */
 export function changeText({ add, off, tick, untick, swap }, zh = false) {

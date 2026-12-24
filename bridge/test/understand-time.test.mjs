@@ -178,3 +178,24 @@ test('asking in Chinese what timers run is answered on the glasses', async (t) =
     assert.notEqual(got.tool?.do, 'show', `${said}: ${got.reply}`); assert.equal(a.timers().length, 2, said);
   }
 });
+
+// ---- "cancel all my timers, and my reminders" -------------------------------------------------------------------
+const BOTH = ['set a pasta timer for 10 minutes', 'remind me in 30 minutes to call mum'];
+test('timers and reminders are both stopped, with a comma or a thank-you in the sentence', async (t) => {
+  const open = await phone(t);
+  for (const said of ['cancel all my timers, and my reminders', 'cancel all my timers and my reminders thanks', 'cancel all my timers and my reminders, thank you', 'stop all timers, and all reminders please',
+    'cancel all the timers. And the reminders.', 'cancel my reminders, and my timers', 'delete all timers and reminders, thanks', 'clear all my timers, and also my reminders', '取消所有计时器，还有提醒', '取消所有计时器和提醒，谢谢']) {
+    const a = await open(BOTH), got = await a.say(said);
+    assert.deepEqual(a.timers(), [], `${said}: ${got.reply}`);
+  }
+});
+
+test('what does not ask for both leaves the reminder', async (t) => {
+  const open = await phone(t);
+  await nothing(open, BOTH, ["don't cancel all my timers, and my reminders", 'did you cancel all my timers, and my reminders?', 'I cancelled all my timers, and my reminders', 'should I cancel all my timers and my reminders?',
+    'how do I cancel all timers and reminders?', 'she said cancel all the timers and reminders', '别取消所有计时器和提醒', '怎么取消所有计时器和提醒', '取消所有计时器和提醒了吗']);
+  for (const said of ['cancel all my timers, not my reminders', 'cancel all my timers, thanks', 'delete all my timers please', 'cancel all the timers, thank you', '取消所有计时器，谢谢']) {
+    const a = await open(BOTH); await a.say(said);
+    assert.ok(a.one('call mum'), said);
+  }
+});

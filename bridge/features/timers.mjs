@@ -95,8 +95,8 @@ export function timerRequest(text) {
   const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '').replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '')));
   if (!s.trim() || s.length > 300) return null;
   // "stop all timers and reminders", as the app itself says to: today's reminders are timers
-  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, both: true };
-  if (/^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉|關掉)(?:所有|全部)的?(?:我的)?(?:(?:计时器?|計時器?)(?:和|跟|以及)(?:所有的?)?(?:我的)?提醒|提醒(?:和|跟|以及)(?:所有的?)?(?:我的)?(?:计时器?|計時器?))(?:吧)?[。！!.]*$/u.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, both: true };
+  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers(?:,? and|[,.](?: and)?)(?: also)? (?:all )?(?:of )?(?:(?:my|the) )?reminders|reminders(?:,? and|[,.](?: and)?)(?: also)? (?:all )?(?:of )?(?:(?:my|the) )?timers)(?:[,.]? (?:please|now|for me|thanks|thank you|too|as well))*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, both: true };
+  if (/^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉|關掉)(?:所有|全部)的?(?:我的)?(?:(?:计时器?|計時器?)(?:[，,]?(?:和|跟|以及|还有|還有)|[，,、])(?:所有的?)?(?:我的)?提醒|提醒(?:[，,]?(?:和|跟|以及|还有|還有)|[，,、])(?:所有的?)?(?:我的)?(?:计时器?|計時器?))(?:吧)?(?:[，,]?(?:谢谢|謝謝))?[。！!.]*$/u.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, both: true };
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
   if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
   const found = many ?? cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));
