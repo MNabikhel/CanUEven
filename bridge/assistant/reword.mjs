@@ -13,14 +13,20 @@ import { switches } from '../features/reminders.mjs';
 // ---- what the sentence is about -------------------------------------------------------------
 const TIMER = /\b(?:timers?|count ?down|alarm|eggs?|pasta|rice|oven|boil\w*|bak\w+|brew|steep|simmer|nap|minutes?|mins?|hours?|seconds?)\b|计时|定时|倒数|闹钟|分钟|小时|秒|鸡蛋|煮|烤|焖|蒸/i;
 const REMIND = /\b(?:remind\w*|nudge|ping|buzz|poke|prod|prompt me|alert|warn|tell me|forget|make sure|mustn'?t|must not|let me miss|o'? ?clock)\b|\b(?:at|by) (?:\d|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|eleven\b|twelve\b|half\b|quarter\b|noon\b)|提醒|叫我|喊我|催我|别忘|别让我忘|记得|[二两三四五六七八九十\d][点點]/i;
-const LIST = /\b(?:list|shopping|groceries|grocery|buy|bought|milk|eggs|bread|ran out|run out|running (?:low|out)|out of|stock up|pick up|get (?:some )?more|buying|to buy|no [a-z]+ left|chores?|to-?dos?)\b|清单|买(?![房车])|购物|没了|用完|快没|采购|待办/i;
+const LIST = /\b(?:list|shopping|groceries|grocery|buy|bought|milk|eggs|bread|ran out|run out|running (?:low|out)|out of|stock up|pick up|get (?:some )?more|buying|to buy|no [a-z]+ left|chores?|to-?dos?)\b|清单|买(?![房车])|购物|没了|用完|快没|采购|待办|要[办做]的事|记成.{0,4}事|\bthing to do\b/i;
 // what the person wants done with it. Deleting is offered only for a sentence that says so
-const AWAY = /\b(?:cancel\w*|stop(?! me)\w*|delete|remove|clear|kill|scrap|drop|ditch|bin (?:the|that|it)|strike|lose the|get rid|no longer|don'?t need|do not need|not needed|turn off|switch off|forget (?:the|about)|take .{1,40}\boff|(?:is|can) go)\b|取消|删|停掉|停止|关掉|不要了|不用了|不用买|不买了|不用计|去掉|划掉|清空|撤掉/i;
+const AWAY = /\b(?:cancel\w*|stop(?! me)\w*|delete|remove|clear|kill|scrap|drop|ditch|bin (?:the|that|it)|strike|lose the|get rid|no longer|don'?t need|do not need|not needed|turn off|switch off|quit (?:timing|counting|reminding|that|the)|forget (?:the|about)|take .{1,40}\boff|(?:is|can) go)\b|取消|删|停掉|停止|关掉|不要了|不用了|不用买|不买了|不用计|去掉|划掉|清空|撤[掉了销]/i;
 const HALT = /\b(?:pause|hold|freeze)\b|暂停/i, AGAIN = /\b(?:resume|unpause|continue|carry on|go(?:ing)? on|restart)\b|继续/i;
 const MORE = /\b(?:add|more|extra|another|longer|extend)\b|加|延长|多(?!少)/i;
 const TICK = /\b(?:tick\w*|cross\w*|check(?:ed)? off|bought|done with|picked up|got (?:the|some|it|them|my))\b|勾|划掉|买到|买好|买了/i;
 const ALL = /\b(?:all|every|both|everything)\b|所有|全部|都/i;
+const TODO = /to-?\s?do\b|\bthing to do\b|chores?|待办|要[办做]的事|记成.{0,4}事/i;
 const NOT = /\b(?:don'?t|do not|never|no need to|needn'?t)\b(?!\s+(?:let|forget|need))|(?:不要|别|不用|不必)(?!忘)/i;
+// told to leave it: nothing is taken away
+const LEAVE_IT = /\b(?:don'?t|do not|never)\s+(?:quit|stop(?! me)|cancel|delete|remove|clear|kill|scrap|drop|ditch|turn off|switch off)\b|(?:别|不要|不用|不许)(?:把[^，,。]{0,10}?)?(?:撤|取消|删|停|关|划掉|去掉|清空)/i;
+// "seven-ish minutes" says seven
+const ISH = /\b(\d+|(?:twenty|thirty|forty|fifty)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen)[ -]?ish\b/gi;
+const read = async (text) => plain(await simple(cleaned(String(text ?? '').trim()))).replace(ISH, '$1');
 const REPEATS = /\b(?:every|each|daily|hourly|weekly)\b|每/i;
 
 // Asked for, not only told. The forms make a small model take anything for an order, so talk ("we had eggs") never
@@ -49,7 +55,7 @@ const FORMS = {
 };
 /** The plain forms that could fit this sentence, or []. may(id): not switched off. running: how many timers there are. */
 export async function formsOf(text, { may = () => true, running = 0, listed = false } = {}) {
-  const s = plain(await simple(cleaned(String(text ?? '').trim())));
+  const s = await read(text);
   if (!s || s.length > 200 || !isOrder(s, 'order') || !asked(s) || REPEATS.test(s)) return [];
   const t = TIMER.test(s), r = REMIND.test(s), l = LIST.test(s), timers = may('own:timers'), lists = may('own:lists'), out = [];
   const add = (...names) => { for (const n of names) if (!out.includes(n)) out.push(n); };
@@ -64,7 +70,7 @@ export async function formsOf(text, { may = () => true, running = 0, listed = fa
     if (timers && t && lengthsIn(s.toLowerCase()).length) add('timer');
     if (timers && r) add('remind');
     if (lists && listed && l && TICK.test(s)) add('tick');
-    if (lists && l) add(/to-?\s?do|chores?|待办/i.test(s) ? 'todo' : 'add');
+    if (lists && l) add(TODO.test(s) ? 'todo' : 'add');
   }
   return out.slice(0, 3);
 }
@@ -115,13 +121,25 @@ const sameTime = (line, said, s) => {
 const DAYS = /\b(?:day after tomorrow|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|next (?:week|month)|january|february|march|april|june|july|august|september|october|november|december|\d{1,2}(?:st|nd|rd|th))\b|大后天|后天|明天|明早|明晚|(?:周|星期|礼拜)[一二三四五六日天末]|下周|下个月|[\d一二三四五六七八九十]+月[\d一二三四五六七八九十]+[日号]/gi;
 const days = (s) => [...new Set((s.match(DAYS) ?? []).map((d) => d.toLowerCase().replace(/^(?:星期|礼拜)/u, '周').replace(/^明[早晚]$/u, '明天')))].sort().join();
 // words that may stand before a thing that was said: "the meds" comes back as "take the meds"
-const LIGHT = /^(?:take|do|check|have|go|get|to)$/i;
+const LIGHT = /^(?:take|put|do|check|have|go|get|to)$/i;
 const ZH_FILL = /[的个了去要把给我一下]/gu;
+// "把窗帘拆一拆" and "地毯要吸一吸" say 拆窗帘 and 吸地毯: the verb stands after what it is done to. Only so: all of
+// what stands after 把, or at the start of a part before 要/得/该, with the verb right behind it
+const WHEN_ZH = /^(?:大后天|后天|明天|今天|今晚|周末|下?(?:个)?(?:周|星期|礼拜)[一二三四五六日天末]|早上|上午|下午|晚上)*/u;
+function turned(item, s) {
+  const when = item.match(WHEN_ZH)[0], rest = [...item.slice(when.length)], text = s.replace(/\s/g, '');
+  if (when && !text.includes(when)) return false;
+  return [1, 2].some((n) => {
+    const verb = rest.slice(0, n).join(''), object = rest.slice(n).join('');
+    if (!/^\p{Script=Han}+$/u.test(verb) || !/^\p{Script=Han}+$/u.test(object)) return false;
+    return new RegExp(`(?:把${object}(?:要|得|该|需要|也|都|先|再|给)*|(?:^|[，,。！!；;])${when}${object}(?:要|得|该|需要)[也都先再]?)${verb}`, 'u').test(text);
+  });
+}
 /** Is the thing named in the person's sentence, word for word (or close to it)? */
 function said(thing, s) {
   const it = String(thing).toLowerCase().trim();
   if (!it) return true;
-  if (HAN.test(it)) return s.replace(ZH_FILL, '').replace(/\s/g, '').includes(it.replace(ZH_FILL, '').replace(/\s/g, ''));
+  if (HAN.test(it)) return s.replace(ZH_FILL, '').replace(/\s/g, '').includes(it.replace(ZH_FILL, '').replace(/\s/g, '')) || turned(it.replace(/\s/g, ''), s);
   const words = (it.match(/[\p{L}\p{N}]+(?:['-][\p{L}\p{N}]+)*/gu) ?? []).filter((w) => !/^(?:the|a|an|my|your|our|some|of|on|for|and|at|in|with)$/.test(w));
   const kept = words.filter((w) => !LIGHT.test(w) || saidSo(w, s));
   return kept.length > 0 && kept.every((w) => saidSo(w, s));
@@ -134,7 +152,7 @@ function honest(deed, s, { timers, listed }) {
   const low = s.toLowerCase(), lengths = lengthsIn(low), times = timesIn(low);
   const distinct = [...new Map(times.map((t) => [`${t.h}:${t.m}`, t])).values()];
   const removes = ['stop', 'cancel'].includes(deed.do) || (deed.do === 'change' && !deed.tick?.length);
-  if (REPEATS.test(low) || (!removes && NOT.test(low))) return false;
+  if (REPEATS.test(low) || (removes ? LEAVE_IT : NOT).test(low)) return false;
   if (deed.kind === 'reminders' && deed.do === 'set') {
     return !AWAY.test(low) && !lengths.length && said(deed.label ?? '', low)
       && (deed.time ? distinct.length === 1 && sameTime(deed.time, distinct[0], low) : !distinct.length);
@@ -187,14 +205,16 @@ function deedOf(got) {
 export async function offerOf(line, text, { understand, ctx, listed = false }) {
   let say = lineOf(line);
   if (!say || /^none\b/i.test(say) || say === '无' || say.length > 80 || HAN.test(say) !== HAN.test(text)) return [];
-  const s = plain(await simple(cleaned(String(text).trim())));
+  const s = await read(text);
   // am or pm that nobody said is left out: the next time the clock shows it is meant
   if (!PARTS.test(s) && !LATER.test(s)) say = say.replace(/(\d)\s*[ap]\.?m\.?(?![a-z])/i, '$1').replace(/(?:早上|上午|中午|下午|傍晚|晚上)(?=[\d一二两三四五六七八九十]+[点:：])/u, '');
   const deed = deedOf(await understand(say).catch(() => null));
   if (!deed) return [];
   const low = await simple(say);
   // the rules must have read all of the line's day, and the day must be the one that was said
-  if (days(low) !== days(s) || (days(s) && !(deed.kind === 'reminders' && deed.do === 'set'))) return [];
+  // on a list the day is part of the line: "周末洗纱窗"
+  const inItems = deed.kind === 'list' && deed.do === 'add' && days((deed.items ?? []).join(' ')) === days(low);
+  if (days(low) !== days(s) || (days(s) && !inItems && !(deed.kind === 'reminders' && deed.do === 'set'))) return [];
   if (toolOff(ctx, deed)) return [];
   // a reminder for another day is kept here, and with notes off the tap would set nothing
   if (deed.kind === 'reminders' && deed.do === 'set' && (!switches(ctx.folder).on || switches(ctx.folder).unread)) return [];
