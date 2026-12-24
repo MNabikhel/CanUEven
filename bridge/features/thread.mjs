@@ -70,13 +70,27 @@ const READ = /^(?:read (?:it|that)(?: (?:back|out))?(?: to me)?|what(?:'s| is) o
 const AGAIN = /^(?:open (?:it|that)(?: again| back up)?|(?:再|重新)(?:打开|打開|开|開)(?:它)?(?:一下)?)$/u;
 const WHEN = /^(?:when (?:is (?:it|that)(?: again)?|was (?:it|that))|(?:是)?(?:什么时候|什麼時候|几点|幾點)(?:来着|來著)?)$/u;
 // "and bread too", "还要鸡蛋": what is added is said, the list is not
-const AND_TOO = [/^(?:and|oh and|also) (?!(?:.*\b)?(?:good|thank|thanks|bye|love|sorry|luck|me|you|him|her|us|i|it|that|this|them|one|so|then|now|today|tonight|tomorrow|what|how|why|when|is|are)\b)([\p{L}\d' -]{2,30}?),? (?:too|as well)$/u, /^(?:再加|还要|還要|还有|還有)(?!.*(?:别|別|其他|多|就|等|几|幾|谢|謝|吗|嗎|呢|么|麼|什|分|秒|小时|小時|钟|鐘|一[点點下]|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
-// "and we need lemons too", 还要买面包: the line is lemons, 面包. What it cannot tell is left as it was said.
-function bare(line) {
-  const en = /^(?:also )?we(?:'ll)? (?:also |still )?need (?:to (?:get|buy|pick up) )?(?:(?:some|an?|the|more) )?(.+)$/.exec(line)?.[1];
-  if (en) return things(en) ? en : line;
-  const zh = /^多?[买買](?:一?[点點]儿?|些)?(.+)$/u.exec(line)?.[1];       // only what everybody buys: 买车 can be the thing to do
-  return zh && thing(zh.replace(/^(?:[一二两兩三四五六七八九十半\d]+)[个個盒瓶包斤袋箱块塊罐条條把]/u, '')) >= 0 ? zh : line;
+const AND_TOO = [
+  /^(?:(?:oh|ok|okay|so)[, ]+)*(?:and |also )(?:also )?(.{2,60}?),? (?:too|as well)(?:,? please)?$/u,
+  /^(?:oh|also)[, ]+([\p{L}\d' -]{2,30}?)(?:,? (?:too|as well))?$/u,
+  /^(?:(?:那|哦|噢|对了|對了|另外)[，,\s]*)*(?:我们|我們|咱们|咱們)?(?:再加|还要|還要|还有|還有|还需要|還需要)(?!.*(?:别|別|其他|多|就|等|几|幾|谢|謝|吗|嗎|呢|么|麼|什|分|秒|小时|小時|钟|鐘|一[点點下]|它|那|这|這|我|你|他|她|们|們))([\p{Script=Han}\d]{1,10}?)(?:也要|也)?$/u,
+];
+// what stands before the thing in "and we need lemons too"; any other sentence with a subject or a verb of its own is talk
+const WANTS = /^(?:(?:(?:we|i)(?:'ll|'d| will| would| are| am|'re|'m)? (?:(?:also|still|really|just) )*(?:(?:need|want|could do with|going to need)(?: (?:to )?(?:get|buy|grab|pick up))?|(?:should|must|have to|got to|need to) (?:get|buy|grab|pick up))|get|buy|grab|pick up|don't forget|do not forget) )(?:(?:some|an?|the|more) )?(.+)$/;
+const TALK = /\b(?:we|i|you|he|she|they|it|us|me|him|her|them|is|are|am|was|were|did|do|does|had|saw|got|bought|went|said|that|this|there|not|no|never|love|thank|thanks|good|bye|sorry|luck|so|then|now|today|tonight|tomorrow|what|how|why|when)\b|n't\b|'(?:s|re|ve|ll|m|d)\b/;
+const NO_LINE = /^(?:(?:the|my|our) )?(?:kids?|children|baby|mum|mom|dad|dog|cat|wife|husband|boys?|girls?|family|others?|rest|break|holiday|chat|word|hand|moment|minute|hug)$/;
+/** The line in what follows "and", or null when it is talk and no line. */
+function bare(line, asked) {
+  if (/[\u3400-\u9fff]/u.test(line)) {
+    const zh = /^多?[买買](?:一?[点點]儿?|些)?(.+)$/u.exec(line)?.[1];       // only what everybody buys: 买车 can be the thing to do
+    return zh && thing(zh.replace(/^(?:[一二两兩三四五六七八九十半\d]+)[个個盒瓶包斤袋箱块塊罐条條把]/u, '')) >= 0 ? zh : line;
+  }
+  const wanted = WANTS.exec(line), it = (wanted?.[1] ?? line).replace(/^(?:some|more) /, ''), all = things(it);
+  if (NO_LINE.test(it) || TALK.test(it) || /^to /.test(it) || (wanted && !all)) return null;
+  // "oh mum", with no "and" and no "too": only what everybody buys
+  if (asked && !all?.every((x) => thing(x) >= 0)) return null;
+  // "get the car washed" is a thing to do, as it stands
+  return wanted && /^(?:get|buy|grab|pick up|don't|do not) /.test(line) && !all.every((x) => thing(x) >= 0) ? line : it;
 }
 const first = (res, s) => { for (const r of res) { const got = r.exec(s); if (got) return got.slice(1).filter((x) => x !== undefined); } return null; };
 
@@ -191,7 +205,12 @@ export function follow(text, ctx) {
     return { ask: which(here, a, b) };
   }
   if (READ.test(s)) return t.kind === 'list' ? { say: zh ? '显示清单' : 'show my list' } : null;
-  if (t.kind === 'list' && (got = first(AND_TOO, s))) { const line = bare(got[0]); return { say: zh ? `把${line}加到清单里` : `add ${line} to my list` }; }
+  // tidy() takes a leading "oh" away, which is what tells "oh lemons too" from talk
+  const spoken_ = String(text).trim().toLowerCase().replace(/[.!。！\s]+$/u, '');
+  if (t.kind === 'list' && (got = first(AND_TOO, s) ?? first([AND_TOO[1]], spoken_))) {
+    const line = bare(got[0], !AND_TOO[0].test(s) && !AND_TOO[2].test(s));
+    if (line) return { say: zh ? `把${line}加到清单里` : `add ${line} to my list` };
+  }
   if (AGAIN.test(s) && t.kind === 'app') { const name = appName(t, here); return name ? { say: zh ? `打开${name}` : `open ${name}` } : null; }
   if (WHEN.test(s) && t.kind === 'reminder') return { say: zh ? '我有哪些提醒' : 'what are my reminders' };
   return null;
