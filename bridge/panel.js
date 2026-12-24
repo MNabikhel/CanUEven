@@ -643,7 +643,6 @@ function tryThis(text) {
   if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
   if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
-  if (innerWidth <= 800) $('lens').parentElement.scrollIntoView({ block: 'nearest' });      // the sentences stand below the display there
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
@@ -655,9 +654,21 @@ const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look 
     want.focus();
   },
 }))));
+// Under 800 wide the line one types in is at the foot: there the sentences stand first and the display under them.
+// The page itself is put in that order, so that Tab goes the way one reads.
+const narrow = globalThis.matchMedia?.('(max-width: 800px)');
+function placeTry() {
+  const stage = $('try-stage'), said = $('said-first'), glasses = $('glasses');
+  if (!narrow || glasses.closest('.screen')?.id !== 'try') return;   // the display is with an app just now
+  if (narrow.matches) stage.append(said, glasses); else stage.append(glasses, said);
+}
+narrow?.addEventListener?.('change', placeTry);
+placeTry();
+/** All of the display, its buttons and its note come above the chat, once the chat has grown to its height. */
+const seeTry = () => { if (innerWidth <= 800) setTimeout(() => { if (!$('try').hidden) $('glasses').scrollIntoView({ block: 'nearest' }); }, 150); };
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
-const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
+const openTool = (r) => lookFile().then((l) => l.answer(r)).then((shown) => { seeTry(); return shown; }).catch(() => false);
 const held = () => lookFile().then((l) => l.held()).catch(() => null);
 
 // A question is answered piece by piece as the model writes it.
@@ -721,6 +732,7 @@ async function askTyped() {
   } catch (e) { lens(inScreen(e.message)); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); $('try-home').hidden = false; }
   finally { $('lens').setAttribute('aria-busy', 'false'); }
   busy = false; $('ask').setAttribute('aria-disabled', 'false');
+  seeTry();
   refreshHealth();
 }
 $('ask').onclick = () => ($('q').value.trim() ? askTyped() : $('q').focus());
@@ -920,6 +932,7 @@ function playOnScreen(app, lang, left) {
 }
 function stopPlaying() {
   $('try-stage').prepend($('glasses'));
+  placeTry();                                                   // under the sentences on a narrow window
   $('app-display').classList.remove('words');
   lookFile().then((l) => l.stop()).catch(() => {});
 }
@@ -1510,7 +1523,7 @@ await import('./panel/chat-page.js').then(({ mountChat }) => {
   chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), held, post,
     // on Try it a typed question's answer stands on the display too, which says it appears there
     answered: (said, text) => { if ($('try').hidden) return; look?.away(); lens(`Q: ${said}\n\n${text}`);
-      if (innerWidth <= 800) $('lens').parentElement.scrollIntoView({ block: 'nearest' }); },
+      seeTry(); },
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });

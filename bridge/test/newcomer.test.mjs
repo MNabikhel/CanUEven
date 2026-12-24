@@ -21,9 +21,18 @@ test('once a company is chosen the chat asks the computer again at once, so LM S
   assert.match(js, /if \(switching\) chat\?\.screen\(\);/);
 });
 
-test('on a narrow window Try it\'s display stands at the foot, beside the line one types in, and is brought into view', () => {
-  assert.match(read('panel.html'), /#try:not\(\[hidden\]\) \{ display: flex; flex-direction: column; \}\n\s+#try-stage \{ display: contents; \}\n\s+#try #glasses \{ order: 1;/);
-  assert.match(read('panel.js'), /if \(innerWidth <= 800\) \$\('lens'\)\.parentElement\.scrollIntoView\(\{ block: 'nearest' \}\); \},/);
+test('on a narrow window the sentences stand before the display in the page itself, so Tab goes the way one reads', () => {
+  const html = read('panel.html'), js = read('panel.js');
+  assert.doesNotMatch(html, /#try-stage \{ display: contents|#try #glasses \{ order:/, 'nothing is put elsewhere by CSS');
+  assert.match(js, /if \(narrow\.matches\) stage\.append\(said, glasses\); else stage\.append\(glasses, said\);/);
+  assert.match(js, /\$\('try-stage'\)\.prepend\(\$\('glasses'\)\);\n\s+placeTry\(\);/, 'a display that comes back from an app is put in its place too');
+});
+
+test('after an answer, or what went wrong, the whole of the display and its buttons is brought above the chat', () => {
+  const js = read('panel.js');
+  assert.match(js, /const seeTry = \(\) => \{ if \(innerWidth <= 800\) setTimeout\(\(\) => \{ if \(!\$\('try'\)\.hidden\) \$\('glasses'\)\.scrollIntoView\(\{ block: 'nearest' \}\); \}, 150\); \};/);
+  assert.match(js, /busy = false; \$\('ask'\)\.setAttribute\('aria-disabled', 'false'\);\n\s+seeTry\(\);/, 'also when it failed: the note and Open Home');
+  assert.match(js, /lens\(`Q: \$\{said\}\\n\\n\$\{text\}`\);\n\s+seeTry\(\); \},/);
 });
 
 test('Connectors with nothing connected yet says nothing about a leaked address, nor about what a company may read', () => {
