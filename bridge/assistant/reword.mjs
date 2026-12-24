@@ -15,10 +15,10 @@ const TIMER = /\b(?:timers?|count ?down|alarm|eggs?|pasta|rice|oven|boil\w*|bak\
 const REMIND = /\b(?:remind\w*|nudge|ping|buzz|poke|prod|prompt me|alert|warn|tell me|forget|make sure|mustn'?t|must not|let me miss|o'? ?clock)\b|\b(?:at|by) (?:\d|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|eleven\b|twelve\b|half\b|quarter\b|noon\b)|提醒|叫我|喊我|催我|别忘|别让我忘|记得|记[着著]|[二两三四五六七八九十\d][点點]/i;
 const LIST = /\b(?:list|shopping|groceries|grocery|buy|bought|milk|eggs|bread|ran out|run out|running (?:low|out)|out of|stock up|pick up|get (?:some )?more|buying|to buy|no [a-z]+ left|chores?|to-?dos?)\b|清单|买(?![房车])|购物|没了|用完|快没|采购|待办|要[办做]的事|记成.{0,4}事|\bthing to do\b/i;
 // what the person wants done with it. Deleting is offered only for a sentence that says so
-const AWAY = /\b(?:cancel\w*|stop(?! me)\w*|delete|remove|clear|kill|scrap|drop|ditch|bin (?:the|that|it)|strike|lose the|get rid|no longer|don'?t need|do not need|not needed|turn off|switch off|quit (?:timing|counting|reminding|that|the)|forget (?:the|about)|take .{1,40}\boff|(?:is|can) go)\b|取消|删|停掉|停止|关掉|不要了|不用了|不用买|不买了|不用计|去掉|划掉|清空|撤[掉了销]/i;
-const HALT = /\b(?:pause|hold|freeze)\b|暂停/i, AGAIN = /\b(?:resume|unpause|continue|carry on|go(?:ing)? on|restart)\b|继续/i;
-const MORE = /\b(?:add|more|extra|another|longer|extend)\b|加|延长|多(?!少)/i;
-const TICK = /\b(?:tick\w*|cross\w*|check(?:ed)? off|bought|done with|picked up|got (?:the|some|it|them|my))\b|勾|划掉|买到|买好|买了/i;
+const AWAY = /\b(?:cancel\w*|stop(?! me)\w*|delete|remove|clear|kill|scrap|drop(?! of\b)|ditch|bin (?:the|that|it)|strike|lose the|get rid|no longer|don'?t need|do not need|not needed|turn off|switch off|quit (?:timing|counting|reminding|that|the)|forget (?:the|about)|take .{1,40}\boff|(?:is|can) go)\b|取消|删|停掉|停止|关掉|不要了|不用了|不用买|不买了|不用计|去掉|划掉|清空|撤[掉了销]|掐掉/i;
+const HALT = /\b(?:pause|hold|freeze)\b|暂停|停一[停下会]|先停/i, AGAIN = /\b(?:resume|unpause|continue|carry on|go(?:ing)? on|restart)\b|继续/i;
+const MORE = /\b(?:add|more|extra|another|longer|extend)\b|加|延长|续|多(?!少)/i;
+const TICK = /\b(?:tick\w*|cross\w*|check(?:ed)? off|bought|done with|picked up|got (?:the|some|it|them|my))\b|勾|划[掉了]|买到|买好|买了/i;
 const ALL = /\b(?:all|every|both|everything)\b|所有|全部|都/i;
 const TODO = /to-?\s?do\b|\bthing to do\b|chores?|待办|要[办做]的事|记成.{0,4}事/i;
 const NOT = /\b(?:don'?t|do not|never|no need to|needn'?t)\b(?!\s+(?:let|forget|need))|(?:不要|别|不用|不必)(?!忘)/i;
@@ -55,6 +55,16 @@ const TELLS_OF = /\b(?:yesterday|last (?:night|week)|was|were|had|spent|took|did
 const POLITELY = /\b(?:mustn'?t|please|can you|could you|would you|will you|remind|make sure|for me|sort)\b|帮|提醒|叫我|记得/i;
 const asked = (s) => AWAY.test(s) || HALT.test(s) || AGAIN.test(s) || ((ASKS.test(s) || TOLD.test(s) || MOVE.test(s) || SWAP.test(s)) && (!TELLS_OF.test(s) || POLITELY.test(s)));
 
+// Not asked in so many words, but something to go by: a length of time, a time of day, something running out, or a
+// timer that runs. Talk that tells of the past, a wish about how things are and a plain "it is ..." are left alone
+const RUN_OUT = /\bwe need\b|\b(?:nearly|almost) (?:gone|empty|finished)\b|\bnot (?:a|an|any|one) [^,.]{0,40}\bleft\b|\blow on\b|\bbetter (?:get|buy)\b|\bshould (?:get|buy|grab|pick up)\b|只剩|见了?底|顺便(?:带|买)|捎(?:两|点|些|一|个|上)|该买/i;
+const DEALT = /\b(?:done|sorted|finished|got (?:it|them|the)|in (?:my|the) (?:bag|basket|trolley|cart|cupboard|fridge))\b|已经|做完|搞定|买回|拎回|划了/i;
+const CLOCKED = /\b(?:clock|counting|timing)\b|倒计|[那个的]表|盯/i;
+const JUST_SAYS = /^(?:it'?s|it is|there(?:'s| is| are)|if|i wish)\b|要是|如果/i;
+const hinted = (s, { running, listed }) => !TELLS_OF.test(s) && !JUST_SAYS.test(s) && !NOT.test(s) && !/\b(?:went|came|said|told)\b/i.test(s)
+  && (lengthsIn(s.toLowerCase()).length > 0 || timesIn(s.toLowerCase()).length > 0 || RUN_OUT.test(s)
+    || (running > 0 && CLOCKED.test(s)) || (listed && DEALT.test(s)));
+
 // ---- what is added to the question ----------------------------------------------------------
 // THING and NAME stand for the person's words: an example with a real thing in it gets copied by a small model
 const FORMS = {
@@ -76,10 +86,12 @@ const FORMS = {
 export async function formsOf(text, { may = () => true, running = 0, listed = false } = {}) {
   const s = await read(text);
   // ("rather than any old milk" asks nothing)
-  if (!s || s.length > 200 || !isOrder(s.replace(/\b(rather than|instead of) any\b/i, '$1'), 'order') || !asked(s) || REPEATS.test(s)) return [];
-  const t = TIMER.test(s), r = REMIND.test(s), l = LIST.test(s), timers = may('own:timers'), lists = may('own:lists'), out = [];
+  if (!s || s.length > 200 || !isOrder(s.replace(/\b(rather than|instead of) any\b/i, '$1'), 'order') || !(asked(s) || hinted(s, { running, listed })) || REPEATS.test(s)) return [];
+  const timers = may('own:timers'), lists = may('own:lists'), out = [];
   const add = (...names) => { for (const n of names) if (!out.includes(n)) out.push(n); };
   const low = s.toLowerCase(), clock = timesIn(low).length, long = lengthsIn(low).length;
+  const t = TIMER.test(s) || long > 0 || (running > 0 && CLOCKED.test(s)), r = REMIND.test(s) || clock > 0;
+  const l = LIST.test(s) || RUN_OUT.test(s), dealt = listed && DEALT.test(s) && !long && !clock;
   if (timers && clock && !long && MOVE.test(s) && !/\btimers?\b|计时/i.test(s)) add('move');
   else if (lists && listed && !clock && !long && SWAP.test(s) && !/\btimers?\b|计时/i.test(s)) add('swap');     // rice and eggs are on lists too
   else if (AWAY.test(s)) {
@@ -92,8 +104,8 @@ export async function formsOf(text, { may = () => true, running = 0, listed = fa
     if (timers && running && t && MORE.test(s) && lengthsIn(s.toLowerCase()).length) add('more');
     if (timers && t && lengthsIn(s.toLowerCase()).length) add('timer');
     if (timers && r) add('remind');
-    if (lists && listed && l && TICK.test(s)) add('tick');
-    if (lists && l) add(TODO.test(s) ? 'todo' : 'add');
+    if (lists && listed && ((l && TICK.test(s)) || dealt)) add('tick');
+    if (lists && l && !dealt) add(TODO.test(s) ? 'todo' : 'add');
   }
   return out.slice(0, 3);
 }
@@ -124,6 +136,8 @@ const PARTS = /\bmorning|\d ?a\.?m(?![a-z])|\ba\.m\b|早|上午|凌晨/i, LATER 
 /** The times of day in a sentence: [{ h, m, half }]. A bare number is one only after "at" or "by", or with am or pm. */
 function timesIn(s) {
   const out = [];
+  // ("只剩一点点" is a little, not one o'clock)
+  if (HAN.test(s)) s = s.replace(/一[点點](?=[点點儿兒])./gu, '');
   if (HAN.test(s)) { for (const m of s.matchAll(new RegExp(ZH_HOUR, 'gu'))) { const at = zhClockOf(m.groups); if (at) out.push(at); } return out; }
   const said = halfPast(s);
   for (const m of said.matchAll(new RegExp(`(?<![\\w:.])${T}(?![\\w])`, 'gi'))) {
@@ -224,7 +238,8 @@ function honest(deed, s, { timers, listed }) {
     }
     if (deed.clear) return /\b(?:clear|empty)\b|清空/i.test(low) && AWAY.test(low);
     if (deed.off?.length) return AWAY.test(low) && all(deed.off) && !deed.tick?.length;
-    return (TICK.test(low) || AWAY.test(low)) && Boolean(deed.tick?.length) && all(deed.tick);
+    // ticking is also offered for a thing that is said to be dealt with: "the batteries are in my bag now"
+    return (TICK.test(low) || AWAY.test(low) || DEALT.test(low)) && Boolean(deed.tick?.length) && all(deed.tick);
   }
   return false;
 }
