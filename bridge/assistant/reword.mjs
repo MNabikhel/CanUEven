@@ -83,8 +83,11 @@ export const lineOf = (reply) => (String(reply ?? '').split('\n').map((x) => x.t
 const SHAPE = /^(?:none$|set a .{0,40}timer\b|remind me (?:at|in|on|tomorrow|to)\b|cancel the .{0,40}(?:timer|reminder)$|pause the .{0,40}timer$|resume the .{0,40}timer$|add .{1,60} to (?:my|the) .{0,20}(?:list|timer)$|(?:remove|tick off) .{1,60} (?:from|on) my .{0,20}list$|设(?:一)?个.{0,20}计时器$|取消.{0,20}(?:计时器|提醒)$|(?:暂停|继续).{0,20}计时器$|.{0,20}提醒我.{0,30}$|把.{1,30}(?:加到|从).{0,6}清单|给.{0,12}计时器加)/i;
 /** The first line is one of the forms, whatever follows it. */
 export const startsLine = (reply) => SHAPE.test(lineOf(reply));
-/** While it is still coming: it could turn out to be one of the forms, so none of it is shown yet. */
-export const mayBeLine = (reply) => /^[\s"'“”*_`>-]*(?:set|remind|cancel|pause|resume|add|remove|tick|none|设|取消|暂停|继续|把|给)|提醒我/i.test(reply) || String(reply).trim().length < 6;
+/** Is this reply the line that was asked for, and so never shown as an answer? said: the tag before it, or ''. A reply
+ *  to a question is an answer whatever its words are like; only our own "none" is not one. */
+export const isAsked = (said, reply) => said === 'order' || (said === 'question' ? /^none$/i.test(lineOf(reply)) && !String(reply).trim().includes('\n') : isLine(reply) || startsLine(reply));
+/** While an answer to a question is still coming: it could turn out to be that "none". */
+export const mayBeNone = (reply) => /^[\s"'“”*_`>-]*(?:n(?:o(?:ne?)?)?)?[\s"'“”*_`.。!！]*$/i.test(reply);
 export const isLine = (reply) => { const all = String(reply ?? '').trim(); return !all.includes('\n') && all.length <= 80 && SHAPE.test(lineOf(all)); };
 
 // ---- only what the person said --------------------------------------------------------------

@@ -11,6 +11,23 @@ const COOKS = /\b(?:ribs?|eggs?|pasta|noodles|rice|dough|bread|loaf|soup|stew|sa
 const EN = /^(?:(?:please|so|oh|and|ok(?:ay)?)[, ]+)*(?:(?:the|my|our|these|those|a|an|some) )?(?!(?:i|we|you|it|that|this|he|she|they|there)\b)([a-z][a-z' -]{1,30}?) (?:(?:will|is going to|are going to) )?(?:takes?|needs?|wants?) (?:(?:about|around|roughly) )?(.+?)(?: to (?:cook|boil|bake|rise|prove|rest|steep|brew|roast|simmer|dry))?[.!]*$/i;
 const ZH = /^(?!我|你|您|这个|这|那个|它|还)([^，,。！!？?\d]{1,10}?)(?:大概|大约|差不多|一般)?(?:需要|要|得)[发煮蒸炖烤泡焖煎熬炸煲卤腌热洗烘花等醒晾冻]{0,3}((?:\d|[一二两三四五六七八九十半]).*?)(?:左右|就好|就行|才[好熟行])?[。.！!了]*$/u;
 
+// Who said it is no part of what is on the stove: "Mum says the rice ...", 王阿姨说排骨... Only a named person or a
+// written source, at the very start, with a verb of saying. "He says" and 他说 stay somebody else's words.
+const EN_WHO = "(?:(?:[Mm]y|[Oo]ur|[Tt]he) )?(?:[A-Za-z]+['’]s )?(?:[Mm](?:um|om|ummy|ommy|am|a)|[Dd]ad(?:dy)?|[Nn]an(?:a|ny)?|[Gg]ran(?:ny|dma|dad|dpa)?|(?:[Aa]unt(?:ie|y)?|[Uu]ncle|Mrs?|Ms)(?: (?!says|said)[A-Z][a-z]+)?|wife|husband|partner|boyfriend|girlfriend|son|daughter|sister|brother|boss|chef|cook|butcher|neighbou?r|flatmate|roommate|friend|recipe|packet|package|box|bag|label|book|instructions"
+  // or a name, written with a capital
+  + "|(?!(?:I|He|She|They|We|You|It|This|That|Who|Nobody|Everyone|Yesterday|Today|Never|Not) )[A-Z][a-z]+)";
+const EN_SAID = new RegExp(`^(?:(?:[Ss]o|[Oo]h|[Aa]nd|[Oo][Kk](?:ay)?)[, ]+)*(?:[Aa]ccording to ${EN_WHO}[, ]+|${EN_WHO} (?:says?|said|reckons?|reckoned|thinks|thought|tells (?:me|us)|told (?:me|us))(?: that\\b)?[,: ]+)`);
+const ZH_WHO = '(?:隔壁)?(?:我们|咱们|我|咱|他|她)?(?:家)?(?:的)?(?:(?:[小老大阿]?[王李张刘陈杨黄赵周吴徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾])?(?:妈妈|妈|爸爸|爸|老公|老婆|爱人|丈夫|妻子|先生|太太|奶奶|爷爷|外婆|外公|姥姥|姥爷|婆婆|公公|阿姨|叔叔|婶婶|舅妈|舅舅|姑姑|哥哥|哥|姐姐|姐|弟弟|妹妹|儿子|女儿|男朋友|女朋友|朋友|邻居|室友|同事|老板|师傅|老师|大厨|厨师)|[小老阿][王李张刘陈杨黄赵周吴明红华丽强军芳]|(?:食谱|菜谱|包装|袋子|盒子|说明书|说明|网)(?:上面|上)?)';
+const ZH_SAID = new RegExp(`^(?:(?:哦|嗯|对了|还有|然后)[，, ]*)?[听据]?${ZH_WHO}(?:也|刚)?(?:说|讲|告诉我|写着)(?![的过了话明])[，,：: ]*`, 'u');
+// the Traditional characters of those words, which said.mjs's own short list does not hold
+const AS_SIMPLE = new Map([...'媽說講聽爺鄰師兒劉陳楊黃趙吳張嬸訴寫剛還後書譜裝網'].map((c, i) => [c, '妈说讲听爷邻师儿刘陈杨黄赵吴张婶诉写刚还后书谱装网'[i]]));
+const plainer = (s) => [...simplified(s)].map((c) => AS_SIMPLE.get(c) ?? c).join('');
+/** The sentence without who said it, or as it is. */
+function unreported(text) {
+  const s = String(text ?? '').trim(), m = /\p{Script=Han}/u.test(s) ? ZH_SAID.exec(plainer(s)) : EN_SAID.exec(s);
+  return m ? s.slice(m[0].length) : s;
+}
+
 /** The whole of these words is one length of time: its seconds, or 0. */
 function lengthIn(words) {
   const got = lengthOfTime(words);
@@ -35,11 +52,11 @@ function stated(text) {
 /** What talk.mjs does instead of got (who would do the sentence, or null): a card with the tap, "nothing was changed"
  *  for what is past or somebody else's, or got as it is. */
 export async function offerStated(text, got, ctx, timers, mayTimers) {
-  const is = stated(text), would = got?.tool ?? got?.asked, starts = would?.kind === 'timer' && ['start', 'set'].includes(would.do);
+  const told = unreported(text), is = stated(told), would = got?.tool ?? got?.asked, starts = would?.kind === 'timer' && ['start', 'set'].includes(would.do);
   if (!is || !mayTimers || !(starts || (!got && is.every((x) => COOKS.test(x.thing))))) return got;
   // "汤要50分钟" with the soup's timer running is about that one
   if (would?.do === 'set' && is.some((x) => timers.some((t) => t.label?.toLowerCase() === x.thing.toLowerCase()))) return got;
-  if (notNow(text)) return { ctx, whole: true, reply: ctx.zh ? '什么都没有改。' : 'Nothing was changed.' };
+  if (notNow(told) || /^(?:yesterday|last (?:night|week|time))\b/i.test(told)) return { ctx, whole: true, reply: ctx.zh ? '什么都没有改。' : 'Nothing was changed.' };
   const zh = /\p{Script=Han}/u.test(text), offers = is.map((x) => timerFor(x.seconds, x.thing, zh));
   if (!offers.every(Boolean)) return got;
   const shown = await Promise.all(offers.map(async (o) => ({ say: await ctx.script(o.say), label: await ctx.script(o.label) })));
