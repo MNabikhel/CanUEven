@@ -21,6 +21,13 @@ const LONE = /^(?:(?:oh|and|also),? )*(?:(?:remove|delete|cross off) (?<off>.{1,
 const ZH_LONE = /^(?:(?:哦|对了|再|还要|也)[，,]?)*(?:(?:删掉|删除|去掉)(?<off>.{1,20}?)|(?:添加|加上|加)(?<add>.{1,20}?))$/u;
 const COOKING = new Set(['salt', 'water', 'sugar', 'pepper', 'oil', 'olive oil', 'flour', 'vinegar', 'soy sauce', 'ginger', 'garlic', 'honey', 'cream', 'butter', 'tea', 'wine', 'yeast', 'vanilla', 'cinnamon'].map(thing));
 
+// "delete the first one", 删掉最后一个: the line in that place. 划掉 and "cross off" tick it, as they do a line by name
+const PLACE = /^(?:(?:oh|and|also),? )*(?:please )?(?<how>delete|remove|take off|scratch|cross off|tick off|check off|tick) (?:off )?the (?<which>first|last) (?:one|item|line|thing)(?: off)?(?: (?:too|as well|please))*$/;
+const ZH_PLACE = /^(?:(?<how>删掉|删除|去掉|划掉)(?<which>第一|最后一)[个项条]|(?:把)?(?<which2>第一|最后一)[个项条](?<how2>删掉|删了|去掉|划掉))$/u;
+// of a list whose lines are not here: said to be had or done, of what everybody buys. "The food is done" is none
+const HAD = /^(?:(?:oh|and|also|ok|okay|right),? )*(?:(?:(?:i|we)(?:'ve| have)? )?(?:(?:just|already|finally) )?(?:got|bought|grabbed|picked up) (?:the |some |my )?(?<x>.{1,30}?)(?: (?:now|too|as well))*|(?:the )?(?<y>.{1,30}?) (?:is|are) (?:done|bought|in the (?:cart|basket|trolley|bag)))$/;
+const ZH_HAD = /^(?:(?:哦|对了)[，,]?)*(?:(?:我们?)?(?:已经)?(?:买到|买了|拿到|拿了)(?<x>.{1,12}?)了?|(?<y>.{1,12}?)(?:已经)?(?:买到了|拿到了|买了|拿了))$/u;
+
 // "put the eggs back on the list", 把鸡蛋加回清单. Without the list named it can be said of the milk in one's hand, so
 // only what was just taken off goes back then. "back in the fridge" matches neither.
 const BACK = new RegExp(`^(?:(?:oh|and|also|actually|sorry|no|wait|ok|okay),? )*(?:please )?(?:put|add|get|bring|stick|chuck|pop) (?<x>.+?) back(?<list> (?:on|onto|to|in|into)(?: to)? (?:the|my|our|that) (?:${TYPE} ?)?list)?(?: (?:again|too|as well|please))*$`);
@@ -122,7 +129,7 @@ const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)
 export function means(said, now) {
   let got = listed(said, now);
   // of a list whose lines are not here, only the glasses can say what was found on it
-  if (now.about?.held && got?.tool?.do === 'change' && ['off', 'tick', 'untick', 'swap'].some((k) => got.tool[k])) got = { ...got, reply: ZH.test(said.raw) ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+  if (now.about?.held && got?.tool?.do === 'change' && ['off', 'tick', 'untick', 'swap', 'offAt', 'tickAt'].some((k) => got.tool[k])) got = { ...got, reply: ZH.test(said.raw) ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   const tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
   const at = tool?.[field]?.findIndex((x) => NAMING.test(x)) ?? -1;
   if (at < 0) return got;
@@ -185,6 +192,15 @@ function listed(said, now) {
   // the list is held but not on the display: the page empties it, as the words of its lines are not here
   // of one kept from before the number of lines is not known either: it asks for the tap, as for any list on the display
   if (unseen && CLEAR.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: zh ? '要删除整个清单吗？请看眼镜。' : 'Delete the whole list? Look at the glasses.' };
+  const place = (about || unseen) && loose.match(zh ? ZH_PLACE : PLACE);
+  if (place) {
+    const off = /delete|remove|take off|scratch|删|去掉/.test(place.groups.how ?? place.groups.how2), which = /last|最后/.test(place.groups.which ?? place.groups.which2) ? 'last' : 'first';
+    // on a kept list the glasses know which line that is; here the English way on the display is read further down
+    if (unseen) return { sure: true, tool: { kind: 'list', do: 'change', [off ? 'offAt' : 'tickAt']: which }, reply: '' };
+    if (zh && lines.length) { const tool = { kind: 'list', do: 'change', [off ? 'off' : 'tick']: [lines.at(which === 'last' ? -1 : 0).text] }; return { sure: true, tool, reply: changeText(tool, zh) }; }
+  }
+  const had = unseen && !/[?？]\s*$/.test(whole) && loose.match(zh ? ZH_HAD : HAD), named_ = had ? things(had.groups.x ?? had.groups.y) : null;
+  if (named_?.every((x) => thing(x) >= 0)) return { sure: true, tool: { kind: 'list', do: 'change', tick: named_.map(back) }, reply: '' };
   // from home too a whole list waits for the tap
   if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '要删除整个清单吗？在眼镜上轻点确认，滑动则保留。' : 'Delete the whole list? Tap the glasses for yes, swipe for no.' };
   // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list

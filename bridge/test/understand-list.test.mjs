@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { noteThing } from '../features/thread.mjs';
+import listTool from '../glasses/list.js';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'understand-list-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -157,4 +158,35 @@ test('with no list, cooking, questions and other talk are left to the AI', async
     'add salt', 'add water', 'add some sugar', '加水', '加盐', '加油', 'can I add bread to the soup', 'how much milk do I add', 'add more detail', 'add five',
     "don't add bread", 'I added bread', 'remove the splinter', 'remove the key', 'and add them up', 'add bread and butter pudding to the menu', '加班',
   ]) assert.doesNotMatch((await say(words))?.reply ?? '', /no list yet|还没有清单/, words);
+});
+
+// ---- a list kept from before Work IQ went off: its lines are on the glasses only ----
+test('on a kept list, the first and last line and everyday things are understood', async () => {
+  for (const [words, want] of [
+    ['delete the first one', { offAt: 'first' }], ['remove the last one', { offAt: 'last' }], ['take off the last item', { offAt: 'last' }], ['cross off the first one', { tickAt: 'first' }],
+    ['删掉第一个', { offAt: 'first' }], ['删掉最后一个', { offAt: 'last' }], ['the eggs are done', { tick: ['eggs'] }], ['got eggs', { tick: ['eggs'] }], ['got the milk', { tick: ['milk'] }],
+    ['I got the bread', { tick: ['bread'] }], ['oh and we got milk too', { tick: ['milk'] }], ['鸡蛋买了', { tick: ['鸡蛋'] }], ['买到牛奶了', { tick: ['牛奶'] }],
+  ]) assert.deepEqual(changed(await say(words, { held: true })), { kind: 'list', do: 'change', ...want }, words);
+});
+
+test('on a kept list, other talk changes nothing', async () => {
+  await same([
+    'got milk?', 'got it', 'the food is done', 'the laundry is done', 'did you delete the first one?', "don't delete the first one", 'the first one was better', 'got home',
+    'I got a promotion', 'have we got eggs', 'the eggs are not done', 'are the eggs done', '鸡蛋买了吗', '饭好了', '第一个更好', '他买了车', 'I got the eggs from my neighbour', 'she got eggs',
+  ], { held: true });
+});
+
+test('the glasses take the first or last line of a list, and "undo" brings it back', () => {
+  const list = listTool.create({ open: () => true, tell: () => false });
+  list.take({ kind: 'list', do: 'start', title: 'List', items: ['milk', 'eggs', 'jam'], lang: 'en' });
+  list.shelve();
+  const texts = () => { const lines = list.screen(); return ['milk', 'eggs', 'jam'].filter((w) => lines.join(' ').includes(w)); };
+  list.take({ kind: 'list', do: 'change', offAt: 'last', lang: 'en' });
+  assert.deepEqual(texts(), ['milk', 'eggs']);
+  list.take({ kind: 'list', do: 'undo', lang: 'en' });
+  assert.deepEqual(texts(), ['milk', 'eggs', 'jam']);
+  list.take({ kind: 'list', do: 'change', tickAt: 'first', lang: 'en' });
+  assert.match(list.note(), /2 left/);
+  list.take({ kind: 'list', do: 'change', offAt: 'first', lang: 'en' });
+  assert.deepEqual(texts(), ['eggs', 'jam']);
 });
