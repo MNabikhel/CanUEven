@@ -1,5 +1,5 @@
 // What services document about themselves and a tool's name does not say. Read on 22 December 2026 in their
-// public pages and source (docs/lanes/connect-more.md names them).
+// public pages and source (docs/other-services.md lists the help pages).
 import { oneLine } from './rules.mjs';
 
 const isThing = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);

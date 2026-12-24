@@ -1,5 +1,5 @@
 // The promises of docs/security.md, watched from outside while the real bridge is used (fixtures/watch.mjs says how, and
-// how to check a feature of your own in a few lines). docs/lanes/promises.md has every promise with the check that holds it.
+// how to check a feature of your own in a few lines).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

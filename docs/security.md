@@ -70,8 +70,9 @@ Anthropic over an encrypted connection, with your API key. They get:
   a quiz, a list or flash cards that it writes;
 - what an app asks the AI;
 - what you and the other person say through the interpreter, but only after your yes on the glasses;
-- what your connected services answer, but only after a tick under Connectors;
-What apps keep is not on that list, with one exception that is new and goes further than before:
+- what your connected services answer, but only after a tick under Connectors.
+
+What apps keep is not on that list, with one exception:
 **the apps switch**, below, which is off. Without it, asking what you have about something, giving an
 order or using the chat on the computer sends a cloud service nothing of what your apps keep. The
 sentences your apps listen for are never sent. These can go:
@@ -802,7 +803,9 @@ over the internet. What that needs beyond the lists above:
 ## Reporting a problem
 
 If you find a way around any of the guarantees above, stop using CanUEven with
-anything sensitive and tell the person who set it up.
+anything sensitive and tell the person who set it up. If you set it up yourself, write on the project's
+[Issues page](https://github.com/MNabikhel/CanUEven/issues). Everybody can read what is written there: use
+made-up data only, and say only that you found a way around a guarantee, not how.
 
 ## What was not tried
 

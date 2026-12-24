@@ -1,4 +1,4 @@
-// Faults found by using the computer's screens (docs/lanes/faults/computer-later.md), and the list "What the assistant may use",
+// Faults found by using the computer's screens, and the list "What the assistant may use",
 // on a page of stand-ins (fixtures/dom.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';

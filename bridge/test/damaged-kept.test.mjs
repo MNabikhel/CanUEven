@@ -1,5 +1,4 @@
 // Kept data that is damaged: an included app still opens and takes touches, and what is sound stays.
-// The long search is docs/lanes/repair-keeping-tools/fuzz.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { open } from './fixtures/glassapp.mjs';

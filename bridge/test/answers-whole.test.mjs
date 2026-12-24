@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { watched } from './fixtures/watch.mjs';
 
-const all = JSON.parse(fs.readFileSync(new URL('measure/ordinary-120.json', import.meta.url), 'utf8'));
+const all = JSON.parse(fs.readFileSync(new URL('fixtures/ordinary-120.json', import.meta.url), 'utf8'));
 const ordinary = [...all.filter((q) => !/\p{Script=Han}/u.test(q)).slice(0, 80), ...all.filter((q) => /\p{Script=Han}/u.test(q)).slice(0, 20)];
 const VERBS = ['unlock', 'delete', 'cancel', 'send', 'turn off'], THINGS = ['my bike', 'the alarm', 'the email to Ben', 'the heating', 'my booking'];
 const orders = [...VERBS.flatMap((v) => THINGS.map((x) => `${v} ${x}`)).map((o) => [o, 'I have done it.']),

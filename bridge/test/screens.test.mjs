@@ -79,7 +79,7 @@ test('everything in the menu, on Home and on Try it has its Chinese words', () =
 
 test('why there is no hearing has its Chinese words where a person can put it right: a full or guarded disk, a Node.js for the other chip', () => {
   const t = wordsIn('zh', screens.ZH, screens.FORMS);
-  for (const x of [...['ENOSPC', 'EACCES'].map((code) => speechModelProblem(code, 'm', { isDefault: true })), speechPartMessage(null, 'darwin', 'x64', true)]) assert.ok(chinese(t(x)), x);
+  for (const x of [...['ENOSPC', 'EACCES', 'Error (429) occurred'].map((code) => speechModelProblem(code, 'm', { isDefault: true })), speechPartMessage(null, 'darwin', 'x64', true)]) assert.ok(chinese(t(x)), x);
 });
 
 /** What of these a person would read in English on a Chinese screen. */

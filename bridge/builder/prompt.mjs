@@ -125,7 +125,7 @@ function hearsIn(lines) {
   return checkHears(out);
 }
 
-// ---- the sketch (lane-instant-apps) ---- SKETCH_RULE before the examples, and withSketches() adds one to each; readReply() reads the app without it: builder/sketch.mjs has the words
+// ---- the sketch ---- SKETCH_RULE before the examples, and withSketches() adds one to each; readReply() reads the app without it: builder/sketch.mjs has the words
 // A wish for something the wearer tells: then the one example of a small model is the app that listens
 const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook|write down|jot|lists?|records?|diary|journal|spen[dt]|expenses?|names?|who|remember)\b|[说說讲講记記]|告[诉訴]|清[单單]|花了/i;
 const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
@@ -183,7 +183,7 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
       ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), ...declared(current), '```js', current.code.trim(), '```', '',
       `The wearer wants this changed: ${wish}`, '',
       'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
-    if (current.recipe) lines.push('', keptForm(current.recipe));            // lane-instant-apps: made without a model, and it has kept something
+    if (current.recipe) lines.push('', keptForm(current.recipe));            // made without a model, and it has kept something
   } else lines.push(`The wearer's wish: ${wish}`);
   if (earlier.length) lines.push('', 'What the wearer said about this app before, oldest first. It only helps to understand what they mean now ("it", "those two"); do not do it again:', ...earlier.map((s) => `- ${s}`));
   if (ideas.length) lines.push('', 'Already offered as a next idea, so offer none of these:', ...ideas.map((s) => `- ${s}`));

@@ -1,4 +1,4 @@
-// The minute of film in docs/lanes/build-with-me.md, said sentence by sentence, with the model on this computer
+// The minute of film of "Build it with me", said sentence by sentence, with the model on this computer
 // and with a cloud one. Every step is tried, so one run names all that is not there yet.
 import test from 'node:test';
 import assert from 'node:assert/strict';

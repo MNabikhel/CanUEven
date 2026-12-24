@@ -617,6 +617,16 @@ test('the conversation is forgotten when the idle time runs out, not when the ne
   forgetting.stop();
 });
 
+test('speechModelProblem: a busy huggingface.co is said as that, without its long address', () => {
+  const at = 'occurred while trying to load file: "https://huggingface.co/Xenova/whisper-base/resolve/main/onnx/decoder_model_merged_quantized.onnx".';
+  for (const why of [`Error (429) ${at}`, `Error (502) ${at}`, `Internal server error error ${at}`, `Service unavailable ${at}`, `Bad gateway error ${at}`]) {
+    const said = speechModelProblem(why, 'Xenova/whisper-base', { isDefault: true });
+    assert.match(said, /did not work: huggingface\.co is too busy right now\. Leave CanUEven open: it tries again in a few minutes/, why);
+    assert.doesNotMatch(said, /https?:|onnx|\(\d{3}\)/, why);
+  }
+  assert.match(speechModelProblem(`Forbidden access to file ${at}`, 'm', { isDefault: true }), /the download was refused/, 'a refusal stays a refusal');
+});
+
 test('speechModelProblem says in plain words why the speech model could not be downloaded, and what to do', () => {
   const say = (message, model = 'Xenova/whisper-base') => speechModelProblem(message, model, { isDefault: model === 'Xenova/whisper-base' });
   assert.match(say('fetch failed'), /that did not work: huggingface\.co could not be reached from this computer\. Connect to the internet/);
@@ -627,7 +637,7 @@ test('speechModelProblem says in plain words why the speech model could not be d
   assert.match(say('ENOSPC: no space left on device, write'), /the disk is full\. Free some space on the disk/);
   assert.match(say("EPERM: operation not permitted, open 'C:\\Users\\sam\\x' EPERM"), /did not let CanUEven save it in its folder\. Move the CanUEven folder .*ask IT whether a security tool stopped it\. Typed/);
   assert.match(say('fetch failed EACCES'), /huggingface\.co could not be reached/, 'a connection that a firewall refused is not about the folder');
-  assert.match(say('Internal server error error occurred while trying to load file: "x"'), /did not work: Internal server error error occurred while trying to load file: "x"\./, 'an unknown reason is kept');
+  assert.match(say('Something new occurred while trying to load file: "x"'), /did not work: Something new occurred while trying to load file: "x"\./, 'an unknown reason is kept');
   for (const place of ['/Users/sam/CanUEven/bridge/models/a.onnx', 'C:\\Users\\sam\\models\\a.onnx', 'C:/Users/sam/a.onnx', '\\\\server\\sam\\a.onnx', 'file:///home/sam/a.onnx']) {
     const out = say(`Load model from ${place} failed:Protobuf parsing failed.`);
     assert.match(out, /did not work: the speech model could not be opened\./); assert.doesNotMatch(out, /sam/, 'a folder of this computer is not named');

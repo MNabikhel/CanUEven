@@ -99,7 +99,7 @@ const fakeOpenAi = standIn((r, res) => {
     if (r.body.stream && openai.stream) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       (async () => {
-        for (const piece of openai.stream) { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`); await sleep(350); }
+        for (const piece of openai.stream) { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`); await sleep(700); }
         res.end(openai.cut ? '' : 'data: [DONE]\n\n');
       })();
       return;

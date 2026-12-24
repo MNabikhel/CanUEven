@@ -161,11 +161,6 @@ owner allowed them on a card on 2026-12-18. Both answered from a session on the 
 
 ## Other open threads
 
-- On a company Windows laptop the owner cannot allow the Windows Firewall prompt for
-  Node.js, so a phone cannot reach that laptop. `HOST=127.0.0.1` in `bridge/.env` makes
-  the app listen to the computer itself only. A tick box for that in Settings ("this
-  computer only") was offered and not answered. A way around the firewall was asked for
-  and declined; the two ways given were another computer, or a firewall rule from IT.
 - Work IQ: the switch is built; nobody has asked a real work question yet. The option
   preselected in Settings is "through LM Studio"; change it only if the owner says so.
 - The session that wrote this had LM Studio installed by hand for real-model checks. A

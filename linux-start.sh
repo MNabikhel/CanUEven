@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts CanUEven on Linux: see "First start on Linux" in README.md.
+# Starts CanUEven on Linux: see "First start on Linux" in docs/guide.md.
 # The steps are the same as on a Mac, so they are written down once, in mac-start.command.
 folder=$(dirname "$(readlink -f "$0")")
 if [ -f "$folder/mac-start.command" ]; then exec bash "$folder/mac-start.command" "$@"; fi

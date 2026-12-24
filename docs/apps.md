@@ -68,7 +68,7 @@ it. After 20 seconds without an answer, nothing is done.
 A question changes nothing. When two apps fit, the glasses ask "Which one?" and wait for your tap. If they say "Not
 taken back", open the app and look. The app gets that one sentence and no other, and no AI is asked.
 
-Apps that an AI wrote for you, and copies you made with **Make it my own**, are different. A sentence never goes to
+Apps that an AI wrote for you, and your own versions of included apps (made with **Change**), are different. A sentence never goes to
 one just because it fits. It can go to one when you name the app in that sentence ("add ten to Push-ups"), or while
 the app is open. If the name is an everyday word, such as Water, say "my Water app" or "tell Water to ...". The app
 acts on it only if it listens for such a sentence, and you can say "undo that". If it would take something away, it
