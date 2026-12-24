@@ -61,7 +61,8 @@ function chinese(text) {
   const clauses = s.split(/[，,。.；;！!？?：:…]+/u).map((c) => c.trim()).filter(Boolean);
   const quoted = /(?:说|写着)$/u.test(clauses[0] ?? '');
   if (!quoted && clauses.slice(1).some((c) => ZH_ORDER.test(c))) return false;
-  if (ZH_DECLINED.test(s) || ZH_MAY_I.test(s)) return true;
+  // 不用提醒我喂猫了 calls a reminder off (features/reminders.mjs): that is an order
+  if ((ZH_DECLINED.test(s) && !/^(?:现在|今天)?(?:就)?(?:不用|不必)(?:再)?提醒我.+了[吧啦]?[。！!]*$/u.test(s)) || ZH_MAY_I.test(s)) return true;
   return ZH_TOLD.test(s) && !ZH_STILL.test(s);
 }
 

@@ -356,3 +356,10 @@ test('an app is asked to be removed in other words, and only a tap removes it', 
     '别把喝水记录删了', '把照片删了吧', 'he said delete the dice roller app',
   ]);
 });
+
+test('"the egg one" is the timer called eggs, and no other', async () => {
+  const two = ['set a timer for 6 minutes for eggs', 'set a timer for 12 minutes for pasta'];
+  for (const said of ['stop the egg one', 'cancel my egg one please', 'turn off the egg one']) assert.deepEqual((await session([...two, said])).is.timers, ['pasta 720'], said);
+  assert.deepEqual((await session(['给煮面定一个8分钟的计时器', '定一个10分钟的计时器', '煮面那个不要了'])).is.timers, ['- 600']);
+  await nothing(two, ['stop the rice one', "don't stop the egg one", 'did you stop the egg one', 'he should cancel the egg one', '米饭那个不要了', '别把煮面那个停了']);
+});

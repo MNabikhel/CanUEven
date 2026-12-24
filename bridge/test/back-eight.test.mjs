@@ -84,7 +84,7 @@ test('"cancel all timers" leaves the reminders and says so, "and reminders" take
   assert.match((await a.say('cancel all timers')).reply, /^Your reminders stay/);
   assert.deepEqual(a.names(), ['call', 'take the rubbish out']);
   for (const said of ['cancel all his timers', 'do not cancel all timers']) { const b = await three(); await b.say(said); assert.equal(b.tools.timers.length, 3, said); }
-  const c = await three(); await c.say('cancel all reminders'); assert.deepEqual(c.names(), []);
+  const c = await three(); await c.say('cancel all reminders'); assert.deepEqual(c.names(), ['']);          // the plain timer is no reminder
   for (const said of ['stop all timers and reminders', '取消所有计时器和提醒']) { const b = await three(); await b.say(said); assert.deepEqual(b.names(), [], said); }
 });
 
