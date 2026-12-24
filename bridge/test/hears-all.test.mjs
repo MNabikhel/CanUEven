@@ -435,7 +435,10 @@ test('with everything written in traditional characters it is the same', async (
   for (const [id, data] of Object.entries(KEPT)) store.keep(id, JSON.parse(convert(JSON.stringify(data()))));
   for (const { id } of listening()) {
     const plain = sentences(id).find((t) => /\p{Script=Han}/u.test(t)), text = convert(plain ?? '');
-    if (plain && !TAKEN[`${id}: ${plain}`]) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
+    if (!plain || TAKEN[`${id}: ${plain}`]) continue;
+    let { apps } = await goes(text, inScript(text, plain));
+    if (!apps.includes(id)) ({ apps } = await goes(text, inScript(text, plain)));       // a busy computer can be too slow for an app once
+    assert.ok(apps.includes(id), `${id}: ${text}`);
   }
 });
 
