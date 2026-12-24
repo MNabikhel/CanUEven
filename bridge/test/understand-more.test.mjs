@@ -207,3 +207,44 @@ test('nothing is removed by a question, a refusal or a remark about reminders, o
   await got.page.twice();
   assert.deepEqual([got.page.now().saved.length, got.page.now().timers.length], [1, 3]);
 });
+
+// ---- 提前 moves what is named, "can I" only asks, and a touch can be undone by voice ----------------
+test('提前 about something else takes no time off a timer', async () => {
+  for (const setup of ['定一个20分钟的计时器', '下午三点提醒我开会']) {
+    await nothing([setup], ['会议提前十分钟吧', '火车提前半小时到了', '把考试提前十分钟', '约会提前一点吧', '晚饭提前二十分钟吃']);
+  }
+  await nothing(['定一个20分钟的计时器'], ['把开会提醒提前半小时', '把吃药提醒提前五分钟']);
+  for (const [setup, said, by] of [['定一个20分钟的计时器', '计时器提前五分钟', 300], ['定一个20分钟的计时器', '提前五分钟', 300], ['两个小时后提醒我开会', '把开会提醒提前半小时', 1800]]) {
+    const got = await session([setup, said]);
+    assert.equal(got.tool?.seconds, -by, `${said}: ${got.reply}`);
+  }
+});
+
+test('a "can I" question is answered, a "can you" is an order', async () => {
+  await nothing(['set a tea timer for 4 minutes', 'add milk to my shopping list'], [
+    'can I cancel the tea timer?', 'could I stop the timer', 'may I delete the dice roller app?', 'can we clear the list', 'is it possible to cancel the timer', 'can I add eggs to the list?', 'how do I remove milk from my list',
+  ]);
+  await nothing(['定一个10分钟的计时器'], ['我可以取消计时器吗', '我能不能停掉计时器？', '请问我可以删掉喝水记录吗']);
+  for (const [said, want] of [['can you cancel the tea timer?', []], ['could you stop the timer', []], ['can I get a 5 minute timer', ['tea 240', '- 300']], ['can you stop it please', []]]) {
+    const got = await session(['set a tea timer for 4 minutes', said]);
+    assert.deepEqual(got.is.timers, want, `${said}: ${got.reply}`);
+  }
+});
+
+test('a paused timer taken off with a double tap comes back by "undo"', async () => {
+  for (const [start, pause, undo] of [['set a timer for 10 minutes', 'pause the timer', 'undo'], ['定一个10分钟的计时器', '暂停计时器', '撤销'], ['set a tea timer for 4 minutes', 'pause the tea timer', 'undo that']]) {
+    const got = await session([start, pause]);
+    got.page.tools.take({ kind: 'timer', do: 'show' });
+    got.page.tools.close();
+    assert.equal(got.page.now().timers.length, 0, `${start}: not removed`);
+    const back = await got.page.say(undo);
+    assert.equal(got.page.now().timers.length, 1, `${undo}: ${back.reply}`);
+  }
+  for (const said of ["don't undo", 'how do I undo', '怎么撤销']) {
+    const got = await session(['set a timer for 10 minutes', 'pause the timer']);
+    got.page.tools.take({ kind: 'timer', do: 'show' });
+    got.page.tools.close();
+    await got.page.say(said);
+    assert.equal(got.page.now().timers.length, 0, said);
+  }
+});

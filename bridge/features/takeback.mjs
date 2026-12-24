@@ -166,6 +166,8 @@ function match(text, ctx) {
     if (fresh) return { ...asked, heard: true, undo: undo || scrap };
     if (undo || scrap) return { ...asked, heard: true, late: true, undo: true };     // too long ago: said, and never a bare "OK"
   }
+  // a timer stopped by a touch since the last order (a double tap on a paused one): that is what "undo" brings back
+  if (undo && about?.last?.kind === 'timer' && about.last.did === 'stop' && about.last.at > (just?.at ?? 0) + 500 && !just?.tools.some((t) => t.kind === 'timer' && t.do === 'stop')) return null;
   // after only a question, unless a touch changed something since: a list or timer from before it stays
   const touched = about?.last && about.last.at !== lastAsked;
   if (!just && (undo || scrap) && ctx.last?.answered && !ctx.last.ordered && !touched && [undefined, ...MINE].includes(about?.kind)) return { ...asked, nothing: true, none: true };
