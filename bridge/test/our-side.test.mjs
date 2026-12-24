@@ -134,3 +134,50 @@ test('what only asks to be kept is still kept, and with a cloud service or the t
   assert.equal((await c.send(sentence)).tool?.kind, 'kept');
   assert.equal(service.asked.length, 0);
 });
+
+const DENTIST = [reminder('ring the dentist', '14:00')], TWO = [reminder('ring the dentist', '14:00'), reminder('pay the dentist', '17:00')];
+const YA = [reminder('给牙医打电话', '14:00')];
+test('two more plain forms: a reminder moved to another time, and one line of a list for another', async (t) => {
+  await offered(t, [
+    ["the dentist can't see me till half four, push that one back", '[order] move the dentist reminder to 4:30', DENTIST, { do: 'move', label: 'ring the dentist', clock: 990 }],
+    ['the dentist is running late, shift that one from 2 to 5 pm for me', '[order] move the dentist reminder to 5 pm', DENTIST, { do: 'move', label: 'ring the dentist', clock: 1020 }],
+    ['牙医下午四点半才有空，那事儿往后挪一挪', '[order] 把牙医的提醒改到下午四点半', YA, { do: 'move', clock: 990 }],
+    ['牙醫下午四點半才有空，那件事往後挪一挪', '[order] 把牙醫的提醒改到下午四點半', [reminder('給牙醫打電話', '14:00')], { do: 'move', clock: 990 }],
+    ['make it oat milk rather than plain milk', '[order] replace milk with oat milk on my shopping list', [], { kind: 'list', do: 'change', swap: [{ from: 'milk', to: 'oat milk' }] }],
+    ['make it brown rice rather than any old rice', '[order] replace rice with brown rice on my shopping list', [], { kind: 'list', do: 'change', swap: [{ from: 'rice', to: 'brown rice' }] }],
+    ['actually swap the butter for some olive spread for me', '[order] replace butter with olive spread on my shopping list', [], { kind: 'list', do: 'change', swap: [{ from: 'butter', to: 'olive spread' }] }],
+    ['酱油那一项，还是换成生抽吧', '[order] 把购物清单里的酱油换成生抽', [], { kind: 'list', do: 'change', swap: [{ from: '酱油', to: '生抽' }] }],
+    ['醬油那一項，還是換成生抽吧', '[order] 把購物清單裡的醬油換成生抽', [], { kind: 'list', do: 'change' }],
+  ]);
+});
+
+test('no move and no swap with a time, a name or a thing that was not said, or the wrong way round', async (t) => {
+  const till = "the dentist can't see me till half four, push that one back";
+  await refused(t, [
+    [till, '[order] move the dentist reminder to 5:30', DENTIST],
+    [till, '[order] move the vet reminder to 4:30', DENTIST],
+    [till, '[order] move the dentist reminder to 4:30', TWO],                    // which of two is not guessed
+    [till, '[order] move the dentist reminder to tomorrow at 4:30', DENTIST],
+    [till, '[order] cancel the dentist reminder', DENTIST],
+    ["don't move that one, the dentist can't see me till half four", '[order] move the dentist reminder to 4:30', DENTIST],
+    ['the dentist is not free till half four, what a shame', '[order] move the dentist reminder to 4:30', DENTIST],
+    ['牙医下午四点半才有空，那事儿往后挪一挪', '[order] 把牙医的提醒改到下午五点半', YA],
+    ['牙医下午四点半才有空，先别挪', '[order] 把牙医的提醒改到下午四点半', YA],
+    ['make it oat milk rather than plain milk', '[order] replace oat milk with milk on my shopping list'],
+    ['make it oat milk rather than plain milk', '[order] replace milk with soy milk on my shopping list'],
+    ['make it oat milk rather than plain milk', '[order] replace bread with oat milk on my shopping list'],
+    ['make it oat milk rather than plain milk', '[order] replace milk with oat milk on my to-do list'],
+    ['make it oat milk for me please', '[order] replace milk with oat milk on my shopping list'],
+    ['I had oat milk instead of plain milk yesterday', '[order] replace milk with oat milk on my shopping list'],
+    ['酱油那一项，还是换成生抽吧', '[order] 把购物清单里的生抽换成酱油'],
+    ['酱油那一项，还是换成生抽吧', '[order] 把购物清单里的酱油换成老抽'],
+  ]);
+});
+
+test('off means off: no move is offered with the timers off', async (t) => {
+  const w = await bridge(t);
+  assert.equal((await w.post('pc/assistant-may', { id: 'own:timers', on: false }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } })).status, 200);
+  const text = "the dentist can't see me till half four, push that one back", got = await w.send(text, '[order] move the dentist reminder to 4:30', DENTIST);
+  assert.doesNotMatch(w.model.asked.at(-1).messages.at(-1).content, /\[order\]|reminder/, 'no forms for what is switched off');
+  assert.ok(!got.tool?.offers?.length, JSON.stringify(got.tool));
+});

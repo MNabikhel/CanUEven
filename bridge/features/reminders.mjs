@@ -394,7 +394,7 @@ function movesOne(text, ctx) {
   if (!all.length) return null;
   const exact = name ? all.filter((i) => i.label && flat(i.label) === flat(name)) : [];
   const found = exact.length ? exact : all.filter((i) => !name || (i.label && holdsName(i.label, name)));
-  return { do: 'move', found, when };
+  return { do: 'move', name, found, when };
 }
 /** "Ten", said of one at nine in the evening, is ten in the evening: the nearer of the two, and of two as near, neither. */
 function halfNear(time, part, clock) {
