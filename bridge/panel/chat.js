@@ -1,5 +1,5 @@
 // The chat on the computer's screens: one line at the foot, one field, and the whole conversation when asked
-// for (docs/lanes/chat/design.md). It draws itself inside any element and shows everything with textContent.
+// for. It draws itself inside any element and shows everything with textContent.
 // What it is told comes from the routes under "chat"; what it opens and marks is in chat-places.js.
 import { caught } from './caught.js';
 import { show, unmark, markedNow } from './chat-places.js';

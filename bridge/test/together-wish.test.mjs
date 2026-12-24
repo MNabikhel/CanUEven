@@ -1,4 +1,4 @@
-// "Build it with me" (docs/lanes/build-with-me.md, piece 5): ways to start that are not "make me an app that
+// "Build it with me" (piece 5): ways to start that are not "make me an app that
 // ...", and an answering model that knows apps can be made. Openers ask what the app should do, which is a
 // question on this computer: nothing is sent to anybody.
 import test from 'node:test';

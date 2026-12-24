@@ -845,7 +845,7 @@ test('ordinary questions stay questions', () => {
 });
 
 test('the names of the apps that come with CanUEven, as the speech recognition wrote them', async () => {
-  // what both speech models made of "Open <name>" and 打开<name>, said by computer voices (docs/lanes/builder.md)
+  // what both speech models made of "Open <name>" and 打开<name>, said by computer voices
   const dir = path.join(here, '../glassapps/included'), apps = fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, 'about.json'))).map((id) => ({ id, ...JSON.parse(fs.readFileSync(path.join(dir, id, 'about.json'), 'utf8')) }));
   const wish = (said) => { const w = appWish(said, apps, { heard: true }); return w && (w.app?.id ?? `${w.apps?.map((a) => a.id)}?`); };
   for (const [said, id] of [['Open focus 3.', 'focus-tree'], ['Open, look up.', 'look-up'], ['Open mindd readerer.', 'mind-reader'], ['打开专注书。', 'focus-tree'], ['打开转注术。', 'focus-tree'], ['打开近日卡片。', 'day-board'], ['我们打开你说我话。', 'draw-this'],

@@ -11,7 +11,7 @@ const WORDS = {
   zh: { min: '分钟', lost: '没有全部取到。' },
   'zh-Hant': { min: '分鐘', lost: '沒有全部取到。' },
 };
-const NOW = 15, QUIET = 4, EMPTY = 1, LEFT = 16, BESIDE = 64, RIGHT = 560, WIDE = 544;                 // light and places: docs/lanes/design/spec.md
+const NOW = 15, QUIET = 4, EMPTY = 1, LEFT = 16, BESIDE = 64, RIGHT = 560, WIDE = 544;                 // light and places
 const KEEP_MS = 10 * 60000, MISSES = 5, LINES_EACH = 6, HOLE = '\uE002';                              // HOLE: where the minutes go in the computer's words
 
 /** How wide a text is painted, a little more than it is: the letters differ from phone to phone. */

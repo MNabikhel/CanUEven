@@ -1,5 +1,4 @@
-// Faults found in the connectors on 22 December 2026 (docs/lanes/faults/connect-more.md, and privacy.md 7
-// and 8), one check each. Stand-ins only; no real service has been asked.
+// Faults found in the connectors on 22 December 2026. One check each. Stand-ins only; no real service has been asked.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

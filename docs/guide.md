@@ -49,7 +49,7 @@ are for the person who owns the glasses.
 
 ### Step 1. Download CanUEven (once)
 
-**[Download CanUEven (ZIP, 4 MB)](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)**, then
+**[Download CanUEven (ZIP, about 7 MB)](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)**, then
 unpack it where you want to keep it, best your own user folder: the folder with your name, not Documents or
 Desktop (those are often copied to the internet by OneDrive or iCloud, and your keys would go along):
 
@@ -914,14 +914,14 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio and the model offered for it, helpers |
 | `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |
 | `CHANGELOG.md` | What changed in each version |
-| `docs/` | The guides: `guide.md`, `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `tested.md`, `licences.md`, and the pictures |
+| `docs/` | The guides: `guide.md`, `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `tested.md`, `known-faults.md`, `licences.md`, and the pictures |
 | `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs`. `real-shortcut.mjs` does the same for the shortcut |
 | `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on each of them: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and
 `bridge/package-lock.json`, add an entry to `CHANGELOG.md`, and push to the default
-branch. Copies with a lower number are offered it when their owner presses **Check for
-a new version**; GitHub takes about five minutes after a push before the check sees
+branch. Copies with a lower number are offered it when their owner presses **Look for
+an update**; GitHub takes about five minutes after a push before the check sees
 it. `npm test` checks that the version in `package.json`, both places in
 `package-lock.json` and the first heading of `CHANGELOG.md` (`## <version>`) agree. If
 the parts in `package-lock.json` changed, also raise `DEPS` in both start files, then
