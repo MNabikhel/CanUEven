@@ -2263,7 +2263,8 @@ async function api(req, res, route, query) {
     const desk = route !== 'ask-again' && forDesk(text, tools.about);     // words for the computer are no answer to an app's question
     // "say it more simply" with the app that is talked about on the display means the app, not an older answer
     const onApp = ['app', 'builder'].includes(tools.about?.kind) && together.id() && String(tools.about.id) === together.id() && shapes(text);
-    const forApp = !desk && route !== 'ask-again' && (onApp || (maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
+    const goOn = tools.about?.stops === true && /keep (?:going|on)|go on|carry on|continue|继续|繼續/i.test(text);   // said to "Stop building this app?"
+    const forApp = !desk && route !== 'ask-again' && (onApp || goOn || (maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
     const before = deskBefore();                                          // what "put that on my computer" means (features/desk.mjs)
     const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
     const cameBefore = last && { turn: last.turn, text: last.text, timers: last.timers, ordered: last.ordered, answered: Boolean(answerOf(last.turn)) };

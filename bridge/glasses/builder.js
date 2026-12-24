@@ -414,7 +414,7 @@ export default {
       /** What is said while it is made or has just become ready can be about it: "stop", "make the text bigger". */
       // also: the card that waits (a spoken yes is for it), and the app that words or a failure were about
       about: () => (shown?.state === 'offer' && shown.step === 'ask' ? { kind: 'builder', offer: shown.ticket, ...(unseen(shown) ? { unread: true, page: (shown.seen ?? 0) + 1 } : {}) }
-        : shown?.id && ['building', 'asking', 'ready', 'said', 'failed'].includes(shown.state) ? { kind: 'builder', id: shown.id } : null),
+        : shown?.id && ['building', 'asking', 'ready', 'said', 'failed'].includes(shown.state) ? { kind: 'builder', id: shown.id, ...(asks() ? { stops: true } : {}) } : null),     // stops: "Stop building this app?" is up
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
       forget() { stopping = null; waiting.length = 0; watched.clear(); shown = null; },
       tick() { if (isOpen() && shown?.state === 'building') redraw(); if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && Math.abs(now() - askedAt) >= ASK_EVERY) look(); },
