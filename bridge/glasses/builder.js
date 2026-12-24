@@ -8,34 +8,34 @@ const EARLY_MS = 600;                      // a tap this soon was meant for what
 const STILL_HERE = 30000, COMES_BACK = 75000, TIMES = 3;    // the question: how often the computer hears it is shown, when one nobody answered is shown again, and how often
 const WORDS = {
   en: {
-    making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Correcting it', buildKeys: 'Tap: stop   Double tap: hide', stopBuild: 'Stop building this app?', stopChange: 'Stop changing this app?', stopKeys: 'Tap: yes   Swipe: go on', stopped: 'Stopped. No app is built.', finished: 'It was already finished.', takeBack: 'To take it back, say “undo that”.', takeAway: 'To drop it, say “delete this app”.', kept: 'Stopped. The app is as it was.', sent: 'The wish goes to {c}',
+    making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Trying again', buildKeys: 'Tap: stop   Double tap: hide', stopBuild: 'Stop building this app?', stopChange: 'Stop changing this app?', stopKeys: 'Tap: yes   Swipe: go on', stopped: 'Stopped. No app is built.', finished: 'It was already finished.', takeBack: 'To take it back, say “undo that”.', takeAway: 'To drop it, say “delete this app”.', kept: 'Stopped. The app is as it was.', sent: 'The wish goes to {c}',
     ready: '"{n}" is ready.', changed: '"{n}" is changed.', openKeys: 'Tap: open   Double tap: later', question: 'About your app:', askKeys: 'Tap: answer   Double tap: you decide', openAskKeys: 'Tap: answer   Double tap: never mind',
-    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', small: 'Too much for the model on your computer.', waits: 'Your wish is kept under Apps on the computer.', simplerKeys: 'Tap: say it more simply   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', lost: 'The app is not being built any more.\nAsk for it again.',
+    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', small: 'Too much for the model on your computer.', waits: 'Your wish is kept under Apps on the computer.', simplerKeys: 'Tap: say it more simply   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', forgets: 'What it had saved is not shown. Say “undo that”.', lost: 'The app is not being built any more.\nAsk for it again.',
     sketch: 'Sketch', sentTo: 'Sent to {c}', then: 'Then: {t}', hintKeys: 'Tap: open   To change it, just say how', thenKeys: 'Tap: open   Down: make that change',
     offer: 'Build this as an app?', offerTo: 'Send to {c} and build?', offerKeys: 'Tap: build it   Double tap: just answer', moreKeys: 'Tap: the rest   Double tap: just answer', more: '… ({n} more words)', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
     forName: 'For your app {n}?', forNameTo: 'Send to {c} for {n}?', yesKeys: 'Tap: yes   Double tap: just answer',
-    covers: 'What you say about this app goes there too, until you close it.', coverKeys: 'Tap or say yes   Double tap: just answer',
-    idea: 'Idea: {t}', ideaKeys: 'Tap: open   Down: try the idea', tryKeys: 'Down: try it   Double tap: close', closeKeys: 'Double tap: close', restKeys: 'Down: the rest   Double tap: close', sendName: 'Send to {c}?', forShort: 'For your app?', unchanged: 'Nothing was changed.',
+    covers: 'Your words about it go there until you close it. It can take several paid requests.', coverKeys: 'Tap or say yes   Double tap: just answer',
+    isReady: 'Ready', isChanged: 'Changed', idea: 'Idea: {t}', ideaKeys: 'Tap: open   Down: try the idea', tryKeys: 'Down: try it   Double tap: close', closeKeys: 'Double tap: close', restKeys: 'Down: the rest   Double tap: close', sendName: 'Send to {c}?', forShort: 'For your app?', unchanged: 'Nothing was changed.',
   },
   zh: {
-    making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', buildKeys: '轻点：停止   点两下：隐藏', stopBuild: '停止制作这个应用吗？', stopChange: '停止修改这个应用吗？', stopKeys: '轻点：是   滑动：继续', stopped: '已停止，没有制作应用。', finished: '已经做好了。', takeBack: '要改回去，说“撤销”。', takeAway: '不要的话，说“删除这个应用”。', kept: '已停止，应用没有改动。', sent: '你的要求会发送给 {c}',
+    making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在再试一次', buildKeys: '轻点：停止   点两下：隐藏', stopBuild: '停止制作这个应用吗？', stopChange: '停止修改这个应用吗？', stopKeys: '轻点：是   滑动：继续', stopped: '已停止，没有制作应用。', finished: '已经做好了。', takeBack: '要改回去，说“撤销”。', takeAway: '不要的话，说“删除这个应用”。', kept: '已停止，应用没有改动。', sent: '你的要求会发送给 {c}',
     ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：稍后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：让它决定', openAskKeys: '轻点：回答   点两下：算了',
-    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', small: '对你电脑上的模型来说太难了。', waits: '你的要求留在电脑的“应用”页面。', simplerKeys: '轻点：说简单一点   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
+    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', small: '对你电脑上的模型来说太难了。', waits: '你的要求留在电脑的“应用”页面。', simplerKeys: '轻点：说简单一点   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', forgets: '之前保存的内容没有显示。可以说“撤销”。', lost: '这个应用已经不在制作了。\n请再说一次。',
     sketch: '草图', sentTo: '已发送给 {c}', then: '然后：{t}', hintKeys: '轻点：打开   想改的话，直接说', thenKeys: '轻点：打开   下滑：做这个修改',
     offer: '要做成应用吗？', offerTo: '发给 {c} 制作？', offerKeys: '轻点：开始制作   点两下：直接回答', moreKeys: '轻点：看下面   点两下：直接回答', more: '……（还有 {n} 个字）', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
     forName: '用在“{n}”上？', forNameTo: '发给 {c} 改“{n}”？', yesKeys: '轻点：是   点两下：直接回答',
-    covers: '之后关于这个应用的话也会发过去，直到你关闭应用。', coverKeys: '轻点或说“好的”   点两下：直接回答',
-    idea: '建议：{t}', ideaKeys: '轻点：打开   下滑：试试建议', tryKeys: '下滑：试试   点两下：关闭', closeKeys: '点两下：关闭', restKeys: '下滑：看下面   点两下：关闭', sendName: '发给 {c}？', forShort: '用在这个应用上？', unchanged: '什么都没有改。',
+    covers: '关闭应用前，你说的相关内容也会发去。可能要发几次，每次都可能收费。', coverKeys: '轻点或说“好的”   点两下：直接回答',
+    isReady: '做好了', isChanged: '改好了', idea: '建议：{t}', ideaKeys: '轻点：打开   下滑：试试建议', tryKeys: '下滑：试试   点两下：关闭', closeKeys: '点两下：关闭', restKeys: '下滑：看下面   点两下：关闭', sendName: '发给 {c}？', forShort: '用在这个应用上？', unchanged: '什么都没有改。',
   },
   'zh-Hant': {
-    making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', buildKeys: '輕點：停止   點兩下：隱藏', stopBuild: '停止製作這個應用嗎？', stopChange: '停止修改這個應用嗎？', stopKeys: '輕點：是   滑動：繼續', stopped: '已停止，沒有製作應用。', finished: '已經做好了。', takeBack: '要改回去，說「撤銷」。', takeAway: '不要的話，說「刪除這個應用」。', kept: '已停止，應用沒有改動。', sent: '你的要求會發送給 {c}',
+    making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在再試一次', buildKeys: '輕點：停止   點兩下：隱藏', stopBuild: '停止製作這個應用嗎？', stopChange: '停止修改這個應用嗎？', stopKeys: '輕點：是   滑動：繼續', stopped: '已停止，沒有製作應用。', finished: '已經做好了。', takeBack: '要改回去，說「撤銷」。', takeAway: '不要的話，說「刪除這個應用」。', kept: '已停止，應用沒有改動。', sent: '你的要求會發送給 {c}',
     ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：稍後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：讓它決定', openAskKeys: '輕點：回答   點兩下：算了',
-    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', small: '對你電腦上的模型來說太難了。', waits: '你的要求留在電腦的「應用」頁面。', simplerKeys: '輕點：說簡單一點   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
+    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', small: '對你電腦上的模型來說太難了。', waits: '你的要求留在電腦的「應用」頁面。', simplerKeys: '輕點：說簡單一點   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', forgets: '之前儲存的內容沒有顯示。可以說「撤銷」。', lost: '這個應用已經不在製作了。\n請再說一次。',
     sketch: '草圖', sentTo: '已發送給 {c}', then: '然後：{t}', hintKeys: '輕點：打開   想改的話，直接說', thenKeys: '輕點：打開   下滑：做這個修改',
     offer: '要做成應用嗎？', offerTo: '發給 {c} 製作？', offerKeys: '輕點：開始製作   點兩下：直接回答', moreKeys: '輕點：看下面   點兩下：直接回答', more: '……（還有 {n} 個字）', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
     forName: '用在「{n}」上？', forNameTo: '發給 {c} 改「{n}」？', yesKeys: '輕點：是   點兩下：直接回答',
-    covers: '之後關於這個應用的話也會發過去，直到你關閉應用。', coverKeys: '輕點或說「好的」   點兩下：直接回答',
-    idea: '建議：{t}', ideaKeys: '輕點：打開   下滑：試試建議', tryKeys: '下滑：試試   點兩下：關閉', closeKeys: '點兩下：關閉', restKeys: '下滑：看下面   點兩下：關閉', sendName: '發給 {c}？', forShort: '用在這個應用上？', unchanged: '什麼都沒有改。',
+    covers: '關閉應用前，你說的相關內容也會發去。可能要發幾次，每次都可能收費。', coverKeys: '輕點或說「好的」   點兩下：直接回答',
+    isReady: '做好了', isChanged: '改好了', idea: '建議：{t}', ideaKeys: '輕點：打開   下滑：試試建議', tryKeys: '下滑：試試   點兩下：關閉', closeKeys: '點兩下：關閉', restKeys: '下滑：看下面   點兩下：關閉', sendName: '發給 {c}？', forShort: '用在這個應用上？', unchanged: '什麼都沒有改。',
   },
 };
 
@@ -120,6 +120,16 @@ export function sketchPicture({ shapes, last = -1, step, beat = 0, label, sent =
     ...(then ? noteOn(then) : []),
   ] };
 }
+/** An app that is ready and has no picture of its own: its name large, a check, and what may be said or done next. */
+export const donePicture = ({ name, done, note = '', bottom }) => ({ bottom, shapes: [
+  { circle: [90, 116, 58], line: 15, width: 8 },
+  { icon: 'check', at: [90, 118], size: 68, width: 7, light: 15 },
+  { text: name, at: [176, 96], size: 42, bold: true, room: 376, lines: 2 },
+  { text: done, at: [176, 164], size: 28, light: 9, room: 376 },
+  ...(note ? [{ text: note, at: [28, 220], size: 23, light: 11, room: 520, lines: 2 }] : []),
+] });
+// "an app that counts my laps" is shown as "Counts my laps" while it is built: only on this screen, what is sent stays.
+const shortWish = (w) => String(w).replace(/^(?:an? )?(?:app|application) (?:(?:that|which|where|to|for|with) )?(.)/i, (_, c) => c.toUpperCase()).replace(/^(?:一个|一個|个|個)?(?:应用|應用)(?=.)/u, '');
 // Words that would leave for a company are never cut off unseen: a long wish is read in pages before the tap builds.
 // A card with an app's name, or one that says what the yes covers, keeps to 6 lines.
 const perPage = (s) => (s.name || s.covers ? 3 : 4);
@@ -321,14 +331,14 @@ export default {
         const room = LINES - 4;
         if (s.state === 'offer') return [titleOf(s, t), '', ...(long(s) ? wishPage(s, t) : [...wrap(s.wish, LINE_WIDTH, s.covers || s.name ? 3 : room), ...(s.covers ? ['', ...wrap(t.covers, LINE_WIDTH, 2)] : [])]), '', s.step === 'busy' ? t.starting : unseen(s) ? t.moreKeys : keysOf(s, t)];
         if (asks()) return [s.change ? t.stopChange : t.stopBuild, '', t.stopKeys];
-        if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
+        if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(shortWish(s.request), LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
         if (s.finished) return [t.finished, ...wrap((s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 2), '', ...wrap(s.change ? t.takeBack : t.takeAway, LINE_WIDTH, 2), '', t.openKeys];
         if (s.state === 'said') {                                      // a model's words may claim a change: the line under them is always true
           const { rows, more } = sayPage(s);
           return [...rows, '', t.unchanged, ...(more || !s.idea ? [] : [cut(ideaLine(s, t))]), '', more ? t.restKeys : s.idea ? t.tryKeys : t.closeKeys];
         }
-        if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, s.idea ? 3 : 4), ...(s.then ? ['', cut(noted(s))] : s.idea ? ['', cut(ideaLine(s, t))] : s.hint && !s.first?.shapes ? ['', t.change] : []), '', readyKeys(s, t)];
+        if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, s.forgets ? 2 : s.idea ? 3 : 4), ...(s.forgets ? ['', ...wrap(t.forgets, LINE_WIDTH, 2)] : []), ...(s.then ? ['', cut(noted(s))] : s.idea ? ['', cut(ideaLine(s, t))] : s.hint && !s.first?.shapes ? ['', t.change] : []), '', readyKeys(s, t)];
         if (s.late) return [...wrap(s.why, LINE_WIDTH, room), '', t.failKeys];
         if (s.kind === 'small' && !s.change) return [...wrap(t.small, LINE_WIDTH, 2), '', ...wrap(t.waits, LINE_WIDTH, 2), '', t.simplerKeys];
         return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
@@ -344,10 +354,11 @@ export default {
           if (held && now() - held.at < EVERY) return held.picture;        // one picture every two seconds at most, whatever has changed
           const how = { step: s.step, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), bottom: keys(s) }, then = noted(s);
           const picture = { words: words(), ...(s.sketch ? sketchPicture({ ...s.sketch, ...how, label: t.sketch, sent: s.to ? t.sentTo.replace('{c}', s.to) : '', then })
-            : waitPicture({ ...how, title: s.change ? t.changing : t.making, wish: then || s.request, doing: doing(s), time: since(s), written: s.written, sent: s.to ? t.sent.replace('{c}', s.to) : '' })) };
+            : waitPicture({ ...how, title: s.change ? t.changing : t.making, wish: then || shortWish(s.request ?? ''), doing: doing(s), time: since(s), written: s.written, sent: s.to ? t.sent.replace('{c}', s.to) : '' })) };
           held = { at: now(), picture };
           return picture;
         }
+        if (s?.state === 'ready' && !s.first?.shapes && !s.text && s.name) return { words: words(), ...donePicture({ name: s.name, done: s.change ? t.isChanged : t.isReady, note: noted(s) || ideaLine(s, t) || (s.hint ? t.change : ''), bottom: readyKeys(s, t) }) };
         if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ first: s.first, then: noted(s) || ideaLine(s, t), bottom: readyKeys(s, t) }) };
         return null;
       },
@@ -403,7 +414,7 @@ export default {
       /** What is said while it is made or has just become ready can be about it: "stop", "make the text bigger". */
       // also: the card that waits (a spoken yes is for it), and the app that words or a failure were about
       about: () => (shown?.state === 'offer' && shown.step === 'ask' ? { kind: 'builder', offer: shown.ticket, ...(unseen(shown) ? { unread: true, page: (shown.seen ?? 0) + 1 } : {}) }
-        : shown?.id && ['building', 'asking', 'ready', 'said', 'failed'].includes(shown.state) ? { kind: 'builder', id: shown.id } : null),
+        : shown?.id && ['building', 'asking', 'ready', 'said', 'failed'].includes(shown.state) ? { kind: 'builder', id: shown.id, ...(asks() ? { stops: true } : {}) } : null),     // stops: "Stop building this app?" is up
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
       forget() { stopping = null; waiting.length = 0; watched.clear(); shown = null; },
       tick() { if (isOpen() && shown?.state === 'building') redraw(); if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && Math.abs(now() - askedAt) >= ASK_EVERY) look(); },

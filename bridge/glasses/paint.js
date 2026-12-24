@@ -83,6 +83,15 @@ export function linesThatFit(words, fits) {
   return keepCompany(rows, fits).map(said);
 }
 
+/** A text with no room of its own that would run off the picture is given the room there is, so that it is made smaller
+ *  or ends in "…" instead. 0: leave it. Only a text of several words that starts on the picture: a sign or a figure on
+ *  its way out is meant to. wide: what it measures. */
+export function fitted(s, wide) {
+  const x = num(s.at?.[0]), most = s.align === 'center' ? 2 * Math.min(x, WIDTH - x) - 16 : s.align === 'right' ? x - 8 : WIDTH - x - 8;
+  // one long figure too, when it is wider than the whole picture: nobody means both its ends to be off it
+  return x >= 0 && x <= WIDTH && most >= 120 && wide > most + 16 && (/\S\s+\S|[\u3400-\u9fff]{4}/.test(String(s.text)) || (s.align === 'center' && wide > WIDTH)) ? most : 0;
+}
+
 const KINDS = {
   box(c, s) { const [x, y, w, h] = nums(s.box); const p = new Path2D(); p.roundRect(x, y, Math.max(0, w || 0), Math.max(0, h || 0), num(s.round, 0, 0, 300)); ink(c, p, s); },
   circle(c, s) { const [x, y, r] = nums(s.circle); const p = new Path2D(); p.arc(x, y, Math.max(0, r || 0), 0, 2 * Math.PI); ink(c, p, s); },
@@ -97,8 +106,12 @@ const KINDS = {
   text(c, s) {
     const [x, y] = nums(s.at), size = num(s.size, 24, 8, 300), words = String(s.text).slice(0, 400);
     c.font = `${s.bold ? 700 : s.thin ? 300 : 500} ${size}px ${FONT}`; c.fillStyle = grey(s.light); c.textBaseline = 'middle'; c.textAlign = ['left', 'center', 'right'].includes(s.align) ? s.align : 'left';
-    const room = num(s.room, 0, 0, 2000);                             // the most it may be wide: broken into lines, or made narrower
+    // the most it may be wide: broken into lines, or made narrower. Within a group the place is not the picture's
+    const as = num(s.room, 0, 0, 2000) ? null : c.getTransform?.();
+    const room = num(s.room, 0, 0, 2000) || (as && as.b === 0 && as.e === 0 ? fitted(s, c.measureText(words).width) : 0);
     if (!room) { c.fillText(words, x || 0, y || 0); return; }
+    // a figure that was given its room here: smaller, all of it, never "98765…"
+    if (!num(s.room, 0, 0, 2000) && /^[\d.,:+%-]+$/.test(words)) { c.font = c.font.replace(/[\d.]+px/, `${Math.floor((size * room) / c.measureText(words).width)}px`); c.fillText(words, x || 0, y || 0); return; }
     const most = Math.round(num(s.lines, 1, 1, 12)); let own = size, lines = linesThatFit(words, (t) => c.measureText(t).width <= room);
     // a little smaller rather than cut: a name nobody could foresee ("Printer cartridges black") is then read in full
     while (lines.length > most && own * 0.93 >= Math.max(18, size * 0.74)) { own *= 0.93; c.font = c.font.replace(/[\d.]+px/, `${own}px`); lines = linesThatFit(words, (t) => c.measureText(t).width <= room); }

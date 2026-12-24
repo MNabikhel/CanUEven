@@ -55,6 +55,7 @@ import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
+import { together, shapes } from './builder/together.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
 import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
@@ -2260,7 +2261,10 @@ async function api(req, res, route, query) {
     for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const desk = route !== 'ask-again' && forDesk(text, tools.about);     // words for the computer are no answer to an app's question
-    const forApp = !desk && route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
+    // "say it more simply" with the app that is talked about on the display means the app, not an older answer
+    const onApp = ['app', 'builder'].includes(tools.about?.kind) && together.id() && String(tools.about.id) === together.id() && shapes(text);
+    const goOn = tools.about?.stops === true && /keep (?:going|on)|go on|carry on|continue|继续|繼續/i.test(text);   // said to "Stop building this app?"
+    const forApp = !desk && route !== 'ask-again' && (onApp || goOn || (maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
     const before = deskBefore();                                          // what "put that on my computer" means (features/desk.mjs)
     const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
     const cameBefore = last && { turn: last.turn, text: last.text, timers: last.timers, ordered: last.ordered, answered: Boolean(answerOf(last.turn)) };

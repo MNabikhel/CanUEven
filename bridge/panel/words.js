@@ -217,7 +217,7 @@ export const FORMS = {
   'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask your question again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请把问题再问一次。',
   '{a} to {b} cents': '{a} 到 {b} 美分', 'about {a} cents': '约 {a} 美分', 'about ${a}': '约 ${a}', 'less than 1 cent': '不到 1 美分',
-  'Roughly {cost} for each app and each change. The company charges your own API account.': '每做一个应用、每改一次，大约 {cost}，由该公司从你自己的 API 账户收取。',
+  'Roughly {cost} for each app and each change, which can take several requests. The company charges your own API account.': '每做一个应用、每改一次（可能要发几次请求），大约 {cost}，由该公司从你自己的 API 账户收取。',
 };
 /** The one line under each app that came with CanUEven: [English, Chinese]. */
 export const SHORT = {

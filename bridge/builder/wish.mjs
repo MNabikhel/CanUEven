@@ -3,6 +3,7 @@
 // to the app they are looking at ("make the text shorter")? Rules only, no model: it is quick, it
 // costs nothing, and an ordinary question stays one.
 import { appRequest, MAX_REQUEST } from '../apps.mjs';
+import { recipeFor } from './recipes.mjs';
 
 const tidy = (text) => String(text ?? '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
 const bare = (text) => tidy(text).replace(/[.!。！\s]+$/u, '');
@@ -19,9 +20,11 @@ const SOMETHING = /^(?:(?:hey|ok|okay|please|can you|could you|would you|i want 
 const BARE = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*(app|application|tool)(?:\s+(?:for|on)\s+(?:me|(?:my|the) glasses|work|home|the house))?(?:\s+please)?$/i;
 // 开发一个手机应用大概要花多少钱, 做一个应用难吗: about apps, not for one. 做一个应用，告诉我还剩多少天 is for one
 const ZH_ABOUT_APPS = /^[^，,：:]*(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:大概|大约|大約|一般|通常|到底|真的)*(?:(?:要|需要|得|能|会|會|可以)*(?:花|用|学|學|赚|賺)?(?:多少|多久|多长|多長|几|幾|什么|什麼|哪)|(?:很|会|會)?(?:难|難|贵|貴)(?:不|吗|嗎|$))/u;
-const ZH_WANT = /^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$/u;
+// 应用程序员, 应用开发工程师: a person's job, as in a résumé, and no app
+const ZH_NOT_APP = '[题題文数數员員]|程|[开開][发發](?:工程|人员|人員|者|岗|崗)|工程师|工程師|设计师|設計師|[经經]理';
+const ZH_WANT = new RegExp(`^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?!${ZH_NOT_APP})[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$`, 'u');
 // 做一个应用，显示我接下来的两个会议: what it does comes after the word for it, with or without a comma
-const ZH_MAKE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[，,、：:]?[^？?]{2,300})$/u;
+const ZH_MAKE = new RegExp(`^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?!${ZH_NOT_APP})[，,、：:]?[^？?]{2,300})$`, 'u');
 const ZH_ONE_THAT = /^(?:一个|一個|一款)(?!很|非常|好|不错|不錯|最|更|新|旧|舊|老|有名|著名|有趣|免费|免費|流行|常用|[我你他她](?!的)|大家)([^？?，,。]{2,60}的小?(?:应用|應用|小程序|小程式))$/u;
 const ZH_SOMETHING = /^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我|给我|給我)?(?:做|弄)(?:一个|一個|个|個|点|點)?小?(?:东西|東西)(?:来|來)?[，, ]*((?:帮我|幫我|给我|給我|能|可以|用来|用來)*(?:记|記|数|數|提醒|统计|統計).{1,200})$/u;
 const ZH_BARE = /^(?:请|請|帮我|幫我|给我|給我)*(?:做|创建|創建|制作|製作)(?:一个|一個|个|個)?(?:眼镜|眼鏡)?(?:上的)?(?:小)?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)(?:吧)?$/u;
@@ -34,6 +37,10 @@ const OPEN = new RegExp(String.raw`^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:let(?
 const ZH_OPEN = /^(?:(?:我们|我們|咱们|咱們|咱)(?:来|來)?(?:一起)?|一起|(?:帮|幫)我(?:一起)?|(?:我)?想(?:要)?(?:一起)?|(?:能不能|可以)(?:帮我|幫我)?(?:一起)?)(?:来|來)?(?:做|制作|製作|创建|創建|开发|開發)(?:一下)?(?:一个|一個|个|個|一款)?小?(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:吧|吗|嗎)?[?？]?$/u;
 const ZH_KEPT = '(?:植物|花园|花園|花草|锻炼|鍛煉|运动|運動|健身|读书|讀書|阅读|閱讀|学习|學習|习惯|習慣|家务|家務)';
 const ZH_OPEN_FOR = new RegExp(`^(?:我们|我們|咱们|咱們)(?:一起)?(?:给|給|为|為)(?:我的)?${ZH_KEPT}(?:做|弄)(?:点|點|个|個)?(?:什么|什麼|东西|東西)(?:吧)?$`, 'u');
+
+// "Make me a timer with four rounds of 25 minutes": nobody says "app", and all of it fits one of the proven kinds
+// (recipes.mjs). It is offered, and the tap builds it at once with no model. A plain timer or list fits none.
+const MAKE_ME = /^(?:(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:make|build|create)\s+(?:me\s+|us\s+)?(?:an?|another|my)\s|(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我)+(?:做|制作|製作)(?:一个|一個|个|個))/i;
 
 // ---- where it runs ----
 const ON_COMPUTER = /\b(?:on|for|in) (?:my|the|this) (?:computer|laptop|pc|mac|desktop|browser|big screen|screen of (?:my|the) computer)\b|\b(?:web ?page|web ?site|web app|desktop app|in (?:a|the) browser)\b|(?:电脑|電腦|浏览器|瀏覽器|网页|網頁)/iu;
@@ -69,9 +76,12 @@ export function whereFor(wish) {
 
 /** What a sentence asks to have built: { wish, where: 'glasses' | 'computer', unclear }, or null for an
  *  ordinary question. unclear: an app is wanted, but not what it should do. */
+// "Make me an app that, um, no, never mind": taken back before it was finished. Nothing is built, and nothing is offered.
+const TAKEN_BACK = /(?:(?:[,;.…—-]|\bno|\bactually)\s*(?:never ?mind|forget (?:it|that|about it)|scrap that)|\bthat,? never ?mind|(?:[，,。、…]|还是|還是)\s*算了吧?|应用算了|應用算了)[.!。！]*$/i;
+
 export function wishFor(text) {
   const s = bare(text)?.replace(/\b(app|application|tool) that['’]s\b/i, '$1 that is');
-  if (!s || s.length > MAX_REQUEST) return null;
+  if (!s || s.length > MAX_REQUEST || TAKEN_BACK.test(s)) return null;
   if (BARE.test(s) || ZH_BARE.test(s) || OPEN.test(s) || ZH_OPEN.test(s) || ZH_OPEN_FOR.test(s)) return { wish: s, where: 'glasses', unclear: true };
   if (ZH_ABOUT_APPS.test(s)) return null;
   const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
@@ -101,11 +111,24 @@ const ZH_DOES = '(?:(?:打牌|打球|比赛|比賽|下棋|游戏|遊戲)?(?:记�
 const ZH_LOOSE = new RegExp(`^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個|点|點)?(小?${ZH_DOES}[^，,。？?]{1,30}?)的?小?(?:东西|東西|玩意儿?|玩意兒?|工具)(?:吧)?$`, 'u');
 const ZH_HELP = new RegExp('^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我)((?:数|數|记录|記錄|统计|統計|计|計|跟踪|追踪)(?:一下)?(?:我的|我)?'
   + '(?:俯卧撑|俯臥撐|仰卧起坐|仰臥起坐|深蹲|引体向上|引體向上|喝水|喝的水|喝咖啡|步数|步數|跑步|体重|體重|吃药|吃藥|分数|分數|比分|圈数|圈數|个数|個數|开销|開銷|花销|花銷))(?:吧)?$', 'u');
+// Named timers for study and training, and a list to tick whose lines are said with it: most likely an app, asked first.
+const TIMED = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own)\s+(?:pomodoro|interval|study|workout|tabata)\s+timer(?:\s+(?:for|with|that)\s+.+)?)$/i;
+const ZH_TIMED = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我)*(?:做|弄|制作|製作)(?:一个|一個|个|個)((?:番茄钟|番茄鐘|间歇计时器|間歇計時器|(?:考试|考試)(?:倒计时|倒計時))(?:[，,].+)?)$/u;
+/** A checklist with its lines. */
+const LISTED = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own)\s+(?:[\w'-]+\s+){0,2}?check ?list(?:\s+(?:for|to)\s+[^:]{1,40})?:\s*[^,]+(?:,|\s+and\s+).+)$|^(?:请|請|帮我|幫我|给我|給我)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?：:]{0,8}(?:打卡|打勾|打钩)(?:清单|清單)[：:].+[、和，,].+)$/iu;
+
+const fits = (s) => MAKE_ME.test(s) && Boolean(recipeFor(s));
+/** Said whole it is one thing to build, also with "and" in it: it is not taken apart into several orders. */
+export const oneThing = (text) => LISTED.test(bare(text)) || fits(bare(text));
+
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
-  if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
-  return (s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(SOME_FOR) ?? s.match(ZH_SOME_FOR) ?? s.match(LOOSE) ?? s.match(HELP) ?? s.match(ZH_LOOSE) ?? s.match(ZH_HELP))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
+  if (!s || s.length > MAX_REQUEST || TAKEN_BACK.test(s) || wishFor(s)) return '';
+  if (fits(s)) return s.replace(/^.*?(?=(?:an?|another|my)\s)|^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我)+(?:做|制作|製作)(?:一个|一個|个|個)/i, '');
+  const listed = s.match(LISTED);
+  if (listed) return listed[1] ?? listed[2];
+  return (s.match(TIMED) ?? s.match(ZH_TIMED) ?? s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(SOME_FOR) ?? s.match(ZH_SOME_FOR) ?? s.match(LOOSE) ?? s.match(HELP) ?? s.match(ZH_LOOSE) ?? s.match(ZH_HELP))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
 }
 
 // ---- the answer to the one question ----
@@ -180,8 +203,9 @@ const zhOnScreen = (THING) => new RegExp(`^(?:(?:把|让|讓|改|修改|加|加�
 const ZH_ON_SCREEN = zhOnScreen(ZH_SURE), ZH_ON_IT_NOW = zhOnScreen(ZH_ANY);
 const ZH_JUST_NOW = /^(?:让它|讓它|把它|它应该|它應該|它要|改成|改短|改大|改小|短一点|短一點|加一个|加一個|加个|加個|去掉|删掉|刪掉|不要显示|不要顯示|只显示|只顯示|也显示|也顯示|还要显示|還要顯示)/u;
 const ZH_ASKS = /什么|什麼|怎么|怎麼|多少|为什么|為什麼|吗|嗎|呢$|哪|几|幾|方法|翻译|翻譯/u;
-const UNDO = new RegExp(String.raw`^(?:undo(?: (?:it|that|this|the (?:last )?change|the last one))?|(?:change|put|take|switch) it back|(?:go|change it|put it|take it|switch) back to (?:the (?:version|way it was) before|the (?:last|earlier|previous|old) (?:one|version)|how it was|what it was)|(?:i )?liked? it better before|(?:the )?(?:previous|earlier|last) version(?: please)?)$`, 'i');
-const ZH_UNDO = /^(?:撤销|撤銷|撤回|取消(?:刚才的|剛才的)?(?:修改|更改)|(?:恢复|恢復|回到|改回|退回)(?:到)?(?:上一个|上一個|上个|上個|之前的?|原来的?|原來的?)(?:版本|样子|樣子)?|还是之前的好|還是之前的好)$/u;
+const UNDO = new RegExp(String.raw`^(?:undo(?: (?:it|that|this|the (?:last )?change|the last one))?|(?:change|put|take|switch) it back(?: (?:to )?(?:how|the way|what) it was(?: before)?)?|(?:go|change it|put it|take it|switch) back to (?:the (?:version|way it was) before|the (?:last|earlier|previous|old) (?:one|version)|how it was|what it was)|(?:i )?liked? it better before|(?:the )?(?:previous|earlier|last) version(?: please)?)$`, 'i');
+const ZH_UNDO = /^(?:撤销|撤銷|撤回|取消(?:刚才的|剛才的)?(?:修改|更改)|(?:改|换|換)回去|(?:恢复|恢復|回到|改回|退回)(?:到)?(?:上一个|上一個|上个|上個|之前的?|原来的?|原來的?)(?:版本|样子|樣子)?|还是之前的好|還是之前的好)$/u;
+const ZH_BACK = /^(?:恢复|恢復|还原|還原)(?:一下)?$/u;
 const REDO = /^(?:redo(?: (?:it|that|this|the (?:last )?change))?|put the (?:last )?change back|undo the undo|重做|(?:恢复|恢復)(?:刚才的|剛才的)?(?:修改|更改)|把(?:修改|更改)(?:加|改)回(?:来|來))$/iu;
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const about = (s, near) => {
@@ -229,7 +253,10 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   if (DIARY_MOVED.test(s)) return null;
   const told = (s.match(TOLD) ?? s.match(ZH_TOLD))?.[1];
   if (told) return { id: current, change: told, told: true };
-  if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };
+  // 恢复 alone also starts a stopped timer again: the app's only while it is on the display
+  // "No, put it back": the no is about the change just made
+  const plain = s.replace(/^(?:(?:no|nope|oh)\b[,. ]*)+|^(?:不对|不對|不|算了)[，,、 ]+/i, '');
+  if (UNDO.test(plain) || ZH_UNDO.test(plain) || (open && ZH_BACK.test(plain))) return { id: current, undo: true };
   if (REDO.test(s)) return { id: current, redo: true };
   return about(s, open) ? { id: current, change: s } : null;
 }

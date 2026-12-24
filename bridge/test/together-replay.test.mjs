@@ -50,14 +50,9 @@ const begin = async (g, wish) => {
   return made?.name ?? '';
 };
 
-// Known gaps: these do not reach the app yet. A new miss turns the check red, and so does a repaired one
-// that is still listed here: take it off the list then.
-const KNOWN_GAPS = [
-  'say it more simply',
-  '恢复',
-  '能加一行提醒吗',
-  '说简单一点',
-];
+// Known gaps: sentences that do not reach the app yet; none now. A new miss turns the check red, and so does a
+// repaired one that is still listed here: take it off the list then.
+const KNOWN_GAPS = [];
 
 test('44 sentences that shape an app, in six talks', { timeout: 300000 }, async (t) => {
   const lost = [];

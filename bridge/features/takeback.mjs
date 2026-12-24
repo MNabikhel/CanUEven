@@ -132,6 +132,7 @@ function plainUndo(said) {
   const rest = s.replace(BEFORE_UNDO, '');
   return UNDO_TOO.test(rest) || (rest !== s && /^(?:please )?undo(?: (?:that|it))?$/i.test(rest)) ? 'undo' : said;
 }
+const lastChanged = (name) => [`What you said last changed nothing. To take back the app's last change, say "undo the change to ${name}".`, `上一句话什么都没有改。要撤销这个应用的上一次修改，请说“恢复${name}的上一个版本”。`];
 
 function match(text, ctx) {
   if (!ctx.tools) return null;
@@ -235,7 +236,9 @@ export default {
     if (asked.gone || again) {
       // lines of a list went a little earlier: offered back by a tap, never by itself
       if (offered) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
-      return { reply: said(SAY.justNow) };
+      // with an app up that was changed before, "nothing was changed just now" would not be so: how to take that back
+      const app = ctx.about?.kind === 'app' && glassApps(ctx).store.list().find((a) => a.id === String(ctx.about.id) && a.canUndo);
+      return { reply: app ? said(lastChanged(app.name)) : said(SAY.justNow) };
     }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
     // "never mind" and its like that dropped nothing are no sentence of their own: "undo" still reaches what was done before

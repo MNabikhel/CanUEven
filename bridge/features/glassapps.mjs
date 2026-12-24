@@ -149,6 +149,11 @@ export const lasting = (ctx, lang) => {
   return Object.assign(kept, { zoneLine: zoneLine({ zone: ctx.zone, zh: kept.zh }) });
 };
 
+/** An app of one's own that is opened is the one that is talked about, also on another day (build-with-me). */
+function subject(ctx, id) {
+  if (glassApps(ctx).store.list().some((a) => a.id === id && !a.included)) together.look(id);
+}
+
 const glassapps = {
   name: 'app', group: 'apps',
   says: (ctx) => {
@@ -180,6 +185,7 @@ const glassapps = {
     if (asked.app) asked = { ...asked, app: await inWords(asked.app, ctx.lang, ctx.script) };
     if (asked.do === 'open') {
       used(asked.app.id);
+      if (ctx.tools !== false && !ctx.desk) subject(ctx, asked.app.id);
       const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) });
       const hint = ctx.tools !== false && !view.closed ? howTo(apps, asked.app.id, ctx.lang) : '';
       return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view: hint ? { ...view, hint } : view } };
@@ -197,9 +203,10 @@ const glassapps = {
     }
     if (asked.do === 'several') {
       const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的“应用”里删除。' : 'Two have that name. Delete under Apps.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
-      return { reply: note, tool: { kind: 'app', do: 'list', note, apps: await listed(asked.apps, ctx) } };
+      return { reply: note, tool: { kind: 'app', do: 'list', note: (await ctx.script?.(note)) ?? note, apps: await listed(asked.apps, ctx) } };
     }
-    const all = await listed(apps.list(), ctx), none = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
+    const all = await listed(apps.list(), ctx), said = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
+    const none = said && ((await ctx.script?.(said)) ?? said);      // the glasses show the note as it is: in the wearer's script
     if (!all.length) return { reply: `${none ? `${none}\n` : ''}${zh ? '你还没有应用。' : 'You have no apps yet.'}` };
     return { reply: `${none ? `${none}\n` : ''}${all.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note: none, apps: all } };
   },
@@ -216,6 +223,7 @@ const glassapps = {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
+      subject(ctx, String(id));
       together.opened(String(id)); together.back(String(id));
       const got = await run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
       const hint = got?.view && !got.view.closed ? howTo(glassApps(ctx).store, String(id), l) : '';

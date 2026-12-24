@@ -222,6 +222,11 @@ again. See [security.md](security.md).
 
 A model on your computer can take some minutes for a change. The glasses show how long it has been.
 
+**While an app is still being made** you can already say how it should be: "90 seconds each", "call it Daily
+Stand-up", "also show the total". The glasses answer **Then: …** and offer the change when the app is ready: swipe
+down to make it. With "Stop building this app?" up, such a change is kept too, "yes" stops and "no" or "keep going"
+goes on. A timer you ask for ("set a timer for 10 minutes") still starts.
+
 ## Which AI should build it?
 
 Writing an app is much harder than answering a question, and an app is only as good as the model

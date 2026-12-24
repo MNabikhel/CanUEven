@@ -27,8 +27,12 @@ export function makeTogether({ now = Date.now } = {}) {
     /** An app is built or changed from the glasses, or said something about. The same one: it goes on. */
     start(id) {
       if (live()?.id !== id) s = { id, at: now(), consent: null, said: [], ideas: [], idea: '', ignored: 0, closedAt: 0, away: false };
-      s.at = now(); s.closedAt = 0; s.away = false;
+      s.at = now(); s.closedAt = 0; s.away = false; s.looked = false;
     },
+    /** It was opened: the subject when no app is. No yes comes with it, and another app's session stays. */
+    look(id) { if (!live()) { this.start(id); s.looked = true; } },
+    /** Only opened: nothing was built or said about it. */
+    onlyOpened: () => Boolean(live()?.looked),
     /** The tap, or the yes: changes to this app may go to this company, with this key, until the session ends. */
     allow(id, company, key) {
       this.start(id);
@@ -40,7 +44,7 @@ export function makeTogether({ now = Date.now } = {}) {
     /** A sentence about the app. shared: it was said under the consent, so it may go to a cloud service later. */
     remember(id, text, { shared = false } = {}) {
       if (live()?.id !== id) return;
-      s.at = now();
+      s.at = now(); s.looked = false;
       s.said = [...s.said, { text: String(text), shared }].slice(-KEPT);
     },
     /** The sentences said before, for the model that makes the change. cloud: only the ones that may go. */
@@ -75,6 +79,40 @@ export const HOW_LONG = /^(?:how long(?: (?:will|does|is) (?:it|this)(?: going t
 // what only the app on the display can be meant by; lists, timers and the calendar keep their own words
 const ELSEWHERE = /\b(?:lists?|timers?|alarms?|calendar|meetings?|reminders?|remind|shopping|notes?|messages?|e-?mails?)\b|清单|清單|计时|計時|闹钟|鬧鐘|日历|日曆|会议|會議|提醒|笔记|筆記|邮件|郵件/i;
 const SHAPES = /\b(?:make|move|put|show)\b.{0,30}\b(?:names?|title|numbers?|buttons?)\b|^no,? the other one[.!]?$|\bwhat (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)\b|\bwhy is it (?:blank|empty|showing)\b|^(?:把)?(?:标题|標題|数字|數字)(?:放|大|小|改)|还能(?:加|做)什么|還能(?:加|做)什麼|^(?:为什么|為什麼)显?示?顯?示?零|^(?:能不能|能)(?:显示|顯示)(?:连续|連續)|(?:字|数字|數字|标题|標題|图|圖|波浪|它).{0,2}(?:大|小)一[点點]|^(?:说|說)(?:得)?(?:简单|簡單)一[点點]|^say it (?:more simply|simpler)[.!]?$/i;
+// ---- said while an app is being made ----
+// A setting said bare: the app's name, how long something takes, how many there are. A timer is asked for with its
+// own word, and is not one of these.
+const NUM = String.raw`(?:\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|a hundred)`;
+const TIME = `${NUM}[ -]?(?:seconds?|secs?|minutes?|mins?)`;
+const ZN = String.raw`[\d一二两兩三四五六七八九十百半]+`, ZT = `${ZN}(?:秒(?:钟|鐘)?|分(?:钟|鐘)?)`;
+const SET_SAID = [
+  ['name', /^(?:call it|name it|rename it(?: to)?|(?:the |its )?name (?:is|should be)) (?!a (?:day|night|week)\b|quits\b|off\b|even\b)\S.{0,39}$/i],
+  ['name', /^(?:把?(?:它的)?名字(?:改成|改为|改為|换成|換成|叫)|改名(?:为|為|叫|成)|(?:把它)?改叫(?:它|做|作)?|叫它(?:做|作)?)(?!.*(?:什么|什麼|[吗嗎呢]$))[\p{L}\d ·-]{1,20}$/u],
+  ['each', new RegExp(`^(?:${TIME} (?:each|apiece|(?:a|per) (?:person|turn|speaker|round|player)|for (?:each|every) (?:one|person|speaker))|(?:each|every) (?:one|person|speaker|turn|round|player) (?:gets? |has |is )?${TIME})$`, 'i')],
+  ['each', new RegExp(`^每(?:个|個)?(?:人|轮|輪|组|組|次)${ZT}$`, 'u')],
+  ['rest', new RegExp(`^(?:rest(?: (?:for|is|of))? ${TIME}(?: (?:each|between (?:them|turns|rounds|sets)))?|${TIME} (?:of )?rest)$`, 'i')],
+  ['rest', new RegExp(`^(?:休息(?:时间|時間)?(?:改成|改为|改為)?${ZT}|${ZT}休息)$`, 'u')],
+  ['work', new RegExp(`^(?:work(?: (?:for|is|of))? ${TIME}(?: each)?|${TIME} (?:of )?work)$`, 'i')],
+  ['work', new RegExp(`^(?:练|練|运动|運動|工作|发言|發言)(?:时间|時間)?(?:改成|改为|改為)?${ZT}$`, 'u')],
+  ['rounds', new RegExp(`^(?:${NUM} (?:rounds|sets)|${ZN}(?:轮|輪|组|組))$`, 'iu')],
+  ['goal', new RegExp(`^(?:(?:goal|target)(?: of| is)? ${NUM}|(?:目标|目標)${ZN})$`, 'iu')],
+];
+const BEFORE = /^(?:(?:and|also|oh|now|then|please|ok(?:ay)?)[, ]+)+|^(?:还有|還有|另外|然后|然後|请|請)[，, ]*/i;
+/** What a bare sentence sets: 'name', 'each', 'rest', 'work', 'rounds' or 'goal'; '' for none. */
+export function setsIt(text) {
+  const t = String(text).trim().replace(BEFORE, '').replace(/(?: please)?[.!。！]+$/, '');
+  return SET_SAID.find(([, is]) => is.test(t))?.[0] ?? '';
+}
+/** "also show which hour was worst": one more thing for the screen in front of the wearer. */
+const MORE_OF_IT = /^(?:(?:and|oh|ok(?:ay)?|please|now|then)[, ]+)*also (?:show|add|display|count|include)\b(?! me\b)|^(?:另外|顺便|順便)?(?:也|还要|還要|同时|同時)(?:要)?(?:显示|顯示)(?!.*[吗嗎][？?]?$)/i;
+export const adds = (text) => MORE_OF_IT.test(String(text).trim()) && !ELSEWHERE.test(text) && !IN_THE_ROOM.test(text) && !/\bhow to\b/i.test(text);
+/** The change that waits, with one more: another setting is added to it, the same one again takes its place. Anything
+ *  else than settings: the newest alone, as before. */
+export function joined(waiting, change) {
+  const kind = setsIt(change), before = String(waiting ?? '').split(/[;；] ?/).filter(Boolean);
+  if (!kind || !before.length || !before.every(setsIt)) return change;
+  return [...before.filter((x) => setsIt(x) !== kind), change].join(/\p{Script=Han}/u.test(change) ? '；' : '; ');
+}
 /** Surely about the screen: the builder is asked before the other features. */
 export const shapes = (text) => SHAPES.test(text) && !ELSEWHERE.test(text);
 const ORDER = /^(?:(?:and|also|now|then|please|ok|okay)[, ]+)*(?:(?:can|could|would) you (?:please )?)?(?:make|turn|put|show|add|remove|move|change|hide|use|keep|count)\b/i;
@@ -86,7 +124,7 @@ const ZH_ORDER = /^(?:再)?(?:加上|加一个|加一個|去掉)/;
 /** Only perhaps about it: one card asks. A question, a wish to know how, and everyday talk are not. */
 export function mightShape(text) {
   const t = String(text).trim().replace(/\b(?:um+|uh+|er+)\b[, ]*/gi, '');
-  if (shapes(t)) return true;
+  if (shapes(t) || adds(t)) return true;
   if (ASKS.test(t) || /\bhow to\b/i.test(t)) return false;
   if (/\p{Script=Han}/u.test(t)) return (!ZH_ASKS.test(t) && (ZH_ORDER.test(t) || (ZH_PART.test(t) && ZH_DO.test(t)))) || (!ZH_WHAT.test(t) && ZH_WANTS.test(t));
   if (MORE.test(t)) return true;
@@ -102,6 +140,8 @@ const WORLD = /^(?:so tired,? )?(?:who|whos|what|whats|when|where|why|which|how|
 const OF_THE_APP = /\b(?:could|can|should|does|did|will|would) (?:it|we|this|the app)\b|\bwhy (?:is |does |is not )?(?:it|this|the app|the screen)\b|^is (?:it|this) (?:showing|blank|empty|broken|wrong)\b|\bwhat (?:else )?(?:could|can|should|does) (?:it|we|this)\b/i;
 const TO_SOMEBODY = /^(?:honey|mom|mum|dad|sweetie|guys)\b|^(?:(?:can|could|will|would) you )?(?:please )?(?:pass|grab|get|bring|hand me|open the|close the|turn (?:on|off)|help me|wait|come|look at|listen|hold on)\b|^(?:maybe we|can we (?:get|go|eat|have|leave)|we (?:should|have to|need to)|let me|let us|let's (?:go|get|eat|leave)|i need (?:a|some|to)|i have to|i(?:'ll| will)\b|i(?:'m| am) (?!not)|give it to me|i (?:can'?t|cannot) believe|it looks like (?:rain|snow)|see\b|tell (?:me|him|her|them)|translate|give me|explain|define|spell|remind|call (?!it\b)|text |email |send |search|google|play |talk to)\b|\bhow (?:do|can|to)\b|\bfor (?:dinner|lunch|breakfast)\b|\bmake me a (?:sentence|poem|joke|list)\b|\binto (?:spanish|french|german|chinese|english)\b/i;
 const ZH_NOT = /什么|什麼|怎么|怎麼|怎样|多少|多久|多远|多遠|哪|谁|誰|为什么|為什麼|几点|幾點|等于|[吗嗎呢][？?]?$|^(?:谢谢|謝謝|你好|早上好|晚安|好的|好啊|算了|没事|沒事|哦|嗯|讲|講|说个|說個|给.{0,4}起|帮我把|幫我把|把.{0,8}翻译|翻译|翻譯|提醒我|打电话|发消息|我们走|我們走)|天气|天氣|明天|衣服|闹钟|鬧鐘|[灯燈窗门門]/;
+// 能加一行提醒吗 asks for a line on the screen, question mark and all. Not an alarm or a timer: those are CanUEven's
+const ZH_CAN = /^(?:能不能|可不可以|能|可以)(?:帮我|幫我)?(?:再)?(?:加上?|显示|顯示)(?:一)?(?:行|个目标|個目標)(?!.{0,8}(?:闹钟|鬧鐘|计时|計時|清单|清單|日历|日曆))/u;
 const SIGH = /^(?:(?:oh|ah|well)[ ,]+)?(?:that(?:['’]?s| is) (?:(?:a )?shame|too bad)|what a shame|too bad|真?可惜|好吧)[.!。！]*$/i;
 // what says that a sentence may be about the app on the display, when nothing else does
 const SIGN = /\b(?:it|this|that one|app|screen|instead|best|simpler|bigger|smaller|reminder)\b|\bbit (?:less|more)\b|\b(?:don['’]?t|do not) like\b|它|不喜欢|不喜歡|不是这样|不是這樣|不要这样|不要這樣|大|小|改|加|标题|標題|简单|簡單|连续|連續/i;
@@ -110,7 +150,7 @@ export const signOfApp = (text) => shapes(text) || SIGN.test(text) || PARTS.test
 export const IN_THE_ROOM = /\b(?:sweetie|sweetheart|honey|darling|buddy)\b|\byour (?!app\b)\w+|\bno more[.!]?$|\b(?:eggs?|butter|milk|bread|flour|sugar|groceries)\b/i;
 export function plainlyNot(text) {
   const t = String(text).trim().replace(/\b(?:um+|uh+|er+)\b[, ]*/gi, '');
-  if (shapes(t)) return false;
+  if (shapes(t) || ZH_CAN.test(t) || adds(t)) return false;
   if (!t || SIGH.test(t) || IN_THE_ROOM.test(t) || HI.test(t) || (t.match(/\S+/g) ?? []).length > 16) return true;
   if (/\p{Script=Han}/u.test(t)) return ZH_NOT.test(t) || t.length > 24;
   return TO_SOMEBODY.test(t) || (WORLD.test(t) && !OF_THE_APP.test(t));
