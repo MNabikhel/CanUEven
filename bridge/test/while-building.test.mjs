@@ -79,7 +79,7 @@ test('with a cloud builder a change kept while it is made is not sent before the
   const { g, done } = await building({ cloud: true });
   try {
     await kept(g, '90 seconds each');
-    await kept(g, 'call it Daily Stand-up');                    // one waits, as before: nothing longer than the screen shows
+    await kept(g, 'call it Daily Stand-up', '90 seconds each; call it Daily Stand-up');     // both, and only as far as the screen shows them
     assert.equal(g.builds('cloud'), 1);
     assert.doesNotMatch(g.sent.map((s) => s.raw).join(), /90 seconds|Daily Stand-up/);
   } finally { done(); await g.close(); }

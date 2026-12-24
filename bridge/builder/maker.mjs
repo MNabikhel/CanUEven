@@ -6,6 +6,7 @@
 // that app (the caller passes only those the wearer agreed to; a private-sounding one never goes to a cloud
 // service). Never what is in a connector, an app's storage, or other talk.
 // A wish that surely fits one of five proven kinds (recipes.mjs) needs no model: atOnce() has it ready about a second later.
+import { renames } from './together.mjs';
 import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
@@ -32,7 +33,6 @@ const same = (now, before) => Boolean(before) && now.length > 0 && now.length >=
 const NO_MODEL = new Set(['unreachable', 'token', 'no model', 'model gone']);
 const flat = (s) => String(s).replace(/\s+/g, ' ');
 // "call it Morning Reps": only then does a change give an app another name (a model likes to, also into another language)
-const RENAMES = /\b(?:re-?name|called|call (?:it|this|that|the app)|name (?:it|this|that|the app)|(?:new|different|another|better|shorter|longer) (?:name|title)|change (?:the |its )?(?:app['’]?s? )?(?:name|title)|(?:name|title) (?:to|should be))\b|改名|名字(?:改|换|換|叫)|(?:改|换|換)(?:个|個)?名|叫(?:它|做|作)|(?:标题|標題)(?:改[成为為]|换成|換成)/i;
 const newId = () => crypto.randomBytes(6).toString('hex');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -297,8 +297,9 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       }
       if (!best || best.broken) { const why = provider.cloud || nearly ? NOT_RUNNING : TOO_SMALL; throw Object.assign(new Error(why[job.lang] ?? why.en), { kind: why === TOO_SMALL ? 'small' : 'broken' }); }
       if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
-      const name = freeName(job.change && !RENAMES.test(job.wish) ? was.name : best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
+      const name = freeName(job.change && !renames(job.wish) ? was.name : best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
       const lost = best.forgets === true || best.hidden === true;
+      const sameName = job.change && renames(job.wish) && name === was.name;     // a new name was asked for, and it is the old one
       store.save(job.id, { ...best.about, hides: job.change && lost ? true : undefined, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
       job.saved = true;                                                       // from here on it is done: halt() leaves it
       let picture = best.preview?.[0]?.shapes ? best.preview[0] : null;
@@ -310,7 +311,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       if (lost) picture = null;
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
       const next = idea(job, best.next);
-      done.set(job.id, { name, change: job.change, note, ...(lost ? { forgets: true } : {}), ...(next ? { idea: next } : {}), first: picture, then: job.then, at: now() });
+      done.set(job.id, { name, change: job.change, note, ...(sameName ? { sameName } : {}), ...(lost ? { forgets: true } : {}), ...(next ? { idea: next } : {}), first: picture, then: job.then, at: now() });
       look(job.id);
       logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
@@ -443,7 +444,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       const job = jobs.get(id), drawn = sketchOf(job);
       if (job) return { ...view(job), ...(drawn && drawn.n !== sketch ? { drawn } : {}) };      // its shapes only when they are other ones
       const d = done.get(id);
-      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, ...(d.forgets ? { forgets: true } : {}), first: d.first, then: changeOf(d)?.text ?? '', ...(d.say ? { say: d.say } : {}), ...(d.idea ? { idea: d.idea } : {}) } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
+      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, ...(d.sameName ? { sameName: true } : {}), ...(d.forgets ? { forgets: true } : {}), first: d.first, then: changeOf(d)?.text ?? '', ...(d.say ? { say: d.say } : {}), ...(d.idea ? { idea: d.idea } : {}) } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
     sketch: (id) => sketchOf(jobs.get(id)),
     later, goOn,
