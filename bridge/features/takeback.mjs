@@ -50,6 +50,12 @@ export function noteDeed(tools) {
   if (done.length) keep({ deed: { at: Date.now(), kinds: [...new Set(done.map((t) => t.kind))] } });
 }
 
+/** For a sentence that was only about the one before it, and changed nothing: "that is not what I said", "scratch that",
+ *  "never mind". What the sentence before really did (takeDeed) stays what "undo" takes back. */
+export function stillThere(deed) {
+  if (deed) keep({ deed });
+}
+
 /** "undo", "put it back", "撤回", with "no," or "actually" before it. "put the milk back" is an order for a list. */
 function asksBack(text) {
   const s = String(text ?? '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.!?。！？\s]+$/u, '').replace(/^(?:(?:actually|no|nah|wait|oops|sorry|please|just|ok(?:ay)?|oh|um+)(?![\w'])[,.!\s]*|(?:不对|错了|等等|哎呀?)[，,。\s]*)+/u, '');
@@ -218,6 +224,9 @@ export default {
       return { reply: said(SAY.justNow) };
     }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
+    // "never mind" and its like that dropped nothing are no sentence of their own: "undo" still reaches what was done before
+    const remark = nothing && !asked.undo && !asked.nothing;
+    if (remark) stillThere(ctx.lastDeed);
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone
     // lines just added stay (only "undo" takes them off), and it is said how: nothing about a timer
@@ -229,7 +238,7 @@ export default {
     }
     const reply = nothing ? said(SAY.ok) : [...new Set(real.map((d) => said(d.say)))].join(' ');
     // once taken back, the same words again must not bring it back, nor reach an older one
-    done();
+    if (!remark) done();
     if (!first) return { reply, ...(nothing || real.every((d) => d.say === SAY.ok) ? { leave: true } : {}) };
     return { reply, tool: first.tool, ...(rest.length ? { also: rest.map((d) => ({ reply, tool: { ...d.tool, lang: ctx.lang } })) } : {}) };
   },
