@@ -2036,6 +2036,8 @@ function undoPage(id) {
 // Which companies this computer's screen has been told about, before or after they were chosen (panel/leaving.js):
 // one that the settings file chose at the start is said once, on the screen.
 const toldFile = path.join(paths.kept, 'cloud-told');
+// that a phone has been here at all: its glasses can hold timers and lists, also after a restart
+const phoneFile = path.join(paths.kept, 'phone-seen');
 const told = () => { try { return fs.readFileSync(toldFile, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
 function tell(name) {
   if (!['openai', 'anthropic'].includes(name) || told().includes(name)) return;
@@ -2060,7 +2062,7 @@ async function pcOnly(req, res, route, query, version) {
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     // everything "forget everything" takes, counted, so that the line which offers it can name it all
-    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, phone: phoneSeenAt > 0 || fs.existsSync(phoneFile), texts: textsHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'update') return json(res, 200, updateView());
@@ -2164,6 +2166,7 @@ async function api(req, res, route, query) {
     }
   }
   // a device that is turned away is not "connected": Home says why instead
+  if (!local && !refused && !phoneSeenAt) { try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(phoneFile, '', { mode: 0o600 }); } catch { /* seen again at the next contact */ } }
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; if (!refused) phoneHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''); }
   else if (await pcOnly(req, res, route, query, version) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');

@@ -1505,6 +1505,8 @@ go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
   chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), held, post,
+    // on Try it a typed question's answer stands on the display too, which says it appears there
+    answered: (said, text) => { if ($('try').hidden) return; look?.away(); lens(`Q: ${said}\n\n${text}`); },
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });

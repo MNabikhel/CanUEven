@@ -53,7 +53,8 @@ export function holdings({ get, post }) {
   const each = (name, ids) => async () => { for (const id of ids) await post(name, { id }); };
   return Promise.all([
     // forget everything: the timers and lists live on the glasses, which this computer cannot count, so this row is always there
-    get('holding').then((h) => ({ id: 'talk', n: h.questions, more: ['texts', 'appReminders', 'building', 'picture'].filter((k) => h[k]).map((k) => [k, Number(h[k])]), wipe: () => post('holding/forget', {}) })),
+    // nothing said yet and no phone ever here: there is no conversation, timer or list to speak of
+    get('holding').then((h) => (h.phone === false && !h.questions && !['texts', 'appReminders', 'building', 'picture'].some((k) => h[k]) ? null : { id: 'talk', n: h.questions, more: ['texts', 'appReminders', 'building', 'picture'].filter((k) => h[k]).map((k) => [k, Number(h[k])]), wipe: () => post('holding/forget', {}) })),
     ...[
       ['notes', 'pc/kept', (d) => d.items.map((i) => i.id), (ids) => () => gone('pc/kept-delete-all', { ids })],
       ['reminders', 'pc/reminders', (d) => d.ids, (ids) => () => gone('pc/reminders-clear', { ids })],

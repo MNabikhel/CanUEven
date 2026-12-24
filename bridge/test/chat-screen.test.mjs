@@ -69,11 +69,11 @@ async function screen(t, { lang = 'en', on = 'home', places = [] } = {}) {
   computer = fresh();
   const marks = {};
   for (const name of places) { marks[name] = page.createElement('div'); marks[name].dataset.place = name; main.append(marks[name]); }
-  const s = { page, body, main, menu, host, marks, at: { screen: on }, went: [], tools: [], confirmed: [], changed: 0, yes: true, lang, computer };
+  const s = { page, body, main, menu, host, marks, at: { screen: on }, went: [], tools: [], confirmed: [], changed: 0, yes: true, lang, computer, answers: [] };
   const shown = () => host.querySelectorAll('button, p, span, h1').filter((e) => page.seen(e, host));
   Object.assign(s, {
     start: async () => {
-      s.chat = startChat({ host, go: (to, more) => { s.went.push([to, more]); s.at = { screen: to, ...more }; if (s.pageLooks) s.chat.look(); }, at: () => s.at, language: () => s.lang, tool: async (x) => { s.tools.push(x); await null; return true; }, shows: (words) => s.onScreen === words, confirm: async (x) => { s.confirmed.push(x); return s.yes; }, changed: () => { s.changed += 1; } });
+      s.chat = startChat({ host, go: (to, more) => { s.went.push([to, more]); s.at = { screen: to, ...more }; if (s.pageLooks) s.chat.look(); }, at: () => s.at, language: () => s.lang, answered: (said, text) => s.answers.push([said, text]), tool: async (x) => { s.tools.push(x); await null; return true; }, shows: (words) => s.onScreen === words, confirm: async (x) => { s.confirmed.push(x); return s.yes; }, changed: () => { s.changed += 1; } });
       s.field = host.querySelector('input');
       s.send = host.querySelector('.chat-field button');
       await until(() => computer.asked.some(([a]) => a === 'GET chat')); await rest();
@@ -443,4 +443,18 @@ test('My notes: the Delete button that is drawn a moment later is scrolled into 
   details.append(button);
   await until(() => seen.length);
   assert.deepEqual(seen, [['nearest', '124px']]);
+});
+
+test('an AI\'s answer is also handed to the page, for the display on Try it; the program\'s own lines and orders are not', async (t) => {
+  const s = await screen(t, { on: 'try' }); await s.start();
+  computer.says['how long do eggs boil'] = { words: ['Nine', 'Nine minutes.'], line: { id: 'a', text: 'Nine minutes.' } };
+  await s.say('how long do eggs boil'); await until(() => s.answers.length);
+  assert.deepEqual(s.answers, [['how long do eggs boil', 'Nine minutes.']]);
+  computer.says['open settings'] = { line: { id: 'b', text: 'Here is Settings.' } };
+  await s.say('open settings'); await rest();
+  computer.says['a timer'] = { words: ['10'], line: { id: 'c', text: '10 minutes.', tool: { kind: 'timer' } } };
+  await s.say('a timer'); await rest();
+  assert.equal(s.answers.length, 1);
+  const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(read('panel.js'), /answered: \(said, text\) => \{ if \(\$\('try'\)\.hidden\) return; look\?\.away\(\); lens\(`Q: \$\{said\}\\n\\n\$\{text\}`\); \}/);
 });

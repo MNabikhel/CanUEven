@@ -109,7 +109,7 @@ test('a company chosen by the settings file is said once; forget everything and 
   const at = `http://127.0.0.1:${port}/k/${token}/`;
   const ask = async (route, body, origin = `http://127.0.0.1:${port}`) => fetch(at + route, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) } : {});
   for (let i = 0; i < 100; i++) { try { if ((await ask('holding')).ok) break; } catch { /* not up yet */ } await new Promise((done) => setTimeout(done, 100)); }
-  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, texts: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
+  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, phone: false, texts: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
   assert.equal((await ask('holding/forget', {}, 'https://elsewhere.example')).status, 403);
   assert.equal((await ask('holding/told', { to: 'openai' })).status, 200);
   assert.equal((await (await ask('holding')).json()).untold, null);
@@ -155,4 +155,15 @@ test('with a real server: a text waiting on Home is counted, forgetting takes it
   assert.notEqual((await ask('settings/models', { provider: 'openai', apiKey: '' })).status, 404);
   assert.equal((await ask('pc/settings/models', { provider: 'openai', apiKey: '' })).status, 404);
   for (const [file, route] of [['panel/builder.js', /leave\(service[^\n]*check: \(\) => call\('settings\/models'/], ['panel.js', /const post = async \(route, data\)/]]) assert.match(read(file), route, file);
+});
+
+test('on a computer with nothing on it yet, nothing is offered for deleting; once a phone has been there, the glasses are', async () => {
+  const before = { ...HELD };
+  Object.assign(HELD, { holding: { questions: 0, phone: false }, 'pc/kept': { items: [] }, 'pc/stage-talks': { talks: [] }, 'pc/glassapps': { apps: [] }, 'pc/words': { words: [] } });
+  try {
+    const fresh = (await open()).doc.words();
+    assert.doesNotMatch(fresh, /Delete personal info|All of it|This conversation/, fresh);
+    HELD.holding = { questions: 0, phone: true };
+    assert.match((await open()).doc.words(), /This conversation, and any timers and lists on the glasses/);
+  } finally { for (const k of Object.keys(HELD)) delete HELD[k]; Object.assign(HELD, before); }
 });
