@@ -591,17 +591,27 @@ export const calledByName = {
   },
 };
 
+// A reminder called off without saying which. What follows may only say why
+const THAT_REMINDER = /^(?:(?:oh|no|ok|okay|actually|and|also|so|hey|please|just|you can|we can|can you|could you|would you|will you)[, ]+)*(?:drop|scrap|cancel|delete|remove|kill|stop|clear|turn off|switch off|forget(?: about)?|get rid of|(?:i )?(?:don't|do not) (?:need|want)) (?:that|the|my|this) reminder(?: (?:now|please|for me|too|any ?more))*(?:\s*[,.;]\s*(?:i|we|it|she|he|that|they)\b(?!.*\b(?:not|but|wait|also|add|set|start|timer|remind)\b)[^?]*)?$/i;
+const ZH_THAT_REMINDER = /^(?:请|帮我)?(?:(?:取消|删掉|删除|去掉|关掉|停掉)(?:掉|了)?(?:那个|这个|那条|这条|我的)?提醒|(?:把)?(?:那个|这个|那条|这条|我的)?提醒(?:给我)?(?:取消|删掉|删了|删除|去掉|关掉|停掉)(?:掉|了)?|(?:那个|这个|那条|这条)?提醒(?:我)?不(?:要|用)了)[吧啦]?(?:[，,](?!.*(?:但|设|定|加|提醒|计时|吗|？|\?))[^，,]*)?$/u;
+const thatReminder = (text) => {
+  const t = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[.!。！\s]+$/u, '');
+  return isChinese(t) ? ZH_THAT_REMINDER.test(plainZh(t)) : THAT_REMINDER.test(t);
+};
+
 const reminders = {
   name: 'reminders',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
 
   match(text, ctx) {
-    // "取消提醒" is never a kitchen timer's order: with no reminder at all, a timer with no name runs on
-    if (ctx.tools && !follow(text, ctx) && /^(?:请|請|帮我|幫我)?(?:(?:取消|删掉|刪掉|删除|刪除)(?:掉)?(?:那个|那個|这个|這個|我的)?提醒|把(?:那个|那個|这个|這個|我的)?提醒(?:取消|删掉|刪掉|删除|刪除)(?:掉|了)?)[吧啦]?[.!。！\s]*$/u.test(String(text ?? '').trim())) {
+    // "cancel that reminder", "drop that reminder, I already called her", 取消提醒: a reminder's order, never a kitchen timer's
+    if (ctx.tools && ctx.about?.last?.did !== 'rang' && !follow(text, ctx) && thatReminder(text)) {
       const timers = ctx.about?.timers ?? ctx.timers ?? [];
+      if (timers.some((t) => t.at || t.remind)) return { do: 'today' };
       let kept = [];
-      try { kept = readReminders(ctx.folder); } catch { kept = null; }
-      if (kept && !kept.length && timers.length && timers.every((t) => !t.label && !t.at)) return { do: 'none' };
+      try { kept = readReminders(ctx.folder); } catch { kept = []; }
+      // one saved for another day is offered, and goes on its tap
+      return kept.length ? { do: 'cancel', found: kept } : { do: 'none', timers: timers.length > 0 };
     }
     // right after one was offered or set, "move it" is about that one (follow); else the one the words name
     const next = follow(text, ctx);
@@ -624,7 +634,12 @@ const reminders = {
 
   async run(asked, ctx) {
     if (asked.do === 'move') return move(asked, ctx);
-    if (asked.do === 'none') return { reply: await ctx.script('没有提醒。计时器没有动。') };
+    if (asked.do === 'none') return { reply: ctx.zh ? await ctx.script(asked.timers ? '没有提醒。计时器没有动。' : '没有提醒，什么都没有改。') : 'There is no reminder. Nothing was changed.' };
+    // those that run on the glasses: only one of them is stopped, of several it is asked there (glasses/timer.js)
+    if (asked.do === 'today') {
+      const off = toolOff(ctx, { kind: 'timer', do: 'stop' });
+      return off ? offSaid(ctx, off) : { reply: ctx.zh ? await ctx.script('（在眼镜上打开）') : '(Opens on the glasses.)', tool: { kind: 'timer', do: 'stop', reminder: true } };
+    }
     const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now(), kept = switches(ctx.folder);
     if (asked.problem) throw asked.problem;
     const line = (i) => `${whenText(i.at, ctx, now)}\n${i.label || say.nothing}${i.at <= now ? say.missed : ''}`;

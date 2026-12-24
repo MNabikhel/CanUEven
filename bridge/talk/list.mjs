@@ -142,8 +142,9 @@ function doneLine(s, zh, lines) {
 const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)\b|this is\b|(?:叫|管)(?:他|她|它)们?|这是)/iu;
 export function means(said, now) {
   let got = listed(said, now);
-  if (got?.say && listSaidWhole(said.raw)) return null;
-  if (got?.tool && ['start', 'add'].includes(got.tool.do) && listSaidWhole(said.raw)) return null;        // features/basics.mjs
+  // "we need butter, put it on the shopping list" is an order for one line, also with that list there (features/basics.mjs):
+  // read here, its naming of the list would only show it
+  if (got && (got.say || ['start', 'add', 'show'].includes(got.tool?.do)) && listSaidWhole(said.raw)) return null;
   // of a list whose lines are not here, only the glasses can say what was found on it
   if (now.about?.held && got?.tool?.do === 'change' && ['off', 'tick', 'untick', 'swap', 'offAt', 'tickAt'].some((k) => got.tool[k])) got = { ...got, reply: ZH.test(said.raw) ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   const tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';

@@ -79,7 +79,7 @@ import { wishes } from './talk/two.mjs';
 import { things } from './talk/on-list.mjs';
 import { thing } from './talk/things.mjs';
 import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
-import { formsOf, noteFor, offerOf, lineOf, isLine, startsLine, mayBeLine } from './assistant/reword.mjs';
+import { formsOf, noteFor, offerOf, lineOf, isAsked, mayBeNone } from './assistant/reword.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -366,7 +366,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const added = note + noteFor(forms, isChinese(text));
     const asked = added ? [...asBefore.slice(0, -1), { role: 'user', content: text + added }] : asBefore;
     // while it streams, nothing is seen that is replaced later: an answer that may get the line above it is held
-    const progress = onProgress && ((p) => { const now = sort && !workIq ? untag(p.answer) : null, held = forms.length && (now.said !== 'question' || mayBeLine(now.text)), said = held || (now && above(text, now.text, now.said)) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
+    const progress = onProgress && ((p) => { const now = sort && !workIq ? untag(p.answer) : null, held = forms.length && (now.said !== 'question' || mayBeNone(now.text)), said = held || (now && above(text, now.text, now.said)) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message: written, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system: sorts ? system + SORT : system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     const { said: verdict, message } = sorts ? untagMessage(written) : { said: '', message: written };
@@ -384,7 +384,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // the plain form that was asked for is never shown and never kept: it is checked, and offered to be tapped
     if (forms.length && !refused && !noAnswer(message)) {
       const written_ = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
-      if (verdict === 'order' || isLine(written_) || (!verdict && startsLine(written_))) {
+      if (isAsked(verdict, written_)) {
         talk.splice(talk.indexOf(mine), 1);
         if (workIq) workIqError = '';
         const meant = await offerOf(lineOf(written_), text, offerTo);

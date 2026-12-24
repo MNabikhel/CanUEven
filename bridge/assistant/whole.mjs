@@ -2,6 +2,8 @@
 // taken back? Both are about the sentence as one, so no feature may see a half of it first.
 
 import { lengthOfTime } from '../features/said.mjs';
+import { ways } from './split.mjs';
+import { asRemind } from '../talk/again.mjs';
 
 const ORDER = 'set|start|add|put|move|remove|clear|give|stop|cancel|remind|open|tick|delete';
 
@@ -48,7 +50,10 @@ const THIRTY = /\b((?:at|by) (?:\d{1,2}|one|two|three|four|five|six|seven|eight|
 
 /** The sentence without what only makes it polite. */
 export function cleaned(text) {
-  const s = String(text ?? '');
+  let s = String(text ?? '');
+  // only beside something else: a reminder said alone in these words is read as it is (talk/again.mjs)
+  const plainly = asRemind(s);
+  if (plainly !== s && ways(plainly).length) s = plainly;
   if (/\p{Script=Han}/u.test(s)) return ZH_RUN_ON.reduce((t, r) => t.replace(r, '$1，'), s.replace(/(^|[，,。])把{2,}/gu, '$1把').replace(ZH_OPENING, '').replace(ZH_GIVE, '计时')) || s;
   const plainer = s.replace(/[’‘]/g, "'").replace(STUTTER, '$1').replace(THIRTY, '$1 thirty').replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
   return RUN_ON.reduce((t, r) => t.replace(r, '$1, '), given(plainer.replace(SAID_TWICE, 'set a timer for $1'))).trim() || s;
