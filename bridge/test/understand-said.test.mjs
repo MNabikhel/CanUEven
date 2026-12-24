@@ -9,6 +9,8 @@ import { watched } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
 import { FEATURES } from '../features/index.mjs';
 import { appWish } from '../features/glassapps.mjs';
+import builder from '../features/builder.mjs';
+import { together } from '../builder/together.mjs';
 
 const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
 let w;
@@ -157,4 +159,32 @@ test('deleting by part of a name asks with the whole name first, as ever', async
     assert.equal(got.tool.do, 'delete');
     assert.ok(got.tool.ticket);
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+// ---- an app closed by saying so is said to be closed ---------------------------------------------
+test('"close the app" over an answer says that the app is closed', async () => {
+  const names = [{ id: 'a1', name: 'Push-Ups' }], folder = fs.mkdtempSync(path.join(os.tmpdir(), 'understand-said-'));
+  const maker = { answering: () => '', jobs: () => [], job: () => null, names: () => names, current: () => ({ id: '', open: false }), news: () => ({}), passed() {}, look() {}, expect() {}, waits: () => 0, marked: () => false, recipeChange: () => null, canUndo: () => false };
+  const ask = async (text, about) => {
+    const zh = /\p{Script=Han}/u.test(text), ctx = { maker, lang: zh ? 'zh' : 'en', zh, tools: true, text, about, features: [], appsFolder: folder, folder, cfg: { builder: { provider: { cloud: false } } }, script: async (t) => t };
+    const got = await builder.match(text, ctx);
+    return got ? (await builder.run(got, ctx)).reply : null;
+  };
+  try {
+    for (const about of [null, { kind: 'app', id: 'a1' }]) {
+      for (const [said, want] of [['close the app', 'Push-Ups is closed.'], ['ok, quit the app', 'Push-Ups is closed.'], ['关掉应用', '“Push-Ups”已关闭。'], ['关闭这个应用', '“Push-Ups”已关闭。']]) {
+        together.start('a1');
+        assert.equal(await ask(said, about), want, said);
+        assert.equal(together.of('a1'), false, `${said}: the app is no longer the subject`);
+      }
+    }
+    // about the app, but not closing it: still "Kept.", and how to open it again
+    together.start('a1');
+    assert.equal(await ask("that's it", null), 'Kept. Say "open Push-Ups" any time.');
+    // not about closing the app at all: nothing is said to be closed
+    for (const said of ['close it', 'go home', 'close the window', 'close the appointment', 'do not close the app', 'how do I close the app', 'did you close the app', '怎么关掉应用', '别关掉应用', '关掉灯']) {
+      together.start('a1');
+      assert.doesNotMatch(String(await ask(said, null)), /closed|Kept|关闭。|保留/, said);
+    }
+  } finally { together.end(); fs.rmSync(folder, { recursive: true, force: true }); }
 });

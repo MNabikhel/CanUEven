@@ -256,7 +256,10 @@ export default {
       if (asked.do === 'idle') return { reply: w.nothing };
       if (asked.do === 'end') {
         const name = maker.names().find((a) => a.id === asked.id)?.name; together.end();
-        if (asked.shut) { const { runner } = glassApps(ctx); for (const s of runner.openNow()) if (s.app === asked.id) await runner.close(s.session); }
+        if (asked.shut) {                                                 // "close the app": said as any closing is
+          const { runner } = glassApps(ctx); for (const s of runner.openNow()) if (s.app === asked.id) await runner.close(s.session);
+          if (name) return { reply: ctx.zh ? await ctx.script(`“${name}”已关闭。`) : `${name} is closed.` };
+        }
         return { reply: name ? w.keptAs(name) : w.kept1 };
       }
       if (asked.do === 'still') return { reply: w.still };
