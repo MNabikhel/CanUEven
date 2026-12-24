@@ -154,6 +154,9 @@ export function changes(raw, lines, at = 0, lastly = null) {
       return list && ((how !== 'known' && !(how === 'soft' && talk && !did)) || too || listed || list.every((t) => thing(t) >= 0)) && (how !== 'down' || froms || too || listed || /\b(?:on|in|down)\b/.test(asked) || list.every((t) => thing(t) >= 0)) ? add(list) : false;
     }
     if (does === 'turn') {                                                  // "make that oat milk", "make the apples pears"
+      // "make that coffee beans" after "coffee": what it is to be is all of "coffee beans"
+      const rest = y.match(/^(?:it|that|this) (.+)$/)?.[1], before = ref[0] ?? lastly ?? (rest && lines?.find((l) => plain(rest).startsWith(`${plain(l.text)} `))?.text), whole = rest && before && plain(rest).startsWith(`${plain(before)} `) && !plain(rest).endsWith(` ${plain(before)}`) && rest.split(' ').length <= 3 && !/\band\b|,/.test(rest) && things(rest);
+      if (whole) return swap(before, clean(rest));
       const w = clean(y).split(' ');
       for (let n = w.length - 1; n > 0; n--) { const from = on(w.slice(0, n).join(' ')), to = things(w.slice(n).join(' ')); if (from?.length === 1 && to?.length === 1) return swap(from[0], to[0]); }
       const to = things(y.replace(/^(?:it|that|this|them|those) /, '')), from = ref[0] ?? (to && lines?.find((l) => ` ${plain(to[0])}`.endsWith(` ${plain(l.text)}`))?.text) ?? (to && thing(to[0]) >= 0 ? lastly : null);
