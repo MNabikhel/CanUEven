@@ -238,7 +238,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       const talk = [{ role: 'user', content: first() }];
       const used = (job.used ??= { in: 0, out: 0 });                            // the request that asked a question was paid for too
       let best = null, model = '', lastFaults = null, nearly = false;
-      for (job.round = 0; job.round <= CORRECTIONS; job.round++) {
+      // a change sent to a cloud service is paid for each time: it is corrected once at most
+      for (job.round = 0; job.round <= (job.change && provider.cloud ? 1 : CORRECTIONS); job.round++) {
         job.step = job.round ? 'fixing' : 'writing'; job.written = 0; job.thinking = 0;
         let got;
         try {

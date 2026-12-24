@@ -76,9 +76,12 @@ export function whereFor(wish) {
 
 /** What a sentence asks to have built: { wish, where: 'glasses' | 'computer', unclear }, or null for an
  *  ordinary question. unclear: an app is wanted, but not what it should do. */
+// "Make me an app that, um, no, never mind": taken back before it was finished. Nothing is built, and nothing is offered.
+const TAKEN_BACK = /(?:(?:[,;.…—-]|\bno|\bactually)\s*(?:never ?mind|forget (?:it|that|about it)|scrap that)|\bthat,? never ?mind|(?:[，,。、…]|还是|還是)\s*算了吧?|应用算了|應用算了)[.!。！]*$/i;
+
 export function wishFor(text) {
   const s = bare(text)?.replace(/\b(app|application|tool) that['’]s\b/i, '$1 that is');
-  if (!s || s.length > MAX_REQUEST) return null;
+  if (!s || s.length > MAX_REQUEST || TAKEN_BACK.test(s)) return null;
   if (BARE.test(s) || ZH_BARE.test(s) || OPEN.test(s) || ZH_OPEN.test(s) || ZH_OPEN_FOR.test(s)) return { wish: s, where: 'glasses', unclear: true };
   if (ZH_ABOUT_APPS.test(s)) return null;
   const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
@@ -121,7 +124,7 @@ export const oneThing = (text) => LISTED.test(bare(text)) || fits(bare(text));
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
-  if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
+  if (!s || s.length > MAX_REQUEST || TAKEN_BACK.test(s) || wishFor(s)) return '';
   if (fits(s)) return s.replace(/^.*?(?=(?:an?|another|my)\s)|^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我)+(?:做|制作|製作)(?:一个|一個|个|個)/i, '');
   const listed = s.match(LISTED);
   if (listed) return listed[1] ?? listed[2];
@@ -200,8 +203,8 @@ const zhOnScreen = (THING) => new RegExp(`^(?:(?:把|让|讓|改|修改|加|加�
 const ZH_ON_SCREEN = zhOnScreen(ZH_SURE), ZH_ON_IT_NOW = zhOnScreen(ZH_ANY);
 const ZH_JUST_NOW = /^(?:让它|讓它|把它|它应该|它應該|它要|改成|改短|改大|改小|短一点|短一點|加一个|加一個|加个|加個|去掉|删掉|刪掉|不要显示|不要顯示|只显示|只顯示|也显示|也顯示|还要显示|還要顯示)/u;
 const ZH_ASKS = /什么|什麼|怎么|怎麼|多少|为什么|為什麼|吗|嗎|呢$|哪|几|幾|方法|翻译|翻譯/u;
-const UNDO = new RegExp(String.raw`^(?:undo(?: (?:it|that|this|the (?:last )?change|the last one))?|(?:change|put|take|switch) it back|(?:go|change it|put it|take it|switch) back to (?:the (?:version|way it was) before|the (?:last|earlier|previous|old) (?:one|version)|how it was|what it was)|(?:i )?liked? it better before|(?:the )?(?:previous|earlier|last) version(?: please)?)$`, 'i');
-const ZH_UNDO = /^(?:撤销|撤銷|撤回|取消(?:刚才的|剛才的)?(?:修改|更改)|(?:恢复|恢復|回到|改回|退回)(?:到)?(?:上一个|上一個|上个|上個|之前的?|原来的?|原來的?)(?:版本|样子|樣子)?|还是之前的好|還是之前的好)$/u;
+const UNDO = new RegExp(String.raw`^(?:undo(?: (?:it|that|this|the (?:last )?change|the last one))?|(?:change|put|take|switch) it back(?: (?:to )?(?:how|the way|what) it was(?: before)?)?|(?:go|change it|put it|take it|switch) back to (?:the (?:version|way it was) before|the (?:last|earlier|previous|old) (?:one|version)|how it was|what it was)|(?:i )?liked? it better before|(?:the )?(?:previous|earlier|last) version(?: please)?)$`, 'i');
+const ZH_UNDO = /^(?:撤销|撤銷|撤回|取消(?:刚才的|剛才的)?(?:修改|更改)|(?:改|换|換)回去|(?:恢复|恢復|回到|改回|退回)(?:到)?(?:上一个|上一個|上个|上個|之前的?|原来的?|原來的?)(?:版本|样子|樣子)?|还是之前的好|還是之前的好)$/u;
 const ZH_BACK = /^(?:恢复|恢復|还原|還原)(?:一下)?$/u;
 const REDO = /^(?:redo(?: (?:it|that|this|the (?:last )?change))?|put the (?:last )?change back|undo the undo|重做|(?:恢复|恢復)(?:刚才的|剛才的)?(?:修改|更改)|把(?:修改|更改)(?:加|改)回(?:来|來))$/iu;
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -251,7 +254,9 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   const told = (s.match(TOLD) ?? s.match(ZH_TOLD))?.[1];
   if (told) return { id: current, change: told, told: true };
   // 恢复 alone also starts a stopped timer again: the app's only while it is on the display
-  if (UNDO.test(s) || ZH_UNDO.test(s) || (open && ZH_BACK.test(s))) return { id: current, undo: true };
+  // "No, put it back": the no is about the change just made
+  const plain = s.replace(/^(?:(?:no|nope|oh)\b[,. ]*)+|^(?:不对|不對|不|算了)[，,、 ]+/i, '');
+  if (UNDO.test(plain) || ZH_UNDO.test(plain) || (open && ZH_BACK.test(plain))) return { id: current, undo: true };
   if (REDO.test(s)) return { id: current, redo: true };
   return about(s, open) ? { id: current, change: s } : null;
 }

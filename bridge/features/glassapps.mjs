@@ -181,9 +181,10 @@ const glassapps = {
     }
     if (asked.do === 'several') {
       const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的“应用”里删除。' : 'Two have that name. Delete under Apps.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
-      return { reply: note, tool: { kind: 'app', do: 'list', note, apps: await listed(asked.apps, ctx) } };
+      return { reply: note, tool: { kind: 'app', do: 'list', note: (await ctx.script?.(note)) ?? note, apps: await listed(asked.apps, ctx) } };
     }
-    const all = await listed(apps.list(), ctx), none = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
+    const all = await listed(apps.list(), ctx), said = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
+    const none = said && ((await ctx.script?.(said)) ?? said);      // the glasses show the note as it is: in the wearer's script
     if (!all.length) return { reply: `${none ? `${none}\n` : ''}${zh ? '你还没有应用。' : 'You have no apps yet.'}` };
     return { reply: `${none ? `${none}\n` : ''}${all.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note: none, apps: all } };
   },

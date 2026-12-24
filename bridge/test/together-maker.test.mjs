@@ -102,3 +102,15 @@ test('a new version that reads only some of what was kept, and shows 0 for the r
   assert.deepEqual([changed.state, changed.first], ['ready', null]);
   assert.deepEqual(w.store.kept(made.id), { n: 4711 });
 });
+
+test('a change goes to a cloud builder once, and at most once more to correct it; a model here may try longer', async () => {
+  const bad = 'NAME: Water Count\nABOUT: Counts glasses of water\n```js\napp({ start(g) { nothing.here(); } });\n```';
+  for (const [cloud, most] of [[true, 2], [false, 4]]) {
+    const w = workshop([reply(), bad, bad, bad, bad], cloud), made = await w.make('keeps a diary of the birds in my garden');
+    assert.equal(w.sent.length, 1); w.sent.length = 0;
+    const n = await w.make('also write which bird was the last one', { id: made.id });
+    assert.equal(n.state, 'failed');
+    assert.equal(w.sent.length, most, cloud ? 'cloud' : 'here');
+    assert.equal(w.store.get(made.id).canUndo, false, 'the app is as it was');
+  }
+});
