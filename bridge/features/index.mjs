@@ -115,7 +115,7 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
-import { inPlainChinese } from './chinese.mjs';
+import { inPlainChinese, simplifier } from './chinese.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
 import { onlyTold, acts, askedToAdd, wished, unjoined } from './told.mjs';
@@ -263,12 +263,30 @@ async function takes(clause, ctx, features) {
 // "can I add bread to my list?" and "my wife wants me to set a timer": nothing is done, and the order stands there
 // to be tapped (glasses/meant.js)
 async function offered(text, ctx, features) {
-  const add = askedToAdd(text), order = add || wished(text), basics = order && features.find((f) => f.name === 'basics');
-  const would = basics && await basics.match(order, { ...ctx, text: order });
-  if (!would || (add ? (would.tool ?? would).do !== 'add' : onlyReads({ feature: basics, asked: would }))) return null;
+  // the rules for asking read one kind of characters; ctx.script writes the order in the chosen ones
+  const add = askedToAdd(ctx.zh ? (await simplifier())(text) : text), order = add || wished(text);
+  if (!order || !(add ? await adds(add, ctx, features) : await does(order, ctx, features))) return null;
   for (const other of features) other.passed?.();
   const say = await ctx.script(order), reply = await ctx.script(ctx.zh ? `什么都还没有做。要做，请轻点，或说“${order}”。` : `Nothing is done yet. Tap for it, or say “${order}”.`);
   return { feature: { name: 'offer', run: () => ({ reply, tool: { kind: 'meant', do: 'show', lang: ctx.lang, offers: [{ say, label: say }] } }) }, asked: { do: 'ask' } };
+}
+async function does(order, ctx, features) {
+  const basics = features.find((f) => f.name === 'basics'), would = await basics?.match(order, { ...ctx, text: order });
+  return Boolean(would) && !onlyReads({ feature: basics, asked: would });
+}
+// What makes something that can be taken back. A list on the display takes "add olive oil" as it stands (talk.mjs)
+const MAKERS = ['reminders', 'basics', 'stopwatch', 'counter', 'talk'], MAKES = new Set(['add', 'start', 'make', 'set', 'clock']);
+async function adds(order, ctx, features) {
+  for (const feature of MAKERS.flatMap((name) => features.filter((f) => f.name === name))) {      // talk.mjs has two
+    let got = await feature.match?.(order, { ...ctx, text: order });
+    if (!got) continue;
+    if (got.feature && got.asked) got = got.asked;                        // talk.mjs hands on to another
+    const would = got.tool ?? got;
+    // a change of a list: only lines added, by the word for it ("put the kettle on" is no line)
+    if (would.do === 'change') return Boolean(would.add?.length) && !would.done && !would.remove && /^(?:add\b|添加|加)/iu.test(order);
+    return MAKES.has(would.do);
+  }
+  return false;
 }
 // opening an app changes nothing, but "no need to open it" turns that down too
 const saysOnly = (got) => onlyReads(got) && !(got.asked.do === 'open' || got.asked.asked?.do === 'open');
