@@ -15,7 +15,8 @@ const ZH_REGRET = /^(?:(?:不清空?了|不删掉?了|别清空?了|别删掉?�
 const ENOUGH = /^(?:never ?mind|stop|(?:close|hide)(?: (?:this|that|it|the list|my list))?|enough|that(?:'s| is) (?:all|it|enough|everything)|go away|(?:i(?:'m| am) )?(?:done|finished) with (?:this|it|that|the list|my list|shopping)|put (?:it|the list|this) away)$/;
 const ZH_ENOUGH = /^(?:算了|关掉|关闭|关上|关了|够了|不用了|收起来|就这些|就这样|退出|停)(?:它|清单|这个|单子)*(?:了|吧)?$/u;
 const LEFT = /^(?:what(?:'s| is| else is)? (?:left|missing|still (?:open|left|missing|to (?:get|buy|do)))(?: on (?:the|my) list| to (?:get|buy|do))?|what (?:else )?do (?:i|we) still (?:need|have)(?: to (?:get|buy|do))?|what else do (?:i|we) need(?: to (?:get|buy))?|(?:我们?|单子上|清单上)?(?:还差|还剩|还缺|还要买|还有)(?:什么|哪些|哪几[样个])(?:没买|没拿|要买|要拿|东西)?)$/u;
-const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|删掉?|删除|不要)了?|(?:清空|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
+const ZH_SHOPPING = /(?:要买的?东西的?|要买的|买东西的|买菜的)(?=清单|单子|列表)/u;
+const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|清掉|删掉?|删除|不要)了?|(?:清空|清掉|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
 
 const LONE = /^(?:(?:oh|and|also),? )*(?:(?:remove|delete|cross off) (?<off>.{1,40}?)|take (?<off2>.{1,40}?) off|add (?<add>.{1,40}?))(?: (?:too|as well|please))*$/;
 const ZH_LONE = /^(?:(?:哦|对了|再|还要|也)[，,]?)*(?:(?:删掉|删除|去掉)(?<off>.{1,20}?)|(?:添加|加上|加)(?<add>.{1,20}?))$/u;
@@ -155,6 +156,8 @@ export function means(said, now) {
   return { ...got, tool: rest, reply: `${changeText({ add: kept }, ZH.test(said.raw))} ${ZH.test(said.raw) ? `没有做：${left}。` : `Not done: ${left}.`}`.trim() };
 }
 function listed(said, now) {
+  // 买东西的清单, 买菜的单子: the shopping list by another name, and none of those words is a line
+  if (said.zh && ZH_SHOPPING.test(said.raw)) said = Object.fromEntries(Object.entries(said).map(([k, v]) => [k, typeof v === 'string' ? v.replace(ZH_SHOPPING, '购物') : v]));
   const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
   const spoken = whole.replace(/^(?:naw|nah|nope)\b[,.]?\s*/i, '').replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
   // "note the differences between affect and effect" asks for something to be explained: it is no list
