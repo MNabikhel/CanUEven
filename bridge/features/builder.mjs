@@ -5,7 +5,7 @@ import { changedByVoice } from '../builder/howto.mjs';
 import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
 import { SERVICES } from '../settings.mjs';
-import { wishFor, offerFor, changeFor, answerKind, notForBuilder, looksAsked, YES_ANSWER, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
+import { wishFor, offerFor, changeFor, answerKind, notForBuilder, looksAsked, YES_ANSWER, stopFor, stopsNamed, deletes, whereFor, oneThing } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
@@ -219,7 +219,7 @@ export default {
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
-    if (offer && !await others()) return { do: 'offer', wish: offer };
+    if (offer && (oneThing(text) || !await others())) return { do: 'offer', wish: offer };
     // With the app on the display a sentence is about it unless it plainly is not; with something over it, only what
     // surely sounds like it. One card asks, and nothing has left before its tap.
     const other = kept && namesAnother(ctx, text, mine);

@@ -3,6 +3,7 @@
 // to the app they are looking at ("make the text shorter")? Rules only, no model: it is quick, it
 // costs nothing, and an ordinary question stays one.
 import { appRequest, MAX_REQUEST } from '../apps.mjs';
+import { recipeFor } from './recipes.mjs';
 
 const tidy = (text) => String(text ?? '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
 const bare = (text) => tidy(text).replace(/[.!。！\s]+$/u, '');
@@ -34,6 +35,10 @@ const OPEN = new RegExp(String.raw`^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:let(?
 const ZH_OPEN = /^(?:(?:我们|我們|咱们|咱們|咱)(?:来|來)?(?:一起)?|一起|(?:帮|幫)我(?:一起)?|(?:我)?想(?:要)?(?:一起)?|(?:能不能|可以)(?:帮我|幫我)?(?:一起)?)(?:来|來)?(?:做|制作|製作|创建|創建|开发|開發)(?:一下)?(?:一个|一個|个|個|一款)?小?(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:吧|吗|嗎)?[?？]?$/u;
 const ZH_KEPT = '(?:植物|花园|花園|花草|锻炼|鍛煉|运动|運動|健身|读书|讀書|阅读|閱讀|学习|學習|习惯|習慣|家务|家務)';
 const ZH_OPEN_FOR = new RegExp(`^(?:我们|我們|咱们|咱們)(?:一起)?(?:给|給|为|為)(?:我的)?${ZH_KEPT}(?:做|弄)(?:点|點|个|個)?(?:什么|什麼|东西|東西)(?:吧)?$`, 'u');
+
+// "Make me a timer with four rounds of 25 minutes": nobody says "app", and all of it fits one of the proven kinds
+// (recipes.mjs). It is offered, and the tap builds it at once with no model. A plain timer or list fits none.
+const MAKE_ME = /^(?:(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:make|build|create)\s+(?:me\s+|us\s+)?(?:an?|another|my)\s|(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我)+(?:做|制作|製作)(?:一个|一個|个|個))/i;
 
 // ---- where it runs ----
 const ON_COMPUTER = /\b(?:on|for|in) (?:my|the|this) (?:computer|laptop|pc|mac|desktop|browser|big screen|screen of (?:my|the) computer)\b|\b(?:web ?page|web ?site|web app|desktop app|in (?:a|the) browser)\b|(?:电脑|電腦|浏览器|瀏覽器|网页|網頁)/iu;
@@ -101,11 +106,24 @@ const ZH_DOES = '(?:(?:打牌|打球|比赛|比賽|下棋|游戏|遊戲)?(?:记�
 const ZH_LOOSE = new RegExp(`^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個|点|點)?(小?${ZH_DOES}[^，,。？?]{1,30}?)的?小?(?:东西|東西|玩意儿?|玩意兒?|工具)(?:吧)?$`, 'u');
 const ZH_HELP = new RegExp('^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我)((?:数|數|记录|記錄|统计|統計|计|計|跟踪|追踪)(?:一下)?(?:我的|我)?'
   + '(?:俯卧撑|俯臥撐|仰卧起坐|仰臥起坐|深蹲|引体向上|引體向上|喝水|喝的水|喝咖啡|步数|步數|跑步|体重|體重|吃药|吃藥|分数|分數|比分|圈数|圈數|个数|個數|开销|開銷|花销|花銷))(?:吧)?$', 'u');
+// Named timers for study and training, and a list to tick whose lines are said with it: most likely an app, asked first.
+const TIMED = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own)\s+(?:pomodoro|interval|study|workout|tabata)\s+timer(?:\s+(?:for|with|that)\s+.+)?)$/i;
+const ZH_TIMED = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我)*(?:做|弄|制作|製作)(?:一个|一個|个|個)((?:番茄钟|番茄鐘|间歇计时器|間歇計時器|(?:考试|考試)(?:倒计时|倒計時))(?:[，,].+)?)$/u;
+/** A checklist with its lines. */
+const LISTED = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own)\s+(?:[\w'-]+\s+){0,2}?check ?list(?:\s+(?:for|to)\s+[^:]{1,40})?:\s*[^,]+(?:,|\s+and\s+).+)$|^(?:请|請|帮我|幫我|给我|給我)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?：:]{0,8}(?:打卡|打勾|打钩)(?:清单|清單)[：:].+[、和，,].+)$/iu;
+
+const fits = (s) => MAKE_ME.test(s) && Boolean(recipeFor(s));
+/** Said whole it is one thing to build, also with "and" in it: it is not taken apart into several orders. */
+export const oneThing = (text) => LISTED.test(bare(text)) || fits(bare(text));
+
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
   if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
-  return (s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(SOME_FOR) ?? s.match(ZH_SOME_FOR) ?? s.match(LOOSE) ?? s.match(HELP) ?? s.match(ZH_LOOSE) ?? s.match(ZH_HELP))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
+  if (fits(s)) return s.replace(/^.*?(?=(?:an?|another|my)\s)|^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我)+(?:做|制作|製作)(?:一个|一個|个|個)/i, '');
+  const listed = s.match(LISTED);
+  if (listed) return listed[1] ?? listed[2];
+  return (s.match(TIMED) ?? s.match(ZH_TIMED) ?? s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(SOME_FOR) ?? s.match(ZH_SOME_FOR) ?? s.match(LOOSE) ?? s.match(HELP) ?? s.match(ZH_LOOSE) ?? s.match(ZH_HELP))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
 }
 
 // ---- the answer to the one question ----

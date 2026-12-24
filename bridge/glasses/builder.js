@@ -15,7 +15,7 @@ const WORDS = {
     offer: 'Build this as an app?', offerTo: 'Send to {c} and build?', offerKeys: 'Tap: build it   Double tap: just answer', moreKeys: 'Tap: the rest   Double tap: just answer', more: '… ({n} more words)', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
     forName: 'For your app {n}?', forNameTo: 'Send to {c} for {n}?', yesKeys: 'Tap: yes   Double tap: just answer',
     covers: 'What you say about this app goes there too, until you close it.', coverKeys: 'Tap or say yes   Double tap: just answer',
-    idea: 'Idea: {t}', ideaKeys: 'Tap: open   Down: try the idea', tryKeys: 'Down: try it   Double tap: close', closeKeys: 'Double tap: close', restKeys: 'Down: the rest   Double tap: close', sendName: 'Send to {c}?', forShort: 'For your app?', unchanged: 'Nothing was changed.',
+    isReady: 'Ready', isChanged: 'Changed', idea: 'Idea: {t}', ideaKeys: 'Tap: open   Down: try the idea', tryKeys: 'Down: try it   Double tap: close', closeKeys: 'Double tap: close', restKeys: 'Down: the rest   Double tap: close', sendName: 'Send to {c}?', forShort: 'For your app?', unchanged: 'Nothing was changed.',
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', buildKeys: '轻点：停止   点两下：隐藏', stopBuild: '停止制作这个应用吗？', stopChange: '停止修改这个应用吗？', stopKeys: '轻点：是   滑动：继续', stopped: '已停止，没有制作应用。', finished: '已经做好了。', takeBack: '要改回去，说“撤销”。', takeAway: '不要的话，说“删除这个应用”。', kept: '已停止，应用没有改动。', sent: '你的要求会发送给 {c}',
@@ -25,7 +25,7 @@ const WORDS = {
     offer: '要做成应用吗？', offerTo: '发给 {c} 制作？', offerKeys: '轻点：开始制作   点两下：直接回答', moreKeys: '轻点：看下面   点两下：直接回答', more: '……（还有 {n} 个字）', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
     forName: '用在“{n}”上？', forNameTo: '发给 {c} 改“{n}”？', yesKeys: '轻点：是   点两下：直接回答',
     covers: '之后关于这个应用的话也会发过去，直到你关闭应用。', coverKeys: '轻点或说“好的”   点两下：直接回答',
-    idea: '建议：{t}', ideaKeys: '轻点：打开   下滑：试试建议', tryKeys: '下滑：试试   点两下：关闭', closeKeys: '点两下：关闭', restKeys: '下滑：看下面   点两下：关闭', sendName: '发给 {c}？', forShort: '用在这个应用上？', unchanged: '什么都没有改。',
+    isReady: '做好了', isChanged: '改好了', idea: '建议：{t}', ideaKeys: '轻点：打开   下滑：试试建议', tryKeys: '下滑：试试   点两下：关闭', closeKeys: '点两下：关闭', restKeys: '下滑：看下面   点两下：关闭', sendName: '发给 {c}？', forShort: '用在这个应用上？', unchanged: '什么都没有改。',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', buildKeys: '輕點：停止   點兩下：隱藏', stopBuild: '停止製作這個應用嗎？', stopChange: '停止修改這個應用嗎？', stopKeys: '輕點：是   滑動：繼續', stopped: '已停止，沒有製作應用。', finished: '已經做好了。', takeBack: '要改回去，說「撤銷」。', takeAway: '不要的話，說「刪除這個應用」。', kept: '已停止，應用沒有改動。', sent: '你的要求會發送給 {c}',
@@ -35,7 +35,7 @@ const WORDS = {
     offer: '要做成應用嗎？', offerTo: '發給 {c} 製作？', offerKeys: '輕點：開始製作   點兩下：直接回答', moreKeys: '輕點：看下面   點兩下：直接回答', more: '……（還有 {n} 個字）', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
     forName: '用在「{n}」上？', forNameTo: '發給 {c} 改「{n}」？', yesKeys: '輕點：是   點兩下：直接回答',
     covers: '之後關於這個應用的話也會發過去，直到你關閉應用。', coverKeys: '輕點或說「好的」   點兩下：直接回答',
-    idea: '建議：{t}', ideaKeys: '輕點：打開   下滑：試試建議', tryKeys: '下滑：試試   點兩下：關閉', closeKeys: '點兩下：關閉', restKeys: '下滑：看下面   點兩下：關閉', sendName: '發給 {c}？', forShort: '用在這個應用上？', unchanged: '什麼都沒有改。',
+    isReady: '做好了', isChanged: '改好了', idea: '建議：{t}', ideaKeys: '輕點：打開   下滑：試試建議', tryKeys: '下滑：試試   點兩下：關閉', closeKeys: '點兩下：關閉', restKeys: '下滑：看下面   點兩下：關閉', sendName: '發給 {c}？', forShort: '用在這個應用上？', unchanged: '什麼都沒有改。',
   },
 };
 
@@ -120,6 +120,16 @@ export function sketchPicture({ shapes, last = -1, step, beat = 0, label, sent =
     ...(then ? noteOn(then) : []),
   ] };
 }
+/** An app that is ready and has no picture of its own: its name large, a check, and what may be said or done next. */
+export const donePicture = ({ name, done, note = '', bottom }) => ({ bottom, shapes: [
+  { circle: [90, 116, 58], line: 15, width: 8 },
+  { icon: 'check', at: [90, 118], size: 68, width: 7, light: 15 },
+  { text: name, at: [176, 96], size: 42, bold: true, room: 376, lines: 2 },
+  { text: done, at: [176, 164], size: 28, light: 9, room: 376 },
+  ...(note ? [{ text: note, at: [28, 220], size: 23, light: 11, room: 520, lines: 2 }] : []),
+] });
+// "an app that counts my laps" is shown as "Counts my laps" while it is built: only on this screen, what is sent stays.
+const shortWish = (w) => String(w).replace(/^(?:an? )?(?:app|application) (?:(?:that|which|where|to|for|with) )?(.)/i, (_, c) => c.toUpperCase()).replace(/^(?:一个|一個|个|個)?(?:应用|應用)(?=.)/u, '');
 // Words that would leave for a company are never cut off unseen: a long wish is read in pages before the tap builds.
 // A card with an app's name, or one that says what the yes covers, keeps to 6 lines.
 const perPage = (s) => (s.name || s.covers ? 3 : 4);
@@ -321,7 +331,7 @@ export default {
         const room = LINES - 4;
         if (s.state === 'offer') return [titleOf(s, t), '', ...(long(s) ? wishPage(s, t) : [...wrap(s.wish, LINE_WIDTH, s.covers || s.name ? 3 : room), ...(s.covers ? ['', ...wrap(t.covers, LINE_WIDTH, 2)] : [])]), '', s.step === 'busy' ? t.starting : unseen(s) ? t.moreKeys : keysOf(s, t)];
         if (asks()) return [s.change ? t.stopChange : t.stopBuild, '', t.stopKeys];
-        if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
+        if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(shortWish(s.request), LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
         if (s.finished) return [t.finished, ...wrap((s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 2), '', ...wrap(s.change ? t.takeBack : t.takeAway, LINE_WIDTH, 2), '', t.openKeys];
         if (s.state === 'said') {                                      // a model's words may claim a change: the line under them is always true
@@ -344,10 +354,11 @@ export default {
           if (held && now() - held.at < EVERY) return held.picture;        // one picture every two seconds at most, whatever has changed
           const how = { step: s.step, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), bottom: keys(s) }, then = noted(s);
           const picture = { words: words(), ...(s.sketch ? sketchPicture({ ...s.sketch, ...how, label: t.sketch, sent: s.to ? t.sentTo.replace('{c}', s.to) : '', then })
-            : waitPicture({ ...how, title: s.change ? t.changing : t.making, wish: then || s.request, doing: doing(s), time: since(s), written: s.written, sent: s.to ? t.sent.replace('{c}', s.to) : '' })) };
+            : waitPicture({ ...how, title: s.change ? t.changing : t.making, wish: then || shortWish(s.request ?? ''), doing: doing(s), time: since(s), written: s.written, sent: s.to ? t.sent.replace('{c}', s.to) : '' })) };
           held = { at: now(), picture };
           return picture;
         }
+        if (s?.state === 'ready' && !s.first?.shapes && !s.text && s.name) return { words: words(), ...donePicture({ name: s.name, done: s.change ? t.isChanged : t.isReady, note: noted(s) || ideaLine(s, t) || (s.hint ? t.change : ''), bottom: readyKeys(s, t) }) };
         if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ first: s.first, then: noted(s) || ideaLine(s, t), bottom: readyKeys(s, t) }) };
         return null;
       },
