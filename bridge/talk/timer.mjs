@@ -250,6 +250,16 @@ function otherThing(s, timers) {
 
 /** Everything said to a timer that is there. here: it is what the sentence is about, on the display or just now changed. */
 function running(said, now, here) {
+  // 缩短到五分钟 and 加到半小时 set it to that: only without 到 is it taken off or added
+  if (said.zh && /(?:不要|别|不用)把?[^，,。]{0,8}(?:缩短|缩减|减少|调短|延长|增加|改成)/u.test(said.s)) return null;          // that one is refused
+  const upTo = /(?:缩短|缩减|减少|调短|调低|延长|增加|加长|调长|缩|减|加)(?:到|成|为|至)(?=[\d一二两兩三四五六七八九十半])/u;
+  if (said.zh && upTo.test(said.s)) {
+    // 会议时间缩短到八分钟 is about a meeting: with another thing named, no timer is set
+    let rest = said.s.replace(upTo, '').replace(/[\d.一二两兩三四五六七八九十半]+(?:个|個)?(?:半)?(?:分钟|分鐘|分|秒钟|秒|小时|小時|钟头)(?:半)?/u, '').replace(/计时器?|定时器?|倒计时|时间|時間/gu, '');
+    for (const t of now.about?.timers ?? now.timers ?? []) if (t.label) rest = rest.replace(t.label, '');
+    if (!/^(?:那个|那個|这个|這個|那|就|请|帮我|给我|把|它|的|吧|啊|呀|一下|再|[，,。！!\s])*$/u.test(rest)) return null;
+    said = { ...said, s: said.s.replace(upTo, '改成'), raw: said.raw.replace(upTo, '改成') };
+  }
   const { zh } = said, last = now.about?.last, timers = now.about?.timers ?? now.timers ?? [], was = timers.map((t) => t.seconds);
   const to = (what, more, reply, sure = false) => ({ ...(sure ? { sure } : {}), tool: { kind: 'timer', do: what, ...more, ...(here && !more.name ? { it: true } : {}) }, reply });
   // a number without its unit is in minutes, for a timer of seconds or of hours in those
