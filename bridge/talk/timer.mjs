@@ -96,6 +96,34 @@ function calledOff(said, timers) {
   if (got[2] && !/^\d+$/.test(got[1]) && some(its) !== some(got[1]) && !((timers.length === 1 || got[1].includes(' ')) && its.startsWith(`${got[1]} `))) return { sure: true, tool: { kind: 'timer', do: 'stop', name: got[1] }, reply: 'Which one should stop? Look at the glasses.' };
   return { sure: true, tool: { kind: 'timer', do: 'stop', name: one.label }, reply: `${one.label}: stopped.` };
 }
+// ---- a timer called by its name, without the word "timer" --------------------------------------
+// "pause the pasta", 把拍嗝那个关掉, and "pasta" alone to "Which one should stop?". Always the whole name of a timer
+// that runs. 关掉 alone is said to a machine ("把烤箱关掉"): for a timer it takes 那个. "Stop the pasta" is calledOff's.
+const ORDER_NAMED = /^(?:(?:can|could|would|will) you )?(pause|resume|unpause|continue|restart) (?:the |my |that )?(.+?)(?: one)?$/;
+const ZH_VERB = '(关掉|关了|停掉|停止|取消|删掉|删除|暂停|继续|恢复)', ZH_DOES = { 暂停: 'pause', 继续: 'resume', 恢复: 'resume' };
+function byItsName(said, now) {
+  const timers = now.about?.timers ?? now.timers ?? [];
+  if (!timers.some((t) => t.label)) return null;
+  const hans = (t) => [...String(t).toLowerCase()].map((c) => HAN.get(c) ?? c).join('');
+  const one = (t) => hans(t).replace(/^(?:the|my) /, '').replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=[a-z]{2})s$/, '').trim();
+  const called = (words) => { const got = timers.filter((t) => t.label && one(t.label) === one(words)); return got.length ? got[0].label : ''; };
+  const whole = hans(said.raw.trim()).replace(/[.!。！\s]+$/u, ''), tool = (what, name) => ({ sure: true, tool: { kind: 'timer', do: what, name }, reply: said.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' });
+  if (now.about?.choosing && !/[?？]$/u.test(whole)) {
+    const words = said.zh ? whole.replace(/^(?:那个|这个)/u, '').replace(/(?:的)?(?:那个|计时器|定时器|提醒)$/u, '').replace(/的$/u, '')
+      : said.s.replace(/[.!\s]+$/u, '').replace(/(?: (?:one|timer|reminder))?(?: please)?$/, '');
+    if (called(words)) return tool('chosen', called(words));
+  }
+  if (!said.zh) {
+    const got = said.s.replace(/[.!\s]+$/u, '').match(ORDER_NAMED);
+    return got && called(got[2]) ? tool({ unpause: 'resume', continue: 'resume' }[got[1]] ?? got[1], called(got[2])) : null;
+  }
+  const lead = '^(?:请|帮我|给我)?', first = whole.match(rx(`${lead}(?:把)?(.+?)(的?那个)?(?:先|给我)?${ZH_VERB}(?:掉|了|吧|一下)*$`));
+  const last = first ? null : whole.match(rx(`${lead}${ZH_VERB}(?:掉)?(.+?)(的?那个)?(?:吧|一下)?$`));
+  const [name, that, verb] = first ? first.slice(1) : last ? [last[2], last[3], last[1]] : [];
+  const label = name && timers.find((t) => t.label && hans(t.label) === name)?.label;
+  return label && (that || !verb.startsWith('关')) ? tool(ZH_DOES[verb] ?? 'stop', label) : null;
+}
+
 /** Only the whole sentence, and only with the name of a timer that runs: otherwise "how long left on the lease" is a question. */
 function byName(said, timers) {
   const dots = (t) => t.replace(/\b(mrs?|ms|dr)\./g, '$1'), read = measured(said);
@@ -531,5 +559,5 @@ export function means(heard, now) {
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };
-  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
+  return byItsName(said, now) ?? calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
 }

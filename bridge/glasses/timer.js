@@ -295,6 +295,14 @@ export default {
           Object.assign(it, { at: true, from: now(), end: meantAt(tool.at, tool.seconds, tool.clock), seconds: tool.seconds, pausedAt: 0, rang: 0 });
           return show(it);
         }
+        // a name said to "Which one should stop?" (talk/timer.mjs): as a tap on that line
+        if (tool.do === 'chosen') {
+          const its = view.pick ? meant(tool, view.among ? timers.filter((each) => view.among.includes(each.id)) : timers) : [];
+          if (its.length !== 1) return view.pick ? open() : showAll();
+          const { pick, seconds } = view;
+          view = { at: its[0].id, one: true };
+          return act(pick, its[0], seconds);
+        }
         if (tool.all) {
           // "all timers" leaves the reminders, unless both were asked for or one of them is ringing
           const kept = tool.do === 'stop' && tool.only ? timers.filter((x) => (x.at || x.remind) && !x.rang) : [];

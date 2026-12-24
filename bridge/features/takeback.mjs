@@ -21,7 +21,7 @@ const BACK = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+
 const JUST_NOW_MS = 3 * 60000;             // as long as the page holds what a tool did last (glasses/index.js)
 const CLOSES = /^(?:never ?mind|不用了|算了)$/i;          // these may close without a word; the others ask for something to be undone
 const MINE = ['timer', 'list', 'stopwatch', 'counter'];
-const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other', 'move'], list: ['start', 'add', 'change'] };
+const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other', 'move', 'chosen'], list: ['start', 'add', 'change'] };
 
 // Each phone has its own (phonePage in lib.mjs), the last few of them:
 //   just: what its last sentence ordered: { at, feature, tools, before, has }, or null
@@ -104,7 +104,7 @@ function reverse(tool, ctx, just, phrase) {
     if (tool.do === 'show') return { say: SAY.ok };
     // the page says what it did last: nothing new there means that the order changed nothing
     const changed = CHANGES[kind].includes(tool.do) && last?.kind === kind && last.at !== just.before
-      && (tool.do === 'other' || tool.do === 'change' ? last.did !== 'undo' : last.did === tool.do);
+      && (['other', 'change', 'chosen'].includes(tool.do) ? last.did !== 'undo' : last.did === tool.do);
     // a new timer or line is taken back: in Chinese 恢复 would say that it is there again
     return changed ? { say: (last.did === 'start' || (kind === 'list' && last.did === 'add') ? [SAY.back[0], '已撤回。'] : SAY.back), tool: { kind, do: 'undo' } } : { say: SAY.cannot };
   }

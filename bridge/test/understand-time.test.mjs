@@ -121,3 +121,47 @@ test('another thing, a question or a refusal cancels no reminder', async (t) => 
   await nothing(open, ['二十分钟后提醒我给客户打电话'], ['别取消给客户打电话的提醒', '取消给房东打电话的提醒', '给客户打电话的提醒取消了吗', '怎么取消提醒']);
   await nothing(open, ['remind me in 20 minutes to call the client', 'remind me in 30 minutes to call the client back'], ['cancel the reminder to call']);
 });
+
+// ---- an order that names a running timer without saying "timer" ------------------------------------------------
+const TWO = ['set a pasta timer for 10 minutes', 'set a rice timer for 5 minutes'];
+const ZH_TWO = ['设一个十分钟的拍嗝计时器', '设一个五分钟的煮面计时器'];
+const states = (a) => a.tools.timers.map((x) => `${x.label}:${x.paused ? 'paused' : 'runs'}`).sort().join(' ');
+
+test('a timer is paused, resumed or stopped by its name alone', async (t) => {
+  const open = await phone(t);
+  for (const [said, after] of [['pause the pasta', 'pasta:paused rice:runs'], ['pause the rice please', 'pasta:runs rice:paused'], ['pause my pasta one', 'pasta:paused rice:runs'], ['restart the pasta', 'pasta:runs rice:runs'],
+    ['can you pause the pasta', 'pasta:paused rice:runs']]) {
+    const a = await open(TWO), got = await a.say(said);
+    assert.equal(states(a), after, `${said}: ${got.reply}`);
+  }
+  const b = await open(TWO); await b.say('pause the pasta'); await b.say('resume the pasta');
+  assert.equal(states(b), 'pasta:runs rice:runs');
+  for (const [said, after] of [['把拍嗝那个关掉', '煮面:runs'], ['拍嗝那个关掉', '煮面:runs'], ['关掉拍嗝那个', '煮面:runs'], ['把煮面那个停掉', '拍嗝:runs'], ['取消拍嗝', '煮面:runs'], ['暂停拍嗝', '拍嗝:paused 煮面:runs'], ['把煮面暂停', '拍嗝:runs 煮面:paused']]) {
+    const a = await open(ZH_TWO), got = await a.say(said);
+    assert.equal(states(a), after, `${said}: ${got.reply}`);
+  }
+});
+
+test('a name alone answers "Which one should stop?"', async (t) => {
+  const open = await phone(t);
+  for (const [order, said, after] of [['stop', 'pasta', 'rice:runs'], ['stop', 'the rice one', 'pasta:runs'], ['stop', 'the pasta timer', 'rice:runs'], ['stop', 'pasta please', 'rice:runs']]) {
+    const a = await open(TWO); await a.say(order); const got = await a.say(said);
+    assert.equal(states(a), after, `${order} / ${said}: ${got.reply}`);
+  }
+  const b = await open(TWO); await b.say('stop'); await b.say('pasta'); await b.say('undo');
+  assert.equal(states(b), 'pasta:runs rice:runs', 'and can be taken back');
+  const c = await open(TWO); await c.say('pause the timer'); await c.say('the rice');
+  assert.equal(states(c), 'pasta:runs rice:paused');
+  for (const [said, after] of [['拍嗝', '煮面:runs'], ['煮面那个', '拍嗝:runs']]) {
+    const a = await open(ZH_TWO); await a.say('停止计时器'); const got = await a.say(said);
+    assert.equal(states(a), after, `${said}: ${got.reply}`);
+  }
+});
+
+test('a name that is not asked for, or not quite one of them, changes nothing', async (t) => {
+  const open = await phone(t);
+  await nothing(open, TWO, ['pasta', 'the pasta one', 'pause the video', 'pause the sauce', "don't pause the pasta", 'should I pause the pasta?', 'I paused the pasta', 'how do you pause pasta dough?', 'turn off the pasta water',
+    'resume the lecture', 'hold the onions']);
+  await nothing(open, [...TWO, 'stop'], ['soup', 'not the pasta', 'pasta?', 'pasta or rice', 'I had pasta for lunch']);
+  await nothing(open, ZH_TWO, ['拍嗝', '别把拍嗝那个关掉', '把灯关掉', '把空调那个关掉', '拍嗝那个关掉了吗', '把煮面关掉']);
+});
