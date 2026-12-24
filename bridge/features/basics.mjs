@@ -94,11 +94,11 @@ function pointed(whole) {
   const got = whole.match(POINTED);
   if (!got) return null;
   const { list } = got.groups, x = got.groups.x.replace(/^(?:(?:oh|so|and|also|ok|okay|actually)[, ]+)+/i, '').replace(/[, ]+(?:as well|too)$/i, '').trim();
-  if (NOT_A_WISH.test(x) || /[,;]\s*(?:(?!and\b)\w+ ){4,}/i.test(x)) return null;
+  if (NOT_A_WISH.test(x) || /^order\b/i.test(x) || /[,;]\s*(?:(?!and\b)\w+ ){4,}/i.test(x)) return null;
   const out = x.match(RUN_OUT), need = x.match(NEEDED), name = /to-?\s?do/i.test(list ?? '') ? { name: 'todo' } : /shop|grocer/i.test(list ?? '') ? { name: 'shopping' } : /pack/i.test(list ?? '') ? { name: 'packing' } : {};
   let rest = x.slice((out ?? need)?.[0].length ?? 0);
   if (name.name === 'todo') return rest.split(' ').length <= 10 && !/,/.test(rest) ? withItems({ kind: 'list', do: 'add', title: '', ...name, items: [rest] }) : null;
-  rest = rest.replace(/^(?:to )?(?:buy|get|pick up|grab|order) (?:(?:some|more) )?/i, '');
+  rest = rest.replace(/^(?:to )?(?:buy|get|pick up|grab) (?:(?:some|more) )?/i, '');
   const items = allItems(rest).map((i) => i.replace(/^(?:some|more) /i, ''));
   // what names no list is taken only for what surely goes on one; "get the door, put it on the list" names no thing to buy
   if (!items.length || !items.every((i) => thing(i) >= 0 || ((out || need || list) && i.split(' ').length <= 3 && !/\b(?:it|that|this|them|i|we|you|he|she|is|are|the meeting)\b/i.test(i)))) return null;
