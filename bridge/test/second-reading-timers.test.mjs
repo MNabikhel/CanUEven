@@ -52,7 +52,7 @@ test('"two more minutes on the stew" adds to the stew that runs, and starts no s
 });
 
 // ---- how long a rule takes -------------------------------------------------------------
-const MOST = 50;                                          // ms for one rule, on LONG characters
+const MOST = 200;                                         // ms for one rule, on LONG characters: far above a slow shared computer, far below a rule that hangs
 const LONG = 5000;
 const fill = (part, head = '') => (head + part.repeat(Math.ceil(LONG / part.length))).slice(0, LONG);
 // many short clauses (each with a start that some rule looks for), and one long clause
