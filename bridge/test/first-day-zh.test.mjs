@@ -163,8 +163,11 @@ test('"cancel the reminder" with only a kitchen timer running leaves the timer a
     assert.equal(got.tool, undefined, text); assert.match(got.reply, /没有提醒|沒有提醒/u, text);
   }
   for (const [text, trad] of both('取消计时器')) assert.equal((await say(text, { trad, has: ['timer'], shown: about }))?.tool?.do, 'stop', text);
+  // a name makes no reminder of a kitchen timer; one that was asked for as a reminder is stopped
   const named = { kind: 'timer', timers: [{ seconds: 300, label: '关火' }] };
-  for (const [text, trad] of both('取消提醒')) assert.equal((await say(text, { trad, has: ['timer'], shown: named }))?.tool?.do, 'stop', text);
+  for (const [text, trad] of both('取消提醒')) assert.equal((await say(text, { trad, has: ['timer'], shown: named }))?.tool, undefined, text);
+  const asked = { kind: 'timer', timers: [{ seconds: 300, label: '关火', remind: true }] };
+  for (const [text, trad] of both('取消提醒')) assert.equal((await say(text, { trad, has: ['timer'], shown: asked }))?.tool?.do, 'stop', text);
 });
 
 test('"add five minutes" to the timer: the word for a timer is not taken for its name', async () => {

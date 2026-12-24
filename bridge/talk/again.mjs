@@ -12,7 +12,7 @@ const THEN = re(`^(${LENGTH})(?: from now)?,? (?:and )?then remind me to (.+)$`)
 const PUT_BY = re('^remind me .{0,30}?(?:\\.{2,}|…|,? (?:no|actually|sorry|or rather|scratch that))[,. ]*(?:(?:actually|no|sorry|make it)[, ]+)*(at \\d.+)$');
 const ZH_WHEN = '(?:(?:今天|今晚|明天|后天)?(?:早上|上午|中午|下午|晚上)?[\\d一二两三四五六七八九十]{1,3}点(?:半|[\\d一二三四五六七八九十]{1,3}分?)?|[\\d一二两三四五六七八九十半]{1,4}(?:个)?(?:分钟|小时)后|明天|今晚)';
 const ZH_DONT_FORGET = new RegExp(`^(?:别|不要)(?:让我|叫我)?忘了?(?:要|在)?(?<when>${ZH_WHEN})(?:要)?(?<what>[^吗么呢？?]+)$`, 'u');
-const ZH_DROP = /^(?:请|帮我)?(?:把)?(?<about>(?:(?!不|别|没)[^，,。？?]){1,14}?)(?:的)?那(?:个|条)提醒(?:给我)?(?:取消|删掉|删了|去掉)(?:掉|了)?(?:吧)?$/u;
+const ZH_DROP = /^(?:请|帮我)?(?:把)?(?<about>(?:(?!不|别|没|把)[^，,。？?]){1,14}?)(?:的)?那(?:个|条)提醒(?:给我)?(?:取消|删掉|删了|去掉)(?:掉|了)?(?:吧)?$/u;
 // "you can drop that reminder, I already called her"
 const DROP = /^(?:you can |we can |please |just )*(?:drop|scrap|cancel|delete|remove|kill) (that|the|my) reminder(?: now)?(?:\s*[,.;]\s*(?:i|we|it|she|he)(?:'ve| have)? (?:already |just )?[^,.;?]{2,40}(?: already)?)?$/i;
 const FORGET_ONE = /^(?:(?:oh|no|actually)[, ]+)?(?:forget|drop|scrap)(?: about)? (?:the|that|my) ([\w' -]{2,30}?) one(?: please)?$/i;
@@ -28,6 +28,21 @@ const ZH_APP = /^(?:请|帮我)?把(?<name>.{2,20}?)(?:给)?(?:删掉|删了|删
 
 /** Is every word of the sentence used by one of these (so that it is not two orders)? */
 export const saidWhole = (text) => { const t = String(text ?? '').trim().replace(/[.!。！\s]+$/u, ''); return [NUDGE, NUDGE_ME, NOTE_FIRST, TIME_FIRST, THEN, PUT_BY, DROP].some((r) => r.test(t)); };
+
+// The same wordings for a reminder where they stand beside another order ("nudge me at 5 to feed the cat and set a
+// timer for 3 minutes"): each clause that begins so is put into "remind me", and the sentence is then taken apart as
+// one said with "remind me" is (assistant/whole.mjs).
+const START = '(?<=^\\s*|[,;!?…]\\s*|\\.\\s+|\\b(?:and|then|also|plus)\\s+)';
+const PLAINLY = [
+  [re(`${START}(?:please )?(?:(?:give|send) me a (?:nudge|shout|poke|buzz|ping|prod|heads.up)|(?:nudge|poke|prod) me) (?=${WHEN} to )`), 'remind me '],
+  [re(`${START}(?:please )?(?:don't|do not) let me forget (?=to )`), 'remind me '],
+  [re(`${START}(?:set )?(?:a )?reminder\\s*[:,-]\\s*([^,;]+?)\\s*,\\s*(at )?(${WHEN}|\\d{1,2}(?::\\d\\d)? ?[ap]\\.?m\\.?)(?=\\s*(?:$|[,.;!]|\\b(?:and|then|also|plus)\\b))`), (all, what, at, when) => `remind me ${/^\d/.test(when) ? 'at ' : ''}${when} to ${what.replace(/^to /i, '')}`],
+  [re(`${START}at (\\d{1,2}(?::\\d\\d)?)( ?[ap]\\.?m\\.?)? (?:this |today in the |in the )?(morning|afternoon|evening|tonight),? (?:please )?remind me `), (all, time, half, part) => `remind me at ${time}${half ?? (/morning/i.test(part) ? 'am' : 'pm')} `],
+  [re(`${START}(${LENGTH})(?: from now)?,? (?:and )?then remind me to `), 'remind me in $1 to '],
+];
+const ZH_PLAINLY = new RegExp(`(?<=^|[，,。；;！!]|然后|然後|并且|並且|再|顺便|順便|同时|同時)(?:别|別|不要)(?:让我|讓我|叫我)?忘了?(?:要|在)?(${ZH_WHEN})(?:要)?(?![^，,。；;]*[吗嗎么麼呢？?])`, 'gu');
+export const asRemind = (text) => (/\p{Script=Han}/u.test(text) ? String(text).replace(ZH_PLAINLY, '$1提醒我')
+  : PLAINLY.reduce((t, [was, is]) => t.replace(new RegExp(was.source, 'gi'), is), String(text).replace(/[’‘]/g, "'")));
 
 export function means(said, now) {
   const t = said.raw.trim().replace(/[.!。！\s]+$/u, '');

@@ -239,10 +239,11 @@ export default {
         const t = w(), rang = rangOut && now() - rangOut.at < RANG_MS ? rangOut : null, late = rang?.t ?? null;
         rangOut = null;
         // "stop" while one rings means that one, and no other
+        const reminder = (x) => x.at || x.remind;
         if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.clock && !tool.instead) {
-          const up = ringing();
+          const up = tool.reminder && ringing() && !reminder(ringing()) ? null : ringing();
           if (up) over(up);
-          if (up ?? late) { silenced = null; return tell(fill(t.timerOff, { n: nameOf(up ?? late) })); }      // stopped: nothing brings it back
+          if (up ?? (late && (!tool.reminder || reminder(late)) ? late : null)) { silenced = null; return tell(fill(t.timerOff, { n: nameOf(up ?? late) })); }      // stopped: nothing brings it back
         }
         // too much was taken off and it rang at once: "undo" brings the time back
         if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
@@ -269,7 +270,7 @@ export default {
         // them has already taken it off the display: they are for that one, not for another that runs.
         const hushed = silenced && now() - silenced.when < 60000 && !tool.all && ['stop', 'add', 'restart'].includes(tool.do) ? silenced.t : null;
         silenced = null;
-        if (hushed && meant(tool, [hushed]).length) {
+        if (hushed && (!tool.reminder || reminder(hushed)) && meant(tool, [hushed]).length) {
           if (tool.do === 'stop') return tell(fill(t.timerOff, { n: nameOf(hushed) }));
           if (tool.do === 'add') hushed.end = now();
           hushed.rang = 0;
@@ -279,7 +280,7 @@ export default {
         if (tool.do === 'undo') return undo();
         if (tool.do === 'other') return other();
         // "stop" said over the one that rang, which holding to talk has taken off the display: not for another that runs
-        if (late && tool.do === 'stop' && !tool.all && meant(tool, [late]).length) return tell(fill(t.timerOff, { n: nameOf(late) }));
+        if (late && tool.do === 'stop' && !tool.all && (!tool.reminder || reminder(late)) && meant(tool, [late]).length) return tell(fill(t.timerOff, { n: nameOf(late) }));
         if (late && ['add', 'restart', 'set'].includes(tool.do)) {         // "two more minutes" to the one that has just rung
           timers.push(late);
           if (!meant(tool).includes(late)) remove(late);
@@ -320,8 +321,10 @@ export default {
         }
         // it: the one that is looked at, or was just started or changed
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
-        const found = same ? [same] : meant(tool);
+        // reminder: said to a reminder ("cancel that reminder"): a kitchen timer is never meant
+        const found = tool.reminder ? timers.filter(reminder) : same ? [same] : meant(tool);
         if (!found.length) {
+          if (tool.reminder) return no(t.noReminders);
           const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? (tool.clock ? tool.clock.map((c) => timeText(new Date(2000, 0, 1, 0, c), { lang })).join(' / ') : `#${tool.order}`) })}"` });
           tool.refused = head.split(/[.。]/)[0];
           return showAll({ head });
@@ -354,7 +357,7 @@ export default {
       /** For the result card: stop, pause, resume, restart or add without opening. Answers { names, undo }, or null when it
        *  is not clear which timer is meant. undo() puts these back as they were. */
       quietly(tool) {
-        const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : timers.length ? meant(tool) : [];
+        const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : tool.reminder ? timers.filter((x) => x.at || x.remind) : timers.length ? meant(tool) : [];
         if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all) || (!tool.all && unsure(tool, found))) return null;
         const was = found.map((t) => [t, { ...t }]), names = found.map(nameOf);
         for (const t of found) QUIET[tool.do](t, tool.seconds);

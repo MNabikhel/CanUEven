@@ -80,7 +80,7 @@ export function toolRequest(text) {
 const POINTED = /^(?<x>.+?)(?:\s*[,.;]\s*|\s+)(?:(?:so|and|then|also|please|can you|could you)[, ]+)*(?:add|put|write|jot|stick|chuck|pop|note|throw|include)(?: down)? (?:it|that|them|those|these)(?: down)?(?: (?:on|to|onto|in|into) (?:(?:the|my|our) )?(?<list>(?:(?:shopping|grocery|groceries|to-?\s?do|packing|check) ?)?list|shopping|groceries|to-?\s?dos?))?(?: (?:too|as well|please))*[.!]*$/i;
 const NEEDED = /^(?:(?:i|we)(?:'ve| have|'d| would)? (?:really |also |still )?(?:need|want|have|got|like|should|must|gotta)(?: to)? |(?:need|have) to )/i;
 const RUN_OUT = /^(?:(?:we|i)(?:'re|'m| are| am) (?:all |nearly |almost )?out of |(?:we(?:'ve| have) )?run out of )/i;
-const NOT_A_WISH = /[?]|\b(?:do not|don't|not|never|didn't|said|says|told|was|were)\b|^(?:did|do|does|should|can|could|would|is|are|am|if|when|why|what|how|have you)\b/i;
+const NOT_A_WISH = /[?]|\b(?:do not|don't|not|never|didn't|said|says|told|was|were)\b|^(?:did|do|does|should|can|could|would|will|is|are|am|has|if|when|why|what|how|who|where|which|whose|have you)\b/i;
 const ZH_POINTED = /^(?<x>[^，,。；;？?]+)[，,。]\s*(?:所以|那就?|就)?(?:请|麻烦|帮我|给我|你)*(?:把(?:它们?|这个|那个|这些))?(?:记|加|写|放|添)(?:一下)?(?:到|进|在|上)(?:我的)?(?:(?<list>购物|采购|买菜|行李|打包)?(?:清单|单子|列表)|(?<todo>待办)(?:清单|单子|列表)?)(?:里面?|上面?|中)?[吧啦]?[。！!]*$/u;
 const ZH_NEED = /^(?:(?:我们?|家里|对了|哦|那)(?:现在|还)?)*(?:没有?(?<gone>[^了没有]{1,12})了|(?<out>[^了没快不]{1,12}?)(?:也)?(?:快要|快|已经|马上要)?(?:用完|用光|喝完|喝光|吃完|吃光|没有|没)了|(?:(?:要|想要?|得|需要|打算|应该|还要|还得)(?:去)?)(?<need>.{1,20})|(?<buy>买.{1,20}))$/u;
 function pointed(whole) {
