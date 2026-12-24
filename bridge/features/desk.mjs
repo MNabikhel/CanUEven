@@ -218,6 +218,9 @@ async function write(ctx, asked, id = newId()) {
   return made.text ? showDraft(ctx, id) : { reply: made.over ? say.late : say.failed };
 }
 
+/** How many texts "forget everything" would take: waiting, drafted and not put there, or still to be put back. */
+export const textsHeld = () => texts.length + copied.size + [...drafts.values()].filter((d) => d.until > Date.now() && d.text && !texts.some((t) => t.draft?.text === d.text)).length;
+
 export default {
   name: 'desk',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1

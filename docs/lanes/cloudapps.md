@@ -1,18 +1,18 @@
-# The app switch: ask, then a tap. Not in until six readers say it holds
+# The app switch: not in until two reading teams say it holds
 
-`cloudapps-tap.patch` is for `git am` on claude/lane-joined at 98db0011. A switch, off by default: a question that
-names an app sends nothing by itself; CanUEven asks, and only a tap on **Send** lets out what that one app holds,
-once. The answer is shown and never kept. The earlier design (word lists and marks) was broken by readers and is gone.
+A switch, off by default, that lets a cloud service see what one app holds when a question names it with
+the word "app" ("my Water app"). `cloudapps.patch` is one commit for `git am` on top of claude/lane-joined
+edc8f6fc. Checked with stand-ins only; no full run since its last rule; no second reader since the repairs.
 
-Checked with stand-ins, a browser and Even's simulator. Full run 4214 of 4220 (5 skipped, 1 failed by the
-new phone page code; repaired, and the files that touch those pages passed, but the whole run was not repeated).
-Not tried: real OpenAI or Claude, real glasses or phone, Mac, Windows.
+Still sends: a refusal worded as a question ("can you keep my Water app to yourself?"), and "what is the water
+app I should get" when an app is called Water. The "Sent to" line shows it. Copying the whole data folder, or
+editing CanUEven's own files, keeps or turns the switch on; docs/security.md says so.
 
-Not solid, and said in docs/security.md where it is about privacy:
-- an older version run from another folder, then coming back, leaves it on;
-- a changed Anthropic sign-in that is no key or token is not noticed;
-- someone who can change CanUEven's own files on this computer can turn it on;
-- a network box that answers in the company's own form is taken for the company;
-- the binding to the program folder's file times was tried on Linux only.
+**Read by lane-joined-apps, 07:40: does not hold. It is not in.** When an app's data is damaged or forgotten, the
+earlier answer still goes with a follow-up ("why is that?"). "What is two and two? Keep my Water Log app out of
+it" sends the app: "keep ... out" is not among the no-words.
 
-It makes a privacy promise go further: the owner sees the new sentences and says yes before it is merged.
+**Next try (not started), as the main chat put it at 07:40.** A sentence that names an app sends nothing by
+itself. CanUEven asks, with a tap, in the chat, on the phone and on the glasses ("Send what your Water app holds
+to OpenAI?"); only that tap lets out exactly that content with that question, once. The answer is shown and never
+kept in the conversation. "Sent to" is shown only after the request really went out. No word lists, no marks.

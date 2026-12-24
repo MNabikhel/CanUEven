@@ -558,7 +558,7 @@ export const ACTIONS = {
   'lm.token': press('answers.from', '', 'Give the token LM Studio asks for', say('Enter the token', '填写令牌'), { holds: (s) => s.lm === 'ready', done: done('LM Studio accepted the token.', 'LM Studio 接受了令牌。') }),
   'answers.cloud': press('answers.cloud', 'N1', 'Answer with Claude or ChatGPT', say('Use a cloud service', '使用云端服务'), {
     values: { company: { from: ['anthropic', 'openai'] } }, holds: onCloud,
-    en: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} is a cloud service. Choose it, read what it means, then tick it yourself.`, zh: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} 是云端服务。请选中它，读完说明，再亲自勾选。`,
+    en: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} is a cloud service. Choose it and press Save: one screen says what changes, and you decide there.`, zh: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} 是云端服务。请选中它再按“保存”：会有一页说明变化，由你决定。`,
     done: (s) => say(`Questions are answered by ${s.answers === 'claude' ? 'Claude' : 'ChatGPT'} now.`, `现在由 ${s.answers === 'claude' ? 'Claude' : 'ChatGPT'} 回答问题。`),
   }),
   'answers.key-check': press('answers.key', 'N1', 'Check whether an API key works', say('Check my key', '检查密钥')),

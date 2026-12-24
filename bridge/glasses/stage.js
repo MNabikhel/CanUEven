@@ -22,7 +22,7 @@ const AHEAD = 14;                          // words the script may run ahead of 
 const WORDS = {
   en: {
     choose: 'Which talk?', chooseKeys: 'Tap: open   Swipe: move', opening: 'Opening...', gone: 'That talk is not there any more.\nSay "open my talk" to see the others.',
-    points: '{n} points', words: '{n} words', minutes: '{n} min', withMic: 'Start, with the microphone', without: 'Start, without the microphone', rehearse: 'Rehearse, with a report',
+    points: '{n} points', onePoint: '1 point', words: '{n} words', oneWord: '1 word', minutes: '{n} min', withMic: 'Start, with the microphone', without: 'Start, without the microphone', rehearse: 'Rehearse, with a report',
     startKeys: 'Tap: start   Swipe: move   Double tap: close', left: '{t} left', over: '{t} over', spent: '{t}',
     starting: 'Mic starting...', on: 'Mic on', off: 'Mic off', noMic: 'Mic did not start', quietOff: 'Mic off: long silence', longOff: 'Mic off: 2 hours', noSound: 'Mic on: no sound comes', lost: 'Mic on: no computer', noHearing: 'Mic on: hearing not ready',
     pointKeys: 'Tap: tick   Swipe: move   Double tap: pause', scriptKeys: 'Tap or swipe: move   Double tap: pause', pause: 'Paused', goOnMic: 'Go on (Mic on)', goOnNoMic: 'Go on (Mic off)', end: 'End and see the report', later: 'Leave it for now',
@@ -33,7 +33,7 @@ const WORDS = {
   },
   zh: {
     choose: '哪一个演讲？', chooseKeys: '轻点：打开   滑动：移动', opening: '正在打开……', gone: '找不到这个演讲了。\n可以说“打开我的演讲”。',
-    points: '{n} 个要点', words: '{n} 字', minutes: '{n} 分钟', withMic: '开始，用麦克风', without: '开始，不用麦克风', rehearse: '排练，最后看报告',
+    points: '{n} 个要点', onePoint: '1 个要点', words: '{n} 字', oneWord: '1 字', minutes: '{n} 分钟', withMic: '开始，用麦克风', without: '开始，不用麦克风', rehearse: '排练，最后看报告',
     startKeys: '轻点：开始   滑动：移动   点两下：关闭', left: '还剩 {t}', over: '超时 {t}', spent: '{t}',
     starting: '麦克风正在打开', on: '麦克风开着', off: '麦克风已关', noMic: '麦克风没有打开', quietOff: '长时间没声音，麦克风已关', longOff: '满两小时，麦克风已关', noSound: '麦克风开着，没有声音', lost: '麦克风开着，连不上电脑', noHearing: '麦克风开着，识别未就绪',
     pointKeys: '轻点：打勾   滑动：移动   点两下：暂停', scriptKeys: '轻点或滑动：移动   点两下：暂停', pause: '已暂停', goOnMic: '继续（麦克风开）', goOnNoMic: '继续（麦克风关）', end: '结束并看总结', later: '先离开',
@@ -44,7 +44,7 @@ const WORDS = {
   },
   'zh-Hant': {
     choose: '哪一個演講？', chooseKeys: '輕點：打開   滑動：移動', opening: '正在打開……', gone: '找不到這個演講了。\n可以說「打開我的演講」。',
-    points: '{n} 個要點', words: '{n} 字', minutes: '{n} 分鐘', withMic: '開始，用麥克風', without: '開始，不用麥克風', rehearse: '排練，最後看報告',
+    points: '{n} 個要點', onePoint: '1 個要點', words: '{n} 字', oneWord: '1 字', minutes: '{n} 分鐘', withMic: '開始，用麥克風', without: '開始，不用麥克風', rehearse: '排練，最後看報告',
     startKeys: '輕點：開始   滑動：移動   點兩下：關閉', left: '還剩 {t}', over: '超時 {t}', spent: '{t}',
     starting: '麥克風正在打開', on: '麥克風開著', off: '麥克風已關', noMic: '麥克風沒有打開', quietOff: '長時間沒聲音，麥克風已關', longOff: '滿兩小時，麥克風已關', noSound: '麥克風開著，沒有聲音', lost: '麥克風開著，連不上電腦', noHearing: '麥克風開著，辨識未就緒',
     pointKeys: '輕點：打勾   滑動：移動   點兩下：暫停', scriptKeys: '輕點或滑動：移動   點兩下：暫停', pause: '已暫停', goOnMic: '繼續（麥克風開）', goOnNoMic: '繼續（麥克風關）', end: '結束並看總結', later: '先離開',
@@ -374,7 +374,8 @@ export default {
         // choices, drawn like the answers of a quiz
         const drawn = (title, count, ask, keys, words) => (canPaint() ? questionScene({ title, count, ask, choices: choices.map(([, s]) => s), at, keys, page: screen, words }) : words);
         if (screen === 'start') {
-          const size = talk.kind === 'script' ? fill(w.words, { n: countSpoken(talk.text) }) : fill(w.points, { n: pointLines(talk.text).length });
+          const script = talk.kind === 'script', n = script ? countSpoken(talk.text) : pointLines(talk.text).length;
+          const size = n === 1 ? (script ? w.oneWord : w.onePoint) : fill(script ? w.words : w.points, { n });
           const about = `${size}${talk.minutes ? `, ${fill(w.minutes, { n: talk.minutes })}` : ''}`;
           return drawn(talk.title, '', about, w.startKeys, pad([cut(talk.title), about, '', ...choices.map(([, s], i) => row(s, i))], w.startKeys));
         }

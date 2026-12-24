@@ -1,5 +1,9 @@
 # Privacy and security
 
+**Top privacy means LM Studio. With ChatGPT, Claude or any other service on the internet, assume that nothing you say is private.**  
+最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。  
+最高等級的隱私只有 LM Studio。使用 ChatGPT、Claude 或任何其他網路服務時，請當作你說的話沒有任何隱私。
+
 Where your words go, what CanUEven promises, what it cannot promise, and what must be in
 place before any company information is involved.
 
@@ -13,7 +17,7 @@ change something. The right column says what you would have to choose first.
 | **Your voice** | From the glasses to the phone, then to CanUEven on this computer, which turns it into text here. | A speech server or speech program of your own, set by hand. |
 | **A question, and its answer** | To the model in LM Studio on this computer. | Choosing ChatGPT or Claude, in Settings or with a key on Home: then questions go to OpenAI or Anthropic. |
 | **A question about your work** | Like any other question. Nothing is looked up, unless a service you connected holds the answer: then words of the question go to it. When you ask what you have about something, the words you look for go to every connected service that can be searched. | Switching on Work IQ: then a look-up goes to Microsoft. The answer is written on this computer and never goes to a cloud AI service. |
-| **A wish for an app** ("make me an app that ...") | To the model that answers your questions. | Choosing a cloud service under "The model that builds": then wishes and the apps' code go there, and your questions do not. While Work IQ is on, they stay here. |
+| **A wish for an app** ("make me an app that ...") | To the model that answers your questions. | Choosing a cloud service under "The model that builds": then wishes, the apps' code and what you say about an app while you [shape it by talking](#making-an-app-by-talking-one-yes-for-that-app) go there, and your questions do not. While Work IQ is on, they stay here. |
 | **A picture** | To the model on this computer. It is never saved. | Only an LM Studio on another computer in your own network. Pictures never go to a cloud service. |
 | **A paper you added** | Its text is kept on this computer. When you ask about it, the sentences that answer go to your phone and glasses. A model reads parts of it only when it runs on this computer too. | Nothing. |
 | **A calendar entry** | From your calendar's address to this computer, then to the glasses. No AI is needed for "What is on my calendar today?". | An app you allowed to look at your calendar can keep what it saw, on this computer. With a cloud service, that app can pass it on only after you tick that under Connectors. |
@@ -220,10 +224,13 @@ cloud services, Microsoft's program and connected services.
 
 - **Nothing by accident.** With LM Studio, CanUEven refuses to start if the model or speech
   address is on the internet, unless you allowed that by hand (`ALLOW_REMOTE=1`). Switching to a cloud service for questions needs three things:
-  choosing it, ticking the box that says questions will leave the computer, and a key that the
-  service accepts. (For Claude, a sign-in this computer already has, from `ant auth login` or
+  choosing it, pressing the button on a screen that says what you ask will leave the computer, and a
+  key that the service accepts. The same screen comes before a cloud service is chosen for building
+  apps, and once for one that the settings file chose at the start. From LM Studio it first offers to
+  delete what is kept here (nothing is ticked beforehand, and a deletion that fails leaves LM Studio in
+  place); Esc or "Stay with LM Studio" changes nothing. (For Claude, a sign-in this computer already has, from `ant auth login` or
   `ANTHROPIC_AUTH_TOKEN`, counts as the key.) The key can be pasted in Settings, or on Home while nothing answers questions yet.
-  On Home, how the key begins says which company it is for, the box names that company, and any change of the key takes the tick away. A cloud address that isn't encrypted is refused. A server that tries to pass
+  On Home, how the key begins says which company it is for, and the button and that screen name it. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
 - **A proxy sees names, not words.** Where the computer has a proxy set, updates, the speech
   model and a chosen cloud service go through it, each only over an encrypted connection that
@@ -408,7 +415,10 @@ Nothing is connected until you do it, one at a time.
   the assistant may use** you switch off what it should leave alone. That holds for connected
   services, for "Brief me", for "what do I have about ..." when it looks in more than your notes,
   for several orders in one sentence and for what a model picks: what is off is then not looked in
-  and not changed, also not through an app that works with it. **The switches do not yet hold
+  and not changed, also not through an app that works with it. A change to an app that is being
+  made when you switch that app off stops there, and so does a cloud service's work on an app when
+  Work IQ is switched on: nothing more is sent. What was sent before is with that company.
+  **The switches do not yet hold
   everywhere.** One order said on its own on the glasses or the phone still reaches your notes,
   papers, timers and checklists, and still opens an app. An app that is switched off still listens
   for its sentences. An app you open still uses its service.
@@ -577,12 +587,36 @@ that rule. Type nothing secret into a page app there.
 ### What the model that builds gets
 
 By default it is the model that answers your questions. On the screen Apps you can choose a cloud
-service only for building. That takes your own key and a tick. Your questions do not go there.
+service only for building. That takes your own key and a press on the screen that says what goes there. Your questions do not go there.
 
 **Nothing goes to a cloud builder unless you press for it.** Said or typed, a wish is only offered,
 with the company's name and your words, and nothing leaves until you tap. A wish for an app on the
 computer is built from the screen Apps. When the builder asks you one question back, your spoken
 answer goes to it without another tap.
+
+#### Making an app by talking: one yes for that app
+
+On the glasses one yes, a tap or a spoken "yes", covers all the changes you then ask for in **that
+app**, until you close it. The card says so before anything leaves. Under that yes go the change you
+say now, the app's code, and the last few sentences (six at most) you said about this app since then,
+so that "do those two" can be understood. A sentence that sounds private is not among the earlier
+ones.
+
+The yes ends when you close the app or say "that's it", after ten quiet minutes, on "forget
+everything", on a new conversation, when the company or the key changes, when Work IQ is switched on,
+when the app is switched off and when CanUEven closes. After that the next change asks again.
+Rebuilding the app is not closing it. A sentence that CanUEven takes for private, and one that only might
+be about the app, are still asked about each time. What you say aside, about something else, is not meant
+for the builder.
+
+**Do not rely on that to keep something private.** CanUEven goes by the words it hears, and it can be
+wrong: with the yes given, "add my blood pressure numbers" sounds like a change to the app and is sent.
+Whenever a service on the internet builds your apps or answers you, assume that what you say to the
+glasses is not private. If it has to be, choose LM Studio, or close the app first.
+
+The builder may answer in words instead of changing the app ("what else could it do?"), and may offer
+one next idea. Both are only words on the screen: nothing changes until you ask for it. The words are
+the model's, and can be wrong.
 
 A field that held words while Work IQ was on stays on this computer until every field is empty
 again, and a window left open from before this rule is told
@@ -590,7 +624,8 @@ to copy the words and reload, and nothing is sent.
 
 | It gets | It does not get |
 | --- | --- |
-| your wish, your changes, and your answer to its question | your questions and the conversation |
+| your wish, your changes, and your answer to its question | your questions, the answers to them and the rest of the conversation |
+| when you shape an app by talking: the last few sentences you said about that app under your yes | anything said about something else, before your yes or while Work IQ was on |
 | the code of the app it changes | what the app has kept |
 | what went wrong in a trial run with made-up data | anything from your calendar, mail or notes |
 | the names and descriptions of what your connected services can do; a cloud service gets how many choices a field has, not their names | their answers, addresses, keys and sign-ins |

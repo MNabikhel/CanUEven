@@ -88,7 +88,7 @@ export default {
     /** A reminder ("remind me in half an hour") is counted in whole minutes until the last one; a timer shows its seconds. */
     const minutes = (t) => t.remind && !t.pausedAt && shown(t) > 60;
     const face = (t) => (minutes(t) ? fill(w().mins, { m: shown(t) / 60 }) : clock(shown(t)));
-    const at = () => timers.find((t) => t.id === view.at) ?? sorted()[0];
+    const at = () => timers.find((t) => t.id === view.at) ?? (view.among && sorted().find((t) => view.among.includes(t.id))) ?? sorted()[0];
     const remove = (t) => { timers = timers.filter((other) => other !== t); };
     /** It rang and was seen, or another tool let go of it: that is no change, and nothing brings it back. */
     const over = (t) => { remove(t); if (done?.was.has(t.id) || t.rang) done = null; };   // one that rang: "take it back" must not reach another
@@ -97,7 +97,10 @@ export default {
     const changes = (did, which, how) => { done = { did, how, label: which.length === 1 ? which[0].label : '', at: now(), was: asNow(which) }; };
     const lastDone = () => (done && now() - done.at < TAKEN_BACK_MS ? done : (done = null));
     const show = (t) => { view = { at: t.id, one: true }; return open(); };
-    const showAll = (more = {}) => { view = { at: sorted()[0].id, one: timers.length === 1 && !more.pick && !more.head, ...more }; return open(); };
+    // among: the ones a list asks about. The cursor stands on one of those, so that a tap never takes another
+    const showAll = ({ among, ...more } = {}) => { view = { at: (sorted().find((t) => among?.includes(t)) ?? sorted()[0]).id, one: timers.length === 1 && !more.pick && !more.head, ...more, ...(among ? { among: among.map((t) => t.id) } : {}) }; return open(); };
+    /** None of those that were asked about is there any more: the list asks nothing, and a tap stops nothing. */
+    const moot = () => { if (view.pick && view.among && !timers.some((t) => view.among.includes(t.id))) view = { at: sorted()[0]?.id ?? 0, one: false }; };
 
     /** The computer's idea of summer time can be older than the phone's: the hour on the phone's own clock is the one that was meant. */
     // (the difference is taken the short way round the clock: 00:30 and 23:30 are one hour apart)
@@ -170,7 +173,7 @@ export default {
       if (!rest.length) return timers.length ? showAll() : tell(w().noTimer);
       if (what === 'show') return rest.length > 1 ? showAll() : show(rest[0]);
       if (!takeBack(it)) return tell(fill(w().tooMany, { n: MOST }));
-      if (rest.length > 1) return showAll({ pick: what, seconds: it.how });
+      if (rest.length > 1) return showAll({ pick: what, seconds: it.how, among: rest });
       const both = new Map([...done.was, [rest[0].id, { t: rest[0], as: { ...rest[0] } }]]);
       act(what, rest[0], it.how);
       done.was = both;                                                     // "undo" takes back all of it
@@ -187,8 +190,11 @@ export default {
       }
       return gone;
     }
-    /** The timers a request means: by name, by length, or all of them. */
-    function meant({ name, length, order }, among = timers) {
+    /** The time of day a reminder is up, in minutes after midnight on this phone. */
+    const clockOf = (t) => { const d = new Date(t.end); return d.getHours() * 60 + d.getMinutes(); };
+    /** The timers a request means: by name, by length, by the time of day, or all of them. */
+    function meant({ name, length, order, clock: times }, among = timers) {
+      if (times) return among.filter((t) => t.at && times.includes(clockOf(t)));
       if (order) return among.slice(order - 1, order);
       if (length) return among.filter((t) => t.seconds === length);
       const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), wanted = plain(name ?? '');
@@ -206,6 +212,20 @@ export default {
       return near;
     }
 
+    /** May this one be stopped by these words? The whole name, give or take a plural; or its beginning, when it is
+     *  the only timer: "potato" of "potato salad". Two words or more of its beginning say enough by themselves
+     *  ("the blood pressure one" of "blood pressure recheck"). Anything else is asked about first. */
+    function surely(t, name) {
+      const words = (s) => String(s).toLowerCase().replace(/['’]s(?![\p{L}\p{N}])/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:the|my) /, '').replace(/^[后後]?(?:要|去|该|該)?(?=\p{Script=Han}{2})/u, '').split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=..)s$/, '')).join(' ');
+      const its = words(t.label), said = words(name);
+      // "Jade's timer" says whose it is, wherever the name stands in "Toner for Jade"
+      if (/['’]s(?![\p{L}\p{N}])/u.test(name) && ` ${its} `.includes(` ${said} `)) return true;
+      // a number that the thing says ("my alarm for 930" of "catch bus 930") is that one's
+      return /^\d+$/.test(said) ? its.split(' ').includes(said) : its === said || ((timers.length === 1 || said.includes(' ')) && its.startsWith(/\p{Script=Han}/u.test(said) ? said : `${said} `));
+    }
+    /** Found by a part of its name only, and not surely the one that is meant. */
+    const unsure = (tool, found) => tool.do === 'stop' && Boolean(tool.name) && found.some((t) => !surely(t, tool.name));
+
     /** What the list asks: "Which one should stop?" */
     const asks = () => fill(w()[view.pick === 'add' && view.seconds < 0 ? 'less' : view.pick], { t: clock(Math.abs(view.seconds ?? 0)) });
     /** "Back: Pasta", for a moment after "undo". */
@@ -219,7 +239,7 @@ export default {
         const t = w(), rang = rangOut && now() - rangOut.at < RANG_MS ? rangOut : null, late = rang?.t ?? null;
         rangOut = null;
         // "stop" while one rings means that one, and no other
-        if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.instead) {
+        if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.clock && !tool.instead) {
           const up = ringing();
           if (up) over(up);
           if (up ?? late) { silenced = null; return tell(fill(t.timerOff, { n: nameOf(up ?? late) })); }      // stopped: nothing brings it back
@@ -278,14 +298,15 @@ export default {
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
         const found = same ? [same] : meant(tool);
         if (!found.length) {
-          const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? `#${tool.order}` })}"` });
+          const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? (tool.clock ? tool.clock.map((c) => timeText(new Date(2000, 0, 1, 0, c), { lang })).join(' / ') : `#${tool.order}`) })}"` });
           tool.refused = head.split(/[.。]/)[0];
           return showAll({ head });
         }
+        if (unsure(tool, found)) { tool.refused = fill(t.stop, {}).split(/[?？]/)[0]; return showAll({ pick: 'stop', among: found }); }
         if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
-        return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
+        return showAll(tool.do === 'show' ? { among: found } : { pick: tool.do, seconds: tool.seconds, among: found });
       },
-      about: () => (timers.some((t) => !t.held) ? { kind: 'timer', timers: sorted().filter((t) => !t.held).map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}), ...(t.remind ? { remind: true } : {}) })) } : null),
+      about: () => (timers.some((t) => !t.held) ? { kind: 'timer', timers: sorted().filter((t) => !t.held).map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true, clock: clockOf(t) } : {}), ...(t.remind ? { remind: true } : {}) })), ...(view.pick ? { choosing: true } : {}) } : null),
       // asked before away(): what is said while one rings is about that one
       didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().held ? '' : ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: [...done.was.values()].some((it) => it.t.held) ? '' : done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
       empty: () => !timers.length,
@@ -305,7 +326,7 @@ export default {
        *  is not clear which timer is meant. undo() puts these back as they were. */
       quietly(tool) {
         const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : timers.length ? meant(tool) : [];
-        if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all)) return null;
+        if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all) || (!tool.all && unsure(tool, found))) return null;
         const was = found.map((t) => [t, { ...t }]), names = found.map(nameOf);
         for (const t of found) QUIET[tool.do](t, tool.seconds);
         return { names, undo() { for (const [t, before] of was) if (tool.do === 'stop') { if (!timers.includes(t)) timers.push(t); } else Object.assign(t, { from: before.from, end: before.end, pausedAt: before.pausedAt, at: before.at }); } };
@@ -326,6 +347,7 @@ export default {
           return ringScene({ title: up.at ? t.reminder : t.timer, clock: timeText(now(), { lang }), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
         if (view.gone) return page([cut(fill(t.removed, { n: view.gone })), ''], [t.removedKeys]);
+        moot();
         if (!view.one && timers.length === 1 && !view.pick && !view.head) view = { at: timers[0].id, one: true };   // one is left: no list of one
         if (view.one) {
           const it = at(), many = timers.length > 1, n = timers.length, name = nameOf(it);
@@ -375,6 +397,7 @@ export default {
           return undefined;
         }
         if (view.gone) { view = { at: 0 }; undo(); return undefined; }
+        moot();
         const it = at();
         if (view.pick) { const { pick, seconds } = view; view = { at: it.id, one: true }; return act(pick, it, seconds); }
         if (!view.one) { view = { at: it.id, one: true }; return undefined; }
