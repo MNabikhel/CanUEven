@@ -90,7 +90,7 @@ import { onlyAsks, cleaned } from '../assistant/whole.mjs';
 import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
-import basics, { stopsOnly } from './basics.mjs';
+import basics, { stopsOnly, listSaidWhole } from './basics.mjs';
 import stopAt from './stop-at.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
@@ -207,7 +207,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
-  const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
+  const plain = !here.length && !ctx.maker?.answering?.() && !listSaidWhole(text) && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
   // (the builder keeps a question about the app being shaped: "what could we add?")
   if (!plain && onlyAsks(text) && !ctx.maker?.answering?.() && !here.some((f) => f.name === 'builder') && !shaping) {
@@ -247,7 +247,7 @@ async function first(text, ctx, here, features, may) {
 const STARTED = { timer: ['start'], list: ['start', 'add'] };
 function whole(feature, said) {
   // only these start a timer or a list from a whole sentence; and one part alone leaves nothing over
-  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said)) return feature;
+  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said) || listSaidWhole(said)) return feature;
   return {
     ...feature,
     async run(asked, ctx) {

@@ -4,7 +4,7 @@ import { LOST, loosen } from './words.mjs';
 import { plain, thing } from './things.mjs';
 import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
 import { findLine, listType, otherThanShopping } from '../glasses/list.js';
-import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest } from '../features/basics.mjs';
+import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest, listSaidWhole } from '../features/basics.mjs';
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const UNDO = /^(?:no,? )?(?:un-?do|re-?do|revert|(?:take|put|bring|change) (?:that|it|this|them) back(?: (?:how|as|the way) it was)?|(?:put|bring|get) (?:it|them|that|those|everything) all back|(?:put|bring|get) all of (?:it|them) back|un-?do (?:that|it|this|the last (?:one|change|thing))|put (?:it|that) back in|that was (?:a mistake|an accident|wrong)|i (?:did not|didn't) (?:mean|want) (?:that|to do that))(?: again)?$/;
@@ -124,10 +124,25 @@ function wish(raw, zh, back) {
   return '';
 }
 
+// 待办清单给我看看: the list is to be seen. No line is made of it, and none is written
+const ZH_SEE_IT = new RegExp(`^(?:请|帮我|给我|让我)*(?:把)?(?:我的)?${ZH_LIST}(?:里面?|上面?|中)?[，, ]*(?:请|帮我|给我|让我)*(?:看看|看一?下|看一看|瞧瞧|瞧一下|念|读|报)(?:一?下|一?遍)?(?:给我)?(?:听听|听|看看|看)?[吧啊呀]?[。！!]*$`, 'u');
+/** "Room is done, tick it off", 房租交完了，打个勾: the one line that was said to be done, or null. */
+function doneLine(s, zh, lines) {
+  const got = s.match(zh ? /^(.+?)[，,。]\s*(?:帮我|给我|就)?(?:打个?勾|勾掉|勾上|划掉|划了)(?:吧|一下)?[。！!]*$/u : /^(.+?)[,.;]\s*(?:so |and |then )?(?:please )?(?:(?:tick|cross|check) (?:it|that) off|(?:tick|cross) off (?:it|that)|mark (?:it|that)(?: as)? done)[.!]*$/);
+  if (!got || !lines.length) return null;
+  if (!zh) { const did = changes(got[1], lines); return did?.tick?.length === 1 && Object.keys(did).length === 1 ? did.tick[0] : null; }
+  if (/没|不|别|吗/u.test(got[1])) return null;
+  const core = got[1].replace(/^(?:我们?)?(?:已经|刚刚?)?/u, '').replace(/(?:已经)?(?:做|办|弄|干)?[完好过]?了/u, '');
+  // the object said first: 房租交 is the line 交房租
+  const found = lines.filter((l) => [...core].some((_, i) => `${core.slice(i)}${core.slice(0, i)}` === l.text));
+  return found.length === 1 ? found[0].text : null;
+}
 // "Call them the Smiths", "this is Sarah": a name for somebody, and no line of a list
 const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)\b|this is\b|(?:叫|管)(?:他|她|它)们?|这是)/iu;
 export function means(said, now) {
   let got = listed(said, now);
+  if (got?.say && listSaidWhole(said.raw)) return null;
+  if (got?.tool && ['start', 'add'].includes(got.tool.do) && listSaidWhole(said.raw)) return null;        // features/basics.mjs
   // of a list whose lines are not here, only the glasses can say what was found on it
   if (now.about?.held && got?.tool?.do === 'change' && ['off', 'tick', 'untick', 'swap', 'offAt', 'tickAt'].some((k) => got.tool[k])) got = { ...got, reply: ZH.test(said.raw) ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   const tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
@@ -171,6 +186,11 @@ function listed(said, now) {
     return { reply: `${zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.'}${how}`, none: true };
   }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+  if (zh && ZH_SEE_IT.test(said.s.trim())) return has || unseen ? { ...show, sure: true } : { sure: true, reply: '还没有清单，什么都没有改。', none: true };
+  const done = about && doneLine(loose, zh, lines);
+  if (done) { const tool = { kind: 'list', do: 'change', tick: [done] }; return { sure: true, whole: true, tool, reply: changeText(tool, zh) }; }
+  const meantIs = zh && about && ['add', 'swap'].includes(last?.did) && lines.some((l) => l.text === last.label) && loose.match(/^(?:不对|不是|错了|说错了)[，,。 ]*(?:应该是|我(?:刚才)?(?:说|要|讲)的是|我是说)([^，,。吗呢不]{1,12})$/u)?.[1];
+  if (meantIs && !lines.some((l) => l.text === meantIs)) { const tool = { kind: 'list', do: 'change', swap: [{ from: last.label, to: back(meantIs) }] }; return { sure: true, whole: true, tool, reply: changeText(tool, zh) }; }
   if (about && LEFT.test(loose)) return show;
   const put = !/[?？]\s*$/.test(whole) && loose.match(zh ? ZH_BACK : BACK);
   if (put) {

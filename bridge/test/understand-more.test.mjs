@@ -124,3 +124,52 @@ test('and the same words asked for are done', async () => {
   const got = await session(['open the dice roller']);
   assert.equal(got.opened, 'Dice Roller', got.reply);
 });
+
+// ---- the thing first, then the list: nothing said about the list is a line on it --------------------
+const lines = async (said) => (await session(said)).is.lines;
+
+test('"X, put it on the list" adds X and nothing said about the list', async () => {
+  for (const [said, want] of [
+    ['I need to get light bulbs, jot that down on the shopping list', ['light bulbs']], ['we want ham and cheese, stick them on the list', ['ham', 'cheese']],
+    ['get olive oil, put it on my list', ['olive oil']], ['I want to buy candles so put that on the shopping list', ['candles']], ['I should call the bank, add that to my to-do list', ['call the bank']],
+    ['I have to renew the car insurance, put that on my to-do list', ['renew the car insurance']], ['we have run out of sugar, chuck it on the shopping list', ['sugar']],
+    ['shopping list: add soap and sponges', ['soap', 'sponges']], ['to do list add call the vet', ['call the vet']], ['grocery list, throw in bananas', ['bananas']],
+    ['我要买牙膏，帮我写到清单上', ['牙膏']], ['得交水费，帮我记到待办里', ['交水费']], ['家里没有酱油了，记到购物清单上', ['酱油']], ['我想买点葱，记到购物清单里', ['葱']],
+    ['买菜清单，加鸡蛋', ['鸡蛋']], ['购物清单，添加黄油和面包', ['黄油', '面包']], ['待办清单：加上交电费', ['交电费']],
+  ]) assert.deepEqual(await lines([said]), want, said);
+  assert.deepEqual(await lines(['add milk to my shopping list', 'we are out of rice as well, add it']), ['milk', 'rice']);
+});
+
+test('what only points, asks, tells or wants to see the list makes no line', async () => {
+  await nothing([], [
+    '把这条记到待办里', '把这件事加到待办清单', '把那句话记到清单里', 'add this note to my to-do list', '待办清单给我看看', '购物清单让我看一下', '清单给我瞧瞧', '待办清单念给我听', '行李清单给我读一下',
+    'the meeting was long, write that down on my list', 'did you write that down on the shopping list', "I don't want candles, do not put them on the list", 'should I put that on my list?',
+    'she said we need ham, did you put it on the list', '会议很长，记到清单上', '要不要买葱，记到清单上吗', '不想买牙膏了，别记到清单上',
+  ]);
+});
+
+test('"then" goes on with the tasks, and a line said to be done is ticked', async () => {
+  for (const [setup, said, want] of [
+    ['把发邮件加到待办清单', '还有催发票，然后报税', ['发邮件', '催发票', '报税']],
+    ['把发邮件加到待办清单', '再加洗车，然后打电话给房东', ['发邮件', '洗车', '打电话给房东']],
+    ['add send the report to my to-do list', 'also chase the invoice, then file taxes', ['send the report', 'chase the invoice', 'file taxes']],
+    ['add water the plants to my to-do list', "I've watered the plants, tick it off", ['water the plants *']],
+    ['add feed the cat to my to-do list', 'I fed the cat, cross that off', ['feed the cat *']],
+    ['把交房租加到待办清单', '房租交完了，打个勾', ['交房租 *']],
+    ['把洗车加到待办清单', '车洗好了，勾掉', ['洗车 *']],
+    ['把牛奶加到购物清单', '不对，我说的是酸奶', ['酸奶']],
+    ['把苹果加到购物清单', '错了，我要的是香蕉', ['香蕉']],
+  ]) assert.deepEqual(await lines([setup, said]), want, `${setup} / ${said}`);
+});
+
+test('and what does not say so ticks and swaps nothing', async () => {
+  for (const [setup, said] of [
+    ['add water the plants to my to-do list', "I haven't watered the plants, tick it off"], ['add feed the cat to my to-do list', 'did I feed the cat, tick it off?'],
+    ['add water the plants to my to-do list', 'I fed the cat, cross that off'], ['add feed the cat to my to-do list', 'he said he fed the cat, tick it off the list?'],
+    ['把交房租加到待办清单', '房租没交完，打个勾'], ['把洗车加到待办清单', '车还没洗好，勾掉'], ['把交房租加到待办清单', '作业写完了，打个勾'],
+    ['把牛奶加到购物清单', '不对，我说的是真的吗'], ['把牛奶加到购物清单', '他说的是酸奶'],
+  ]) {
+    const got = await session([setup, said]);
+    assert.ok(!changed(got), `${setup} / ${said}: ${got.reply} ${JSON.stringify(got.is)}`);
+  }
+});

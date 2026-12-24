@@ -21,7 +21,7 @@ export const MOST_ITEMS = 20;              // lines in a list
 
 // ---- what was asked for ---------------------------------------------------------------
 /** Words that name nothing by themselves: no line for a list. */
-export const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
+export const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?|note|message|sentence))?(?: (?:here|too|as well))?|[这這那它](?:一)?(?:个东西|個東西|些东西|些東西|个事情?|個事情?|件事?|事情?|句话?|句話|段话?|段話|个|個|些|条|條|项|項)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
 /** With a picture held, is a list or a quiz about what is in it ("quiz me on this page")? */
 function aboutPicture({ kind, topic }) {
   const it = kind === 'quiz' ? topic : isChinese(topic) ? topic.replace(/的?(?:购物|購物|采购|採購|行李|待办|待辦|检查|檢查)?(?:清单|清單)$/u, '') : topic.match(/list for (.+)$/i)?.[1] ?? '';
@@ -53,7 +53,9 @@ const OCCASION = /\b(?:weekends?|(?:one|two|three|four|five|six|seven|\d+|a few|
 /** "Packing list, weekend in Whitby, two kids": what the list is for, and nothing to put on it. A list of things to do names them. */
 export const isOccasion = (list, rest) => (/do|待办|待辦/iu.test(list) ? /^(?:for|before)\b/i.test(rest) : OCCASION.test(rest)) && !saidItems(rest).some((i) => thing(i) >= 0);
 
-const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' }
+// words about the list are never a line on it: "olive oil put it", "write that down"
+const ABOUT_THE_LIST = /\b(?:add|put|write|jot|stick|note|chuck|pop) (?:down )?(?:it|that|them|those)\b|(?:记|加|写)(?:到|在|进)(?:我的)?(?:购物|采购|买菜|待办|行李)?(?:清单|单子)|帮我记/iu;
+const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i) || ABOUT_THE_LIST.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' }
   : tool.items.length > MOST_ITEMS ? { ...tool, items: tool.items.slice(0, MOST_ITEMS), over: tool.items.length - MOST_ITEMS } : tool);
 /** With a picture held, "a checklist of this page" is one to write from it, as "a checklist for this page" is. */
 function fromPicture(said) {
@@ -71,8 +73,51 @@ function fromPicture(said) {
 export function toolRequest(text) {
   const whole = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '');
   if (!whole || whole.length > 600) return null;
-  return timerRequest(whole) ?? (isChinese(whole) ? zhRequest(whole) : enRequest(whole));
+  return timerRequest(whole) ?? pointed(whole) ?? listFirst(whole) ?? (isChinese(whole) ? zhRequest(whole) : enRequest(whole));
 }
+
+// ---- the thing first, then where it goes: "we need butter, put it on the shopping list", 我要买纸巾，帮我记到清单上 ----
+const POINTED = /^(?<x>.+?)(?:\s*[,.;]\s*|\s+)(?:(?:so|and|then|also|please|can you|could you)[, ]+)*(?:add|put|write|jot|stick|chuck|pop|note|throw|include)(?: down)? (?:it|that|them|those|these)(?: down)?(?: (?:on|to|onto|in|into) (?:(?:the|my|our) )?(?<list>(?:(?:shopping|grocery|groceries|to-?\s?do|packing|check) ?)?list|shopping|groceries|to-?\s?dos?))?(?: (?:too|as well|please))*[.!]*$/i;
+const NEEDED = /^(?:(?:i|we)(?:'ve| have|'d| would)? (?:really |also |still )?(?:need|want|have|got|like|should|must|gotta)(?: to)? |(?:need|have) to )/i;
+const RUN_OUT = /^(?:(?:we|i)(?:'re|'m| are| am) (?:all |nearly |almost )?out of |(?:we(?:'ve| have) )?run out of )/i;
+const NOT_A_WISH = /[?]|\b(?:do not|don't|not|never|didn't|said|says|told|was|were)\b|^(?:did|do|does|should|can|could|would|is|are|am|if|when|why|what|how|have you)\b/i;
+const ZH_POINTED = /^(?<x>[^，,。；;？?]+)[，,。]\s*(?:所以|那就?|就)?(?:请|麻烦|帮我|给我|你)*(?:把(?:它们?|这个|那个|这些))?(?:记|加|写|放|添)(?:一下)?(?:到|进|在|上)(?:我的)?(?:(?<list>购物|采购|买菜|行李|打包)?(?:清单|单子|列表)|(?<todo>待办)(?:清单|单子|列表)?)(?:里面?|上面?|中)?[吧啦]?[。！!]*$/u;
+const ZH_NEED = /^(?:(?:我们?|家里|对了|哦|那)(?:现在|还)?)*(?:没有?(?<gone>[^了没有]{1,12})了|(?:(?:要|想要?|得|需要|打算|应该|还要|还得)(?:去)?)(?<need>.{1,20})|(?<buy>买.{1,20}))$/u;
+function pointed(whole) {
+  if (isChinese(whole)) {
+    const got = whole.match(ZH_POINTED), need = got?.groups.x.match(ZH_NEED);
+    if (!need || /[吗呢]|不|别/u.test(got.groups.x)) return null;
+    const { list, todo } = got.groups, wish = need.groups.need ?? need.groups.buy, named = todo ? { name: 'todo' } : list ? named_(`${list}清单`) : {};
+    const x = need.groups.gone ?? (todo ? wish : wish.replace(/^(?:再)?(?:买|带|拿)(?:一?点儿?|一?些|一个)?/u, ''));
+    return x ? withItems({ kind: 'list', do: 'add', title: '', ...named, items: todo ? [x] : allItems(x) }) : null;
+  }
+  const got = whole.match(POINTED);
+  if (!got) return null;
+  const { list } = got.groups, x = got.groups.x.replace(/^(?:(?:oh|so|and|also|ok|okay|actually)[, ]+)+/i, '').replace(/[, ]+(?:as well|too)$/i, '').trim();
+  if (NOT_A_WISH.test(x) || /[,;]\s*(?:(?!and\b)\w+ ){4,}/i.test(x)) return null;
+  const out = x.match(RUN_OUT), need = x.match(NEEDED), name = /to-?\s?do/i.test(list ?? '') ? { name: 'todo' } : /shop|grocer/i.test(list ?? '') ? { name: 'shopping' } : /pack/i.test(list ?? '') ? { name: 'packing' } : {};
+  let rest = x.slice((out ?? need)?.[0].length ?? 0);
+  if (name.name === 'todo') return rest.split(' ').length <= 10 && !/,/.test(rest) ? withItems({ kind: 'list', do: 'add', title: '', ...name, items: [rest] }) : null;
+  rest = rest.replace(/^(?:to )?(?:buy|get|pick up|grab|order) (?:(?:some|more) )?/i, '');
+  const items = allItems(rest).map((i) => i.replace(/^(?:some|more) /i, ''));
+  // what names no list is taken only for what surely goes on one; "get the door, put it on the list" names no thing to buy
+  if (!items.length || !items.every((i) => thing(i) >= 0 || ((out || need || list) && i.split(' ').length <= 3 && !/\b(?:it|that|this|them|i|we|you|he|she|is|are|the meeting)\b/i.test(i)))) return null;
+  if (!list && !(out && items.every((i) => thing(i) >= 0))) return null;
+  return withItems({ kind: 'list', do: 'add', title: '', ...(list ? name : { name: 'shopping' }), items });
+}
+// "shopping list: add soap", 买菜清单，加鸡蛋: the list first, and "add" is no part of the line
+const LIST_FIRST = /^(?:(?:on|to|for) )?(?:(?:my|the|our) )?((?:shopping|grocery|groceries|to-?\s?do|packing|check) ?list)\s*[,:;]?\s+(?:please )?(?:add|put|include|throw in|stick on|chuck on|pop on)\s+(?!(?:to|on|up)\b)(.+)$/i;
+const ZH_LIST_FIRST = /^(?:我的)?((?:购物|采购|买菜|行李|打包|待办)(?:清单|单子|列表))(?:里面?|上面?|中)?\s*[，,:：]?\s*(?:请|帮我)?(?:再|还要)?(?:添加|加上|加入|记上|写上|加(?!班|油|薪|湿|热|州|菲|工|盟|入))(?:一下)?\s*[:：，,]?\s*(.+)$/u;
+function listFirst(whole) {
+  const got = whole.match(isChinese(whole) ? ZH_LIST_FIRST : LIST_FIRST);
+  if (!got || /[?？吗]$/u.test(whole)) return null;
+  const name = /to-?\s?do|待办/i.test(got[1]) ? { name: 'todo' } : /shop|grocer|购物|采购|买菜/i.test(got[1]) ? { name: 'shopping' } : named_(got[1]);
+  const items = allItems(got[2].replace(/(?:\s*,)?\s+(?:too|as well|please)$/i, ''));
+  return items.length ? withItems({ kind: 'list', do: 'add', title: '', ...name, items }) : null;
+}
+
+/** Is the whole sentence one of the two above? Then every word of it is used. */
+export const listSaidWhole = (text) => { const s = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, ''); return Boolean(pointed(s) ?? listFirst(s)); };
 
 const named_ = (phrase) => { const name = listType(phrase); return name ? { name } : {}; };     // which list was named
 

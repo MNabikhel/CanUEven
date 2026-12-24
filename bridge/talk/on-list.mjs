@@ -195,7 +195,9 @@ export function changes(raw, lines, at = 0, lastly = null) {
     const wrong = b.match(/^(.+?)(?: (?:is|are|was) wrong|(?:是)?(?:写|说|听|记|弄)?错了)$/u), those = wrong && on(wrong[1]);
     if (those) { loose = those; continue; }
     // "not milk, oat milk" and "Bread, done": a thing alone waits for its verb, or goes with the verb before it
-    const alone = fix || (did && last?.does === 'add' && !zh) || froms || too ? things(b) : null;
+    // 还有催发票，然后报税: after a task, "then" goes on with the next one; after "eggs" it may only say what one does next
+    const then = zh && did && last?.does === 'add' && /^(?:然后|接着|以及)/u.test(c) && last.list.every((t) => thing(t) < 0);
+    const alone = fix || (did && last?.does === 'add' && !zh) || froms || too || then ? things(b.replace(/^(?:然后|接着)/u, '')) : null;
     if (alone && (fix || !(zh ? ZH_RULES : RULES).some(({ r }) => r.test(b)))) {
       if (!fix && !froms && ((talk && !did) || /[?？]$/.test(raw)) && !alone.every((t) => thing(t) >= 0)) continue;       // "and Spain?"
       if (fix && last && last.does !== 'add' && last.does !== 'swap') { const list = on(b, true); if (list) put(last.does, list); } else add(alone);
