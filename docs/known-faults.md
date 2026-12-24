@@ -95,6 +95,9 @@ The sentence goes to the AI instead, or nothing happens.
 
 ## Timers and lists
 
+- A double tap on a paused timer takes it away (the screen says "Double tap: remove"). A tap on the next
+  screen brings it back, but saying "undo" does not.
+- "Can I cancel the tea timer?" stops it, like "can you cancel it?".
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
 - Saying "cancel the potato timer" twice can stop a "potato salad" timer the second time. Said once, the
   right one stops at once.

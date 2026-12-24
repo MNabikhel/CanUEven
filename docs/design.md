@@ -45,7 +45,8 @@ screens on the computer ([panel.html](../bridge/panel.html)), the page on the ph
 
 - Words stand at 4.5 to 1 against their ground or better; borders and marks at 3 to 1.
   [look.test.mjs](../bridge/test/look.test.mjs) measures the colours.
-- System fonts, nothing downloaded. Sizes 48, 20, 16 and 14, nothing smaller; weights 400 and 600.
+- System fonts, nothing downloaded. Sizes 48 (36 on a narrow screen), 20, 16 and 14, nothing smaller
+  except inside the drawn picture of the glasses; weights 400 and 600.
 - Buttons 44 high with corners of 8; fields 56 high with corners of 12.
 - Focus is a 2 dot line in the ink colour, never blue.
 
@@ -69,7 +70,8 @@ The display is **576 by 288 dots, one colour, 16 levels of light**. The numbers 
 - **One sign, one meaning:** a tick is done, a cross is not done, a ring is waiting or chosen.
 - **The fact is never cut.** A long name is shortened, not the time, the count or "not done".
 - **Touches are called the same everywhere** ([glasses/menu.js](../bridge/glasses/menu.js)): a tap
-  talks or does, a swipe moves, a double tap goes one step back.
+  talks or does, a swipe moves, a double tap goes one step back. One exception: on a paused timer it takes the timer
+  away, and the lowest line says so.
 - When the microphone is on, the display says so the whole time. The glasses have no speaker.
 
 The full list is in [glasses.md](glasses.md#the-rules-of-a-screen). The levels of light have been seen

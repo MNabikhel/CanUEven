@@ -24,7 +24,8 @@ for working on the project are in [CLAUDE.md](../CLAUDE.md).
 - **Unsure means ask or offer, never guess.** A missing length, day or name is asked for. Two people
   or timers that fit are offered to choose from. A thing CanUEven does not know is said to be unknown.
 - **A question never changes anything.** It is answered
-  ([assistant/whole.mjs](../bridge/assistant/whole.mjs)).
+  ([assistant/whole.mjs](../bridge/assistant/whole.mjs)). "Can you ..." and "could you ..." before an order
+  are a polite order, not a question: "can you cancel the timer?" stops it.
 - **A refusal never changes anything.** "Don't add milk" and "I don't need five more minutes" add,
   start and lengthen nothing. When it cannot be told which part you took back, nothing in the sentence
   is done. One case is a clear order instead: "I don't need the tea timer" names a timer that is
