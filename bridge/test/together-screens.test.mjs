@@ -1,4 +1,4 @@
-// "Build it with me" on the glasses (docs/lanes/build-with-me.md, piece 3): the card with the app's name and
+// "Build it with me" on the glasses (piece 3): the card with the app's name and
 // what one yes covers, the idea on the ready screen, the words that come back instead of a new version, and
 // what a spoken yes or a next sentence is told the display shows. News and offers are made up here.
 import test from 'node:test';

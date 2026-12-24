@@ -1,6 +1,6 @@
 // What the measurements in this folder share: a stand-in for LM Studio with a realistic speed, the real
 // bridge with a folder of its own, and the real page in Chromium with a stand-in for the Even app that
-// writes down everything that would go to the glasses. Not part of "npm test": see docs/lanes/instant.md.
+// writes down everything that would go to the glasses. Not part of "npm test".
 //
 // How fast real glasses take text and pictures is not known. LINK is a guess, so every table also has
 // what does not depend on it: the number of calls, and the bytes after LZ4, which Even's SDK says it uses.

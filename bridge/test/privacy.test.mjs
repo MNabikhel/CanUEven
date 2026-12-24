@@ -1,4 +1,4 @@
-// Promises of docs/security.md that were broken once (docs/lanes/faults/privacy.md), watched from outside.
+// Promises of docs/security.md that were broken once, watched from outside.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';

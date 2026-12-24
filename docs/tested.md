@@ -2,8 +2,8 @@
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
 each part was tried, with what, and what nobody has tried. It was written up on December 22 and 23, 2026.
-The newest version joins work from several teams. What each team tried is in its report under [lanes](lanes);
-most of that was on its own part, before the joining.
+Many parts of version 0.6.0 were tried on their own, before the finished version was put together. The
+automated checks were run on the finished version.
 
 "Stand-in" means a small program that answers the way the real one is documented to. "Simulator" means
 Even's simulator (0.9.5): virtual glasses on a computer. "Painted" means a picture made by the drawing
@@ -43,16 +43,12 @@ promise to keep; the same file checks that the library still has it. The Windows
 plays a recorded sentence to the app and compares the words, and fails if it cannot
 (`bridge/test/real-start.mjs`). No PC of a person's own was tried.
 
-**Even's simulator** (0.9.5) is virtual glasses on a computer. It was used on Linux with the real speech
-part. The model there was a small real one (Qwen2.5 of 0.5B or 1.5B, run by another program at LM Studio's
-address) or a stand-in. A computer voice spoke most sentences, and it is often misheard. Mandarin from a
-computer voice is not understood at all, so most Mandarin screens were tried by typing.
 ## The automated checks
 
-`npm test` in `bridge` runs them. The last full count written down is from Linux, on the joined version of the
-evening of 23 December 2026: 4,500 passed, 0 failed, 5 left out. On the versions of that afternoon about 13,900
-made-up cases were also run side by side with the version before, and 27 made-up evenings were played on both,
-always with stand-ins and without glasses. What is still wrong is in [the list of known faults](lanes/faults/open-tonight.md).
+`npm test` in `bridge` runs them. The last full count written down is from Linux, on
+December 23, 2026: 4,500 passed, 0 failed, 5 left out. Shortly before, about 13,900 made-up cases were run side
+by side with an earlier version, and 27 made-up evenings were played on both, always with stand-ins and
+without glasses. What is still wrong is in [the list of known faults](known-faults.md).
 The stand-ins are for LM Studio, the cloud services, GitHub, Work IQ, the Even app, the connected services
 and the window program. For most faults that were found, a check was shown to fail before the fix and to
 pass after it. GitHub is set up to run the checks on its own Linux, Windows and Mac machines for every proposed change, and
@@ -94,7 +90,7 @@ itself after 30 seconds. Two Mandarin sentences read by real people were recogni
 with several words misheard. Earlier, with real models in LM Studio, seven recordings in English and Mandarin
 went from the simulated microphone to an answer on the simulated display.
 
-Known limits, from the teams' reports:
+Known limits:
 
 - A picture answer: an English picture for a Chinese question is not noticed, a list of tips is drawn as
   steps, and stations saying "up" or "down" show a dot, not an arrow. The newer, bolder look of the pictures
@@ -159,9 +155,11 @@ No real account was used at any service. What is known comes from their public h
 stand-ins. For each of the 17 listed services, 15 or more everyday questions and orders go to a stand-in,
 with the model's part played by the check. What many real services send is a guess, and so is whether each
 lets CanUEven register. The sign-ins that go wrong were tried with stand-ins. A made-up calendar was used in
-the simulator. A small real model (Qwen3 4B, in another program) chose the look-up for a few sentences:
-[what came out](lanes/connect-more.md#what-was-tried-and-with-what). That is far too few to say how often a
-small model picks right. A slow service was checked with short times, not watched with a real one.
+the simulator. A small real model (Qwen3 4B, in another program) chose the look-up for 16 of these
+sentences. At first it wrote things that code now stops, such as a new task where a tick was asked for. After
+that, 14 of the 16 ended with the right look-up. The same sentences were used to improve the code, so this is
+no measure of how often a small model picks right. A choice took 3 to 36 seconds on four processors without a
+graphics card. A slow service was checked with short times, not watched with a real one.
 
 ## The assistant with a real model
 
@@ -228,14 +226,11 @@ in Settings was added after this count. The chat on the computer did 36 of 72 th
   big for the computer. A real LM Studio's first opening and its download links from a real Mac or PC were
   not tried.
 
-### Role-played first days
+### First days
 
-Ten helpers were each told to be a new owner (for example a retired teacher, a student with an old laptop,
-somebody with poor sight). **They are AI helpers, not real people**, they worked on Linux, and they were
-stopped early: none reached a first answer, so there are no figures for how many steps or minutes a first day
-takes. Some of what they found was repaired; their notes are in [lanes/firstday](lanes/firstday). Their
-remarks about Windows and Mac come from reading, not from using one. Lines of the start window are now in
-Chinese on a Chinese computer; no native speaker has read them.
+No real person's first day was watched or timed. AI helpers played new owners on Linux, but they were stopped
+before a first answer, so there are no figures for how many steps or minutes it takes. Lines of the start
+window are in Chinese on a Chinese computer; no native speaker has read them.
 
 ## LM Studio, cloud services and Work IQ
 
@@ -256,15 +251,14 @@ Chinese on a Chinese computer; no native speaker has read them.
 
 ## Privacy and security
 
-[lanes/promises.md](lanes/promises.md) lists each promise of [security.md](security.md) with the check that
-holds it. Only part of those checks were shown to fail by breaking the code on purpose, and the list says
-which. Some promises have no check, for example that a picture's place and time are not sent along. All of
+The checks in `bridge/test` whose names start with `promises` watch the app from outside for the promises of
+[security.md](security.md). Only part of those checks were shown to fail by breaking the code on purpose.
+Some promises have no check, for example that a picture's place and time are not sent along. All of
 it uses stand-ins, on Linux. The app's own window, run for real without a network, was seen to ask one outside
 server for a spelling list; that was repaired afterwards and checked with a stand-in.
 
 Checks for earlier faults were once marked "waiting for a repair". No check in `bridge/test` is marked so now.
-The list in promises.md, which calls some of them broken, is older than the repairs. Nobody has gone through
-them again by hand.
+Nobody has gone through those faults again by hand.
 
 - **What apps keep, with a cloud service:** stand-ins that record every request. Questions, orders and the
   chat on the computer sent none of it; an app's own question to the AI did carry what it keeps. Models on

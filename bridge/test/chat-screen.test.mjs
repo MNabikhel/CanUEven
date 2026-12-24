@@ -1,5 +1,5 @@
 // The chat on the computer's screens (panel/chat.js) as a person uses it, on a page of stand-ins (fixtures/dom.mjs),
-// against a stand-in for the computer that answers as docs/lanes/chat/design.md 4.5 says.
+// against a stand-in for the computer that answers as the real routes do.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -247,8 +247,8 @@ test('Chinese, both kinds; every sentence of its own in both languages', async (
   s.lang = 'zh-Hant'; await s.chat.look(); assert.equal(s.send.textContent, '傳送'); assert.equal(s.field.placeholder, '需要什麼？');
 });
 
-test('every place of the design is known, marked where it is on the page, and only its screen opens where it is not', async (t) => {
-  const design = fs.readFileSync(at('../docs/lanes/chat/design.md'), 'utf8'), listed = /^`(home\.choose [^`]+)`$/m.exec(design.replace(/\r/g, ''))[1].split(' ');
+test('every place on the list is known, marked where it is on the page, and only its screen opens where it is not', async (t) => {
+  const listed = fs.readFileSync(at('test/fixtures/chat-places.txt'), 'utf8').trim().split(' ');
   assert.deepEqual(Object.keys(PLACES).sort(), [...listed].sort());
   const s = await screen(t, { places: listed }), went = [], go = (to) => went.push(to);
   for (const name of listed) assert.equal(await show(name, undefined, go), s.marks[name], name);

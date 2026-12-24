@@ -11,7 +11,7 @@
 //   from                   the page that says so
 // Only a service stands here whose own pages say that a program may introduce itself (nobody registers an app),
 // and that can answer a question in one look-up. Which were looked at and left out, and why, with every page
-// that was read: docs/lanes/connect-more.md. Some of those can be added by their address.
+// that was read: docs/other-services.md. Some of those can be added by their address.
 import { typedAddress } from './web.mjs';
 
 export const CALENDARS = [

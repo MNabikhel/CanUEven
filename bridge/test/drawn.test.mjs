@@ -333,7 +333,7 @@ test('the clock and the bars leave a tap to the page, and the clock is drawn aga
   assert.equal(tools.tap(), false); assert.equal(PASS, 'pass');
 });
 
-// lane-overheard: what was said can be on a drawn screen
+// What was said can be on a drawn screen
 test('an ordinary page in its place: nothing of the drawn screen stays in memory', async () => {
   const g = glasses(), d = onGlasses(g), mark = ['ZQX', 'SENTENCE', process.pid].join('-');
   await (async () => {

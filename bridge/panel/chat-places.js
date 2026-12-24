@@ -1,4 +1,4 @@
-// The places the chat can open and mark (docs/lanes/chat/design.md, 4.6). Each is one element on a screen
+// The places the chat can open and mark. Each is one element on a screen
 // with data-place="...". The page puts those marks on; a place that is not there yet only opens its screen.
 // screen: the screen it is on ('' means: whatever screen is open). open: ids of <details> to open as well.
 // A <details> around the marked element, or the marked element itself, is opened without being listed.

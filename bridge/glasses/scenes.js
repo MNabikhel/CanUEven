@@ -203,12 +203,12 @@ export function severalScene({ rows, at = -1, keys, words }) {
   };
 }
 
-// ---- lane-overheard: askedScene and what only it uses, from here to the end of the file ----------------------
+// ---- askedScene and what only it uses, from here to the end of the file ----------------------
 import { linesThatFit } from './paint.js';
 /** What somebody asked the wearer, in the words that were heard, large, and under it what followed it (captions.js). A
  *  question that is too long shows its last lines: "..." says so. Every line is broken here, once, for the text and for the
  *  picture that lies over it. */
-const SUPPORT = L.quiet;                         // the light of supporting words; 5 if that is too dark on real glasses (docs/lanes/design/spec.md)
+const SUPPORT = L.quiet;                         // the light of supporting words; 5 if that is too dark on real glasses
 const ASKED_WIDE = 544, DOTS = 28, high = (size) => size * 1.22;   // from edge to edge; the room of "..."; from one line to the next
 const linesAt = (words, size, room = ASKED_WIDE) => linesThatFit(words, (t) => linesOfBold(t, size, room) === 1).flatMap((line) => {
   const out = [''];                        // one word wider than the display (an address on the web) is broken where the line ends

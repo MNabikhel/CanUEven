@@ -1,4 +1,4 @@
-// "Build it with me" (docs/lanes/build-with-me.md) as the glasses see it: the real server, the real glasses
+// "Build it with me" as the glasses see it: the real server, the real glasses
 // screens, and stand-ins for LM Studio and OpenAI that write down every request. No browser: what app.html does
 // around a sentence (tools.away, X-Tools, tools.take) is done here the same way.
 import http from 'node:http';

@@ -499,7 +499,7 @@ export const ACTIONS = {
   },
   'assistant.may': {
     kind: 'chat', place: 'assistant.may', about: 'What the assistant may use, on or off', label: say('Change what it may use', '更改助手能用什么'), values: { id: words(80), ...YES_NO },
-    can: (s) => s.assistantMay || 'not-yet',                                // lane-assistant: not merged yet
+    can: (s) => s.assistantMay || 'not-yet',                                // for when the state does not say
     async run(hands, { id, on }) {
       const cloud = hands.state.answers === 'claude' || hands.state.answers === 'chatgpt';
       // where the answers come from a cloud service, switching it on again lets that service read: the person's own press

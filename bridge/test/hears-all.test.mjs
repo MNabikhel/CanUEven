@@ -67,7 +67,7 @@ const KEPT = {
   promises: () => ({ items: [{ text: 'Call the bank (Anna)', due: '' }, { text: '交报告（小明）', due: '' }] }),
   'work-bars': () => ({ work: { projects: ['Report', 'Mail', 'Website', '方案', '网站'].map((name, i) => ({ id: `p${i + 1}`, name })), sel: 'p1', since: Date.now() - 20 * 60000, seen: Date.now() - 60000, stopped: 0, days: {}, next: 5 } }),
   score: () => ({ sport: 'badminton', match: { sport: 'badminton', first: 0, points: '01', at: Date.now() - 60000 } }),
-  // lane-assistant's apps
+  // the assistant's apps
   'day-board': () => ({ own: { day: ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date()), cards: ['Write the report', '写报告'].map((text, i) => ({ id: String(i), text, pile: 'now' })) } }),
   'two-hour-plan': () => ({ plan: { blocks: ['Email', 'The report', '邮件'].map((title, i) => ({ title, said: 10, from: Date.now() + i * 600000, min: 10 })), begin: Date.now(), until: Date.now() + 2 * HOUR, at: Date.now(), last: null } }),
   'fair-talk': () => ({ meeting: { people: ['Anna', '小明', 'You'].map((name, i) => ({ name, no: i + 1, ms: (3 - i) * 60000, then: [] })), order: [0, 1, 2], who: 0, on: false, since: Date.now() - HOUR, seen: Date.now() - 60000, sure: [0, 0, 0] } }),
@@ -298,7 +298,7 @@ Whose serve is it?
 现在几比几
 该谁发球
 谁领先`,
-  // lane-assistant's apps
+  // the assistant's apps
   'two-hour-plan': `What is left in my plan
 Add email to my plan
 Take email out of my plan
