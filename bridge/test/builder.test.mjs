@@ -817,8 +817,9 @@ test('from Work IQ to a cloud service: what a practice talk, steps or a quiz on 
 test('"just answer" on the card for a company answers that sentence: the same card does not come back', async () => {
   const w = await twoModels(), run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' });
   try {
-    for (const text of ['make me an app that keeps a diary of my sourdough starter', '做一个记录酸面团喂养情况的应用']) {
+    for (const text of ['make me an app that keeps a diary of my sourdough starter', '做一个记录酸面团喂养情况的应用', '做一個記錄酸麵團餵養情況的應用']) {
       const { tool } = await w.call('ask-text', { text }); assert.equal(tool.do, 'offer', text);
+      assert.ok(text.includes(tool.wish), `the card shows other words than were said: ${tool.wish}`);
       await w.call('do/builder-ask', { ticket: tool.ticket, text: tool.ask });            // the double tap
       const said = await w.call('ask-text', { text: tool.ask });
       assert.equal(said.tool, undefined, `"${text}" was answered with the card again`);
