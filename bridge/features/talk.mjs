@@ -23,6 +23,7 @@
 import { stopped } from './basics.mjs';
 import { loosen } from '../talk/words.mjs';
 import * as redo from '../talk/redo.mjs';
+import * as again from '../talk/again.mjs';
 import * as timer from '../talk/timer.mjs';
 import { savedStay } from './reminders.mjs';
 import * as list from '../talk/list.mjs';
@@ -37,7 +38,7 @@ import { calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
 import { toolOff, offSaid } from './off.mjs';
 
-const AREAS = [redo, answers, timer, steps, list, apps, calendar, more];
+const AREAS = [redo, again, answers, timer, steps, list, apps, calendar, more];
 const LONGEST = 400;                       // characters: who talks longer than that does not want a timer
 
 /** What is there while a sentence is said. Looked at once: the other features change it while they are asked. */

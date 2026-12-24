@@ -91,6 +91,7 @@ import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
 import basics, { stopsOnly, listSaidWhole } from './basics.mjs';
+import { saidWhole } from '../talk/again.mjs';
 import stopAt from './stop-at.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
@@ -247,7 +248,7 @@ async function first(text, ctx, here, features, may) {
 const STARTED = { timer: ['start'], list: ['start', 'add'] };
 function whole(feature, said) {
   // only these start a timer or a list from a whole sentence; and one part alone leaves nothing over
-  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said) || listSaidWhole(said)) return feature;
+  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said) || listSaidWhole(said) || saidWhole(said)) return feature;
   return {
     ...feature,
     async run(asked, ctx) {

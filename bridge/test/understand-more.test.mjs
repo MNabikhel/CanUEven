@@ -264,3 +264,95 @@ test('asked which is meant, a reminder is called a reminder and never a timer', 
     assert.equal(p.now().timers.length, want, answer);
   }
 });
+
+// ---- other words for a reminder --------------------------------------------------------------------
+/** What is set, or waits for its tap. */
+const set = (got) => JSON.stringify([got.is.timers, got.tool?.kind === 'reminders' ? got.tool : null]);
+
+test('other words for "remind me" set the reminder', async () => {
+  for (const [said, word] of [
+    ["don't let me forget to feed the fish at 6pm", 'feed the fish'], ['do not let me forget to lock the shed in two hours', 'lock the shed'], ['send me a buzz at 5pm to stretch', 'stretch'],
+    ['give me a shout at noon to take the bins out', 'take the bins out'], ['poke me in 20 minutes to check the washing', 'check the washing'], ['reminder: pay the gardener, 3pm', 'pay the gardener'],
+    ['at 4:15 this afternoon remind me about the parents evening', 'parents evening'], ['twenty minutes, and then remind me to flip the mattress', 'flip the mattress'],
+    ['remind me on the dot... actually at 1:40 pm to dial in', 'dial in'], ['别让我忘了下午四点收衣服', '收衣服'], ['别忘了晚上八点喂猫', '喂猫'],
+  ]) {
+    const got = await session([said]);
+    assert.ok(set(got).includes(word), `${said}: ${got.reply}`);
+  }
+});
+
+test('and without a time, or as a question or a refusal, sets nothing', async () => {
+  await nothing([], [
+    "don't let me forget to be kind", 'did you give me a nudge at noon to eat?', "don't give me a buzz at 5pm to stretch", 'he never lets me forget to lock the shed at night', 'she sent me a nudge at noon to eat',
+    'reminder: be yourself', 'at 4 this afternoon did you remind me about the parents evening', 'ten minutes then the bus comes', 'no need to poke me at 3 to leave',
+    '你有没有让我忘了晚上七点浇花', '别让我忘了浇花的重要性吗', '昨天别人没让我忘了晚上八点喂猫',
+  ]);
+});
+
+// ---- taking a reminder or a timer off in other words ------------------------------------------------
+test('a reminder is dropped or forgotten in other words, and asks its tap where it did', async () => {
+  const two = ['remind me to book the vet tomorrow at 9am', 'remind me to water the roses in two hours'];
+  for (const said of ['forget about the vet one', 'drop the vet one', '把预约兽医那个提醒取消吧']) {
+    const start = said[0] > '~' ? ['明天早上九点提醒我预约兽医', two[1]] : two;
+    const got = await session([...start, said]);
+    assert.deepEqual([got.tool?.kind, got.tool?.do, got.is.saved.length, got.is.timers.length], ['reminders', 'cancel', 1, 1], `${said}: ${got.reply}`);
+  }
+  for (const said of ['you can drop that reminder, I already watered them', 'scrap that reminder, we have done it']) {
+    assert.deepEqual((await session([two[1], said])).is.timers, [], said);
+  }
+});
+
+test('a timer is stopped in other words', async () => {
+  for (const [setup, said, left] of [
+    [['set a rice timer for 12 minutes'], 'never mind, turn it off', []], [['set a timer for 5 minutes'], 'oh never mind, switch it off', []], [['set a timer for 5 minutes'], 'forget it, stop it', []],
+    [['定一个煮面的计时器8分钟'], '煮面那个不要了', []], [['定一个蒸蛋的计时器8分钟'], '蒸蛋这个不用了', []],
+    [['set a timer for 5 minutes', 'remind me to water the roses in two hours'], 'cancel the timer but keep the reminder', ['water the roses 7200']],
+    [['set a timer for 5 minutes', 'set a timer for 9 minutes', 'remind me to water the roses in two hours'], 'stop the timers and leave the reminders alone', ['water the roses 7200']],
+  ]) assert.deepEqual((await session([...setup, said])).is.timers, left, said);
+  assert.deepEqual((await session(['set an egg timer for 6 minutes', 'also one for the rice, twenty minutes'])).is.timers, ['egg 360', 'rice 1200']);
+});
+
+test('and what is told, asked or refused stops and removes nothing', async () => {
+  await nothing(['set a rice timer for 12 minutes', 'remind me to water the roses in two hours'], [
+    "never mind, don't turn it off", 'never mind the noise outside', 'did he forget about the vet one', "don't drop that reminder", 'can I scrap that reminder?', 'you can drop that idea', '米饭那个我不要吃了',
+    '他说那个不要了', 'should I cancel the timer but keep the reminder?', 'also one for the road', 'he had one for the rice, twenty minutes of it',
+  ]);
+  await nothing(['set a timer for 5 minutes', 'set a timer for 9 minutes'], ['cancel the timer but keep the reminder']);
+});
+
+// ---- "undo" in other words --------------------------------------------------------------------------
+test('other words for "undo" take back the last change', async () => {
+  const add = ['add milk to my list', 'add eggs to my list'];
+  for (const [said, want] of [
+    ['undo the last change', ['milk']], ['take back the last thing', ['milk']], ['oops, not that, remove what you just added', ['milk']], ['that one does not count', null],
+    ['reverse the last change', ['milk']], ['刚才那个不算', ['牛奶']], ['不对，刚才那次不算数', ['牛奶']],
+  ]) {
+    if (!want) continue;
+    const zh = said[0] > '~';
+    assert.deepEqual((await session([...(zh ? ['把牛奶加到购物清单', '把鸡蛋加到购物清单'] : add), said])).is.lines, want, said);
+  }
+  for (const said of ['wait, I wanted that, undo', 'undo the removal', 'undo the delete']) assert.deepEqual((await session([...add, 'remove milk', said])).is.lines.sort(), ['eggs', 'milk'], said);
+  assert.deepEqual((await session([...add, 'clear my list', 'undo the clearing'])).is.lines.length, 2);
+});
+
+test('and a question or a remark takes nothing back', async () => {
+  await nothing(['add milk to my list'], [
+    'did you undo the last change?', "don't take back the last thing", 'he took back the last thing he said', 'can I undo the clearing', 'that does not count as exercise', 'the last change of trains was awful',
+    "don't remove what you just added", '刚才那个不算贵', '刚才的比赛不算精彩', '别撤销刚才的', '刚才那个算不算',
+  ]);
+});
+
+// ---- apps in other words ---------------------------------------------------------------------------
+test('an app is asked to be removed in other words, and only a tap removes it', async () => {
+  for (const [said, name] of [
+    ["get rid of the water counter app, I don't use it", 'Water Counter'], ['delete the dice roller app, I never use it', 'Dice Roller'], ['remove push up tally from my apps', 'Push Up Tally'],
+    ['take dice roller off my apps', 'Dice Roller'], ['把喝水记录删了吧', '喝水记录'],
+  ]) {
+    const got = await session([said]);
+    assert.deepEqual([got.tool?.kind, got.tool?.do, got.tool?.name], ['app', 'delete', name], `${said}: ${got.reply}`);
+  }
+  await nothing([], [
+    "don't get rid of the water counter app, I don't use it much", 'did you remove push up tally from my apps', 'remove milk from my apps folder', 'should I delete the dice roller app?', '把喝水记录写完了',
+    '别把喝水记录删了', '把照片删了吧', 'he said delete the dice roller app',
+  ]);
+});
