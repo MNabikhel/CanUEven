@@ -364,6 +364,8 @@ export default {
           held = { at: now(), picture };
           return picture;
         }
+        // a notice is words the wearer has to get: what was hidden, a name that stayed, finished before the stop
+        if (s?.state === 'ready' && (s.forgets || s.sameName || s.finished)) return null;
         if (s?.state === 'ready' && (pixelsOf(noted(s)) * 22) / 17.5 > 544) return null;     // drawn (noteOn), the kept changes would be cut
         if (s?.state === 'ready' && !s.first?.shapes && !s.text && s.name) return { words: words(), ...donePicture({ name: s.name, done: s.change ? t.isChanged : t.isReady, note: noted(s) || ideaLine(s, t) || (s.hint ? t.change : ''), bottom: readyKeys(s, t) }) };
         if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ first: s.first, then: noted(s) || ideaLine(s, t), bottom: readyKeys(s, t) }) };

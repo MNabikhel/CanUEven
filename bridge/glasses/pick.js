@@ -11,13 +11,21 @@ let pen;
 const canvas = () => { if (!pen) { const c = globalThis.document?.createElement?.('canvas'); if (c?.getContext) { c.width = WIDTH; c.height = HEIGHT; pen = c.getContext('2d', { willReadFrequently: true }); } } return pen ?? null; };
 export const canPaint = () => Boolean(canvas());
 /** How wide the painter writes bold words of this size; without a canvas a careful guess. */
-export function wideOf(words, size) {
+export function wideOf(words, size, weight = 700) {
   const c = canvas();
   if (!c) return (pixelsOf(words) * size) / 17;
-  c.font = `700 ${size}px ${FONT}`; return c.measureText(String(words)).width;
+  c.font = `${weight} ${size}px ${FONT}`; return c.measureText(String(words)).width;
 }
 /** On how many lines it breaks them. */
 export const linesOfBold = (words, size, room) => linesThatFit(String(words), (t) => wideOf(t, size) <= room).length;
+/** Would the painter end one of these texts in "…"? It makes a long one a little smaller first, as here. A picture that
+ *  would cut a warning or the next step short is not used: the words are shown instead. */
+export const cutsShort = (shapes) => shapes.some((s) => {
+  if (s.text === undefined || !s.room) return false;
+  let size = s.size;
+  while (size * 0.93 >= Math.max(18, s.size * 0.74)) size *= 0.93;
+  return linesThatFit(String(s.text), (t) => wideOf(t, size, s.bold ? 700 : 500) <= s.room).length > (s.lines ?? 1);
+});
 /** Shapes (paint.js) as a picture for draw.js; 0, 0 is the picture's own corner. */
 export function painted(w, h, shapes) {
   paint(canvas(), shapes);
