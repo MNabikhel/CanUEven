@@ -80,7 +80,10 @@ const NO_ONE = /^(?:one|first|second|third|last|next|other|that|this|same|new|al
 function calledOff(said, timers) {
   // "cancel the reminder to baste the turkey" for one of today's; and "the rice is done, get rid of that timer" is the rice's
   const of = !said.zh && said.s.match(/^(?:cancel|delete|remove|stop|clear) (?:the |my |that )?reminder (?:to|about|for) (.+)$/);
-  const named = of ? timers.filter((t) => t.at && t.label && t.label.toLowerCase().includes(of[1].replace(/^(?:the|my) /, '')))
+  // whole words of what it is for, however it was set ("in twenty minutes" too); the very words before a part of them
+  const words = of && of[1].replace(/^(?:the|my) /, '').replace(/[^\w' -]/g, '');
+  const reminders_ = words ? timers.filter((t) => (t.at || t.remind) && t.label && rx(`(?:^| )${words}(?=$| |,)`).test(t.label.toLowerCase())) : [];
+  const named = of ? (reminders_.filter((t) => t.label.toLowerCase() === of[1]).length === 1 ? reminders_.filter((t) => t.label.toLowerCase() === of[1]) : reminders_)
     : !said.zh && /\b(?:get rid of|stop|cancel|delete|remove|clear|kill) (?:that|the|this|its) timer\b/.test(said.s) ? timers.filter((t) => t.label && rx(`(?:^| )${t.label.toLowerCase().replace(/[^\w' -]/g, '')}(?:'s)?(?=$| |,)`).test(said.s)) : [];
   if (named.length === 1) return { sure: true, tool: { kind: 'timer', do: 'stop', name: named[0].label }, reply: `${named[0].label}: stopped.` };
   const got = !said.zh && said.s.match(CANCEL);

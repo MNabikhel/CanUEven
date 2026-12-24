@@ -102,3 +102,22 @@ test('what is no new time leaves the reminder just set', async (t) => {
     "she can make it at ten o'clock", "make that ten dollars", "ten o'clock news is on", 'actually never mind']);
   await nothing(open, ['晚上九点提醒我关火'], ['还是十点吗？', '算了', '现在十点了', '他十点才来', '十点的会议取消了']);
 });
+
+// ---- cancel the reminder to <do something> ----------------------------------------------------------------------
+test('a reminder is cancelled by what it is for, however it was set', async (t) => {
+  const open = await phone(t);
+  for (const [first, said] of [['remind me in 20 minutes to call the client', 'cancel the reminder to call the client'], ['remind me in 20 minutes to call the client', 'delete the reminder to call the client please'],
+    ['remind me in 20 minutes to call the client', 'remove my reminder about the client'], ['remind me at 9 pm to call the client', 'cancel the reminder to call the client'], ['remind me in half an hour to take the pills', 'cancel the reminder to take the pills'],
+    ['remind me in an hour to water the plants', 'cancel that reminder to water the plants, thanks'], ['二十分钟后提醒我给客户打电话', '取消给客户打电话的提醒'], ['二十分钟后提醒我给客户打电话', '取消提醒我给客户打电话']]) {
+    const a = await open([first]), got = await a.say(said);
+    assert.deepEqual(a.timers(), [], `${first} / ${said}: ${got.reply}`);
+  }
+});
+
+test('another thing, a question or a refusal cancels no reminder', async (t) => {
+  const open = await phone(t);
+  await nothing(open, ['remind me in 20 minutes to call the client'], ['cancel the reminder to call the plumber', 'cancel the reminder to call the client tomorrow', "don't cancel the reminder to call the client", 'did you cancel the reminder to call the client?',
+    'should I cancel the reminder to call the client?', 'I cancelled the reminder to call the client', 'how do I cancel a reminder to call someone?', 'he asked me to cancel the reminder to call the client', 'cancel the meeting with the client', 'cancel the reminder to call the cli']);
+  await nothing(open, ['二十分钟后提醒我给客户打电话'], ['别取消给客户打电话的提醒', '取消给房东打电话的提醒', '给客户打电话的提醒取消了吗', '怎么取消提醒']);
+  await nothing(open, ['remind me in 20 minutes to call the client', 'remind me in 30 minutes to call the client back'], ['cancel the reminder to call']);
+});
