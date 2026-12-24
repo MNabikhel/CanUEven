@@ -138,3 +138,23 @@ test('a change of mind without "undo", or "undo" talked about, changes nothing',
     'I cannot undo what I said', 'keep it', 'no do not undo', "he said don't clear it and then undo", 'put them all back in the box', 'undo your coat button',
   ], cleared);
 });
+
+// ---- "add bread" with no list yet ----
+test('with no list anywhere, "add bread" and "remove milk" say that there is none and how to start one', async () => {
+  for (const words of ['add bread', 'oh, and add bread too', 'also add some eggs', 'add milk and eggs', '加面包', '添加鸡蛋']) {
+    const got = await say(words);
+    assert.match(got?.reply ?? '', /There is no list yet|还没有清单/, words);
+    assert.match(got.reply, /shopping list|购物清单/, words);
+    assert.equal(got.tool, undefined, words);
+  }
+  for (const words of ['remove milk', 'and remove the milk', 'also remove milk too', 'oh, take the milk off', '删掉牛奶', '再删掉牛奶']) {
+    assert.match((await say(words))?.reply ?? '', /There is no list yet|还没有清单/, words);
+  }
+});
+
+test('with no list, cooking, questions and other talk are left to the AI', async () => {
+  for (const words of [
+    'add salt', 'add water', 'add some sugar', '加水', '加盐', '加油', 'can I add bread to the soup', 'how much milk do I add', 'add more detail', 'add five',
+    "don't add bread", 'I added bread', 'remove the splinter', 'remove the key', 'and add them up', 'add bread and butter pudding to the menu', '加班',
+  ]) assert.doesNotMatch((await say(words))?.reply ?? '', /no list yet|还没有清单/, words);
+});

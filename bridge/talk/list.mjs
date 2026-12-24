@@ -17,6 +17,10 @@ const ZH_ENOUGH = /^(?:算了|关掉|关闭|关上|关了|够了|不用了|收�
 const LEFT = /^(?:what(?:'s| is| else is)? (?:left|missing|still (?:open|left|missing|to (?:get|buy|do)))(?: on (?:the|my) list| to (?:get|buy|do))?|what (?:else )?do (?:i|we) still (?:need|have)(?: to (?:get|buy|do))?|what else do (?:i|we) need(?: to (?:get|buy))?|(?:我们?|单子上|清单上)?(?:还差|还剩|还缺|还要买|还有)(?:什么|哪些|哪几[样个])(?:没买|没拿|要买|要拿|东西)?)$/u;
 const CLEAR = new RegExp(`^(?:(?:clear|empty|wipe|delete|remove|erase|throw away|scrap|bin|get rid of) (?:(?:the|my|that|this|whole|entire|all of|everything (?:on|off|from)) )+(?:${TYPE} ?)?list|(?:clear|remove|delete|take off) everything|(?:把)?(?:整个|这个|这张|我的)*${ZH_LIST}(?:都|全部?)*(?:清空|删掉?|删除|不要)了?|(?:清空|删掉|删除)(?:整个|这个|这张|我的)*${ZH_LIST})$`, 'u');
 
+const LONE = /^(?:(?:oh|and|also),? )*(?:(?:remove|delete|cross off) (?<off>.{1,40}?)|take (?<off2>.{1,40}?) off|add (?<add>.{1,40}?))(?: (?:too|as well|please))*$/;
+const ZH_LONE = /^(?:(?:哦|对了|再|还要|也)[，,]?)*(?:(?:删掉|删除|去掉)(?<off>.{1,20}?)|(?:添加|加上|加)(?<add>.{1,20}?))$/u;
+const COOKING = new Set(['salt', 'water', 'sugar', 'pepper', 'oil', 'olive oil', 'flour', 'vinegar', 'soy sauce', 'ginger', 'garlic', 'honey', 'cream', 'butter', 'tea', 'wine', 'yeast', 'vanilla', 'cinnamon'].map(thing));
+
 // "put the eggs back on the list", 把鸡蛋加回清单. Without the list named it can be said of the milk in one's hand, so
 // only what was just taken off goes back then. "back in the fridge" matches neither.
 const BACK = new RegExp(`^(?:(?:oh|and|also|actually|sorry|no|wait|ok|okay),? )*(?:please )?(?:put|add|get|bring|stick|chuck|pop) (?<x>.+?) back(?<list> (?:on|onto|to|in|into)(?: to)? (?:the|my|our|that) (?:${TYPE} ?)?list)?(?: (?:again|too|as well|please))*$`);
@@ -151,11 +155,13 @@ function listed(said, now) {
     const items = moreThings(spoken.replace(/[.!\s]+$/, ''));
     if (items) return { tool: { kind: 'list', do: 'add', ...(before.name ? { name: before.name } : {}), items }, reply: changeText({ add: items }, zh), sure: true };
   }
-  // "remove milk" with no list anywhere: only of what everybody buys. "Add salt" may be cooking, and goes to the model
-  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:删掉|删除|去掉)(.{1,20})$/u : /^(?:remove|delete|cross off) (.{1,40})$/);
-  const wanted = lone && things(lone[1]);
-  if (wanted && wanted.every((x) => thing(x) >= 0) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
-    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.', none: true };
+  // "remove milk", "add bread" with no list anywhere: only of what everybody buys, and only said to add or remove.
+  // Said so, with how to start one: not guessed, and no "I did not do that". "Add salt" may be cooking: the model's
+  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? ZH_LONE : LONE);
+  const wanted = lone && things(lone.groups.off ?? lone.groups.off2 ?? lone.groups.add);
+  if (wanted && wanted.every((x) => thing(x) >= 0 && !(lone.groups.add && COOKING.has(thing(x)))) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
+    const how = !lone.groups.add ? '' : zh ? `要新建一个，可以说“把${wanted.map(back).join('和')}加到购物清单”。` : ` To start one, say: add ${wanted.map(back).join(' and ')} to my shopping list.`;
+    return { reply: `${zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.'}${how}`, none: true };
   }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   if (about && LEFT.test(loose)) return show;
