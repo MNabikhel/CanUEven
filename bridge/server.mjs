@@ -79,7 +79,7 @@ import { wishes } from './talk/two.mjs';
 import { things } from './talk/on-list.mjs';
 import { thing } from './talk/things.mjs';
 import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
-import { formsOf, noteFor, offerOf, lineOf, isAsked, mayBeNone } from './assistant/reword.mjs';
+import { formsOf, noteFor, firstNoteFor, offerOf, lineOf, isAsked, mayBeNone } from './assistant/reword.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -333,7 +333,7 @@ function chat(text, options = {}) {
 async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, sort = false, system: own = '', joined = false, whole = '', offerTo = null }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   notElsewhere(cameWith, isChinese(text));
-  const { provider, system = '', nameLanguage, chinese, forgetAfterMs, workIq, think } = { ...cfg, ...(own ? { system: own } : {}) };   // the settings as they are when the question starts
+  const { provider, llmUrl, system = '', nameLanguage, chinese, forgetAfterMs, workIq, think } = { ...cfg, ...(own ? { system: own } : {}) };   // the settings as they are when the question starts
   // Work IQ may have been switched on while this question waited its turn: the rule that
   // another device gets answers only over an encrypted connection holds now, too.
   // A caller that does not say how the question came in counts as not encrypted.
@@ -365,6 +365,19 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const forms = sorts && offerTo ? await formsOf(text, offerTo) : [];
     const added = note + noteFor(forms, isChinese(text));
     const asked = added ? [...asBefore.slice(0, -1), { role: 'user', content: text + added }] : asBefore;
+    // It may be an order: a short request asks that first. A line that may be offered is offered at once; anything else,
+    // and the sentence is asked as before. Only to a model on this computer: nothing is sent anywhere else twice
+    if (forms.length && !provider.cloud && onThisComputer(llmUrl)) {
+      const short = await provider.ask({ system: system + SORT, history: [{ role: 'user', content: text + note + firstNoteFor(forms, isChinese(text)) }], onProgress: onProgress && ((p) => onProgress({ ...p, answer: '' })), cancel: until.cancel, needs: 1, think: false, most: 80 });
+      const { said, message } = untagMessage(short.message);
+      const line = said === 'order' && !short.refused && !noAnswer(message) ? lineOf(splitReply(message.content, message.reasoning_content || message.reasoning).answer) : '';
+      const meant = line ? await offerOf(line, text, offerTo) : [];
+      until.check();
+      if (meant.length) {
+        talk.splice(talk.indexOf(mine), 1);
+        return { reply: meantLine(text, meant), model: short.model, usedWorkIq: false, order: true, meant };
+      }
+    }
     // while it streams, nothing is seen that is replaced later: an answer that may get the line above it is held
     const progress = onProgress && ((p) => { const now = sort && !workIq ? untag(p.answer) : null, held = forms.length && (now.said !== 'question' || mayBeNone(now.text)), said = held || (now && above(text, now.text, now.said)) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted

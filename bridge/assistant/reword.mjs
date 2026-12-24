@@ -116,6 +116,14 @@ export function noteFor(forms, zh) {
   return ` (If [order]: after the tag write only that order again as one of these, with my words and times, or none. ${forms.map((f) => `"${FORMS[f][0]}"`).join(' / ')})`;
 }
 
+/** The words of the short request that goes first, on this computer only. A small model calls most orders that are only
+ *  told a question, and answers them; asked like this it does not. Its reply counts only when it is a line that may be
+ *  offered, so that talk which it takes for an order is asked again as before. */
+export function firstNoteFor(forms, zh) {
+  if (zh) return `（这句话多半是要你做事：是的话用[order]开头，标签后只用中文照下面一种句式重写，用我说的词和时间。只是提问或闲聊才用[question]。${forms.map((f) => `“${FORMS[f][1]}”`).join('')}）`;
+  return ` (This is probably something for you to do. If so start with [order], and after the tag write only that order again as one of these, with my words and times. Use [question] only if I ask to be told something or am just chatting. ${forms.map((f) => `"${FORMS[f][0]}"`).join(' / ')})`;
+}
+
 // ---- the line that came back ----------------------------------------------------------------
 /** The first line of the reply, without quotes and the end mark. */
 export const lineOf = (reply) => (String(reply ?? '').split('\n').map((x) => x.trim()).find(Boolean) ?? '')
