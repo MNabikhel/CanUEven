@@ -8,6 +8,8 @@ import path from 'node:path';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import meant from '../glasses/meant.js';
+import { watched } from './fixtures/watch.mjs';
+import { makeTools } from '../glasses/index.js';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'stated-time-'));
 const ctxFor = (text, timers = []) => {
@@ -94,4 +96,15 @@ test('with no such timer running, "another quarter of an hour" starts and offers
   }
   for (const said of ['the stew could do with another quarter of an hour?', 'the stew does not need another quarter of an hour', '汤要再一刻钟吗？']) if (changes(await say(said, running(/\p{Script=Han}/u.test(said) ? '汤' : 'stew')))) wrong.push([said]);
   assert.deepEqual(wrong, []);
+});
+
+test('"不要再一刻钟了" about a running timer changes nothing', async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const said of ['汤不要再一刻钟了', '汤不用再加一刻钟了', '不要再加五分钟了', '汤别再延长十分钟']) {
+    const tools = makeTools({ draw() {}, kinds: [(await import('../glasses/timer.js')).default], post: async () => ({}) });
+    const say = async (text) => { tools.away(); const got = await w.ask(text, { query: 'zone=UTC', headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } }); if (got.tool && got.tool.kind === 'timer') tools.take(got.tool); };
+    await say('定一个二十分钟的汤计时器'); const before = tools.timers.map((x) => [x.label, x.seconds]); await say(said);
+    assert.deepEqual(tools.timers.map((x) => [x.label, x.seconds]), before, said);
+    assert.ok(tools.timers[0].left <= 1200, said);
+  }
 });
