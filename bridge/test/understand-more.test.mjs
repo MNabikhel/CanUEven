@@ -8,7 +8,7 @@ import path from 'node:path';
 import { watched } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
 
-const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default, (await import('../glasses/reminders.js')).default];
+const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default, (await import('../glasses/reminders.js')).default, (await import('../glasses/desk.js')).default];
 const APPS = [['a1a1a1a1a1a1', 'Water Counter'], ['b2b2b2b2b2b2', 'Dice Roller'], ['c3c3c3c3c3c3', 'Push Up Tally'], ['d4d4d4d4d4d4', '读书记录']];
 // a zone in which it is now about ten in the morning, so that "at 5pm" is later today
 let hours = new Date().getUTCHours() - 10; if (hours > 12) hours -= 24;
@@ -429,4 +429,66 @@ test('"X快用完了，写进购物清单" adds X', async () => {
     assert.deepEqual((await session([said])).is.lines, [want], said);
   }
   await nothing([], ['嗯，牙膏还没用完，先别写进购物清单', '牙膏快用完了吗，要不要写进购物清单', '电快用完了，记到清单上吗', '他说酱油用光了', '时间快用完了，加到购物清单里吧吗']);
+});
+
+// ---- "give me a sec" asks somebody to wait -----------------------------------------------------------
+test('"give me a sec" starts no timer, a timer asked for by "give me" starts', async () => {
+  await nothing([], ['give me a sec', 'gimme a moment', 'hang on, give me one sec', 'oh give me one minute', 'wait, give me a second please', 'just give me a min', 'give me a sec, I am thinking', 'give me one moment']);
+  for (const [said, want] of [['give me ten minutes', ['- 600']], ['give me a minute for the toast', ['toast 60']], ['give me 30 seconds', ['- 30']], ['give me two minutes', ['- 120']]]) {
+    assert.deepEqual((await session([said])).is.timers, want, said);
+  }
+});
+
+// ---- "not three, four" changes the time and keeps the words --------------------------------------------
+test('不是X点，改成Y点 moves the reminder and keeps its words', async () => {
+  for (const [first, said, label] of [['三点提醒我浇花', '不是三点，改成四点', '浇花'], ['三點提醒我餵貓', '不是三點 改成四點', '餵貓'], ['三点提醒我交作业', '不是三点，改到四点', '交作业'], ['三點提醒我收衣服', '不是三點，是四點', '收衣服']]) {
+    const got = await session([first, said]);
+    const read = (t) => { const [name, at] = t.split(' at '); return [name, Number(at.slice(0, 2)) * 60 + Number(at.slice(3))]; };
+    const [[, before], [name, after]] = [read(got.was.timers[0]), read(got.is.timers[0])];
+    assert.deepEqual([got.is.timers.length, name, (after - before + 1440) % 1440], [1, label, 60], `${said}: ${got.reply} ${got.is.timers}`);
+  }
+  await nothing(['三点提醒我浇花'], ['不是浇花的问题', '他说不是三点是四点', '是不是改成四点了', '不要改成四点']);
+});
+
+// ---- a draft that is called off --------------------------------------------------------------------------
+test('"never mind" at a draft is no word of it', async () => {
+  for (const said of ["no, don't", 'never mind', 'oh, forget it', 'cancel that', '算了', '不用了', '别发了']) {
+    const got = await session([/[a-z]/.test(said) ? 'write a message to Priya: I am running late' : '给小李写个消息：我晚点到', said]);
+    assert.match(got.reply, /Nothing was put on your computer|没有放到电脑上/, `${said}: ${got.reply}`);
+  }
+  for (const said of ["don't mention the time", 'say never mind about Friday', '加上算了两个字']) {
+    const got = await session([/[a-z]/.test(said) ? 'write a message to Priya: I am running late' : '给小李写个消息：我晚点到', said]);
+    assert.doesNotMatch(got.reply, /Nothing was put on your computer|没有放到电脑上/, `${said}: ${got.reply}`);
+  }
+});
+
+// ---- a name taken back inside the sentence ---------------------------------------------------------------
+test('"for the X, no, the Y" is named Y', async () => {
+  for (const [said, want] of [
+    ['five minute timer for the soup, no, the sauce', ['sauce 300']], ['set a timer for the pasta, sorry, the noodles, 9 minutes', ['noodles 540']], ['start a ten minute timer for the glue, I mean the paint', ['paint 600']],
+    ['seven minute countdown for the bread, actually the rolls', ['rolls 420']], ['给米饭，不对，鸡蛋定一个8分钟的计时器', ['鸡蛋 480']],
+  ]) assert.deepEqual((await session([said])).is.timers, want, said);
+  for (const [said, want] of [['ten minute timer for the concrete, not too long', 1]]) assert.equal((await session([said])).is.timers.length, want, said);
+  await nothing([], ['is that timer for the soup, no, the sauce?', 'he set a timer for the soup, no, the sauce', "don't set a timer for the glue, I mean the paint", 'the timer for the oven, sorry, is broken']);
+});
+
+// ---- "When?" answered with the hour alone ----------------------------------------------------------------
+test('"six" after "When?" sets the reminder', async () => {
+  for (const [first, said] of [['remind me to water the roses', 'six'], ['remind me to lock up', 'half past nine'], ['remind me to ring the vet', '8'], ['提醒我浇花', '六點'], ['提醒我喂鱼', '兩點']]) {
+    const got = await session([first, said]);
+    assert.equal(got.is.timers.length, 1, `${first} / ${said}: ${got.reply}`);
+  }
+  await nothing(['remind me to water the roses'], ['six of them died', 'six?', 'no thanks', 'twenty', '六个', '六點嗎']);
+  await nothing([], ['six', '六點', 'half past nine']);
+});
+
+test('a day that was meant takes the place of the day, never of a name', async () => {
+  const { correction } = await import('../answers.mjs');
+  for (const [said, was, want] of [
+    ['No, I said Monday', 'is Freddy away on Wednesday', 'is Freddy away on Monday'], ['no, Tuesday', 'what did Thurston send on Friday', 'what did Thurston send on Tuesday'],
+    ['I said June', 'what is the weather like in July', 'what is the weather like in June'], ['No, I meant tomorrow', 'does Tom work today', 'does Tom work tomorrow'],
+  ]) assert.equal(correction(said, was), want, said);
+  for (const [said, was, day] of [['no, Friday', 'is Freddy away', 'Friday'], ['I said Sunday', 'where does Sandy live', 'Sunday'], ['no, Monday', 'compare Friday and Saturday', 'Monday'], ['No, Monday', 'what happens on Monday', 'Monday'], ['no, April', 'where is Avril from', 'April']]) {
+    assert.ok([null, `${was} (I said: ${day})`].includes(correction(said, was)), `${said} / ${was}: ${correction(said, was)}`);
+  }
 });
