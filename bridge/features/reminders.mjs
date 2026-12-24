@@ -625,11 +625,13 @@ const reminders = {
     // "cancel that reminder", "drop that reminder, I already called her", 取消提醒: a reminder's order, never a kitchen timer's
     if (ctx.tools && ctx.about?.last?.did !== 'rang' && !follow(text, ctx) && thatReminder(text)) {
       const timers = ctx.about?.timers ?? ctx.timers ?? [];
-      if (timers.some((t) => t.at || t.remind)) return { do: 'today' };
+      // typed on the computer by a page that did not say what it holds: its own glasses code decides
+      if (timers.some((t) => t.at || t.remind) || ctx.timersUnknown) return { do: 'today' };
       let kept = [];
       try { kept = readReminders(ctx.folder); } catch { return { do: 'unreadable' }; }
       // one saved for another day is offered, and goes on its tap
-      return kept.length ? { do: 'cancel', found: kept } : { do: 'none', timers: timers.length > 0 };
+      // on the computer the glasses on the phone may run one that nothing here knows of: the page says what it holds
+      return kept.length ? { do: 'cancel', found: kept } : ctx.desk ? { do: 'today' } : { do: 'none', timers: timers.length > 0 };
     }
     // right after one was offered or set, "move it" is about that one (follow); else the one the words name
     const next = follow(text, ctx);
@@ -640,7 +642,7 @@ const reminders = {
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
     // asked for with none at all: said here, so that the model never makes some up
-    if (!items.length) return asked.do === 'list' && (/[明后後]天/u.test(text) || switches(ctx.folder).unread || !(ctx.about?.timers ?? ctx.timers ?? []).length) ? asked : null;       // else timers.mjs answers as before; a damaged file has to be told of
+    if (!items.length) return asked.do === 'list' && (/[明后後]天/u.test(text) || switches(ctx.folder).unread || (!(ctx.about?.timers ?? ctx.timers ?? []).length && !ctx.timersUnknown)) ? asked : null;       // else timers.mjs answers as before; a damaged file has to be told of
     if (asked.do === 'cancel' && !asked.all) {
       // "my last reminder" is no name: the one set last is offered, and nothing goes without the tap
       const newest = /^(?:last|latest|newest|most recent)$/i.test(asked.name ?? '');

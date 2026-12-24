@@ -298,7 +298,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       const has = await held();
       // "undo" reaches a timer or a list only when this page made that change and nothing has touched it since
       const around = carried && (!carried.kind || has?.marks?.[carried.kind] === carried.stamp) ? { ...has.around, did: carried.mark } : has?.around;
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.alarms || around?.did ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.timers || around?.alarms || around?.did ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();

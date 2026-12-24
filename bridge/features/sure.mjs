@@ -140,7 +140,7 @@ const again = (text, before) => (/^(?:and )?(?:(?:flip|toss|throw|roll|pick|draw
 /** The words of the bands in the characters the wearer reads. */
 async function inScript(zones, ctx) {
   const say = (t) => (t ? ctx.script(t) : t);
-  return { ...zones, head: await say(zones.head), answer: await say(zones.answer), places: await Promise.all(zones.places.map(async (p) => ({ ...p, name: await say(p.name) }))) };
+  return { ...zones, head: await say(zones.head), answer: await say(zones.answer), places: await Promise.all(zones.places.map(async (p) => ({ ...p, name: await say(p.name) }))), ...(zones.must ? { must: await Promise.all(zones.must.map(say)) } : {}) };
 }
 
 export default {

@@ -52,6 +52,8 @@ rem .local is there first: while it is not, "mkdir" of a folder inside it can sa
 mkdir ".local" 2>nul
 for /l %%i in (1,1,99) do if not defined NEW mkdir ".local\node-new-%%i" 2>nul && set "NEW=.local\node-new-%%i"
 set "CODE=23"
+rem then nothing new is put there: the private copy that did not run is all there is
+if not defined NEW if defined OLD set "STUCK=1"
 if not defined NEW goto not_fetched
 if defined OLD move ".local\node" "%NEW%\old" >nul 2>nul || if exist ".local\node" set "STUCK=1"
 call curl -fL --progress-bar -o "%NEW%\node.zip" "https://nodejs.org/dist/%NODE_VERSION%/%NODE_DIR%.zip"
@@ -68,7 +70,7 @@ for /l %%i in (1,1,10) do if not exist ".local\node" move "%NEW%\%NODE_DIR%" ".l
 :there
 rem of two starts, the later move can land inside the folder of the earlier one
 if exist ".local\node\%NODE_DIR%" rmdir /s /q ".local\node\%NODE_DIR%" 2>nul
-rmdir /s /q "%NEW%" 2>nul
+if defined NEW rmdir /s /q "%NEW%" 2>nul
 echo.
 if exist ".local\node\npm.cmd" set "PATH=%CD%\.local\node;%PATH%"
 call node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>20||(a===20&&b>=17)?0:1)" >nul 2>nul

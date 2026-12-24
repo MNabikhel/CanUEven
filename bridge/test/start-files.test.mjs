@@ -487,3 +487,9 @@ test('docs/apps.md counts and names the included apps, and those that listen whi
   const table = doc.split('### Say it without opening the app')[1]?.split('While you see the picture')[0] ?? '';
   assert.deepEqual([...table.matchAll(/^\| \*\*(.+?)\*\* \|/gm)].map((m) => m[1]).sort(), listen, 'the table names the apps that listen while closed');
 });
+
+test('windows-start.bat with no folder for a new Node.js: the private one that did not run is not taken for a new one', () => {
+  const bat = fs.readFileSync(new URL('../../windows-start.bat', import.meta.url), 'utf8').split(/\r?\n/);
+  assert.ok(bat.indexOf('if not defined NEW if defined OLD set "STUCK=1"') < bat.indexOf('if not defined NEW goto not_fetched') && bat.includes('if not defined NEW if defined OLD set "STUCK=1"'));
+  assert.ok(bat.includes('if defined NEW rmdir /s /q "%NEW%" 2>nul') && !bat.includes('rmdir /s /q "%NEW%" 2>nul'));
+});
