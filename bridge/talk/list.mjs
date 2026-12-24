@@ -7,8 +7,11 @@ import { findLine, listType, otherThanShopping } from '../glasses/list.js';
 import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest } from '../features/basics.mjs';
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const UNDO = /^(?:no,? )?(?:un-?do|re-?do|revert|(?:take|put|bring|change) (?:that|it|this|them) back(?: (?:how|as|the way) it was)?|un-?do (?:that|it|this|the last (?:one|change|thing))|put (?:it|that) back in|that was (?:a mistake|an accident|wrong)|i (?:did not|didn't) (?:mean|want) (?:that|to do that))(?: again)?$/;
+const UNDO = /^(?:no,? )?(?:un-?do|re-?do|revert|(?:take|put|bring|change) (?:that|it|this|them) back(?: (?:how|as|the way) it was)?|(?:put|bring|get) (?:it|them|that|those|everything) all back|(?:put|bring|get) all of (?:it|them) back|un-?do (?:that|it|this|the last (?:one|change|thing))|put (?:it|that) back in|that was (?:a mistake|an accident|wrong)|i (?:did not|didn't) (?:mean|want) (?:that|to do that))(?: again)?$/;
 const ZH_UNDO = /^(?:把|将)?(?:刚才的?|刚刚的?|上一步|那个|它|这个)*(?:撤销|撤消|撤回|收回|复原|还原|恢复|重做|放回去|加回来|加回去|改回去|改回来|退回去)(?:一下|上一步|刚才的?|它|吧|修改|操作)*$/u;
+// "不清了，撤销", "don't clear it, undo": what stands before "undo" only says that the change is not wanted
+const REGRET = /^(?:(?:no|oh|wait|actually|sorry|never ?mind|on second thoughts?|i changed my mind|keep (?:it|that|them|the list)|(?:do not|don't) (?:clear|empty|delete|wipe|remove) (?:it|that|them|(?:the|my) (?:[\w-]+ )?list)),? +)+/;
+const ZH_REGRET = /^(?:(?:不清空?了|不删掉?了|别清空?了|别删掉?了|不要清空?了?|不要删了|算了|不对|哦不|啊不|等等|等一下)[，,。、\s]*)+/u;
 const ENOUGH = /^(?:never ?mind|stop|(?:close|hide)(?: (?:this|that|it|the list|my list))?|enough|that(?:'s| is) (?:all|it|enough|everything)|go away|(?:i(?:'m| am) )?(?:done|finished) with (?:this|it|that|the list|my list|shopping)|put (?:it|the list|this) away)$/;
 const ZH_ENOUGH = /^(?:算了|关掉|关闭|关上|关了|够了|不用了|收起来|就这些|就这样|退出|停)(?:它|清单|这个|单子)*(?:了|吧)?$/u;
 const LEFT = /^(?:what(?:'s| is| else is)? (?:left|missing|still (?:open|left|missing|to (?:get|buy|do)))(?: on (?:the|my) list| to (?:get|buy|do))?|what (?:else )?do (?:i|we) still (?:need|have)(?: to (?:get|buy|do))?|what else do (?:i|we) need(?: to (?:get|buy))?|(?:我们?|单子上|清单上)?(?:还差|还剩|还缺|还要买|还有)(?:什么|哪些|哪几[样个])(?:没买|没拿|要买|要拿|东西)?)$/u;
@@ -139,7 +142,8 @@ function listed(said, now) {
   if (/^(?:oh )?no\b[^,.]{0,30}\bfor me\b(?!.*\b(?:take|remove|delete|cross)\b)|^(?:oh |hey |so )?got [a-z' ]+\?$|\b(?:clear|empty|wipe|delete|scrap)\b[^,.]{0,20}\blist\b.*(?:\band\b|\bthen\b|,).*\b(?:add|put)\b|(?:清空|清掉|删掉).*[，,].*(?:加|放)/i.test(whole)) return null;
   // after an answer, "undo" does not take a whole new list away
   if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (UNDO.test(loose) || ZH_UNDO.test(loose))) return null;
-  if (last && (UNDO.test(loose) || ZH_UNDO.test(loose))) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
+  const turned = loose.replace(zh ? ZH_REGRET : REGRET, '');
+  if (last && (UNDO.test(loose) || ZH_UNDO.test(loose) || UNDO.test(turned) || ZH_UNDO.test(turned))) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
   if ((about || unseen) && (ENOUGH.test(loose) || ZH_ENOUGH.test(loose))) return { leave: true, reply: zh ? '好的，清单还在。' : 'OK. The list is still there.' };
   // "And bread", right after an order for a list that is not on the display, goes on with that list
   const before = !about && has && !now.last?.answered && /^and\b/i.test(spoken) ? toolRequest(now.last?.text) : null;

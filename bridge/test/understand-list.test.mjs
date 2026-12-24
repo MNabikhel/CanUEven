@@ -122,3 +122,19 @@ test('putting something back somewhere else changes nothing', async () => {
     '别把鸡蛋放回清单', '把鸡蛋放回冰箱', '鸡蛋放回去了吗', '把鸡蛋放回去', 'get back on the list', 'put your name back on the list?',
   ], { lines: ['milk'], last: { did: 'add', label: 'milk' } });
 });
+
+// ---- 不清了，撤销 ----
+const cleared = { lines: [], last: { did: 'off', label: 'milk, eggs' } };
+test('a change of mind said before "undo" still undoes', async () => {
+  for (const words of [
+    '不清了，撤销', '不清了撤销', '别清了，恢复', '算了，撤销', '不删了，撤销', '不要清空，撤销', 'never mind, undo', "don't clear it, undo", "no don't delete it, undo that",
+    'keep it, undo', 'on second thoughts, undo that', 'put them all back', 'bring it all back',
+  ]) assert.equal(changed(await say(words, cleared))?.do, 'undo', words);
+});
+
+test('a change of mind without "undo", or "undo" talked about, changes nothing', async () => {
+  await same([
+    '不清了', '别清了', '撤销吗', '不要撤销', '别撤销', '怎么撤销', '清了就不能撤销了', 'never mind', "don't undo", "don't clear it", 'did you undo it?', 'how do I undo',
+    'I cannot undo what I said', 'keep it', 'no do not undo', "he said don't clear it and then undo", 'put them all back in the box', 'undo your coat button',
+  ], cleared);
+});
