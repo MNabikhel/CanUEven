@@ -363,3 +363,70 @@ test('"the egg one" is the timer called eggs, and no other', async () => {
   assert.deepEqual((await session(['给蒸鱼定一个8分钟的计时器', '定一个10分钟的计时器', '蒸鱼那个不要了'])).is.timers, ['- 600']);
   await nothing(two, ['stop the rice one', "don't end the egg one", 'did you end the egg one', 'he should cancel the egg one', '米饭那个不要了', '别把蒸鱼那个停了']);
 });
+
+// ---- several things off at once: all that are named, and never one for two -------------------------
+const THREE = ['add leeks to my list', 'add butter to my list', 'add pasta to my list'];
+test('"lose the X and the Y from the list" takes all that are named', async () => {
+  for (const [said, left] of [
+    ['lose the leeks and the butter from the list', ['pasta']], ['ditch leeks and pasta off my list', ['butter']], ['bin the butter and the pasta from my list', ['leeks']],
+    ['get rid of the leeks and the butter from the list', ['pasta']], ['scratch the leeks, the butter and the pasta from the list', []], ['drop the pasta and the leeks off the list', ['butter']],
+  ]) {
+    const got = await session([...THREE, said]);
+    if (got.tool?.do === 'change' && got.tool.ask) await got.page.press();
+    assert.deepEqual(got.page.now().lines, left, `${said}: ${got.reply}`);
+  }
+  await nothing(THREE, ["don't lose the leeks and the butter from the list", 'did you ditch leeks and pasta off my list', 'can I bin the butter and the pasta from my list',
+    'he wants to get rid of the leeks and the butter from the list', 'no need to drop the pasta and the leeks off the list', 'we lost the leeks and the butter on the way home']);
+});
+
+// ---- a second to look is no timer ------------------------------------------------------------------
+test('"... for a sec" after asking to see something starts no timer', async () => {
+  for (const said of ['can I see the dice roller for a sec', 'could I see my list for a second', 'let me see the dice roller for a moment', 'show me my list for a sec', 'can I look at the push up tally for a minute', 'may I check my list for a sec?']) {
+    const got = await session(['add milk to my list', said]);
+    assert.deepEqual(got.is.timers, [], `${said}: ${got.reply}`);
+    assert.deepEqual(got.is.lines, ['milk'], said);
+  }
+  for (const [said, want] of [['set a timer for a minute', ['- 60']], ['can I get a timer for a second', ['- 1']], ['show me a timer for one minute', ['- 60']]]) {
+    const got = await session([said]);
+    assert.deepEqual(got.is.timers, want, `${said}: ${got.reply}`);
+  }
+});
+
+// ---- 到 sets, without it the length is taken off or added --------------------------------------------
+test('缩短到 and 加到 set the timer to that length', async () => {
+  for (const [said, seconds] of [['时间缩短到八分钟', 480], ['计时器减到两分钟', 120], ['时间调短到十分钟', 600], ['时间延长到四十分钟', 2400], ['计时器加到半小时', 1800], ['缩短成六分钟', 360]]) {
+    const got = await session(['定一个20分钟的计时器', said]);
+    assert.deepEqual([got.tool?.do, got.tool?.seconds], ['set', seconds], `${said}: ${got.reply}`);
+  }
+  for (const [said, by] of [['时间缩短八分钟', -480], ['计时器加两分钟', 120]]) assert.equal((await session(['定一个20分钟的计时器', said])).tool?.seconds, by, said);
+  await nothing(['定一个20分钟的计时器'], ['不要把时间缩短到八分钟', '时间缩短到八分钟了吗', '会议时间缩短到八分钟', '他把时间缩短到八分钟了', '我可以把时间缩短到八分钟吗', '工作时间缩短到六小时挺好的']);
+});
+
+// ---- the shopping list by another name ---------------------------------------------------------------
+test('买东西的清单 is the shopping list, and clearing it writes no line', async () => {
+  const two = ['把面包加到购物清单', '把黄油加到购物清单'];
+  for (const said of ['把买东西的单子清掉', '把买菜的清单全部删掉', '买东西的清单清空', '把要买的清单清掉', '清掉买菜的单子']) {
+    const got = await session([...two, said]);
+    assert.ok(got.is.lines.every((l) => ['面包', '黄油'].includes(l)), `${said}: ${got.is.lines}`);
+    assert.ok(got.tool?.ask, `${said}: ${got.reply}`);
+    await got.page.press();
+    assert.deepEqual(got.page.now().lines, [], said);
+  }
+  await nothing(two, ['别把买东西的清单清掉', '买菜的清单清掉了吗', '他把买东西的清单清掉了', '怎么把买菜的清单清空', '买东西的清单不用清掉', '买东西的钱全部花掉了']);
+});
+
+// ---- "make that coffee beans" after coffee -----------------------------------------------------------
+test('"make that X Y" after X puts the whole name in its place', async () => {
+  for (const [first, said, want] of [['coffee', 'make that coffee filters', 'coffee filters'], ['olive', 'make that olive oil', 'olive oil'], ['rice', 'make it rice noodles', 'rice noodles'], ['tomato', 'make that tomato paste', 'tomato paste'], ['coffee', 'make that coffee beans', 'coffee beans'], ['milk', 'make that oat milk', 'oat milk']]) {
+    assert.deepEqual((await session([`add ${first} to my list`, said])).is.lines, [want], said);
+  }
+  await nothing(['add coffee to my list'], ["don't make that coffee beans", 'did you make that coffee yourself', 'I make that coffee every morning', 'he can make that coffee later', 'no need to make that coffee beans', 'can I make that coffee beans?']);
+});
+
+// ---- what has run out goes on the list ---------------------------------------------------------------
+test('"X快用完了，写进购物清单" adds X', async () => {
+  for (const [said, want] of [['嗯，牙膏快用完了，帮我写进购物清单', '牙膏'], ['啊，酱油用光了，记到购物清单上', '酱油'], ['猫粮快吃完了，加到购物清单里', '猫粮'], ['那个，牛奶喝完了，帮我记到清单上', '牛奶'], ['垃圾袋快没了，写到购物清单上', '垃圾袋']]) {
+    assert.deepEqual((await session([said])).is.lines, [want], said);
+  }
+  await nothing([], ['嗯，牙膏还没用完，先别写进购物清单', '牙膏快用完了吗，要不要写进购物清单', '电快用完了，记到清单上吗', '他说酱油用光了', '时间快用完了，加到购物清单里吧吗']);
+});
