@@ -98,6 +98,8 @@ export default {
         view = null;
         return undefined;
       },
+      /** It was done from the computer's screen: the question about it goes. */
+      answered(id) { if (view?.mode === 'offer' && view.id === id) { view = null; leave(); } },
       away() { view = null; },             // what was not tapped comes again (due), an offer does not
       empty: () => !view,
       tick() { look(); ring(); },

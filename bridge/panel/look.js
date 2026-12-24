@@ -163,6 +163,8 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   const alarms = () => { const got = tools.timers.filter((t) => t.at).map(({ label, clock }) => ({ label, clock })); return got.length ? { alarms: got } : {}; };
   return {
     sayings,
+    /** "Do this" was pressed in the chat and the computer did it (panel/chat-page.js). */
+    confirmed(entry) { tools.answeredElsewhere(entry); buttons(); },
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
     open(tool) {
       if (tool?.kind === 'app' && tool.do === 'words') { this.speakTo(tool.words); return true; }   // typed into the chat for the open app
@@ -178,7 +180,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
      *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
     held: () => {
       const screen = $('lens').textContent, talk = tools.open === 'app' && /Tap: talk|轻点：说话|輕點：說話/.test(screen) ? screen.split('\n')[0].trim() : '';
-      return { list: tools.list, timers: tools.timers, marks: tools.marks, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), ...alarms() } };
+      return { list: tools.list, timers: tools.timers, marks: tools.marks, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), timers: tools.timers, ...alarms() } };
     },
     /** The open app waits for a tap before it listens: tapped, and the words are typed to it. */
     async speakTo(words) {

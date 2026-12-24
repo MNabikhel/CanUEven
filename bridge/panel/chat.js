@@ -121,7 +121,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function lacks(before, tool) {
     if (tool.kind === 'list') return !before?.list?.items.length;
     const name = String(tool.name ?? '').toLowerCase();
-    return !before?.timers?.some((x) => !name || String(x.label ?? '').toLowerCase().includes(name));
+    return !before?.timers?.some((x) => (!tool.reminder || x.at || x.remind) && (!name || String(x.label ?? '').toLowerCase().includes(name)));
   }
   /** A line as it may be said. A timer or a list line is the screen's to start or stop: until its tool has said
    *  so (this page reloaded, or Stop was pressed and the line came later), and when it could not, it is not done. */
@@ -298,7 +298,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       const has = await held();
       // "undo" reaches a timer or a list only when this page made that change and nothing has touched it since
       const around = carried && (!carried.kind || has?.marks?.[carried.kind] === carried.stamp) ? { ...has.around, did: carried.mark } : has?.around;
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.alarms || around?.did ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.timers || around?.alarms || around?.did ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();

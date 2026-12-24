@@ -126,6 +126,9 @@ test('sure: the bands open only where a screen has tools, in the characters that
   assert.equal((await say('What time is it?')).tool, undefined);
   const hant = await say('东京现在几点？', { lang: 'zh-Hant', script: async (t) => t.replace(/东/g, '東') });
   assert.equal(hant.tool.places[1].name, '東京'); assert.match(hant.tool.answer, /東京/);
+  // the line that names what cannot be shown is in the same characters as the heading, or the picture gives way to text
+  const marked = (await say('东京和亚特兰蒂斯现在几点？', { lang: 'zh-Hant', script: async (t) => `*${t}` })).tool;
+  assert.ok(marked.must?.length && marked.must.every((l) => l.startsWith('*')), JSON.stringify([marked.head, marked.must]));
   sure.forget();
 });
 

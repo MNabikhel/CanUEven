@@ -181,6 +181,17 @@ test('a second start has its Node.js in place when this one\'s download or unpac
   }
 });
 
+test('no folder for a new Node.js can be made, and the private one there is broken: it is not said to have been fetched', { skip: skip || (!windows && 'a matter of the Windows file') }, async () => {
+  const c = copy(), node = path.join(c.bridge, '.local', 'node');
+  fs.mkdirSync(node, { recursive: true });
+  fs.writeFileSync(path.join(node, 'npm.cmd'), '@exit /b 1\r\n');                 // there, and the Node.js beside it does not run
+  for (let i = 1; i <= 99; i++) fs.writeFileSync(path.join(c.bridge, '.local', `node-new-${i}`), '');
+  const r = await c.run();
+  assert.match(r.out, /The file could not be saved\./);
+  assert.doesNotMatch(r.out, /was fetched/);
+  assert.deepEqual([r.code, r.launched], [1, 0], r.out);
+});
+
 // ten times on Windows, where one of the two once ended with "could not be unpacked"
 test('two first starts at once: both open the app, and the parts are fetched once', { skip }, async () => {
   for (let i = 0; i < (windows ? 10 : 1); i++) {
