@@ -192,6 +192,8 @@ function asksForText(text) {
   if (TEXT_EN.test(s)) return !STILL_EN.test(s);
   return TEXT_ZH.test(s) && !STILL_ZH.test(s);
 }
+// "can I see the water counter for a sec": the second is how one asks, and no length of time
+const A_LOOK = /^((?:(?:can|could|may) (?:i|we|you) |(?:please |just )*(?:let me )?)(?:just |please )?(?:see|show(?: me)?|open|view|check|look at|peek at|have a (?:look|peek) at|bring up|pull up)\b(?![^,]*\b(?:timer|countdown|alarm)\b).*?) (?:just )?(?:for )?(?:a|one) (?:quick )?(?:sec|second|mo|moment|minute|bit)(?= please\b|[?.!]*$)/i;
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
@@ -202,7 +204,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const builds = features.find((f) => f.name === 'builder'), shaping = builds?.keeps?.(text, ctx) === true;
   const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got)) && !(told && acts(got.feature) && !saysOnly(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
-  const bare = cleaned(text);
+  const bare = cleaned(text).replace(A_LOOK, '$1');
   if (bare !== text) { text = bare; ctx.text = bare; }
   // "write a message because I forgot to add Sam to the list" asks for a text: its later words order nothing
   if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
