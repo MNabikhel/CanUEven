@@ -2,8 +2,13 @@
 // nothing. Said to the real server, with the real timer and list of the glasses and a stand-in model.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { watched } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
+import { FEATURES } from '../features/index.mjs';
+import { appWish } from '../features/glassapps.mjs';
 
 const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
 let w;
@@ -114,4 +119,42 @@ test('and where lines can be brought back, "undo" brings them or offers them', a
     const got = await session(BOTH, 'take the eggs off', 'take the eggs off', off);
     assert.equal(got.reply, 'Nothing was changed. To take it back, say: undo.', off);
   }
+});
+
+// ---- an app is called by the first words of its name, when "app" is said --------------------------
+const APPS = ['Push-Up Counter', 'Tea Timer', 'Tea Notes', 'Last Time', 'Green Garden Log', 'Day Board'].map((name, i) => ({ id: `${i}`, name }));
+APPS.push({ id: 'zh1', name: '俯卧撑计数器' }, { id: 'zh2', name: '喝水记录' }, { id: 'zh3', name: '喝水提醒' });
+const wish = (said, heard = true) => { const got = appWish(said, APPS, { heard }); return got && `${got.do} ${got.app?.name ?? got.apps?.map((a) => a.name).join(' / ') ?? ''}`.trim(); };
+
+test('"the push-up app" is Push-Up Counter, when no other app has those words', () => {
+  for (const [said, want] of [['open my push-up app', 'open Push-Up Counter'], ['open the push up app', 'open Push-Up Counter'], ['Open the pushup app.', 'open Push-Up Counter'], ['can you open the push-up app please', 'open Push-Up Counter'],
+    ['delete the push-up app', 'delete Push-Up Counter'], ['remove my green garden app', 'delete Green Garden Log'], ['close the push-up app', 'close Push-Up Counter'], ['open app green garden', 'open Green Garden Log'],
+    ['打开俯卧撑应用', 'open 俯卧撑计数器'], ['删除俯卧撑应用', 'delete 俯卧撑计数器'], ['把俯卧撑应用删掉', 'delete 俯卧撑计数器']]) {
+    assert.equal(wish(said), want, said);
+    assert.equal(wish(said, false), want, `typed: ${said}`);
+  }
+});
+
+test('an unclear part of a name opens no app and deletes none', () => {
+  // two begin so: opening asks which, deleting takes neither
+  assert.equal(wish('open the tea app'), 'several Tea Timer / Tea Notes');
+  assert.equal(wish('打开喝水应用'), 'several 喝水记录 / 喝水提醒');
+  for (const said of ['delete the tea app', '删除喝水应用', 'delete the push app', 'delete the counter app', 'delete the garden app', 'delete the last app', 'delete the all app', 'delete the pizza app', 'open the counter app', 'open the last app',
+    '删除计数应用', '删除计数器应用']) {
+    const got = appWish(said, APPS, { heard: true });
+    assert.equal(got?.app, undefined, `${said}: ${JSON.stringify(got)}`);
+  }
+  // without the word "app" it is not surely an app
+  for (const said of ['delete push-up', 'remove the push-ups', 'delete tea', '删除俯卧撑', 'open an app store']) assert.equal(appWish(said, APPS, { heard: true })?.app, undefined, said);
+});
+
+test('deleting by part of a name asks with the whole name first, as ever', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'understand-said-'));
+  try {
+    const feature = FEATURES.find((f) => f.name === 'app'), app = { id: 'p1', name: 'Push-Up Counter' };
+    const got = await feature.run({ do: 'delete', app }, { appsFolder: folder, folder, lang: 'en', zh: false, script: async (t) => t });
+    assert.equal(got.reply, 'Delete "Push-Up Counter"? Tap on the glasses to do it.');
+    assert.equal(got.tool.do, 'delete');
+    assert.ok(got.tool.ticket);
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 });
