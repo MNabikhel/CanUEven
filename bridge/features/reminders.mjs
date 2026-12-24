@@ -596,8 +596,8 @@ export const calledByName = {
   },
 };
 
-// A reminder called off without saying which. Behind it only a few reasons that keep the order; any other words
-// there ("it can stay", "I changed my mind", "he said"), and nothing is done
+// A reminder called off without saying which. Words behind it change nothing about that ("cheers", "she rang me"),
+// but for those that keep the reminder (KEEPS below)
 const REASON = "(?:please|thanks|thank you|(?:i|we)(?:'ve| have)?(?: already)?(?: just)? (?:done|did|called|phoned|rung|rang|texted|emailed|sent|paid|bought|watered|fed|taken|took|finished)(?: (?:it|that|this|them|her|him))?(?: already| now)?|(?:it|that)(?:'s| is| has been) (?:already |all )?(?:done|sorted|finished)(?: already| now)?|(?:i|we) (?:don't|do not) (?:need|want) it(?: any ?more| now)?)";
 const THAT_REMINDER = new RegExp(`^(?:(?:oh|no|ok|okay|actually|and|also|so|hey|please|just|you can|we can|can you|could you|would you|will you)[, ]+)*(?:drop|scrap|cancel|delete|remove|kill|stop|clear|turn off|switch off|forget(?: about)?|get rid of|(?:i )?(?:don't|do not) (?:need|want)) (?:that|the|my|this) reminder(?: (?:now|please|for me|too|any ?more))*(?:\\s*[,.;]\\s*${REASON})*$`, 'i');
 const ZH_REASON = '(?:(?:我们?)?(?:已经|都)?(?:(?:打|做|办|弄|浇|发|交|买|喂|吃)(?:过|完|好)(?:电话)?|搞定|完成)了|不(?:用|要|需要)了|用不着了|谢谢(?:你|了)?)';
@@ -609,13 +609,25 @@ const thatReminder = (text) => {
 };
 // talk.mjs hands on an order without what was said around it, so the whole sentence is looked at first (features/index.mjs)
 const BEHIND = /^(.*?(?:\breminder\b(?: (?:now|please|for me|too|any ?more))*|提醒(?:给我)?(?:取消|删掉|删了|删除|去掉|关掉|停掉|不要了|不用了)?(?:掉|了)?[吧啦]?))\s*[,.;，。；](.+)$/iu;
-const ONLY_REASONS = new RegExp(`^(?:[\\s,.;，。；]*(?:${REASON}|${ZH_REASON}))*$`, 'iu');
-const ANOTHER_ORDER = /\b(?:add|set|start|timer|remind|list)\b|加|设|定|计时|清单|提醒/iu;       // two orders are taken apart as before
-/** "Cancel that reminder, it can stay": a reminder called off with words behind it that are no reason to. */
-export function keptAfterAll(text) {
+// "it can stay", "I changed my mind", "not yet", "he said": the reminder stays ("I don't need it" is no such word)
+const KEEPS = /\b(?:can stay|(?:let it|it (?:can|should|has to|must)) stay|(?:leave|keep) (?:it|that|this)|changed? my mind|not yet|don't(?! (?:need|want))|do not(?! (?:need|want))|(?:he|she) said|still (?:need(?:ed|s)?|want(?:ed|s)?)|needs it|joking|done nothing|wants? another)\b|先别|先別|不行|留着|留著|算了[，, ]*别删|算了[，, ]*別刪|开玩笑|開玩笑|他说的|他說的|她说的|她說的/iu;
+// a second order behind it is taken apart as before
+const NEXT_ORDER = /^(?:and|then|also)[, ]+(?:please )?(?:add|set|start|stop|put|take|make|cancel|delete|remove|pause|resume|remind)\b/i;
+const MAYBE_ORDER = /\b(?:add|set|start|stop|put|take|make|cancel|delete|remove|pause|resume|open|show|turn|remind|timer|stopwatch|list|note)\b|[?？]|加|设|定|计时|清单|提醒|停|记|打开|开始|取消|删/iu;
+/** The words behind "cancel that reminder, ...", or null. */
+function behind(text) {
   const t = tidied(text), got = (isChinese(t) ? plainZh(simplifiedNow(t)) : t).match(BEHIND);
-  return Boolean(got) && thatReminder(got[1]) && !ONLY_REASONS.test(got[2]) && !ANOTHER_ORDER.test(got[2]);
+  return got && thatReminder(got[1]) ? got[2].trim() : null;
 }
+/** "Cancel that reminder, it can stay": a reminder called off with words behind it that keep it. */
+export function keptAfterAll(text) {
+  const tail = behind(text);
+  return tail !== null && KEEPS.test(tail) && !NEXT_ORDER.test(tail);
+}
+const calledOffWith = (text) => {
+  const tail = behind(text);
+  return tail !== null && !KEEPS.test(tail) && !MAYBE_ORDER.test(tail);
+};
 
 const reminders = {
   name: 'reminders',
@@ -623,7 +635,7 @@ const reminders = {
 
   match(text, ctx) {
     // "cancel that reminder", "drop that reminder, I already called her", 取消提醒: a reminder's order, never a kitchen timer's
-    if (ctx.tools && ctx.about?.last?.did !== 'rang' && !follow(text, ctx) && thatReminder(text)) {
+    if (ctx.tools && ctx.about?.last?.did !== 'rang' && !follow(text, ctx) && (thatReminder(text) || calledOffWith(text))) {
       const timers = ctx.about?.timers ?? ctx.timers ?? [];
       // typed on the computer by a page that did not say what it holds: its own glasses code decides
       if (timers.some((t) => t.at || t.remind) || ctx.timersUnknown) return { do: 'today' };

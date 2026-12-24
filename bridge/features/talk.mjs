@@ -81,8 +81,9 @@ async function wanted(text, ctx, sure) {
     const two = await orderAndQuestion(text, order, hears); if (two) return { two }; }
   // "the stew could do with another quarter of an hour": the stew's timer, when one runs
   const longer = another(text, there.timers);
-  if (longer) {                                                           // the amount is said back, so that a wrong one is seen
-    const reply = ctx.zh ? `加${inWords(longer.seconds, true)}。` : `${inWords(longer.seconds).replace(/^1 minutes/, '1 minute')} more.`;
+  if (longer) {                                        // the amount and the timer are said back, so that a wrong one is seen
+    const reply = ctx.zh ? `给${longer.name}加${inWords(longer.seconds, true)}。`
+      : `${inWords(longer.seconds).replace(/^1 minutes/, '1 minute').replace(/^(\d+) /, '$1 more ')} for ${longer.name}.`;
     return doer({ whole: true, tool: { kind: 'timer', do: 'add', ...longer }, reply }, ctx);
   }
   let got = meaning(text, there, sure);

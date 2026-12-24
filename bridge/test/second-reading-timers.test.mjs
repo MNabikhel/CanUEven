@@ -33,10 +33,10 @@ async function say(text, about) {
 
 test('more time for a timer by its name is said back with the amount', async () => {
   for (const [said, label, seconds, reply] of [
-    ['give the stew another 10 minutes', 'stew', 600, '10 minutes more.'],
-    ['the stew could do with another quarter of an hour', 'stew', 900, '15 minutes more.'],
-    ['another one minute on the stew', 'stew', 60, '1 minute more.'],
-    ['再给炖菜两分钟', '炖菜', 120, '加2分钟。'],
+    ['give the stew another 10 minutes', 'stew', 600, '10 more minutes for stew.'],
+    ['the stew could do with another quarter of an hour', 'stew', 900, '15 more minutes for stew.'],
+    ['another one minute on the stew', 'stew', 60, '1 more minute for stew.'],
+    ['再给炖菜两分钟', '炖菜', 120, '给炖菜加2分钟。'],
   ]) {
     const got = await say(said, running(label));
     assert.deepEqual([got.tool.do, got.tool.name, got.tool.seconds, got.reply], ['add', label, seconds, reply], said);
