@@ -579,10 +579,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
 
   // ---- a sentence for an app that is not open (api.md, "hears") --------------------------------------------------------------
   /** Runs said(g, words, found) in a box of its own. What it wants is written down, not done: { screen, saves, asked }, or null for "not mine", a mistake, or too long. */
-  async function hearOut(s, words, found) {
+  /** slow(): called when the app ran out of time, so that it is not known what it would have done. */
+  async function hearOut(s, words, found, slow = () => {}) {
     const out = { screen: null, said: '', saves: new Map(), asked: [] };
     let ok = true, isOver;
-    const tap = confirmed.getStore(), late = () => { if (tap) tap.late = true; return null; };
+    const tap = confirmed.getStore(), late = () => { if (tap) tap.late = true; slow(); return null; };
     const over = new Promise((r) => { isOver = r; }), no = () => { ok = false; isOver(); };
     const box = openBox({
       code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits: tap ? { turnMs: TAPPED.ms, ...limits } : limits,
@@ -693,7 +694,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   return {
     tappedAt,
     /** A sentence for an app that is not open: null, or what waits for commit() (api.md, "hears"). Nothing lasts before that. */
-    async say(app, words, found, { lang = 'en', hour12, ctx, named = false }) {
+    async say(app, words, found, { lang = 'en', hour12, ctx, named = false, slow = () => {} }) {
       let info;
       try { info = store.get(app); } catch { return null; }
       if (!mayHear(info, { named }) || !may(`app:${app}`)) return null;      // switched off for the assistant: no sentence reaches it
@@ -701,8 +702,15 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const looks = found?.ask === true, it = { app: { id: app, name: s.about.name, about: s.about.about }, looks };
       if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, less: false, said: '', sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
       const before = { kept: keptNow(app), data: Object.fromEntries(dataOf(app).map), any: store.keptSize(app) > 0 || dataOf(app).map.size > 0, reminders: reminders.filter((r) => r.app === app), home: homes.get(app) };
-      const out = await hearOut(s, words, found).catch(() => null);
-      letGo(app);
+      // Out of time: nothing has been written yet, so it is asked once more. A tap has waited long enough already.
+      let ranOut = false, out = null;
+      for (let tries = confirmed.getStore() ? 1 : 2; tries && !out; tries -= 1) {
+        ranOut = false;
+        out = await hearOut(s, words, found, () => { ranOut = true; }).catch(() => null);
+        letGo(app);
+        if (!ranOut) break;
+      }
+      if (!out && ranOut) slow();
       if (!out) return null;
       // an app made without a model begins a new day empty: what that day leaves behind is nothing the sentence takes away
       const newDay = (was, is) => Boolean(info.recipe && typeof was?.day === 'string' && typeof is?.day === 'string' && is.day > was.day);

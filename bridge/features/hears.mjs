@@ -31,8 +31,8 @@ export function dropHeard(app) { for (const [t, h] of held) if (h.app === app) d
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 const SAY = {
-  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
-  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
+  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', slow: '{app} took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
+  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', slow: '“{app}”花的时间太长，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
 };
 
 /** Shows what would be, and does it at the tap. That tap covers only what was shown. */
@@ -120,14 +120,16 @@ export default {
       return null;
     }
     const c = lasting(ctx, ctx.lang), waits = [];
-    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c }).catch(() => null);   // its file is held: it hears nothing
+    let slow = null;                       // an app that ran out of time: the sentence was for it, and goes nowhere else
+    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c, slow: () => { slow = app; } }).catch(() => null);   // its file is held: it hears nothing
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
     const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
-    return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;
+    return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : slow ? { slow } : null;
   },
-  async run({ waits, off, two }, ctx) {
+  async run({ waits, off, two, slow }, ctx) {
     latest = {};
     if (two) return two;
+    if (slow) return { reply: await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].slow.replace('{app}', ctx.zh ? slow.zh?.name ?? slow.name : slow.name)) };
     if (off) return offSaid(ctx, { en: off.name, zh: off.zh?.name ?? off.name });
     waits = waits.map((w) => ({ ...w, order: latest }));
     if (waits.length === 1) return visit(waits[0], ctx);

@@ -422,7 +422,7 @@ test('what people say to an app gets to it, with a sentence for every one of its
     await each(sentences(app.id), async (text) => {
       const key = `${app.id}: ${text}`, fits = await whatFits(text, app);
       let { who, apps } = await goes(text);
-      if (!who) ({ who, apps } = await goes(text));                         // a busy computer can be too slow for an app once
+      if (!who || (who === 'hears' && !apps.length)) ({ who, apps } = await goes(text));      // a busy computer can be too slow for an app once
       if (who && who === TAKEN[key]?.[0]) { /* it keeps it */ } else if (who === 'hears' && apps.includes(YIELDS[key])) { /* meant so */ } else if (who !== 'hears' || !apps.includes(app.id)) wrong.push(`${app.id}: "${text}" goes to ${who || 'the model'}${apps.length ? ` (${apps})` : ''}`);
       lines.delete(fits?.found.say);
       if (/\p{Script=Han}/u.test(text) && (await whatFits(convert(text), app))?.found.say !== fits?.found.say) wrong.push(`${app.id}: "${convert(text)}" does not fit "${fits?.found.say}"`);

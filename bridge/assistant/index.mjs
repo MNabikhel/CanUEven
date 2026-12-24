@@ -81,7 +81,10 @@ async function together(parts, ctx, may, named, how = {}) {
 }
 async function tryApps(step) {
   const mine = [];
-  for (let i = 0; i < step.ways.length; i += 2) mine.push(...(await Promise.all(step.ways.slice(i, i + 2).map(async (w) => ({ w, r: await w.go().catch(() => null) })))).filter((x) => x.r));
+  let slow = null;
+  for (let i = 0; i < step.ways.length; i += 2) mine.push(...(await Promise.all(step.ways.slice(i, i + 2).map(async (w) => ({ w, r: await w.go().catch((e) => { if (e.code === 'slow') slow ??= { w, e }; return null; }) })))).filter((x) => x.r));
+  // one that ran out of time is still a step: it is said, and the words do not go on as a question
+  if (!mine.length && slow) { step.ways = [{ of: slow.w.of, go: async () => { throw slow.e; } }]; return true; }
   if (!mine.length) return false;
   const [{ w, r }] = mine, several = mine.filter((x) => !x.r.sealed);
   // two apps would take a change, and neither was named: the person says which

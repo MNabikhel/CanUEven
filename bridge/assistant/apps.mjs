@@ -92,7 +92,9 @@ export async function eitherWay(part, ctx, may) {
 }
 function step(app, { words, found }, ctx, runner, named) {
   return { of: ofApp(app), app, named, about: found.name ?? found.text ?? '', looks: found.ask, async go() {
-    const it = await runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang), named });
+    let slow = false;
+    const it = await runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang), named, slow: () => { slow = true; } });
+    if (!it && slow) throw Object.assign(new Error('slow'), { code: 'slow' });
     if (!it) return null;
     const text = unheaded(it.said || it.view.picture?.words || it.view.lines.slice(0, -1).filter(Boolean).join('\n'), app);
     return { reply: text, looked: looked(ctx, app), ...(it.sealed || !it.changes ? {} : { less: it.less === true, commit: () => it.commit(ctx), undo: () => it.undo(ctx) }) };
