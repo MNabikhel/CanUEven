@@ -30,10 +30,9 @@ export function usedToday(runner) {
 
 const span = (s) => (s % 3600 === 0 ? [s / 3600, 'hour', 'hour', '小时'] : s % 60 === 0 ? [s / 60, 'minute', 'min', '分钟'] : [s, 'second', 'sec', '秒']);
 /** The timer for it: { say, label } in the words of the sentence, or null when the timers would not take them. */
-function timerFor(text, fit, zh) {
-  const long = lengthOfTime(fit.words)?.seconds;
+export function timerFor(long, what, zh) {
   if (!long) return null;
-  const [n, unit, short, zhUnit] = span(long), thing = String(fit.found.text ?? '').trim();
+  const [n, unit, short, zhUnit] = span(long), thing = String(what ?? '').trim();
   const bare = zh ? `设一个${n}${zhUnit}的计时器` : `set a ${n} ${unit} timer`;
   for (const say of [zh ? `设一个${n}${zhUnit}的${thing}计时器` : `${bare} for ${thing}`, bare]) {
     const got = toolRequest(say);
@@ -53,7 +52,7 @@ export async function lineFor({ text, fit, app, runner }, ctx) {
 }
 /** What is shown instead of doing either: { reply, tool }, or null when no timer can be offered. */
 export async function choices({ text, fit, app, runner }, ctx) {
-  const zh = /\p{Script=Han}/u.test(fit.words), timer = timerFor(text, fit, zh);
+  const zh = /\p{Script=Han}/u.test(fit.words), timer = timerFor(lengthOfTime(fit.words)?.seconds, fit.found.text, zh);
   if (!timer) return null;
   const home = zh ? { say: `添加到${app.zh?.name ?? app.name}：${fit.words}`, label: `添加到${app.zh?.name ?? app.name}` } : { say: `Add to ${app.name}: ${fit.words}`, label: `Add to ${app.name}` };
   const both = WORK.test(text) && usedToday(runner) ? [home, timer] : [timer, home];

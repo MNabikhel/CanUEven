@@ -613,7 +613,9 @@ test('what was not done is said, a remark starts nothing, and tonight is tonight
     assert.equal(got.tool, undefined, said);
   }
   for (const said of ['路上要四十分钟', '路上要四十分钟。', '开车过去大概要半个小时', '整个会议要两个小时']) assert.equal((await on(said))?.tool, undefined, said);
-  for (const said of ['煮面要十分钟', '泡面，三分钟']) assert.equal((await on(said))?.tool?.do, 'start', said);
+  assert.equal((await on('泡面，三分钟'))?.tool?.do, 'start');
+  // 要 only says how long it takes: offered to be tapped, not started (test/stated-time.test.mjs)
+  assert.equal((await on('煮面要十分钟'))?.tool?.kind, 'meant');
   assert.equal((await on('我有哪些提醒')).reply, '你没有提醒。');                  // none at all: said, never left to the model
   const late = clockAnswer(timerRequest('今天晚上十点提醒我锁门'), { zone: 'UTC', zh: true }, Date.parse('2026-12-23T04:00:00Z'));
   assert.equal(late.tool?.at, Date.parse('2026-12-23T22:00:00Z'), late.reply);
