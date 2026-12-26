@@ -699,7 +699,7 @@ opened, both make new keys and forget them afterwards, so a secret that gets out
 before, except the first message of each connection, which holds the phone's secret and none of your words. Lengths are rounded up. A
 request that is sent a second time is not carried out again. A computer that could break today's key agreement (a large
 quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
-`bridge/glasses/line.js` and `bridge/glasses/seal.js`. Nobody outside this project has reviewed them.
+`bridge/glasses/line.js` and `bridge/glasses/seal.js`. Nobody outside this project has reviewed them, and nobody but their builder has tried to break them: such a trial was planned and did not take place.
 
 ## What it cannot guarantee
 

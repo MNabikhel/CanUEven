@@ -70,10 +70,13 @@ What it is, and what it cannot do: [security.md](security.md#the-same-wi-fi).
   came 4 to 17 thousandths of a second later than before, and the page opened 0.14 to 0.17 seconds later. In another
   browser engine without its fast compiler, as an iPhone may run such a page, a short question cost about a thousandth of a second
   and half a minute of sound about a fifth of a second. No phone was measured.
-- **Even's simulator (0.9.5)** hands the part behind `#` to the page. Whether the real app does is not known. Both ways
+- **Even's simulator (0.9.5)** hands the part behind `#` to the page: a spoken question went sealed from the simulated
+  glasses to the model and back (`test/run-simulator-test.sh`). A whole made-up day with a sealed phone worked too
+  (`bridge/test/real-day.mjs`). Whether the real app does is not known. Both ways
   were tried with a made-up phone.
 - **Not tried:** a real phone, the real Even app, a real Wi-Fi with a real listener, and a review by somebody
-  outside this project. That somebody who tampers with the network can still read everything is not a fault that was missed:
+  outside this project. Nobody but its builder has tried to break it: two helpers were to do that, but the safety filter of the
+  tool they run on stopped them before they reported anything. That somebody who tampers with the network can still read everything is not a fault that was missed:
   this way cannot stop it.
 
 ## On the glasses
