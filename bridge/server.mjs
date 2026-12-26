@@ -8,7 +8,7 @@
 // Privacy by design:
 //   - By default it only talks to model and speech servers on this computer or the private
 //     network (it refuses to start otherwise, unless ALLOW_REMOTE=1).
-//   - A cloud service (PROVIDER=openai or anthropic) is used only if the owner chooses it.
+//   - A cloud service (PROVIDER=openai, anthropic or copilot) is used only if the owner chooses it.
 //     Then the question's text goes to that service; audio never leaves this computer.
 //   - Every request must carry the bridge key (part of the address in the code the phone scans).
 //   - Questions, replies and audio are held in memory only. They are not logged unless
@@ -36,6 +36,9 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
+import { stopCopilot } from './copilot.mjs';
+import { firstOf, makerOf } from './copilot-models.mjs';
+import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
@@ -54,7 +57,7 @@ import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED, stoppedByWorkIq } from './builder/maker.mjs';
 import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
-import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
+import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, companyFor, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { together, shapes } from './builder/together.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
@@ -449,7 +452,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 }
 
 /** Who is named when a company's model declines. */
-const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provider.name);
+const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provider.name.startsWith('GitHub') ? 'GitHub Copilot' : provider.name);
 
 /** Has the model do something with an answer that is there: "more", "shorter", "simply",
  *  "mandarin" or "english" (answers.mjs). The new text takes the old one's place in the
@@ -866,7 +869,7 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   if (got.unsent) return { text: got.reply, usedWorkIq: false, unsent: true, send: got.sight?.ticket };
   return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.bare ?? got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
-const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
+const chatWhere = () => (cfg.provider.cloud ? ({ anthropic: 'claude', copilot: 'copilot' }[serviceOf(env)] ?? 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
 const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
@@ -1824,11 +1827,21 @@ async function applySettingsNow(input, overtaken) {
   const unset = (vars, name) => { if (name !== 'APP_WINDOW' || vars.APP_WINDOW === '0') delete vars[name]; };
   const next = { ...env };
   for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else unset(next, name); }
+  /** What was only tried, or is not in use any more: GitHub's program ends once it is done with its answer. */
+  const retire = (c) => { c?.provider.retire?.(); c?.builder.provider.retire?.(); };
   // the Work IQ program that was tried goes, and the one in use so far (if any) is the one in use again
   const programAsBefore = () => { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); };
-  const bad = (e) => overtaken.aborted ? tooLate() : Object.assign(new Error(e.message), { status: 400 });
+  const bad = (e) => { retire(fresh); return overtaken.aborted ? tooLate() : Object.assign(new Error(e.message), { status: 400 }); };
   let fresh;
   try { fresh = readConfig(next); } catch (e) { throw bad(e); }
+  // GitHub Copilot: the company behind the model is named everywhere, so a model is chosen and saved with the choice
+  for (const [which, name, part] of [[cloud && next.PROVIDER, 'LLM_MODEL', 'provider'], [input.build && next.BUILD_PROVIDER, 'BUILD_MODEL', 'builder']]) {
+    if (which !== 'copilot' || next[name]) continue;
+    const provider = part === 'builder' ? fresh.builder.provider : fresh.provider;
+    try { next[name] = changes[name] = part === 'builder' ? bestOf(which, (await unlessOvertaken(provider.choices())).map((m) => m.id)) : (await unlessOvertaken(provider.model())).id; } catch (e) { throw bad(e); }
+    retire(fresh);
+    fresh = readConfig(next);
+  }
   const otherModel = fresh.provider.name !== cfg.provider.name || (next.LLM_MODEL || '') !== (env.LLM_MODEL || '');
   // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
   // Only when the service, its key or the model changes: a new language is saved even while the
@@ -1853,8 +1866,10 @@ async function applySettingsNow(input, overtaken) {
   catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
   autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
+  if (input.removeKey === 'copilot') { stopCopilot(); await removePart(paths.local); log('GitHub\'s program for Copilot was removed'); }   // it is of no use without the key
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   if (otherWorkIq && (cfg.workIq || fresh.workIq)) noteWorkIq();
+  retire(cfg);
   cfg = fresh;
   sightOn(paths.kept, cfg);                                               // another service, address or key: the switch for the apps is off again
   markPages();
@@ -1891,18 +1906,19 @@ const settingsNow = async (quick = false) => {
     clearTimeout(soon);
   } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
  *  picked from a list. Nothing is saved, no question is sent, and the key is not logged. */
 async function cloudChoices(input) {
   const { which, service, key } = keyToTry(input, env);
+  let provider;
   try {
-    const provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
+    provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
     const models = await provider.choices();
-    return { models, usual: service.usual, best: bestOf(which, models.map((m) => m.id)) };
-  } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
+    return { models, usual: service.usual, ...(which === 'copilot' ? { first: firstOf(models.map((m) => m.id)), left: { kept: models.kept, off: models.off, other: models.other } } : {}), best: bestOf(which, models.map((m) => m.id)) };
+  } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); } finally { provider?.retire?.(); }
 }
 
 // Updates. Nothing here runs by itself: GitHub is contacted only when the owner presses a
@@ -1949,6 +1965,7 @@ function openSimulator() {
   simulator = child;
   return { already: false };
 }
+process.on('exit', () => { stopFetch(); stopCopilot({ now: true }); });
 process.on('exit', () => { try { simulator?.kill(); } catch { /* already gone */ } });
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(0));
 
@@ -2062,7 +2079,7 @@ async function pcView() {
     targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
     encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
-    wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company
+    wishesTo: cfg.builder?.provider.cloud ? companyFor(cfg.builder) : '',      // wishes for apps leave this computer for this company
   };
 }
 async function startLm() {
@@ -2088,7 +2105,7 @@ function undoPage(id) {
 const toldFile = path.join(paths.kept, 'cloud-told');
 const told = () => { try { return fs.readFileSync(toldFile, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
 function tell(name) {
-  if (!['openai', 'anthropic'].includes(name) || told().includes(name)) return;
+  if (!SERVICES[name]?.cloud || told().includes(name)) return;
   try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(toldFile, `${[...told(), name].join('\n')}\n`, { mode: 0o600 }); } catch { /* said again at the next start */ }
 }
 const untold = () => {
@@ -2113,6 +2130,7 @@ async function pcOnly(req, res, route, query, version) {
     if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), along: alongHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
+    if (route === 'copilot') return json(res, 200, partView(paths.local));
     if (route === 'update') return json(res, 200, updateView());
     if (route.startsWith('pc/')) return featureAnswer('pc', req, res, route.slice(3), query);
     return false;
@@ -2120,7 +2138,7 @@ async function pcOnly(req, res, route, query, version) {
   if (req.method === 'POST' && route.startsWith('pc/')) return fromOwnScreen(req) ? featureAnswer('pc', req, res, route.slice(3), query) : send(res, 403, 'text/plain', 'not from this app');
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   const upd = route.match(/^update\/(check|download|forget)$/);
-  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload'].includes(route))) return false;
+  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload', 'copilot/get', 'copilot/stop', 'copilot/remove'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -2153,6 +2171,13 @@ async function pcOnly(req, res, route, query, version) {
     if (asked?.cloudOk === true) tell(String(asked.provider));
     if (asked?.build?.cloudOk === true) tell(String(asked.build.provider));
     return json(res, 200, { ok: true, ...(await settingsNow()) });
+  }
+  // GitHub's program for Copilot: fetched when the person presses for it, and never otherwise (copilot-part.mjs)
+  if (route === 'copilot/get') { fetchPart(paths.local).then(() => { for (const c of [cfg.provider, cfg.builder?.provider]) c?.renew?.(); const { state, problem } = partView(paths.local); log(`GitHub's program for Copilot: ${state === 'here' ? 'downloaded' : problem || 'the download was stopped'}`); }); return json(res, 200, partView(paths.local)); }
+  if (route === 'copilot/stop') { stopFetch(); return json(res, 200, partView(paths.local)); }
+  if (route === 'copilot/remove') {
+    if (env.COPILOT_REQUESTS_KEY) throw Object.assign(new Error('A key for GitHub Copilot is saved. Remove the key, and the program goes with it.'), { status: 409 });
+    stopCopilot(); await removePart(paths.local); return json(res, 200, partView(paths.local));
   }
   if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });
   if (route === 'lmstudio/download') { await startLmFetch((await readJson(req))?.which); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
@@ -2382,9 +2407,9 @@ async function api(req, res, route, query) {
       aside = true;
       try {
         // a sentence alone starts no build at a cloud service: that takes a press where its name and the words stand
-        const company = cameWith.builder?.provider.cloud && !cfg.builder.workIq ? SERVICES[cameWith.builder.service]?.company ?? 'a cloud service' : '';
+        const company = cameWith.builder?.provider.cloud && !cfg.builder.workIq ? companyFor(cameWith.builder) : '';
         if (company) reply = isChinese(text)
-          ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company}。`, cfg.chinese)
+          ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company.replace(' and ', ' 和 ')}。`, cfg.chinese)
           : `Nothing is built yet. On the computer, open Apps and press Build: only then are your words sent to ${company}.`;
         else {
           startBuild(want, '', { then: cameWith.builder });
@@ -2694,7 +2719,7 @@ export const ready = new Promise((resolve) => {
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
     orRefuse(() => seal.keep());
-    ownFilesOnly(paths.settings, paths.token, paths.seal);
+    ownFilesOnly(paths.settings, paths.token, paths.seal); tidyPart(paths.local);
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();

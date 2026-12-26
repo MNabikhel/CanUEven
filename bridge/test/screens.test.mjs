@@ -85,7 +85,7 @@ test('why there is no hearing has its Chinese words where a person can put it ri
 /** What of these a person would read in English on a Chinese screen. */
 const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
 const EXAMPLE_TITLES = [...(read('connectors/example.mjs') + read('connectors/events.mjs')).matchAll(/name: '\w+', title: '([^']+)'/g)].map((m) => m[1]);
-const NAMES_ONLY = ['OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
+const NAMES_ONLY = ['GitHub', 'GitHub Copilot', 'OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
 
 test('everything on Settings has its Chinese words, also what the computer answers there', () => {
   const js = read('panel.js'), cut = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i); assert.ok(i > 0 && j > i, a); return js.slice(i, j); };
@@ -373,7 +373,7 @@ test('a key on Home: whose it is, the screen before the company, one request, an
   const sent = [], asked = []; let answer = async () => ({ provider: 'openai' }), leave = false;
   const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); }, askToLeave: async (to) => { asked.push(to); return leave; } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
   h.type('sk-ant-made-up'); assert.equal(els['home-key-part'].hidden, false); assert.equal(els['home-key-use'].textContent, 'Use Claude');
-  assert.match(els['home-key-warn'].textContent, /^Don't use it for company or confidential information unless that is approved\. $/); assert.match(read('panel.js'), /const \[goes, never, \.\.\.rest\] = cloudWarning\(service\.company\);\s+\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.\[goes, never, rest\]\.map/, 'the same warning in Settings, all of it');
+  assert.match(els['home-key-warn'].textContent, /^Don't use it for company or confidential information unless that is approved\. $/); assert.match(read('panel.js'), /const \[goes, never, \.\.\.rest\] = cloudWarning\(service\.company\)[^\n]*;\s+\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.\[goes, never, \.\.\.trains, rest\]\.map/, 'the same warning in Settings, all of it');
   const may = () => els['home-key-use'].attrs['aria-disabled'] === 'false', blue = () => ['lm-get', 'home-key-next', 'home-key-use'].filter((id) => els[id]?.classes.has('next') && !els[id].hidden);
   assert.equal(may(), true); assert.deepEqual(blue(), ['home-key-use']); await els['home-key-use'].onclick(); assert.deepEqual([sent.length, asked], [0, ['anthropic']], '"Stay": nothing is sent or saved');
   leave = true;

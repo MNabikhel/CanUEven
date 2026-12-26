@@ -273,6 +273,19 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   were the later changes.
 - **Cloud services:** stand-ins that follow the companies' published formats, never the real ones. A key
   with no credit is found only when a question is asked.
+- **GitHub Copilot: nobody has tried a real key.** Nobody signed in, and no question went to GitHub. GitHub's real
+  program (`@microsoft/copilot-sdk` 2.0.16) was downloaded and run on Linux, without internet, against a stand-in
+  for GitHub that records every request: the words sent, one request for one question asked from the phone, the files on the disk before and
+  after, a model that asks for a tool, a kill in the middle, no network, no answer at all, two questions at once, a refused key, a refusal by a company, planted
+  settings files, programs and sign-ins. The folders and settings it is started with on Windows were
+  checked as text only. `bridge/test/real-copilot.mjs` does it all again by hand. The screens were looked at in a browser. **Only a real key can show:**
+  - whether GitHub's page comes with the name, the 30 days and the permission filled in;
+  - whether a key with the one permission "Copilot Requests" is enough to list the models and to answer;
+  - which models a real account lists and under which names, so also whether the right ones are left out;
+  - what GitHub says when a company forbids it, the allowance is used up or the key has ended (the sentences here follow
+    its published numbers, not seen answers);
+  - what a question and an app take from the allowance, how long an answer takes, and how good the apps are;
+  - whether the program runs on a real Windows PC or Mac with its virus scanner, or behind a company's proxy.
 - **A conversation too long for the model, or an answer a service declines:** stand-ins only. How a real
   LM Studio words its refusal was written from memory.
 - **Work IQ:** Microsoft's real program (version 1.0.1) was started on Linux up to the point where it needs

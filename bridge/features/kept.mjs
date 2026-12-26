@@ -138,6 +138,7 @@ export function asksToKeep(text) {
   return (KEEPS.test(s) && !(ASKS.test(s))) || (ZH_KEEPS.test(s) && !ZH_ASKS.test(s));
 }
 const COMPANY = { openai: 'ChatGPT', anthropic: 'Claude' };
+const aiOf = (provider) => (provider?.name.startsWith('GitHub') ? 'GitHub Copilot' : COMPANY[String(provider?.name).toLowerCase()]);
 export const keptWords = {
   name: 'keptWords', quiet: true,
   match(text, ctx) {
@@ -145,7 +146,7 @@ export const keptWords = {
     return { text };
   },
   async run(asked, ctx) {
-    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = COMPANY[String(ctx.cfg.provider.name).toLowerCase()] ?? 'the AI';
+    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = aiOf(ctx.cfg.provider) ?? 'the AI';
     const not = ctx.zh ? `没有发送给 ${company}：这句话像是要记下的内容。` : `Not sent to ${company}: it sounds like something to keep.`;
     // asking the AI anyway is one tap away, also when the note cannot be kept: that tap is the person's choice
     const anyway = { kind: 'kept', do: 'send', text: asked.text, ask: asked.text, company };
@@ -678,7 +679,7 @@ export default {
     /** "Ask the AI instead": the same question comes once more, and is not for here. */
     'POST kept-ask': (ctx, { body }) => {
       // the button named a company: if another one answers by now, nothing is passed on
-      const now = COMPANY[String(ctx.cfg?.provider?.name).toLowerCase()];
+      const now = aiOf(ctx.cfg?.provider);
       if (body?.company && ctx.cfg?.provider?.cloud && body.company !== (now ?? 'the AI')) {
         return { ok: false, en: `Your AI is ${now ?? 'another one'} now. Ask again.`, zh: `现在回答的是 ${now ?? '另一个 AI'}。请再问一次。` };
       }

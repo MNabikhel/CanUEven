@@ -1,11 +1,12 @@
 // "Make me an app that ...", "make the text shorter", "undo that": apps for the glasses, asked for by
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
+import { companyFor } from '../builder/model.mjs';
+import { inChinese } from '../glasses/copilot-words.js';
 import { wrap, LINE_WIDTH } from '../glasses/text.js';
 import { changedByVoice } from '../builder/howto.mjs';
 import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
-import { SERVICES } from '../settings.mjs';
 import { wishFor, offerFor, changeFor, answerKind, notForBuilder, looksAsked, YES_ANSWER, stopFor, stopsNamed, deletes, whereFor, oneThing } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
@@ -77,7 +78,7 @@ const sentOn = (text, ctx) => passOn === (ctx.unplain ?? text);      // also whe
 const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
 /** The builder as it is chosen now, and the company a build would be sent to with it: '' while it is built here. */
 const chosenIn = (ctx) => ctx.cameBuilder ?? ctx.cfg?.builder;
-const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.workIq ? SERVICES[chosenIn(ctx).service]?.company ?? 'a cloud service' : '');
+const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.workIq ? companyFor(chosenIn(ctx)) : '');
 /** "Build this as an app?" with the company's name, if the words would leave: nothing is sent before the tap. id: the
  *  app that is changed. covers: this tap also covers what is said about that app until it is closed. */
 function offered(ctx, wish, id, stays, ask) {
@@ -86,7 +87,7 @@ function offered(ctx, wish, id, stays, ask) {
   const ticket = crypto.randomBytes(9).toString('base64url'), to = stays ? '' : companyOf(ctx), key = chosenIn(ctx)?.provider;
   const name = id ? ctx.maker?.names?.().find((a) => a.id === id)?.name ?? '' : '';
   const covers = Boolean(to) && !stays && ctx.tools !== false && !(id && together.allowed(id, to, key));
-  const w = words(ctx), asks = name ? (to ? w.sendFor(to, name) : w.forApp(name)) : (to ? w.offerTo(to) : w.offer);
+  const w = words(ctx), who = ctx.zh ? inChinese(to) : to, asks = name ? (to ? w.sendFor(who, name) : w.forApp(name)) : (to ? w.offerTo(who) : w.offer);
   offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();             // the wish does not stay when nobody taps
   const tool = { kind: 'builder', do: 'offer', ticket, wish, to, name, covers, ask, lang: ctx.lang };

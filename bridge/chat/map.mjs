@@ -58,7 +58,7 @@ export const MAP = [
   at('apps.builder', 'name=build #build-save', 'apps built locally or cloud;where apps are built;build at home or online;same ai builds;done button builder', '应用在哪里做;本地做还是云做;同一个AI做;确定制作者', 'The choice of who builds'),
   at('apps.builder-key', '#build-key', 'key for building apps;builder password box;paid builder key;key in apps page', '做应用的密钥;应用页填密钥;做游戏的密码;制作者密钥框', 'Key for the builder'),
   at('apps.builder-model', '#build-model #build-model-name summary:More', 'model that builds;builder\'s model name;builder version;smarter building model;what it costs to build', '做应用用哪个模型;制作模型版本;做应用选型号;做一个多少钱', 'The builder\'s model'),
-  at('apps.builder-other', '#build-other', 'other builder price;cheaper builder;compare other service;switch to the other maker', '其他做应用的价格;更便宜的制作;另一家做应用;比较另一家价钱', 'The other service for building'),
+  at('apps.builder-other', '#build-other-row', 'other builder price;cheaper builder;compare other service;switch to the other maker', '其他做应用的价格;更便宜的制作;另一家做应用;比较另一家价钱', 'The other service for building'),
   at('apps.for-computer', '#app-build', 'app for this computer;game for my computer instead;play on pc;not for glasses;desktop game instead;make one for laptop', '给电脑做应用;电脑游戏;在电脑上玩;不是给眼镜的;做个电脑版;给笔记本做', 'Builds for this computer instead'),
   at('apps.show-all', '#came-all', 'show all the apps;more apps;see every game;the rest of them;full game list', '全部应用;更多应用;看全部游戏;剩下的呢;完整列表', 'Shows all apps that came with it'),
   at('apps.bring-back', 'text:own-back', 'bring back the ones i put away;get my removed app back;restore hidden games;i deleted a game;unhide apps;where did it go', '找回收起的应用;游戏删错了;恢复游戏;把藏的拿回来;游戏不见了', 'Brings back apps put away'),

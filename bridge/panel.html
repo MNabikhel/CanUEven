@@ -201,10 +201,10 @@
   .over { display: block; margin-bottom: 6px; }
   #settings .more { margin-top: 16px; } #chinese-part { margin-top: 12px; }
   #settings .more .field + .small, #model-help { margin-top: 8px; } #settings .more p + p, #lm-token-part, #cloud-model-part, #better-note, #speech-goes { margin-top: 8px; }
-  #lm-token-part, #cloud-model-part, #model-name-part { margin-top: 12px; } #cloud-warn { margin-top: 16px; }
+  #lm-token-part, #cloud-model-part, #model-name-part { margin-top: 12px; } #copilot-part > * + *, #build-copilot > * + * { margin-top: 8px; } #copilot-part ol, #build-copilot ol { padding-left: 20px; list-style: decimal; } #copilot-part li + li, #build-copilot li + li { margin-top: 4px; } #copilot-part:not([hidden]) + #key-part:not([hidden]) { margin-top: 16px; } #build-copilot { margin-bottom: 16px; } #cloud-warn { margin-top: 16px; }
   #build-goes, #update-note, #update-asks { margin-top: 12px; } #update-does { margin-top: 16px; }
   #better-part { margin-top: 12px; } #better-part .option:first-child { padding-top: 8px; }
-  #licence p + p { padding-bottom: 4px; } #licence .small a + a, .links button + button { margin-left: 16px; }
+  #licence p + p { padding-bottom: 4px; } #licence .small a + a, .links button:not([hidden]) ~ button { margin-left: 16px; }
   #settings .note { font-size: .875rem; line-height: 1.25rem; } #settings .note:not(.bad), #saved.note { color: var(--soft); } #saved.note { color: inherit; font-size: 1rem; line-height: 1.5rem; } #saved.note.bad { color: var(--stop); }
   #lm-checks { display: grid; gap: 16px; margin-top: 16px; } #lm-checks li > * { display: block; } #lm-checks .detail { color: var(--soft); overflow-wrap: anywhere; } #lm-checks .btn { margin-top: 8px; }
   #lm-checks .bad { color: inherit; } #lm-checks .bad .detail { color: var(--stop); }
@@ -661,22 +661,25 @@
           <div role="radiogroup" aria-label="The model that builds">
             <label class="option" id="build-same"><input type="radio" name="build" value=""><span><span id="build-same-name"></span><small id="build-same-also">It answers your questions too.</small></span></label>
             <label class="option"><input type="radio" name="build" value="lmstudio"><span>On this computer<small>Free and private. Good for simple apps.</small></span></label>
-            <label class="option"><input type="radio" name="build" value="cloud"><span>Claude or ChatGPT<small>Better apps. Paid, with your own key.</small></span></label>
+            <label class="option"><input type="radio" name="build" value="cloud"><span>Claude, ChatGPT or GitHub Copilot<small>Better apps. Paid, with your own key.</small></span></label>
           </div>
           <div class="arrive" id="build-cloud" style="margin-top:16px" hidden>
+            <p class="small links" id="build-other-row" style="margin-bottom:16px"></p>
+            <div id="build-copilot" hidden></div>
             <label class="small soft" id="build-key-name" for="build-key" style="display:block; margin-bottom:6px"></label>
-            <div class="field plain"><input type="password" id="build-key" autocomplete="new-password" spellcheck="false"></div>
+            <div class="field plain" id="build-key-row"><input type="password" id="build-key" autocomplete="new-password" spellcheck="false"></div>
             <p class="small soft" id="build-key-help" style="margin:8px 0 16px"></p>
             <div class="care">
               <p id="build-costs"></p>
+              <p id="build-trains" hidden></p>
               <p><span id="build-sends"></span> <span id="build-leaves"></span></p>
             </div>
             <details class="short" style="margin-top:12px"><summary><span>More</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary><div class="in">
               <label class="small soft" for="build-model" style="display:block; margin-bottom:6px">Model</label>
               <span class="pick"><select id="build-model"></select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
               <div class="field plain" id="build-name-row" style="margin-top:8px" hidden><input type="text" id="build-model-name" aria-label="The model's name" autocomplete="off" spellcheck="false"></div>
+              <p class="small soft" id="build-left" style="margin-top:8px" hidden></p>
               <p class="small soft" id="build-price" style="margin-top:8px"></p>
-              <p class="small" id="build-other-row" style="margin-top:8px" hidden><button type="button" class="text" id="build-other"></button></p>
               <dl id="build-points"></dl>
             </div></details>
           </div>
@@ -736,6 +739,7 @@
           <label class="option"><input type="radio" name="provider" value="lmstudio"><span>LM Studio on this computer<small>Answered on this computer.</small></span></label>
           <label class="option"><input type="radio" name="provider" value="openai"><span>ChatGPT<small>Needs your own key from OpenAI.</small></span></label>
           <label class="option"><input type="radio" name="provider" value="anthropic"><span>Claude<small>Needs your own key from Anthropic.</small></span></label>
+          <label class="option"><input type="radio" name="provider" value="copilot"><span>GitHub Copilot<small>Needs a Copilot plan and your own key from GitHub.</small></span></label>
         </div>
 
         <div class="more" id="local-part">
@@ -757,16 +761,23 @@
         </div>
 
         <div class="more arrive" id="cloud-part" hidden>
+          <div id="copilot-part" hidden></div>
+          <div id="key-part">
+          <p class="small" id="key-saved" hidden>A key is saved.</p>
+          <div id="key-field">
           <label class="small soft over" for="api-key" id="key-label"></label>
           <div class="field plain"><input type="password" id="api-key" autocomplete="new-password" spellcheck="false" aria-describedby="key-help"></div>
           <p class="small soft" id="key-help">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
           <p class="small soft" id="key-stays">It is saved on this computer only and is never shown again. <a class="text" id="key-at" target="_blank" rel="noopener">Create a key</a></p>
+          </div>
           <p class="small" id="key-note" role="status" hidden></p>
           <p class="small links" id="key-does" hidden><button class="text" type="button" id="key-check">Check the key</button> <button class="text" type="button" id="key-remove" hidden>Remove this key</button></p>
-          <div id="cloud-model-part" hidden>
+          <div id="cloud-models"><div id="cloud-model-part" hidden>
             <label class="small soft over" for="cloud-model">The model that answers</label>
             <span class="pick"><select id="cloud-model"></select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
             <div class="field plain" id="model-name-part" hidden><input type="text" id="model-name" spellcheck="false" aria-label="The model's name" placeholder="The model's name, as the service writes it"></div>
+            <p class="small soft" id="cloud-left" style="margin-top:8px" hidden></p>
+          </div></div>
           </div>
           <div class="care" id="cloud-warn">
             <div id="cloud-warn-text"></div>
@@ -823,7 +834,7 @@
             <label class="option"><input type="checkbox" id="workiq"><span>Let questions use Work IQ<small>Answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
               CanUEven never sees your Microsoft sign-in.</small></span></label>
             <p class="small"><a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">The Work IQ guide</a></p>
-            <p class="small soft" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.</p>
+            <p class="small soft" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to one. Choose LM Studio above to use Work IQ.</p>
             <div id="workiq-part" hidden>
               <div class="care" id="workiq-warn" hidden>
                 <p>With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:</p>

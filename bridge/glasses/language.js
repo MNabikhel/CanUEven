@@ -1,5 +1,6 @@
 // A screen in English or Chinese: which of the two, and its words put in place. The English words stand in the
 // page; a list gives the Chinese ones (glasses/phone.js for the phone, panel/words.js for the screen Apps).
+import { inChinese } from './copilot-words.js';
 import { traditional } from './traditional.js';
 
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);      // a brace that is not ours stays
@@ -15,12 +16,12 @@ export function wordsIn(lang, list, forms = {}) {
     if (Object.hasOwn(list, key)) return list[key];
     const day = DAY.exec(key);
     if (day) return `${day[3]}年${MONTHS.indexOf(day[1]) + 1}月${day[2]}日`;
-    for (const [shape, zh] of shapes) { const m = shape.exec(key); if (m) return fill(zh, Object.fromEntries(Object.entries(m.groups ?? {}).map(([k, v]) => [k, chinese(v) ?? v]))); }
+    for (const [shape, zh] of shapes) { const m = shape.exec(key); if (m) return fill(zh, Object.fromEntries(Object.entries(m.groups ?? {}).map(([k, v]) => [k, chinese(v) ?? inChinese(v)]))); }
     return null;
   };
   return (text, values = {}) => {
     const said = String(text ?? ''), zh = chinese(said.replace(/\s+/g, ' ').trim()) ?? said;
-    return fill(lang === 'zh-Hant' ? traditional(zh) : zh, values);
+    return fill(lang === 'zh-Hant' ? traditional(zh) : zh, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, inChinese(v)])));
   };
 }
 

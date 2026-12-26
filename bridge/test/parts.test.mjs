@@ -274,7 +274,7 @@ async function launcher({ whole = false, tries = 20, settings = '', asks = 1 } =
   const base = path.join(fs.mkdtempSync(path.join(tmp, 'launch-')), 'bridge'), file = path.join(base, '.env');
   fs.mkdirSync(base);
   const names = whole ? fs.readdirSync(bridgeDir).filter((n) => !['node_modules', 'test', '.local', '.env', '.bridge-token', '.bridge-seal', 'models', 'apps', 'kept', 'window-not-available.txt'].includes(n))
-    : ['app', 'update.mjs', 'proxy.mjs', 'settings.mjs', 'lib.mjs', 'package.json'];
+    : ['app', 'update.mjs', 'proxy.mjs', 'settings.mjs', 'copilot-models.mjs', 'lib.mjs', 'package.json'];
   for (const name of names) fs.cpSync(path.join(bridgeDir, name), path.join(base, name), { recursive: true });
   for (const [name, from, to] of [['app/launch.mjs', /USUAL_PORT = 8787, LAST_PORT = 8807/, `USUAL_PORT = ${usual}, LAST_PORT = ${usual + tries}`], ['app/launch.mjs', /ASK_TIMES = 5/, `ASK_TIMES = ${asks}`], ...(whole ? [['server.mjs', /env\.PORT \|\| 8787/, `env.PORT || ${usual}`]] : [])]) {
     const text = fs.readFileSync(path.join(base, name), 'utf8');

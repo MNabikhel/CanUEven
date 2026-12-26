@@ -452,6 +452,48 @@ OpenAI?", and only your tap on **Send** (**Send it** in the computer's chat) sen
 with nothing saved has nothing to send: your sentence is then handled like any other.) The answer is shown and not kept. An app's own
 question to the AI [does go](security.md#what-travels-where), switch or not.
 
+## Use GitHub Copilot instead (cloud)
+
+If you have a paid GitHub Copilot plan, or your company gives you one, CanUEven can ask Copilot. It is off until
+you choose it. **Nobody has tried this with a real key yet.**
+
+> **This is a cloud option.** Every question, and every answer, goes to GitHub and from there to the company that
+> made the model: OpenAI, Anthropic, Google or xAI. It uses your Copilot allowance, or your company's, and beyond
+> it GitHub may charge more. GitHub does not say clearly how long it keeps such questions. **At work, ask IT first.**
+
+1. In **Settings**, choose **GitHub Copilot** and press **Get GitHub's program**. That is a program made by GitHub:
+   about 110 MB to download, up to 300 MB on the disk. Nobody else gets it. It needs Node.js 20.19 or newer, or
+   22.12 or newer; the screen says so if yours is older.
+2. Press **Open GitHub's page for a new key** and sign in there. Name, 30 days and the permission should be filled in.
+   Look before you go on: the owner is you, and the only permission is **Copilot Requests**. If it is not there, add
+   it under the permissions for your account. Give no other. Then press **Generate token**.
+3. Copy the key, which begins with `github_pat_`, and paste it in Settings. CanUEven takes no classic key
+   (`ghp_...`), because that opens much more than Copilot. It cannot see whether a key has further permissions.
+4. With a plan of your own (Free, Pro, Pro+ or Max), GitHub may use what you send and what comes back to train its AI. If you do not want that,
+   open GitHub's [Copilot settings](https://github.com/settings/copilot/features) while you are signed in there, and set **Allow GitHub to use my data for AI model
+   training** to **Disabled**. A company's plan is excluded, and does not show this setting.
+5. Choose the model, press **Save**, and read the screen that comes first.
+
+After 30 days the key ends and CanUEven says so. Make a new one the same way.
+
+- **Models that are left out.** Some makers keep what is asked, also through GitHub. CanUEven does not offer those,
+  nor models of makers it does not know, and says how many it left out. This was read on GitHub's
+  [page about it](https://docs.github.com/en/copilot/reference/ai-models/model-hosting) on December 26, 2026. For OpenAI,
+  Google and xAI that page speaks of the company, not of each model, so a new model of theirs is offered as well. Google
+  may hold questions for up to 24 hours. A model you, or your company, have not switched on at GitHub is not offered either.
+- **Where the models run.** Claude models may run at Amazon or Google as well as at Anthropic.
+- **Going back to Copilot later** takes the model you had before. Press **Check the key** to see the list and choose another.
+- **Copilot Free does not work here.** With it GitHub picks the model itself, and then nobody could say which company
+  gets your words.
+- **A company's own address** that ends in `ghe.com` does not work yet.
+- **If your company does not allow it,** CanUEven shows GitHub's refusal and leaves it at that.
+- **For building apps,** choose it on the screen **Apps**, under **The model that builds**. An app takes several requests.
+- **To take it off:** choose something else in **Settings** and press **Save**. Then choose **GitHub Copilot** once more,
+  without saving, and press **Remove this key**. The program goes with it. (If Copilot also builds your apps, choose
+  another model for that first, under **Apps**.) To end the key itself, delete it at [github.com](https://github.com/settings/personal-access-tokens).
+
+What never goes to a cloud service holds here too. The switch for what one app has saved is not offered with Copilot.
+
 ## Work IQ: questions about your own work
 
 Work IQ is Microsoft's service that answers from a person's own work in Microsoft 365:
@@ -660,7 +702,7 @@ next start. Nothing is saved until you press **Save**; until then the menu says 
 
 | Setting | Choices |
 | --- | --- |
-| Where the answers come from | LM Studio on this computer, ChatGPT, or Claude; which model; and, when something is missing in LM Studio, what, with a button. **Choose the model that builds apps** opens that choice on **Apps** |
+| Where the answers come from | LM Studio on this computer, ChatGPT, Claude or GitHub Copilot; which model; and, when something is missing in LM Studio, what, with a button. **Choose the model that builds apps** opens that choice on **Apps** |
 | Hearing | Questions in English or Mandarin, one of them only; Simplified or Traditional characters; **Hears better** (a second speech model, about 243 MB, downloaded once, with its own licence); **Send by itself** after two seconds of quiet (needs **Hears better**, and can cut you off) |
 | Updates | The version you have. **Look for an update** asks GitHub, only when you press it |
 | Work IQ | Lets questions use your own work information in Microsoft 365. Off unless you switch it on |
@@ -687,7 +729,7 @@ flowchart LR
     S["Speech-to-text<br/>on this computer"]
     L["LM Studio<br/>the AI model"]
   end
-  C["OpenAI or Anthropic<br/>only if you choose it in Settings"]
+  C["OpenAI, Anthropic or GitHub<br/>only if you choose it in Settings"]
   M["Work IQ (Microsoft 365)<br/>only if you switch it on"]
   G <-- "Bluetooth" --> P
   P <-- "Wi-Fi or VPN,<br/>with a secret key" --> B
@@ -709,7 +751,7 @@ flowchart LR
 | Your apps | Your computer, inside CanUEven | Small programs in a locked box. They draw on the glasses through the bridge. |
 | Speech-to-text | Your computer, inside CanUEven | Turns the recording into text with a speech model. |
 | LM Studio | The same computer | Runs the AI model. CanUEven talks to it at `127.0.0.1:1234`, so LM Studio never has to be reachable from the network. |
-| Cloud model | The internet | Optional. Used only if you pick ChatGPT or Claude in Settings, or for building on the screen Apps, and add your own API key. |
+| Cloud model | The internet | Optional. Used only if you pick ChatGPT, Claude or GitHub Copilot in Settings, or for building on the screen Apps, and add your own API key. |
 | Connected services | The internet, or your home | Optional. Your calendar, to-dos, notes and home, one by one, on the screen Connectors. |
 | Work IQ | Microsoft 365 | Optional. Lets the model look up questions about your own work. Off unless you switch it on: see [Work IQ](#work-iq-questions-about-your-own-work). |
 
@@ -917,6 +959,7 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `bridge/speech.mjs`, `bridge/listening.mjs`, `bridge/answers.mjs` | The model behind **Hears better**, listening while you speak, and changing an answer |
 | `bridge/apps.mjs` | Pages the AI builds for the computer: the instruction to the model, the saved pages, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
+| `bridge/copilot.mjs`, `bridge/copilot-part.mjs`, `bridge/copilot-models.mjs` | GitHub Copilot: asking it, fetching GitHub's program, and which models may be used. `bridge/app/copilot/` pins the program. `node test/real-copilot.mjs` fetches the real program and runs the checks with it |
 | `bridge/workiq.mjs`, `bridge/mcp.mjs` | Work IQ: its rules, and starting Microsoft's Work IQ program and talking to it |
 | `bridge/tools.mjs` | The terminal helpers behind `npm run qr`, `npm run url` and `npm run sim` |
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio and the model offered for it, helpers |
@@ -947,7 +990,7 @@ takes the new value, the others are removed).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `PROVIDER` | `lmstudio` | `lmstudio`, `openai` or `anthropic` |
+| `PROVIDER` | `lmstudio` | `lmstudio`, `openai`, `anthropic` or `copilot` |
 | `LLM_MODEL` | the model loaded in LM Studio | Which model to ask |
 | `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows. Settings shows and keeps a value its list does not offer. |
 | `BETTER_HEARING` | `0` | `1` is **Hears better** in Settings |

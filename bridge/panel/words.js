@@ -2,9 +2,11 @@
 // panel/builder.js; here each has its Chinese ones. {n} is filled in. screens.test.mjs sees that nothing on it
 // is missing here. The words of the other screens are in screens.js and settings-words.js.
 import { wordsIn } from '../glasses/language.js';
+import { COPILOT_ZH, COPILOT_FORMS } from '../glasses/copilot-words.js';
 
 const LM_OFF = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.";
 export const ZH = {
+  ...COPILOT_ZH,
   // the screen itself
   Apps: '应用', 'Open {n}': '打开{n}',
   'Say what you want, and the AI builds an app for your glasses. You can also say it to the glasses: “Make me an app that counts my push-ups”.': '说出你想要什么，AI 就为你的眼镜做一个应用。也可以直接对眼镜说：“帮我做一个数俯卧撑的应用”。',
@@ -85,7 +87,11 @@ export const ZH = {
   "Your description of the app, its code, what went wrong when it was tried with made-up data, and what your connectors can do. Never what is in your calendar, mail or notes.": '你对应用的描述、应用的代码、用编造的数据试运行时出的错，以及你的连接器能做什么。绝不包括你的日历、邮件或笔记里的内容。',
  
   'Your questions': '你的提问', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.': '回答问题的模型不变。如果用的是这台电脑上的 LM Studio，你的提问就留在这台电脑上。',
-  'What the company keeps': '公司会保留什么', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.': 'Anthropic 和 OpenAI 都表示，会在大约 30 天内删除 API 账户发送的内容，但有例外，例如法律要求保留时。',
+  'What the company keeps': '公司会保留什么',
+  "Each app and each change takes several requests from your Copilot allowance, or your company's. Beyond it, GitHub may charge more. What an app costs is not known here.": '每个应用、每次修改都要从你或你公司的 Copilot 额度里用掉几次请求。超出后，GitHub 可能另外收费。一个应用要多少钱，这里不清楚。',
+  'GitHub does not say clearly how long it keeps such requests. The models offered here are ones whose maker has agreed with GitHub not to keep them. Google may hold them for up to 24 hours.': 'GitHub 没有说清楚这些请求会保留多久。这里提供的模型，其制作公司已与 GitHub 约定不保留。Google 可能会保存最多 24 小时。',
+  'Tick the box to confirm that descriptions of apps and their code may be sent to GitHub and the company that made the model.': '请勾选方框，确认可以把应用的描述和代码发送给 GitHub 和制作模型的公司。',
+  'Paste your GitHub API key first.': '请先粘贴你的 GitHub 密钥。', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.': 'Anthropic 和 OpenAI 都表示，会在大约 30 天内删除 API 账户发送的内容，但有例外，例如法律要求保留时。',
   'The model that builds': '制作应用的模型', 'The model that answers my questions': '回答我提问的模型', 'Whatever is chosen in Settings.': '在“设置”里选的那个。',
   'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private and at no charge. Best for simple apps.': '私密，不收费。适合简单的应用。',
   'One of the strongest models. Needs your own Anthropic API key.': '最强的模型之一。需要你自己的 Anthropic API 密钥。', 'One of the strongest models. Needs your own OpenAI API key.': '最强的模型之一。需要你自己的 OpenAI API 密钥。',
@@ -106,6 +112,7 @@ export const ZH = {
   'Paste your Anthropic API key first.': '请先粘贴你的 Anthropic API 密钥。', 'Paste your OpenAI API key first.': '请先粘贴你的 OpenAI API 密钥。',
   'Tick the box to confirm that descriptions of apps and their code may be sent to Anthropic.': '请勾选方框，确认可以把应用的描述和代码发送给 Anthropic。', 'Tick the box to confirm that descriptions of apps and their code may be sent to OpenAI.': '请勾选方框，确认可以把应用的描述和代码发送给 OpenAI。',
   'Anthropic did not accept the API key. Check it in the settings.': 'Anthropic 没有接受这个 API 密钥。请检查一下。', 'OpenAI did not accept the API key. Check it in the settings.': 'OpenAI 没有接受这个 API 密钥。请检查一下。',
+  'Work IQ is on, so nothing is sent to GitHub. Apps are built by LM Studio on this computer until Work IQ is switched off.': 'Work IQ 开着，所以什么都不会发送给 GitHub。关闭 Work IQ 之前，由这台电脑上的 LM Studio 制作应用。',
   'Work IQ is on, so nothing is sent to Anthropic. Apps are built by LM Studio on this computer until Work IQ is switched off.': 'Work IQ 开着，所以什么都不会发送给 Anthropic。关闭 Work IQ 之前，由这台电脑上的 LM Studio 制作应用。', 'Work IQ is on, so nothing is sent to OpenAI. Apps are built by LM Studio on this computer until Work IQ is switched off.': 'Work IQ 开着，所以什么都不会发送给 OpenAI。关闭 Work IQ 之前，由这台电脑上的 LM Studio 制作应用。',
   'CanUEven has stopped. Double-click the start file again and leave its window open.': 'CanUEven 已经停止。请再次双击启动文件，并让它的窗口一直开着。',
   'This app was made or changed while Work IQ was on, or it is not known whether it was. Its words and code are not sent to a cloud service, so only a model on this computer can change it. To do that, open the screen Apps on the computer, press Change beside "Built by", and choose "On this computer".': '这个应用是在 Work IQ 开着时制作或修改的，或者不清楚是不是。它的文字和代码不会发送给云端服务，所以只有这台电脑上的模型可以修改它。请在电脑上打开“应用”页面，按“制作者”旁边的“修改”，再选择“在这台电脑上”。',
@@ -165,7 +172,7 @@ export const ZH = {
   'It answers your questions too.': '它也回答你的提问。',
   'On this computer': '在这台电脑上',
   'Free and private. Good for simple apps.': '免费、私密。适合简单的应用。',
-  'Claude or ChatGPT': 'Claude 或 ChatGPT',
+  'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Claude, ChatGPT or GitHub Copilot': 'Claude、ChatGPT 或 GitHub Copilot', 'It is saved on this computer only and is never shown again.': '它只保存在这台电脑上，以后不会再显示。',
  
  
  
@@ -195,6 +202,7 @@ export const ZH = {
 
 /** Whole sentences that the computer sends with something already in them. */
 export const FORMS = {
+  ...COPILOT_FORMS,
   'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',
   '{c} sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.': '{c} 发来的不是回答。请检查网络连接（访客 Wi-Fi 可能要你先登录），然后再试。',
   'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.': '模型服务器发来的不是回答。请再试一次。如果一直这样，请重新启动模型服务器。',

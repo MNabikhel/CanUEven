@@ -2,6 +2,8 @@
 // papers.js, kept.js, cards.js, stage.js, speech.js), and what the computer answers there when something cannot be done.
 // screens.js puts them in place; screens.test.mjs sees that none is missing.
 
+import { COPILOT_ZH, COPILOT_FORMS } from '../glasses/copilot-words.js';
+
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
   Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Answered on this computer.': '在这台电脑上回答。',
@@ -31,7 +33,15 @@ export const ZH = {
   'Check the key': '检查密钥', 'Really remove it?': '真的移除？', 'Remove this key': '移除这个密钥', 'Paste the token here': '把令牌粘贴到这里',
   "The model's name": '模型的名称', "The model's name, as the service writes it": '模型的名称，照服务网站上的写法',
   'The usual one': '常用的那个', 'Another model: type its name': '别的模型：输入它的名称',
-  'The key works.': '密钥可以用。', 'Choose ChatGPT or Claude first.': '请先选择 ChatGPT 或 Claude。',
+  'The key works.': '密钥可以用。', 'Choose ChatGPT, Claude or GitHub Copilot first.': '请先选择 ChatGPT、Claude 或 GitHub Copilot。',
+  // GitHub Copilot
+  'Needs a Copilot plan and your own key from GitHub.': '需要 Copilot 订阅，以及你自己在 GitHub 的密钥。',
+  ...COPILOT_ZH,
+  "GitHub's program is here.": 'GitHub 的程序已经下载好。', "To save, get GitHub's program first.": '要保存，请先下载 GitHub 的程序。',
+  "The key and GitHub's program are gone from this computer. To end the key, delete it at github.com/settings/personal-access-tokens.": '密钥和 GitHub 的程序已从这台电脑上移除。要让密钥失效，请到 github.com/settings/personal-access-tokens 删除它。',
+  'With this choice, questions for the AI and its answers go to GitHub over the internet, and from there to the company that made the model: OpenAI, Anthropic, Google or xAI.': '选择这一项后，给 AI 的问题和它的回答会通过互联网发送给 GitHub，再转给制作模型的公司：OpenAI、Anthropic、Google 或 xAI。',
+  "They use your Copilot allowance, or your company's. Beyond it, GitHub may charge more.": '它们会用掉你或你公司的 Copilot 额度。超出后，GitHub 可能另外收费。', 'GitHub does not say clearly how long it keeps them. At work, ask IT first.': 'GitHub 没有说清楚会保留多久。在公司使用前，请先问 IT 部门。',
+  'This is a key for GitHub Copilot. Open Settings and choose GitHub Copilot there.': '这是 GitHub Copilot 的密钥。请打开“设置”，在那里选择 GitHub Copilot。',
   'This key answers your questions now. Choose something else above and save, then remove the key.': '现在正用这个密钥回答你的问题。请先在上面选择别的并保存，再移除密钥。', 'This key builds your apps. Under Apps, choose something else that builds them, then remove the key.': '现在正用这个密钥制作你的应用。请先在“应用”里选择别的，再移除密钥。',
   // hearing
   'Questions are spoken in': '提问用的语言', 'English or Mandarin': '英语和普通话', 'English only': '只用英语', 'Mandarin only': '只用普通话', 'Any (settings file)': '任何语言（设置文件）',
@@ -49,7 +59,7 @@ export const ZH = {
   'The service was changed. Close Settings, open it again and look.': '服务已经换了。请关闭“设置”，重新打开看看。',
   'Let questions use Work IQ': '允许提问时使用 Work IQ', 'The Work IQ guide': 'Work IQ 说明',
   'Answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats. CanUEven never sees your Microsoft sign-in.': '根据你自己在 Microsoft 365 里的工作内容回答：邮件、日历、会议、文件和聊天。CanUEven 看不到你的 Microsoft 登录信息。',
-  'Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.': '选了云端服务时不能使用：公司信息绝不会发送给 OpenAI 或 Anthropic。要使用 Work IQ，请在上面选择 LM Studio。',
+  'Not available with a cloud service: company information is never sent to one. Choose LM Studio above to use Work IQ.': '选了云端服务时不能使用：公司信息绝不会发送给云端服务。要使用 Work IQ，请在上面选择 LM Studio。',
   'With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:': '打开 Work IQ 后，回答里可能有公司信息，所以请先确认公司允许。打开期间：',
   'Answers reach the phone only over an encrypted connection.': '回答只通过加密连接传到手机。','They pass through the Even app on their way to the glasses.': '回答会经过 Even 应用传到眼镜。',
   'Microsoft bills Work IQ use to your company, in Copilot Credits.': 'Microsoft 会向你的公司收取 Work IQ 的费用，以 Copilot Credits 计。', "LM Studio's own log files on this computer keep the questions and what Work IQ answered.": '这台电脑上 LM Studio 自己的日志文件会保留问题和 Work IQ 的回答。',
@@ -77,7 +87,7 @@ export const ZH = {
   'Another window is saving the settings, so this change was not saved. The settings will be shown here as soon as that is done...': '另一个窗口正在保存设置，所以这个更改没有保存。等它完成，这里就会显示新的设置……',
   'The settings were saved from another window, so this change was not saved. This page now shows the settings as they are. If something is still missing, change it and save again.': '设置已从另一个窗口保存，所以这个更改没有保存。现在这个页面显示的是当前的设置。如果还缺什么，请更改后再保存。',
   "That value has characters that can't be saved in the settings file. Check it and type or paste it again.": '里面有不能保存到设置文件里的字符。请检查一下，再输入或粘贴一次。', 'The settings file could not be read, so nothing was changed. Check that this computer user may open it, then try again.': '无法读取设置文件，所以什么都没有改动。请确认这个电脑用户可以打开它，然后再试。',
-  'Nothing to save.': '没有要保存的内容。', 'Choose LM Studio, ChatGPT or Claude.': '请选择 LM Studio、ChatGPT 或 Claude。', 'An API token has no spaces in it. Paste it again.': 'API 令牌里没有空格。请重新粘贴。',
+  'Nothing to save.': '没有要保存的内容。', 'Choose LM Studio, ChatGPT, Claude or GitHub Copilot.': '请选择 LM Studio、ChatGPT、Claude 或 GitHub Copilot。', 'An API token has no spaces in it. Paste it again.': 'API 令牌里没有空格。请重新粘贴。',
   'Work IQ only works with LM Studio on this computer. Company information is never sent to a cloud service.': 'Work IQ 只能和这台电脑上的 LM Studio 一起使用。公司信息绝不会发送给云端服务。', 'Work IQ only works with LM Studio on this computer.': 'Work IQ 只能和这台电脑上的 LM Studio 一起使用。',
   'Tick the box to confirm that Work IQ may be used.': '请勾选方框，确认可以使用 Work IQ。', 'Choose how CanUEven reaches Work IQ.': '请选择 CanUEven 怎样连接 Work IQ。', "That is not a server name. Use the name Work IQ has in LM Studio's mcp.json, for example workiq.": '这不是服务器的名称。请用 Work IQ 在 LM Studio 的 mcp.json 里的名称，例如 workiq。',
   'Choose the language from the list.': '请从列表里选择语言。', 'Choose Simplified or Traditional.': '请选择简体或繁体。', "That doesn't look like a web address. It should look like https://my-pc.example.ts.net": '这不像网址。它应该像这样：https://my-pc.example.ts.net',
@@ -104,6 +114,7 @@ export const ZH = {
 };
 /** Lines that come with something in them already. A longer one stands before a shorter one it begins with. */
 export const FORMS = {
+  ...COPILOT_FORMS,
   'Your apps and {c}': '应用与 {c}',
   'Let {c} see what is in your apps, when you tap Send': '你点“发送”时，让 {c} 看到应用里的内容',
   'Off: your questions take nothing from your apps. On: when a question names an app that has something saved, you are asked first, and that goes to {c} only when you tap Send.': '关闭时：你的提问不会带走应用里的任何内容。开启时：问题点名一个保存了内容的应用时会先问你，只有你点“发送”，这些内容才会发给 {c}。',

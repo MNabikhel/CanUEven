@@ -10,14 +10,13 @@ import { renames } from './together.mjs';
 import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
-import { costOf, nameOf, sameBuilder } from './model.mjs';
+import { companyFor, costOf, nameOf, sameBuilder } from './model.mjs';
 import { whoBuilds, sendToBuild } from './stays.mjs';
 import { needsInternet, notForBuilder } from './wish.mjs';
 import { sketchReader } from './sketch.mjs';
 import { recipeFor, changedRecipe, appOf } from './recipes.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
 import { MAX_REQUEST } from '../apps.mjs';
-import { SERVICES } from '../settings.mjs';
 
 const CORRECTIONS = 3;                     // times the model may correct an app that does not work
 const MOST_JOBS = 3;                       // apps being made at the same time; they are made one after the other
@@ -151,7 +150,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   }
 
   /** The company the wish is sent to, or '' while it stays here: said wherever it shows how far it is. */
-  function goesTo(job, who) { job.to = who.provider.cloud ? SERVICES[who.service]?.company ?? 'a cloud service' : ''; return who; }
+  function goesTo(job, who) { job.to = who.provider.cloud ? companyFor(who) : ''; return who; }
   function queue(job) {
     job.state = 'building'; job.step = 'waiting'; job.sketch = job.base ? null : sketchReader(job.sketch?.n);      // only for a new app
     inTurn(() => make(job)).catch((e) => { failed(job, e); });

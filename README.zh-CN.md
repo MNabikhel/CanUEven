@@ -72,7 +72,7 @@
 
 第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。如果是工作单位的电脑：请到此为止，先问 IT 部门。
 
-**谁来回答？** 安装 [LM Studio](https://lmstudio.ai)（免费，有它自己的条款），打开一次，再按下载推荐模型的按钮。也可以用你自己的 API 密钥使用 ChatGPT 或 Claude，按问题收费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。
+**谁来回答？** 安装 [LM Studio](https://lmstudio.ai)（免费，有它自己的条款），打开一次，再按下载推荐模型的按钮。也可以用你自己的 API 密钥使用 ChatGPT 或 Claude，按问题收费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。如果你有付费的 GitHub Copilot 订阅，也可以用它（[Copilot 密钥](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read)，[步骤](docs/guide.md#use-github-copilot-instead-cloud)）；还没有人用真实的密钥试过。
 
 **连接手机**（与电脑同一个 Wi-Fi）：
 1. 只需一次：用 Even 应用的账号登录 [hub.evenrealities.com](https://hub.evenrealities.com)，然后彻底关闭应用再打开。
@@ -92,7 +92,7 @@
 ## 默认保护隐私
 
 - **默认情况：** 你的声音在你的电脑上变成文字，由电脑上的 AI 回答。CanUEven 不记录也不保存问题和回答。LM Studio 会在你的电脑上保留它自己的日志。语音部分本会向 Microsoft 发送使用情况报告；CanUEven 把它关掉了，Windows 上也一样。
-- **什么会离开电脑：** 用 ChatGPT 或 Claude 时，问题会发给那家公司。应用里保存的内容留在电脑上：相应的开关一开始是关着的。即使打开了，点名某个应用的问题在你点“发送”之前什么都不会发出，每次都要点，只发那一个应用（应用里没有保存任何东西时例外：这句话会像平常一样处理，应用里的任何内容都不会一起发出）；你的笔记、文件、演讲稿，以及 CanUEven 自己的计时器、提醒和清单绝不会一起发出（应用自己保存的内容里可能有这类字句）。能改动这台电脑上 CanUEven 文件的人（或程序）可以手动把开关打开。应用自己问 AI 时，问的话总会发出去。你连接的服务或 Work IQ（工作邮件和日历），设置好之后会通过互联网查询。
+- **什么会离开电脑：** 用 ChatGPT 或 Claude 时，问题会发给那家公司。用 GitHub Copilot 时，问题会发给 GitHub 和制作你所选模型的公司。应用里保存的内容留在电脑上：相应的开关一开始是关着的。即使打开了，点名某个应用的问题在你点“发送”之前什么都不会发出，每次都要点，只发那一个应用（应用里没有保存任何东西时例外：这句话会像平常一样处理，应用里的任何内容都不会一起发出）；你的笔记、文件、演讲稿，以及 CanUEven 自己的计时器、提醒和清单绝不会一起发出（应用自己保存的内容里可能有这类字句）。能改动这台电脑上 CanUEven 文件的人（或程序）可以手动把开关打开。应用自己问 AI 时，问的话总会发出去。你连接的服务或 Work IQ（工作邮件和日历），设置好之后会通过互联网查询。
 - **使用代理时：** 更新、语音模型和云端服务经由电脑上设置的代理；其他都不经过，除非电脑上设置了 `NODE_USE_ENV_PROXY`（这时 Node.js 会让 `NO_PROXY` 之外的一切都经过代理）。首次启动的下载（Node.js 和组件）由别的程序完成：它们按自己的规则使用 `HTTPS_PROXY`，但不会使用在 Windows 或 macOS 网络设置里手动填写的代理。只用替身代理试过，从未在公司网络上试过。[详情](docs/guide.md#on-a-company-computer)。
 - **我们无法保证的：** 声音和文字经过 Even 应用，而 Even 没有说明它会转发什么。公司信息经过眼镜之前请先问 IT。[完整说明](docs/security.md)。
 

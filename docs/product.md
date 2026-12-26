@@ -51,7 +51,7 @@ for working on the project are in [CLAUDE.md](../CLAUDE.md).
 ## Privacy, in product terms
 
 - **Full privacy is promised with LM Studio only**, a model on your own computer. With ChatGPT,
-  Claude or any service on the internet, assume nothing is private. CanUEven says so and asks before
+  Claude, GitHub Copilot or any service on the internet, assume nothing is private. CanUEven says so and asks before
   it switches, and LM Studio stays the default.
 - **What goes further needs a new yes.** If a change would let a model or a company read more, or
   look in more places, the owner decides first. In use, the person at the computer ticks or taps.

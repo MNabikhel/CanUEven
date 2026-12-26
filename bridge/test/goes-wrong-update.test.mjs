@@ -91,7 +91,7 @@ test('cut off, damaged, and a kept file is gone too: not started, and the window
 
 /** The real launcher in the copy, with stand-ins for what it loads afterwards. */
 function withLauncher(copy) {
-  for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'lib.mjs', 'settings.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));
+  for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'lib.mjs', 'settings.mjs', 'copilot-models.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));
   copy.write('bridge/app/window.mjs', "export const NOTE_NAME = 'n', OLD_NODE = ''; export const programPath = () => '', programOnDisk = () => false, partsHere = () => false, windowChoice = () => 'off', windowPlan = () => 'browser', windowNodeProblem = () => '', fetchProgram = () => {}, rememberNoWindow = () => {}, noted = () => false;");
   copy.write('bridge/start.mjs', "import './server.mjs';");
   fs.symlinkSync(path.join(bridgeDir, 'node_modules'), path.join(copy.dir, 'bridge', 'node_modules'), 'junction');

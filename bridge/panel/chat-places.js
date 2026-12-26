@@ -75,7 +75,7 @@ export async function show(place, values, go, { at, wanted = () => true, below =
   if (button && !button.hidden && button.getAttribute?.('aria-expanded') !== 'true') button.click?.();
   // a cloud service's part of Settings is there once that service is picked. Picking it is the person's own press:
   // until then the choice itself is what is marked
-  const pick = values?.company ? () => document.querySelector(`input[value="${values.company === 'anthropic' ? 'anthropic' : 'openai'}"]`) : null;
+  const pick = values?.company ? () => document.querySelector(`input[value="${['anthropic', 'copilot'].includes(values.company) ? values.company : 'openai'}"]`) : null;
   let el = null;
   for (let i = 0; i < TRIES; i++) {
     if (!wanted()) return null;

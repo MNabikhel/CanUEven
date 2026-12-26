@@ -3,6 +3,7 @@
 //   OpenAI (ChatGPT) or Anthropic (Claude): cloud services. The question's text is sent
 //   to them over the internet, using the owner's own API key. Speech is still turned
 //   into text on this PC, so no audio ever leaves it.
+//   GitHub Copilot: a cloud service too, through GitHub's own program (copilot.mjs).
 //
 // Each provider offers:
 //   name, cloud                     for the status lines
@@ -26,14 +27,19 @@
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
 import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
 import { proxyInWay, PROXY } from './update.mjs';
 import { netFetch, proxyWords } from './proxy.mjs';
 import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
+import { copilot } from './copilot.mjs';
+import { dataPaths } from './settings.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
 
 const MINUTE = 60000;
+const FOLDER = path.dirname(fileURLToPath(import.meta.url));
 
 // What the servers and services say when a request is longer than the model can read: LM Studio, llama.cpp and
 // others ("the number of tokens to keep ... context length", "exceeds the available context size"), OpenAI, Claude.
@@ -55,7 +61,7 @@ const ANSWER_MS = 180000, MOST_MS = 260000;
 
 /** Watches the time of one request. ms: as ANSWER_MS. end: when it is over however much still arrives (a clock time).
  *  -> { signal (also aborted with cancel), over (aborted: the time ran out), piece() (something arrived), done() } */
-function patience(ms, end, cancel) {
+export function patience(ms, end, cancel) {
   const over = new AbortController(), quiet = Date.now() + ms;
   let last = 0, timer;
   const look = () => {
@@ -67,7 +73,7 @@ function patience(ms, end, cancel) {
   return { signal: cancel ? AbortSignal.any([cancel, over.signal]) : over.signal, over: over.signal, piece: () => { last = Date.now(); }, done: () => clearTimeout(timer) };
 }
 /** The error for that, marked: what was written by then is kept (server.mjs). */
-const tooSlow = (words) => Object.assign(new Error(words), { slow: true });
+export const tooSlow = (words) => Object.assign(new Error(words), { slow: true });
 
 /** The conversation without its oldest turn, or null when only what is needed is left. A picture goes with the first question. */
 function withoutOldest(history, needs) {
@@ -82,7 +88,7 @@ function withoutOldest(history, needs) {
  *  refuses that at once. ask(history, show) is one try. When the model has thought first and ran out of room then,
  *  one more try is made with only what is needed. Once some of the answer is there, it is not asked again.
  *  plain: what the person is told when nothing is left to leave out. */
-async function asFits({ history, needs = 0, onProgress, plain }, ask) {
+export async function asFits({ history, needs = 0, onProgress, plain }, ask) {
   for (let left = 0; ;) {
     let thought = false, wrote = false;
     const show = onProgress && ((p) => { thought = true; wrote ||= Boolean(p.answer); onProgress(p); });
@@ -106,7 +112,7 @@ const notAnAnswer = (who) => `${who} sent something that is not an answer. Check
  *  afresh). Callers who ask while a check is under way wait for that one, not a new one.
  *  retry: skip a remembered failure. A question checks again, as the blip the status poll
  *  saw may be over, and a question should never fail with an old error. */
-function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
+export function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
   let value = null, error = null, at = 0, atClock = 0, pending = null;
   // The longer of two: the computer's clock set back would keep an old failure for as long as it was set back,
   // and performance.now stands still on some computers while they sleep.
@@ -121,7 +127,7 @@ function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
     })();
     return pending;
   };
-  get.forget = () => { value = null; };                                   // a question found it is no longer so
+  get.forget = () => { value = error = null; };                           // a question found it is no longer so
   return get;
 }
 
@@ -159,9 +165,9 @@ const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers
 
 /** A company's service on a network whose proxy CanUEven cannot go through (update.mjs). */
 const behindProxy = async (url) => !isLocalUrl(url) && proxyInWay(url);
-const proxyCloud = (name) => `${PROXY} To use ${name}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.`;
+export const proxyCloud = (name) => `${PROXY} To use ${name}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.`;
 /** A service's own words are passed on. Should they repeat the key or token it was sent, that is taken out. */
-const keyHidden = (key) => (said) => (key && key.length >= 8 ? String(said).replaceAll(key, '(the key)') : String(said));
+export const keyHidden = (key) => (said) => (key && key.length >= 8 ? String(said).replaceAll(key, '(the key)') : String(said));
 
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
@@ -177,7 +183,7 @@ const NOT_PROVEN = (name) => `${name} could not prove who it is, so nothing was 
 const badCertificate = (e) => { for (let x = e; x; x = x.cause) if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(x.code ?? '')) return true; return false; };
 
 /** What tells one company account from another, without holding the key: a hash of the whole address and the key. */
-const identityOf = (url, key) => createHash('sha256').update(`${url}\n${key}`).digest('hex').slice(0, 32);
+export const identityOf = (url, key) => createHash('sha256').update(`${url}\n${key}`).digest('hex').slice(0, 32);
 
 export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
@@ -863,7 +869,13 @@ export function makeProvider(env) {
       apiKey: env.OPENAI_API_KEY, wanted: env.LLM_MODEL || 'gpt-6.3-astra', maxTokens, ...times,
     });
   }
-  if (which !== 'lmstudio' && which !== 'local') throw new Error(`PROVIDER is "${env.PROVIDER}". Use lmstudio, openai or anthropic.`);
+  if (which === 'copilot') {
+    if (!env.COPILOT_REQUESTS_KEY) throw new Error('No key for GitHub Copilot is saved. Add it in the settings.');
+    const test = env.COPILOT_TEST_URL || '';                              // for the checks: this computer only, so that the key goes nowhere else
+    if (test && !onThisComputer(test)) throw new Error('COPILOT_TEST_URL is for the checks, and has to be on this computer.');
+    return copilot({ wanted: env.LLM_MODEL || '', key: env.COPILOT_REQUESTS_KEY, local: dataPaths(FOLDER, env).local, test: test.replace(/\/$/, ''), restMs: Number(env.COPILOT_REST_MS) || undefined, ...times });
+  }
+  if (which !== 'lmstudio' && which !== 'local') throw new Error(`PROVIDER is "${env.PROVIDER}". Use lmstudio, openai, anthropic or copilot.`);
   return openAiCompatible({
     name: 'LM Studio', cloud: false, url: (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, ''),
     apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 1024,

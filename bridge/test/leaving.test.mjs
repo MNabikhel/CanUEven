@@ -93,6 +93,12 @@ test('from one company to another: the warning only; in Chinese, both scripts', 
   assert.match((await open({ language: 'zh-Hant' })).doc.words(), /請當作沒有任何隱私/);
 });
 
+test('with GitHub Copilot it says that GitHub may train its AI with it, and where that is switched off', async () => {
+  for (const [language, form] of [['en', /to train its AI, unless you switch that off/], ['zh', /训练它的 AI/]]) {
+    for (const more of [{}, { builds: true }, { local: false }]) { const s = await open({ to: 'copilot', language, ...more }); assert.match(s.doc.words(), form); assert.match(s.doc.words(), /Allow GitHub to use my data for AI model training/); }
+    assert.doesNotMatch((await open({ to: 'openai', language })).doc.words(), form);
+  }
+});
 test('every way to a company on the computer goes through that screen before anything is saved', () => {
   const panel = read('panel.js'), builder = read('panel/builder.js');
   assert.match(panel, /const answer = await askToLeave\(p, [^\n]*\n\s+if \(answer === null\) return;\n\s+if \(!answer\) [^\n]*\n\s+note\([^\n]*\n\s+settings = await post\('settings', \{ provider: p/);
