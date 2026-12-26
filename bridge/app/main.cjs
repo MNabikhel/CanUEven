@@ -44,7 +44,7 @@ function startBridge() {
   const take = (chunk) => {
     for (const line of String(chunk).split(/\r?\n/)) {
       if (!line.trim() || /█|▀|▄|Warning:|trace-warnings|sharp\.pixelplumbing/.test(line)) continue;   // skip blank lines, QR art, library notices
-      lines.push(line.replace(/\/k\/[\w-]{16,}/g, '/k/...'));            // the bridge key is not for the screen
+      lines.push(line.replace(/\/k\/[\w-]{16,}(?:\/?#[\w-]+)?/g, '/k/...'));            // the bridge key is not for the screen
       if (lines.length > 60) lines.shift();
       toSplash('line', lines.at(-1));
     }

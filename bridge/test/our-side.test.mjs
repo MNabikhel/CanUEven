@@ -45,6 +45,17 @@ async function refused(t, rows) {
   }
 }
 
+/** Each row: [sentence, what the model writes]: a note is offered, with the words as they were said. */
+async function noted(t, rows) {
+  const w = await bridge(t);
+  for (const [text, wrote] of rows) {
+    const got = await w.send(text, wrote);
+    assert.equal(got.tool?.kind, 'kept', `${text} <- ${wrote}: ${got.reply}`);
+    assert.ok(text.startsWith(got.tool.text.replace(/[。！]$/u, '')), `${text}: ${got.tool.text}`);
+    assert.doesNotMatch(got.reply, /我会|我记下了|\[/u);
+  }
+}
+
 const LAUNDRY = [one('laundry')], MUM = [reminder('给妈妈打电话', '20:00')];
 test('a right reading is offered: "-ish", "quit timing it", a light verb, 撤了, words that stand apart', async (t) => {
   await offered(t, [
@@ -111,11 +122,39 @@ test('a time, something to be done and 帮我记着 ask for a reminder, not for 
     ['下午三点该给花浇水了，帮我记着', '[order] 下午三点提醒我给花浇水', [], { kind: 'timer', label: '给花浇水' }],
     ['中午十二点半该给鱼缸换水了，你帮我记着', '[order] 中午十二点半提醒我给鱼缸换水', [], { kind: 'timer', label: '给鱼缸换水' }],
   ]);
-  await refused(t, [
+  // no line that may be offered: the note is, as for any other words that are to be kept in mind, and never what the model said
+  await noted(t, [
+    ['下午三点该给花浇水了，帮我记着', '好的，我会记住的。'],
+    ['下午三点该给花浇水了，帮我记着', '[question] 好的，我会记住的。'],
+    ['下午三点该给花浇水了，帮我记着', '[order] none'],
+    ['下午三点该给花浇水了，帮我记着', ''],
+    ['下午三点要开会，记着', '[order] 好的，我记下了。'],
+    ['8点要吃药，帮我记着', '[order] 我会提醒你的'],
+    ['三点我得去接孩子，记着', '[question] 好的。'],
     ['下午三点该给花浇水了，帮我记着', '[order] 下午四点提醒我给花浇水'],
     ['下午三点该给花浇水了，帮我记着', '[order] 下午三点提醒我给草浇水'],
     ['中午十二点半该给鱼缸换水了，你帮我记着', '[order] 晚上十二点半提醒我给鱼缸换水'],
   ]);
+});
+
+test('"two points", "a bit later" and "the fifth point" are no time of day: a note at once, and no model is asked', async (t) => {
+  const w = await bridge(t);
+  for (const text of ['有两点要跟老板说，帮我记着', '有一点要注意，帮我记着', '合同第五点要改，帮我记着', '晚一点要给老张回电话，帮我记着', '两点要注意，帮我记着', '有兩點要跟老闆說，幫我記著', '差一点要迟到，帮我记着']) {
+    const before = w.model.asked.length, got = await w.send(text, '[order] 下午两点提醒我跟老板说');
+    assert.equal(got.tool?.kind, 'kept', `${text}: ${got.reply}`);
+    assert.equal(w.model.asked.length, before, text);
+  }
+});
+
+test('with the model not running, or on another computer, what is to be kept in mind is a note', async (t) => {
+  const texts = ['下午三点要开会，记着', '8点要吃药，帮我记着', '三点我得去接孩子，记着'];
+  const gone = await bridge(t); gone.model.close();
+  for (const text of texts) { const got = await gone.send(text); assert.equal(got.tool?.kind, 'kept', `${text}: ${got.reply}`); }
+  if (process.platform === 'win32') return;                                // no address there stands for another computer
+  const other = await fakeModel('[order] 下午三点提醒我开会'); t.after(() => other.close());
+  const far = await bridge(t, { env: { LLM_URL: other.url.replace('127.0.0.1', '0.0.0.0'), ALLOW_REMOTE: '1' } });
+  for (const text of texts) { const got = await far.send(text); assert.equal(got.tool?.kind, 'kept', `${text}: ${got.reply}`); }
+  assert.equal(other.asked.length, 0);
 });
 
 test('what only asks to be kept is still kept, and with a cloud service or the timers off it is not sent', async (t) => {

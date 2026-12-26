@@ -9,7 +9,9 @@ const NONE_KEPT = /^(?:You have no reminders\.|你[没沒]有提醒。)$/;
 const BY_TAP = /\n?[(（](?:Only a tap on the glasses (?:sets|removes) it\.|在眼[镜鏡]上[轻輕][点點]才[会會](?:设置|設置|取消)。)[)）]/;
 /** A timer's answer on one line. It runs on the screen beside the chat, so nothing is said about the glasses. */
 const APART = /\n(?=Runs while this page is open\.|[页頁]面打[开開][时時]才[会會][计計][时時]。)/;       // a sentence of its own stays one
-const oneLine = (reply) => reply.replace(OPENS, '').split(APART).map((half) => half.split('\n').filter(Boolean).join(HAN.test(reply) ? '，' : ', ')).join('\n') || reply;
+/** Lines made one: a comma between them, and none after a sentence that has its own end. */
+const joined = (lines, zh) => lines.map((line, i) => (i ? (/[.!?。！？]$/.test(lines[i - 1]) ? (zh ? '' : ' ') : zh ? '，' : ', ') : '') + line).join('');
+const oneLine = (reply) => reply.replace(OPENS, '').split(APART).map((half) => joined(half.split('\n').filter(Boolean), HAN.test(reply))).join('\n') || reply;
 // Captions listen, and the computer's screens have no microphone for them.
 const NEEDS_GLASSES = { captions: { en: 'Not done: captions. Say it on the glasses, which can listen.', zh: '没有做：字幕。请在眼镜上说，眼镜能听到声音。' } };
 

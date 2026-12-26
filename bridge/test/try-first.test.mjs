@@ -250,3 +250,64 @@ test('an AI came and went again: Home begins closed, without a sentence about an
   await page.unroute('**/health*'); await until('it is gone', () => page.locator('#home-try').isVisible());
   assert.equal(await page.locator('#home-why').isVisible(), false); assert.equal(await page.locator('#where-from').isVisible(), false);
 });
+
+test('a typed "no" to "Delete this app?" closes the question, so that no tap after it deletes; at both widths and in Chinese', { skip: why }, async (t) => {
+  for (const [width, locale, wish, order, no, asks, kept] of [[1200, 'en-GB', 'Make me an app that counts my push-ups', 'delete push-ups', 'no', /Delete this app\?/, /Push-Ups/], [390, 'zh-CN', '给我做一个数俯卧撑的应用', '删除俯卧撑', '不要', /要删除这个应用吗/, /俯卧撑/]]) {
+    const w = await watched(t, NONE), page = await opened(t, w, { width, locale }), field = page.locator('#chat').getByRole('textbox');
+    await page.locator('#home-sentences button').first().waitFor();
+    const say = async (text) => { await field.fill(text); await field.press('Enter'); };
+    await say(wish); await until('the app', async () => kept.test(await words(page)));
+    await say(order); await until('the question', async () => asks.test(await words(page)));
+    await say(no); await until('the answer', async () => /Nothing was done|什么都没有做/.test(await page.locator('.chat-big').textContent()));
+    await until('the question is gone', async () => !asks.test(await words(page)));
+    if (await page.locator('#t-tap').isVisible()) await page.locator('#t-tap').click();
+    await new Promise((r) => setTimeout(r, 1500));
+    const { apps } = (await w.get('pc/own-apps', { from: 'computer' })).json;
+    assert.equal(apps.filter((a) => !a.included).length, 1, 'the app is still there');
+    // and a yes by tap still deletes
+    await say(order); await until('the question again', async () => asks.test(await words(page)));
+    await new Promise((r) => setTimeout(r, 1500)); await page.locator('#t-tap').click();
+    await until('deleted', async () => /is deleted|已删除/.test(await words(page)));
+    assert.deepEqual(page.faults, []);
+  }
+});
+
+test('on Home: once a sentence worked, nothing says any more that an AI is needed; own words leave the display in view', { skip: why }, async (t) => {
+  for (const width of [1200, 390]) {
+    const w = await watched(t, NONE), page = await opened(t, w, { width }), field = page.locator('#chat').getByRole('textbox');
+    const say = async (text) => { await field.fill(text); await field.press('Enter'); };
+    await page.locator('#home-sentences button').first().waitFor();
+    for (const next of [() => page.locator('#home-sentences button').first().click(), () => say('set a tea timer for five minutes')]) {
+      await say('Why is the sky blue?'); await page.locator('#home-why').waitFor();
+      await next(); await until('a timer', async () => /Tap: /.test(await words(page)));
+      await until('the old line is gone', async () => !await page.locator('#home-why').isVisible() && await page.locator('.chat-big', { hasText: 'needs an AI' }).count() === 0);
+      assert.equal(await page.locator('#where-from').isVisible(), false, 'nor does its choice stay open');
+    }
+    // a long list: the words under the display leave room for it
+    await say('Shopping list with milk, eggs, bread, butter, tea, rice, salt, oil, jam, nuts, beans and corn');
+    await until('the list', async () => /milk/.test(await words(page)));
+    await until('both are in view', () => page.evaluate(() => { const d = document.querySelector('#glasses .lens canvas').getBoundingClientRect(), c = document.querySelector('#chat').getBoundingClientRect(); return d.top >= 0 && d.bottom <= c.top + 1; }));
+    assert.equal(await page.locator('#home-sentences .btn').nth(1).evaluate((b) => getComputedStyle(b).textAlign), 'center');
+  }
+});
+
+test('a typed "no" also leaves a list that was to be deleted, and an offer: no tap after it does them', { skip: why }, async (t) => {
+  for (const [locale, first, order, asks, no, still] of [
+    ['en-GB', 'shopping list with milk and eggs', 'delete the whole list', /Delete Shopping list\?/, 'no thanks', /milk[\s\S]*eggs/],
+    ['zh-CN', '购物清单：牛奶和鸡蛋', '删除整个清单', /要(?:删除|清空)|删除.*？/, '不要', /牛奶[\s\S]*鸡蛋/],
+    ['en-GB', 'set an oven timer for ten minutes', 'Can I add 5 minutes to the oven timer?', /Did you mean/, 'no', /10:00|9:\d\d/],
+  ]) {
+    const w = await watched(t, NONE), page = await opened(t, w, { locale }), field = page.locator('#chat').getByRole('textbox');
+    await page.locator('#home-sentences button').first().waitFor();
+    const say = async (text) => { await field.fill(text); await field.press('Enter'); };
+    await say(first); await until(first, async () => still.test(await words(page)));
+    await say(order); await until(`the question: ${order}`, async () => asks.test(await words(page)));
+    await say(no); await until('it is closed', async () => !asks.test(await words(page)));
+    assert.match(await page.locator('.chat-big').textContent(), /Nothing was done|什么都没有做/);
+    if (await page.locator('#t-tap').isVisible()) await page.locator('#t-tap').click();
+    await new Promise((r) => setTimeout(r, 1200));
+    // what was there is there, and as it was
+    await say(/oven/.test(first) ? 'show my timers' : locale === 'zh-CN' ? '打开购物清单' : 'show my shopping list');
+    await until(`still there: ${first}`, async () => still.test(await words(page)));
+  }
+});

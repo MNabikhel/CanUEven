@@ -110,6 +110,7 @@ after(() => { gitHub.close(); for (const d of temps) fs.rmSync(d, { recursive: t
 const OWN = {
   'bridge/.env': 'PROVIDER=openai\nOPENAI_API_KEY=sk-this-must-stay\n',
   'bridge/.bridge-token': 'the-key-in-the-code-on-the-phone',
+  'bridge/.bridge-seal': '{"made":"up"}',
   'bridge/apps/0123456789ab/index.html': '<h1>a game the AI built</h1>',
   'bridge/models/speech/model.bin': 'the speech model',
   'bridge/node_modules/part/index.js': 'export default 1;',
@@ -148,7 +149,7 @@ test('a file name that could leave the folder, or that Windows reads differently
 });
 
 test('what belongs to this computer is known as such', () => {
-  for (const p of ['bridge/.env', 'bridge/.env.local', 'bridge/.ENV', 'bridge/.bridge-token', 'bridge/apps/abc/index.html', 'bridge/models/x.bin', 'bridge/.local/update/ready.json',
+  for (const p of ['bridge/.env', 'bridge/.env.local', 'bridge/.ENV', 'bridge/.bridge-token', 'bridge/.bridge-seal', 'bridge/.bridge-seal.new', 'bridge/apps/abc/index.html', 'bridge/models/x.bin', 'bridge/.local/update/ready.json',
     'bridge/node_modules/x/index.js', 'bridge/window-not-available.txt', '.git/config', '.git']) assert.ok(isProtected(p), p);
   for (const p of ['bridge/.env.example', 'bridge/server.mjs', 'bridge/app/launch.mjs', 'bridge/apps.mjs', '.gitignore', '.gitattributes', 'README.md']) assert.ok(!isProtected(p), p);
 });
@@ -882,6 +883,7 @@ function copyWithLauncher() {
     'bridge/app/window.mjs': fs.readFileSync(path.join(bridgeDir, 'app', 'window.mjs'), 'utf8'),
     'bridge/update.mjs': fs.readFileSync(path.join(bridgeDir, 'update.mjs'), 'utf8'),
     'bridge/proxy.mjs': fs.readFileSync(path.join(bridgeDir, 'proxy.mjs'), 'utf8'),
+    'bridge/copilot-models.mjs': fs.readFileSync(path.join(bridgeDir, 'copilot-models.mjs'), 'utf8'),
     'bridge/settings.mjs': fs.readFileSync(path.join(bridgeDir, 'settings.mjs'), 'utf8'),
     'bridge/lib.mjs': fs.readFileSync(path.join(bridgeDir, 'lib.mjs'), 'utf8'),
     'bridge/start.mjs': "console.log('THE APP OF 0.4.0 STARTED');\n",

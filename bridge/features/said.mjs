@@ -51,7 +51,8 @@ const PER = { h: 3600, m: 60, s: 1 };
 /** The first length of time in a sentence: { seconds, from, to } (its place), or null.
  *  "5 minutes", "an hour and a half", "one hour twenty", "ninety seconds", "一个半小时". */
 export function lengthOfTime(text) {
-  const s = String(text ?? '');
+  // "a second timer" is another one, and no length
+  const s = String(text ?? '').replace(/\b(a|the|my) second(?= (?:[\w'-]+ )?(?:timer|countdown|alarm)\b)/gi, (all) => all.replace(/second/i, '~~~~~~'));
   const quarter = s.match(/\b(?:(three)[\s-]+quarters|(?:an?\s+)?quarter)[\s-]+(?:of\s+an?\s+)?hour\b/i) ?? s.match(/([一两兩三1-3])刻[钟鐘]/u);
   if (quarter && !lengthOfTime(s.slice(0, quarter.index))) {
     const many = /^[一两兩三1-3]$/u.test(quarter[1] ?? '') ? zhNumber(quarter[1]) : quarter[1] ? 3 : 1;

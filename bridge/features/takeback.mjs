@@ -106,6 +106,8 @@ function reverse(tool, ctx, just, phrase) {
   if (tool.snooze) return { say: SAY.snooze };
   // "yes" to "Delete the list?": it is the list that was cleared then that comes back
   if (kind === 'list' && tool.do === 'yes' && last?.kind === 'list' && last.did === 'off' && last.at !== just.before) return { say: SAY.back, tool: { kind, do: 'undo' } };
+  // "undo" while "Delete the whole list?" still waits for its tap: nothing is deleted, and the list is there again
+  if (kind === 'list' && ctx.about?.asking && /undo|back|撤|恢复|恢復/iu.test(phrase)) return { say: SAY.ok, tool: { kind, do: ctx.about.asking === 'undo' ? 'yes' : 'no' } };
   if (CHANGES[kind]) {
     if (tool.do === 'show') return { say: SAY.ok };
     // the page says what it did last: nothing new there means that the order changed nothing
@@ -146,8 +148,8 @@ function match(text, ctx) {
   if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > (just?.at ?? 0)) return { phrase: said, undo: true, cannot: 'tap' };
   // a step has its own way back
   if (wants && ctx.about?.kind === 'steps' && !(just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind !== 'steps' && t.kind !== 'kept'))) return { phrase: said, undo: true, cannot: 'step' };
-  // something done at a service (a task added, a light switched) is not taken back by words: said, and nothing older is taken for it
-  if (just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind === 'connect') && asksBack(said) && !ctx.maker?.answering?.()) return { phrase: said, undo: true, cannot: true };
+  // something done at a service (a task added, a light switched), or cards taken along that are gone, is not taken back by words: said, and nothing older is taken for it
+  if (just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind === 'connect' || (t.kind === 'along' && t.do === 'done')) && asksBack(said) && !ctx.maker?.answering?.()) return { phrase: said, undo: true, cannot: true };
   // a timer was just changed with a list up, or the other way round: that is what comes back, whatever is on the display
   const did = ctx.lastDeed?.kinds?.length === 1 && ['timer', 'list'].includes(ctx.lastDeed.kinds[0]) ? ctx.lastDeed.kinds[0] : null;
   const shown = ['timer', 'list'].includes(ctx.about?.kind) ? ctx.about.kind : ctx.about?.last?.kind;

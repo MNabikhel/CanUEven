@@ -5,8 +5,12 @@ const HERE_MS = 75000;                     // the phone gives a sign of life eve
 const quiet = async (ask, instead) => { try { return (await ask()) ?? instead; } catch { return instead; } };
 const oneLine = (v) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 40);
 
+/** The services that answer from somewhere else, as the chat calls them, and as a person does. */
+export const CLOUD_AI = { claude: 'Claude', chatgpt: 'ChatGPT', copilot: 'GitHub Copilot' };
+export const isCloud = (answers) => Object.hasOwn(CLOUD_AI, answers);
+
 function lmOf(answers, view) {
-  if (answers === 'claude' || answers === 'chatgpt') return '';
+  if (isCloud(answers)) return '';
   if (view.missing) return 'none';
   if (view.unopened) return 'unopened';
   if (!view.server) return 'off';
@@ -40,14 +44,14 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
   // the papers' names; switched off for the assistant, they are not even read
   const mayPapers = !(may?.rows ?? []).some((r) => r.id === 'own:papers' && !r.on);
   const papers = mayPapers ? (await quiet(() => hands.feature('GET', 'papers'), {})).papers ?? [] : [];
-  const answers = settings.provider === 'anthropic' ? 'claude' : settings.provider === 'openai' ? 'chatgpt' : where === 'far' ? 'far' : 'here';
+  const answers = { anthropic: 'claude', openai: 'chatgpt', copilot: 'copilot' }[settings.provider] ?? (where === 'far' ? 'far' : 'here');
   const modelReady = health.llm?.ok === true;
   const phone = phoneOf(pc, now);
   const jobs = own.jobs ?? [], apps = own.apps ?? [];
   const state = {
     system: pc.platform === 'win32' ? 'windows' : pc.platform === 'darwin' ? 'mac' : 'linux',
     language, version: update.version ?? '', updateWaiting: Boolean(update.ready),
-    company: answers === 'claude' ? 'Anthropic' : answers === 'chatgpt' ? 'OpenAI' : '',
+    company: { claude: 'Anthropic', chatgpt: 'OpenAI', copilot: 'GitHub' }[answers] ?? '',
     answers, ai: modelReady && where !== 'none' ? answers : 'none',
     modelSays: modelReady ? '' : health.llm?.error ?? '',
     noCredit: health.llm?.code === 'no credit',
@@ -88,7 +92,7 @@ function stepOf(s) {
 /** The first thing that is wrong, as a help id: the model, hearing, the phone, the glasses. */
 export function trouble(state) {
   if (state.ai === 'none') {
-    if (state.answers === 'claude' || state.answers === 'chatgpt') return 'no-ai';
+    if (isCloud(state.answers)) return 'no-ai';
     if (state.lm === 'none') return 'no-ai';
     if (state.lm === 'unopened') return 'lm-unopened';
     if (state.lm === 'off') return 'lm-server';

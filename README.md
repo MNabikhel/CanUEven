@@ -80,7 +80,7 @@ The first start takes a few minutes. Leave the small start window open. CanUEven
 
 **Want to look first?** Home shows the glasses' display and three sentences to press: a timer, a small app of your own, a list. They need no glasses and no AI.
 
-**Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key.
+**Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key. With a paid GitHub Copilot plan you can use that instead ([Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read), [how](docs/guide.md#use-github-copilot-instead-cloud)); nobody has tried it with a real key yet.
 
 **Connect the phone,** on the same Wi-Fi:
 1. Once: sign in at [hub.evenrealities.com](https://hub.evenrealities.com) with your Even app account, then close the app fully and open it again.
@@ -95,23 +95,26 @@ Each day: double-click the start file and scan the code. Keep the computer awake
 </picture></p>
 
 ### From anywhere
-The same Wi-Fi is not encrypted, so use a network you trust. For any internet connection, put [Tailscale](https://tailscale.com) on the computer and the phone, switch it on, and pick **From anywhere, with the VPN on**. Do not use a public tunnel service: it puts CanUEven on the open internet. On work devices, ask IT first. [Steps](docs/guide.md#from-anywhere).
+On the same Wi-Fi, people who only listen cannot read what you say; somebody who tampers with the network still can. So use a network you trust ([more](docs/security.md#the-same-wi-fi)). For any internet connection, put [Tailscale](https://tailscale.com) on the computer and the phone, switch it on, and pick **From anywhere, with the VPN on**. Do not use a public tunnel service: it puts CanUEven on the open internet. On work devices, ask IT first. [Steps](docs/guide.md#from-anywhere).
 
 ## Private by default
 
 - **By default:** your voice becomes text on your computer and an AI there answers. CanUEven does not log or save questions and answers. LM Studio keeps its own logs on your computer. The speech part would send Microsoft reports on its own use; CanUEven switches them off, on Windows too.
-- **What leaves:** with ChatGPT or Claude, your questions go to that company. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app (an app with nothing saved is the exception: your sentence is then handled like any other, and nothing from the app goes with it); your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
+- **What leaves:** with ChatGPT or Claude, your questions go to that company. With GitHub Copilot they go to GitHub and to the company that made the model you chose. What your apps have saved stays: that switch is off at the start. If you switch it on, a question that names an app still sends nothing until you tap **Send**, each time, for that one app (an app with nothing saved is the exception: your sentence is then handled like any other, and nothing from the app goes with it); your notes, papers and talks, and CanUEven's own timers, reminders and lists, never go along (what an app has saved itself can contain such words). Whoever can change CanUEven's files on your computer could switch it on by hand. An app that asks the AI itself sends its own question in any case. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
 - **With a proxy:** updates, the speech model and a cloud service go through the computer's proxy; nothing else does, unless `NODE_USE_ENV_PROXY` is set on the computer (then Node.js sends everything through it except what `NO_PROXY` names). The first start's downloads (Node.js, the parts) are made by other programs: they follow `HTTPS_PROXY` by their own rules, but not a proxy typed into Windows or macOS network settings. Tried only with a stand-in, never on a company network. [More](docs/guide.md#on-a-company-computer).
 - **What we cannot promise:** the Even app carries sound and text, and Even does not say what it sends on. Ask IT before company information goes through the glasses. [The full picture](docs/security.md).
 
 ## What was tested, and what was not
 
 **Making an app by talking to the glasses** was checked with a stand-in for the AI that builds, on Even's
-simulator and with made-up sentences. Nobody has tried it on real glasses, or with a real ChatGPT or Claude key. What is said while an app is still being made was checked with stand-ins only, not in the simulator.
+simulator and with made-up sentences. Nobody has tried it on real glasses, or with a real ChatGPT, Claude or GitHub Copilot key. What is said while an app is still being made was checked with stand-ins only, not in the simulator.
+
+**The same Wi-Fi, hidden from listeners** was checked on Linux with a program that wrote down everything between a
+browser and CanUEven: no question, answer, sound or key could be read in it. Nobody has tried it on a real phone or in the real Even app, and nobody outside this project has reviewed it. It does not stop somebody who tampers with the network.
 
 **The glasses' display on the computer's screen** is painted at the same places and with the same words as the pictures sent to the glasses; a check compares them. It was tried in Chromium on Linux. Nobody has compared it with real glasses, or tried it in Safari, on Windows or on a Mac.
 
-Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), the assistant did what was asked in about one of three freely worded instructions, and got about one in four wrong; plain orders like the ones on this page do not need the model. A larger model should do better, but was not measured. [The details](docs/tested.md) · [Known faults](docs/known-faults.md).
+Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), an earlier version did what was asked in about one of three freely worded instructions, some with several wishes at once, and got about one in four wrong. Now it offers more of them as a line to tap: of 60 new single orders for timers, reminders and lists, 43 were done or offered rightly, one was done wrongly and five got only a wrong line to tap. An AI helper judged that, no person, and LM Studio itself was not used. Plain orders like the ones on this page do not need the model. [The details](docs/tested.md) · [Known faults](docs/known-faults.md).
 
 ## Updating CanUEven
 
@@ -129,7 +132,8 @@ To remove CanUEven, disconnect your services, press **Remove it** in **Settings*
 | In the CanUEven folder | What it is |
 | --- | --- |
 | `bridge/.env` | Your settings and any keys |
-| `bridge/.bridge-token` | The secret in the phone's code |
+| `bridge/.bridge-token` | The secret key of this copy |
+| `bridge/.bridge-seal` | The secrets in the phone's code |
 | `bridge/apps/` | Your apps, and what apps have kept |
 | `bridge/kept/remembered.json` | What you asked it to remember |
 | `bridge/kept/reminders.json` | Reminders for another day |

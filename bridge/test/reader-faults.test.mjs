@@ -8,6 +8,8 @@ import { watched } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
 
 const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
+// a time zone in which it is now about ten in the morning, so that "at 5" is later today
+const off = ((new Date().getUTCHours() - 10 + 36) % 24) - 12, ZONE = encodeURIComponent(off ? `Etc/GMT${off > 0 ? '+' : ''}${off}` : 'UTC');
 let w;
 const ends = [];
 before(async () => { w = await watched({ after: (fn) => ends.push(fn) }, { answer: 'MODEL' }); });
@@ -22,7 +24,7 @@ async function session(...said) {
   for (const text of said) {
     time += 1000;
     tools.away();
-    got = await w.ask(text, { query: 'zone=UTC', headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+    got = await w.ask(text, { query: `zone=${ZONE}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
     if (got.tool) tools.take(got.tool);
   }
   const timers = tools.timers.map((t) => t.label || t.seconds).sort();

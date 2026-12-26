@@ -138,6 +138,7 @@ export function asksToKeep(text) {
   return (KEEPS.test(s) && !(ASKS.test(s))) || (ZH_KEEPS.test(s) && !ZH_ASKS.test(s));
 }
 const COMPANY = { openai: 'ChatGPT', anthropic: 'Claude' };
+const aiOf = (provider) => (provider?.name.startsWith('GitHub') ? 'GitHub Copilot' : COMPANY[String(provider?.name).toLowerCase()]);
 export const keptWords = {
   name: 'keptWords', quiet: true,
   match(text, ctx) {
@@ -145,7 +146,7 @@ export const keptWords = {
     return { text };
   },
   async run(asked, ctx) {
-    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = COMPANY[String(ctx.cfg.provider.name).toLowerCase()] ?? 'the AI';
+    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = aiOf(ctx.cfg.provider) ?? 'the AI';
     const not = ctx.zh ? `没有发送给 ${company}：这句话像是要记下的内容。` : `Not sent to ${company}: it sounds like something to keep.`;
     // asking the AI anyway is one tap away, also when the note cannot be kept: that tap is the person's choice
     const anyway = { kind: 'kept', do: 'send', text: asked.text, ask: asked.text, company };
@@ -352,7 +353,7 @@ function zhRequest(said) {
   if (/^(?:我的?)?(?:笔记|记事)(?:本)?(?:里面?|中)?(?:都)?(?:有|记了|写了)(?:些)?(?:什么|哪些(?:东西|事情?)?)$/u.test(s)) return { do: 'all', day: '' };
   const after = s.match(/^(.{4,}?)[，,。 ]\s*(?:请|你|麻烦|帮我|给我)*(?:记住|记一下|记下来?|别忘了|不要忘了)(?:这个|它)?$/u);
   if (after && !/哪|什么|怎么|多少|谁/u.test(after[1])) return { do: 'keep', text: tidy(own.slice(0, after[1].length)) };
-  const keep = s.match(/^(?:(?:记住|记下来?|记一下|别忘了|别忘记|不要忘记|不要忘了|记得)(?:这个|这件事)?[：:，, ]*|(?:做个笔记|记个笔记|新笔记|写下来|记录一下)(?:这个)?[：:，, ]+)(?=(.+)$)/u);
+  const keep = s.match(/^(?:(?:记住|记下来?|记一下|别忘了|别忘记|不要忘记|不要忘了|记得|记[着著](?!点(?!心)|[：:，, ]*(?:下次|以后)?(?:别|不要|不许|不准))(?!.*(?:[\d一二两三四五六七八九十]点|\d[:：]\d\d)))(?:这个|这件事)?[：:，, ]*|(?:做个笔记|记个笔记|新笔记|写下来|记录一下)(?:这个)?[：:，, ]+)(?=(.+)$)/u);
   const inOneWord = /(?:能不能|可不可以|你能|可以|能).*(?:记住|记一下|记下)/u.test(plainZh(said));
   if (keep && !/[：:，, ]$/u.test(keep[0]) && /(?:的(?:方法|办法|技巧|秘诀|诀窍|窍门|撇步)|有(?:什么|啥)(?:好处|坏处|撇步|方法|办法|技巧|风险|用))$/u.test(keep[1])) return null;   // about remembering, not to be kept
   if (keep && asked && inOneWord && /吗$/u.test(s)) { s = s.slice(0, -1); own = own.slice(0, -1); keep[1] = keep[1].replace(/吗$/u, ''); }
@@ -461,11 +462,15 @@ export function find(items, about, { part = false, others = false, parking = fal
 
 // ---- what is said back --------------------------------------------------------------------------
 // "三点该给花浇水了，帮我记着": a time, something that is to be done then, and "keep it in mind for me" ask to be told
-// at that time, not to have a note. Left to the model, which offers the reminder (assistant/reword.mjs). Not where the
-// sentence may not go to it: a cloud service, Work IQ, or a screen or a switch with no reminders. unplain: the words as said,
-// before chinese.mjs made "记住：..." of them
-const DUE = /[\d一二两兩三四五六七八九十]+[点點][^，,。？?]{0,4}?(?:该|該|要|得)[^。？?]*[，,]\s*(?:你)?(?:帮我|幫我)?记[着著][。！!]*$/u;       // 帮我 is cut off before this is asked
-const forAReminder = (text, ctx) => ctx.tools && !ctx.cfg?.provider?.cloud && !ctx.cfg?.workIq && DUE.test(ctx.unplain ?? text) && !ownOff(ctx, 'own:timers');
+// at that time. So the reminder is offered, when the model on this computer writes one that may be (server.mjs,
+// ctx.reminderLine; not there for a cloud service, a model elsewhere or Work IQ); in every other case the note is, as for any
+// other words. unplain: the words as said, before chinese.mjs made "记住：..." of them
+const DUE_DAY = '(?:凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里|今早|今晚|明早|明晚|今天|明天|后天|後天|(?:周|週|星期|礼拜|禮拜)[一二三四五六日天末]|[号號日])[的，, ]?', DUE_N = '(?:\\d{1,2}|十[一二]?|[一二两兩三四五六七八九])';
+// without a part of the day it has to open the sentence, and be no number of points: "两点要注意", "一点要说"
+const DUE = new RegExp(`(?:${DUE_DAY}${DUE_N}|(?:^|[，,。]\\s*|我)(?!一[点點])${DUE_N}(?![点點][^，,。？?]{0,2}(?:要|得)(?:你|您|大家|特别|特別)?(?:注意|小心|说|說|跟|和|问|問|改|提|讲|講|补|補|确认|確認|讨论|討論|记|記|强调|強調)))[点點][^，,。？?]{0,4}?(?:该|該|要|得)[^。？?]*[，,]\\s*(?:你)?(?:帮我|幫我)?[记記][着著][。！!]*$`, 'u');       // 帮我 is cut off before this is asked
+// 昨天晚上八点我就该吃药了: that time is over
+const DUE_OVER = /昨[天晚日]|前[天晚]|上(?:次|周|週|[个個]?星期|[个個]?月)|[刚剛]才|就[该該]/u;
+const dueIn = (text, ctx) => { const said = ctx.unplain ?? text; return ctx.tools && ctx.reminderLine && DUE.test(said) && !DUE_OVER.test(said) && !ownOff(ctx, 'own:timers') ? said : ''; };
 
 const SAY = {
   en: {
@@ -558,14 +563,16 @@ export default {
     const asked = put ? { do: 'keep', text: put, replaces: [note.id, ...note.replaces] } : lost ? { do: 'unclear', note } : keptRequest(text);
     askAnyway = sentOn ? text : ''; passOn = ''; fixable = lost ? note : null;
     if (!asked || !asked.do.startsWith('forget')) meant('');               // "forget that" is about the thing just before it
-    if (!asked || sentOn || (asked.do === 'keep' && forAReminder(text, ctx))) return null;
+    if (!asked || sentOn) return null;
+    const due = asked.do === 'keep' && dueIn(text, ctx);
+    if (due) asked.due = due;
     // Switched off for the assistant: nothing is read. Only what is surely meant for the notes is answered; any other question stays one.
     if (ownOff(ctx, 'own:notes')) {
       const surely = ['keep', 'keepLast', 'deleteAll', 'empty', 'all'].includes(asked.do) || asked.sure || (asked.do === 'forgetLast' ? Boolean(before) : asked.own && asked.plain) || /\bnotes?\b|笔记|筆記/i.test(text);
       if (!surely) return null;
       // "when did I last water the plants?" is for the app that listens for it, when there is one (hears.mjs)
       if (asked.do === 'show') for (const app of glassApps(ctx).store.list().filter(mayHear)) if (await whatFits(text, app, { script: ctx.script })) return null;
-      return { off: true };
+      return { off: true, due };
     }
     let kept;
     // a file that cannot be read must not stand in the way of ordinary questions
@@ -598,6 +605,9 @@ export default {
   },
 
   async run(asked, ctx) {
+    const line = asked.due && await ctx.reminderLine?.(asked.due).catch(() => null);
+    if (ctx.cancel?.aborted) throw new Error('The question was cancelled.');
+    if (line) return line;
     const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes');
     if (off) return offSaid(ctx, off);
     if (asked.problem) throw asked.problem;
@@ -669,7 +679,7 @@ export default {
     /** "Ask the AI instead": the same question comes once more, and is not for here. */
     'POST kept-ask': (ctx, { body }) => {
       // the button named a company: if another one answers by now, nothing is passed on
-      const now = COMPANY[String(ctx.cfg?.provider?.name).toLowerCase()];
+      const now = aiOf(ctx.cfg?.provider);
       if (body?.company && ctx.cfg?.provider?.cloud && body.company !== (now ?? 'the AI')) {
         return { ok: false, en: `Your AI is ${now ?? 'another one'} now. Ask again.`, zh: `现在回答的是 ${now ?? '另一个 AI'}。请再问一次。` };
       }

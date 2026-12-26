@@ -188,6 +188,8 @@ function zhRequest(whole) {
   if (named && !/^[购購]/u.test(named[1]) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${named[2]}${named[1]}`, 200) };
   if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: allItems(named[2]) });
   const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,120}?(?:清单|清單))$/u);
+  // "...，写进采购的清单" puts something on the list there is: no list to be made up
+  if (list && /[进進到入](?:我的?)?(?:购物|購物|采购|採購|待办|待辦|要买|要買)[^，,。；;]{0,2}(?:清单|清單)$/u.test(list[1])) return null;
   if (list && !/^(?:检查|檢查)?(?:清单|清單)$/u.test(list[1])) return { kind: 'list', do: 'make', topic: list[1] };
   const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(?!的(?!.*(?:知识|知識|水平)))的?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
   if (quiz) return { kind: 'quiz', do: 'make', topic: tidy(quiz[1].replace(/^(?:关于|關於)/u, '').replace(/的?(?:知识|知識)$|的$/u, '')) };

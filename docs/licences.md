@@ -23,6 +23,7 @@ own licence there. `bridge/package-lock.json` names every one of them with its e
 | `quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync` | The locked box for apps | MIT |
 | `@huggingface/transformers`, with `onnxruntime-node` and `sharp` | Turning speech into text | Apache-2.0; `onnxruntime-node` MIT; `sharp` Apache-2.0, with a library (libvips) under LGPL-3.0-or-later |
 | `@anthropic-ai/sdk` | Claude, if you choose it | Apache-2.0 |
+| `libsodium-wrappers`, with `libsodium` (Copyright (c) 2015-2026 Ahmad Ben Mrad, Frank Denis, Ryan Lester) | Hiding what phone and computer say on the same Wi-Fi. Also sent to the phone's page | ISC |
 | `opencc-js` | Simplified and Traditional characters | MIT and Apache-2.0 |
 | `qrcode-generator` | The code the phone scans | MIT |
 | Smaller parts that these need | | MIT, Apache-2.0, BSD-3-Clause, ISC, 0BSD, Unlicense, CC0-1.0 |
@@ -36,6 +37,7 @@ parts it holds) is in `bridge/.local/node/LICENSE` on a Mac, and beside `node.ex
 | --- | --- | --- |
 | Electron | The window of its own, in Settings | MIT, with those of the parts it holds |
 | SenseVoice Small, a speech model by FunAudioLLM (Alibaba Group), <https://huggingface.co/FunAudioLLM/SenseVoiceSmall>, in the form prepared by istupakov, <https://huggingface.co/istupakov/sensevoice-small-onnx> | **Hears better**, in Settings | [FunASR Model Open Source License Agreement](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE). It says "for reference and learning purposes only": read it before you use the model for work. |
+| GitHub's program for Copilot (`@microsoft/copilot-sdk` 2.0.16 and what it needs, named in `bridge/app/copilot/package-lock.json`) | GitHub Copilot, in Settings or under Apps | MIT for the library; the licence of each part comes with it. Using Copilot is under GitHub's terms, which only you can accept |
 | Microsoft's Work IQ program | Work IQ, in Settings | Microsoft's own terms, which only you can accept |
 | A model in LM Studio | The button on Home | The model's own licence, shown in LM Studio |
 

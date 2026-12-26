@@ -7,10 +7,12 @@ import { wordsIn, pageLanguage, keepLanguage, inPlace } from './language.js';
 import { paint, WIDTH, HEIGHT } from './paint.js';
 import { sayingsFor, GROUPS } from './sayings.js';
 import { ZH as PRIVACY } from './privacy.js';
+import { COPILOT_ZH, COPILOT_FORMS } from './copilot-words.js';
 
 const NO_COMPUTER = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
 const withNames = ([en]) => en.includes('{'), goes = Object.entries(PRIVACY);
 export const ZH = {
+  ...COPILOT_ZH,
   ...Object.fromEntries(goes.filter((e) => !withNames(e))), 'Cloud model in use.': '正在使用云端模型。', 'Model on the internet.': '模型在互联网上。',
   'What the glasses show:': '眼镜上显示的内容：', 'The answer appears here, as it would on the glasses:': '答案会显示在这里，和眼镜上一样：',
   'CanUEven (cloud AI)': 'CanUEven（云端 AI）', 'CanUEven (local AI)': 'CanUEven（本地 AI）', 'CanUEven (local AI with Work IQ)': 'CanUEven（本地 AI 加 Work IQ）',
@@ -52,6 +54,10 @@ export const ZH = {
   [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', "This code is old. Scan the one on CanUEven's Home screen.": '这个二维码已失效。请扫描电脑上 CanUEven“主页”里的二维码。',
   'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在加载模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
+  'This connection is not encrypted: others on this Wi-Fi may be able to read along. In CanUEven on the computer, open Home and scan the code again.': '这个连接没有加密：这个 Wi-Fi 上的其他人可能看得到内容。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
+  'This code is old and will stop working. Scan the one on Home.': '这个二维码是旧的，以后会失效。请扫描电脑上 CanUEven“主页”里的二维码。',
+  'This phone cannot hide what it sends, so nothing was sent. Scan the code again. If this stays, update the phone.': '这部手机没法隐藏它发送的内容，所以什么都没有发送。请再扫一次码。如果还是这样，请更新手机系统。',
+  'This page did not load completely. Scan the code again.': '页面没有完整载入。请再扫一次码。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
   'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.': '模型服务器发来的不是回答。请再试一次。如果一直这样，请重新启动模型服务器。',
@@ -82,6 +88,7 @@ export const ZH = {
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
+  ...COPILOT_FORMS,
   'Not ready: {why}': '还没有就绪：{why}',   // first: a reason that begins with a name ({c} took too long) would take these words for the name
   ...Object.fromEntries(goes.filter(withNames)),
   'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',

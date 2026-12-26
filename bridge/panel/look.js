@@ -58,6 +58,13 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   // ---- the painted display: the same boxes and drawings as on the glasses (lens-paint.js), over the words ----
   const display = $('lens').parentElement, canvas = $('lens-picture');
   const unseen = () => display?.getClientRects?.().length === 0;         // on a screen that is not open: painted when it is
+  /** The display asks something that a tap would do ("Delete this app?", "Delete Shopping list?", an offer): the touch that is its
+   *  "no", as its own last line says, or '' where nothing is asked. */
+  const noTo = () => {
+    const words = $('lens').textContent;
+    if (tools.open === 'meant' || /Double tap: (?:don't|not now|just answer|keep)|(?:点两下|點兩下)：(?:不|保留|以后|以後|直接回答)/.test(words)) return 'close';
+    return /(?:Swipe|Down): (?:no\b|go on)|(?:滑动|滑動|下滑|滑)：(?:不|否|继续|繼續)/.test(words) ? 'down' : '';
+  };
   const inSight = () => (display?.getClientRects ? !unseen() : !$('try').hidden);
   let painted = '', waiting = null;                            // what stands on the canvas; what is painted once it is in sight
   const keyOf = (frame) => JSON.stringify(frame, (name, v) => (name === 'draw' ? undefined : v));
@@ -157,10 +164,10 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   const atHome = () => $('lens').textContent === home;
   const nothing = () => HOME[pageLanguage()] ?? HOME.en;
   /** Nothing is open: the first screen of the glasses, with the time and what runs on behind it. The line about the touches is
-   *  left out, since there is nothing to touch, and so is which AI answers, which the menu says. Every idea on it works without one. */
+   *  left out, since there is nothing to touch; which AI answers is said in the menu. Every idea on it works without one. */
   const resting = () => {
     const lang = pageLanguage(), { shapes } = homePicture({ lang, time: timeText(new Date(), { lang }), notes: tools.notes, nth: 3, words: '' });
-    return { picture: { shapes: shapes.slice(1), bottom: '' } };
+    return { picture: { shapes, bottom: '' } };
   };
   const drawHome = () => { card = null; waiting = null; home = [tools.note, nothing()].filter(Boolean).join('\n\n'); write(home); display?.classList.add('empty'); paint(resting()); };
   // What the box under the picture does: it asks, or answers an app that waits for words.
@@ -264,6 +271,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     confirmed(entry) { tools.answeredElsewhere(entry); buttons(); },
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
     open(tool) {
+      if (tool?.kind === 'page') { const no = noTo(); if (no) { owed = null; tools[no](); } buttons(); return true; }      // a typed "no" to the question on the display
       if (tool?.kind === 'app' && tool.do === 'words') { this.speakTo(tool.words); return true; }   // typed into the chat for the open app
       if (tool?.kind === 'interpreter') {
         if (tool.do === 'phrase') return false;                 // the answer in words says all of it
@@ -277,7 +285,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
      *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
     held: () => {
       const screen = $('lens').textContent, talk = tools.open === 'app' && /Tap: talk|轻点：说话|輕點：說話/.test(screen) ? screen.split('\n')[0].trim() : '';
-      return { list: tools.list, timers: tools.timers, marks: tools.marks, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), timers: tools.timers, ...alarms() } };
+      return { list: tools.list, timers: tools.timers, marks: tools.marks, around: { ...(inSight() && noTo() ? { asks: true } : {}), ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), timers: tools.timers, ...alarms() } };
     },
     /** The open app waits for a tap before it listens: tapped, and the words are typed to it. */
     async speakTo(words) {
@@ -313,7 +321,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     /** What was typed, for an app or a tool that waits for words: true when it was taken, null when it is a question. */
     typed(text) { const took = heard(() => tools.typed(text)); if (!took) owed = null; buttons(); return took; },
     /** What the computer wants to know with a question: what is on the display, and how the time is written here. */
-    get asking() { return { about: tools.about, hour12: twelve(), ...alarms() }; },
+    get asking() { return { about: tools.about, card: tools.card, hour12: twelve(), ...alarms() }; },
     /** A question takes the black box; a running timer runs on. */
     away() { owed = null; emptied = false; tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
   };

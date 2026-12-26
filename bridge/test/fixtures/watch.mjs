@@ -23,11 +23,14 @@
 //
 // watched(t, { ... }) also takes
 //   env       settings, as in .env: { WORK_IQ: '1' }. A stand-in for a cloud service: see cloud()
-//   answer    what the model says: a text, or (question, request) => text. Without it: "Four."
+//   answer    what the model says: a text, or (question, request) => text, or { status: 400 } for an error. Without it: "Four."
+//   forms     (question, request) => what the model fills in when it is asked for a form (assistant/frame.mjs), an object. Without
+//             it the stand-in takes no forms, as an older server: it says so, and the request is in model.refused, not in model.asked
 //   heard     what every recording says: sound is then turned into text by a stand-in
 //   before    (dir) => ...: puts files into the data folder first
 //   program   'server.mjs', or 'start.mjs' for the way the start files go
 //   dir       a data folder of your own, to start again with what is there (it is not cleared away then)
+//   port      the same port again, for such a restart
 // and gives
 //   ask(text, how)          a typed question; listen(how) a spoken one. how: { from: 'phone' | 'computer', query: 'stream=1', headers }
 //   get(route, how), post(route, body, how)  any other address, after the key: { status, headers, text, json }. From the phone unless how says otherwise
@@ -60,8 +63,8 @@ export const readLog = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8
 export const filesUnder = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name)) : d.isFile() ? [path.join(dir, d.name)] : [])) : []);
 
 /** A stand-in for LM Studio, which also answers as OpenAI does: give its address as OPENAI_BASE_URL. */
-export async function fakeModel(answer = 'Four.', { names = ['made-up/model'], keep = true } = {}) {
-  const m = { asked: [], seen: [], answer, got: (mark) => marksIn(JSON.stringify(m.asked), [mark]).length > 0 };
+export async function fakeModel(answer = 'Four.', { names = ['made-up/model'], keep = true, forms = null } = {}) {
+  const m = { asked: [], refused: [], seen: [], answer, forms, got: (mark) => marksIn(JSON.stringify([m.asked, m.refused]), [mark]).length > 0 };
   const server = http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) body += c;
     m.seen.push(`${req.method} ${req.url}`);
@@ -70,9 +73,13 @@ export async function fakeModel(answer = 'Four.', { names = ['made-up/model'], k
     if (req.url === '/api/v1/models') return json(200, { models: names.map((key) => ({ type: 'llm', key, loaded_instances: [{ id: key }] })) });
     if (req.method === 'GET' && /^\/v1\/models/.test(req.url)) return json(200, { object: 'list', data: names.map((id) => ({ id, object: 'model' })) });
     if (req.method !== 'POST') return json(404, { error: 'not found' });
-    const asked = JSON.parse(body || '{}'); m.asked.push(asked);
+    const asked = JSON.parse(body || '{}'), form = Boolean(asked.response_format);
+    if (form && !m.forms) { m.refused.push(asked); return json(400, { error: 'This server does not know response_format.' }); }
+    m.asked.push(asked);
     const last = asked.messages?.at(-1)?.content, question = typeof last === 'string' ? last : JSON.stringify(last ?? '');
-    const content = String(typeof m.answer === 'function' ? await m.answer(question, asked) : m.answer);
+    const answered = form ? await m.forms(question, asked) : typeof m.answer === 'function' ? await m.answer(question, asked) : m.answer;
+    if (answered?.status) return json(answered.status, { error: 'refused' });
+    const content = form ? JSON.stringify(answered) : String(answered);
     if (!asked.stream) return json(200, { choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
@@ -88,10 +95,10 @@ export function sound(samples = 16000) { const pcm = Buffer.alloc(samples * 2); 
 export const cloud = (model) => ({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up-key-0123456789', OPENAI_BASE_URL: model.url, LLM_MODEL: 'made-up/model' });
 
 const running = new WeakMap();                                              // a check -> the bridges it started
-export async function watched(t, { marks = [], env = {}, answer, heard = 'what comes after three', before, program = 'server.mjs', dir: mine } = {}) {
+export async function watched(t, { marks = [], env = {}, answer, forms, heard = 'what comes after three', before, program = 'server.mjs', dir: mine, port: given, names } = {}) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'watched-'))), dir = mine ?? path.join(root, 'data'), at = (n) => path.join(root, n);
   for (const d of [dir, at('home'), at('tmp')]) fs.mkdirSync(d, { recursive: true });
-  const log = at('watched.jsonl'), model = await fakeModel(answer), port = await freePort();
+  const log = at('watched.jsonl'), model = await fakeModel(answer, { forms, names }), port = given ?? await freePort();
   const stt = at('stt.mjs'); fs.writeFileSync(stt, `console.log(${JSON.stringify(heard)});\n`);
   let out = '', child;
   // two of them can share a folder (a restart): on Windows it cannot be cleared while the other one still runs in it

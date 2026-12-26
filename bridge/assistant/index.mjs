@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { ways } from './split.mjs';
 import { plain, fits } from './phrases.mjs';
 import { mayUse, near } from './allowed.mjs';
-import { byRule, deeds as ownDeeds, HOLD_ON } from './own.mjs';
+import { byRule, bySaid, deeds as ownDeeds, HOLD_ON } from './own.mjs';
 import { byApp, usable, isNamed, namedApps, eitherWay, deeds as appDeeds } from './apps.mjs';
 import { byService, everywhere, deeds as serviceDeeds } from './services.mjs';
 import { ownThings } from './things.mjs';
@@ -76,13 +76,16 @@ async function together(parts, ctx, may, named, how = {}) {
     before = { app: opened ?? null, about: aboutOf(got[0]) || before.about };
   }
   // an app decides itself whether a sentence is for it (its habit, its person): asked now, without any effect
-  for (const s of steps) if (s.ways.every((w) => w.app)) { const tried = await tryApps(s); if (!tried) return null; }
+  for (const s of steps) if (s.ways.every((w) => w.app)) { const tried = await tryApps(s, ctx, may); if (!tried) return null; }
   return steps;
 }
-async function tryApps(step) {
+async function tryApps(step, ctx, may) {
   const mine = [];
   let slow = null;
   for (let i = 0; i < step.ways.length; i += 2) mine.push(...(await Promise.all(step.ways.slice(i, i + 2).map(async (w) => ({ w, r: await w.go().catch((e) => { if (e.code === 'slow') slow ??= { w, e }; return null; }) })))).filter((x) => x.r));
+  // no app took it, or not in time: a timer, a list or a reminder in it goes ahead ("put the kettle on a five minute timer")
+  const own = mine.length ? null : await bySaid(step.part, ctx, may);
+  if (own) { step.ways = [own]; return true; }
   // one that ran out of time is still a step: it is said, and the words do not go on as a question
   if (!mine.length && slow) { step.ways = [{ of: slow.w.of, go: async () => { throw slow.e; } }]; return true; }
   if (!mine.length) return false;
@@ -100,11 +103,16 @@ async function itself(text, steps, ctx, may) {
   const whole = await byRule(text, { ...ctx, text }, may), got = whole && await whole.go().catch(() => null);
   return (got?.tool?.timers?.length ?? 0) >= steps.length;
 }
+// "Add rice and set a timer" with a list on the display: "add rice" is for that list, as it is when it is said alone. Only
+// plain things: "add five minutes", "add it" and "add a reminder" are no lines. Beside anything but a timer or a reminder, the list takes the whole itself.
+const LINE = /^((?:(?:please|also) )*add )(?!(?:it|that|this|them|these|those|another|one|more|some more)$)(?!.*\b(?:to|on|onto|in|into|timers?|alarms?|reminders?|notes?|events?|appointments?|meetings?|tasks?|apps?|more|(?:minute|min|hour|second|sec)s?)\b)([\p{L}][\p{L}\d' -]{1,40})$/iu;
+const TIMED = /\b(?:timer|countdown|remind me)\b/i;
+const onTheList = (parts, ctx) => (ctx.about?.kind !== 'list' || !parts.some((p) => TIMED.test(p)) ? parts : parts.map((p) => (LINE.test(plain(p)) ? `${plain(p)} to the list` : p)));
 /** An order of several parts, each of them surely understood; null otherwise. Asked before the features for one order. */
 export async function planEarly(text, ctx) {
   // an end further off than it could be: the computer's clock was set back, and the order is not "just done"
   if (last && last.text === text && !last.seen && last.until > Date.now() && last.until - Date.now() <= AGAIN_MS) return { again: last.result };
-  const all = ways(text);
+  const all = ways(text).map((parts) => onTheList(parts, ctx));
   if (!all.length) return null;
   const may = mayUse(ctx.folder), named = namedBy(text, ctx, may);
   for (const parts of all) { const steps = await together(parts, ctx, may, named); if (steps) return await itself(text, steps, ctx, may) ? null : { text, steps }; }
@@ -224,7 +232,7 @@ export async function planLate(text, ctx) {
     // the model's choice is no naming: when another app would take this change too, the person says which
     if (p.deed.app && got.length && !got[0].named && !p.deed.looks) got = [...got, ...(await byApp(p.sentence, c, how)).filter((w) => w.app.id !== p.deed.app.id)];
     const step = { part: p.sentence, ways: got };
-    if (!got.length || (got.every((w) => w.app) && !await tryApps(step))) return nothingDone({ unclear: true });
+    if (!got.length || (got.every((w) => w.app) && !await tryApps(step, ctx, may))) return nothingDone({ unclear: true });
     steps.push(step);
   }
   return steps.length ? { text, steps, left: leftOut(text, steps) } : null;

@@ -83,6 +83,9 @@ export function offers(text, may = () => true) {
   if (asks(said) || WORDS_ONLY.test(said) || EITHER.test(said)) return [];
   return NEAR.filter(([id, near]) => near.test(said) && (!id || may(id))).map(([, , en, inZh]) => (zh ? inZh : en)(said)).filter(Boolean).slice(0, 2).map((say) => ({ say }));
 }
+/** The same under an answer, after the form (assistant/frame.mjs) found no timer and no reminder in the sentence: "the bus is ten
+ *  minutes late" is answered, and no timer of ten minutes stands under it. */
+export const offersBut = (text, may, looked) => offers(text, may).filter((f) => !looked || !(toolRequest(f.say)?.kind === 'timer' || reminderRequest(f.say)));
 /** What is shown for an order that was not carried out, in the language of its words. */
 export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
   ? `这件事我没有做。${found.length ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ''}`
@@ -122,6 +125,9 @@ const LISTED = /^\W*(?:(?:ok(?:ay)?|sure|yes|alright|done)[,.!\s]+)?I(?:'ve|’v
 // by its form: a short answer that says something is now done, whatever the verb
 const SHORT = /^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?(?:已经?|已經)?(?:为您|为你|帮您|帮你|幫您|幫你)?(?:关|關|开|開|设好|設好|订好|訂好|买好|買好|发|發|删|刪|加上|停|记|記|改)(?:好|上|掉)?了[。.!！\s]*$|^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?已经?(?:经)?(?:成功)?(?:为您|为你|幫您|幫你|帮您|帮你|替你|替您)?(?:关闭|關閉|关掉|關掉|打开|打開|开启|開啟|取消|删除|刪除|添加|设置|設置|设定|設定|发送|發送|停止|暂停|暫停|保存|記下|记下)了?[。.!！\s]*$|^(?:(?:ok(?:ay)?|sure|done|all set|alright)[,.!\s]+)?(?:(?:done|all set)[.!]?$|i(?:'ve|’ve| have)\b.*|(?:\w+\s){1,3}(?:is|are) now (?:off|on|closed|open|locked|unlocked)[.!]?$)/i;
 
+// after a sentence with 记: "我已经记住了：…", 已记住, 已为你记录：… as the first words of a sentence, and nothing but a mark behind them
+const NOTED = /^[\s。，,!！]*(?:(?:好的?|行|嗯|收到|没问题|沒問題)[\s。，,!！]*)*(?:我)?(?:已经?|已經)(?:成功)?(?:(?:为|為|帮|幫|替)[你您])?(?:记住|記住|记下|記下|记录|記錄|记好|記好)(?:下来|下來|好)?了?(?=[\s：:，,。.!！]|$)/u;
+
 // "I have put / stopped / adjusted ..." as the answer's first words: untrue also after a question
 const FIRST = /^\W*(?:(?:ok(?:ay)?|sure|done|yes|alright|right|got it)[,.!\s]+)*i(?:'ve|’ve| have)(?: (?:now|also|already|just|successfully|gone ahead and))* (?!been\b|seen\b|heard\b|noticed\b|got\b|had\b|tried\b|read\b)(?:[a-z]{2,}ed|put|set|sent|made|written|taken) (?=[\w'’“"])/i;
 
@@ -148,6 +154,7 @@ export function claimsDeed(text, reply) {
   if (/\blist\b/i.test(own) && LISTED.test(whole)) return true;
   if (WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
   if (AGREES.test(whole) && WANTS.test(own)) return true;
+  if (/[记記]/u.test(own) && whole.split(/[。！？\n]/u).some((x) => NOTED.test(x))) return true;
   if (whole.length <= 25 && SHORT.test(whole)) return true;
   if (whole.length <= 80 && WILL.test(whole)) return true;
   return whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((x) => { const t = x.trim(); return OWN.test(t) || DIDIT.test(t) || PROMISE.test(t) || ANY.test(t) || FIRST.test(t); });

@@ -198,7 +198,7 @@ test('the box says what to do in both languages, and offers no second way after 
 });
 
 // ---- the real program, in a copy of its folder and with a made-up home ---------------------
-const LEFT_OUT = new Set(['node_modules', 'test', 'models', 'apps', 'kept', '.local', '.env', '.bridge-token']);
+const LEFT_OUT = new Set(['node_modules', 'test', 'models', 'apps', 'kept', '.local', '.env', '.bridge-token', '.bridge-seal']);
 function copyFolder(from, to) {
   fs.mkdirSync(to, { recursive: true });
   for (const e of fs.readdirSync(from, { withFileTypes: true })) if (!LEFT_OUT.has(e.name)) { if (e.isDirectory()) copyFolder(path.join(from, e.name), path.join(to, e.name)); else fs.copyFileSync(path.join(from, e.name), path.join(to, e.name)); }

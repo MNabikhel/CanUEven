@@ -62,6 +62,14 @@ export function switches(folder) {
   catch (e) { return { on: true, encryptedOnly: true, unread: e.damaged ? 'damaged' : 'shut' }; }
 }
 
+/** Which reminders this page may show, as a mark that is another one after every change to them or to their switches. It says when they
+ *  were changed and how many there are, and no word of them. '' when their file cannot be read. */
+export function markOf(ctx) {
+  const { on, encryptedOnly } = switches(ctx.folder);
+  if (!on || (encryptedOnly && !ctx.encrypted)) return on ? 'hidden' : 'off';
+  try { const many = readReminders(ctx.folder).length; return many ? `${many}.${fs.statSync(path.join(ctx.folder, FILE)).mtimeMs}` : 'none'; } catch { return ''; }
+}
+
 // ---- the clock of the phone ----------------------------------------------------------------
 export function wallClock(zone) {
   const f = new Intl.DateTimeFormat('en-GB', { timeZone: zoneName(zone) || undefined, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
@@ -277,13 +285,13 @@ function zhSet(text) {
 function asksFor(text) {
   if (isChinese(text)) {
     const s = plainZh(bareZh(text).s);
-    if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$/u.test(s)) return { do: 'list' };
+    if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$|^(?:我的?)?下一?个提醒(?:是|在)?(?:什么(?:时候)?|几点)$/u.test(s)) return { do: 'list' };
     if (/^(?:取消|删除|删掉|清除|清空)(?:掉)?(?:我的)?(?:所有|全部)(?:的)?提醒$|^把(?:我的)?(?:(?:所有|全部)(?:的)?提醒(?:都|全部?)?|提醒(?:都|全部))(?:给我)?(?:取消|删除|删掉|清除|清空)(?:掉|了)?$/u.test(s)) return { do: 'cancel', all: true };
     const m = s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒(?:我)?[：:，, ]*(.+)$/u) ?? s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的|那个|这个)?(?:关于)?(.+?)的提醒$/u);
     return m ? { do: 'cancel', name: m[1], sure: /^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒/u.test(s) } : null;
   }
   const s = bare(text);
-  if (/^(?:(?:what|which) reminders (?:do i have|have i got|are (?:there|set|coming up))(?: (?:set|coming up))?|what are my reminders|(?:show|list|read)(?: me)? (?:my|all(?: my)?|the) reminders|do i have any reminders|my reminders)$/i.test(s)) return { do: 'list' };
+  if (/^(?:(?:what|which) reminders (?:do i have|have i got|are (?:there|set|coming up))(?: (?:set|coming up))?|what are my reminders|(?:show|list|read)(?: me)? (?:my|all(?: my)?|the) reminders|do i have any reminders|my reminders)(?: (?:for )?(?:today|tomorrow))?$|^(?:when|what)(?:['’]?s| is) (?:my|the) next reminder$/i.test(s)) return { do: 'list' };
   if (/^(?:cancel|delete|remove|clear|forget|wipe|scrap|drop|get rid of)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? reminders$|^(?:cancel|delete|remove|clear|wipe|scrap|drop|get rid of) every(?: single)?(?: one of my)? reminder$/i.test(s)) return { do: 'cancel', all: true };
   // one day's only: they are listed, for one to be chosen
   if (/^(?:cancel|delete|remove|clear)(?: all)?(?: of)? (?:tomorrow|today|[a-z]+day)'s reminders$/i.test(s)) return { do: 'list' };
@@ -497,8 +505,8 @@ export function whenText(at, ctx, now = Date.now()) {
 
 // ---- typed on this computer, for today -----------------------------------------------------------
 const PAGE = {
-  en: { runs: 'Runs while this page is open.', keep: 'To keep it when the page closes, open My things and switch keeping things on.' },
-  zh: { runs: '页面打开时才会计时。', keep: '想在页面关闭后也保留，请打开“我的内容”并开启记事功能。' },
+  en: { runs: 'Runs while this page is open.', keep: 'To keep it when the page closes, open My things, then Notes, and switch notes on.' },
+  zh: { runs: '页面打开时才会计时。', keep: '想在页面关闭后也保留，请打开“我的内容”里的“记事”，再开启记事。' },
 };
 const OPENS_LINE = /^[(（](?:Opens on the glasses\.|在眼镜上打开)[)）]$/;
 /** What timers.mjs made of a sentence typed on this computer. A reminder for a time of day goes the way one for
@@ -621,18 +629,32 @@ function behind(text) {
 }
 // The one short list of takings-back, for every order that stops, deletes, ticks off or clears. It is closed: a reason
 // ("it's done", 不用了), thanks or a second order is not on it, and neither is a "no" that goes on ("no, the pasta one").
-const TAKING = "(?:it can stay|keep it|(?:i(?:'ve| have)? )?changed my mind|(?:(?:i|we) )?still need it|not yet|no|don't|(?:i'm|i am|just|only) joking|(?:that )?is what (?:he|she) said"
-  + '|先[别別]|[别別]|不行|[还還]是留[着著]吧?|[还還]要用|(?:我)?[开開]玩笑的)';
-const TAKEN = new RegExp(`(?:\\s*[,.;:!?，。；：！？…—]+|\\s+-|\\s+(?=(?:that )?is what ))\\s*(?:(?:oh|actually|wait|sorry|but)[, ]+)?${TAKING}[吧啊啦呀]?(?:[\\s,.;:!?，。；：！？…—]+${TAKING}[吧啊啦呀]?)*[\\s.!。！…]*$`, 'iu');
+// "I changed my mind" is not on it: behind an order to stop something it is more often the reason.
+const TAKING = "(?:it can stay|keep it|(?:(?:i|we) )?still need it|not yet|no|don't|(?:i'm|i am|just|only) joking|(?:that )?is what (?:he|she) said"
+  + '|先[别別]|[别別]|不行|[还還]是留[着著]吧?|[还還]要用|(?:我)?[开開]玩笑的'
+  // 别删了, 还是别去掉: the verb itself, with "don't" and nothing behind it ("别删牛奶" is about another line)
+  + '|(?:先|[还還]是)?(?:[别別]|不要)(?:再)?(?:[删刪]除?|[划劃]|拿掉|去掉|清空?|停止?|取消|勾|[关關])[掉了]*)';
+const TAKEN = new RegExp(`(?:\\s*[,.;:!?，。；：！？…—]+|\\s+-|\\s+(?=(?:that )?is what ))\\s*(?:(?:oh|actually|wait|sorry|but)[, ]+|(?:[哦啊]?不|不[对對]|等等|等一下)[，,。！ ]+)*${TAKING}[吧啊啦呀]?(?:[\\s,.;:!?，。；：！？…—]+${TAKING}[吧啊啦呀]?)*[\\s.!。！…]*$`, 'iu');
 // does what stands before it stop or delete something?
-const REMOVES = /(?:^|[,.;:!?]|\b(?:and|then))\s*(?:(?:no|oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|you can|we can|can you|could you|would you|will you|um+|uh+)[, ]+)*(?:(?:stop|cancel|delete|remove|clear|erase|wipe|scrap|drop|forget|kill|end|close|dismiss|silence|tick|untick|uncheck|cross|strike|get rid of|(?:turn|switch|shut) off)\b|(?:take|check|mark|rub)\b[^,.;]*?\b(?:off|out|done|bought)\b)/i;
-const ZH_REMOVES = /停(?![车車])|取消|[删刪]|[划劃](?:掉|去)|勾(?:掉|上)|去掉|拿掉|清(?:空|掉|除)|[关關](?:掉|[闭閉])|忘掉/u;
-const ZH_MAKES = /^(?:请|請|帮我|幫我)?(?:加|添加|[记記]|[写寫]|提醒我|定|[设設]|[开開])/u;
+const REMOVES = /(?:^|[,.;!?]|\b(?:and|then))\s*(?:(?:no|oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|you can|we can|can you|could you|would you|will you|um+|uh+)[, ]+)*(?:(?:stop|cancel|delete|remove|clear|erase|wipe|scrap|drop|forget|kill|end|close|dismiss|silence|tick|untick|uncheck|cross|strike|get rid of|(?:turn|switch|shut) off)\b|(?:take|check|mark|rub)\b[^,.;]*?\b(?:off|out|done|bought)\b)/i;
+// Chinese puts such a word anywhere ("我把路由器关掉又打开了，不行" asks for help): it counts only in a part that is an order as a whole
+const ZH_REMOVE = '(?:停(?![车車])|取消|[删刪]|[划劃](?:掉|去)|勾(?:掉|上)|去掉|拿掉|清(?:空|掉|除)|[关關](?:掉|[闭閉])|忘掉)';
+const ZH_PLEASE = '(?:那|就|好的?|哦|嗯|请|請|麻[烦煩]你?|帮我|幫我|[给給]我|你|再|先|也|可以|[从從][^，,]{1,8}[上里裡])*';
+const ZH_REMOVES = [`^${ZH_PLEASE}${ZH_REMOVE}[^了]{0,14}$`, `^${ZH_PLEASE}[把将將][^，,]{1,20}?${ZH_REMOVE}(?:掉|了|一下|吧)*$`,
+  `^[^我他她您]{0,12}?(?:[计計][时時]器?|定[时時]器?|提醒(?!我)|清[单單]|[单單]子|[闹鬧][钟鐘]|秒表)[^，,]{0,4}?${ZH_REMOVE}(?:掉了?|一下|吧)*$`, '^[^，,我他她]{1,8}(?:[划劃]掉|勾掉|[删刪]掉|去掉|拿掉)$'].map((r) => new RegExp(r, 'u'));
+const zhRemoves = (order) => order.split(/[，,。.；;！!]+|然[后後]|再|[并並]且|同[时時]|[顺順]便/u).some((p) => ZH_REMOVES.some((r) => r.test(p.trim())));
+const ZH_MAKES = /^(?:请|請|你|麻[烦煩]|帮忙?|幫忙?|我(?:要|想)?|[给給]我?|[做来來][个個条條]?|[个個条條])*(?:加|添加|[记記]|[写寫]|提醒我|定|[设設]|[开開]|新建|建|[笔筆][记記]|[备備]忘)|^(?:待[办辦]|清[单單]|[笔筆][记記])[^，,：:]{0,4}(?:加|添|[记記])|^[把将將][^，,]*(?:加|添|[记記]|[写寫])(?:到|[进進]|在)/u;
+// what is written down is the person's own words: "take a note: stop the direct debit, no" removes nothing
+const NOTES_DOWN = /^(?:(?:oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|can you|could you|would you|will you)[, ]+)*(?:(?:take|make|write|leave|add|save|keep|set|create)(?: me)? (?:a |an |another |the |this )?(?:quick |new )?(?:note|memo|reminder)\b|(?:note|remember|remind|jot|write)\b|(?:don't|do not) (?:forget|let me forget)\b)/i;
+// and what is made with its words behind a colon: "add to my list: stop the direct debit, no"
+const MAKES = /^(?:(?:oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|can you|could you|would you|will you)[, ]+)*(?:add|put|make|create|start|set)\b[^:]*:.*$/i;
+// "I changed my mind" (see TAKING) is a taking-back when a word turns round before it: "cancel the tea timer, wait, I changed my mind"
+const MIND_CHANGED = /[\s,.;:!?…—-]+(?:(?:oh|actually|wait|sorry|but|no)[\s,.!…]+)+(?:(?:i|we)(?:['’]ve| have)? )?(?:just )?changed (?:my|our) mind[\s.!…]*$/i;
 function removalTakenBack(text) {
-  const t = tidied(text), got = TAKEN.exec(t);
+  const t = tidied(text), got = TAKEN.exec(t) ?? MIND_CHANGED.exec(t);
   if (!got) return false;
   const order = t.slice(0, got.index);
-  return isChinese(order) ? ZH_REMOVES.test(order) && !ZH_MAKES.test(order) : REMOVES.test(order);
+  return isChinese(order) ? zhRemoves(order) && !ZH_MAKES.test(order) : !NOTES_DOWN.test(order) && !MAKES.test(order) && REMOVES.test(order);
 }
 
 /**
@@ -786,12 +808,12 @@ const reminders = {
   },
 
   phone: {
-    /** What is due now. The page asks every few seconds while it is open. */
+    /** What is due now. The page asks every few seconds while it is open, and by the mark it hears that its first screen is out of date. */
     'GET reminders-due': (ctx) => {
       const kept = switches(ctx.folder), now = Date.now();
-      if (!kept.on) return { due: [] };
+      if (!kept.on) return { due: [], mark: markOf(ctx) };
       const hidden = kept.encryptedOnly && !ctx.encrypted;
-      return { due: readReminders(ctx.folder).filter((i) => i.at <= now).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })) };
+      return { due: readReminders(ctx.folder).filter((i) => i.at <= now).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx) };
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();

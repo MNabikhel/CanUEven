@@ -82,6 +82,12 @@ test('an answer is the card of the glasses, a page at a time, and a tap leads to
   t.mock.timers.tick(7000); assert.match($('lens').textContent, /Time's up/); t.mock.timers.tick(2000); $('t-tap').say('click'); assert.equal($('lens').textContent, `Q: ${q}\n\nRock.`); assert.ok(drawn());
 });
 
+test('with nothing open the display shows the time, as the first screen of the glasses does', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock(0) });
+  ink = []; const { drawn } = page(t); assert.ok(drawn());
+  assert.ok(ink.some((i) => i[0] === 'text' && /\d:05/.test(i[1])), JSON.stringify(ink));
+});
+
 test('while the model thinks, the sign of the glasses goes round', (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock(0) });
   const { look, drawn, $ } = page(t);

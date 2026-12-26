@@ -76,7 +76,7 @@ export function isProtected(p) {
   const lower = p.toLowerCase();
   return lower === '.git' || lower.startsWith('.git/')
     || ['bridge/.local', 'bridge/node_modules', 'bridge/models', 'bridge/apps', 'bridge/kept'].some((dir) => lower === dir || lower.startsWith(`${dir}/`))
-    || lower === 'bridge/.bridge-token' || lower.startsWith('bridge/.apps-seen-mark') || lower === 'bridge/window-not-available.txt'
+    || lower === 'bridge/.bridge-token' || lower.startsWith('bridge/.bridge-seal') || lower.startsWith('bridge/.apps-seen-mark') || lower === 'bridge/window-not-available.txt'
     || (/^bridge\/\.env(\..*)?$/.test(lower) && lower !== 'bridge/.env.example');
 }
 

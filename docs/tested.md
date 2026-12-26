@@ -19,6 +19,7 @@ code and looked at. "Helper" means an AI helper, not a person.
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |
 | LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins |
+| Hiding from listeners on the same Wi-Fi | A recorder between Chromium and CanUEven, and between a made-up phone and CanUEven. See [below](#the-same-wi-fi) |
 | Start files and updates | For real, by a program, on Linux; GitHub is set up to do the same on its Windows machine and Mac |
 
 ## Nobody has tried
@@ -57,6 +58,28 @@ on each of the three to use the start file for real and to live a day with the a
 (`.github/workflows/checks.yml`). A few checks are left out on Windows, and the report of a run says why.
 This page does not say how the newest version did there: the run's own page on GitHub does.
 
+## The same Wi-Fi
+
+What it is, and what it cannot do: [security.md](security.md#the-same-wi-fi).
+
+- **A recorder stood between phone and computer** and kept every byte. With an old code it had the key, the
+  question, the sound and the answer; with the new code none of them, also not packed or written another way
+  (`bridge/test/sealed.test.mjs`). The same was done with the real page in Chromium, over a network address.
+- **What was recorded was sent again,** changed, cut short or mixed with rubbish: nothing was answered or done.
+- **All that the phone's page can ask for** gets the same answer as before (`bridge/test/sealed-use.test.mjs`).
+- **Speed,** in Chromium on Linux with a slowed-down processor and network, the middle of seven tries: the first answer
+  came 4 to 17 thousandths of a second later than before, and the page opened 0.14 to 0.17 seconds later. In another
+  browser engine without its fast compiler, as an iPhone may run such a page, a short question cost about a thousandth of a second
+  and half a minute of sound about a fifth of a second. No phone was measured.
+- **Even's simulator (0.9.5)** hands the part behind `#` to the page: a spoken question went sealed from the simulated
+  glasses to the model and back (`test/run-simulator-test.sh`). A whole made-up day with a sealed phone worked too
+  (`bridge/test/real-day.mjs`). Whether the real app does is not known. Both ways
+  were tried with a made-up phone.
+- **Not tried:** a real phone, the real Even app, a real Wi-Fi with a real listener, and a review by somebody
+  outside this project. Nobody but its builder has tried to break it: two helpers were to do that, but the safety filter of the
+  tool they run on stopped them before they reported anything. That somebody who tampers with the network can still read everything is not a fault that was missed:
+  this way cannot stop it.
+
 ## On the glasses
 
 The simulator was used on Linux with the real speech part. The model there was a small real one (Qwen2.5 of
@@ -70,7 +93,7 @@ Mandarin screens were tried by typing.
 | Touches | Simulator: tap, swipe, double tap, hold, menu | Late taps, lost screens, the message that the menu can't change a screen, the question whether to leave, Even's menu over the tools, and holding inside them: only with a stand-in for the Even app |
 | Taking the glasses off | A stand-in for the Even app | The simulator cannot report it |
 | Sums, times, dates | About 3,600 written sentences, results worked out again with another program; 44 recordings in the simulator | Of 36 sentences in a computer voice, 23 were heard well enough. None of the others got a wrong exact answer |
-| Timers, steps, focus, breathing | Simulator with a small real model. Corrected timers, commands with a step on the display and steps out of your own papers: stand-ins only | Small models' steps are often partly wrong |
+| Timers, steps, focus, breathing | Simulator with a small real model. Orders as spoken in a kitchen (a time put right in the middle, "never mind" at the end, "the potatoes need five more minutes"): written sentences with stand-ins only. Corrected timers, commands with a step on the display and steps out of your own papers: stand-ins only | Small models' steps are often partly wrong |
 | Interpreter | Simulator with Qwen2.5 1.5B; hearing measured with 15 recordings each in nine languages | Two real people; larger models. "Are you allergic to any medicine?" once came out as "Yes, it is an antibiotic" |
 | Captions, listening along | Simulator with a recorded meeting of four people. Half of the words came within 2 seconds of being said. 20 to 39 of 100 words were wrong | A real cafe; what 30 minutes do to the battery |
 | Talks | Six minutes of a person reading aloud: the place in the script was off by 8 words at worst. A minute of Mandarin: by 11 characters at worst | A room with people; more than a minute in the simulator |
@@ -82,6 +105,7 @@ Mandarin screens were tried by typing.
 | Large characters, bars, clock | Simulator; four small real models | How fast pictures reach real glasses |
 | Hears better | Recordings of people: see the table below. The real model ran on Linux | Cantonese, Japanese, Korean; the model on Windows or a Mac; a slow computer |
 | Drawn screens: the first screen, listening, timers, the alarm, focus, lists, steps, a quiz, flash cards, a talk, the yes for a change, and the six apps for work | 31 screens in English and Mandarin, made by the app's own drawing code with made-up words and shown in Even's simulator by a small test page, not by the whole app; a stand-in for the Even app. Help in groups was only painted. Light on a screen: at most 6% of full, except a running timer, whose large digits take 9%, or 13% with hours | How they look on real glasses, the three steps of light included; how fast such pictures arrive there; a blinking alarm and a running timer over time in the simulator |
+| Your day on the first screen | Ten made-up days played minute by minute in checks; painted screens in English and both Chinese scripts. Two helpers (AI, not people) who had not seen the code read six painted screens at a glance: all right, where the old first screen told them nothing. A made-up day was played in Even's simulator in English and Chinese, with a timer, and with the connection cut and back; the clock was moved and the meetings were handed to the page by the test. There too: a reminder set and removed on the computer, with a card taken along and a timer | Real glasses; people; a real calendar |
 | Free times ("When can we meet?") and the brief ("Brief me on Priya") | Checks with made-up calendars, lists, notes and papers; the simulator with made-up data. A helper who had not built the brief read it (ten faults) and another tried it as a wearer (five), all mended | A real calendar or to-do account; speech from a person. The repairs after the wearer's try were seen in checks only |
 | Apps that hear a sentence while they are not open ("I just watered the plants") | Checks. A helper who built none of it tried it in Chromium and the simulator, with a stand-in model and typed sentences | The last repairs were checked by tests only. Real speech, a real model, Work IQ or a connected service |
 
@@ -170,7 +194,50 @@ the results: 69 right, 49 wrong, 61 not done and said so, 8 with no word about i
 model claimed to have done something it had not. In 12 of all 200 sentences something was done wrongly or only
 in half, mostly on lists and timers. Nothing was sent without a tap. The apps switch
 in Settings was added after this count. The chat on the computer did 36 of 72 things right with this model and
-48 of 72 with no AI at all. No larger model, no Claude or ChatGPT, and no spoken sentences were measured.
+48 of 72 with no AI at all. No larger model, no Claude or ChatGPT, and no spoken sentences were measured in that count.
+
+**Orders in people's own words (December 26, 2026).** For a sentence that no fixed rule takes, the model on this computer
+now fills in a short form: what is to be done, with what, how long or when. CanUEven checks each part against
+the sentence and offers a plain line to tap; nothing is done before the tap. For the last count, 120 sentences written by helpers
+who had not seen the program were kept closed until it was finished: 60 orders, 36 pieces of talk and 24
+questions, half English, half Chinese. The model was the same 4B one, in another program than LM Studio, on Linux.
+
+| Of the 60 orders | Before | Now |
+| --- | --- | --- |
+| Done, or offered rightly | 27 (45%) | 43 (72%) |
+| Something wrong was done | 1 | 1 |
+| Only something wrong was offered | 5 | 5 |
+| Nothing useful | 27 | 11 |
+
+These were judged by a computer, not by a person: a strict AI helper read both results without being told which was which. Our own
+counting program was kinder (29 before, 46 now). No person has read them.
+
+None of the 60 other sentences changed anything, before or now. In three of the 120 replies, before and now, the helper found a claim
+that something was done or would be, though nothing was. Changed after the count, and so not in it: a finished
+to-do is no longer said to be on the shopping list, and a timer is held at once again, without asking the model first. Forty other orders, which the builders had worked with, were also tried with two more
+models: with an 8B one 39 came out right; with the smallest model that CanUEven suggests 31, against 12 before.
+A spoken sentence was tried in the simulator, with a computer voice.
+
+After the count, the form was changed once more: of a reminder the model is now given only the words that you said yourself. With the two
+sets that the builders had worked with, the 4B model did as well as before: 37 of 40 and 75 of 94 orders right, with and without
+the change. That is thin evidence, because only 5 of those orders are about a reminder that is already there.
+
+**The waiting time** was measured with orders, questions and talk taking turns, 16 sentences in one conversation, with the 4B and
+an 8B model, in another program than LM Studio. What was counted is how much the model has to read and write; the seconds are reckoned from that
+for a computer that reads 300 and writes 30 pieces of words (tokens) a second. For the 4B model, until the answer begins:
+
+| | Before | Now | Now, when nothing read before is kept |
+| --- | --- | --- | --- |
+| An order | 1.3 s | 0.8 s | 3.9 s |
+| A question | 0.3 s | 0.4 s | 1.0 s |
+| Talk | 0.4 s | 0.7 s | 3.1 s |
+
+"Before" and "Now" are with four requests side by side, which LM Studio's own pages call its usual setting; the last column is with one at
+a time and no store. The first order after a start takes about 3 seconds longer in any case. A slower computer takes longer.
+A timer read out of a longer sentence ("Love, five more minutes and then bed") waits for one word from the model, at most 4
+seconds; after two answers that came too late, timers start at once for half an hour.
+
+**Not known.** LM Studio itself was not used, neither with this form nor for the time. Nobody has spoken these sentences through real glasses.
 
 ## Screens on the computer and the phone
 
@@ -185,6 +252,15 @@ in Settings was added after this count. The chat on the computer did 36 of 72 th
 - The chat line at the foot of the computer's page: tried in Chromium only, wide and narrow, in English and
   Chinese, against stand-ins. No real model or LM Studio, no Safari, Firefox or screen reader. Its rules for
   what is an order were written and counted by the same builder, so those figures flatter them.
+- **Take it along:** Chromium on Linux with a real clipboard, wide and 390 dots wide, light and dark, in English and
+  Chinese, with the keyboard only, and Even's simulator with stand-ins. 350 made-up pastes: none was changed or
+  got a wrong picture. Of the 200 that the program had never seen when they were tried, 51 became a plain text where
+  another picture was meant. Two helpers (AI, not people) who had not seen the pastes named the main fact of 20
+  pictures of 20. The letters l, I, 1 and |, and O and 0, were compared dot by dot in Chromium with six fixed-width
+  fonts, large and small (`bridge/test/screens/alike.mjs`); an iPhone's and an Android phone's own fonts were not at
+  hand. Not tried: real glasses, a real phone that
+  loses its connection in a corridor, and the clipboards of Windows and Mac, with what a real spreadsheet
+  or chat program puts there.
 - **The way to the phone** (which connection comes first, the card on the phone's page, what Home says when
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was
@@ -241,6 +317,19 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   were the later changes.
 - **Cloud services:** stand-ins that follow the companies' published formats, never the real ones. A key
   with no credit is found only when a question is asked.
+- **GitHub Copilot: nobody has tried a real key.** Nobody signed in, and no question went to GitHub. GitHub's real
+  program (`@microsoft/copilot-sdk` 2.0.16) was downloaded and run on Linux, without internet, against a stand-in
+  for GitHub that records every request: the words sent, one request for one question asked from the phone, the files on the disk before and
+  after, a model that asks for a tool, a kill in the middle, no network, no answer at all, two questions at once, a refused key, a refusal by a company, planted
+  settings files, programs and sign-ins. The folders and settings it is started with on Windows were
+  checked as text only. `bridge/test/real-copilot.mjs` does it all again by hand. The screens were looked at in a browser. **Only a real key can show:**
+  - whether GitHub's page comes with the name, the 30 days and the permission filled in;
+  - whether a key with the one permission "Copilot Requests" is enough to list the models and to answer;
+  - which models a real account lists and under which names, so also whether the right ones are left out;
+  - what GitHub says when a company forbids it, the allowance is used up or the key has ended (the sentences here follow
+    its published numbers, not seen answers);
+  - what a question and an app take from the allowance, how long an answer takes, and how good the apps are;
+  - whether the program runs on a real Windows PC or Mac with its virus scanner, or behind a company's proxy.
 - **A conversation too long for the model, or an answer a service declines:** stand-ins only. How a real
   LM Studio words its refusal was written from memory.
 - **Work IQ:** Microsoft's real program (version 1.0.1) was started on Linux up to the point where it needs

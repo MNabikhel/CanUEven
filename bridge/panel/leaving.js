@@ -3,8 +3,9 @@
 // It answers true only when "Use ..." was pressed and everything that was ticked is gone.
 import { make } from './rows.js';
 import { traditional } from '../glasses/traditional.js';
+import { COPILOT_ZH, TRAINS } from '../glasses/copilot-words.js';
 
-const PRODUCT = { openai: ['ChatGPT', 'OpenAI'], anthropic: ['Claude', 'Anthropic'] };
+const PRODUCT = { openai: ['ChatGPT', 'OpenAI'], anthropic: ['Claude', 'Anthropic'], copilot: ['GitHub Copilot', 'GitHub'] };
 
 const WORDS = {
   en: {
@@ -13,11 +14,19 @@ const WORDS = {
     builds: (p, c) => `LM Studio builds your apps on this computer. ${p} does not: what you say an app should do, and its code, go to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
     other: (p, c) => `What you ask or say now goes to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
     never: 'Papers and pictures are never sent. What an app saved can go along when that app asks the AI, or when you tap Send.', unsent: 'Papers and pictures are never sent.',
+    // GitHub Copilot: two companies get the words, and what an app saved goes along only with that app's own question
+    copilot: {
+      goes: 'LM Studio keeps your questions on this computer. GitHub Copilot does not: what you ask or say to it goes to GitHub over the internet, and from there to the company that made the model. Their terms decide what they keep, and GitHub does not say clearly for how long.',
+      builds: 'LM Studio builds your apps on this computer. GitHub Copilot does not: what you say an app should do, and its code, go to GitHub over the internet, and from there to the company that made the model. Their terms decide what they keep, and GitHub does not say clearly for how long.',
+      other: 'What you ask or say now goes to GitHub over the internet, and from there to the company that made the model. Their terms decide what they keep, and GitHub does not say clearly for how long.',
+      costs: "It uses your Copilot allowance, or your company's, and extra use may cost money. At work, ask IT first.", trains: TRAINS,
+      never: 'Papers and pictures are never sent. What an app saved can go along when that app asks the AI.',
+    },
     first: 'Delete personal info first?', already: 'Delete personal info?', all: 'All of it', gone: 'Deleted from this computer. This cannot be undone.',
     stay: 'Stay with LM Studio', use: (p) => `Use ${p}`, both: (p) => `Delete what I ticked and use ${p}`, nothing: (words) => `${words}, delete nothing`,
     del: 'Delete what I ticked', keep: 'Keep it as it is', back: 'Back to LM Studio',
     also: {
-      talk: () => 'This conversation', texts: (n) => `${n} ${n === 1 ? 'text' : 'texts'} waiting on Home`, appReminders: (n) => `${n} ${n === 1 ? 'reminder' : 'reminders'} set by an app`,
+      talk: () => 'This conversation', texts: (n) => `${n} ${n === 1 ? 'text' : 'texts'} waiting on Home`, along: (n) => `${n} ${n === 1 ? 'text' : 'texts'} you took along`, appReminders: (n) => `${n} ${n === 1 ? 'reminder' : 'reminders'} set by an app`,
       building: (n) => `${n} ${n === 1 ? 'app' : 'apps'} being built`, picture: () => 'the picture in use',
     },
     withGlasses: (names) => (names.length > 1 ? `${names.join(', ')}, and any timers, lists and steps on the glasses` : `${names[0]}, and any timers and lists on the glasses`),
@@ -33,10 +42,17 @@ const WORDS = {
     builds: (p, c) => `LM Studio 在这台电脑上制作应用。${p} 不是这样：你对应用的要求和应用的代码会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
     other: (p, c) => `今后你问的、说的内容会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
     never: '文件和图片绝不会发送。应用向 AI 提问时，或你点“发送”时，应用里保存的内容可能一起发送。', unsent: '文件和图片绝不会发送。',
+    copilot: {
+      goes: 'LM Studio 把你的问题留在这台电脑上。GitHub Copilot 不是这样：你问的、说的内容会经互联网发送给 GitHub，再转给制作模型的公司。保留什么由它们的条款决定，GitHub 没有说清楚会保留多久。',
+      builds: 'LM Studio 在这台电脑上制作应用。GitHub Copilot 不是这样：你对应用的要求和应用的代码会经互联网发送给 GitHub，再转给制作模型的公司。保留什么由它们的条款决定，GitHub 没有说清楚会保留多久。',
+      other: '今后你问的、说的内容会经互联网发送给 GitHub，再转给制作模型的公司。保留什么由它们的条款决定，GitHub 没有说清楚会保留多久。',
+      costs: '它会用掉你或你公司的 Copilot 额度，超出后可能要付费。在公司使用前，请先问 IT 部门。', trains: COPILOT_ZH[TRAINS],
+      never: '文件和图片绝不会发送。应用向 AI 提问时，应用里保存的内容可能一起发送。',
+    },
     first: '要先删除个人信息吗？', already: '要删除个人信息吗？', all: '全部', gone: '从这台电脑上删除，无法恢复。',
     stay: '继续用 LM Studio', use: (p) => `使用 ${p}`, both: (p) => `删除勾选的并使用 ${p}`, nothing: (words) => `${words}，什么都不删`,
     del: '删除勾选的', keep: '保持原样', back: '改回 LM Studio',
-    also: { talk: () => '本次对话', texts: (n) => `${n} 段在主页等着的文字`, appReminders: (n) => `${n} 个应用设的提醒`, building: (n) => `${n} 个正在制作的应用`, picture: () => '正在使用的图片' },
+    also: { talk: () => '本次对话', texts: (n) => `${n} 段在主页等着的文字`, along: (n) => `${n} 段随身带着的内容`, appReminders: (n) => `${n} 个应用设的提醒`, building: (n) => `${n} 个正在制作的应用`, picture: () => '正在使用的图片' },
     withGlasses: (names) => (names.length > 1 ? `${names.join('、')}，以及眼镜上的计时、清单和步骤` : `${names[0]}，以及眼镜上的计时和清单`),
     wait: '请稍候……', failed: (names) => `没有切换。这些还在电脑上：${names}。`, left: (names) => `这些还在电脑上：${names}。`,
     unread: '无法读取', and: '、',
@@ -54,7 +70,7 @@ export function holdings({ get, post }) {
   return Promise.all([
     // forget everything: the timers and lists live on the glasses, which this computer cannot count, so this row is always there
     // forget everything: the timers and lists live on the phone, which this computer cannot count, so this line is always there
-    get('holding').then((h) => ({ id: 'talk', n: h.questions, more: ['texts', 'appReminders', 'building', 'picture'].filter((k) => h[k]).map((k) => [k, Number(h[k])]), wipe: () => post('holding/forget', {}) })),
+    get('holding').then((h) => ({ id: 'talk', n: h.questions, more: ['texts', 'along', 'appReminders', 'building', 'picture'].filter((k) => h[k]).map((k) => [k, Number(h[k])]), wipe: () => post('holding/forget', {}) })),
     ...[
       ['notes', 'pc/kept', (d) => d.items.map((i) => i.id), (ids) => () => gone('pc/kept-delete-all', { ids })],
       ['reminders', 'pc/reminders', (d) => d.ids, (ids) => () => gone('pc/reminders-clear', { ids })],
@@ -67,7 +83,7 @@ export function holdings({ get, post }) {
   ]).then((rows) => rows.filter(Boolean));
 }
 
-/** to: 'openai' | 'anthropic'. local: the AI is LM Studio now (else: from one company to another, the warning only).
+/** to: 'openai' | 'anthropic' | 'copilot'. local: the AI is LM Studio now (else: from one company to another, the warning only).
  *  builds: only the model that builds apps changes. info: it is already so (chosen in the settings file).
  *  check(): tried before anything is deleted, such as the key. Answers true, false (stay), or in info mode 'back' | 'keep'. */
 const showing = new WeakSet();               // the page on which the screen is being made or is open
@@ -141,8 +157,9 @@ function screen({ to, local = true, builds = false, info = false, language = 'en
     both.onclick = (e) => { if (!(e?.detail > 1)) go(info ? 'keep' : true, true); };
     box.oncancel = (e) => { e?.preventDefault?.(); if (!busy) end(info ? null : false); };
     box.onclose = () => end(info ? null : false);
-    const said = make('p', { textContent: text(local ? (builds ? W.builds : W.goes)(product, company) : W.other(product, company)) });
-    box.append(title, said, make('p', { className: 'small soft', textContent: text(local && builds ? W.unsent : W.never) }), part, note, make('div', { className: 'buttons' }, stay, use, both));
+    const way = !local ? 'other' : builds ? 'builds' : 'goes', more = to === 'copilot' ? W.copilot : null;
+    const said = make('p', { textContent: text(more ? more[way] : W[way](product, company)) });
+    box.append(title, said, ...(more ? [make('p', { textContent: text(more.costs) }), make('p', { textContent: text(more.trains) })] : []), make('p', { className: 'small soft', textContent: text(local && builds ? W.unsent : (more ?? W).never) }), part, note, make('div', { className: 'buttons' }, stay, use, both));
     const open = () => { document.body.append(box); box.showModal(); stay.focus(); };
     if (local) draw().then(open); else open();
   });

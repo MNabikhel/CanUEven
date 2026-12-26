@@ -57,8 +57,12 @@ export async function offerStated(text, got, ctx, timers, mayTimers) {
   // "汤要50分钟" with the soup's timer running is about that one
   if (would?.do === 'set' && is.some((x) => timers.some((t) => t.label?.toLowerCase() === x.thing.toLowerCase()))) return got;
   if (notNow(told) || /^(?:yesterday|last (?:night|week|time))\b/i.test(told)) return { ctx, whole: true, reply: ctx.zh ? '什么都没有改。' : 'Nothing was changed.' };
-  const zh = /\p{Script=Han}/u.test(text), offers = is.map((x) => timerFor(x.seconds, x.thing, zh));
-  if (!offers.every(Boolean)) return got;
+  return await timerCard(text, is, ctx) ?? got;
+}
+/** The card "No timer is started yet. Tap for it": { ctx, whole, reply, tool }, or null. of: [{ thing, seconds }], one or two. */
+export async function timerCard(text, of, ctx) {
+  const zh = /\p{Script=Han}/u.test(text), offers = of.map((x) => timerFor(x.seconds, x.thing, zh));
+  if (!offers.every(Boolean)) return null;
   const shown = await Promise.all(offers.map(async (o) => ({ say: await ctx.script(o.say), label: await ctx.script(o.label) })));
   const either = shown.map((o) => `“${o.say}”`).join(zh ? '，或' : ', or ');
   const reply = await ctx.script(zh ? `还没有开始计时。要计时，请轻点，或说${either}。` : `No timer is started yet. Tap for it, or say ${either}.`);

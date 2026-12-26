@@ -330,3 +330,15 @@ test('timer: a paused one removed with a double tap can be brought back with a t
     else { g.pass(6); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, ''); }
   }
 });
+
+test('timer: after one was removed with a double tap, the next ones ring until they are put away', () => {
+  const g = setUp();
+  g.tools.take({ ...five, label: 'Tea' }); g.tools.take({ ...five, seconds: 600, label: 'Rice' }); g.tools.take(five);
+  g.tools.tap(); g.tools.tap(); g.tools.close(); assert.match(g.screen, /Removed: Pasta/);   // open it, pause it, away with it
+  g.tools.close(); assert.equal(g.tools.open, '');
+  for (const name of [/Tea/, /Rice/]) {
+    g.pass(301); assert.ok(g.tools.rings, `${name} rings`); assert.match(g.screen, name);
+    g.pass(10); assert.ok(g.tools.rings, `${name} still rings ten seconds later`); assert.match(g.screen, name);
+    g.tools.tap(); assert.ok(!g.tools.rings);
+  }
+});

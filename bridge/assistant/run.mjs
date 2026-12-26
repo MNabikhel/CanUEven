@@ -20,8 +20,9 @@ const QUIETLY = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add'],
 const AT_ONCE = 3, MOST_LINES = 6, MOST_MATERIAL = 5000;
 export const within = (ms, what, cancel) => { let t; return Promise.race([what, new Promise((_, no) => { if (cancel?.aborted) no(Object.assign(new Error('stopped'), { code: 'stopped' })); t = setTimeout(() => no(Object.assign(new Error('late'), { code: 'late' })), ms); cancel?.addEventListener('abort', () => no(Object.assign(new Error('stopped'), { code: 'stopped' })), { once: true }); })]).finally(() => clearTimeout(t)); };
 const cut = (s, most) => { const all = [...String(s)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(s); };
-/** The same data: the clock times an app notes while it writes may be a moment apart. */
-const alike = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && a > 1e12 && Math.abs(a - b) < 60000)
+/** The same data: the clock times an app notes while it writes may be a moment apart. A time kept in whole minutes is a
+ *  full minute apart then, when the minute turns in between. */
+export const alike = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && a > 1e12 && Math.abs(a - b) <= 60000)
   || (Boolean(a && b) && typeof a === 'object' && typeof b === 'object' && Object.keys({ ...a, ...b }).every((k) => k in a && k in b && alike(a[k], b[k])));
 /** Six hundred characters of an answer. What it says at its end about Work IQ is never cut off. */
 const short = (reply, { mark }) => (mark && reply.endsWith(mark) ? `${cut(reply.slice(0, -mark.length).trimEnd(), 600)}\n${mark}` : cut(reply, 600));
@@ -40,7 +41,7 @@ export async function carryOut(planned, ctx) {
     for (const w of steps[i].ways) {
       stopped(ctx);
       try { if (w.failed) throw w.failed; const r = await within(w.ms ?? (w.of.kind === 'own' ? WRITE_MS : LOOK_MS), w.go(), ctx.cancel); if (r) { results[i] = { ...r, of: w.of, way: w }; return; } }
-      catch (e) { stopped(ctx); results[i] = { of: w.of, trouble: e.code === 'not-encrypted' ? say.sealed : e.code === 'late' ? say.late(nameOf(w.of, ctx)) : e.code === 'slow' ? say.tooSlow(nameOf(w.of, ctx)) : e.held ? e.message : e.status ? `${nameOf(w.of, ctx)}: ${e.message}` : say.failed(nameOf(w.of, ctx)) }; return; }
+      catch (e) { stopped(ctx); results[i] = { of: w.of, trouble: e.code === 'not-encrypted' ? say.sealed : e.code === 'late' ? say.late(nameOf(w.of, ctx)) : e.code === 'slow' ? say.tooSlow(nameOf(w.of, ctx), cut(steps[i].part ?? '', 80)) : e.held ? e.message : e.status ? `${nameOf(w.of, ctx)}: ${e.message}` : say.failed(nameOf(w.of, ctx)) }; return; }
     }
   };
   // two orders for the same app: the first is written before the second is tried, or it would not know of it

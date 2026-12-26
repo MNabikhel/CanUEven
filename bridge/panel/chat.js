@@ -469,7 +469,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       rest.append(earlier());
       return [rest];
     }
-    const came = make('div', 'chat-came'), head = make('div', 'chat-top'), nav = make('div', 'chat-top-buttons'), big = make('div', 'chat-big');
+    const came = make('div', 'chat-came'), head = make('div', 'chat-top'), nav = make('div', 'chat-top-buttons'), big = make('div', `chat-big${line?.tool ? ' chat-short' : ''}`);
     if (others) nav.append(earlier());
     if (line) nav.append(button('chat-quiet', t('close'), closeLine));
     head.append(make('span', 'chat-said', busy ? busy.said : line.said), nav);
@@ -553,10 +553,11 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     if (inside) (([...top.querySelectorAll('button'), ...ends.querySelectorAll('button')].find((b) => name(b) === name(had))) ?? input).focus({ preventScroll: true });
     if (!whole && !busy) tooLong();
   }
-  /** More than four lines at this width: the conversation opens by itself, once for each answer. */
+  /** More than four lines at this width: the conversation opens by itself, once for each answer. Not for one that the display on the
+   *  page shows too: after "forget everything" the conversation is empty, and what was forgotten stands there. */
   function tooLong() {
     const line = find(current), box = top.querySelector('.chat-big');
-    if (!line || !box || measured.has(line.id) || line.show || line.press || line.open || typeof getComputedStyle !== 'function') return;
+    if (!line || !box || measured.has(line.id) || line.show || line.press || line.open || line.tool || typeof getComputedStyle !== 'function') return;
     if (!box.offsetHeight) return;
     measured.add(line.id);
     if (box.offsetHeight > 4 * parseFloat(getComputedStyle(box).lineHeight) + 1) openWhole(true);
@@ -600,6 +601,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     did,
     change,
     look,
+    /** A sentence was pressed on the page: the answer to the one before no longer stands here. */
+    rest() { if (busy || whole || !find(current)) return; current = null; draw(); },
     wipe() { clear(); draw(); },       // Work IQ went off: what it answered leaves this screen too
     close() {
       gone = true;

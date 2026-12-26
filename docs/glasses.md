@@ -27,9 +27,20 @@ notes: [connect.md](connect.md).
 | Double tap | One step back. It cancels a recording or an answer, goes from a sentence in Help back to its group, and closes a tool or an app. In a practice and a decision it first ends only what is being said. Only from the first screen does it leave CanUEven; the glasses ask first. |
 | Tap, then hold | Even's own menu. What is in it depends on what is open. In an app: close it, or see your apps. On an answer: **Shorter**, **Explain simply**, **In Mandarin**, **That's not what I said**, **New conversation** and **Help**. |
 
-The bottom line names the touches that work at that moment, and no others. At the top of the
-first screen are the time, and up to two lines about what is still going on: a timer, a focus
-session, a paused talk, steps you left halfway.
+The bottom line names the touches that work at that moment, and no others. The first screen shows the
+time, and up to two lines about what is still going on: a timer, a focus session, a paused talk, steps you
+left halfway.
+
+**When you have reminders today, the first screen shows your day** without a word from you. It says what
+is next and how long you have: "Next 16:00, Call the plumber". In the last hour before it the minutes are
+large ("24 min"), and the time moves to the corner. Under it lies the rest of the day as one line: a full dot
+is a reminder, an open one is a timer that runs, and the upright mark is now. With two lines about what is still going
+on, those stand there instead. The line of the cards you took along does not count: it gives way to another line.
+A reminder that you set or remove on the computer is there, or gone, within about a quarter of a minute. No AI has a part in this.
+
+**When the computer cannot be reached,** the day, your running timers and your list stay on the first screen, with
+"No connection" above them, and a swipe down still opens the first line. A saved reminder for another day does not ring
+then; a timer does.
 
 **While the microphone is on, the display shows a microphone and "Listening"**, the same in a
 question, a practice, a decision and the interpreter.
@@ -117,6 +128,7 @@ CanUEven itself.
 | Interpreter | "Interpret Spanish", "How do I say in Mandarin: where is the station?" | 英语翻译 | Yes |
 | Captions | "Start captions", "Listen along" | 开始字幕, 旁听 | Only "What did I miss?" |
 | Speak without notes | "Open my talk", "Rehearse my talk" | 打开我的演讲 | No |
+| [Take it along](#take-it-along) | Press Ctrl+V on Home at the computer; then "Show what I took along", "Done with these" | 看看我随身带着的东西, 这些用完了 | No |
 | Remember that | "Remember that I parked on level 3, row F", "Where did I park?" | 记住我把车停在三楼F排 | No |
 | Something you did, for an app that is closed | "I just watered the plants", "When did I last water the plants?" ([more](apps.md#say-it-without-opening-the-app)) | 我刚浇了花 | No |
 | Ask my papers | "In my papers, how long is the notice period?" | 在我的文件里，通知期是多久？ | One line, marked "AI:" |
@@ -135,9 +147,38 @@ the AI, which can only answer.
 
 ## More about some of them
 
-**Timers.** A timer runs on while you do other things, takes the display when time is up, and
-its ring blinks. A swipe up puts a minute on; with one timer a swipe down takes one off, with several it
-shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
+### Take it along
+
+Copy a door code, an address or some figures on your computer, click **Home** in CanUEven and press
+**Ctrl+V** (**Cmd+V** on a Mac). It stands on your glasses at once, and Home shows the same picture. Swipe
+from one card to the next. A long text or a list is swiped through first.
+
+- **CanUEven chooses the picture from how the text looks.** One number is large. Two to six lines
+  with a name and a value become a table, and a tap makes one line large. A list shows one line at a time, with
+  its heading above it, and a tap ticks it. Everything else is text; a table of three columns or more keeps
+  its columns, and one that is too wide shows an empty cell as a dash. When it is not sure, it shows the text. It never changes,
+  rounds or leaves out a character. **Show as text instead** is under each picture.
+- **A code that mixes letters and digits** is written so that a small l, a capital I and a 1 differ, and a zero has a mark
+  in it and an O has none. This holds for a code or password that stands alone or after its name, not inside a longer text.
+- **Seven cards at most**, 4,000 characters each. The eighth asks you to remove one first.
+- **What looks like a password is not sent at once.** Home asks first. It cannot recognise every password, and
+  sometimes asks about something harmless.
+- **It never covers** a question, the microphone, a timer that rings or a talk. It waits until that is over;
+  after ten minutes only the line "With you: 3" on the first screen is left. When that line is the
+  first one there, a swipe down opens the cards; otherwise say "Show what I took along". On a day with
+  reminders it makes room for a timer or a list.
+  It comes after a timer, a talk and steps, and before a list.
+- **A new card can come over an answer.** A double tap brings the answer back.
+- **Without a connection** the glasses still have the cards, as long as the page on the phone stays open.
+- **Gone** at midnight, when CanUEven closes, with **Done with these**, and with "forget everything". A phone that
+  has no connection keeps its copy until midnight. Ticks on a list are only on the glasses, and a page that is opened
+  again starts without them.
+- CanUEven never looks at your clipboard by itself. It gets a text only when you paste it. A paste into a field
+  goes into that field, as always.
+
+**Timers.** A timer runs on while you do other things, takes the display when time is up (while an
+answer is on its way, right after it), and its ring blinks. A swipe up puts a minute on; with one
+timer a swipe down takes one off, with several it shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
 at most twelve hours ahead. If that would be on another day, or late at night, it sets nothing and
 asks: AM or PM? One typed in the chat on the computer is instead kept like a reminder for another

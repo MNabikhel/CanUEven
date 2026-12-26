@@ -11,6 +11,7 @@ import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { ZH, FORMS } from '../glasses/phone.js';
 import { wordsIn } from '../glasses/language.js';
+import { CANNOT } from '../glasses/line.js';
 
 test('in Chinese, the phone and the glasses say the new troubles in Chinese', () => {
   const t = wordsIn('zh', ZH, FORMS);
@@ -21,6 +22,7 @@ test('in Chinese, the phone and the glasses say the new troubles in Chinese', ()
     'LM Studio put the model away before the answer was finished. Try again: CanUEven loads it again.',
     'The model in LM Studio stopped working. Try again. If it happens again, choose a smaller model in Settings.',
     'That is too much for this OpenAI account to take at once. Ask something shorter.',
+    'This code is old and will stop working. Scan the one on Home.', "Not ready: This code is old. Scan the one on CanUEven's Home screen.", CANNOT, `Not ready: ${CANNOT}`,
   ]) assert.doesNotMatch(t(said), /[a-z]{3,} [a-z]{3,}/, said);
   for (const why of [
     'This network sent a web page of its own in place of OpenAI, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.',

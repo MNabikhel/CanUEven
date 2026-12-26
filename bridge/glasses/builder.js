@@ -1,5 +1,6 @@
 // An app that is being made: how far it is, the one question there may be, and "Next Up is ready.
 // Tap to open." It goes on behind other screens, and takes the display when there is something to say.
+import { inChinese } from './copilot-words.js';
 import { cut, wrap, clock, inLanguage, pixelsOf, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 import { failure } from './phone.js';
 
@@ -154,7 +155,9 @@ function sayPage(s) {
   return { rows: rows.slice(from, from + size), page, more: rows.length > from + size };
 }
 /** The card's question, with the app's name when it is about one that is there. */
-const titleOf = (s, t, most = 20) => (s.to ? (s.name ? t.forNameTo : t.offerTo).replace('{c}', () => s.to) : s.name ? t.forName : t.offer).replace('{n}', () => cut(s.name ?? '', most));
+/** The company, or both of them, in the words of this language. */
+const whoOf = (s, t) => (t === WORDS.en ? s.to : inChinese(s.to));
+const titleOf = (s, t, most = 20) => (s.to ? (s.name ? t.forNameTo : t.offerTo).replace('{c}', () => whoOf(s, t)) : s.name ? t.forName : t.offer).replace('{n}', () => cut(s.name ?? '', most));
 const keysOf = (s, t) => (s.covers ? t.coverKeys : s.name ? t.yesKeys : t.offerKeys);
 /** "Idea: add a goal", or '': a change that was said meanwhile goes first. */
 const ideaLine = (s, t) => (s.idea && !s.then ? t.idea.replace('{t}', () => s.idea) : '');
@@ -162,7 +165,7 @@ const ideaLine = (s, t) => (s.idea && !s.then ? t.idea.replace('{t}', () => s.id
 function drawnTitle(s, t) {
   const whole = titleOf({ ...s, name: s.name }, t, 99);
   if (!s.name || lengthOf(whole, TITLE, true) <= TITLE_ROOM) return { title: whole };
-  return { title: (s.to ? t.sendName : t.forShort).replace('{c}', () => s.to), name: s.name };
+  return { title: (s.to ? t.sendName : t.forShort).replace('{c}', () => whoOf(s, t)), name: s.name };
 }
 /** "Build this as an app?" in large letters, and the wish under it. */
 const TITLE = 38, TITLE_ROOM = 470;
@@ -333,7 +336,7 @@ export default {
         const room = LINES - 4;
         if (s.state === 'offer') return [titleOf(s, t), '', ...(long(s) ? wishPage(s, t) : [...wrap(s.wish, LINE_WIDTH, s.covers || s.name ? 3 : room), ...(s.covers ? ['', ...wrap(t.covers, LINE_WIDTH, 2)] : [])]), '', s.step === 'busy' ? t.starting : unseen(s) ? t.moreKeys : keysOf(s, t)];
         if (asks()) return [s.change ? t.stopChange : t.stopBuild, '', t.stopKeys];
-        if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(shortWish(s.request), LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
+        if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(shortWish(s.request), LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', whoOf(s, t)))] : []), keys(s)];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
         if (s.finished) return [t.finished, ...wrap(titled(s, t), LINE_WIDTH, 2), '', ...wrap(s.change ? t.takeBack : t.takeAway, LINE_WIDTH, 2), '', t.openKeys];
         if (s.state === 'said') {                                      // a model's words may claim a change: the line under them is always true
@@ -359,8 +362,8 @@ export default {
         if (s?.state === 'building') {
           if (held && now() - held.at < EVERY) return held.picture;        // one picture every two seconds at most, whatever has changed
           const how = { step: s.step, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), bottom: keys(s) }, then = noted(s);
-          const picture = { words: words(), ...(s.sketch ? sketchPicture({ ...s.sketch, ...how, label: t.sketch, sent: s.to ? t.sentTo.replace('{c}', s.to) : '', then })
-            : waitPicture({ ...how, title: s.change ? t.changing : t.making, wish: then || shortWish(s.request ?? ''), doing: doing(s), time: since(s), written: s.written, sent: s.to ? t.sent.replace('{c}', s.to) : '' })) };
+          const picture = { words: words(), ...(s.sketch ? sketchPicture({ ...s.sketch, ...how, label: t.sketch, sent: s.to ? t.sentTo.replace('{c}', whoOf(s, t)) : '', then })
+            : waitPicture({ ...how, title: s.change ? t.changing : t.making, wish: then || shortWish(s.request ?? ''), doing: doing(s), time: since(s), written: s.written, sent: s.to ? t.sent.replace('{c}', whoOf(s, t)) : '' })) };
           held = { at: now(), picture };
           return picture;
         }
