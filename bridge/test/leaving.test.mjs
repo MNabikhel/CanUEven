@@ -93,6 +93,23 @@ test('from one company to another: the warning only; in Chinese, both scripts', 
   assert.match((await open({ language: 'zh-Hant' })).doc.words(), /請當作沒有任何隱私/);
 });
 
+test('from one company to another, the button that changes nothing names the one that stays', async () => {
+  for (const [to, from, language, words] of [['anthropic', 'openai', 'en', 'Stay with ChatGPT'], ['copilot', 'openai', 'en', 'Stay with ChatGPT'], ['openai', 'copilot', 'en', 'Stay with GitHub Copilot'], ['anthropic', 'openai', 'zh', '继续用 ChatGPT'], ['anthropic', 'openai', 'zh-Hant', '繼續用 ChatGPT'], ['anthropic', undefined, 'en', 'Change nothing']]) {
+    const s = await open({ local: false, to, from, language });
+    assert.equal(s.doc.focused.textContent, words); assert.doesNotMatch(s.doc.words(), /LM Studio/);
+    s.doc.focused.onclick(); await soon(); assert.equal(s.answer, false);
+  }
+  assert.match(read('panel.js'), /SERVICES\[settings\?\.provider\] \? \{ from: settings\.provider \}/); assert.match(read('panel/builder.js'), /from: builder\.cloud \? builder\.service : 'lmstudio'/);
+});
+
+test('another company only for building apps: nothing is said to change for the questions', async () => {
+  for (const [to, language, form, not] of [['openai', 'en', /What you say an app should do, and its code, now go to OpenAI/, /What you ask or say|What an app saved/], ['copilot', 'en', /What you say an app should do, and its code, now go to GitHub/, /What you ask or say|What an app saved/],
+    ['openai', 'zh', /今后你对应用的要求和应用的代码会经互联网发送给 OpenAI/, /你问的、说的|应用里保存/], ['copilot', 'zh', /今后你对应用的要求和应用的代码会经互联网发送给 GitHub/, /你问的、说的|应用里保存/]]) {
+    const words = (await open({ local: false, builds: true, from: 'anthropic', to, language })).doc.words();
+    assert.match(words, form); assert.doesNotMatch(words, not); assert.match(words, /Stay with Claude|继续用 Claude/);
+  }
+});
+
 test('with GitHub Copilot it says that GitHub may train its AI with it, and where that is switched off', async () => {
   for (const [language, form] of [['en', /to train its AI, unless you switch that off/], ['zh', /训练它的 AI/]]) {
     for (const more of [{}, { builds: true }, { local: false }]) { const s = await open({ to: 'copilot', language, ...more }); assert.match(s.doc.words(), form); assert.match(s.doc.words(), /Allow GitHub to use my data for AI model training/); }

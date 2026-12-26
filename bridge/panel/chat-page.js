@@ -100,7 +100,7 @@ export const makeConfirm = ({ post, language, done = async () => {} }) => async 
   // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done
   return r.ok !== false || { why: (lang === 'en' ? r.en : r.zh) ?? '', unsure: r.unsure === true };
 };
-export function mountChat({ $, go, openTool, inSight = () => false, trying = () => false, free = () => false, needsAi = () => {}, cleared = () => {}, held, post, changed, way, ownField, answered, confirmed }) {
+export function mountChat({ $, go, openTool, inSight = () => false, trying = () => false, free = () => false, needsAi = () => {}, cleared = () => {}, held, post, changed, way, answered, confirmed }) {
   const screen = () => ['home', 'try', 'apps', 'things', 'connectors', 'settings'].find((id) => !$(id).hidden) ?? 'home';
   const at = () => {
     markPlaces();
@@ -109,9 +109,8 @@ export function mountChat({ $, go, openTool, inSight = () => false, trying = () 
   };
   const host = $('chat');
   // While the chat is there, its line is the one place to type a wish: the page's own fields that did the same stay
-  // away while they are empty (chat-style.js). A wish for an app keeps its field where a cloud service builds, since
-  // the person presses "Build it" there, and while no AI is chosen: the apps that need none are made there.
-  const look = () => document.body.classList.toggle('chat-cloud-build', Boolean(ownField()));
+  // away while they are empty (chat-style.js). A wish for an app keeps its field on Apps: "a water tracker" typed there is
+  // built, and typed in the chat it is a question.
   addEventListener('chat-show', ({ detail }) => {
     if (detail?.language) { keepLanguage(detail.language); dispatchEvent(new Event('page-language')); }
     if (detail?.kind) way(detail.kind);
@@ -125,12 +124,11 @@ export function mountChat({ $, go, openTool, inSight = () => false, trying = () 
     answered,
     shows: (words) => Boolean(words) && $('say').textContent.includes(words),
     confirm: makeConfirm({ post, language: pageLanguage, done: confirmed }),
-    changed: () => { changed(); look(); },
+    changed,
   });
   document.body.classList.add('has-chat');
   // the bar that saves Settings sticks above the chat, not behind it
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => document.documentElement.style.setProperty('--chat-h', `${host.offsetHeight}px`)).observe(host);
   addEventListener('page-language', () => chat.look());
-  look();
-  return { ...chat, screen: () => { chat.look(); look(); } };
+  return { ...chat, screen: () => { chat.look(); } };
 }

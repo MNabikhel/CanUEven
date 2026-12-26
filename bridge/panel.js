@@ -452,17 +452,17 @@ $('use-cloud').onclick = async () => {
   document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
 };
 
-/** The screen before the AI goes to a company (panel/leaving.js). more: local, builds, info, check. */
+/** The screen before the AI goes to a company (panel/leaving.js). more: local, from, builds, info, check. */
 async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
   return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
-    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...more });
+    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more });
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
 async function toldAlready() {
   const { untold } = await call('holding');
   if (!untold) return;
-  const answer = await askToLeave(untold.to, { info: true, local: true, builds: untold.builds });
+  const answer = await askToLeave(untold.to, { info: true, local: true, from: 'lmstudio', builds: untold.builds });
   if (!answer) return;                                         // closed, or the screen is there already
   if (answer === 'back') { settings = await post('settings', untold.builds ? { build: { provider: '' } } : { provider: 'lmstudio' }); drawSettings(); await refreshHealth(); }
   else await posted('holding/told', { to: untold.to });
@@ -1526,6 +1526,7 @@ form.addEventListener('submit', async (e) => {
     }
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
+    whenMay();                                                 // its switch names the service that answers
   } catch (err) {
     if (err.status === 409) { again(); await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
     note('saved', err.message, 'bad');
@@ -1628,8 +1629,7 @@ await import('./panel/chat-page.js').then(({ mountChat }) => {
     answered: (said, text) => { if (!inSight()) return; look?.away(); shows.answers(said, text);
       seeTry(); },
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
-    way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
-    ownField: () => Boolean(pc?.wishesTo || health?.llm.none) });
+    way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } } });
 }).catch(() => {});
 await Promise.all([refreshPc(), refreshHealth()]);
 // Each refresh waits for the last one to finish: while LM Studio is busy loading a model,

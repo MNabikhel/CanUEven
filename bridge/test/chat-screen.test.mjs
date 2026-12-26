@@ -108,7 +108,7 @@ test('one field and one button: grey while empty, blue with words, and three sen
   assert.deepEqual(s.buttons(), ['What can my glasses do?', 'Only listen for Mandarin', 'Make me a push-up counter']);
   s.type('hello'); assert.ok(s.send.className.includes('chat-next')); assert.ok(s.body.className.includes('chat-typing'));
   s.type(''); assert.equal(s.body.className.includes('chat-typing'), false);
-  for (const [on, hint] of [['apps', 'What app do you want?'], ['settings', 'What should change?'], ['things', 'What do you need?']]) {
+  for (const [on, hint] of [['apps', 'What do you need?'], ['settings', 'What should change?'], ['things', 'What do you need?']]) {
     s.at = { screen: on }; await s.chat.look(); assert.equal(s.field.placeholder, hint); assert.deepEqual(s.buttons(), []);
   }
   s.at = { screen: 'apps', app: 'pushups' }; await s.chat.look(); assert.equal(s.field.placeholder, 'What should be different?');
@@ -116,6 +116,18 @@ test('one field and one button: grey while empty, blue with words, and three sen
   assert.equal(s.field.placeholder, 'Ask about setting up'); assert.equal(s.buttons()[0], 'What is LM Studio?');
   computer.state = { ai: 'here', company: '', step: 'connect' }; await s.chat.look(); assert.equal(s.buttons()[0], 'Nothing happens after I scan');
   assert.equal(s.page.head.children.filter((e) => e.tag === 'style').length, 1);
+});
+
+test('what was done stays said when the place it names does not come', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says['stop using Claude'] = { line: { id: 'l1', text: 'Questions stay on this computer now.', show: { place: 'home.choose' }, ran: true } };
+  await s.say('stop using Claude'); await new Promise((r) => { setTimeout(r, 1900); });
+  assert.match(s.text(), /Questions stay on this computer now/); assert.doesNotMatch(s.host.querySelector('.chat-read').textContent, /not on the screen/);
+});
+
+test('Apps keeps its own field for a wish beside the chat, whoever builds', async () => {
+  const { STYLE } = await import(pathToFileURL(at('panel/chat-style.js')).href);
+  assert.doesNotMatch(STYLE, /#wish|#app-want|#app-ideas|chat-cloud-build/);
 });
 
 test('a sentence: what is sent, the words as they come, the place opened and marked, and Take back', async (t) => {

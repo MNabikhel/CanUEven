@@ -543,7 +543,7 @@ test('Settings, two saves at once: the window whose change was not saved shows t
     Object.assign(page, {
       note: (id, text, kind) => page.said.push([text, kind]), drawSettings: () => page.drawn.push(page.settings.language),
       call: async () => { page.asked += 1; return answers.shift(); }, sleep: async () => typing(page),
-      refreshHealth() {}, refreshPc() {}, refreshLm() {},
+      refreshHealth() {}, refreshPc() {}, refreshLm() {}, whenMay() {},
     });
     return page;
   };
