@@ -9,6 +9,7 @@ import { KEYS_AT } from './keys.js';
 import { copilotPart, leftOut } from './copilot.js';
 import { pageLanguage, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
+import { SIMPLE_IDEAS } from '../glasses/sayings.js';
 
 const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props, el = Object.assign(document.createElement(tag), rest); if (style) el.style.cssText = style; el.append(...inside); return el; };
 const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI', copilot: 'GitHub' }, SHOWN = { anthropic: 'Claude', openai: 'GPT', copilot: 'GitHub Copilot' };
@@ -40,17 +41,17 @@ export function failure({ kind = 'broken', change = false, stays = false, to = '
   if (kind === 'cannot') return { title: 'This app cannot be built.', why, ways: ['differently'] };
   return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: here ? ['simpler', model] : ['simpler'] };
 }
-const WAYS = { stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
+const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
 
 /** get, post: the addresses for this computer ("pc/name"). call: any other. say: read out. buildPage(text): build a
  *  page for this computer. typedEnter(e): an Enter that sends. go(name): open that screen. show(id): open an app's own
  *  screen, back(): leave it. play(app, lang, left): run an app on the display that stands there, left() when it was
  *  closed on it; stop(): end it. model(): { ok, canStart } of the model that answers questions. startModel(): starts LM Studio's
- *  server, and answers what is wrong, or ''. spoken(t): called with the language's words when it is chosen. */
+ *  server, and answers what is wrong, or ''. chooseAi(): opens the choice of an AI. spoken(t): called with the language's words when it is chosen. */
 /** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
 const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
 
-export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
+export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', chooseAi = () => go('home'), known = async () => {}, spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
@@ -88,13 +89,14 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     const text = given ? given.text : $('app-want').value.trim();
     if (!text) { $('app-want').focus(); return; }
     const here = given ? given.mark : stays;
-    const page = async () => { if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
+    const none = () => { const { ok, none: unset } = model(); return !ok && unset && !(builder?.own && builder.cloud); };
+    const page = async () => { await known(); if (none()) { note(t('This app needs an AI, so nothing was built.')); return; } if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
     if (where === 'computer') { if (byKeys($('app-build'))) $('app-want').focus(); return page(); }      // the button goes once the field is empty
     if (byKeys($('app-build-glasses'))) $('app-want').focus();                                                             // and this one is switched off
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
-      if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
+      if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim() || none()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
       watching = r.id; seen = { id: r.id, request: text, stays: here }; turn++; fresh = '';
       if (!given) putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
     } catch (e) { note(t(e.message), 'bad'); return; } finally { $('app-build-glasses').disabled = false; }
@@ -117,11 +119,12 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   // ideas: under the empty field, for as long as the keyboard is there
   const showIdeas = () => { $('app-ideas').hidden = Boolean($('app-want').value.trim()) || !ideas.length; };
   $('app-want').addEventListener('focus', showIdeas);
-  $('wish').addEventListener('focusout', () => setTimeout(() => { if (!$('wish').contains(document.activeElement)) { $('app-ideas').hidden = true; document.activeElement?.scrollIntoView?.({ block: 'nearest' }); } }, 150));      // a press on one of them comes first
+  $('wish').addEventListener('focusout', () => setTimeout(() => { if (!$('wish').contains(document.activeElement)) { $('app-ideas').hidden = true; if ($('wish').getClientRects?.().length !== 0) document.activeElement?.scrollIntoView?.({ block: 'nearest' }); } }, 150));      // a press on one of them comes first
   $('wish').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('app-ideas').hidden) { $('app-want').focus(); $('app-ideas').hidden = true; } });
   function drawIdeas() {
-    if (!changedSince('ideas', [lang, ideas])) return;
-    $('app-ideas-list').replaceChildren(...ideas.map((i) => make('li', {}, make('button', { type: 'button', textContent: lang === 'en' ? `“${i.en}”` : lang === 'zh' ? `“${i.zh}”` : `「${i[lang]}」`, onclick: () => { putWish(i[lang]); $('app-want').focus(); $('app-ideas').hidden = true; } }))));
+    const some = model().none ? SIMPLE_IDEAS : ideas;
+    if (!changedSince('ideas', [lang, some])) return;
+    $('app-ideas-list').replaceChildren(...some.map((i) => make('li', {}, make('button', { type: 'button', textContent: lang === 'en' ? `“${i.en}”` : lang === 'zh' ? `“${i.zh}”` : `「${i[lang]}」`, onclick: () => { putWish(i[lang]); $('app-want').focus(); $('app-ideas').hidden = true; } }))));
   }
 
   // ---- parts that come again ----
@@ -220,7 +223,8 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     if (j.state === 'asking') return field(id, 'answer', { label: j.question, go: t('Answer'), send: async (text) => { draft = ''; const r = await act('own-apps-answer', { id, text }); if (r) { watching = r.id ?? id; seen = r.made ? null : j; if (r.made) await refresh(); } },
       under: [make('span', { textContent: j.open ? '' : t('Your wish: {n}', { n: j.request }) }), button(t(j.open ? 'Never mind' : 'You decide'), 'text', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) { watching = id; seen = j; } })] });
     if (j.state === 'failed') {
-      const f = failure(j), title = t(f.title), ways = {
+      const unasked = j.kind === 'noModel' && model().none, f = unasked ? { ...failure(j), title: 'This app needs an AI, so nothing was built.' } : failure(j), title = t(f.title), ways = {
+        ai: () => chooseAi(),
         stronger: async () => {
           const at = j.change ? one || changed(j)?.id : '';
           if (!await drop(j, !j.change)) return;
@@ -240,7 +244,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
       return make('div', { className: 'arrive' }, make(j.change ? 'h3' : 'h2', { textContent: title }),
         ...(f.why ? [make('p', { className: 'soft', textContent: t(f.why) })] : []), ...(j.change ? [make('p', { className: 'soft', textContent: t('The app is as it was.') })] : []),
         make('p', { className: 'soft', textContent: t('Your wish: {n}', { n: j.request }) }),
-        make('p', { className: 'buttons', style: 'margin-top:20px' }, ...f.ways.map((w, i) => button(t(WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'remove', () => drop(j, false))));
+        make('p', { className: 'buttons', style: 'margin-top:20px' }, ...(unasked ? ['ai'] : f.ways).map((w, i) => button(t(WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'remove', () => drop(j, false))));
     }
     const line = make('p', { className: 'small soft', textContent: status(j) }); details_.set(id, line);
     const title = make('h3', { textContent: t(j.change ? 'Changing: {n}' : 'Building: {n}', { n: name }) }), end = button(t('Stop'), 'btn', id, 'drop', () => drop(j), t('Stop building "{n}"', { n: name }));
@@ -264,9 +268,9 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     const later = [], first = apps.find((a) => a.id === fresh && !jobs.some((j) => j.id === a.id));
     if (first) met = fresh;
     const now = [...jobs].reverse();
-    if (changedSince('now', [lang, first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
+    if (changedSince('now', [lang, Boolean(model().none), first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
       details_.clear();
-      renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local']);
+      renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local', 'ai']);
     }
     // the field is there when nothing stands in its place; a change belongs to an app that is there already
     const taken = Boolean(first) || jobs.some((j) => !j.change), was = $('wish').hidden;
@@ -442,7 +446,11 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   // ---- is there a model to build with? ----
   function drawReady() {
     const now = model(), none = !now.ok && !(builder.own && builder.cloud);
-    $('build-none').hidden = !none; $('build-by').hidden = none; $('build-start').hidden = !now.canStart; $('build-get').hidden = now.canStart || !now.missing;
+    // while no AI is chosen, the field makes what needs none; a wish that does need one brings the choice with its own refusal
+    const lead = t(none && now.none ? 'Say what you want, and it is made for your glasses.' : 'Say what you want. The AI builds it for your glasses.');
+    if ($('apps-lead').dataset.says !== lead) { $('apps-lead').dataset.says = lead; $('apps-lead').textContent = lead; }
+    $('build-none').hidden = !none || Boolean(now.none); $('build-by').hidden = none; $('build-simple').hidden = !(none && now.none);
+    $('build-start').hidden = !now.canStart; $('build-get').hidden = now.canStart || !now.missing;
   }
   $('build-start').onclick = async () => {
     const b = $('build-start'), n = $('build-start-note');
@@ -452,6 +460,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     b.disabled = false; b.textContent = t("Start LM Studio's server"); drawReady();
   };
   $('build-get').onclick = () => go('home');
+  $('build-ai').onclick = () => chooseAi();
   $('build-use-cloud').onclick = () => choose('cloud');
 
   // ---- the model that builds ----
@@ -577,6 +586,8 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   });
   speak(lang);
   return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed, empty: () => { draft = ''; draftStays = false; unsent = null; },
+    /** What to say to open the app that was made from these words, or '' (panel/try-first.js). */
+    async madeFrom(text) { const a = (await get('own-apps')).apps.find((one) => !one.included && one.request && text.includes(one.request)); return a ? orderFor(a) : ''; },
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language
      *  of the screen. open: what to say to open it; person: its picture shows made-up people. Not one that was put away. */
     async pictures(ids) {

@@ -11,6 +11,8 @@
 //   group   which of GROUPS it stands under; a group's lines stand together
 //   needs   'workiq': only shown while Work IQ is on; 'no workiq': only while it is off. 'picture': only on
 //           the computer, and without a button: a picture is taken on the phone page, which has one of its own
+//   ai      what an AI has to be chosen for: true for all of its sentences, or the places of those in say. They are left out
+//           while no AI is chosen; test/no-ai-sayings.test.mjs asks every sentence without one, and holds this to the truth
 
 /** The groups, the best first: [title, one line about it] in each language, and the sign the glasses draw (paint.js). */
 export const GROUPS = [
@@ -33,11 +35,11 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'apps', group: 'apps', by: 'apps',
+    id: 'apps', group: 'apps', by: 'apps', ai: [0, 1, 2],
     words: {
-      en: { title: 'Have an app built', about: 'Say what you wish for. In a few minutes it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that tracks my time per project', 'Make me an app that shows my day at a glance', 'Make me an app that picks who pays tonight'] },
-      zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。想改的话，打开它再说，例如“改一下：数字大一点”。', say: ['给我做一个记录项目时间的应用', '给我做一个显示今天安排的应用', '给我做一个抽签决定谁请客的应用'] },
-      'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。想改的話，打開它再說，例如「改一下：數字大一點」。', say: ['給我做一個記錄專案時間的應用', '給我做一個顯示今天安排的應用', '給我做一個抽籤決定誰請客的應用'] },
+      en: { title: 'Have an app built', about: 'Say what you wish for. In a few minutes it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that tracks my time per project', 'Make me an app that shows my day at a glance', 'Make me an app that picks who pays tonight', 'Make me an app that counts my push-ups'] },
+      zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。想改的话，打开它再说，例如“改一下：数字大一点”。', say: ['给我做一个记录项目时间的应用', '给我做一个显示今天安排的应用', '给我做一个抽签决定谁请客的应用', '给我做一个数俯卧撑的应用'] },
+      'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。想改的話，打開它再說，例如「改一下：數字大一點」。', say: ['給我做一個記錄專案時間的應用', '給我做一個顯示今天安排的應用', '給我做一個抽籤決定誰請客的應用', '給我做一個數伏地挺身的應用'] },
     },
   },
   {
@@ -73,7 +75,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'workiq', group: 'mine', by: '', needs: 'workiq',
+    id: 'workiq', group: 'mine', by: '', needs: 'workiq', ai: true,
     words: {
       en: { title: 'Ask about your work', about: 'Looked up in your Microsoft 365. Each answer says whether it came from there.', say: ['When is my next meeting?'] },
       zh: { title: '问工作上的事', about: '在你的 Microsoft 365 里查找。每个回答都会注明是否来自那里。', say: ['我的下一个会议是什么时候？'] },
@@ -105,7 +107,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'desk', group: 'mine', by: 'desk', needs: 'no workiq',
+    id: 'desk', group: 'mine', by: 'desk', needs: 'no workiq', ai: [0, 1],
     words: {
       en: { title: 'Have a reply written', about: 'Read it here, then copy it on your computer. It is not sent.', say: ['Write a reply to Priya: yes, but only from March', 'Put that on my computer', 'Put on my computer: call the plumber about the kitchen'] },
       zh: { title: '写一个回复', about: '先在这里看，再到电脑上复制，不会发送。', say: ['给小李写个回复：可以，但要从三月开始', '放到我的电脑上', '放到我的电脑上：给水管工打电话，问厨房的事'] },
@@ -113,7 +115,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'ask', group: 'ask', by: '',
+    id: 'ask', group: 'ask', by: '', ai: true,
     words: {
       en: { title: 'Ask anything', about: 'A follow-up can lean on the answer before it.', say: ['Explain inflation in simple words', 'What goes well with roast fennel?', 'Why is that?'] },
       zh: { title: '随便问', about: '可以接着上一个回答继续问。', say: ['用简单的话解释通货膨胀', '烤茴香配什么好吃？', '为什么呢？'] },
@@ -129,7 +131,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'decide', group: 'ask', by: 'practice',
+    id: 'decide', group: 'ask', by: 'practice', ai: true,
     words: {
       en: { title: 'Decide between two things', about: 'It asks you short questions. You decide.', say: ['Help me decide about the job offer'] },
       zh: { title: '做一个决定', about: '它问你几个简短的问题，由你来决定。', say: ['帮我决定要不要换工作'] },
@@ -137,7 +139,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'picture', group: 'ask', by: 'photo', needs: 'picture',
+    id: 'picture', group: 'ask', by: 'photo', needs: 'picture', ai: true,
     words: {
       en: { title: 'Ask about a picture', about: 'On the page on your phone, press "Picture" first. Then ask about it.', say: ['What does this sign say?', 'What am I looking at?'] },
       zh: { title: '问一张图片', about: '先在手机页面上按“图片”，然后提问。', say: ['这上面写了什么？'] },
@@ -169,7 +171,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'list', group: 'time', by: 'basics',
+    id: 'list', group: 'time', by: 'basics', ai: [1],
     words: {
       en: { title: 'Tick off a list', about: 'Name the things yourself, or let the AI write the list.', say: ['Shopping list with milk, eggs and bread', 'Make a packing list for a weekend at the beach', 'Add butter to the list'] },
       zh: { title: '清单打勾', about: '自己说要写什么，或者让 AI 来写。', say: ['购物清单，牛奶、鸡蛋和面包', '做一个海边周末的行李清单', '把黄油加到清单里'] },
@@ -185,7 +187,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'steps', group: 'learn', by: 'steps',
+    id: 'steps', group: 'learn', by: 'steps', ai: true,
     words: {
       en: { title: 'Do something step by step', about: 'One step at a time. Swipe to move, tap to ask about the step. The AI writes them and can be wrong.', say: ['Walk me through changing a tyre', 'How do I make pancakes, step by step'] },
       zh: { title: '一步一步来', about: '一次一步。滑动前后移动，轻点就这一步提问。步骤由 AI 编写，可能有错。', say: ['一步一步教我换轮胎'] },
@@ -193,7 +195,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'quiz', group: 'learn', by: 'basics',
+    id: 'quiz', group: 'learn', by: 'basics', ai: true,
     words: {
       en: { title: 'Be quizzed', about: 'Up to five questions, one at a time. The AI writes them and can be wrong.', say: ['Quiz me on the planets', 'Test me on world capitals'] },
       zh: { title: '小测验', about: '最多五道题，一次一题。题目由 AI 编写，可能有错。', say: ['考考我行星的知识', '考考我世界各国的首都'] },
@@ -201,7 +203,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'cards', group: 'learn', by: 'cards',
+    id: 'cards', group: 'learn', by: 'cards', ai: true,
     words: {
       en: { title: 'Learn with flash cards', about: 'The AI makes the cards and can be wrong. You can also write your own, on My things on your computer.', say: ['Teach me ten Spanish words', 'Practise my flash cards'] },
       zh: { title: '用卡片学习', about: '卡片由 AI 制作，可能有错。也可以在电脑上的“我的内容”里自己写。', say: ['教我十个西班牙语单词', '复习我的卡片'] },
@@ -209,7 +211,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'shape', group: 'learn', by: 'shape', needs: 'no workiq',
+    id: 'shape', group: 'learn', by: 'shape', needs: 'no workiq', ai: true,
     words: {
       en: { title: 'See how something works', about: 'A picture that grows: how it works, its stages, its history. The AI writes it and can be wrong.', say: ['How does rain form?', 'What are the stages of buying a house?', 'The life cycle of a butterfly'] },
       zh: { title: '看懂一件事', about: '一张逐步展开的图：怎么工作、有哪些阶段、有什么历史。由 AI 编写，可能有错。', say: ['雨是怎么形成的？', '买房有哪些步骤？', '柏林的历史'] },
@@ -217,7 +219,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'drawn', group: 'learn', by: 'drawn',
+    id: 'drawn', group: 'learn', by: 'drawn', ai: [1],
     words: {
       en: { title: 'See it large, or as bars', about: 'Chinese characters stroke by stroke, numbers side by side, a big clock.', say: ['How do you write thank you in Chinese?', 'Compare calories of rice and bread', 'Show the clock'] },
       zh: { title: '大字和条形图', about: '汉字一笔一笔写给你看，数字并排比较，还有大时钟。', say: ['谢谢怎么写？', '比较米饭和面包的热量', '显示时钟'] },
@@ -225,7 +227,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'interpreter', group: 'people', by: 'interpreter',
+    id: 'interpreter', group: 'people', by: 'interpreter', ai: true,
     words: {
       en: { title: 'Talk across two languages', about: 'You take turns. Their words come on the glasses, yours on the phone.', say: ['Interpret Spanish', 'How do I say in Mandarin: where is the station?'] },
       zh: { title: '两种语言对话', about: '两人轮流说。对方的话显示在眼镜上，你的话显示在手机上。', say: ['英语翻译', '用西班牙语怎么说：车站在哪里？'] },
@@ -249,7 +251,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'practice', group: 'people', by: 'practice',
+    id: 'practice', group: 'people', by: 'practice', ai: true,
     words: {
       en: { title: 'Practise a conversation', about: 'The AI plays the other person. You answer out loud.', say: ['Let me practise asking for a raise'] },
       zh: { title: '练习对话', about: 'AI 扮演对方，你开口回答。', say: ['陪我练习跟老板谈加薪'] },
@@ -257,7 +259,7 @@ export const SAYINGS = [
     },
   },
   {
-    id: 'help', group: 'about', by: 'touch',
+    id: 'help', group: 'about', by: 'touch', ai: [2],
     words: {
       en: { title: 'Ask about CanUEven itself', about: 'Answered at once, without the AI. "Forget everything" clears it all.', say: ['What can you do?', 'What do you know about me?', 'Which model is this?'] },
       zh: { title: '关于 CanUEven', about: '马上回答，不经过 AI。说“忘掉一切”就会全部清除。', say: ['你能做什么？', '你知道我什么？', '你是什么模型？'] },
@@ -268,13 +270,36 @@ export const SAYINGS = [
 
 /** What Try it on the computer shows first, the first sentence of each: the calendar takes the place of the sums once one is connected. */
 export const FIRST = ['calendar', 'sums', 'timer', 'open', 'steps', 'list', 'apps'];
+/** The first three on Home while no AI is chosen, in this order: a drawing that runs, an app of one's own, a list to tick. None needs an AI. */
+export const TRY_FIRST = {
+  en: ['Set a timer for ten minutes', 'Make me an app that counts my push-ups', 'Shopping list with milk and eggs'],
+  zh: ['十分钟计时', '给我做一个数俯卧撑的应用', '购物清单，牛奶和鸡蛋'],
+  'zh-Hant': ['十分鐘計時', '給我做一個數伏地挺身的應用', '購物清單，牛奶和雞蛋'],
+};
+/** The ideas under the field on Apps meanwhile: wishes that are made at once, without a model (builder/recipes.mjs). */
+export const SIMPLE_IDEAS = [
+  { en: 'A daily checklist: stretch, read, water', zh: '每日清单：拉伸、阅读、喝水', 'zh-Hant': '每日清單：拉伸、閱讀、喝水' },
+  { en: 'A countdown to Christmas', zh: '圣诞节倒数日', 'zh-Hant': '聖誕節倒數日' },
+  { en: 'Interval timer: 30 seconds work, 10 seconds rest, 8 rounds', zh: '间歇训练：运动30秒，休息10秒，8组', 'zh-Hant': '間歇訓練：運動30秒，休息10秒，8組' },
+];
 
 const fits = (s, health) => !/workiq/.test(s.needs ?? '') || (s.needs === 'workiq') === Boolean(health?.workIq?.on);
 const isOff = (s, health) => Boolean(health?.off?.some((x) => x === s.by || x === s.id));
+/** No AI is chosen yet: only what works without one. */
+const withoutAi = (s) => {
+  if (!s.ai) return s;
+  const words = s.ai === true ? {} : Object.fromEntries(Object.entries(s.words).map(([lang, w]) => [lang, { ...w, say: w.say.filter((_, i) => !s.ai.includes(i)) }]));
+  return Object.keys(words).length && Object.values(words).every((w) => w.say.length) ? { ...s, words } : null;
+};
 /** The examples these settings allow, and only for what is switched on and connected. health: what the computer said about itself. */
-export const sayingsFor = (health) => SAYINGS.filter((s) => fits(s, health) && !isOff(s, health));
+export const sayingsFor = (health) => { const all = SAYINGS.filter((s) => fits(s, health) && !isOff(s, health)); return health?.llm?.none ? all.map(withoutAi).filter(Boolean) : all; };
 /** Those that would work once something is connected or switched on. */
 export const sayingsOff = (health) => SAYINGS.filter((s) => fits(s, health) && isOff(s, health));
+/** The lines Try it begins with, of those sayingsFor allows. Without an AI a focus session stands where the steps do. */
+export const firstOf = (some) => {
+  const has = (id) => some.find((s) => s.id === id);
+  return FIRST.filter((id) => id !== (has('calendar') ? 'sums' : 'calendar')).map((id) => has(id) ?? (id === 'steps' ? has('focus') : null)).filter(Boolean);
+};
 
 /** The language the examples are shown in. heard: what the computer listens for (['en', 'zh'], or
  *  empty for any); wanted: the languages the reader's browser asks for; chinese: the characters

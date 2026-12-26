@@ -4,8 +4,9 @@
 // A <details> around the marked element, or the marked element itself, is opened without being listed.
 const on = (screen, names) => Object.fromEntries(names.split(' ').map((name) => [name, { screen }]));
 export const PLACES = {
-  ...on('home', 'home.choose home.model home.connect-help home.trouble'),
-  'home.connect': { screen: 'home', reveal: 'works-code' },          // closed behind "Show the code for the phone"
+  ...on('home', 'home.model home.connect-help home.trouble'),
+  'home.choose': { screen: 'home', reveal: ['home-ai'] },             // closed behind "Choose an AI", while there is something to try without one
+  'home.connect': { screen: 'home', reveal: ['works-code', 'home-code'] },          // closed behind "Show the code for the phone"
   ...on('try', 'home.sayings glasses.virtual'),                       // the sentences and the virtual glasses stand on Try it
   ...on('apps', 'apps.list apps.build apps.building apps.open apps.better'),
   ...on('connectors', 'connect.list connect.add'),
@@ -13,7 +14,7 @@ export const PLACES = {
   ...on('', 'page.language'),
   // one for each control the map names (chat/map.mjs)
   ...on('', 'menu.open privacy'),
-  ...on('home', 'go.home home.lm-get home.key home.key-use home.use-cloud home.start-lm home.get-model home.get-smaller home.open-settings home.cannot home.cannot-settings home.way home.build home.running'),
+  ...on('home', 'go.home home.start-lm home.get-model home.get-smaller home.open-settings home.cannot home.cannot-settings home.way home.build home.running'),
   ...on('try', 'go.try try.ask try.touch try.more try.home'),
   ...on('apps', 'go.apps apps.player-close apps.change apps.undo apps.fix apps.ideas apps.build-start apps.build-get apps.build-cloud apps.build-choose apps.for-computer apps.show-all apps.bring-back apps.computer-games apps.back'),
   ...on('things', 'go.things'),
@@ -26,8 +27,9 @@ export const PLACES = {
 for (const [place, part] of Object.entries({ 'things.notes': 'kept', 'things.cards': 'cards', 'things.talks': 'talks', 'things.papers': 'papers', 'hearing.words': 'words' })) PLACES[place] = { screen: 'things', open: [`things-${part}`] };
 // the buttons a note's line sends to stand under the note, lower than the top of the list
 PLACES['things.notes'].see = '#things-kept [data-name="delete"]';
-PLACES['home.connect-help'] = { screen: 'home', reveal: 'works-code' };   // inside the code's block, which a day's Home hides
+PLACES['home.connect-help'] = { screen: 'home', reveal: ['works-code', 'home-code'] };   // inside the code's block, which a day's Home hides
 
+for (const one of ['lm-get', 'key', 'key-use', 'use-cloud']) PLACES[`home.${one}`] = PLACES['home.choose'];     // parts of that choice
 PLACES['apps.builder'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
 PLACES['apps.builder-key'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
 PLACES['apps.builder-model'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
@@ -67,12 +69,14 @@ async function bring(selector, wanted, below) {
 export async function show(place, values, go, { at, wanted = () => true, below = 0 } = {}) {
   unmark();
   if (values?.change && values.app && place === 'apps.build') place = 'apps.open';   // a change is asked on the app's own page
+  const code = place === 'home.show-code' && document.querySelector('#home-code');
+  if (code && !hidden(code)) place = 'home.connect';             // Home while no AI is chosen: its own button opens the code
   const known = Object.hasOwn(PLACES, place) ? PLACES[place] : null;
   if (!known) return null;
   const app = values?.app, now = at?.();
   if (known.screen && (app || now?.screen !== known.screen || now?.app)) go(known.screen, app ? { app } : {});
-  const button = known.reveal ? document.querySelector(`#${known.reveal}`) : null;
-  if (button && !button.hidden && button.getAttribute?.('aria-expanded') !== 'true') button.click?.();
+  const button = [known.reveal ?? []].flat().map((id) => document.querySelector(`#${id}`)).find((b) => b && !hidden(b));
+  if (button && button.getAttribute?.('aria-expanded') !== 'true') button.click?.();
   // a cloud service's part of Settings is there once that service is picked. Picking it is the person's own press:
   // until then the choice itself is what is marked
   const pick = values?.company ? () => document.querySelector(`input[value="${['anthropic', 'copilot'].includes(values.company) ? values.company : 'openai'}"]`) : null;

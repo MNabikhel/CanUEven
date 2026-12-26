@@ -28,7 +28,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/`);
 const index = [];
 for (const name of names) {
   const got = await page.evaluate(async (scene) => {
-    const [{ layout, pieces }, { paint }, { pixelsOf }] = await Promise.all([import('/test/screens/frame.mjs'), import('/glasses/paint.js'), import('/glasses/text.js')]);
+    const { layout, paintLayout } = await import('/test/screens/frame.mjs');
     const list = [];
     try {
       const { default: make } = await import(`/test/screens/scenes/${scene}`);
@@ -40,39 +40,8 @@ for (const name of names) {
       try {
         const c = document.createElement('canvas'); c.width = 576; c.height = 288;
         const pen = c.getContext('2d', { willReadFrequently: true });
-        pen.fillStyle = '#000'; pen.fillRect(0, 0, 576, 288);
-        const bad = [], l = layout(item.frame);
-        // the texts first: a picture lies over them
-        for (const t of l.texts) {
-          pen.fillStyle = t.dim ? '#777' : '#fff'; pen.font = '20px "Noto Sans", "Noto Sans CJK SC", "WenQuanYi Zen Hei", sans-serif'; pen.textBaseline = 'middle';
-          const lines = [];
-          for (const hard of t.text.split('\n')) {
-            let line = '', wide = 0;
-            for (const ch of hard) {
-              const w = pixelsOf(ch);
-              if (wide + w > t.w + 8 && line.trim()) { const cut = /[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? -1 : line.lastIndexOf(' '); if (cut > 0) { lines.push(line.slice(0, cut)); line = line.slice(cut + 1); } else { lines.push(line); line = ''; } wide = pixelsOf(line); }
-              line += ch; wide += w;
-            }
-            lines.push(line);
-          }
-          if (lines.length * 27 > t.h + 2 && lines.slice(Math.floor((t.h + 2) / 27)).some((x) => x.trim())) bad.push(`${t.name}: ${lines.length} lines in ${t.h}: ${t.text.slice(0, 60)}`);
-          lines.slice(0, Math.max(1, Math.floor((t.h + 2) / 27))).forEach((line, i) => {
-            let x = t.x;
-            for (const ch of line) { const w = pixelsOf(ch); if (ch.trim()) pen.fillText(ch, x, t.y + i * 27 + 14, w + 2); x += w; }
-            if (x > 578) bad.push(`${t.name}: past the edge: ${line.slice(0, 60)}`);
-          });
-        }
-        const sheet = document.createElement('canvas'); sheet.width = 576; sheet.height = 288;
-        const s = sheet.getContext('2d', { willReadFrequently: true });
-        for (const p of l.paints) {
-          paint(s, p.shapes);
-          for (const at of p.places) { const d = s.getImageData(at.x, at.y, at.w, at.h); pen.putImageData(d, at.x, at.y); }
-        }
-        for (const p of l.pictures) {
-          const { w, h, light } = p.draw(), image = pen.createImageData(w, h);
-          for (let i = 0; i < light.length; i++) image.data.set([light[i] * 17, light[i] * 17, light[i] * 17, 255], i * 4);
-          pen.putImageData(image, p.x, p.y);
-        }
+        const l = layout(item.frame), spare = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
+        const bad = paintLayout(pen, l, { spare }).map(({ name, why }) => `${name}: ${why}`);
         // one colour, 16 levels
         const d = pen.getImageData(0, 0, 576, 288);
         for (let i = 0; i < d.data.length; i += 4) { const v = Math.round(d.data[i] / 17) / 15, g = Math.sqrt(v); d.data.set([77 * g, 240 * g, 140 * g, 255], i); }

@@ -12,7 +12,7 @@ const page = (body, type = 'text/html') => async () => new Response(body, { head
 const OTHERS = [['a web page', '<!doctype html><p>Another program'], ['nothing', ''], ['other data', '{"status":"ok"}', 'application/json']];
 
 test('the computer\'s screens: another program at CanUEven\'s address is not taken for CanUEven', async () => {
-  const run = (fetch) => new Function('fetch', `${cut('async function call(', 'const post = ')}${cut('async function ask(text, onEvent)', 'let busy = false;')}; let look = null; return { call, ask };`)(fetch);
+  const run = (fetch) => new Function('fetch', `${cut('async function call(', 'const post = ')}${cut('async function ask(text, onEvent', 'let busy = false;')}; let look = null; return { call, ask };`)(fetch);
   for (const [what, body, type] of OTHERS) {
     const { call, ask } = run(page(body, type));
     if (type !== 'application/json') await assert.rejects(call('pc'), /CanUEven has stopped\. Double-click the start file/, what);
@@ -53,9 +53,9 @@ test('the computer\'s screens: when CanUEven is back, no screen goes on saying i
   let up = false;
   const fetch = async () => { if (!up) throw new TypeError('Failed to fetch'); return new Response('{"llm":{"ok":true,"cloud":true},"stt":{}}'); };
   const $ = (id) => ({ hidden: id !== 'connectors' });
-  const make = new Function('fetch', '$', 'document', 'wrote', 'showSayings', 'refreshLm', 'drawStatus', 'loadSettings', 'loadUpdate', 'refreshApps', 'whenConnect', 'whenThings', 'whenMay', 'inScreen', src);
+  const make = new Function('fetch', '$', 'document', 'wrote', 'showSayings', 'refreshLm', 'drawStatus', 'loadSettings', 'loadUpdate', 'refreshApps', 'whenConnect', 'whenThings', 'whenMay', 'inScreen', 'shows', src);
   const wrote = new WeakMap([[stale, stale.textContent]]);
-  const s = make(fetch, $, { querySelectorAll: () => [stale, zh, papers, lens, other] }, wrote, () => {}, async () => {}, () => {}, () => ran.push('settings'), () => {}, () => {}, () => ran.push('connectors'), [], () => {}, (text) => `(zh) ${text}`);
+  const s = make(fetch, $, { querySelectorAll: () => [stale, zh, papers, lens, other] }, wrote, () => {}, async () => {}, () => {}, () => ran.push('settings'), () => {}, () => {}, () => ran.push('connectors'), [], () => {}, (text) => `(zh) ${text}`, { tells: (text) => { lens.textContent = text; } });
   await s.refreshHealth();
   assert.match(stale.textContent, /^CanUEven has stopped/, 'it has not come back yet');
   up = true;

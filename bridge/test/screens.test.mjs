@@ -587,7 +587,7 @@ test('out of an app\'s screen the keyboard stays on the card, also when the brow
   const window = { scrollTo() {}, addEventListener: (name, fn) => { hear[name] = fn; } };
   let open = 'pong';
   const ownApps = { show: (id) => { shown.push(id); const was = open; open = id; return !id && Boolean(was); }, refresh() {} };
-  const run = new Function('$', 'ownApps', 'history', 'location', 'window', 'setTimeout', 'document', `const screens = ['home', 'apps'], openMenu = () => {}, forgetHomeKey = () => {}, drawUnsaved = () => {}, drawStopped = () => {}, refreshApps = () => {}; ${code.slice(from, to)}; return { go, leaveApp };`)($, ownApps, history, location, window, (fn) => steps.push(fn), { querySelectorAll: () => [] });
+  const run = new Function('$', 'ownApps', 'history', 'location', 'window', 'setTimeout', 'document', `const screens = ['home', 'apps'], openMenu = () => {}, forgetHomeKey = () => {}, drawUnsaved = () => {}, drawStopped = () => {}, placeDisplay = () => {}, refreshApps = () => {}; ${code.slice(from, to)}; return { go, leaveApp };`)($, ownApps, history, location, window, (fn) => steps.push(fn), { querySelectorAll: () => [] });
   run.go('app-pong'); run.leaveApp();
   assert.deepEqual(shown, ['pong'], 'nothing is drawn before the browser has taken its step: that step would take the keyboard off the card again');
   for (const step of steps.splice(0)) step();
@@ -606,8 +606,9 @@ const E2B = { name: 'Gemma 4 E2B', gb: 4.4 };
 const table = [
   ['nothing answers any more', { health: null, pc: pc() }, 'stopped', /^To start it again, double-click windows-start\.bat in the CanUEven folder and leave its window open\.$/],
   ['... and there is a shortcut', { health: null, pc: pc(), shortcut: true }, 'stopped', /double-click CanUEven on the desktop/],
-  ['no LM Studio on this computer', { health: down('unreachable'), pc: pc(), lm: { missing: true } }, 'choose', /later in Settings/],
-  ['LM Studio was never opened', { health: down('unreachable'), pc: pc(), lm: { unopened: true } }, 'choose', /./],
+  ['no LM Studio on this computer', { health: down('unreachable'), pc: pc(), lm: { missing: true } }, 'try first', /^This is what the glasses show\. No glasses and no AI needed\.$/],
+  ['nothing is chosen, and LM Studio is not asked yet', { health: down('unreachable', { none: { en: 'x' } }), pc: pc() }, 'try first', /No glasses/],
+  ['LM Studio was never opened', { health: down('unreachable'), pc: pc(), lm: { unopened: true } }, 'try first', /./],
   ['a company answers: LM Studio does not matter', { health: { ...good, llm: { ok: true, cloud: true, provider: 'OpenAI' } }, pc: pc(), lm: { missing: true } }, 'first', /This computer is ready/],
   ['its server is off', { health: down('unreachable'), pc: here, lm: { inUse: true } }, 'fault', /^Its server is off/],
   ['it could not be started', { health: down('unreachable'), pc: here, lm: { inUse: true, startWhy: 'LM Studio did not start.' } }, 'fault', /^LM Studio did not start\.$/],
@@ -761,7 +762,7 @@ test('Settings does not move when the saved settings arrive: the line under "Sen
 test('at a large zoom the phone\'s code fits the window and is brought into sight, and a focused button stays there', () => {
   assert.match(panel, /\.setup \.code \{ width: min\(240px, calc\(100vh - 48px\)\); \}/, 'never taller than the window');
   assert.match(read('panel.js'), /if \(codeOpen\) \$\('connect'\)\.querySelector\('\.code'\)\.scrollIntoView\(\{ block: 'center' \}\);/);
-  assert.match(read('panel/builder.js'), /\$\('app-ideas'\)\.hidden = true; document\.activeElement\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\); \}/, 'what moved up is scrolled back to');
+  assert.match(read('panel/builder.js'), /\$\('app-ideas'\)\.hidden = true; if \(\$\('wish'\)\.getClientRects\?\.\(\)\.length !== 0\) document\.activeElement\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\); \}/, 'what moved up is scrolled back to');
 });
 
 test('"More choices in Settings" goes to the chosen service on the screens as they are now', () => {

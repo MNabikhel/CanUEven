@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
 import { proxyInWay, PROXY } from './update.mjs';
 import { netFetch, proxyWords } from './proxy.mjs';
-import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
+import { memoryHere, wantedContext, lmStudioState } from './lmstudio.mjs';
 import { copilot } from './copilot.mjs';
 import { dataPaths } from './settings.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
@@ -172,7 +172,7 @@ export const keyHidden = (key) => (said) => (key && key.length >= 8 ? String(sai
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
 //   context: the room, in tokens, to load a model with (0: LM Studio's own setting)
-//   here:    is LM Studio on this computer? Looked for only when its server does not answer
+//   here:    is LM Studio on this computer, and was it opened once? Looked for only when its server does not answer
 // Models that were in memory since CanUEven started: whatever their size says, this computer can load them (a graphics
 // card has memory of its own), so nobody is told that they are too big once LM Studio has put them away.
 const didLoad = new Set();
@@ -879,6 +879,6 @@ export function makeProvider(env) {
   return openAiCompatible({
     name: 'LM Studio', cloud: false, url: (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, ''),
     apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 1024,
-    memory: memoryHere(), context: wantedContext(env), here: lmStudioHere, ...times,
+    memory: memoryHere(), context: wantedContext(env), here: () => lmStudioState() === 'ready', ...times,
   });
 }
