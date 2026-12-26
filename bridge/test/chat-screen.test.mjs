@@ -456,5 +456,5 @@ test('an AI\'s answer is also handed to the page, for the display on Try it; the
   await s.say('a timer'); await rest();
   assert.equal(s.answers.length, 1);
   const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-  assert.match(read('panel.js'), /answered: \(said, text\) => \{ if \(\$\('try'\)\.hidden\) return; look\?\.away\(\); lens\(`Q: \$\{said\}\\n\\n\$\{text\}`\);/);
+  assert.match(read('panel.js'), /answered: \(said, text\) => \{ if \(!inSight\(\)\) return; look\?\.away\(\); shows\.answers\(said, text/);
 });

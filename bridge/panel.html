@@ -315,6 +315,9 @@
   @media (max-width: 800px) { .lens .words.few { font-size: 1.25rem; line-height: 1.875rem; } .lens .words { padding: 16px 20px; } }
   #app-back-row { margin: -32px 0 0; }
   #app-end { margin-top: 20px; display: grid; gap: 12px; justify-items: start; } #app-end .facts { display: block; } #app-end .in > * + * { margin-top: 8px; }
+  #home-try { max-width: 640px; } #home-sentences { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; list-style: none; padding: 0; } #home-sentences .btn { width: 100%; height: 100%; white-space: normal; padding: 10px 12px; }
+  #home-ways { margin-top: 20px; } #home-why, #home-no-code { margin-top: 16px; max-width: 34em; } #home-stage #try-home, #home[data-state="try first"] #cannot [data-go="try"] { display: none; } body.has-chat #home-stage #glasses:not(.words) > .field { display: none; }
+  @media (max-width: 800px) { #home-sentences { grid-template-columns: minmax(0, 1fr); } }
   #app-display .field, #app-display #try-home { display: none; } #app-display.words #glasses .field, #app-part .field { display: flex; }
   #app-part > * { margin-top: 24px; } #app-part > .job { margin-top: 12px; }
   .job.many { flex-wrap: wrap; }
@@ -496,7 +499,15 @@
     <h1 id="headline" tabindex="-1" aria-live="polite">Starting...</h1>
     <p class="lead" id="lead">Checking the model and the hearing.</p>
     <div class="gap buttons soft" id="home-wait" hidden><span class="spin"></span><span id="home-wait-text"></span></div>
-    <!-- LM Studio is nowhere on this computer: where the answers come from is a choice, not a fault -->
+    <!-- no AI is chosen yet: the display of Try it (#glasses) stands here meanwhile, with three sentences to press (panel/try-first.js) -->
+    <div class="near" id="home-try" hidden>
+      <div id="home-stage"></div>
+      <ul id="home-sentences"></ul>
+      <p class="buttons" id="home-ways"><button type="button" class="text" id="home-code" aria-expanded="false" aria-controls="connect"></button><button type="button" class="text" id="home-ai" aria-expanded="false" aria-controls="where-from"></button></p>
+      <p id="home-why" role="status" hidden></p>
+      <p id="home-no-code" hidden></p>
+    </div>
+    <!-- where the answers come from is a choice, not a fault: a press away while no AI is chosen -->
     <div id="where-from" hidden>
       <div class="gap pair" id="way-local">
         <h2>This computer</h2>
@@ -654,7 +665,7 @@
           <p class="small bad" id="build-start-note" hidden></p>
         </div>
         <p class="care small" id="build-problem" style="margin-top:16px" hidden></p>
-        <p class="small soft ends" id="build-line" style="margin-top:12px" hidden><span id="build-by"><span id="build-now"></span> <button type="button" class="text" id="build-choose" aria-expanded="false" aria-controls="build-form" aria-describedby="build-now">Change</button></span><span id="app-here" hidden><button type="button" class="text" id="app-build">For this computer instead</button></span></p>
+        <p class="small soft ends" id="build-line" style="margin-top:12px" hidden><span id="build-simple" hidden><span>Simple apps, such as a counter or a countdown to a day, are made at once, without an AI. Others need one.</span> <button type="button" class="text" id="build-ai">Choose an AI</button></span><span id="build-by"><span id="build-now"></span> <button type="button" class="text" id="build-choose" aria-expanded="false" aria-controls="build-form" aria-describedby="build-now">Change</button></span><span id="app-here" hidden><button type="button" class="text" id="app-build">For this computer instead</button></span></p>
 
         <form class="arrive" id="build-form" style="margin-top:24px" hidden>
           <div role="radiogroup" aria-label="The model that builds">

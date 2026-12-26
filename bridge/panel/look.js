@@ -1,13 +1,13 @@
 // Two things for the screen Try it: the sentences to press, and the tools (a timer, a list, a quiz) on the
 // display, run by the same code as on the glasses (glasses/index.js).
-import { sayingsFor, sayingsOff, GROUPS, FIRST, sayingsLanguage } from '../glasses/sayings.js';
+import { sayingsFor, sayingsOff, GROUPS, firstOf, sayingsLanguage } from '../glasses/sayings.js';
 import { makeTools } from '../glasses/index.js';
 import { paintFrame } from './picture.js';
 import { newCard, cardPages, cardScreen, splitMark, waitingLang } from '../glasses/card.js';
-import { thinkShapes, fewLines, voiceWords } from '../glasses/voice.js';
+import { thinkShapes, fewLines, voiceWords, homePicture } from '../glasses/voice.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
 import { pageLanguage } from '../glasses/language.js';
-import { twelve } from '../glasses/text.js';
+import { twelve, timeText } from '../glasses/text.js';
 
 const HOME = { en: 'The answer appears here.', zh: '回答会显示在这里。', 'zh-Hant': '回答會顯示在這裡。' };
 // Where the sentences do not explain themselves, or something has to be known first: one line stands under them.
@@ -54,6 +54,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   // ---- the painted display: the same boxes and drawings as on the glasses (lens-paint.js), over the words ----
   const display = $('lens').parentElement, canvas = $('lens-picture');
   const unseen = () => display?.getClientRects?.().length === 0;         // on a screen that is not open: painted when it is
+  const inSight = () => (display?.getClientRects ? !unseen() : !$('try').hidden);
   let painted = '', waiting = null;                            // what stands on the canvas; what is painted once it is in sight
   const keyOf = (frame) => JSON.stringify(frame, (name, v) => (name === 'draw' ? undefined : v));
   const paint = (frame) => {
@@ -106,17 +107,17 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     const lang = sayingsLanguage(stt.languages, [pageLanguage()], stt.chinese);
     known = health ?? known;
     const some = sayingsFor(known), later = sayingsOff(known).filter((s) => SETUP[s.id]);
-    const key = `${lang} ${some.map((s) => s.id)} ${later.map((s) => s.id)}`;
+    const noAi = Boolean(known?.llm?.none), key = `${lang} ${noAi} ${some.map((s) => s.id)} ${later.map((s) => s.id)}`;
     if (key === shown) return;                                  // the same examples: the keyboard stays where it is
     shown = key;
     const quote = (text) => (lang === 'zh-Hant' ? `「${text}」` : `“${text}”`);
     /** The way to the screen where it is connected, added or switched on. */
     const toSetUp = ({ id }) => { const [where, ...words] = SETUP[id], b = make('button', 'text', words[['en', 'zh', 'zh-Hant'].indexOf(lang)]); b.type = 'button'; b.onclick = () => go(where); return b; };
-    const begin = FIRST.filter((id) => id !== (some.some((s) => s.id === 'calendar') ? 'sums' : 'calendar')).map((id) => some.find((s) => s.id === id)).filter(Boolean), stands = begin.map((s) => s.words[lang].say[0]);
-    /** Sentences to press: a sentence is asked at once, and a wish for an app is filled in on Apps. */
+    const begin = firstOf(some), stands = begin.map((s) => s.words[lang].say[0]);
+    /** Sentences to press: a sentence is asked at once, and a wish for an app is filled in on Apps. Without an AI only the apps that are made at once stand here: they open on the display. */
     const press = (s, text) => {
       const li = make('li'), b = make('button', '', quote(text));
-      b.type = 'button'; b.onclick = () => (s.by === 'apps' ? build(text, Object.values(s.words).flatMap((w) => w.say)) : tryIt(text));
+      b.type = 'button'; b.onclick = () => (s.by === 'apps' && !noAi ? build(text, Object.values(s.words).flatMap((w) => w.say)) : tryIt(text));
       li.append(b); return li;
     };
     const said = (s) => {
@@ -142,18 +143,24 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   let home = '';                                              // as it was drawn last
   const atHome = () => $('lens').textContent === home;
   const nothing = () => HOME[pageLanguage()] ?? HOME.en;
-  const drawHome = () => { card = null; waiting = null; home = [tools.note, nothing()].filter(Boolean).join('\n\n'); write(home); $('lens').parentElement?.classList.add('empty'); };
+  /** Nothing is open: the first screen of the glasses, with the time and what runs on behind it. The line about the touches is
+   *  left out, since there is nothing to touch, and so is which AI answers, which the menu says. Every idea on it works without one. */
+  const resting = () => {
+    const lang = pageLanguage(), { shapes } = homePicture({ lang, time: timeText(new Date(), { lang }), notes: tools.notes, nth: 3, words: '' });
+    return { picture: { shapes: shapes.slice(1), bottom: '' } };
+  };
+  const drawHome = () => { card = null; waiting = null; home = [tools.note, nothing()].filter(Boolean).join('\n\n'); write(home); display?.classList.add('empty'); paint(resting()); };
   // What the box under the picture does: it asks, or answers an app that waits for words.
   let answers = false;
   const box = () => {
     if (tools.wantsWords === answers) return;
-    answers = tools.wantsWords;
+    answers = tools.wantsWords; $('glasses').classList?.toggle('words', answers);
     $('q').setAttribute('placeholder', answers ? 'Type what you would say' : 'Type a question');
     $('q').setAttribute('aria-label', answers ? 'Type what you would say' : 'Question');
     $('ask').textContent = answers ? 'Say it' : 'Ask';
     if (!answers) return;
     $('q').value = '';                                          // the question before it is not what is said to the app
-    if (!$('try').hidden) $('q').focus();
+    if (inSight()) $('q').focus();
   };
   let playing = null;                                          // { left, words, asks }: an app that runs on its own screen
   const buttons = () => {
@@ -196,11 +203,11 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   };
   setInterval(() => {
     const was = tools.open;
-    if (!was && atHome() && home !== nothing()) drawHome();
+    if (!was && atHome()) { if (home !== nothing()) drawHome(); else paint(resting()); }       // the time goes on
     if (!was && card?.writing) showCard();                      // the sign goes round
     ticking = true; tools.tick(); ticking = false; buttons();
-    if (tools.open !== was && $('try').hidden && !playing) $('try-news').hidden = false;   // it rang while another screen was open
-    if (!$('try').hidden) $('try-news').hidden = true;
+    if (tools.open !== was && !inSight() && !playing) $('try-news').hidden = false;   // it rang while another screen was open
+    if (inSight()) $('try-news').hidden = true;
   }, 1000);
 
   if (!$('lens').textContent) drawHome();

@@ -21,7 +21,7 @@ export const ZH = {
   'More to say': '还可以说', 'Timers, lists, steps, a quiz': '计时、清单、步骤、测验', 'Try it by voice': '用语音试试', "With Even's simulator": '用 Even 的模拟器', 'Open the simulator': '打开模拟器',
   Press: '按 ', Click: 'Click', ", ask out loud into this computer's microphone, and press": '，对着这台电脑的麦克风提问，再按一次 ', 'again.': '。',
   'Double Click': 'Double Click', 'is the double tap that closes an app on the glasses. The display then says so, and one': ' 就是点两下，在眼镜上会关闭应用。画面上会说明，再按一次 ', 'opens the app again.': ' 就重新打开应用。',
-  'The answer was cut off. Try again.': '回答中断了，请再试一次。', 'The question before it is still being answered. Press Ask when it is done.': '上一个问题还在回答。回答完再按“提问”。', 'That did not work. Home shows what is not ready.': '没有成功。“主页”会显示哪里还没有就绪。', 'Wait a moment, then try again.': '请稍等，然后再试。',
+  'The answer was cut off. Try again.': '回答中断了，请再试一次。', 'The question before it is still being answered. Press Ask when it is done.': '上一个问题还在回答。回答完再按“提问”。', 'That needs an AI. Home has the choice.': '这需要 AI。请到“主页”选择。', 'That did not work. Home shows what is not ready.': '没有成功。“主页”会显示哪里还没有就绪。', 'Wait a moment, then try again.': '请稍等，然后再试。',
   'The simulator is not installed for this kind of computer.': '这种电脑没有安装模拟器。', 'The simulator is already open. Look for its window.': '模拟器已经打开，请找一下它的窗口。', 'The simulator is opening in its own window.': '模拟器正在单独的窗口里打开。',
   // Home: the title and the sentence under it, state by state
   'Starting...': '正在启动……', 'starting': '正在开始', 'paused in LM Studio': '在 LM Studio 里暂停了', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'Checking the phone and the glasses.': '正在检查手机和眼镜。', 'Looking for LM Studio...': '正在寻找 LM Studio……',
@@ -30,7 +30,7 @@ export const ZH = {
   'To start it again, double-click windows-start.bat in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 windows-start.bat，并让它的窗口开着。', 'To start it again, double-click CanUEven on the desktop and leave its window open.': '要重新启动，请双击桌面上的 CanUEven，并让它的窗口开着。',
   'To start it again, double-click mac-start.command in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 mac-start.command，并让它的窗口开着。', 'To start it again, open CanUEven from Applications in your home folder and leave its window open.': '要重新启动，请从个人文件夹里的“应用程序”打开 CanUEven，并让它的窗口开着。',
   'To start it again, run linux-start.sh in the CanUEven folder and leave its window open.': '要重新启动，请运行 CanUEven 文件夹里的 linux-start.sh，并让它的窗口开着。', 'To start it again, open CanUEven from the app menu and leave its window open.': '要重新启动，请从应用菜单打开 CanUEven，并让它的窗口开着。',
-  'Choose your AI': '选择你的 AI', 'You can change this later in Settings.': '以后可以在“设置”里更改。', 'Getting a model': '正在下载模型', 'Nothing else needs doing: it is used as soon as it is here.': '不需要做别的：下载好就会用上。',
+  'Getting a model': '正在下载模型', 'Nothing else needs doing: it is used as soon as it is here.': '不需要做别的：下载好就会用上。',
   'Almost ready': '马上就好', 'The model is loading. That takes a minute and needs nothing from you.': '模型正在加载，大约一分钟，你不用做什么。', 'LM Studio is starting. That takes a minute and needs nothing from you.': 'LM Studio 正在启动，大约一分钟，你不用做什么。',
   'One thing is missing: a model': '还缺一个模型', 'A model is missing': '缺一个模型', 'LM Studio is running.': 'LM Studio 已经在运行。', 'This model is too large': '这个模型太大了', 'The download did not work': '下载没有成功',
   'LM Studio is not answering': 'LM Studio 没有回应', 'Its server is off. The glasses wait until it is back.': '它的服务器没有开。恢复之前，眼镜会等待。', 'LM Studio asks for a token': 'LM Studio 需要令牌', 'The AI is not answering': 'AI 没有回应', 'The hearing is not ready': '语音识别还没有就绪',
@@ -41,6 +41,10 @@ export const ZH = {
   'No network connection': '没有网络连接', 'Connect this computer to Wi-Fi. The code appears by itself.': '请把这台电脑连上 Wi-Fi，二维码会自动出现。',
   'The phone needs an encrypted way in': '手机需要加密连接', 'Work IQ is on, and no encrypted connection is set up.': 'Work IQ 开着，但还没有设置加密连接。', 'Open Settings': '打开“设置”',
   'Add an address under': '请在“设置”里的 ', 'Away from this Wi-Fi': '“不在同一个 Wi-Fi 时”', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
+  // Home: something to try while no AI is chosen (panel/try-first.js)
+  'Try it now': '现在就试试', 'This is what the glasses show. No glasses and no AI needed.': '眼镜上显示的就是这样。不需要眼镜，也不需要 AI。',
+  'Choose an AI': '选择 AI', 'Ask it anything: choose an AI': '想问什么都行：选择一个 AI', 'I have the glasses: connect them': '我有眼镜：连接眼镜', 'Hide the choice': '收起选择',
+  'That needs an AI, and none is chosen yet. Choose one here. The sentences above work without.': '这需要 AI，但还没有选择。请在这里选一个。上面的几句话不需要 AI。',
   // Home: which AI answers
   'This computer': '这台电脑', 'Free and private: what you ask is answered on this computer. It needs LM Studio.': '免费、私密：你问的内容在这台电脑上回答。需要 LM Studio。',
   'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it and open it once.': '约 700 MB，来自 lmstudio.ai。安装后打开一次。',

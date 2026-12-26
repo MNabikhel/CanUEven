@@ -78,6 +78,8 @@ You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB fre
 
 The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network. On a computer from work: stop here and ask IT first.
 
+**Want to look first?** Home shows the glasses' display and three sentences to press: a timer, a small app of your own, a list. They need no glasses and no AI.
+
 **Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key.
 
 **Connect the phone,** on the same Wi-Fi:
@@ -106,6 +108,8 @@ The same Wi-Fi is not encrypted, so use a network you trust. For any internet co
 
 **Making an app by talking to the glasses** was checked with a stand-in for the AI that builds, on Even's
 simulator and with made-up sentences. Nobody has tried it on real glasses, or with a real ChatGPT or Claude key. What is said while an app is still being made was checked with stand-ins only, not in the simulator.
+
+**The glasses' display on the computer's screen** is painted at the same places and with the same words as the pictures sent to the glasses; a check compares them. It was tried in Chromium on Linux. Nobody has compared it with real glasses, or tried it in Safari, on Windows or on a Mac.
 
 Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), the assistant did what was asked in about one of three freely worded instructions, and got about one in four wrong; plain orders like the ones on this page do not need the model. A larger model should do better, but was not measured. [The details](docs/tested.md) · [Known faults](docs/known-faults.md).
 

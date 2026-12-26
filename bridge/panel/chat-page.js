@@ -89,7 +89,7 @@ export function markPlaces(doc = document) {
   }
 }
 
-/** page: $(id), go(name), openTool(tool), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
+/** page: $(id), go(name), openTool(tool), inSight() (is the display in sight on this screen?), trying() (is this Home with something to try and no AI?), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
  *  go to a cloud service?). Answers the chat, or throws: then the page stays as it is without one. */
 /** What "Do this" under a line does. done(entry): the computer did it; the page puts its own glasses right. */
 export const makeConfirm = ({ post, language, done = async () => {} }) => async (entry) => {
@@ -100,7 +100,7 @@ export const makeConfirm = ({ post, language, done = async () => {} }) => async 
   // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done
   return r.ok !== false || { why: (lang === 'en' ? r.en : r.zh) ?? '', unsure: r.unsure === true };
 };
-export function mountChat({ $, go, openTool, held, post, changed, way, cloudBuild, answered, confirmed }) {
+export function mountChat({ $, go, openTool, inSight = () => false, trying = () => false, held, post, changed, way, ownField, answered, confirmed }) {
   const screen = () => ['home', 'try', 'apps', 'things', 'connectors', 'settings'].find((id) => !$(id).hidden) ?? 'home';
   const at = () => {
     markPlaces();
@@ -110,8 +110,8 @@ export function mountChat({ $, go, openTool, held, post, changed, way, cloudBuil
   const host = $('chat');
   // While the chat is there, its line is the one place to type a wish: the page's own fields that did the same stay
   // away while they are empty (chat-style.js). A wish for an app keeps its field where a cloud service builds, since
-  // the person presses "Build it" there.
-  const look = () => document.body.classList.toggle('chat-cloud-build', Boolean(cloudBuild()));
+  // the person presses "Build it" there, and while no AI is chosen: the apps that need none are made there.
+  const look = () => document.body.classList.toggle('chat-cloud-build', Boolean(ownField()));
   addEventListener('chat-show', ({ detail }) => {
     if (detail?.language) { keepLanguage(detail.language); dispatchEvent(new Event('page-language')); }
     if (detail?.kind) way(detail.kind);
@@ -119,7 +119,8 @@ export function mountChat({ $, go, openTool, held, post, changed, way, cloudBuil
   const chat = startChat({
     host, at, language: pageLanguage,
     go: (name, { app } = {}) => { go(app ? `app-${app}` : name); markPlaces(); },
-    tool: (tool) => { go('try'); return openTool(tool); },
+    tool: (tool) => { if (!inSight()) go('try'); return openTool(tool); },
+    trying,
     held,
     answered,
     shows: (words) => Boolean(words) && $('say').textContent.includes(words),
