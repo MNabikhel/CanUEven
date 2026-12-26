@@ -28,7 +28,10 @@ test('350 pastes: no character is lost or changed, and nearly all get the pictur
 test('every character of a text can be reached on the glasses, whatever its picture', () => {
   for (const { text } of PASTES) {
     const { card, all } = screens(text), shown = bare(all.flatMap((s) => s.words.slice(1, -1)).join(''));
-    if (card.kind === 'text') assert.equal(shown, bare(tidy(text)), text);
+    if (card.pages?.[0].cells) {                                             // a table: each cell is painted, in order; the heading once more on the pages after the first
+      const painted = all.map((s) => s.shapes.slice(card.screens > 1 ? 2 : 1).map((x) => x.text)), wanted = tidy(text).split(/[\n\t]/).map((c) => c.trim()).filter(Boolean), head = card.pages.length > 1 ? wanted.filter((c) => painted[1].includes(c) && painted[0].includes(c)) : [];
+      assert.deepEqual(painted.flatMap((p, i) => (i && head.length && head.every((c, k) => p[k] === c) ? p.slice(head.length) : p)), wanted, text);
+    } else if (card.kind === 'text') assert.equal(shown, bare(tidy(text)), text);
     // each word stands on one of the screens (a list and a table show some of them twice)
     else for (const word of (card.kind === 'list' ? `${card.parts.head} ` + card.parts.items.map((i) => i.text).join(' ') : tidy(text)).split(/\s+/)) assert.ok(shown.includes(bare(word)), `${word} of ${text}`);
   }
@@ -109,4 +112,20 @@ test('no paste of 4,000 characters holds the page up, and a table whose last cel
 test('passwords as phones suggest them, with a dash or a line between, ask first; a boarding pass does not', () => {
   for (const s of ['xubwoc-4Rakji-qywdyn', 'kfqaq5-zAfnav-9rapte', 'Kx7-mP2q_vN9', 'Sommer_2024', 'MyDog+Cat2024', 'Password\nHunter2!x', 'login: max\npass: Hunter2!']) assert.equal(looksSecret(s), true, s);
   for (const s of ['Boarding pass: A12', 'Password\nClick here to change it', 'report_2024.pdf', 'Monday-Friday', 'AB-1234-CD', '密码\n4711#']) assert.equal(looksSecret(s), false, s);
+});
+
+test('a long table keeps its columns on every page, under its heading; a wide one shows an empty cell', () => {
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const text = ['Month\tRent\tPower', ...months.map((m, i) => `${m}\t${i === 1 ? '' : 900 + i}\t${70 + i}`)].join('\n'), { card, all } = screens(text);
+  const at = (s, what) => { const one = s.shapes.find((x) => x.text === what); return one && [one.at[0], one.align]; };
+  assert.equal(card.kind, 'text'); assert.ok(card.screens > 1); const power = at(all[0], 'Power'), rent = at(all[0], 'Rent'); assert.notDeepEqual(power, rent); assert.deepEqual(at(all[0], '71'), power, 'the power bill of February stands under Power');
+  for (const s of all) { assert.deepEqual(at(s, 'Power'), power, 'the heading is on each page'); assert.deepEqual(at(s, 'Rent'), rent); }
+  months.forEach((m, i) => { const s = all.filter((x) => at(x, m)); assert.equal(s.length, 1, m); assert.deepEqual(at(s[0], String(70 + i)), power); if (i !== 1) assert.deepEqual(at(s[0], String(900 + i)), rent); });
+  assert.ok(all.flatMap((s) => s.words).includes('February   –   71'), 'glasses that take no picture get a sign for the empty cell'); assert.equal(wholeOf(kindOf(text)), text);
+  // no heading of words: nothing is repeated
+  const plain = Array.from({ length: 12 }, (_, i) => `${i}1\t${i}2\t${i}3`).join('\n'), rows = screens(plain).all; assert.ok(rows.length > 1); assert.equal(rows.filter((s) => at(s, '01')).length, 1);
+  // a title above it, as a spreadsheet hands it over
+  const titled = screens(`Costs of the whole house 2026\t\t\n${text}`).all; assert.deepEqual(at(titled[1], 'Power')?.length, 2); assert.equal(at(titled[1], 'Costs of the whole house 2026'), undefined); assert.ok(at(titled[0], 'Costs of the whole house 2026')); assert.deepEqual(at(titled[0], '71'), at(titled[0], 'Power'));
+  const wide = ['Name\tFirst quarter\tSecond quarter\tThird quarter\tFourth quarter\tTogether', 'North\t1.234.567,00\t\t1.234.569,00\t1.234.570,00\t9'].join('\n'), got = screens(wide);
+  assert.equal(got.card.pages[0].columns, undefined); assert.match(got.all.flatMap((s) => s.shapes).map((s) => s.text ?? '').join(' '), /567,00\s+–\s+1\.234\.569/);
 });

@@ -140,11 +140,12 @@ the AI, which can only answer.
 
 Copy a door code, an address or some figures on your computer, click **Home** in CanUEven and press
 **Ctrl+V** (**Cmd+V** on a Mac). It stands on your glasses at once, and Home shows the same picture. Swipe
-from one card to the next.
+from one card to the next. A long text or a list is swiped through first.
 
 - **CanUEven chooses the picture from how the text looks.** One number is large. Two to six lines
   with a name and a value become a table, and a tap makes one line large. A list shows one line at a time, with
-  its heading above it, and a tap ticks it. Everything else is text. When it is not sure, it shows the text. It never changes,
+  its heading above it, and a tap ticks it. Everything else is text; a table of three columns or more keeps
+  its columns, and one that is too wide shows an empty cell as a dash. When it is not sure, it shows the text. It never changes,
   rounds or leaves out a character. **Show as text instead** is under each picture.
 - **Seven cards at most**, 4,000 characters each. The eighth asks you to remove one first.
 - **What looks like a password is not sent at once.** Home asks first. It cannot recognise every password, and
@@ -152,6 +153,8 @@ from one card to the next.
 - **It never covers** a question, the microphone, a timer that rings or a talk. It waits until that is over;
   after ten minutes only the line "With you: 3" on the first screen is left. When that line is the
   first one there, a swipe down opens the cards; otherwise say "Show what I took along".
+  It comes after a timer, a talk and steps, and before a list.
+- **A new card can come over an answer.** A double tap brings the answer back.
 - **Without a connection** the glasses still have the cards, as long as the page on the phone stays open.
 - **Gone** at midnight, when CanUEven closes, with **Done with these**, and with "forget everything". A phone that
   has no connection keeps its copy until midnight. Ticks on a list are only on the glasses, and a page that is opened

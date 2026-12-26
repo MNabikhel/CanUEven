@@ -86,9 +86,9 @@ export default {
     // the words themselves are never part of an answer, nor of its order to the glasses: a chat keeps those, a model may get them
     return { reply: say(`With you: ${n}`, [`随身带着：${n}`, `隨身帶著：${n}`]), still: true, tool: { kind: 'along', do: 'show', lang: ctx.lang } };
   },
-  held() {
+  held(ctx, why) {
     const n = held().length;
-    return n ? { memory: true, en: `In memory: ${n === 1 ? 'one text' : `${n} texts`} you took along, until midnight.`, zh: `内存里：你随身带着的 ${n} 段内容，到午夜为止。`, gone: { en: 'What you took along is gone too.', zh: '随身带着的内容也清除了。' }, questions: 0 } : null;
+    return n ? { memory: true, en: `In memory: ${n === 1 ? 'one text' : `${n} texts`} you took along, until midnight.`, zh: `内存里：你随身带着的 ${n} 段内容，到午夜为止。`, questions: 0, ...(why === 'everything' ? { gone: { en: 'What you took along is gone too.', zh: '随身带着的内容也清除了。' } } : {}) } : null;
   },
   forget(why) { if (why !== 'everything') return; wipes = newId(); if (cards.length) clear(); },
   phone: {

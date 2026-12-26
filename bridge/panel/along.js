@@ -25,9 +25,10 @@ export const ZH = {
   'There is no text in that. Only text can be taken along.': '里面没有文字。只能带上文字。', 'Not taken along: CanUEven did not answer. Try it again.': '没有带上：CanUEven 没有回应。请再试一次。',
   'Not changed: CanUEven did not answer. Try it again.': '没有改动：CanUEven 没有回应。请再试一次。', 'Nothing is with you any more.': '现在没有随身带着的内容了。', 'What the glasses show': '眼镜上显示的内容',
 };
+const CLEAR = { scrollMarginTop: '24px', scrollMarginBottom: 'calc(var(--chat-h, 96px) + 24px)' };        // brought into view, it stands clear of the chat's line at the foot
 const STYLE = {
   list: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '24px' }, press: { minHeight: '44px' }, row: { marginTop: '4px', gap: '4px 20px' },
-  line: { marginTop: '8px' }, field: { maxWidth: '34em' }, side: { marginTop: '12px', gap: '4px 20px' }, care: { marginBottom: '24px', maxWidth: '34em' }, area: { width: '100%' },
+  line: { marginTop: '8px' }, field: { maxWidth: '34em' }, side: { marginTop: '12px', gap: '4px 20px' }, care: { marginBottom: '24px', maxWidth: '34em', ...CLEAR }, area: { width: '100%' },
 };
 const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props, el = Object.assign(document.createElement(tag), rest); Object.assign(el.style, style); el.append(...inside); return el; };
 const FIELDS = 'input, textarea, select, [contenteditable], dialog, iframe';
@@ -59,7 +60,7 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
   const field = make('div', { hidden: true, style: STYLE.field }, label, make('div', { className: 'field tall' }, area), make('div', { className: 'buttons', style: STYLE.side }, button('btn', 'Take it along', () => add(area.value, 'field')), button('text', 'Close', () => openField(false))));
   const ask = make('p'), more = make('p', { className: 'small soft', style: STYLE.line }), yes = button('btn', 'Send it', () => ripe() && send()), no = button('btn', 'Keep it here', () => ripe() && keep());
   const care = make('div', { className: 'care', hidden: true, style: STYLE.care }, ask, more, make('div', { className: 'buttons', style: STYLE.side }, no, yes));
-  const note = make('p', { className: 'small', hidden: true, style: STYLE.line }), list = make('ul', { style: STYLE.list });
+  const note = make('p', { className: 'small', hidden: true, style: { ...STYLE.line, ...CLEAR } }), list = make('ul', { style: STYLE.list });
   const side = make('div', {}, title, state, memory, wifi, pressed, note), main = make('div', {}, care, field, list);
   place.replaceChildren(side, main);
   field.onkeydown = (e) => { if (e.key === 'Escape' && !area.value) { e.preventDefault(); e.stopPropagation(); openField(false); } };
@@ -67,10 +68,12 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
   addEventListener('page-language', () => { language(); for (const [el, [text, values]] of [...words]) write(el, text, values); draw(); });
 
   const inside = (el) => el.contains(document.activeElement);
-  function goTo(el) { el.focus({ preventScroll: true }); el.scrollIntoView?.({ block: 'nearest' }); }
+  const see = (el) => el.scrollIntoView?.({ block: 'nearest' });
+  /** The keyboard goes there, and it comes into view: of a question all of it, not only its buttons. */
+  function goTo(el) { el.focus({ preventScroll: true }); see(care.contains(el) ? care : el); }
   /** Where the keyboard goes when what it was on is gone. */
   const rest = () => goTo(place.hidden ? home.querySelector('h1') : waiting.length ? no : shows === 'field' ? area : cards.length ? title : take);
-  const noteIs = (text = '') => { failed = null; write(note, text); note.hidden = !text; if (text) tell(text); };
+  const noteIs = (text = '') => { failed = null; write(note, text); note.hidden = !text; if (text) { tell(text); setTimeout(() => { if (!note.hidden) see(note); }); } };      // once it has been drawn
 
   // ---- what stands there ----
   function build(card) {
@@ -79,7 +82,7 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
     item.as = button('text', 'Show as text instead', () => { const asText = !item.card.asText; change('along-as', { id: card.id, asText }, () => cards.find((c) => c.id === card.id)?.asText === asText); });
     item.off = button('text soft', 'Remove', () => remove(card.id));
     for (const b of [item.as, item.off]) b.setAttribute('aria-describedby', id);
-    item.el = make('li', { className: 'arrive' }, make('div', { className: 'lens' }, canvas), make('div', { className: 'buttons', style: STYLE.row }, item.as, item.off));
+    item.el = make('li', { className: 'arrive', style: CLEAR }, make('div', { className: 'lens' }, canvas), make('div', { className: 'buttons', style: STYLE.row }, item.as, item.off));
     return item;
   }
   function paintCard(item, card, at) {
@@ -136,7 +139,7 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
       if (r.why === 'secret' || r.why === 'full') {
         if (waiting.some((one) => one.text === text)) return;                 // pasted twice: asked about once
         const first = !waiting.length;
-        waiting.push({ why: r.why, text, from, sure, day: today(), wipes: r.wipes }); noteIs(); draw();
+        waiting.push({ why: r.why, text, from, sure, day: today(), wipes: r.wipes }); noteIs(); draw(); see(care);
         if (first) { goTo(no); tell(words.get(ask)[0]); }
         return;
       }
@@ -147,7 +150,7 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
       used = true; if (r.late) draw(); else got(r);
       const now = items.get(r.id);
       if (had) goTo(waiting.length ? no : title);
-      now?.el.scrollIntoView?.({ block: 'nearest' });
+      if (now) see(now.el);
       tell('With you: {n}', { n: cards.length });
       look(soon);
     });

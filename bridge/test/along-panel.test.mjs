@@ -171,6 +171,13 @@ test('a line that is ticked in the text is ticked in the picture here', async ()
   open(); paste('- [ ] Milk\n- [x] Eggs'); await until('a list', () => cards() === 1); assert.match(all('canvas')[0].attrs['aria-label'], /√ Eggs/);
 });
 
+test('a question comes into view as a whole, and a refusal is seen, also on a page that is scrolled down', async () => {
+  const seen = [], make = doc.createElement; doc.createElement = (tag) => { const el = make(tag); el.scrollIntoView = () => { seen.push(el); }; return el; };
+  open(); paste('Tr0ub4dor&3x'); await until('the question', () => shows(QUESTION)); const box = all('div').find((d) => d.className === 'care'); assert.equal(seen.at(-1), box, 'the question, not only its buttons'); assert.match(box.style.scrollMarginBottom, /\d/);
+  seen.length = 0; paste('Tr0ub4dor&3x2'); await until('another one', () => shows('After this one, 1 more to ask about.')); assert.ok(seen.includes(box)); await wait(5); button('Keep it here').press(); button('Keep it here').press();
+  for (const [text, says] of [['x'.repeat(4001), 'That is too long.'], ['', 'There is no text in that.']]) { seen.length = 0; paste(text); await until(says, () => place.textContent.includes(says)); await wait(5); assert.ok(seen.at(-1)?.textContent.startsWith(says), says); }
+});
+
 test('traditional Chinese keeps its meaning', () => {
   const all = Object.values(ZH).map(traditional).join(' '); assert.doesNotMatch(all, /網址|补|这|后|发|带|码/); assert.match(all, /住址/);
 });

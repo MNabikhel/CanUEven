@@ -110,21 +110,39 @@ export function pagesOf(text) {
 
 /** The lines of a list that are ticked in the text itself: [x]. */
 export const doneIn = (text) => (kindOf(text).parts.items ?? []).flatMap((item, i) => (item.done ? [i] : []));
-/** Cells of a spreadsheet, three columns or more: each column under its heading, or null when they do not fit side by side. */
-function gridOf(text) {
-  const rows = text.split('\n').map((l) => l.split('\t')), n = rows[0].length, last = rows.at(-1);
-  while (last.length < n && last.length > 1) last.push('');                  // empty cells at the very end are not in the text any more
-  if (n < 3 || rows.length < 2 || rows.some((r) => r.length !== n)) return null;
-  for (const size of [Z.text, Z.small]) {
-    const room = rows[0].map((_, c) => Math.max(...rows.map((r) => wide(r[c], size)))), high = rows.length * lineOf(size), gap = Math.min(40, (L.wide - room.reduce((a, b) => a + b, 0)) / (n - 1));
-    if (gap < 14 || high > HIGH) continue;
-    // figures stand under each other at their right end, words at their left
-    const columns = room.map((w, c) => { const from = Math.round(L.left + room.slice(0, c).reduce((a, b) => a + b + gap, 0)), right = c > 0 && rows.slice(1).every((r) => !r[c].trim() || isValue(r[c].trim())); return { x: right ? Math.round(from + w) : from, right }; });
-    return { size, lines: text.split('\n'), high, columns };
-  }
-  return null;
+const EMPTY = '–';                                                             // stands for an empty cell where the columns do not show it
+const YEAR = /^(?:19|20)\d\d$/, filled = (row) => row.filter((c) => c.trim()).length;
+/** The rows of cells from a spreadsheet, three columns or more, each as long as the longest; null for another text. A line without a tab is a title or empty. */
+function rowsOf(text) {
+  const rows = text.split('\n').map((l) => l.split('\t')), n = Math.max(...rows.map((r) => r.length));
+  if (n < 3 || rows.filter((r) => r.length > 1).length < Math.max(2, rows.length / 2)) return null;
+  return rows.map((r) => [...r, ...Array(n - r.length).fill('')]);
 }
-const grid = ({ size, lines, columns }, y) => lines.flatMap((line, i) => line.split('\t').flatMap((cell, c) => (cell.trim() ? [T(cell.trim(), columns[c].x, Math.round(y + (i + 0.5) * lineOf(size)), size, columns[c].right ? { align: 'right' } : {})] : [])));
+const isTitle = (row) => filled(row) === 1 && Boolean(row[0].trim());
+/** A row in words: an empty cell has a sign, so that no figure seems to belong to another column. */
+const inWords = (row) => (filled(row) === 0 ? '' : isTitle(row) ? row[0] : row.map((c) => (c.trim() ? c : EMPTY)).join('\t'));
+/** The pages of such a table, with every column at the same place on each of them, or null when they do not fit side by side.
+ *  A heading in words over columns of figures stands on every page. */
+function gridOf(rows) {
+  const n = rows[0].length, from = rows.findIndex((r) => filled(r) > 1), head = rows[from], under = rows.slice(from + 1).filter((r) => !isTitle(r));
+  if (!head) return null;
+  // figures stand under each other at their right end, words at their left
+  const right = head.map((_, c) => c > 0 && under.some((r) => r[c].trim()) && under.every((r) => !r[c].trim() || isValue(r[c].trim()))), over = head.filter((c, i) => right[i] && c.trim());
+  const heads = over.length > 0 && (over.some((c) => /^\p{L}/u.test(c.trim())) || over.every((c) => YEAR.test(c.trim()))) && !(from + 1 >= rows.length);
+  const ways = [Z.text, Z.small].flatMap((size) => {
+    if (rows.some((r) => isTitle(r) && wide(r[0], size) > L.wide)) return [];
+    const room = head.map((_, c) => Math.max(...rows.filter((r) => !isTitle(r) || c).map((r) => wide(r[c].trim(), size)))), gap = Math.min(40, (L.wide - room.reduce((a, b) => a + b, 0)) / (n - 1));
+    if (gap < 14) return [];
+    return [{ size, most: Math.floor(HIGH / lineOf(size)), columns: room.map((w, c) => { const x = Math.round(L.left + room.slice(0, c).reduce((a, b) => a + b + gap, 0)); return { x: right[c] ? Math.round(x + w) : x, right: right[c] }; }) }];
+  });
+  const way = ways.find((w) => rows.length <= w.most) ?? ways[0];
+  if (!way) return null;
+  const { size, most, columns } = way, page = (cells) => ({ size, columns, cells, lines: cells.map(inWords), high: cells.length * lineOf(size) });
+  const pages = [page(rows.slice(0, most))], again = heads && from < most ? [head] : [];
+  for (let at = most; at < rows.length; at += most - again.length) pages.push(page([...again, ...rows.slice(at, at + most - again.length)]));
+  return pages;
+}
+const grid = ({ size, cells, columns }, y) => cells.flatMap((row, i) => row.flatMap((cell, c) => { const right = columns[c].right && !isTitle(row); return cell.trim() ? [T(cell.trim(), right || !isTitle(row) ? columns[c].x : L.left, Math.round(y + (i + 0.5) * lineOf(size)), size, right ? { align: 'right' } : {})] : []; }));
 
 // ---- a card -----------------------------------------------------------------------------------------------------------------------------
 /** A card as it can be shown: { kind, parts, title, screens }. Parts that do not fit in their picture: the text instead. */
@@ -132,7 +150,7 @@ export function cardOf(text, asText = false) {
   const got = kindOf(text, { asText }), { kind, parts } = got;
   const fits = kind === 'number' ? large({ ...parts, main: parts.number }) : kind === 'pairs' ? table(parts.rows) && parts.rows.every((r) => large({ pre: r.name, main: r.value })) : kind === 'list' ? parts.items.every((i) => itemOf(i.text)) && (!parts.head || (inOne(parts.head, Z.small, L.wide) && itemOf(parts.items[0].text).high <= 150)) : true;
   const card = fits ? got : { ...got, kind: 'text', parts: { text: wholeOf(got) } };
-  if (card.kind === 'text') { const cells = gridOf(card.parts.text); card.pages = cells ? [cells] : pagesOf(card.parts.text); }
+  if (card.kind === 'text') { const rows = rowsOf(card.parts.text); card.pages = (rows && gridOf(rows)) ?? pagesOf(rows ? rows.map(inWords).join('\n') : card.parts.text); }
   card.screens = card.kind === 'pairs' ? 1 + parts.rows.length : card.kind === 'list' ? parts.items.length : card.pages?.length ?? 1;
   return card;
 }
@@ -144,7 +162,7 @@ export function shapesOf(card, { lang = 'en', screen = 0, at = 0, of = 1, ticked
   const right = kind === 'pairs' || card.screens < 2 ? '' : (kind === 'list' ? w.line : w.page).replace('{n}', `${n + 1}/${card.screens}`);
   const left = of > 1 ? `${w.here}   ${at + 1}/${of}` : w.here, row = kind === 'pairs' && n ? parts.rows[n - 1] : null;
   const body = kind === 'number' ? large({ ...parts, main: parts.number }) : row ? large({ pre: row.name, main: row.value }) : kind === 'pairs' ? table(parts.rows)
-    : kind === 'list' ? listAt(parts, n, ticked) : card.pages[n].columns ? grid(card.pages[n], TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8)) : column(T, card.pages[n], L.left, card.screens > 1 ? TOP : TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8));
+    : kind === 'list' ? listAt(parts, n, ticked) : card.pages[n].columns ? grid(card.pages[n], card.screens > 1 ? TOP : TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8)) : column(T, card.pages[n], L.left, card.screens > 1 ? TOP : TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8));
   const touch = kind === 'list' ? 'tick' : kind === 'pairs' ? 'show' : '';
   // where a tap has a use of its own, the page puts "Hold: talk" into the words itself, and the picture has it from here
   const low = touch ? keys(lang, touch, move, 'back') : keys(lang, 'hold', move, 'back'), bottom = withHold(low);

@@ -195,6 +195,12 @@ test('lines that are ticked in the text come ticked; a clock set back holds no t
   const h = glasses(); await h.pass(); h.t += 8 * 3_600_000; await h.send({ along: { ...setOf('Room A1'), left: 600_000 } }); assert.equal(h.tools.open, ''); assert.equal(h.asked.length, 2, 'it asks once more'); await h.send({ along: setOf('Room B2') }); assert.match(h.screen, /B2/);
 });
 
+test('somebody who is cooking keeps the first line and the swipe; a list comes after the cards', async () => {
+  const g = glasses({ voice: () => false }); await g.pass(); await g.send({ along: setOf('4711') });
+  g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['Milk'], lang: 'en' }); g.tools.close(); assert.match(g.tools.note, /^With you: 1\n.*Shopping/);
+  g.tools.take({ kind: 'steps', do: 'start', lang: 'en', title: 'Eggs', need: [], steps: [{ text: 'Boil them' }, { text: 'Peel them' }] }); g.tools.close(); assert.match(g.tools.note, /^.*Eggs.*\nWith you: 1$/); g.tools.down(); assert.equal(g.tools.open, 'steps');
+});
+
 // ---- the real bridge -------------------------------------------------------------------
 const KEY = 'along-test-key-0123456789abcdef', here = path.dirname(fileURLToPath(import.meta.url)), SECRETS = /4711-violet|velvet staircase/;
 let child, port, dir, model, log = ''; const toModel = [];
@@ -228,4 +234,12 @@ test('the real bridge: a paste is with the phone at once, and neither on disk, i
   assert.match(JSON.stringify((await call('ask-text', { text: 'what do you hold about me' }, { phone: true })).json), /2 texts you took along, until midnight/);
   const waits = call(`do/stage-wait?along=${(await call('do/stage-wait', null, { phone: true })).json.along.mark}&on=1`, null, { phone: true });
   await call('ask-text', { text: 'forget everything' }, { phone: true }); assert.deepEqual((await waits).json.along.cards, []); assert.equal((await call('pc/along', {})).json.cards.length, 0);
+});
+
+test('"New conversation" does not say that the cards are gone: they stay', async () => {
+  await call('pc/along-clear', {}); await call('pc/along-add', { text: 'B2.14' });
+  for (const [text, lang, gone] of [['new conversation', 'en', /took along/], ['新对话', 'zh', /随身带着/]]) {
+    const said = (await call(`ask-text?lang=${lang}`, { text }, { phone: true })).json; assert.match(said.reply, /Earlier questions are forgotten|之前的问题都忘掉了/); assert.doesNotMatch(said.reply, gone); assert.equal((await call('pc/along', {})).json.cards.length, 1);
+  }
+  for (const [text, gone] of [['forget everything', /What you took along is gone too/], ['忘掉一切', /随身带着的内容也清除了/]]) { await call('pc/along-add', { text: 'B2.14' }); assert.match((await call('ask-text', { text }, { phone: true })).json.reply, gone); assert.equal((await call('pc/along', {})).json.cards.length, 0); }
 });
