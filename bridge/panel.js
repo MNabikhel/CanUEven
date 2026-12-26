@@ -226,7 +226,7 @@ function drawStatus() {
   // the parts of this state, and nothing else. What a person is typing in is not taken away under their hands
   let changedState = false;
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily', 'try first'].includes(state);
-  if (state !== shownState) { if (!opens) codeOpen = false; shownState = state; $('home').dataset.state = state; changedState = true; }
+  if (state !== shownState) { if (!opens) codeOpen = false; if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
   $('where-from').hidden = !aiShown() && (Boolean(h?.llm.ok) || !using($('where-from')));
   const shut = state === 'try first' && codeOpen ? noWayIn(pc) : null;      // no code to show: why, and what can be done
@@ -668,15 +668,15 @@ const lens = (text) => { $('lens-picture').hidden = true; $('lens').parentElemen
 let look = null, looking = null;
 /** The conversation was deleted: its answer goes from the display too, also one that is still on its way. */
 let wipes = 0;
-function wipeDisplay() { wipes += 1; if (look) look.wipe(); else lens(''); }
-let after = '';                                                // a sentence pressed on Home while the one before is being answered
+function wipeDisplay() { wipes += 1; after = []; if (look) look.wipe(); else lens(''); }
+let after = [];                                                // the sentences pressed on Home while the one before is being answered
 async function tryThis(wish) {
   // without an AI a wish is made at once: the same wish again opens the app it made, and builds no second one
   const text = (health?.llm.none && await ownApps?.madeFrom(wish).catch(() => '')) || wish;
   if (!inSight()) go('try', true);                         // a sentence on Try it itself is answered in place: nothing moves
   if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
-  if (busy && trying()) after = wish;
+  if (busy && trying()) { if (after.at(-1) !== wish) after.push(wish); }
   else if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
@@ -708,7 +708,7 @@ function placeDisplay() {
 /** Is the display on the screen that is open? */
 const inSight = () => !$('try').hidden || trying();
 /** All of the display, its buttons and its note come above the chat, once the chat has grown to its height. */
-const seeTry = () => { if (innerWidth <= 800) setTimeout(() => { if (inSight()) $('glasses').scrollIntoView({ block: 'nearest' }); }, 150); };
+const seeTry = () => { if (innerWidth <= 800 || trying()) setTimeout(() => { if (inSight()) $('glasses').scrollIntoView({ block: 'nearest' }); }, 150); };
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
 // The question on the display: painted as the glasses show it (panel/look.js), or its plain words without that file.
@@ -777,7 +777,7 @@ async function askTyped() {
       if (ev.thinking) shows.thinks(text, `${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`, ev.thinking);
       else if (ev.answer) shows.writes(text, ev.answer);
     });
-    if (mine !== wipes) look?.wipe(); else if (!await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
+    if (mine === wipes && !await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
     note('try-note', '');
     if (health?.llm.none && r.tool?.kind === 'builder' && r.tool.do === 'watch') askForAi();      // an app that a model has to build
     else tryFirst.worked();
@@ -793,7 +793,7 @@ async function askTyped() {
   busy = false; $('ask').setAttribute('aria-disabled', 'false');
   seeTry();
   refreshHealth();
-  if (after) { const next = after; after = ''; tryThis(next); }
+  const next = after.shift(); if (!trying()) after = []; else if (next) tryThis(next);      // whoever has gone to another screen is not fetched back
 }
 $('ask').onclick = () => ($('q').value.trim() ? askTyped() : $('q').focus());
 $('q').oninput = () => asNext('q', 'ask');
@@ -1005,6 +1005,7 @@ import('./panel/builder.js').then((m) => {
     say(text) { $('say').textContent = text; }, go: (name) => go(name, true),
     show: (id) => go(`app-${id}`, true), back: leaveApp, play: playOnScreen, stop: stopPlaying,
     model: () => ({ ok: !health || health.llm.ok, none: Boolean(health?.llm.none), missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
+    known: async () => { if (!health) await refreshHealth(); },      // is there an AI: asked first, when somebody is faster than that answer
     chooseAi() { aiOpen = true; codeOpen = false; needsAi = false; go('home', true); drawStatus(); chat?.screen(); $('where-from').scrollIntoView({ block: 'nearest' }); },
     async startModel() { const r = await post('start-lm-studio').catch((e) => ({ why: e.message })); await refreshHealth(); return r.running ? '' : r.why; },
     spoken(words) { t = words; drawApps(); } });

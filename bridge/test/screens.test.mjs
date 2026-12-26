@@ -754,7 +754,7 @@ test('Settings does not move when the saved settings arrive: the line under "Sen
 test('at a large zoom the phone\'s code fits the window and is brought into sight, and a focused button stays there', () => {
   assert.match(panel, /\.setup \.code \{ width: min\(240px, calc\(100vh - 48px\)\); \}/, 'never taller than the window');
   assert.match(read('panel.js'), /if \(codeOpen\) \$\('connect'\)\.querySelector\('\.code'\)\.scrollIntoView\(\{ block: 'center' \}\);/);
-  assert.match(read('panel/builder.js'), /\$\('app-ideas'\)\.hidden = true; document\.activeElement\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\); \}/, 'what moved up is scrolled back to');
+  assert.match(read('panel/builder.js'), /\$\('app-ideas'\)\.hidden = true; if \(\$\('wish'\)\.getClientRects\?\.\(\)\.length !== 0\) document\.activeElement\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\); \}/, 'what moved up is scrolled back to');
 });
 
 test('"More choices in Settings" goes to the chosen service on the screens as they are now', () => {

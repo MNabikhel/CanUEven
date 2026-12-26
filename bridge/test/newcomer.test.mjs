@@ -30,7 +30,7 @@ test('on a narrow window the sentences stand before the display in the page itse
 
 test('after an answer, or what went wrong, the whole of the display and its buttons is brought above the chat', () => {
   const js = read('panel.js');
-  assert.match(js, /const seeTry = \(\) => \{ if \(innerWidth <= 800\) setTimeout\(\(\) => \{ if \(inSight\(\)\) \$\('glasses'\)\.scrollIntoView\(\{ block: 'nearest' \}\); \}, 150\); \};/);
+  assert.match(js, /const seeTry = \(\) => \{ if \(innerWidth <= 800 \|\| trying\(\)\) setTimeout\(\(\) => \{ if \(inSight\(\)\) \$\('glasses'\)\.scrollIntoView\(\{ block: 'nearest' \}\); \}, 150\); \};/);
   assert.match(js, /busy = false; \$\('ask'\)\.setAttribute\('aria-disabled', 'false'\);\n\s+seeTry\(\);/, 'also when it failed: the note and Open Home');
   assert.match(js, /shows\.answers\(said, text\);\n\s+seeTry\(\); \},/);
 });

@@ -29,6 +29,8 @@ const SETUP = {
   kept: ['things', 'Switch on keeping things', '开启记事', '開啟記事'],
   talk: ['things', 'Write a talk', '写一篇讲稿', '寫一篇講稿'],
 };
+/** The tools that are no part of a conversation: when it is deleted, they stay open. Whatever an AI wrote (steps, a quiz, cards) goes. */
+const STAYS = new Set(['app', 'timer', 'stopwatch', 'list', 'counter', 'focus', 'clock']);
 const REST_MS = 150;
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 
@@ -83,6 +85,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     if (owed && !ticking && !voice && text !== owed.was && Date.now() < owed.until) { owed = null; speak(text); }
   };
   // ---- a question and its answer: the card of the glasses, a page at a time ----
+  let emptied = false;                                          // the conversation was deleted while a tool was open: what it covered is gone
   let card = null, asked = null;                               // on the display now; the one shown last, for when a tool leaves
   const pagesNow = () => (card ? cardPages(card).length : 0);    // also while it is being written: what is there can be read
   /** The line at the foot. Of the touches only what can be done here: nothing stops an answer, and a single page has no buttons. */
@@ -194,7 +197,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   const tools = makeTools({
     draw, say: (text) => { spoke = true; speak(text); }, free: () => !busy(),
     current: () => (atHome() ? '' : $('lens').textContent),     // the empty box is drawn afresh, not put back: its time has moved on
-    home(under) { if (under && under === asked?.whole) { card = asked; showCard(); } else if (under) draw(under); else drawHome(); say($('lens').textContent); },
+    home(under) { if (emptied) { emptied = false; under = ''; } if (under && under === asked?.whole) { card = asked; showCard(); } else if (under) draw(under); else drawHome(); say($('lens').textContent); },
     get: (name) => call(`do/${name}`),
     // this page is no pair of glasses: what was sent may be shown here, but is not reported as shown
     post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : post(`do/${name}`, body)),
@@ -242,7 +245,11 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     writes(q, whole, answer) { if (rested()) putCard(q, whole, { fresh: answer }); buttons(); },
     answers(q, whole, reply, lang) { const { body, mark } = splitMark(reply); putCard(q, whole, { parts: [body], mark, writing: false, ...(lang ? { lang } : {}) }); buttons(); },
     /** What stood here was deleted: nothing of it is kept to be painted again, by a touch or when the display is in sight. */
-    wipe() { card = asked = null; waiting = null; painted = ''; canvas.hidden = true; this.away(); drawHome(); buttons(); },
+    wipe() {
+      card = asked = null;
+      if (STAYS.has(tools.open)) { emptied = true; buttons(); return; }      // no part of the conversation: a timer runs on, an app stays
+      waiting = null; painted = ''; canvas.hidden = true; this.away(); drawHome(); buttons();
+    },
     /** A message in place of an answer. */
     tells(text) { draw(text); buttons(); },
     /** "Do this" was pressed in the chat and the computer did it (panel/chat-page.js). */
@@ -300,6 +307,6 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     /** What the computer wants to know with a question: what is on the display, and how the time is written here. */
     get asking() { return { about: tools.about, hour12: twelve(), ...alarms() }; },
     /** A question takes the black box; a running timer runs on. */
-    away() { owed = null; tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
+    away() { owed = null; emptied = false; tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
   };
 }

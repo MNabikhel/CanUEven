@@ -127,7 +127,8 @@ test('a deleted answer does not come back: not by a touch, not after a tool, not
   $('t-down').say('click'); $('t-up').say('click'); t.mock.timers.tick(3000); gone();
   // it stood under a timer
   look.answers('q', `Q: q\n\n${long}`, long, 'en'); look.answer({ tool: { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' }, under: `Q: q\n\n${long}` });
-  ink = []; look.wipe(); $('t-close').say('click'); t.mock.timers.tick(2000); gone();
+  ink = []; look.wipe(); gone(); assert.match($('lens').textContent, /Timer/, 'the timer is no part of the conversation');
+  $('t-close').say('click'); t.mock.timers.tick(2000); gone();
 });
 
 test('an answer that is still being written can be read page by page, and stays on that page', (t) => {
@@ -149,6 +150,6 @@ test('one page: no touch is named, since there is nothing to touch; and what is 
 
 test('the page empties the display in one place only, so that nothing deleted stays behind the picture', () => {
   const js = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8');
-  assert.deepEqual(js.split('\n').filter((l) => l.includes("lens('')")), ["function wipeDisplay() { wipes += 1; if (look) look.wipe(); else lens(''); }"]);
+  assert.deepEqual(js.split('\n').filter((l) => l.includes("lens('')")), ["function wipeDisplay() { wipes += 1; after = []; if (look) look.wipe(); else lens(''); }"]);
   assert.equal(js.match(/wipeDisplay\(\);/g).length, 2, 'Work IQ switched off, and "This conversation" deleted'); assert.match(js, /cleared: wipeDisplay/);
 });

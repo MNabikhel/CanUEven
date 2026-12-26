@@ -46,3 +46,16 @@ test('the three sentences of Home and the ideas on Apps are there in each langua
   }
   assert.deepEqual(failure({ kind: 'noModel' }).ways, ['again']);
 });
+
+test('typed where the display is and no AI is chosen: only what needs an AI is told so; questions about CanUEven, a greeting and a refusal are not', async (t) => {
+  const w = await watched(t, NONE);
+  const said = async (text) => { const zh = /\p{Script=Han}/u.test(text), r = await w.post('chat/say', { text, language: zh ? 'zh' : 'en', zone: 'UTC', at: { screen: 'home', trying: true } }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } }); return String(r.text).trim().split('\n').map((l) => JSON.parse(l)).findLast((l) => l.line).line; };
+  for (const text of ['who won the world cup in 1998?', 'tell me a joke', 'how much does a tesla cost?', 'how do I change a tyre?', 'is Rome safe?', 'which version of the bible is best?', "don't you think it is late?", 'how do I learn a new language?', '讲个笑话', '特斯拉多少钱？', '罗马安全吗？', '怎么学德语？', '不要的衣服怎么处理？'])
+    assert.equal((await said(text)).needsAi, true, text);
+  for (const text of ['Is it free?', 'Which version is this?', 'What version is it?', 'Change the language', 'Can it speak German?', 'How long does the battery last?', 'Can it take pictures?', 'How do I ask a question?', '要钱吗？', '多少钱？', '安全吗？', '这是哪个版本？', '版本号是多少', '怎么切换语言？', '换成英文', '怎么做一个应用？', '电池能用多久？']) {
+    const line = await said(text); assert.ok(!line.needsAi && (line.text.length > 12 || line.choose?.length || line.show), `${text}: ${line.text}`);
+  }
+  for (const [text, is] of [['hello', /^Hello\./], ['Thank you', /^You're welcome\.$/], ['no', /Nothing was done/], ["Don't set a timer", /Nothing was done/], ['No timer please', /Nothing was done/], ["Don't build anything", /Nothing was done/], ['你好', /^你好/], ['谢谢', /^不客气/], ['不要', /什么都没有做/], ['不要计时', /什么都没有做/]]) {
+    const line = await said(text); assert.match(line.text, is, text); assert.ok(!line.needsAi && !line.tool, text);
+  }
+});
