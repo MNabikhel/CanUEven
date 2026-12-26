@@ -30,7 +30,7 @@ test('whole sentences ask for it, and nothing else does', async () => {
 });
 
 // ---- on the computer -------------------------------------------------------------------
-const pc = async (name, body) => along.pc[name.startsWith('along-') ? `POST ${name}` : `GET ${name}`]({}, { body, query: new URLSearchParams() });
+const pc = async (name, body) => along.pc[`POST ${name}`]({}, { body, query: new URLSearchParams() });
 const ask = (query = '', ctx = {}) => stage.phone['GET stage-wait'](ctx, { query: new URLSearchParams(query) });
 test('seven at most, 4,000 characters, a likely password asks first, and the same text is not there twice', async () => {
   await pc('along-clear');
@@ -172,12 +172,12 @@ test('the real bridge: a paste is with the phone at once, and neither on disk, i
   const from = performance.now(); await call('pc/along-add', { text: 'Code: 4711-violet', lang: 'en', sure: true }); const got = await open, took = performance.now() - from;
   assert.equal(got.json.along.cards[0].text, 'Code: 4711-violet'); assert.ok(took < 1000, `${took} ms`);
   await call('pc/along-add', { text: 'velvet staircase' });
-  for (const [route, body] of [['pc/along'], ['pc/along-add', { text: 'x' }], ['pc/along-as', {}], ['pc/along-remove', {}], ['pc/along-clear', {}]]) assert.equal((await call(route, body, { phone: true })).status, 404, `${route} from the phone`);
+  for (const [route, body] of [['pc/along', {}], ['pc/along-add', { text: 'x' }], ['pc/along-as', {}], ['pc/along-remove', {}], ['pc/along-clear', {}]]) assert.equal((await call(route, body, { phone: true })).status, 404, `${route} from the phone`);
   const shown = await call('ask-text', { text: 'show what I took along' }, { phone: true }); assert.equal(shown.json.tool.set.cards.length, 2); assert.doesNotMatch(shown.json.reply, SECRETS);
   await call('ask-text', { text: 'What is the tallest mountain in Peru?' }, { phone: true }); await call('ask-text', { text: 'And in Chile?' }, { phone: true });
   assert.ok(toModel.length > 0, 'the stand-in for the model was asked'); assert.doesNotMatch(toModel.join('\n'), SECRETS); assert.doesNotMatch(log, SECRETS);
   for (const f of fs.readdirSync(dir, { recursive: true })) { const file = path.join(dir, f); if (fs.statSync(file).isFile()) assert.doesNotMatch(fs.readFileSync(file, 'latin1'), SECRETS, f); }
   assert.match(JSON.stringify((await call('ask-text', { text: 'what do you hold about me' }, { phone: true })).json), /2 texts you took along, until midnight/);
   const waits = call(`do/stage-wait?along=${(await call('do/stage-wait', null, { phone: true })).json.along.mark}&on=1`, null, { phone: true });
-  await call('ask-text', { text: 'forget everything' }, { phone: true }); assert.deepEqual((await waits).json.along.cards, []); assert.equal((await call('pc/along')).json.cards.length, 0);
+  await call('ask-text', { text: 'forget everything' }, { phone: true }); assert.deepEqual((await waits).json.along.cards, []); assert.equal((await call('pc/along', {})).json.cards.length, 0);
 });

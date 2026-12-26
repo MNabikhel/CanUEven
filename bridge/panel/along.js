@@ -1,0 +1,174 @@
+// "Take it along" on Home: what is pasted here stands on the glasses a moment later (features/along.mjs holds it).
+//
+// A paste counts while Home is on the screen and no field has the keyboard; a paste into a field is never touched, and the
+// clipboard is never looked at without one. Each card is painted by the code of the glasses (glasses/along-shapes.js), so the
+// picture here is the picture there. The words themselves go nowhere else: not to storage, the console, the title, the address
+// or the line for screen readers.
+//
+//   mountAlong(place, { post, say })    place: an empty <div hidden> on Home, which this file shows, fills and hides
+//     post(name, body)                  this computer's own address "pc/name"
+//     say(text)                         read out by a screen reader, from a line outside place
+import { wordsIn, pageLanguage } from '../glasses/language.js';
+import { cardOf, shapesOf } from '../glasses/along-shapes.js';
+import { paintOn } from './picture.js';
+
+export const EVERY_MS = 3000, SOON_MS = 500;                                // how often an open page looks: always, and while a new card is on its way
+export const ZH = {
+  'With you: {n}': '随身带着：{n}', 'Take something along': '随身带上一段内容', 'Copy a code, an address or some figures, then press {keys} here. It stands on your glasses at once.': '复制一个号码、地址或几个数字，然后在这里按 {keys}，马上就会显示在眼镜上。',
+  'Paste or write it here': '粘贴或写在这里', 'Take it along': '带上', Close: '关闭', Remove: '移除', 'Done with these': '这些用完了', 'Show as text instead': '改成文字显示', 'Show as a picture again': '恢复成图示',
+  'Kept in memory only, until midnight or until CanUEven closes.': '只保存在内存里，到午夜或 CanUEven 关闭为止。', 'On its way to the phone, others on this Wi-Fi could read it.': '传到手机的途中，同一 Wi-Fi 上的其他人可能会看到。',
+  'Your glasses have it.': '已经在你的眼镜上。', 'Waiting for your glasses. Open CanUEven there.': '正在等你的眼镜。请在眼镜上打开 CanUEven。',
+  'This looks like a password. Send it to the glasses?': '这看起来像密码。要发到眼镜上吗？', 'Keep it here': '不发送', 'Send it': '发送', 'Not sent.': '没有发送。',
+  'Seven are with you already. Remove one, and the new one takes its place.': '已经带着七段内容了。移除一段，新的就会补上。', 'Leave the new one out': '不要新的这一段',
+  'That is too long. Up to 4,000 characters can be taken along. For more, use Send to glasses under My things.': '内容太长了，最多可以带 4,000 个字符。更长的请用“我的内容”里的“发到眼镜”。',
+  'There is no text in that. Only text can be taken along.': '里面没有文字。只能带上文字。', 'Not taken along: CanUEven did not answer. Try it again.': '没有带上：CanUEven 没有回应。请再试一次。',
+  'Not changed: CanUEven did not answer. Try it again.': '没有改动：CanUEven 没有回应。请再试一次。', 'Nothing is with you any more.': '现在没有随身带着的内容了。', 'What the glasses show': '眼镜上显示的内容',
+};
+const STYLE = {
+  list: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '24px' }, press: { minHeight: '44px' }, row: { marginTop: '4px', gap: '4px 20px' },
+  line: { marginTop: '8px' }, field: { maxWidth: '34em' }, side: { marginTop: '12px', gap: '4px 20px' }, care: { marginBottom: '24px', maxWidth: '34em' }, area: { width: '100%' },
+};
+const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props, el = Object.assign(document.createElement(tag), rest); Object.assign(el.style, style); el.append(...inside); return el; };
+const FIELDS = 'input, textarea, select, [contenteditable], dialog, iframe';
+
+export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon = SOON_MS }) {
+  const home = place.parentElement, mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+  let t, cards = [], lang = 'en', glasses = {}, waits = null, shows = '', missed = 0, timer = null, asking = false, turn = 0, line = Promise.resolve(), used = false;
+  // waits: { why: 'secret' | 'full', text, from }: a text that is not taken along yet. shows: 'field' while the field is open. used: something was taken along since this page opened
+  const items = new Map(), words = new Map();
+
+  // ---- words: each element remembers its own, so that another language changes them and nothing else ----
+  const write = (el, text, values) => { words.set(el, [text, values]); const now = text ? t(text, values) : ''; if (el.textContent !== now) el.textContent = now; return el; };
+  const language = () => { t = wordsIn(pageLanguage(), ZH); place.lang = { en: 'en', zh: 'zh-Hans' }[pageLanguage()] ?? 'zh-Hant'; };
+  language();
+  place.setAttribute('translate', 'no');                                    // a browser that translates pages would send the words away; panel/screens.js leaves it alone too
+  const button = (className, text, press) => write(make('button', { type: 'button', className, style: STYLE.press, onclick: press }), text);
+  const tell = (text, values) => { say(''); setTimeout(() => say(t(text, values)), 100); };
+
+  const title = make('h2', { tabIndex: -1 }), state = make('p', { className: 'small soft', style: STYLE.line });
+  const memory = write(make('p', { className: 'small soft', style: STYLE.line }), 'Kept in memory only, until midnight or until CanUEven closes.');
+  const wifi = write(make('p', { className: 'small', style: STYLE.line }), 'On its way to the phone, others on this Wi-Fi could read it.');
+  const done = button('text', 'Done with these', () => change('along-clear', {}, () => { tell('Nothing is with you any more.'); goTo(take); }));
+  const take = button('text', 'Take something along', () => openField(true)), hint = write(make('span', { className: 'small soft' }), 'Copy a code, an address or some figures, then press {keys} here. It stands on your glasses at once.', { keys: mac ? 'Cmd+V' : 'Ctrl+V' });
+  const pressed = make('div', { className: 'buttons', style: STYLE.side }, done, take, hint);
+  const area = make('textarea', { id: 'along-text', rows: 3, autocomplete: 'off', spellcheck: false, style: STYLE.area });          // no spelling check: some browsers send the words to a company for it
+  const label = write(make('label', { htmlFor: 'along-text', className: 'above' }), 'Paste or write it here');
+  const field = make('div', { hidden: true, style: STYLE.field }, label, make('div', { className: 'field tall' }, area), make('div', { className: 'buttons', style: STYLE.side }, button('btn', 'Take it along', () => add(area.value, 'field')), button('text', 'Close', () => openField(false))));
+  const ask = make('p'), yes = button('btn', 'Send it', () => send()), no = button('btn', 'Keep it here', () => keep());
+  const care = make('div', { className: 'care', hidden: true, style: STYLE.care }, ask, make('div', { className: 'buttons', style: STYLE.side }, no, yes));
+  const note = make('p', { className: 'small', hidden: true, style: STYLE.line }), list = make('ul', { style: STYLE.list });
+  const side = make('div', {}, title, state, memory, wifi, pressed, note), main = make('div', {}, care, field, list);
+  place.replaceChildren(side, main);
+  field.onkeydown = (e) => { if (e.key === 'Escape' && !area.value) { e.preventDefault(); e.stopPropagation(); openField(false); } };
+  care.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); keep(); } };
+  addEventListener('page-language', () => { language(); for (const [el, [text, values]] of [...words]) write(el, text, values); draw(); });
+
+  const inside = (el) => el.contains(document.activeElement);
+  function goTo(el) { el.focus({ preventScroll: true }); el.scrollIntoView?.({ block: 'nearest' }); }
+  const noteIs = (text = '') => { write(note, text); note.hidden = !text; if (text) tell(text); };
+
+  // ---- what stands there ----
+  function build(card) {
+    const id = `along-${card.id}`, canvas = make('canvas', { id }), item = { canvas };
+    canvas.setAttribute('role', 'img');
+    item.as = button('text', 'Show as text instead', () => change('along-as', { id: card.id, asText: !item.card.asText }));
+    item.off = button('text soft', 'Remove', () => remove(card.id));
+    for (const b of [item.as, item.off]) b.setAttribute('aria-describedby', id);
+    item.el = make('li', { className: 'arrive' }, make('div', { className: 'lens' }, canvas), make('div', { className: 'buttons', style: STYLE.row }, item.as, item.off));
+    return item;
+  }
+  function paintCard(item, card, at) {
+    const key = JSON.stringify([card.text, card.asText, at, cards.length, lang, pageLanguage()]);
+    item.card = card;
+    if (item.key === key) return;
+    item.key = key;
+    const { words: said, ...picture } = shapesOf(cardOf(card.text, card.asText), { lang, at, of: cards.length });
+    paintOn(item.canvas, picture, { asSeen: true });
+    item.canvas.setAttribute('aria-label', `${t('What the glasses show')}: ${said.slice(0, -1).filter(Boolean).join(', ')}`);
+    write(item.as, card.asText ? 'Show as a picture again' : 'Show as text instead');
+    item.as.hidden = !card.asText && cardOf(card.text).kind === 'text';       // it is one already
+  }
+  function draw() {
+    const now = new Set(cards.map((c) => c.id)), lost = [...items].some(([id, i]) => !now.has(id) && inside(i.el));
+    for (const [id, i] of items) if (!now.has(id)) { i.el.remove(); words.delete(i.as); words.delete(i.off); items.delete(id); }
+    for (const card of cards) if (!items.has(card.id)) items.set(card.id, build(card));
+    let next = list.firstChild;                                               // the newest first; what stands there already is not moved
+    for (const card of [...cards].reverse()) { const { el } = items.get(card.id); if (el === next) next = next.nextSibling; else list.insertBefore(el, next); }
+    cards.forEach((card, at) => paintCard(items.get(card.id), card, at));    // once it stands on the page: its green comes from there
+    const n = cards.length, daily = home.dataset.state === 'daily';
+    if (n) { write(title, 'With you: {n}', { n }); write(state, glasses.all ? 'Your glasses have it.' : glasses.there ? '' : 'Waiting for your glasses. Open CanUEven there.'); }
+    for (const el of [title, state, memory, done, list]) el.hidden = !n;
+    state.hidden ||= !state.textContent;
+    wifi.hidden = !(n && glasses.safe !== true);                              // not known yet counts as not encrypted
+    hint.hidden = Boolean(n) || shows === 'field'; take.hidden = shows === 'field'; field.hidden = shows !== 'field';
+    care.hidden = !waits; main.hidden = !n && !waits && shows !== 'field';
+    if (waits) { write(ask, waits.why === 'full' ? 'Seven are with you already. Remove one, and the new one takes its place.' : 'This looks like a password. Send it to the glasses?'); write(no, waits.why === 'full' ? 'Leave the new one out' : 'Keep it here'); yes.hidden = waits.why === 'full'; }
+    place.classList.toggle('pair', !main.hidden);
+    place.hidden = main.hidden && !daily && !used && note.hidden;
+    if (lost && !inside(place)) goTo(n ? title : take);
+  }
+  const got = (r) => { if (!Array.isArray(r?.cards)) throw new Error('no cards'); cards = r.cards; lang = r.lang ?? lang; glasses = r.glasses ?? {}; missed = 0; draw(); };
+
+  // ---- what is done ----
+  /** One after the other: two quick pastes are two cards, in their order. */
+  const inTurn = (work) => { const mine = line.then(work); line = mine.catch(() => {}); return mine; };
+  function add(text, from, sure = false) {
+    return inTurn(async () => {
+      let r;
+      noteIs();
+      try { r = await post('along-add', { text, lang: pageLanguage(), sure }); } catch { noteIs('Not taken along: CanUEven did not answer. Try it again.'); draw(); return; }
+      turn++;
+      if (r.why === 'secret' || r.why === 'full') { waits = { why: r.why, text, from, sure }; draw(); goTo(no); tell(words.get(ask)[0]); return; }
+      waits = null;
+      if (r.why) { noteIs(r.why === 'long' ? 'That is too long. Up to 4,000 characters can be taken along. For more, use Send to glasses under My things.' : 'There is no text in that. Only text can be taken along.'); draw(); return; }
+      const had = inside(place);
+      if (from === 'field') { area.value = ''; shows = ''; }
+      used = true; got(r);
+      const now = items.get(r.id);
+      if (had) goTo(title);
+      now?.el.scrollIntoView?.({ block: 'nearest' });
+      tell('With you: {n}', { n: cards.length });
+      look(soon);
+    });
+  }
+  const send = () => { const { text, from } = waits; add(text, from, true); };
+  function keep() { const { from, why } = waits; waits = null; if (why === 'secret') noteIs('Not sent.'); draw(); goTo(from === 'field' ? area : cards.length ? title : place.hidden ? home.querySelector('h1') : take); }
+  function change(name, body, then = () => {}) {
+    return inTurn(async () => {
+      noteIs();
+      try { const r = await post(name, body); turn++; got(r); then(); look(soon); } catch { noteIs('Not changed: CanUEven did not answer. Try it again.'); }
+    });
+  }
+  function remove(id) {
+    const order = [...cards].reverse(), at = order.findIndex((c) => c.id === id), near = order[at + 1] ?? order[at - 1];
+    change('along-remove', { id }, () => {
+      if (near && items.has(near.id)) goTo(items.get(near.id).off);
+      if (waits?.why === 'full') add(waits.text, waits.from, waits.sure); else tell(cards.length ? 'With you: {n}' : 'Nothing is with you any more.', { n: cards.length });
+    });
+  }
+  function openField(on) { shows = on ? 'field' : ''; if (!on) area.value = ''; noteIs(); draw(); goTo(on ? area : take); }
+
+  document.addEventListener('paste', (e) => {
+    const at = document.activeElement;
+    if (!home.getClientRects().length || e.defaultPrevented || e.target?.closest?.(FIELDS) || at?.closest?.(FIELDS) || document.querySelector('dialog[open]')) return;
+    const text = e.clipboardData?.getData('text/plain') ?? '';
+    e.preventDefault();
+    if (text.trim()) add(text, 'paste'); else { noteIs('There is no text in that. Only text can be taken along.'); draw(); }
+  });
+
+  // ---- looking for news: said on the glasses, done in another window, midnight ----
+  async function look(next = every) {
+    clearTimeout(timer);
+    if (next !== every) { timer = setTimeout(look, next); return; }
+    if (asking || document.hidden) return;
+    asking = true;
+    const then = turn;
+    try { const r = await post('along'); if (then === turn) got(r); } catch { if (++missed >= 2 && cards.length) { cards = []; draw(); } }      // CanUEven has stopped, and the cards went with it
+    asking = false;
+    clearTimeout(timer);
+    if (!document.hidden) timer = setTimeout(look, cards.length && glasses.there && !glasses.all ? soon : every);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else look(); });
+  if (globalThis.MutationObserver) new MutationObserver(draw).observe(home, { attributes: true, attributeFilter: ['data-state'] });
+  draw(); look();
+}

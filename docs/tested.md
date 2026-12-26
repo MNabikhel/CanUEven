@@ -184,6 +184,10 @@ in Settings was added after this count. The chat on the computer did 36 of 72 th
 - The chat line at the foot of the computer's page: tried in Chromium only, wide and narrow, in English and
   Chinese, against stand-ins. No real model or LM Studio, no Safari, Firefox or screen reader. Its rules for
   what is an order were written and counted by the same builder, so those figures flatter them.
+- **Take it along:** Chromium on Linux with a real clipboard, wide and 390 dots wide, light and dark, in English and
+  Chinese, with the keyboard only, and Even's simulator with stand-ins. Not tried: real glasses, a real phone that
+  loses its connection in a corridor, and the clipboards of Windows and Mac, with what a real spreadsheet
+  or chat program puts there.
 - **The way to the phone** (which connection comes first, the card on the phone's page, what Home says when
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was

@@ -117,6 +117,7 @@ CanUEven itself.
 | Interpreter | "Interpret Spanish", "How do I say in Mandarin: where is the station?" | 英语翻译 | Yes |
 | Captions | "Start captions", "Listen along" | 开始字幕, 旁听 | Only "What did I miss?" |
 | Speak without notes | "Open my talk", "Rehearse my talk" | 打开我的演讲 | No |
+| [Take it along](#take-it-along) | Press Ctrl+V on Home at the computer; then "Show what I took along", "Done with these" | 看看我随身带着的东西, 这些用完了 | No |
 | Remember that | "Remember that I parked on level 3, row F", "Where did I park?" | 记住我把车停在三楼F排 | No |
 | Something you did, for an app that is closed | "I just watered the plants", "When did I last water the plants?" ([more](apps.md#say-it-without-opening-the-app)) | 我刚浇了花 | No |
 | Ask my papers | "In my papers, how long is the notice period?" | 在我的文件里，通知期是多久？ | One line, marked "AI:" |
@@ -134,6 +135,28 @@ Nothing is done by that answer. It says "cannot yet" for common wordings only; a
 the AI, which can only answer.
 
 ## More about some of them
+
+### Take it along
+
+Copy a door code, an address or some figures on your computer, click **Home** in CanUEven and press
+**Ctrl+V** (**Cmd+V** on a Mac). It stands on your glasses at once, and Home shows the same picture. Swipe
+from one card to the next.
+
+- **CanUEven chooses the picture from how the text looks.** One number is large. Two to six lines
+  with a name and a value become a table, and a tap makes one line large. A list shows one line at a time,
+  and a tap ticks it. Everything else is text. When it is not sure, it shows the text. It never changes,
+  rounds or leaves out a character. **Show as text instead** is under each picture.
+- **Seven cards at most**, 4,000 characters each. The eighth asks you to remove one first.
+- **What looks like a password is not sent at once.** Home asks first. It cannot recognise every password.
+- **It never covers** a question, the microphone, a timer that rings or a talk. It waits until that is over;
+  after ten minutes only the line "With you: 3" on the first screen is left. A swipe down there opens the
+  cards.
+- **Without a connection** the glasses still have the cards, as long as the page on the phone stays open.
+- **Gone** at midnight, when CanUEven closes, with **Done with these**, and with "forget everything". A phone that
+  has no connection keeps its copy until midnight. Ticks on a list are only on the glasses, and a page that is opened
+  again starts without them.
+- CanUEven never looks at your clipboard by itself. It gets a text only when you paste it. A paste into a field
+  goes into that field, as always.
 
 **Timers.** A timer runs on while you do other things, takes the display when time is up, and
 its ring blinks. A swipe up puts a minute on; with one timer a swipe down takes one off, with several it

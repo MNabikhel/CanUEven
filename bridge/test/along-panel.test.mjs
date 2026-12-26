@@ -1,0 +1,121 @@
+// "Take it along" on Home (panel/along.js) on a page with stand-ins for the browser, and with the computer's own side
+// (features/along.mjs) behind it. How it looks, the painted pictures and a real clipboard are tried in a browser by hand.
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import along from '../features/along.mjs';
+import stage from '../features/stage.mjs';
+import { mountAlong, ZH } from '../panel/along.js';
+import { fakePage } from './fixtures/dom.mjs';
+
+const source = fs.readFileSync(new URL('../panel/along.js', import.meta.url), 'utf8');
+const NAMES = ['document', 'navigator', 'localStorage', 'addEventListener'];
+let before, doc, home, h1, other, place, asked, up, said, lang, events, shown;
+const wait = (ms = 0) => new Promise((r) => { setTimeout(r, ms); });
+const until = async (what, ok) => { for (let i = 0; i < 400; i++) { if (ok()) return; await wait(5); } assert.fail(`not reached: ${what}\n${place.textContent}`); };
+const post = async (name, body) => { asked.push([name, body]); await wait(); if (!up) throw new Error('stopped'); return along.pc[`POST ${name}`]({}, { body: body ?? {} }); };
+const visible = (e) => doc.seen(e, home), all = (tag) => place.querySelectorAll(tag).filter(visible);
+const button = (name, at = 0) => { const b = all('button').filter((x) => x.textContent === name)[at]; assert.ok(b, `no button "${name}" in: ${place.textContent}`); return b; };
+const cards = () => all('li').length, shows = (text) => [...all('p'), ...all('h2'), ...all('span'), ...all('label')].some((e) => e.textContent === text);
+/** Ctrl+V on the page: what the browser hands over with the paste, and whether the page kept it for itself. */
+function paste(text, target = doc.activeElement ?? doc.body) {
+  let taken = false;
+  for (const run of events.paste) run({ target, get defaultPrevented() { return taken; }, preventDefault() { taken = true; }, clipboardData: { getData: (type) => (type === 'text/plain' ? text : '') } });
+  return taken;
+}
+beforeEach(() => {
+  along.forget('everything');
+  before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
+  asked = []; up = true; said = []; lang = 'en'; events = { paste: [] }; shown = true;
+  doc = fakePage(); doc.hidden = false; doc.addEventListener = (name, fn) => { (events[name] ??= []).push(fn); }; doc.querySelector = () => null;
+  const make = doc.createElement;
+  doc.createElement = (tag) => {
+    const el = make(tag);
+    el.insertBefore = (one, next) => { one.remove(); one.parentElement = el; el.childNodes.splice(next ? el.childNodes.indexOf(next) : el.childNodes.length, 0, one); };
+    const closest = el.closest; el.closest = (what) => what.split(',').map((one) => closest.call(el, one.trim())).find(Boolean) ?? null;
+    Object.defineProperty(el, 'nextSibling', { get() { return this.parentElement?.childNodes[this.parentElement.childNodes.indexOf(this) + 1] ?? null; } });
+    return el;
+  };
+  doc.body = doc.createElement('body'); home = doc.createElement('section'); h1 = doc.createElement('h1'); other = doc.createElement('input'); place = doc.createElement('div'); place.hidden = true;
+  home.getClientRects = () => (shown ? [1] : []); home.dataset.state = 'daily'; home.append(h1, place, other); doc.body.append(home);
+  const set = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  const never = new Proxy({}, { get(_, name) { throw new Error(`the clipboard was looked at: ${String(name)}`); } });
+  set('document', doc); set('navigator', { platform: 'Win32', languages: ['en-US'], clipboard: never });
+  set('localStorage', { getItem: () => lang, setItem: () => assert.fail('something was put into storage') }); set('addEventListener', (name, fn) => { events[name] = fn; });
+});
+afterEach(async () => {
+  doc.hidden = true; await wait(40);                                         // a hidden page stops looking
+  for (const [name, was] of before) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name];
+});
+const open = () => mountAlong(place, { post, say: (text) => { if (text) said.push(text); }, every: 15, soon: 5 });
+
+test('a paste on Home is a card; a paste into a field, on another screen or over a question is left alone', async () => {
+  open(); assert.equal(visible(button('Take something along')), true); assert.equal(shows('Copy a code, an address or some figures, then press Ctrl+V here. It stands on your glasses at once.'), true);
+  assert.equal(paste('Room C1.22, door code 0358'), true); await until('one card', () => cards() === 1);
+  assert.equal(shows('With you: 1'), true); assert.equal(doc.activeElement, null, 'the keyboard stays where it was');
+  assert.deepEqual(asked.find(([name]) => name === 'along-add')[1], { text: 'Room C1.22, door code 0358', lang: 'en', sure: false });
+  const n = asked.filter(([name]) => name === 'along-add').length;
+  other.focus(); assert.equal(paste('sk-made-up-key'), false); other.parentElement && (doc.activeElement = null);
+  assert.equal(paste('x', other), false); shown = false; assert.equal(paste('x'), false); shown = true;
+  doc.querySelector = () => ({}); assert.equal(paste('x'), false); doc.querySelector = () => null;
+  await wait(30); assert.equal(asked.filter(([name]) => name === 'along-add').length, n); assert.equal(cards(), 1);
+  assert.equal(paste(''), true); await until('what a picture gets', () => shows('There is no text in that. Only text can be taken along.')); assert.equal(cards(), 1);
+  assert.doesNotMatch(source, /clipboard\s*\.\s*read|localStorage|sessionStorage|console\.|location|document\.title|innerHTML/, 'read only what a paste hands over, and keep none of it');
+  assert.equal(place.attrs.translate, 'no');
+});
+
+test('two quick pastes are two cards, in their order; Remove, text, and done with these', async () => {
+  open(); paste('Locker 1'); paste('Locker 2'); await until('two', () => cards() === 2);
+  assert.deepEqual((await along.pc['POST along']()).cards.map((c) => c.text), ['Locker 1', 'Locker 2']);
+  const pictures = () => all('canvas').map((c) => c.attrs['aria-label']); assert.match(pictures()[0], /^What the glasses show: With you {3}2\/2, Locker, 2$/); assert.match(pictures()[1], /1\/2, Locker, 1$/);
+  button('Show as text instead').press(); await until('as text', () => all('button').some((b) => b.textContent === 'Show as a picture again')); assert.match(pictures()[0], /Locker 2$/);
+  button('Show as a picture again').press(); await until('a picture', () => all('button').filter((b) => b.textContent === 'Show as text instead').length === 2);
+  button('Remove').focus(); button('Remove').press(); await until('one', () => cards() === 1); assert.equal(doc.activeElement, button('Remove'), 'the keyboard goes to the next card');
+  button('Remove').press(); await until('none', () => cards() === 0); assert.equal(doc.activeElement, button('Take something along'));
+  paste('Example Works Ltd\n12 Garden Road'); await until('an address', () => cards() === 1); assert.equal(all('button').some((b) => b.textContent === 'Show as text instead'), false, 'it is one already');
+  button('Done with these').press(); await until('none', () => cards() === 0); assert.equal(doc.activeElement, button('Take something along'));
+  for (const line of said) assert.doesNotMatch(line, /Locker|Garden/, 'the words are not read out');
+});
+
+test('what looks like a password asks first, with "Keep it here" under the hand', async () => {
+  open(); paste('Tr0ub4dor&3x'); await until('the question', () => shows('This looks like a password. Send it to the glasses?'));
+  assert.equal(doc.activeElement, button('Keep it here')); assert.equal((await along.pc['POST along']()).cards.length, 0);
+  button('Keep it here').press(); assert.equal(shows('Not sent.'), true); assert.equal(cards(), 0);
+  paste('Tr0ub4dor&3x'); await until('the question', () => all('button').some((b) => b.textContent === 'Send it')); button('Send it').press(); await until('sent', () => cards() === 1);
+});
+
+test('the eighth waits until one is taken away, and too much is said to be too much', async () => {
+  open(); for (let i = 1; i <= 7; i++) paste(`Locker ${i}`); await until('seven', () => cards() === 7);
+  paste('Locker 8'); await until('the question', () => shows('Seven are with you already. Remove one, and the new one takes its place.')); assert.equal(doc.activeElement, button('Leave the new one out')); assert.equal(cards(), 7);
+  button('Remove', 6).press(); await until('its place', () => all('canvas')[0].attrs['aria-label'].endsWith(', 8')); assert.equal(cards(), 7);
+  paste('Locker 9'); await until('the question', () => all('button').some((b) => b.textContent === 'Leave the new one out')); button('Leave the new one out').press(); assert.equal(cards(), 7);
+  assert.deepEqual((await along.pc['POST along']()).cards.map((c) => c.text.slice(-1)), ['2', '3', '4', '5', '6', '7', '8']);
+  paste('x'.repeat(4001)); await until('too long', () => place.textContent.includes('Up to 4,000 characters')); assert.equal(cards(), 7);
+});
+
+test('the field: nothing goes before the button, Esc closes only an empty one', async () => {
+  open(); button('Take something along').press(); const area = all('textarea')[0]; assert.equal(doc.activeElement, area);
+  assert.equal(paste('B2.14'), false, 'the browser puts it into the field'); area.value = 'B2.14';
+  const field = area.closest('div').parentElement; field.say('keydown', { key: 'Escape', stopPropagation() {} }); assert.equal(visible(area), true); assert.equal(cards(), 0);
+  button('Take it along').press(); await until('one', () => cards() === 1); assert.equal(visible(area), false); assert.equal(area.value, ''); assert.equal(shows('With you: 1'), true); assert.equal(doc.activeElement.textContent, 'With you: 1');
+  button('Take something along').press(); field.say('keydown', { key: 'Escape', stopPropagation() {} }); assert.equal(visible(area), false); assert.equal(doc.activeElement, button('Take something along'));
+});
+
+test('it says where the cards are, and that an open Wi-Fi could be read', async () => {
+  open(); paste('B2.14'); await until('one', () => cards() === 1);
+  const wifi = 'On its way to the phone, others on this Wi-Fi could read it.'; assert.equal(shows('Waiting for your glasses. Open CanUEven there.'), true); assert.equal(shows('Kept in memory only, until midnight or until CanUEven closes.'), true); assert.equal(shows(wifi), true, 'not known counts as open');
+  const ask = (query, encrypted) => stage.phone['GET stage-wait']({ encrypted }, { query: new URLSearchParams(query) }), { along: set } = await ask('on=1', false);
+  ask(`along=${set.mark}&on=1`, false); await until('there', () => shows('Your glasses have it.')); assert.equal(shows(wifi), true);
+  ask(`along=${set.mark}&on=1`, true); await until('encrypted', () => !shows(wifi));
+});
+
+test('done on the glasses, stopped, another language, and Home before everything works', async () => {
+  open(); paste('B2.14'); await until('one', () => cards() === 1);
+  lang = 'zh'; events['page-language'](); assert.equal(shows('随身带着：1'), true); assert.equal(place.lang, 'zh-Hans'); assert.match(all('canvas')[0].attrs['aria-label'], /^眼镜上显示的内容/);
+  along.forget('everything'); await until('gone here too', () => cards() === 0);
+  lang = 'en'; events['page-language'](); up = false; paste('B2.15'); await until('said', () => shows('Not taken along: CanUEven did not answer. Try it again.')); assert.equal(cards(), 0); up = true;
+  paste('B2.15'); await until('one', () => cards() === 1); up = false; await until('a stopped CanUEven holds nothing', () => cards() === 0); up = true;
+  const second = doc.createElement('div'); second.hidden = true; home.append(second); home.dataset.state = 'fault'; mountAlong(second, { post, every: 15 }); assert.equal(second.hidden, true, 'nothing is offered while Home has something else to say');
+  const texts = [...source.matchAll(/(?:tell|noteIs|button\('[^']*', ?|write\([^']*|t\()\(?'((?:[^'\\]|\\.)+)'/g)].map((m) => m[1]).filter((s) => /^[A-Z]/.test(s)); assert.ok(texts.length > 12);
+  for (const text of texts) assert.ok(ZH[text], `no Chinese for: ${text}`);
+});

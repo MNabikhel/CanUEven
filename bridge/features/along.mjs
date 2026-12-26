@@ -58,7 +58,7 @@ export function alongRequest(text) {
 
 const refuse = (why, more = {}) => ({ why, ...more });
 const view = () => ({
-  cards: held().map((c) => ({ ...c })), most: MOST_CARDS, longest: LONGEST,
+  cards: held().map((c) => ({ ...c })), lang, most: MOST_CARDS,
   // there: the glasses have been here a moment ago. all: they hold this very set. safe: null while no glasses have asked yet
   glasses: { there: Date.now() - glasses.at < HERE_MS, all: Date.now() - glasses.at < HERE_MS && glasses.has === mark, safe: glasses.safe },
 });
@@ -90,7 +90,7 @@ export default {
     'POST along-shown': async (ctx, { body }) => { const card = held().find((c) => c.id === body?.id); if (card) card.shown = true; return {}; },
   },
   pc: {
-    'GET along': async () => view(),
+    'POST along': async () => view(),
     /** { text, lang, sure }: one more card. sure: "yes, send it", said about what looks like a password. */
     'POST along-add': async (ctx, { body }) => {
       const text = tidy(body?.text);
