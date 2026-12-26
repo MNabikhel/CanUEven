@@ -36,7 +36,7 @@ export const MAP = [
   at('home.running', 'summary:#running', 'what is running;everything works;status details;is all ok;system health;check the status', '运行状态;一切正常;现在状态;都好着吗;运行情况;系统健康', 'What is running'),
   at('home.show-code', '#works-code #home-code text:show-code', 'show the code;show the phone code;bring up the qr;show barcode again;code disappeared;show pairing code', '显示二维码;二维码不见了;再给我看码;调出二维码;显示配对码', 'Shows the code for the phone'),
   at('home.sayings', '', 'what can i say;sentences to say;say to the glasses;example commands;what do i tell it;voice commands;things to say', '对眼镜说;能说什么;怎么跟它说话;口令;语音指令;可以说啥', 'Sentences to say'),
-  at('try.ask', '#q #ask', 'type a question;ask a question here;ask in writing;type to it;chat box;write my question;ask by keyboard', '打字提问;在这里提问;打字问它;输入框;键盘提问;写个问题', 'Ask a question without glasses'),
+  at('try.ask', '#t-copy #q #ask', 'type a question;ask a question here;ask in writing;type to it;chat box;write my question;ask by keyboard', '打字提问;在这里提问;打字问它;输入框;键盘提问;写个问题', 'Ask a question without glasses'),
   at('try.touch', '#t-tap #t-up #t-down #t-close', 'touchpad;swipe;double tap buttons;fake touchpad;tap button;scroll up down;the side buttons', '触控板;滑动;双击;点一下按钮;上滑下滑;模拟触摸;翻页按钮', 'The touchpad\'s buttons'),
   at('try.more', 'summary:#more-to-say', 'more to say;more sentences;more examples;other things to ask;show more examples;timers and lists;quiz examples', '更多能说的;更多例子;还能问什么;再多几个例子;计时清单例子;展开更多说法', 'More sentences to try'),
   at('try.home', 'go=home:try-home', 'back to home from try;leave try page;done testing go back;home button here', '回主页;试完回去;退出试用;试用页回首页', 'Opens Home from Try it'),

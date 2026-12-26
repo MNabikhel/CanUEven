@@ -51,6 +51,7 @@ export const ZH = {
   'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
   'Paste your key': '粘贴你的密钥', 'A key is a long password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。', 'Make one:': '在这里创建：',
+  'Copy the answer': '复制回答', 'Copied.': '已复制。', 'Could not copy': '没有复制成功',
   'Use Claude': '使用 Claude', 'Use ChatGPT': '使用 ChatGPT', 'More choices in Settings': '在“设置”里有更多选择', 'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。', 'Opened it already? In LM Studio, go to the Developer tab and switch the server on.': '已经打开过了？请在 LM Studio 的 Developer 页里打开服务器。',
   'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.': 'LM Studio 不能在 Intel 芯片的 Mac 上运行。请用你自己的密钥使用 Claude 或 ChatGPT。', 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.': 'LM Studio 需要 macOS 14 或更新的版本。请用你自己的密钥使用 Claude 或 ChatGPT。',

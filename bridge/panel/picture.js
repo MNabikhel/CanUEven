@@ -40,10 +40,13 @@ const sheet = (nth, width, height) => {
   if (c.height !== height) c.height = height;
   return c;
 };
+// Written from right to left, or with letters that join: they are set word by word here, and would come out wrong
+const JOINED = /[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0fff\u1000-\u109f\u1780-\u17ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 /** Paints a whole screen of the glasses (a frame of lens-paint.js) as the glasses show it. Answers whether that worked:
  *  false also when its words do not fit, and then the words themselves are to be read. What was on the canvas stays until then. */
 export function paintFrame(canvas, frame) {
   try {
+    if (layout(frame).texts.some((t) => JOINED.test(t.text))) return false;
     const w = WIDTH * SHARP, h = HEIGHT * SHARP, c = sheet(0, w, h).getContext('2d', { willReadFrequently: true });
     if (paintLayout(c, layout(frame), { sharp: SHARP, spare: (...size) => sheet(1, ...size) }).length) return false;
     asTheySee(c, w, h);

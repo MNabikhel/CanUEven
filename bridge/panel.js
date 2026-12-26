@@ -61,7 +61,7 @@ function readFirst({ to, words, until }) {
 const wishFields = () => [...document.querySelectorAll('#home-want, #q, #app-change, #app-want, input[id^="own-"], .chat-field input')];
 function emptyFields(say) {
   if (say) ownApps?.empty();                               // and words kept for a field that is not on the screen
-  if (say) lens('');                                       // and the last answer on Try it goes from the screen
+  if (say) wipeDisplay();                                  // and the last answer on Try it goes from the screen
   if (say) chat?.wipe?.();                                 // and "This conversation", which the computer has forgotten
   for (const field of wishFields()) {
     const words = field.value;
@@ -229,12 +229,12 @@ function drawStatus() {
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily', 'try first'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; shownState = state; $('home').dataset.state = state; changedState = true; }
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
-  $('where-from').hidden = !aiShown() && !using($('where-from'));
+  $('where-from').hidden = !aiShown() && (Boolean(h?.llm.ok) || !using($('where-from')));
   const shut = state === 'try first' && codeOpen ? noWayIn(pc) : null;      // no code to show: why, and what can be done
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
-  tryFirst.draw({ ai: aiShown(), code: codeOpen });
+  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut) });
   placeDisplay();
   talk?.draw();
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
@@ -301,17 +301,19 @@ function drawPrivacy(state, h = health) {
 for (const b of document.querySelectorAll('.show-code')) {
   b.onclick = () => { codeOpen = !codeOpen; drawStatus(); if (codeOpen) $('connect').querySelector('.code').scrollIntoView({ block: 'center' }); };
 }
-const tryFirst = makeTryFirst({ $, run: tryThis, madeFrom: async (text) => (await ownApps?.madeFrom(text)) ?? '',
+const tryFirst = makeTryFirst({ $, run: tryThis,
   open(what) {                                                  // one of the two at a time
     needsAi = false;
     if (what === 'ai') { aiOpen = !aiShown(); if (aiOpen) codeOpen = false; } else { codeOpen = !codeOpen; if (codeOpen) aiOpen = false; }
     drawStatus();
-    const now = what === 'ai' ? aiOpen && 'where-from' : codeOpen && ($('connect').hidden ? 'home-no-code' : 'connect');
-    if (now) $(now).scrollIntoView({ block: 'nearest' });
-    chat?.screen();
+    const now = what === 'ai' ? aiOpen && 'where-from' : codeOpen && (!$('connect').hidden ? 'connect' : $('cannot').hidden ? 'home-no-code' : 'cannot');
+    chat?.screen();                                             // the foot of the page changes its height first
+    if (now) setTimeout(() => $(now).scrollIntoView({ block: 'nearest' }), 60);
   } });
 /** Something was asked that only an AI can answer: the choice of one comes forward, and says why. */
-function askForAi() { needsAi = true; aiOpen = true; codeOpen = false; drawStatus(); chat?.screen(); if (trying()) setTimeout(() => $('home-why').scrollIntoView({ block: 'center' }), 60); }
+function askForAi() { needsAi = true; aiOpen = true; codeOpen = false; drawStatus(); chat?.screen(); setTimeout(() => { if (trying()) $('home-why').scrollIntoView({ block: 'center' }); }, 60); }
+// "Open Home", under the display of Try it: when it was an AI that was missing, Home opens at the choice
+$('try-home').querySelector('button')?.addEventListener('click', () => { if (health?.llm.none) setTimeout(askForAi); });
 
 // A wish for an app, and how some look: shown once this computer is ready.
 const SHOW = ['two-hour-plan', 'next-meeting', 'work-bars'];
@@ -449,7 +451,7 @@ $('use-cloud').onclick = async () => {
 /** The screen before the AI goes to a company (panel/leaving.js). more: local, builds, info, check. */
 async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
-  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { lens(''); chat?.wipe?.(); },
+  return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
     local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...more });
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
@@ -503,7 +505,7 @@ function backAgain() {
     if (el.children.length || !/^CanUEven (has stopped\.|已经?停止)/.test(el.textContent)) continue;
     wrote.delete(el);
     const back = 'CanUEven is running again. If something did not work, try it once more.';
-    el.textContent = el.id === 'lens' ? inScreen(back) : back;          // the display is not put into Chinese by itself
+    if (el.id === 'lens') shows.tells(inScreen(back)); else el.textContent = back;          // the display is painted, and is not put into Chinese by itself
   }
   if (!$('settings').hidden) { loadSettings(); loadUpdate(); whenMay(); }
   if (!$('apps').hidden) refreshApps();
@@ -666,11 +668,18 @@ const lens = (text) => { $('lens-picture').hidden = true; $('lens').parentElemen
 // The sentences to press, and the tools (a timer, a list, a quiz) on the display:
 // both in panel/look.js. If that file fails, a tool is shown as the plain text it comes with.
 let look = null, looking = null;
-function tryThis(text) {
+/** The conversation was deleted: its answer goes from the display too, also one that is still on its way. */
+let wipes = 0;
+function wipeDisplay() { wipes += 1; if (look) look.wipe(); else lens(''); }
+let after = '';                                                // a sentence pressed on Home while the one before is being answered
+async function tryThis(wish) {
+  // without an AI a wish is made at once: the same wish again opens the app it made, and builds no second one
+  const text = (health?.llm.none && await ownApps?.madeFrom(wish).catch(() => '')) || wish;
   if (!inSight()) go('try', true);                         // a sentence on Try it itself is answered in place: nothing moves
   if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
-  if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
+  if (busy && trying()) after = wish;
+  else if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy || Boolean(talk?.listening()), call, post,
@@ -696,7 +705,7 @@ placeTry();
 /** Where the display stands: on Home while no AI is chosen, else on Try it. An app's own screen keeps it (playOnScreen). */
 function placeDisplay() {
   const glasses = $('glasses'), at = glasses.closest('.screen')?.id;
-  if (trying()) { if (at === 'try') $('home-stage').append(glasses); } else if (at === 'home') { $('try-stage').prepend(glasses); placeTry(); }
+  if (trying()) { if (at === 'try') { $('home-stage').append(glasses); note('try-note', ''); $('try-home').hidden = true; } } else if (at === 'home') { $('try-stage').prepend(glasses); placeTry(); }
   talk?.look();
 }
 /** Is the display on the screen that is open? */
@@ -772,14 +781,16 @@ async function askTyped(sound = null) {
   $('lens').setAttribute('aria-busy', 'true');
   look?.away();
   shows.thinks(text, inScreen('Thinking'));
+  const mine = wipes;
   try {
     const r = await ask(text, (ev) => {
+      if (mine !== wipes) return;
       if (sound && ev.heard) { text = ev.heard; shows.thinks(text, inScreen('Thinking')); }
       if (ev.thinking) shows.thinks(text, `${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`, ev.thinking);
       else if (ev.answer) shows.writes(text, ev.answer);
     }, sound);
     if (sound) text = r.heard || text;
-    if (r.silent) { look?.rests(); talk?.heardNothing(); } else if (!await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
+    if (mine !== wipes) look?.wipe(); else if (r.silent) { look?.rests(); talk?.heardNothing(); } else if (!await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
     note('try-note', '');
     if (health?.llm.none && r.tool?.kind === 'builder' && r.tool.do === 'watch') askForAi();      // an app that a model has to build
     else if (!r.silent) tryFirst.worked();
@@ -787,7 +798,7 @@ async function askTyped(sound = null) {
     if (document.activeElement === $('q')) $('q').select();
   } catch (e) {
     const none = Boolean(health?.llm.none) && (e.noAi || [health.llm.error, ...Object.values(health.llm.none)].includes(e.message));
-    shows.tells(inScreen(e.message));
+    if (mine === wipes) shows.tells(inScreen(e.message));
     if (none) askForAi();                                        // on Home the choice stands under the display; from Try it Home is a press away
     if (!trying()) { note('try-note', none ? 'That needs an AI. Home has the choice.' : 'That did not work. Home shows what is not ready.', none ? '' : 'bad'); $('try-home').hidden = false; }
   }
@@ -795,6 +806,7 @@ async function askTyped(sound = null) {
   busy = false; $('ask').setAttribute('aria-disabled', 'false');
   seeTry();
   refreshHealth();
+  if (after) { const next = after; after = ''; tryThis(next); }
 }
 $('ask').onclick = () => ($('q').value.trim() ? askTyped() : $('q').focus());
 $('q').oninput = () => asNext('q', 'ask');
@@ -1583,7 +1595,7 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }).then((shown) => { if (shown) tryFirst.worked(); return shown; }), held, post, inSight, trying: () => trying() && (!aiShown() || needsAi),
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }).then((shown) => { if (shown) tryFirst.worked(); return shown; }), held, post, inSight, trying: () => trying() && (!aiShown() || needsAi), free: () => Boolean(health?.llm.none) && inSight(), needsAi: askForAi, cleared: wipeDisplay,
     confirmed: (entry) => lookFile().then((l) => l.confirmed(entry)),
     // where the display is in sight, a typed question's answer stands on it too
     answered: (said, text) => { if (!inSight()) return; talk?.cancel(); look?.away(); shows.answers(said, text);

@@ -166,7 +166,7 @@ already work, and the start window says when the speech model is ready.
 
 ### Step 3. Get LM Studio (once)
 
-Home leads you through this step. Install LM Studio from [lmstudio.ai](https://lmstudio.ai) and
+Home leads you through this step: press **Choose an AI** there. Install LM Studio from [lmstudio.ai](https://lmstudio.ai) and
 open it once. Already have it? Then this step is done. Nothing has to be set up inside LM Studio: CanUEven
 looks after it.
 
@@ -422,8 +422,8 @@ see [above](apps.md).)
    for OpenAI, or [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)
    for Anthropic. A key is separate from a ChatGPT or Claude subscription, and usage is
    billed to the account that owns it.
-2. While nothing answers your questions yet, paste the key on **Home**, under **Claude or
-   ChatGPT**. CanUEven sees whose key it is. Tick the box that confirms you
+2. While nothing answers your questions yet, press **Choose an AI** on **Home** and paste the key under
+   **Claude or ChatGPT**. CanUEven sees whose key it is. Tick the box that confirms you
    understand questions will leave the computer, and press **Use Claude** or **Use ChatGPT**.
    The key is tried, then saved, and you can go on with step 4. (With Work IQ on, or to choose
    the model yourself, use Settings as in step 3.)
@@ -633,7 +633,7 @@ answer.
 
 | Screen | What it is for |
 | --- | --- |
-| **Home** | One thing at a time: what to set up, then the code for the phone, then a field to say which app you want. If something is missing it says what, with a button where one helps. |
+| **Home** | One thing at a time: the glasses' display to try while no AI is chosen, what to set up, then the code for the phone, then a field to say which app you want. If something is missing it says what, with a button where one helps. |
 | **Try it** | Answers a typed question and paints what the glasses would show, tools and apps too. While no AI is chosen, it offers only sentences that need none. **More to say** has example sentences to press. **Try it by voice** opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
 | **Apps** | Building new apps, all your apps with pictures, and the model that builds |
 | **My things** | Text to send to the glasses, your papers, notes it should remember, talks, flash cards, and names it should hear correctly |

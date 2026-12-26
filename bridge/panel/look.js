@@ -8,6 +8,8 @@ import { thinkShapes, fewLines, voiceWords, homePicture, listenScreen } from '..
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
 import { pageLanguage } from '../glasses/language.js';
 import { twelve, timeText } from '../glasses/text.js';
+import { digitsIn } from '../glasses/blocks.js';
+import { copyText } from './desk.js';
 
 const HOME = { en: 'The answer appears here.', zh: '回答会显示在这里。', 'zh-Hant': '回答會顯示在這裡。' };
 // Where the sentences do not explain themselves, or something has to be known first: one line stands under them.
@@ -67,25 +69,33 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   if (display && typeof ResizeObserver === 'function') new ResizeObserver(() => { if (waiting) paint(waiting); }).observe(display);
   const show = (text, frame) => { waiting = null; write(text); paint(frame); };
 
+  /** Digits made of blocks are a drawing: where a picture is painted, the box holds the number itself, to be read out. */
+  const spoken = (words) => {
+    const lines = String(words ?? '').split('\n'), from = lines.findIndex((l) => l.includes('█')), number = from < 0 ? '' : digitsIn(lines.slice(from, from + 5));
+    return number ? [...lines.slice(0, from), number, ...lines.slice(from + 5)].join('\n') : words;
+  };
   /** Every screen of a tool. Its words stay in the box for a screen reader. */
-  const draw = (text, full, picture, drawn, voice) => {
+  const draw = (words, full, picture, drawn, voice) => {
     card = null;
+    const text = picture || drawn ? spoken(words) : words;
     show(text, voice ? { voice } : picture ? { picture } : drawn ? { drawn } : { text, full: true });
     // the change that was waited for after something typed or a tap; not a sign that the model listens or thinks
     if (owed && !ticking && !voice && text !== owed.was && Date.now() < owed.until) { owed = null; speak(text); }
   };
   // ---- a question and its answer: the card of the glasses, a page at a time ----
   let card = null, asked = null;                               // on the display now; the one shown last, for when a tool leaves
-  const pagesNow = () => (card && !card.writing ? cardPages(card).length : 0);
+  const pagesNow = () => (card ? cardPages(card).length : 0);    // also while it is being written: what is there can be read
+  /** The line at the foot. Of the touches only what can be done here: nothing stops an answer, and a single page has no buttons. */
+  const footOf = ({ bottom }) => { const many = pagesNow(), t = voiceWords(card.lang); return card.writing ? (many > 1 ? `${Math.min(card.at, many - 1) + 1}/${many}` : '') : many > 1 ? bottom : bottom.split('   ').filter((x) => x !== t.talk && x !== t.more).join('   '); };
   const showCard = () => {
     const screen = cardScreen(card), { lang, thinking } = card;
     // before the first word: the sign that goes round, over the question or the model's own thinking
-    const frame = card.writing && !cardPages(card).length ? { voice: { shapes: thinkShapes(voiceWords(lang).thinking, Math.floor((Date.now() - card.since) / 2000)), main: thinking ? fewLines(thinking, { end: true }) : fewLines(card.q), bottom: '' } } : { card: card.writing ? { ...screen, bottom: '' } : screen };
+    const frame = card.writing && !cardPages(card).length ? { voice: { shapes: thinkShapes(voiceWords(lang).thinking, Math.floor((Date.now() - card.since) / 2000)), main: thinking ? fewLines(thinking, { end: true }) : fewLines(card.q), bottom: '' } } : { card: { ...screen, bottom: footOf(screen) } };
     show(card.whole, frame);
   };
   const putCard = (q, whole, more) => {
     const same = card?.writing && card.q === q ? card : null;
-    card = newCard(q, { lang: waitingLang(q, pageLanguage(), stt.chinese), since: same?.since ?? Date.now(), whole, ...more });
+    card = newCard(q, { lang: waitingLang(q, pageLanguage(), stt.chinese), since: same?.since ?? Date.now(), at: same?.at ?? 0, whole, ...more });
     asked = card; showCard();
   };
   // words that arrive one by one are painted a few times a second: a weak computer has the model to run as well
@@ -163,6 +173,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     if (inSight()) $('q').focus();
   };
   let playing = null;                                          // { left, words, asks }: an app that runs on its own screen
+  let shownAt = 0;                                              // when the touch buttons came
   const buttons = () => {
     box();
     if (playing) {
@@ -172,11 +183,13 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
       else if (tools.open) playing.shown = true;
     }
     const row = $('tool-row'), had = row.contains(document.activeElement);
+    $('try-copy').hidden = Boolean(tools.open) || !card || card.writing;
     row.hidden = !tools.open && pagesNow() < 2;                // an answer of more than one page is moved by the same touches
     // A tool says itself what matters: a timer's every second is not read out, and nothing twice.
     // The box is read out again from the next question on.
     if (tools.open) $('lens').setAttribute('aria-live', 'off');
-    if (row.hidden && had) $('q').focus();                      // the button just pressed is gone
+    if (row.hidden && had) type();                              // the button just pressed is gone
+    if (!row.hidden && !shownAt) shownAt = Date.now(); else if (row.hidden) shownAt = 0;
   };
   const tools = makeTools({
     draw, say: (text) => { spoke = true; speak(text); }, free: () => !busy(),
@@ -194,7 +207,16 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     }
     if (what === 'tap') heard(() => tools.tap()); else { owed = null; tools[what](); } buttons();
   };
-  for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => touch(what);
+  for (const what of ['up', 'tap', 'down', 'close']) {
+    // they come where the sentences stood: the second half of a double click there is no touch
+    $(`t-${what}`).onclick = (e) => { if (!(e?.detail > 1 && Date.now() - shownAt < 500)) touch(what); };
+  }
+  // the painted words cannot be marked with the mouse
+  $('t-copy').onclick = async () => {
+    const copied = card && await copyText([card.parts.join('\n\n'), card.mark].filter(Boolean).join('\n'), $('lens'));
+    $('t-copy').textContent = copied ? 'Copied.' : 'Could not copy'; say($('t-copy').textContent);
+    setTimeout(() => { $('t-copy').textContent = 'Copy the answer'; }, 2500);
+  };
   // the same touches by the keyboard, while the display has it; Escape is the screen's own (it leaves an app)
   $('lens').onkeydown = (e) => {
     const what = { Enter: 'tap', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
@@ -225,6 +247,8 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
       const { shapes, main } = listenScreen(pageLanguage(), '');
       card = null; display?.classList.remove('empty'); show(voiceWords(pageLanguage()).listening, { voice: { shapes, main, bottom: '' } }); buttons();
     },
+    /** What stood here was deleted: nothing of it is kept to be painted again, by a touch or when the display is in sight. */
+    wipe() { card = asked = null; waiting = null; painted = ''; canvas.hidden = true; this.away(); drawHome(); buttons(); },
     /** Nothing is on the display. */
     rests() { drawHome(); buttons(); },
     /** A message in place of an answer. */

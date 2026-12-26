@@ -89,7 +89,7 @@ export function markPlaces(doc = document) {
   }
 }
 
-/** page: $(id), go(name), openTool(tool), inSight() (is the display in sight on this screen?), trying() (is this Home with something to try and no AI?), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
+/** page: $(id), go(name), openTool(tool), inSight() (is the display in sight on this screen?), trying() (is this Home with something to try and no AI?), free() (is the display in sight while no AI is chosen?), needsAi() (a question asked for one), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
  *  go to a cloud service?). Answers the chat, or throws: then the page stays as it is without one. */
 /** What "Do this" under a line does. done(entry): the computer did it; the page puts its own glasses right. */
 export const makeConfirm = ({ post, language, done = async () => {} }) => async (entry) => {
@@ -100,12 +100,12 @@ export const makeConfirm = ({ post, language, done = async () => {} }) => async 
   // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done
   return r.ok !== false || { why: (lang === 'en' ? r.en : r.zh) ?? '', unsure: r.unsure === true };
 };
-export function mountChat({ $, go, openTool, inSight = () => false, trying = () => false, held, post, changed, way, ownField, answered, confirmed }) {
+export function mountChat({ $, go, openTool, inSight = () => false, trying = () => false, free = () => false, needsAi = () => {}, cleared = () => {}, held, post, changed, way, ownField, answered, confirmed }) {
   const screen = () => ['home', 'try', 'apps', 'things', 'connectors', 'settings'].find((id) => !$(id).hidden) ?? 'home';
   const at = () => {
     markPlaces();
     const name = screen(), app = name === 'apps' && location.hash.startsWith('#app-') ? location.hash.slice(5) : '';
-    return app ? { screen: name, app } : { screen: name };
+    return { screen: name, ...(app ? { app } : {}), ...(free() ? { trying: true } : {}) };
   };
   const host = $('chat');
   // While the chat is there, its line is the one place to type a wish: the page's own fields that did the same stay
@@ -120,7 +120,7 @@ export function mountChat({ $, go, openTool, inSight = () => false, trying = () 
     host, at, language: pageLanguage,
     go: (name, { app } = {}) => { go(app ? `app-${app}` : name); markPlaces(); },
     tool: (tool) => { if (!inSight()) go('try'); return openTool(tool); },
-    trying,
+    trying, needsAi, cleared,
     held,
     answered,
     shows: (words) => Boolean(words) && $('say').textContent.includes(words),

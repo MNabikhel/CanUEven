@@ -221,7 +221,7 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     if (j.state === 'asking') return field(id, 'answer', { label: j.question, go: t('Answer'), send: async (text) => { draft = ''; const r = await act('own-apps-answer', { id, text }); if (r) { watching = r.id ?? id; seen = r.made ? null : j; if (r.made) await refresh(); } },
       under: [make('span', { textContent: j.open ? '' : t('Your wish: {n}', { n: j.request }) }), button(t(j.open ? 'Never mind' : 'You decide'), 'text', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) { watching = id; seen = j; } })] });
     if (j.state === 'failed') {
-      const f = failure(j), title = t(f.title), ways = {
+      const unasked = j.kind === 'noModel' && model().none, f = unasked ? { ...failure(j), title: 'This app needs an AI, so nothing was built.' } : failure(j), title = t(f.title), ways = {
         ai: () => chooseAi(),
         stronger: async () => {
           const at = j.change ? one || changed(j)?.id : '';
@@ -242,7 +242,7 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
       return make('div', { className: 'arrive' }, make(j.change ? 'h3' : 'h2', { textContent: title }),
         ...(f.why ? [make('p', { className: 'soft', textContent: t(f.why) })] : []), ...(j.change ? [make('p', { className: 'soft', textContent: t('The app is as it was.') })] : []),
         make('p', { className: 'soft', textContent: t('Your wish: {n}', { n: j.request }) }),
-        make('p', { className: 'buttons', style: 'margin-top:20px' }, ...(j.kind === 'noModel' && model().none ? ['ai'] : f.ways).map((w, i) => button(t(WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'remove', () => drop(j, false))));
+        make('p', { className: 'buttons', style: 'margin-top:20px' }, ...(unasked ? ['ai'] : f.ways).map((w, i) => button(t(WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'remove', () => drop(j, false))));
     }
     const line = make('p', { className: 'small soft', textContent: status(j) }); details_.set(id, line);
     const title = make('h3', { textContent: t(j.change ? 'Changing: {n}' : 'Building: {n}', { n: name }) }), end = button(t('Stop'), 'btn', id, 'drop', () => drop(j), t('Stop building "{n}"', { n: name }));
@@ -444,6 +444,8 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
   function drawReady() {
     const now = model(), none = !now.ok && !(builder.own && builder.cloud);
     // while no AI is chosen, the field makes what needs none; a wish that does need one brings the choice with its own refusal
+    const lead = none && now.none ? 'Say what you want, and it is made for your glasses.' : 'Say what you want. The AI builds it for your glasses.';
+    if ($('apps-lead').dataset.says !== lead) { $('apps-lead').dataset.says = lead; $('apps-lead').textContent = lead; }
     $('build-none').hidden = !none || Boolean(now.none); $('build-by').hidden = none; $('build-simple').hidden = !(none && now.none);
     $('build-start').hidden = !now.canStart; $('build-get').hidden = now.canStart || !now.missing;
   }

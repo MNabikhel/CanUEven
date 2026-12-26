@@ -160,7 +160,7 @@ export const ZH = {
   'Done': '完成',
   'The key works.': '密钥可用。',
   'The key works. Tick the box to go on.': '密钥可用。勾选方框后继续。',
-  'Say what you want. The AI builds it for your glasses.': '说出你想要什么，AI 就为你的眼镜做出来。',
+  'Say what you want. The AI builds it for your glasses.': '说出你想要什么，AI 就为你的眼镜做出来。', 'Say what you want, and it is made for your glasses.': '说出你想要什么，就会为你的眼镜做出来。', 'This app needs an AI, so nothing was built.': '这个应用需要 AI，所以没有做成。', 'Hide this': '收起',
   'What app do you want on your glasses?': '你想在眼镜上要什么应用？',
   'Count my push-ups': '数我的俯卧撑',
   'It answers your questions too.': '它也回答你的提问。',

@@ -40,6 +40,7 @@ export const FIXED = {
   there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
   noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
+  needsAi: say('That needs an AI, and none is chosen yet.', '这需要 AI，但还没有选好。'),
   oneOfThese: say('Is it one of these?', '是下面哪一个？'),
   didYouMean: say('Is this what you meant?', '你问的是这个吗？'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
@@ -211,6 +212,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const placeButton = (e, language) => ({ label: ((name) => (language === 'zh-Hant' ? traditional(name) : name))(NAMES[e.place]?.[language === 'en' ? 0 : 1] ?? e.does), do: { action: 'map.show', values: { id: e.place } } });
   // a question with no AI to answer it: first the button that chooses one
   const chooseAi = (rest, language) => [{ ...placeButton(entryAt('home.choose'), language), label: pick(language, say('Choose an AI', '选择 AI')) }, ...(rest ?? []).slice(0, 2)];
+  const needAi = (text, language) => newLine({ said: text, text: pick(language, FIXED.needsAi), choose: chooseAi([], language), offer: true, needsAi: true });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {
     const more = found(text, state, 3).map((f) => f.id).concat('first-step', 'what-can-you-do').filter((x) => x !== id && words(x, state, language));
@@ -335,6 +337,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         ...(kind === 'meant' && part.tool.which ? { choose: part.tool.offers.map((o) => ({ label: o.label, say: o.say })) } : {}),
         ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask, company: held.company }] } : {}),
         said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
+        // worked out by the glasses' own rules, and no more than words: the display on the page shows them too
+        ...(!tool && !place && !part.parts?.length && !held ? { answer: true } : {}),
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
       });
       if (part.parts?.length || tool) line.did = true;
@@ -384,11 +388,14 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (app && !asks(text) && !ours(text)) return keep(newLine({ said: text, text: pick(language, say(`Given to ${app}.`, `已交给“${app}”。`)), tool: { kind: 'app', do: 'words', words: text } }));
 
     const mine = ours(text), topic = setupHelp(text);
+    // on the page with the display, before any AI is chosen, people type what they would ask the glasses: a guess at which
+    // control they mean, or another screen, is no answer to that
+    const free = at.trying === true && state.ai === 'none' && !state.company && !mine && !strict && !/^how (?:do|can) (?:i|we) (?:start|begin)\b|怎么开始/i.test(text.trim());
     // an account with no credit: only a question shows that it has some again, so a question is still sent
     const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim()) && !topic && !found(text, state, 3).some((f) => f.sure && f.id !== 'no-ai');   // no credit is not "no AI yet"
     if (topic && (mine || (state.ai === 'none' && !retry))) {
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
-      const line = helpLine(text, id, state, language);
+      const line = free ? null : helpLine(text, id, state, language);
       if (line) {
         const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && !state.noCredit && asks(text);
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
@@ -398,6 +405,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (state.ai === 'none' && !retry) {
       if (OFF_A_LIST_RE.test(text.trim())) return keep(newLine({ said: text, text: pick(language, FIXED.listThere) }));
       const sure = found(text, state, 3).find((f) => f.sure);
+      if (free) return keep(needAi(text, language));
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
       if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(mine || why ? line : unsure(line, sure.id, text, state, language))); }
@@ -510,7 +518,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         return forgets === came.era ? keep(line) : line;
       }
       const around = at?.around && typeof at.around === 'object' && JSON.stringify(at.around).length < 20000 ? at.around : null;
-      const where = { screen: String(at?.screen ?? ''), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
+      const where = { screen: String(at?.screen ?? ''), ...(at?.trying === true ? { trying: true } : {}), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
       if (BACK.test(said)) {
         // only the last thing: typed "undo" must not reach an older change and, say, set an address again
         const newest = [...lines].reverse().find((l) => l.back || l.did);
@@ -536,6 +544,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       }
       catch (e) {
         if (signal?.aborted) return add({ said, text: pick(language, FIXED.stopped) });
+        if (e?.none && where.trying) return keep(needAi(said, language));
         throw Object.assign(new Error(sentence(e, language)), { status: e?.status ?? 500 });
       }
     } finally { busy = false; saying = null; }
