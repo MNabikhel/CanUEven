@@ -505,6 +505,8 @@
   <section class="screen" id="home">
     <h1 id="headline" tabindex="-1" aria-live="polite">Starting...</h1>
     <p class="lead" id="lead">Checking the model and the hearing.</p>
+    <!-- a phone still uses a code from before 0.7.0: the code opens right under this, and it goes once the new one was scanned -->
+    <div class="near" id="scan-again" hidden><p>Scan the code again with your phone. Until then, people on your Wi-Fi can read along.</p><p style="margin-top:16px"><button type="button" class="btn next show-code" id="scan-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div>
     <div class="gap buttons soft" id="home-wait" hidden><span class="spin"></span><span id="home-wait-text"></span></div>
     <!-- no AI is chosen yet: the display of Try it (#glasses) stands here meanwhile, with three sentences to press (panel/try-first.js) -->
     <div class="near" id="home-try" hidden>
@@ -568,7 +570,7 @@
     <div class="gap" id="along" hidden></div><!-- "Take it along": what is pasted here, as the glasses show it (panel/along.js) -->
     <div class="gap" id="desk" hidden></div>
     <!-- the phone is there: what the glasses show, until the first question is answered -->
-    <div class="stage" id="home-glass" hidden><div><div class="lens"><canvas id="home-lens" role="img" aria-label="What the glasses show"></canvas></div><p style="margin-top:20px"><button type="button" class="text show-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div></div>
+    <div class="stage" id="home-glass" hidden><div><div class="lens"><canvas id="home-lens" role="img" aria-label="What the glasses show"></canvas></div><p id="glass-code" style="margin-top:20px"><button type="button" class="text show-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div></div>
     <!-- all is well: a wish for an app, how some look, and what is running -->
     <div class="gap" id="home-build" hidden>
       <label class="above big" for="home-want">What app do you want on your glasses?</label>

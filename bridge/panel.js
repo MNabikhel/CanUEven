@@ -198,7 +198,7 @@ function speechGoes(h) {
     : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
-let shownState = '', codeOpen = false, runningBad = false;
+let shownState = '', codeOpen = false, runningBad = false, scanAgain = false;
 // Home while no AI is chosen: the choice of one is a press away, or open where LM Studio waits to be opened. needsAi: something asked for one.
 let aiOpen = null, needsAi = false;
 const trying = () => !$('home').hidden && shownState === 'try first', aiShown = () => shownState === 'try first' && (aiOpen ?? Boolean(lm?.unopened));
@@ -230,6 +230,9 @@ function drawStatus() {
   let changedState = false;
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily', 'try first'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
+  if (scanAgain && !now.scan) codeOpen = false;                 // the phone has scanned it
+  scanAgain = now.scan; $('scan-again').hidden = !scanAgain;
+  const above = $(scanAgain ? 'scan-again' : 'works'); if ($('connect').previousElementSibling !== above) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));
   $('where-from').hidden = !aiShown() && (Boolean(h?.llm.ok) || !using($('where-from')));
   const shut = state === 'try first' && codeOpen ? noWayIn(pc) : null;      // no code to show: why, and what can be done
@@ -244,7 +247,8 @@ function drawStatus() {
   if (waiting ? card.previousElementSibling !== $('connect') : card.nextElementSibling !== $('home-glass')) { if (waiting) $('connect').after(card); else $('home-glass').before(card); }
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
-  $('works-code').hidden = state !== 'daily';
+  $('scan-code').classList.toggle('next', !codeOpen);
+  $('works-code').hidden = state !== 'daily' || scanAgain; $('glass-code').hidden = scanAgain;      // one button for the code
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
@@ -276,8 +280,9 @@ function drawStatus() {
 function drawFacts(state) {
   const all = homeFacts({ health, pc, setup }), bad = all.filter(([, , ok]) => !ok), fault = state !== 'daily', shown = fault && bad.length < 2 ? all.filter(([, , ok]) => ok) : all;
   news($('running-name'), !fault && !bad.length ? 'Everything works' : fault && bad.length < 2 ? 'Everything else works' : 'What is running');
-  if (!fault && bad.length && !runningBad) $('running').open = true;                        // something turned bad: it is in sight by itself, once
-  runningBad = !fault && bad.length > 0;
+  const more = !fault && bad.length > (scanAgain ? 1 : 0);                                  // the old code is said at the top
+  if (more && !runningBad) $('running').open = true;                                        // something turned bad: it is in sight by itself, once
+  runningBad = more;
   if (fault && !shown.length) $('works').hidden = true;
   const key = JSON.stringify(shown);
   if (wrote.get($('facts')) === key) return;
