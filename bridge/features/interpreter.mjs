@@ -294,12 +294,14 @@ export default {
   ],
   async run(asked, ctx) {
     const { zh } = ctx, mine = mineOf(ctx), small = await isSmall(ctx.cfg);
+    /** The name and the warning in the characters chosen in Settings: the glasses show them as they come. */
+    const shown = async (code) => { const l = described(code, ctx, small); return zh ? { ...l, name: await ctx.script(l.name), note: await ctx.script(l.note) } : l; };
     if (asked.do === 'choose') {
-      const some = LANGUAGES.filter((l) => l.code !== mine).map((l) => described(l.code, ctx, small));
+      const some = await Promise.all(LANGUAGES.filter((l) => l.code !== mine).map((l) => shown(l.code)));
       return { reply: zh ? '要翻译哪种语言？可以说“西班牙语翻译”。' : 'Which language? Say for example "interpret Spanish".', tool: { kind: 'interpreter', do: 'choose', mine, languages: some, online: online(ctx), mark: ctx.mark } };
     }
     if (!asked.to) return { reply: zh ? `对不起，这里做不了${asked.name}翻译。` : `Sorry, ${asked.name.charAt(0).toUpperCase()}${asked.name.slice(1).toLowerCase()} is not one of the languages the interpreter can do.` };
-    const them = described(asked.to, ctx, small);
+    const them = await shown(asked.to);
     if (asked.do === 'start') {
       return {
         reply: zh ? `${them.name}翻译（在眼镜上打开）${them.note ? `\n${them.note}` : ''}` : `${them.name} interpreter. (Opens on the glasses.)${them.note ? `\n${them.note}` : ''}`,

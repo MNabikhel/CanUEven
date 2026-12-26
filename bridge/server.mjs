@@ -248,6 +248,9 @@ let forgotten = 0;
 // an old one it goes to no model: it can be from the time Work IQ was on (settingsChanged in features/said.mjs).
 let since = crypto.randomUUID();
 const COMES_BACK = ['practice', 'steps', 'quiz', 'shape'];              // the tools whose words the page sends back for a model
+/** What the glasses get to show. The rules write their titles (购物清单) in Simplified: here they take the characters chosen in Settings. */
+const titled = async (tool, ctx) => (!ctx.zh || !tool ? tool : { ...tool, ...(typeof tool.title === 'string' ? { title: await ctx.script(tool.title) } : {}), ...(tool.kind === 'did' && tool.also ? { also: await Promise.all(tool.also.map((t) => titled(t, ctx))) } : {}) });
+const allTitled = async (also, ctx) => also && Promise.all(also.map(async (a) => ({ ...a, tool: await titled(a.tool, ctx) })));
 // Timers stand still while the computer sleeps, so the clock is looked at too, when a request comes
 // in (forgetAt; 0 while something is being answered). heldUntil: a picture waits at least so long for
 // its question. answering: how many answers are being written; the idle time starts after the last.
@@ -845,7 +848,7 @@ async function chatRules(text, at = {}) {
       aside = true;                                                       // as in ask-text
       const answered_ = await ran(wanted, ctx).finally(idleFromNow).catch((e) => (e.held ? null : fromQuestion(e)));
       if (!answered_) return null;                                        // it names an app: the chat asks first, as for a question
-      const { reply, tool, still, also, ask } = await typedHere(answered_, wanted.asked, ctx);
+      const { reply, tool: made, still, also: behind, ask } = await typedHere(answered_, wanted.asked, ctx), tool = await titled(made, ctx), also = await allTitled(behind, ctx);
       if (still) aside = ctx.aside;
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
@@ -2491,6 +2494,7 @@ async function api(req, res, route, query) {
         else if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
         if (lastAsked?.turn === turn) lastAsked.ordered = true;          // "undo" right after is about the order (talk/)
       }
+      tool = await titled(tool, ctx); also = await allTitled(also, ctx);
       const did = [wanted.asked.two?.order ?? wanted.asked].filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
       log(`${route === 'ask-text' ? 'typed' : how} -> ${which}`, secret || did.some((d) => d.feature.quiet || d.feature.secret?.(d.asked, ctx)) ? '' : `| "${text}"`, cameWith);
       // timers or a list kept from before are not in that answer: said under it, never instead of it

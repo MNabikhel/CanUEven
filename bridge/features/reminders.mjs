@@ -623,8 +623,10 @@ function behind(text) {
 // ("it's done", 不用了), thanks or a second order is not on it, and neither is a "no" that goes on ("no, the pasta one").
 // "I changed my mind" is not on it: behind an order to stop something it is more often the reason.
 const TAKING = "(?:it can stay|keep it|(?:(?:i|we) )?still need it|not yet|no|don't|(?:i'm|i am|just|only) joking|(?:that )?is what (?:he|she) said"
-  + '|先[别別]|[别別]|不行|[还還]是留[着著]吧?|[还還]要用|(?:我)?[开開]玩笑的)';
-const TAKEN = new RegExp(`(?:\\s*[,.;:!?，。；：！？…—]+|\\s+-|\\s+(?=(?:that )?is what ))\\s*(?:(?:oh|actually|wait|sorry|but)[, ]+)?${TAKING}[吧啊啦呀]?(?:[\\s,.;:!?，。；：！？…—]+${TAKING}[吧啊啦呀]?)*[\\s.!。！…]*$`, 'iu');
+  + '|先[别別]|[别別]|不行|[还還]是留[着著]吧?|[还還]要用|(?:我)?[开開]玩笑的'
+  // 别删了, 还是别去掉: the verb itself, with "don't" and nothing behind it ("别删牛奶" is about another line)
+  + '|(?:先|[还還]是)?(?:[别別]|不要)(?:再)?(?:[删刪]除?|[划劃]|拿掉|去掉|清空?|停止?|取消|勾|[关關])[掉了]*)';
+const TAKEN = new RegExp(`(?:\\s*[,.;:!?，。；：！？…—]+|\\s+-|\\s+(?=(?:that )?is what ))\\s*(?:(?:oh|actually|wait|sorry|but)[, ]+|(?:[哦啊]?不|不[对對]|等等|等一下)[，,。！ ]+)*${TAKING}[吧啊啦呀]?(?:[\\s,.;:!?，。；：！？…—]+${TAKING}[吧啊啦呀]?)*[\\s.!。！…]*$`, 'iu');
 // does what stands before it stop or delete something?
 const REMOVES = /(?:^|[,.;!?]|\b(?:and|then))\s*(?:(?:no|oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|you can|we can|can you|could you|would you|will you|um+|uh+)[, ]+)*(?:(?:stop|cancel|delete|remove|clear|erase|wipe|scrap|drop|forget|kill|end|close|dismiss|silence|tick|untick|uncheck|cross|strike|get rid of|(?:turn|switch|shut) off)\b|(?:take|check|mark|rub)\b[^,.;]*?\b(?:off|out|done|bought)\b)/i;
 // Chinese puts such a word anywhere ("我把路由器关掉又打开了，不行" asks for help): it counts only in a part that is an order as a whole
