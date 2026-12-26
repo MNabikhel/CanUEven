@@ -83,6 +83,9 @@ export function offers(text, may = () => true) {
   if (asks(said) || WORDS_ONLY.test(said) || EITHER.test(said)) return [];
   return NEAR.filter(([id, near]) => near.test(said) && (!id || may(id))).map(([, , en, inZh]) => (zh ? inZh : en)(said)).filter(Boolean).slice(0, 2).map((say) => ({ say }));
 }
+/** The same under an answer, after the form (assistant/frame.mjs) found no timer and no reminder in the sentence: "the bus is ten
+ *  minutes late" is answered, and no timer of ten minutes stands under it. */
+export const offersBut = (text, may, looked) => offers(text, may).filter((f) => !looked || !(toolRequest(f.say)?.kind === 'timer' || reminderRequest(f.say)));
 /** What is shown for an order that was not carried out, in the language of its words. */
 export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
   ? `这件事我没有做。${found.length ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ''}`

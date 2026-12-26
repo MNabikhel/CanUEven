@@ -142,7 +142,7 @@ export const isLine = (reply) => { const all = String(reply ?? '').trim(); retur
 // ---- only what the person said --------------------------------------------------------------
 const PARTS = /\bmorning|\d ?a\.?m(?![a-z])|\ba\.m\b|早|上午|凌晨/i, LATER = /\b(?:afternoon|evening|tonight|at night)|(?:\d ?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) )p\.?m(?![a-z])|下午|晚|傍晚/i;
 /** The times of day in a sentence: [{ h, m, half }]. A bare number is one only after "at" or "by", or with am or pm. */
-function timesIn(s) {
+export function timesIn(s) {
   const out = [];
   // ("只剩一点点" is a little, not one o'clock)
   if (HAN.test(s)) s = s.replace(/一[点點](?=[点點儿兒])./gu, '');
@@ -165,6 +165,10 @@ const sameTime = (line, said, s) => {
 };
 const DAYS = /\b(?:day after tomorrow|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|next (?:week|month)|january|february|march|april|june|july|august|september|october|november|december|\d{1,2}(?:st|nd|rd|th))\b|大后天|后天|明天|明早|明晚|(?:周|星期|礼拜)[一二三四五六日天末]|下周|下个月|[\d一二三四五六七八九十]+月[\d一二三四五六七八九十]+[日号]/gi;
 const days = (s) => [...new Set((s.match(DAYS) ?? []).map((d) => d.toLowerCase().replace(/^(?:星期|礼拜)/u, '周').replace(/^明[早晚]$/u, '明天')))].sort().join();
+/** am or pm, where the words around a time of day say it: "tomorrow morning, seven o'clock". */
+export const halfSaid = (s) => (LATER.test(s) ? 'pm' : PARTS.test(s) ? 'am' : '');
+/** The days named in a sentence, each once, as said. */
+export const daysIn = (s) => [...new Set((s.toLowerCase().match(DAYS) ?? []))];
 // words that may stand before a thing that was said: "the meds" comes back as "take the meds"
 const LIGHT = /^(?:take|put|do|check|have|go|get|to)$/i;
 const ZH_FILL = /[的个了去要把给我一下]/gu;
@@ -181,7 +185,7 @@ function turned(item, s) {
   });
 }
 /** Is the thing named in the person's sentence, word for word (or close to it)? */
-function said(thing, s) {
+export function said(thing, s) {
   const it = String(thing).toLowerCase().trim();
   if (!it) return true;
   if (HAN.test(it)) return s.replace(ZH_FILL, '').replace(/\s/g, '').includes(it.replace(ZH_FILL, '').replace(/\s/g, '')) || turned(it.replace(/\s/g, ''), s);
@@ -260,26 +264,28 @@ function deedOf(got) {
   return ['timer', 'list'].includes(asked?.kind) ? asked : null;
 }
 /** The line, as something to offer: [{ say }], or [] when it may not be. understand(line): what the rules make of it
- *  (featureFor), asking no model. ctx: the feature context of the person's sentence. */
-export async function offerOf(line, text, { understand, ctx, listed = false }) {
+ *  (featureFor), asking no model. ctx: the feature context of the person's sentence. holds(deed): for a line that was
+ *  built out of checked fields (assistant/frame.mjs), instead of the check of the model's own words here. */
+export async function offerOf(line, text, { understand, ctx, listed = false, holds = null }) {
   let say = lineOf(line);
   if (!say || /^none\b/i.test(say) || say === '无' || say.length > 80 || HAN.test(say) !== HAN.test(text)) return [];
   const s = await read(text);
   // am or pm that nobody said is left out: the next time the clock shows it is meant
-  if (!PARTS.test(s) && !LATER.test(s) && !/中午/.test(s)) say = say.replace(/(\d)\s*[ap]\.?m\.?(?![a-z])/i, '$1').replace(/(?:早上|上午|中午|下午|傍晚|晚上)(?=[\d一二两三四五六七八九十]+[点:：])/u, '');
+  if (!holds && !PARTS.test(s) && !LATER.test(s) && !/中午/.test(s)) say = say.replace(/(\d)\s*[ap]\.?m\.?(?![a-z])/i, '$1').replace(/(?:早上|上午|中午|下午|傍晚|晚上)(?=[\d一二两三四五六七八九十]+[点:：])/u, '');
   const deed = deedOf(await understand(say).catch(() => null));
   if (!deed) return [];
   const low = await simple(say);
   // the rules must have read all of the line's day, and the day must be the one that was said
   // on a list the day is part of the line: "周末洗纱窗"
   const inItems = deed.kind === 'list' && deed.do === 'add' && days((deed.items ?? []).join(' ')) === days(low);
-  if (days(low) !== days(s) || (days(s) && !inItems && !(deed.kind === 'reminders' && deed.do === 'set'))) return [];
+  if (!holds && (days(low) !== days(s) || (days(s) && !inItems && !(deed.kind === 'reminders' && deed.do === 'set')))) return [];
   const moves = deed.kind === 'reminders' && deed.do === 'move';
   if (toolOff(ctx, moves ? { kind: 'timer', do: 'move' } : deed)) return [];
   // a reminder for another day is kept here, and with notes off the tap would set nothing
   if (deed.kind === 'reminders' && (deed.do === 'set' || (moves && deed.found[0]?.item)) && (!switches(ctx.folder).on || switches(ctx.folder).unread)) return [];
   // a time of day too far off for the page's clock would be answered "too far": nothing to tap for
   if (deed.kind === 'timer' && deed.do === 'clock' && !nextTime(deed, { zone: ctx.zone }).at) return [];
+  if (holds) return holds(deed) ? [{ say }] : [];
   return honest(await simplified(deed), s, { timers: ctx.about?.timers ?? ctx.timers ?? [], listed }) ? [{ say }] : [];
 }
 /** The deed with its words in simplified characters, as the sentence is read. */

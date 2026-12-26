@@ -14,6 +14,9 @@
 //                                   workIq.via "program", lookUp does the looking up.
 //                                   -> { message: { content, reasoning_content }, model, tools }
 //                                   think: false asks a local model that can think to skip it
+//                                   schema: { name, schema }, the form a local model's reply must have (JSON); an error
+//                                   with noForm when the server does not take one
+//                                   exact: true, a local model picks the likeliest words, so that the same is answered to the same
 //                                   needs: when the conversation is too long for the model, its oldest turns are
 //                                   left out, never the last "needs" messages; how many were comes back as left.
 //                                   0, the default: nothing is left out
@@ -330,7 +333,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       .map((m) => ({ id: m.id, name: m.id }));
   }
 
-  function body(id, messages, stream, most, effort = '', count = false) {
+  function body(id, messages, stream, most, effort = '', count = false, schema = null, exact = false) {
     // OpenAI's own models take max_completion_tokens and may refuse a temperature; local servers take the older names.
     const limit = most || maxTokens;
     return cloud
@@ -338,7 +341,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       // effort: a model that can skip its thinking is asked to, and one that can only think less is
       // asked for the least. On a laptop, thinking turns a few seconds into most of a minute, for
       // the two sentences the glasses show.
-      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024, ...(effort ? { reasoning_effort: effort } : {}) };
+      : { model: id, messages, stream, temperature: 0.3, max_tokens: limit || 1024, ...(effort ? { reasoning_effort: effort } : {}), ...(exact ? { temperature: 0 } : {}), ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } } : {}) };
   }
 
   // LM Studio fails a question that arrives while it is swapping one model for another
@@ -347,7 +350,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   let loadingNow = null;
   let couldNotLoad = false;                  // the last load did not work, whoever asked for it: the screens do not say it is ready
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0, leaving = null }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0, leaving = null, schema = null, exact = false }) {
     if (cloud) sent.toCompany = true;
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await loadingNow.catch(() => {});
@@ -373,16 +376,18 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return asFits({ history, needs, onProgress, plain: says.tooLong }, async (talk, show) => {
       const time = patience(timeoutMs, end, cancel);
       try {
-        return await askOnce({ id, system, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, signal: time.signal, most, effort, count, canThinkLess, leaving });
+        return await askOnce({ id, system, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, signal: time.signal, most, effort, count, canThinkLess, leaving, schema, exact });
       } finally { time.done(); }
     });
   }
-  async function askOnce({ id, system, history, onProgress, cancel, signal, most, effort, count, canThinkLess, leaving }) {
+  async function askOnce({ id, system, history, onProgress, cancel, signal, most, effort, count, canThinkLess, leaving, schema, exact }) {
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...(leaving ? leaving(history) : history)], Boolean(onProgress), most, effort, count)),
+      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...(leaving ? leaving(history) : history)], Boolean(onProgress), most, effort, count, schema, exact)),
     }, 0, signal);
     let r = await send();
+    // a server that knows no such form (or not this one) says so at once: the caller goes on without it. never: no use to try again
+    if (schema && !r.ok) { await r.arrayBuffer().catch(() => {}); throw Object.assign(new Error('The model server does not take a form for its reply.'), { noForm: true, never: r.status < 500 }); }
     if (!cloud && r.status >= 500) {
       await r.arrayBuffer().catch(() => {});
       await new Promise((done) => setTimeout(done, retryMs));

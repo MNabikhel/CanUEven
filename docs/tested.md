@@ -169,7 +169,31 @@ the results: 69 right, 49 wrong, 61 not done and said so, 8 with no word about i
 model claimed to have done something it had not. In 12 of all 200 sentences something was done wrongly or only
 in half, mostly on lists and timers. Nothing was sent without a tap. The apps switch
 in Settings was added after this count. The chat on the computer did 36 of 72 things right with this model and
-48 of 72 with no AI at all. No larger model, no Claude or ChatGPT, and no spoken sentences were measured.
+48 of 72 with no AI at all. No larger model, no Claude or ChatGPT, and no spoken sentences were measured in that count.
+
+**Orders in people's own words (December 26, 2026).** For a sentence that no fixed rule takes, the model on this computer
+now fills in a short form: what is to be done, with what, how long or when. CanUEven checks each part against
+the sentence and offers a plain line to tap; nothing is done before the tap. For the last count, 120 sentences written by helpers
+who had not seen the program were kept closed until it was finished: 60 orders, 36 pieces of talk and 24
+questions, half English, half Chinese. The model was the same 4B one, in another program than LM Studio, on Linux.
+
+| Of the 60 orders | Before | Now |
+| --- | --- | --- |
+| Done, or offered rightly, as our own counting program judged it | 29 | 46 |
+| The same, judged by a stricter helper who was not told which was which | 27 | 43 |
+| Something wrong was done | 1 | 1 |
+| Only something wrong was offered (counting program / helper) | 3 / 5 | 2 / 5 |
+
+None of the 60 other sentences changed anything, before or now. In three of the 120 replies, before and now, the helper found a claim
+that something was done or would be, though nothing was. After the count one wording was changed: a finished
+to-do is no longer said to be on the shopping list. Forty other orders, which the builders had worked with, were also tried with two more
+models: with an 8B one 39 came out right; with the smallest model that CanUEven suggests 31, against 12 before.
+A spoken sentence was tried in the simulator, with a computer voice.
+
+**Not known.** LM Studio itself was not used, neither with this form nor for the waiting time. Reckoned for a
+computer that reads 300 and writes 30 pieces of words (tokens) a second, an order waits about 0.8 seconds longer, and talk about 0.3 to 0.6. That holds
+when the program keeps the unchanging start of each request ready; if it does not, an order can wait nearly 4 seconds longer. Nobody has spoken
+these sentences through real glasses.
 
 ## Screens on the computer and the phone
 

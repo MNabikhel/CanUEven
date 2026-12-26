@@ -61,6 +61,18 @@ The sentence goes to the AI instead, or nothing happens.
   taken as your answer to the app maker, and the timers stay.
 - "Cancel everything" leaves reminders saved for another day, and does not say so.
 
+In your own words it offers a line to tap more often than before, but not always the right one:
+
+- With two lengths in one sentence ("the parking is paid for two hours, so nudge me after an hour forty-five")
+  it may offer the wrong one. Read the line before you tap.
+- 排骨那个续上一刻钟 ("a quarter of an hour more for the ribs") with two timers running can lengthen the other
+  timer, and the answer does not say which. "Undo" takes it back.
+- Asked "my reminder for the parents' evening, was that half six or seven", it offered to cancel the reminder.
+- "My brother always sets a timer for his tea, two minutes exactly" starts a timer.
+- "Wait, hold the varnish one, someone is at the door": where there is more in the sentence than the order, it may
+  ask for a tap before it pauses a timer.
+- The AI sometimes writes "I will remind you at noon" when no reminder was made. A real one is shown as a reminder.
+
 ## After you switch Work IQ off
 
 - On a list kept from before, "delete the first one", "the eggs are done" and "got eggs" do nothing. "We
