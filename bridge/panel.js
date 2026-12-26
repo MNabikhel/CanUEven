@@ -14,6 +14,7 @@ import { pageLanguage } from './glasses/language.js';
 
 const openedAt = Date.now();
 const $ = (id) => document.getElementById(id);
+$('late').hidden = true;                                       // the page came whole
 // The menu, Home and Try it in the language chosen in the menu (panel/screens.js). Their words are written here in
 // English, and put in Chinese as they come. If that file fails, they stay English.
 let inScreen = (text, values = {}) => text.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
@@ -1543,7 +1544,7 @@ let updDoing = '', updError = '';
 function drawUpdate() {
   if (!upd) return;
   $('update-now').textContent = `Version ${upd.version}`;
-  const newer = found?.newer && found.latest !== upd.ready ? found.latest : '';
+  const newer = found?.newer && ![upd.ready, upd.version].includes(found.latest) ? found.latest : '';
   const busy = Boolean(updDoing) || upd.busy;
   let text = '', kind = '';
   if (updDoing === 'forget') text = '';

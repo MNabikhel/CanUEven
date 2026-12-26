@@ -69,6 +69,9 @@
   @keyframes arrive { from { opacity: 0; } }
   body:not(:has(#c-llm.bad)):has(#low[data-glasses=""], #c-llm:not([class]), #sayings[hidden]) #rest { animation: late 6s; }
   @keyframes late { from, to { visibility: hidden; } }
+  /* seen only when the script of the page never began: a file of it did not arrive. It needs no script for that */
+  #late { margin: 0; padding: 16px 24px 0; overflow: hidden; animation: late-line .01s 15s backwards; }
+  @keyframes late-line { from, to { visibility: hidden; max-height: 0; padding-top: 0; padding-bottom: 0; } }
   /* a thing to know before asking */
   #cloud { padding: 16px 20px; margin-bottom: 20px; border-radius: 12px; background: var(--fill); }
   #cloud.calm { padding: 0; border-radius: 0; background: none; color: var(--soft); font-size: 14px; line-height: 20px; }
@@ -162,6 +165,7 @@
   <div class="glass"><canvas id="lens-drawn" width="576" height="288" aria-hidden="true" hidden></canvas><pre id="lens">Starting...</pre><p id="lens-says" class="sr-only"></p></div>
 </div>
 
+  <p id="late">This page did not load completely. Scan the code again. <span lang="zh">页面没有完整载入。请再扫一次码。</span></p>
 <main id="middle" tabindex="-1">
 <!-- opened with the phone's camera: the way on to the Even app -->
 <section id="next" aria-labelledby="next-head" hidden>
@@ -238,6 +242,7 @@ import { plainFor } from './glasses/timer.js';
 import { letters, bigScreen, loadLetters, setLetters } from './glasses/big.js';
 
 const $ = (id) => document.getElementById(id);
+$('late').hidden = true;                                      // the page came whole
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
 const st = (text, tag = text) => { $('st').textContent = text; console.log('[app]', tag); };
 // Read out by a screen reader. Written only when a turn has ended, never while an answer streams

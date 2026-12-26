@@ -194,6 +194,9 @@
   @keyframes spin { to { transform: rotate(1turn); } }
   .arrive { animation: arrive var(--move) var(--ease); }
   @keyframes arrive { from { opacity: 0; } }
+  /* seen only when the script of the page never began: a file of it did not arrive. It needs no script for that */
+  #late { margin: 0; padding: 0 0 24px; overflow: hidden; animation: late-line .01s 15s backwards; }
+  @keyframes late-line { from, to { visibility: hidden; max-height: 0; padding-top: 0; padding-bottom: 0; } }
   .job { display: flex; align-items: center; gap: 16px; min-height: 56px; }
   .job > div { flex: 1; min-width: 0; }
 
@@ -495,6 +498,7 @@
 
 <main>
   <p class="small" id="stopped" role="status" hidden></p>
+  <p id="late">This page did not load completely. <a href="">Load it again</a> <span lang="zh">页面没有完整载入。请重新载入。</span></p>
   <!-- ================= Home: one state at a time (homeState and HOME_PARTS in panel/setup.js) ================= -->
   <section class="screen" id="home">
     <h1 id="headline" tabindex="-1" aria-live="polite">Starting...</h1>

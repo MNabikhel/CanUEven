@@ -20,6 +20,9 @@ async function phone(t) {
   };
 }
 
+/** The same timers with the same time left. The minute can turn between two looks: "3 pm" is not a whole number of minutes away. */
+const same = (now, before, why) => { assert.deepEqual(now.map(([name]) => name), before.map(([name]) => name), why); now.forEach(([, left], i) => assert.ok(before[i][1] - left === 0 || before[i][1] - left === 1, `${why}: ${left}, not ${before[i][1]}`)); };
+
 test('"cancel" to "Which one?" takes nothing away', async (t) => {
   const page = await phone(t);
   const pairs = [['set a timer for 10 minutes', 'set a timer for 5 minutes'], ['remind me at 3pm to call', 'remind me at 4pm to leave']];
@@ -28,7 +31,7 @@ test('"cancel" to "Which one?" takes nothing away', async (t) => {
     await a.say(asked); const before = a.times();
     if (!/Which|which/.test(a.screen())) continue;
     await a.say(no);
-    assert.deepEqual(a.times(), before, `${made[0]} / ${asked} / ${no}: ${a.screen()}`);
+    same(a.times(), before, `${made[0]} / ${asked} / ${no}: ${a.screen()}`);
   }
   const b = page(); await b.say('set a timer for 10 minutes'); await b.say('set a timer for 5 minutes'); await b.say('cancel');
   assert.equal(b.tools.timers.length, 1, 'a plain "cancel" with nothing asked still takes the last one back');
