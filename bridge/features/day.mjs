@@ -1,5 +1,5 @@
 // The day on the first screen of the glasses (glasses/day.js): what the computer knows of it. The page asks when it
-// opens, every five minutes, and after a reminder changed. No model has any part in it, nothing is written to
+// opens, every five minutes, after a reminder changed and, while one is shown, after an answer. No model has any part in it, nothing is written to
 // disk, and no title goes into the log.
 //
 // The reminders are under the switches of My things, as when one rings: with the notes off there are none, and
