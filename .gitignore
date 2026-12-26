@@ -11,6 +11,8 @@ __pycache__/
 !.env.example
 .bridge-token
 .bridge-token.*
+.bridge-seal
+.bridge-seal.*
 .apps-seen-mark
 .apps-seen-mark.*
 

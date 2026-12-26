@@ -230,6 +230,7 @@ import { VOICE, VOICE_TEXT, fewLines, listenShapes, thinkShapes, homePicture, fi
 import { keys, withHold } from './glasses/menu.js';
 import { L } from './glasses/lens.js';
 import { cut, parted, timeText, twelve, seen } from './glasses/text.js';
+import { ask as fetchFrom } from './glasses/line.js';
 import { privacyOnPhone } from './glasses/privacy.js';
 import { pageLanguage, wordsIn } from './glasses/language.js';
 import { ZH, FORMS, paintOn } from './glasses/phone.js';
@@ -261,7 +262,8 @@ const check = (id, ok, text) => { const el = $(id); el.className = ok ? 'ok' : '
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- talking to the bridge on the computer ------------------------------------------------
-// The page lives at /k/<bridge key>/ on the computer, so relative addresses carry the key.
+// Every request goes through glasses/line.js: sealed with a new code, in plain with an old one or on the computer itself.
+// The page lives at /k/<key>/ on the computer, so relative addresses carry what is in the code.
 const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
 const KEY_WRONG = "This code is old. Scan the one on CanUEven's Home screen.";
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
@@ -285,7 +287,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
     let r;
     // which AI this page says is answering: compared before words go to a company (server.mjs)
     const headers = { ...init?.headers, 'X-Page': PAGE, ...(health?.llm ? { 'X-CanUEven-Shown': health.llm.cloud ? health.llm.provider : 'here' } : {}) };
-    try { r = await fetch(route, { ...init, headers, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
+    try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
@@ -666,7 +668,7 @@ const first = makeFirst({
 const got = { page: Math.random().toString(36).slice(2, 12).padEnd(4, '0'), glasses: '', asked: '' };
 const report = (news) => {
   Object.assign(got, news);
-  if (got.glasses) fetch('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got) }).catch(() => {});
+  if (got.glasses) fetchFrom('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got) }).catch(() => {});
 };
 
 // ---- tools: a timer, a checklist, a quiz ------------------------------------------------
@@ -1557,6 +1559,7 @@ async function checkHealth() {
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     const work = Boolean(health.workIq?.on);                               // answers can hold company information
     const goes = !far && work ? ['Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".'] : privacyOnPhone(health);
+    if (health.open) goes.push('This connection is not encrypted: others on this Wi-Fi may be able to read along. In CanUEven on the computer, open Home and scan the code again.');      // an old code
     $('cloud').hidden = !goes.length;
     $('cloud').className = far || work ? '' : 'calm';
     $('photo-take').hidden = Boolean(far); $('photo-off').hidden = !far;     // a picture is looked at only by a model of one's own

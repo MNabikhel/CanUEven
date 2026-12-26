@@ -18,6 +18,7 @@ code and looked at. "Helper" means an AI helper, not a person.
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |
 | LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins |
+| Hiding from listeners on the same Wi-Fi | A recorder between Chromium and CanUEven, and between a made-up phone and CanUEven. See [below](#the-same-wi-fi) |
 | Start files and updates | For real, by a program, on Linux; GitHub is set up to do the same on its Windows machine and Mac |
 
 ## Nobody has tried
@@ -55,6 +56,25 @@ pass after it. GitHub is set up to run the checks on its own Linux, Windows and 
 on each of the three to use the start file for real and to live a day with the app
 (`.github/workflows/checks.yml`). A few checks are left out on Windows, and the report of a run says why.
 This page does not say how the newest version did there: the run's own page on GitHub does.
+
+## The same Wi-Fi
+
+What it is, and what it cannot do: [security.md](security.md#the-same-wi-fi).
+
+- **A recorder stood between phone and computer** and kept every byte. With an old code it had the key, the
+  question, the sound and the answer; with the new code none of them, also not packed or written another way
+  (`bridge/test/sealed.test.mjs`). The same was done with the real page in Chromium, over a network address.
+- **What was recorded was sent again,** changed, cut short or mixed with rubbish: nothing was answered or done.
+- **All that the phone's page can ask for** gets the same answer as before (`bridge/test/sealed-use.test.mjs`).
+- **Speed,** in Chromium on Linux with a slowed-down processor and network, the middle of seven tries: the first answer
+  came 4 to 17 thousandths of a second later than before, and the page opened 0.14 to 0.17 seconds later. In another
+  browser engine without its fast compiler, as an iPhone may run such a page, a short question cost about a thousandth of a second
+  and half a minute of sound about a fifth of a second. No phone was measured.
+- **Even's simulator (0.9.5)** hands the part behind `#` to the page. Whether the real app does is not known. Both ways
+  were tried with a made-up phone.
+- **Not tried:** a real phone, the real Even app, a real Wi-Fi with a real listener, and a review by somebody
+  outside this project. That somebody who tampers with the network can still read everything is not a fault that was missed:
+  this way cannot stop it.
 
 ## On the glasses
 

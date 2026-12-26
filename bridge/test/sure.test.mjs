@@ -3,6 +3,7 @@
 // sentences here that must not match as sentences that must.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -230,9 +231,9 @@ test('the computer answers at once without asking the model, and by the clock of
   const lm = http.createServer((req, res) => { if (req.url.includes('chat')) { asked++; let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => bodies.push(b)); } res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(req.url.includes('chat') ? { choices: [{ message: { role: 'assistant', content: 'From the model.' } }] } : { data: [{ id: 'm' }], models: [{ type: 'llm', key: 'm', display_name: 'm', loaded_instances: [{ id: 'm' }] }] })); });
   await new Promise((r) => lm.listen(0, '127.0.0.1', r));
   const port = await freePort();
-  const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn';
-  const child = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { stdio: 'ignore', env: cleanEnv({ PORT: port, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_MODEL: 'm', LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`, SETTINGS_FILE: path.join(os.tmpdir(), `sure-none-${process.pid}.env`), STT_URL: 'http://127.0.0.1:9/v1' }) });
-  t.after(() => { child.kill(); lm.close(); lm.closeAllConnections(); });
+  const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sure-'));
+  const child = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { stdio: 'ignore', env: cleanEnv({ PORT: port, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_MODEL: 'm', LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`, DATA_DIR: dir, SETTINGS_FILE: path.join(os.tmpdir(), `sure-none-${process.pid}.env`), STT_URL: 'http://127.0.0.1:9/v1' }) });
+  t.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 9 }); lm.close(); lm.closeAllConnections(); });
   const ask = async (text, zone = '') => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text?stream=auto&zone=${encodeURIComponent(zone)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json();
   for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${port}/`); break; } catch (e) { if (i > 100) throw e; await new Promise((r) => setTimeout(r, 100)); } }
   assert.equal((await ask('What is 12 times 13?')).reply, '12 × 13 = 156\n\n(worked out)');

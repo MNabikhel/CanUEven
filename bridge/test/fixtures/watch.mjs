@@ -28,6 +28,7 @@
 //   before    (dir) => ...: puts files into the data folder first
 //   program   'server.mjs', or 'start.mjs' for the way the start files go
 //   dir       a data folder of your own, to start again with what is there (it is not cleared away then)
+//   port      the same port again, for such a restart
 // and gives
 //   ask(text, how)          a typed question; listen(how) a spoken one. how: { from: 'phone' | 'computer', query: 'stream=1', headers }
 //   get(route, how), post(route, body, how)  any other address, after the key: { status, headers, text, json }. From the phone unless how says otherwise
@@ -88,10 +89,10 @@ export function sound(samples = 16000) { const pcm = Buffer.alloc(samples * 2); 
 export const cloud = (model) => ({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up-key-0123456789', OPENAI_BASE_URL: model.url, LLM_MODEL: 'made-up/model' });
 
 const running = new WeakMap();                                              // a check -> the bridges it started
-export async function watched(t, { marks = [], env = {}, answer, heard = 'what comes after three', before, program = 'server.mjs', dir: mine } = {}) {
+export async function watched(t, { marks = [], env = {}, answer, heard = 'what comes after three', before, program = 'server.mjs', dir: mine, port: given } = {}) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'watched-'))), dir = mine ?? path.join(root, 'data'), at = (n) => path.join(root, n);
   for (const d of [dir, at('home'), at('tmp')]) fs.mkdirSync(d, { recursive: true });
-  const log = at('watched.jsonl'), model = await fakeModel(answer), port = await freePort();
+  const log = at('watched.jsonl'), model = await fakeModel(answer), port = given ?? await freePort();
   const stt = at('stt.mjs'); fs.writeFileSync(stt, `console.log(${JSON.stringify(heard)});\n`);
   let out = '', child;
   // two of them can share a folder (a restart): on Windows it cannot be cleared while the other one still runs in it

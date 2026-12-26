@@ -87,7 +87,7 @@
 </picture></p>
 
 ### 随处使用
-同一个 Wi-Fi 上的连接没有加密，所以请用你信任的网络。要在任何网络上使用，就在电脑和手机上都装 [Tailscale](https://tailscale.com) 并打开，再扫标着“在任何地方，打开 VPN”的二维码。不要用公开隧道服务：那会把 CanUEven 暴露在公网上。公司的设备请先问 IT。[步骤](docs/guide.md#from-anywhere)。
+在同一个 Wi-Fi 上，只是监听的人看不到你说的话，但篡改网络的人仍然可以。所以请用你信任的网络（[详情](docs/security.md#the-same-wi-fi)）。要在任何网络上使用，就在电脑和手机上都装 [Tailscale](https://tailscale.com) 并打开，再扫标着“在任何地方，打开 VPN”的二维码。不要用公开隧道服务：那会把 CanUEven 暴露在公网上。公司的设备请先问 IT。[步骤](docs/guide.md#from-anywhere)。
 
 ## 默认保护隐私
 
@@ -97,6 +97,8 @@
 - **我们无法保证的：** 声音和文字经过 Even 应用，而 Even 没有说明它会转发什么。公司信息经过眼镜之前请先问 IT。[完整说明](docs/security.md)。
 
 ## 测试过什么，没测过什么
+
+**同一个 Wi-Fi 上防监听**的功能只在 Linux 上检查过：一个程序记下浏览器和 CanUEven 之间的全部内容，里面读不出问题、回答、声音或密钥。没有人在真手机或真的 Even 应用里试过，也没有项目以外的人审查过。它挡不住篡改网络的人。
 
 用模拟程序做的自动检查在 Linux 上运行过。GitHub 设置为在它自己的 Linux、Windows 和 Mac 机器上也运行这些检查，结果见本页底部的徽章。眼镜画面的一部分在 Linux 上用 Even 的模拟器试过，最新版本没有整体试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。用一个真实的小模型（Qwen3 4B）试过：随意说出的指令，助手大约三句里做对一句，大约四句里做错一句；像本页这样简单的指令不需要模型。更大的模型应该会更好，但没有测过。[详情](docs/tested.md) · [已知问题（英文）](docs/known-faults.md)。
 
@@ -116,7 +118,8 @@
 | CanUEven 文件夹里 | 是什么 |
 | --- | --- |
 | `bridge/.env` | 你的设置和密钥 |
-| `bridge/.bridge-token` | 手机二维码里的访问口令 |
+| `bridge/.bridge-token` | 这份 CanUEven 的密钥 |
+| `bridge/.bridge-seal` | 手机二维码里的口令 |
 | `bridge/apps/` | 你的应用，以及应用保存的内容 |
 | `bridge/kept/remembered.json` | 你让它记住的事 |
 | `bridge/kept/reminders.json` | 其他日子的提醒 |

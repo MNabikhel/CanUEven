@@ -25,8 +25,9 @@ change something. The right column says what you would have to choose first.
 
 Three more things to know:
 
-- **Plain Wi-Fi is not encrypted.** Between phone and computer, everything can be read by someone
-  who can listen in on your Wi-Fi. "From anywhere" encrypts it.
+- **On the same Wi-Fi, your words are hidden only from people who listen.** Somebody who can tamper
+  with the network can still read everything. "From anywhere" protects against both. See
+  [The same Wi-Fi](#the-same-wi-fi).
 - **LM Studio keeps its own log files.** Questions, and sometimes answers, are in them until you
   delete them.
 - **Nobody has tried on purpose to break out of the locked box** that apps run in. See
@@ -37,7 +38,7 @@ Three more things to know:
 | Step | What travels | From, to | Protection |
 | --- | --- | --- | --- |
 | 1 | Your voice, as sound | Glasses to the Even app on the phone, over Bluetooth | Even's own; outside this project |
-| 2 | The sound | Phone to CanUEven on the computer | The bridge key. Encrypted only on the "From anywhere" route |
+| 2 | The sound | Phone to CanUEven on the computer | The code the phone scanned. Hidden from listeners on the same Wi-Fi, encrypted on the "From anywhere" route: [the difference](#the-same-wi-fi) |
 | 3 | The sound | CanUEven to the speech model | Stays on the computer |
 | 4 | The question as text | CanUEven to LM Studio | Stays on the computer |
 | 5 | The answer as text or a drawing | Back to the phone, then to the glasses | As steps 2 and 1 |
@@ -191,16 +192,22 @@ cloud services, Microsoft's program and connected services.
 
 ### Who can reach it
 
-- **No access without the key.** Every address starts with `/k/<bridge key>/`, except app pages and
-  the return from a sign-in to a service, which carry a throwaway code of their own. The key is 32
-  random characters, made at the first start and kept in `bridge/.bridge-token`. Without it,
-  every request gets "not found", also one from the computer itself, with two exceptions. A request
+- **No access without the key.** The computer's own screens are at `/k/<bridge key>/`. The key is 32
+  random characters, made at the first start and kept in `bridge/.bridge-token`. The code for the phone
+  holds other secrets, kept in `bridge/.bridge-seal`: with them the phone's page proves that it may
+  come in. App pages and the return from a sign-in to a service carry a throwaway code of their own.
+  The address in the phone's code opens the page itself, which holds nothing of yours. Any other
+  request without the key gets "not found", also one from the computer itself, with two exceptions. A request
   that uses a name CanUEven was not told about gets a short answer that names CanUEven. And a browser
   that opens the phone page's own address with a missing, old or wrong key is shown a short fixed
   page, "This code is old. Scan the new one on your computer.", in English and Chinese. It names
   nothing about the computer, but somebody on the same network who opens that address can tell that
   CanUEven runs there. A second start of CanUEven
   does not send the key to whatever program holds its address.
+- **What the phone says cannot be read by somebody who only listens on the same Wi-Fi,** and neither
+  can the answers, the sound or the secrets in the code. What such a person recorded opens nothing
+  later. This holds from the first time a phone scans the new code, and it has limits:
+  [The same Wi-Fi](#the-same-wi-fi).
 - **No look-alike addresses.** Requests that name the computer by anything other than its
   network address, `localhost`, or a name you allowed are refused. This stops a web page
   elsewhere from reaching CanUEven through your browser. No other website may call it. A page
@@ -293,7 +300,8 @@ cloud services, Microsoft's program and connected services.
 | `kept/forgot-at` | When you last said "forget everything": the time, nothing else | You say it | By hand |
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar, and what each app may look at, with the name you gave that connection | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
-| `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
+| `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one, and a new `.bridge-seal` |
+| `.bridge-seal` | The secrets in the code for the phone, and fingerprints of the ones given to phones | The first start | As `.bridge-token` |
 
 The phone page, and the screen in your computer's browser, also remember a few things in the browser's
 or the Even app's own storage: the language, the letter size on the glasses, and which first steps and
@@ -361,8 +369,8 @@ picture to your own model once more. With a cloud service chosen, no picture is 
   delete or send cannot be offered, and neither can the one that accepts Microsoft's licence
   terms. With Microsoft's program, only the question is handed over, with at most two look-ups
   for one question.
-- **Answers travel only over an encrypted connection.** A device on plain Wi-Fi gets no answers
-  at all while it is on. Home, `npm run qr` and `npm run url` offer only the encrypted ways in.
+- **Answers travel only over an encrypted connection.** A device on the same Wi-Fi gets no answers
+  at all while it is on, also with the new code: [hidden from listeners](#the-same-wi-fi) is not enough here. Home, `npm run qr` and `npm run url` offer only the encrypted ways in.
 - Questions and answers are never printed, even with `LOG_TEXT=1`. Through LM Studio, LM Studio
   is also told not to store the conversation. CanUEven holds no Microsoft password, token or ID.
 - No app and no connected service reaches Work IQ. **Apps made or changed while it is on never go
@@ -389,9 +397,10 @@ Nothing is connected until you do it, one at a time.
 
 - **To the service:** the words needed for a look-up, such as "wifi note", or what is to be added.
   They leave the computer. A calendar's address is only read; nothing can be changed through it.
-- **To the glasses:** the answer. On plain Wi-Fi it is not encrypted, like every answer. Tick
+- **To the glasses:** the answer. On the same Wi-Fi it is only [hidden from listeners](#the-same-wi-fi),
+  like every answer. Tick
   **Show it only over an encrypted connection** to refuse it there. An app that has looked at a
-  connected service then does not open on plain Wi-Fi either, and its reminder says only that there
+  connected service then does not open on the same Wi-Fi either, and its reminder says only that there
   is one.
 - **To a model:** calendars need no model, nor does asking what is on your Todoist list or adding a
   simple line to it. With TickTick or Any.do a model picks the look-up for that too. For other
@@ -505,7 +514,7 @@ else. The box is made so that:
 - **An app can leave one line on the first screen**, and up to 12 more that follow it, each at its
   time. They are held in memory only. A line with a time goes then; one without
   stays until the app takes it away, CanUEven closes, or you say "forget everything". If the app has looked at a connected service and you ticked "only over an
-  encrypted connection", no such line is shown on plain Wi-Fi.
+  encrypted connection", no such line is shown on the same Wi-Fi.
 - **An app that hangs or uses too much is stopped.** Nothing apps show, hear or ask is in the log.
 - **Nobody has tried on purpose to break out of the box.** The checks were written by the maker of
   the box: endless loops, too much memory, floods of calls, and names an app must not see. An
@@ -571,7 +580,7 @@ not the same as saying their words never reach a model:
   share with.
 - **Lines and reminders.** Door Run (the leaving time), Big Climb (how much is left) and Fridge Shelf (the
   food to use first) can leave a line on the first screen. Door Run and Paper Kites can remind you; a kite's
-  reminder says the person's name and the thing. On plain Wi-Fi these are not encrypted, like every answer.
+  reminder says the person's name and the thing. On the same Wi-Fi these are only [hidden from listeners](#the-same-wi-fi), like every answer.
 
 ### Apps that open on the computer
 
@@ -651,20 +660,60 @@ it is switched off: it shows the exact words, and sends them once if you press "
   marked.
 - The mark cannot see company words that you say yourself in a new wish after Work IQ is off.
 
+## The same Wi-Fi
+
+On the same Wi-Fi the phone opens CanUEven's page over plain HTTP, which is what Even's QR code mode is
+built for. The page then scrambles everything it sends and unscrambles what comes back, with secrets that
+were in the code you scanned. There is nothing to install and nothing to press.
+
+| Somebody on your Wi-Fi who ... | can |
+| --- | --- |
+| only listens | see that you use CanUEven, when, and roughly how much is said. Not the words, the sound, the answers or the secrets in the code, and what they recorded opens nothing later |
+| can change what travels, for example by posing as your router | read everything and use CanUEven as you, without a sign. The page itself still arrives in the open, so they can hand your phone another page. That can be any guest with the Wi-Fi password |
+
+So this is not a reason to trust a cafe's or a hotel's network. For anything private, use
+[From anywhere](../README.md#from-anywhere): there the private network, or the `https://` address, also
+stops people who tamper. That is why CanUEven does not count the same Wi-Fi as an "encrypted connection".
+Work IQ, and what you allowed only over an encrypted connection, stay off it.
+
+**After an update, scan once.** A phone with a code from before goes on in the open, as before, until any phone
+has used the new code. From then on the old code opens nothing on any way in, "From anywhere" included,
+so each phone has to scan the new one. Home and the phone's page say so when a phone still
+comes with an old code. An older version of CanUEven sent the old code in the open: somebody who listened
+then could have kept it, and it ends here too.
+
+**If the Even app drops a part of the code.** The secrets stand behind the `#` in the address, a part that
+a browser never sends. Even does not say whether its app hands that part to the page; its simulator does, and
+nobody has tried the real app. If it does not, the page asks for a secret of its own with a
+word in the address that works once, and Home then shows a new code. A listener hears that
+word too. If two devices come with the same word within ten minutes, both are put out and the phone has to scan again;
+nothing is done for such a phone in its first three seconds. So a listener can make you scan again in that time. One gap
+stays: a listener who uses the word while your phone loses the Wi-Fi at that very moment, for more than ten minutes,
+stays in. Deleting `bridge/.bridge-token` and starting again puts everybody out.
+
+**How it is made.** No cryptography of our own: the page and the computer both use libsodium
+([licence](licences.md)), an exact version that comes with the parts, and only its ready-made pieces for this
+purpose: agreeing on keys (`crypto_kx`), one key for each request (`crypto_kdf`), and sealing a stream
+(`crypto_secretstream`). The phone knows the computer by the public key in the code. Each time the page is
+opened, both make new keys and forget them afterwards, so a secret that gets out later does not open what was recorded
+before, except the first message of each connection, which holds the phone's secret and none of your words. Lengths are rounded up. A
+request that is sent a second time is not carried out again. A computer that could break today's key agreement (a large
+quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
+`bridge/glasses/line.js` and `bridge/glasses/seal.js`. Nobody outside this project has reviewed them.
+
 ## What it cannot guarantee
 
-- **The same-Wi-Fi route is not encrypted.** Phone and computer talk over plain HTTP, which is
-  what Even's QR code mode is built for. Someone on the same Wi-Fi who can capture
-  traffic could read questions and answers, and could copy the bridge key. Use a
-  network you trust, or the "From anywhere" route, where the private network (Tailscale
-  or a VPN) encrypts everything.
+- **The same Wi-Fi: it stops somebody who listens, not somebody who tampers.** Anybody who can change
+  what travels on the network, such as a guest with the Wi-Fi password and the right program, can
+  read everything and use CanUEven as you. You would not notice.
+  See [The same Wi-Fi](#the-same-wi-fi).
 - **The Even app.** Audio and text pass through Even's app on the phone. Even's
   developer documentation does not say what the app itself records or sends to Even
   Realities. This project cannot see or control that.
 - **The glasses' screen.** People nearby cannot read the display, but a phone screen
   showing the app page can be read over a shoulder.
 - **The computer.** Anyone who can use your account on the computer can read
-  `bridge/.env`, `bridge/.bridge-token` and everything in `bridge/kept/` and `bridge/apps/`,
+  `bridge/.env`, `bridge/.bridge-token`, `bridge/.bridge-seal` and everything in `bridge/kept/` and `bridge/apps/`,
   the sign-ins of connected services included, and can use LM Studio. Lock the computer, and
   use disk encryption.
 - **Downloads.** The first start downloads the app's parts from the npm registry (the
@@ -700,7 +749,8 @@ it is switched off: it shows the exact words, and sends them once if you press "
   services, open and delete apps on the glasses, ask for new ones, read a reminder that has come
   due, set or remove one that was offered, take back what an order just did, and give the yes that
   the glasses ask for. They cannot open the computer's screens or read keys. If a code got into the
-  wrong hands, delete `bridge/.bridge-token` and start CanUEven again.
+  wrong hands, delete `bridge/.bridge-token` and start CanUEven again: every code handed out so far
+  then stops working, on every way in.
 - **Deleted is not always gone.** The files are not encrypted by CanUEven. That is the job of the
   computer's own disk encryption. A backup can still hold what you deleted.
 - **What a built app does inside its box.** The box is there to keep an app away from everything
@@ -749,7 +799,7 @@ enforces some of the conditions for that itself; the rest have to be arranged.
 Enforced by the app while Work IQ is on:
 
 1. **Encryption between computer and phone.** Answers go out only through the
-   `https://` address or a private VPN such as Tailscale. No plain Wi-Fi. A VPN is
+   `https://` address or a private VPN such as Tailscale. The same Wi-Fi does not count. A VPN is
    recognised by the name of its connection, not by its address, and the phone's own
    address must not be on one of the computer's ordinary networks.
 2. **On this computer only.** Questions are not answered by a cloud service, apps are not built

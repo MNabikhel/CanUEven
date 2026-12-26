@@ -39,7 +39,8 @@ else echo "Model server: stand-in (LM Studio is not running)"; python3 "$HERE/st
 
 # 2. bridge, with built-in speech-to-text (a bridge from a run just before may still be letting go of the port)
 wait_for "! curl -s -m 1 -o /dev/null http://127.0.0.1:$PORT/" 40
-(cd "$ROOT/bridge" && SETTINGS_FILE="$WORK/none.env" PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
+mkdir -p "$WORK/data" "$ROOT/bridge/models"; ln -s "$ROOT/bridge/models" "$WORK/data/models"      # its own files, so that yours stay as they are; the speech model is shared
+(cd "$ROOT/bridge" && DATA_DIR="$WORK/data" SETTINGS_FILE="$WORK/none.env" PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
 wait_for "grep -q 'Privacy:' '$OUT/bridge.log'" 240
 grep -E "Model server|Speech-to-text" "$OUT/bridge.log"
 
