@@ -19,13 +19,13 @@ function reminders(ctx, now) {
 const day = {
   name: 'day',
   phone: {
-    /** { pieces: [{ kind, title, start, end, where, allDay }], calendar, readAt, missing }. calendar: is a calendar among them; missing: what could
+    /** { pieces: [{ kind, title, start, end, where, allDay }], calendar, now, readAt, missing }. calendar: is a calendar among them; missing: what could
      *  not be read ('reminders'), never why, and never a title. */
     'GET day': (ctx) => {
       const now = Date.now(), missing = [];
       let pieces = [];
       try { pieces = reminders(ctx, now); } catch { missing.push('reminders'); }
-      return { pieces, calendar: false, readAt: now, missing };
+      return { pieces, calendar: false, now, readAt: now, missing };
     },
   },
 };

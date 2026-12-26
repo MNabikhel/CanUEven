@@ -1,0 +1,88 @@
+// The day on the first screen in the page itself (app.html): when it asks, what a lost connection leaves standing, what is
+// old, and that every touch does what it did. The picture is checked in day.test.mjs; here the display shows its words.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { drawn, mic, runPage } from './page.mjs';
+
+const MIN = 60000, HEALTH = { ok: true, llm: { ok: true, model: 'x', cloud: false }, stt: { ok: true }, workIq: { on: false } };
+const TIMER = { kind: 'timer', do: 'start', seconds: 1500, label: 'tea', lang: 'en' };
+/** What the computer answers: a meeting that begins so many minutes from now, and what else is given. */
+const day = (inMinutes, more = {}) => { const now = Date.now(), start = Math.floor(now / MIN) * MIN + inMinutes * MIN; return { pieces: [{ kind: 'meeting', title: 'Budget review', start, end: start + 30 * MIN, where: 'Room 4' }], calendar: true, now, readAt: now, missing: [], ...more }; };
+const run = (steps, more = {}) => runPage({ health: [{ say: HEALTH }], beatMs: 100, recheckMs: 100, do: { day: day(40) }, steps, ...more });
+const asks = (r) => r.fetches.filter((f) => f.route === 'do/day').length;
+
+test('the page asks for the day once it is ready, and the first screen says what is next without a touch', async () => {
+  const r = await run(async (page) => { await page.until('the day', () => /Budget review, Room 4/.test(page.last())); await page.wait(1300); });
+  assert.match(drawn(r).at(-1), /^(?:40|39) min\n\d+:\d\d(?: [AP]M)? {2}Budget review, Room 4\n\nLocal AI ready\.\nTap to talk\.$/);
+  assert.equal(asks(r), 1, 'not again within five minutes'); assert.deepEqual(mic(r), []);
+  const none = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); await page.wait(1300); }, { do: { day: { pieces: [], calendar: false, now: 1, readAt: 1, missing: [] } } });
+  assert.deepEqual(drawn(none), ['Local AI ready.\nTap to talk.'], 'with nothing known it is as it was');
+  const old = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); await page.wait(1300); }, { do: {} });
+  assert.deepEqual(drawn(old), ['Local AI ready.\nTap to talk.'], 'and so with a computer that does not know the question');
+});
+
+test('it asks again after five minutes, on a new date, and when a reminder was set', async () => {
+  const r = await run(async (page) => {
+    const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
+    await page.until('the day', () => /Budget/.test(page.last())); later = 4 * 60000; await page.wait(1200);
+    if (page.sent('do/day') !== 1) throw new Error('too soon');
+    later = 5.1 * 60000; await page.until('asked again', () => page.sent('do/day') === 2);
+    await page.wait(1200); if (page.sent('do/day') !== 2) throw new Error('more than once');
+    page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap();
+    await page.until('the question', () => /Set this reminder/.test(page.last())); await page.wait(700); page.tap();
+    await page.until('set', () => page.sent('do/reminders-yes') === 1); await page.until('asked once more', () => page.sent('do/day') === 3);
+  }, { tool: { kind: 'reminders', do: 'set', id: 'a', text: 'Call Sam', lang: 'en' }, do: { day: day(40), 'reminders-yes': { ok: true } } });
+  assert.equal(asks(r), 3);
+});
+
+const startTimer = "page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap(); await page.until('the timer', () => /^Tea/.test(page.last())); page.doubleTap();";
+test('the connection is lost in the middle: the day and the timer stay, a swipe down opens the line, a tap records nothing', async () => {
+  const r = await run(`async (page) => {
+    await page.until('the day', () => /Budget/.test(page.last())); ${startTimer}
+    await page.until('the line', () => /Tea: up at/.test(page.last()) && /ready/.test(page.last())); page.opts.health = [{ down: true }];
+    await page.until('lost', () => /No connection to the computer/.test(page.last()));
+    if (!/Budget review/.test(page.last()) || !/Tea: up at/.test(page.last()) || /ready|Tap to talk/.test(page.last())) throw new Error(page.last());
+    if (page.screen().bottom !== 'Down: open') throw new Error(page.screen().bottom);
+    const count = page.drawn().length; await page.wait(1500); if (page.drawn().length > count + 1) throw new Error('drawn again and again');
+    page.swipeDown(); await page.until('the timer is open', () => /^Tea/.test(page.last()) && !/Budget/.test(page.last()));
+    const left = page.last(); await page.wait(6000); if (page.last() === left) throw new Error('the timer stands still');
+    page.doubleTap(); await page.until('back', () => /No connection to the computer/.test(page.last()));
+    page.tap(); await page.until('nothing recorded', () => /reach the computer[^]*Nothing was recorded/.test(page.last())); page.doubleTap(); await page.until('back again', () => /No connection to the computer/.test(page.last()));
+    page.opts.health = [{ say: ${JSON.stringify(HEALTH)} }]; await page.until('there again', () => /Local AI ready/.test(page.last()) && /Budget/.test(page.last())); await page.until('asked at once', () => page.sent('do/day') === 2);
+    page.doubleTap(); await page.until('asked to leave', () => page.calls('shutDownPageContainer').length === 1); }`, { tool: TIMER });
+  assert.equal(mic(r).filter(Boolean).length, 1, 'only for the timer');
+});
+
+test('with nothing worth keeping, and for every other reason, "Not ready" is what it was', async () => {
+  const gone = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); page.opts.health = [{ down: true }]; await page.until('not ready', () => /^Not ready: Can't reach the computer\./.test(page.last())); await page.wait(200); page.swipeDown(); await page.wait(200); if (!/^Not ready/.test(page.last())) throw new Error(page.last()); }, { do: {} });
+  assert.doesNotMatch(drawn(gone).join('\n'), /No connection/);
+  const model = await run(async (page) => { await page.until('the day', () => /Budget/.test(page.last())); page.opts.health = [{ notRunning: true }]; await page.until('not ready', () => /^Not ready: LM Studio is not running\./.test(page.last())); await page.wait(1300); if (/Budget/.test(page.last())) throw new Error(page.last()); });
+  assert.match(drawn(model).at(-1), /^Not ready: LM Studio/);
+});
+
+test('what is old is marked after a quarter of an hour and gone after an hour; a calendar that does not answer leaves what it said', async () => {
+  await run(async (page) => {
+    const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
+    await page.until('the day', () => /Budget/.test(page.last())); page.opts.health = [{ down: true }]; await page.until('lost', () => /No connection/.test(page.last()));
+    if (/as of/.test(page.last())) throw new Error('not old yet'); later = 16 * 60000; await page.until('marked', () => /as of \d+:\d\d/.test(page.last()) && /Budget/.test(page.last()));
+    later = 61 * 60000; await page.until('gone', () => /^Not ready: Can't reach/.test(page.last()));
+  }, { do: { day: day(130) } });
+  await run(async (page) => {
+    const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
+    await page.until('the day', () => /Budget/.test(page.last())); page.opts.do.day = { pieces: [], calendar: false, now: 5, readAt: 5, missing: ['work'] };
+    later = 6 * 60000; await page.until('asked again', () => page.sent('do/day') === 2); await page.wait(1200); if (!/Budget/.test(page.last())) throw new Error(page.last());
+    page.opts.do.day = { pieces: [], calendar: false, now: 5, readAt: 5, missing: [] };                  // switched off: gone at once
+    later = 12 * 60000; await page.until('hidden', () => page.last() === 'Local AI ready.\nTap to talk.');
+  });
+});
+
+test('the picture goes to the glasses, and no other one follows within the same minute', async () => {
+  const r = await run(async (page) => {
+    const start = Math.floor(Date.now() / 60000) * 60000 + 5000, real = performance.now.bind(performance), from = real(); Date.now = () => start + real() - from;      // five seconds past a whole minute
+    await page.until('a picture', () => page.calls('updateImageRawData').length > 0); await page.wait(1500);
+    globalThis.count = page.calls('updateImageRawData').length; await page.wait(3000);
+    if (page.calls('updateImageRawData').length !== globalThis.count) throw new Error('drawn again');
+    if (!/Budget review/.test(document.getElementById('lens').textContent)) throw new Error(document.getElementById('lens').textContent);
+  }, { paints: true, beatMs: 30000 });
+  assert.equal(asks(r), 1);
+});
