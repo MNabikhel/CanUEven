@@ -2,6 +2,7 @@
 // timer stays; after a sentence with several orders it is that sentence's. The real program and the real glasses code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { wantsBack } from '../features/takeback.mjs';
 import { together, reply } from './fixtures/together.mjs';
 
 const MAKE = 'Make me an app that counts my push-ups, goal twenty.', MAKE_ZH = '给我做一个记录俯卧撑的应用，目标二十';
@@ -69,4 +70,9 @@ test('after one sentence with two orders it takes back what that sentence did, w
     const w = await wearer(t); await w.says(before); const [had] = w.holds(); await w.says(two); assert.equal(w.holds()[1].length, 1, two);
     await w.says(undo); assert.deepEqual(w.holds(), [had, []], two); await w.says(undo); assert.deepEqual(w.holds(), [had, []], `${two}: said twice`);
   }
+});
+
+test('a sentence that names what it takes back is about that, and not about the last thing done', () => {
+  for (const t of ['撤销', '撤回刚才的', '撤销刚才的修改', '撤銷剛才的', '撤销上一步', '撤回吧。', 'undo that', 'put it back', 'take that back please']) assert.ok(wantsBack(t), t);
+  for (const t of ['撤销三点的提醒', '撤销计时器', '撤回发给小王的消息', '撤銷三點的提醒', '撤销牛奶', 'undo the reminder', 'put the milk back', 'cancel the reminder']) assert.ok(!wantsBack(t), t);
 });

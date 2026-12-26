@@ -63,8 +63,13 @@ function asksBack(text) {
   return Boolean(s) && (/^(?:scrap|bin|remove|delete) (?:that|it)$/.test(s) || UNDO.test(s) || ZH_UNDO.test(s) || /^(?:撤销|撤消|撤回)/u.test(s));
 }
 
+// "撤销三点的提醒" names what it takes back: it is not about the last thing done, whatever that was
+const NAMES_IT = /^(?:请|請)?(?:撤销|撤銷|撤消|撤回)(?!(?:(?:刚才|剛才|刚刚|剛剛|上一?[步次个個]|最后|最後|一?下|[这這那][个個]?|它|的|操作|修改|更改|改动|改動|吧|了|啦|谢谢|謝謝)[，,\s]*)*$)/u;
 /** Does the whole sentence ask to have the last thing back, in any of the everyday ways? */
-export const wantsBack = (text) => { const said = plainUndo(String(text ?? '').trim()); return undoWord(said) || asksBack(said) || /^撤/u.test(said); };
+export const wantsBack = (text) => {
+  const said = plainUndo(String(text ?? '').trim());
+  return (undoWord(said) || asksBack(said)) && !NAMES_IT.test(said.replace(/[.!?。！？\s]+$/u, ''));
+};
 
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
@@ -148,7 +153,7 @@ function match(text, ctx) {
   said = plainUndo(said);
   if (thatOneNotWanted(said) && just && Date.now() - just.at <= JUST_NOW_MS) said = '撤回';   // with nothing just done, it means nothing here
   const phrase = said.match(PHRASE)?.[1] ?? (letGo(said) ? '算了' : undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
-  const wants = wantsBack(said) && !ctx.maker?.answering?.();
+  const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
   // the last change of the open app was a tap: nothing older is taken for it, neither a list line nor a change to the app
   if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > (just?.at ?? 0)) return { phrase: said, undo: true, cannot: 'tap' };
   // a step has its own way back
@@ -156,9 +161,10 @@ function match(text, ctx) {
   // something done at a service (a task added, a light switched), or cards taken along that are gone, is not taken back by words: said, and nothing older is taken for it
   if (just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind === 'connect' || (t.kind === 'along' && t.do === 'done')) && asksBack(said) && !ctx.maker?.answering?.()) return { phrase: said, undo: true, cannot: true };
   // a result card takes itself back (assistant.mjs), also with a list or a timer changed before that sentence
-  if (wants && ctx.about?.kind === 'did') return null;
+  const last = wantsBack(said) && wants;
+  if (last && ctx.about?.kind === 'did') return null;
   // an app was just made, changed or offered (builder.mjs): "undo" is about that, unless a touch changed a list or a timer since
-  if (wants && ctx.about?.last?.did !== 'rang') {
+  if (last && ctx.about?.last?.did !== 'rang') {
     const since = ctx.about?.last?.at !== just?.before, now_ = just && Date.now() - just.at <= JUST_NOW_MS && !since ? just : null;
     const theirs = ctx.features?.find((f) => f.name === 'builder')?.backFor?.(ctx, now_);
     if (theirs) return theirs.do === 'same' ? { phrase: said, undo: true, nothing: true, gone: true } : { phrase: said, undo: true, builder: theirs };
