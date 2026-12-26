@@ -61,7 +61,7 @@ import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { together, shapes } from './builder/together.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
-import { readReminders } from './features/reminders.mjs';
+import { readReminders, switches } from './features/reminders.mjs';
 import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
@@ -380,7 +380,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // when a short request goes wrong, the question itself is still asked; it says what is wrong if that does too
     const asksOn = (e) => { until.check(); if (until.cancel?.aborted || e.slow || e.noLoad) throw e; return null; };
     const quiet = onProgress && ((p) => onProgress({ ...p, answer: '' }));
-    const form = sorts && offerTo && !far ? await framed(text, { ask: provider.ask, model: llmUrl, offerTo, kept: offerTo.kept?.() ?? [], zone, carried: (line, holds) => offerOf(line, text, { ...offerTo, holds }), onProgress: quiet, cancel: until.cancel }).catch(asksOn) : null;
+    const form = sorts && offerTo && !far ? await framed(text, { ask: provider.ask, model: `${llmUrl} ${since}`, offerTo, kept: offerTo.kept?.() ?? [], zone, carried: (line, holds) => offerOf(line, text, { ...offerTo, holds }), onProgress: quiet, cancel: until.cancel }).catch(asksOn) : null;
     until.check();
     if (form?.offers.length) {
       talk.splice(talk.indexOf(mine), 1);
@@ -2441,7 +2441,8 @@ async function api(req, res, route, query) {
     ctx.lastDeed = lastDeed;
     // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
     const offerTo = {
-      kept: () => { try { return readReminders(paths.kept).filter((i) => i.at > Date.now()); } catch { return []; } },
+      // not with notes off, and not where their words may not be shown (features/kept.mjs): an offer says them
+      kept: () => { const { on, encryptedOnly, unread } = switches(paths.kept); try { return on && !unread && (encrypted || !encryptedOnly) ? readReminders(paths.kept).filter((i) => i.at > Date.now()) : []; } catch { return []; } },
       may: mayUse(paths.kept), ctx, listed: Boolean(tools.has?.includes('list') || tools.about?.kind === 'list'), running: (tools.about?.timers ?? tools.timers ?? []).length,
       understand: (line) => featureFor(line, { ...featureContext({ ...from, text: line, typed: true }), write: () => Promise.reject(new Error('No model is asked about an offer.')) }),
     };
