@@ -454,7 +454,7 @@ test('an old Node.js reaches the sentence that says to update', () => {
 
 // The screen words that the guide and the front pages quote on the way to the first question are the app's own.
 test('What Home and the glasses are quoted as saying in README and the guide is what the app says', () => {
-  const home = read('bridge/panel/setup.js'), glasses = read('bridge/glasses/voice.js');
+  const home = read('bridge/panel/setup.js'), glasses = read('bridge/glasses/voice.js') + read('bridge/glasses/day.js');
   const found = { home: 0, glasses: 0 };
   for (const name of ['README.md', 'README.zh-CN.md', 'docs/guide.md']) {
     const text = read(name).replace(/\s+/g, ' ');

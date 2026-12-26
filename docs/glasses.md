@@ -27,9 +27,19 @@ notes: [connect.md](connect.md).
 | Double tap | One step back. It cancels a recording or an answer, goes from a sentence in Help back to its group, and closes a tool or an app. In a practice and a decision it first ends only what is being said. Only from the first screen does it leave CanUEven; the glasses ask first. |
 | Tap, then hold | Even's own menu. What is in it depends on what is open. In an app: close it, or see your apps. On an answer: **Shorter**, **Explain simply**, **In Mandarin**, **That's not what I said**, **New conversation** and **Help**. |
 
-The bottom line names the touches that work at that moment, and no others. At the top of the
-first screen are the time, and up to two lines about what is still going on: a timer, a focus
-session, a paused talk, steps you left halfway.
+The bottom line names the touches that work at that moment, and no others. The first screen shows the
+time, and up to two lines about what is still going on: a timer, a focus session, a paused talk, steps you
+left halfway.
+
+**When you have reminders today, the first screen shows your day** without a word from you. It says what
+is next and how long you have: "Next 16:00, Call the plumber". In the last hour before it the minutes are
+large ("24 min"), and the time moves to the corner. Under it lies the rest of the day as one line: a full dot
+is a reminder, an open one is a timer that runs, and the upright mark is now. With two lines about what is still going
+on, those stand there instead. No AI has a part in this.
+
+**When the computer cannot be reached,** the day, your running timers and your list stay on the first screen, with
+"No connection" above them, and a swipe down still opens the first line. A saved reminder for another day does not ring
+then; a timer does.
 
 **While the microphone is on, the display shows a microphone and "Listening"**, the same in a
 question, a practice, a decision and the interpreter.

@@ -266,6 +266,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     /** The timers that run, on the display or behind it: their names go with a question too. */
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
+    /** When the running timers are up, for the day on the first screen. */
+    get ends() { return tools.timer?.ends?.() ?? []; },
     /** How many timers, and whether a list, are kept from before and say nothing about themselves: a number, no words. */
     get older() { const { timers = 0, reminders = 0 } = tools.timer?.older?.() ?? {}, list = Boolean(tools.list?.older?.()); return timers || reminders || list ? { timers, reminders, list } : undefined; },
     /** A stamp of the last change of the timers and of the list: the same as long as nothing changed them. The computer's chat

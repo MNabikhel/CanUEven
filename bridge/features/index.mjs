@@ -129,6 +129,7 @@ import takeback from './takeback.mjs';
 import bare from '../assistant/bare.mjs';
 import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
+import day from './day.mjs';
 
 export const FEATURES = [
   older,                                   // timers and a list kept from before: only their number is known here
@@ -180,6 +181,7 @@ export const FEATURES = [
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
+  day,                                     // the day on the first screen: only what the page asks for, no sentence
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */

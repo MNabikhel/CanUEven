@@ -476,6 +476,8 @@ export default {
       older: () => ({ timers: timers.filter((t) => t.held && !t.at && !t.remind).length, reminders: timers.filter((t) => t.held && (t.at || t.remind)).length }),
       shelve() { for (const t of timers) { t.held = true; t.rang = 0; } asked = []; done = silenced = null; },
       swipes: () => timers.some((t) => !t.rang),
+      /** Those that run, for the strip of the day (day.js): when each is up. A reminder is something that begins, a timer is not. */
+      ends() { const all = sorted().filter((t) => !t.rang); return all.filter((t) => !t.pausedAt).map((t) => ({ kind: t.at || t.remind ? 'reminder' : 'timer', title: t.label, start: t.end, ...(all.length === 1 ? { line: this.note() } : {}) })); },
       fromHome() { view = { at: sorted()[0].id, one: timers.length === 1 }; },
       note() {
         const t = w(), all = sorted().filter((each) => !each.rang), next = all.find((each) => !each.pausedAt) ?? all[0];
