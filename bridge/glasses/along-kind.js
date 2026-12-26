@@ -45,8 +45,13 @@ const isCode = (s) => CODE.test(s) && /\d/.test(s) && !/[A-Z]{9}|[./_+-]{2}|[./_
 const plainDigits = (s) => s.replace(/[０-９．，：－￥]/g, (ch) => (ch === '￥' ? '¥' : String.fromCharCode(ch.charCodeAt(0) - 0xfee0)));      // only to look at: what is shown stays as it came
 export const isValue = (raw) => { const s = plainDigits(raw); return FIGURE.test(s) || isPhone(s) || isCode(s); };
 
+/** One run of letters and digits, or a code in groups, in which two letters can look alike (l I 1 |, O 0, 4x40): painted so that nobody mistypes it. */
+export const looksAlike = (s) => (isCode(s) || (/^[!-~]{4,64}$/.test(s) && !NET.test(s) && !FIGURE.test(s) && (/\d/.test(s) || /[a-z][A-Z]|[A-Z]{2}[a-z]/.test(s) || /^[A-Z]{5,8}$/.test(s))))
+  && /[A-Za-z]/.test(s) && /[lI1|O0]|\dx\d/.test(s);
+
 // What is right before a number and says what it is
 const LABEL = /(?:\b(?:code|pin|passcode|key ?code|door|gate|phone|tel|telephone|mobile|cell|fax|call|ext|extension|total|sum|summe|gesamt|amount|balance|price|preis|türcode|tür|telefon|handy|mobil|raum|room|zimmer|no|nr|number|nummer|id|ref|reference|order|booking|ticket|seat|platz|table|locker|dial-in|meeting id)|码|碼|密码|密碼|电话|電話|手机|手機|号|號|总计|總計|合计|合計|共|价格|價格|金额|金額)[.:：#]?\s*(?:is|ist|是|=)?\s*[:：]?\s*$/iu;
+const PASS = /password|passwort|passphrase|kennwort|passwd|\b(?:pwd|pw|pass|key)\b|密码|密碼|口令/iu;
 const LEADS_ON = /(?:^|\s)(?:at|to|by|in|on|of|for|from|until|till|with|is|are|was|were|be|has|have|and|or|than|about|over|under|the|a|an|only|um|bis|ab|am|im|zu|für|von|mit|auf|ist|sind|und|oder|der|die|das|ein|eine)\s*$/i;
 const wordsIn = (s) => { const t = s.trim(); return t ? (t.match(new RegExp(HAN.source, 'g')) ?? []).length / 2 + t.replace(new RegExp(HAN.source, 'g'), ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length : 0; };
 
@@ -63,6 +68,9 @@ export function valueIn(line) {
   // 会议室：B座1207: a building and its room are one place
   const place = /^([^:：\d]{1,20}[:：]\s*)([A-Z\d\p{Script=Han}-]{2,12})$/u.exec(s);
   if (place && /\d[室号號]?$/.test(place[2]) && /[座栋棟楼樓层層区區]\d/u.test(place[2])) return { pre: place[1], number: place[2], post: '' };
+  // Password: kL0Il9xQ: any code after a word that says so and a colon
+  const said = /^([^:：]{2,40}[:：]\s*)(\S+)$/u.exec(s);
+  if (said && looksAlike(said[2]) && (LABEL.test(said[1].replace(/[:：\s]+$/u, '')) || PASS.test(said[1]))) return { pre: said[1], number: said[2], post: '' };
   // from the left: the longest value that ends the line, after a space, a colon or a Chinese character
   for (let i = 1; i < s.length; i++) {
     const before = s[i - 1];
@@ -180,7 +188,7 @@ export function kindOf(raw, { asText = false } = {}) {
   let got = null;
   if (one) {
     const parts = !MACHINE.test(text) && !NET.test(text) && valueIn(text);
-    if (parts && !(parts.pre + parts.post && STREET.test(text) && !LABEL.test(parts.pre)) && guessWide(parts.number, 36) <= 544) got = { kind: 'number', parts, title: nameOf(parts.pre.replace(/[:：\s]+$/, '') || text) };
+    if (parts && !(parts.pre + parts.post && STREET.test(text) && !LABEL.test(parts.pre)) && (looksAlike(parts.number) || guessWide(parts.number, 36) <= 544)) got = { kind: 'number', parts, title: nameOf(parts.pre.replace(/[:：\s]+$/, '') || text) };
   } else if (!MACHINE.test(text)) {
     const full = lines.every((l) => l.trim()), pairs = full && pairsIn(lines), list = !pairs && (headedIn(lines) || (full && listIn(lines)));
     got = pairs ? { kind: 'pairs', parts: pairs, title } : list ? { kind: 'list', parts: list, title: nameOf(list.head || list.items[0].text) } : null;

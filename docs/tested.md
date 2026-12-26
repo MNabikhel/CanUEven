@@ -212,7 +212,9 @@ in Settings was added after this count. The chat on the computer did 36 of 72 th
   Chinese, with the keyboard only, and Even's simulator with stand-ins. 350 made-up pastes: none was changed or
   got a wrong picture. Of the 200 that the program had never seen when they were tried, 51 became a plain text where
   another picture was meant. Two helpers (AI, not people) who had not seen the pastes named the main fact of 20
-  pictures of 20. Not tried: real glasses, a real phone that
+  pictures of 20. The letters l, I, 1 and |, and O and 0, were compared dot by dot in Chromium with six fixed-width
+  fonts, large and small (`bridge/test/screens/alike.mjs`); an iPhone's and an Android phone's own fonts were not at
+  hand. Not tried: real glasses, a real phone that
   loses its connection in a corridor, and the clipboards of Windows and Mac, with what a real spreadsheet
   or chat program puts there.
 - **The way to the phone** (which connection comes first, the card on the phone's page, what Home says when
