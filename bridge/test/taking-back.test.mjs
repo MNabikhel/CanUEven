@@ -43,6 +43,16 @@ test('a reason, thanks or a second order behind it is no taking back', () => {
   ]) assert.notEqual(keptAfterAll(said), 'all', said);
 });
 
+// decided: behind an order to stop or remove something, "I changed my mind" is the reason for it ("undo" brings it back).
+// "cancel that reminder, I changed my mind" alone keeps the reminder (second-reading-reminders.test.mjs)
+test('"take milk off the list, I changed my mind" takes the milk off', async () => {
+  for (const [said, tool] of [['take milk off the list, I changed my mind', { do: 'change', off: ['milk'] }], ['remove eggs from my list, I changed my mind', { do: 'change', off: ['eggs'] }], ['stop the timer, I changed my mind', { do: 'stop' }]]) {
+    assert.notEqual(keptAfterAll(said), 'all', said);
+    const got = await done(said);
+    for (const [key, value] of Object.entries(tool)) assert.deepEqual(got?.reply.tool?.[key], value, `${said}: ${JSON.stringify(got?.reply)}`);
+  }
+});
+
 test('and those orders are still carried out', async () => {
   for (const said of [
     'stop the timer', 'stop the timer, please', 'stop the timer, thanks', 'stop the timer, no thanks', 'no, stop the timer', 'cancel the timer, I already called her',

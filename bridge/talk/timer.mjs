@@ -465,7 +465,9 @@ export function means(heard, now) {
     const yes = /^(?:yes|yeah|yep|ok|okay)(?:[, ]+(?:please|do it))?$|^(?:好的?|是的?|确定)$/i.test(said);
     const back = /^(?:(?:no|oh|wait|actually)[, ]+)?(?:put (?:it|them) back|undo(?: (?:that|it))?|恢复|放回去|撤销|撤回)$/iu.test(said);
     const no = /^(?:no|nope|don'?t|cancel|never ?mind|(?:no[, ]+)?(?:keep (?:it|them)|leave (?:it|them)))$|^(?:不用?了?|不要|算了|取消)$/i.test(said);
-    if (yes || back || no) { const answer = yes || (back && now.about.asking === 'undo') ? 'yes' : 'no';
+    // "do not clear it, undo", 不清了，撤销: a no in full, and no order to undo what was done before the question
+    const notThat = /^(?:(?:no|oh|wait|actually|sorry)[, ]+)*(?:do not|don'?t) (?:clear|empty|delete|wipe|remove) (?:it|that|them|(?:the|my) (?:[\w-]+ )?list)(?:[, ]+(?:please|undo(?: (?:that|it))?|keep (?:it|them)))*$|^(?:(?:算了|等等|不对|不對|哦不)[，,\s]*)*(?:不清空?了?|(?:别|別|不要)(?:清空?|[删刪]掉?|[删刪]除)了?|不[删刪]掉?了)(?:[，,\s]*(?:撤[销銷回]|恢[复復]|算了))*$/iu.test(said);
+    if (yes || back || no || notThat) { const answer = yes || (back && now.about.asking === 'undo') ? 'yes' : 'no';
       return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: heard.zh ? '好的。' : 'OK.' }; }
   }
   const told = heard.raw.trim(), stoppedNow = now.about?.last?.did === 'stop' || now.about?.last?.did === 'off';

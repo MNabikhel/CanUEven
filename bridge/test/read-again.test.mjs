@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { watched } from './fixtures/watch.mjs';
+import { together } from './fixtures/together.mjs';
 import { makeTools } from '../glasses/index.js';
 import { featureFor } from '../features/index.mjs';
 import { askedToAdd } from '../features/told.mjs';
@@ -177,4 +178,23 @@ test('"at 5 this evening, remind me ..." is today, also when that is more than t
     const got = await done(said);
     assert.ok(got.deeds.includes('timer start') || /has already passed today/.test(got.reply), `${said}: ${got.reply}`);
   }
+});
+
+test('"undo" while "Delete the whole list?" waits for its tap: nothing is deleted, and the list stays', async (t) => {
+  const g = await together();
+  t.after(() => g.close());
+  for (const [make, clear, lines, words] of [
+    ['make a shopping list: milk, eggs', 'clear my list', /milk[^]*eggs/, ['undo', 'no, undo that', 'do not clear it, undo', "don't clear it", 'no, do not delete the list', 'no']],
+    ['列个清单：牛奶、鸡蛋', '清空清单', /牛奶[^]*鸡蛋/u, ['撤销', '不清了，撤销', '不清了', '别删了', '不要清空', '別刪了']],
+  ]) for (const said of words) {
+    await g.say(make);
+    assert.match((await g.say(clear)).screen, /Delete|删除/u);
+    const got = await g.say(said);
+    assert.match(got.screen, lines, `${said}: ${got.reply}`);
+    assert.doesNotMatch(got.screen, /Delete|删除/u, said);
+  }
+  // cleared with a yes, it comes back
+  await g.say('make a shopping list: milk, eggs'); await g.say('clear my list'); await g.tap();
+  assert.match(g.screen(), /Nothing is on the list/);
+  assert.match((await g.say('do not clear it, undo')).screen, /milk[^]*eggs/);
 });

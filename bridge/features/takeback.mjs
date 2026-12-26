@@ -106,6 +106,8 @@ function reverse(tool, ctx, just, phrase) {
   if (tool.snooze) return { say: SAY.snooze };
   // "yes" to "Delete the list?": it is the list that was cleared then that comes back
   if (kind === 'list' && tool.do === 'yes' && last?.kind === 'list' && last.did === 'off' && last.at !== just.before) return { say: SAY.back, tool: { kind, do: 'undo' } };
+  // "undo" while "Delete the whole list?" still waits for its tap: nothing is deleted, and the list is there again
+  if (kind === 'list' && ctx.about?.asking && /undo|back|撤|恢复|恢復/iu.test(phrase)) return { say: SAY.ok, tool: { kind, do: ctx.about.asking === 'undo' ? 'yes' : 'no' } };
   if (CHANGES[kind]) {
     if (tool.do === 'show') return { say: SAY.ok };
     // the page says what it did last: nothing new there means that the order changed nothing
