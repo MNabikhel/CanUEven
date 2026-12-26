@@ -35,7 +35,7 @@ async function app(t, { part = true, ways = {}, env = {} } = {}) {
   await new Promise((r) => lms.listen(0, '127.0.0.1', r));
   fs.mkdirSync(local);
   if (part) putPart(local);
-  const start = () => spawn(process.execPath, [path.join(bridge, 'server.mjs')], { env: { ...cleanEnv(), PORT: String(port), DATA_DIR: dir, BRIDGE_TOKEN: 'made-up-token-for-the-checks', START_LM_STUDIO: '0', OPEN_BROWSER: '0', STT_CMD: 'made-up', LLM_URL: `http://127.0.0.1:${lms.address().port}/v1`, COPILOT_TEST_URL: hub.url, ...env } });
+  const start = () => spawn(process.execPath, [path.join(bridge, 'server.mjs')], { env: { ...cleanEnv(), PORT: String(port), DATA_DIR: dir, BRIDGE_TOKEN: 'made-up-token-for-the-checks', START_LM_STUDIO: '0', OPEN_BROWSER: '0', STT_CMD: 'made-up', LLM_URL: `http://127.0.0.1:${lms.address().port}/v1`, COPILOT_TEST_URL: hub.url, NODE_OPTIONS: `--import=${new URL('./fixtures/new-enough-node.mjs', import.meta.url).href}`, ...env } });
   let log = '', child; const begin = () => { child = start(); for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log += d; }); };
   begin();
   const at = `http://127.0.0.1:${port}/k/made-up-token-for-the-checks/`;
@@ -58,6 +58,15 @@ test('Copilot is off until somebody chooses it: no program, no download, nothing
   assert.match(no.error, /program for Copilot is not on this computer yet/);
   assert.equal(a.hub.seen.length, 0, 'the key goes nowhere');
   assert.equal((await a.call('settings')).provider, 'lmstudio');
+});
+
+test('on a computer whose Node.js is too old for it: Settings says so, nothing is downloaded, and the key goes nowhere', async (t) => {
+  const a = await app(t, { part: false, env: { SAY_NODE: '20.17.0' } }), old = /needs a newer Node\.js than the one on this computer \(20\.17\.0\)\. Get the version marked LTS at nodejs\.org/;
+  assert.match((await a.call('copilot')).node, old);
+  await a.call('copilot/get', {}); await new Promise((r) => setTimeout(r, 300));
+  assert.deepEqual([(await a.call('copilot')).state, fs.existsSync(path.join(a.local, 'copilot')), fs.existsSync(path.join(a.local, 'copilot-cache'))], ['none', false, false]);
+  const no = await a.choose(); assert.equal(no.status, 400); assert.match(no.error, old);
+  assert.equal(a.hub.seen.length, 0);
 });
 
 test('chosen: the key is tried, the yes is needed, a model is always saved, and both companies are named', async (t) => {

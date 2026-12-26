@@ -2,6 +2,7 @@
 // Against a stand-in for GitHub, with a stand-in for GitHub's program that has the real one's habits. With
 // COPILOT_PART=<folder of the real part> the same checks run with the real program (test/real-copilot.mjs).
 import './fixtures/no-proxy.mjs';
+import './fixtures/new-enough-node.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,9 +25,10 @@ async function set(t, ways = {}, env = {}) {
   fs.mkdirSync(local);
   if (REAL) fs.symlinkSync(REAL, path.join(local, 'copilot'), 'junction'); else putPart(local);
   const provider = makeProvider({ PROVIDER: 'copilot', COPILOT_REQUESTS_KEY: KEY, COPILOT_TEST_URL: hub.url, DATA_DIR: dir, LLM_MODEL: 'gpt-6.2-sol', ...env });
-  t.after(async () => { provider.close(); await hub.close(); await until(() => !fs.readdirSync(local).some((n) => n.startsWith('copilot-run'))); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
+  const open = [provider], also = (p) => { open.push(p); return p; };      // every one of them ends before the folder goes: Windows deletes none that a program stands in
+  t.after(async () => { for (const p of open) p.close(); await hub.close(); await until(() => !fs.readdirSync(local).some((n) => n.startsWith('copilot-run'))); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
   const runs = () => fs.readdirSync(local).filter((n) => n.startsWith('copilot-run'));
-  return { dir, local, hub, provider, runs, ask: (text = 'A made-up question?', more = {}) => provider.ask({ system: 'OUR OWN WORDS', history: [{ role: 'user', content: text }], ...more }) };
+  return { dir, local, hub, provider, also, runs, ask: (text = 'A made-up question?', more = {}) => provider.ask({ system: 'OUR OWN WORDS', history: [{ role: 'user', content: text }], ...more }) };
 }
 
 test('one question is one request: our words, the question, no tools, and only the key from Settings', async (t) => {
@@ -137,9 +139,8 @@ test('whatever goes wrong, a question is sent once, and the reason is said in pl
 test('nothing comes back, or the program does not start: Stop and the time limit hold, and the next question asks anew', async (t) => {
   const silent = () => {};
   for (const ways of [{ user: silent }, { meta: silent }]) {
-    const s = await set(t, ways), at = (more) => copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, ...more });
+    const s = await set(t, ways), at = (more) => s.also(copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, ...more }));
     const p = at({ listMs: 1500 }), q = { system: 'x', history: [{ role: 'user', content: 'A?' }] }, stop = new AbortController(), began = Date.now();
-    t.after(() => p.close());
     setTimeout(() => stop.abort(), 300);
     await assert.rejects(p.ask({ ...q, cancel: stop.signal }), /was cancelled/);
     assert.ok(Date.now() - began < 1400, 'Stop does not wait for GitHub');
@@ -153,8 +154,7 @@ test('nothing comes back, or the program does not start: Stop and the time limit
   if (REAL) return;
   const s = await set(t), hangs = path.join(s.local, 'stand-in-hangs');
   fs.writeFileSync(hangs, '');
-  const p = copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, startMs: 700 });
-  t.after(() => p.close());
+  const p = s.also(copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, startMs: 700 }));
   await assert.rejects(p.model(), /stopped or taken away/);
   assert.ok(await until(() => s.runs().length === 0));
   fs.rmSync(hangs);
