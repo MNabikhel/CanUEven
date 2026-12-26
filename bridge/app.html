@@ -1044,7 +1044,7 @@ function showShort(which, { hint = '', ...options } = {}) {
 const LONG_S = 8, SAID_S = 4, BEAT_S = 2;
 let busySince = 0;
 const seconds = () => (busy ? Math.floor((performance.now() - busySince) / 1000) : 0), beat = () => Math.floor(seconds() / BEAT_S);
-const waited = () => (seconds() >= LONG_S ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : '');
+const waited = () => (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
 let thinkKey = '', thinkNow = null;        // thinkNow: "Thinking" before the computer has said what it heard
 setInterval(() => {
   if (!busy || closed || leaving || tools.open) { thinkKey = ''; return; }

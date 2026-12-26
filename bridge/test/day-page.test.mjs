@@ -110,3 +110,17 @@ test('the picture goes to the glasses, and no other one follows within the same 
   }, { paints: true, beatMs: 30000 });
   assert.equal(asks(r), 1);
 });
+
+test('the computer goes to sleep during a question: "still working" is not said of it, and is again once it answers', async () => {
+  await run(`async (page) => {
+    const foot = () => page.screen().bottom;
+    await page.until('the day', () => /Budget/.test(page.last())); page.opts.ask = 'hang';
+    page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap(); await page.until('thinking', () => /Thinking/.test(page.last()));
+    await page.wait(1200);                                      // the page counts in seconds: the first one is over
+    const real = performance.now.bind(performance); performance.now = () => real() + 9000;
+    await page.until('it takes long', () => /^still working, \\d+ s {3}Tap: stop$/.test(foot()));
+    page.opts.health = [{ down: true }]; await page.until('no connection', () => /^No connection to the computer\\. {3}Tap: stop$/.test(foot()));
+    page.opts.health = [{ say: ${JSON.stringify(HEALTH)} }]; await page.until('there again', () => /^still working/.test(foot()));
+    page.tap(); await page.until('stopped', () => /Stopped/.test(page.last()));
+  }`);
+});
