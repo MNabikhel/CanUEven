@@ -114,7 +114,7 @@ test('computer-4: the computer\'s own page never says the glasses have shown wha
 });
 
 test('computer-6: CanUEven closed while it answers is said as such, not as "network error"', async () => {
-  const js = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), from = js.indexOf('async function ask(text, onEvent)'), stopped = js.match(/^const STOPPED = .*$/m)?.[0] ?? '';
+  const js = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), from = js.indexOf('async function ask(text, onEvent'), stopped = js.match(/^const STOPPED = .*$/m)?.[0] ?? '';
   const code = js.slice(from, js.indexOf('\n}\n', from) + 2);
   const reader = { read: async () => { throw new TypeError('network error'); } };
   const ask = new Function('fetch', 'look', 'TextDecoder', `${stopped}\nreturn ${code}`)(async () => ({ headers: { get: () => 'application/x-ndjson' }, body: { getReader: () => reader } }), null, TextDecoder);

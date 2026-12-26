@@ -86,6 +86,7 @@ const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
+let talk = null;                                               // panel/talk.js, where it is switched on
 let chat = null;                                               // panel/chat-page.js, once it is there
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 // #app-<id> is the screen of one app, under Apps (panel/builder.js)
@@ -235,6 +236,7 @@ function drawStatus() {
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
   tryFirst.draw({ ai: aiShown(), code: codeOpen });
   placeDisplay();
+  talk?.draw();
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
   // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
   const waiting = state === 'first' || state === 'away', card = $('desk');
@@ -671,7 +673,7 @@ function tryThis(text) {
   if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
-  $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
+  $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy || Boolean(talk?.listening()), call, post,
   tryIt: tryThis, go: (name) => go(name, true),
   type: () => { const line = $('chat')?.querySelector('textarea, input'); if (line && !$('q').getClientRects().length) line.focus({ preventScroll: true }); else $('q').focus(); },
   build(text, examples) {                                       // what the person was writing there is not overwritten
@@ -695,6 +697,7 @@ placeTry();
 function placeDisplay() {
   const glasses = $('glasses'), at = glasses.closest('.screen')?.id;
   if (trying()) { if (at === 'try') $('home-stage').append(glasses); } else if (at === 'home') { $('try-stage').prepend(glasses); placeTry(); }
+  talk?.look();
 }
 /** Is the display on the screen that is open? */
 const inSight = () => !$('try').hidden || trying();
@@ -709,12 +712,12 @@ const shows = {
   answers: (q, answer, lang) => { const whole = `Q: ${q}\n\n${answer}`; if (look) look.answers(q, whole, answer, lang); else lens(whole); },
   tells: (text) => (look ? look.tells(text) : lens(text)),
 };
-const openTool = (r) => lookFile().then((l) => l.answer(r)).then((shown) => { seeTry(); return shown; }).catch(() => false);
+const openTool = (r) => { talk?.cancel(); return lookFile().then((l) => l.answer(r)).then((shown) => { seeTry(); return shown; }).catch(() => false); };
 const held = () => lookFile().then((l) => l.held()).catch(() => null);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
-async function ask(text, onEvent) {
+async function ask(text, onEvent, sound = null) {                // sound: a question said to this computer (panel/talk.js), in place of text
   let r;
   try {
     // as the phone does: what is on the display, and whether the time is written with twelve hours here
@@ -722,7 +725,7 @@ async function ask(text, onEvent) {
     // which AI this page says is answering: compared before words go to a company (server.mjs)
     const shown = globalThis.document?.documentElement.dataset.shownAi;
     if (shown) asking['X-CanUEven-Shown'] = shown;
-    r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json', ...asking }, body: JSON.stringify({ text }) });
+    r = await fetch(`${sound ? 'ask-audio' : 'ask-text'}?stream=live`, { method: 'POST', headers: { 'Content-Type': sound ? 'application/octet-stream' : 'application/json', ...asking }, body: sound ?? JSON.stringify({ text }) });
   } catch { throw new Error(STOPPED); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
     const body = await r.json().catch(() => ({}));
@@ -748,11 +751,19 @@ async function ask(text, onEvent) {
   return done;
 }
 
+// Talk: its button is made only where the switch in panel/talk.js is on, and never in CanUEven's own window
+import('./panel/talk.js').then((m) => {
+  if (!m.mayTalk()) return;
+  talk = m.makeTalk({ after: $('tool-row'), stt: () => health?.stt, inSight, ready: () => !busy && Boolean(look), inPage: inScreen,
+    listens: (on) => { look.away(); look.listens(on); if (on) seeTry(); }, send: (pcm) => askTyped(pcm) });
+}).catch(() => {});
+
 let busy = false;
-async function askTyped() {
-  const text = $('q').value.trim();
-  if (!text || busy) return;
-  const took = look?.typed(text) ?? null;                       // said to the app that is open
+async function askTyped(sound = null) {
+  let text = sound ? '' : $('q').value.trim();
+  if ((!text && !sound) || busy) return;
+  talk?.cancel();
+  const took = sound ? null : look?.typed(text) ?? null;                       // said to the app that is open
   if (took !== null) { if (took) { $('q').value = ''; asNext('q', 'ask'); } note('try-note', took ? '' : 'Wait a moment, then try again.'); return; }
   $('try-home').hidden = true;
   busy = true; $('ask').setAttribute('aria-disabled', 'true'); $('ask').classList.remove('next');
@@ -763,13 +774,15 @@ async function askTyped() {
   shows.thinks(text, inScreen('Thinking'));
   try {
     const r = await ask(text, (ev) => {
+      if (sound && ev.heard) { text = ev.heard; shows.thinks(text, inScreen('Thinking')); }
       if (ev.thinking) shows.thinks(text, `${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`, ev.thinking);
       else if (ev.answer) shows.writes(text, ev.answer);
-    });
-    if (!await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
+    }, sound);
+    if (sound) text = r.heard || text;
+    if (r.silent) { look?.rests(); talk?.heardNothing(); } else if (!await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
     note('try-note', '');
     if (health?.llm.none && r.tool?.kind === 'builder' && r.tool.do === 'watch') askForAi();      // an app that a model has to build
-    else tryFirst.worked();
+    else if (!r.silent) tryFirst.worked();
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
     if (document.activeElement === $('q')) $('q').select();
   } catch (e) {
@@ -1573,7 +1586,7 @@ await import('./panel/chat-page.js').then(({ mountChat }) => {
   chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }).then((shown) => { if (shown) tryFirst.worked(); return shown; }), held, post, inSight, trying: () => trying() && (!aiShown() || needsAi),
     confirmed: (entry) => lookFile().then((l) => l.confirmed(entry)),
     // where the display is in sight, a typed question's answer stands on it too
-    answered: (said, text) => { if (!inSight()) return; look?.away(); shows.answers(said, text);
+    answered: (said, text) => { if (!inSight()) return; talk?.cancel(); look?.away(); shows.answers(said, text);
       seeTry(); },
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
