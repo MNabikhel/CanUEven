@@ -336,12 +336,13 @@ export default {
     async function askForMore() {
       asking = true;
       const mine = ++round;                                                // an answer to an older question no longer counts
-      let again = false;
+      let again = false; const since = now();
       try {
         const { id, tool, along } = await get(`stage-wait${page.other?.('along')?.asksWith?.() ?? ''}`, WAIT_MS);
         if (mine !== round) return;
         // what was taken along comes with the same answer and is handed on at once; new cards are asked for again right away
-        if (along && page.other?.('along')?.came?.(along) && !id) again = true;
+        // (a phone that slept in between reads it too late to know how long the set is still good: it asks once more)
+        if (along && (now() - since > WAIT_MS + 5000 || (page.other?.('along')?.came?.(along) && !id))) again = true;
         if (id && id !== shownId) waiting = { id, tool };
         else if (id) { askAfter = now() + 5000; await tellShown(id); }     // shown already; the computer does not know, or waits for glasses
       } catch { if (mine === round) askAfter = now() + 15000; } finally { if (mine === round) asking = false; }
@@ -433,7 +434,7 @@ export default {
       rest() { pause(false, true); redraw(); },
       away() { gen++; if (screen === 'run') pause(); micOff(); if (screen === 'opening') screen = ''; },
       keepsClear: () => screen === 'run',
-      asks: () => taken() || ['talks', 'start'].includes(screen),
+      engaged: () => taken() || ['talks', 'start'].includes(screen),
       /** Asks the computer again at once, although a question is still open (along.js: its cards went, and may still be there). */
       askNow() { if (asking) askForMore(); },
       note: () => (run?.pausedAt ? t().waits : ''),

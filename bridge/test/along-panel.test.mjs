@@ -48,7 +48,7 @@ afterEach(async () => {
   doc.hidden = true; await wait(40);                                         // a hidden page stops looking
   for (const [name, was] of before) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name];
 });
-const open = () => mountAlong(place, { post, say: (text) => { if (text) said.push(text); }, every: 15, soon: 5, patience: 300 });
+const open = (more = {}) => mountAlong(place, { post, say: (text) => { if (text) said.push(text); }, every: 15, soon: 5, patience: 300, settled: 0, ...more });
 
 test('a paste on Home is a card; a paste into a field, on another screen or over a question is left alone', async () => {
   open(); assert.equal(visible(button('Take something along')), true); assert.equal(shows('Copy a code, an address or some figures, then press Ctrl+V here. It stands on your glasses at once.'), true);
@@ -131,10 +131,44 @@ test('what waits for an answer is not lost: another paste, "Done with these", a 
 });
 
 test('no answer at all is said after a while, a whole sheet is not even sent, and the keyboard is never lost', async () => {
-  const never = async (name, body) => (name === 'along-add' && body.text === 'stuck' ? new Promise(() => {}) : post(name, body)); mountAlong(place, { post: never, say: (x) => x && said.push(x), every: 15, soon: 5, patience: 60 });
+  const never = async (name, body) => (name === 'along-add' && body.text === 'stuck' ? new Promise(() => {}) : post(name, body)); mountAlong(place, { post: never, say: (x) => x && said.push(x), every: 15, soon: 5, patience: 60, settled: 0 });
   paste('stuck'); paste('B2.14'); await until('the next one goes on', () => cards() === 1); assert.ok(said.some((x) => x.startsWith('Not taken along')) || (await wait(120), said.some((x) => x.startsWith('Not taken along'))));
   const n = asked.filter(([name]) => name === 'along-add').length; paste('x'.repeat(3_000_000)); await until('too long', () => place.textContent.includes('Up to 4,000 characters')); assert.equal(asked.filter(([name]) => name === 'along-add').length, n);
   button('Take something along').press(); button('Done with these').focus(); button('Done with these').press(); await until('none', () => cards() === 0); assert.equal(doc.activeElement, all('textarea')[0]);
+});
+
+const QUESTION = 'This looks like a password. Send it to the glasses?', FAILED = 'Not taken along: CanUEven did not answer. Try it again.', held = async () => (await along.pc['POST along']()).cards.map((c) => c.text);
+test('a double-click answers one question, and a text pasted twice is asked about once', async () => {
+  open({ settled: 60 }); paste('Tr0ub4dor&3x'); paste('c0rrect&H0rse'); await until('two wait', () => shows('After this one, 1 more to ask about.')); await wait(70);
+  button('Send it').press(); button('Send it').press(); await until('the first one', () => cards() === 1); await wait(30); assert.deepEqual(await held(), ['Tr0ub4dor&3x']); assert.equal(shows(QUESTION), true);
+  await wait(70); button('Keep it here').press(); assert.equal(shows(QUESTION), false);
+  paste('Hunter2!x'); paste('Hunter2!x'); await until('the question', () => shows(QUESTION)); await wait(80); button('Keep it here').press(); assert.equal(shows(QUESTION), false, 'asked about once'); assert.deepEqual(await held(), ['Tr0ub4dor&3x']);
+});
+
+test('nothing that waited goes to the glasses after CanUEven was closed and started again', async () => {
+  open(); for (let i = 1; i <= 8; i++) paste(`Locker ${i}`); await until('the eighth waits', () => cards() === 7 && all('button').some((b) => b.textContent === 'Leave the new one out'));
+  up = false; await until('stopped', () => cards() === 0); assert.equal(all('button').some((b) => b.textContent === 'Leave the new one out'), false); assert.equal(shows(FAILED), true);
+  along.forget('everything'); up = true; await wait(80); assert.deepEqual(await held(), []); assert.equal(cards(), 0);
+  // forgotten first, pasted then: that one still gets its question
+  paste('B2.14'); await until('one', () => cards() === 1); along.forget('everything'); paste('Tr0ub4dor&3x'); await until('the question', () => shows(QUESTION)); await wait(60); assert.equal(shows(QUESTION), true); assert.equal(doc.activeElement, button('Keep it here'));
+  along.forget('everything'); await until('gone', () => !shows(QUESTION)); assert.equal(visible(doc.activeElement), true, 'the keyboard is on something that can be seen');
+});
+
+test('what is being written in the field stays, and the keyboard with it', async () => {
+  open(); for (let i = 1; i <= 7; i++) paste(`Locker ${i}`); await until('seven', () => cards() === 7);
+  button('Take something along').press(); const area = all('textarea')[0]; area.value = 'Locker 8'; button('Take it along').press(); await until('it waits', () => all('button').some((b) => b.textContent === 'Leave the new one out'));
+  area.focus(); area.value = 'My next text, still being wri'; await along.pc['POST along-remove']({}, { body: { id: (await along.pc['POST along']()).cards[0].id } }); await until('the eighth is in', () => all('canvas')[0].attrs['aria-label'].endsWith(', 8'));
+  assert.equal(area.value, 'My next text, still being wri'); assert.equal(visible(area), true); assert.equal(doc.activeElement, area);
+});
+
+test('an answer that comes too late: "Not taken along" does not stay beside the card', async () => {
+  let slow = true; const late = async (name, body) => { const r = await post(name, body); if (slow && name !== 'along') await wait(120); return r; };
+  open({ post: late, patience: 60 }); paste('Room A1'); await until('the card', () => cards() === 1); await wait(150); assert.equal(shows(FAILED), false); assert.equal(cards(), 1);
+  button('Done with these').press(); await until('none', () => cards() === 0); await wait(100); assert.equal(all('p').some((e) => e.textContent.startsWith('Not changed')), false); slow = false;
+});
+
+test('a line that is ticked in the text is ticked in the picture here', async () => {
+  open(); paste('- [ ] Milk\n- [x] Eggs'); await until('a list', () => cards() === 1); assert.match(all('canvas')[0].attrs['aria-label'], /√ Eggs/);
 });
 
 test('traditional Chinese keeps its meaning', () => {

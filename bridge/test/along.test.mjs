@@ -20,9 +20,10 @@ const settle = async () => { for (let i = 0; i < 20; i++) await null; await new 
 
 // ---- what is said ----------------------------------------------------------------------
 test('whole sentences ask for it, and nothing else does', async () => {
-  for (const s of ['Show what I took along.', 'show me what I took along', 'please show what I brought along', '看看我随身带着的东西', '顯示我隨身帶著的東西']) assert.equal(alongRequest(s), 'show', s);
-  for (const s of ['Done with these.', "I'm done with these", '这些用完了', '這些都不用了']) assert.equal(alongRequest(s), 'done', s);
-  for (const s of ['what did I take', 'done', "I'm done with my homework", 'show my cards', 'show my list', 'take milk along', 'what should I take along to a picnic', '这些是什么', '我带着伞']) assert.equal(alongRequest(s), '', s);
+  for (const s of ['Show what I took along.', 'show me what I took along', 'please show what I brought along', 'Can you show me what I took along?', 'Show me what I took along, please.', 'OK, show what I took along', '给我看看我随身带着的东西', '显示随身带着的内容', '请给我看看随身带着的东西，谢谢', '看看我随身带着的东西', '顯示我隨身帶著的東西']) assert.equal(alongRequest(s), 'show', s);
+  for (const s of ['Done with these.', "I'm done with these", 'Done with these, thanks', '好了，这些用完了', '这些用完了', '這些都不用了']) assert.equal(alongRequest(s), 'done', s);
+  for (const s of ['what did I take', 'done', "I'm done with my homework", 'show my cards', 'show my list', 'take milk along', 'what should I take along to a picnic', 'can you show me what to take along', 'are you done with these', '这些是什么', '我带着伞']) assert.equal(alongRequest(s), '', s);
+  for (const kind of ['list', 'steps', 'practice', 'timer']) assert.equal(along.match('Done with these', { about: { kind } }), null, `about the ${kind} on the display`);
   for (const s of ['Show what I took along', 'done with these', '看看我随身带着的东西', '这些用完了']) {
     const zh = /\p{Script=Han}/u.test(s), ctx = { text: s, zh, lang: zh ? 'zh' : 'en', typed: true, tools: true, about: null, has: [], timers: [], cfg: { provider: {} }, script: async (t) => t, talk: () => [], maker: { names: () => [], answering: () => false, jobs: () => [], waits: () => false, current: () => ({}), passed() {} }, before: null, features: FEATURES, mark: '' };
     assert.equal((await featureFor(s, ctx))?.feature.name, 'along', s);
@@ -38,8 +39,9 @@ test('seven at most, 4,000 characters, a likely password asks first, and the sam
   assert.equal((await pc('along-add', { text: '  \n' })).why, 'empty'); assert.deepEqual(await pc('along-add', { text: 'x'.repeat(LONGEST + 1) }), { why: 'long', most: LONGEST });
   assert.equal((await pc('along-add', { text: 'Tr0ub4dor&3' })).why, 'secret'); assert.equal((await pc('along')).cards.length, 0, 'nothing is held before the yes');
   assert.equal((await pc('along-add', { text: 'Tr0ub4dor&3', sure: true })).cards.length, 1);
+  const again0 = await pc('along');
   for (let i = 2; i <= MOST_CARDS; i++) assert.equal((await pc('along-add', { text: `Door ${i}` })).cards.length, i);
-  assert.deepEqual(await pc('along-add', { text: 'one more' }), { why: 'full', most: MOST_CARDS }); assert.equal((await pc('along')).cards.length, MOST_CARDS, 'none was dropped');
+  assert.deepEqual(await pc('along-add', { text: 'one more' }), { why: 'full', most: MOST_CARDS, wipes: again0.wipes }); assert.equal((await pc('along')).cards.length, MOST_CARDS, 'none was dropped');
   const again = await pc('along-add', { text: 'Door 2' }); assert.equal(again.cards.length, MOST_CARDS); assert.equal(again.cards.at(-1).text, 'Door 2');
   await pc('along-remove', { id: again.cards[0].id }); assert.equal((await pc('along')).cards.length, MOST_CARDS - 1);
   assert.equal((await pc('along-as', { id: again.id, asText: true })).cards.at(-1).asText, true);
@@ -52,7 +54,7 @@ test('it goes at midnight, with "forget everything" and "done with these", and n
   const line = along.held({}); assert.equal(line.memory, true); assert.match(line.en, /one text you took along, until midnight/); assert.match(line.zh, /随身带着的 1 段/); assert.doesNotMatch(JSON.stringify(line), /B2/);
   along.forget('everything'); assert.equal((await pc('along')).cards.length, 0); assert.equal(along.held({}), null);
   await pc('along-add', { text: 'B2.14' });
-  const shown = along.run({ do: 'show' }, { zh: false, lang: 'en' }); assert.equal(shown.reply, 'With you: 1', 'the words are not in the answer'); assert.equal(shown.tool.set.cards[0].text, 'B2.14');
+  const shown = along.run({ do: 'show' }, { zh: false, lang: 'en' }); assert.equal(shown.reply, 'With you: 1', 'the words are not in the answer'); assert.deepEqual(shown.tool, { kind: 'along', do: 'show', lang: 'en' }, 'nor in the order, which a chat keeps');
   assert.match(along.run({ do: 'done' }, { zh: true, lang: 'zh' }).reply, /清除/); assert.equal((await pc('along')).cards.length, 0); assert.match(along.run({ do: 'show' }, { zh: false, lang: 'en' }).reply, /Nothing is with you/);
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(2026, 5, 1, 23, 58).getTime() });
   await pc('along-add', { text: 'B2.14' }); const { along: set } = await ask(); assert.equal(set.left, 120_000);
@@ -98,7 +100,7 @@ test('a card opens at once, without waiting for the next second, and the page as
   const g = glasses(); await g.pass(); assert.deepEqual(g.asked, ['stage-wait?on=1']);
   const set = setOf('Door code: 0815#'); await g.send({ along: set });
   assert.equal(g.tools.open, 'along'); assert.match(g.screen, /^With you\n\nDoor code:\n0815#/); assert.match(g.said, /0815#/); assert.deepEqual(g.posts, [{ name: 'along-shown', body: { id: 'c0' } }]); assert.equal(g.asked[1], `stage-wait?along=${set.mark}&on=1`);
-  g.tools.close(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, 'With you: 1'); g.tools.down(); assert.equal(g.tools.open, 'along', 'a swipe down on the first screen opens it');
+  g.tools.close(); assert.equal(g.tools.open, 'along', 'a double tap that was on its way was meant for what stood there'); g.t += 1000; g.tools.close(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, 'With you: 1'); g.tools.down(); assert.equal(g.tools.open, 'along', 'a swipe down on the first screen opens it');
   await g.send({ along: { ...setOf('Door code: 0815#', 'B2.14'), cards: [{ ...set.cards[0], shown: true }, { id: 'c1', text: 'B2.14', asText: false, shown: false }] } }); assert.match(g.screen, /2\/2[\s\S]*B2\.14/, 'the new one is shown'); assert.equal(g.drawn.filter((s) => /2\/2|1\/2/.test(s)).length, 1, 'and drawn once, not after the old one'); const n = g.drawn.length; await g.pass(5); assert.equal(g.drawn.length, n);
 });
 
@@ -147,7 +149,9 @@ test('"forget everything" and "done with these" empty the glasses too; Work IQ g
   const g = glasses(); await g.pass(); await g.send({ along: setOf('4711') }); g.tools.leaveWorkIq(); assert.equal(g.tools.note, 'With you: 1'); assert.deepEqual(g.tools.has, ['along']);
   await g.send({ along: { ...setOf(), left: 0 } }); assert.equal(g.tools.note, ''); assert.equal(g.tools.open, '');
   await g.send({ along: setOf('4712') }); assert.equal(g.tools.open, 'along'); g.tools.forgetAll(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
-  g.tools.take({ kind: 'along', do: 'show', lang: 'zh', set: { ...setOf('4713'), lang: 'zh' } }); assert.match(g.screen, /^随身带着/); assert.equal(g.tools.about, null);
+  const n = g.asked.length; assert.equal(g.tools.take({ kind: 'along', do: 'show', lang: 'zh' }), false, 'nothing is here yet: the answer says how many'); await settle(); assert.equal(g.asked.length, n + 1);
+  await g.send({ along: { ...setOf({ text: '4713', shown: true }), lang: 'zh' } }); assert.match(g.screen, /^随身带着/, 'and it opens when it comes'); assert.equal(g.tools.about, null);
+  g.tools.take({ kind: 'along', do: 'done' }); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '', 'gone at once, also when the open question hangs');
 });
 
 test('a new card does not cover what a list, steps, a timer or a talk ask, and a tap on its way does nothing to it', async () => {
@@ -168,7 +172,7 @@ test('of several cards none opens by itself later, and ticks stay when a card wa
   await pc('along-clear'); for (const text of ['Room A1', 'Room B2', 'Room C3']) await pc('along-add', { text, lang: 'en' });
   const real = () => glasses({ get: (name) => ask(name.split('?')[1]), post: (name, body) => along.phone[`POST ${name}`]({}, { body }) });
   const g = real(); await g.pass(2); assert.match(g.screen, /3\/3[\s\S]*C3/); const h = real(); await h.pass(3); assert.equal(h.tools.open, '', 'after a reload'); assert.equal(h.tools.note, 'With you: 3');
-  const busy = glasses({ free: () => false }); busy.tools.take({ kind: 'along', do: 'show', lang: 'en', set: setOf('Room D4', 'Room E5') }); assert.match(busy.screen, /E5/); assert.deepEqual(busy.posts, [{ name: 'along-shown', body: { id: 'c1' } }], 'opened by hand is shown too');
+  const busy = glasses({ free: () => false }); await busy.pass(); await busy.send({ along: setOf('Room D4', 'Room E5') }); assert.equal(busy.screen, 'home'); busy.tools.take({ kind: 'along', do: 'show', lang: 'en' }); assert.match(busy.screen, /E5/); assert.deepEqual(busy.posts, [{ name: 'along-shown', body: { id: 'c1' } }], 'opened by hand is shown too');
   await pc('along-clear');
   const k = glasses(), set = setOf('- milk\n- eggs'), as = (asText) => ({ ...set, mark: `t${asText}`, cards: [{ ...set.cards[0], asText, shown: true }] }); await k.pass(); await k.send({ along: set }); k.t += 1000; k.tools.tap(); await k.send({ along: as(true) }); assert.doesNotMatch(k.screen, /Line/); await k.send({ along: as(false) }); k.tools.up(); assert.match(k.screen, /√ milk/);
 });
@@ -178,6 +182,17 @@ test('"forget everything" that the page hears of late: what was pasted since the
   g.tools.forgetAll(); await settle(); assert.equal(g.tools.note, ''); assert.equal(g.asked.length, n + 1, 'it asks again at once, although a question was open'); assert.equal(g.asked.at(-1), 'stage-wait?on=1');
   await g.send({ along: { ...set, cards: [{ ...set.cards[0], shown: true }] } }); assert.match(g.screen, /E5/);
   g.tools.forgetAll(); await settle(); await g.send({ along: { ...setOf(), left: 0 } }); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
+});
+
+test('two quick taps in a running talk both count, on a page that waits until a screen is on the display', async () => {
+  const g = glasses({ confirms: true }); await g.pass(); g.tools.take(TALK); g.tools.shown(); g.tools.down(); g.tools.shown(); g.tools.tap(); g.tools.shown(); g.t += 5000; g.tools.tick(); g.tools.shown();
+  const before = g.screen; g.tools.tap(); const ticked = g.screen; assert.notEqual(ticked, before); g.t += 900; g.tools.tap(); assert.notEqual(g.screen, ticked, 'the second one takes the tick back');
+});
+
+test('lines that are ticked in the text come ticked; a clock set back holds no tap; a set that was read hours late does not count', async () => {
+  const g = glasses(); await g.pass(); await g.send({ along: setOf('- [ ] Milk\n- [x] Eggs\n- [ ] Tea') }); assert.match(g.screen, /○ Milk[\s\S]*√ Eggs[\s\S]*○ Tea/);
+  await g.pass(5); g.t -= 50 * 60000; g.tools.tick(); g.tools.tap(); assert.match(g.screen, /Line 2\/3/);
+  const h = glasses(); await h.pass(); h.t += 8 * 3_600_000; await h.send({ along: { ...setOf('Room A1'), left: 600_000 } }); assert.equal(h.tools.open, ''); assert.equal(h.asked.length, 2, 'it asks once more'); await h.send({ along: setOf('Room B2') }); assert.match(h.screen, /B2/);
 });
 
 // ---- the real bridge -------------------------------------------------------------------
@@ -194,8 +209,8 @@ before(async () => {
   throw new Error(`the bridge did not start:\n${log}`);
 });
 after(async () => { await stopped(child); model.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-const call = async (route, body, { phone = false } = {}) => {
-  const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, { headers: { ...(phone ? { 'X-Forwarded-For': '192.168.1.9' } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
+const call = async (route, body, { phone = false, ours = false } = {}) => {
+  const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, { headers: { ...(phone ? { 'X-Forwarded-For': '192.168.1.9' } : {}), ...(ours ? { Origin: `http://127.0.0.1:${port}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
   return { status: r.status, json: await r.json().catch(() => null) };
 };
 
@@ -205,7 +220,8 @@ test('the real bridge: a paste is with the phone at once, and neither on disk, i
   assert.equal(got.json.along.cards[0].text, 'Code: 4711-violet'); assert.ok(took < 1000, `${took} ms`);
   await call('pc/along-add', { text: 'velvet staircase' });
   for (const [route, body] of [['pc/along', {}], ['pc/along-add', { text: 'x' }], ['pc/along-as', {}], ['pc/along-remove', {}], ['pc/along-clear', {}]]) assert.equal((await call(route, body, { phone: true })).status, 404, `${route} from the phone`);
-  const shown = await call('ask-text', { text: 'show what I took along' }, { phone: true }); assert.equal(shown.json.tool.set.cards.length, 2); assert.doesNotMatch(shown.json.reply, SECRETS);
+  const shown = await call('ask-text', { text: 'show what I took along' }, { phone: true }); assert.deepEqual(shown.json.tool, { kind: 'along', do: 'show', lang: 'en' }); assert.equal(shown.json.reply, 'With you: 2');
+  await call('chat/say', { text: 'show what I took along', language: 'en' }, { ours: true }); const chat = await call('chat'); assert.equal(chat.status, 200); assert.match(JSON.stringify(chat.json), /With you: 2/); assert.doesNotMatch(JSON.stringify(chat.json), SECRETS, 'the chat on the computer keeps its lines longer than the cards are held');
   await call('ask-text', { text: 'What is the tallest mountain in Peru?' }, { phone: true }); await call('ask-text', { text: 'And in Chile?' }, { phone: true });
   assert.ok(toModel.length > 0, 'the stand-in for the model was asked'); assert.doesNotMatch(toModel.join('\n'), SECRETS); assert.doesNotMatch(log, SECRETS);
   for (const f of fs.readdirSync(dir, { recursive: true })) { const file = path.join(dir, f); if (fs.statSync(file).isFile()) assert.doesNotMatch(fs.readFileSync(file, 'latin1'), SECRETS, f); }

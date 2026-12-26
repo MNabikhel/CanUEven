@@ -338,7 +338,7 @@ export default {
         const theirs = timers.filter((x) => x.at || x.remind);
         if (theirs.length) { changes('stop', theirs); timers = timers.filter((x) => !theirs.includes(x)); }
       },
-      asks: () => Boolean(view.pick),
+      engaged: () => Boolean(view.pick),
       about: () => (timers.some((t) => !t.held) ? { kind: 'timer', timers: sorted().filter((t) => !t.held).map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true, clock: clockOf(t) } : {}), ...(t.remind ? { remind: true } : {}) })), ...(view.pick ? { choosing: true } : {}) } : null),
       // asked before away(): what is said while one rings is about that one
       didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().held ? '' : ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: [...done.was.values()].some((it) => it.t.held) ? '' : done.label, at: done.at, ...(done.did === 'add' ? { how: done.how } : {}), ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),

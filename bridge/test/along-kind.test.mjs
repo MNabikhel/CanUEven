@@ -1,5 +1,5 @@
 // "Take it along": which picture a pasted text gets (glasses/along-kind.js), and how it is drawn (glasses/along-shapes.js).
-// The 150 pastes of fixtures/along-pastes.json and the 100 of along-pastes-2.json are made up, and were written from the rules
+// The 150 pastes of fixtures/along-pastes.json and the 100 each of along-pastes-2.json and along-pastes-3.json are made up, and were written from the rules
 // alone, without seeing the code. The code was then made better with both: a paste nobody has seen does a little worse.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,12 +8,12 @@ import { kindOf, wholeOf, tidy, looksSecret, valueIn, LONGEST } from '../glasses
 import { cardOf, shapesOf, pagesOf, linesFor } from '../glasses/along-shapes.js';
 import { L } from '../glasses/lens.js';
 
-const [FIRST, SECOND] = ['along-pastes', 'along-pastes-2'].map((name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))), PASTES = [...FIRST, ...SECOND];
+const [FIRST, SECOND, THIRD] = ['along-pastes', 'along-pastes-2', 'along-pastes-3'].map((name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))), PASTES = [...FIRST, ...SECOND, ...THIRD];
 const screens = (text, more = {}) => { const card = cardOf(text, more.asText); return { card, all: Array.from({ length: card.screens }, (_, screen) => shapesOf(card, { screen, ...more })) }; };
 const bare = (s) => s.replace(/\s+/g, '');
 
-test('250 pastes: no character is lost or changed, and nearly all get the picture that was meant; the others are texts', () => {
-  for (const [pastes, all, most] of [[FIRST, 150, 143], [SECOND, 100, 90]]) {
+test('350 pastes: no character is lost or changed, and nearly all get the picture that was meant; the others are texts', () => {
+  for (const [pastes, all, most] of [[FIRST, 150, 143], [SECOND, 100, 90], [THIRD, 100, 75]]) {
     assert.equal(pastes.length, all);
     let right = 0; const other = [];
     for (const { text, expect } of pastes) {
@@ -97,4 +97,16 @@ test('a table of three columns or more stays a text, each figure under its own h
   assert.deepEqual(at('112,4'), at('Q1')); assert.deepEqual(at('8,1'), at('Q1')); assert.deepEqual(at('90,6'), at('Q2')); assert.notDeepEqual(at('Q1'), at('Q2')); assert.equal(at('North')[0], L.left);
   const wide = Array(3).fill(Array(9).fill('1.234.567,00').join('\t')).join('\n'); assert.equal(cardOf(wide).pages[0].columns, undefined); assert.equal(bare(screens(wide).all.flatMap((s) => s.words.slice(1, -1)).join('')), bare(wide));
   assert.equal(kindOf('Day one\n① Gate\n② Lunch').parts.head, 'Day one');
+});
+
+test('no paste of 4,000 characters holds the page up, and a table whose last cell is empty keeps its columns', () => {
+  for (const start of ['code', 'No.', 'Your code is', 'Password']) for (const fill of [' ', '\t', '1 ', '，', '- ', '码']) for (const end of ['x 12', '4711.', '']) {
+    const text = `${start}${fill.repeat(3900 / fill.length)}${end}`, from = performance.now(); kindOf(text); looksSecret(text); assert.ok(performance.now() - from < 500, `${start} ${JSON.stringify(fill)} ${end}`);
+  }
+  assert.equal(cardOf('Name\tPhone\tNote\nAnna\t0301234\tcake\nBen\t0305678\t').pages[0].columns.length, 3);
+});
+
+test('passwords as phones suggest them, with a dash or a line between, ask first; a boarding pass does not', () => {
+  for (const s of ['xubwoc-4Rakji-qywdyn', 'kfqaq5-zAfnav-9rapte', 'Kx7-mP2q_vN9', 'Sommer_2024', 'MyDog+Cat2024', 'Password\nHunter2!x', 'login: max\npass: Hunter2!']) assert.equal(looksSecret(s), true, s);
+  for (const s of ['Boarding pass: A12', 'Password\nClick here to change it', 'report_2024.pdf', 'Monday-Friday', 'AB-1234-CD', '密码\n4711#']) assert.equal(looksSecret(s), false, s);
 });

@@ -52,13 +52,13 @@ const wordsIn = (s) => { const t = s.trim(); return t ? (t.match(new RegExp(HAN.
 
 // ---- what is never a picture ----------------------------------------------------------------------------------------------
 const STREET = /(?:stra(?:ß|ss)e|str\.|platz|allee|gasse|weg|ufer|damm|ring)(?:\s*\d|$)|\b(?:street|st\.?|road|rd\.?|avenue|ave\.?|lane|drive|dr\.?|blvd\.?|boulevard|court|square|terrace|close|highway|way|suite|apt\.?|floor|rue|via|calle|plaza|piazza|p\.?o\.? ?box|postfach|ul\.)\b|[路街巷弄道]\s*\d|\d\s*(?:号|號|弄|巷)|(?:省|市|区|區|县|縣|镇|鎮|村)[^\n]{0,20}\d/imu;
-const NET = /:\/\/|\bwww\.|\S@\S+\.\w/, MACHINE = /<\/?[a-z!][^>]*>|^\s*=|[{};]|=>|==|&&|\|\||\b(?:function|const|let|var|return|import|SELECT|sudo)\b|\w\(\w*[),]|^\s*(?:\$|#|\/\/) |\\/m;
+const NET = /:\/\/|\bwww\.|\S@\S+\.\w/, MACHINE = /<\/?[a-z!][^>]*>|^\s*=|[{};]|=>|==|&&|\|\||\b(?:function|const|SELECT|sudo)\b|^\s*(?:let|var|return|import)\b|\w\(\w*[),]|^\s*(?:\$|#|\/\/) |\\/m;
 
 // ---- one line ---------------------------------------------------------------------------------------------------------------
 /** The value at the end (or the start) of a line, and the words beside it: { pre, number, post }, or null. */
 export function valueIn(line) {
   const s = line;
-  if (/^\s|\s$/.test(s)) return null;
+  if (s.length > 200 || /^\s|\s$/.test(s)) return null;                    // longer than any that fits, and slow to look through
   if (isValue(s)) return { pre: '', number: s, post: '' };
   // 会议室：B座1207: a building and its room are one place
   const place = /^([^:：\d]{1,20}[:：]\s*)([A-Z\d\p{Script=Han}-]{2,12})$/u.exec(s);
@@ -70,16 +70,16 @@ export function valueIn(line) {
     if (before === ':' && /\d/.test(s[i - 2] ?? '')) continue;                 // 14:30
     const pre = s.slice(0, i), number = s.slice(i);
     if (!isValue(number)) continue;
-    const words = pre.trim(), label = LABEL.test(words), named = label || /[:：\t]\s*$/.test(pre);
+    const words = pre.trim().replace(/\s+/g, ' '), label = LABEL.test(words), named = label || /[:：\t]\s*$/.test(pre);
     if (/^第|第$/u.test(words) || /[.!?。！？;；]\s/.test(words) || !/[\p{L}]/u.test(words)) return null;
     if (/\d/.test(words) && !label) return null;                               // two numbers, and nothing says which one is meant
     if (!named && (LEADS_ON.test(words) || /[.,!?。！？，]$/.test(words))) return null;
     return wordsIn(words) <= (named ? 7 : 4) && guessWide(words, 24) <= 2 * 520 ? { pre, number, post: '' } : null;
   }
   // "Your code is 730518. Do not share it.": one number only, the word before it says that it is a code, and nothing says that it is not
-  const c = /^(\D*(?:\b(?:code|pin|passcode)\b(?: (?:is|ist|lautet))?|[码碼](?:是|为|為)?)\s*[:：]?\s*)(\d[\d -]{2,}\d)(\D*)$/iu.exec(s);
+  const c = /^(\D*(?:\b(?:code|pin|passcode)\b(?: (?:is|ist|lautet))?|[码碼](?:是|为|為)?)\s*[:：]?\s*)(\d[\d -]{2,}\d)(\D*|[.。；;，,]\s*\D.*)$/iu.exec(s);
   if (c && s.length <= 110 && /^(?:[.,;。，；)）】]|\s*$)/u.test(c[3]) && !/\b(?:not valid|no longer|invalid|expired|old|wrong|nicht mehr|ungültig|abgelaufen|alt)\b|失效|过期|過期|作废|作廢|不是/iu.test(s) && isValue(c[2])) return { pre: c[1], number: c[2], post: c[3] };
-  const m = /^(\S+(?: \S+)?)(\s+)(\([^()\d]{1,30}\)|[a-zà-ÿ-]+(?: [a-zà-ÿ-]+)?)$/.exec(s);
+  const m = /^(\S+(?: \S+)?)(\s+)([(（][^()（）\d]{1,30}[)）]|[a-zà-ÿ-]+(?: [a-zà-ÿ-]+)?)$/.exec(s);
   for (const number of m ? [m[1], m[1].split(' ')[0]] : []) if (number === m[1] && isValue(number)) return { pre: '', number, post: s.slice(number.length) };
   return null;
 }
@@ -192,17 +192,21 @@ export function kindOf(raw, { asText = false } = {}) {
 const KEY = /(?:^|[^\p{L}\p{N}])(?:sk-|sk_live_|sk_test_|pk_live_|rk_live_|whsec_|gh[pousr]_|github_pat_|glpat-|xox[abeoprs]-|AKIA|ASIA|AIza|ya29\.|eyJ[\w-]{8,}\.|hf_|npm_|pypi-|AGE-SECRET-KEY-|SG\.)[\w.-]{6,}|-----BEGIN [A-Z ]*PRIVATE KEY|\bBearer\s+[\w.~+/-]{16,}|(?:^|\s)(?:\d{6}-){7}\d{6}\b|:\/\/[^\s/:@]+:[^\s/@]+@/u;
 // "Password: ...", "Mein Passwort lautet ...": whatever follows, but figures alone after a word that also means the code of a door
 const SAYS_SO = /(?:(password|passwort|passphrase|kennwort|passwd|\bpwd|\bpw|api[ -]?key|secret key|access token)|(secret|token|密码|密碼|口令|密钥|密鑰))\s*(?:[:：=]|\bis\b|\bist\b|\blautet\b|是)\s*(\S.{2,})$/gimu;
+// the word on one line or in one cell, the password in the next; "pass: ...", which can also be a boarding pass
+const SAYS_ABOVE = /(?:(?:password|passwort|passphrase|kennwort|passwd|\bpwd|\bpw|\bpass|密码|密碼|口令)[ \t]*[\t\n][ \t]*|\bpass[ \t]*[:=][ \t]*)(?=[^\s]*[^\s\d])(\S{6,})$/gimu;
 /** Does this look like a password or a key? One run of letters, digits and signs, the beginning of a known key, or a word that says so. */
 export function looksSecret(raw) {
   const text = tidy(raw).trim();
   if (KEY.test(text)) return true;
   for (const [, sure, , said] of text.matchAll(SAYS_SO)) if (sure || !/^[\d\s#*-]+$/.test(said)) return true;
+  for (const [, said] of text.matchAll(SAYS_ABOVE)) if (/\d|[^\p{L}\p{N}]/u.test(said) && !/^[\d#*-]+$/.test(said)) return true;
   if (/\s|^=/.test(text) || text.length < 8 || NET.test(text) || HAN.test(text)) return false;
   const lower = /[a-z]/.test(text), upper = /[A-Z]/.test(text), digit = /\d/.test(text), mixed = (text.match(/[a-z]\d|\d[A-Za-z]|[a-z][A-Z]/g) ?? []).length;
   // B2.14#4711   #ORD20260417   B12@14:30   Türcode:4711#
   if (isCode(text) || /^[A-Z]{0,3}\d[\d.]*@\d{1,2}:\d\d$/.test(text) || /^\p{L}+code:[\d#*]+$/iu.test(text)) return false;
   // the signs of dates, file names, versions and order numbers do not count
   if ((lower || upper) && digit && /[^\p{L}\p{N}./:_,()+-]/u.test(text)) return true;
+  if (lower && upper && digit && (/^[A-Za-z\d]{6}(?:-[A-Za-z\d]{6}){2}$/.test(text) || (/[_+]/.test(text) && !/[./:,()]/.test(text)))) return true;       // as a phone suggests them; Summer_2024
   if (/^[a-f\d]{32,}$/i.test(text) && digit && (lower || upper)) return true;
   if (text.length >= 32 && lower && upper && digit && /^[\w+/=-]+$/.test(text) && mixed >= 4 && !/[a-z]{12}/.test(text)) return true;
   return text.length >= 16 && lower && upper && digit && !/[./:,()]/.test(text) && mixed >= 4;

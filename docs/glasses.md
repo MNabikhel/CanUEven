@@ -150,8 +150,8 @@ from one card to the next.
 - **What looks like a password is not sent at once.** Home asks first. It cannot recognise every password, and
   sometimes asks about something harmless.
 - **It never covers** a question, the microphone, a timer that rings or a talk. It waits until that is over;
-  after ten minutes only the line "With you: 3" on the first screen is left. A swipe down there opens the
-  cards.
+  after ten minutes only the line "With you: 3" on the first screen is left. When that line is the
+  first one there, a swipe down opens the cards; otherwise say "Show what I took along".
 - **Without a connection** the glasses still have the cards, as long as the page on the phone stays open.
 - **Gone** at midnight, when CanUEven closes, with **Done with these**, and with "forget everything". A phone that
   has no connection keeps its copy until midnight. Ticks on a list are only on the glasses, and a page that is opened

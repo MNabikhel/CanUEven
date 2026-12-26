@@ -108,9 +108,12 @@ export function pagesOf(text) {
   return pages;
 }
 
+/** The lines of a list that are ticked in the text itself: [x]. */
+export const doneIn = (text) => (kindOf(text).parts.items ?? []).flatMap((item, i) => (item.done ? [i] : []));
 /** Cells of a spreadsheet, three columns or more: each column under its heading, or null when they do not fit side by side. */
 function gridOf(text) {
-  const rows = text.split('\n').map((l) => l.split('\t')), n = rows[0].length;
+  const rows = text.split('\n').map((l) => l.split('\t')), n = rows[0].length, last = rows.at(-1);
+  while (last.length < n && last.length > 1) last.push('');                  // empty cells at the very end are not in the text any more
   if (n < 3 || rows.length < 2 || rows.some((r) => r.length !== n)) return null;
   for (const size of [Z.text, Z.small]) {
     const room = rows[0].map((_, c) => Math.max(...rows.map((r) => wide(r[c], size)))), high = rows.length * lineOf(size), gap = Math.min(40, (L.wide - room.reduce((a, b) => a + b, 0)) / (n - 1));
