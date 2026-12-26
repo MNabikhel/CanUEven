@@ -594,7 +594,7 @@ function show(content, { full = false, bottom = '', rest = false, top = '', limi
   if (talks) promised = content;
   const answer = Boolean(card && idle), home = !full && idle && content === homeText() && !first.guides;
   // the first screen in words says itself that a tap talks: below stands what the swipes do
-  const back = bottom || (home ? keys(menuLang, runsOn()[0]?.opens ? 'first' : !lost() && 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
+  const back = bottom || (home ? keys(menuLang, lost() && health && 'talk', runsOn()[0]?.opens ? 'first' : !lost() && 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
   upIsAnswer = Boolean(card && back) && !full && (!picture || picture.home);
   // a screen of one text takes its lowest line off the end of that text (draw), the others have a place for it
   const low = back ? '' : touchLine(content, told), one = full === true && low;
@@ -745,13 +745,15 @@ async function askDay() {
 }
 const dayIsOver = () => Math.abs(Date.now() - dayAsked) >= dayWait || new Date(dayAsked).getDate() !== new Date().getDate();
 /** The picture of the day with its words, or null when nothing is known of it, or more runs on than it has room for. */
-const theDay = () => (first.guides ? null : dayPicture({ now: Date.now(), ...known, pieces: [...known.pieces, ...tools.ends], notes: tools.notes, lang: menuLang, hour12: twelve(), kind: readyKind(), off: !health, answer: Boolean(card) }));
-/** The computer cannot be reached, and there is something of its own on this page that is worth more than the news of that: the
+const theDay = () => (first.guides ? null : dayPicture({ now: Date.now(), ...known, pieces: [...known.pieces, ...tools.ends], notes: tools.notes, lang: menuLang, hour12: twelve(), kind: readyKind(), off: offNow(), answer: Boolean(card) }));
+/** What the first screen can do without: the computer (true), or only an AI, which nobody has chosen yet ('ai'). Else false. */
+const offNow = () => !health || (!health.ok && health.stt.ok && Boolean(health.llm.none) && 'ai');
+/** The computer cannot be reached, or no AI is chosen yet, and there is something of its own on this page that is worth more than the news of that: the
  *  day as it was last heard, a timer that runs, a list. Every other reason not to be ready is shown as it is. */
-const lost = () => started && !health && !first.guides && Boolean(tools.note || theDay());
+const lost = () => started && Boolean(offNow()) && !first.guides && Boolean(tools.note || theDay());
 /** What runs on, as the first screen shows it: with the day there is room for one line. */
 const runsOn = (day = theDay()) => day?.notes ?? tools.notes;
-const homeText = () => { const day = theDay(); return [day?.words, runsOn(day).map((n) => n.text).join('\n'), lost() ? offWords(menuLang) : readyScreen()].filter(Boolean).join('\n\n'); };
+const homeText = () => { const day = theDay(); return [day?.words, runsOn(day).map((n) => n.text).join('\n'), lost() ? offWords(menuLang, offNow()) : readyScreen()].filter(Boolean).join('\n\n'); };
 /** The first screen as a picture, or null where nothing can be painted: then it is shown in words. */
 const homeDrawn = () => {
   if (!paints() || (!health?.ok && !lost())) return null;
@@ -759,16 +761,17 @@ const homeDrawn = () => {
   if (first.guides) return { home: true, ...firstPicture({ lang, kind, words }) };
   const day = theDay();
   if (day) return { home: true, shapes: day.shapes, bottom: day.bottom, words };
-  return { home: true, ...homePicture({ lang, kind, off: !health, time: timeText(new Date(), { lang }), notes: tools.notes, nth: Math.floor(Date.now() / 600000), answer: Boolean(card), words }) };
+  return { home: true, ...homePicture({ lang, kind, off: offNow(), time: timeText(new Date(), { lang }), notes: tools.notes, nth: Math.floor(Date.now() / 600000), answer: Boolean(card), words }) };
 };
 let homeKey = '';                          // what the first screen shows: drawn again when the minute, a line or the language changes it
 const homeKeyOf = (picture) => (picture ? JSON.stringify(picture) : homeText());
-const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = homeKeyOf(picture); return show(homeText(), { talks: !lost(), ...(picture ? { picture } : {}), ...options }); };
+const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = homeKeyOf(picture); return show(homeText(), { talks: Boolean(health), ...(picture ? { picture } : {}), ...options }); };
 // ("Nothing was recorded" is a message over it: a double tap there goes to the first screen, as from any message)
 const isHome = () => !cardShown && !tools.open && !Object.values(NOTHING_RECORDED).some((t) => $('lens').textContent.endsWith(t)) && (/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, |Work IQ 开着|Work IQ 開著|The model is loading|模型正在载入|模型正在載入)/.test($('lens').textContent) || saysReady($('lens').textContent));
 setInterval(() => {
   if (started && health && !cased && !closed && dayIsOver()) askDay();      // the picture follows a second later, below
-  if (!homeKey || !isHome() || busy || micWanted() || closed || leaving || toolLoop || cased) return;
+  // (a "not ready" gives way too, once there is something the page can show without an answer)
+  if ((!homeKey && !lost()) || !isHome() || busy || micWanted() || closed || leaving || toolLoop || cased) return;
   const picture = homeDrawn();
   if (homeKeyOf(picture) !== homeKey && (!notReady() || lost())) showHome({ stays: false });
 }, 1000);
@@ -819,7 +822,7 @@ const tools = makeTools({
     // the first screen is drawn anew: what it said about a timer is old by now, and it never says "ready" when it is not
     const why = (under && !saysReady(under)) || lost() ? '' : notReady(menuLang), text = why || (under && !saysReady(under) ? under : homeText()),
       home = text === homeText(), picture = home ? homeDrawn() : null;
-    drawTool(text, false, picture, null, home ? !lost() : text === promised); say(text);
+    drawTool(text, false, picture, null, home ? Boolean(health) : text === promised); say(text);
     if (home) homeKey = homeKeyOf(picture);
     if ((why || lost()) && !under) st(notReady(), `not ready: ${notReady()}`);
   },
@@ -1547,7 +1550,7 @@ window.addEventListener('pageshow', () => setTimeout(() => { $('q').value = ''; 
 const readyKind = () => (health?.llm.cloud || ![undefined, 'here', 'network'].includes(health?.llm.at) ? 1 : health?.workIq?.on ? 2 : 0);
 const readyText = () => voiceWords(menuLang).ready[readyKind()];
 /** Is this the first screen, in whatever language and with whichever AI it was drawn? */
-const OFF = ['en', 'zh', 'zh-Hant'].map(offWords), READY = ['en', 'zh', 'zh-Hant'].flatMap((lang) => voiceWords(lang).ready).concat(OFF), saysReady = (text) => READY.some((ready) => text.includes(ready));
+const OFF = ['en', 'zh', 'zh-Hant'].flatMap((lang) => [offWords(lang), offWords(lang, 'ai')]), READY = ['en', 'zh', 'zh-Hant'].flatMap((lang) => voiceWords(lang).ready).concat(OFF), saysReady = (text) => READY.some((ready) => text.includes(ready));
 const readyScreen = () => (glasses ? first.ready(readyText(), menuLang) : readyText());
 /** The language of the glasses' own words: that of the last question. Before the first one it is the only one that is
  *  spoken, or with both the one this page is in. */

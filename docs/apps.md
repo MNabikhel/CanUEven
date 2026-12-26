@@ -181,7 +181,7 @@ each new app.
 | Then | Do this |
 | --- | --- |
 | Change it | While it is open, hold the touchpad and say "make the text shorter". What the app has kept stays. One change at a time works best. |
-| Undo a change | Say "undo that", or press **Undo** on the screen Apps |
+| Undo a change | Say "undo that" right after it, or press **Undo** on the screen Apps. It is about the last thing you did: a list or a timer from before the change stays |
 | Answer a question back | If your wish can mean different things, the glasses ask one short question. Tap and answer, or double tap for "you decide". |
 | Change an included app | Open it on the screen Apps and press **Change**. The included one stays as it is. |
 

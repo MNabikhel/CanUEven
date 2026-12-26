@@ -6,7 +6,7 @@ import { STOPPED_OFF } from '../builder/maker.mjs';
 import { together } from '../builder/together.mjs';
 import crypto from 'node:crypto';
 import { isChinese } from '../lib.mjs';
-import takeback from './takeback.mjs';
+import takeback, { wantsBack } from './takeback.mjs';
 import { planEarly, planWide, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
 import { planNamed, byService } from '../assistant/services.mjs';
 import { rows, setUse, mayUse } from '../assistant/allowed.mjs';
@@ -21,7 +21,7 @@ import { takenBack } from '../assistant/whole.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
 const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|收回|复原|復原|取消刚才的|取消剛才的)[。！]*$/iu;
-const backs = (text) => BACK.test(text.trim());           // "never mind" takes nothing back (takeback.mjs)
+const backs = (text) => BACK.test(text.trim()) || wantsBack(text);           // "never mind" takes nothing back (takeback.mjs)
 // cloud: the service the switch would name, or none (a model of one's own needs no switch)
 const list = (ctx) => ({ ...rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() }), ...(whereTo(ctx.cfg?.provider) ? { cloud: ctx.cfg.provider.name, appsSeen: sightOn(ctx.folder, ctx.cfg) } : {}) });
 

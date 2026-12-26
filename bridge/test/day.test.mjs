@@ -5,7 +5,7 @@ process.env.TZ = 'Europe/Amsterdam';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayPicture, readDay } from '../glasses/day.js';
+import { dayPicture, homeKeys, offWords, readDay, whereWords } from '../glasses/day.js';
 import { L, MARK } from '../glasses/lens.js';
 import { pixelsOf } from '../glasses/text.js';
 
@@ -281,4 +281,13 @@ test('the line of the cards that were taken along gives way to another line, nev
 test('a meeting of the night that overlaps one from before midnight counts to what is left of it', () => {
   // the one that begins after 1:00 is not among today's pieces, but the meeting that is on runs into it
   play([meet('Late', at(22), at(25, 30)), meet('Runs into it', at(25, 15), at(26))], { from: at(21), to: at(27) });
+});
+
+test('with no AI chosen it says so, in each language, and a tap still talks; without the computer nobody listens', () => {
+  for (const [lang, top, words, talk] of [['en', 'No AI yet', 'No AI yet. Choose one in CanUEven on the computer.', /^Tap: talk/], ['zh', '还没有 AI', '还没有 AI。请在电脑上的 CanUEven 里选择一个。', /^轻点：说话/], ['zh-Hant', '還沒有 AI', '還沒有 AI。請在電腦上的 CanUEven 裡選擇一個。', /^輕點：說話/]]) {
+    assert.equal(whereWords(lang, 0, 'ai'), top); assert.equal(offWords(lang, 'ai'), words);
+    const line = { notes: [{ text: 'x', opens: true }] };
+    assert.match(homeKeys(lang, { ...line, off: 'ai' }), talk); assert.doesNotMatch(homeKeys(lang, { ...line, off: true }), talk);
+    assert.notEqual(offWords(lang), words); assert.doesNotMatch(homeKeys(lang, { off: 'ai' }), /apps|应用|應用/);
+  }
 });
