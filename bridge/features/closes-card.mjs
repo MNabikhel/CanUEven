@@ -20,13 +20,18 @@ export function saysYes(text) {
   return YES.test(s) || ZH_YES.test(s);
 }
 
+// "Delete this app?" (glasses/app.js): only a no is taken here. A yes stays a tap
+const KEEPS = /^(?:(?:no|please)[, ]+)*(?:(?:don't|do not) (?:delete|remove) (?:it|that|this)|keep (?:it|that|this))(?:[, ]+please)?$|^(?:不|[别別]|不要|不用|先?[别別])(?:删|刪|删除|刪除|收起)(?:了|它)?$|^(?:留着|留著|保留)(?:它|吧)?$/iu;
+const keeps = (text) => KEEPS.test(String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[\s.!。！]+$/u, ''));
+
 export const closesCard = {
   name: 'closesCard',
   // not over a question of an app that is being made, and not to a timer that rings over the card
-  match: (text, ctx) => (ctx.card && !ctx.maker?.answering?.() && ctx.about?.last?.did !== 'rang' && saysNo(text) ? { do: 'close' } : null),
+  match: (text, ctx) => (ctx.card && !ctx.maker?.answering?.() && ctx.about?.last?.did !== 'rang' && (saysNo(text) || (ctx.card === 'delete' && keeps(text))) ? { do: 'close' } : null),
   onDisplay: (text, ctx) => Boolean(closesCard.match(text, ctx)),
   run(asked, ctx) {
     stillThere(ctx.lastDeed);                                              // "undo" still reaches what was done before the card
+    if (ctx.card === 'delete') return { reply: ctx.zh ? '好的，什么都没有删除。' : 'OK, nothing was deleted.', leave: true };
     return { reply: ctx.zh ? '好的，已关闭。别的都没有改。' : 'OK, closed. Nothing else was changed.', leave: true };
   },
 };
