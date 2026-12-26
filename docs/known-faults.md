@@ -18,6 +18,8 @@ back, say or type the change again.
 - 新建一个旅行清单 ("make a new travel list") with a list open: the AI's new list takes its place on the
   screen. 撤销 ("undo") brings the old one back.
 
+- It offers a line ("Did you mean ...?") and you say "yes, but make it thirty": a timer that is already running is
+  set to thirty minutes. Say "no" and then the whole order again. "Undo" puts the timer back.
 - "Add apples, I changed my mind": the apples are added. "Add apples, never mind" adds nothing. And "set a five
   minute timer, I changed my mind" starts a timer with that name. "Undo" takes either back.
 - 加苹果，改主意了，加香蕉 ("add apples, changed my mind, add bananas") adds both.
