@@ -33,7 +33,7 @@ export const keys = (lang, ...which) => which.filter(Boolean).map((k) => touchWo
 /** A key line of a tool that a tap does not talk from: it says how to talk, which is by holding the touchpad.
  *  It stands right after "Tap". Where there is no room, the swipe is left unsaid: talking matters more. */
 export function withHold(line, room = 552) {
-  const lang = /轻点|点两下|滑动|上滑|下滑/.test(line) ? 'zh' : /輕點|點兩下|滑動/.test(line) ? 'zh-Hant' : 'en';
+  const lang = /輕點|點兩下|滑動/.test(line) ? 'zh-Hant' : /轻点|点两下|滑动|上滑|下滑/.test(line) ? 'zh' : 'en';       // 上滑 is written the same in both
   if (!/^(?:Tap: |轻点：|輕點：|Double tap: |点两下：|點兩下：)/.test(line) || /(?:Tap: (?:talk|ask|say)|[轻輕][点點]：(?:说|說|提问|提問|问|問))/.test(line)) return line;
   const parts = line.split('   '), after = /^(?:Tap: |轻点：|輕點：)/.test(line) ? 1 : 0;
   parts.splice(after, 0, keys(lang, 'hold'));

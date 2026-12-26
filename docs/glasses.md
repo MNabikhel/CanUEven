@@ -35,7 +35,8 @@ left halfway.
 is next and how long you have: "Next 16:00, Call the plumber". In the last hour before it the minutes are
 large ("24 min"), and the time moves to the corner. Under it lies the rest of the day as one line: a full dot
 is a reminder, an open one is a timer that runs, and the upright mark is now. With two lines about what is still going
-on, those stand there instead. No AI has a part in this.
+on, those stand there instead. The line of the cards you took along does not count: it gives way to another line.
+A reminder that you set or remove on the computer is there, or gone, within about a quarter of a minute. No AI has a part in this.
 
 **When the computer cannot be reached,** the day, your running timers and your list stay on the first screen, with
 "No connection" above them, and a swipe down still opens the first line. A saved reminder for another day does not ring
@@ -164,7 +165,8 @@ from one card to the next. A long text or a list is swiped through first.
   sometimes asks about something harmless.
 - **It never covers** a question, the microphone, a timer that rings or a talk. It waits until that is over;
   after ten minutes only the line "With you: 3" on the first screen is left. When that line is the
-  first one there, a swipe down opens the cards; otherwise say "Show what I took along".
+  first one there, a swipe down opens the cards; otherwise say "Show what I took along". On a day with
+  reminders it makes room for a timer or a list.
   It comes after a timer, a talk and steps, and before a list.
 - **A new card can come over an answer.** A double tap brings the answer back.
 - **Without a connection** the glasses still have the cards, as long as the page on the phone stays open.
@@ -174,9 +176,9 @@ from one card to the next. A long text or a list is swiped through first.
 - CanUEven never looks at your clipboard by itself. It gets a text only when you paste it. A paste into a field
   goes into that field, as always.
 
-**Timers.** A timer runs on while you do other things, takes the display when time is up, and
-its ring blinks. A swipe up puts a minute on; with one timer a swipe down takes one off, with several it
-shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
+**Timers.** A timer runs on while you do other things, takes the display when time is up (while an
+answer is on its way, right after it), and its ring blinks. A swipe up puts a minute on; with one
+timer a swipe down takes one off, with several it shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
 at most twelve hours ahead. If that would be on another day, or late at night, it sets nothing and
 asks: AM or PM? One typed in the chat on the computer is instead kept like a reminder for another

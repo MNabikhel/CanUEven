@@ -40,6 +40,10 @@ export const FIXED = {
   there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
   noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
+  needsAi: say('That needs an AI, and none is chosen yet.', '这需要 AI，但还没有选好。'),
+  hello: say('Hello. Try: set a timer for ten minutes.', '你好。可以试试：十分钟计时。'),
+  welcome: say("You're welcome.", '不客气。'),
+  notDone: say('All right. Nothing was done.', '好的，什么都没有做。'),
   oneOfThese: say('Is it one of these?', '是下面哪一个？'),
   didYouMean: say('Is this what you meant?', '你问的是这个吗？'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
@@ -76,6 +80,17 @@ const ABOUT_CANUEVEN = /can ?u ?even|lm ?studio|work ?iq|\bin (?:the )?settings\
 /** Is it a question rather than a wish? With an app open, a wish changes the app. */
 const QUESTION = /[?？]\s*$|^(?:what|why|how|who|when|where|which|is|are|am|do|does|did|can|could|will|would|should)\b|(?:吗|嗎|么|麼)\s*$|^(?:为什么|為什麼|怎么|怎麼|什么|什麼|谁|誰)/i;
 
+/** Which version this is, and the language of the page: about this program, also where nothing in the sentence names it. */
+const OF_THE_PAGE = /^(?:what|which) version (?:is|do|am|are|have)\b|^(?:这是)?(?:哪个|什么|哪個|什麼)版本(?!的)|版本号|版本號|(?:切换|切換|更改|改变|改變)(?:页面|頁面|界面)?(?:的)?(?:语言|語言)|^(?:请|請)?(?:换|換|切换|切換|改)(?:成|到|为|為)(?:英文|英语|英語|中文)[。！!]*$/i;
+/** A greeting, thanks or a refusal needs no AI: 'hello', 'welcome', 'notDone', or '' for anything else. */
+function smallTalk(text) {
+  const said = text.trim().replace(/[\s.!。！~]+$/u, '').replace(/’/g, "'");
+  if (/^(?:hi|hey|hello|hello there|good (?:morning|afternoon|evening)|你好|您好|嗨|哈[喽囉罗]|早上好|晚上好)$/i.test(said)) return 'hello';
+  if (/^(?:ok(?:ay)?,? )?(?:thanks|thank you|thx|cheers)(?: (?:a lot|so much|very much))?$|^(?:好的?，?)?(?:谢谢|謝謝|多谢|多謝)[你您啦了]?$/i.test(said)) return 'welcome';
+  if (/^(?:no|nope|nah|never ?mind|not now|no,? (?:thanks|thank you)|不|不要|不用|不用了|不必|别|別|算了|不用，?谢谢)$/i.test(said)) return 'notDone';
+  if (/^(?:please )?(?:do not|don't|dont) (?:set|start|build|make|open|add|create|do|remind|show|delete|cancel|stop|play)\b[^,;?]{0,50}$/i.test(said) || /^no (?:timers?|apps?|lists?|reminders?|alarms?)(?: please| now| today)?$/i.test(said)) return 'notDone';
+  return /^(?:请|請)?(?:不要|不用|别|別|不必)(?:再)?(?:计时|計時|定|设|設|做|建|打开|打開|加|开始|開始|提醒|创建|創建|取消|删|刪)[^，,？?吗嗎]{0,20}$/u.test(said) ? 'notDone' : '';
+}
 /** A bare answer or thanks says nothing about what to change. */
 /** With an app open, only a sentence that says what to do is a change to it: talk is talk. */
 const CHANGE = /\b(?:make|add|change|remove|delete|use|show|put|turn|let|count|start|stop|fix|rename|give|hide|move|set|double|keep|replace|swap|don'?t|do not|no more|instead|should|bigger|smaller|larger|faster|slower|colou?rs?|more|less)\b|改|加|换|換|去掉|删|刪|让|讓|把|做成|显示|顯示|不要|太|大一点|大一點|小一点|小一點|快一点|慢一点/i;
@@ -211,6 +226,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const placeButton = (e, language) => ({ label: ((name) => (language === 'zh-Hant' ? traditional(name) : name))(NAMES[e.place]?.[language === 'en' ? 0 : 1] ?? e.does), do: { action: 'map.show', values: { id: e.place } } });
   // a question with no AI to answer it: first the button that chooses one
   const chooseAi = (rest, language) => [{ ...placeButton(entryAt('home.choose'), language), label: pick(language, say('Choose an AI', '选择 AI')) }, ...(rest ?? []).slice(0, 2)];
+  const needAi = (text, language) => newLine({ said: text, text: pick(language, FIXED.needsAi), choose: chooseAi([], language), offer: true, needsAi: true });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {
     const more = found(text, state, 3).map((f) => f.id).concat('first-step', 'what-can-you-do').filter((x) => x !== id && words(x, state, language));
@@ -335,6 +351,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         ...(kind === 'meant' && part.tool.which ? { choose: part.tool.offers.map((o) => ({ label: o.label, say: o.say })) } : {}),
         ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask, company: held.company }] } : {}),
         said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
+        // worked out by the glasses' own rules, and no more than words: the display on the page shows them too
+        ...(!tool && !place && !part.parts?.length && !held ? { answer: true } : {}),
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
       });
       if (part.parts?.length || tool) line.did = true;
@@ -380,15 +398,22 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // set-up help is written down: it needs no model, and no model words it
     // with an AI ready, only a sentence about this program: one that just shares a word is the AI's
     // the app on this page's glasses asks to be talked to ("Tap: talk"): what is no question and nothing of CanUEven's is for it
-    const app = at?.screen === 'try' && at.around?.talk ? String(at.around.talk) : '';
+    const app = (at?.screen === 'try' || at?.trying === true) && at.around?.talk ? String(at.around.talk) : '';
     if (app && !asks(text) && !ours(text)) return keep(newLine({ said: text, text: pick(language, say(`Given to ${app}.`, `已交给“${app}”。`)), tool: { kind: 'app', do: 'words', words: text } }));
 
     const mine = ours(text), topic = setupHelp(text);
+    // on the page with the display, before any AI is chosen, people type what they would ask the glasses: a guess at which
+    // control they mean, or another screen, is no answer to that
+    // (what the written help surely answers, "is it free?", is about this program too)
+    const free = at.trying === true && state.ai === 'none' && !state.company && !mine && !strict && !/^how (?:do|can) (?:i|we) (?:start|begin)\b|怎么开始/i.test(text.trim())
+      && !OF_THE_PAGE.test(text.trim()) && !found(text, state, 3).some((f) => f.sure);
+    const small = free ? smallTalk(text) : '';
+    if (small) return keep(newLine({ said: text, text: pick(language, FIXED[small]) }));
     // an account with no credit: only a question shows that it has some again, so a question is still sent
     const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim()) && !topic && !found(text, state, 3).some((f) => f.sure && f.id !== 'no-ai');   // no credit is not "no AI yet"
     if (topic && (mine || (state.ai === 'none' && !retry))) {
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
-      const line = helpLine(text, id, state, language);
+      const line = free ? null : helpLine(text, id, state, language);
       if (line) {
         const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && !state.noCredit && asks(text);
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
@@ -398,6 +423,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (state.ai === 'none' && !retry) {
       if (OFF_A_LIST_RE.test(text.trim())) return keep(newLine({ said: text, text: pick(language, FIXED.listThere) }));
       const sure = found(text, state, 3).find((f) => f.sure);
+      if (free) return keep(needAi(text, language));
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
       if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(mine || why ? line : unsure(line, sure.id, text, state, language))); }
@@ -510,7 +536,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         return forgets === came.era ? keep(line) : line;
       }
       const around = at?.around && typeof at.around === 'object' && JSON.stringify(at.around).length < 20000 ? at.around : null;
-      const where = { screen: String(at?.screen ?? ''), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
+      const where = { screen: String(at?.screen ?? ''), ...(at?.trying === true ? { trying: true } : {}), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
       if (BACK.test(said)) {
         // only the last thing: typed "undo" must not reach an older change and, say, set an address again
         const newest = [...lines].reverse().find((l) => l.back || l.did);
@@ -536,6 +562,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       }
       catch (e) {
         if (signal?.aborted) return add({ said, text: pick(language, FIXED.stopped) });
+        if (e?.none && where.trying) return keep(needAi(said, language));
         throw Object.assign(new Error(sentence(e, language)), { status: e?.status ?? 500 });
       }
     } finally { busy = false; saying = null; }

@@ -61,7 +61,7 @@ import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { together, shapes } from './builder/together.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
-import { readReminders } from './features/reminders.mjs';
+import { readReminders, switches } from './features/reminders.mjs';
 import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
@@ -79,6 +79,7 @@ import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
+import { timePutRight } from './assistant/whole.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 import { nothingDone } from './assistant/nothing.mjs';
 import { wishes } from './talk/two.mjs';
@@ -248,6 +249,9 @@ let forgotten = 0;
 // an old one it goes to no model: it can be from the time Work IQ was on (settingsChanged in features/said.mjs).
 let since = crypto.randomUUID();
 const COMES_BACK = ['practice', 'steps', 'quiz', 'shape'];              // the tools whose words the page sends back for a model
+/** What the glasses get to show. The rules write their titles (购物清单) in Simplified: here they take the characters chosen in Settings. */
+const titled = async (tool, ctx) => (!ctx.zh || !tool ? tool : { ...tool, ...(typeof tool.title === 'string' ? { title: await ctx.script(tool.title) } : {}), ...(tool.kind === 'did' && tool.also ? { also: await Promise.all(tool.also.map((t) => titled(t, ctx))) } : {}) });
+const allTitled = async (also, ctx) => also && Promise.all(also.map(async (a) => ({ ...a, tool: await titled(a.tool, ctx) })));
 // Timers stand still while the computer sleeps, so the clock is looked at too, when a request comes
 // in (forgetAt; 0 while something is being answered). heldUntil: a picture waits at least so long for
 // its question. answering: how many answers are being written; the idle time starts after the last.
@@ -380,7 +384,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // when a short request goes wrong, the question itself is still asked; it says what is wrong if that does too
     const asksOn = (e) => { until.check(); if (until.cancel?.aborted || e.slow || e.noLoad) throw e; return null; };
     const quiet = onProgress && ((p) => onProgress({ ...p, answer: '' }));
-    const form = sorts && offerTo && !far ? await framed(text, { ask: provider.ask, model: llmUrl, offerTo, kept: offerTo.kept?.() ?? [], zone, carried: (line, holds) => offerOf(line, text, { ...offerTo, holds }), onProgress: quiet, cancel: until.cancel }).catch(asksOn) : null;
+    const form = sorts && offerTo && !far ? await framed(text, { ask: provider.ask, model: `${llmUrl} ${since}`, offerTo, kept: offerTo.kept?.() ?? [], zone, carried: (line, holds) => offerOf(line, text, { ...offerTo, holds }), onProgress: quiet, cancel: until.cancel }).catch(asksOn) : null;
     until.check();
     if (form?.offers.length) {
       talk.splice(talk.indexOf(mine), 1);
@@ -640,12 +644,12 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], alarms = [], older = null, last = null, hour12, encrypted = false, sealed = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, card = '', has = [], timers = [], alarms = [], older = null, last = null, hour12, encrypted = false, sealed = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, card, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -728,12 +732,12 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
 const REMINDER_LINE_MS = 10000;            // longer than this, and what was to be kept in mind is offered as a note
 /** The timers a page says it holds: with their names, and which are at a time of day or remind. */
 const heldTimers = (timers) => timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8);
-/** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
+/** What the page with the tools says with a question: { about, card, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
 function fromTools(header) {
   if (!header) return {};
-  let about = null, has = [], timers = [], alarms = [], older = null, hour12;
-  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = heldTimers(said.timers); alarms = timeReminders(said.alarms); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
-  return { tools: true, about, has, timers, alarms, older, hour12 };
+  let about = null, card = '', has = [], timers = [], alarms = [], older = null, hour12;
+  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (['meant', 'along'].includes(said.card)) card = said.card; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = heldTimers(said.timers); alarms = timeReminders(said.alarms); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about, card, has, timers, alarms, older, hour12 };
 }
 /** The reminders for a time of day a typed page on this computer holds: only for "cancel my 9:30 alarm" (features/stop-at.mjs). */
 function timeReminders(list) {
@@ -845,7 +849,7 @@ async function chatRules(text, at = {}) {
       aside = true;                                                       // as in ask-text
       const answered_ = await ran(wanted, ctx).finally(idleFromNow).catch((e) => (e.held ? null : fromQuestion(e)));
       if (!answered_) return null;                                        // it names an app: the chat asks first, as for a question
-      const { reply, tool, still, also, ask } = await typedHere(answered_, wanted.asked, ctx);
+      const { reply, tool: made, still, also: behind, ask } = await typedHere(answered_, wanted.asked, ctx), tool = await titled(made, ctx), also = await allTitled(behind, ctx);
       if (still) aside = ctx.aside;
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
@@ -2396,7 +2400,7 @@ async function api(req, res, route, query) {
       else {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
         const theirs = fixesNote(text) || (!cameBefore?.answered && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
-        const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
+        const meant = !theirs && !onDraft(tools.about) && (correction(text, last && timePutRight(last.text)) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
@@ -2441,7 +2445,8 @@ async function api(req, res, route, query) {
     ctx.lastDeed = lastDeed;
     // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
     const offerTo = {
-      kept: () => { try { return readReminders(paths.kept).filter((i) => i.at > Date.now()); } catch { return []; } },
+      // not with notes off, and not where their words may not be shown (features/kept.mjs): an offer says them
+      kept: () => { const { on, encryptedOnly, unread } = switches(paths.kept); try { return on && !unread && (encrypted || !encryptedOnly) ? readReminders(paths.kept).filter((i) => i.at > Date.now()) : []; } catch { return []; } },
       may: mayUse(paths.kept), ctx, listed: Boolean(tools.has?.includes('list') || tools.about?.kind === 'list'), running: (tools.about?.timers ?? tools.timers ?? []).length,
       understand: (line) => featureFor(line, { ...featureContext({ ...from, text: line, typed: true }), write: () => Promise.reject(new Error('No model is asked about an offer.')) }),
     };
@@ -2491,6 +2496,7 @@ async function api(req, res, route, query) {
         else if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
         if (lastAsked?.turn === turn) lastAsked.ordered = true;          // "undo" right after is about the order (talk/)
       }
+      tool = await titled(tool, ctx); also = await allTitled(also, ctx);
       const did = [wanted.asked.two?.order ?? wanted.asked].filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
       log(`${route === 'ask-text' ? 'typed' : how} -> ${which}`, secret || did.some((d) => d.feature.quiet || d.feature.secret?.(d.asked, ctx)) ? '' : `| "${text}"`, cameWith);
       // timers or a list kept from before are not in that answer: said under it, never instead of it

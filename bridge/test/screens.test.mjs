@@ -587,7 +587,7 @@ test('out of an app\'s screen the keyboard stays on the card, also when the brow
   const window = { scrollTo() {}, addEventListener: (name, fn) => { hear[name] = fn; } };
   let open = 'pong';
   const ownApps = { show: (id) => { shown.push(id); const was = open; open = id; return !id && Boolean(was); }, refresh() {} };
-  const run = new Function('$', 'ownApps', 'history', 'location', 'window', 'setTimeout', 'document', `const screens = ['home', 'apps'], openMenu = () => {}, forgetHomeKey = () => {}, drawUnsaved = () => {}, drawStopped = () => {}, refreshApps = () => {}; ${code.slice(from, to)}; return { go, leaveApp };`)($, ownApps, history, location, window, (fn) => steps.push(fn), { querySelectorAll: () => [] });
+  const run = new Function('$', 'ownApps', 'history', 'location', 'window', 'setTimeout', 'document', `const screens = ['home', 'apps'], openMenu = () => {}, forgetHomeKey = () => {}, drawUnsaved = () => {}, drawStopped = () => {}, placeDisplay = () => {}, refreshApps = () => {}; ${code.slice(from, to)}; return { go, leaveApp };`)($, ownApps, history, location, window, (fn) => steps.push(fn), { querySelectorAll: () => [] });
   run.go('app-pong'); run.leaveApp();
   assert.deepEqual(shown, ['pong'], 'nothing is drawn before the browser has taken its step: that step would take the keyboard off the card again');
   for (const step of steps.splice(0)) step();
@@ -606,8 +606,9 @@ const E2B = { name: 'Gemma 4 E2B', gb: 4.4 };
 const table = [
   ['nothing answers any more', { health: null, pc: pc() }, 'stopped', /^To start it again, double-click windows-start\.bat in the CanUEven folder and leave its window open\.$/],
   ['... and there is a shortcut', { health: null, pc: pc(), shortcut: true }, 'stopped', /double-click CanUEven on the desktop/],
-  ['no LM Studio on this computer', { health: down('unreachable'), pc: pc(), lm: { missing: true } }, 'choose', /later in Settings/],
-  ['LM Studio was never opened', { health: down('unreachable'), pc: pc(), lm: { unopened: true } }, 'choose', /./],
+  ['no LM Studio on this computer', { health: down('unreachable'), pc: pc(), lm: { missing: true } }, 'try first', /^This is what the glasses show\. No glasses and no AI needed\.$/],
+  ['nothing is chosen, and LM Studio is not asked yet', { health: down('unreachable', { none: { en: 'x' } }), pc: pc() }, 'try first', /No glasses/],
+  ['LM Studio was never opened', { health: down('unreachable'), pc: pc(), lm: { unopened: true } }, 'try first', /./],
   ['a company answers: LM Studio does not matter', { health: { ...good, llm: { ok: true, cloud: true, provider: 'OpenAI' } }, pc: pc(), lm: { missing: true } }, 'first', /This computer is ready/],
   ['its server is off', { health: down('unreachable'), pc: here, lm: { inUse: true } }, 'fault', /^Its server is off/],
   ['it could not be started', { health: down('unreachable'), pc: here, lm: { inUse: true, startWhy: 'LM Studio did not start.' } }, 'fault', /^LM Studio did not start\.$/],
@@ -661,6 +662,17 @@ test('each part of Home belongs to a state, stays hidden until then, and every p
   // blue means "do this next": none where all is well
   for (const part of ['home-build', 'works', 'home-glass', 'connect']) { const from = home.indexOf(`id="${part}"`), end = home.indexOf('class="gap', from); assert.doesNotMatch(home.slice(from, end < 0 ? undefined : end), /class="btn next"/, part); }
   assert.deepEqual([...panel.matchAll(/<button class="go" data-go="([a-z]+)"/g)].map((m) => m[1]), ['home', 'try', 'apps', 'things', 'connectors', 'settings']);
+});
+
+test('a page whose script never began says so by itself after a while, and one that began does not', () => {
+  const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), app = read('app.html'), panel = read('panel.html');
+  for (const [page, what, script] of [[app, 'Scan the code again.', app.slice(app.lastIndexOf('<script type="module">'))], [panel, 'Load it again', read('panel.js')]]) {
+    const late = page.match(/<p id="late"[^>]*>(.*?)<\/p>/)?.[1] ?? '';
+    assert.ok(late.includes('This page did not load completely.') && late.includes(what) && /[\u4e00-\u9fff]/.test(late), late || 'no such line');
+    assert.match(page, /#late \{[^}]*animation: late-line [\d.]+s 15s backwards/, 'no script is needed for it');
+    assert.match(page, /@keyframes late-line \{ from, to \{ visibility: hidden; max-height: 0; /, 'and it takes no room until then');
+    assert.match(script.replace(/^(?:<script[^>]*>|import .*|\/\/.*|\s*)\n/gm, '').split('\n').slice(0, 3).join('\n'), /\$\('late'\)\.hidden = true;/, 'the first thing it does');
+  }
 });
 
 test('what is running is one fact a line, with its Chinese words, and says where questions go', () => {
@@ -761,7 +773,7 @@ test('Settings does not move when the saved settings arrive: the line under "Sen
 test('at a large zoom the phone\'s code fits the window and is brought into sight, and a focused button stays there', () => {
   assert.match(panel, /\.setup \.code \{ width: min\(240px, calc\(100vh - 48px\)\); \}/, 'never taller than the window');
   assert.match(read('panel.js'), /if \(codeOpen\) \$\('connect'\)\.querySelector\('\.code'\)\.scrollIntoView\(\{ block: 'center' \}\);/);
-  assert.match(read('panel/builder.js'), /\$\('app-ideas'\)\.hidden = true; document\.activeElement\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\); \}/, 'what moved up is scrolled back to');
+  assert.match(read('panel/builder.js'), /\$\('app-ideas'\)\.hidden = true; if \(\$\('wish'\)\.getClientRects\?\.\(\)\.length !== 0\) document\.activeElement\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\); \}/, 'what moved up is scrolled back to');
 });
 
 test('"More choices in Settings" goes to the chosen service on the screens as they are now', () => {

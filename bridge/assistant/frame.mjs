@@ -143,12 +143,26 @@ function partSaid(name, both) {
   if (zh.length) return zh.length === 1 ? both.includes(zh[0]) : zh.some((c, i) => i && both.includes(zh[i - 1] + c));
   return it.split(/[^\p{L}\p{N}'-]+/u).some((w) => w.length > 2 && !/^(?:the|and|for|with|from)$/.test(w) && saidSo(w, both));
 }
-/** What there is now and what the sentence holds, for the request and for the check. kept: the reminders saved for later. */
-export async function nowOf(sentence, { ctx, listed = false, kept = [] }) {
-  const s = await readAs(sentence), both = `${s}\n${String(sentence).toLowerCase()}`, all = ctx.about?.timers ?? ctx.timers ?? [], known = ctx.about?.kind === 'list' && !ctx.about.held;
+/** Those of the person's own words that are also in the words of a reminder: "dentist". A model is given these and no other
+ *  word of a reminder (docs/security.md). '' where they only sound alike. */
+function wordsShared(label, s) {
+  const it = String(label ?? '').toLowerCase();
+  if (HAN.test(it)) {
+    const flat = it.replace(/\s/g, ''), own = [...s.replace(/\s/g, '')], runs = own.flatMap((_, i) => { let n = 0; while (i + n < own.length && flat.includes(own.slice(i, i + n + 1).join(''))) n++; return n ? [own.slice(i, i + n).join('')] : []; });
+    return runs.filter((r) => HAN.test(r)).sort((a, b) => b.length - a.length)[0] ?? '';
+  }
+  // the very words first: "rang" also counts as "call", and is no name for it
+  const words = (x) => x.split(/[^\p{L}\p{N}'-]+/u).filter(Boolean), alike = [...new Set(words(s))].filter((w) => partSaid(w, it)), same = alike.filter((w) => words(it).includes(w));
+  return (same.length ? same : alike).join(' ');
+}
+/** What there is now and what the sentence holds, for the request and for the check. kept: the reminders saved for later.
+ *  may(id): what is switched off under "What the assistant may use" is named to no model. */
+export async function nowOf(sentence, { ctx, listed: aList = false, kept = [], may = () => true }) {
+  const lists = may('own:lists'), listed = aList && lists;
+  const s = await readAs(sentence), both = `${s}\n${String(sentence).toLowerCase()}`, all = may('own:timers') ? ctx.about?.timers ?? ctx.timers ?? [] : [], known = lists && ctx.about?.kind === 'list' && !ctx.about.held;
   const timers = all.filter((t) => !t.at && !t.remind).map((t) => ({ ...t, name: t.label || `${Math.round(t.seconds / 6) / 10} ${HAN.test(s) ? '分钟' : 'minutes'}`, said: partSaid(t.label, both) }));
   // of the list and the reminders the model sees only what the sentence names: the rest leads a small one astray
-  return { s, both, timers, reminders: [...all.filter((t) => (t.at || t.remind) && t.label), ...kept].map((t) => ({ ...t, name: t.label, said: true })).filter((t) => partSaid(t.name, both)), listed, known,
+  return { s, both, timers, reminders: [...all.filter((t) => (t.at || t.remind) && t.label), ...(may('own:timers') ? kept : []).map((r) => ({ ...r, saved: true }))].filter((t) => partSaid(t.label, both)).map((t) => ({ ...t, name: wordsShared(t.label, s), said: true })).filter((t) => t.name), listed, known,
     list: known ? [...new Set(ctx.about.items.filter((i) => !i.done && partSaid(i.text, both)).map((i) => i.text))].slice(0, 12) : [], other: known && !['', 'shopping'].includes(listType(ctx.about.title)), days: daysIn(s), at: clocks(s), long: seconds(s).length > 0 || Boolean(bareNumber(s)), clock: clocks(s).length > 0 || (!HAN.test(s) && (PAST_TO.test(s) || bareNumber(s)?.n <= 12)) };
 }
 export function wantFor(sentence, now) {
@@ -222,7 +236,7 @@ function own(thing, s, without = []) {
 export function linesOf(frame, now, { zone = '' } = {}) {
   const { s, both } = now, zh = HAN.test(s), say = (en, han) => (zh ? han : en), offer = (line, more) => ({ line, ...more });
   // which one: the one that was named, or the only one. Else it is asked: two of them, the model's first
-  const which = (all) => { const it = all.find((x) => x.name === frame.name); return !it ? [] : it.said || all.length === 1 ? [it] : [it, ...all.filter((x) => x !== it)].slice(0, 2); };
+  const which = (all) => { const it = all.find((x) => x.name === frame.name), alike = all.filter((x) => x.name === it?.name && x.label !== it.label); return !it ? [] : alike.length ? [it, alike[0]] : it.said || all.length === 1 ? [it] : [it, ...all.filter((x) => x !== it)].slice(0, 2); };
   const timer = (all, does, seconds = 0) => which(all).filter((t) => t.label || now.timers.length === 1).map((t) => offer(timerLine({ do: does, seconds, label: t.label }, zh), { does, ...(seconds ? { seconds } : {}) }));
   const longer = (all, n) => timer(all, 'add', n);
   const thing = own(frame.thing, both, [frame.words, frame.day]);
@@ -240,11 +254,15 @@ export function linesOf(frame, now, { zone = '' } = {}) {
   if (frame.deed === 'cancel_reminder') return which(now.reminders).map((r) => offer(say(`cancel the ${r.label} reminder`, `取消${r.label}的提醒`), { does: 'cancel' }));
   if (frame.deed === 'set_reminder' || frame.deed === 'move_reminder') {
     const at = timeMeant(frame.words, s);
-    if (!at) return [];
-    if (frame.deed === 'move_reminder') return which(now.reminders).map((r) => offer(say(`move the ${r.label} reminder to ${clockWords(at)}`, `把${r.label}的提醒改到${clockWords(at, true)}`), { does: 'move', at }));
+    // a day was said, and the form does not say which one is meant: a line without it would be about another day
+    if (!at || (now.days.length && !frame.day && (frame.deed === 'set_reminder' || now.days.length > 1))) return [];
+    const to = frame.day || now.days[0] || '';
+    // one that runs on the glasses stays within today
+    const moves = (r) => (to && !r.saved ? null : offer(say(`move the ${r.label} reminder to ${to ? `${to} at ` : ''}${clockWords(at)}`, `把${r.label}的提醒改到${to}${clockWords(at, true)}`), { does: 'move', at, day: Boolean(to) }));
+    if (frame.deed === 'move_reminder') return which(now.reminders).map(moves).filter(Boolean);
     if (!thing) return [];
     // one that is there for the same thing: most likely that one is meant, and it is asked
-    const same = now.reminders.find((r) => partSaid(r.label, thing.toLowerCase())), moved = same ? [offer(say(`move the ${same.label} reminder to ${clockWords(at)}`, `把${same.label}的提醒改到${clockWords(at, true)}`), { does: 'move', at })] : [];
+    const same = now.reminders.find((r) => partSaid(r.label, thing.toLowerCase())), moved = same ? [moves(same)].filter(Boolean) : [];
     // too far off for a clock on the glasses: later today, said so
     const day = frame.day || (nextTime(at, { zone }).at ? '' : say('today', '今天'));
     if (zh) return [...moved, offer(`${day}${clockWords(at, true)}提醒我${thing}`, { does: 'set', at })];
@@ -267,6 +285,7 @@ export function does(want, deed) {
   const at = deed.time ?? deed.when?.time ?? deed, later = ({ h, half }) => (half === 'exact' ? h >= 12 : half ? half === 'pm' : null);
   if (want.at && later(want.at) !== null && later(at) !== null && later(want.at) !== later(at)) return false;
   if (want.at ? !(at.h % 12 === want.at.h % 12 && at.m === want.at.m) : want.seconds && deed.seconds !== want.seconds) return false;
+  if (want.day !== undefined && want.day !== Boolean(deed.when?.day)) return false;
   return want.does === 'set' ? ['set', 'clock'].includes(deed.do) : want.does === 'cancel' ? ['cancel', 'stop'].includes(deed.do) : deed.do === want.does && (!want.count || deed.items?.length === want.count);
 }
 /** The sentence as the checks read it. */

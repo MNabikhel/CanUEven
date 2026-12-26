@@ -34,7 +34,7 @@ const PLACES = { timer: ['Timers', '计时', '計時'], focus: ['Timers', '计�
 
 /** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), shows(words) -> the screen says those words itself, confirm(tool) -> boolean or { again: tool },
  *  changed(). Gives back { did, change, look, close }. */
-export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {}, held = async () => null, answered: toPage = () => {} }) {
+export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {}, held = async () => null, answered: toPage = () => {}, trying = () => false, needsAi = () => {}, cleared = () => {} }) {
   const t = (key) => {
     const lang = language();
     if (lang === 'en') return WORDS.en[key];
@@ -323,8 +323,9 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       announce(t('stopped'));
     } else if (line) {
       // words the AI wrote (they came piece by piece) are also what the glasses would show
-      if (mine.words && !line.tool) toPage(text, line.text);
+      if ((mine.words || line.answer) && !line.tool) toPage(text, line.text);
       await arrived(line);
+      if (line.needsAi) needsAi();
     }
     else await failed(error, text);
     changed();
@@ -369,7 +370,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     look();
   }
   async function forget() {
-    clear();
+    clear(); cleared();
     draw();
     toField();
     try { merge(await (await ask('chat/forget', {})).json()); } catch (e) { await failed(e); }
@@ -495,7 +496,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   }
   /** Three sentences to start with: on Home, while no line is shown. */
   function starts() {
-    if (busy || find(current) || (at()?.screen ?? '') !== 'home' || !chat) return [];
+    if (busy || find(current) || (at()?.screen ?? '') !== 'home' || !chat || trying()) return [];       // three others stand there then (try-first.js)
     const { ai, step } = chat.state ?? {};
     const keys = ai === 'none' ? ['lm', 'leave', 'company'] : step === 'connect' ? ['scan', 'leave', 'company'] : ['can', 'mandarin', 'pushups'];
     const list = make('ul', 'chat-starts');
@@ -504,6 +505,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   }
   function hint() {
     const now = at() ?? {};
+    if (trying()) return t('own');
     if (chat?.state?.ai === 'none') return t('setup');
     if (now.app) return t('different');
     return t(now.screen === 'apps' ? 'app' : now.screen === 'settings' ? 'change' : 'need');
@@ -530,7 +532,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     input.setAttribute('aria-label', t('field'));
     typed();
     // made anew only when something on it changed: a button that has the keyboard keeps it through a look
-    const now = JSON.stringify([lang, whole, current, at(), chat?.state, busy && [busy.said, busy.words], lines, screened.size]);
+    const now = JSON.stringify([lang, whole, current, at(), trying(), chat?.state, busy && [busy.said, busy.words], lines, screened.size]);
     const same = now === drawn;
     drawn = now;
     if (same) return;
@@ -551,10 +553,11 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     if (inside) (([...top.querySelectorAll('button'), ...ends.querySelectorAll('button')].find((b) => name(b) === name(had))) ?? input).focus({ preventScroll: true });
     if (!whole && !busy) tooLong();
   }
-  /** More than four lines at this width: the conversation opens by itself, once for each answer. */
+  /** More than four lines at this width: the conversation opens by itself, once for each answer. Not for one that the display on the
+   *  page shows too: after "forget everything" the conversation is empty, and what was forgotten stands there. */
   function tooLong() {
     const line = find(current), box = top.querySelector('.chat-big');
-    if (!line || !box || measured.has(line.id) || line.show || line.press || line.open || typeof getComputedStyle !== 'function') return;
+    if (!line || !box || measured.has(line.id) || line.show || line.press || line.open || line.tool || typeof getComputedStyle !== 'function') return;
     if (!box.offsetHeight) return;
     measured.add(line.id);
     if (box.offsetHeight > 4 * parseFloat(getComputedStyle(box).lineHeight) + 1) openWhole(true);

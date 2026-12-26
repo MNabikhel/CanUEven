@@ -494,7 +494,7 @@ export default {
       tick() {
         for (const t of timers) if (!t.pausedAt && left(t) <= 0) ranOut.add(t.id);
         const next = ringing() ? null : due(), back = isOpen() ? view : null;
-        if (next) takeOver(() => { next.rang = now(); view = { ...view, back }; });
+        if (next) takeOver(() => { next.rang = now(); view = { ...view, gone: undefined, until: 0, back }; });   // the words "Removed" are over: they would close what rings
         else if (view.gone && isOpen() && now() >= view.until) leave();
       },
     };

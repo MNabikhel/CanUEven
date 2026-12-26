@@ -24,7 +24,7 @@ const COOKING = new Set(['salt', 'water', 'sugar', 'pepper', 'oil', 'olive oil',
 
 // "delete the first one", 删掉最后一个: the line in that place. 划掉 and "cross off" tick it, as they do a line by name
 const PLACE = /^(?:(?:oh|and|also),? )*(?:please )?(?<how>delete|remove|take off|scratch|cross off|tick off|check off|tick) (?:off )?the (?<which>first|last) (?:one|item|line|thing)(?: off)?(?: (?:too|as well|please))*$/;
-const ZH_PLACE = /^(?:(?<how>删掉|删除|去掉|划掉)(?<which>第一|最后一)[个项条]|(?:把)?(?<which2>第一|最后一)[个项条](?<how2>删掉|删了|去掉|划掉))$/u;
+const ZH_PLACE = /^(?:(?<how>删掉|删除|去掉|划掉|打勾|勾掉)(?<which>第[一二三四五六七八九十]|最后一)[个项条]|(?:把)?(?<which2>第[一二三四五六七八九十]|最后一)[个项条](?<how2>删掉|删了|去掉|划掉|打勾|勾掉))$/u;
 // of a list whose lines are not here: said to be had or done, of what everybody buys. "The food is done" is none
 const HAD = /^(?:(?:oh|and|also|ok|okay|right),? )*(?:(?:(?:i|we)(?:'ve| have)? )?(?:(?:just|already|finally) )?(?:got|bought|grabbed|picked up) (?:the |some |my )?(?<x>.{1,30}?)(?: (?:now|too|as well))*|(?:the )?(?<y>.{1,30}?) (?:is|are) (?:done|bought|in the (?:cart|basket|trolley|bag)))$/;
 const ZH_HAD = /^(?:(?:哦|对了)[，,]?)*(?:(?:我们?)?(?:已经)?(?:买到|买了|拿到|拿了)(?<x>.{1,12}?)了?|(?<y>.{1,12}?)(?:已经)?(?:买到了|拿到了|买了|拿了))$/u;
@@ -218,11 +218,19 @@ function listed(said, now) {
   if (unseen && CLEAR.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: zh ? '要删除整个清单吗？请看眼镜。' : 'Delete the whole list? Look at the glasses.' };
   const place = (about || unseen) && loose.match(zh ? ZH_PLACE : PLACE);
   if (place) {
-    const off = /delete|remove|take off|scratch|删|去掉/.test(place.groups.how ?? place.groups.how2), which = /last|最后/.test(place.groups.which ?? place.groups.which2) ? 'last' : 'first';
+    const off = /delete|remove|take off|scratch|删|去掉/.test(place.groups.how ?? place.groups.how2), named = place.groups.which ?? place.groups.which2, which = /last|最后/.test(named) ? 'last' : 'first', row = zh ? '一二三四五六七八九十'.indexOf(named[1]) : 0;
     // on a kept list the glasses know which line that is; here the English way on the display is read further down
-    if (unseen) return { sure: true, tool: { kind: 'list', do: 'change', [off ? 'offAt' : 'tickAt']: which }, reply: '' };
-    if (zh && lines.length) { const tool = { kind: 'list', do: 'change', [off ? 'off' : 'tick']: [lines.at(which === 'last' ? -1 : 0).text] }; return { sure: true, tool, reply: changeText(tool, zh) }; }
+    if (unseen && (row < 1 || which === 'last')) return { sure: true, tool: { kind: 'list', do: 'change', [off ? 'offAt' : 'tickAt']: which }, reply: '' };
+    if (zh && (which === 'last' ? lines.length : lines[row])) { const tool = { kind: 'list', do: 'change', [off ? 'off' : 'tick']: [lines.at(which === 'last' ? -1 : row).text] }; return { sure: true, tool, reply: changeText(tool, zh) }; }
   }
+  // 加苹果，算了: nothing is added
+  if (about && zh && /^(?:再)?(?:添加|加上?)[^，,。]{1,12}[，,。]\s*(?:算了|我?改(?:变|變)?主意了)$/u.test(loose)) return { sure: true, reply: '好的，什么都没有改。' };
+  // 鸡蛋别删, 别把牛奶删了: a line that is to stay. And 加两个苹果: how many of what everybody buys;
+  // 加一个按钮 is a wish for an app, and 加十个俯卧撑 a count
+  const stays = about && zh && loose.match(/^(?:(.{1,12}?)(?:先)?(?:别|不要)(?:删除?|去掉|划|拿掉)[掉了]*|(?:先)?(?:别|不要)把(.{1,12}?)(?:删除?|去掉|划|拿掉)[掉了]*)$/u);
+  if (stays && findLine(lines, stays[1] ?? stays[2]) !== -1) return { sure: true, reply: '好的，什么都没有改。' };
+  const some = about && zh && !/[?？]\s*$/.test(whole) && loose.match(/^(?:再)?(?:添加|加上|加)((?:[两二三四五六七八九十半]|\d{1,3})(?:个|瓶|盒|包|袋|斤|公斤|条|根|罐|把|块|颗|粒|箱|桶|只|片|串|卷|双|杯)(.{1,8}))$/u);
+  if (some && thing(some[2]) >= 0) { const tool = { kind: 'list', do: 'add', items: [back(some[1])] }; return { sure: true, tool, reply: changeText({ add: tool.items }, zh) }; }
   const had = unseen && !/[?？]\s*$/.test(whole) && loose.match(zh ? ZH_HAD : HAD), named_ = had ? things(had.groups.x ?? had.groups.y) : null;
   if (named_?.every((x) => thing(x) >= 0)) return { sure: true, tool: { kind: 'list', do: 'change', tick: named_.map(back) }, reply: '' };
   // from home too a whole list waits for the tap

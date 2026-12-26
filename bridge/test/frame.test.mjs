@@ -30,7 +30,7 @@ test('an order in anybody\'s words is offered in ours, nothing is done before th
   for (const [text, form, timers, say, deed] of [
     ['The varnish stays wet for an hour and a quarter, so say something after that', { deed: 'start_timer', thing: 'varnish', words: 'an hour and a quarter' }, [], 'set a timer for 75 minutes for varnish', { do: 'start', seconds: 4500 }],
     ["Hm, that's raw in the middle. I'd say eight extra for the oven", { deed: 'more_time', name: 'oven', words: 'eight' }, OVEN, 'add 8 minutes to the oven timer', { do: 'add', seconds: 480 }],
-    ['the dentist rang, half past four suits them better', { deed: 'move_reminder', name: 'call the dentist', words: 'half past four' }, DENTIST, 'move the call the dentist reminder to 4:30', { do: 'move' }],
+    ['the dentist rang, half past four suits them better', { deed: 'move_reminder', name: 'dentist', words: 'half past four' }, DENTIST, 'move the call the dentist reminder to 4:30', { do: 'move' }],
     ['这肉腌俩钟头才入味呢，到时候你可得吱一声', { deed: 'start_timer', thing: '肉', words: '俩钟头' }, [], '设一个120分钟的肉计时器', { do: 'start', seconds: 7200 }],
   ]) {
     const got = await w.send(text, form, timers);
@@ -134,6 +134,54 @@ test('only the deeds that are possible can be filled in', async () => {
 test('the model sees of the list and the reminders only what the sentence names', async () => {
   const text = 'got the candles', want = wantFor(text, await nowWith(text, { items: ['candles', 'secret present'], kept: [{ label: 'see the lawyer' }] }));
   assert.match(want, /candles/); assert.doesNotMatch(want, /secret|lawyer/);
+});
+// docs/security.md: the words of a reminder go to no model. Nor does what is switched off there
+const KEEP = (items, more = {}) => (dir) => { mkdirSync(join(dir, 'kept'), { recursive: true }); writeFileSync(join(dir, 'kept', 'remembered.json'), JSON.stringify({ on: true, items: [], ...more })); writeFileSync(join(dir, 'kept', 'reminders.json'), JSON.stringify({ items })); };
+const inDays = (n) => Date.now() + n * 86400000;
+test('of a reminder the model gets only the words the person said, and the offer still names it whole', async (t) => {
+  const items = [{ id: 'a1', at: inDays(2), label: 'Dentist about biopsy at Quastelhof', lang: 'en' }, { id: 'a2', at: inDays(3), label: '跟王医生谈化验结果', lang: 'zh' }];
+  const w = await bridge(t, { before: KEEP(items) });
+  let got = await w.send('the dentist thing is not happening any more', { deed: 'cancel_reminder', name: 'dentist' });
+  assert.deepEqual(offersOf(got), ['cancel the Dentist about biopsy at Quastelhof reminder'], got.reply); assert.match(JSON.stringify(w.model.asked[0]), /Reminders: dentist/);
+  const all = [...w.model.asked];
+  got = await w.send('王医生那边不用去了', { deed: 'cancel_reminder', name: '王医生' }); assert.deepEqual(offersOf(got), ['取消跟王医生谈化验结果的提醒'], got.reply); all.push(...w.model.asked);
+  // and one that runs on the glasses; and the ordinary question behind it all
+  await w.send('the plumber can come later I guess', { deed: 'nothing' }, [one('plumber at Zimtweg', { at: true, remind: true, clock: 900 })]); all.push(...w.model.asked);
+  await w.send('how are you', { deed: 'nothing' }); all.push(...w.model.asked);
+  assert.ok(all.length > 5); assert.doesNotMatch(JSON.stringify(all), /biopsy|Quastelhof|化验|结果|Zimtweg/);
+});
+test('a reminder that may be shown only over an encrypted connection is in no offer over another one, and none is with notes off', async (t) => {
+  const items = [{ id: 'a1', at: inDays(2), label: 'Dentist at Quastelhof', lang: 'en' }], text = 'the dentist thing is not happening any more', form = { deed: 'cancel_reminder', name: 'dentist' };
+  for (const more of [{ encryptedOnly: true }, { on: false }]) {
+    const got = await (await bridge(t, { before: KEEP(items, more) })).send(text, form);
+    assert.doesNotMatch(JSON.stringify(got), /Quastelhof/, JSON.stringify(more)); assert.equal(got.tool, undefined, got.reply);
+  }
+});
+test('timers and lists that are switched off are named to no model', async () => {
+  const now = await nowOf('Paul already brought the medicine for the soak', { ctx: { timers: [one('soak')], about: { kind: 'list', items: [{ text: 'medicine' }] } }, listed: true, kept: [], may: (id) => !['own:timers', 'own:lists'].includes(id) });
+  assert.equal(wantFor('x', now), '"x"'); assert.deepEqual(deeds(now), ['nothing', 'buy', 'to_do']);
+});
+test('a day that was said is in the line, or nothing is offered', async (t) => {
+  const gran = 'I have to phone gran on Monday, eight in the evening is best', now = await nowWith(gran), form = { deed: 'set_reminder', thing: 'phone gran', words: 'eight in the evening' };
+  assert.deepEqual(linesOf({ ...form, day: '' }, now), []); assert.match(linesOf({ ...form, day: 'monday' }, now)[0].line, /^remind me on monday at 8 pm to phone gran$/);
+  const w = await bridge(t, { before: KEEP([{ id: 'a1', at: inDays(1), label: 'Call the dentist', lang: 'en' }, { id: 'a2', at: inDays(1), label: '看牙医', lang: 'zh' }]) });
+  for (const [text, given, line] of [['the dentist has moved to Friday at ten', { deed: 'move_reminder', name: 'dentist', words: 'ten' }, 'move the Call the dentist reminder to friday at 10'], ['牙医说周一十点才行', { deed: 'move_reminder', name: '牙医', words: '十点' }, '把看牙医的提醒改到周一10点']]) {
+    assert.deepEqual(offersOf(await w.send(text, given)), [line], text);
+    const tapped = (await w.post('ask-text', { text: line }, page())).json; assert.match(tapped.tool?.text ?? tapped.reply, /Friday|星期一|周一/, JSON.stringify(tapped));
+  }
+  // one that runs on the glasses cannot go to another day: it is not offered
+  assert.deepEqual(offersOf(await w.send('the plumber has moved to Friday at ten', { deed: 'move_reminder', name: 'plumber', words: 'ten' }, [one('plumber', { at: true, remind: true, clock: 900 })])), []);
+});
+test('of two reminders with the same word both are offered', async () => {
+  const now = await nowWith('the dentist is off', { kept: [{ label: 'call the dentist' }, { label: 'pay the dentist' }] });
+  assert.deepEqual(linesOf({ deed: 'cancel_reminder', name: 'dentist' }, now).map((l) => l.line), ['cancel the call the dentist reminder', 'cancel the pay the dentist reminder']);
+});
+test('another model is asked for the form again after one that could not fill it in', async (t) => {
+  const w = await bridge(t, { names: ['made-up/model', 'another/model'] }), text = 'The varnish stays wet for an hour and a quarter, so say something after that', form = { deed: 'start_timer', thing: 'varnish', words: 'an hour and a quarter' };
+  for (let i = 0; i < 3; i++) await w.send(text, 'rubbish');
+  assert.ok(!w.model.asked.some((a) => a.response_format), 'given up on');
+  const saved = await w.post('settings', { provider: 'lmstudio', model: 'another/model' }, { from: 'computer', headers: { 'Content-Type': 'application/json' } }); assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  assert.deepEqual(offersOf(await w.send(text, form)), ['set a timer for 75 minutes for varnish']);
 });
 test('two that may be meant are both offered, the likelier one first', async () => {
   const text = 'ten minutes on top for the bread', now = await nowWith(text, { timers: [one('bread')] });

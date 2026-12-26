@@ -152,6 +152,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
+  let card = '';                           // the card it is said over: 'meant' (an offer) or 'along' (what was taken along)
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
   // One rule for every screen, so that a new one cannot be forgotten: when it is back after something covered it
   // (a timer that rang), a tap or a double tap right then is still meant for what was there before.
@@ -207,7 +208,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     keeps: (forgetting) => Object.values(tools).map((t) => t.keeps?.(forgetting) ?? '').filter(Boolean),
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
     keptClear: () => Boolean(tools[open]?.keepsClear?.()), showing: () => open,
-    forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
+    forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; card = ''; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text, true, null, null, null, true); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
@@ -220,8 +221,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const does = (what) => {
     if (!open && what === 'tap' && more.talks?.()) return false;            // the page has just said that a tap talks
     if (!open && what === 'down' && free()) {
-      const [line] = notes();              // the first one, and only while the display shows it
-      if (line?.opens && current().includes(line.text)) { tools[line.kind].fromHome?.(); return openUp(line.kind); }
+      const line = notes().find((n) => n.opens && current().includes(n.text));              // the first one that the display shows
+      if (line) { tools[line.kind].fromHome?.(); return openUp(line.kind); }
     }
     if (!open) {
       // after a question the display goes back to the tool it was asked from
@@ -243,7 +244,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** "Forget everything" was said on another screen: what the tools here hold goes too. */
     forgetAll() {
       const was = open;
-      tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
+      tapped = ''; deaf(); covered = null; under = ''; about = null; card = ''; open = ''; last = '';
       for (const t of Object.values(tools)) t.forget?.(was);
       more.forgot?.(); if (was) home('');
     },
@@ -251,7 +252,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     leaveWorkIq() {
       const was = open;
       const theirs = [was, under].filter((kind) => tools[kind]?.shelve);
-      tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
+      tapped = ''; deaf(); covered = null; under = ''; about = null; card = ''; open = ''; last = '';
       for (const t of Object.values(tools)) (t.shelve ?? t.forget)?.call(t);
       under = theirs.find((kind) => tools[kind].comesBack?.()) ?? '';   // the next order is about the same list
       more.forgot?.(); if (was) home('');
@@ -281,7 +282,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get list() { const held = tools.list?.about?.() ?? null; return held?.held ? null : held; },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
-    get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
+    get notes() { return notes(open).map(({ kind, text, opens, ends }) => ({ kind, text, opens, ends })); },
     get note() { return notes(open).map((n) => n.text).join('\n'); },
     tap() { const was = open, ignored = open && (early() || unseen()), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
@@ -330,6 +331,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     shown(text, picture) { const key = keyOf(text, picture); if (open && key === last) { there = key; tools[open].shown?.(); } },
     /** What the question asked now is about (a step, for example), or null. */
     get about() { return about; },
+    /** The card the question asked now is said over: "no thanks" closes that one, and nothing behind it (features/closes-card.mjs). */
+    get card() { return card || undefined; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() {
       tapped = '';
@@ -339,6 +342,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (from && tools[from].comesBack?.()) under = from;
       if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
       about = (from && tools[from].about?.()) || null;
+      card = ['meant', 'along'].includes(from) ? from : '';
       // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display
       const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < (l.keep ?? JUST_NOW_MS)).sort((a, b) => b.at - a.at)[0];
       if (did) about = { ...about, last: { ...did, keep: undefined, label: String(did.label ?? '').slice(0, 40) } };

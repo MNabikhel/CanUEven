@@ -1,5 +1,6 @@
 // copilot-part.mjs: GitHub's program for Copilot comes when somebody asks for it, whole and unchanged, and goes again.
 // npm is played by a stand-in; test/real-copilot.mjs does it with the real one.
+import './fixtures/new-enough-node.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

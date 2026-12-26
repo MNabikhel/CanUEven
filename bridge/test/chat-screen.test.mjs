@@ -93,6 +93,15 @@ async function screen(t, { lang = 'en', on = 'home', places = [] } = {}) {
   return s;
 }
 
+for (const [name, tool, opens] of [['a long answer opens the conversation', undefined, true], ['one that the display on the page shows too does not: "forget everything" would end on an empty page', { kind: 'forgotten' }, false]]) test(name, async (t) => {
+  const s = await screen(t), was = globalThis.getComputedStyle, make = s.page.createElement;
+  t.after(() => { globalThis.getComputedStyle = was; }); globalThis.getComputedStyle = () => ({ lineHeight: '20px' });
+  s.page.createElement = (tag) => Object.defineProperty(make(tag), 'offsetHeight', { configurable: true, get: () => 200 });
+  await s.start(); computer.says['forget everything'] = { line: { id: 'l1', text: 'Everything is forgotten.', ...(tool ? { tool } : {}) } };
+  await s.say('forget everything'); await until(() => /forgotten/.test(s.text())); await rest();
+  assert.equal(/This conversation/.test(s.text()), opens, s.text());
+});
+
 test('one field and one button: grey while empty, blue with words, and three sentences on Home only', async (t) => {
   const s = await screen(t); await s.start();
   assert.equal(s.field.placeholder, 'What do you need?'); assert.equal(s.send.textContent, 'Send'); assert.equal(s.send.className.includes('chat-next'), false);
@@ -456,5 +465,5 @@ test('an AI\'s answer is also handed to the page, for the display on Try it; the
   await s.say('a timer'); await rest();
   assert.equal(s.answers.length, 1);
   const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-  assert.match(read('panel.js'), /answered: \(said, text\) => \{ if \(\$\('try'\)\.hidden\) return; look\?\.away\(\); lens\(`Q: \$\{said\}\\n\\n\$\{text\}`\);/);
+  assert.match(read('panel.js'), /answered: \(said, text\) => \{ if \(!inSight\(\)\) return; look\?\.away\(\); shows\.answers\(said, text/);
 });

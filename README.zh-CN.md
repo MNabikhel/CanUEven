@@ -72,6 +72,8 @@
 
 第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。如果是工作单位的电脑：请到此为止，先问 IT 部门。
 
+**想先看看？** “主页”会显示眼镜的画面，下面有三句话可以点：一个计时、一个你自己的小应用、一张清单。不需要眼镜，也不需要 AI。
+
 **谁来回答？** 安装 [LM Studio](https://lmstudio.ai)（免费，有它自己的条款），打开一次，再按下载推荐模型的按钮。也可以用你自己的 API 密钥使用 ChatGPT 或 Claude，按问题收费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。如果你有付费的 GitHub Copilot 订阅，也可以用它（[Copilot 密钥](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read)，[步骤](docs/guide.md#use-github-copilot-instead-cloud)）；还没有人用真实的密钥试过。
 
 **连接手机**（与电脑同一个 Wi-Fi）：
@@ -100,7 +102,9 @@
 
 **同一个 Wi-Fi 上防监听**的功能只在 Linux 上检查过：一个程序记下浏览器和 CanUEven 之间的全部内容，里面读不出问题、回答、声音或密钥。没有人在真手机或真的 Even 应用里试过，也没有项目以外的人审查过。它挡不住篡改网络的人。
 
-用模拟程序做的自动检查在 Linux 上运行过。GitHub 设置为在它自己的 Linux、Windows 和 Mac 机器上也运行这些检查，结果见本页底部的徽章。眼镜画面的一部分在 Linux 上用 Even 的模拟器试过，最新版本没有整体试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。用一个真实的小模型（Qwen3 4B）试过：随意说出的指令，助手大约三句里做对一句，大约四句里做错一句；像本页这样简单的指令不需要模型。更大的模型应该会更好，但没有测过。[详情](docs/tested.md) · [已知问题（英文）](docs/known-faults.md)。
+**电脑上显示的眼镜画面**和发给眼镜的图片位置相同、文字相同，有一项检查会比较两者。只在 Linux 上的 Chromium 里试过；没有人和真的眼镜比较过，也没有人在 Safari、Windows 或 Mac 上试过。
+
+用模拟程序做的自动检查在 Linux 上运行过。GitHub 设置为在它自己的 Linux、Windows 和 Mac 机器上也运行这些检查，结果见本页底部的徽章。眼镜画面的一部分在 Linux 上用 Even 的模拟器试过，最新版本没有整体试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。用一个真实的小模型（Qwen3 4B）试过：更早的版本，随意说出的指令（有些一句里有几个要求）大约三句里做对一句，大约四句里做错一句。现在更多时候会给出一行可以轻点的指令：60 句新的单个指令（计时、提醒、清单）里，43 句做对了或给对了，1 句做错了，5 句只给出了错的一行。评判的是一个 AI 助手，不是人，也没有用 LM Studio 本身测过。像本页这样简单的指令不需要模型。更大的模型应该会更好，但没有测过。[详情](docs/tested.md) · [已知问题（英文）](docs/known-faults.md)。
 
 ## 更新 CanUEven
 

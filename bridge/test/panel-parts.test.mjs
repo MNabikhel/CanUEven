@@ -411,5 +411,5 @@ test('Try it: an order and a question in one sentence: the timer runs on, and th
   look.answer({ tool: { do: 'x', kind: 'nothing-known' } });
   t.mock.timers.tick(601_000); await settle();
   assert.match($('lens').textContent, /Time/i, 'the timer that came with the question rings');
-  assert.match(fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), /if \(!await openTool\(r\)\) lens\([^\n]*r\.under/);
+  assert.match(fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), /if \(mine === wipes && !await openTool\(r\)\) shows\.answers\([^\n]*r\.under/);
 });

@@ -78,6 +78,8 @@ You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB fre
 
 The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network. On a computer from work: stop here and ask IT first.
 
+**Want to look first?** Home shows the glasses' display and three sentences to press: a timer, a small app of your own, a list. They need no glasses and no AI.
+
 **Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key. With a paid GitHub Copilot plan you can use that instead ([Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read), [how](docs/guide.md#use-github-copilot-instead-cloud)); nobody has tried it with a real key yet.
 
 **Connect the phone,** on the same Wi-Fi:
@@ -109,6 +111,8 @@ simulator and with made-up sentences. Nobody has tried it on real glasses, or wi
 
 **The same Wi-Fi, hidden from listeners** was checked on Linux with a program that wrote down everything between a
 browser and CanUEven: no question, answer, sound or key could be read in it. Nobody has tried it on a real phone or in the real Even app, and nobody outside this project has reviewed it. It does not stop somebody who tampers with the network.
+
+**The glasses' display on the computer's screen** is painted at the same places and with the same words as the pictures sent to the glasses; a check compares them. It was tried in Chromium on Linux. Nobody has compared it with real glasses, or tried it in Safari, on Windows or on a Mac.
 
 Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), an earlier version did what was asked in about one of three freely worded instructions, some with several wishes at once, and got about one in four wrong. Now it offers more of them as a line to tap: of 60 new single orders for timers, reminders and lists, 43 were done or offered rightly, one was done wrongly and five got only a wrong line to tap. An AI helper judged that, no person, and LM Studio itself was not used. Plain orders like the ones on this page do not need the model. [The details](docs/tested.md) · [Known faults](docs/known-faults.md).
 

@@ -51,9 +51,14 @@ const START = { win32: ['double-click windows-start.bat in the CanUEven folder',
 /** How to start it again on this kind of computer. shortcut: there is one that starts this folder (panel/shortcut.js). */
 export const startAgain = (platform, shortcut = false) => `To start it again, ${(START[platform] ?? START.linux)[shortcut ? 1 : 0]} and leave its window open.`;
 
+/** No way in for the phone: why, as [state, title, sentence]. null: there is one, or it is not known yet. */
+export const noWayIn = (pc) => (!pc || pc.targets?.length ? null : pc.localOnly ? ['blocked', "The phone can't connect yet", 'This computer accepts no connections from other devices.']
+  : pc.encryptedOnly ? ['no safe way', 'The phone needs an encrypted way in', 'Work IQ is on, and no encrypted connection is set up.']
+    : ['no network', 'No network connection', 'Connect this computer to Wi-Fi. The code appears by itself.']);
+
 /** Which parts of Home (panel.html) each state shows under its title. */
 export const HOME_PARTS = {
-  starting: [], choose: ['where-from'], loading: ['home-wait'], first: ['connect'], away: ['connect'], glasses: ['home-glass'], question: ['home-glass'], daily: ['home-build', 'works'],
+  starting: [], 'try first': ['home-try'], loading: ['home-wait'], first: ['connect'], away: ['connect'], glasses: ['home-glass'], question: ['home-glass'], daily: ['home-build', 'works'],
   blocked: ['cannot'], 'no network': ['cannot'], 'no safe way': ['cannot'], fault: ['fix', 'works'], 'no model': ['fix', 'works'], stopped: ['home-wait'],
 };
 /** What Home shows now: { state, title, lead, stuck }. stuck: the lead says what needs putting right. Answers in English.
@@ -64,7 +69,7 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   if (!h) return is('stopped', 'CanUEven has stopped', startAgain(platform, shortcut));
   const { llm, stt } = h, own = !llm.cloud, tooBig = Boolean(llm.ok && own && llm.loaded === false && !llm.loading && lm?.model?.tooBig && lm.suggestion), none = !llm.ok && llm.code === 'no model' && Boolean(lm?.inUse);
   if (getting) return is('loading', 'Getting a model', 'Nothing else needs doing: it is used as soon as it is here.');
-  if (!llm.ok && own && (lm?.missing || lm?.unopened)) return is('choose', 'Choose your AI', 'You can change this later in Settings.');
+  if (!llm.ok && own && (llm.none || lm?.missing || lm?.unopened)) return is('try first', 'Try it now', 'This is what the glasses show. No glasses and no AI needed.');
   if ((none || tooBig) && lm.download?.error) return is('no model', 'The download did not work', lm.download.error, true);
   if (tooBig) return is('no model', 'This model is too large', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`);
   if (none && !lm.suggestion) return is('fault', 'A model is missing', llm.error);      // none that fits can be offered: the reason, and the settings
@@ -79,11 +84,7 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
 
   const [, phone, glasses, asked] = setupSteps({ health: { ok: true }, pc, setup, openFor, now });
   if (phone.state !== 'ok') {
-    if (!pc.targets?.length) {
-      return pc.localOnly ? is('blocked', "The phone can't connect yet", 'This computer accepts no connections from other devices.')
-        : pc.encryptedOnly ? is('no safe way', 'The phone needs an encrypted way in', 'Work IQ is on, and no encrypted connection is set up.')
-          : is('no network', 'No network connection', 'Connect this computer to Wi-Fi. The code appears by itself.');
-    }
+    if (noWayIn(pc)) return is(...noWayIn(pc));
     if (pc.phoneSeenAt || before) return is('away', 'Ready for the glasses', phone.state === 'bad' && pc.phoneSeenAt ? phone.detail : 'The page stops when the phone locks. Scan the code again.', phone.state === 'bad' && Boolean(pc.phoneSeenAt));
     return is('first', 'Connect your glasses', phone.state === 'bad' ? phone.detail : 'This computer is ready.', phone.state === 'bad');
   }

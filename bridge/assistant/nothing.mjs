@@ -72,7 +72,9 @@ export function notUsed(text, result) {
     const plain = part.replace(/~\d+/g, ' ').toLowerCase();
     const words = zh ? [...plain.replace(ZH_PLAIN, '')].filter((c) => /[\p{L}]/u.test(c)) : (plain.match(/[\p{L}][\p{L}'-]*/gu) ?? []).filter((w) => !PLAIN.has(w)).map((w) => w.replace(/(?<=..)s$/, ''));
     const count = COUNT[plain.trim().split(/\s+/)[0]];
-    const found = words.some((w) => used.includes(w)) || (!words.length && (length.length ? length.some((l) => seconds.has(l.seconds)) || !seconds.size : !count || [60, 3600, 1].some((n) => seconds.has(count * n))));
+    // "set three timers potatoes twenty minutes rice twelve minutes": there is a timer for every time that was said, so none is left over
+    const timed = length.length > 0 && lengths.length === timers.length && length.every((l) => seconds.has(l.seconds)) && /\btimers?\b/.test(plain);
+    const found = timed || words.some((w) => used.includes(w)) || (!words.length && (length.length ? length.some((l) => seconds.has(l.seconds)) || !seconds.size : !count || [60, 3600, 1].some((n) => seconds.has(count * n))));
     // "add another task, water the plants": the first part only says what the second one is
     if (/^(?:(?:oh|and|also) )*(?:(?:add|create|make|put in) (?:a|another|one more) (?:new )?|new )(?:task|to-?do)(?: item)?\s*[:,]?$/.test(plain.trim()) && tools.some((t) => t.kind === 'list' && t.name === 'todo')) { done++; continue; }
     const order = (zh ? ZH_WISH : WISH).test(plain.trim());

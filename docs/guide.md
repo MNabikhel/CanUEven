@@ -93,8 +93,10 @@ fetches what is still missing, and nothing half-done is used.
 
 ![Home on the computer: three steps and the code the phone scans, blurred here](readme/computer-light.png)
 
-While nothing can answer yet, Home says **Choose your AI** and offers two ways:
-LM Studio ([Step 3](#step-3-get-lm-studio-once)), or ChatGPT or Claude with a key of your own.
+While no AI is chosen yet, Home says **Try it now**: the black picture is what the glasses
+show, and the three sentences under it work without glasses and without an AI. Press
+**Choose an AI** when you want to ask anything else. It offers two ways: LM Studio
+([Step 3](#step-3-get-lm-studio-once)), or ChatGPT or Claude with a key of your own.
 
 When Home says **Connect your glasses** and shows a code, the computer side is done. You can
 try it straight away: type a question in the line at the foot of the screen and press **Send**. At the first
@@ -164,7 +166,7 @@ already work, and the start window says when the speech model is ready.
 
 ### Step 3. Get LM Studio (once)
 
-Home leads you through this step. Install LM Studio from [lmstudio.ai](https://lmstudio.ai) and
+Home leads you through this step: press **Choose an AI** there. Install LM Studio from [lmstudio.ai](https://lmstudio.ai) and
 open it once. Already have it? Then this step is done. Nothing has to be set up inside LM Studio: CanUEven
 looks after it.
 
@@ -204,7 +206,8 @@ is allowed.
   huggingface.co (the speech model) and nodejs.org (only if the computer has no
   Node.js). Only when you ask for them in the app: GitHub (the window of its own, and
   updates), LM Studio's own catalogue (a first model) and the npm registry again
-  (Microsoft's Work IQ program, if you switch Work IQ on), and huggingface.co again
+  (Microsoft's Work IQ program, if you switch Work IQ on, and GitHub's program for Copilot, about 110 MB, if you
+  choose GitHub Copilot), and huggingface.co again
   (**Hears better**, about 243 MB). The services you connect, or a cloud service you
   choose, are contacted too. These sites can hand a
   download on to their own download servers, so this list is a starting point for IT,
@@ -421,8 +424,8 @@ see [above](apps.md).)
    for OpenAI, or [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)
    for Anthropic. A key is separate from a ChatGPT or Claude subscription, and usage is
    billed to the account that owns it.
-2. While nothing answers your questions yet, paste the key on **Home**, under **Claude or
-   ChatGPT**. CanUEven sees whose key it is. Tick the box that confirms you
+2. While nothing answers your questions yet, press **Choose an AI** on **Home** and paste the key under
+   **Claude or ChatGPT**. CanUEven sees whose key it is. Tick the box that confirms you
    understand questions will leave the computer, and press **Use Claude** or **Use ChatGPT**.
    The key is tried, then saved, and you can go on with step 4. (With Work IQ on, or to choose
    the model yourself, use Settings as in step 3.)
@@ -600,9 +603,10 @@ How an update is handled:
   holds on GitHub: the same trust as downloading the ZIP from the project page yourself.
 - **Never older.** Only a version with a higher number is offered or installed, also
   when a newer ZIP was unzipped over the folder after the download.
-- **Your things stay.** Settings, keys, the phone's code, your apps and what they kept,
+- **Your things stay.** Settings, keys, your apps and what they kept,
   everything on **My things**, your connections, the speech model and the downloaded parts are
-  not touched. (A new version can bring new parts; the next start then fetches them.)
+  not touched. (A new version can bring new parts; the next start then fetches them.) The phone's code
+  can change: see [New after an update from 0.6.0 or earlier](#new-after-an-update-from-060-or-earlier).
 - **Put back if it fails.** The files an update replaces are first kept in
   `bridge/.local/previous/`. If the update cannot be completed, they are put back,
   CanUEven starts as it was, and Settings says why. If the start window is closed
@@ -613,10 +617,13 @@ How an update is handled:
   changed. CanUEven does not look for a way around that. Use a network that allows it,
   or download the ZIP as in [Step 1](#step-1-download-canueven-once).
 
-### New after an update from 0.5.0 or earlier
+### New after an update from 0.6.0 or earlier
 
 - Scan the code on Home again with every phone, before you leave the house: once one phone has, codes from
-  before stop working.
+  before stop working. Timers and lists on a phone end with the new scan, so finish them first.
+
+### New after an update from 0.5.0 or earlier
+
 - Your settings, and the pages the AI built, are as they were. Pages are on the screen **Apps**, under
   **Games and apps for this computer**.
 - Nothing new is switched on by itself: no connection, no keeping, no second speech model, no other
@@ -629,14 +636,15 @@ How an update is handled:
 
 ### Going back to 0.5.0
 
-1. Close CanUEven.
+1. If GitHub Copilot answers your questions or builds your apps, choose LM Studio, ChatGPT or Claude there and
+   press **Save**: 0.5.0 does not know Copilot and would not start. Then close CanUEven.
 2. Download [0.5.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/13904e8af590b6a61a2487fabb5f1e8f5260e0ad.zip)
    and unzip it next to your folder, not over it.
 3. From your `bridge` folder, copy `.env`, `.bridge-token`, `apps`, `kept` and `models` into the new
    one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
 4. Start the new copy. Keep the old folder.
 
-Scan the code on Home again. On the same Wi-Fi, 0.5.0 hides nothing from people who listen.
+Scan the code on Home again. On the same Wi-Fi, 0.5.0 and 0.6.0 hide nothing from people who listen.
 
 Your settings and the pages the AI built come along. 0.5.0 does not show your
 glasses apps, your connections or anything kept under **My things**, and no reminder of theirs
@@ -658,7 +666,8 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
    | Copy | It keeps |
    | --- | --- |
    | `.env` | Your settings, and an API key or LM Studio token if you added one |
-   | `.bridge-token` | The code the phone already scanned |
+   | `.bridge-token` | The secret key of this copy |
+   | `.bridge-seal` | The code the phone already scanned, if the file is there |
    | `apps` | The apps the AI built |
    | `kept` | What you asked it to keep, if the folder is there |
    | `models` | The speech model, so that it is not downloaded again |
@@ -678,8 +687,8 @@ answer.
 
 | Screen | What it is for |
 | --- | --- |
-| **Home** | One thing at a time: what to set up, then the code for the phone, then a field to say which app you want. If something is missing it says what, with a button where one helps. |
-| **Try it** | Answers a typed question and shows what the glasses would show, tools and apps too. **More to say** has example sentences to press. **Try it by voice** opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
+| **Home** | One thing at a time: the glasses' display to try while no AI is chosen, what to set up, then the code for the phone, then a field to say which app you want. If something is missing it says what, with a button where one helps. |
+| **Try it** | Answers a typed question and paints what the glasses would show, tools and apps too. While no AI is chosen, it offers only sentences that need none. **More to say** has example sentences to press. **Try it by voice** opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
 | **Apps** | Building new apps, all your apps with pictures, and the model that builds |
 | **My things** | Text to send to the glasses, your papers, notes it should remember, talks, flash cards, and names it should hear correctly |
 | **Connectors** | Your calendar, to-dos, notes and home |
@@ -818,11 +827,12 @@ them, so keep no passwords or card numbers there.
 | --- | --- |
 | `bridge/node_modules/` | The app's parts, and the program that draws the window if you switched that on |
 | `bridge/models/` | The speech model. With **Hears better** also `sensevoice-small/`; untick it in Settings before you delete that folder |
-| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
+| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). GitHub's program for Copilot if you chose it (`copilot/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
 
 **On the phone**, the page keeps a small note of the language, the letter size, and which first steps
-and tips it has shown. It holds nothing you said.
+and tips it has shown and, if the Even app drops a part of the code, the secret that lets this page in, until it
+is closed. It holds nothing you said.
 
 Outside the folder, and not under CanUEven's control:
 
@@ -951,7 +961,7 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
-| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **Try it** and the set-up steps on Home, and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
+| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **Try it** and the set-up steps on Home (`try-first.js` for what can be tried there without an AI, `lens-paint.js` for the display as the glasses paint it), and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
 | `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 28 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |

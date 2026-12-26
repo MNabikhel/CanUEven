@@ -127,12 +127,14 @@ import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import cant from './cant.mjs';
 import takeback from './takeback.mjs';
+import { closesCard } from './closes-card.mjs';
 import bare from '../assistant/bare.mjs';
 import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
 import day from './day.mjs';
 
 export const FEATURES = [
+  closesCard,                              // "no thanks" to a card on the display: before what runs behind it hears a "cancel" in that
   older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
@@ -243,7 +245,14 @@ export async function featureFor(text, ctx, features = FEATURES) {
     if (held) return { feature: keptWords, asked: held };
     // "do I have any timers?" with one kept from before: this computer answers, never "none"
     const old = features.find((f) => f.name === 'older'), about = old?.match(text, ctx);
-    return about ? { feature: old, asked: about } : null;
+    if (about) return { feature: old, asked: about };
+    // "do I have any reminders?": the model is not told of them, so the saved ones are listed, those that run on the glasses
+    // are opened there, or it is said that there are none
+    if (!/\breminders?\b|提醒/iu.test(text)) return null;
+    const reminding = features.find((f) => f.name === 'reminders'), listed = reminding?.match(text, ctx);
+    if (listed?.do === 'list') return { feature: reminding, asked: listed };
+    const timing = features.includes(basics) ? basics.match(text, ctx) : null;
+    return timing?.kind === 'timer' && timing.do === 'show' ? { feature: basics, asked: timing } : null;
   }
   if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
   // the builder alone was asked and had nothing: the others are asked after all ("make it bigger")

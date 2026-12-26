@@ -103,11 +103,16 @@ async function itself(text, steps, ctx, may) {
   const whole = await byRule(text, { ...ctx, text }, may), got = whole && await whole.go().catch(() => null);
   return (got?.tool?.timers?.length ?? 0) >= steps.length;
 }
+// "Add rice and set a timer" with a list on the display: "add rice" is for that list, as it is when it is said alone. Only
+// plain things: "add five minutes", "add it" and "add a reminder" are no lines. Beside anything but a timer or a reminder, the list takes the whole itself.
+const LINE = /^((?:(?:please|also) )*add )(?!(?:it|that|this|them|these|those|another|one|more|some more)$)(?!.*\b(?:to|on|onto|in|into|timers?|alarms?|reminders?|notes?|events?|appointments?|meetings?|tasks?|apps?|more|(?:minute|min|hour|second|sec)s?)\b)([\p{L}][\p{L}\d' -]{1,40})$/iu;
+const TIMED = /\b(?:timer|countdown|remind me)\b/i;
+const onTheList = (parts, ctx) => (ctx.about?.kind !== 'list' || !parts.some((p) => TIMED.test(p)) ? parts : parts.map((p) => (LINE.test(plain(p)) ? `${plain(p)} to the list` : p)));
 /** An order of several parts, each of them surely understood; null otherwise. Asked before the features for one order. */
 export async function planEarly(text, ctx) {
   // an end further off than it could be: the computer's clock was set back, and the order is not "just done"
   if (last && last.text === text && !last.seen && last.until > Date.now() && last.until - Date.now() <= AGAIN_MS) return { again: last.result };
-  const all = ways(text);
+  const all = ways(text).map((parts) => onTheList(parts, ctx));
   if (!all.length) return null;
   const may = mayUse(ctx.folder), named = namedBy(text, ctx, may);
   for (const parts of all) { const steps = await together(parts, ctx, may, named); if (steps) return await itself(text, steps, ctx, may) ? null : { text, steps }; }
