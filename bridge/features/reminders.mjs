@@ -62,6 +62,14 @@ export function switches(folder) {
   catch (e) { return { on: true, encryptedOnly: true, unread: e.damaged ? 'damaged' : 'shut' }; }
 }
 
+/** Which reminders this page may show, as a mark that is another one after every change to them or to their switches. It says when they
+ *  were changed and how many there are, and no word of them. '' when their file cannot be read. */
+export function markOf(ctx) {
+  const { on, encryptedOnly } = switches(ctx.folder);
+  if (!on || (encryptedOnly && !ctx.encrypted)) return on ? 'hidden' : 'off';
+  try { const many = readReminders(ctx.folder).length; return many ? `${many}.${fs.statSync(path.join(ctx.folder, FILE)).mtimeMs}` : 'none'; } catch { return ''; }
+}
+
 // ---- the clock of the phone ----------------------------------------------------------------
 export function wallClock(zone) {
   const f = new Intl.DateTimeFormat('en-GB', { timeZone: zoneName(zone) || undefined, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
@@ -277,13 +285,13 @@ function zhSet(text) {
 function asksFor(text) {
   if (isChinese(text)) {
     const s = plainZh(bareZh(text).s);
-    if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$/u.test(s)) return { do: 'list' };
+    if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$|^(?:我的?)?下一?个提醒(?:是|在)?(?:什么(?:时候)?|几点)$/u.test(s)) return { do: 'list' };
     if (/^(?:取消|删除|删掉|清除|清空)(?:掉)?(?:我的)?(?:所有|全部)(?:的)?提醒$|^把(?:我的)?(?:(?:所有|全部)(?:的)?提醒(?:都|全部?)?|提醒(?:都|全部))(?:给我)?(?:取消|删除|删掉|清除|清空)(?:掉|了)?$/u.test(s)) return { do: 'cancel', all: true };
     const m = s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒(?:我)?[：:，, ]*(.+)$/u) ?? s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的|那个|这个)?(?:关于)?(.+?)的提醒$/u);
     return m ? { do: 'cancel', name: m[1], sure: /^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒/u.test(s) } : null;
   }
   const s = bare(text);
-  if (/^(?:(?:what|which) reminders (?:do i have|have i got|are (?:there|set|coming up))(?: (?:set|coming up))?|what are my reminders|(?:show|list|read)(?: me)? (?:my|all(?: my)?|the) reminders|do i have any reminders|my reminders)$/i.test(s)) return { do: 'list' };
+  if (/^(?:(?:what|which) reminders (?:do i have|have i got|are (?:there|set|coming up))(?: (?:set|coming up))?|what are my reminders|(?:show|list|read)(?: me)? (?:my|all(?: my)?|the) reminders|do i have any reminders|my reminders)(?: (?:for )?(?:today|tomorrow))?$|^(?:when|what)(?:['’]?s| is) (?:my|the) next reminder$/i.test(s)) return { do: 'list' };
   if (/^(?:cancel|delete|remove|clear|forget|wipe|scrap|drop|get rid of)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? reminders$|^(?:cancel|delete|remove|clear|wipe|scrap|drop|get rid of) every(?: single)?(?: one of my)? reminder$/i.test(s)) return { do: 'cancel', all: true };
   // one day's only: they are listed, for one to be chosen
   if (/^(?:cancel|delete|remove|clear)(?: all)?(?: of)? (?:tomorrow|today|[a-z]+day)'s reminders$/i.test(s)) return { do: 'list' };
@@ -798,12 +806,12 @@ const reminders = {
   },
 
   phone: {
-    /** What is due now. The page asks every few seconds while it is open. */
+    /** What is due now. The page asks every few seconds while it is open, and by the mark it hears that its first screen is out of date. */
     'GET reminders-due': (ctx) => {
       const kept = switches(ctx.folder), now = Date.now();
-      if (!kept.on) return { due: [] };
+      if (!kept.on) return { due: [], mark: markOf(ctx) };
       const hidden = kept.encryptedOnly && !ctx.encrypted;
-      return { due: readReminders(ctx.folder).filter((i) => i.at <= now).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })) };
+      return { due: readReminders(ctx.folder).filter((i) => i.at <= now).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx) };
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();

@@ -89,6 +89,12 @@ that was given another branch to work on asks the owner which one holds before i
   branch. The owner has no G2 glasses: do not ask for a try on them. Use Even's simulator
   (`test/run-simulator-test.sh`), and say that nobody has tried real ones.
 
+**Is it worth doing?** The owner asked for this on 2026-12-24. Before a piece of work starts, and
+again when its result is in, whoever does it asks: would a person using CanUEven notice, and is
+there something that would help them more? When the answer is no or unsure, a helper says so to the
+chat that gave it the work instead of carrying on, and that chat stops it or asks the owner. "Not
+worth doing" is a good result. The chat that starts helpers puts this in their instructions.
+
 For each batch:
 
 1. Build on the development branch. When the checks pass here, push to that branch. Never

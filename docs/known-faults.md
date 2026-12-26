@@ -69,8 +69,6 @@ In your own words it offers a line to tap more often than before, but not always
   it may offer the wrong one. Read the line before you tap.
 - Asked "my reminder for the parents' evening, was that half six or seven", it offered to cancel the reminder.
 - "My brother always sets a timer for his tea, two minutes exactly" starts a timer.
-- "Wait, hold the varnish one, someone is at the door": where there is more in the sentence than the order, it may
-  ask for a tap before it pauses a timer.
 - The AI sometimes writes "I will remind you at noon" when no reminder was made. A real one is shown as a reminder.
 
 ## After you switch Work IQ off
