@@ -151,13 +151,15 @@
   /* a phone's camera needs a white edge: on a light screen the page is that edge */
   .setup { scroll-margin-bottom: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 288px; column-gap: 64px; align-items: start; }
   .code { background: #fff; aspect-ratio: 1; min-height: 0; display: flow-root; }
-  /* the picture brings the white border that scanners need: it lies outside the column, so the code itself stands on its edge */
-  #qr { display: block; width: 122.7%; max-width: none; margin: -11.35%; background: #fff; } .bad, .note.bad { color: var(--stop); }
+  /* the picture brings the white border that scanners need: it lies outside the column, so the code itself stands on its edge.
+     How much that is hangs on how many squares the code has: codeFits in panel.js; until then, for one of 45 */
+  #qr { display: block; width: 117.78%; max-width: none; margin: -8.89%; background: #fff; } .bad, .note.bad { color: var(--stop); }
   #shortcut-home .note { font-size: .875rem; }
   #wanted-top, .wanted-line.now { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; font-size: .875rem; }
   @media (prefers-color-scheme: dark) { .code { padding: 24px; border-radius: 12px; overflow: hidden; } }
   /* a thing to know before saying yes */
   .care { background: var(--fill); border-radius: 12px; padding: 16px 20px 12px; }
+  .care .btn:not(.next) { background: var(--paper); } .care .btn:not(.next, :disabled, [aria-disabled="true"]):hover { background: var(--fill-over); }
   .care p + p { margin-top: 8px; }
 
   /* ---- the glasses ---- */
@@ -319,7 +321,7 @@
   #app-back-row { margin: -32px 0 0; }
   #app-end { margin-top: 20px; display: grid; gap: 12px; justify-items: start; } #app-end .facts { display: block; } #app-end .in > * + * { margin-top: 8px; }
   /* on a low window the display gives way, so that the sentences under it are in view */
-  #home-try { max-width: 640px; } @media (min-width: 801px) { #home-stage { max-width: max(320px, calc(200vh - 880px)); } } #home-sentences { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; list-style: none; padding: 0; } #home-sentences .btn { width: 100%; height: 100%; white-space: normal; padding: 10px 12px; }
+  #home-try { max-width: 640px; } @media (min-width: 801px) { #home-stage { max-width: max(320px, calc(200vh - 880px)); } } #home-sentences { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; list-style: none; padding: 0; } #home-sentences .btn { width: 100%; height: 100%; white-space: normal; text-align: center; padding: 10px 12px; }
   #home-ways { margin-top: 20px; } #home-why, #home-no-code { margin-top: 16px; max-width: 34em; } #home-stage #try-home, #home[data-state="try first"] #cannot [data-go="try"] { display: none; } body.has-chat #home-stage #glasses:not(.words) > .field { display: none; }
   @media (max-width: 800px) { #home-sentences { grid-template-columns: minmax(0, 1fr); } }
   #app-display .field, #app-display #try-home { display: none; } #app-display.words #glasses .field, #app-part .field { display: flex; }

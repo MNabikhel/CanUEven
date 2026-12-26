@@ -833,3 +833,13 @@ test('the computer: an app asked for in the chat stands in the "Build it" field,
   assert.match(listener, /detail\?\.change && one/);
   assert.doesNotMatch(listener, /post\(|call\(|build\(/);
 });
+
+test('the code on Home stands on the edges of its column however long the address is, with its white border outside', () => {
+  const code = read('panel.js'), start = code.indexOf('function codeFits'), codeFits = new Function(`${code.slice(start, code.indexOf('\n}\n', start) + 2)}; return codeFits;`)();
+  for (const squares of [25, 33, 45, 57]) {
+    const img = { naturalWidth: (squares + 8) * 10, style: {} }; codeFits(img);
+    const wide = parseFloat(img.style.width), out = parseFloat(img.style.margin), one = wide / (squares + 8);
+    assert.ok(Math.abs(one * squares - 100) < 0.01, `${squares}: the squares are ${one * squares} % of the column`); assert.ok(Math.abs(out + one * 4) < 0.01, 'four squares of white on every side');
+  }
+  const none = { naturalWidth: 0, style: {} }; codeFits(none); assert.deepEqual(none.style, {});
+});

@@ -153,6 +153,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
   let card = '';                           // the card it is said over: 'meant' (an offer) or 'along' (what was taken along)
+  let offered = [];                       // what that card offered, while it was on the display
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
   // One rule for every screen, so that a new one cannot be forgotten: when it is back after something covered it
   // (a timer that rang), a tap or a double tap right then is still meant for what was there before.
@@ -333,9 +334,12 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get about() { return about; },
     /** The card the question asked now is said over: "no thanks" closes that one, and nothing behind it (features/closes-card.mjs). */
     get card() { return card || undefined; },
+    /** The lines that card offered, for a spoken yes. */
+    get offered() { return card === 'meant' && offered.length ? offered : undefined; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() {
       tapped = '';
+      offered = open === 'meant' ? tools.meant.offered() : [];      // only what is on the display now: not what a ringing timer covers
       // a timer that rings only covers what was there: the question is about that, and goes back to it
       let from = open, below = covered;
       while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }

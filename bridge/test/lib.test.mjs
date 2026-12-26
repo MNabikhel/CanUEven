@@ -907,6 +907,8 @@ test('the QR code reads back as exactly the address it was given', async (t) => 
   const svg = qrSvg(url);
   assert.match(svg, /^<svg [^>]*viewBox="0 0 (\d+) \1"/);
   assert.equal(Number(svg.match(/viewBox="0 0 (\d+)/)[1]), rows[0].length, 'the image and the terminal drawing are the same size');
+  // Home reads the number of squares from the picture's own size (panel.js, codeFits)
+  assert.match(svg, new RegExp(` width="${rows[0].length * 10}" height="${rows[0].length * 10}" `));
   assert.ok(!svg.includes('192.168'), 'the address is in the pattern, not in readable text');
   assert.match(qrTerminal(url), /\x1b\[30;107m/, 'drawn black on white whatever the window colours are');
 });

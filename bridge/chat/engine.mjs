@@ -21,6 +21,7 @@ import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 import { inTaiwan } from '../features/taiwan.mjs';
+import { saysNo } from '../features/closes-card.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
@@ -166,7 +167,7 @@ const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);        // the reasons t
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
   let lines = [], work = [], seen = { ai: 'none', company: '', step: 'choose' };
-  let last = 0, until = 0, timer = null, busy = false, forgets = 0, cleared = 0, saying = null;   // cleared: forgotten because somebody asked, not by the clock
+  let last = 0, until = 0, timer = null, busy = false, forgets = 0, cleared = 0, switched = 0, saying = null;   // cleared: forgotten because somebody asked, not by the clock
   const madeAt = new Map();                 // line id -> when it was kept
   const taken = new Map();                  // line id -> { back: id in backs, change }
   const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
@@ -205,6 +206,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   function forget(why) {
     forgets += 1;
     if (why !== 'idle') cleared += 1;
+    if (why === 'settings') switched += 1;
     lines = []; until = 0; taken.clear(); madeAt.clear(); backs.clear(why); clearTimeout(timer);
     if (why === 'new' || why === 'everything') jobs.clear();
   }
@@ -265,12 +267,15 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // what takes something away is asked first: the button (chat/do, which says nothing) is the yes
     if (said && action.ask && action.takes(state)) return add({ said, text: pick(language, action.ask), choose: [{ label: pick(language, action.label), do: { action: id, values } }] });
     let out;
+    const was = { cleared, switched };
     try { out = await action.run({ ...hands, language, state, at }, values); } catch (e) { return add({ said, text: sentence(e, language) }); }
+    // "stop using Claude" begins a new conversation itself: its answer is the first line of that one. Forgotten for another reason: not kept
+    if (saying === was.cleared && cleared - was.cleared === switched - was.switched) saying = cleared;
     const own = out.help ? words(out.help, state, language) : null;
     const place = own?.place ?? out.place ?? action.place;
     const line = newLine({
       said, text: pick(language, own ?? out), tool: out.tool, work: out.work, choose: out.choose,
-      show: out.tool || !place ? undefined : { place, ...(out.values ? { values: out.values } : {}) },
+      show: out.tool || !place ? undefined : { place, ...(out.values ? { values: out.values } : {}) }, ran: true,
     });
     if (out.change || out.tool || action.ask) line.did = true;
     if (out.job) jobs.set(out.job.id, { page: Boolean(out.job.page), note: out.change?.note, language });
@@ -537,6 +542,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       }
       const around = at?.around && typeof at.around === 'object' && JSON.stringify(at.around).length < 20000 ? at.around : null;
       const where = { screen: String(at?.screen ?? ''), ...(at?.trying === true ? { trying: true } : {}), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
+      // the display on the page asks "Delete this app?": a typed no is for that, and closes it before a tap can say yes
+      if (around?.asks === true && saysNo(said)) return add({ said, text: pick(language, FIXED.notDone), tool: { kind: 'page', do: 'no' } });
       if (BACK.test(said)) {
         // only the last thing: typed "undo" must not reach an older change and, say, set an address again
         const newest = [...lines].reverse().find((l) => l.back || l.did);

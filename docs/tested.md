@@ -213,7 +213,9 @@ counting program was kinder (29 before, 46 now). No person has read them.
 
 None of the 60 other sentences changed anything, before or now. In three of the 120 replies, before and now, the helper found a claim
 that something was done or would be, though nothing was. Changed after the count, and so not in it: a finished
-to-do is no longer said to be on the shopping list, and a timer is held at once again, without asking the model first. Forty other orders, which the builders had worked with, were also tried with two more
+to-do is no longer said to be on the shopping list, and a timer is held at once again, without asking the model first; "an hour and ten"
+is 70 minutes; in the evening "at seven" is offered as 7 am and, where reminders are kept, as tomorrow at 7 pm; and after "Did you mean ...?" a spoken yes does the one line on the
+display, where two lines are shown it asks which. These were tried with the 4B model and the glasses' own code, not on glasses. Forty other orders, which the builders had worked with, were also tried with two more
 models: with an 8B one 39 came out right; with the smallest model that CanUEven suggests 31, against 12 before.
 A spoken sentence was tried in the simulator, with a computer voice.
 
@@ -257,7 +259,8 @@ seconds; after two answers that came too late, timers start at once for half an 
   another picture was meant. Two helpers (AI, not people) who had not seen the pastes named the main fact of 20
   pictures of 20. The letters l, I, 1 and |, and O and 0, were compared dot by dot in Chromium with six fixed-width
   fonts, large and small (`bridge/test/screens/alike.mjs`); an iPhone's and an Android phone's own fonts were not at
-  hand. Not tried: real glasses, a real phone that
+  hand. The phone's page paints a card, and an app, with more light than it did: eleven pictures were compared before and
+  after in Chromium, not on a phone. Not tried: real glasses, a real phone that
   loses its connection in a corridor, and the clipboards of Windows and Mac, with what a real spreadsheet
   or chat program puts there.
 - **The way to the phone** (which connection comes first, the card on the phone's page, what Home says when

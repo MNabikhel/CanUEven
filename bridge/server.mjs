@@ -73,6 +73,7 @@ import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { noteDeed, noteOrder, stillThere, takeDeed } from './features/takeback.mjs';
+import { saysYes } from './features/closes-card.mjs';
 import { ofAThing } from './features/thread.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -735,9 +736,9 @@ const heldTimers = (timers) => timers.filter((t) => t && typeof t === 'object' &
 /** What the page with the tools says with a question: { about, card, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
 function fromTools(header) {
   if (!header) return {};
-  let about = null, card = '', has = [], timers = [], alarms = [], older = null, hour12;
-  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (['meant', 'along'].includes(said.card)) card = said.card; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = heldTimers(said.timers); alarms = timeReminders(said.alarms); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
-  return { tools: true, about, card, has, timers, alarms, older, hour12 };
+  let about = null, card = '', offered = [], has = [], timers = [], alarms = [], older = null, hour12;
+  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (['meant', 'along'].includes(said.card)) card = said.card; if (card === 'meant' && Array.isArray(said.offered)) offered = said.offered.filter((s) => typeof s === 'string' && s.trim() && s.length <= 500).slice(0, 4); if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = heldTimers(said.timers); alarms = timeReminders(said.alarms); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about, card, offered, has, timers, alarms, older, hour12 };
 }
 /** The reminders for a time of day a typed page on this computer holds: only for "cancel my 9:30 alarm" (features/stop-at.mjs). */
 function timeReminders(list) {
@@ -2351,6 +2352,13 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     notElsewhere(cameWith, isChinese(text));
     const tools = fromTools(req.headers['x-tools']);
+    // "yes" to "Did you mean ...?": the line on the display, as if it had been tapped. Of several, which one is asked, and nothing is done
+    const yes = route !== 'ask-again' && tools.offered?.length && !maker.answering() && saysYes(text) ? tools.offered : [];
+    if (yes.length > 1) {
+      const { lang } = featureContext({ text: yes[0] });
+      return finish({ heard: text, reply: await inChosenScript(isChinese(yes[0]) ? '要哪一个？现在还什么都没做。' : 'Which one? Nothing is done yet.', cfg.chinese), tool: { kind: 'meant', do: 'show', which: true, lang, offers: await Promise.all(yes.map(async (say) => ({ say, label: await inChosenScript(say, cfg.chinese) }))) } });
+    }
+    if (yes.length) text = yes[0];
     const lastDeed = takeDeed();                                          // what "undo" may take back: this sentence clears it
     for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer

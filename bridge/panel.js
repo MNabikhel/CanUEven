@@ -312,6 +312,8 @@ const tryFirst = makeTryFirst({ $, run: tryThis,
     if (now) setTimeout(() => $(now).scrollIntoView({ block: 'nearest' }), 60);
   } });
 /** Something was asked that only an AI can answer: the choice of one comes forward, and says why. */
+/** A sentence was done without an AI: that one is needed is not said any more, and the choice that came with it closes. */
+function worked() { tryFirst.worked(); if (needsAi) { needsAi = false; aiOpen = null; drawStatus(); chat?.screen(); } }
 function askForAi() { needsAi = true; aiOpen = true; codeOpen = false; drawStatus(); chat?.screen(); setTimeout(() => { if (trying()) $('home-why').scrollIntoView({ block: 'center' }); }, 60); }
 // "Open Home", under the display of Try it: when it was an AI that was missing, Home opens at the choice
 $('try-home').querySelector('button')?.addEventListener('click', () => { if (health?.llm.none) setTimeout(askForAi); });
@@ -452,17 +454,17 @@ $('use-cloud').onclick = async () => {
   document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
 };
 
-/** The screen before the AI goes to a company (panel/leaving.js). more: local, builds, info, check. */
+/** The screen before the AI goes to a company (panel/leaving.js). more: local, from, builds, info, check. */
 async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
   return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
-    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...more });
+    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more });
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
 async function toldAlready() {
   const { untold } = await call('holding');
   if (!untold) return;
-  const answer = await askToLeave(untold.to, { info: true, local: true, builds: untold.builds });
+  const answer = await askToLeave(untold.to, { info: true, local: true, from: 'lmstudio', builds: untold.builds });
   if (!answer) return;                                         // closed, or the screen is there already
   if (answer === 'back') { settings = await post('settings', untold.builds ? { build: { provider: '' } } : { provider: 'lmstudio' }); drawSettings(); await refreshHealth(); }
   else await posted('holding/told', { to: untold.to });
@@ -619,6 +621,11 @@ function drawWays() {
   $('way-row').hidden = ways.length < 2;
   drawCode();
 }
+/** The squares fill the column from edge to edge, and the four squares of white around them lie outside it (qrSvg in lib.mjs). */
+function codeFits(img) {
+  const squares = img.naturalWidth / 10 - 8;
+  if (squares > 0) Object.assign(img.style, { width: `${100 + 800 / squares}%`, margin: `${-400 / squares}%` });
+}
 function drawCode() {
   const way = pc?.targets?.[$('way').value];
   // a firewall is the usual reason a phone on the Wi-Fi or the VPN gets nowhere; IT needs the port to allow it.
@@ -630,6 +637,7 @@ function drawCode() {
   note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '', '', true);
   $('vpn-note').hidden = !(way?.kind === 'wifi' && pc.targets.some((w) => w.otherVpn));
   if (!way) return;
+  $('qr').onload = (e) => codeFits(e.target);
   $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}&n=${pc.codeAt ?? 0}`;
   $('step1').textContent = way.step;
 }
@@ -678,6 +686,7 @@ let wipes = 0;
 function wipeDisplay() { wipes += 1; after = []; if (look) look.wipe(); else lens(''); }
 let after = [];                                                // the sentences pressed on Home while the one before is being answered
 async function tryThis(wish) {
+  chat?.rest?.();
   // without an AI a wish is made at once: the same wish again opens the app it made, and builds no second one
   const text = (health?.llm.none && await ownApps?.madeFrom(wish).catch(() => '')) || wish;
   if (!inSight()) go('try', true);                         // a sentence on Try it itself is answered in place: nothing moves
@@ -787,7 +796,7 @@ async function askTyped() {
     if (mine === wipes && !await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
     note('try-note', '');
     if (health?.llm.none && r.tool?.kind === 'builder' && r.tool.do === 'watch') askForAi();      // an app that a model has to build
-    else tryFirst.worked();
+    else worked();
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
     if (document.activeElement === $('q')) $('q').select();
   } catch (e) {
@@ -1526,6 +1535,7 @@ form.addEventListener('submit', async (e) => {
     }
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
+    whenMay();                                                 // its switch names the service that answers
   } catch (err) {
     if (err.status === 409) { again(); await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
     note('saved', err.message, 'bad');
@@ -1622,14 +1632,13 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }).then((shown) => { if (shown) tryFirst.worked(); return shown; }), held, post, inSight, trying: () => trying() && (!aiShown() || needsAi), free: () => Boolean(health?.llm.none) && inSight(), needsAi: askForAi, cleared: wipeDisplay,
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }).then((shown) => { if (shown) worked(); return shown; }), held, post, inSight, trying: () => trying() && (!aiShown() || needsAi), free: () => Boolean(health?.llm.none) && inSight(), needsAi: askForAi, cleared: wipeDisplay,
     confirmed: (entry) => lookFile().then((l) => l.confirmed(entry)),
     // where the display is in sight, a typed question's answer stands on it too
     answered: (said, text) => { if (!inSight()) return; look?.away(); shows.answers(said, text);
       seeTry(); },
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
-    way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
-    ownField: () => Boolean(pc?.wishesTo || health?.llm.none) });
+    way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } } });
 }).catch(() => {});
 await Promise.all([refreshPc(), refreshHealth()]);
 // Each refresh waits for the last one to finish: while LM Studio is busy loading a model,

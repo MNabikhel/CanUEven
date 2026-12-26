@@ -166,6 +166,17 @@ test('6: taking it back in words does what the button does; "never mind" alone t
   assert.deepEqual(s.did.saved.at(-1), { think: false });
 });
 
+test('"stop using Claude" starts a new conversation, and its answer is the first line of it; "forget everything" meanwhile keeps nothing', async () => {
+  for (const [also, kept] of [[null, 1], ['everything', 0]]) {
+    const s = standIn({ where: 'claude', rules: () => ({ action: 'answers.local', values: {} }) }), save = s.hands.save;
+    s.world.settings.provider = 'anthropic';
+    s.hands.save = async (body) => { await save(body); s.engine.forget('settings'); if (also) s.engine.forget(also); };
+    const line = await s.engine.say({ text: 'stop using Claude', language: 'en' }, {});
+    assert.match(line.text, /this computer/);
+    assert.deepEqual(s.engine.view().lines.map((l) => l.id), kept ? [line.id] : [], also ?? 'only the change');
+  }
+});
+
 test('6: a save that forgets the conversation keeps the line of the chat that made it', async () => {
   const s = standIn();
   const save = s.hands.save;

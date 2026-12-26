@@ -41,14 +41,17 @@ const SELF = /^(?:me|myself|我|我自己)$/i;
 const called = (w, name) => (SELF.test(name) ? w.you : name);
 const thanks = (w, name) => (SELF.test(name) ? w.thankYou : w.thanks(name));
 const clean = (s) => String(s ?? '').replace(/["“”]/g, '').replace(/\s+/g, ' ').replace(/[\s.!?。！？]+$/u, '').trim();
+/** "他一天到晚都在喝茶", "小王老在办公室喝咖啡": what somebody does, not how they take it. 张总 and 我爸 are people. */
+const HABIT = /^[他她它]|天天|[整成]天|一天到晚|一直|[经經]常|[总總]是(?:[,，]|.{0,4}喝)|老(?:是|在)|.在(?:家|[办辦]公室|公司|喝)|[正都]在|(?:们|們|家)都(?:[,，]|.?喝)/;
 /** A name as it was said, without the words around it; '' when this is no name. */
 function nameOf(text) {
+  if (HABIT.test(clean(text))) return '';
   let n = clean(text).replace(/[,，、:：]+/g, ' ').replace(/\s+/g, ' ').trim(), was;
   do {
     was = n;
     n = n.replace(/^(?:um|uh|okay|ok|so|and|add|new|for|please|change) /i, '').replace(/ (?:takes|take|likes|like|has|have|drinks|drink|wants|want|would like|is having|'?d like|will have|a|an|his|her|the|with|and|now|cup|mug|of|iced|hot|half|decaf|strong|weak|large|small)$/i, '').replace(/’/g, "'").replace(/'(?:s|d|ll)$/i, '').trim()
       .replace(/([ 喝要])(?:冰|半|大杯|小杯|去冰)$/, '$1').trim()
-      .replace(/^(?:请|請|帮|幫|给|給|添加|加上|新增|加)/, '').replace(/(?:爱喝|愛喝|想喝|要喝|喜欢喝|喜歡喝|喜欢|喜歡|想要|喝|要|的是|是|来一杯|一杯|杯|热|熱|加)$/, '').trim();
+      .replace(/^(?:请|請|帮|幫|给|給|添加|加上|新增|加)/, '').replace(/(?:爱喝|愛喝|想喝|要喝|喜欢喝|喜歡喝|喜欢|喜歡|想要|喝|要|也|的是|是|来一杯|一杯|杯|热|熱|加)$/, '').trim();
   } while (n !== was);
   if (!n || n.length > 16 || n.split(' ').length > 3 || PRONOUN.test(n) || /\d|\bmade\b|什么|什麼|[吗嗎呢不没沒别別]/.test(n)) return '';
   // part of a sentence is no name: "Sam doesn't", "医生说", "妈妈了两", "记得", "多", two people at once

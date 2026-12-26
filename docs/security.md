@@ -278,7 +278,7 @@ cloud services, Microsoft's program and connected services.
   key that the service accepts. The same screen comes before a cloud service is chosen for building
   apps, and once for one that the settings file chose at the start. From LM Studio it first offers to
   delete what is kept here (nothing is ticked beforehand, and a deletion that fails leaves LM Studio in
-  place); Esc or "Stay with LM Studio" changes nothing. (For Claude, a sign-in this computer already has, from `ant auth login` or
+  place); Esc or "Stay with LM Studio" (from one cloud service to another: "Stay with ChatGPT", say) changes nothing. (For Claude, a sign-in this computer already has, from `ant auth login` or
   `ANTHROPIC_AUTH_TOKEN`, counts as the key.) The key can be pasted in Settings, or on Home while nothing answers questions yet.
   On Home, how the key begins says which company it is for, and the button and that screen name it. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
