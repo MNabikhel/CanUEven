@@ -203,21 +203,36 @@ questions, half English, half Chinese. The model was the same 4B one, in another
 
 | Of the 60 orders | Before | Now |
 | --- | --- | --- |
-| Done, or offered rightly, as our own counting program judged it | 29 | 46 |
-| The same, judged by a stricter helper who was not told which was which | 27 | 43 |
+| Done, or offered rightly | 27 (45%) | 43 (72%) |
 | Something wrong was done | 1 | 1 |
-| Only something wrong was offered (counting program / helper) | 3 / 5 | 2 / 5 |
+| Only something wrong was offered | 5 | 5 |
+| Nothing useful | 27 | 11 |
+
+These were judged by a computer, not by a person: a strict AI helper read both results without being told which was which. Our own
+counting program was kinder (29 before, 46 now). No person has read them.
 
 None of the 60 other sentences changed anything, before or now. In three of the 120 replies, before and now, the helper found a claim
-that something was done or would be, though nothing was. After the count one wording was changed: a finished
-to-do is no longer said to be on the shopping list. Forty other orders, which the builders had worked with, were also tried with two more
+that something was done or would be, though nothing was. Changed after the count, and so not in it: a finished
+to-do is no longer said to be on the shopping list, and a timer is held at once again, without asking the model first. Forty other orders, which the builders had worked with, were also tried with two more
 models: with an 8B one 39 came out right; with the smallest model that CanUEven suggests 31, against 12 before.
 A spoken sentence was tried in the simulator, with a computer voice.
 
-**Not known.** LM Studio itself was not used, neither with this form nor for the waiting time. Reckoned for a
-computer that reads 300 and writes 30 pieces of words (tokens) a second, an order waits about 0.8 seconds longer, and talk about 0.3 to 0.6. That holds
-when the program keeps the unchanging start of each request ready; if it does not, an order can wait nearly 4 seconds longer. Nobody has spoken
-these sentences through real glasses.
+**The waiting time** was measured with orders, questions and talk taking turns, 16 sentences in one conversation, with the 4B and
+an 8B model, in another program than LM Studio. What was counted is how much the model has to read and write; the seconds are reckoned from that
+for a computer that reads 300 and writes 30 pieces of words (tokens) a second. For the 4B model, until the answer begins:
+
+| | Before | Now | Now, when nothing read before is kept |
+| --- | --- | --- | --- |
+| An order | 1.3 s | 0.8 s | 3.9 s |
+| A question | 0.3 s | 0.4 s | 1.0 s |
+| Talk | 0.4 s | 0.7 s | 3.1 s |
+
+"Before" and "Now" are with four requests side by side, which LM Studio's own pages call its usual setting; the last column is with one at
+a time and no store. The first order after a start takes about 3 seconds longer in any case. A slower computer takes longer.
+A timer read out of a longer sentence ("Love, five more minutes and then bed") waits for one word from the model, at most 4
+seconds; after two answers that came too late, timers start at once for half an hour.
+
+**Not known.** LM Studio itself was not used, neither with this form nor for the time. Nobody has spoken these sentences through real glasses.
 
 ## Screens on the computer and the phone
 
