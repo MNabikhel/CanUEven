@@ -21,8 +21,7 @@
 // misheard request. A start takes their place; a stop only takes them away, and the page shows the reply.
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
-import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
-import { zoneName } from './sure/times.mjs';
+import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, minutesIn, whichHalf, halfPast } from './hours.mjs';
 import connect from './connect.mjs';
 import { tableInTaiwan } from './taiwan.mjs';
 import { severalRequest } from './several.mjs';
@@ -428,7 +427,6 @@ function zhTimer(text) {
 }
 
 // ---- what becomes of a time of day -----------------------------------------------------
-const minutesIn = (at, { zone }) => { const [h, m] = timeIn(at, { zone }).split(':').map(Number); return h * 60 + m; };
 
 const SAY = {
   en: { wake: "The glasses make no sound, so they can't wake you. Use an alarm on your phone.", alarm: 'The glasses make no sound. For an alarm, use your phone. They can show you something, though: "remind me at three to call home".',
@@ -476,10 +474,7 @@ export function clockAnswer(asked, ctx, now = Date.now()) {
   if (passed) return { reply: say.passed(ctx.hour12 ? `${ctx.zh && asked.half ? (pm < 12 ? '上午' : '下午') : ''}${pm % 12 || 12}:${two(asked.m)}${!ctx.zh && asked.half ? (pm < 12 ? ' AM' : ' PM') : ''}` : `${pm}:${two(asked.m)}`) };
   if (!at) return far(asked.day ? '' : say.soon);
   // a bare hour that lands on another day, or late at night, is not guessed: which one is asked
-  if (!asked.half && !asked.day && asked.h >= 1 && asked.h <= 12) {
-    const dayOf = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: zoneName(ctx.zone) || undefined }).format(t), clock = minutesIn(at, ctx);
-    if (at - now > 3 * 3600000 && (dayOf(at) !== dayOf(now) || clock >= 22 * 60 || clock < 6 * 60)) return { reply: say.which(`${asked.h}${asked.m ? `:${two(asked.m)}` : ''}`) };
-  }
+  if (whichHalf(asked, at, { zone: ctx.zone, now })) return { reply: say.which(`${asked.h}${asked.m ? `:${two(asked.m)}` : ''}`) };
   const label = asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label;
   // seconds as well: a page from before this knows only those
   // said from noon on, "at three" is tomorrow afternoon's: the answer says so, and how to have the one tonight

@@ -213,7 +213,9 @@ counting program was kinder (29 before, 46 now). No person has read them.
 
 None of the 60 other sentences changed anything, before or now. In three of the 120 replies, before and now, the helper found a claim
 that something was done or would be, though nothing was. Changed after the count, and so not in it: a finished
-to-do is no longer said to be on the shopping list, and a timer is held at once again, without asking the model first. Forty other orders, which the builders had worked with, were also tried with two more
+to-do is no longer said to be on the shopping list, and a timer is held at once again, without asking the model first; "an hour and ten"
+is 70 minutes; in the evening "at seven" is offered as 7 am and, where reminders are kept, as tomorrow at 7 pm; and after "Did you mean ...?" a spoken yes does the one line on the
+display, where two lines are shown it asks which. These were tried with the 4B model and the glasses' own code, not on glasses. Forty other orders, which the builders had worked with, were also tried with two more
 models: with an 8B one 39 came out right; with the smallest model that CanUEven suggests 31, against 12 before.
 A spoken sentence was tried in the simulator, with a computer voice.
 

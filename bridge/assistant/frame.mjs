@@ -12,7 +12,7 @@ import { asks } from './nothing.mjs';
 import { saidSo, lengthsIn } from './pick.mjs';
 import { said, timesIn, halfSaid, daysIn } from './reword.mjs';
 import { number, zhNumber, NUMBER } from '../features/said.mjs';
-import { nextTime } from '../features/hours.mjs';
+import { nextTime, whichHalf, passedToday, minutesIn } from '../features/hours.mjs';
 import { listType } from '../glasses/list.js';
 
 const LONGEST = 200;                       // characters: a longer text is told, dictated or pasted, no order
@@ -163,7 +163,7 @@ export async function nowOf(sentence, { ctx, listed: aList = false, kept = [], m
   const timers = all.filter((t) => !t.at && !t.remind).map((t) => ({ ...t, name: t.label || `${Math.round(t.seconds / 6) / 10} ${HAN.test(s) ? '分钟' : 'minutes'}`, said: partSaid(t.label, both) }));
   // of the list and the reminders the model sees only what the sentence names: the rest leads a small one astray
   return { s, both, timers, reminders: [...all.filter((t) => (t.at || t.remind) && t.label), ...(may('own:timers') ? kept : []).map((r) => ({ ...r, saved: true }))].filter((t) => partSaid(t.label, both)).map((t) => ({ ...t, name: wordsShared(t.label, s), said: true })).filter((t) => t.name), listed, known,
-    list: known ? [...new Set(ctx.about.items.filter((i) => !i.done && partSaid(i.text, both)).map((i) => i.text))].slice(0, 12) : [], other: known && !['', 'shopping'].includes(listType(ctx.about.title)), days: daysIn(s), at: clocks(s), long: seconds(s).length > 0 || Boolean(bareNumber(s)), clock: clocks(s).length > 0 || (!HAN.test(s) && (PAST_TO.test(s) || bareNumber(s)?.n <= 12)) };
+    list: known ? [...new Set(ctx.about.items.filter((i) => !i.done && partSaid(i.text, both)).map((i) => i.text))].slice(0, 12) : [], other: known && listType(ctx.about.title) !== 'shopping', days: daysIn(s), at: clocks(s), long: seconds(s).length > 0 || Boolean(bareNumber(s)), clock: clocks(s).length > 0 || (!HAN.test(s) && (PAST_TO.test(s) || bareNumber(s)?.n <= 12)) };
 }
 export function wantFor(sentence, now) {
   const of = (what, all) => (all.length ? `${what}: ${all.join(', ')}\n` : '');
@@ -177,7 +177,11 @@ export function readFrame(reply) {
 // ---- how long, and when: read by code, in the words the model points at ---------------------
 // "俩钟头", "半个钟" said the way the rules' own reader takes them
 const zhLengths = (s) => s.replace(/俩/gu, '两').replace(/仨/gu, '三').replace(/([个個])(半)?[钟鐘](?![头頭点點])/gu, '$1$2钟头').replace(/([一二两三四五六七八九十\d])[来來几幾多](?=分|秒|个|個)/gu, '$1');
-const seconds = (s) => lengthsIn(zhLengths(s));
+// "an hour and ten", "one hour forty-five and ...": minutes, where nothing is counted after the number. "An hour and ten people" stays an hour
+const AND_MINUTES = new RegExp(`\\b(hours?),? (?:and )?(${NUMBER})(?=\\s*(?:$|[,.;:!?\\n])| (?:and|but|so|then|before|until|till|from|for|on|in|to|or|if|when|now|left|please|it|i|that|the)\\b)`, 'gi');
+const minutesAfter = (s) => s.replace(AND_MINUTES, (all, hour, n) => { const v = number(n); return Number.isInteger(v) && v >= 5 && v < 60 && !/^an?\b/i.test(n) ? `${hour} ${v} minutes` : all; });
+const ZH_QUARTER = /([时時头頭])(?:零|又)?([一两三])刻[钟鐘]?/gu;
+const seconds = (s) => lengthsIn(HAN.test(s) ? zhLengths(s).replace(ZH_QUARTER, (_, h, n) => `${h}${{ 一: 15, 两: 30, 三: 45 }[n]}分钟`) : minutesAfter(s));
 // a time of day also without "at" before it
 const PAST_TO = /\b(?:quarter|half|five|ten|twenty(?:[- ]five)?) (?:past|to) (?:\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)/;
 /** The times of day in a sentence, also after "to" and "make it" where nothing else is one: "push it back to 2:15". */
@@ -263,11 +267,14 @@ export function linesOf(frame, now, { zone = '' } = {}) {
     if (!thing) return [];
     // one that is there for the same thing: most likely that one is meant, and it is asked
     const same = now.reminders.find((r) => partSaid(r.label, thing.toLowerCase())), moved = same ? [moves(same)].filter(Boolean) : [];
-    // too far off for a clock on the glasses: later today, said so
-    const day = frame.day || (nextTime(at, { zone }).at ? '' : say('today', '今天'));
-    if (zh) return [...moved, offer(`${day}${clockWords(at, true)}提醒我${thing}`, { does: 'set', at })];
     const verb = new RegExp(`\\b(?:to|and|must|should|gotta) ${thing.split(' ')[0].toLowerCase().replace(/[^\w'-]/g, '.')}\\b`).test(s);
-    return [...moved, offer(`remind me ${day ? `${/^(?:mon|tues|wednes|thurs|fri|satur|sun)day$/i.test(day) ? 'on ' : ''}${day} ` : ''}at ${clockWords(at)} ${verb ? 'to' : 'about'} ${thing}`, { does: 'set', at })];
+    const line = (at, day) => offer(zh ? `${day}${clockWords(at, true)}提醒我${thing}` : `remind me ${day ? `${/^(?:mon|tues|wednes|thurs|fri|satur|sun)day$/i.test(day) ? 'on ' : ''}${day} ` : ''}at ${clockWords(at)} ${verb ? 'to' : 'about'} ${thing}`, { does: 'set', at });
+    if (frame.day) return [...moved, line(at, frame.day)];
+    // "at seven", said in the evening: the clock step would ask which one, so both are offered, the likelier one first
+    const first = nextTime(at, { zone }), halves = whichHalf(at, first.at, { zone }) ? ['am', 'pm'].map((half) => ({ ...at, half })) : [at];
+    if (halves.length > 1 && minutesIn(first.at, { zone }) >= 12 * 60) halves.reverse();
+    // too far off for a clock on the glasses: later today or tomorrow, said so
+    return [...moved, ...halves.map((t) => line(t, nextTime(t, { zone }).at ? '' : passedToday(t, { zone }) ? say('tomorrow', '明天') : say('today', '今天')))].slice(0, 3);
   }
   // on another list than the shopping list (what is to be done, what to pack) the line does not call it that
   const off = now.other ? say('my list', '清单') : say('my shopping list', '购物清单');

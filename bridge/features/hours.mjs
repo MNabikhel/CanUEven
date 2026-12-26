@@ -50,3 +50,13 @@ export function nextTime({ h, m, half = '', day = '' }, { zone = '', now = Date.
 }
 /** That time as the clock writes it there: "3:00 PM" or "15:00", and "下午3:00" in a Chinese answer. */
 export const timeIn = (at, { zone, hour12, zh }) => new Intl.DateTimeFormat(hour12 ? (zh ? 'zh-CN' : 'en-US') : 'en-GB', { timeZone: zoneName(zone) || undefined, hour: 'numeric', minute: '2-digit', ...(hour12 ? { hour12: true } : { hourCycle: 'h23' }) }).format(at).replace(/\u202f/g, ' ').replace(/^0(?=\d:)/, '');
+/** The minute of the day the clock shows then. */
+export const minutesIn = (at, { zone }) => { const [h, m] = timeIn(at, { zone }).split(':').map(Number); return h * 60 + m; };
+/** Is it not to be guessed whether the morning or the evening is meant? A bare hour that lands on another day, or late at night. at: nextTime's. */
+export function whichHalf(asked, at, { zone, now = Date.now() }) {
+  if (!at || asked.half || asked.day || !(asked.h >= 1 && asked.h <= 12)) return false;
+  const dayOf = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: zoneName(zone) || undefined }).format(t), clock = minutesIn(at, { zone });
+  return at - now > 3 * 3600000 && (dayOf(at) !== dayOf(now) || clock >= 22 * 60 || clock < 6 * 60);
+}
+/** Has the clock shown this time today already? For a time whose half of the day is known. */
+export const passedToday = ({ h, m, half }, { zone, now = Date.now() }) => (half === 'pm' ? (h % 12) + 12 : half === 'am' ? h % 12 : h) * 60 + m <= minutesIn(now, { zone });

@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { together } from './fixtures/together.mjs';
-import { saysNo } from '../features/closes-card.mjs';
+import { saysNo, saysYes } from '../features/closes-card.mjs';
 
 let g;
 before(async () => { g = await together(); });
@@ -42,4 +42,42 @@ test('without a card the same words mean what they meant', async () => {
   assert.ok(running().includes('rice')); g.tools.close();
   const got = await g.say('cancel the rice timer'); assert.equal(got.tool?.do, 'stop', got.reply); assert.ok(!running().includes('rice'));
   for (const s of ['stop the timer', 'no, the other one', 'no milk', 'cancel the reminder', '不要糖', '取消计时器', '别删']) assert.equal(saysNo(s), false, s);
+});
+
+const YES = ['yes', 'Yes please', "Yes, that's what I meant.", 'yeah', 'OK', 'do it', '好的', '是的', '对'];
+test('a spoken yes does the line on the display, as a tap would', async () => {
+  for (const yes of YES) {
+    await g.call('forget', {}).catch(() => {}); for (const t of g.tools.timers) await g.say(`cancel the ${t.label || t.seconds / 60 + ' minute'} timer`);
+    const before = g.tools.timers.length;
+    await g.say(OFFER); assert.equal(g.tools.open, 'meant', yes);
+    const got = await g.say(yes);
+    assert.equal(got.tool?.do, 'start', `${yes}: ${got.reply}`); assert.equal(got.tool.seconds, 1200, yes); assert.equal(g.tools.timers.length, before + 1, yes);
+  }
+});
+test('with two lines on the display a yes asks which one, does nothing, and the card stays', async () => {
+  const at = g.tools.timers.length, two = ['set a timer for 7 minutes', 'set a timer for 9 minutes'];
+  g.tools.take({ kind: 'meant', lang: 'en', offers: two.map((say) => ({ say, label: say })) }); assert.equal(g.tools.open, 'meant');
+  for (let i = 0; i < 2; i++) {
+    const got = await g.say('yes'); assert.match(got.reply, /^Which one\?/); assert.deepEqual(got.tool.offers.map((o) => o.say), two);
+    assert.equal(g.tools.timers.length, at); assert.equal(g.tools.open, 'meant');
+  }
+});
+test('a yes is about nothing that is not on the display, and a yes with more in it is no yes', async () => {
+  const offers = [{ say: 'set a timer for 7 minutes', label: 'set a timer for 7 minutes' }], at = () => g.tools.timers.length, had = at();
+  // an answer with something to tap under it, and a time that was only told: neither asks a yes or no
+  for (const more of [{ answer: 'Eggs take seven minutes. Shall I say more?' }, { timer: true, which: true }]) {
+    g.tools.take({ kind: 'meant', lang: 'en', offers, ...more }); assert.equal(g.tools.open, 'meant'); g.tools.away(); assert.equal(g.tools.offered, undefined);
+  }
+  // it was closed, and something else has come up over it
+  g.tools.take({ kind: 'meant', lang: 'en', offers }); g.tools.close(); g.tools.away(); assert.equal(g.tools.offered, undefined, 'closed');
+  g.tools.take({ kind: 'meant', lang: 'en', offers }); g.tools.away(); assert.deepEqual(g.tools.offered, [offers[0].say]); g.tools.away(); assert.equal(g.tools.offered, undefined, 'the question after that');
+  assert.equal(at(), had);
+  for (const s of ['yes but nine minutes', 'yes and add milk', 'ok stop', 'yesterday', 'no', 'okay, cancel', '好吧算了', '是不是', '对不起', '要九分钟', '不对']) assert.equal(saysYes(s), false, s);
+});
+test('a timer that rings over the offer: a yes then starts nothing', async () => {
+  const offers = [{ say: 'set a timer for 7 minutes', label: 'set a timer for 7 minutes' }];
+  for (const t of g.tools.timers) await g.say(`cancel the ${t.label || t.seconds / 60 + ' minute'} timer`);
+  await g.say('set a timer for 1 minute'); g.tools.take({ kind: 'meant', lang: 'en', offers }); assert.equal(g.tools.open, 'meant');
+  await g.pass(70); assert.equal(g.tools.open, 'timer', 'it rings');
+  g.tools.away(); assert.equal(g.tools.offered, undefined);
 });

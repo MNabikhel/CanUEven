@@ -305,7 +305,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     /** What was typed, for an app or a tool that waits for words: true when it was taken, null when it is a question. */
     typed(text) { const took = heard(() => tools.typed(text)); if (!took) owed = null; buttons(); return took; },
     /** What the computer wants to know with a question: what is on the display, and how the time is written here. */
-    get asking() { return { about: tools.about, card: tools.card, hour12: twelve(), ...alarms() }; },
+    get asking() { return { about: tools.about, card: tools.card, offered: tools.offered, hour12: twelve(), ...alarms() }; },
     /** A question takes the black box; a running timer runs on. */
     away() { owed = null; emptied = false; tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
   };
