@@ -139,14 +139,14 @@ test('"can I ..." with an order that adds is offered with one tap', async () => 
     [`could I add a reminder to call mum at ${SOON}?`, `add a reminder to call mum at ${SOON}`],
     ['我可以做一个装袜子和充电器的打包清单吗', '做一个装袜子和充电器的打包清单'], ['我能列一个购物清单：鸡蛋和面包吗', '列一个购物清单：鸡蛋和面包'],
   ]);
-  await offeredThenTapped(LIST, [['could I add olive oil?', 'add olive oil'], ['can we add a task: order paint', 'add a task: order paint']]);
-  await offeredThenTapped(ZH_LIST, [['我可以加橄榄油吗', '加橄榄油']]);
+  await offeredThenTapped(LIST, [['could I add olive oil?', 'add olive oil to my list'], ['can we add a task: order paint', 'add a task: order paint']]);
+  await offeredThenTapped(ZH_LIST, [['我可以加橄榄油吗', '把橄榄油加到清单']]);
   await offeredThenTapped(['定一个意面计时器8分钟'], [['我可以给意面计时器加两分钟吗', '给意面计时器加两分钟']]);
-  await offeredThenTapped(['把牛奶加到購物清單'], [['我可以加橄欖油嗎', '加橄榄油'], ['我可以把麵包加到購物清單嗎', '把面包加到购物清单']]);
+  await offeredThenTapped(['把牛奶加到購物清單'], [['我可以加橄欖油嗎', '把橄榄油加到清单'], ['我可以把麵包加到購物清單嗎', '把面包加到购物清单']]);
 });
 
 test('with a list on the display, "could I add cumin to this?" is answered, and the line stands under the answer', async () => {
-  for (const [setup, said, say] of [[LIST, 'could I add cumin to this?', 'add cumin'], [LIST, 'could I add cumin?', 'add cumin'], [ZH_LIST, '我可以加盐吗', '加盐']]) {
+  for (const [setup, said, say] of [[LIST, 'could I add cumin to this?', 'add cumin to my list'], [LIST, 'could I add cumin?', 'add cumin to my list'], [ZH_LIST, '我可以加盐吗', '把盐加到清单']]) {
     const got = await session([...setup, said]);
     assert.match(got.reply, /^MODEL\n/, `${said}: ${got.reply}`);
     assert.ok(got.reply.includes(say), got.reply);

@@ -23,7 +23,7 @@
 //
 // watched(t, { ... }) also takes
 //   env       settings, as in .env: { WORK_IQ: '1' }. A stand-in for a cloud service: see cloud()
-//   answer    what the model says: a text, or (question, request) => text. Without it: "Four."
+//   answer    what the model says: a text, or (question, request) => text, or { status: 400 } for an error. Without it: "Four."
 //   heard     what every recording says: sound is then turned into text by a stand-in
 //   before    (dir) => ...: puts files into the data folder first
 //   program   'server.mjs', or 'start.mjs' for the way the start files go
@@ -72,7 +72,9 @@ export async function fakeModel(answer = 'Four.', { names = ['made-up/model'], k
     if (req.method !== 'POST') return json(404, { error: 'not found' });
     const asked = JSON.parse(body || '{}'); m.asked.push(asked);
     const last = asked.messages?.at(-1)?.content, question = typeof last === 'string' ? last : JSON.stringify(last ?? '');
-    const content = String(typeof m.answer === 'function' ? await m.answer(question, asked) : m.answer);
+    const answered = typeof m.answer === 'function' ? await m.answer(question, asked) : m.answer;
+    if (answered?.status) return json(answered.status, { error: 'refused' });
+    const content = String(answered);
     if (!asked.stream) return json(200, { choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] });
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);

@@ -371,7 +371,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // It may be an order: a short request asks that first. A line that may be offered is offered at once; anything else,
     // and the sentence is asked as before. Only to a model on this computer: nothing is sent anywhere else twice
     if (forms.length && !far) {
-      const short = await provider.ask({ system: system + SORT, history: [{ role: 'user', content: text + note + firstNoteFor(forms, isChinese(text)) }], onProgress: onProgress && ((p) => onProgress({ ...p, answer: '' })), cancel: until.cancel, needs: 1, think: false, most: 80 });
+      // when this one goes wrong, the question itself is still asked; it says what is wrong if that does too
+      const short = await provider.ask({ system: system + SORT, history: [{ role: 'user', content: text + note + firstNoteFor(forms, isChinese(text)) }], onProgress: onProgress && ((p) => onProgress({ ...p, answer: '' })), cancel: until.cancel, needs: 1, think: false, most: 80 })
+        .catch((e) => { until.check(); if (until.cancel?.aborted || e.slow || e.noLoad) throw e; return { message: { content: '' }, model: '' }; });
       const { said, message } = untagMessage(short.message);
       const line = said === 'order' && !short.refused && !noAnswer(message) ? lineOf(splitReply(message.content, message.reasoning_content || message.reasoning).answer) : '';
       const meant = line ? await offerOf(line, text, offerTo) : [];
@@ -703,7 +705,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     },
   };
 }
-const REMINDER_LINE_MS = 30000;            // longer than this, and what was to be kept in mind is offered as a note
+const REMINDER_LINE_MS = 10000;            // longer than this, and what was to be kept in mind is offered as a note
 /** The timers a page says it holds: with their names, and which are at a time of day or remind. */
 const heldTimers = (timers) => timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8);
 /** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
@@ -2391,7 +2393,9 @@ async function api(req, res, route, query) {
     // "三点该给花浇水了，帮我记着" (features/kept.mjs): the reminder to be tapped, or null, and then it is a note. Only the model on this
     // computer is asked, and nothing it says is passed on but a line that may be offered
     if (!cfg.provider.cloud && !cfg.workIq && onThisComputer(cfg.llmUrl)) ctx.reminderLine = async (said) => {
-      const zh = isChinese(said), wrote = await ctx.write({ system: cfg.system + SORT, want: said + nowNote(said, Date.now(), ctx.zone, cfg.chinese) + firstNoteFor(['remind'], zh), most: 80, asIs: true, unless: AbortSignal.timeout(REMINDER_LINE_MS) });
+      // the wait is over when the time is, also while the model is being loaded or answers somebody else
+      const over = AbortSignal.timeout(REMINDER_LINE_MS), tooLate = new Promise((_, no) => { over.addEventListener('abort', () => no(new Error('No line came in time.')), { once: true }); });
+      const zh = isChinese(said), wrote = await Promise.race([ctx.write({ system: cfg.system + SORT, want: said + nowNote(said, Date.now(), ctx.zone, cfg.chinese) + firstNoteFor(['remind'], zh), most: 80, asIs: true, unless: over }), tooLate]);
       const { said: tag, message } = untagMessage({ content: wrote }), meant = tag === 'order' ? await offerOf(lineOf(message.content), said, offerTo) : [];
       return meant.length ? { reply: meantLine(said, meant), tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(meant.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : null;
     };

@@ -466,8 +466,10 @@ export function find(items, about, { part = false, others = false, parking = fal
 // other words. unplain: the words as said, before chinese.mjs made "记住：..." of them
 const DUE_DAY = '(?:凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里|今早|今晚|明早|明晚|今天|明天|后天|後天|(?:周|週|星期|礼拜|禮拜)[一二三四五六日天末]|[号號日])[的，, ]?', DUE_N = '(?:\\d{1,2}|十[一二]?|[一二两兩三四五六七八九])';
 // without a part of the day it has to open the sentence, and be no number of points: "两点要注意", "一点要说"
-const DUE = new RegExp(`(?:${DUE_DAY}${DUE_N}|(?:^|[，,。]\\s*|我)(?!一[点點])${DUE_N}(?![点點][^，,。？?]{0,2}(?:要|得)(?:你|您|大家|特别|特別)?(?:注意|小心|说|說|跟|和|问|問|改|提|讲|講|补|補|确认|確認|讨论|討論|记|記|强调|強調)))[点點][^，,。？?]{0,4}?(?:该|該|要|得)[^。？?]*[，,]\\s*(?:你)?(?:帮我|幫我)?记[着著][。！!]*$`, 'u');       // 帮我 is cut off before this is asked
-const dueIn = (text, ctx) => { const said = ctx.unplain ?? text; return ctx.tools && ctx.reminderLine && DUE.test(said) && !ownOff(ctx, 'own:timers') ? said : ''; };
+const DUE = new RegExp(`(?:${DUE_DAY}${DUE_N}|(?:^|[，,。]\\s*|我)(?!一[点點])${DUE_N}(?![点點][^，,。？?]{0,2}(?:要|得)(?:你|您|大家|特别|特別)?(?:注意|小心|说|說|跟|和|问|問|改|提|讲|講|补|補|确认|確認|讨论|討論|记|記|强调|強調)))[点點][^，,。？?]{0,4}?(?:该|該|要|得)[^。？?]*[，,]\\s*(?:你)?(?:帮我|幫我)?[记記][着著][。！!]*$`, 'u');       // 帮我 is cut off before this is asked
+// 昨天晚上八点我就该吃药了: that time is over
+const DUE_OVER = /昨[天晚日]|前[天晚]|上(?:次|周|週|[个個]?星期|[个個]?月)|[刚剛]才|就[该該]/u;
+const dueIn = (text, ctx) => { const said = ctx.unplain ?? text; return ctx.tools && ctx.reminderLine && DUE.test(said) && !DUE_OVER.test(said) && !ownOff(ctx, 'own:timers') ? said : ''; };
 
 const SAY = {
   en: {

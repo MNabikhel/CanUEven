@@ -12,7 +12,7 @@ import { namedIn } from '../assistant/apps.mjs';
 import { appOff, offSaid, OFF } from './off.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
 import { namedApps } from '../assistant/apps.mjs';
-import { bySaid } from '../assistant/own.mjs';
+import { saidAsTalk } from '../assistant/said.mjs';
 import { HOME, forHome, unclear, notNow, usedToday, choices } from './home-or-timer.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
@@ -127,7 +127,7 @@ export default {
     const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
     if (mine.length) return { waits: open.length ? open : mine.slice(0, 1) };
     // "put the kettle on a five minute timer" fits a line of the app that was too slow, and is a timer's: talk.mjs has it next
-    return slow && !await bySaid(text, ctx, () => true) ? { slow } : null;
+    return slow && !await saidAsTalk(text, ctx) ? { slow } : null;
   },
   async run({ waits, off, two, slow }, ctx) {
     latest = {};

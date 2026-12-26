@@ -10,7 +10,7 @@ import { NUMBER, number, zhNumber } from '../features/said.mjs';
 
 // "whatever is counting down for the soup, hold it": one part points at a timer by its name, and the order in another
 // says "it". The name, when exactly one of the timers that run is pointed at so and none is set aside
-const SET_ASIDE = /\b(?:not|except|but|keep|leave|besides)\b|不是|别|除了|留着/u;
+const SET_ASIDE = /\b(?:not|except|but|keep|leave|besides)\b|不是|[别別]|除了|留[着著]|不(?:用|要)(?:动|動|管|停)|先?不(?:管|动|動)|先放/u;
 function pointedAt(sentence, timers) {
   if (SET_ASIDE.test(sentence)) return '';
   const got = timers.filter((t) => {
@@ -396,7 +396,7 @@ const THIS = /^(?:not (?:that|this)(?: one)?|no|nah|wrong one|sorry|wait|oops|�
 
 const PAUSE_AFTER_ALL = /\b(?:stop|cancel)\b[^,.]*[,.] ?(?:no,? wait|no|wait|actually|sorry|i mean)[,.]? (?:just )?pause(?: it| that| the timer)?(?=$|[,.])/;
 /** Traditional characters that the rules above need and said.mjs does not turn into Simplified ones. */
-const HAN = new Map([...'銷錯應該換對過減長時間總結醒響關閉謝煩飯燒雞餅湯調變縮暫繼續復恢刪'].map((c, i) => [c, [...'销错应该换对过减长时间总结醒响关闭谢烦饭烧鸡饼汤调变缩暂继续复恢删'][i]]));
+const HAN = new Map([...'銷錯應該換對過減長時間總結醒響關閉謝煩飯燒雞餅湯調變縮暫繼續復恢刪別沒'].map((c, i) => [c, [...'销错应该换对过减长时间总结醒响关闭谢烦饭烧鸡饼汤调变缩暂继续复恢删别没'][i]]));
 // "别停计时器" keeps it running
 // ... and "我没有取消" says that it was not done, which is no order to do it
 const ZH_KEEP = /(?:(?:别|不要|不用|不能|不准|不许|甭)[^，,。；;！!了]{0,6}?|(?:[没沒]有?|未)(?:要|想|叫你|让你)?(?:把[^，,。；;！!了]{0,8}?)?)(?:停|取消|关|删|清)/u;
@@ -569,8 +569,9 @@ export function means(heard, now) {
   if (!heard.zh && running_ > 1 && /^(?:(?:no|oh|um)[, ]+)?no more timers?(?: (?:now|thanks))?[.!]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
   if (!heard.zh && REFUSED.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed.' };
   const clauses = heard.s.split(/[，,。；;！!]+/u).filter((p) => p.trim()), refused = heard.zh && clauses.some(refusedZh);
-  if (refused || ZH_KEEP.test(heard.s)) {
-    const rest = clauses.filter((p) => !ZH_KEEP.test(p) && !(heard.zh && refusedZh(p))).join('，');
+  const keeps = (p) => ZH_KEEP.test([...p].map((c) => HAN.get(c) ?? c).join(''));      // 別刪計時器 too
+  if (refused || keeps(heard.s)) {
+    const rest = clauses.filter((p) => !keeps(p) && !(heard.zh && refusedZh(p))).join('，');
     if (!rest) return refused && now.has.includes('timer') ? { sure: true, whole: true, reply: '什么都没有改。' } : null;
     all = { ...heard, s: rest, text: rest, raw: rest };
   }

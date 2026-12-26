@@ -20,6 +20,7 @@ import { means as onList } from '../talk/list.mjs';
 import { loosen } from '../talk/words.mjs';
 import glassapps, { glassApps, byName } from '../features/glassapps.mjs';
 import { isNamed } from './apps.mjs';
+import { saidAsTalk } from './said.mjs';
 import { fits, fill, plain, simple } from './phrases.mjs';
 
 const own = (id, name, zh) => ({ id: `own:${id}`, kind: 'own', name, zh });
@@ -167,15 +168,10 @@ export async function byRule(part, ctx, may, { whole = false, it = '' } = {}) {
   const got = (whole ? null : await tryAll([part.trim(), plain(part)])) ?? await tryAll(await otherWays(part, ctx, it));
   return got?.off ? null : got;
 }
-const OWN_DEEDS = { timer: ['start', 'clock', 'add', 'stop', 'pause', 'resume'], list: ['start', 'add', 'change'], reminders: ['set', 'today'] };
-/** A timer, a list or a reminder ordered the way people talk ("put the kettle on a five minute timer", features/talk.mjs): for a
- *  part that an app also listens for and did not take. Looks only; go() does it. */
+/** A part that an app also listens for and did not take, when it is a timer's, a list's or a reminder's as people talk. go() does it. */
 export async function bySaid(part, ctx, may) {
-  const talk = ctx.features?.findLast((f) => f.name === 'talk'), c = { ...ctx, text: part }, asked = await talk?.match(part, c);
-  const deed = asked?.tool ?? asked?.asked, kind = asked?.feature?.name === 'reminders' ? 'reminders' : deed?.kind;
-  if (!deed || asked.two || !OWN_DEEDS[kind]?.includes(deed.do)) return null;
-  const of = kind === 'list' ? LISTS : TIMERS;
-  return may(of.id) ? { of, looks: false, opens: false, about: '', shownOnly: false, go: () => answer({ run: (a) => talk.run(a, c) }, asked, part, c, false) } : null;
+  const got = await saidAsTalk(part, ctx), of = got?.kind === 'list' ? LISTS : TIMERS;
+  return got && may(of.id) ? { of, looks: false, opens: false, about: '', shownOnly: false, go: () => answer({ run: got.run }, got.asked, part, got.c, false) } : null;
 }
 /** What of our own stands on the menu for the model: phrases that take() turns into a step. */
 export const deeds = () => PHRASES.filter((p) => p.menu).flatMap((p) => ['en', 'zh'].flatMap((lang) => p[lang].map(([say]) => ({ of: p.of, say, lang, looks: Boolean(p.looks) }))));

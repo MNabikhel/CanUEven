@@ -34,7 +34,9 @@ const ZH_MAY_I = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可�
 const TIMER_WISH = /^(?:can|could|may) (?:i|we) (?:(?:please|just|also|quickly|quick|real quick) )*(?:ask you to (?:(?:please|just|quickly) )*)?(?:(?:set(?: up)?|start|have|get|put) (?:(?:a|an|another|the|my|our|one|two|three)\b[^,.;?!]*?\btimers?\b|(?:a )?countdown\b)|add (?:a|an|another) (?:(?!(?:to|more)\b)[\w-]+ ){0,3}(?:timer|countdown)\b)/i;
 const MORE_ASKED = /\b(?:or|without|while|if|when|whether|how|still|at the same time|more than|longer than)\b/i;
 const ZH_TIMER_WISH = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以)(?![^，,。]*(?:同时|还是|或者|超过))(?:请你?|帮我)?(?:(?:设|定|开)(?:置)?(?:一)?个?(?=[^，,。？?]*(?:计时|定时|倒计时))|(?=[0-9零一二两三四五六七八九十百半]+个?半?(?:秒钟?|分钟|小时|钟头)的?(?:计时|定时|倒计时)))/u;
-const lengthy = (s) => Boolean(lengthOfTime(s));
+const lengthy = (s) => Boolean(lengthOfTime(s)) && !ELSEWHERE.test(s);
+// "can I add a timer to my slides?", "a shopping list in Excel": how something is done in another program or on another thing. Such a question is answered
+const ELSEWHERE = /\b(?:in|on|to|into|onto|with|using) (?:(?:my|our|a|an|the|this) (?:[\w'-]+ ){0,2}?)?(?:slides?|slideshow|presentation|power ?point|deck|keynote|excel|word|outlook|teams|onenote|spreadsheets?|google|notion|spotify|youtube|netflix|siri|alexa|i?phone|i?pad|tablet|laptop|computer|mac|pc|watch|tv|oven|microwave|cooker|home ?screen|website|web ?page|video|workout|document|calendar)\b/i;
 
 // ---- a later clause, as an order by itself ----------------------------------------------
 const FILLER = /^(?:(?:and|so|but|just|about|around|maybe|like|for|大概|大约|差不多|就|也)\s*)+/iu;
@@ -128,6 +130,8 @@ async function chinese(text, takes) {
 const MAY_ADD = /^(?:can|could|may) (?:i|we) (?:(?:please|just|also|quickly) )*((?:add|put|stick|make|create|start|set|write|jot|give|extend)\b[^?!]+?)(?: (?:too|as well|please))*[?.!\s]*$/i;
 const ZH_MAY_ADD = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以)(?:再)?((?:给[^，,。？?]{0,12}?加|添加|加|把|记|写|列|做|建|设|定|开始)[^。？?]+?)(?:吗|么)?[?？。\s]*$/u;
 const NOT_ONE_THING = /\b(?:more than|multiple|several|many|anything|something|things?|items?|stuff|how|or|if|when|while|whether|without|still|at the same time|longer than)\b|东西|几个|多个|同时|还是|或者|超过|时候/iu;
+// "can I add up these numbers", "add fractions with different denominators"
+const SUMS = /^add (?:up|together)\b|^add .*\b(?:these|those|with|together|numbers?|fractions?)\b/i;
 /** The order that is asked about, as it would be said, or ''. */
 export function askedToAdd(text) {
   const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(BEFORE, '');
@@ -135,6 +139,9 @@ export function askedToAdd(text) {
   // a timer with a length is not asked about: it is an order (TIMER_WISH)
   if ((zh ? ZH_TIMER_WISH : TIMER_WISH).test(s) && lengthy(s) && !MORE_ASKED.test(s)) return '';
   const got = (zh ? ZH_MAY_ADD : MAY_ADD).exec(s);
+  if (ELSEWHERE.test(s) || SUMS.test(got?.[1] ?? '')) return '';
+  // 把牛奶加热五分钟, 做十分钟平板支撑: a length of time, and no timer named. "加五分钟" alone is one
+  if (zh && got && (/加[热熱班油工速入盟湿濕湯汤]/u.test(got[1]) || (lengthOfTime(got[1]) && !/[计計][时時]|定[时時]|提醒|[闹鬧][钟鐘]|加[^，,]{0,2}[\d一二两兩三四五六七八九十半]/u.test(got[1])))) return '';
   return got && !NOT_ONE_THING.test(got[1]) ? got[1] : '';
 }
 

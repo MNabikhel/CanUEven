@@ -118,6 +118,7 @@ import shortcut from './shortcut.mjs';
 import { inPlainChinese, simplifier } from './chinese.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
+import { toolOff } from './off.mjs';
 import { onlyTold, acts, askedToAdd, wished, unjoined } from './told.mjs';
 import { keptAfterAll } from './reminders.mjs';
 import size from './size.mjs';
@@ -214,7 +215,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // what is only told ("he set a timer", "the box says ...", "no need to ...") does nothing, in either language (told.mjs)
   const told = !ctx.maker?.answering?.() && await onlyTold(text, (clause) => takes(clause, ctx, features));
   const offer = !ctx.maker?.answering?.() && await offered(text, ctx, features);
-  const stays = !ctx.maker?.answering?.() && keptAfterAll(text);       // "cancel that reminder, it can stay"
+  const stays = !ctx.maker?.answering?.() && !asksForText(text) && keptAfterAll(text);       // "cancel that reminder, it can stay"
   if (offer) return offer;
   // "stop the timer, it can stay", 把面包删掉，别: said here for every feature, before any of them sees the order
   if (stays === 'all') { for (const feature of features) feature.passed?.(); return { feature: leftAlone, asked: { do: 'nothing' } }; }
@@ -272,7 +273,9 @@ async function offered(text, ctx, features) {
   if (would === 'line' && !SAYS_LIST.test(add)) {
     const to = TO_THIS.exec(add), line = to ? add.slice(0, to.index) : add;
     if (to && await adds(line, ctx, features) !== 'line') return null;
-    return answeredToo(text, line, ctx, features);
+    // the tap comes from this card, where no list is on the display: the line names the list, and is read as such there
+    const named = ctx.zh ? `把${line.replace(/^(?:添加|加)(?:一?[点點些])?/u, '')}加到清单` : `${line} to my list`;
+    return await adds(named, { ...ctx, about: null }, features) ? answeredToo(text, named, ctx, features) : null;
   }
   for (const other of features) other.passed?.();
   const say = await ctx.script(order), reply = await ctx.script(ctx.zh ? `什么都还没有做。要做，请轻点，或说“${order}”。` : `Nothing is done yet. Tap for it, or say “${order}”.`);
@@ -298,6 +301,7 @@ async function adds(order, ctx, features) {
     if (got.feature && got.asked) got = got.asked;                        // talk.mjs hands on to another
     const would = got.tool ?? got;
     // a change of a list: only lines added, by the word for it ("put the kettle on" is no line)
+    if (toolOff(ctx, { kind: feature.name === 'reminders' ? 'timer' : would.kind, do: would.do })) return '';          // switched off: the tap could not do it
     if (would.do === 'change') return would.add?.length && !would.done && !would.remove && /^(?:add\b|添加|加)/iu.test(order) ? 'line' : '';
     return MAKES.has(would.do) ? 'own' : '';
   }

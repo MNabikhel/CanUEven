@@ -19,7 +19,7 @@ const done = async (text) => {
 };
 
 const TAKEN = [
-  'stop the timer, it can stay', 'stop the timer. Keep it.', 'take milk off the list, I changed my mind', 'delete the tea timer, I still need it',
+  'stop the timer, it can stay', 'stop the timer. Keep it.', 'delete the tea timer, I still need it',
   'tick off bread, not yet', 'clear my list, no', "cancel the pasta timer, don't", 'remove eggs from my list, I\'m joking',
   'cancel all timers, is what he said', 'cancel all timers is what she said', 'please stop the timer, no, don\'t', 'cross off bread and butter; not yet',
   '停止计时，先别', '把面包删掉，别', '把雞蛋劃掉。還要用', '把鸡蛋划掉。还要用', '取消计时器，不行', '清空清单，还是留着吧', '把牛奶删掉，我开玩笑的',

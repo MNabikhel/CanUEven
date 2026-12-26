@@ -621,13 +621,19 @@ function behind(text) {
 }
 // The one short list of takings-back, for every order that stops, deletes, ticks off or clears. It is closed: a reason
 // ("it's done", 不用了), thanks or a second order is not on it, and neither is a "no" that goes on ("no, the pasta one").
-const TAKING = "(?:it can stay|keep it|(?:i(?:'ve| have)? )?changed my mind|(?:(?:i|we) )?still need it|not yet|no|don't|(?:i'm|i am|just|only) joking|(?:that )?is what (?:he|she) said"
+// "I changed my mind" is not on it: behind an order to stop something it is more often the reason.
+const TAKING = "(?:it can stay|keep it|(?:(?:i|we) )?still need it|not yet|no|don't|(?:i'm|i am|just|only) joking|(?:that )?is what (?:he|she) said"
   + '|先[别別]|[别別]|不行|[还還]是留[着著]吧?|[还還]要用|(?:我)?[开開]玩笑的)';
 const TAKEN = new RegExp(`(?:\\s*[,.;:!?，。；：！？…—]+|\\s+-|\\s+(?=(?:that )?is what ))\\s*(?:(?:oh|actually|wait|sorry|but)[, ]+)?${TAKING}[吧啊啦呀]?(?:[\\s,.;:!?，。；：！？…—]+${TAKING}[吧啊啦呀]?)*[\\s.!。！…]*$`, 'iu');
 // does what stands before it stop or delete something?
-const REMOVES = /(?:^|[,.;:!?]|\b(?:and|then))\s*(?:(?:no|oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|you can|we can|can you|could you|would you|will you|um+|uh+)[, ]+)*(?:(?:stop|cancel|delete|remove|clear|erase|wipe|scrap|drop|forget|kill|end|close|dismiss|silence|tick|untick|uncheck|cross|strike|get rid of|(?:turn|switch|shut) off)\b|(?:take|check|mark|rub)\b[^,.;]*?\b(?:off|out|done|bought)\b)/i;
-const ZH_REMOVES = /停(?![车車])|取消|[删刪]|[划劃](?:掉|去)|勾(?:掉|上)|去掉|拿掉|清(?:空|掉|除)|[关關](?:掉|[闭閉])|忘掉/u;
-const ZH_MAKES = /^(?:请|請|帮我|幫我)?(?:加|添加|[记記]|[写寫]|提醒我|定|[设設]|[开開]|新建|建|[笔筆][记記]|[备備]忘)|^(?:待[办辦]|清[单單]|[笔筆][记記])[^，,：:]{0,4}(?:加|添|[记記])|^[把将將][^，,]*(?:加|添|[记記]|[写寫])(?:到|[进進]|在)/u;
+const REMOVES = /(?:^|[,.;!?]|\b(?:and|then))\s*(?:(?:no|oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|you can|we can|can you|could you|would you|will you|um+|uh+)[, ]+)*(?:(?:stop|cancel|delete|remove|clear|erase|wipe|scrap|drop|forget|kill|end|close|dismiss|silence|tick|untick|uncheck|cross|strike|get rid of|(?:turn|switch|shut) off)\b|(?:take|check|mark|rub)\b[^,.;]*?\b(?:off|out|done|bought)\b)/i;
+// Chinese puts such a word anywhere ("我把路由器关掉又打开了，不行" asks for help): it counts only in a part that is an order as a whole
+const ZH_REMOVE = '(?:停(?![车車])|取消|[删刪]|[划劃](?:掉|去)|勾(?:掉|上)|去掉|拿掉|清(?:空|掉|除)|[关關](?:掉|[闭閉])|忘掉)';
+const ZH_PLEASE = '(?:那|就|好的?|哦|嗯|请|請|麻[烦煩]你?|帮我|幫我|[给給]我|你|再|先|也|可以|[从從][^，,]{1,8}[上里裡])*';
+const ZH_REMOVES = [`^${ZH_PLEASE}${ZH_REMOVE}[^了]{0,14}$`, `^${ZH_PLEASE}[把将將][^，,]{1,20}?${ZH_REMOVE}(?:掉|了|一下|吧)*$`,
+  `^[^我他她您]{0,12}?(?:[计計][时時]器?|定[时時]器?|提醒(?!我)|清[单單]|[单單]子|[闹鬧][钟鐘]|秒表)[^，,]{0,4}?${ZH_REMOVE}(?:掉了?|一下|吧)*$`, '^[^，,我他她]{1,8}(?:[划劃]掉|勾掉|[删刪]掉|去掉|拿掉)$'].map((r) => new RegExp(r, 'u'));
+const zhRemoves = (order) => order.split(/[，,。.；;！!]+|然[后後]|再|[并並]且|同[时時]|[顺順]便/u).some((p) => ZH_REMOVES.some((r) => r.test(p.trim())));
+const ZH_MAKES = /^(?:请|請|你|麻[烦煩]|帮忙?|幫忙?|我(?:要|想)?|[给給]我?|[做来來][个個条條]?|[个個条條])*(?:加|添加|[记記]|[写寫]|提醒我|定|[设設]|[开開]|新建|建|[笔筆][记記]|[备備]忘)|^(?:待[办辦]|清[单單]|[笔筆][记記])[^，,：:]{0,4}(?:加|添|[记記])|^[把将將][^，,]*(?:加|添|[记記]|[写寫])(?:到|[进進]|在)/u;
 // what is written down is the person's own words: "take a note: stop the direct debit, no" removes nothing
 const NOTES_DOWN = /^(?:(?:oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|can you|could you|would you|will you)[, ]+)*(?:(?:take|make|write|leave|add|save|keep|set|create)(?: me)? (?:a |an |another |the |this )?(?:quick |new )?(?:note|memo|reminder)\b|(?:note|remember|remind|jot|write)\b|(?:don't|do not) (?:forget|let me forget)\b)/i;
 // and what is made with its words behind a colon: "add to my list: stop the direct debit, no"
@@ -636,7 +642,7 @@ function removalTakenBack(text) {
   const t = tidied(text), got = TAKEN.exec(t);
   if (!got) return false;
   const order = t.slice(0, got.index);
-  return isChinese(order) ? ZH_REMOVES.test(order) && !ZH_MAKES.test(order) : !NOTES_DOWN.test(order) && !MAKES.test(order) && REMOVES.test(order);
+  return isChinese(order) ? zhRemoves(order) && !ZH_MAKES.test(order) : !NOTES_DOWN.test(order) && !MAKES.test(order) && REMOVES.test(order);
 }
 
 /**
