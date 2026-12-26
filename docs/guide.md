@@ -888,6 +888,8 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 `test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux),
 with a stand-in for LM Studio (`test/standin_lmstudio.py`) and one that plays recordings
 into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by step and saves pictures.
+`test/day-in-simulator.mjs` plays a made-up day on the first screen there, with the clock moved on and the
+connection cut (a minute; add a folder and `zh` for Chinese).
 
 | File | What it is |
 | --- | --- |
