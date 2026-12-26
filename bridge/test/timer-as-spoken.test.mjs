@@ -113,3 +113,56 @@ test('the step of a recipe is shown again, however it is asked for', () => {
   for (const s of ['repeat that step', 'repeat this step', 'read that step again', 'what does it say again', 'read it again', 'repeat the step', 'say that again']) assert.deepEqual(duringSteps(s), { do: 'show' }, s);
   for (const s of ['what does it say about salt', 'why do i repeat this step', 'do i repeat that step', 'read me my notes again']) assert.deepEqual(duringSteps(s), { do: 'ask' }, s);
 });
+
+const TWO = ['set a pasta timer for 10 minutes', 'set a fish timer for 20 minutes'], ZH_TWO = ['煮面计时10分钟', '煎鱼计时20分钟'];
+test('with two timers, the time goes to the one that is named, and the answer says which', async () => {
+  for (const s of ["the pasta isn't done, five more minutes", 'the pasta is not done, five more minutes', 'the pasta timer, five more minutes', 'add five minutes to the timer, the pasta is still hard']) {
+    const got = await say(...TWO, s);
+    assert.deepEqual([got.timers, got.reply], [['fish 20', 'pasta 15'], '5 more minutes for pasta.'], s);
+  }
+  const set = await say(...TWO, "the pasta isn't done, make it fifteen minutes");
+  assert.deepEqual([set.timers, set.reply], [['fish 20', 'pasta 15'], 'Changed pasta to 15 minutes.']);
+  for (const s of ['煮面那个还没好，再加五分钟', '再加五分钟，煮面还硬着呢']) {
+    const got = await say(...ZH_TWO, s);
+    assert.deepEqual([got.timers, got.reply], [['煎鱼 20', '煮面 15'], '给煮面加5分钟。'], s);
+  }
+  assert.deepEqual((await say('煮麵計時10分鐘', '煎魚計時20分鐘', '煮麵那個還沒好，再加五分鐘')).timers, ['煎魚 20', '煮麵 15']);
+  assert.deepEqual((await say('set a potato timer for 10 minutes', 'set a sweet potato timer for 20 minutes', "the sweet potato isn't done, five more minutes")).timers, ['potato 10', 'sweet potato 25']);
+  // no name: the one that was set last, as before; one timer: that one
+  assert.deepEqual((await say(...TWO, 'five more minutes')).timers, ['fish 25', 'pasta 10']);
+  assert.deepEqual((await say(...ZH_TWO, '再加五分钟')).timers, ['煎鱼 25', '煮面 10']);
+  assert.deepEqual((await say(TWO[0], "the pasta isn't done, five more minutes")).timers, ['pasta 15']);
+});
+
+test('"not for the bath", or two names: nothing is changed, and the sentence it offers works', async () => {
+  for (const [s, offered] of [['five more minutes, not for the fish', 'add 5 minutes to the pasta timer'], ["the pasta is done but the fish isn't, five more minutes", 'add 5 minutes to the pasta timer']]) {
+    const got = await say(...TWO, s);
+    assert.deepEqual(got.timers, ['fish 20', 'pasta 10'], s); assert.ok(got.reply.startsWith('Nothing was changed.') && got.reply.includes(offered), got.reply);
+    assert.deepEqual((await say(...TWO, s, offered)).timers, ['fish 20', 'pasta 15'], offered);
+  }
+  const zh = await say(...ZH_TWO, '加五分钟，别动煎鱼');
+  assert.deepEqual(zh.timers, ['煎鱼 20', '煮面 10']); assert.match(zh.reply, /^什么都没有改。.*给煮面加5分钟/);
+  assert.deepEqual((await say(...ZH_TWO, '加五分钟，别动煎鱼', '给煮面加5分钟')).timers, ['煎鱼 20', '煮面 15']);
+  const one = await say('set a bath timer for 10 minutes', 'five more minutes, not for the bath');
+  assert.deepEqual([one.timers, one.reply], [['bath 10'], 'Nothing was changed. No other timer is running.']);
+});
+
+test('"rice timer off" stops the rice, and never takes away the one that was set last', async () => {
+  const two = ['set a rice timer for 10 minutes', 'set a bath timer for 20 minutes'];
+  for (const s of ['rice timer off', 'rice countdown off', 'scrap my rice countdown', 'my rice timer off please']) assert.deepEqual((await say(...two, s)).timers, ['bath 20'], s);
+  assert.deepEqual((await say(...two, 'bath timer off')).timers, ['rice 10']);
+  assert.deepEqual((await say('米饭计时10分钟', '洗澡计时20分钟', '米饭的倒计时不要了')).timers, ['洗澡 20']);
+  // not surely the rice's: asked. No name at all, right after one was set: that one, as before
+  assert.deepEqual((await say(...two, 'fried rice timer off')).timers, ['bath 20', 'rice 10']);
+  assert.deepEqual((await say(...two, 'scrap that')).timers, ['rice 10']);
+});
+
+test('an order to stop that is taken back with "wait, I changed my mind" stops nothing', async () => {
+  for (const s of ['cancel the tea timer, wait, I changed my mind', 'cancel the tea timer. Actually, I changed my mind.', 'stop the timer, sorry, changed my mind', 'cancel the tea timer, no, I changed my mind', "cancel the tea timer, but I've changed my mind", 'cancel the tea timer wait i changed my mind']) {
+    const got = await say('set a tea timer for 10 minutes', s);
+    assert.deepEqual(got.timers, ['tea 10'], s); assert.match(got.reply, /You took that back/, s);
+  }
+  assert.deepEqual((await say('make a shopping list', 'add milk', 'take milk off the list, wait, I changed my mind')).lines.slice(-1), ['milk']);
+  // alone it is the reason for the order (test/taking-back.test.mjs), and in front of it as well
+  for (const s of ['cancel the tea timer, I changed my mind', 'wait, I changed my mind, cancel the tea timer']) assert.deepEqual((await say('set a tea timer for 10 minutes', s)).timers, [], s);
+});

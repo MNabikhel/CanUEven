@@ -17,9 +17,23 @@ export function pointedAt(sentence, timers) {
     const name = String(t.label ?? '').toLowerCase().replace(/^(?:the|my) /, '').replace(/[^\p{L}\p{N}' -]/gu, '').trim();
     if (!name) return false;
     return (/\p{Script=Han}/u.test(name) ? new RegExp(`${name}(?:的)?(?:那个|那一个|计时|定时|倒计时|倒数)`, 'u')
-      : new RegExp(`\\b(?:timer|countdown|clock|one|counting(?: down)?|timing) (?:for|on) (?:the |my )?${name}\\b|\\bthe ${name} (?:one|timer|countdown)\\b`, 'u')).test(sentence);
+      : new RegExp(`(?:^|[,.;!] *|\\b(?:my|our|that|this|stop|cancel|scrap|kill|delete|remove|drop|pause|resume) )${name} (?:timer|countdown)\\b|\\b(?:timer|countdown|clock|one|counting(?: down)?|timing) (?:for|on) (?:the |my )?${name}\\b|\\bthe ${name} (?:one|timer|countdown)\\b`, 'u')).test(sentence);
   });
   return got.length === 1 ? got[0].label : '';
+}
+
+/** "The pasta isn't done, five more minutes": the timers whose names stand anywhere in the sentence, and those that are named to be
+ *  left out ("not for the bath"). "Potatoes" is the potato timer; "sweet potato" is that one, and not the potato as well. */
+export function namesIn(sentence, timers) {
+  const s = String(sentence).toLowerCase(), all = [];
+  for (const { label } of timers) {
+    const zh = /\p{Script=Han}/u.test(label ?? ''), name = (zh ? loosen(label).s : String(label ?? '')).toLowerCase().replace(/^(?:the|my) /, '').replace(/[^\p{L}\p{N}' -]/gu, '').trim();      // 煮麵 as 煮面, like the sentence
+    if (!name) continue;
+    const one = zh ? name : `(?<![\\p{L}\\p{N}'-])${name.replace(/(?<=(?:tat|mat)o)es$|(?<=[a-z]{2}[^s])s$/, '')}(?:e?s)?(?![\\p{L}\\p{N}-])`, at = s.search(new RegExp(one, 'u'));
+    if (at >= 0) all.push({ label, name, out: new RegExp(zh ? `(?:不是|[别別](?:动|動|管)?|除了)(?:给|給)?${one}` : `\\b(?:not|except|but not)(?: for| on| to)?(?: the| my)? ${one}`, 'u').test(s) });
+  }
+  const own = all.filter((a) => !all.some((b) => b !== a && b.name.length > a.name.length && b.name.includes(a.name)));
+  return { named: own.filter((a) => !a.out).map((a) => a.label), out: own.filter((a) => a.out).map((a) => a.label) };
 }
 
 /** With an app open, lengths are for the app ("budget 45 minutes, email 20") unless a timer is asked for in words. */
@@ -300,6 +314,9 @@ function running(said, now, here) {
   const weak = /^(?:wait|hang on|hold on|(?:just )?(?:one|a) (?:sec|second|minute|moment)|等一?下|等等)$/u;
   const got = (list) => list.some((r) => each.some((c) => r.test(c)));
   const pointed = pointedAt(said.s.toLowerCase(), timers), its = (en, cn) => (zh ? `${cn}${pointed}计时器` : `${en} the ${pointed ? `${pointed} ` : ''}timer`);
+  // a change of time for the one that is named; for "not the bath" and for two names nothing is changed unasked
+  const { named: says, out } = namesIn(said.s, timers), its1 = timers.length > 1 && says.length === 1 && !out.length ? { name: says[0] } : null, other = timers.find((t) => t.label && !out.includes(t.label))?.label;
+  const unclear = (t) => (!out.length && says.length < 2 ? null : { sure: true, reply: !other ? (zh ? '什么都没有改。没有别的计时器。' : 'Nothing was changed. No other timer is running.') : zh ? `什么都没有改。要改哪一个？可以说：给${other}加${t}。` : `Nothing was changed. Which one? Say, for example: add ${t} to the ${other} timer.` });
   if (here && last?.did !== 'rang' && each.length && each.every((c) => (zh ? ZH_SHUT : SHUT).test(c))) return { leave: true, reply: zh ? '好的。计时器还在。' : 'OK. The timer is still there.' };
   const talk = zh ? ZH_SAYS : SAYS, does = (what) => got(talk[what].far) || (here && got(talk[what].here));
   if (here && !zh && read.times.length === 1 && read.times[0].seconds <= 60 && !/\bmore|another|extra|add\b/.test(said.s) && does('pause')) return { say: its('Pause', '暂停') };     // "wait a sec"
@@ -316,7 +333,7 @@ function running(said, now, here) {
       const fits = zh ? one.m.length < 40 && !/(?:再|另)(?:外)?(?:定|设|开|计|来(?=[^~]{0,2}个))/u.test(one.m) : mine.some((c) => ADD_LINE.test(c) && (!one.times[0].bare || read.times.length > 1 && here && !/ and /.test(read.m) || adds(c) || less));
       if ((less || more) && fits && !/\b(?:another|new|second)(?: ~)?[\s-]*timer\b/.test(one.m)) {
         const t = zh ? inWords(sum, true) : inWords(sum).replace(/^1 minutes/, '1 minute');
-        return to('add', { seconds: less ? -sum : sum }, zh ? `${less ? '减' : '加'}${t}。` : `${t} ${less ? 'less' : 'more'}.`, !zh && /\btimer\b/.test(said.s));
+        return unclear(t) ?? to('add', { seconds: less ? -sum : sum, ...its1 }, zh ? `${its1 ? `给${its1.name}` : ''}${less ? '减' : '加'}${t}。` : its1 ? `${less ? `${t} less` : t.replace(' ', ' more ')} for ${its1.name}.` : `${t} ${less ? 'less' : 'more'}.`, !zh && /\btimer\b/.test(said.s));
       }
       const named = one.m.match(zh ? /^把?(?!那个|这个|我的)([^，。,~]{1,8}?)的?(?:计时器?|定时器?|倒计时)(?:的时间)?(?:改|调|换|设)(?:成|为|到)?~$/u : rx(`^(?:.*[,.] ?)?(?:make|change|set|adjust|switch) (?:the|my|that) (?:${NAME} )?timer (?:to |be |into )?~$`));
       const there = named?.[1] && (now.about?.timers ?? []).some((t) => t.label?.toLowerCase() === named[1].toLowerCase());   // "set the egg timer to 8": it is there already
@@ -325,7 +342,8 @@ function running(said, now, here) {
       const own = !zh && read.times.length > 1 && read.times.every((t) => t.seconds === sum) && !mine.some((c) => SAYS_IT.some((r) => r.test(c)));
       if (!own && !(zh && ZH_NOT_A_CHANGE.test(read.m)) && ((here && (again || (zh && ZH_CHANGE.test(read.m) && read.m.length < 40 && !/再|另/u.test(read.m)))) || (named && (there || !/\bset\b/.test(one.m))))) {
         if (sum > LONGEST) return start(sum, '', zh);
-        return to('set', { seconds: Math.round(sum), ...(named?.[1] ? { name: named[1] } : {}) }, zh ? `已改成${inWords(sum, true)}。` : `Changed to ${inWords(sum)}.`, Boolean(named));
+        const whose = named?.[1] ? { name: named[1] } : its1;
+        return (named?.[1] ? null : unclear(inWords(5 * 60, zh))) ?? to('set', { seconds: Math.round(sum), ...whose }, zh ? `已改成${inWords(sum, true)}。` : its1 && !named?.[1] ? `Changed ${its1.name} to ${inWords(sum)}.` : `Changed to ${inWords(sum)}.`, Boolean(named));
       }
     }
   }
@@ -353,7 +371,7 @@ function running(said, now, here) {
     // a bare "stop" or "the first one" does not say which: asked, not the new one taken in silence
     if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1 && /^(?:(?:please )?stop|(?:please )?(?:stop|cancel|delete|remove) the (?:first|second) (?:one|timer)|停止?|停掉)[.!。！]*$/iu.test(said.raw.trim())) return { tool: { kind: 'timer', do: 'stop' }, reply: zh ? '要停止哪一个？' : 'Which one should stop?' };
     // (unless another one is named: "scrap the rice countdown" is not about the bath, started after it)
-    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1 && !pointed) return to('undo', {}, zh ? '已撤回。' : 'Back as it was.');
+    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1 && !pointed && !says.length && !out.length) return to('undo', {}, zh ? '已撤回。' : 'Back as it was.');
     return { say: zh ? '停止计时器' : 'Stop the timer' };
   }
   if (here && !zh && got([/^(?:give it |it needs |needs |need |just |add |let |go |cook |make |extend |stretch |it |this |that |by |for )*(?:a (?:little|bit|little bit|tiny bit|touch)(?: bit)?)(?: longer| more(?: time)?| extra)$|^(?:add|extend|lengthen|prolong)(?: it| that| this| the timer)?(?: by)? a (?:little|bit|little bit)(?: longer| more)?$/])) return to('add', { seconds: 60 }, '1 minute more.');
