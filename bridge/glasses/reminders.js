@@ -1,7 +1,7 @@
 // Reminders for another day (features/reminders.mjs). "Set this reminder?" and "Remove this
 // reminder?" wait for a tap. While the page is open it asks the computer every few seconds what is
 // due, and shows it as soon as the display is free; a tap says it was seen.
-import { wrap, inLanguage, LINE_WIDTH } from './text.js';
+import { wrap, inLanguage, timeText, LINE_WIDTH } from './text.js';
 import { dayOf } from './kept.js';
 
 const STAY = 'stay';                       // as in index.js, which imports this file
@@ -92,6 +92,8 @@ export default {
         return undefined;
       },
       asks: () => view?.mode === 'offer' && view.step === 'ask',
+      /** What waits while a talk keeps the display (stage.js): one short line each. */
+      due: () => due.map((d) => { const lang = d.lang ?? 'en', t = inLanguage(WORDS, lang); return { id: `reminder ${d.id}`, text: `${timeText(d.at, { lang })} ${(d.hidden ? t.due : d.label || t.noWords).replace(/\s+/g, ' ')}` }; }),
       close() {
         if (view?.mode === 'ring') { seenAll(); return undefined; }
         if (view?.step === 'ask') { const { id } = view; view.step = 'not'; Promise.resolve().then(() => post('reminders-no', { id })).catch(() => {}); return STAY; }
