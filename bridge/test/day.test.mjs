@@ -266,6 +266,18 @@ test('two running lines, or one with a double tap of its own, are left to the or
   for (const opens of [false, true]) assert.equal(picture(now, pieces, { notes: [{ text: 'Photo', opens, ends: true }] }), null);
 });
 
+test('the line of the cards that were taken along gives way to another line, never the day to it', () => {
+  const pieces = DAYS['back to back'].map((p) => ({ ...p, from: 'work' })), now = at(8, 30), tea = { kind: 'timer', text: 'Tea: up at 9:10', opens: true }, cards = { kind: 'along', text: 'With you: 1', opens: true }, app = { kind: 'app', text: 'Water: 3', opens: false };
+  for (const notes of [[tea, cards], [cards, tea], [cards, app]]) {
+    const got = picture(now, pieces, { notes }), other = notes.find((n) => n !== cards);
+    assert.deepEqual(got.notes, [other]); assert.deepEqual(got.shapes, picture(now, pieces, { notes: [other] }).shapes); assert.equal(got.bottom, picture(now, pieces, { notes: [other] }).bottom);
+  }
+  assert.deepEqual(picture(now, pieces, { notes: [cards] }).notes, [cards], 'alone it stands there');
+  const runs = { kind: 'timer', title: 'Tea', start: at(9, 10), line: tea.text };
+  assert.equal(picture(now, [runs], { notes: [tea, cards], calendar: false }), null, 'with nothing but the timer both lines stand, as before'); assert.ok(picture(now, [runs, { ...remind('Call Sam', at(11)), from: 'reminders' }], { notes: [tea, cards], calendar: false }));
+  assert.equal(picture(now, pieces, { notes: [cards, { kind: 'photo', text: 'Photo', opens: false, ends: true }] }), null);
+});
+
 test('a meeting of the night that overlaps one from before midnight counts to what is left of it', () => {
   // the one that begins after 1:00 is not among today's pieces, but the meeting that is on runs into it
   play([meet('Late', at(22), at(25, 30)), meet('Runs into it', at(25, 15), at(26))], { from: at(21), to: at(27) });

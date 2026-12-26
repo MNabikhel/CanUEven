@@ -133,10 +133,15 @@ function strip(day, { lang, hour12, hours }) {
 
 /** The picture, or null when today's ordinary first screen is the right one: nothing is known, two lines run on, or
  *  one of them needs its own double tap. kind: 0 on this computer, 1 a cloud service, 2 with Work IQ. off: the computer cannot be
- *  reached. answer: is there a last answer to go back to. Answers { shapes, words, bottom, state };
+ *  reached. answer: is there a last answer to go back to. Answers { shapes, words, bottom, state, notes };
+ *  notes: the lines it shows;
  *  words: what is next, said in lines, without the clock and the line that runs on. */
-export function dayPicture({ now, pieces, calendar, readAt, partly = false, notes = [], lang = 'en', hour12 = false, kind = 0, off = false, answer = false }) {
-  if (notes.length > 1 || notes.some((n) => n.ends)) return null;
+export function dayPicture({ now, pieces, calendar, readAt, partly = false, notes: lines = [], lang = 'en', hour12 = false, kind = 0, off = false, answer = false }) {
+  // the cards that were taken along (along.js) wait for a word of the wearer: their line gives way to one of something that runs
+  const notes = lines.length > 1 ? lines.filter((n) => n.kind !== 'along') : lines;
+  if (notes.length > 1 || lines.some((n) => n.ends)) return null;
+  // but only to a day that the computer knows something of: a timer is told by its own line
+  if (notes.length < lines.length && !readDay({ now, pieces: pieces.filter((p) => p.from), calendar, readAt, partly })) return null;
   const day = readDay({ now, pieces, calendar, readAt, partly });
   if (!day) return null;
   const w = WORDS[lang] ?? WORDS.en, time = (t) => timeText(t, { hour12, lang }), { state, next, minutes } = day;
@@ -145,7 +150,7 @@ export function dayPicture({ now, pieces, calendar, readAt, partly = false, note
   const shapes = about ? [quiet(about, L.left, L.top, Z.small, { room: 400 })] : [], clock = time(day.now), words = [news];
   const corner = () => shapes.push(quiet(clock, L.right, L.top + 4, Z.text, { align: 'right' }));
   const under = () => { if (note) shapes.push(...(note.opens ? [{ icon: 'down', at: [MARK, S.under + 2], size: L.icon.mark, width: L.line, light: L.on }] : []), (note.opens ? T : quiet)(note.text, L.mark, S.under + 2, wide(note.text, Z.text) > L.right - L.mark ? Z.small : Z.text, { room: L.right - L.mark })); };
-  const done = () => ({ shapes, bottom, state, words: words.filter(Boolean).join('\n') });
+  const done = () => ({ shapes, bottom, state, notes, words: words.filter(Boolean).join('\n') });
 
   if (state === 'meeting') {
     const left = fill(w.left, { d: span(w, minutes) });

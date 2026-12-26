@@ -46,6 +46,29 @@ test('a reminder that was taken back by voice is gone from the first screen with
   }, { do: { day: { pieces: [{ kind: 'reminder', title: 'Call Sam', start: Date.now() + 120 * MIN, from: 'reminders' }], calendars: [], now: Date.now(), missing: [] } } });
 });
 
+const SAM = (mark, inMinutes = 20) => ({ pieces: mark === 'none' ? [] : [{ kind: 'reminder', title: 'Call Sam', start: Math.floor(Date.now() / MIN) * MIN + inMinutes * MIN, from: 'reminders' }], calendars: [], now: Date.now(), missing: [], mark });
+test('a reminder set or removed on the computer is there, or gone, at the next look for what is due, and nothing is asked for in vain', async () => {
+  // the glasses' own part looks every ten seconds, by the real clock
+  await Promise.all([['none', '1.5'], ['1.5', 'none']].map(([from, to]) => run(async (page) => {
+    const { then, there } = page.opts, stands = () => /ready/.test(page.last()) && /Call Sam/.test(page.last());
+    await page.until('the first screen', () => /ready/.test(page.last()) && stands() !== there); await page.until('a first look', () => page.sent('do/reminders-due') === 1); await page.wait(300);
+    if (page.sent('do/day') !== 1) throw new Error('asked again though nothing changed');
+    page.opts.do = then; await page.wait(9500); await page.until('what was changed', () => stands() === there);
+    await page.wait(300); if (page.sent('do/day') !== 2) throw new Error('asked more than once');
+  }, { do: { day: SAM(from), 'reminders-due': { due: [], mark: from } }, then: { day: SAM(to), 'reminders-due': { due: [], mark: to } }, there: to !== 'none' })));
+});
+
+test('with a card taken along, a list leaves the next reminder on the first screen, and a swipe down opens the list', async () => {
+  const cards = { mark: 'm1', lang: 'en', left: 3600000, cards: [{ id: 'c1', text: 'B2.14', asText: false, shown: true }] };
+  await run(async (page) => {
+    await page.until('the reminder and the card', () => /Call Sam/.test(page.last()) && /With you: 1/.test(page.last())); page.opts.sent = undefined;
+    page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap(); await page.until('the list', () => /milk/i.test(page.last())); page.doubleTap();
+    await page.until('the first screen', () => /ready/.test(page.last())); const text = page.last();
+    if (!/Call Sam/.test(text) || !/List: 1 left/.test(text) || /With you/.test(text)) throw new Error(text);
+    await page.wait(700); page.swipeDown(); await page.until('the list is open', () => /milk/i.test(page.last()) && !/Call Sam/.test(page.last()));
+  }, { sent: { along: cards }, do: { day: SAM('1.5') }, tool: { kind: 'list', do: 'add', title: 'Shopping', items: ['Milk'], lang: 'en' } });
+});
+
 test('the connection is lost in the middle: the day and the timer stay, a swipe down opens the line, a tap records nothing', async () => {
   const r = await run(`async (page) => {
     await page.until('the day', () => /Budget/.test(page.last())); ${startTimer}
