@@ -65,6 +65,17 @@ const hinted = (s, { running, listed }) => !TELLS_OF.test(s) && !JUST_SAYS.test(
   && (lengthsIn(s.toLowerCase()).length > 0 || timesIn(s.toLowerCase()).length > 0 || RUN_OUT.test(s)
     || (running > 0 && CLOCKED.test(s)) || (listed && DEALT.test(s)));
 
+// A part that refuses ("don't cancel that reminder"), keeps (保留提醒) or only tells what is over ("she called me at 5") is
+// asked nothing about: the question to the model stays as it was, and is one. What stands beside it still counts
+const STAYS = new RegExp(`${LEAVE_IT.source}|^(?:please |just |no )*(?:keep|leave) (?:(?:that|this|the|my|it|all) ?)+(?:[\\w-]+ ){0,3}?(?:reminders?|timers?|alarms?|lists?|it|that)(?: (?:alone|be|on|going|running|there|as (?:it|they) (?:is|are)|please|for now))*$|^(?:请|帮我|还是)*(?:保留|留[着住])[^，,]{0,12}$|(?:提醒|计时器?|闹钟|清单)(?:还是)?(?:保留|留[着住])[吧啊]?$`, 'i');
+const OVER = /\b(?:met|rang|woke|slept|ate|drank|drove|ran(?! (?:out|low))|fell|stood|sat|left (?:at|after|around|before)|began|knew|i set (?:a|an|the|my) (?:[\w-]+ )*(?:timer|alarm)|(?!(?:need|bed|red|feed|seed|shred|speed|bleed|weed|breed|shed|sled|exceed|proceed|indeed|finished|sorted)\b)[a-z]{2,}ed|burnt)\b/i;
+const NOT_OVER = /\b(?:needs?|has to|have to|must|should|due|wants?|takes?|will|is|are|am|let'?s|can|could|please|gotta|supposed|if)\b|'(?:s|re|m|ll)\b/i;
+const ZH_OVER = /(?:定|设|吃|喝|睡|等|见|打|去|来|看|做|煮|烤|走|响|叫|起)(?:了|过)|来的$/u, ZH_NOT_OVER = /该|要|得(?!很)|还|再|快|没|剩|见了底|提醒我|帮/u;
+const over = (part) => (HAN.test(part) ? ZH_OVER.test(part) && !ZH_NOT_OVER.test(part) : OVER.test(part) && !NOT_OVER.test(part) && !lengthsOnly(part));
+// "boiled eggs, seven minutes": the words of a thing, with nobody who did it
+const lengthsOnly = (part) => !/\b(?:i|we|you|he|she|they|it|the|my|our|his|her|and|[a-z]+ (?:at|for|after|me|us))\b/i.test(part);
+const stillAsked = (s) => s.split(/[,.;!?，。；！？]+/u).map((p) => p.trim()).filter((p) => p && !STAYS.test(p) && !over(p)).join(', ');
+
 // ---- what is added to the question ----------------------------------------------------------
 // THING and NAME stand for the person's words: an example with a real thing in it gets copied by a small model
 const FORMS = {
@@ -85,8 +96,9 @@ const FORMS = {
 /** The plain forms that could fit this sentence, or []. may(id): not switched off. running: how many timers there are. */
 export async function formsOf(text, { may = () => true, running = 0, listed = false } = {}) {
   const s = await read(text);
+  const open = stillAsked(s);
   // ("rather than any old milk" asks nothing)
-  if (!s || s.length > 200 || !isOrder(s.replace(/\b(rather than|instead of) any\b/i, '$1'), 'order') || !(asked(s) || hinted(s, { running, listed })) || REPEATS.test(s)) return [];
+  if (!s || s.length > 200 || !isOrder(s.replace(/\b(rather than|instead of) any\b/i, '$1'), 'order') || !open || !(asked(open) || hinted(open, { running, listed })) || REPEATS.test(s)) return [];
   const timers = may('own:timers'), lists = may('own:lists'), out = [];
   const add = (...names) => { for (const n of names) if (!out.includes(n)) out.push(n); };
   const low = s.toLowerCase(), clock = timesIn(low).length, long = lengthsIn(low).length;

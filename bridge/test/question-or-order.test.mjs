@@ -39,6 +39,20 @@ test('talk that names a length or a time still gets no forms', async () => {
   }
 });
 
+test('a refusal, words that keep something, and what is over get no forms: they are asked once', async () => {
+  for (const text of [
+    "don't cancel that reminder", 'do not stop the timer', "please don't delete the shopping list", 'keep that reminder', 'leave the reminder alone', '保留提醒', '保留那个提醒', '别取消提醒', '不要删除清单', '把提醒留着',
+    'she called me at 5 pm', 'we met at three', 'the alarm woke me at six', 'my timer rang after five minutes', 'I waited twenty minutes for the bus', 'I set a timer for ten minutes and burned the rice', 'I cancelled the reminder this morning',
+    '我三点吃了药', '他三点来的', '我们三点见了面', '提醒响过了', '等了二十分钟公交车', '我定了十分钟的计时器，结果饭糊了',
+  ]) assert.deepEqual(await formsOf(text, { running: 1, listed: true }), [], text);
+});
+test('and an order beside such words still gets them', async () => {
+  for (const [text, form] of [
+    ['mum called, remind me to ring her at six', 'remind'], ['the soup boiled over, give it another five minutes', 'more'], ['keep the soup going for ten more minutes', 'remind'], ['leave the pasta another two minutes', 'more'],
+    ['妈妈已经回电话了，那个提醒撤了吧', 'forget'], ['牛奶没了', 'add'], ['面煮了三分钟了，还要五分钟', 'timer'],
+  ]) assert.ok((await formsOf(text, { running: 1, listed: true })).includes(form), `${text}: ${await formsOf(text, { running: 1, listed: true })}`);
+});
+
 // ---- question or order ----------------------------------------------------------------------
 // A small model calls "the dough has to prove for 45 minutes" a question. It is asked that first, in a short request.
 const TOLD = 'the dough has to prove for 45 minutes', LINE = 'set a timer for 45 minutes for dough';

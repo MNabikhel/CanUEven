@@ -127,6 +127,8 @@ async function offeredThenTapped(setup, cases) {
   }
 }
 
+// a time of day later than now at any hour, and never too far ahead to be kept on the glasses
+const SOON = (() => { const h = (new Date().getUTCHours() + 3) % 24; return `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`; })();
 test('"can I ..." with an order that adds is offered with one tap', async () => {
   await offeredThenTapped(['set a pasta timer for 8 minutes'], [
     ['can I add two minutes to the pasta timer', 'add two minutes to the pasta timer'], ['could I add 5 minutes to the timer', 'add 5 minutes to the timer'],
@@ -134,13 +136,31 @@ test('"can I ..." with an order that adds is offered with one tap', async () => 
   ]);
   await offeredThenTapped([], [
     ['can I make a packing list with socks and a charger', 'make a packing list with socks and a charger'], ['can we start a shopping list with eggs', 'start a shopping list with eggs'],
-    ['could I add a reminder to call mum at 5pm?', 'add a reminder to call mum at 5pm'],
+    [`could I add a reminder to call mum at ${SOON}?`, `add a reminder to call mum at ${SOON}`],
     ['我可以做一个装袜子和充电器的打包清单吗', '做一个装袜子和充电器的打包清单'], ['我能列一个购物清单：鸡蛋和面包吗', '列一个购物清单：鸡蛋和面包'],
   ]);
   await offeredThenTapped(LIST, [['could I add olive oil?', 'add olive oil'], ['can we add a task: order paint', 'add a task: order paint']]);
   await offeredThenTapped(ZH_LIST, [['我可以加橄榄油吗', '加橄榄油']]);
   await offeredThenTapped(['定一个意面计时器8分钟'], [['我可以给意面计时器加两分钟吗', '给意面计时器加两分钟']]);
   await offeredThenTapped(['把牛奶加到購物清單'], [['我可以加橄欖油嗎', '加橄榄油'], ['我可以把麵包加到購物清單嗎', '把面包加到购物清单']]);
+});
+
+test('with a list on the display, "could I add cumin to this?" is answered, and the line stands under the answer', async () => {
+  for (const [setup, said, say] of [[LIST, 'could I add cumin to this?', 'add cumin'], [LIST, 'could I add cumin?', 'add cumin'], [ZH_LIST, '我可以加盐吗', '加盐']]) {
+    const got = await session([...setup, said]);
+    assert.match(got.reply, /^MODEL\n/, `${said}: ${got.reply}`);
+    assert.ok(got.reply.includes(say), got.reply);
+    assert.equal(got.tool.answer, 'MODEL');
+    assert.deepEqual([got.tool.kind, got.tool.offers[0].say], ['meant', say]);
+    assert.deepEqual(got.is, got.was);
+  }
+  // on the glasses the answer is read first, and the line to tap stands under it
+  let screen = '';
+  const tools = makeTools({ draw: (t) => { screen = t; }, now: () => 1e6, get: async () => ({}), post: async () => ({}) });
+  tools.take({ kind: 'meant', lang: 'en', answer: 'Yes, a teaspoon of cumin goes well with it. '.repeat(20), offers: [{ say: 'add cumin', label: 'add cumin' }] });
+  const rows = screen.split('\n');
+  assert.match(rows[0], /^Yes, a teaspoon/);
+  assert.ok(rows.length <= 9 && rows.some((r) => r === '> add cumin'), rows.join('\n'));
 });
 
 test('"can I add a timer for ..." with a length is an order, as "can I set" is', async () => {

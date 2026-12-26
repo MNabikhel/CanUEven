@@ -71,7 +71,7 @@ export const RULES = [
   { of: () => PLAIN, looks: true, match: (t, ctx) => sure.match(t, ctx), run: (a, ctx) => sure.run(a, ctx) },
   { of: () => LANGUAGES, opens: true, match: (t) => interpreter.match(t), run: (a, ctx) => interpreter.run(a, ctx) },
   { of: () => PAPERS, looks: true, match: async (t, ctx) => await papersWant(t, ctx) ?? (t === MY_PAPERS ? { do: 'list' } : null), run: (a, ctx) => papers.run(a, ctx) },
-  { of: () => NOTES, looks: true, match: notes, run: (a, ctx) => kept.run(a, ctx) },
+  { of: () => NOTES, looks: true, match: notes, run: (a, ctx) => kept.run({ ...a, due: '' }, ctx) },
   // "forget everything" and a new conversation are orders of their own
   { of: () => HELP, opens: true, match: (t) => { const a = touchRequest(t, true); return ['help', 'guide', 'hold', 'model', 'leave'].includes(a?.do) ? a : null; }, run: (a, ctx) => touch.run(a, ctx) },
 ];
@@ -166,6 +166,16 @@ export async function byRule(part, ctx, may, { whole = false, it = '' } = {}) {
   };
   const got = (whole ? null : await tryAll([part.trim(), plain(part)])) ?? await tryAll(await otherWays(part, ctx, it));
   return got?.off ? null : got;
+}
+const OWN_DEEDS = { timer: ['start', 'clock', 'add', 'stop', 'pause', 'resume'], list: ['start', 'add', 'change'], reminders: ['set', 'today'] };
+/** A timer, a list or a reminder ordered the way people talk ("put the kettle on a five minute timer", features/talk.mjs): for a
+ *  part that an app also listens for and did not take. Looks only; go() does it. */
+export async function bySaid(part, ctx, may) {
+  const talk = ctx.features?.findLast((f) => f.name === 'talk'), c = { ...ctx, text: part }, asked = await talk?.match(part, c);
+  const deed = asked?.tool ?? asked?.asked, kind = asked?.feature?.name === 'reminders' ? 'reminders' : deed?.kind;
+  if (!deed || asked.two || !OWN_DEEDS[kind]?.includes(deed.do)) return null;
+  const of = kind === 'list' ? LISTS : TIMERS;
+  return may(of.id) ? { of, looks: false, opens: false, about: '', shownOnly: false, go: () => answer({ run: (a) => talk.run(a, c) }, asked, part, c, false) } : null;
 }
 /** What of our own stands on the menu for the model: phrases that take() turns into a step. */
 export const deeds = () => PHRASES.filter((p) => p.menu).flatMap((p) => ['en', 'zh'].flatMap((lang) => p[lang].map(([say]) => ({ of: p.of, say, lang, looks: Boolean(p.looks) }))));

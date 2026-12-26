@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { ways } from './split.mjs';
 import { plain, fits } from './phrases.mjs';
 import { mayUse, near } from './allowed.mjs';
-import { byRule, deeds as ownDeeds, HOLD_ON } from './own.mjs';
+import { byRule, bySaid, deeds as ownDeeds, HOLD_ON } from './own.mjs';
 import { byApp, usable, isNamed, namedApps, eitherWay, deeds as appDeeds } from './apps.mjs';
 import { byService, everywhere, deeds as serviceDeeds } from './services.mjs';
 import { ownThings } from './things.mjs';
@@ -76,13 +76,16 @@ async function together(parts, ctx, may, named, how = {}) {
     before = { app: opened ?? null, about: aboutOf(got[0]) || before.about };
   }
   // an app decides itself whether a sentence is for it (its habit, its person): asked now, without any effect
-  for (const s of steps) if (s.ways.every((w) => w.app)) { const tried = await tryApps(s); if (!tried) return null; }
+  for (const s of steps) if (s.ways.every((w) => w.app)) { const tried = await tryApps(s, ctx, may); if (!tried) return null; }
   return steps;
 }
-async function tryApps(step) {
+async function tryApps(step, ctx, may) {
   const mine = [];
   let slow = null;
   for (let i = 0; i < step.ways.length; i += 2) mine.push(...(await Promise.all(step.ways.slice(i, i + 2).map(async (w) => ({ w, r: await w.go().catch((e) => { if (e.code === 'slow') slow ??= { w, e }; return null; }) })))).filter((x) => x.r));
+  // no app took it, or not in time: a timer, a list or a reminder in it goes ahead ("put the kettle on a five minute timer")
+  const own = mine.length ? null : await bySaid(step.part, ctx, may);
+  if (own) { step.ways = [own]; return true; }
   // one that ran out of time is still a step: it is said, and the words do not go on as a question
   if (!mine.length && slow) { step.ways = [{ of: slow.w.of, go: async () => { throw slow.e; } }]; return true; }
   if (!mine.length) return false;
@@ -224,7 +227,7 @@ export async function planLate(text, ctx) {
     // the model's choice is no naming: when another app would take this change too, the person says which
     if (p.deed.app && got.length && !got[0].named && !p.deed.looks) got = [...got, ...(await byApp(p.sentence, c, how)).filter((w) => w.app.id !== p.deed.app.id)];
     const step = { part: p.sentence, ways: got };
-    if (!got.length || (got.every((w) => w.app) && !await tryApps(step))) return nothingDone({ unclear: true });
+    if (!got.length || (got.every((w) => w.app) && !await tryApps(step, ctx, may))) return nothingDone({ unclear: true });
     steps.push(step);
   }
   return steps.length ? { text, steps, left: leftOut(text, steps) } : null;

@@ -266,11 +266,24 @@ async function takes(clause, ctx, features) {
 // to be tapped (glasses/meant.js)
 async function offered(text, ctx, features) {
   // the rules for asking read one kind of characters; ctx.script writes the order in the chosen ones
-  const add = askedToAdd(ctx.zh ? (await simplifier())(text) : text), order = add || wished(text);
-  if (!order || !(add ? await adds(add, ctx, features) : await does(order, ctx, features))) return null;
+  const add = askedToAdd(ctx.zh ? (await simplifier())(text) : text), order = add || wished(text), would = add ? await adds(add, ctx, features) : '';
+  if (!order || !(add ? would : await does(order, ctx, features))) return null;
+  // "could I add cumin to this?" with a list on the display: is it about the dish, or the list? It is a question, and answered
+  if (would === 'line' && !SAYS_LIST.test(add)) {
+    const to = TO_THIS.exec(add), line = to ? add.slice(0, to.index) : add;
+    if (to && await adds(line, ctx, features) !== 'line') return null;
+    return answeredToo(text, line, ctx, features);
+  }
   for (const other of features) other.passed?.();
   const say = await ctx.script(order), reply = await ctx.script(ctx.zh ? `什么都还没有做。要做，请轻点，或说“${order}”。` : `Nothing is done yet. Tap for it, or say “${order}”.`);
   return { feature: { name: 'offer', run: () => ({ reply, tool: { kind: 'meant', do: 'show', lang: ctx.lang, offers: [{ say, label: say }] } }) }, asked: { do: 'ask' } };
+}
+const SAYS_LIST = /\b(?:list|task|to-?do|item)s?\b|清单|单子|列表|待办|任务/iu, TO_THIS = / (?:in(?:to)?|to|on(?:to)?) (?:this|that|it|these|those|them)$/i;
+/** The question goes to the model, and the line it may also mean stands under the answer, to be tapped. */
+async function answeredToo(text, line, ctx, features) {
+  for (const other of features) other.passed?.();
+  const say = await ctx.script(line), reply = await ctx.script(ctx.zh ? `要加到清单上，请轻点，或说“${line}”。` : `To put it on the list, tap, or say “${line}”.`);
+  return { feature: { name: 'offer', run: () => ({ reply, ask: text, under: true, tool: { kind: 'meant', do: 'show', lang: ctx.lang, offers: [{ say, label: say }] } }) }, asked: { do: 'ask' } };
 }
 async function does(order, ctx, features) {
   const basics = features.find((f) => f.name === 'basics'), would = await basics?.match(order, { ...ctx, text: order });
@@ -285,10 +298,10 @@ async function adds(order, ctx, features) {
     if (got.feature && got.asked) got = got.asked;                        // talk.mjs hands on to another
     const would = got.tool ?? got;
     // a change of a list: only lines added, by the word for it ("put the kettle on" is no line)
-    if (would.do === 'change') return Boolean(would.add?.length) && !would.done && !would.remove && /^(?:add\b|添加|加)/iu.test(order);
-    return MAKES.has(would.do);
+    if (would.do === 'change') return would.add?.length && !would.done && !would.remove && /^(?:add\b|添加|加)/iu.test(order) ? 'line' : '';
+    return MAKES.has(would.do) ? 'own' : '';
   }
-  return false;
+  return '';
 }
 
 const leftAlone = { name: 'takeback', quiet: true, run: async (asked, ctx) => ({ reply: await ctx.script(ctx.zh ? '你收回了，所以什么都没有做。' : 'You took that back, so nothing was done.') }) };

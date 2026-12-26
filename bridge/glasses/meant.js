@@ -1,7 +1,7 @@
 // "I did not do that. Did you mean: ...?": a sentence that went to the model, which took it for an order
 // (assistant/meant.mjs). The one or two things offered stand under that line. A tap asks for the one marked,
 // as if it had been typed; nothing happens without the tap.
-import { wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { wrap, wrapDots, inLanguage, LINE_WIDTH, LINE_PIXELS, LINES } from './text.js';
 import { keys as touches } from './menu.js';
 
 const HEAD = { en: 'I did not do that. Did you mean:', zh: '这件事我没有做。你是不是想说：', 'zh-Hant': '這件事我沒有做。你是不是想說：' };
@@ -22,7 +22,7 @@ export default {
     const rows = () => [...it.head, ...it.offers.map((o, i) => `${i === it.on ? '>' : ' '} ${o.label ?? o.say}`)];
     return {
       take(tool) {
-        it = { use: tool.use === true, lang: tool.lang ?? 'en', head: wrap(inLanguage(tool.use ? USE : tool.timer ? ASIDE : tool.which ? WHICH : HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
+        it = { use: tool.use === true, lang: tool.lang ?? 'en', head: tool.answer ? wrapDots(tool.answer, LINE_PIXELS, LINES - 2 - (tool.offers ?? []).length) : wrap(inLanguage(tool.use ? USE : tool.timer ? ASIDE : tool.which ? WHICH : HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
         return open();
       },
       screen() {

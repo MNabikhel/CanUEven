@@ -56,3 +56,13 @@ test('and those orders are still carried out', async () => {
     assert.notEqual(got.name, 'takeback', said);
   }
 });
+
+test('what is made with such words in it is no removal: the note, the reminder or the line is made as it was said', async () => {
+  for (const said of [
+    'take a note: stop the direct debit, no', 'note: cancel the gym, not yet', 'remind me to cancel the gym, no', 'add to my to-do list: stop the direct debit, no', 'write down: delete the old photos, no',
+    '记一下：停掉自动扣款，不行', '提醒我取消健身卡，别', '新建笔记：取消健身卡，不行', '把取消健身卡加到待办清单，不行', '待办加一条：取消健身卡，别',
+  ]) assert.equal(keptAfterAll(said), '', said);
+  for (const said of ['take a note: stop the direct debit, no', '记一下：停掉自动扣款，不行']) assert.equal((await done(said))?.name, 'kept', said);
+  // of two orders it cannot be told which one was taken back: nothing is done
+  for (const said of ['add milk and stop the timer, no', 'set a timer for five minutes and cancel the other one, no']) assert.equal(keptAfterAll(said), 'all', said);
+});

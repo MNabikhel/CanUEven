@@ -703,6 +703,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     },
   };
 }
+const REMINDER_LINE_MS = 30000;            // longer than this, and what was to be kept in mind is offered as a note
 /** The timers a page says it holds: with their names, and which are at a time of day or remind. */
 const heldTimers = (timers) => timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8);
 /** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
@@ -2382,6 +2383,18 @@ async function api(req, res, route, query) {
     const from = { ...tools, encrypted, here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore };
     const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });
     ctx.lastDeed = lastDeed;
+    // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
+    const offerTo = {
+      may: mayUse(paths.kept), ctx, listed: Boolean(tools.has?.includes('list') || tools.about?.kind === 'list'), running: (tools.about?.timers ?? tools.timers ?? []).length,
+      understand: (line) => featureFor(line, { ...featureContext({ ...from, text: line, typed: true }), write: () => Promise.reject(new Error('No model is asked about an offer.')) }),
+    };
+    // "三点该给花浇水了，帮我记着" (features/kept.mjs): the reminder to be tapped, or null, and then it is a note. Only the model on this
+    // computer is asked, and nothing it says is passed on but a line that may be offered
+    if (!cfg.provider.cloud && !cfg.workIq && onThisComputer(cfg.llmUrl)) ctx.reminderLine = async (said) => {
+      const zh = isChinese(said), wrote = await ctx.write({ system: cfg.system + SORT, want: said + nowNote(said, Date.now(), ctx.zone, cfg.chinese) + firstNoteFor(['remind'], zh), most: 80, asIs: true, unless: AbortSignal.timeout(REMINDER_LINE_MS) });
+      const { said: tag, message } = untagMessage({ content: wrote }), meant = tag === 'order' ? await offerOf(lineOf(message.content), said, offerTo) : [];
+      return meant.length ? { reply: meantLine(said, meant), tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(meant.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : null;
+    };
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     const secret = wanted && (wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx));
     if (wanted) { unkept = false; aside = true; }                         // unless it goes into the conversation (keepInTalk)
@@ -2415,7 +2428,8 @@ async function api(req, res, route, query) {
         });
         const text = answered.refused ? NEEDS_ENCRYPTION : answered.reply;
         looked = Boolean(answered.usedWorkIq);
-        if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
+        if (tool?.kind === 'meant') { tool = { ...tool, answer: text }; reply = [text, reply].join('\n\n'); under = text; }      // the answer first, and what may be tapped under it (glasses/meant.js)
+        else if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
         if (lastAsked?.turn === turn) lastAsked.ordered = true;          // "undo" right after is about the order (talk/)
       }
       const did = [wanted.asked.two?.order ?? wanted.asked].filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
@@ -2432,11 +2446,6 @@ async function api(req, res, route, query) {
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
     noteOrder(null, ctx);
-    // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
-    const offerTo = {
-      may: mayUse(paths.kept), ctx, listed: Boolean(tools.has?.includes('list') || tools.about?.kind === 'list'), running: (tools.about?.timers ?? tools.timers ?? []).length,
-      understand: (line) => featureFor(line, { ...featureContext({ ...from, text: line, typed: true }), write: () => Promise.reject(new Error('No model is asked about an offer.')) }),
-    };
     const { reply, model, usedWorkIq, order, offered, refused: refusedLater, unsent, sight, meant } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true, offerTo }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
