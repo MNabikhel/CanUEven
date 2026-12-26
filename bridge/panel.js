@@ -647,6 +647,7 @@ function tryThis(text) {
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
   tryIt: tryThis, go: (name) => go(name, true),
+  type: () => { const line = $('chat')?.querySelector('textarea, input'); if (line && !$('q').getClientRects().length) line.focus({ preventScroll: true }); else $('q').focus(); },
   build(text, examples) {                                       // what the person was writing there is not overwritten
     const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
     go('apps', true);
@@ -668,6 +669,13 @@ placeTry();
 const seeTry = () => { if (innerWidth <= 800) setTimeout(() => { if (!$('try').hidden) $('glasses').scrollIntoView({ block: 'nearest' }); }, 150); };
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
+// The question on the display: painted as the glasses show it (panel/look.js), or its plain words without that file.
+const shows = {
+  thinks: (q, whole, thinking) => (look ? look.thinks(q, whole, thinking) : lens(whole)),
+  writes: (q, answer) => { const whole = `Q: ${q}\n\n${answer}`; if (look) look.writes(q, whole, answer); else lens(whole); },
+  answers: (q, answer, lang) => { const whole = `Q: ${q}\n\n${answer}`; if (look) look.answers(q, whole, answer, lang); else lens(whole); },
+  tells: (text) => (look ? look.tells(text) : lens(text)),
+};
 const openTool = (r) => lookFile().then((l) => l.answer(r)).then((shown) => { seeTry(); return shown; }).catch(() => false);
 const held = () => lookFile().then((l) => l.held()).catch(() => null);
 
@@ -719,17 +727,17 @@ async function askTyped() {
   // a screen reader waits for the whole answer rather than reading every streamed piece
   $('lens').setAttribute('aria-busy', 'true');
   look?.away();
-  lens(inScreen('Thinking'));
+  shows.thinks(text, inScreen('Thinking'));
   try {
     const r = await ask(text, (ev) => {
-      if (ev.thinking) lens(`${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`);
-      else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
+      if (ev.thinking) shows.thinks(text, `${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`, ev.thinking);
+      else if (ev.answer) shows.writes(text, ev.answer);
     });
-    if (!await openTool(r)) lens(`Q: ${text}\n\n${[r.reply, r.under].filter(Boolean).join('\n\n')}`);
+    if (!await openTool(r)) shows.answers(text, [r.reply, r.under].filter(Boolean).join('\n\n'), r.lang);
     note('try-note', '');
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
     if (document.activeElement === $('q')) $('q').select();
-  } catch (e) { lens(inScreen(e.message)); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); $('try-home').hidden = false; }
+  } catch (e) { shows.tells(inScreen(e.message)); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); $('try-home').hidden = false; }
   finally { $('lens').setAttribute('aria-busy', 'false'); }
   busy = false; $('ask').setAttribute('aria-disabled', 'false');
   seeTry();
@@ -1523,7 +1531,7 @@ await import('./panel/chat-page.js').then(({ mountChat }) => {
   chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), held, post,
     confirmed: (entry) => lookFile().then((l) => l.confirmed(entry)),
     // on Try it a typed question's answer stands on the display too, which says it appears there
-    answered: (said, text) => { if ($('try').hidden) return; look?.away(); lens(`Q: ${said}\n\n${text}`);
+    answered: (said, text) => { if ($('try').hidden) return; look?.away(); shows.answers(said, text);
       seeTry(); },
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },

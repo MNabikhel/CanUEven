@@ -2,7 +2,9 @@
 // display, run by the same code as on the glasses (glasses/index.js).
 import { sayingsFor, sayingsOff, GROUPS, FIRST, sayingsLanguage } from '../glasses/sayings.js';
 import { makeTools } from '../glasses/index.js';
-import { paintOn } from './picture.js';
+import { paintFrame } from './picture.js';
+import { newCard, cardPages, cardScreen, splitMark, waitingLang } from '../glasses/card.js';
+import { thinkShapes, fewLines, voiceWords } from '../glasses/voice.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
 import { pageLanguage } from '../glasses/language.js';
 import { twelve } from '../glasses/text.js';
@@ -25,12 +27,14 @@ const SETUP = {
   kept: ['things', 'Switch on keeping things', '开启记事', '開啟記事'],
   talk: ['things', 'Write a talk', '写一篇讲稿', '寫一篇講稿'],
 };
+const REST_MS = 150;
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 
-/** $: an element by its id. draw(text): into the black box. say(text): read out. busy(): is a
+/** $: an element by its id. draw(text): the words into the black box, where a screen reader finds them; what the glasses show
+ *  is painted over them here. type(): the field one types in gets the keyboard. say(text): read out. busy(): is a
  *  question on its way. tryIt(text): ask it on Try it. build(text, examples): fill it in on Apps,
  *  unless something other than one of the examples is written there. */
-export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, go = () => {} }) {
+export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, go = () => {}, type = () => $('q').focus() }) {
   keepKeyboard();
   // The display is not read out by itself while a tool is on it (a timer would be, every second). What a tap or
   // typed words change there is said once: right away, or when it comes from the computer a moment later.
@@ -47,13 +51,47 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     if (is === was) owed = { was, until: Date.now() + 60000 }; else if (!spoke) speak(is);
     return result;
   };
-  /** An app that draws is painted; its words stay in the box for a screen reader. */
-  const draw = (text, now, picture, drawn, voice) => {
-    write(text);
+  // ---- the painted display: the same boxes and drawings as on the glasses (lens-paint.js), over the words ----
+  const display = $('lens').parentElement, canvas = $('lens-picture');
+  const unseen = () => display?.getClientRects?.().length === 0;         // on a screen that is not open: painted when it is
+  let painted = '', waiting = null;                            // what stands on the canvas; what is painted once it is in sight
+  const keyOf = (frame) => JSON.stringify(frame, (name, v) => (name === 'draw' ? undefined : v));
+  const paint = (frame) => {
+    waiting = unseen() ? frame : null;
+    if (waiting) return;
+    const key = keyOf(frame);
+    if (key !== painted) { painted = ''; if (!paintFrame(canvas, frame)) return; painted = key; }       // the words stay to be read
+    canvas.hidden = false; display?.classList.add('drawn');
+  };
+  if (display && typeof ResizeObserver === 'function') new ResizeObserver(() => { if (waiting) paint(waiting); }).observe(display);
+  const show = (text, frame) => { waiting = null; write(text); paint(frame); };
+
+  /** Every screen of a tool. Its words stay in the box for a screen reader. */
+  const draw = (text, full, picture, drawn, voice) => {
+    card = null;
+    show(text, voice ? { voice } : picture ? { picture } : drawn ? { drawn } : { text, full: true });
     // the change that was waited for after something typed or a tap; not a sign that the model listens or thinks
     if (owed && !ticking && !voice && text !== owed.was && Date.now() < owed.until) { owed = null; speak(text); }
-    if (picture && paintOn($('lens-picture'), picture)) { $('lens-picture').hidden = false; $('lens').parentElement.classList.add('drawn'); }
   };
+  // ---- a question and its answer: the card of the glasses, a page at a time ----
+  let card = null, asked = null;                               // on the display now; the one shown last, for when a tool leaves
+  const pagesNow = () => (card && !card.writing ? cardPages(card).length : 0);
+  const showCard = () => {
+    const screen = cardScreen(card), { lang, thinking } = card;
+    // before the first word: the sign that goes round, over the question or the model's own thinking
+    const frame = card.writing && !cardPages(card).length ? { voice: { shapes: thinkShapes(voiceWords(lang).thinking, Math.floor((Date.now() - card.since) / 2000)), main: thinking ? fewLines(thinking, { end: true }) : fewLines(card.q), bottom: '' } } : { card: card.writing ? { ...screen, bottom: '' } : screen };
+    show(card.whole, frame);
+  };
+  const putCard = (q, whole, more) => {
+    const same = card?.writing && card.q === q ? card : null;
+    card = newCard(q, { lang: waitingLang(q, pageLanguage(), stt.chinese), since: same?.since ?? Date.now(), whole, ...more });
+    asked = card; showCard();
+  };
+  // words that arrive one by one are painted a few times a second: a weak computer has the model to run as well
+  let paintedAt = 0;
+  const rested = () => { const t = Date.now(), ok = !(t - paintedAt >= 0 && t - paintedAt < REST_MS); if (ok) paintedAt = t; return ok; };
+  const turnPage = (by) => { const last = pagesNow() - 1; card.at = Math.max(0, Math.min(last, card.at + by)); showCard(); };
+
   for (const id of ['lens', 'say']) {
     new MutationObserver(() => {
       const el = $(id), zh = mostlyChinese(el.textContent);
@@ -104,7 +142,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   let home = '';                                              // as it was drawn last
   const atHome = () => $('lens').textContent === home;
   const nothing = () => HOME[pageLanguage()] ?? HOME.en;
-  const drawHome = () => { home = [tools.note, nothing()].filter(Boolean).join('\n\n'); draw(home); $('lens').parentElement?.classList.add('empty'); };
+  const drawHome = () => { card = null; waiting = null; home = [tools.note, nothing()].filter(Boolean).join('\n\n'); write(home); $('lens').parentElement?.classList.add('empty'); };
   // What the box under the picture does: it asks, or answers an app that waits for words.
   let answers = false;
   const box = () => {
@@ -127,7 +165,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
       else if (tools.open) playing.shown = true;
     }
     const row = $('tool-row'), had = row.contains(document.activeElement);
-    row.hidden = !tools.open;
+    row.hidden = !tools.open && pagesNow() < 2;                // an answer of more than one page is moved by the same touches
     // A tool says itself what matters: a timer's every second is not read out, and nothing twice.
     // The box is read out again from the next question on.
     if (tools.open) $('lens').setAttribute('aria-live', 'off');
@@ -136,23 +174,30 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   const tools = makeTools({
     draw, say: (text) => { spoke = true; speak(text); }, free: () => !busy(),
     current: () => (atHome() ? '' : $('lens').textContent),     // the empty box is drawn afresh, not put back: its time has moved on
-    home(under) { if (under) draw(under); else drawHome(); say($('lens').textContent); },
+    home(under) { if (under && under === asked?.whole) { card = asked; showCard(); } else if (under) draw(under); else drawHome(); say($('lens').textContent); },
     get: (name) => call(`do/${name}`),
     // this page is no pair of glasses: what was sent may be shown here, but is not reported as shown
     post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : post(`do/${name}`, body)),
     ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen
   });
-  const touch = (what) => { if (what === 'tap') heard(() => tools.tap()); else { owed = null; tools[what](); } buttons(); };
+  const touch = (what) => {
+    if (!tools.open && card) {
+      if (what === 'tap') type(); else if (what === 'close') { drawHome(); buttons(); } else turnPage(what === 'down' ? 1 : -1);
+      return;
+    }
+    if (what === 'tap') heard(() => tools.tap()); else { owed = null; tools[what](); } buttons();
+  };
   for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => touch(what);
   // the same touches by the keyboard, while the display has it; Escape is the screen's own (it leaves an app)
   $('lens').onkeydown = (e) => {
     const what = { Enter: 'tap', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-    if (!what || !tools.open) return;
+    if (!what || (!tools.open && !pagesNow())) return;
     e.preventDefault(); touch(what);
   };
   setInterval(() => {
     const was = tools.open;
     if (!was && atHome() && home !== nothing()) drawHome();
+    if (!was && card?.writing) showCard();                      // the sign goes round
     ticking = true; tools.tick(); ticking = false; buttons();
     if (tools.open !== was && $('try').hidden && !playing) $('try-news').hidden = false;   // it rang while another screen was open
     if (!$('try').hidden) $('try-news').hidden = true;
@@ -163,6 +208,12 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   const alarms = () => { const got = tools.timers.filter((t) => t.at).map(({ label, clock }) => ({ label, clock })); return got.length ? { alarms: got } : {}; };
   return {
     sayings,
+    /** A question of the page's own field: on its way, being answered, answered. whole: its words for a screen reader. */
+    thinks(q, whole, thinking = '') { if (!thinking || rested()) putCard(q, whole, { thinking }); buttons(); },
+    writes(q, whole, answer) { if (rested()) putCard(q, whole, { fresh: answer }); buttons(); },
+    answers(q, whole, reply, lang) { const { body, mark } = splitMark(reply); putCard(q, whole, { parts: [body], mark, writing: false, ...(lang ? { lang } : {}) }); buttons(); },
+    /** A message in place of an answer. */
+    tells(text) { draw(text); buttons(); },
     /** "Do this" was pressed in the chat and the computer did it (panel/chat-page.js). */
     confirmed(entry) { tools.answeredElsewhere(entry); buttons(); },
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
