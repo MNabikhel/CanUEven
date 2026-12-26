@@ -100,6 +100,9 @@ In your own words it offers a line to tap more often than before, but not always
   screen brings it back, but saying "undo" does not.
 - A timer you try on the computer's first page, before an AI is ready: if the AI becomes ready while it runs, that
   page changes and you do not see there that the time is up.
+- With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
+  second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
+- 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the
   glasses for up to 30 seconds.

@@ -3,6 +3,7 @@
 // Beside each kind stands what must not change: a question stays one, and a timer that runs keeps running.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { meaning } from '../features/talk.mjs';
 import { watched } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
 import { duringSteps } from '../features/steps.mjs';
@@ -192,4 +193,27 @@ test('"an hour and ten" is seventy minutes, for a timer and for a reminder, and 
     ['remind me in an hour to call mum', ['call mum 60']], ['set timers for an hour and for ten minutes', ['- 10', '- 60']],
   ]) { const got = await say(said); assert.deepEqual(got.timers.map((x) => x.toLowerCase()), after, `${said}: ${got.reply}`); assert.doesNotMatch(got.reply, /Not done/, said); }
   for (const s of ['remind me in an hour and ten people to greet', 'remind me in an hour and two people to greet']) assert.match((await say(s)).timers.join(), / 60$/, s);
+});
+
+test('a sentence about something else that holds a length changes no timer and no reminder: English and Chinese', async () => {
+  const ELSE = ["I've put the wash on, it's an hour and ten", "The bus is late, it's ten minutes", "I'm at the dentist, it'll be half an hour", 'The pasta is in, it needs nine minutes', "Lunch is at Sam's, that's twenty-five minutes by car", 'Priya called, it was an hour',
+    "The film was good and it was ninety minutes", "Priya said it's an hour", 'my boss wants to make it half an hour', 'Dinner is late, ten more minutes', '我把衣服洗上了，要一个小时', '去机场要四十分钟', '会开了一个小时', '公交车晚点了，要十分钟', '面下锅了，要九分钟', '电影不错，是九十分钟', '还要十分钟才到'];
+  for (const [start, runs] of [['set a timer for 20 minutes', '- 20'], ['set a tea timer for 20 minutes', 'tea 20'], ['remind me in 20 minutes to call mum', 'call mum 20'], ['定一个20分钟的蛋糕计时器', '蛋糕 20']]) for (const s of ELSE) assert.deepEqual((await say(start, s)).timers, [runs], `${start} / ${s}`);
+});
+
+test('what puts the time right, a clear order, and the name of that very timer still change it', async () => {
+  const plain = 'set a timer for 20 minutes';
+  for (const [first, then, after] of [
+    [plain, 'make it fifteen', '- 15'], [plain, "no, it's an hour and ten", '- 70'], [plain, 'sorry, it should be 25 minutes', '- 25'], [plain, "it's 70 minutes", '- 70'], [plain, 'oh wait, it needs twelve minutes', '- 12'], [plain, "it's too short, it should be thirty minutes", '- 30'],
+    [plain, 'Mum called, make it half an hour', '- 30'], [plain, "the rice isn't done, five more minutes", '- 25'], [plain, "the kids are not finished, give it five more minutes", '- 25'], [plain, "it's still pink in the middle, let's give her another, I dunno, seven minutes", '- 27'],
+    ['set a wash timer for 20 minutes', "I've put the wash on, it's an hour and ten", 'wash 70'], [plain, '改成十五分钟', '- 15'], [plain, '应该是二十五分钟', '- 25'], [plain, '不是二十分钟，是四十分钟', '- 40'], [plain, '孩子们还没有写完，请再延长三分钟', '- 23'], [plain, '饭还没好，再加五分钟', '- 25'], [plain, '再等五分钟', '- 25'], [plain, 'do not make it an hour', '- 20'], [plain, "don't change it to an hour", '- 20'], [plain, "don't change the timer to an hour", '- 20'], ['定一个20分钟的洗衣计时器', '洗衣要三十分钟', '洗衣 30'],
+  ]) assert.deepEqual((await say(first, then)).timers, [after], `${first} / ${then}`);
+});
+
+test('a long number or a word said over and over is read at once', () => {
+  const timers = [{ seconds: 1200, label: '', left: 1100 }];
+  for (const s of [`${'1'.repeat(60)}x, it is ten minutes`, `${'还是'.repeat(60)}猫，要十分钟`, `${'let me it by '.repeat(40)}cat, it is ten minutes`]) {
+    const from = performance.now(); meaning(s, { about: { kind: 'timer', timers }, timers, has: ['timer'], last: null, apps: [], calendar: false });
+    assert.ok(performance.now() - from < 2000, s.slice(0, 20));
+  }
 });

@@ -98,12 +98,15 @@ test('a timer read out of talk is a card to be tapped when the model says it was
   assert.equal((await w.post('ask-text', { text: offersOf(got)[0] }, page())).json.tool.do, 'start');
   got = await w.send(CHILD, null, [], 'yes');
   assert.equal(got.tool.do, 'start'); assert.equal(got.tool.seconds, 300);
-  const homework = [one('作业')];                                           // with a timer that runs it would get more time
-  got = await w.send(CHILD, null, homework, 'no');
-  assert.equal(got.tool.kind, 'meant', got.reply);
-  const tapped = (await w.post('ask-text', { text: offersOf(got)[0] }, page(homework))).json;
-  assert.equal(tapped.tool.do, 'add', offersOf(got)[0]); assert.equal(tapped.tool.seconds, 300);
-  assert.equal((await w.send(CHILD, null, homework, 'yes')).tool.do, 'add');
+  // with a timer that runs: one of its own beside the homework, and more time only when the homework is what it is about
+  const homework = [one('作业')], MORE = '宝贝，作业还没写完，再给你五分钟，妈妈就来看哦。';
+  for (const [said, does] of [[CHILD, 'start'], [MORE, 'add']]) {
+    got = await w.send(said, null, homework, 'no');
+    assert.equal(got.tool.kind, 'meant', got.reply);
+    const tapped = (await w.post('ask-text', { text: offersOf(got)[0] }, page(homework))).json;
+    assert.equal(tapped.tool.do, does, offersOf(got)[0]); assert.equal(tapped.tool.seconds, 300);
+    assert.equal((await w.send(said, null, homework, 'yes')).tool.do, does);
+  }
   got = await w.send('ten minutes for the pasta', null, [], 'no');
   assert.equal(got.tool.do, 'start', 'a plain order'); assert.equal(w.model.asked.length, 0, 'asks no model');
 });
