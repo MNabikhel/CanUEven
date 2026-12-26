@@ -8,6 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { watched, KEY } from './fixtures/watch.mjs';
+import { phone } from './fixtures/listener.mjs';
+import { savedCode } from '../sealed.mjs';
 
 const NONE = { env: { LLM_URL: 'http://127.0.0.1:1/v1' } };
 let browser = null, why = false;
@@ -309,5 +311,30 @@ test('a typed "no" also leaves a list that was to be deleted, and an offer: no t
     // what was there is there, and as it was
     await say(/oven/.test(first) ? 'show my timers' : locale === 'zh-CN' ? '打开购物清单' : 'show my shopping list');
     await until(`still there: ${first}`, async () => still.test(await words(page)));
+  }
+});
+
+test('after an update a phone with its old code: Home says so in sight, opens the code there, and both go once it was scanned', { skip: why }, async (t) => {
+  for (const [width, height] of [[1200, 850], [1366, 650], [390, 800]]) {
+    const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } });                            // an address, so that there is a code to show
+    const seen = (glasses, asked) => w.post('do/seen', { page: 'abcd1234', glasses, asked }, { headers: { 'Content-Type': 'application/json' } });      // as an old phone does it: in the open
+    await seen('refused', '');
+    const page = await opened(t, w, { width, height }), line = page.locator('#scan-again'), code = page.locator('#connect');
+    const inSight = (what) => what.evaluate((e) => { const r = e.getBoundingClientRect(), c = document.querySelector('#chat')?.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= (c?.height ? c.top : innerHeight); });
+    for (const [state, glasses, asked] of [['glasses', 'refused', ''], ['question', 'glasses', ''], ['daily', 'glasses', 'answered']]) {
+      await seen(glasses, asked); await page.locator(`#home[data-state="${state}"]`).waitFor(); await line.waitFor();
+      assert.ok(await inSight(line), `${state}, ${width} wide: seen without scrolling`);
+      assert.equal(await page.locator('.show-code:visible').count(), 1, `${state}: one button for the code`);
+      assert.equal(await page.locator('#facts').isVisible(), false, `${state}: nothing further down says it too`);
+    }
+    await page.locator('#scan-code').click(); await code.waitFor();
+    assert.ok(await inSight(page.locator('#qr')), `${width} wide: the code is in sight`);
+    assert.equal(await line.evaluate((e) => e.nextElementSibling.id), 'connect', 'right under the line');
+    if (width === 390) {
+      await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('health');
+      await line.waitFor({ state: 'hidden' }); assert.equal(await code.isVisible(), false, 'it was scanned');
+      assert.equal(await page.locator('#works-code').isVisible(), true, 'and is a press away, as before');
+    }
+    assert.deepEqual(page.faults, []);
   }
 });

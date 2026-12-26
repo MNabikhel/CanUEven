@@ -732,6 +732,9 @@ has used the new code. From then on the old code opens nothing on any way in, "F
 so each phone has to scan the new one, best before you leave the house. The phone's page and Settings say so while a phone still
 comes with an old code, on the same Wi-Fi and from anywhere, and so does Home once everything is ready. An older version of CanUEven sent the old code in the open: somebody who listened
 then could have kept it, and it ends here too.
+Home says it as well while such a phone is connected. On the same Wi-Fi that is a line under the title, with a button that
+shows the code; when something more urgent stands there, such as no AI answering, that comes first. From anywhere, where
+nobody can read along, it stands under **What is running** once everything is ready.
 
 **If the Even app drops a part of the code.** The secrets stand behind the `#` in the address, a part that
 a browser never sends. Even does not say whether its app hands that part to the page; its simulator does, and

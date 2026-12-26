@@ -653,6 +653,17 @@ test('Home is in one state at a time, and each says what is so or what to do, in
   for (const platform of ['win32', 'darwin', 'linux']) for (const shortcut of [true, false]) assert.ok(chinese(inZh(`CanUEven has stopped. ${setup.startAgain(platform, shortcut)}`)));
 });
 
+test('a phone that can be read along: Home says so under the title in every state it is connected in, with one button for the code', () => {
+  const scan = (more, way = 'open') => setup.homeState({ health: good, pc: { ...here, phoneWay: way }, now, ...more }).scan;
+  const connected = [{}, { setup: { glasses: 'refused' } }, { setup: { glasses: 'glasses' } }, { setup: { glasses: 'glasses', asked: 'microphone' } }, { setup: { glasses: 'glasses', asked: 'answered' } }, { setup: { glasses: 'glasses' }, before: true }];
+  for (const more of connected) { assert.equal(scan(more), true, JSON.stringify(more)); for (const way of ['sealed', 'encrypted', 'old', '']) assert.equal(scan(more, way), false, `${way} ${JSON.stringify(more)}`); }
+  // nobody was ever connected, something else comes first, or the code stands there anyway
+  for (const more of [{ pc: pc() }, { health: null }, { health: down('unreachable'), lm: { inUse: true } }, { health: { ...good, stt: { ok: false, error: 'It is missing.' } } }, { setup: { glasses: 'browser' } }]) assert.equal(scan(more), false, JSON.stringify(more));
+  const home = screen('home'), line = home.match(/id="scan-again" hidden><p>([^<]+)<\/p>/)?.[1] ?? '';
+  assert.match(line, /^Scan the code again with your phone\./); assert.ok(chinese(inZh(line)), line); assert.doesNotMatch(line, /secure/i);
+  assert.ok(home.indexOf('id="scan-again"') < home.indexOf('id="home-wait"'), 'right under the title and its sentence');
+});
+
 test('each part of Home belongs to a state, stays hidden until then, and every page of the menu has its words', () => {
   const home = screen('home');
   for (const id of new Set(Object.values(setup.HOME_PARTS).flat())) assert.match(home, new RegExp(`id="${id}"[^>]* hidden>`), id);
@@ -681,6 +692,7 @@ test('what is running is one fact a line, with its Chinese words, and says where
   // how the phone is connected: never called secure, and red only where somebody can simply read along
   for (const [way, words, ok] of [['open', /Not encrypted: others on this network may be able to read along\. Scan the code on Home again/, false], ['old', /over an encrypted connection, with an old code that will stop working\. Scan the code on Home again/, false], ['sealed', /Hidden from people who only listen, not from someone who tampers/, true], ['encrypted', /over an encrypted connection/, true]]) {
     const [, text, well] = facts(good, { pc: { ...here, phoneWay: way } }).find(([name]) => name === 'Phone');
+    if (way === 'open') { assert.equal(text, 'Connected, with an old code', 'the top of Home says the rest (#scan-again)'); assert.equal(well, false); assert.ok(chinese(inZh(text))); assert.match(setup.phoneWay({ ...here, phoneWay: way }, now), words); continue; }
     assert.match(text, words); assert.equal(well, ok); assert.ok(chinese(inZh(text)), text); assert.doesNotMatch(text, /secure|safe|protected/i);
     assert.equal(setup.phoneWay({ ...here, phoneWay: way }, now), text, 'the same line in Settings');
     assert.equal(setup.phoneWay({ ...here, phoneWay: way }, now + 90000), 'No phone is connected now.');
