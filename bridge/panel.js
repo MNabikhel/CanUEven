@@ -670,7 +670,7 @@ const lens = (text) => { $('lens-picture').hidden = true; $('lens').parentElemen
 let look = null, looking = null;
 /** The conversation was deleted: its answer goes from the display too, also one that is still on its way. */
 let wipes = 0;
-function wipeDisplay() { wipes += 1; if (look) look.wipe(); else lens(''); }
+function wipeDisplay() { wipes += 1; talk?.cancel(); if (look) look.wipe(); else lens(''); }
 let after = '';                                                // a sentence pressed on Home while the one before is being answered
 async function tryThis(wish) {
   // without an AI a wish is made at once: the same wish again opens the app it made, and builds no second one

@@ -118,3 +118,12 @@ test('while the speech part is on its way Talk says how far it is, and the sente
   assert.match(await page.locator('#talk-line').textContent(), /^Talk has to wait\. .*40% done/); assert.equal(await page.evaluate(() => window.asked), 0);
   await page.locator('#home-sentences button').first().click(); await until('the timer', async () => /Timer/.test(await words(page)));
 });
+
+test('forgetting the conversation empties the display and switches the microphone off', { skip: why }, async (t) => {
+  const w = await watched(t, { env: NONE }), page = await opened(t, w), line = page.locator('#chat').locator('textarea, input').first();
+  for (const [sum, is] of [['12 times 12', /144/], ['12 times 13', /156/]]) { await line.fill(sum); await line.press('Enter'); await until(sum, async () => is.test(await words(page))); }
+  await page.locator('#chat').getByText('Earlier', { exact: true }).click(); await page.locator('#chat').getByText('Forget it now', { exact: true }).waitFor();
+  await page.evaluate(() => document.querySelector('#talk').click()); await until('it listens', async () => /^Listening/.test(await words(page)));
+  await page.locator('#chat').getByText('Forget it now', { exact: true }).click();
+  await until('off', async () => await live(page) === 0, 2000); assert.doesNotMatch(await words(page), /^Listening|156/); assert.deepEqual(page.faults, []);
+});
