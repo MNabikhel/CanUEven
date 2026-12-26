@@ -355,8 +355,8 @@ place: answers.cloud
 ## use-copilot
 ask: can i use github copilot; can i use copilot; i have a copilot subscription; i have copilot at work; how do i use copilot; does github copilot work; set up copilot
 问: 可以用 github copilot 吗; 可以用 copilot 吗; 我有 copilot 订阅; 公司有 copilot; 怎么用 copilot; 怎么设置 copilot
-en: Yes. Choose GitHub Copilot in Settings: it shows the steps. Questions then go to GitHub and the company that made the model, and use your Copilot allowance. At work, ask IT first.
-zh: 可以。在“设置”里选择 GitHub Copilot，按步骤操作。之后问题会发给 GitHub 和制作模型的公司，并用掉你的 Copilot 额度。在公司使用前，请先问 IT 部门。
+en: Yes, GitHub Copilot, not Microsoft's Copilot in Word or Teams. Choose it in Settings. Questions go to GitHub and the company that made the model, and use your allowance. At work, ask IT first.
+zh: 可以用 GitHub Copilot，但不是 Word、Teams 里的微软 Copilot。在“设置”里选择它。问题会发给 GitHub 和制作模型的公司，并用掉你的额度。在公司请先问 IT。
 place: answers.from
 
 ## key-refused

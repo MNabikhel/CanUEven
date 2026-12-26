@@ -180,6 +180,11 @@ test('help.md: every passage in both languages, short, with known places, condit
   assert.throws(() => load('## a\nnonsense here\n'), /not understood/);
 });
 
+test('Copilot: which of the two is meant, because the one at work is usually Microsoft\'s', () => {
+  const p = words(help, 'use-copilot', {}, 'en');
+  assert.match(p.en, /GitHub Copilot, not Microsoft's/); assert.match(p.zh, /不是.*微软/);
+});
+
 test('words: the passage as written, with what the state knows put in', () => {
   assert.match(words(help, 'update', { version: '9.9.9' }, 'en').en, /version 9\.9\.9\./);
   assert.doesNotMatch(words(help, 'update', {}, 'en').en, /\{/);

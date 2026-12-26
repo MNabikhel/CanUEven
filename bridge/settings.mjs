@@ -119,7 +119,7 @@ export function settingsView(env) {
   let language = 'en,zh';
   try { language = speechLanguages(env.STT_LANGUAGE).join(',') || 'auto'; } catch { /* shown as the default */ }
   return {
-    provider: serviceOf(env), model: env.LLM_MODEL || '', language, chinese: chineseOf(env),
+    provider: serviceOf(env), model: env.LLM_MODEL || '', copilotModel: env.COPILOT_LAST_MODEL || '', language, chinese: chineseOf(env),
     showThinking: env.SHOW_THINKING === '1', think: env.THINK === '1', sendAfterPause: env.SEND_AFTER_PAUSE === '1', betterHearing: env.BETTER_HEARING === '1',
     ownSpeech: ['STT_CMD', 'STT_URL', 'STT_MODEL'].find((name) => env[name]) ?? '', remoteUrl: env.REMOTE_URL || '',
     workIq: { on: env.WORK_IQ === '1', via: env.WORK_IQ_VIA === 'program' ? 'program' : 'lmstudio', server: env.WORK_IQ_SERVER || 'workiq' },
@@ -160,7 +160,7 @@ export function keyRemoval(which, env, saved, builds = '') {
   if (serviceOf(env) === which) fail('This key answers your questions now. Choose something else above and save, then remove the key.');
   if (builds === which) fail('This key builds your apps. Under Apps, choose something else that builds them, then remove the key.');
   if (env[service.keyName] && !(service.keyName in saved)) fail(`This key was not saved here: it is set on this computer as ${service.keyName}, outside CanUEven, and is removed there.`);
-  return { [service.keyName]: '' };
+  return { [service.keyName]: '', ...(which === 'copilot' ? { COPILOT_LAST_MODEL: '' } : {}) };
 }
 
 /** Turn what the Settings screen sent into changes for the settings file.
@@ -184,7 +184,10 @@ export function settingsChanges(input, env) {
     // Switching to a cloud service sends questions off this PC: it must be asked for in so many words.
     if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${provider === 'copilot' ? COPILOT_GETS : service.company}.`);
   }
-  if (input.model !== undefined || provider !== now) changes.LLM_MODEL = plain(input.model, 200, 'The model name');
+  // with Copilot the model says which company gets the words too: going back to it takes the one from before, not another company's
+  const before = provider === 'copilot' && provider !== now ? env.COPILOT_LAST_MODEL : '';
+  if (now === 'copilot' && provider !== now) changes.COPILOT_LAST_MODEL = env.LLM_MODEL || '';
+  if (input.model !== undefined || provider !== now) changes.LLM_MODEL = plain(input.model || before, 200, 'The model name');
 
   // LM Studio's own API token, for an LM Studio that has "Require Authentication" switched on
   if (!service.cloud && input.lmToken !== undefined) {

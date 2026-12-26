@@ -492,6 +492,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
       $('build-other-row').replaceChildren(...others.flatMap((x, i) => { const go = make('button', { type: 'button', className: 'text', textContent: b.services[x].key ? t('Use {n} instead: a key is saved', { n: SHOWN[x] }) : t('Use {n} instead', { n: SHOWN[x] }) }); go.onclick = () => { service = x; $('build-key').value = ''; note2(''); drawForm(); if (x === 'copilot') copilot.look().then(() => { if (service === x && !lacksProgram()) $('build-key').focus(); else copilot.focus(); }); else $('build-key').focus(); }; return i ? [' ', go] : [go]; }));
       $('build-copilot').hidden = !isCopilot; if (isCopilot) { copilot.draw(null, { key: s.key }); if (!asked) { asked = true; copilot.look(); } }
       for (const id of ['build-key-name', 'build-key-row', 'build-key-help']) $(id).hidden = lacksProgram();
+      $('build-trains').hidden = !isCopilot; $('build-trains').textContent = isCopilot ? t(b.advice.copilot.trains) : '';
       if (isCopilot) { $('build-key-help').replaceChildren(t('It is saved on this computer only and is never shown again.')); $('build-costs').textContent = t(b.advice.copilot.costs); $('build-sends').textContent = t('Sent to GitHub, and from there to the company that made the model:'); }
       const points = isCopilot ? [b.advice.points[0], [b.advice.points[1][0], b.advice.copilot.keeps]] : b.advice.points;
       $('build-points').replaceChildren(...points.flatMap(([k, d]) => [make('dt', { textContent: t(k) }), make('dd', { textContent: t(d) })]));

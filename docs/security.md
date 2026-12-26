@@ -108,7 +108,15 @@ runs commands and keeps conversations. CanUEven uses it as a messenger only.
   would also sign in to GitHub's own tool server with your key; CanUEven switches that off.
 - **It writes no question and no answer to the disk.** What it wants to keep of a conversation stays in memory until the
   answer is there. Conversations are not passed to GitHub's website, and its reports on its own use are switched off.
-- **One question is one request.** It does not ask again by itself.
+- **GitHub's program sends each request once** and does not ask again by itself. A question typed on the computer can take
+  two: one to see whether it is an order to CanUEven, one for the answer.
+- **Training.** With a plan of your own (Free, Pro, Pro+ or Max) GitHub may use what you send and what comes back to train its AI.
+  You switch that off at GitHub, in your [Copilot settings](https://github.com/settings/copilot/features): **Allow GitHub to use my data for AI model
+  training**, **Disabled**. GitHub says it does not do this with a company's plan (Business or Enterprise). CanUEven cannot
+  see how yours is set. Read on GitHub's [page about it](https://docs.github.com/en/copilot/how-tos/manage-your-account/manage-policies)
+  on December 26, 2026.
+- **Where the models run.** GitHub's page says that Claude models can run at Amazon or Google as well as at Anthropic, and
+  OpenAI's also in GitHub's own part of Microsoft's cloud.
 - **What GitHub gets besides your words:** your key, that the program is used by "canueven", Windows, macOS or
   Linux, the date and time, and a few numbers that hold a conversation together. The one that stands for this computer was a
   new one at each start on Linux, because the program's folder is new. At the start of an answer it also asks GitHub for

@@ -242,7 +242,7 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   with no credit is found only when a question is asked.
 - **GitHub Copilot: nobody has tried a real key.** Nobody signed in, and no question went to GitHub. GitHub's real
   program (`@microsoft/copilot-sdk` 2.0.16) was downloaded and run on Linux, without internet, against a stand-in
-  for GitHub that records every request: the words sent, one request for one question, the files on the disk before and
+  for GitHub that records every request: the words sent, one request for one question asked from the phone, the files on the disk before and
   after, a model that asks for a tool, a kill in the middle, no network, no answer at all, two questions at once, a refused key, a refusal by a company, planted
   settings files, programs and sign-ins. The folders and settings it is started with on Windows were
   checked as text only. `bridge/test/real-copilot.mjs` does it all again by hand. The screens were looked at in a browser. **Only a real key can show:**

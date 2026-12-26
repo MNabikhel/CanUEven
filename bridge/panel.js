@@ -6,6 +6,7 @@ import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
 import { copilotPart, leftOut } from './panel/copilot.js';
+import { TRAINS } from './glasses/copilot-words.js';
 import { mirror } from './glasses/blocks.js';
 import { privacyOf } from './glasses/privacy.js';
 import { pageLanguage } from './glasses/language.js';
@@ -347,7 +348,7 @@ function offerWords(both = true) {
     low: low ? `This computer has about ${low.freeGb} GB free, and ${usual.name} needs ${usual.gb} GB. ${low.freeGb > usual.gb ? 'That leaves too little for the computer itself. ' : ''}Free some space first${both && smaller && !low.smaller ? ', or take the smaller one' : ''}.` : '',
   };
 }
-const COPILOT_GOES = ['With this choice, questions for the AI and its answers go to GitHub over the internet, and from there to the company that made the model: OpenAI, Anthropic, Google or xAI.',
+const COPILOT_GOES = ['With this choice, questions for the AI and its answers go to GitHub over the internet, and from there to the company that made the model: OpenAI, Anthropic, Google or xAI.', 'Claude models may run at Amazon or Google.',
   "They use your Copilot allowance, or your company's. Beyond it, GitHub may charge more.", 'GitHub does not say clearly how long it keeps them. At work, ask IT first.'];
 /** What choosing a company means, sentence by sentence: on Home and in Settings. */
 const cloudWarning = (company) => [company === 'GitHub' ? COPILOT_GOES : `With this choice, questions for the AI and its answers go to ${company} over the internet, and ${company} charges your account for each one.`,
@@ -1073,7 +1074,7 @@ function drawCloudModels(keep = '') {
   const p = chosen(), pick = $('cloud-model'), list = cloudLists[p];
   const usual = settings?.usual?.[p] ?? '', named = p === 'copilot';      // named: the company behind the model gets the words too, so one is always chosen
   pick.innerHTML = '';
-  if (named && !keep) keep = settings?.provider === p && settings.model ? settings.model : cloudFirst;
+  if (named && !keep) keep = (settings?.provider === p ? settings.model : settings?.copilotModel) || cloudFirst;   // the one chosen before: another could be another company's
   if (!named) pick.add(new Option(usual ? `The usual one (${called(usual)})` : 'The usual one', ''));
   for (const m of list ?? []) pick.add(new Option(`${m.name && m.name !== m.id ? m.name : called(m.id)}${m.by ? ` (${m.by})` : ''}`, m.id));
   if (keep && keep !== OTHER && ![...pick.options].some((o) => o.value === keep)) pick.add(new Option(called(keep), keep));   // e.g. the saved one, before the list is fetched
@@ -1160,8 +1161,8 @@ function drawProviderPart() {
   drawKeyPart();
   if (!service) return;
   const switching = settings && settings.provider !== p;
-  const [goes, never, ...rest] = cloudWarning(service.company);
-  $('cloud-warn-text').replaceChildren(...[goes, never, rest].map((said) => { const p = el('p'); p.append(...[said].flat().flatMap((x, i) => (i ? [' ', el('span', '', x)] : [el('span', '', x)]))); return p; }));
+  const [goes, never, ...rest] = cloudWarning(service.company), trains = p === 'copilot' ? [TRAINS] : [];
+  $('cloud-warn-text').replaceChildren(...[goes, never, ...trains, rest].map((said) => { const p = el('p'); p.append(...[said].flat().flatMap((x, i) => (i ? [' ', el('span', '', x)] : [el('span', '', x)]))); return p; }));
   $('key-label').textContent = `Your key from ${service.company}`;
   const saved = settings?.keys?.[p];
   $('api-key').value = '';
@@ -1169,7 +1170,8 @@ function drawProviderPart() {
   $('key-help').hidden = Boolean(saved) || p === 'copilot';                       // what a key is: only while there is none
   $('api-key').placeholder = saved ? `A key is ${saved}.` : '';
   $('key-at').href = service.keysAt; $('key-at').hidden = p === 'copilot' && !saved;      // the steps above lead there
-  note('key-note', '');
+  // not checked by itself: that would start GitHub's program and send the key before anything is saved
+  note('key-note', p === 'copilot' && switching && saved && copilot.here() && !cloudLists[p] ? 'Press Check the key to choose the model.' : '');
   $('model-name').value = ''; drawLeftOut();
   drawCloudModels(switching ? '' : settings?.model ?? '');
   // The service in use, with a key already saved: fetch its list without being asked, once.
@@ -1390,7 +1392,7 @@ $('cloud-model').addEventListener('change', () => {
   $('model-name-part').hidden = $('cloud-model').value !== OTHER;
   if (!$('model-name-part').hidden) $('model-name').focus();
 });
-for (const r of form.elements.provider) r.addEventListener('change', () => { askToRemove(); drawProviderPart(); drawLm(); });
+for (const r of form.elements.provider) r.addEventListener('change', () => { askToRemove(); drawProviderPart(); drawLm(); drawUnsaved(); });     // the form's "input" came first, and drew the bar for what stood here before
 let removeAsked = '', removeTimer;                             // whose key waits for a second press: it cannot be brought back
 function askToRemove(p = '') {
   clearTimeout(removeTimer);

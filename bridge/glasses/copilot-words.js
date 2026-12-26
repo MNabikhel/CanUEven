@@ -2,7 +2,13 @@
 // (copilot-part.mjs), the key (copilot-models.mjs) and the service (copilot.mjs) answer stands here as well, also for the phone.
 /** "GitHub and OpenAI" inside a Chinese sentence. */
 export const inChinese = (name) => (typeof name === 'string' ? name.replace(/^GitHub and (?=(?:OpenAI|Anthropic|Google|xAI)$)/, 'GitHub 和 ') : name);
+/** Said wherever Copilot is chosen (docs.github.com, "Managing GitHub Copilot policies as an individual subscriber", read on December 26, 2026). */
+export const TRAINS = 'With a plan of your own, GitHub may use what you send and what comes back to train its AI, unless you switch that off at GitHub: Copilot settings, "Allow GitHub to use my data for AI model training", Disabled. With a company\'s plan it does not.';
 export const COPILOT_ZH = {
+  [TRAINS]: '如果是你个人的订阅，GitHub 可能会用你发送的内容和收到的回答训练它的 AI，除非你在 GitHub 的 Copilot 设置里把“Allow GitHub to use my data for AI model training”设为 Disabled。公司的订阅不会这样。',
+  'While you are signed in there, with a plan of your own: open': '趁你还在那里登录着，如果是你个人的订阅：打开', "GitHub's Copilot settings": 'GitHub 的 Copilot 设置',
+  'and set "Allow GitHub to use my data for AI model training" to Disabled, unless you want that.': '，把“Allow GitHub to use my data for AI model training”设为 Disabled，除非你愿意。',
+  'Press Check the key to choose the model.': '按“检查密钥”来选择模型。', 'Claude models may run at Amazon or Google.': 'Claude 模型可能在 Amazon 或 Google 上运行。',
   'GitHub and the company that made the model': 'GitHub 和制作模型的公司',
   "Copilot needs a program made by GitHub: about 110 MB to download, and up to 300 MB on this computer. It runs only while Copilot is in use.": 'Copilot 需要 GitHub 制作的一个程序：下载约 110 MB，在这台电脑上最多占 300 MB。只在使用 Copilot 时运行。',
   "This version of CanUEven needs a newer copy of GitHub's program: about 110 MB to download.": '这个版本的 CanUEven 需要更新 GitHub 的程序：下载约 110 MB。',

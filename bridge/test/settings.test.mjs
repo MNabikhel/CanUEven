@@ -642,6 +642,7 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
     'ANTHROPIC_AUTH_TOKEN',           // the Anthropic library reads it itself; looked at only to notice that it changed
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
     'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks
+    'COPILOT_LAST_MODEL',   // kept by Settings when something else is chosen
     'COPILOT_REST_MS', 'COPILOT_TEST_URL',   // the same, and a stand-in for GitHub on this computer
     'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
   ]);

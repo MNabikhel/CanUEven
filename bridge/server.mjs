@@ -37,7 +37,7 @@ import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './wor
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { stopCopilot } from './copilot.mjs';
-import { firstOf } from './copilot-models.mjs';
+import { firstOf, makerOf } from './copilot-models.mjs';
 import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
@@ -1899,7 +1899,7 @@ const settingsNow = async (quick = false) => {
     clearTimeout(soon);
   } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is

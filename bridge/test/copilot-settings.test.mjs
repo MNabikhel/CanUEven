@@ -18,6 +18,8 @@ import { failure } from '../glasses/phone.js';
 import { programIn } from '../copilot-part.mjs';
 import { privacyOf, ZH as PRIVACY } from '../glasses/privacy.js';
 import { ZH as APPS } from '../panel/words.js';
+import { COPILOT_ZH, TRAINS } from '../glasses/copilot-words.js';
+import { ADVICE } from '../builder/model.mjs';
 import { rulesFor } from '../chat/understand.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { putPart, starts } from './fixtures/copilot-part.mjs';
@@ -155,6 +157,29 @@ test('it builds apps only after its own yes, with the model that was named, and 
   assert.equal((await a.call('pc')).wishesTo, 'GitHub and Anthropic');
   assert.equal((await a.call('settings')).provider, 'lmstudio', 'questions stay where they were');
   assert.match((await a.call('settings', { removeKey: 'copilot' })).error, /builds your apps/);
+});
+
+test('back to Copilot: the model that was chosen before, so that no other company gets the words without a word', async (t) => {
+  const a = await app(t);
+  assert.equal((await a.call('settings')).copilotModel, '');
+  await a.choose({ model: 'claude-opus-5.5' });
+  assert.equal((await a.call('settings', { provider: 'lmstudio' })).status, 200);
+  assert.equal((await a.call('settings')).copilotModel, 'claude-opus-5.5', 'the list on Settings begins with it');
+  assert.equal((await a.call('settings')).names['claude-opus-5.5'], 'Claude Opus 5.5 (Anthropic)', 'with who gets the words');
+  await a.choose({ model: '', apiKey: '' });
+  assert.equal((await a.call('settings')).model, 'claude-opus-5.5');
+  await a.call('settings', { provider: 'lmstudio' });
+  await a.call('settings', { removeKey: 'copilot' });
+  assert.equal((await a.call('settings')).copilotModel, '', 'forgotten with the key');
+});
+
+test('training: said on the screen before, in Settings, under Apps and in the documents, in both languages', () => {
+  const read = (f) => fs.readFileSync(path.join(bridge, f), 'utf8'), flat = (s) => s.replace(/\s+/g, ' ');
+  assert.match(TRAINS, /plan of your own.*train its AI, unless you switch that off.*Allow GitHub to use my data for AI model training.*company/s);
+  assert.match(COPILOT_ZH[TRAINS], /训练.*Allow GitHub to use my data for AI model training.*公司/s);
+  assert.equal(ADVICE.copilot.trains, TRAINS);
+  for (const f of ['panel.js', 'panel/builder.js', 'panel/leaving.js']) assert.match(read(f), /TRAINS|\.trains\b/, f);
+  for (const f of ['../docs/guide.md', '../docs/security.md']) assert.match(flat(read(f)), /may use .{0,80} to train its AI.{0,200}Allow GitHub to use my data for AI model training/, f);
 });
 
 test('removing the key takes the program away too, and CanUEven leaves none running when it ends', async (t) => {

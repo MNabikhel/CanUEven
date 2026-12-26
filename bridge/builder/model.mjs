@@ -5,6 +5,7 @@
 import { makeProvider } from '../providers.mjs';
 import { isLocalUrl, isLoopbackAddress, oddKey, oddKeyWords } from '../lib.mjs';
 import { COPILOT_GETS, SERVICES, companyOf, serviceOf } from '../settings.mjs';
+import { TRAINS } from '../glasses/copilot-words.js';
 import { firstOf, keyProblem } from '../copilot-models.mjs';
 
 /** What the services ask for each million tokens in and out, in US dollars, from their published pages. */
@@ -64,6 +65,7 @@ export const ADVICE = {
   copilot: {
     costs: "Each app and each change takes several requests from your Copilot allowance, or your company's. Beyond it, GitHub may charge more. What an app costs is not known here.",
     keeps: 'GitHub does not say clearly how long it keeps such requests. The models offered here are ones whose maker has agreed with GitHub not to keep them. Google may hold them for up to 24 hours.',
+    trains: TRAINS,
   },
 };
 

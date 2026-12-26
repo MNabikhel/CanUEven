@@ -38,7 +38,8 @@ export function copilotPart({ box, call, t = wordsIn('en', {}), onChange = () =>
     if (stepsIn !== t('Get GitHub\'s program')) { stepsIn = t('Get GitHub\'s program'); steps.replaceChildren(     // once for each language: a link that is made anew loses the keyboard
       make('li', {}, make('a', { className: 'text', href: KEYS_AT.copilot, target: '_blank', rel: 'noopener', textContent: t("Open GitHub's page for a new key") }), make('span', { textContent: ` ${t('and sign in. Name, 30 days and the permission should be filled in.')}` })),
       make('li', { textContent: t('Look before you go on: the owner is you, it ends in 30 days, and the only permission is "Copilot Requests". If it is missing, add it under the account permissions. Then press Generate token.') }),
-      make('li', { textContent: t('Copy the key and paste it here. It begins with github_pat_.') })); }
+      make('li', { textContent: t('Copy the key and paste it here. It begins with github_pat_.') }),
+      make('li', {}, make('span', { textContent: `${t('While you are signed in there, with a plan of your own: open')} ` }), make('a', { className: 'text', href: 'https://github.com/settings/copilot/features', target: '_blank', rel: 'noopener', textContent: t("GitHub's Copilot settings") }), make('span', { textContent: ` ${t('and set "Allow GitHub to use my data for AI model training" to Disabled, unless you want that.')}` }))); }
   }
   const again = () => { clearTimeout(timer); if (now?.state === 'busy') timer = setTimeout(() => ask('copilot'), EVERY_MS); };
   async function ask(route, data) {

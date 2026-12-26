@@ -468,7 +468,10 @@ you choose it. **Nobody has tried this with a real key yet.**
    it under the permissions for your account. Give no other. Then press **Generate token**.
 3. Copy the key, which begins with `github_pat_`, and paste it in Settings. CanUEven takes no classic key
    (`ghp_...`), because that opens much more than Copilot. It cannot see whether a key has further permissions.
-4. Choose the model, press **Save**, and read the screen that comes first.
+4. With a plan of your own (Free, Pro, Pro+ or Max), GitHub may use what you send and what comes back to train its AI. If you do not want that,
+   open GitHub's [Copilot settings](https://github.com/settings/copilot/features) while you are signed in there, and set **Allow GitHub to use my data for AI model
+   training** to **Disabled**. A company's plan is excluded, and does not show this setting.
+5. Choose the model, press **Save**, and read the screen that comes first.
 
 After 30 days the key ends and CanUEven says so. Make a new one the same way.
 
@@ -477,6 +480,8 @@ After 30 days the key ends and CanUEven says so. Make a new one the same way.
   [page about it](https://docs.github.com/en/copilot/reference/ai-models/model-hosting) on December 26, 2026. For OpenAI,
   Google and xAI that page speaks of the company, not of each model, so a new model of theirs is offered as well. Google
   may hold questions for up to 24 hours. A model you, or your company, have not switched on at GitHub is not offered either.
+- **Where the models run.** Claude models may run at Amazon or Google as well as at Anthropic.
+- **Going back to Copilot later** takes the model you had before. Press **Check the key** to see the list and choose another.
 - **Copilot Free does not work here.** With it GitHub picks the model itself, and then nobody could say which company
   gets your words.
 - **A company's own address** that ends in `ghe.com` does not work yet.
