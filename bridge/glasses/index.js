@@ -346,7 +346,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (from && tools[from].comesBack?.()) under = from;
       if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
       about = (from && tools[from].about?.()) || null;
-      card = ['meant', 'along'].includes(from) ? from : '';
+      card = ['meant', 'along'].includes(from) ? from : open === 'app' && tools.app.asks() ? 'delete' : '';      // 'delete': "Delete this app?", which a no closes and only a tap answers with yes
       // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display
       const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < (l.keep ?? JUST_NOW_MS)).sort((a, b) => b.at - a.at)[0];
       if (did) about = { ...about, last: { ...did, keep: undefined, label: String(did.label ?? '').slice(0, 40) } };

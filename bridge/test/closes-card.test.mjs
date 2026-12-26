@@ -81,3 +81,15 @@ test('a timer that rings over the offer: a yes then starts nothing', async () =>
   await g.pass(70); assert.equal(g.tools.open, 'timer', 'it rings');
   g.tools.away(); assert.equal(g.tools.offered, undefined);
 });
+test('a no to "Delete this app?" is not asked of the AI and deletes nothing, and a yes deletes nothing either', async () => {
+  const ask = () => { g.tools.take({ kind: 'app', do: 'delete', ticket: 'made-up', name: 'Tea', lang: 'en' }); assert.equal(g.tools.open, 'app'); };
+  for (const no of [...NO, "don't delete it", 'No, keep it', '不删', '别删']) {
+    ask(); const asked = g.sent.length, got = await g.say(no);
+    assert.match(got.reply, /^OK, nothing was deleted\.|^好的，什么都没有删除/, `${no}: ${got.reply}`); assert.equal(g.sent.length, asked, no); assert.equal(g.tools.open, '', no);
+  }
+  for (const yes of ['yes', 'yes please', 'do it', '好的']) {
+    ask(); const got = await g.say(yes); assert.doesNotMatch(got.reply, /deleted|已删除/, `${yes}: ${got.reply}`); assert.equal(g.tools.offered, undefined);
+  }
+  // a timer that rings over the question: the no is not about the app
+  await g.say('set a timer for 1 minute'); ask(); await g.pass(70); assert.equal(g.tools.open, 'timer'); g.tools.away(); assert.notEqual(g.tools.card, 'delete');
+});
