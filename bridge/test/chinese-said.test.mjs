@@ -22,10 +22,10 @@ const said = async (text, about = null) => {
 };
 
 test('"帮我记着…" is offered as a note, as "帮我记住…" is; what is no thing to keep stays with the AI', async () => {
-  for (const [text, keeps] of [['帮我记着钥匙在抽屉里', '钥匙在抽屉里'], ['幫我記著鑰匙在抽屜裡', '鑰匙在抽屜裡'], ['记着牛奶在冰箱里', '牛奶在冰箱里'], ['請幫我記著車停在三樓', '車停在三樓']]) {
+  for (const [text, keeps] of [['帮我记着钥匙在抽屉里', '钥匙在抽屉里'], ['幫我記著鑰匙在抽屜裡', '鑰匙在抽屜裡'], ['记着牛奶在冰箱里', '牛奶在冰箱里'], ['請幫我記著車停在三樓', '車停在三樓'], ['帮我记着点心在柜子里', '点心在柜子里'], ['帮我记着小陈喜欢喝点红茶', '小陈喜欢喝点红茶']]) {
     const got = await said(text); assert.equal(got?.name, 'kept', text); assert.match(got.reply, /要记下这个吗/, text); assert.ok(got.reply.includes(keeps), got.reply);
   }
-  for (const text of ['帮我记着点时间', '记着单词的方法有哪些', '他还记着那件事', '记着别人名字的方法是什么', '记着', '帮我记着了吗', '你还记着我的生日吗', '记着带伞有用吗']) assert.notEqual((await said(text))?.name, 'kept', text);
+  for (const text of ['帮我记着点时间', '记着单词的方法有哪些', '他还记着那件事', '记着别人名字的方法是什么', '记着', '帮我记着了吗', '你还记着我的生日吗', '记着带伞有用吗', '记着，下次别这样', '记着别迟到', '帮我记着明天三点开会']) assert.notEqual((await said(text))?.name, 'kept', text);
 });
 
 test('an answer that claims to have noted something is not left standing; one that only talks about notes is', () => {
@@ -67,4 +67,17 @@ test('a line by its number, some of a thing, and "don\'t delete" while a list is
   for (const [text, item] of [['加两个苹果', '两个苹果'], ['加两瓶水', '两瓶水'], ['加三个鸡蛋', '三个鸡蛋']]) assert.deepEqual((await said(text, LIST))?.tool?.items ?? (await said(text, LIST))?.tool?.add, [item], text);
   for (const text of ['加两分钟', '加两分', '加五等于几', '加三个小时', '加两个人进群', '加一个按钮', '加十个俯卧撑', '加两个按钮', '加两个玩家']) { const got = await said(text, LIST); assert.ok(got?.tool?.kind !== 'list', `${text}: ${JSON.stringify(got)}`); }
   for (const text of ['鸡蛋别删', '牛奶别去掉', '别把牛奶删了', '不要把鸡蛋删掉', '把酱油去掉，不对，别去掉']) { const got = await said(text, LIST); assert.equal(got?.tool, undefined, text); assert.doesNotMatch(got?.reply ?? '', /清单上没有/, text); }
+});
+
+test('"我改主意了" behind an order is no line of the list: what was to be added is not, and what was to go goes', async () => {
+  for (const text of ['加苹果，我改主意了', '加苹果，算了', '再加香蕉，我改变主意了', '加蘋果，我改主意了', '把苹果加到清单，我改主意了', '把苹果加到购物清单，我改主意了', '把蘋果加到購物清單，我改主意了', '购物清单：苹果，我改主意了', '定五分钟计时器，我改主意了']) {
+    const got = await said(text, LIST); assert.ok(got, text); assert.equal(got.tool, undefined, `${text}: ${JSON.stringify(got)}`);
+  }
+  // behind an order to remove or stop it is the reason, as it is in English
+  for (const text of ['把鸡蛋删掉，我改主意了', '我改主意了，把鸡蛋删掉', '删掉鸡蛋，我改变主意了']) assert.deepEqual((await said(text, LIST))?.tool, { kind: 'list', do: 'change', off: ['鸡蛋'] }, text);
+  assert.equal((await said('停止计时，我改主意了')).tool.do, 'stop');
+  // alone, or in talk about it, it is for the AI; and what only looks like it is a line as before
+  for (const text of ['我改主意了', '他改主意了怎么办', '怎么让他改主意']) assert.equal(await said(text, LIST), null, text);
+  assert.deepEqual((await said('把鸡蛋换成豆腐', LIST)).tool.swap, [{ from: '鸡蛋', to: '豆腐' }]);
+  assert.deepEqual((await said('加苹果', LIST)).tool.add, ['苹果']);
 });

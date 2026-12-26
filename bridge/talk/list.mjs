@@ -223,6 +223,8 @@ function listed(said, now) {
     if (unseen && (row < 1 || which === 'last')) return { sure: true, tool: { kind: 'list', do: 'change', [off ? 'offAt' : 'tickAt']: which }, reply: '' };
     if (zh && (which === 'last' ? lines.length : lines[row])) { const tool = { kind: 'list', do: 'change', [off ? 'off' : 'tick']: [lines.at(which === 'last' ? -1 : row).text] }; return { sure: true, tool, reply: changeText(tool, zh) }; }
   }
+  // 加苹果，算了: nothing is added
+  if (about && zh && /^(?:再)?(?:添加|加上?)[^，,。]{1,12}[，,。]\s*(?:算了|我?改(?:变|變)?主意了)$/u.test(loose)) return { sure: true, reply: '好的，什么都没有改。' };
   // 鸡蛋别删, 别把牛奶删了: a line that is to stay. And 加两个苹果: how many of what everybody buys;
   // 加一个按钮 is a wish for an app, and 加十个俯卧撑 a count
   const stays = about && zh && loose.match(/^(?:(.{1,12}?)(?:先)?(?:别|不要)(?:删除?|去掉|划|拿掉)[掉了]*|(?:先)?(?:别|不要)把(.{1,12}?)(?:删除?|去掉|划|拿掉)[掉了]*)$/u);
