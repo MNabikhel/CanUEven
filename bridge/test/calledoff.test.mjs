@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { featureFor } from '../features/index.mjs';
-import { cancelWord, undoWord } from '../features/calledoff.mjs';
+import { cancelWord, goesNowhere, undoWord } from '../features/calledoff.mjs';
 import takeback, { noteOrder } from '../features/takeback.mjs';
 import kept from '../features/kept.mjs';
 import list from '../glasses/list.js';
@@ -31,6 +31,16 @@ async function say(text, more) {
 test('the words, and sentences that only hold them', () => {
   for (const s of ['算了', '不要了', '取消', '不用了', '算了吧', '算啦。', '还是算了', '還是算了啊', '取消吧', '哎呀，算了', '當我沒說', '帮我取消']) assert.ok(cancelWord(s), s);
   for (const s of ['算了吗', '算了吗？', '取消订阅怎么做', '不要了解那么多', '算了一下多少钱', '我不要了这个', '不用了解', '取消订阅', '结果算了没有', '算了，你说吧']) assert.ok(!cancelWord(s), s);
+});
+
+test('something that was to go stays when the same breath calls it off', async () => {
+  for (const s of ['take the eggs off, never mind', 'Remove milk from my list. Actually, never mind.', 'cancel the rice timer oh wait never mind', 'delete the tea app, scratch that', '把鸡蛋删掉，算了', '取消米饭计时器，算了吧', '把清單清空，還是算了']) {
+    assert.ok(goesNowhere(s), s); const got = await say(s); assert.equal(got.tool, undefined, s); assert.match(got.reply, /^OK, nothing was changed\.$|什么都没有改/, s);
+  }
+  // the reason why it is to go, the same said twice, or no order at all; and what rings is stopped
+  for (const s of ['take the eggs off, I changed my mind', '把鸡蛋删掉，不要了', '删掉算了', 'cancel that, never mind', '取消，算了', 'never mind', 'take the eggs off', 'the eggs are off, never mind', "don't delete the eggs, never mind"]) assert.ok(!goesNowhere(s), s);
+  assert.equal((await say('stop the timer, never mind', { about: { kind: 'timer', timers: [{ label: 'tea', left: 0 }], last: { kind: 'timer', did: 'rang', at: 1 } }, timers: [] })).tool?.do, 'stop');
+  did = null;
 });
 
 test('right after a timer: only clear words take it away', async () => {

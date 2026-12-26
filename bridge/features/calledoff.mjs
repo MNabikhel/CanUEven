@@ -46,11 +46,21 @@ export async function calledOffOrder(said, ctx) {
     || asked?.kind === 'quiz' || keptRequest(head)?.do === 'keep';
 }
 
+// "take the eggs off, never mind", 把鸡蛋删掉，算了: nothing goes. Not 不要了 or "I changed my mind": behind these words that is the reason for it
+const AWAY = /^(?:(?:please|can you|could you|would you|will you|just|now|ok(?:ay)?)[, ]+)*(?:take|remove|delete|cross|scratch|strike|clear|empty|wipe|drop|scrap|stop|cancel|end|kill|get rid of)\b[^,.;!?]*$/i, ZH_AWAY = /^(?!.*[别別不])[^，,。]*(?:删|刪|去掉|划掉|劃掉|拿掉|清空|清掉|取消|停掉|停止|关掉|關掉)[^，,。]*$/u;
+const NEVER_MIND = /[\s,.…!]+(?:(?:oh|no|wait|actually|sorry|um+|uh+)[\s,.…]+)*(?:never ?mind(?: that)?|scratch that)[\s.!…]*$/i, ZH_NEVER_MIND = /[\s，,。.！!…]+(?:啊|哦|呃|还是|還是)?(?:算[了啦]|当我没说|當我沒說)[吧\s。.！!…]*$/u;
+export function goesNowhere(said) {
+  const text = String(said ?? '').trim(), end = NEVER_MIND.exec(text) ?? ZH_NEVER_MIND.exec(text);
+  const order = end ? text.slice(0, end.index) : '';
+  // "cancel that, never mind" says the same thing twice
+  return Boolean(order) && !cancelWord(order) && !/\b(?:it|that|this|stop)$/i.test(order) && (AWAY.test(order) || ZH_AWAY.test(order));
+}
+
 /** The order and the word in one breath. Asked before the features that would carry the order out. */
 export const sameBreath = {
   name: 'calledoff',
-  match: async (text, ctx) => (await calledOffOrder(text, ctx) ? { do: 'nothing' } : null),
-  run: async (asked, ctx) => ({ reply: ctx.zh ? '好的，那就不弄了。' : 'OK, nothing was set.' }),
+  match: async (text, ctx) => (ctx.about?.last?.did !== 'rang' && goesNowhere(text) ? { do: 'stays' } : await calledOffOrder(text, ctx) ? { do: 'nothing' } : null),
+  run: async (asked, ctx) => (asked.do === 'stays' ? { reply: ctx.zh ? '好的，什么都没有改。' : 'OK, nothing was changed.' } : { reply: ctx.zh ? '好的，那就不弄了。' : 'OK, nothing was set.' }),
 };
 
 /** "刚才那个不要了": takes back what was just done, as "撤回" does. */
