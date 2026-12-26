@@ -252,7 +252,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     const place = line.press?.place ?? line.show?.place;
     // a control that is not on the screen just now is not said to be there
     if (move && place) {
-      if (await open(place, line.show?.values) === false && line.show && !line.tool) { line = { ...line, text: t('notThere') }; upsert(line); }
+      // what was done stays said, also when the place it names does not come
+      if (await open(place, line.show?.values) === false && line.show && !line.tool && !line.ran) { line = { ...line, text: t('notThere') }; upsert(line); }
     } else { shownFor += 1; unmark(); }
     screenWas = where();
     draw();
@@ -508,7 +509,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     if (trying()) return t('own');
     if (chat?.state?.ai === 'none') return t('setup');
     if (now.app) return t('different');
-    return t(now.screen === 'apps' ? 'app' : now.screen === 'settings' ? 'change' : 'need');
+    return t(now.screen === 'settings' ? 'change' : 'need');        // a wish for an app has its own field, on Apps
   }
   /** While the conversation is open, the screen beside the chat is put away; the menu stays. */
   function putAway() {

@@ -734,7 +734,7 @@ test('while a save is under way, Undo cannot be pressed: it could not call the s
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), from = js.indexOf("form.addEventListener('submit'"), code = js.slice(from, js.indexOf('\n// ---- Settings: updates', from));
   for (const fails of [false, true]) {
     const s = savePart(), { page, $ } = s; let submit, answer, refuse;
-    Object.assign(page, { sleep: () => null, showOtherSave: async () => {}, windowSaved: '', waysKey: '', drawSettings: () => { page.dirty = false; }, drawWindow() {}, setTimeout() {}, refreshHealth() {}, refreshPc() {}, refreshLm() {},
+    Object.assign(page, { sleep: () => null, showOtherSave: async () => {}, windowSaved: '', waysKey: '', drawSettings: () => { page.dirty = false; }, drawWindow() {}, setTimeout() {}, refreshHealth() {}, refreshPc() {}, refreshLm() {}, mayAgain: 0, whenMay() { page.mayAgain++; },
       post: () => new Promise((ok, no) => { answer = ok; refuse = no; }) });
     page.form.addEventListener = (name, f) => { submit = f; };
     page.settings = { workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()'); $('language').value = 'zh'; s.run('changed()');
@@ -744,6 +744,7 @@ test('while a save is under way, Undo cannot be pressed: it could not call the s
     if (fails) refuse(new Error('CanUEven has stopped.')); else answer({ window: { on: false }, remoteUrl: '', workIq: { on: false } });
     await done;
     assert.deepEqual([$('save').disabled, $('undo').disabled], [false, false], fails ? 'after a failure both work again' : 'and after a save');
+    assert.equal(page.mayAgain, fails ? 0 : 1, 'the switch about your apps names the service that answers now');
   }
 });
 

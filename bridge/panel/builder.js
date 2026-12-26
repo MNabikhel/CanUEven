@@ -571,7 +571,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     if (pick !== 'cloud' && pick === current()) { shut(true); return; }                                          // as it was
     saving = true; checks++; drawSave();
     const m = $('build-model').value, cloud = pick === 'cloud';
-    if (cloud && !using() && !await leave(service, { builds: true, local: !builder.questionsCloud && !builder.cloud, check: () => call('settings/models', { provider: service, apiKey: $('build-key').value.trim() }) }).catch(() => false)) { saving = false; drawSave(); $('build-save').focus(); return; }
+    if (cloud && !using() && !await leave(service, { builds: true, local: !builder.questionsCloud && !builder.cloud, from: builder.cloud ? builder.service : 'lmstudio', check: () => call('settings/models', { provider: service, apiKey: $('build-key').value.trim() }) }).catch(() => false)) { saving = false; drawSave(); $('build-save').focus(); return; }
     note2(cloud ? t('Trying the model at {c}...', { c: COMPANY[service] }) : t('Saving...'));
     try {
       await call('settings', { build: { provider: cloud ? service : pick, model: cloud ? (m === OTHER ? $('build-model-name').value.trim() : m) : '', apiKey: cloud ? $('build-key').value.trim() : '', cloudOk: cloud } });
