@@ -43,6 +43,19 @@ test('a listener reads neither key, question, sound nor answer; with an old code
   assert.ok(l.sent().length > SOUND.length, 'and it did go past the listener');
 });
 
+test('what is taken along: a listener reads it with an old code only, and Home says which it is', async (t) => {
+  const { w, l, code } = await start(t), home = async (name, body) => (await w.post(`pc/${name}`, body, { from: 'computer', headers: { 'Content-Type': 'application/json' } })).json, FIRST = 'Dornwiesel', SECOND = 'Kranichtor';
+  assert.equal((await home('along-add', { text: `Gate ${FIRST}`, lang: 'en' })).glasses.way, 'open', 'an old code may still be used');
+  const old = await (await fetchAs(l.port)(`/k/${KEY}/do/stage-wait?on=1`)).json();
+  assert.equal(old.along.cards[0].text, `Gate ${FIRST}`); assert.notDeepEqual(l.heard(FIRST), []); assert.equal((await home('along')).glasses.way, 'open');
+  l.forget();
+  const p = await phone(l.port, code()), now = await p.json('do/stage-wait?on=1');
+  assert.equal(now.along.cards.length, 1); assert.equal((await home('along')).glasses.way, 'sealed');
+  const next = p.json(`do/stage-wait?on=1&along=${now.along.mark}`); await home('along-add', { text: `Gate ${SECOND}`, lang: 'en' });
+  assert.equal((await next).along.cards.at(-1).text, `Gate ${SECOND}`);
+  for (const mark of [FIRST, SECOND]) assert.deepEqual(l.heard(mark), [], `the listener reads ${mark}`);
+});
+
 test('what a listener kept opens nothing: not the word of the page, not the old key, not the same bytes again', async (t) => {
   const { w, l, code } = await start(t), scanned = code(), p = await phone(l.port, scanned), plain = fetchAs(l.port);
   assert.equal((await p.json('health')).ok, true);

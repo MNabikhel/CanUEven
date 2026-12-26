@@ -102,11 +102,13 @@ test('the field: nothing goes before the button, Esc closes only an empty one', 
   button('Take something along').press(); field.say('keydown', { key: 'Escape', stopPropagation() {} }); assert.equal(visible(area), false); assert.equal(doc.activeElement, button('Take something along'));
 });
 
-test('it says where the cards are, and that an open Wi-Fi could be read', async () => {
+test('it says where the cards are, and who could read them on their way: what is true for the connection that is used', async () => {
   open(); paste('B2.14'); await until('one', () => cards() === 1);
   const wifi = 'On its way to the phone, others on this Wi-Fi could read it.'; assert.equal(shows('Waiting for your glasses. Open CanUEven there.'), true); assert.equal(shows('Kept in memory only, until midnight or until CanUEven closes.'), true); assert.equal(shows(wifi), true, 'not known counts as open');
-  const ask = (query, encrypted) => stage.phone['GET stage-wait']({ encrypted }, { query: new URLSearchParams(query) }), { along: set } = await ask('on=1', true);
+  const listens = 'On its way to the phone, it is hidden from people who only listen, not from someone who tampers with the network.', ask = (query, encrypted, sealed = false) => stage.phone['GET stage-wait']({ encrypted, sealed }, { query: new URLSearchParams(query) }), { along: set } = await ask('on=1', true);
 ask(`along=${set.mark}&on=1`, true); await until('there and encrypted', () => shows('Your glasses have it.') && !shows(wifi));
+  ask(`along=${set.mark}&on=1`, false, true); await until('the same Wi-Fi, with the code of today', () => shows(listens) && !shows(wifi));
+  lang = 'zh'; events['page-language'](); assert.equal(shows('传到手机的途中，只是监听的人看不到内容，但篡改网络的人仍然可以。'), true); lang = 'en'; events['page-language']();
   ask(`along=${set.mark}`, false); await until('another page, over the open Wi-Fi', () => shows(wifi));
 });
 

@@ -18,6 +18,7 @@ export const ZH = {
   'With you: {n}': '随身带着：{n}', 'Take something along': '随身带上一段内容', 'Copy a code, an address or some figures, then press {keys} here. It stands on your glasses at once.': '复制一个号码、住址或几个数字，然后在这里按 {keys}，马上就会显示在眼镜上。',
   'Paste or write it here': '粘贴或写在这里', 'Take it along': '带上', Close: '关闭', Remove: '移除', 'Done with these': '这些用完了', 'Show as text instead': '改成文字显示', 'Show as a picture again': '恢复成图示',
   'Kept in memory only, until midnight or until CanUEven closes.': '只保存在内存里，到午夜或 CanUEven 关闭为止。', 'On its way to the phone, others on this Wi-Fi could read it.': '传到手机的途中，同一 Wi-Fi 上的其他人可能会看到。',
+  'On its way to the phone, it is hidden from people who only listen, not from someone who tampers with the network.': '传到手机的途中，只是监听的人看不到内容，但篡改网络的人仍然可以。',
   'Your glasses have it.': '已经在你的眼镜上。', 'Waiting for your glasses. Open CanUEven there.': '正在等你的眼镜。请在眼镜上打开 CanUEven。',
   'This looks like a password. Send it to the glasses?': '这看起来像密码。要发到眼镜上吗？', 'Keep it here': '不发送', 'Send it': '发送', 'Not sent.': '没有发送。', 'After this one, {n} more to ask about.': '这一段之后，还有 {n} 段要问。',
   'Seven are with you already. Remove one, and the new one takes its place.': '已经带着七段内容了。移除一段，新的就会放进来。', 'Leave the new one out': '不要新的这一段',
@@ -51,7 +52,7 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
 
   const title = make('h2', { tabIndex: -1 }), state = make('p', { className: 'small soft', style: STYLE.line });
   const memory = write(make('p', { className: 'small soft', style: STYLE.line }), 'Kept in memory only, until midnight or until CanUEven closes.');
-  const wifi = write(make('p', { className: 'small', style: STYLE.line }), 'On its way to the phone, others on this Wi-Fi could read it.');
+  const wifi = make('p', { className: 'small', style: STYLE.line });         // docs/security.md, "The same Wi-Fi"
   const done = button('text', 'Done with these', () => change('along-clear', {}, () => !cards.length, () => { tell('Nothing is with you any more.'); rest(); }));
   const take = button('text', 'Take something along', () => openField(true)), hint = write(make('span', { className: 'small soft' }), 'Copy a code, an address or some figures, then press {keys} here. It stands on your glasses at once.', { keys: mac ? 'Cmd+V' : 'Ctrl+V' });
   const pressed = make('div', { className: 'buttons', style: STYLE.side }, done, take, hint);
@@ -107,7 +108,8 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
     if (n) { write(title, 'With you: {n}', { n }); write(state, glasses.all ? 'Your glasses have it.' : glasses.there ? '' : 'Waiting for your glasses. Open CanUEven there.'); }
     for (const el of [title, state, memory, done, list]) el.hidden = !n;
     state.hidden ||= !state.textContent;
-    wifi.hidden = !(n && glasses.safe !== true);                              // not known yet counts as not encrypted
+    write(wifi, glasses.way === 'sealed' ? 'On its way to the phone, it is hidden from people who only listen, not from someone who tampers with the network.' : 'On its way to the phone, others on this Wi-Fi could read it.');
+    wifi.hidden = !(n && glasses.way !== 'encrypted');                        // not known counts as open
     hint.hidden = Boolean(n) || shows === 'field'; take.hidden = shows === 'field'; field.hidden = shows !== 'field';
     care.hidden = !waits; main.hidden = !n && !waits && shows !== 'field';
     if (waits !== about) { about = waits; askedAt = performance.now(); }

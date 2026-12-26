@@ -33,6 +33,11 @@ test('whole sentences ask for it, and nothing else does', async () => {
 // ---- on the computer -------------------------------------------------------------------
 const pc = async (name, body) => along.pc[`POST ${name}`]({}, { body, query: new URLSearchParams() });
 const ask = (query = '', ctx = {}) => stage.phone['GET stage-wait'](ctx, { query: new URLSearchParams(query) });
+test('before any phone has asked, the way there counts as open only while a code from before still works', async () => {
+  const way = async (ctx) => (await along.pc['POST along'](ctx, { body: {}, query: new URLSearchParams() })).glasses.way;
+  assert.equal(await way({}), 'open'); assert.equal(await way({ oldCodes: true }), 'open'); assert.equal(await way({ oldCodes: false }), 'sealed');
+});
+
 test('seven at most, 4,000 characters, a likely password asks first, and the same text is not there twice', async () => {
   await pc('along-clear');
   const from = Date.now(); assert.equal((await pc('along-add', { text: `a${'\t'.repeat(1_500_000)}x` })).why, 'long'); assert.equal((await pc('along-add', { text: `a${'\t'.repeat(70_000)}x` })).why, 'long'); assert.ok(Date.now() - from < 1500, 'a sheet of empty cells holds nothing up');
@@ -66,10 +71,10 @@ test('one open question brings cards and texts, and neither pushes the other out
   await pc('along-clear');
   const open = ask('on=1', { encrypted: true }); await pc('along-add', { text: '4711', lang: 'zh-Hant' }); const first = await open;
   assert.equal(first.id, undefined); assert.equal(first.along.lang, 'zh-Hant'); assert.deepEqual(first.along.cards.map((c) => c.text), ['4711']);
-  assert.deepEqual((await pc('along')).glasses, { there: true, all: false, safe: true });
+  assert.deepEqual((await pc('along')).glasses, { there: true, all: false, way: 'encrypted' });
   const two = [ask(`along=${first.along.mark}&on=1`, { encrypted: true }), ask(`along=${first.along.mark}`)];
-  assert.deepEqual((await pc('along')).glasses, { there: true, all: true, safe: true }, 'asking with the mark says that the glasses hold it');
-  ask(`along=${first.along.mark}`, { encrypted: false }); assert.equal((await pc('along')).glasses.safe, false, 'a page without glasses gets the cards too: its open connection counts');
+  assert.deepEqual((await pc('along')).glasses, { there: true, all: true, way: 'encrypted' }, 'asking with the mark says that the glasses hold it');
+  ask(`along=${first.along.mark}`, { encrypted: false }); assert.equal((await pc('along')).glasses.way, 'open', 'a page without glasses gets the cards too: its open connection counts');
   const { id } = await stage.pc['POST stage-send']({ cfg: {}, script: async (s) => s }, { body: { text: 'A note' } });
   for (const got of await Promise.all(two)) { assert.equal(got.id, id); assert.equal(got.along, undefined); }
   await pc('along-add', { text: '4712' }); const both = await ask(`along=${first.along.mark}&on=1`); assert.equal(both.id, id); assert.equal(both.along.cards.length, 2);

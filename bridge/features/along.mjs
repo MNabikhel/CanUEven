@@ -13,9 +13,11 @@ import { tidy, looksSecret, MOST_CARDS, LONGEST } from '../glasses/along-kind.js
 const HERE_MS = 40_000;                    // a page asks again at least this often (stage.mjs answers within 25 seconds)
 const LANGS = ['en', 'zh', 'zh-Hant'];
 let cards = [], lang = 'en', mark = '', until = 0, timer = null;            // cards: { id, text, asText, shown }
-let glasses = { at: 0, safe: null, has: '' };        // the last page with glasses that asked: when, over what connection, which set it holds
+let glasses = { at: 0, way: '', has: '' };           // the last page with glasses that asked: when, which way it came, which set it holds
 const newId = () => crypto.randomBytes(6).toString('hex');
-let plainAt = 0, wipes = newId();                    // when a page last asked over a connection anyone can read; another one after each "forget everything" and each start
+let wipes = newId();                                 // another one after each "forget everything" and each start
+const cameAt = { open: 0, sealed: 0 };               // when a page last asked these ways (docs/security.md, "The same Wi-Fi"): 'open', with an old code, anyone there can read
+const wayOf = (ctx) => (ctx.encrypted ? 'encrypted' : ctx.sealed ? 'sealed' : 'open');
 
 /** How many are here: said before a switch to a cloud service, which offers to forget everything. */
 export const alongHeld = () => held().length;
@@ -38,9 +40,9 @@ const wholeSet = () => ({ mark, lang, left: held().length ? until - Date.now() :
 
 bringBesides((ctx, query) => {
   const has = String(query?.get('along') ?? '');
-  if (ctx.encrypted === false) plainAt = Date.now();                       // it gets the whole set too, also one without glasses
+  if (ctx.encrypted === false) cameAt[wayOf(ctx)] = Date.now();            // it gets the whole set too, also one without glasses
   // the page without glasses, and Try it on this computer, hold the set too, but nobody has it with them there
-  if (query?.get('on') === '1') glasses = { at: Date.now(), safe: Boolean(ctx.encrypted), has };
+  if (query?.get('on') === '1') glasses = { at: Date.now(), way: wayOf(ctx), has };
   return () => { held(); return has === mark ? null : { along: wholeSet() }; };
 });
 
@@ -62,10 +64,15 @@ export function alongRequest(text) {
 }
 
 const refuse = (why, more = {}) => ({ why, ...more });
-const view = () => ({
+/** The way the cards go to the phone; of several, the worst. No page yet: open, as long as a code from before could still be used. */
+function wayNow(ctx) {
+  const over = ctx?.oldCodes === false, now = ['open', 'sealed'].find((way) => !(over && way === 'open') && Date.now() - cameAt[way] < HERE_MS) ?? (glasses.way || 'open');
+  return over && now === 'open' ? 'sealed' : now;
+}
+const view = (ctx) => ({
   cards: held().map((c) => ({ ...c })), lang, most: MOST_CARDS,
-  // there: the glasses have been here a moment ago. all: they hold this very set. safe: null while no glasses have asked yet
-  glasses: { there: Date.now() - glasses.at < HERE_MS, all: Date.now() - glasses.at < HERE_MS && glasses.has === mark, safe: Date.now() - plainAt < HERE_MS ? false : glasses.safe },
+  // there: the glasses have been here a moment ago. all: they hold this very set
+  glasses: { there: Date.now() - glasses.at < HERE_MS, all: Date.now() - glasses.at < HERE_MS && glasses.has === mark, way: wayNow(ctx) },
   wipes,                                                                   // another one than before: Home drops what still waits there for an answer
 });
 
@@ -96,7 +103,7 @@ export default {
     'POST along-shown': async (ctx, { body }) => { const to = held().findIndex((c) => c.id === body?.id); for (const c of cards.slice(0, to + 1)) c.shown = true; return {}; },
   },
   pc: {
-    'POST along': async () => view(),
+    'POST along': async (ctx) => view(ctx),
     /** { text, lang, sure }: one more card. sure: "yes, send it", said about what looks like a password. */
     'POST along-add': async (ctx, { body }) => {
       if (String(body?.text ?? '').length > LONGEST * 20) return refuse('long', { most: LONGEST });       // not even tidied: that takes time, and everything else waits
@@ -111,10 +118,10 @@ export default {
       cards = [...cards.filter((c) => c !== same), card];
       if (LANGS.includes(body.lang)) lang = body.lang;
       changed();
-      return { id: card.id, ...view() };
+      return { id: card.id, ...view(ctx) };
     },
-    'POST along-as': async (ctx, { body }) => { const card = held().find((c) => c.id === body?.id); if (card && card.asText !== Boolean(body.asText)) { card.asText = Boolean(body.asText); changed(); } return view(); },
-    'POST along-remove': async (ctx, { body }) => { const n = held().length; cards = cards.filter((c) => c.id !== body?.id); if (cards.length !== n) changed(); return view(); },
-    'POST along-clear': async () => { if (held().length) clear(); return view(); },
+    'POST along-as': async (ctx, { body }) => { const card = held().find((c) => c.id === body?.id); if (card && card.asText !== Boolean(body.asText)) { card.asText = Boolean(body.asText); changed(); } return view(ctx); },
+    'POST along-remove': async (ctx, { body }) => { const n = held().length; cards = cards.filter((c) => c.id !== body?.id); if (cards.length !== n) changed(); return view(ctx); },
+    'POST along-clear': async (ctx) => { if (held().length) clear(); return view(ctx); },
   },
 };
