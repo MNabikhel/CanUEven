@@ -99,6 +99,7 @@ import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
 import walk from './walk.mjs';
 import stage from './stage.mjs';
+import along from './along.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
 import brief from './brief.mjs';
@@ -146,6 +147,7 @@ export const FEATURES = [
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
   size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
+  along,                                   // whole sentences only: "done with these" is no list and no app
   desk,                                    // before the others: "put that on my computer" is a whole sentence of its own
   walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,

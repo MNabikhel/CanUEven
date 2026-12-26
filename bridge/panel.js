@@ -1497,6 +1497,7 @@ await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScr
 // "From your glasses" on Home: the texts put on this computer (panel/desk.js).
 toldAlready().catch(() => {});                              // nothing is lost when it cannot be asked: it comes again
 await import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});
+await import('./panel/along.js').then(({ mountAlong }) => mountAlong($('along'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});       // what is pasted on Home, for the glasses
 
 // ---- start --------------------------------------------------------------------------
 // The parts of My things, a file each in panel/. One that fails leaves the others standing.

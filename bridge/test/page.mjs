@@ -224,7 +224,7 @@ globalThis.fetch = async (route, init = {}) => {
     }), { headers: { 'content-type': 'application/x-ndjson' } });
   }
   if (route === 'reset') return json({ ok: true });
-  if (opts.sent && route === 'do/stage-wait') return json(opts.sent);      // something sent from the computer waits
+  if (opts.sent && route.startsWith('do/stage-wait')) return json(opts.sent);      // something sent from the computer waits
   if (opts.askDelayMs) await wait(opts.askDelayMs);
   if (opts.ask) {
     const aborted = () => new DOMException('This operation was aborted', 'AbortError');

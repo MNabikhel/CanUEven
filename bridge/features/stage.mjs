@@ -96,11 +96,17 @@ const languageOf = (ctx, text) => (isChinese(text.slice(0, 2000)) ? (ctx.cfg?.ch
 // answer waits until there is. It is over only when a page says that the glasses show it: a page
 // without glasses shows it too, and it still waits for one with them.
 let sent = null, waiting = [];             // sent: { id, tool, at, shown }
+// The same open question also brings what another feature has for the page (along.mjs), so that there is no second one.
+// besides(ctx, query) answers a function that says what is new for this page: an object, or null.
+const guests = [];
+export const bringBesides = (besides) => { guests.push(besides); };
+/** There may be something new: each open question looks, and one that has nothing stays open. */
+export const wakeWaiting = () => { for (const answer of [...waiting]) answer(true); };
 const stillSent = () => { if (sent && !sent.shown && Date.now() - sent.at > SENT_FOR_MS) sent = null; return sent && !sent.shown ? { id: sent.id, tool: sent.tool } : null; };
 function sendOut(tool) {
   sent = { id: crypto.randomBytes(6).toString('hex'), tool, at: Date.now(), shown: false };
   setTimeout(stillSent, SENT_FOR_MS + 1000).unref();                       // forgotten, also when nobody asks again
-  for (const answer of waiting.splice(0)) answer();
+  wakeWaiting();
   return { id: sent.id };
 }
 
@@ -188,12 +194,20 @@ export default {
       // the room is heard too: never by a speech program set up with STT_CMD
       return { text: cleanTranscript((await ctx.hear(body, query.get('lang') === 'zh' ? ['zh'] : others.length ? others : languages, { others: true, zh: ctx.zh })).text) };
     },
-    'GET stage-wait': async () => stillSent() ?? new Promise((resolve) => {
-      const answer = () => { clearTimeout(over); waiting = waiting.filter((w) => w !== answer); resolve(stillSent() ?? {}); };
-      const over = setTimeout(answer, WAIT_MS);
-      over.unref();
-      waiting.push(answer);
-    }),
+    'GET stage-wait': async (ctx, { query }) => {
+      const looks = guests.map((besides) => besides(ctx, query));
+      const news = () => { const got = [stillSent(), ...looks.map((look) => look())].filter(Boolean); return got.length ? Object.assign({}, ...got) : null; };
+      return news() ?? new Promise((resolve) => {
+        const answer = (onlyNews = false) => {
+          const got = news();
+          if (!got && onlyNews) return;
+          clearTimeout(over); waiting = waiting.filter((w) => w !== answer); resolve(got ?? {});
+        };
+        const over = setTimeout(answer, WAIT_MS);
+        over.unref();
+        waiting.push(answer);
+      });
+    },
     'POST stage-got': async (ctx, { body }) => { if (sent && body?.id === sent.id) Object.assign(sent, body.glasses === false ? { page: true } : { shown: true, tool: null }); return {}; },
   },
   pc: {

@@ -275,6 +275,12 @@ cloud services, Microsoft's program and connected services.
   tap; with notes switched on, the glasses also offer to keep the words here. Notes are off until
   you switch them on. This is a short list and not a filter: **everything else you say goes to the
   company you chose, as every question does.**
+- **What you take along is held in memory only.** A text you paste on Home goes to the glasses and to
+  no model, log or file. It goes at midnight, when CanUEven closes, with **Done with these** and with "forget
+  everything". The page on the phone has a copy in its memory; without a connection it keeps that copy until midnight at
+  the latest. Whoever has the bridge key can read what is held. On plain Wi-Fi it is not encrypted on
+  its way, and Home says so. A text that looks like a password is sent only after your yes, but not
+  every password looks like one. CanUEven never reads the clipboard by itself.
 - **What you ask it to keep stays on your computer.** The table shows every file with something of
   yours in it. None of it is in the log. Git and the updater leave these files alone. On a Mac or Linux only your
   user account can read them; on Windows the rights of the folder apply.
@@ -314,7 +320,7 @@ shortcut is, or that you did not want one; it holds nothing you said.
   everything"** clears the conversation, the picture, the timers, lists and steps, and the
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
-  Your reminders for another day are deleted too, and their file with them. It deletes no other file
+  Your reminders for another day are deleted too, and their file with them. What you took along goes as well. It deletes no other file
   of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 
