@@ -212,17 +212,20 @@ export default {
       return near;
     }
 
+    /** A name as it is compared: without 's, the, 要 and a plural. */
+    const nameWords = (s) => String(s).toLowerCase().replace(/['’]s(?![\p{L}\p{N}])/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:the|my) /, '').replace(/^[后後]?(?:要|去|该|該)?(?=\p{Script=Han}{2})/u, '').split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=..)s$/, '')).join(' ');
     /** May this one be stopped by these words? The whole name, give or take a plural; or its beginning, when it is
      *  the only timer: "potato" of "potato salad". Two words or more of its beginning say enough by themselves
      *  ("the blood pressure one" of "blood pressure recheck"). Anything else is asked about first. */
     function surely(t, name) {
-      const words = (s) => String(s).toLowerCase().replace(/['’]s(?![\p{L}\p{N}])/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:the|my) /, '').replace(/^[后後]?(?:要|去|该|該)?(?=\p{Script=Han}{2})/u, '').split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=..)s$/, '')).join(' ');
-      const its = words(t.label), said = words(name);
+      const its = nameWords(t.label), said = nameWords(name);
       // "Jade's timer" says whose it is, wherever the name stands in "Toner for Jade"
       if (/['’]s(?![\p{L}\p{N}])/u.test(name) && ` ${its} `.includes(` ${said} `)) return true;
       // a number that the thing says ("my alarm for 930" of "catch bus 930") is that one's
       return /^\d+$/.test(said) ? its.split(' ').includes(said) : its === said || ((timers.length === 1 || said.includes(' ')) && its.startsWith(/\p{Script=Han}/u.test(said) ? said : `${said} `));
     }
+    /** "Cancel the potato timer", said twice: that one was stopped just now, and "potato salad" is not it. */
+    const goneNow = (name, found) => Boolean(name) && lastDone()?.did === 'stop' && Boolean(done.label) && nameWords(done.label) === nameWords(name) && !found.some((t) => nameWords(t.label) === nameWords(name));
     /** Found by a part of its name only, and not surely the one that is meant. */
     const unsure = (tool, found) => tool.do === 'stop' && Boolean(tool.name) && found.some((t) => !surely(t, tool.name));
 
@@ -322,7 +325,8 @@ export default {
         // it: the one that is looked at, or was just started or changed
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
         // reminder: said to a reminder ("cancel that reminder"): a kitchen timer is never meant
-        const found = tool.reminder ? timers.filter(reminder) : same ? [same] : meant(tool);
+        let found = tool.reminder ? timers.filter(reminder) : same ? [same] : meant(tool);
+        if (goneNow(tool.name, found)) found = [];
         if (!found.length) {
           if (tool.reminder) return no(t.noReminders);
           const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? (tool.clock ? tool.clock.map((c) => timeText(new Date(2000, 0, 1, 0, c), { lang })).join(' / ') : `#${tool.order}`) })}"` });

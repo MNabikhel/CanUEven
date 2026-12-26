@@ -36,6 +36,16 @@ test('it asks again after five minutes, on a new date, and when a reminder was s
 });
 
 const startTimer = "page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap(); await page.until('the timer', () => /^Tea/.test(page.last())); page.doubleTap();";
+test('a reminder that was taken back by voice is gone from the first screen with the answer', async () => {
+  await run(async (page) => {
+    await page.until('the reminder', () => /Call Sam/.test(page.last()));
+    page.opts.do.day = { pieces: [], calendars: [], now: Date.now(), missing: [] };           // the computer has taken it back, said in the answer
+    page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap();
+    await page.until('the answer', () => page.sent('do/day') === 2); await page.wait(600); page.doubleTap();
+    await page.until('the first screen', () => /ready/.test(page.last())); if (/Call Sam/.test(page.last())) throw new Error(page.last());
+  }, { do: { day: { pieces: [{ kind: 'reminder', title: 'Call Sam', start: Date.now() + 120 * MIN, from: 'reminders' }], calendars: [], now: Date.now(), missing: [] } } });
+});
+
 test('the connection is lost in the middle: the day and the timer stay, a swipe down opens the line, a tap records nothing', async () => {
   const r = await run(`async (page) => {
     await page.until('the day', () => /Budget/.test(page.last())); ${startTimer}

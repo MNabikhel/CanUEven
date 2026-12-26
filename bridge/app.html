@@ -817,7 +817,7 @@ const tools = makeTools({
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
   get: (name, limit) => call(`do/${name}`, {}, limit), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
-    : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); if (/^(?:reminders|day)-/.test(name)) askDay(); return r; }),
+    : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); if (/^(?:reminders|day|did)-/.test(name)) askDay(); return r; }),
   ask: (text) => askText(text), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,
   photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
@@ -979,6 +979,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     if (heard) { question = await heard(); typedIt = Boolean(question); init = { ...init, body: JSON.stringify({ text: question }) }; }
     const r = heard && !question ? { silent: true } : await ask(route, init, { question, again, whole });
     mayBeWrong = Boolean(card || lastAsked.turn);
+    if (known.pieces.some((p) => p.from === 'reminders')) askDay();         // one of them can have been taken back or moved by what was said
     if (spoken && !r.refused) report({ asked: r.heard || question ? 'answered' : 'silent' });
     if (closed || !(r.card || r.shown)) next = '';
     if (closed) { /* the closed screen stays */ }

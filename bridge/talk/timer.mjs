@@ -91,7 +91,7 @@ const ZH_NAMED_ADD = /^(?:给|帮)?@(?:的)?(?:计时器?)?(?:再)?(?:多?加|�
 const CANCEL = /^(?:cancel|stop|delete|remove) (?:the |my |that )?([\w' -]{3,40}?)( (?:timer|reminder|one|thing))?(?:[,.] (?:i|i've|he|he's|she|she's|they|they've|her|his|it's|that's|we|we've)\b(?!.*\b(?:not|but|wait|don't|also|add|set|start|timer|reminder)\b)[^?]*)?$/;
 const NO_ONE = /^(?:one|first|second|third|last|next|other|that|this|same|new|all|everything)(?: one)?$/;
 /** One that runs, called off by its name. Without "one" or "timer" after it, the whole name has to be said. */
-function calledOff(said, timers) {
+function calledOff(said, timers, last) {
   // "cancel the reminder to baste the turkey" for one of today's; and "the rice is done, get rid of that timer" is the rice's
   const of = !said.zh && said.s.match(/^(?:cancel|delete|remove|stop|clear) (?:the |my |that )?reminder (?:to|about|for) (.+)$/);
   // whole words of what it is for, however it was set ("in twenty minutes" too); the very words before a part of them
@@ -107,7 +107,9 @@ function calledOff(said, timers) {
   if (found.length !== 1) return null;
   // found by a part of its name: stopped only when the name begins so, and it is the one timer or two words were said
   const [one] = found, its = plain(one.label), some = (s) => s.replace(/(?<=..)s$/, '');
-  if (got[2] && !/^\d+$/.test(got[1]) && some(its) !== some(got[1]) && !((timers.length === 1 || got[1].includes(' ')) && its.startsWith(`${got[1]} `))) return { sure: true, tool: { kind: 'timer', do: 'stop', name: got[1] }, reply: 'Which one should stop? Look at the glasses.' };
+  // "cancel the potato timer", said twice: that one is stopped already, and "potato salad" is another one
+  const gone = last?.kind === 'timer' && last.did === 'stop' && Boolean(last.label) && some(plain(last.label)) === some(got[1]);
+  if (got[2] && !/^\d+$/.test(got[1]) && some(its) !== some(got[1]) && (gone || !((timers.length === 1 || got[1].includes(' ')) && its.startsWith(`${got[1]} `)))) return { sure: true, tool: { kind: 'timer', do: 'stop', name: got[1] }, reply: gone ? '(Opens on the glasses.)' : 'Which one should stop? Look at the glasses.' };
   return { sure: true, tool: { kind: 'timer', do: 'stop', name: one.label }, reply: `${one.label}: stopped.` };
 }
 // ---- a timer called by its name, without the word "timer" --------------------------------------
@@ -614,5 +616,5 @@ export function means(heard, now) {
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };
   if (said.zh && ZH_WHICH.test(said.s.trim())) return { sure: true, tool: { kind: 'timer', do: 'show' }, reply: '（在眼镜上打开）' };
-  return byItsName(said, now) ?? calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
+  return byItsName(said, now) ?? calledOff(said, now.about?.timers ?? now.timers ?? [], now.about?.last) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
 }

@@ -198,3 +198,18 @@ test('"undo" while "Delete the whole list?" waits for its tap: nothing is delete
   assert.match(g.screen(), /Nothing is on the list/);
   assert.match((await g.say('do not clear it, undo')).screen, /milk[^]*eggs/);
 });
+
+test('"cancel the potato timer", said twice, leaves the potato salad alone', async (t) => {
+  const g = await together();
+  t.after(() => g.close());
+  for (const [salad, potato, cancel, pause, off, none] of [
+    ['set a potato salad timer for 10 minutes', 'set a potato timer for 5 minutes', 'cancel the potato timer', 'pause the potato timer', 'cancel the potato salad timer', /There is no "potato[^]*Potato salad/],
+    ['定一个十分钟的土豆沙拉计时器', '定一个五分钟的土豆计时器', '取消土豆计时器', '暂停土豆计时器', '取消土豆沙拉计时器', /没有[^]*土豆[^]*土豆沙拉/u],
+  ]) {
+    await g.say(salad); await g.say(potato);
+    assert.match((await g.say(cancel)).screen, /^(?:Potato: stopped|土豆：已停止)/u);
+    for (const again of [cancel, pause]) { const got = await g.say(again); assert.match(got.screen, none, `${again}: ${got.reply}`); assert.doesNotMatch(got.screen, /stopped|paused|已停止|暂停）/u); }
+    assert.match((await g.say(off)).screen, /^(?:Potato salad: stopped|土豆沙拉：已停止)/u);
+    await g.say('stop all timers');
+  }
+});
