@@ -53,6 +53,8 @@ export const ZH = {
   'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在加载模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
   'This connection is not encrypted: others on this Wi-Fi may be able to read along. In CanUEven on the computer, open Home and scan the code again.': '这个连接没有加密：这个 Wi-Fi 上的其他人可能看得到内容。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
+  'This code is old and will stop working. Scan the one on Home.': '这个二维码是旧的，以后会失效。请扫描电脑上 CanUEven“主页”里的二维码。',
+  'This phone cannot hide what it sends, so nothing was sent. Scan the code again. If this stays, update the phone.': '这部手机没法隐藏它发送的内容，所以什么都没有发送。请再扫一次码。如果还是这样，请更新手机系统。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
   'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.': '模型服务器发来的不是回答。请再试一次。如果一直这样，请重新启动模型服务器。',

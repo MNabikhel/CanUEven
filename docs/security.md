@@ -301,11 +301,12 @@ cloud services, Microsoft's program and connected services.
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar, and what each app may look at, with the name you gave that connection | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one, and a new `.bridge-seal` |
-| `.bridge-seal` | The secrets in the code for the phone, and fingerprints of the ones given to phones | The first start | As `.bridge-token` |
+| `.bridge-seal` | The secrets in the code for the phone, and fingerprints of the ones given to phones | The first start | With `.bridge-token`, not alone: a code from before the update would work again |
 
 The phone page, and the screen in your computer's browser, also remember a few things in the browser's
-or the Even app's own storage: the language, the letter size on the glasses, and which first steps and
-tips were shown. Nothing you said is in them.
+or the Even app's own storage: the language, the letter size on the glasses, which first steps and
+tips were shown and, if the Even app drops a part of the code, the secret this page was given, until the page is
+closed. Nothing you said is in them.
 
 Two more files are not in the table. With a speech program of your own (`STT_CMD`), one recording is
 in `bridge/.local/tmp/` until the program has read it. `bridge/.local/shortcut.json` notes where the
@@ -678,8 +679,8 @@ Work IQ, and what you allowed only over an encrypted connection, stay off it.
 
 **After an update, scan once.** A phone with a code from before goes on in the open, as before, until any phone
 has used the new code. From then on the old code opens nothing on any way in, "From anywhere" included,
-so each phone has to scan the new one. Home and the phone's page say so when a phone still
-comes with an old code. An older version of CanUEven sent the old code in the open: somebody who listened
+so each phone has to scan the new one, best before you leave the house. The phone's page and Settings say so while a phone still
+comes with an old code, on the same Wi-Fi and from anywhere, and so does Home once everything is ready. An older version of CanUEven sent the old code in the open: somebody who listened
 then could have kept it, and it ends here too.
 
 **If the Even app drops a part of the code.** The secrets stand behind the `#` in the address, a part that
@@ -744,7 +745,7 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   in place at the next start, never over the settings, keys, built apps, what you kept, models or
   downloaded parts, and the replaced files are put back if anything fails. Only the
   app's own screen on the computer itself can start a check or a download.
-- **Someone who has the bridge key.** They can do what your phone can: ask questions, ask what you
+- **Someone who has the code for the phone.** They can do what your phone can: ask questions, ask what you
   kept and delete a thing they were shown, open your talks, ask about your papers and connected
   services, open and delete apps on the glasses, ask for new ones, read a reminder that has come
   due, set or remove one that was offered, take back what an order just did, and give the yes that

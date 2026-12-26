@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import { register } from 'node:module';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,6 +108,35 @@ test('an old key goes on in the open until the first sealed connection, and a ru
   // a new bridge key: every code that was handed out is over
   const next = makeSeal({ file, token: other, wasThere: false }); next.keep();
   assert.equal(next.plainOff(), true); assert.equal(codeOf(w), ''); assert.notEqual(next.code(), codeOf(w, KEY));
+});
+
+test('a phone that comes from anywhere with a code from before is told that it will stop working, and so is the computer', async (t) => {
+  const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } }), away = fetchAs(w.port, 'pc.example.test'), near = fetchAs(w.port);
+  const health = async (f) => (await f(`/k/${KEY}/health`)).json(), way = async () => (await w.get('pc', { from: 'computer' })).json.phoneWay;
+  const far = await health(away);
+  assert.equal(far.oldCode, true); assert.equal(far.open, undefined, 'it is encrypted'); assert.equal(await way(), 'old');
+  const here = await health(near);
+  assert.equal(here.oldCode, undefined, 'told once to scan'); assert.equal(here.open, true); assert.equal(await way(), 'open', 'the one that can be read along counts first');
+  assert.equal((await w.get('health', { from: 'computer' })).json.oldCode, undefined, 'this computer keeps its own key');
+  const p = await phone(w.port, codeOf(w), { host: 'pc.example.test' }), now = await p.json('health');
+  assert.equal(now.oldCode, undefined); assert.equal(now.open, undefined); assert.equal(await way(), 'encrypted', 'the old code counts no more');
+  assert.equal((await away(`/k/${KEY}/health`)).status, 404);
+});
+
+test('a file of libsodium that did not arrive is asked for again, and until then nothing is sent', async (t) => {
+  // sodium.js is a name that only the server knows: the first two times it is asked for, it does not come
+  register(`data:text/javascript,${encodeURIComponent(`let asked = 0;
+    export const resolve = (name, from, next) => { if (name !== './sodium.js') return next(name, from); if (asked++ < 2) throw new Error('lost on the way'); return { url: ${JSON.stringify(import.meta.resolve('libsodium-wrappers'))}, shortCircuit: true }; };`)}`);
+  const w = await watched(t), sent = [], had = { location: Object.getOwnPropertyDescriptor(globalThis, 'location'), fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch') };
+  t.after(() => { for (const [name, was] of Object.entries(had)) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name]; });
+  const [, pathname, hash] = codeOf(w).match(/^([^#]*)(#.*)$/), way = fetchAs(w.port);
+  Object.defineProperty(globalThis, 'location', { value: { pathname, hash }, configurable: true, writable: true });
+  Object.defineProperty(globalThis, 'fetch', { value: (...a) => { sent.push(a[0]); return way(...a); }, configurable: true, writable: true });
+  const line = await import('../glasses/line.js?a-page-of-its-own');
+  const first = await line.ask('health');
+  assert.equal(first.status, 503); assert.equal((await first.json()).error, line.CANNOT); assert.deepEqual(sent, []);
+  await until('the page works', async () => (await line.ask('health')).status === 200);
+  assert.deepEqual([...new Set(sent)], ['/s'], 'and never in the open');
 });
 
 test('nothing in the page of the phone asks the computer past glasses/line.js', () => {

@@ -7,7 +7,7 @@
 import { HELLO, ASK, headOf, keysOf, sealer, opener, joined, bytesOf, objectOf } from './seal.js';
 
 const HELLO_MS = 20000, OLD = 404, TWICE = 409;
-const CANNOT = 'This phone cannot hide what it sends, so nothing was sent. Update the phone, then scan the code again.';
+export const CANNOT = 'This phone cannot hide what it sends, so nothing was sent. Scan the code again. If this stays, update the phone.';
 const same = (r) => r;
 /** Waits for it, but not longer than the person does. */
 const unlessStopped = (wait, signal) => (!signal ? wait : new Promise((done, fail) => {
@@ -101,8 +101,9 @@ async function start() {
   const keep = (given) => { try { sessionStorage.setItem(KEPT, JSON.stringify({ word, access: given })); } catch { /* a reload needs a new code then */ } };
   return sealedLine({ s, server, access, word, at: '/s', keep });
 }
-const line = sealed ? start() : null;
-line?.catch(() => {});
+let line = null;                                              // made once; one that failed is not kept: a file may not have arrived
+const toComputer = () => (line ??= start().catch((e) => { line = null; throw e; }));
+if (sealed) toComputer().catch(() => {});
 
 let old = false;                                              // the computer has said that this plain page's code is old
 export async function ask(route, init) {
@@ -114,6 +115,6 @@ export async function ask(route, init) {
     return r;
   }
   let go;
-  try { go = await line; } catch { return new Response(JSON.stringify({ error: CANNOT }), { status: 503, headers: { 'Content-Type': 'application/json' } }); }
+  try { go = await toComputer(); } catch { return new Response(JSON.stringify({ error: CANNOT }), { status: 503, headers: { 'Content-Type': 'application/json' } }); }
   return go(route, init);
 }

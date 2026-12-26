@@ -1740,7 +1740,7 @@ async function health(quick = false) {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
-const phoneWays = { open: 0, sealed: 0, encrypted: 0 };   // when it last came that way: 'open' can be read along (glasses/line.js)
+const phoneWays = { open: 0, old: 0, sealed: 0, encrypted: 0 };   // when it last came that way. 'open' and 'old' are with a code from before (glasses/line.js): 'open' can be read along, 'old' is encrypted
 let phoneHost = '';                        // the address of this computer it asked for
 let phoneSeenSafelyAt = 0;                 // the same, but only over an encrypted connection
 let phoneOldCodeAt = 0;                    // when another device last came with a key that is not this bridge's: an old code
@@ -2042,10 +2042,11 @@ function fromOwnScreen(req) {
 }
 
 // chat: the next four were inside pcOnly: the chat does the same things
-/** How the phone talks to this computer: 'open', 'sealed', 'encrypted', or '' when none is there. With two phones, the one that can be read along. */
+/** How the phone talks to this computer: 'open', 'old', 'sealed', 'encrypted', or '' when none is there. With two phones, the one that has to scan again. */
 function phoneWayNow() {
   const here = Object.entries(phoneWays).filter(([, at]) => Date.now() - at < 75000).sort((a, b) => b[1] - a[1]).map(([way]) => way);
-  return !seal.plainOff() && here.includes('open') ? 'open' : here.find((way) => way !== 'open') ?? '';        // plainOff: no old code works any more
+  const before = ['open', 'old'].filter((way) => !seal.plainOff() && here.includes(way));                      // plainOff: no code from before works any more
+  return before[0] ?? here.find((way) => !['open', 'old'].includes(way)) ?? '';
 }
 /** How the phone reaches this computer, and what else the screen looks at. No address with the key. */
 async function pcView() {
@@ -2209,7 +2210,7 @@ async function api(req, res, route, query) {
     }
   }
   // a device that is turned away is not "connected": Home says why instead
-  if (!local) phoneWays[arrivedEncrypted(req) ? 'encrypted' : req.sealed ? 'sealed' : 'open'] = Date.now();
+  if (!local) phoneWays[encrypted ? (req.sealed ? 'encrypted' : 'old') : req.sealed ? 'sealed' : 'open'] = Date.now();
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; if (!refused) phoneHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''); }
   else if (await pcOnly(req, res, route, query, version) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
@@ -2225,7 +2226,7 @@ async function api(req, res, route, query) {
     if (wiped) h.wiped = wiped;
     if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
-    else if (!encrypted && !req.sealed) h.open = true;                     // an old code on the same Wi-Fi: the phone says so
+    else if (!local && !req.sealed) h[encrypted ? 'oldCode' : 'open'] = true;      // a code from before, from anywhere or on the same Wi-Fi: the phone says so
     h.now = Date.now();                                                    // the phone says so when this computer's clock is off
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.

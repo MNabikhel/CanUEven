@@ -177,11 +177,12 @@ globalThis.fetch = async (route, init = {}) => {
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
   record.fetches.push({ route, method: init.method || 'GET', body });
   if (route === 'health') {
-    // (health: what becomes of each check in order, the last one stays: { after } ms, then { down } or { notRunning } or ready)
+    // (health: what becomes of each check in order, the last one stays: { after } ms, then { down }, { oldCode }, { notRunning } or ready)
     if (opts.health) {
       const h = opts.health[Math.min(record.fetches.filter((f) => f.route === 'health').length, opts.health.length) - 1];
       if (h.after) await wait(h.after);
       if (h.down) throw new TypeError('Failed to fetch');
+      if (h.oldCode) return new Response('not found', { status: 404 });
       if (h.say) return json(h.say);
       if (h.notRunning) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
       return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });

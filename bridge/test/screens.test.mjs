@@ -667,7 +667,7 @@ test('what is running is one fact a line, with its Chinese words, and says where
   const facts = (health, more = {}) => setup.homeFacts({ health, pc: here, setup: { glasses: 'glasses' }, now, ...more });
   assert.deepEqual(facts(good), [['Model', 'Ready, on this computer', true], ['Hearing', 'Ready, on this computer', true], ['Phone', 'Connected', true], ['Glasses', 'Showing CanUEven', true]]);
   // how the phone is connected: never called secure, and red only where somebody can simply read along
-  for (const [way, words, ok] of [['open', /Not encrypted: others on this network may be able to read along\. Scan the code on Home again/, false], ['sealed', /Hidden from people who only listen, not from someone who tampers/, true], ['encrypted', /over an encrypted connection/, true]]) {
+  for (const [way, words, ok] of [['open', /Not encrypted: others on this network may be able to read along\. Scan the code on Home again/, false], ['old', /over an encrypted connection, with an old code that will stop working\. Scan the code on Home again/, false], ['sealed', /Hidden from people who only listen, not from someone who tampers/, true], ['encrypted', /over an encrypted connection/, true]]) {
     const [, text, well] = facts(good, { pc: { ...here, phoneWay: way } }).find(([name]) => name === 'Phone');
     assert.match(text, words); assert.equal(well, ok); assert.ok(chinese(inZh(text)), text); assert.doesNotMatch(text, /secure|safe|protected/i);
     assert.equal(setup.phoneWay({ ...here, phoneWay: way }, now), text, 'the same line in Settings');

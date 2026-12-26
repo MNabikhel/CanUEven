@@ -573,6 +573,8 @@ How an update is handled:
 
 ### New after an update from 0.5.0 or earlier
 
+- Scan the code on Home again with every phone, before you leave the house: once one phone has, codes from
+  before stop working.
 - Your settings, and the pages the AI built, are as they were. Pages are on the screen **Apps**, under
   **Games and apps for this computer**.
 - Nothing new is switched on by itself: no connection, no keeping, no second speech model, no other
@@ -592,7 +594,9 @@ How an update is handled:
    one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
 4. Start the new copy. Keep the old folder.
 
-Your settings, the phone's code and the pages the AI built come along. 0.5.0 does not show your
+Scan the code on Home again. On the same Wi-Fi, 0.5.0 hides nothing from people who listen.
+
+Your settings and the pages the AI built come along. 0.5.0 does not show your
 glasses apps, your connections or anything kept under **My things**, and no reminder of theirs
 rings. Nothing of it is deleted: it shows again when you update.
 
@@ -612,7 +616,7 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
    | Copy | It keeps |
    | --- | --- |
    | `.env` | Your settings, and an API key or LM Studio token if you added one |
-   | `.bridge-token` and `.bridge-seal` | The code the phone already scanned. Copy both, or neither |
+   | `.bridge-token` | The code the phone already scanned |
    | `apps` | The apps the AI built |
    | `kept` | What you asked it to keep, if the folder is there |
    | `models` | The speech model, so that it is not downloaded again |
@@ -751,7 +755,7 @@ Don't share them.
 | --- | --- | --- |
 | `bridge/.env` | Your settings, and the API keys or tokens you added | A cloud key: **Remove this key** in Settings. Anything else by hand: delete its line in the file, or the whole file to start afresh |
 | `bridge/.bridge-token` | The secret key of this copy | Delete the file; the next start makes a new one, and every code a phone scanned stops working |
-| `bridge/.bridge-seal` | The secrets in the code the phone scans | As `.bridge-token` |
+| `bridge/.bridge-seal` | The secrets in the code the phone scans | Do not delete this one alone: a code from before the update would work again. Delete `.bridge-token`; the next start makes both new |
 | `bridge/apps/` | Apps and pages the AI built, with the words you asked for them in and up to ten earlier versions. Also [what each app has kept](security.md#what-the-apps-for-work-keep), the included ones too, what each may look at, and which included ones you put away | Apps |
 | `bridge/kept/remembered.json` | What you asked it to remember | My things |
 | `bridge/kept/reminders.json` | Reminders for another day, with their words. **Forget everything** deletes them | Say "cancel the ... reminder" |
