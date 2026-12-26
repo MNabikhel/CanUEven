@@ -620,7 +620,8 @@ How an update is handled:
 ### New after an update from 0.6.0 or earlier
 
 - Scan the code on Home again with every phone, before you leave the house: once one phone has, codes from
-  before stop working. Timers and lists on a phone end with the new scan, so finish them first.
+  before stop working. Timers, lists and unsaved reminders on a phone end with the new scan, so finish them
+  first. A reminder is saved only if you had switched notes on under **My things**.
 
 ### New after an update from 0.5.0 or earlier
 
@@ -634,11 +635,11 @@ How an update is handled:
 - A page built with an older version while Work IQ was on cannot always be told apart from others. If
   that matters, delete it before you choose a cloud service for building.
 
-### Going back to 0.5.0
+### Going back to 0.6.0
 
 1. If GitHub Copilot answers your questions or builds your apps, choose LM Studio, ChatGPT or Claude there and
-   press **Save**: 0.5.0 does not know Copilot and would not start. Then close CanUEven.
-2. Download [0.5.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/13904e8af590b6a61a2487fabb5f1e8f5260e0ad.zip)
+   press **Save**: 0.6.0 does not know Copilot and would not start. Then close CanUEven.
+2. Download [0.6.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/80343aa91a94d8bfc8feced1956ce7405a34d0ce.zip)
    and unzip it next to your folder, not over it.
 3. From your `bridge` folder, copy `.env`, `.bridge-token`, `apps`, `kept` and `models` into the new
    one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
@@ -646,6 +647,11 @@ How an update is handled:
 
 Scan the code on Home again. On the same Wi-Fi, 0.5.0 and 0.6.0 hide nothing from people who listen.
 
+Your settings, your apps and what you kept under **My things** come along. 0.6.0 has the faults that 0.7.0
+repaired: see [CHANGELOG.md](../CHANGELOG.md).
+
+**Back to 0.5.0** goes the same way, with
+[0.5.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/13904e8af590b6a61a2487fabb5f1e8f5260e0ad.zip).
 Your settings and the pages the AI built come along. 0.5.0 does not show your
 glasses apps, your connections or anything kept under **My things**, and no reminder of theirs
 rings. Nothing of it is deleted: it shows again when you update.

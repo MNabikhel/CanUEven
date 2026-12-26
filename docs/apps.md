@@ -56,6 +56,8 @@ seconds, then what was on the display before is back.
 | **Big Climb** | "I have to mark 30 essays by Friday", "I marked 5 essays" | 开始爬山改30篇作文周五 | A pile to climb, to count one off |
 | **Look Up** | "What planets are out tonight?" | 今晚天上能看到什么 | Your city |
 
+With **Home By** closed, "I need 30 minutes for the budget" first asks which you mean: a timer, or Home By.
+
 | While you see the picture | What it does |
 | --- | --- |
 | Swipe up | Takes back what was just noted |
