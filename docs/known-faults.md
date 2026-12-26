@@ -28,6 +28,8 @@ back, say or type the change again.
 
 - "Another timer for five minutes": it asks "How long for the five minutes?" and no timer starts. Say
   "set a timer for five minutes".
+- "Set two timers, ten minutes rice, twenty minutes pasta" in one breath: both run, without their names. Say the
+  name first: "set two timers, rice ten minutes, pasta twenty minutes".
 - "Pause the potato timer" when the timer is called "Potatoes": it says there is no "potato timer". Use the
   timer's own name.
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there

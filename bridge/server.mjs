@@ -79,6 +79,7 @@ import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
+import { timePutRight } from './assistant/whole.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 import { nothingDone } from './assistant/nothing.mjs';
 import { wishes } from './talk/two.mjs';
@@ -2396,7 +2397,7 @@ async function api(req, res, route, query) {
       else {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
         const theirs = fixesNote(text) || (!cameBefore?.answered && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
-        const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
+        const meant = !theirs && !onDraft(tools.about) && (correction(text, last && timePutRight(last.text)) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };

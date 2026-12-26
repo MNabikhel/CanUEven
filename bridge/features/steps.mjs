@@ -332,7 +332,7 @@ export function duringSteps(text) {
   const s = isChinese(text) ? bareZh(text).s : bare(text).replace(/’/g, "'").toLowerCase();
   if (/^(?:(?:the )?next(?: one)?|go on|continue|move on|carry on|(?:i'm |i am |that's |all )?(?:done|finished)|done that|what(?:'s| is) (?:the )?next(?: step| one)?|what(?: do i do)? next|下一步(?:是什么|做什么|怎么做)?|接下来(?:呢|做什么|怎么做)|下一个|继续|好了|做好了|完成了?|弄好了)$/u.test(s)) return { do: 'go', by: 1 };
   if (/^(?:(?:go )?back|(?:the )?previous(?: one)?|go back one|(?:go )?back to (?:the )?last (?:step|one)|后退|返回|上一个)$/u.test(s)) return { do: 'go', by: -1 };
-  if (/^(?:repeat(?: that| this| it| the step)?|(?:say|show)(?: that| it)? again|again|再说一遍|重复|再来一遍)$/u.test(s)) return { do: 'show' };
+  if (/^(?:repeat(?: that| this| it| (?:the|that|this) step)?(?: again)?|(?:say|show|read)(?: that| this| it| (?:the|that|this) step)? again|what does it say again|again|再说一遍|重复|再来一遍)$/u.test(s)) return { do: 'show' };
   if (/^(?:start (?:over|again)(?: from the (?:start|beginning))?|(?:go )?(?:back )?to the (?:start|beginning)|from the (?:start|beginning)|从头(?:再)?(?:来|开始)|重新开始)$/u.test(s)) return { do: 'go', to: 1 };
   const order = s.match(/^(?:go (?:back )?to |show (?:me )?|repeat )?(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last) (?:step|one)$/);
   if (order) return { do: 'go', to: ORDER[order[1]] };
