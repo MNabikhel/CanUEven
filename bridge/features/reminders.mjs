@@ -648,8 +648,10 @@ const ZH_MAKES = /^(?:请|請|你|麻[烦煩]|帮忙?|幫忙?|我(?:要|想)?|[�
 const NOTES_DOWN = /^(?:(?:oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|can you|could you|would you|will you)[, ]+)*(?:(?:take|make|write|leave|add|save|keep|set|create)(?: me)? (?:a |an |another |the |this )?(?:quick |new )?(?:note|memo|reminder)\b|(?:note|remember|remind|jot|write)\b|(?:don't|do not) (?:forget|let me forget)\b)/i;
 // and what is made with its words behind a colon: "add to my list: stop the direct debit, no"
 const MAKES = /^(?:(?:oh|ok(?:ay)?|actually|also|so|hey|please|pls|just|now|can you|could you|would you|will you)[, ]+)*(?:add|put|make|create|start|set)\b[^:]*:.*$/i;
+// "I changed my mind" (see TAKING) is a taking-back when a word turns round before it: "cancel the tea timer, wait, I changed my mind"
+const MIND_CHANGED = /[\s,.;:!?…—-]+(?:(?:oh|actually|wait|sorry|but|no)[\s,.!…]+)+(?:(?:i|we)(?:['’]ve| have)? )?(?:just )?changed (?:my|our) mind[\s.!…]*$/i;
 function removalTakenBack(text) {
-  const t = tidied(text), got = TAKEN.exec(t);
+  const t = tidied(text), got = TAKEN.exec(t) ?? MIND_CHANGED.exec(t);
   if (!got) return false;
   const order = t.slice(0, got.index);
   return isChinese(order) ? zhRemoves(order) && !ZH_MAKES.test(order) : !NOTES_DOWN.test(order) && !MAKES.test(order) && REMOVES.test(order);
