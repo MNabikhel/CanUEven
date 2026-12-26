@@ -346,7 +346,8 @@ The default, with nothing to set up.
 
 - Office and guest Wi-Fi often stop devices from reaching each other. If the phone
   can't connect, use a home network, or the phone's hotspot with the computer joined to it.
-- The connection is not encrypted on that Wi-Fi. Use a network you trust.
+- What you say is hidden from people who only listen on that Wi-Fi, not from somebody who tampers with it. Use a
+  network you trust, or [From anywhere](#from-anywhere). [The difference](security.md#the-same-wi-fi).
 - A computer can have more connections than its Wi-Fi: a work VPN, or those that Docker, WSL
   and virtual machines make. Home puts the Wi-Fi or cable first and calls the others
   **Another connection, probably not for the phone**. It goes by their names, so it can be
@@ -572,6 +573,8 @@ How an update is handled:
 
 ### New after an update from 0.5.0 or earlier
 
+- Scan the code on Home again with every phone, before you leave the house: once one phone has, codes from
+  before stop working.
 - Your settings, and the pages the AI built, are as they were. Pages are on the screen **Apps**, under
   **Games and apps for this computer**.
 - Nothing new is switched on by itself: no connection, no keeping, no second speech model, no other
@@ -591,7 +594,9 @@ How an update is handled:
    one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
 4. Start the new copy. Keep the old folder.
 
-Your settings, the phone's code and the pages the AI built come along. 0.5.0 does not show your
+Scan the code on Home again. On the same Wi-Fi, 0.5.0 hides nothing from people who listen.
+
+Your settings and the pages the AI built come along. 0.5.0 does not show your
 glasses apps, your connections or anything kept under **My things**, and no reminder of theirs
 rings. Nothing of it is deleted: it shows again when you update.
 
@@ -749,7 +754,8 @@ Don't share them.
 | In the project folder | What it is | Where to delete it |
 | --- | --- | --- |
 | `bridge/.env` | Your settings, and the API keys or tokens you added | A cloud key: **Remove this key** in Settings. Anything else by hand: delete its line in the file, or the whole file to start afresh |
-| `bridge/.bridge-token` | The secret key that is part of the code the phone scans | Delete the file; the next start makes a new one |
+| `bridge/.bridge-token` | The secret key of this copy | Delete the file; the next start makes a new one, and every code a phone scanned stops working |
+| `bridge/.bridge-seal` | The secrets in the code the phone scans | Do not delete this one alone: a code from before the update would work again. Delete `.bridge-token`; the next start makes both new |
 | `bridge/apps/` | Apps and pages the AI built, with the words you asked for them in and up to ten earlier versions. Also [what each app has kept](security.md#what-the-apps-for-work-keep), the included ones too, what each may look at, and which included ones you put away | Apps |
 | `bridge/kept/remembered.json` | What you asked it to remember | My things |
 | `bridge/kept/reminders.json` | Reminders for another day, with their words. **Forget everything** deletes them | Say "cancel the ... reminder" |
@@ -929,7 +935,7 @@ it. `npm test` checks that the version in `package.json`, both places in
 the parts in `package-lock.json` changed, also raise `DEPS` in both start files, then
 put the new `DEPS` and the fingerprint that `npm test` prints in `PARTS` in
 `bridge/test/start-files.test.mjs`; `npm test` fails until you do. An update never
-writes to `bridge/.env*`, `bridge/.bridge-token`, `bridge/apps/`, `bridge/kept/`, `bridge/models/`,
+writes to `bridge/.env*`, `bridge/.bridge-token`, `bridge/.bridge-seal`, `bridge/apps/`, `bridge/kept/`, `bridge/models/`,
 `bridge/.local/`, `bridge/node_modules/` or `bridge/window-not-available.txt` (the list
 is `isProtected` in `bridge/update.mjs`); a copy that is a Git checkout is left alone,
 and is updated with `git pull`.

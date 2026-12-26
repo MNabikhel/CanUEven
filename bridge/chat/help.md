@@ -370,9 +370,9 @@ place: answers.key
 ask: do you save this; is it private; does anything leave this computer; who can see my questions; is it private; is it listening all the time; do you save my questions; is my data sold; where do my questions go; privacy; is it safe
 问: 有内容会离开这台电脑吗; 我的问题会传出去吗; 谁能看到我的问题; 会一直在听吗; 会保存我的问题吗; 隐私; 安全吗
 en: With LM Studio, questions are answered on this computer; Claude, ChatGPT or a connected service gets something only after you choose it.
-  Answers go to the glasses through the Even app. Ordinary Wi-Fi is not encrypted. CanUEven saves and logs no questions; LM Studio may log them itself.
+  Answers go to the glasses through the Even app. On the same Wi-Fi, people who only listen cannot read them; someone who tampers with the network can. CanUEven saves and logs no questions; LM Studio may log them itself.
 zh: 用 LM Studio 时，问题在这台电脑上回答；只有你选择了 Claude、ChatGPT 或连接了服务，才会发送内容。
-  回答经过 Even 应用传到眼镜。普通 Wi-Fi 不加密。CanUEven 不保存也不记录问题；LM Studio 可能记在自己的日志里。
+  回答经过 Even 应用传到眼镜。在同一个 Wi-Fi 上，只是监听的人看不到内容，但篡改网络的人可以。CanUEven 不保存也不记录问题；LM Studio 可能记在自己的日志里。
 long: yes
 
 ## kept-how-long
@@ -637,8 +637,8 @@ place: home.connect
 ## scan-again
 ask: do i have to scan every time; must i scan again; scan the code again each time
 问: 每次都要重新扫码吗; 还要再扫一次吗
-en: After the phone locked or the Even app was closed, scan the code on Home again. The code stays the same until you change it.
-zh: 手机锁屏或关掉 Even 应用之后，请再扫一次主页上的码。码本身不变，除非你去换。
+en: After the phone locked or the Even app was closed, scan the code on Home again. It changes a little after a scan, so use the one on the screen, not a saved picture.
+zh: 手机锁屏或关掉 Even 应用之后，请再扫一次主页上的码。每次扫过后码会有一点变化，所以请扫屏幕上的，不要用保存的图片。
 place: home.connect
 
 ## code-hard-to-scan

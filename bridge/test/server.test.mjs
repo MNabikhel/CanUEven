@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { makePages } from '../pages.mjs';
+import { makePages, asServed } from '../pages.mjs';
 import { stillRunning, cleanEnv as withoutShellSettings } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -184,7 +184,9 @@ const bytesOf = (route, headers) => new Promise((resolve, reject) => {
     const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
   }).on('error', reject);
 });
-const onDisk = (address) => fs.readFileSync(path.join(here, '..', ...(address === 'sdk.js' ? ['node_modules/@evenrealities/even_hub_sdk/dist/index.js'] : [address])));
+// (two files of a part of the app: glasses/line.js fetches them when it needs them)
+const SODIUM = { 'glasses/sodium.js': 'libsodium-wrappers', 'glasses/sodium-core.js': 'libsodium' };
+const onDisk = (address) => (SODIUM[address] ? asServed(address, fs.readFileSync(fileURLToPath(import.meta.resolve(SODIUM[address])))) : fs.readFileSync(path.join(here, '..', ...(address === 'sdk.js' ? ['node_modules/@evenrealities/even_hub_sdk/dist/index.js'] : [address]))));
 
 test('pages and scripts are sent compressed to a browser that takes it, and answers never are', async () => {
   for (const route of ['', 'sdk.js', 'glasses/index.js']) {
@@ -443,9 +445,9 @@ test("Home's standing notes are shown without being read out each time the scree
     + part('function note(', 'const lens =');
   const el = () => ({ hidden: true, textContent: '', className: '', value: '0', disabled: false, hasAttribute: () => false });
   const open = async (data) => {
-    const page = { say: el(), 'fw-note': el(), 'vpn-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el() };
-    const run = new Function('$', 'call', 'drawStatus', `let pc; const drawWays = () => drawCode(); ${code}; return refreshPc;`)(
-      (id) => page[id], async () => data, () => {});
+    const page = { say: el(), 'fw-note': el(), 'vpn-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el(), 'phone-way': el() };
+    const run = new Function('$', 'call', 'drawStatus', 'phoneWay', `let pc; const drawWays = () => drawCode(); ${code}; return refreshPc;`)(
+      (id) => page[id], async () => data, () => {}, () => '');
     await run();
     return page;
   };

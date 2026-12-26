@@ -93,7 +93,7 @@ Each day: double-click the start file and scan the code. Keep the computer awake
 </picture></p>
 
 ### From anywhere
-The same Wi-Fi is not encrypted, so use a network you trust. For any internet connection, put [Tailscale](https://tailscale.com) on the computer and the phone, switch it on, and pick **From anywhere, with the VPN on**. Do not use a public tunnel service: it puts CanUEven on the open internet. On work devices, ask IT first. [Steps](docs/guide.md#from-anywhere).
+On the same Wi-Fi, people who only listen cannot read what you say; somebody who tampers with the network still can. So use a network you trust ([more](docs/security.md#the-same-wi-fi)). For any internet connection, put [Tailscale](https://tailscale.com) on the computer and the phone, switch it on, and pick **From anywhere, with the VPN on**. Do not use a public tunnel service: it puts CanUEven on the open internet. On work devices, ask IT first. [Steps](docs/guide.md#from-anywhere).
 
 ## Private by default
 
@@ -106,6 +106,9 @@ The same Wi-Fi is not encrypted, so use a network you trust. For any internet co
 
 **Making an app by talking to the glasses** was checked with a stand-in for the AI that builds, on Even's
 simulator and with made-up sentences. Nobody has tried it on real glasses, or with a real ChatGPT or Claude key. What is said while an app is still being made was checked with stand-ins only, not in the simulator.
+
+**The same Wi-Fi, hidden from listeners** was checked on Linux with a program that wrote down everything between a
+browser and CanUEven: no question, answer, sound or key could be read in it. Nobody has tried it on a real phone or in the real Even app, and nobody outside this project has reviewed it. It does not stop somebody who tampers with the network.
 
 Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. With one small real model (Qwen3 4B), the assistant did what was asked in about one of three freely worded instructions, and got about one in four wrong; plain orders like the ones on this page do not need the model. A larger model should do better, but was not measured. [The details](docs/tested.md) · [Known faults](docs/known-faults.md).
 
@@ -125,7 +128,8 @@ To remove CanUEven, disconnect your services, press **Remove it** in **Settings*
 | In the CanUEven folder | What it is |
 | --- | --- |
 | `bridge/.env` | Your settings and any keys |
-| `bridge/.bridge-token` | The secret in the phone's code |
+| `bridge/.bridge-token` | The secret key of this copy |
+| `bridge/.bridge-seal` | The secrets in the phone's code |
 | `bridge/apps/` | Your apps, and what apps have kept |
 | `bridge/kept/remembered.json` | What you asked it to remember |
 | `bridge/kept/reminders.json` | Reminders for another day |

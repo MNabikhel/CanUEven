@@ -206,7 +206,7 @@ function partsAreWhole() {
 }
 
 // What belongs to the person: an update may not change a byte of it.
-const OWN = ['bridge/.env', 'bridge/.bridge-token', 'my notes.txt'];
+const OWN = ['bridge/.env', 'bridge/.bridge-token', 'bridge/.bridge-seal', 'my notes.txt'];
 const own = () => Object.fromEntries(OWN.map((p) => [p, crypto.createHash('sha256').update(fs.readFileSync(inCopy(p))).digest('hex')]));
 
 try {

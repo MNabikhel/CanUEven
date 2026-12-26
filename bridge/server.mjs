@@ -44,6 +44,7 @@ import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource, proxyInWay } from './update.mjs';
 import { netFetch } from './proxy.mjs';
+import { makeSeal } from './sealed.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
@@ -191,6 +192,7 @@ try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e
 let oldKey;
 try { oldKey = env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 const TOKEN = oldKey || newToken();
+const seal = makeSeal({ file: paths.seal, token: TOKEN, wasThere: Boolean(oldKey), given: Boolean(env.BRIDGE_TOKEN), log: (line) => log(line) });   // the code for the phone
 /** A folder that cannot be written (or a full disk) is said in plain words, with the
  *  "Refusing to start" the start windows look for, rather than as a program error. */
 function orRefuse(save) {
@@ -621,12 +623,12 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], alarms = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], alarms = [], older = null, last = null, hour12, encrypted = false, sealed = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, has, timers, alarms, older, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, has, timers, alarms, older, last, hour12, encrypted, sealed, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -658,7 +660,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     sendSight: (body) => sendSight(body, { cancel }),
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
-    later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
+    later: (more = {}) => featureContext({ text, typed, encrypted, sealed, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => {
       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
@@ -743,7 +745,7 @@ async function featureAnswer(where, req, res, name, query) {
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
-  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
+  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), sealed: Boolean(req.sealed), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -1656,7 +1658,7 @@ function removeLeftHalves(dir) {
   }
 }
 
-/** .env and .bridge-token hold keys. Half saved, one is removed. Made by hand (a copy of .env.example), one is often
+/** .env, .bridge-token and .bridge-seal hold keys. Half saved, one is removed. Made by hand (a copy of .env.example), one is often
  *  readable by every user of the computer: that is taken away. Windows goes by the folder's rights. */
 function ownFilesOnly(...files) {
   for (const file of files) {
@@ -1742,6 +1744,7 @@ async function health(quick = false) {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
+const phoneWays = { open: 0, old: 0, sealed: 0, encrypted: 0 };   // when it last came that way. 'open' and 'old' are with a code from before (glasses/line.js): 'open' can be read along, 'old' is encrypted
 let phoneHost = '';                        // the address of this computer it asked for
 let phoneSeenSafelyAt = 0;                 // the same, but only over an encrypted connection
 let phoneOldCodeAt = 0;                    // when another device last came with a key that is not this bridge's: an old code
@@ -1755,7 +1758,7 @@ let autoLoadFailedAt = 0;                  // when loading on the phone's sign o
  *  Listening to this computer only, just the address away from the Wi-Fi is left: a program on
  *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
 async function targets() {
-  const all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
+  const all = await phoneTargets({ port: PORT, code: seal.code(), remoteUrl: cfg.remoteUrl });
   return onlyEncrypted(onlyFromAnywhere(all, LOCAL_ONLY), Boolean(cfg.workIq));
 }
 /** With Work IQ on, answers can hold company information, so another device gets them only
@@ -1959,13 +1962,15 @@ const notFound = (res) => send(res, 404, 'text/plain', 'not found');
 const OLD_CODE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>This code is old</title>'
   + '<body><p>This code is old. Scan the new one on your computer.</p><p lang="zh">这个二维码已失效。请扫描电脑上的新二维码。</p>';
 const opensPage = (req, pathname) => req.method === 'GET' && /^\/k(\/[^/]*\/?)?$/.test(pathname) && /\btext\/html\b/.test(req.headers.accept || '');
+const SODIUM = { 'glasses/sodium.js': fileURLToPath(import.meta.resolve('libsodium-wrappers')), 'glasses/sodium-core.js': fileURLToPath(import.meta.resolve('libsodium')) };   // for glasses/line.js
 /** The scripts of the two pages, one file each. */
 function scriptFile(address) {
   if (address === 'sdk.js') return sdkPath;
+  if (SODIUM[address]) return SODIUM[address];
   return /^(?:panel|(?:glasses|panel)\/[a-z][a-z-]*)\.js$/.test(address) ? path.join(here, address) : undefined;
 }
 const pages = makePages(scriptFile);
-const page = (req, res, file, extra = {}) => { const { body, headers } = pages.page(req, path.join(here, file)); send(res, 200, 'text/html; charset=utf-8', body, { ...headers, ...extra }); };
+const page = (req, res, file, extra = {}, head = '') => { const { body, headers } = pages.page(req, path.join(here, file), head); send(res, 200, 'text/html; charset=utf-8', body, { ...headers, ...extra }); };
 const script = (req, res, address, version) => {
   const found = pages.script(req, address, version);
   return found ? send(res, 200, 'text/javascript; charset=utf-8', found.body, found.headers) : notFound(res);
@@ -2023,7 +2028,7 @@ const log = (line, text, then = cfg) => console.log(`[${new Date().toISOString()
  *  beyond asking questions; access always needs the bridge key as well, because a proxy
  *  or tunnel on this PC makes every visitor look local. */
 function onThisPc(req) {
-  return isLoopbackAddress(req.socket.remoteAddress)
+  return !req.sealed && isLoopbackAddress(req.socket.remoteAddress)
     && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(String(req.headers.host).toLowerCase())
     && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
 }
@@ -2041,12 +2046,19 @@ function fromOwnScreen(req) {
 }
 
 // chat: the next four were inside pcOnly: the chat does the same things
+/** How the phone talks to this computer: 'open', 'old', 'sealed', 'encrypted', or '' when none is there. With two phones, the one that has to scan again. */
+function phoneWayNow() {
+  const here = Object.entries(phoneWays).filter(([, at]) => Date.now() - at < 75000).sort((a, b) => b[1] - a[1]).map(([way]) => way);
+  const before = ['open', 'old'].filter((way) => !seal.plainOff() && here.includes(way));                      // plainOff: no code from before works any more
+  return before[0] ?? here.find((way) => !['open', 'old'].includes(way)) ?? '';
+}
 /** How the phone reaches this computer, and what else the screen looks at. No address with the key. */
 async function pcView() {
   const ways = await targets();
   return {
     // the address the phone used is none of this computer's any more: it went to another network
     addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
+    phoneWay: phoneWayNow(), codeAt: seal.changedAt(),                       // codeAt: the code was used, so another one is shown now
     targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
     encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
@@ -2202,6 +2214,7 @@ async function api(req, res, route, query) {
     }
   }
   // a device that is turned away is not "connected": Home says why instead
+  if (!local) phoneWays[encrypted ? (req.sealed ? 'encrypted' : 'old') : req.sealed ? 'sealed' : 'open'] = Date.now();
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; if (!refused) phoneHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''); }
   else if (await pcOnly(req, res, route, query, version) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
@@ -2217,6 +2230,7 @@ async function api(req, res, route, query) {
     if (wiped) h.wiped = wiped;
     if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
+    else if (!local && !req.sealed) h[encrypted ? 'oldCode' : 'open'] = true;      // a code from before, from anywhere or on the same Wi-Fi: the phone says so
     h.now = Date.now();                                                    // the phone says so when this computer's clock is off
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
@@ -2383,7 +2397,7 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`, cameWith);
       return finish({ heard: text, reply });
     }
-    const from = { ...tools, encrypted, here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore };
+    const from = { ...tools, encrypted, sealed: Boolean(req.sealed), here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore };
     const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });
     ctx.lastDeed = lastDeed;
     // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
@@ -2543,28 +2557,51 @@ const WRONG_HOST = 'This address uses a name, and the bridge answers only at a n
   + 'so that web pages cannot reach it. Open the CanUEven window on the computer and use the address shown under the code on Home. '
   + 'To use a name, such as a Tailscale https:// address, add it in Settings under Away from this Wi-Fi.';
 
-const server = http.createServer((req, res) => {
+const server = http.createServer((req, res) => asPage(req, res, handle));
+const asPage = (req, res, work) => {
   const page = String(req.headers['x-page'] ?? '');
-  phonePages.run(/^[a-z0-9]{4,32}$/.test(page) ? page : '', handle, req, res);
-});
+  return phonePages.run(/^[a-z0-9]{4,32}$/.test(page) ? page : '', answered, req, res, work);
+};
+/** A sealed request, opened (sealed.mjs): the same routes, and never those of this computer's own screen. */
+async function handleSealed(req, res) {
+  let url;
+  try { url = new URL(req.url, 'http://bridge/k/'); } catch { return notFound(res); }
+  const route = url.pathname.match(/^\/k\/(.*)$/)?.[1];
+  return route === undefined ? notFound(res) : api(req, res, route, url.searchParams);
+}
+/** The page behind the code for the phone: its scripts and nothing else. What it asks comes sealed. */
+function phonePageOnly(req, res, route) {
+  if (req.method !== 'GET' || readFromAnotherSite(req)) return notFound(res);
+  const [, version, named] = route.match(/^v\/([0-9a-f]{16})\/(.+\.js)$/) || [], address = named ?? route;
+  if (route === '' || route === 'index.html') return page(req, res, 'app.html', {}, `<meta name="canueven-door" content="${seal.door()}">\n<link rel="modulepreload" href="{at}glasses/sodium.js">\n<link rel="modulepreload" href="{at}glasses/sodium-core.js">\n`);
+  return /^(?:sdk|glasses\/.*)\.js$/.test(address) ? script(req, res, address, version) : notFound(res);
+}
 async function handle(req, res) {
-  try {
-    // how to reach CanUEven is explained only to somebody who has the key: without it nothing tells that it runs here
-    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', tokenOk(req.url.match(/^\/k\/([^/?]+)/)?.[1], TOKEN) ? WRONG_HOST : 'not found');
-    let url;
-    try { url = new URL(req.url, 'http://bridge'); } catch { return notFound(res); }     // "//[" is no address: not an error to tell about
-    const { pathname, searchParams } = url;
-    const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/);
-    if (m && !tokenOk(m[1], TOKEN) && !onThisPc(req)) phoneOldCodeAt = Date.now();
-    if (opensPage(req, pathname) && !tokenOk(pathname.split('/')[2] ?? '', TOKEN)) return send(res, 404, 'text/html; charset=utf-8', OLD_CODE, { 'Content-Security-Policy': "default-src 'none'" });
-    if (m) return tokenOk(m[1], TOKEN) ? await api(req, res, m[2], searchParams) : notFound(res);
-    const bare = pathname.match(/^\/k\/([^/]+)$/);                        // key without the final slash
-    if (bare && tokenOk(bare[1], TOKEN)) return send(res, 302, 'text/plain', '', { Location: `/k/${TOKEN}/` });
-    const frame = req.method === 'GET' && pathname.match(/^\/t\/([\w-]{20,})\/$/);   // a built app, for its locked frame
-    const ticket = frame && onThisPc(req) && tickets.get(frame[1]);
-    if (ticket && ticket.until > Date.now()) return send(res, 200, 'text/html; charset=utf-8', withReporter(appStore.html(ticket.id)), APP_RULES);
-    notFound(res);
-  } catch (e) {
+  // how to reach CanUEven is explained only to somebody who has the key: without it nothing tells that it runs here
+  if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', keyIn(req.url.match(/^\/k\/([^/?]+)/)?.[1], req) ? WRONG_HOST : 'not found');
+  let url;
+  try { url = new URL(req.url, 'http://bridge'); } catch { return notFound(res); }     // "//[" is no address: not an error to tell about
+  const { pathname, searchParams } = url;
+  if (req.method === 'POST' && pathname === '/s') return await seal.serve(req, res, { answer: (q, r) => asPage(q, r, handleSealed), oldCode: () => { phoneOldCodeAt = Date.now(); }, most: 2 * MAX_BODY });
+  const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/), key = keyIn(m?.[1] ?? pathname.split('/')[2], req);
+  if (m && !key && !onThisPc(req)) phoneOldCodeAt = Date.now();
+  if (opensPage(req, pathname) && !key) return send(res, 404, 'text/html; charset=utf-8', OLD_CODE, { 'Content-Security-Policy': "default-src 'none'" });
+  if (m) return key === 'page' ? phonePageOnly(req, res, m[2]) : key ? await api(req, res, m[2], searchParams) : notFound(res);
+  const bare = pathname.match(/^\/k\/([^/]+)$/);                        // key without the final slash
+  if (bare && key) return send(res, 302, 'text/plain', '', { Location: `/k/${bare[1]}/` });          // as it was given: the word of a page is not told the bridge key
+  const frame = req.method === 'GET' && pathname.match(/^\/t\/([\w-]{20,})\/$/);   // a built app, for its locked frame
+  const ticket = frame && onThisPc(req) && tickets.get(frame[1]);
+  if (ticket && ticket.until > Date.now()) return send(res, 200, 'text/html; charset=utf-8', withReporter(appStore.html(ticket.id)), APP_RULES);
+  notFound(res);
+}
+/** What a request may do by the key in its address. 'all': the bridge key. Before the first sealed connection phones with
+ *  an old code still have it; from then on it is this computer's own, on every way in. 'page': the code for the phone. */
+function keyIn(given, req) {
+  if (tokenOk(given, TOKEN)) return onThisPc(req) || !seal.plainOff() ? 'all' : '';
+  return seal.opens(given) ? 'page' : '';
+}
+async function answered(req, res, work) {
+  try { await work(req, res); } catch (e) {
     // Why a question failed can repeat the question, or what Work IQ found: the asker gets the
     // reason, the window only says that it happened (the details need LOG_TEXT=1, Work IQ off).
     if (e.question && e.code === 'unreachable' && req.glassesText !== undefined && !cfg.provider.cloud && e.message !== LM_STARTING_ASKED)
@@ -2656,7 +2693,8 @@ export const ready = new Promise((resolve) => {
     saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
-    ownFilesOnly(paths.settings, paths.token);
+    orRefuse(() => seal.keep());
+    ownFilesOnly(paths.settings, paths.token, paths.seal);
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();

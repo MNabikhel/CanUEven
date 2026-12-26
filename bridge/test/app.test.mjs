@@ -2411,6 +2411,31 @@ test('glasses: "not ready" is taken away also when the 30-second sign of life is
   assert.equal(drawn(r).filter((s) => s.startsWith('Not ready')).length, 1, 'drawn once, not with every check');
 });
 
+test('glasses: a code that has ended is called old there too: when the page opens, after a tap, and on a page nobody touches', async () => {
+  const OLD = "Not ready: This code is old. Scan the one on CanUEven's Home screen.";
+  const opened = await runPage({ health: [{ oldCode: true }], recheckMs: 60000, steps: async (page) => {
+    await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready'));
+    page.tap(); await page.until('told', () => page.drawn().at(-1).endsWith('Nothing was recorded.'));
+  } });
+  assert.deepEqual(drawn(opened), [OLD, `${OLD}\nNothing was recorded.`]);
+  assert.equal(opened.elements.st.textContent, OLD.replace('Not ready: ', ''));
+  const left = await runPage({ beatMs: 150, recheckMs: 60000, health: [{}, { oldCode: true }, { oldCode: true }, { down: true }, {}], steps: async (page) => {
+    await page.until('the code has ended', () => page.drawn().at(-1).startsWith('Not ready: This code is old.'));
+    await page.until('the computer is away', () => page.drawn().at(-1) === "Not ready: Can't reach the computer.");
+    await page.until('ready again', () => page.drawn().at(-1).includes('Local AI ready.'));
+  } });
+  assert.equal(drawn(left).filter((s) => s === OLD).length, 1, 'drawn once, not with every check');
+});
+
+test('phone: a code from before that will stop working is said on the page, also over an encrypted connection', async () => {
+  const say = (more) => ({ health: [{ say: { ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false }, ...more } }], steps: async (page) => { await page.until('ready', () => page.drawn().at(-1).includes('ready')); } });
+  const WILL = 'This code is old and will stop working. Scan the one on Home.', OPEN = /This connection is not encrypted/;
+  const far = await runPage(say({ oldCode: true })), near = await runPage(say({ open: true })), now = await runPage(say({}));
+  assert.ok(far.elements.cloud.textContent.includes(WILL)); assert.doesNotMatch(far.elements.cloud.textContent, OPEN);
+  assert.match(near.elements.cloud.textContent, OPEN); assert.ok(!near.elements.cloud.textContent.includes(WILL), 'told once to scan');
+  assert.ok(!now.elements.cloud.textContent.includes(WILL));
+});
+
 test('glasses: a check that was lost on the way does not say "not ready" after a newer one said all is well', async () => {
   const r = await runPage({ beatMs: 150, health: [{}, { after: 700, down: true }, {}], steps: async (page) => { await page.wait(1400); } });
   assert.deepEqual(drawn(r).filter((s) => s.startsWith('Not ready')), []);

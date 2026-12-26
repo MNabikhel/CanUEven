@@ -1,7 +1,7 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, inFewWords, startAgain, HOME_PARTS } from './panel/setup.js';
+import { homeState, homeFacts, inFewWords, phoneWay, startAgain, HOME_PARTS } from './panel/setup.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
@@ -573,7 +573,7 @@ let waysKey = '', chosenWay = '';
 /** Which connection a way is, whatever heading it stands under: its address and name. */
 const wayOf = (w) => w.label.slice(w.label.indexOf(': '));
 function drawWays() {
-  const ways = pc?.targets ?? [], key = JSON.stringify(ways);
+  const ways = pc?.targets ?? [], key = JSON.stringify([ways, pc?.codeAt]);     // codeAt: a phone used the code, and the next one is another
   if (key === waysKey) return;
   const pick = $('way');
   waysKey = key;
@@ -596,7 +596,7 @@ function drawCode() {
   note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '', '', true);
   $('vpn-note').hidden = !(way?.kind === 'wifi' && pc.targets.some((w) => w.otherVpn));
   if (!way) return;
-  $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}`;
+  $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}&n=${pc.codeAt ?? 0}`;
   $('step1').textContent = way.step;
 }
 $('way').onchange = () => { const way = pc?.targets?.[$('way').value]; chosenWay = way ? wayOf(way) : ''; drawCode(); };
@@ -607,6 +607,7 @@ async function refreshPc() {
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
   drawWays();
   drawStatus();
+  news($('phone-way'), phoneWay(pc));
 }
 
 $('start-lm').onclick = async () => {

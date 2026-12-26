@@ -16,7 +16,7 @@ export default {
     const onHelp = make('p', { className: 'small soft', id: 'kept-on-help' });
     const safe = make('input', { type: 'checkbox', id: 'kept-encrypted' });
     const safeRow = make('div', {}, make('label', { className: 'option' }, safe, make('span', { textContent: 'Show it only over an encrypted connection' })),
-      make('p', { className: 'small soft', textContent: 'On ordinary Wi-Fi, what you ask to see again travels to the phone unencrypted, as answers do. With this ticked, the glasses show it only when the phone is connected "From anywhere".' }));
+      make('p', { className: 'small soft', textContent: 'On the same Wi-Fi, someone who tampers with the network could read what you ask to see again, as they could any answer. With this ticked, the glasses show it only when the phone is connected "From anywhere".' }));
     const fresh = make('textarea', { id: 'kept-new', rows: 2, placeholder: 'My locker is number 112' });
     const addButton = make('button', { type: 'button', className: 'btn', id: 'kept-add', textContent: 'Keep it' });
     const adder = make('div', {}, make('label', { className: 'small soft over', htmlFor: 'kept-new', textContent: 'Write something to keep' }), make('div', { className: 'field tall' }, fresh, addButton));

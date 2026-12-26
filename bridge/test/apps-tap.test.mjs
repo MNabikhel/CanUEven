@@ -602,7 +602,7 @@ test('glasses: a double tap while it says "Sending..." asks the computer to stop
 test('older files put back over the folder, with their old times, and then these again: off. A copy of the folder: off', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tap-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const bridge = fileURLToPath(new URL('..', import.meta.url)), inst = path.join(root, 'inst');
-  fs.cpSync(bridge, inst, { recursive: true, preserveTimestamps: true, filter: (from) => !/[\\/](node_modules|test)$/.test(from) && !/[\\/](\.env|\.bridge-token|kept|apps)$/.test(from) });
+  fs.cpSync(bridge, inst, { recursive: true, preserveTimestamps: true, filter: (from) => !/[\\/](node_modules|test)$/.test(from) && !/[\\/](\.env|\.bridge-token|\.bridge-seal|kept|apps)$/.test(from) });
   fs.symlinkSync(path.join(bridge, 'node_modules'), path.join(inst, 'node_modules'), 'junction');
   const data = path.join(root, 'data', 'kept');
   const run = (from, code) => execFileSync(process.execPath, ['--input-type=module', '-e', `import { setSight, sightOn } from ${JSON.stringify(pathToFileURL(path.join(from, 'assistant', 'sight.mjs')).href)};

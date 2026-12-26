@@ -230,6 +230,7 @@ import { VOICE, VOICE_TEXT, fewLines, listenShapes, thinkShapes, homePicture, fi
 import { keys, withHold } from './glasses/menu.js';
 import { L } from './glasses/lens.js';
 import { cut, parted, timeText, twelve, seen } from './glasses/text.js';
+import { ask as fetchFrom, CANNOT } from './glasses/line.js';
 import { privacyOnPhone } from './glasses/privacy.js';
 import { pageLanguage, wordsIn } from './glasses/language.js';
 import { ZH, FORMS, paintOn } from './glasses/phone.js';
@@ -261,7 +262,8 @@ const check = (id, ok, text) => { const el = $(id); el.className = ok ? 'ok' : '
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- talking to the bridge on the computer ------------------------------------------------
-// The page lives at /k/<bridge key>/ on the computer, so relative addresses carry the key.
+// Every request goes through glasses/line.js: sealed with a new code, in plain with an old one or on the computer itself.
+// The page lives at /k/<key>/ on the computer, so relative addresses carry what is in the code.
 const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
 const KEY_WRONG = "This code is old. Scan the one on CanUEven's Home screen.";
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
@@ -285,7 +287,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
     let r;
     // which AI this page says is answering: compared before words go to a company (server.mjs)
     const headers = { ...init?.headers, 'X-Page': PAGE, ...(health?.llm ? { 'X-CanUEven-Shown': health.llm.cloud ? health.llm.provider : 'here' } : {}) };
-    try { r = await fetch(route, { ...init, headers, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
+    try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
@@ -666,7 +668,7 @@ const first = makeFirst({
 const got = { page: Math.random().toString(36).slice(2, 12).padEnd(4, '0'), glasses: '', asked: '' };
 const report = (news) => {
   Object.assign(got, news);
-  if (got.glasses) fetch('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got) }).catch(() => {});
+  if (got.glasses) fetchFrom('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got) }).catch(() => {});
 };
 
 // ---- tools: a timer, a checklist, a quiz ------------------------------------------------
@@ -772,10 +774,12 @@ const cannotAnswer = () => Boolean(!health || (!health.ok && !health.llm.startin
 /** The AI is this computer's own, or none is chosen: what was heard goes nowhere else when it does not work. */
 const heardStaysHere = () => !health.llm.cloud && (health.llm.at ?? 'here') === 'here';
 /** Not ready, and not only because a model is loading: then the swipe down does not open the apps. */
+/** Why the last check got no answer, in short: the code has ended, this phone cannot seal, or the computer is away. */
+let noAnswer = "Can't reach the computer.";
 const inTheWay = () => notReady() !== '' && notReady() !== LOADING;
 const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? (health.llm.loading ? wordsIn(lang, ZH, FORMS)(LOADING) : '') : health?.ok ? wordsIn(lang, ZH, FORMS)('Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.')
   : lang !== 'en' && health?.llm.none?.[lang] ? health.llm.none[lang]
-    : wordsIn(lang, ZH, FORMS)(`Not ready: ${!health ? "Can't reach the computer." : !health.llm.ok ? health.llm.error : health.stt.error}`));
+    : wordsIn(lang, ZH, FORMS)(`Not ready: ${!health ? noAnswer : !health.llm.ok ? health.llm.error : health.stt.error}`));
 /** Is the first screen there, with nothing in the way? Then a swipe down that no line on it is meant by opens the apps. */
 const offersApps = () => isHome() && !inTheWay() && !first.guides && !busy && !micWanted() && !closed;
 /** Back to the first screen: from an answer or a message, with a double tap. It never says "ready" when it is not. */
@@ -1590,6 +1594,8 @@ async function checkHealth() {
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     const work = Boolean(health.workIq?.on);                               // answers can hold company information
     const goes = !far && work ? ['Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".'] : privacyOnPhone(health);
+    if (health.open) goes.push('This connection is not encrypted: others on this Wi-Fi may be able to read along. In CanUEven on the computer, open Home and scan the code again.');      // an old code
+    if (health.oldCode) goes.push('This code is old and will stop working. Scan the one on Home.');    // the same from anywhere: encrypted, but only until a phone uses the new one
     $('cloud').hidden = !goes.length;
     $('cloud').className = far || work ? '' : 'calm';
     $('photo-take').hidden = Boolean(far); $('photo-off').hidden = !far;     // a picture is looked at only by a model of one's own
@@ -1604,7 +1610,7 @@ async function checkHealth() {
     if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
     else $('c-clock').className = 'ok';       // not shown; "Everything works" asks every line of the list
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
-  } catch (e) { health = null; check('c-llm', false, e.message); check('c-stt', true, ''); }
+  } catch (e) { health = null; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : "Can't reach the computer."; check('c-llm', false, e.message); check('c-stt', true, ''); }
   wayOn();
   return health;
 }
@@ -1643,7 +1649,7 @@ async function upToDate() {
     return;
   }
   const ready = !notReady(), loadingOnly = health?.ok && !health.workIq?.needsEncryption && health.llm.loading;
-  const why = ready ? '' : !health ? "Can't reach the computer." : loadingOnly ? LOADING : health.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
+  const why = ready ? '' : !health ? noAnswer : loadingOnly ? LOADING : health.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
     : !health.llm.ok ? health.llm.error : health.stt.error;
   const text = ready ? readyScreen() : notReady(menuLang);
   if (ready) st('Ready.', 'ready');
@@ -1785,7 +1791,7 @@ if (h?.ok && h.workIq?.needsEncryption) {
 } else if (h?.ok && h.llm.loading) { if (!quiet) { await show(notReady(menuLang)); say(LOADING); } st(LOADING, 'not ready: ' + LOADING); }
 else if (h?.ok) { if (!quiet) { await showHome(); say(readyText()); } st('Ready.', 'ready'); }
 else {
-  const why = !h ? "Can't reach the computer." : !h.llm.ok ? h.llm.error : h.stt.error;
+  const why = !h ? noAnswer : !h.llm.ok ? h.llm.error : h.stt.error;
   if (!quiet) { await show(notReady(menuLang)); say(why); }
   st(why, 'not ready: ' + why);
 }

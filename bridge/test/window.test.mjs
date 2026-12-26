@@ -487,7 +487,7 @@ test('Settings, from the real server: a Node.js too old to fetch the window is s
   const bridge = path.join(root, 'bridge');
   fs.mkdirSync(bridge);
   for (const name of fs.readdirSync(bridgeDir)) {
-    if (!['node_modules', 'test', '.local', '.env', '.bridge-token', 'package-lock.json', NOTE_NAME].includes(name)) fs.cpSync(path.join(bridgeDir, name), path.join(bridge, name), { recursive: true });
+    if (!['node_modules', 'test', '.local', '.env', '.bridge-token', '.bridge-seal', 'package-lock.json', NOTE_NAME].includes(name)) fs.cpSync(path.join(bridgeDir, name), path.join(bridge, name), { recursive: true });
   }
   fs.symlinkSync(path.join(bridgeDir, 'node_modules'), path.join(bridge, 'node_modules'), 'junction');
   const needs = (version) => fs.writeFileSync(path.join(bridge, 'package-lock.json'), JSON.stringify({ packages: {
