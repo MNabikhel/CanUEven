@@ -69,6 +69,7 @@
 //   others()          one line about what runs on behind this tool, or ''
 //   dues()            what the other tools are waiting to show (their due()), for a tool that keeps clear
 //   keptClear()       true while the tool on the display keeps it clear
+//   showing()         the kind of the tool on the display, or '': what comes by itself waits for some of them (along.js)
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
 //   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
@@ -110,6 +111,7 @@ import photo from './photo.js';
 import builder from './builder.js';
 import touch from './touch.js';
 import stage from './stage.js';
+import along from './along.js';
 import app from './app.js';
 import write from './write.js';
 import bars from './bars.js';
@@ -124,8 +126,8 @@ import { PASS, STAY } from './text.js';
 
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
-const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight];
+const FIRST = ['timer', 'focus', 'stage', 'along', 'steps', 'app', 'list'], MOST_LINES = 2;
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, along, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight];
 export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
@@ -202,7 +204,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
     keeps: (forgetting) => Object.values(tools).map((t) => t.keeps?.(forgetting) ?? '').filter(Boolean),
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
-    keptClear: () => Boolean(tools[open]?.keepsClear?.()),
+    keptClear: () => Boolean(tools[open]?.keepsClear?.()), showing: () => open,
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text, true, null, null, null, true); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {

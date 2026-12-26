@@ -9,19 +9,19 @@ export const spaced = (lines) => (lines.length < LINES && lines.at(-2) ? [...lin
 export const TOUCH = {
   en: {
     hold: 'Hold: talk', bringBack: 'Tap: bring back', talk: 'Tap: talk', ask: 'Tap: ask', askAi: 'Tap: ask the AI', say: 'Tap: say it', again: 'Tap: try again', send: 'Tap: send', pause: 'Pause or tap: send', letGo: 'Let go: send', translate: 'Tap: translate',
-    open: 'Tap: open', choose: 'Tap: choose', test: 'Tap: try', show: 'Tap: show', stop: 'Tap: stop', goBack: 'Tap: back',
+    open: 'Tap: open', choose: 'Tap: choose', test: 'Tap: try', tick: 'Tap: tick', show: 'Tap: show', stop: 'Tap: stop', goBack: 'Tap: back',
     move: 'Swipe: move', answer: 'Up: last answer', first: 'Down: open', apps: 'Down: apps', more: 'Down: tell me more',
     close: 'Double tap: close', back: 'Double tap: back', cancel: 'Double tap: cancel', end: 'Double tap: end', leave: 'Double tap: leave',
   },
   zh: {
     hold: '按住：说话', bringBack: '轻点：找回', talk: '轻点：说话', ask: '轻点：提问', askAi: '轻点：问 AI', say: '轻点：说出来', again: '轻点：再试一次', send: '轻点：发送', pause: '停顿或轻点：发送', letGo: '松开：发送', translate: '轻点：翻译',
-    open: '轻点：打开', choose: '轻点：选择', test: '轻点：试试', show: '轻点：看', stop: '轻点：停止', goBack: '轻点：返回',
+    open: '轻点：打开', choose: '轻点：选择', test: '轻点：试试', tick: '轻点：打勾', show: '轻点：看', stop: '轻点：停止', goBack: '轻点：返回',
     move: '滑动：移动', answer: '上滑：上一个回答', first: '下滑：打开', apps: '下滑：应用', more: '下滑：说得更多',
     close: '点两下：关闭', back: '点两下：返回', cancel: '点两下：取消', end: '点两下：结束', leave: '点两下：离开',
   },
   'zh-Hant': {
     hold: '按住：說話', bringBack: '輕點：找回', talk: '輕點：說話', ask: '輕點：提問', askAi: '輕點：問 AI', say: '輕點：說出來', again: '輕點：再試一次', send: '輕點：傳送', pause: '停頓或輕點：傳送', letGo: '放開：傳送', translate: '輕點：翻譯',
-    open: '輕點：打開', choose: '輕點：選擇', test: '輕點：試試', show: '輕點：看', stop: '輕點：停止', goBack: '輕點：返回',
+    open: '輕點：打開', choose: '輕點：選擇', test: '輕點：試試', tick: '輕點：打勾', show: '輕點：看', stop: '輕點：停止', goBack: '輕點：返回',
     move: '滑動：移動', answer: '上滑：上一個回答', first: '下滑：打開', apps: '下滑：應用', more: '下滑：說得更多',
     close: '點兩下：關閉', back: '點兩下：返回', cancel: '點兩下：取消', end: '點兩下：結束', leave: '點兩下：離開',
   },

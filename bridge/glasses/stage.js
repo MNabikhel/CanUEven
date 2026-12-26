@@ -335,11 +335,15 @@ export default {
     let asking = false, askAfter = 0, waiting = null, shownId = '';
     async function askForMore() {
       asking = true;
+      let again = false;
       try {
-        const { id, tool } = await get('stage-wait', WAIT_MS);
+        const { id, tool, along } = await get(`stage-wait${page.other?.('along')?.asksWith?.() ?? ''}`, WAIT_MS);
+        // what was taken along comes with the same answer and is handed on at once; new cards are asked for again right away
+        if (along && page.other?.('along')?.came?.(along) && !id) again = true;
         if (id && id !== shownId) waiting = { id, tool };
         else if (id) { askAfter = now() + 5000; await tellShown(id); }     // shown already; the computer does not know, or waits for glasses
       } catch { askAfter = now() + 15000; } finally { asking = false; }
+      if (again) askForMore();
     }
     const tellShown = (id) => Promise.resolve(post('stage-got', { id, glasses: page.voice?.() ?? true })).catch(() => {});
     function showSent() {
@@ -427,6 +431,8 @@ export default {
       rest() { pause(false, true); redraw(); },
       away() { gen++; if (screen === 'run') pause(); micOff(); if (screen === 'opening') screen = ''; },
       keepsClear: () => screen === 'run',
+      /** Is something here that a card taken along must not cover (along.js)? */
+      taken,
       note: () => (run?.pausedAt ? t().waits : ''),
       swipes: () => Boolean(run?.pausedAt), fromHome: () => showPause(),
       keeps: () => (run ? fill(t().kept, { t: talk.title }) : ''),
