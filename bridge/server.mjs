@@ -61,6 +61,7 @@ import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { together, shapes } from './builder/together.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
+import { readReminders } from './features/reminders.mjs';
 import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
@@ -83,8 +84,10 @@ import { nothingDone } from './assistant/nothing.mjs';
 import { wishes } from './talk/two.mjs';
 import { things } from './talk/on-list.mjs';
 import { thing } from './talk/things.mjs';
-import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
+import { SORT, untag, untagPartial, untagMessage, isOrder, offers, offersBut, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
 import { formsOf, noteFor, firstNoteFor, offerOf, lineOf, isAsked, mayBeNone } from './assistant/reword.mjs';
+import { framed, chatty, timerLine, whoFor, saidWho, WHO_MOST } from './assistant/frame.mjs';
+import { timerCard } from './features/stated-time.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -371,15 +374,26 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // What leaves this computer says nothing of what is kept or running here: elsewhere the forms are chosen by the
     // words alone, as if there were a timer and a list. offerOf throws away what does not fit
     const far = provider.cloud || !onThisComputer(llmUrl);
-    const forms = sorts && offerTo ? await formsOf(text, far ? { ...offerTo, running: 1, listed: true } : offerTo) : [];
+    // On this computer the model first fills in a short form: which deed, of what, how long or when. What holds against the
+    // sentence is offered at once, in a line built here. Any other sentence is an ordinary question; only where the form
+    // could not be asked for (a server that takes none, a plain question) do the plain forms below come in, as before
+    // when a short request goes wrong, the question itself is still asked; it says what is wrong if that does too
+    const asksOn = (e) => { until.check(); if (until.cancel?.aborted || e.slow || e.noLoad) throw e; return null; };
+    const quiet = onProgress && ((p) => onProgress({ ...p, answer: '' }));
+    const form = sorts && offerTo && !far ? await framed(text, { ask: provider.ask, model: llmUrl, offerTo, kept: offerTo.kept?.() ?? [], zone, carried: (line, holds) => offerOf(line, text, { ...offerTo, holds }), onProgress: quiet, cancel: until.cancel }).catch(asksOn) : null;
+    until.check();
+    if (form?.offers.length) {
+      talk.splice(talk.indexOf(mine), 1);
+      return { reply: meantLine(text, form.offers), model: form.model, usedWorkIq: false, order: true, meant: form.offers };
+    }
+    const forms = sorts && offerTo && !form ? await formsOf(text, far ? { ...offerTo, running: 1, listed: true } : offerTo) : [];
     const added = note + noteFor(forms, isChinese(text));
     const asked = added ? [...asBefore.slice(0, -1), { role: 'user', content: text + added }] : asBefore;
     // It may be an order: a short request asks that first. A line that may be offered is offered at once; anything else,
     // and the sentence is asked as before. Only to a model on this computer: nothing is sent anywhere else twice
     if (forms.length && !far) {
-      // when this one goes wrong, the question itself is still asked; it says what is wrong if that does too
-      const short = await provider.ask({ system: system + SORT, history: [{ role: 'user', content: text + note + firstNoteFor(forms, isChinese(text)) }], onProgress: onProgress && ((p) => onProgress({ ...p, answer: '' })), cancel: until.cancel, needs: 1, think: false, most: 80 })
-        .catch((e) => { until.check(); if (until.cancel?.aborted || e.slow || e.noLoad) throw e; return { message: { content: '' }, model: '' }; });
+      const short = await provider.ask({ system: system + SORT, history: [{ role: 'user', content: text + note + firstNoteFor(forms, isChinese(text)) }], onProgress: quiet, cancel: until.cancel, needs: 1, think: false, most: 80 })
+        .catch((e) => asksOn(e) ?? { message: { content: '' }, model: '' });
       const { said, message } = untagMessage(short.message);
       const line = said === 'order' && !short.refused && !noAnswer(message) ? lineOf(splitReply(message.content, message.reasoning_content || message.reasoning).answer) : '';
       const meant = line ? await offerOf(line, text, offerTo) : [];
@@ -423,12 +437,12 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; unkept = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
-    const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offers(text, mayUse(paths.kept)))].filter(Boolean).join('\n\n') : reply;
+    const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offersBut(text, mayUse(paths.kept), Boolean(form)))].filter(Boolean).join('\n\n') : reply;
     const said = scriptNow(withSource(whole, tools, Boolean(workIq)), chinese);
     // bare: without the line under it, which is CanUEven's own and no claim of the model's
     // the line about an empty app stands under an ordinary answer only, not under a failure or "nothing was done"
     const under = !refused && !noAnswer(message) && !kind ? first?.under : '';
-    return { reply: under ? `${said}\n${under}` : said, ...(under ? { bare: said } : {}), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
+    return { reply: under ? `${said}\n${under}` : said, ...(under ? { bare: said } : {}), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line', looked: Boolean(form) };
   } catch (thrown) {
     const e = until.end(thrown);
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
@@ -665,7 +679,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
     later: (more = {}) => featureContext({ text, typed, encrypted, sealed, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => {
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null, exact = false }) => {
       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
       if (namesApp(text)) {
         held = true;
@@ -689,7 +703,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         try {
           let message, refused;
           ({ message, refused } = await use.provider.ask({
-            system, history: messages, think: false, most, needs: 1,
+            system, history: messages, think: false, most, needs: 1, exact,
             cancel: AbortSignal.any([off, stop.signal]),
             onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else { const seen = typeof show === 'function' ? show(sofar) : show ? sofar : ''; if (seen) progress?.({ thinking: '', answer: scriptNow(seen, chinese) }); } },
           }));
@@ -2427,6 +2441,7 @@ async function api(req, res, route, query) {
     ctx.lastDeed = lastDeed;
     // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
     const offerTo = {
+      kept: () => { try { return readReminders(paths.kept).filter((i) => i.at > Date.now()); } catch { return []; } },
       may: mayUse(paths.kept), ctx, listed: Boolean(tools.has?.includes('list') || tools.about?.kind === 'list'), running: (tools.about?.timers ?? tools.timers ?? []).length,
       understand: (line) => featureFor(line, { ...featureContext({ ...from, text: line, typed: true }), write: () => Promise.reject(new Error('No model is asked about an offer.')) }),
     };
@@ -2443,7 +2458,7 @@ async function api(req, res, route, query) {
     const secret = wanted && (wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx));
     if (wanted) { unkept = false; aside = true; }                         // unless it goes into the conversation (keepInTalk)
     // null: it wanted the model for a sentence that names an app. That is asked about first, as a question (sightFirst)
-    const answered_ = wanted && await ran(wanted, ctx).finally(idleFromNow).catch((e) => (e.held ? null : fromQuestion(Object.assign(e, { unlogged: Boolean(secret) }))));
+    const answered_ = wanted && await notForUs(text, wanted, ctx).then((card) => card ?? ran(wanted, ctx)).finally(idleFromNow).catch((e) => (e.held ? null : fromQuestion(Object.assign(e, { unlogged: Boolean(secret) }))));
     if (answered_) {                                                      // "set a timer for five minutes": a tool on the glasses
       let { reply, tool, still, leave, also, under, ask } = await typedHere(answered_, wanted.asked, ctx);
       if (still) aside = ctx.aside;
@@ -2490,7 +2505,7 @@ async function api(req, res, route, query) {
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
     noteOrder(null, ctx);
-    const { reply, model, usedWorkIq, order, offered, refused: refusedLater, unsent, sight, meant } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true, offerTo }).catch((e) => {
+    const { reply, model, usedWorkIq, order, offered, looked, refused: refusedLater, unsent, sight, meant } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true, offerTo }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
@@ -2513,7 +2528,7 @@ async function api(req, res, route, query) {
       const tool = found.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(found.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
       return finish({ heard: text, reply: await ctx.script(meantLine(text, found)), ...tool });
     }
-    const near = offered ? offers(text, mayUse(paths.kept)) : [];         // answered, not done: the same taps under it
+    const near = offered ? offersBut(text, mayUse(paths.kept), looked) : [];         // answered, not done: the same taps under it
     const taps = near.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(near.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
     return finish({ heard: text, reply, ...taps, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
@@ -2544,6 +2559,21 @@ const LM_STARTING = 'LM Studio is starting its server on the computer. This can 
 const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
 
 /** Marks an error from answering a question, so the window does not print what it says. */
+/** What a rule does to a timer after a sentence with more in it ("play five more minutes, then Mummy tidies up"): the model on this
+ *  computer says in a word whether that was meant for the glasses. On a clear no it is a card to be tapped, and nothing
+ *  was done. Without a model in memory, with one that is busy, or with one elsewhere it is done as ever. */
+const WHO_WAITS_MS = 4000;
+async function notForUs(text, wanted, ctx) {
+  const timer = chatty(text, wanted);
+  if (!timer || cfg.provider.cloud || !onThisComputer(cfg.llmUrl)) return null;
+  const late = AbortSignal.timeout(WHO_WAITS_MS), { system, history: before } = whoFor(text), want = before.pop().content;
+  const asked = cfg.provider.model().then((m) => (m && m.loaded !== false && !late.aborted ? ctx.write({ system, history: before, want, asIs: true, exact: true, most: WHO_MOST, unless: late }) : '')).then(saidWho).catch(() => null);
+  const said = await Promise.race([asked, new Promise((done) => { late.addEventListener('abort', () => done(null), { once: true }); })]);
+  if (said !== false) return null;
+  if (timer.do === 'start') return timerCard(text, [{ thing: timer.label, seconds: timer.seconds }], ctx);
+  const found = [{ say: timerLine(timer, ctx.zh) }];
+  return { ctx, reply: await ctx.script(meantLine(text, found)), tool: { kind: 'meant', lang: ctx.lang, offers: [{ say: found[0].say, label: await ctx.script(found[0].say) }] } };
+}
 /** A feature may give back a value or a promise, or throw: the caller takes all three alike. */
 const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.run(wanted.asked, ctx)); });
 /** A question from the glasses that needs the AI that is not there: what to do, and two things that work without it. */

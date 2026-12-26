@@ -11,7 +11,7 @@ import { NUMBER, number, zhNumber } from '../features/said.mjs';
 // "whatever is counting down for the soup, hold it": one part points at a timer by its name, and the order in another
 // says "it". The name, when exactly one of the timers that run is pointed at so and none is set aside
 const SET_ASIDE = /\b(?:not|except|but|keep|leave|besides)\b|不是|[别別]|除了|留[着著]|不(?:用|要)(?:动|動|管|停)|先?不(?:管|动|動)|先放/u;
-function pointedAt(sentence, timers) {
+export function pointedAt(sentence, timers) {
   if (SET_ASIDE.test(sentence)) return '';
   const got = timers.filter((t) => {
     const name = String(t.label ?? '').toLowerCase().replace(/^(?:the|my) /, '').replace(/[^\p{L}\p{N}' -]/gu, '').trim();
@@ -342,7 +342,8 @@ function running(said, now, here) {
     // right after a second one was started, it is that one
     // a bare "stop" or "the first one" does not say which: asked, not the new one taken in silence
     if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1 && /^(?:(?:please )?stop|(?:please )?(?:stop|cancel|delete|remove) the (?:first|second) (?:one|timer)|停止?|停掉)[.!。！]*$/iu.test(said.raw.trim())) return { tool: { kind: 'timer', do: 'stop' }, reply: zh ? '要停止哪一个？' : 'Which one should stop?' };
-    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1) return to('undo', {}, zh ? '已撤回。' : 'Back as it was.');
+    // (unless another one is named: "scrap the rice countdown" is not about the bath, started after it)
+    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1 && !pointed) return to('undo', {}, zh ? '已撤回。' : 'Back as it was.');
     return { say: zh ? '停止计时器' : 'Stop the timer' };
   }
   if (here && !zh && got([/^(?:give it |it needs |needs |need |just |add |let |go |cook |make |extend |stretch |it |this |that |by |for )*(?:a (?:little|bit|little bit|tiny bit|touch)(?: bit)?)(?: longer| more(?: time)?| extra)$|^(?:add|extend|lengthen|prolong)(?: it| that| this| the timer)?(?: by)? a (?:little|bit|little bit)(?: longer| more)?$/])) return to('add', { seconds: 60 }, '1 minute more.');

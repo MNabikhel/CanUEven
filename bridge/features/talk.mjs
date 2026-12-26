@@ -59,12 +59,19 @@ export function meaning(text, there, sure = false) {
 // "OK." alone would sound as if that had stopped
 const STILL = { en: '\nYour app is still being built. To end that, say: stop building the app.', zh: '\n你的应用还在制作。要停止，请说：停止制作应用。' };
 const others = (ctx) => ctx.features.filter((f) => !f.talks && f.name !== 'builder');   // no app is ever built by a guess
+/** "Pause the rice countdown" said again as "Pause the timer" has lost the name: with several that run, the one that was named is meant. */
+function byName(asked, ctx) {
+  const { timers } = now(ctx);
+  if (asked?.kind !== 'timer' || !['stop', 'pause', 'resume', 'add'].includes(asked.do) || asked.name || asked.label || asked.all || timers.length < 2) return asked;
+  const name = timer.pointedAt(ctx.text.toLowerCase(), timers);
+  return name ? { ...asked, name } : asked;
+}
 /** Who does it: { feature, asked, ctx }, or null when no feature knows the plain words either. */
 async function doer(got, ctx) {
   if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
   if (got.tool || got.say === undefined) return { ...got, ctx };                  // nothing to ask a feature: a tool, or only words
   const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
-  for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain, ...(got.redo ? { redo: got.say } : {}) }; }      // "ask" about the step: no rule knew it
+  for (const feature of others(ctx)) { const asked = byName(await feature.match?.(got.say, plain), ctx); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain, ...(got.redo ? { redo: got.say } : {}) }; }      // "ask" about the step: no rule knew it
   return null;
 }
 const BUSY = ['steps', 'practice', 'interpreter'];                        // on the display: what is said is for them, whole
