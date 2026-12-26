@@ -602,9 +602,10 @@ How an update is handled:
   holds on GitHub: the same trust as downloading the ZIP from the project page yourself.
 - **Never older.** Only a version with a higher number is offered or installed, also
   when a newer ZIP was unzipped over the folder after the download.
-- **Your things stay.** Settings, keys, the phone's code, your apps and what they kept,
+- **Your things stay.** Settings, keys, your apps and what they kept,
   everything on **My things**, your connections, the speech model and the downloaded parts are
-  not touched. (A new version can bring new parts; the next start then fetches them.)
+  not touched. (A new version can bring new parts; the next start then fetches them.) The phone's code
+  can change: see [New after an update from 0.6.0 or earlier](#new-after-an-update-from-060-or-earlier).
 - **Put back if it fails.** The files an update replaces are first kept in
   `bridge/.local/previous/`. If the update cannot be completed, they are put back,
   CanUEven starts as it was, and Settings says why. If the start window is closed
@@ -615,10 +616,13 @@ How an update is handled:
   changed. CanUEven does not look for a way around that. Use a network that allows it,
   or download the ZIP as in [Step 1](#step-1-download-canueven-once).
 
-### New after an update from 0.5.0 or earlier
+### New after an update from 0.6.0 or earlier
 
 - Scan the code on Home again with every phone, before you leave the house: once one phone has, codes from
-  before stop working.
+  before stop working. Timers and lists on a phone end with the new scan, so finish them first.
+
+### New after an update from 0.5.0 or earlier
+
 - Your settings, and the pages the AI built, are as they were. Pages are on the screen **Apps**, under
   **Games and apps for this computer**.
 - Nothing new is switched on by itself: no connection, no keeping, no second speech model, no other
@@ -638,7 +642,7 @@ How an update is handled:
    one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
 4. Start the new copy. Keep the old folder.
 
-Scan the code on Home again. On the same Wi-Fi, 0.5.0 hides nothing from people who listen.
+Scan the code on Home again. On the same Wi-Fi, 0.5.0 and 0.6.0 hide nothing from people who listen.
 
 Your settings and the pages the AI built come along. 0.5.0 does not show your
 glasses apps, your connections or anything kept under **My things**, and no reminder of theirs

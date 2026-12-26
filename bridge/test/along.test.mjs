@@ -36,6 +36,7 @@ const ask = (query = '', ctx = {}) => stage.phone['GET stage-wait'](ctx, { query
 test('before any phone has asked, the way there counts as open only while a code from before still works', async () => {
   const way = async (ctx) => (await along.pc['POST along'](ctx, { body: {}, query: new URLSearchParams() })).glasses.way;
   assert.equal(await way({}), 'open'); assert.equal(await way({ oldCodes: true }), 'open'); assert.equal(await way({ oldCodes: false }), 'sealed');
+  assert.equal(await way({ oldCodes: true, cfg: { workIq: { via: 'program' } } }), 'encrypted', 'with Work IQ on, a phone on the Wi-Fi gets nothing');
 });
 
 test('seven at most, 4,000 characters, a likely password asks first, and the same text is not there twice', async () => {

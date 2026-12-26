@@ -94,6 +94,8 @@ test('Work IQ gives nothing to a phone on the same Wi-Fi, also when it comes sea
   }
   assert.equal(w.model.asked.length, 0);
   assert.equal((await w.get('pc', { from: 'computer' })).json.phoneSeenAt, 0, 'and it does not count as connected');
+  const along = await w.post('pc/along', {}, { from: 'computer', headers: JSONS });
+  assert.equal(along.json?.glasses?.way, 'encrypted', `what is pasted on Home never goes over the Wi-Fi, so Home does not say so: ${along.text}`);
 });
 
 test('an old key goes on in the open until the first sealed connection, and a run with a key of its own spoils nothing', async (t) => {

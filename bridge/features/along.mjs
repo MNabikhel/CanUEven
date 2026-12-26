@@ -64,8 +64,10 @@ export function alongRequest(text) {
 }
 
 const refuse = (why, more = {}) => ({ why, ...more });
-/** The way the cards go to the phone; of several, the worst. No page yet: open, as long as a code from before could still be used. */
+/** The way the cards go to the phone; of several, the worst. No page yet: open, as long as a code from before could still be used.
+ *  With Work IQ on they go over an encrypted connection or not at all. */
 function wayNow(ctx) {
+  if (ctx?.cfg?.workIq) return 'encrypted';
   const over = ctx?.oldCodes === false, now = ['open', 'sealed'].find((way) => !(over && way === 'open') && Date.now() - cameAt[way] < HERE_MS) ?? (glasses.way || 'open');
   return over && now === 'open' ? 'sealed' : now;
 }

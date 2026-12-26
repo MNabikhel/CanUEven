@@ -664,6 +664,17 @@ test('each part of Home belongs to a state, stays hidden until then, and every p
   assert.deepEqual([...panel.matchAll(/<button class="go" data-go="([a-z]+)"/g)].map((m) => m[1]), ['home', 'try', 'apps', 'things', 'connectors', 'settings']);
 });
 
+test('a page whose script never began says so by itself after a while, and one that began does not', () => {
+  const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), app = read('app.html'), panel = read('panel.html');
+  for (const [page, what, script] of [[app, 'Scan the code again.', app.slice(app.lastIndexOf('<script type="module">'))], [panel, 'Load it again', read('panel.js')]]) {
+    const late = page.match(/<p id="late"[^>]*>(.*?)<\/p>/)?.[1] ?? '';
+    assert.ok(late.includes('This page did not load completely.') && late.includes(what) && /[\u4e00-\u9fff]/.test(late), late || 'no such line');
+    assert.match(page, /#late \{[^}]*animation: late-line [\d.]+s 15s backwards/, 'no script is needed for it');
+    assert.match(page, /@keyframes late-line \{ from, to \{ visibility: hidden; max-height: 0; /, 'and it takes no room until then');
+    assert.match(script.replace(/^(?:<script[^>]*>|import .*|\/\/.*|\s*)\n/gm, '').split('\n').slice(0, 3).join('\n'), /\$\('late'\)\.hidden = true;/, 'the first thing it does');
+  }
+});
+
 test('what is running is one fact a line, with its Chinese words, and says where questions go', () => {
   const facts = (health, more = {}) => setup.homeFacts({ health, pc: here, setup: { glasses: 'glasses' }, now, ...more });
   assert.deepEqual(facts(good), [['Model', 'Ready, on this computer', true], ['Hearing', 'Ready, on this computer', true], ['Phone', 'Connected', true], ['Glasses', 'Showing CanUEven', true]]);
