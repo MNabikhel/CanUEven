@@ -143,11 +143,12 @@ Copy a door code, an address or some figures on your computer, click **Home** in
 from one card to the next.
 
 - **CanUEven chooses the picture from how the text looks.** One number is large. Two to six lines
-  with a name and a value become a table, and a tap makes one line large. A list shows one line at a time,
-  and a tap ticks it. Everything else is text. When it is not sure, it shows the text. It never changes,
+  with a name and a value become a table, and a tap makes one line large. A list shows one line at a time, with
+  its heading above it, and a tap ticks it. Everything else is text. When it is not sure, it shows the text. It never changes,
   rounds or leaves out a character. **Show as text instead** is under each picture.
 - **Seven cards at most**, 4,000 characters each. The eighth asks you to remove one first.
-- **What looks like a password is not sent at once.** Home asks first. It cannot recognise every password.
+- **What looks like a password is not sent at once.** Home asks first. It cannot recognise every password, and
+  sometimes asks about something harmless.
 - **It never covers** a question, the microphone, a timer that rings or a talk. It waits until that is over;
   after ten minutes only the line "With you: 3" on the first screen is left. A swipe down there opens the
   cards.

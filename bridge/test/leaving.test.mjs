@@ -109,7 +109,7 @@ test('a company chosen by the settings file is said once; forget everything and 
   const at = `http://127.0.0.1:${port}/k/${token}/`;
   const ask = async (route, body, origin = `http://127.0.0.1:${port}`) => fetch(at + route, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) } : {});
   for (let i = 0; i < 100; i++) { try { if ((await ask('holding')).ok) break; } catch { /* not up yet */ } await new Promise((done) => setTimeout(done, 100)); }
-  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, texts: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
+  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, texts: 0, along: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
   assert.equal((await ask('holding/forget', {}, 'https://elsewhere.example')).status, 403);
   assert.equal((await ask('holding/told', { to: 'openai' })).status, 200);
   assert.equal((await (await ask('holding')).json()).untold, null);

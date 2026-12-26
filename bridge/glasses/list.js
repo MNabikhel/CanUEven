@@ -227,6 +227,7 @@ export default {
       tick() { if (line && now() - line.at >= NOTE_MS) line = null; },
       comesBack: () => Boolean(list),
       // kept from before: that a list is there, so the same orders work on it; no words of it, no title
+      asks: () => Boolean(asking),
       about: () => (list?.held ? { kind: 'list', held: true, title: '', at: 0, items: [] } : list ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
       note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list),

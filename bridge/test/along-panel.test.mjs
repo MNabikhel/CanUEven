@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import along from '../features/along.mjs';
 import stage from '../features/stage.mjs';
 import { mountAlong, ZH } from '../panel/along.js';
+import { traditional } from '../glasses/traditional.js';
 import { fakePage } from './fixtures/dom.mjs';
 
 const source = fs.readFileSync(new URL('../panel/along.js', import.meta.url), 'utf8');
@@ -47,7 +48,7 @@ afterEach(async () => {
   doc.hidden = true; await wait(40);                                         // a hidden page stops looking
   for (const [name, was] of before) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name];
 });
-const open = () => mountAlong(place, { post, say: (text) => { if (text) said.push(text); }, every: 15, soon: 5 });
+const open = () => mountAlong(place, { post, say: (text) => { if (text) said.push(text); }, every: 15, soon: 5, patience: 300 });
 
 test('a paste on Home is a card; a paste into a field, on another screen or over a question is left alone', async () => {
   open(); assert.equal(visible(button('Take something along')), true); assert.equal(shows('Copy a code, an address or some figures, then press Ctrl+V here. It stands on your glasses at once.'), true);
@@ -104,9 +105,9 @@ test('the field: nothing goes before the button, Esc closes only an empty one', 
 test('it says where the cards are, and that an open Wi-Fi could be read', async () => {
   open(); paste('B2.14'); await until('one', () => cards() === 1);
   const wifi = 'On its way to the phone, others on this Wi-Fi could read it.'; assert.equal(shows('Waiting for your glasses. Open CanUEven there.'), true); assert.equal(shows('Kept in memory only, until midnight or until CanUEven closes.'), true); assert.equal(shows(wifi), true, 'not known counts as open');
-  const ask = (query, encrypted) => stage.phone['GET stage-wait']({ encrypted }, { query: new URLSearchParams(query) }), { along: set } = await ask('on=1', false);
-  ask(`along=${set.mark}&on=1`, false); await until('there', () => shows('Your glasses have it.')); assert.equal(shows(wifi), true);
-  ask(`along=${set.mark}&on=1`, true); await until('encrypted', () => !shows(wifi));
+  const ask = (query, encrypted) => stage.phone['GET stage-wait']({ encrypted }, { query: new URLSearchParams(query) }), { along: set } = await ask('on=1', true);
+ask(`along=${set.mark}&on=1`, true); await until('there and encrypted', () => shows('Your glasses have it.') && !shows(wifi));
+  ask(`along=${set.mark}`, false); await until('another page, over the open Wi-Fi', () => shows(wifi));
 });
 
 test('done on the glasses, stopped, another language, and Home before everything works', async () => {
@@ -118,4 +119,24 @@ test('done on the glasses, stopped, another language, and Home before everything
   const second = doc.createElement('div'); second.hidden = true; home.append(second); home.dataset.state = 'fault'; mountAlong(second, { post, every: 15 }); assert.equal(second.hidden, true, 'nothing is offered while Home has something else to say');
   const texts = [...source.matchAll(/(?:tell|noteIs|button\('[^']*', ?|write\([^']*|t\()\(?'((?:[^'\\]|\\.)+)'/g)].map((m) => m[1]).filter((s) => /^[A-Z]/.test(s)); assert.ok(texts.length > 12);
   for (const text of texts) assert.ok(ZH[text], `no Chinese for: ${text}`);
+});
+
+test('what waits for an answer is not lost: another paste, "Done with these", a slow answer', async () => {
+  open(); const question = 'This looks like a password. Send it to the glasses?', full = 'Seven are with you already. Remove one, and the new one takes its place.', held = async () => (await along.pc['POST along']()).cards.map((c) => c.text);
+  paste('Tr0ub4dor&3x'); paste('Room B2.14'); paste('c0rrect&H0rse'); await until('one card', () => cards() === 1); assert.equal(shows(question), true, 'the question still stands there');
+  await wait(20); button('Send it').press(); assert.equal(shows(question), true, 'the next one is asked about'); button('Keep it here').press(); await until('sent', () => cards() === 2); assert.deepEqual(await held(), ['Room B2.14', 'Tr0ub4dor&3x']); assert.equal(shows(question), false);
+  for (let i = 3; i <= 9; i++) paste(`Locker ${i}`); await until('seven', () => cards() === 7 && shows(full)); await wait(30); button('Remove', 6).press(); await until('the eighth', () => all('canvas')[0].attrs['aria-label'].endsWith(', 8')); assert.equal(shows(full), true, 'the ninth waits');
+  button('Done with these').press(); await until('the ninth', () => cards() === 1); assert.deepEqual(await held(), ['Locker 9']); assert.equal(shows(full), false);
+  paste('Tr0ub4dor&3x'); await until('the question', () => shows(question)); along.forget('everything'); await until('gone too', () => !shows(question) && cards() === 0);
+});
+
+test('no answer at all is said after a while, a whole sheet is not even sent, and the keyboard is never lost', async () => {
+  const never = async (name, body) => (name === 'along-add' && body.text === 'stuck' ? new Promise(() => {}) : post(name, body)); mountAlong(place, { post: never, say: (x) => x && said.push(x), every: 15, soon: 5, patience: 60 });
+  paste('stuck'); paste('B2.14'); await until('the next one goes on', () => cards() === 1); assert.ok(said.some((x) => x.startsWith('Not taken along')) || (await wait(120), said.some((x) => x.startsWith('Not taken along'))));
+  const n = asked.filter(([name]) => name === 'along-add').length; paste('x'.repeat(3_000_000)); await until('too long', () => place.textContent.includes('Up to 4,000 characters')); assert.equal(asked.filter(([name]) => name === 'along-add').length, n);
+  button('Take something along').press(); button('Done with these').focus(); button('Done with these').press(); await until('none', () => cards() === 0); assert.equal(doc.activeElement, all('textarea')[0]);
+});
+
+test('traditional Chinese keeps its meaning', () => {
+  const all = Object.values(ZH).map(traditional).join(' '); assert.doesNotMatch(all, /網址|补|这|后|发|带|码/); assert.match(all, /住址/);
 });

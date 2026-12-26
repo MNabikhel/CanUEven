@@ -37,6 +37,7 @@
 //   listens()         would a tap switch the microphone on now?
 //   untap()           Even's own menu opens with a tap and then a hold: the tap just made was meant for the
 //                     menu, so what it did is taken back. See sure().
+//   asks()            true while a question of this tool stands on the display and a tap may be its yes: what comes by itself waits
 //   aside(on)         another tool covers this one (true), or it is back (false). Not for a timer that rings.
 //   note()            one line for the first screen about what runs on behind it, or '': how it stands, not
 //                     what a touch does. FIRST below says whose line comes first.
@@ -242,7 +243,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     forgetAll() {
       const was = open;
       tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
-      for (const t of Object.values(tools)) t.forget?.();
+      for (const t of Object.values(tools)) t.forget?.(was);
       more.forgot?.(); if (was) home('');
     },
     /** Work IQ went off: what came from it goes. What the wearer set themselves (timers, lists) stays, on this page only. */

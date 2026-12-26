@@ -320,7 +320,7 @@ shortcut is, or that you did not want one; it holds nothing you said.
   everything"** clears the conversation, the picture, the timers, lists and steps, and the
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
-  Your reminders for another day are deleted too, and their file with them. It deletes no other file
+  Your reminders for another day are deleted too, and their file with them. What you took along goes as well. It deletes no other file
   of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 

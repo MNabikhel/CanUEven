@@ -10,16 +10,17 @@
 //     say(text)                         read out by a screen reader, from a line outside place
 import { wordsIn, pageLanguage } from '../glasses/language.js';
 import { cardOf, shapesOf } from '../glasses/along-shapes.js';
+import { MOST_CARDS, LONGEST } from '../glasses/along-kind.js';
 import { paintOn } from './picture.js';
 
-export const EVERY_MS = 3000, SOON_MS = 500;                                // how often an open page looks: always, and while a new card is on its way
+export const EVERY_MS = 3000, SOON_MS = 500, PATIENCE_MS = 10000;           // how often an open page looks: always, and while a new card is on its way; how long an answer may take
 export const ZH = {
-  'With you: {n}': '随身带着：{n}', 'Take something along': '随身带上一段内容', 'Copy a code, an address or some figures, then press {keys} here. It stands on your glasses at once.': '复制一个号码、地址或几个数字，然后在这里按 {keys}，马上就会显示在眼镜上。',
+  'With you: {n}': '随身带着：{n}', 'Take something along': '随身带上一段内容', 'Copy a code, an address or some figures, then press {keys} here. It stands on your glasses at once.': '复制一个号码、住址或几个数字，然后在这里按 {keys}，马上就会显示在眼镜上。',
   'Paste or write it here': '粘贴或写在这里', 'Take it along': '带上', Close: '关闭', Remove: '移除', 'Done with these': '这些用完了', 'Show as text instead': '改成文字显示', 'Show as a picture again': '恢复成图示',
   'Kept in memory only, until midnight or until CanUEven closes.': '只保存在内存里，到午夜或 CanUEven 关闭为止。', 'On its way to the phone, others on this Wi-Fi could read it.': '传到手机的途中，同一 Wi-Fi 上的其他人可能会看到。',
   'Your glasses have it.': '已经在你的眼镜上。', 'Waiting for your glasses. Open CanUEven there.': '正在等你的眼镜。请在眼镜上打开 CanUEven。',
   'This looks like a password. Send it to the glasses?': '这看起来像密码。要发到眼镜上吗？', 'Keep it here': '不发送', 'Send it': '发送', 'Not sent.': '没有发送。',
-  'Seven are with you already. Remove one, and the new one takes its place.': '已经带着七段内容了。移除一段，新的就会补上。', 'Leave the new one out': '不要新的这一段',
+  'Seven are with you already. Remove one, and the new one takes its place.': '已经带着七段内容了。移除一段，新的就会放进来。', 'Leave the new one out': '不要新的这一段',
   'That is too long. Up to 4,000 characters can be taken along. For more, use Send to glasses under My things.': '内容太长了，最多可以带 4,000 个字符。更长的请用“我的内容”里的“发到眼镜”。',
   'There is no text in that. Only text can be taken along.': '里面没有文字。只能带上文字。', 'Not taken along: CanUEven did not answer. Try it again.': '没有带上：CanUEven 没有回应。请再试一次。',
   'Not changed: CanUEven did not answer. Try it again.': '没有改动：CanUEven 没有回应。请再试一次。', 'Nothing is with you any more.': '现在没有随身带着的内容了。', 'What the glasses show': '眼镜上显示的内容',
@@ -31,11 +32,13 @@ const STYLE = {
 const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props, el = Object.assign(document.createElement(tag), rest); Object.assign(el.style, style); el.append(...inside); return el; };
 const FIELDS = 'input, textarea, select, [contenteditable], dialog, iframe';
 
-export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon = SOON_MS }) {
+export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon = SOON_MS, patience = PATIENCE_MS }) {
   const home = place.parentElement, mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
-  let t, cards = [], lang = 'en', glasses = {}, waits = null, shows = '', missed = 0, timer = null, asking = false, turn = 0, line = Promise.resolve(), used = false;
-  // waits: { why: 'secret' | 'full', text, from }: a text that is not taken along yet. shows: 'field' while the field is open. used: something was taken along since this page opened
-  const items = new Map(), words = new Map();
+  let t, cards = [], lang = 'en', glasses = {}, waiting = [], shows = '', missed = 0, timer = null, asking = false, turn = 0, line = Promise.resolve(), used = false, wipes = null;
+  // waiting: { why: 'secret' | 'full', text, from, sure, day }: texts that are not taken along yet, the first one is asked about. shows: 'field' while the field is open. used: something was taken along since this page opened
+  const items = new Map(), words = new Map(), today = () => new Date().toDateString();
+  /** An answer that does not come is one that failed: the next paste and the other buttons do not wait for it. */
+  const answerTo = (name, body) => { let late; return Promise.race([post(name, body), new Promise((_, no) => { late = setTimeout(() => no(new Error('no answer')), patience); })]).finally(() => clearTimeout(late)); };
 
   // ---- words: each element remembers its own, so that another language changes them and nothing else ----
   const write = (el, text, values) => { words.set(el, [text, values]); const now = text ? t(text, values) : ''; if (el.textContent !== now) el.textContent = now; return el; };
@@ -48,7 +51,7 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
   const title = make('h2', { tabIndex: -1 }), state = make('p', { className: 'small soft', style: STYLE.line });
   const memory = write(make('p', { className: 'small soft', style: STYLE.line }), 'Kept in memory only, until midnight or until CanUEven closes.');
   const wifi = write(make('p', { className: 'small', style: STYLE.line }), 'On its way to the phone, others on this Wi-Fi could read it.');
-  const done = button('text', 'Done with these', () => change('along-clear', {}, () => { tell('Nothing is with you any more.'); goTo(take); }));
+  const done = button('text', 'Done with these', () => change('along-clear', {}, () => { tell('Nothing is with you any more.'); rest(); }));
   const take = button('text', 'Take something along', () => openField(true)), hint = write(make('span', { className: 'small soft' }), 'Copy a code, an address or some figures, then press {keys} here. It stands on your glasses at once.', { keys: mac ? 'Cmd+V' : 'Ctrl+V' });
   const pressed = make('div', { className: 'buttons', style: STYLE.side }, done, take, hint);
   const area = make('textarea', { id: 'along-text', rows: 3, autocomplete: 'off', spellcheck: false, style: STYLE.area });          // no spelling check: some browsers send the words to a company for it
@@ -65,6 +68,8 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
 
   const inside = (el) => el.contains(document.activeElement);
   function goTo(el) { el.focus({ preventScroll: true }); el.scrollIntoView?.({ block: 'nearest' }); }
+  /** Where the keyboard goes when what it was on is gone. */
+  const rest = () => goTo(place.hidden ? home.querySelector('h1') : waiting.length ? no : shows === 'field' ? area : cards.length ? title : take);
   const noteIs = (text = '') => { write(note, text); note.hidden = !text; if (text) tell(text); };
 
   // ---- what stands there ----
@@ -95,7 +100,7 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
     let next = list.firstChild;                                               // the newest first; what stands there already is not moved
     for (const card of [...cards].reverse()) { const { el } = items.get(card.id); if (el === next) next = next.nextSibling; else list.insertBefore(el, next); }
     cards.forEach((card, at) => paintCard(items.get(card.id), card, at));    // once it stands on the page: its green comes from there
-    const n = cards.length, daily = home.dataset.state === 'daily';
+    const n = cards.length, waits = waiting[0], daily = home.dataset.state === 'daily';
     if (n) { write(title, 'With you: {n}', { n }); write(state, glasses.all ? 'Your glasses have it.' : glasses.there ? '' : 'Waiting for your glasses. Open CanUEven there.'); }
     for (const el of [title, state, memory, done, list]) el.hidden = !n;
     state.hidden ||= !state.textContent;
@@ -105,9 +110,15 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
     if (waits) { write(ask, waits.why === 'full' ? 'Seven are with you already. Remove one, and the new one takes its place.' : 'This looks like a password. Send it to the glasses?'); write(no, waits.why === 'full' ? 'Leave the new one out' : 'Keep it here'); yes.hidden = waits.why === 'full'; }
     place.classList.toggle('pair', !main.hidden);
     place.hidden = main.hidden && !daily && !used && note.hidden;
-    if (lost && !inside(place)) goTo(n ? title : take);
+    if (lost && !inside(place)) rest();
   }
-  const got = (r) => { if (!Array.isArray(r?.cards)) throw new Error('no cards'); cards = r.cards; lang = r.lang ?? lang; glasses = r.glasses ?? {}; missed = 0; draw(); };
+  const got = (r) => { if (!Array.isArray(r?.cards)) throw new Error('no cards'); cards = r.cards; lang = r.lang ?? lang; glasses = r.glasses ?? {}; missed = 0;
+    // "forget everything" and midnight take what waits here too; a free place is for the one that waits for it
+    if (wipes !== null && r.wipes !== wipes) waiting = [];
+    wipes = r.wipes; waiting = waiting.filter((one) => one.day === today());
+    draw();
+    if (waiting[0]?.why === 'full' && cards.length < MOST_CARDS) { const { text, from, sure } = waiting.shift(); add(text, from, sure); }
+  };
 
   // ---- what is done ----
   /** One after the other: two quick pastes are two cards, in their order. */
@@ -115,35 +126,41 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
   function add(text, from, sure = false) {
     return inTurn(async () => {
       let r;
-      noteIs();
-      try { r = await post('along-add', { text, lang: pageLanguage(), sure }); } catch { noteIs('Not taken along: CanUEven did not answer. Try it again.'); draw(); return; }
+      if (text.length > LONGEST * 20) r = { why: 'long' };                    // a whole sheet: not even sent
+      else try { r = await answerTo('along-add', { text, lang: pageLanguage(), sure }); } catch { noteIs('Not taken along: CanUEven did not answer. Try it again.'); draw(); return; }
       turn++;
-      if (r.why === 'secret' || r.why === 'full') { waits = { why: r.why, text, from, sure }; draw(); goTo(no); tell(words.get(ask)[0]); return; }
-      waits = null;
+      if (r.why === 'secret' || r.why === 'full') {
+        const first = !waiting.length;
+        waiting.push({ why: r.why, text, from, sure, day: today() }); noteIs(); draw();
+        if (first) { goTo(no); tell(words.get(ask)[0]); }
+        return;
+      }
       if (r.why) { noteIs(r.why === 'long' ? 'That is too long. Up to 4,000 characters can be taken along. For more, use Send to glasses under My things.' : 'There is no text in that. Only text can be taken along.'); draw(); return; }
-      const had = inside(place);
+      const had = inside(place) && !inside(care);
+      noteIs();
       if (from === 'field') { area.value = ''; shows = ''; }
       used = true; got(r);
       const now = items.get(r.id);
-      if (had) goTo(title);
+      if (had) goTo(waiting.length ? no : title);
       now?.el.scrollIntoView?.({ block: 'nearest' });
       tell('With you: {n}', { n: cards.length });
       look(soon);
     });
   }
-  const send = () => { const { text, from } = waits; add(text, from, true); };
-  function keep() { const { from, why } = waits; waits = null; if (why === 'secret') noteIs('Not sent.'); draw(); goTo(from === 'field' ? area : cards.length ? title : place.hidden ? home.querySelector('h1') : take); }
+  /** The question is answered: it goes at once, and the next one that waits stands there. */
+  function send() { const { text, from } = waiting.shift(); draw(); rest(); add(text, from, true); }
+  function keep() { const { from, why } = waiting.shift(); if (why === 'secret') noteIs('Not sent.'); draw(); if (waiting.length || from !== 'field') rest(); else goTo(shows === 'field' ? area : take); }
   function change(name, body, then = () => {}) {
     return inTurn(async () => {
       noteIs();
-      try { const r = await post(name, body); turn++; got(r); then(); look(soon); } catch { noteIs('Not changed: CanUEven did not answer. Try it again.'); }
+      try { const r = await answerTo(name, body); turn++; got(r); then(); look(soon); } catch { noteIs('Not changed: CanUEven did not answer. Try it again.'); }
     });
   }
   function remove(id) {
     const order = [...cards].reverse(), at = order.findIndex((c) => c.id === id), near = order[at + 1] ?? order[at - 1];
     change('along-remove', { id }, () => {
       if (near && items.has(near.id)) goTo(items.get(near.id).off);
-      if (waits?.why === 'full') add(waits.text, waits.from, waits.sure); else tell(cards.length ? 'With you: {n}' : 'Nothing is with you any more.', { n: cards.length });
+      tell(cards.length ? 'With you: {n}' : 'Nothing is with you any more.', { n: cards.length });
     });
   }
   function openField(on) { shows = on ? 'field' : ''; if (!on) area.value = ''; noteIs(); draw(); goTo(on ? area : take); }
@@ -163,7 +180,7 @@ export function mountAlong(place, { post, say = () => {}, every = EVERY_MS, soon
     if (asking || document.hidden) return;
     asking = true;
     const then = turn;
-    try { const r = await post('along'); if (then === turn) got(r); } catch { if (++missed >= 2 && cards.length) { cards = []; draw(); } }      // CanUEven has stopped, and the cards went with it
+    try { const r = await answerTo('along'); if (then === turn) got(r); } catch { if (++missed >= 2 && cards.length) { cards = []; draw(); } }      // CanUEven has stopped, and the cards went with it
     asking = false;
     clearTimeout(timer);
     if (!document.hidden) timer = setTimeout(look, cards.length && glasses.there && !glasses.all ? soon : every);

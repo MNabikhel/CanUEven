@@ -14,8 +14,11 @@ const HERE_MS = 40_000;                    // a page asks again at least this of
 const LANGS = ['en', 'zh', 'zh-Hant'];
 let cards = [], lang = 'en', mark = '', until = 0, timer = null;            // cards: { id, text, asText, shown }
 let glasses = { at: 0, safe: null, has: '' };        // the last page with glasses that asked: when, over what connection, which set it holds
+let plainAt = 0, wipes = 0;                          // when a page last asked over a connection anyone can read; how often "forget everything" was said
 const newId = () => crypto.randomBytes(6).toString('hex');
 
+/** How many are here: said before a switch to a cloud service, which offers to forget everything. */
+export const alongHeld = () => held().length;
 /** The next midnight, on this computer's own clock. */
 export const midnight = (now = Date.now()) => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); };
 function changed() {
@@ -35,6 +38,7 @@ const wholeSet = () => ({ mark, lang, left: held().length ? until - Date.now() :
 
 bringBesides((ctx, query) => {
   const has = String(query?.get('along') ?? '');
+  if (ctx.encrypted === false) plainAt = Date.now();                       // it gets the whole set too, also one without glasses
   // the page without glasses, and Try it on this computer, hold the set too, but nobody has it with them there
   if (query?.get('on') === '1') glasses = { at: Date.now(), safe: Boolean(ctx.encrypted), has };
   return () => { held(); return has === mark ? null : { along: wholeSet() }; };
@@ -60,7 +64,8 @@ const refuse = (why, more = {}) => ({ why, ...more });
 const view = () => ({
   cards: held().map((c) => ({ ...c })), lang, most: MOST_CARDS,
   // there: the glasses have been here a moment ago. all: they hold this very set. safe: null while no glasses have asked yet
-  glasses: { there: Date.now() - glasses.at < HERE_MS, all: Date.now() - glasses.at < HERE_MS && glasses.has === mark, safe: glasses.safe },
+  glasses: { there: Date.now() - glasses.at < HERE_MS, all: Date.now() - glasses.at < HERE_MS && glasses.has === mark, safe: Date.now() - plainAt < HERE_MS ? false : glasses.safe },
+  wipes,                                                                   // Home drops what still waits there for an answer
 });
 
 export default {
@@ -84,15 +89,16 @@ export default {
     const n = held().length;
     return n ? { memory: true, en: `In memory: ${n === 1 ? 'one text' : `${n} texts`} you took along, until midnight.`, zh: `内存里：你随身带着的 ${n} 段内容，到午夜为止。`, gone: { en: 'What you took along is gone too.', zh: '随身带着的内容也清除了。' }, questions: 0 } : null;
   },
-  forget(why) { if (why === 'everything' && cards.length) clear(); },
+  forget(why) { if (why !== 'everything') return; wipes++; if (cards.length) clear(); },
   phone: {
-    /** The glasses have shown this card: after a reload it does not open by itself once more. */
-    'POST along-shown': async (ctx, { body }) => { const card = held().find((c) => c.id === body?.id); if (card) card.shown = true; return {}; },
+    /** The glasses have shown this card, or a later one: after a reload none of them opens by itself once more. */
+    'POST along-shown': async (ctx, { body }) => { const to = held().findIndex((c) => c.id === body?.id); for (const c of cards.slice(0, to + 1)) c.shown = true; return {}; },
   },
   pc: {
     'POST along': async () => view(),
     /** { text, lang, sure }: one more card. sure: "yes, send it", said about what looks like a password. */
     'POST along-add': async (ctx, { body }) => {
+      if (String(body?.text ?? '').length > LONGEST * 20) return refuse('long', { most: LONGEST });       // not even tidied: that takes time, and everything else waits
       const text = tidy(body?.text);
       if (!text.trim()) return refuse('empty');
       if (text.length > LONGEST) return refuse('long', { most: LONGEST });

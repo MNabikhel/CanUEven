@@ -185,7 +185,10 @@ in Settings was added after this count. The chat on the computer did 36 of 72 th
   Chinese, against stand-ins. No real model or LM Studio, no Safari, Firefox or screen reader. Its rules for
   what is an order were written and counted by the same builder, so those figures flatter them.
 - **Take it along:** Chromium on Linux with a real clipboard, wide and 390 dots wide, light and dark, in English and
-  Chinese, with the keyboard only, and Even's simulator with stand-ins. Not tried: real glasses, a real phone that
+  Chinese, with the keyboard only, and Even's simulator with stand-ins. 250 made-up pastes: none was changed or
+  got a wrong picture, nine became a text where another picture was meant. 100 of them were new to the program at first, and
+  then it was 24 of those 100. Two helpers (AI, not people) who had not seen the pastes named the main fact of 20
+  pictures of 20. Not tried: real glasses, a real phone that
   loses its connection in a corridor, and the clipboards of Windows and Mac, with what a real spreadsheet
   or chat program puts there.
 - **The way to the phone** (which connection comes first, the card on the phone's page, what Home says when

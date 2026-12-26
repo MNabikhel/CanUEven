@@ -34,6 +34,7 @@ const pc = async (name, body) => along.pc[`POST ${name}`]({}, { body, query: new
 const ask = (query = '', ctx = {}) => stage.phone['GET stage-wait'](ctx, { query: new URLSearchParams(query) });
 test('seven at most, 4,000 characters, a likely password asks first, and the same text is not there twice', async () => {
   await pc('along-clear');
+  const from = Date.now(); assert.equal((await pc('along-add', { text: `a${'\t'.repeat(1_500_000)}x` })).why, 'long'); assert.equal((await pc('along-add', { text: `a${'\t'.repeat(70_000)}x` })).why, 'long'); assert.ok(Date.now() - from < 1500, 'a sheet of empty cells holds nothing up');
   assert.equal((await pc('along-add', { text: '  \n' })).why, 'empty'); assert.deepEqual(await pc('along-add', { text: 'x'.repeat(LONGEST + 1) }), { why: 'long', most: LONGEST });
   assert.equal((await pc('along-add', { text: 'Tr0ub4dor&3' })).why, 'secret'); assert.equal((await pc('along')).cards.length, 0, 'nothing is held before the yes');
   assert.equal((await pc('along-add', { text: 'Tr0ub4dor&3', sure: true })).cards.length, 1);
@@ -61,16 +62,17 @@ test('it goes at midnight, with "forget everything" and "done with these", and n
 
 test('one open question brings cards and texts, and neither pushes the other out', async () => {
   await pc('along-clear');
-  const open = ask('on=1', { encrypted: false }); await pc('along-add', { text: '4711', lang: 'zh-Hant' }); const first = await open;
+  const open = ask('on=1', { encrypted: true }); await pc('along-add', { text: '4711', lang: 'zh-Hant' }); const first = await open;
   assert.equal(first.id, undefined); assert.equal(first.along.lang, 'zh-Hant'); assert.deepEqual(first.along.cards.map((c) => c.text), ['4711']);
-  assert.deepEqual((await pc('along')).glasses, { there: true, all: false, safe: false });
+  assert.deepEqual((await pc('along')).glasses, { there: true, all: false, safe: true });
   const two = [ask(`along=${first.along.mark}&on=1`, { encrypted: true }), ask(`along=${first.along.mark}`)];
   assert.deepEqual((await pc('along')).glasses, { there: true, all: true, safe: true }, 'asking with the mark says that the glasses hold it');
+  ask(`along=${first.along.mark}`, { encrypted: false }); assert.equal((await pc('along')).glasses.safe, false, 'a page without glasses gets the cards too: its open connection counts');
   const { id } = await stage.pc['POST stage-send']({ cfg: {}, script: async (s) => s }, { body: { text: 'A note' } });
   for (const got of await Promise.all(two)) { assert.equal(got.id, id); assert.equal(got.along, undefined); }
   await pc('along-add', { text: '4712' }); const both = await ask(`along=${first.along.mark}&on=1`); assert.equal(both.id, id); assert.equal(both.along.cards.length, 2);
   await stage.phone['POST stage-got']({}, { body: { id, glasses: true } }); await along.phone['POST along-shown']({}, { body: { id: both.along.cards[1].id } });
-  assert.deepEqual((await ask()).along.cards.map((c) => c.shown), [false, true]);
+  assert.deepEqual((await ask()).along.cards.map((c) => c.shown), [true, true], 'the one before it needs no showing any more');
   assert.equal((await ask('along=aaaaaaaaaaaa')).along.cards.length, 2, 'a page with a set from before a restart gets this one');
   await pc('along-clear'); assert.deepEqual((await ask('along=aaaaaaaaaaaa')).along.cards, []);
 });
@@ -101,7 +103,7 @@ test('a card opens at once, without waiting for the next second, and the page as
 });
 
 test('swipes go through the pages of a card and then to the next one; taps tick and enlarge', async () => {
-  const g = glasses(), long = 'one two three four five six '.repeat(40); await g.pass(); await g.send({ along: setOf(long, '- milk\n- eggs', 'Room\tB2.14\nCode\t0815', '4711') });
+  const g = glasses(), long = 'one two three four five six '.repeat(40); await g.pass(); await g.send({ along: setOf(long, '- milk\n- eggs', 'Room\tB2.14\nCode\t0815', '4711') }); g.t += 1000;
   assert.match(g.screen, /4\/4[\s\S]*4711/); g.tools.down(); assert.match(g.screen, /4\/4/, 'the last one stays');
   g.tools.up(); assert.match(g.screen, /3\/4[\s\S]*Room {3}B2\.14\nCode/); g.tools.tap(); assert.match(g.screen, /\nRoom\nB2\.14\n/); g.tools.tap(); assert.match(g.screen, /\nCode\n0815\n/); g.tools.tap(); assert.match(g.screen, /Room {3}B2/);
   g.tools.up(); assert.match(g.screen, /2\/4 {3}Line 2\/2/, 'from below, the last line comes first'); g.tools.up(); g.tools.tap(); assert.match(g.screen, /Line 2\/2/, 'a tap ticks and goes on'); g.tools.up(); assert.match(g.screen, /> √ milk/); g.tools.tap(); assert.match(g.screen, /> ○ milk/, 'and takes a tick back');
@@ -146,6 +148,36 @@ test('"forget everything" and "done with these" empty the glasses too; Work IQ g
   await g.send({ along: { ...setOf(), left: 0 } }); assert.equal(g.tools.note, ''); assert.equal(g.tools.open, '');
   await g.send({ along: setOf('4712') }); assert.equal(g.tools.open, 'along'); g.tools.forgetAll(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
   g.tools.take({ kind: 'along', do: 'show', lang: 'zh', set: { ...setOf('4713'), lang: 'zh' } }); assert.match(g.screen, /^随身带着/); assert.equal(g.tools.about, null);
+});
+
+test('a new card does not cover what a list, steps, a timer or a talk ask, and a tap on its way does nothing to it', async () => {
+  const over = async (name, take, answer) => {
+    const g = glasses(); await g.pass(); take(g); const was = g.screen; assert.equal(was === 'home', false); await g.send({ along: setOf('- milk\n- eggs') }); await g.pass(2);
+    assert.equal(g.screen, was, name); answer(g); await g.pass(2); assert.match(g.screen, /milk/, `${name}, and then it comes`);
+  };
+  const list = (g) => g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'], lang: 'en' });
+  await over('a list to delete', (g) => { list(g); g.tools.take({ kind: 'list', do: 'delete', ask: true, lang: 'en' }); }, (g) => g.tools.down());
+  await over('a timer after a step', (g) => { g.tools.take({ kind: 'steps', do: 'start', lang: 'en', title: 'Eggs', need: [], steps: [{ text: 'Boil them', seconds: 300 }, { text: 'Peel them' }] }); g.tools.down(); }, (g) => g.tools.down());
+  await over('which timer', (g) => { for (const [seconds, label] of [[600, 'Tea'], [900, 'Rice']]) g.tools.take({ kind: 'timer', do: 'start', seconds, label, lang: 'en' }); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); }, (g) => { g.tools.close(); });
+  await over('the start of a talk', (g) => g.tools.take(TALK), (g) => g.tools.close());
+  const g = glasses(); await g.pass(); list(g); await g.send({ along: setOf('- milk\n- eggs') }); assert.match(g.screen, /Line 1\/2/, 'a list that asks nothing makes room'); g.tools.tap(); assert.match(g.screen, /Line 1\/2[\s\S]*○ milk/, 'that tap was meant for the list'); g.t += 1000; g.tools.tap(); assert.match(g.screen, /Line 2\/2/);
+  g.tools.untap(); assert.match(g.screen, /Line 1\/2[\s\S]*○ milk/, "Even's own menu opens with a tap: it is taken back");
+});
+
+test('of several cards none opens by itself later, and ticks stay when a card was a text in between', async () => {
+  await pc('along-clear'); for (const text of ['Room A1', 'Room B2', 'Room C3']) await pc('along-add', { text, lang: 'en' });
+  const real = () => glasses({ get: (name) => ask(name.split('?')[1]), post: (name, body) => along.phone[`POST ${name}`]({}, { body }) });
+  const g = real(); await g.pass(2); assert.match(g.screen, /3\/3[\s\S]*C3/); const h = real(); await h.pass(3); assert.equal(h.tools.open, '', 'after a reload'); assert.equal(h.tools.note, 'With you: 3');
+  const busy = glasses({ free: () => false }); busy.tools.take({ kind: 'along', do: 'show', lang: 'en', set: setOf('Room D4', 'Room E5') }); assert.match(busy.screen, /E5/); assert.deepEqual(busy.posts, [{ name: 'along-shown', body: { id: 'c1' } }], 'opened by hand is shown too');
+  await pc('along-clear');
+  const k = glasses(), set = setOf('- milk\n- eggs'), as = (asText) => ({ ...set, mark: `t${asText}`, cards: [{ ...set.cards[0], asText, shown: true }] }); await k.pass(); await k.send({ along: set }); k.t += 1000; k.tools.tap(); await k.send({ along: as(true) }); assert.doesNotMatch(k.screen, /Line/); await k.send({ along: as(false) }); k.tools.up(); assert.match(k.screen, /√ milk/);
+});
+
+test('"forget everything" that the page hears of late: what was pasted since then comes back at once', async () => {
+  const g = glasses(); await g.pass(); const set = setOf('Room E5'); await g.send({ along: set }); const n = g.asked.length;
+  g.tools.forgetAll(); await settle(); assert.equal(g.tools.note, ''); assert.equal(g.asked.length, n + 1, 'it asks again at once, although a question was open'); assert.equal(g.asked.at(-1), 'stage-wait?on=1');
+  await g.send({ along: { ...set, cards: [{ ...set.cards[0], shown: true }] } }); assert.match(g.screen, /E5/);
+  g.tools.forgetAll(); await settle(); await g.send({ along: { ...setOf(), left: 0 } }); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
 });
 
 // ---- the real bridge -------------------------------------------------------------------

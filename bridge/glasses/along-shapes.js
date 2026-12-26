@@ -8,7 +8,7 @@ import { L, T, quiet, mark, lineOf } from './lens.js';
 import { glued } from './text.js';
 import { wideOf } from './pick.js';
 import { keys, withHold } from './menu.js';
-import { kindOf, guessWide, wholeOf } from './along-kind.js';
+import { kindOf, guessWide, wholeOf, isValue } from './along-kind.js';
 
 const Z = L.size, TOP = 40, LOW = L.last - 6, HIGH = LOW - TOP;               // between the top line and the lowest thing that is painted
 export const WORDS = {
@@ -77,10 +77,10 @@ function table(rows) {
 // ---- a list: one line large, the next ones quiet under it -------------------------------------------------------------------------
 const ITEM = L.right - L.mark;
 const itemOf = (text) => largest(text, [[Z.title, 3], [Z.text, 6], [Z.small, 8]], ITEM);
-function listAt(items, at, ticked) {
-  const now = itemOf(items[at].text), tick = (i) => ticked.includes(i);
-  let y = TOP + 8;
-  const shapes = [mark(Math.round(y + lineOf(now.size) / 2), { done: tick(at), lit: true }), ...column(T, now, L.mark, y)];
+function listAt({ head, items }, at, ticked) {
+  const now = itemOf(items[at].text), tick = (i) => ticked.includes(i), over = head && now.high + 8 + lineOf(Z.small) <= HIGH - 8;
+  let y = TOP + (over ? lineOf(Z.small) + 8 : 8);
+  const shapes = [...(over ? [quiet(head, L.left, TOP + lineOf(Z.small) / 2, Z.small)] : []), mark(Math.round(y + lineOf(now.size) / 2), { done: tick(at), lit: true }), ...column(T, now, L.mark, y)];
   y += now.high + 12;
   // a next line that is too long for one is broken, and stands there only when all of it fits
   for (let i = at + 1; i < items.length; i++) {
@@ -108,13 +108,28 @@ export function pagesOf(text) {
   return pages;
 }
 
+/** Cells of a spreadsheet, three columns or more: each column under its heading, or null when they do not fit side by side. */
+function gridOf(text) {
+  const rows = text.split('\n').map((l) => l.split('\t')), n = rows[0].length;
+  if (n < 3 || rows.length < 2 || rows.some((r) => r.length !== n)) return null;
+  for (const size of [Z.text, Z.small]) {
+    const room = rows[0].map((_, c) => Math.max(...rows.map((r) => wide(r[c], size)))), high = rows.length * lineOf(size), gap = Math.min(40, (L.wide - room.reduce((a, b) => a + b, 0)) / (n - 1));
+    if (gap < 14 || high > HIGH) continue;
+    // figures stand under each other at their right end, words at their left
+    const columns = room.map((w, c) => { const from = Math.round(L.left + room.slice(0, c).reduce((a, b) => a + b + gap, 0)), right = c > 0 && rows.slice(1).every((r) => !r[c].trim() || isValue(r[c].trim())); return { x: right ? Math.round(from + w) : from, right }; });
+    return { size, lines: text.split('\n'), high, columns };
+  }
+  return null;
+}
+const grid = ({ size, lines, columns }, y) => lines.flatMap((line, i) => line.split('\t').flatMap((cell, c) => (cell.trim() ? [T(cell.trim(), columns[c].x, Math.round(y + (i + 0.5) * lineOf(size)), size, columns[c].right ? { align: 'right' } : {})] : [])));
+
 // ---- a card -----------------------------------------------------------------------------------------------------------------------------
 /** A card as it can be shown: { kind, parts, title, screens }. Parts that do not fit in their picture: the text instead. */
 export function cardOf(text, asText = false) {
   const got = kindOf(text, { asText }), { kind, parts } = got;
-  const fits = kind === 'number' ? large({ ...parts, main: parts.number }) : kind === 'pairs' ? table(parts.rows) && parts.rows.every((r) => large({ pre: r.name, main: r.value })) : kind === 'list' ? parts.items.every((i) => itemOf(i.text)) : true;
+  const fits = kind === 'number' ? large({ ...parts, main: parts.number }) : kind === 'pairs' ? table(parts.rows) && parts.rows.every((r) => large({ pre: r.name, main: r.value })) : kind === 'list' ? parts.items.every((i) => itemOf(i.text)) && (!parts.head || (inOne(parts.head, Z.small, L.wide) && itemOf(parts.items[0].text).high <= 150)) : true;
   const card = fits ? got : { ...got, kind: 'text', parts: { text: wholeOf(got) } };
-  if (card.kind === 'text') card.pages = pagesOf(card.parts.text);
+  if (card.kind === 'text') { const cells = gridOf(card.parts.text); card.pages = cells ? [cells] : pagesOf(card.parts.text); }
   card.screens = card.kind === 'pairs' ? 1 + parts.rows.length : card.kind === 'list' ? parts.items.length : card.pages?.length ?? 1;
   return card;
 }
@@ -126,14 +141,14 @@ export function shapesOf(card, { lang = 'en', screen = 0, at = 0, of = 1, ticked
   const right = kind === 'pairs' || card.screens < 2 ? '' : (kind === 'list' ? w.line : w.page).replace('{n}', `${n + 1}/${card.screens}`);
   const left = of > 1 ? `${w.here}   ${at + 1}/${of}` : w.here, row = kind === 'pairs' && n ? parts.rows[n - 1] : null;
   const body = kind === 'number' ? large({ ...parts, main: parts.number }) : row ? large({ pre: row.name, main: row.value }) : kind === 'pairs' ? table(parts.rows)
-    : kind === 'list' ? listAt(parts.items, n, ticked) : column(T, card.pages[n], L.left, card.screens > 1 ? TOP : TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8));
+    : kind === 'list' ? listAt(parts, n, ticked) : card.pages[n].columns ? grid(card.pages[n], TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8)) : column(T, card.pages[n], L.left, card.screens > 1 ? TOP : TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8));
   const touch = kind === 'list' ? 'tick' : kind === 'pairs' ? 'show' : '';
   // where a tap has a use of its own, the page puts "Hold: talk" into the words itself, and the picture has it from here
   const low = touch ? keys(lang, touch, move, 'back') : keys(lang, 'hold', move, 'back'), bottom = withHold(low);
   const done = (i) => (ticked.includes(i) ? '√' : '○');
   // the same in words, for a screen reader and for glasses that take no picture
   const said = kind === 'number' ? ['', parts.pre.trim(), parts.number, parts.post.trim()] : row ? ['', row.name, row.value] : kind === 'pairs' ? parts.rows.map((r) => `${r.name}   ${r.value}`)
-    : kind === 'list' ? parts.items.slice(n, n + 6).map((i, k) => `${k ? '  ' : '>'} ${done(n + k)} ${i.text}`) : card.pages[n].lines;
+    : kind === 'list' ? [...(parts.head ? [parts.head] : []), ...parts.items.slice(n, n + 6).map((i, k) => `${k ? '  ' : '>'} ${done(n + k)} ${i.text}`)] : card.pages[n].lines;
   return {
     shapes: [quiet(left, L.left, L.top, Z.small), ...(right ? [quiet(right, L.right, L.top, Z.small, { align: 'right' })] : []), ...body],
     bottom, words: [[left, right].filter(Boolean).join('   '), ...said.map((l) => l.replaceAll('\t', TAB)), low],
