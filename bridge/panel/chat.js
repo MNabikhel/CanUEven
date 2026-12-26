@@ -469,7 +469,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       rest.append(earlier());
       return [rest];
     }
-    const came = make('div', 'chat-came'), head = make('div', 'chat-top'), nav = make('div', 'chat-top-buttons'), big = make('div', 'chat-big');
+    const came = make('div', 'chat-came'), head = make('div', 'chat-top'), nav = make('div', 'chat-top-buttons'), big = make('div', `chat-big${line?.tool ? ' chat-short' : ''}`);
     if (others) nav.append(earlier());
     if (line) nav.append(button('chat-quiet', t('close'), closeLine));
     head.append(make('span', 'chat-said', busy ? busy.said : line.said), nav);
@@ -601,6 +601,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     did,
     change,
     look,
+    /** A sentence was pressed on the page: the answer to the one before no longer stands here. */
+    rest() { if (busy || whole || !find(current)) return; current = null; draw(); },
     wipe() { clear(); draw(); },       // Work IQ went off: what it answered leaves this screen too
     close() {
       gone = true;

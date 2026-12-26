@@ -27,6 +27,8 @@ export const STYLE = `
 .chat-said { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-top-buttons { display: flex; gap: 20px; flex: none; }
 .chat-big { flex: 1 1 18em; align-self: center; min-width: min(18em, 100%); max-width: 38em; font-size: 1.25rem; line-height: 1.75rem; overflow-wrap: anywhere; text-wrap: pretty; }
+/* the display on the page shows it too, and stays in view: a long list is scrolled here */
+.chat-short { max-height: 8.75rem; overflow-y: auto; }
 .chat-came .chat-words { min-width: 0; }
 .chat-words > span { display: block; }
 .chat-words > span + span { margin-top: 8px; }
