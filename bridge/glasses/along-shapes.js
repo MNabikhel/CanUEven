@@ -127,14 +127,15 @@ export function shapesOf(card, { lang = 'en', screen = 0, at = 0, of = 1, ticked
   const left = of > 1 ? `${w.here}   ${at + 1}/${of}` : w.here, row = kind === 'pairs' && n ? parts.rows[n - 1] : null;
   const body = kind === 'number' ? large({ ...parts, main: parts.number }) : row ? large({ pre: row.name, main: row.value }) : kind === 'pairs' ? table(parts.rows)
     : kind === 'list' ? listAt(parts.items, n, ticked) : column(T, card.pages[n], L.left, card.screens > 1 ? TOP : TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8));
-  const touch = kind === 'list' ? 'tick' : kind === 'pairs' ? (n < parts.rows.length ? 'show' : 'goBack') : '';
-  const bottom = touch ? withHold(keys(lang, touch, move, 'back')) : keys(lang, 'hold', move, 'back');
+  const touch = kind === 'list' ? 'tick' : kind === 'pairs' ? 'show' : '';
+  // where a tap has a use of its own, the page puts "Hold: talk" into the words itself, and the picture has it from here
+  const low = touch ? keys(lang, touch, move, 'back') : keys(lang, 'hold', move, 'back'), bottom = withHold(low);
   const done = (i) => (ticked.includes(i) ? '√' : '○');
   // the same in words, for a screen reader and for glasses that take no picture
   const said = kind === 'number' ? ['', parts.pre.trim(), parts.number, parts.post.trim()] : row ? ['', row.name, row.value] : kind === 'pairs' ? parts.rows.map((r) => `${r.name}   ${r.value}`)
     : kind === 'list' ? parts.items.slice(n, n + 6).map((i, k) => `${k ? '  ' : '>'} ${done(n + k)} ${i.text}`) : card.pages[n].lines;
   return {
     shapes: [quiet(left, L.left, L.top, Z.small), ...(right ? [quiet(right, L.right, L.top, Z.small, { align: 'right' })] : []), ...body],
-    bottom, words: [[left, right].filter(Boolean).join('   '), ...said.map((l) => l.replaceAll('\t', TAB)), bottom],
+    bottom, words: [[left, right].filter(Boolean).join('   '), ...said.map((l) => l.replaceAll('\t', TAB)), low],
   };
 }

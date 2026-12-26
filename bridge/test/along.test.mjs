@@ -81,6 +81,7 @@ const setOf = (...texts) => ({ mark: `m${++marks}`, lang: 'en', left: 3_600_000,
 function glasses(more = {}) {
   const g = { drawn: [], home: 0, t: 1_000_000, posts: [], asked: [], news: [], cut: false, screen: 'home' };
   g.tools = makeTools({
+    say: (text) => { assert.equal(typeof text, 'string', 'what is read out is one text'); g.said = text; },
     draw: (s) => { g.drawn.push(s); g.screen = s; }, home: (under) => { g.home++; g.screen = under && !under.startsWith('home') ? under : ['home', g.tools.note].join('\n'); }, current: () => g.screen, now: () => g.t, voice: () => true, hear: async () => true, deaf() {},
     get: async (name) => { if (!name.startsWith('stage-wait')) throw new Error('no'); g.asked.push(name); if (g.cut) throw new Error('no connection'); return g.news.shift() ?? new Promise((r) => { g.answer = r; }); },
     post: async (name, body) => { if (g.cut) throw new Error('no connection'); g.posts.push({ name, body }); return {}; }, ...more,
@@ -94,9 +95,9 @@ const TALK = { kind: 'stage', do: 'open', lang: 'en', talk: { id: 'a'.repeat(12)
 test('a card opens at once, without waiting for the next second, and the page asks again right away', async () => {
   const g = glasses(); await g.pass(); assert.deepEqual(g.asked, ['stage-wait?on=1']);
   const set = setOf('Door code: 0815#'); await g.send({ along: set });
-  assert.equal(g.tools.open, 'along'); assert.match(g.screen, /^With you\n\nDoor code:\n0815#/); assert.deepEqual(g.posts, [{ name: 'along-shown', body: { id: 'c0' } }]); assert.equal(g.asked[1], `stage-wait?along=${set.mark}&on=1`);
+  assert.equal(g.tools.open, 'along'); assert.match(g.screen, /^With you\n\nDoor code:\n0815#/); assert.match(g.said, /0815#/); assert.deepEqual(g.posts, [{ name: 'along-shown', body: { id: 'c0' } }]); assert.equal(g.asked[1], `stage-wait?along=${set.mark}&on=1`);
   g.tools.close(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, 'With you: 1'); g.tools.down(); assert.equal(g.tools.open, 'along', 'a swipe down on the first screen opens it');
-  await g.send({ along: { ...setOf('Door code: 0815#', 'B2.14'), cards: [{ ...set.cards[0], shown: true }, { id: 'c1', text: 'B2.14', asText: false, shown: false }] } }); assert.match(g.screen, /2\/2[\s\S]*B2\.14/, 'the new one is shown');
+  await g.send({ along: { ...setOf('Door code: 0815#', 'B2.14'), cards: [{ ...set.cards[0], shown: true }, { id: 'c1', text: 'B2.14', asText: false, shown: false }] } }); assert.match(g.screen, /2\/2[\s\S]*B2\.14/, 'the new one is shown'); assert.equal(g.drawn.filter((s) => /2\/2|1\/2/.test(s)).length, 1, 'and drawn once, not after the old one'); const n = g.drawn.length; await g.pass(5); assert.equal(g.drawn.length, n);
 });
 
 test('swipes go through the pages of a card and then to the next one; taps tick and enlarge', async () => {
@@ -104,7 +105,7 @@ test('swipes go through the pages of a card and then to the next one; taps tick 
   assert.match(g.screen, /4\/4[\s\S]*4711/); g.tools.down(); assert.match(g.screen, /4\/4/, 'the last one stays');
   g.tools.up(); assert.match(g.screen, /3\/4[\s\S]*Room {3}B2\.14\nCode/); g.tools.tap(); assert.match(g.screen, /\nRoom\nB2\.14\n/); g.tools.tap(); assert.match(g.screen, /\nCode\n0815\n/); g.tools.tap(); assert.match(g.screen, /Room {3}B2/);
   g.tools.up(); assert.match(g.screen, /2\/4 {3}Line 2\/2/, 'from below, the last line comes first'); g.tools.up(); g.tools.tap(); assert.match(g.screen, /Line 2\/2/, 'a tap ticks and goes on'); g.tools.up(); assert.match(g.screen, /> √ milk/); g.tools.tap(); assert.match(g.screen, /> ○ milk/, 'and takes a tick back');
-  g.tools.up(); const at = Number(/Page (\d+)\/(\d+)/.exec(g.screen)[1]); assert.ok(at > 1); for (let i = 1; i < at; i++) g.tools.up(); assert.match(g.screen, /1\/4 {3}Page 1\//); g.tools.up(); assert.match(g.screen, /1\/4 {3}Page 1\//);
+  g.tools.up(); const at = Number(/Page (\d+)\/(\d+)/.exec(g.screen)[1]); assert.ok(at > 1); for (let i = 1; i < at; i++) g.tools.up(); assert.match(g.screen, /1\/4 {3}Page 1\//); g.tools.down(); g.tools.close(); g.tools.down(); assert.match(g.screen, /1\/4 {3}Page 2\//, 'opened again where it was left'); g.tools.up(); g.tools.up(); assert.match(g.screen, /1\/4 {3}Page 1\//);
 });
 
 test('with the connection cut every card can still be swiped, and after a reload the set is there again without opening by itself', async () => {

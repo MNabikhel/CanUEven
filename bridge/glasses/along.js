@@ -22,6 +22,7 @@ export default {
     let at = 0, screen = 0, waits = null;                                   // the card shown, which of its screens; waits: { id, since }: a new one that has no display yet
     const now_ = () => cards[at], w = () => inLanguage(WORDS, lang);
     const many = () => `${w().here}${lang === 'en' ? ': ' : '：'}${cards.length}`;
+    const drawn = () => shapesOf(now_().card, { lang, screen, at, of: cards.length, ticked: now_().ticked });
     const go = (to, last = false) => { at = to; screen = last && now_().card.kind !== 'pairs' ? now_().card.screens - 1 : 0; };
 
     /** Another set from the computer. True when it is another one than before. */
@@ -35,20 +36,22 @@ export default {
       const fresh = cards.findLast((c) => !c.shown && !was.has(c.id));      // of several, the last one pasted
       if (fresh) waits = { id: fresh.id, since: now() };
       if (waits && !cards.some((c) => c.id === waits.id)) waits = null;
-      if (!cards.length && isOpen()) leave(); else if (isOpen()) redraw();
-      showNew();
+      if (!cards.length) { if (isOpen()) leave(); } else if (!showNew() && isOpen()) redraw();
       return true;
     }
     /** May a card come over what is on the display? Not over a talk, and not over a tool that may be asking something. */
     const calm = () => { const which = page.showing(); return !which || which === 'along' || (CALM.has(which) && !(which === 'stage' && page.other('stage').taken())); };
+    /** The new card takes the display, when it may. True when it did. */
     function showNew() {
-      if (!waits || !(page.voice?.() ?? false)) return;
-      if (now() - waits.since > FRESH_MS) { waits = null; return; }
-      const to = cards.findIndex((c) => c.id === waits.id);
-      if (!calm() || !takeOver(() => go(to))) return;
-      const { id } = waits; waits = null; cards[to].shown = true;
+      if (!waits || !(page.voice?.() ?? false)) return false;
+      if (now() - waits.since > FRESH_MS) { waits = null; return false; }
+      const { id } = waits, to = cards.findIndex((c) => c.id === id);
+      if (!calm() || !takeOver(() => { go(to); waits = null; cards[to].shown = true; })) return false;
       Promise.resolve(post('along-shown', { id })).catch(() => {});          // not told: it opens once more after a reload
+      return true;
     }
+    /** Opened by hand: at the card that waits, else where it was left. */
+    const opening = () => { if (waits) go(cards.findIndex((c) => c.id === waits.id)); waits = null; };
     const gone = () => { cards = []; waits = null; at = screen = until = 0; };
 
     return {
@@ -58,11 +61,11 @@ export default {
       take(tool) {
         came(tool.set); lang = tool.lang ?? lang;
         if (!cards.length) return tell(inLanguage(NONE, lang));
-        waits = null; go(at);
+        opening();
         return open();
       },
-      screen: () => shapesOf(now_().card, { lang, screen, at, of: cards.length, ticked: now_().ticked }).words,
-      picture: () => shapesOf(now_().card, { lang, screen, at, of: cards.length, ticked: now_().ticked }),
+      screen: () => drawn().words,
+      picture: () => { const { words, ...all } = drawn(); return { ...all, words: words.join('\n') }; },
       tap() {
         const { card, ticked } = now_();
         if (card.kind === 'pairs') screen = (screen + 1) % card.screens;
@@ -75,7 +78,7 @@ export default {
       up() { const { card } = now_(); if (card.kind !== 'pairs' && screen > 0) screen--; else if (at > 0) go(at - 1, true); },
       note: () => (cards.length ? many() : ''),
       swipes: () => cards.length > 0,
-      fromHome() { waits = null; go(at); },
+      fromHome: () => opening(),
       comesBack: () => cards.length > 0,                                    // a question asked over a card goes back to it
       empty: () => !cards.length,
       keeps: () => (cards.length ? many() : ''),
