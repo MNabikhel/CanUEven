@@ -281,18 +281,19 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       return all.map((t) => viewOf(c, t));
     },
 
-    /** Use a tool: { text, data }. See api.md. */
-    async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false, onSlow = null, saw = null } = {}) {
+    /** Use a tool: { text, data }. See api.md. quiet: a look that nobody asked for just now (the day on the first screen). It has a
+     *  count of its own and is not noted as shown, or it would change what a yes on the glasses was given to. It never changes anything. */
+    async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false, onSlow = null, saw = null, quiet = false } = {}) {
       let asked = false;
       try {
       api.mayShow({ encrypted });
       let { c, tool } = await usable(id, name, signal, false, onSlow);
       // before a change the list is asked for again: the service may have changed the tool since the owner was shown it
       if (!readsNow(c, tool)) ({ c, tool } = await usable(id, name, signal, true, onSlow));
-      const sent = checkArgs(tool, args), who = by?.app ? `app ${by.app}` : 'questions', reads = readsNow(c, tool);
+      const sent = checkArgs(tool, args), who = quiet ? 'by itself' : by?.app ? `app ${by.app}` : 'questions', reads = readsNow(c, tool);
       count(who);
       if (!reads) {
-        if (typeof confirm !== 'function') throw plain('This changes something, so it needs a yes on the glasses first.', 'needs-yes', 403);
+        if (quiet || typeof confirm !== 'function') throw plain('This changes something, so it needs a yes on the glasses first.', 'needs-yes', 403);
         // what the person is shown: as it was when they were first asked (plan), or as it is now
         const seenThen = saw ?? await look(c, tool, sent, signal), plan = planOf(c, tool, sent, by);
         if (await confirm(plan) !== true) throw plain('Not done: there was no yes.', 'said-no', 403);
@@ -319,7 +320,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       if (no?.partly) throw Object.assign(plain(`${c.name} did it only in part. Not done for: ${oneLine(secretsIn(seen(no.partly), true), 200)}.`, 'failed', 502), { unsure: true });
       if (no && !no.later) throw plain(`${c.name} did not do that.${no.why ? ` It said: ${oneLine(secretsIn(seen(no.why), true), 300)}` : ` Look in ${c.name}.`}`, 'failed', 502);
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${whyNot(seenAll(r.data ?? null, secretsIn), text) || 'nothing'}`, 'failed', 502);
-      if (reads) remember(c, name, sent, { data: r?.data === undefined ? null : seenAll(r.data, (x) => secretsIn(x)), text });
+      if (reads && !quiet) remember(c, name, sent, { data: r?.data === undefined ? null : seenAll(r.data, (x) => secretsIn(x)), text });
       return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)) };
       // unchanged: nothing can have happened there, and the person may be told so
       } catch (e) { if (!asked || e.sent === false) e.unchanged = true; throw e; }

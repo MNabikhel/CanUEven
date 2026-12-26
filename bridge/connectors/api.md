@@ -5,7 +5,7 @@
 
     connectors.list()                  -> [{ id, name, kind, made, state }]          state: 'ready' or 'sign-in'
     await connectors.tools(id)         -> [{ name, title, about, reads, on, args: [{ name, type, needed, about, choices?, fields? }] }]
-    await connectors.call(id, tool, args, { by, confirm, signal, encrypted })   -> { text, data }
+    await connectors.call(id, tool, args, { by, confirm, signal, encrypted, quiet })   -> { text, data }
 
 For a trial run or a check, connect the made-up calendar and to-do list. In a check, give it a
 temporary folder, so that nobody's own list is touched:
@@ -55,6 +55,11 @@ its own tools (`shared.mjs`); such a tool has `via`, the name of the one behind 
   service changes what the tool is.
 - `signal`: an AbortSignal. `encrypted`: did the request that shows the answer come over an encrypted
   connection (`ctx.encrypted`); the owner can ask for that.
+- `quiet: true`: for a look that nobody asked for just now, such as the day on the first screen
+  (`features/day.mjs`), and only after the person switched that on. Every rule above holds, but the look
+  counts neither as a question nor as an app's (30 a minute of its own), and what it found is not noted
+  as "what the person was last shown", which is what a change is compared with after a yes. It can only
+  read: anything else is refused (`needs-yes`), also with `confirm`.
 - `data`: the answer as an object when the service gave one, otherwise null. `text`: the same as text.
   After a change, an answer that says it was not done is an error here (`failed`). One that says it is still
   being worked on is an answer: `notDone(data)` in `known.mjs` tells `{ later: true }`.
