@@ -13,14 +13,14 @@ let k = new Date().getUTCHours() - 10; if (k > 12) k -= 24;
 const TZ = k === 0 ? 'UTC' : `Etc/GMT${k > 0 ? '+' : ''}${k}`;
 const NOTES = (dir) => { mkdirSync(join(dir, 'kept'), { recursive: true }); writeFileSync(join(dir, 'kept', 'remembered.json'), JSON.stringify({ on: true, items: [] })); };
 const one = (label, more = {}) => ({ label, seconds: 2400, left: 2000, ...more });
-const page = (timers = []) => ({ headers: { 'x-tools': Buffer.from(JSON.stringify({ has: [...(timers.length ? ['timer'] : []), 'list'], timers, ...(timers.length ? { about: { kind: 'timer', timers } } : {}) })).toString('base64') } });
-const isWho = (asked) => /Answer yes or no|只回答yes或no/u.test(asked.messages[0].content);
+const page = (timers = [], how = {}) => ({ ...how, headers: { 'x-tools': Buffer.from(JSON.stringify({ has: [...(timers.length ? ['timer'] : []), 'list'], timers, ...(timers.length ? { about: { kind: 'timer', timers } } : {}) })).toString('base64') } });
+const isWho = (asked) => /Answer yes or no|只回答yes或no/u.test(asked.messages?.[0].content ?? '');      // with Work IQ on, a question has no messages
 /** The bridge with a model that fills in `form` and answers `who` when asked whether the sentence was for the glasses. */
 async function bridge(t, more = {}) {
   const say = { form: { deed: 'nothing' }, who: 'yes', answer: '[question] Fine words.' };
   const w = await watched(t, { before: NOTES, forms: () => say.form, answer: (q, asked) => (isWho(asked) ? say.who : say.answer), ...more, env: { TZ, ...more.env } });
   w.say = say;
-  w.send = async (text, form, timers = [], who = 'yes') => { Object.assign(say, { form, who }); w.model.asked.length = 0; return (await w.post('ask-text', { text }, page(timers))).json; };
+  w.send = async (text, form, timers = [], who = 'yes', how = {}) => { Object.assign(say, { form, who }); w.model.asked.length = 0; return (await w.post('ask-text', { text }, page(timers, how))).json; };
   return w;
 }
 const offersOf = (got) => got.tool?.offers?.map((o) => o.say) ?? [];
@@ -148,6 +148,19 @@ test('what is finished on the to-do list is not said to be on the shopping list,
     const tapped = (await w.post('ask-text', { text: line }, seen(title))).json;
     assert.deepEqual(tapped.tool?.tick, ['trim the hedge'], tapped.reply);
   }
+});
+test('when the second question fails, the question itself is still asked, and nothing is offered', async (t) => {
+  const w = await bridge(t); w.say.answer = '[question] Varnish dries slowly.';
+  const got = await w.send('The varnish stays wet for an hour and a quarter, so say something after that', { deed: 'start_timer', thing: 'varnish', words: 'an hour and a quarter' }, [], { status: 500 });
+  assert.match(got.reply ?? JSON.stringify(got), /Varnish dries slowly/); assert.equal(got.tool, undefined);
+});
+test('with Work IQ on, no form is asked for, and who a sentence is for is asked only of the model on this computer', async (t) => {
+  const w = await bridge(t, { env: { WORK_IQ: '1' } });
+  await w.send('The varnish stays wet for an hour and a quarter, so say something after that', { deed: 'start_timer', thing: 'varnish', words: 'an hour and a quarter' }, [], 'yes', { from: 'computer' });
+  assert.ok(w.model.asked.length > 0 && !w.model.asked.some((a) => a.response_format)); assert.equal(w.model.refused.length, 0);
+  const got = await w.send(CHILD, null, [], 'no', { from: 'computer' });
+  assert.equal(got.tool?.kind, 'meant', got.reply);
+  assert.ok(w.model.asked.length > 0 && w.model.asked.every(isWho), 'one short request, to the model on this computer');
 });
 test('where the model says stop, holding the timer is offered as well', async () => {
   const text = "Wait, not while I'm out of the room", now = await nowWith(text, { timers: [one('chess')] });

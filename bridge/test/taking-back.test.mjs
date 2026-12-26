@@ -19,7 +19,7 @@ const done = async (text) => {
 };
 
 const TAKEN = [
-  'stop the timer, it can stay', 'stop the timer. Keep it.', 'take milk off the list, I changed my mind', 'delete the tea timer, I still need it',
+  'stop the timer, it can stay', 'stop the timer. Keep it.', 'delete the tea timer, I still need it',
   'tick off bread, not yet', 'clear my list, no', "cancel the pasta timer, don't", 'remove eggs from my list, I\'m joking',
   'cancel all timers, is what he said', 'cancel all timers is what she said', 'please stop the timer, no, don\'t', 'cross off bread and butter; not yet',
   '停止计时，先别', '把面包删掉，别', '把雞蛋劃掉。還要用', '把鸡蛋划掉。还要用', '取消计时器，不行', '清空清单，还是留着吧', '把牛奶删掉，我开玩笑的',
@@ -43,6 +43,16 @@ test('a reason, thanks or a second order behind it is no taking back', () => {
   ]) assert.notEqual(keptAfterAll(said), 'all', said);
 });
 
+// decided: behind an order to stop or remove something, "I changed my mind" is the reason for it ("undo" brings it back).
+// "cancel that reminder, I changed my mind" alone keeps the reminder (second-reading-reminders.test.mjs)
+test('"take milk off the list, I changed my mind" takes the milk off', async () => {
+  for (const [said, tool] of [['take milk off the list, I changed my mind', { do: 'change', off: ['milk'] }], ['remove eggs from my list, I changed my mind', { do: 'change', off: ['eggs'] }], ['stop the timer, I changed my mind', { do: 'stop' }]]) {
+    assert.notEqual(keptAfterAll(said), 'all', said);
+    const got = await done(said);
+    for (const [key, value] of Object.entries(tool)) assert.deepEqual(got?.reply.tool?.[key], value, `${said}: ${JSON.stringify(got?.reply)}`);
+  }
+});
+
 test('and those orders are still carried out', async () => {
   for (const said of [
     'stop the timer', 'stop the timer, please', 'stop the timer, thanks', 'stop the timer, no thanks', 'no, stop the timer', 'cancel the timer, I already called her',
@@ -55,4 +65,14 @@ test('and those orders are still carried out', async () => {
     assert.ok(got?.reply.tool, said);
     assert.notEqual(got.name, 'takeback', said);
   }
+});
+
+test('what is made with such words in it is no removal: the note, the reminder or the line is made as it was said', async () => {
+  for (const said of [
+    'take a note: stop the direct debit, no', 'note: cancel the gym, not yet', 'remind me to cancel the gym, no', 'add to my to-do list: stop the direct debit, no', 'write down: delete the old photos, no',
+    '记一下：停掉自动扣款，不行', '提醒我取消健身卡，别', '新建笔记：取消健身卡，不行', '把取消健身卡加到待办清单，不行', '待办加一条：取消健身卡，别',
+  ]) assert.equal(keptAfterAll(said), '', said);
+  for (const said of ['take a note: stop the direct debit, no', '记一下：停掉自动扣款，不行']) assert.equal((await done(said))?.name, 'kept', said);
+  // of two orders it cannot be told which one was taken back: nothing is done
+  for (const said of ['add milk and stop the timer, no', 'set a timer for five minutes and cancel the other one, no']) assert.equal(keptAfterAll(said), 'all', said);
 });

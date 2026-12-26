@@ -54,7 +54,11 @@ export const ZH = {
   "Start LM Studio's server": '启动 LM Studio 的服务器', 'Or open LM Studio and switch the server on in its Developer tab.': '也可以打开 LM Studio，在 Developer 页里打开服务器。', 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   // Home: all is well
   'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码',
-  'Everything works': '一切正常', 'Everything else works': '其他一切正常', 'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', Glasses: '眼镜', Connected: '已连接', 'Connected.': '已连接。', 'Showing CanUEven': '正在显示 CanUEven', 'Not ready': '还没有就绪',
+  'Everything works': '一切正常', 'Everything else works': '其他一切正常', 'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', Glasses: '眼镜', Connected: '已连接',
+  'Connected on the same Wi-Fi, with an old code. Not encrypted: others on this network may be able to read along. Scan the code on Home again.': '已通过同一个 Wi-Fi 连接，用的是旧二维码。没有加密：这个网络上的其他人可能看得到内容。请重新扫描主页上的二维码。',
+  'Connected on the same Wi-Fi. Hidden from people who only listen, not from someone who tampers with the network.': '已通过同一个 Wi-Fi 连接。只是监听的人看不到内容，但篡改网络的人仍然可以。',
+  'Connected over an encrypted connection, with an old code that will stop working. Scan the code on Home again.': '已通过加密连接连上，但用的是旧二维码，它以后会失效。请再扫一次“主页”上的码。',
+  'Connected over an encrypted connection.': '已通过加密连接连上。', 'No phone is connected now.': '现在没有手机连接。', 'Connected.': '已连接。', 'Showing CanUEven': '正在显示 CanUEven', 'Not ready': '还没有就绪',
   'Ready, on this computer': '就绪，在这台电脑上', 'Ready, by a program you set up': '就绪，由你设置的程序识别', 'by a program you set up': '由你设置的程序识别', 'Ready, on another computer in your network': '就绪，在你网络里的另一台电脑上', 'on this computer': '在这台电脑上', 'on another computer in your network': '在你网络里的另一台电脑上', "Microsoft's Work IQ program": 'Microsoft 的 Work IQ 程序',
   // Home: the code
   'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连接同一个 Wi-Fi。', 'In the Even app, open': '在 Even 应用里打开 ', 'Even Hub': 'Even Hub', ', tap': '，点 ', '.': '。', 'and scan this code.': '，扫描这个二维码。', 'Scan QR': 'Scan QR',

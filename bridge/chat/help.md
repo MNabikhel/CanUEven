@@ -341,8 +341,8 @@ place: page.language
 ## cost
 ask: will i be charged; i am worried about the cost; am i paying for every question; stop it from spending money; subscription; is it free; what does it cost; do i pay per question; hidden costs; is there a subscription; how much money; price
 问: 使用要花钱吗; 会不会扣费; 要钱吗; 收费吗; 免费吗; 多少钱; 按次收费吗; 需要订阅吗
-en: CanUEven and LM Studio cost nothing. Claude or ChatGPT, if you choose one, charges your own key for each question and each app. Work IQ is billed to your company.
-zh: CanUEven 和 LM Studio 不收费。如果选了 Claude 或 ChatGPT，每个提问、每个应用都会记在你密钥所属的账户上收费。Work IQ 由微软向公司收费。
+en: CanUEven and LM Studio cost nothing. Claude or ChatGPT charges your own key for each question and app. Copilot uses up its allowance, then may charge. Work IQ is billed to your company.
+zh: CanUEven 和 LM Studio 不收费。Claude 或 ChatGPT 每个提问、每个应用都向你的密钥收费。Copilot 先用额度，超出后可能收费。Work IQ 由微软向公司收费。
 place: answers.from
 
 ## use-cloud
@@ -351,6 +351,13 @@ ask: can i use chatgpt; can i use claude; i have chatgpt plus; i have a claude s
 en: With your own API key from OpenAI or Anthropic; a ChatGPT or Claude subscription is not one. Your questions then go to that company, and it charges for each.
 zh: 需要 OpenAI 或 Anthropic 的 API 密钥，ChatGPT 或 Claude 会员不算。之后问题会发给那家公司，按次收费。
 place: answers.cloud
+
+## use-copilot
+ask: can i use github copilot; can i use copilot; i have a copilot subscription; i have copilot at work; how do i use copilot; does github copilot work; set up copilot
+问: 可以用 github copilot 吗; 可以用 copilot 吗; 我有 copilot 订阅; 公司有 copilot; 怎么用 copilot; 怎么设置 copilot
+en: Yes, GitHub Copilot, not Microsoft's Copilot in Word or Teams. Choose it in Settings. Questions go to GitHub and the company that made the model, and use your allowance. At work, ask IT first.
+zh: 可以用 GitHub Copilot，但不是 Word、Teams 里的微软 Copilot。在“设置”里选择它。问题会发给 GitHub 和制作模型的公司，并用掉你的额度。在公司请先问 IT。
+place: answers.from
 
 ## key-refused
 ask: the key is not accepted; invalid api key; my key does not work; out of credit; error 401; too many requests
@@ -370,9 +377,9 @@ place: answers.key
 ask: do you save this; is it private; does anything leave this computer; who can see my questions; is it private; is it listening all the time; do you save my questions; is my data sold; where do my questions go; privacy; is it safe
 问: 有内容会离开这台电脑吗; 我的问题会传出去吗; 谁能看到我的问题; 会一直在听吗; 会保存我的问题吗; 隐私; 安全吗
 en: With LM Studio, questions are answered on this computer; Claude, ChatGPT or a connected service gets something only after you choose it.
-  Answers go to the glasses through the Even app. Ordinary Wi-Fi is not encrypted. CanUEven saves and logs no questions; LM Studio may log them itself.
+  Answers go to the glasses through the Even app. On the same Wi-Fi, people who only listen cannot read them; someone who tampers with the network can. CanUEven saves and logs no questions; LM Studio may log them itself.
 zh: 用 LM Studio 时，问题在这台电脑上回答；只有你选择了 Claude、ChatGPT 或连接了服务，才会发送内容。
-  回答经过 Even 应用传到眼镜。普通 Wi-Fi 不加密。CanUEven 不保存也不记录问题；LM Studio 可能记在自己的日志里。
+  回答经过 Even 应用传到眼镜。在同一个 Wi-Fi 上，只是监听的人看不到内容，但篡改网络的人可以。CanUEven 不保存也不记录问题；LM Studio 可能记在自己的日志里。
 long: yes
 
 ## kept-how-long
@@ -637,8 +644,8 @@ place: home.connect
 ## scan-again
 ask: do i have to scan every time; must i scan again; scan the code again each time
 问: 每次都要重新扫码吗; 还要再扫一次吗
-en: After the phone locked or the Even app was closed, scan the code on Home again. The code stays the same until you change it.
-zh: 手机锁屏或关掉 Even 应用之后，请再扫一次主页上的码。码本身不变，除非你去换。
+en: After the phone locked or the Even app was closed, scan the code on Home again. It changes a little after a scan, so use the one on the screen, not a saved picture.
+zh: 手机锁屏或关掉 Even 应用之后，请再扫一次主页上的码。每次扫过后码会有一点变化，所以请扫屏幕上的，不要用保存的图片。
 place: home.connect
 
 ## code-hard-to-scan

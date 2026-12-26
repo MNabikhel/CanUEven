@@ -41,9 +41,10 @@ test('a key or a code left half saved by a stop is removed at the next start', a
     before: (dir) => {
       fs.writeFileSync(path.join(dir, '.env.new'), 'OPENAI_API_KEY=sk-made-up-half-saved-0123456789\n');
       fs.writeFileSync(path.join(dir, '.bridge-token.new'), 'made-up-half-saved-code-0123456789\n');
+      fs.writeFileSync(path.join(dir, '.bridge-seal.new'), '{"made":');
     },
   });
-  for (const f of ['.env.new', '.bridge-token.new']) assert.ok(!fs.existsSync(path.join(w.dir, f)), `${f} is still there`);
+  for (const f of ['.env.new', '.bridge-token.new', '.bridge-seal.new']) assert.ok(!fs.existsSync(path.join(w.dir, f)), `${f} is still there`);
 });
 
 test('an app open on two pages keeps no more than 64 KB between them', async (t) => {

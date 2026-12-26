@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrTerminal, savedKey } from './lib.mjs';
+import { savedCode } from './sealed.mjs';
 import { dataPaths, loadSettings, withoutSecrets } from './settings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +36,7 @@ async function targets() {
   // HOST set to this computer's own address: the bridge takes no connection from another device,
   // so only the address away from the Wi-Fi is left (the same rule and default as the bridge's).
   const localOnly = isLocalOnlyHost(process.env.HOST || '0.0.0.0');
-  const reachable = onlyFromAnywhere(await phoneTargets({ port, token: token(), remoteUrl }), localOnly);
+  const reachable = onlyFromAnywhere(await phoneTargets({ port, token: token(), code: savedCode(paths.seal, token()) || undefined, remoteUrl }), localOnly);
   if (!reachable.length && localOnly) {
     console.error('CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it over Wi-Fi.\n'
       + 'To use the phone, take the HOST line out of the settings file and start CanUEven again,\n'

@@ -96,6 +96,16 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   return is('daily', 'Ready', 'Tap the touchpad to talk, tap again to send.');
 }
 
+// How what the phone says travels (server.mjs, phoneWayNow). Sealed is not secure, and is never called so: docs/security.md, "The same Wi-Fi"
+const PHONE_WAY = {
+  open: 'Connected on the same Wi-Fi, with an old code. Not encrypted: others on this network may be able to read along. Scan the code on Home again.',
+  sealed: 'Connected on the same Wi-Fi. Hidden from people who only listen, not from someone who tampers with the network.',
+  old: 'Connected over an encrypted connection, with an old code that will stop working. Scan the code on Home again.',
+  encrypted: 'Connected over an encrypted connection.',
+};
+/** The same in one line for Settings. */
+export const phoneWay = (pc, now = Date.now()) => (pc?.phoneSeenAt && now - pc.phoneSeenAt < HERE_MS && PHONE_WAY[pc.phoneWay]) || 'No phone is connected now.';
+
 /** What is running, one fact a line: [[name, how it is, is it well]]. */
 export function homeFacts({ health: h, pc, setup, now = Date.now() }) {
   if (!h) return [];
@@ -105,7 +115,7 @@ export function homeFacts({ health: h, pc, setup, now = Date.now() }) {
     ['Model', !llm.ok ? 'Not ready' : `Ready, ${llm.cloud ? `at ${llm.provider}, over the internet` : llm.at && llm.at !== 'here' ? at(llm.at) : 'on this computer'}${llm.loaded === false && !llm.loading ? '. The first question will be slow while LM Studio loads it.' : ''}`, llm.ok],
     ['Hearing', !stt.ok ? stt.error : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
     ...(workIq?.on ? [['Work IQ', workIq.error ? `The last question could not use it. ${workIq.error}` : `On. Questions about your work are looked up in Microsoft 365, through ${workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`, !workIq.error]] : []),
-    ...(here ? [['Phone', 'Connected', true], ...(shows ? [['Glasses', 'Showing CanUEven', true]] : [])] : []),
+    ...(here ? [['Phone', PHONE_WAY[pc.phoneWay] ?? 'Connected', !['open', 'old'].includes(pc.phoneWay)], ...(shows ? [['Glasses', 'Showing CanUEven', true]] : [])] : []),
   ];
 }
 

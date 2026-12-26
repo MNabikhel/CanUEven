@@ -55,3 +55,30 @@ test('as one of two orders: that order is said to have taken too long, and no mo
   assert.notEqual(got.who, '', 'the sentence went on as a question');
   assert.match(JSON.stringify(got), /Last Time took too long/);
 });
+
+const timers = (got) => [got.tool, ...(got.tool?.also ?? []), ...(got.also ?? []).map((a) => a.tool)].filter((t) => t?.kind === 'timer').map((t) => `${t.do} ${t.seconds} ${t.label}`);
+const lines = (got) => [got.tool, ...(got.tool?.also ?? [])].filter((t) => t?.kind === 'list').flatMap((t) => t.items ?? []);
+
+test('a timer that also fits a line of the slow app is set, alone and beside another order', async () => {
+  const got = await said('put the kettle on a five minute timer', ALWAYS);
+  assert.deepEqual(timers(got), ['start 300 kettle'], got.reply);
+  assert.doesNotMatch(got.reply, /too long/);
+  assert.deepEqual(timers(await said('换水定个五分钟计时器', ALWAYS)), ['start 300 ']);
+  for (const slow of [ALWAYS, 0]) for (const text of ['add milk to my list and put the kettle on a five minute timer', 'put the kettle on a five minute timer and add milk to my list']) {
+    const two = await said(text, slow);
+    assert.deepEqual([timers(two), lines(two)], [['start 300 kettle'], ['milk']], `${text}: ${two.reply}`);
+    assert.doesNotMatch(two.reply, /too long|Not done/);
+  }
+});
+
+test('beside a timer or a list the slow app names its own part, and nothing that was done is asked for again', async () => {
+  for (const text of ['I just watered the plants and put the kettle on a five minute timer', 'put the kettle on a five minute timer and I just watered the plants', 'I just watered the plants and set a timer for five minutes', 'set a timer for five minutes and I just watered the plants']) {
+    const got = await said(text, ALWAYS);
+    assert.equal(timers(got).length, 1, `${text}: ${got.reply}`);
+    assert.match(got.reply, /^Last Time took too long\. Say this part again: I just watered the plants$/m, text);
+    assert.doesNotMatch(got.reply, /Say it again/);
+  }
+  const zh = await said('我刚浇了花，把牛奶加到购物清单', ALWAYS);
+  assert.deepEqual(lines(zh), ['牛奶']);
+  assert.match(zh.reply, /花的时间太长。请再说一次这部分：我刚浇了花$/mu);
+});

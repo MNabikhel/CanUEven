@@ -18,6 +18,7 @@ code and looked at. "Helper" means an AI helper, not a person.
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |
 | LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins |
+| Hiding from listeners on the same Wi-Fi | A recorder between Chromium and CanUEven, and between a made-up phone and CanUEven. See [below](#the-same-wi-fi) |
 | Start files and updates | For real, by a program, on Linux; GitHub is set up to do the same on its Windows machine and Mac |
 
 ## Nobody has tried
@@ -56,6 +57,28 @@ on each of the three to use the start file for real and to live a day with the a
 (`.github/workflows/checks.yml`). A few checks are left out on Windows, and the report of a run says why.
 This page does not say how the newest version did there: the run's own page on GitHub does.
 
+## The same Wi-Fi
+
+What it is, and what it cannot do: [security.md](security.md#the-same-wi-fi).
+
+- **A recorder stood between phone and computer** and kept every byte. With an old code it had the key, the
+  question, the sound and the answer; with the new code none of them, also not packed or written another way
+  (`bridge/test/sealed.test.mjs`). The same was done with the real page in Chromium, over a network address.
+- **What was recorded was sent again,** changed, cut short or mixed with rubbish: nothing was answered or done.
+- **All that the phone's page can ask for** gets the same answer as before (`bridge/test/sealed-use.test.mjs`).
+- **Speed,** in Chromium on Linux with a slowed-down processor and network, the middle of seven tries: the first answer
+  came 4 to 17 thousandths of a second later than before, and the page opened 0.14 to 0.17 seconds later. In another
+  browser engine without its fast compiler, as an iPhone may run such a page, a short question cost about a thousandth of a second
+  and half a minute of sound about a fifth of a second. No phone was measured.
+- **Even's simulator (0.9.5)** hands the part behind `#` to the page: a spoken question went sealed from the simulated
+  glasses to the model and back (`test/run-simulator-test.sh`). A whole made-up day with a sealed phone worked too
+  (`bridge/test/real-day.mjs`). Whether the real app does is not known. Both ways
+  were tried with a made-up phone.
+- **Not tried:** a real phone, the real Even app, a real Wi-Fi with a real listener, and a review by somebody
+  outside this project. Nobody but its builder has tried to break it: two helpers were to do that, but the safety filter of the
+  tool they run on stopped them before they reported anything. That somebody who tampers with the network can still read everything is not a fault that was missed:
+  this way cannot stop it.
+
 ## On the glasses
 
 The simulator was used on Linux with the real speech part. The model there was a small real one (Qwen2.5 of
@@ -81,6 +104,7 @@ Mandarin screens were tried by typing.
 | Large characters, bars, clock | Simulator; four small real models | How fast pictures reach real glasses |
 | Hears better | Recordings of people: see the table below. The real model ran on Linux | Cantonese, Japanese, Korean; the model on Windows or a Mac; a slow computer |
 | Drawn screens: the first screen, listening, timers, the alarm, focus, lists, steps, a quiz, flash cards, a talk, the yes for a change, and the six apps for work | 31 screens in English and Mandarin, made by the app's own drawing code with made-up words and shown in Even's simulator by a small test page, not by the whole app; a stand-in for the Even app. Help in groups was only painted. Light on a screen: at most 6% of full, except a running timer, whose large digits take 9%, or 13% with hours | How they look on real glasses, the three steps of light included; how fast such pictures arrive there; a blinking alarm and a running timer over time in the simulator |
+| Your day on the first screen | Ten made-up days played minute by minute in checks; painted screens in English and both Chinese scripts. Two helpers (AI, not people) who had not seen the code read six painted screens at a glance: all right, where the old first screen told them nothing. A made-up day was played in Even's simulator in English and Chinese, with a timer, and with the connection cut and back; the clock was moved and the meetings were handed to the page by the test | Real glasses; people; a real calendar |
 | Free times ("When can we meet?") and the brief ("Brief me on Priya") | Checks with made-up calendars, lists, notes and papers; the simulator with made-up data. A helper who had not built the brief read it (ten faults) and another tried it as a wearer (five), all mended | A real calendar or to-do account; speech from a person. The repairs after the wearer's try were seen in checks only |
 | Apps that hear a sentence while they are not open ("I just watered the plants") | Checks. A helper who built none of it tried it in Chromium and the simulator, with a stand-in model and typed sentences | The last repairs were checked by tests only. Real speech, a real model, Work IQ or a connected service |
 
@@ -208,6 +232,15 @@ these sentences through real glasses.
 - The chat line at the foot of the computer's page: tried in Chromium only, wide and narrow, in English and
   Chinese, against stand-ins. No real model or LM Studio, no Safari, Firefox or screen reader. Its rules for
   what is an order were written and counted by the same builder, so those figures flatter them.
+- **Take it along:** Chromium on Linux with a real clipboard, wide and 390 dots wide, light and dark, in English and
+  Chinese, with the keyboard only, and Even's simulator with stand-ins. 350 made-up pastes: none was changed or
+  got a wrong picture. Of the 200 that the program had never seen when they were tried, 51 became a plain text where
+  another picture was meant. Two helpers (AI, not people) who had not seen the pastes named the main fact of 20
+  pictures of 20. The letters l, I, 1 and |, and O and 0, were compared dot by dot in Chromium with six fixed-width
+  fonts, large and small (`bridge/test/screens/alike.mjs`); an iPhone's and an Android phone's own fonts were not at
+  hand. Not tried: real glasses, a real phone that
+  loses its connection in a corridor, and the clipboards of Windows and Mac, with what a real spreadsheet
+  or chat program puts there.
 - **The way to the phone** (which connection comes first, the card on the phone's page, what Home says when
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was
@@ -264,6 +297,19 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   were the later changes.
 - **Cloud services:** stand-ins that follow the companies' published formats, never the real ones. A key
   with no credit is found only when a question is asked.
+- **GitHub Copilot: nobody has tried a real key.** Nobody signed in, and no question went to GitHub. GitHub's real
+  program (`@microsoft/copilot-sdk` 2.0.16) was downloaded and run on Linux, without internet, against a stand-in
+  for GitHub that records every request: the words sent, one request for one question asked from the phone, the files on the disk before and
+  after, a model that asks for a tool, a kill in the middle, no network, no answer at all, two questions at once, a refused key, a refusal by a company, planted
+  settings files, programs and sign-ins. The folders and settings it is started with on Windows were
+  checked as text only. `bridge/test/real-copilot.mjs` does it all again by hand. The screens were looked at in a browser. **Only a real key can show:**
+  - whether GitHub's page comes with the name, the 30 days and the permission filled in;
+  - whether a key with the one permission "Copilot Requests" is enough to list the models and to answer;
+  - which models a real account lists and under which names, so also whether the right ones are left out;
+  - what GitHub says when a company forbids it, the allowance is used up or the key has ended (the sentences here follow
+    its published numbers, not seen answers);
+  - what a question and an app take from the allowance, how long an answer takes, and how good the apps are;
+  - whether the program runs on a real Windows PC or Mac with its virus scanner, or behind a company's proxy.
 - **A conversation too long for the model, or an answer a service declines:** stand-ins only. How a real
   LM Studio words its refusal was written from memory.
 - **Work IQ:** Microsoft's real program (version 1.0.1) was started on Linux up to the point where it needs

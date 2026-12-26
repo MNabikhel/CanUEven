@@ -271,7 +271,7 @@ test('the cloud is never used by accident: it needs PROVIDER and a key, over an 
   assert.match(plainClaude.stderr, /must start with https/);
   const typo = run({ PROVIDER: 'opnai' });
   assert.equal(typo.status, 1);
-  assert.match(typo.stderr, /Use lmstudio, openai or anthropic/);
+  assert.match(typo.stderr, /Use lmstudio, openai, anthropic or copilot/);
   // a key alone changes nothing: without PROVIDER the bridge stays on LM Studio and refuses an internet address
   const keyOnly = run({ OPENAI_API_KEY: OPENAI_KEY, LLM_URL: 'https://api.openai.com/v1' });
   assert.equal(keyOnly.status, 1);

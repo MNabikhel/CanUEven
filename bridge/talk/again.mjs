@@ -7,7 +7,9 @@ const re = (s) => new RegExp(s, 'i');
 const NUDGE = re(`^(?:give|send) me a (?:nudge|shout|poke|buzz|ping|prod|heads.up) (${WHEN}) to (.+)$`);
 const NUDGE_ME = re(`^(?:nudge|poke|prod) me (${WHEN}) to (.+)$`);
 const NOTE_FIRST = re(`^(?:set )?(?:a )?reminder\\s*[:,-]\\s*(.+?)\\s*,\\s*(${WHEN}|\\d{1,2}(?::\\d\\d)? ?[ap]\\.?m\\.?)$`);
-const TIME_FIRST = re(`^at (\\d{1,2}(?::\\d\\d)?)( ?[ap]\\.?m\\.?)? (?:this |today in the |in the )?(morning|afternoon|evening|tonight),? (?:please )?remind me (.+)$`);
+/** The part of the day as the timers read it behind the time: "this evening" is today's, also when it is still far away. */
+const dayPart = (part) => (/^(?:tonight|this|in the)/i.test(part) ? part : `this ${part.replace(/^today in the /i, '')}`);
+const TIME_FIRST = re(`^at (\\d{1,2}(?::\\d\\d)?)( ?[ap]\\.?m\\.?)? (tonight|(?:this |today in the |in the )?(?:morning|afternoon|evening)),? (?:please )?remind me (.+)$`);
 const THEN = re(`^(${LENGTH})(?: from now)?,? (?:and )?then remind me to (.+)$`);
 const PUT_BY = re('^remind me .{0,30}?(?:\\.{2,}|…|,? (?:no|actually|sorry|or rather|scratch that))[,. ]*(?:(?:actually|no|sorry|make it)[, ]+)*(at \\d.+)$');
 const ZH_WHEN = '(?:(?:今天|今晚|明天|后天)?(?:早上|上午|中午|下午|晚上)?[\\d一二两三四五六七八九十]{1,3}点(?:半|[\\d一二三四五六七八九十]{1,3}分?)?|[\\d一二两三四五六七八九十半]{1,4}(?:个)?(?:分钟|小时)后|明天|今晚)';
@@ -37,7 +39,7 @@ const PLAINLY = [
   [re(`${START}(?:please )?(?:(?:give|send) me a (?:nudge|shout|poke|buzz|ping|prod|heads.up)|(?:nudge|poke|prod) me) (?=${WHEN} to )`), 'remind me '],
   [re(`${START}(?:please )?(?:don't|do not) let me forget (?=to )`), 'remind me '],
   [re(`${START}(?:set )?(?:a )?reminder\\s*[:,-]\\s*([^,;]+?)\\s*,\\s*(at )?(${WHEN}|\\d{1,2}(?::\\d\\d)? ?[ap]\\.?m\\.?)(?=\\s*(?:$|[,.;!]|\\b(?:and|then|also|plus)\\b))`), (all, what, at, when) => `remind me ${/^\d/.test(when) ? 'at ' : ''}${when} to ${what.replace(/^to /i, '')}`],
-  [re(`${START}at (\\d{1,2}(?::\\d\\d)?)( ?[ap]\\.?m\\.?)? (?:this |today in the |in the )?(morning|afternoon|evening|tonight),? (?:please )?remind me `), (all, time, half, part) => `remind me at ${time}${half ?? (/morning/i.test(part) ? 'am' : 'pm')} `],
+  [re(`${START}at (\\d{1,2}(?::\\d\\d)?)( ?[ap]\\.?m\\.?)? (tonight|(?:this |today in the |in the )?(?:morning|afternoon|evening)),? (?:please )?remind me `), (all, time, half, part) => `remind me at ${time}${half ?? ''} ${dayPart(part)} `],
   [re(`${START}(${LENGTH})(?: from now)?,? (?:and )?then remind me to `), 'remind me in $1 to '],
 ];
 const ZH_PLAINLY = new RegExp(`(?<=^|[，,。；;！!]|然后|然後|并且|並且|再|顺便|順便|同时|同時)(?:别|別|不要)(?:让我|讓我|叫我)?忘了?(?:要|在)?(${ZH_WHEN})(?:要)?(?![^，,。；;]*[吗嗎么麼呢？?])`, 'gu');
@@ -64,7 +66,7 @@ export function means(said, now) {
   if ((m = s.match(/^(?:please )?(?:don't|do not) let me forget (to .+)$/i)) && TIME.test(m[1])) return as(`remind me ${m[1]}`);
   if ((m = s.match(NUDGE) ?? s.match(NUDGE_ME))) return as(`remind me ${m[1]} to ${m[2]}`);
   if ((m = s.match(NOTE_FIRST))) return as(`remind me ${/^\d/.test(m[2]) ? 'at ' : ''}${m[2]} to ${m[1].replace(/^to /i, '')}`);
-  if ((m = s.match(TIME_FIRST))) return as(`remind me at ${m[1]}${m[2] ?? (/morning/i.test(m[3]) ? 'am' : 'pm')} ${m[4]}`);
+  if ((m = s.match(TIME_FIRST))) return as(`remind me at ${m[1]}${m[2] ?? ''} ${dayPart(m[3])} ${m[4]}`);
   if ((m = s.match(THEN))) return as(`remind me in ${m[1]} to ${m[2]}`);
   if ((m = s.match(PUT_BY))) return as(`remind me ${m[1]}`);
   if ((m = s.match(DROP))) return as(m[1].toLowerCase() === 'that' ? 'cancel that reminder' : 'cancel the reminder');

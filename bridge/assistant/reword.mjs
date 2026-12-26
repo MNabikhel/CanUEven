@@ -9,6 +9,7 @@ import { saidSo, lengthsIn } from './pick.mjs';
 import { T, ZH_HOUR, clockOf, zhClockOf, halfPast, nextTime } from '../features/hours.mjs';
 import { toolOff } from '../features/off.mjs';
 import { switches } from '../features/reminders.mjs';
+import { thing } from '../talk/things.mjs';
 
 // ---- what the sentence is about -------------------------------------------------------------
 const TIMER = /\b(?:timers?|count ?down|alarm|eggs?|pasta|rice|oven|boil\w*|bak\w+|brew|steep|simmer|nap|minutes?|mins?|hours?|seconds?)\b|计时|定时|倒数|闹钟|分钟|小时|秒|鸡蛋|煮|烤|焖|蒸/i;
@@ -57,13 +58,32 @@ const asked = (s) => AWAY.test(s) || HALT.test(s) || AGAIN.test(s) || ((ASKS.tes
 
 // Not asked in so many words, but something to go by: a length of time, a time of day, something running out, or a
 // timer that runs. Talk that tells of the past, a wish about how things are and a plain "it is ..." are left alone
-const RUN_OUT = /\bwe need\b|\b(?:nearly|almost) (?:gone|empty|finished)\b|\bnot (?:a|an|any|one) [^,.]{0,40}\bleft\b|\blow on\b|\bbetter (?:get|buy)\b|\bshould (?:get|buy|grab|pick up)\b|只剩|见了?底|顺便(?:带|买)|捎(?:两|点|些|一|个|上)|该买/i;
-const DEALT = /\b(?:done|sorted|finished|got (?:it|them|the)|in (?:my|the) (?:bag|basket|trolley|cart|cupboard|fridge))\b|已经|做完|搞定|买回|拎回|划了/i;
+const RUN_OUT_WORDS = /\b(?:nearly|almost) (?:gone|empty|finished)\b|\bnot (?:a|an|any|one) [^,.]{0,40}\bleft\b|\blow on\b|\b(?:better|should) buy\b|只剩|见了?底|顺便(?:带|买)|捎(?:两|点|些|一|个|上)|该买/i;
+const DEALT_WORDS = /\b(?:done|sorted|finished|got (?:it|them)|in (?:my|the) (?:bag|basket|trolley|cart|cupboard|fridge))\b|已经|做完|搞定|买回|拎回|划了/i;
+// "we need milk", "better get eggs", "got the bread": only with a thing one buys. "We need to talk" and "I got the job" are talk
+const WITH_A_THING = (words) => new RegExp(`\\b(?:${words}) ((?:[\\w'-]+ ?){1,6})`, 'gi');
+const NEEDS_IT = WITH_A_THING('we need|(?:better|should) (?:get|grab|pick up)'), GOT_IT = WITH_A_THING('got (?:the|our|my)');
+const bought = (s, how) => [...s.matchAll(how)].some(([, rest]) => {
+  const words = rest.trim().split(' ');
+  return words[0] !== 'to' && words.some((w, i) => thing(w) >= 0 || (i + 1 < words.length && thing(`${w} ${words[i + 1]}`) >= 0));
+});
+const RUN_OUT = { test: (s) => RUN_OUT_WORDS.test(s) || bought(s, NEEDS_IT) }, DEALT = { test: (s) => DEALT_WORDS.test(s) || bought(s, GOT_IT) };
 const CLOCKED = /\b(?:clock|counting|timing)\b|倒计|[那个的]表|盯/i;
-const JUST_SAYS = /^(?:it'?s|it is|there(?:'s| is| are)|if|i wish)\b|要是|如果/i;
+const JUST_SAYS = /\b(?:minutes?|hours?) of [a-z]+ing\b|^(?:it'?s|it is|there(?:'s| is| are)|if|i wish)\b|要是|如果/i;
 const hinted = (s, { running, listed }) => !TELLS_OF.test(s) && !JUST_SAYS.test(s) && !NOT.test(s) && !/\b(?:went|came|said|told)\b/i.test(s)
   && (lengthsIn(s.toLowerCase()).length > 0 || timesIn(s.toLowerCase()).length > 0 || RUN_OUT.test(s)
     || (running > 0 && CLOCKED.test(s)) || (listed && DEALT.test(s)));
+
+// A part that refuses ("don't cancel that reminder"), keeps (保留提醒) or only tells what is over ("she called me at 5") is
+// asked nothing about: the question to the model stays as it was, and is one. What stands beside it still counts
+const STAYS = new RegExp(`${LEAVE_IT.source}|^(?:please |just |no )*(?:keep|leave) (?:(?:that|this|the|my|it|all) ?)+(?:[\\w-]+ ){0,3}?(?:reminders?|timers?|alarms?|lists?|it|that)(?: (?:alone|be|on|going|running|there|as (?:it|they) (?:is|are)|please|for now))*$|^(?:请|帮我|还是)*(?:保留|留[着住])[^，,]{0,12}$|(?:提醒|计时器?|闹钟|清单)(?:还是)?(?:保留|留[着住])[吧啊]?$`, 'i');
+const OVER = /\b(?:met|rang|woke|slept|ate|drank|drove|ran(?! (?:out|low))|fell|stood|sat|left (?:at|after|around|before)|began|knew|i set (?:a|an|the|my) (?:[\w-]+ )*(?:timer|alarm)|(?!(?:need|bed|red|feed|seed|shred|speed|bleed|weed|breed|shed|sled|exceed|proceed|indeed|finished|sorted)\b)[a-z]{2,}ed|burnt)\b/i;
+const NOT_OVER = /\b(?:needs?|has to|have to|must|should|due|wants?|takes?|will|is|are|am|let'?s|can|could|please|gotta|supposed|if)\b|'(?:s|re|m|ll)\b/i;
+const ZH_OVER = /(?:定|设|吃|喝|睡|等|见|打|去|来|看|做|煮|烤|走|响|叫|起)(?:了|过)|来的$|到的|[\p{Script=Han}](?:了|过)(?:快|整整|大概|差不多|足足|好几?)?(?:[\d零一二两三四五六七八九十百]+个?半?|半个?)(?:小时|钟头|分钟|刻钟|秒)|(?:都|已经)[^，]{0,8}点(?:半|多|[\d一二三四五六七八九十]+分?)?了|把[^，]{1,12}换成[^，]{1,10}了$/u, ZH_NOT_OVER = /该|要|得(?!很)|还|再|快|没|剩|见了底|提醒我|帮/u;
+const over = (part) => (HAN.test(part) ? ZH_OVER.test(part) && !ZH_NOT_OVER.test(part) : OVER.test(part) && !NOT_OVER.test(part) && !lengthsOnly(part));
+// "boiled eggs, seven minutes": the words of a thing, with nobody who did it
+const lengthsOnly = (part) => !/\b(?:i|we|you|he|she|they|it|the|my|our|his|her|and|[a-z]+ (?:at|for|after|me|us))\b/i.test(part);
+const stillAsked = (s) => s.split(/[,.;!?，。；！？]+/u).map((p) => p.trim()).filter((p) => p && !STAYS.test(p) && !over(p)).join(', ');
 
 // ---- what is added to the question ----------------------------------------------------------
 // THING and NAME stand for the person's words: an example with a real thing in it gets copied by a small model
@@ -85,8 +105,9 @@ const FORMS = {
 /** The plain forms that could fit this sentence, or []. may(id): not switched off. running: how many timers there are. */
 export async function formsOf(text, { may = () => true, running = 0, listed = false } = {}) {
   const s = await read(text);
+  const open = stillAsked(s);
   // ("rather than any old milk" asks nothing)
-  if (!s || s.length > 200 || !isOrder(s.replace(/\b(rather than|instead of) any\b/i, '$1'), 'order') || !(asked(s) || hinted(s, { running, listed })) || REPEATS.test(s)) return [];
+  if (!s || s.length > 200 || !isOrder(s.replace(/\b(rather than|instead of) any\b/i, '$1'), 'order') || !open || !(asked(open) || hinted(open, { running, listed })) || REPEATS.test(s)) return [];
   const timers = may('own:timers'), lists = may('own:lists'), out = [];
   const add = (...names) => { for (const n of names) if (!out.includes(n)) out.push(n); };
   const low = s.toLowerCase(), clock = timesIn(low).length, long = lengthsIn(low).length;
@@ -163,7 +184,7 @@ const sameTime = (line, said, s) => {
   if (line.half !== 'exact') return line.half === half;
   return line.h > 12 ? half === 'pm' || said.h === line.h : said.half === 'exact' || said.h === line.h;
 };
-const DAYS = /\b(?:day after tomorrow|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|next (?:week|month)|january|february|march|april|june|july|august|september|october|november|december|\d{1,2}(?:st|nd|rd|th))\b|大后天|后天|明天|明早|明晚|(?:周|星期|礼拜)[一二三四五六日天末]|下周|下个月|[\d一二三四五六七八九十]+月[\d一二三四五六七八九十]+[日号]/gi;
+const DAYS = /\b(?:yesterday|day after tomorrow|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|next (?:week|month)|january|february|march|april|june|july|august|september|october|november|december|\d{1,2}(?:st|nd|rd|th))\b|昨天|昨晚|前天|大后天|后天|明天|明早|明晚|(?:周|星期|礼拜)[一二三四五六日天末]|下周|下个月|[\d一二三四五六七八九十]+月[\d一二三四五六七八九十]+[日号]/gi;
 const days = (s) => [...new Set((s.match(DAYS) ?? []).map((d) => d.toLowerCase().replace(/^(?:星期|礼拜)/u, '周').replace(/^明[早晚]$/u, '明天')))].sort().join();
 /** am or pm, where the words around a time of day say it: "tomorrow morning, seven o'clock". */
 export const halfSaid = (s) => (LATER.test(s) ? 'pm' : PARTS.test(s) ? 'am' : '');
@@ -195,6 +216,10 @@ export function said(thing, s) {
 }
 const NOT_A_THING = /^(?:add|put|remove|delete|cancel|stick|chuck|pop|throw|jot|write|buy|get|加|买|记)\b|\b(?:list|timer|reminder)s?\b|清单|计时/i;
 const sameSeconds = (a, b) => [...a].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();
+
+// "the milk is in my bag, the bread isn't": what is said not to be there is not ticked off
+const NOT_THERE = /n't\b|\b(?:not|no|still|needs?|without|missing)\b|没|不|还(?:要|缺|差|得)|缺/iu;
+const notThere = (x, s) => s.split(/[,;.!?，。；！？]+|\b(?:but|though|while)\b|但是?|可是/u).some((p) => said(x, p) && NOT_THERE.test(p));
 
 /** Is this deed only what was said? deed: what the rules made of the line. */
 function honest(deed, s, { timers, listed }) {
@@ -251,7 +276,7 @@ function honest(deed, s, { timers, listed }) {
     if (deed.clear) return /\b(?:clear|empty)\b|清空/i.test(low) && AWAY.test(low);
     if (deed.off?.length) return AWAY.test(low) && all(deed.off) && !deed.tick?.length;
     // ticking is also offered for a thing that is said to be dealt with: "the batteries are in my bag now"
-    return (TICK.test(low) || AWAY.test(low) || DEALT.test(low)) && Boolean(deed.tick?.length) && all(deed.tick);
+    return (TICK.test(low) || AWAY.test(low) || DEALT.test(low)) && Boolean(deed.tick?.length) && all(deed.tick) && !deed.tick.some((x) => notThere(x, low));
   }
   return false;
 }

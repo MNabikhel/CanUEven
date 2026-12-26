@@ -11,6 +11,7 @@ import { glassApps } from '../features/glassapps.mjs';
 import { TAPPED, SAID } from '../glassapps/runner.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import * as assistant from '../assistant/index.mjs';
+import { alike } from '../assistant/run.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
 SAID.ms = 20000;   // not about slowness: a busy computer must not fail these
 
@@ -60,6 +61,16 @@ test('the same with the addition said first', async () => {
   assert.deepEqual(blocks(), ['Walk', 'Reading']);
   assert.deepEqual(await takeBack(r.tool.id), { ok: true });
   assert.deepEqual(blocks(), ['Walk']);
+});
+// the two above failed about once in twenty runs: the plan keeps whole minutes, and the minute turned while the tap was carried out
+test('the minute may turn while a tap is carried out: a plan in whole minutes is still the same plan', () => {
+  const minute = Date.UTC(2026, 0, 5, 9, 41), at = (from, more = {}) => ({ plan: { blocks: [{ title: 'Walk', from, minutes: 20 }, { title: 'Reading', from: from + 20 * 60000, minutes: 10 }], ...more } });
+  assert.equal(alike(at(minute), at(minute + 60000)), true);
+  assert.equal(alike(at(minute + 60000), at(minute)), true);
+  assert.equal(alike(at(minute), at(minute + 2 * 60000)), false, 'two minutes are another time');
+  assert.equal(alike(at(minute), at(minute, { note: 'x' })), false);
+  assert.equal(alike({ blocks: ['Walk', 'Reading'] }, { blocks: ['Walk'] }), false);
+  assert.equal(alike({ minutes: 20 }, { minutes: 21 }), false, 'a length is no clock time');
 });
 test('two removals in one sentence: both taps work', async () => {
   await plan(); await say('add reading for 10 minutes to my plan'); assistant.forget('new');

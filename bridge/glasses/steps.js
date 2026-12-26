@@ -178,6 +178,7 @@ export default {
       /** A double tap on an answer or on the question about a timer goes back to the step.
        *  Left halfway, the steps can be asked for again; left at the end, they are gone. */
       close() { if (it.answer || it.offer) { it.answer = null; it.offer = false; return STAY; } if (it.at > it.steps.length && !it.writing) it = null; return undefined; },
+      engaged: () => Boolean(it?.offer),
       comesBack: () => Boolean(it),
       // it travels in a header, so it is kept under 8,000 letters
       about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', since: it.since, title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), ...(it.walk ? { walk: it.walk } : {}), steps: it.walk ? [] : it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),

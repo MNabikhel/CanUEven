@@ -61,10 +61,10 @@ test('this computer, the home network and LM Studio never go through a proxy', a
   assert.equal(isNear('huggingface.co'), false);
   assert.equal((await proxyFor('https://huggingface.co/x', set)).port, 1);
   assert.equal(await proxyFor('https://huggingface.co/x', { env: { HTTPS_PROXY: 'http://proxy.invalid:1', NO_PROXY: '.co' }, platform: 'linux' }), null);
-  // the three, and nothing else, ask for it
+  // these, and nothing else, ask for it (copilot.mjs hands it to GitHub's program)
   const uses = fs.readdirSync(new URL('..', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.mjs') && !/node_modules|^test/.test(f) && /from '\.\.?\/proxy\.mjs'/.test(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')));
   // (assistant/sight.mjs makes no request: it only hears what became of the one after a tap)
-  assert.deepEqual(uses.map((f) => f.replaceAll('\\', '/')).sort(), ['assistant/sight.mjs', 'lib.mjs', 'providers.mjs', 'server.mjs', 'update.mjs']);
+  assert.deepEqual(uses.map((f) => f.replaceAll('\\', '/')).sort(), ['assistant/sight.mjs', 'copilot.mjs', 'lib.mjs', 'providers.mjs', 'server.mjs', 'update.mjs']);
 });
 
 test('the settings of Windows and macOS are read; a script and SOCKS are not run', async () => {

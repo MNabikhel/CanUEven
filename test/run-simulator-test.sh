@@ -6,6 +6,7 @@
 #   test/run-simulator-test.sh
 #   QUESTION="how far is the moon" test/run-simulator-test.sh
 #   SHOW_THINKING=1 LLM_MODEL=<a thinking model> test/run-simulator-test.sh    (also checks live thinking)
+#   PLAIN=1 test/run-simulator-test.sh                                         (with a code from before, which is not sealed)
 #   WINDOW_SHOT=/tmp/sim.png test/run-simulator-test.sh                        (also saves a picture of the simulator window)
 #   AUDIO_FILE=mandarin.wav EXPECT=法国 test/run-simulator-test.sh              (a recording instead of the built-in English voice;
 #                                                                               EXPECT must appear in what the glasses show)
@@ -39,7 +40,8 @@ else echo "Model server: stand-in (LM Studio is not running)"; python3 "$HERE/st
 
 # 2. bridge, with built-in speech-to-text (a bridge from a run just before may still be letting go of the port)
 wait_for "! curl -s -m 1 -o /dev/null http://127.0.0.1:$PORT/" 40
-(cd "$ROOT/bridge" && SETTINGS_FILE="$WORK/none.env" PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
+mkdir -p "$WORK/data" "$ROOT/bridge/models"; ln -s "$ROOT/bridge/models" "$WORK/data/models"      # its own files, so that yours stay as they are; the speech model is shared
+(cd "$ROOT/bridge" && DATA_DIR="$WORK/data" SETTINGS_FILE="$WORK/none.env" PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
 wait_for "grep -q 'Privacy:' '$OUT/bridge.log'" 240
 grep -E "Model server|Speech-to-text" "$OUT/bridge.log"
 
@@ -52,7 +54,10 @@ wait_for "[ -p '$WORK/mic.fifo' ]" 10
 python3 "$HERE/feeder.py" "$WORK/mic.fifo" "$WORK/queue.pcm" > "$OUT/feeder.log" 2>&1 & PIDS+=($!)
 
 # 4. simulator, loading the app the way the phone would
-"$SIM" "http://127.0.0.1:$PORT/k/$KEY/" --aid alsa:pulse --no-glow --automation-port $SIM_PORT > "$OUT/sim.log" 2>&1 & PIDS+=($!)
+CODE="/k/$KEY/"                                                      # PLAIN=1: a code from before, not sealed
+if [ "${PLAIN:-}" != 1 ]; then CODE="$(cd "$ROOT/bridge" && node -e 'import("./sealed.mjs").then((m) => console.log(m.savedCode(...process.argv.slice(1))))' "$WORK/data/.bridge-seal" "$KEY")"; fi
+[ -n "$CODE" ] || { echo "FAIL: there is no code for the phone"; exit 1; }
+"$SIM" "http://127.0.0.1:$PORT$CODE" --aid alsa:pulse --no-glow --automation-port $SIM_PORT > "$OUT/sim.log" 2>&1 & PIDS+=($!)
 wait_for "curl -sf $API/ping"
 wait_for "logged 'ready'" 60
 if logged 'not ready'; then echo "FAIL: the app reports:"; console; exit 1; fi

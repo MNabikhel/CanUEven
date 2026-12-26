@@ -213,7 +213,7 @@ can go on afterwards. When the glasses are not sure that you meant the app, they
 Sometimes one idea appears, such as **Idea: cheer at the goal**. Swipe down to try it. Ignore it and it goes;
 after two ignored ones there are no more.
 
-**With a model on your computer** nothing you say leaves it. **With a cloud service** (Claude or ChatGPT)
+**With a model on your computer** nothing you say leaves it. **With a cloud service** (Claude, ChatGPT or GitHub Copilot)
 building your apps, the first card names the company and shows your words, and nothing is sent before your tap
 or your yes. That one yes then covers what you say about this app until you say "that's it", or after ten quiet
 minutes. What goes: the change you ask for, the app's code, and the last things you said about this app. Your
@@ -244,7 +244,8 @@ Know this before you choose it:
   every change. A ChatGPT or Claude subscription does not cover it. The screen shows a rough
   figure: at the prices of December 22, 2026, some cents to under a dollar for one app. Prices
   change, and nobody has measured a real one here. Look at the company's price page and set a
-  limit in your account there.
+  limit in your account there. With [GitHub Copilot](guide.md#use-github-copilot-instead-cloud) an app takes
+  several requests from your Copilot allowance, and your wish goes to GitHub and the maker of the model.
 - **Your questions do not go there.** They stay with the model you chose in Settings.
 - **Apps made with Work IQ on never go there.** While Work IQ is on, only the model on your
   computer builds. An app made or changed then may hold company words, so it is never sent to a

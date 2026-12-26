@@ -7,6 +7,7 @@ export const L = {
   size: { timer: 120, hero: 96, number: 60, title: 36, text: 24, small: 20 },
   icon: { mark: 24, sign: 44, ring: 88 }, ink: { hero: 3, timer: 5 },     // icons; how far large digits begin left of the edge, so that what is seen begins on it
   on: 15, quiet: 4, track: 1,             // light: what counts now, supporting words, the empty part of a ring or a bar (never words). Seen in Even's simulator, docs/glasses.md
+  strip: { y: 200, high: 24, mark: 181, house: 24, under: 232, line: 156 },   // the day on the first screen (day.js): the middle of the blocks, how high they are, the marks over them, the house, the hours under them, the line of words above
   line: 3, share: 8, bell: 6,             // widths: outlines and icons; what shows how far something is; the one large icon, in the ring of an alarm
 };
 const Z = L.size;

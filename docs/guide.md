@@ -346,7 +346,8 @@ The default, with nothing to set up.
 
 - Office and guest Wi-Fi often stop devices from reaching each other. If the phone
   can't connect, use a home network, or the phone's hotspot with the computer joined to it.
-- The connection is not encrypted on that Wi-Fi. Use a network you trust.
+- What you say is hidden from people who only listen on that Wi-Fi, not from somebody who tampers with it. Use a
+  network you trust, or [From anywhere](#from-anywhere). [The difference](security.md#the-same-wi-fi).
 - A computer can have more connections than its Wi-Fi: a work VPN, or those that Docker, WSL
   and virtual machines make. Home puts the Wi-Fi or cable first and calls the others
   **Another connection, probably not for the phone**. It goes by their names, so it can be
@@ -450,6 +451,48 @@ that names an app, as in "my Water app", is not sent: CanUEven asks "Send what y
 OpenAI?", and only your tap on **Send** (**Send it** in the computer's chat) sends it, once. (An app
 with nothing saved has nothing to send: your sentence is then handled like any other.) The answer is shown and not kept. An app's own
 question to the AI [does go](security.md#what-travels-where), switch or not.
+
+## Use GitHub Copilot instead (cloud)
+
+If you have a paid GitHub Copilot plan, or your company gives you one, CanUEven can ask Copilot. It is off until
+you choose it. **Nobody has tried this with a real key yet.**
+
+> **This is a cloud option.** Every question, and every answer, goes to GitHub and from there to the company that
+> made the model: OpenAI, Anthropic, Google or xAI. It uses your Copilot allowance, or your company's, and beyond
+> it GitHub may charge more. GitHub does not say clearly how long it keeps such questions. **At work, ask IT first.**
+
+1. In **Settings**, choose **GitHub Copilot** and press **Get GitHub's program**. That is a program made by GitHub:
+   about 110 MB to download, up to 300 MB on the disk. Nobody else gets it. It needs Node.js 20.19 or newer, or
+   22.12 or newer; the screen says so if yours is older.
+2. Press **Open GitHub's page for a new key** and sign in there. Name, 30 days and the permission should be filled in.
+   Look before you go on: the owner is you, and the only permission is **Copilot Requests**. If it is not there, add
+   it under the permissions for your account. Give no other. Then press **Generate token**.
+3. Copy the key, which begins with `github_pat_`, and paste it in Settings. CanUEven takes no classic key
+   (`ghp_...`), because that opens much more than Copilot. It cannot see whether a key has further permissions.
+4. With a plan of your own (Free, Pro, Pro+ or Max), GitHub may use what you send and what comes back to train its AI. If you do not want that,
+   open GitHub's [Copilot settings](https://github.com/settings/copilot/features) while you are signed in there, and set **Allow GitHub to use my data for AI model
+   training** to **Disabled**. A company's plan is excluded, and does not show this setting.
+5. Choose the model, press **Save**, and read the screen that comes first.
+
+After 30 days the key ends and CanUEven says so. Make a new one the same way.
+
+- **Models that are left out.** Some makers keep what is asked, also through GitHub. CanUEven does not offer those,
+  nor models of makers it does not know, and says how many it left out. This was read on GitHub's
+  [page about it](https://docs.github.com/en/copilot/reference/ai-models/model-hosting) on December 26, 2026. For OpenAI,
+  Google and xAI that page speaks of the company, not of each model, so a new model of theirs is offered as well. Google
+  may hold questions for up to 24 hours. A model you, or your company, have not switched on at GitHub is not offered either.
+- **Where the models run.** Claude models may run at Amazon or Google as well as at Anthropic.
+- **Going back to Copilot later** takes the model you had before. Press **Check the key** to see the list and choose another.
+- **Copilot Free does not work here.** With it GitHub picks the model itself, and then nobody could say which company
+  gets your words.
+- **A company's own address** that ends in `ghe.com` does not work yet.
+- **If your company does not allow it,** CanUEven shows GitHub's refusal and leaves it at that.
+- **For building apps,** choose it on the screen **Apps**, under **The model that builds**. An app takes several requests.
+- **To take it off:** choose something else in **Settings** and press **Save**. Then choose **GitHub Copilot** once more,
+  without saving, and press **Remove this key**. The program goes with it. (If Copilot also builds your apps, choose
+  another model for that first, under **Apps**.) To end the key itself, delete it at [github.com](https://github.com/settings/personal-access-tokens).
+
+What never goes to a cloud service holds here too. The switch for what one app has saved is not offered with Copilot.
 
 ## Work IQ: questions about your own work
 
@@ -572,6 +615,8 @@ How an update is handled:
 
 ### New after an update from 0.5.0 or earlier
 
+- Scan the code on Home again with every phone, before you leave the house: once one phone has, codes from
+  before stop working.
 - Your settings, and the pages the AI built, are as they were. Pages are on the screen **Apps**, under
   **Games and apps for this computer**.
 - Nothing new is switched on by itself: no connection, no keeping, no second speech model, no other
@@ -591,7 +636,9 @@ How an update is handled:
    one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
 4. Start the new copy. Keep the old folder.
 
-Your settings, the phone's code and the pages the AI built come along. 0.5.0 does not show your
+Scan the code on Home again. On the same Wi-Fi, 0.5.0 hides nothing from people who listen.
+
+Your settings and the pages the AI built come along. 0.5.0 does not show your
 glasses apps, your connections or anything kept under **My things**, and no reminder of theirs
 rings. Nothing of it is deleted: it shows again when you update.
 
@@ -655,7 +702,7 @@ next start. Nothing is saved until you press **Save**; until then the menu says 
 
 | Setting | Choices |
 | --- | --- |
-| Where the answers come from | LM Studio on this computer, ChatGPT, or Claude; which model; and, when something is missing in LM Studio, what, with a button. **Choose the model that builds apps** opens that choice on **Apps** |
+| Where the answers come from | LM Studio on this computer, ChatGPT, Claude or GitHub Copilot; which model; and, when something is missing in LM Studio, what, with a button. **Choose the model that builds apps** opens that choice on **Apps** |
 | Hearing | Questions in English or Mandarin, one of them only; Simplified or Traditional characters; **Hears better** (a second speech model, about 243 MB, downloaded once, with its own licence); **Send by itself** after two seconds of quiet (needs **Hears better**, and can cut you off) |
 | Updates | The version you have. **Look for an update** asks GitHub, only when you press it |
 | Work IQ | Lets questions use your own work information in Microsoft 365. Off unless you switch it on |
@@ -682,7 +729,7 @@ flowchart LR
     S["Speech-to-text<br/>on this computer"]
     L["LM Studio<br/>the AI model"]
   end
-  C["OpenAI or Anthropic<br/>only if you choose it in Settings"]
+  C["OpenAI, Anthropic or GitHub<br/>only if you choose it in Settings"]
   M["Work IQ (Microsoft 365)<br/>only if you switch it on"]
   G <-- "Bluetooth" --> P
   P <-- "Wi-Fi or VPN,<br/>with a secret key" --> B
@@ -704,7 +751,7 @@ flowchart LR
 | Your apps | Your computer, inside CanUEven | Small programs in a locked box. They draw on the glasses through the bridge. |
 | Speech-to-text | Your computer, inside CanUEven | Turns the recording into text with a speech model. |
 | LM Studio | The same computer | Runs the AI model. CanUEven talks to it at `127.0.0.1:1234`, so LM Studio never has to be reachable from the network. |
-| Cloud model | The internet | Optional. Used only if you pick ChatGPT or Claude in Settings, or for building on the screen Apps, and add your own API key. |
+| Cloud model | The internet | Optional. Used only if you pick ChatGPT, Claude or GitHub Copilot in Settings, or for building on the screen Apps, and add your own API key. |
 | Connected services | The internet, or your home | Optional. Your calendar, to-dos, notes and home, one by one, on the screen Connectors. |
 | Work IQ | Microsoft 365 | Optional. Lets the model look up questions about your own work. Off unless you switch it on: see [Work IQ](#work-iq-questions-about-your-own-work). |
 
@@ -749,7 +796,8 @@ Don't share them.
 | In the project folder | What it is | Where to delete it |
 | --- | --- | --- |
 | `bridge/.env` | Your settings, and the API keys or tokens you added | A cloud key: **Remove this key** in Settings. Anything else by hand: delete its line in the file, or the whole file to start afresh |
-| `bridge/.bridge-token` | The secret key that is part of the code the phone scans | Delete the file; the next start makes a new one |
+| `bridge/.bridge-token` | The secret key of this copy | Delete the file; the next start makes a new one, and every code a phone scanned stops working |
+| `bridge/.bridge-seal` | The secrets in the code the phone scans | Do not delete this one alone: a code from before the update would work again. Delete `.bridge-token`; the next start makes both new |
 | `bridge/apps/` | Apps and pages the AI built, with the words you asked for them in and up to ten earlier versions. Also [what each app has kept](security.md#what-the-apps-for-work-keep), the included ones too, what each may look at, and which included ones you put away | Apps |
 | `bridge/kept/remembered.json` | What you asked it to remember | My things |
 | `bridge/kept/reminders.json` | Reminders for another day, with their words. **Forget everything** deletes them | Say "cancel the ... reminder" |
@@ -888,6 +936,8 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 `test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux),
 with a stand-in for LM Studio (`test/standin_lmstudio.py`) and one that plays recordings
 into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by step and saves pictures.
+`test/day-in-simulator.mjs` plays a made-up day on the first screen there, with the clock moved on and the
+connection cut (a minute; add a folder and `zh` for Chinese).
 
 | File | What it is |
 | --- | --- |
@@ -909,6 +959,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/speech.mjs`, `bridge/listening.mjs`, `bridge/answers.mjs` | The model behind **Hears better**, listening while you speak, and changing an answer |
 | `bridge/apps.mjs` | Pages the AI builds for the computer: the instruction to the model, the saved pages, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
+| `bridge/copilot.mjs`, `bridge/copilot-part.mjs`, `bridge/copilot-models.mjs` | GitHub Copilot: asking it, fetching GitHub's program, and which models may be used. `bridge/app/copilot/` pins the program. `node test/real-copilot.mjs` fetches the real program and runs the checks with it |
 | `bridge/workiq.mjs`, `bridge/mcp.mjs` | Work IQ: its rules, and starting Microsoft's Work IQ program and talking to it |
 | `bridge/tools.mjs` | The terminal helpers behind `npm run qr`, `npm run url` and `npm run sim` |
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio and the model offered for it, helpers |
@@ -927,7 +978,7 @@ it. `npm test` checks that the version in `package.json`, both places in
 the parts in `package-lock.json` changed, also raise `DEPS` in both start files, then
 put the new `DEPS` and the fingerprint that `npm test` prints in `PARTS` in
 `bridge/test/start-files.test.mjs`; `npm test` fails until you do. An update never
-writes to `bridge/.env*`, `bridge/.bridge-token`, `bridge/apps/`, `bridge/kept/`, `bridge/models/`,
+writes to `bridge/.env*`, `bridge/.bridge-token`, `bridge/.bridge-seal`, `bridge/apps/`, `bridge/kept/`, `bridge/models/`,
 `bridge/.local/`, `bridge/node_modules/` or `bridge/window-not-available.txt` (the list
 is `isProtected` in `bridge/update.mjs`); a copy that is a Git checkout is left alone,
 and is updated with `git pull`.
@@ -939,7 +990,7 @@ takes the new value, the others are removed).
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `PROVIDER` | `lmstudio` | `lmstudio`, `openai` or `anthropic` |
+| `PROVIDER` | `lmstudio` | `lmstudio`, `openai`, `anthropic` or `copilot` |
 | `LLM_MODEL` | the model loaded in LM Studio | Which model to ask |
 | `STT_LANGUAGE` | `en,zh` | Languages to listen for; `auto` for any language Whisper knows. Settings shows and keeps a value its list does not offer. |
 | `BETTER_HEARING` | `0` | `1` is **Hears better** in Settings |

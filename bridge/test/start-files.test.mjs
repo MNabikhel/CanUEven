@@ -266,7 +266,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
 // parts in package-lock.json without a raised DEPS never reaches a computer that already has
 // parts. The fingerprint leaves out the app's own version, as partsNeeded in update.mjs does,
 // so raising the version alone changes nothing here.
-const PARTS = { deps: '5', lock: '35065250e862bcc33250f4539a006369a2f7884a3f430021206159019bb95371' };
+const PARTS = { deps: '6', lock: '4777caa54a41584dc87c03f9859daacee5557b6cecc0eb4b64f77071b81c749e' };
 test('A change to the app parts in package-lock.json comes with a raised DEPS', () => {
   const deps = read('mac-start.command').match(/^DEPS=(\d+)/m)?.[1];
   const lock = JSON.parse(read('bridge/package-lock.json'));
@@ -454,7 +454,7 @@ test('an old Node.js reaches the sentence that says to update', () => {
 
 // The screen words that the guide and the front pages quote on the way to the first question are the app's own.
 test('What Home and the glasses are quoted as saying in README and the guide is what the app says', () => {
-  const home = read('bridge/panel/setup.js'), glasses = read('bridge/glasses/voice.js');
+  const home = read('bridge/panel/setup.js'), glasses = read('bridge/glasses/voice.js') + read('bridge/glasses/day.js');
   const found = { home: 0, glasses: 0 };
   for (const name of ['README.md', 'README.zh-CN.md', 'docs/guide.md']) {
     const text = read(name).replace(/\s+/g, ' ');

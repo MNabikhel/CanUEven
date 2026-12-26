@@ -18,7 +18,7 @@ import { ZH as PHONE_ZH } from '../glasses/phone.js';
 import { privacyOf, ZH as PRIVACY_ZH } from '../glasses/privacy.js';
 import { wordsIn } from '../glasses/language.js';
 import { caught } from '../panel/caught.js';
-import { look as lookNow } from './state.mjs';
+import { CLOUD_AI, isCloud, look as lookNow } from './state.mjs';
 import { OFF } from '../features/off.mjs';
 import { papersMeant } from './papers.mjs';
 
@@ -166,7 +166,8 @@ const done = (en, zh) => () => say(en, zh);
 const connected = (words, nothing) => (state) => (state.names.services.length ? words : nothing);
 const DISCONNECT = connected(say('Press "Change" beside the one you mean, then "Disconnect".', '请按要断开的那一项旁边的“更改”，再按“断开”。'), say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
 const NOTHING_CONNECTED = connected(null, say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
-const onCloud = (s) => s.answers === 'claude' || s.answers === 'chatgpt';
+const CALLED = { anthropic: 'Claude', openai: 'ChatGPT', copilot: 'GitHub Copilot' };
+const onCloud = (s) => isCloud(s.answers);
 
 const GO = { home: 'home.trouble', apps: 'apps.list', things: 'things.notes', connectors: 'connect.list', settings: 'answers.from', sayings: 'home.sayings' };
 const HEARD = { 'en,zh': say('English or Mandarin', '英语或普通话'), en: say('English', '英语'), zh: say('Mandarin', '普通话') };
@@ -216,7 +217,7 @@ export const ACTIONS = {
   // ---- the model ----------------------------------------------------------------------
   'lm.start': {
     kind: 'chat', place: 'home.trouble', about: "Start LM Studio's server", label: say("Start LM Studio's server", '启动 LM Studio 服务器'),
-    can: (s) => (s.answers === 'claude' || s.answers === 'chatgpt' ? 'no-ai' : s.lm === 'none' ? 'no-ai' : s.lm === 'unopened' ? 'lm-unopened' : true),
+    can: (s) => (onCloud(s) ? 'no-ai' : s.lm === 'none' ? 'no-ai' : s.lm === 'unopened' ? 'lm-unopened' : true),
     async run(hands) {
       const got = await hands.lm.start();
       return got?.running ? say("LM Studio's server is on.", 'LM Studio 的服务器已打开。')
@@ -225,9 +226,9 @@ export const ACTIONS = {
   },
   'lm.reload': {
     kind: 'chat', place: 'answers.model', about: 'Load the model into memory again', label: say('Load the model again', '重新加载模型'),
-    can: (s) => (s.lm === 'ready' || s.answers === 'claude' || s.answers === 'chatgpt' ? true : 'lm-server'),
+    can: (s) => (s.lm === 'ready' || onCloud(s) ? true : 'lm-server'),
     async run(hands) {
-      const far = { claude: 'Claude', chatgpt: 'ChatGPT' }[hands.state.answers];
+      const far = CLOUD_AI[hands.state.answers];
       if (far) return say(`${far} answers at the moment, so there is no model on this computer to load.`, `现在由 ${far} 回答，这台电脑上没有要加载的模型。`);
       await hands.lm.reload();
       return say('The model was loaded again.', '模型已重新加载。');
@@ -250,7 +251,7 @@ export const ACTIONS = {
   },
   'answers.model-local': {
     kind: 'chat', place: 'answers.model', about: 'Choose which local model answers', label: say('Use this model', '使用这个模型'), values: { model: words(120) },
-    can: (s) => (s.answers === 'claude' || s.answers === 'chatgpt' ? 'no-ai' : s.lm === 'ready' ? true : 'lm-server'),
+    can: (s) => (onCloud(s) ? 'no-ai' : s.lm === 'ready' ? true : 'lm-server'),
     async run(hands, { model }) {
       const want = model.toLowerCase(), all = hands.state.names.models;
       const found = all.filter((m) => m.toLowerCase() === want).concat(all.filter((m) => m.toLowerCase() !== want && m.toLowerCase().includes(want)));
@@ -501,7 +502,7 @@ export const ACTIONS = {
     kind: 'chat', place: 'assistant.may', about: 'What the assistant may use, on or off', label: say('Change what it may use', '更改助手能用什么'), values: { id: words(80), ...YES_NO },
     can: (s) => s.assistantMay || 'not-yet',                                // for when the state does not say
     async run(hands, { id, on }) {
-      const cloud = hands.state.answers === 'claude' || hands.state.answers === 'chatgpt';
+      const cloud = onCloud(hands.state);
       // where the answers come from a cloud service, switching it on again lets that service read: the person's own press
       if (cloud && on === 'yes') return say('Answers come from a cloud service, so switch this on yourself in the list.', '回答来自云端服务，请在列表里自己打开。');
       await call(hands, 'POST', 'assistant-may', { id, on: on === 'yes' });
@@ -556,10 +557,10 @@ export const ACTIONS = {
   'lm.get': press('home.choose', '', 'Get LM Studio', say('Get LM Studio', '下载 LM Studio'), { holds: (s) => s.lm !== 'none' && s.lm !== '', done: done('LM Studio is here.', 'LM Studio 已经装好。') }),
   'lm.get-model': press('home.model', 'N6', 'Download a model', say('Get a model', '下载模型'), { holds: (s) => s.lm === 'ready', done: done('LM Studio is getting a model.', 'LM Studio 正在下载模型。') }),
   'lm.token': press('answers.from', '', 'Give the token LM Studio asks for', say('Enter the token', '填写令牌'), { holds: (s) => s.lm === 'ready', done: done('LM Studio accepted the token.', 'LM Studio 接受了令牌。') }),
-  'answers.cloud': press('answers.cloud', 'N1', 'Answer with Claude or ChatGPT', say('Use a cloud service', '使用云端服务'), {
-    values: { company: { from: ['anthropic', 'openai'] } }, holds: onCloud,
-    en: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} is a cloud service. Choose it and press Save: one screen says what changes, and you decide there.`, zh: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} 是云端服务。请选中它再按“保存”：会有一页说明变化，由你决定。`,
-    done: (s) => say(`Questions are answered by ${s.answers === 'claude' ? 'Claude' : 'ChatGPT'} now.`, `现在由 ${s.answers === 'claude' ? 'Claude' : 'ChatGPT'} 回答问题。`),
+  'answers.cloud': press('answers.cloud', 'N1', 'Answer with Claude, ChatGPT or GitHub Copilot', say('Use a cloud service', '使用云端服务'), {
+    values: { company: { from: ['anthropic', 'openai', 'copilot'] } }, holds: onCloud,
+    en: (v) => `${CALLED[v.company]} is a cloud service. Choose it and press Save: one screen says what changes, and you decide there.`, zh: (v) => `${CALLED[v.company]} 是云端服务。请选中它再按“保存”：会有一页说明变化，由你决定。`,
+    done: (s) => say(`Questions are answered by ${CLOUD_AI[s.answers]} now.`, `现在由 ${CLOUD_AI[s.answers]} 回答问题。`),
   }),
   'answers.key-check': press('answers.key', 'N1', 'Check whether an API key works', say('Check my key', '检查密钥')),
   'answers.key-remove': press('answers.key', 'N16', 'Remove a saved API key', say('Remove my key', '删除密钥')),

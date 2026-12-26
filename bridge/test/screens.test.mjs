@@ -85,7 +85,7 @@ test('why there is no hearing has its Chinese words where a person can put it ri
 /** What of these a person would read in English on a Chinese screen. */
 const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
 const EXAMPLE_TITLES = [...(read('connectors/example.mjs') + read('connectors/events.mjs')).matchAll(/name: '\w+', title: '([^']+)'/g)].map((m) => m[1]);
-const NAMES_ONLY = ['OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
+const NAMES_ONLY = ['GitHub', 'GitHub Copilot', 'OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
 
 test('everything on Settings has its Chinese words, also what the computer answers there', () => {
   const js = read('panel.js'), cut = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i); assert.ok(i > 0 && j > i, a); return js.slice(i, j); };
@@ -143,7 +143,7 @@ test('everything on My things has its Chinese words, also what the computer answ
 test('the notices on My things say everything they said, in both languages', () => {
   const t = wordsIn('zh', screens.ZH, screens.FORMS), said = [...seenIn(screen('things')), ...['kept', 'papers', 'stage', 'index'].flatMap((f) => sentencesIn(read(`panel/${f}.js`)))];
   for (const [en, zh] of [[/do not keep passwords or card numbers/, /不要记密码或银行卡号/], [/Anyone who can use your account on this computer can read what is kept/, /能使用你这台电脑账户的人都能看到/], [/The glasses show the words first, and a tap keeps them/, /先显示文字，轻点才会记下/], [/No AI model is shown what is kept/, /不会给任何 AI 模型看/],
-    [/travels to the phone unencrypted/, /不加密地传到手机/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云端服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/It is not saved\.$/, /不会保存/], [/It stays on this computer\.$/, /只留在这台电脑上/]]) {
+    [/someone who tampers with the network could read what you ask to see again/, /篡改网络的人可能看到你要再看的内容/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云端服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/It is not saved\.$/, /不会保存/], [/It stays on this computer\.$/, /只留在这台电脑上/]]) {
     const one = said.find((x) => en.test(x)); assert.ok(one, String(en)); assert.match(t(one), zh);
   }
   // the warning stands by the tick, before anything is switched on
@@ -156,7 +156,7 @@ test('the notices on Connectors say everything they said, in both languages', ()
     [/works like a key\. It is saved on this computer only/, /就像钥匙，只保存在这台电脑上/], [/Press "Reset" beside it at Google/, /按它旁边的“Reset”/], [/anyone who has it can read everything in this calendar/, /谁有它，谁就能查看这个日历里的所有内容/], [/"Unpublish" in the same place ends it/, /取消发布/],
     [/never sees your password\. Not yet tried with real accounts/, /看不到你的密码。尚未用真实账号试过/], [/gets only the words needed to look something up/, /只会收到查找所需的词/], [/through the phone\. CanUEven does not save it\. An app you allowed to look can keep/, /经手机传到眼镜，CanUEven 不保存。你允许查看的应用可以保留/],
     [/only when your question needs that\. LM Studio may keep that question in its own log/, /只有问题需要时 AI 才会读取。LM Studio 可能会把问题记在自己的日志里/], [/Let 7 read what my services answer/, /允许 7 读取我的服务给出的内容/], [/those need no AI\. Questions that need one are not, and nothing is sent/, /不需要 AI。需要 AI 的问题不会回答，也不会发送任何内容/],
-    [/On ordinary Wi-Fi these answers are not encrypted\. This also applies to apps/, /普通 Wi-Fi 下这些内容没有加密。对查看过的应用同样有效/], [/An account from work is your company's to allow/, /工作账号要由公司允许/], [/runs as you do, and can read and change everything you can\. Never paste a command from somebody you do not trust/, /以你的身份运行，能查看和更改你能查看和更改的一切。绝不要粘贴/],
+    [/On the same Wi-Fi, someone who tampers with the network could read these answers\. This also applies to apps/, /在同一个 Wi-Fi 下，篡改网络的人可能看到这些内容。对查看过的应用同样有效/], [/An account from work is your company's to allow/, /工作账号要由公司允许/], [/runs as you do, and can read and change everything you can\. Never paste a command from somebody you do not trust/, /以你的身份运行，能查看和更改你能查看和更改的一切。绝不要粘贴/],
     [/trust it with everything on this computer/, /信任它使用这台电脑上的一切/], [/show exactly what will be sent, and only your tap does it/, /显示将要发送的确切内容，只有你轻点才会执行/], [/Check that name at the top of the page before you type anything/, /输入任何内容之前，请先核对页面顶部的这个名称/], [/lets 7 use your account at 7\. Go on only if you trust both/, /使用你在 7 的账号。两者都信任才继续/]];
   for (const [en, zh] of facts) { const one = js.find((x) => en.test(x)); assert.ok(one, String(en)); assert.match(t(one), zh); }
 });
@@ -373,7 +373,7 @@ test('a key on Home: whose it is, the screen before the company, one request, an
   const sent = [], asked = []; let answer = async () => ({ provider: 'openai' }), leave = false;
   const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); }, askToLeave: async (to) => { asked.push(to); return leave; } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
   h.type('sk-ant-made-up'); assert.equal(els['home-key-part'].hidden, false); assert.equal(els['home-key-use'].textContent, 'Use Claude');
-  assert.match(els['home-key-warn'].textContent, /^Don't use it for company or confidential information unless that is approved\. $/); assert.match(read('panel.js'), /const \[goes, never, \.\.\.rest\] = cloudWarning\(service\.company\);\s+\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.\[goes, never, rest\]\.map/, 'the same warning in Settings, all of it');
+  assert.match(els['home-key-warn'].textContent, /^Don't use it for company or confidential information unless that is approved\. $/); assert.match(read('panel.js'), /const \[goes, never, \.\.\.rest\] = cloudWarning\(service\.company\)[^\n]*;\s+\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.\[goes, never, \.\.\.trains, rest\]\.map/, 'the same warning in Settings, all of it');
   const may = () => els['home-key-use'].attrs['aria-disabled'] === 'false', blue = () => ['lm-get', 'home-key-next', 'home-key-use'].filter((id) => els[id]?.classes.has('next') && !els[id].hidden);
   assert.equal(may(), true); assert.deepEqual(blue(), ['home-key-use']); await els['home-key-use'].onclick(); assert.deepEqual([sent.length, asked], [0, ['anthropic']], '"Stay": nothing is sent or saved');
   leave = true;
@@ -666,6 +666,14 @@ test('each part of Home belongs to a state, stays hidden until then, and every p
 test('what is running is one fact a line, with its Chinese words, and says where questions go', () => {
   const facts = (health, more = {}) => setup.homeFacts({ health, pc: here, setup: { glasses: 'glasses' }, now, ...more });
   assert.deepEqual(facts(good), [['Model', 'Ready, on this computer', true], ['Hearing', 'Ready, on this computer', true], ['Phone', 'Connected', true], ['Glasses', 'Showing CanUEven', true]]);
+  // how the phone is connected: never called secure, and red only where somebody can simply read along
+  for (const [way, words, ok] of [['open', /Not encrypted: others on this network may be able to read along\. Scan the code on Home again/, false], ['old', /over an encrypted connection, with an old code that will stop working\. Scan the code on Home again/, false], ['sealed', /Hidden from people who only listen, not from someone who tampers/, true], ['encrypted', /over an encrypted connection/, true]]) {
+    const [, text, well] = facts(good, { pc: { ...here, phoneWay: way } }).find(([name]) => name === 'Phone');
+    assert.match(text, words); assert.equal(well, ok); assert.ok(chinese(inZh(text)), text); assert.doesNotMatch(text, /secure|safe|protected/i);
+    assert.equal(setup.phoneWay({ ...here, phoneWay: way }, now), text, 'the same line in Settings');
+    assert.equal(setup.phoneWay({ ...here, phoneWay: way }, now + 90000), 'No phone is connected now.');
+  }
+  assert.ok(chinese(inZh('No phone is connected now.')));
   assert.deepEqual(facts({ ...good, llm: { ok: true, cloud: true, provider: 'OpenAI' } }, { pc: pc() })[0], ['Model', 'Ready, at OpenAI, over the internet', true]);
   const all = [good, down('unreachable'), { ...good, llm: { ok: true, at: 'network' } }, { ...good, llm: { ok: true, at: 'here', loaded: false } }, ...['program', 'lmstudio'].map((via) => ({ ...good, workIq: { on: true, via } }))].flatMap((h) => facts(h));
   for (const [name, text] of all) { assert.ok(chinese(inZh(name)) || name === 'Work IQ', name); assert.ok(chinese(inZh(text)), text); }

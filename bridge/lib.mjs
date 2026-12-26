@@ -1022,18 +1022,19 @@ export function sortWays(list, usual) {
 }
 
 /** The ways the phone can reach this PC, best first. Each has a label for the start page,
- *  the first step to tell the user, and the address the QR code holds. */
-export async function phoneTargets({ port, token, remoteUrl = '', mine = lanInterfaces(), usual }) {
+ *  the first step to tell the user, and the address the QR code holds.
+ *  code: the part of that address after the computer's (sealed.mjs), or the old kind, made from the bridge key alone. */
+export async function phoneTargets({ port, token = '', code = `/k/${token}/`, remoteUrl = '', mine = lanInterfaces(), usual }) {
   const out = [];
   if (remoteUrl) {
-    out.push({ kind: 'remote', label: `From anywhere: ${new URL(remoteUrl).host}`, url: `${remoteUrl}/k/${token}/`,
+    out.push({ kind: 'remote', label: `From anywhere: ${new URL(remoteUrl).host}`, url: `${remoteUrl}${code}`,
       step: 'Give the phone an internet connection (and switch on the VPN, if this address needs one).' });
   }
   const once = mine.filter((a, i) => mine.findIndex((b) => b.address === a.address) === i);
   for (const { address, name, sort } of sortWays(once, usual === undefined ? await defaultRouteAddress() : usual)) {
     const vpn = isVpnAddress(address, name);
     out.push({
-      kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}/k/${token}/`,
+      kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}${code}`,
       label: `${['other vpn', 'mobile', 'virtual'].includes(sort) ? 'Another connection, probably not for the phone' : vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
       step: vpn ? 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.' : 'Put the phone on the same Wi-Fi as this computer.',
       ...(sort === 'other vpn' && { otherVpn: true }),

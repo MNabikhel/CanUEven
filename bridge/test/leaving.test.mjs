@@ -93,6 +93,12 @@ test('from one company to another: the warning only; in Chinese, both scripts', 
   assert.match((await open({ language: 'zh-Hant' })).doc.words(), /請當作沒有任何隱私/);
 });
 
+test('with GitHub Copilot it says that GitHub may train its AI with it, and where that is switched off', async () => {
+  for (const [language, form] of [['en', /to train its AI, unless you switch that off/], ['zh', /训练它的 AI/]]) {
+    for (const more of [{}, { builds: true }, { local: false }]) { const s = await open({ to: 'copilot', language, ...more }); assert.match(s.doc.words(), form); assert.match(s.doc.words(), /Allow GitHub to use my data for AI model training/); }
+    assert.doesNotMatch((await open({ to: 'openai', language })).doc.words(), form);
+  }
+});
 test('every way to a company on the computer goes through that screen before anything is saved', () => {
   const panel = read('panel.js'), builder = read('panel/builder.js');
   assert.match(panel, /const answer = await askToLeave\(p, [^\n]*\n\s+if \(answer === null\) return;\n\s+if \(!answer\) [^\n]*\n\s+note\([^\n]*\n\s+settings = await post\('settings', \{ provider: p/);
@@ -109,7 +115,7 @@ test('a company chosen by the settings file is said once; forget everything and 
   const at = `http://127.0.0.1:${port}/k/${token}/`;
   const ask = async (route, body, origin = `http://127.0.0.1:${port}`) => fetch(at + route, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) } : {});
   for (let i = 0; i < 100; i++) { try { if ((await ask('holding')).ok) break; } catch { /* not up yet */ } await new Promise((done) => setTimeout(done, 100)); }
-  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, texts: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
+  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, texts: 0, along: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
   assert.equal((await ask('holding/forget', {}, 'https://elsewhere.example')).status, 403);
   assert.equal((await ask('holding/told', { to: 'openai' })).status, 200);
   assert.equal((await (await ask('holding')).json()).untold, null);

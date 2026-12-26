@@ -8,7 +8,7 @@
 // Privacy by design:
 //   - By default it only talks to model and speech servers on this computer or the private
 //     network (it refuses to start otherwise, unless ALLOW_REMOTE=1).
-//   - A cloud service (PROVIDER=openai or anthropic) is used only if the owner chooses it.
+//   - A cloud service (PROVIDER=openai, anthropic or copilot) is used only if the owner chooses it.
 //     Then the question's text goes to that service; audio never leaves this computer.
 //   - Every request must carry the bridge key (part of the address in the code the phone scans).
 //   - Questions, replies and audio are held in memory only. They are not logged unless
@@ -36,6 +36,9 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
+import { stopCopilot } from './copilot.mjs';
+import { firstOf, makerOf } from './copilot-models.mjs';
+import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
@@ -44,6 +47,7 @@ import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource, proxyInWay } from './update.mjs';
 import { netFetch } from './proxy.mjs';
+import { makeSeal } from './sealed.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
@@ -53,7 +57,7 @@ import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED, stoppedByWorkIq } from './builder/maker.mjs';
 import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
-import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
+import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, companyFor, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { together, shapes } from './builder/together.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
@@ -62,6 +66,7 @@ import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forget
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { countingTakes } from './features/counting.mjs';
+import { alongHeld } from './features/along.mjs';
 import { deskBefore, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
@@ -193,6 +198,7 @@ try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e
 let oldKey;
 try { oldKey = env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 const TOKEN = oldKey || newToken();
+const seal = makeSeal({ file: paths.seal, token: TOKEN, wasThere: Boolean(oldKey), given: Boolean(env.BRIDGE_TOKEN), log: (line) => log(line) });   // the code for the phone
 /** A folder that cannot be written (or a full disk) is said in plain words, with the
  *  "Refusing to start" the start windows look for, rather than as a program error. */
 function orRefuse(save) {
@@ -371,8 +377,10 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // On this computer the model first fills in a short form: which deed, of what, how long or when. What holds against the
     // sentence is offered at once, in a line built here. Any other sentence is an ordinary question; only where the form
     // could not be asked for (a server that takes none, a plain question) do the plain forms below come in, as before
+    // when a short request goes wrong, the question itself is still asked; it says what is wrong if that does too
+    const asksOn = (e) => { until.check(); if (until.cancel?.aborted || e.slow || e.noLoad) throw e; return null; };
     const quiet = onProgress && ((p) => onProgress({ ...p, answer: '' }));
-    const form = sorts && offerTo && !far ? await framed(text, { ask: provider.ask, model: llmUrl, offerTo, kept: offerTo.kept?.() ?? [], zone, carried: (line, holds) => offerOf(line, text, { ...offerTo, holds }), onProgress: quiet, cancel: until.cancel }) : null;
+    const form = sorts && offerTo && !far ? await framed(text, { ask: provider.ask, model: llmUrl, offerTo, kept: offerTo.kept?.() ?? [], zone, carried: (line, holds) => offerOf(line, text, { ...offerTo, holds }), onProgress: quiet, cancel: until.cancel }).catch(asksOn) : null;
     until.check();
     if (form?.offers.length) {
       talk.splice(talk.indexOf(mine), 1);
@@ -384,7 +392,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // It may be an order: a short request asks that first. A line that may be offered is offered at once; anything else,
     // and the sentence is asked as before. Only to a model on this computer: nothing is sent anywhere else twice
     if (forms.length && !far) {
-      const short = await provider.ask({ system: system + SORT, history: [{ role: 'user', content: text + note + firstNoteFor(forms, isChinese(text)) }], onProgress: quiet, cancel: until.cancel, needs: 1, think: false, most: 80 });
+      const short = await provider.ask({ system: system + SORT, history: [{ role: 'user', content: text + note + firstNoteFor(forms, isChinese(text)) }], onProgress: quiet, cancel: until.cancel, needs: 1, think: false, most: 80 })
+        .catch((e) => asksOn(e) ?? { message: { content: '' }, model: '' });
       const { said, message } = untagMessage(short.message);
       const line = said === 'order' && !short.refused && !noAnswer(message) ? lineOf(splitReply(message.content, message.reasoning_content || message.reasoning).answer) : '';
       const meant = line ? await offerOf(line, text, offerTo) : [];
@@ -457,7 +466,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
 }
 
 /** Who is named when a company's model declines. */
-const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provider.name);
+const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provider.name.startsWith('GitHub') ? 'GitHub Copilot' : provider.name);
 
 /** Has the model do something with an answer that is there: "more", "shorter", "simply",
  *  "mandarin" or "english" (answers.mjs). The new text takes the old one's place in the
@@ -631,12 +640,12 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], alarms = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], alarms = [], older = null, last = null, hour12, encrypted = false, sealed = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, has, timers, alarms, older, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -668,7 +677,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     sendSight: (body) => sendSight(body, { cancel }),
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
-    later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
+    later: (more = {}) => featureContext({ text, typed, encrypted, sealed, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null, exact = false }) => {
       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
@@ -716,6 +725,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     },
   };
 }
+const REMINDER_LINE_MS = 10000;            // longer than this, and what was to be kept in mind is offered as a note
 /** The timers a page says it holds: with their names, and which are at a time of day or remind. */
 const heldTimers = (timers) => timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8);
 /** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
@@ -752,7 +762,7 @@ async function featureAnswer(where, req, res, name, query) {
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
-  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
+  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), sealed: Boolean(req.sealed), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -873,7 +883,7 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   if (got.unsent) return { text: got.reply, usedWorkIq: false, unsent: true, send: got.sight?.ticket };
   return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.bare ?? got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
-const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
+const chatWhere = () => (cfg.provider.cloud ? ({ anthropic: 'claude', copilot: 'copilot' }[serviceOf(env)] ?? 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
 const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
@@ -1665,7 +1675,7 @@ function removeLeftHalves(dir) {
   }
 }
 
-/** .env and .bridge-token hold keys. Half saved, one is removed. Made by hand (a copy of .env.example), one is often
+/** .env, .bridge-token and .bridge-seal hold keys. Half saved, one is removed. Made by hand (a copy of .env.example), one is often
  *  readable by every user of the computer: that is taken away. Windows goes by the folder's rights. */
 function ownFilesOnly(...files) {
   for (const file of files) {
@@ -1751,6 +1761,7 @@ async function health(quick = false) {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
+const phoneWays = { open: 0, old: 0, sealed: 0, encrypted: 0 };   // when it last came that way. 'open' and 'old' are with a code from before (glasses/line.js): 'open' can be read along, 'old' is encrypted
 let phoneHost = '';                        // the address of this computer it asked for
 let phoneSeenSafelyAt = 0;                 // the same, but only over an encrypted connection
 let phoneOldCodeAt = 0;                    // when another device last came with a key that is not this bridge's: an old code
@@ -1764,7 +1775,7 @@ let autoLoadFailedAt = 0;                  // when loading on the phone's sign o
  *  Listening to this computer only, just the address away from the Wi-Fi is left: a program on
  *  this computer that serves it (such as "tailscale serve") still reaches the bridge. */
 async function targets() {
-  const all = await phoneTargets({ port: PORT, token: TOKEN, remoteUrl: cfg.remoteUrl });
+  const all = await phoneTargets({ port: PORT, code: seal.code(), remoteUrl: cfg.remoteUrl });
   return onlyEncrypted(onlyFromAnywhere(all, LOCAL_ONLY), Boolean(cfg.workIq));
 }
 /** With Work IQ on, answers can hold company information, so another device gets them only
@@ -1830,11 +1841,21 @@ async function applySettingsNow(input, overtaken) {
   const unset = (vars, name) => { if (name !== 'APP_WINDOW' || vars.APP_WINDOW === '0') delete vars[name]; };
   const next = { ...env };
   for (const [name, value] of Object.entries(changes)) { if (value) next[name] = value; else unset(next, name); }
+  /** What was only tried, or is not in use any more: GitHub's program ends once it is done with its answer. */
+  const retire = (c) => { c?.provider.retire?.(); c?.builder.provider.retire?.(); };
   // the Work IQ program that was tried goes, and the one in use so far (if any) is the one in use again
   const programAsBefore = () => { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); };
-  const bad = (e) => overtaken.aborted ? tooLate() : Object.assign(new Error(e.message), { status: 400 });
+  const bad = (e) => { retire(fresh); return overtaken.aborted ? tooLate() : Object.assign(new Error(e.message), { status: 400 }); };
   let fresh;
   try { fresh = readConfig(next); } catch (e) { throw bad(e); }
+  // GitHub Copilot: the company behind the model is named everywhere, so a model is chosen and saved with the choice
+  for (const [which, name, part] of [[cloud && next.PROVIDER, 'LLM_MODEL', 'provider'], [input.build && next.BUILD_PROVIDER, 'BUILD_MODEL', 'builder']]) {
+    if (which !== 'copilot' || next[name]) continue;
+    const provider = part === 'builder' ? fresh.builder.provider : fresh.provider;
+    try { next[name] = changes[name] = part === 'builder' ? bestOf(which, (await unlessOvertaken(provider.choices())).map((m) => m.id)) : (await unlessOvertaken(provider.model())).id; } catch (e) { throw bad(e); }
+    retire(fresh);
+    fresh = readConfig(next);
+  }
   const otherModel = fresh.provider.name !== cfg.provider.name || (next.LLM_MODEL || '') !== (env.LLM_MODEL || '');
   // A cloud service is tried before anything is saved: is the key accepted, does the model exist?
   // Only when the service, its key or the model changes: a new language is saved even while the
@@ -1859,8 +1880,10 @@ async function applySettingsNow(input, overtaken) {
   catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
   autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
+  if (input.removeKey === 'copilot') { stopCopilot(); await removePart(paths.local); log('GitHub\'s program for Copilot was removed'); }   // it is of no use without the key
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   if (otherWorkIq && (cfg.workIq || fresh.workIq)) noteWorkIq();
+  retire(cfg);
   cfg = fresh;
   sightOn(paths.kept, cfg);                                               // another service, address or key: the switch for the apps is off again
   markPages();
@@ -1897,18 +1920,19 @@ const settingsNow = async (quick = false) => {
     clearTimeout(soon);
   } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
  *  picked from a list. Nothing is saved, no question is sent, and the key is not logged. */
 async function cloudChoices(input) {
   const { which, service, key } = keyToTry(input, env);
+  let provider;
   try {
-    const provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
+    provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
     const models = await provider.choices();
-    return { models, usual: service.usual, best: bestOf(which, models.map((m) => m.id)) };
-  } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); }
+    return { models, usual: service.usual, ...(which === 'copilot' ? { first: firstOf(models.map((m) => m.id)), left: { kept: models.kept, off: models.off, other: models.other } } : {}), best: bestOf(which, models.map((m) => m.id)) };
+  } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); } finally { provider?.retire?.(); }
 }
 
 // Updates. Nothing here runs by itself: GitHub is contacted only when the owner presses a
@@ -1955,6 +1979,7 @@ function openSimulator() {
   simulator = child;
   return { already: false };
 }
+process.on('exit', () => { stopFetch(); stopCopilot({ now: true }); });
 process.on('exit', () => { try { simulator?.kill(); } catch { /* already gone */ } });
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(0));
 
@@ -1968,13 +1993,15 @@ const notFound = (res) => send(res, 404, 'text/plain', 'not found');
 const OLD_CODE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>This code is old</title>'
   + '<body><p>This code is old. Scan the new one on your computer.</p><p lang="zh">这个二维码已失效。请扫描电脑上的新二维码。</p>';
 const opensPage = (req, pathname) => req.method === 'GET' && /^\/k(\/[^/]*\/?)?$/.test(pathname) && /\btext\/html\b/.test(req.headers.accept || '');
+const SODIUM = { 'glasses/sodium.js': fileURLToPath(import.meta.resolve('libsodium-wrappers')), 'glasses/sodium-core.js': fileURLToPath(import.meta.resolve('libsodium')) };   // for glasses/line.js
 /** The scripts of the two pages, one file each. */
 function scriptFile(address) {
   if (address === 'sdk.js') return sdkPath;
+  if (SODIUM[address]) return SODIUM[address];
   return /^(?:panel|(?:glasses|panel)\/[a-z][a-z-]*)\.js$/.test(address) ? path.join(here, address) : undefined;
 }
 const pages = makePages(scriptFile);
-const page = (req, res, file, extra = {}) => { const { body, headers } = pages.page(req, path.join(here, file)); send(res, 200, 'text/html; charset=utf-8', body, { ...headers, ...extra }); };
+const page = (req, res, file, extra = {}, head = '') => { const { body, headers } = pages.page(req, path.join(here, file), head); send(res, 200, 'text/html; charset=utf-8', body, { ...headers, ...extra }); };
 const script = (req, res, address, version) => {
   const found = pages.script(req, address, version);
   return found ? send(res, 200, 'text/javascript; charset=utf-8', found.body, found.headers) : notFound(res);
@@ -2032,7 +2059,7 @@ const log = (line, text, then = cfg) => console.log(`[${new Date().toISOString()
  *  beyond asking questions; access always needs the bridge key as well, because a proxy
  *  or tunnel on this PC makes every visitor look local. */
 function onThisPc(req) {
-  return isLoopbackAddress(req.socket.remoteAddress)
+  return !req.sealed && isLoopbackAddress(req.socket.remoteAddress)
     && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(String(req.headers.host).toLowerCase())
     && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
 }
@@ -2050,16 +2077,23 @@ function fromOwnScreen(req) {
 }
 
 // chat: the next four were inside pcOnly: the chat does the same things
+/** How the phone talks to this computer: 'open', 'old', 'sealed', 'encrypted', or '' when none is there. With two phones, the one that has to scan again. */
+function phoneWayNow() {
+  const here = Object.entries(phoneWays).filter(([, at]) => Date.now() - at < 75000).sort((a, b) => b[1] - a[1]).map(([way]) => way);
+  const before = ['open', 'old'].filter((way) => !seal.plainOff() && here.includes(way));                      // plainOff: no code from before works any more
+  return before[0] ?? here.find((way) => !['open', 'old'].includes(way)) ?? '';
+}
 /** How the phone reaches this computer, and what else the screen looks at. No address with the key. */
 async function pcView() {
   const ways = await targets();
   return {
     // the address the phone used is none of this computer's any more: it went to another network
     addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
+    phoneWay: phoneWayNow(), codeAt: seal.changedAt(),                       // codeAt: the code was used, so another one is shown now
     targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
     encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
-    wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company
+    wishesTo: cfg.builder?.provider.cloud ? companyFor(cfg.builder) : '',      // wishes for apps leave this computer for this company
   };
 }
 async function startLm() {
@@ -2085,7 +2119,7 @@ function undoPage(id) {
 const toldFile = path.join(paths.kept, 'cloud-told');
 const told = () => { try { return fs.readFileSync(toldFile, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
 function tell(name) {
-  if (!['openai', 'anthropic'].includes(name) || told().includes(name)) return;
+  if (!SERVICES[name]?.cloud || told().includes(name)) return;
   try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(toldFile, `${[...told(), name].join('\n')}\n`, { mode: 0o600 }); } catch { /* said again at the next start */ }
 }
 const untold = () => {
@@ -2107,9 +2141,10 @@ async function pcOnly(req, res, route, query, version) {
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     // everything "forget everything" takes, counted, so that the line which offers it can name it all
-    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), along: alongHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
+    if (route === 'copilot') return json(res, 200, partView(paths.local));
     if (route === 'update') return json(res, 200, updateView());
     if (route.startsWith('pc/')) return featureAnswer('pc', req, res, route.slice(3), query);
     return false;
@@ -2117,7 +2152,7 @@ async function pcOnly(req, res, route, query, version) {
   if (req.method === 'POST' && route.startsWith('pc/')) return fromOwnScreen(req) ? featureAnswer('pc', req, res, route.slice(3), query) : send(res, 403, 'text/plain', 'not from this app');
   const app = route.match(/^apps(?:\/([a-f0-9]{12})\/(change|delete|open|undo))?$/);
   const upd = route.match(/^update\/(check|download|forget)$/);
-  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload'].includes(route))) return false;
+  if (req.method !== 'POST' || !(app || upd || ['settings', 'settings/models', 'holding/forget', 'holding/told', 'simulator', 'start-lm-studio', 'lmstudio/download', 'lmstudio/reload', 'copilot/get', 'copilot/stop', 'copilot/remove'].includes(route))) return false;
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
@@ -2150,6 +2185,13 @@ async function pcOnly(req, res, route, query, version) {
     if (asked?.cloudOk === true) tell(String(asked.provider));
     if (asked?.build?.cloudOk === true) tell(String(asked.build.provider));
     return json(res, 200, { ok: true, ...(await settingsNow()) });
+  }
+  // GitHub's program for Copilot: fetched when the person presses for it, and never otherwise (copilot-part.mjs)
+  if (route === 'copilot/get') { fetchPart(paths.local).then(() => { for (const c of [cfg.provider, cfg.builder?.provider]) c?.renew?.(); const { state, problem } = partView(paths.local); log(`GitHub's program for Copilot: ${state === 'here' ? 'downloaded' : problem || 'the download was stopped'}`); }); return json(res, 200, partView(paths.local)); }
+  if (route === 'copilot/stop') { stopFetch(); return json(res, 200, partView(paths.local)); }
+  if (route === 'copilot/remove') {
+    if (env.COPILOT_REQUESTS_KEY) throw Object.assign(new Error('A key for GitHub Copilot is saved. Remove the key, and the program goes with it.'), { status: 409 });
+    stopCopilot(); await removePart(paths.local); return json(res, 200, partView(paths.local));
   }
   if (route === 'simulator') return json(res, 200, { ok: true, ...openSimulator() });
   if (route === 'lmstudio/download') { await startLmFetch((await readJson(req))?.which); return json(res, 200, { ok: true, ...(await lmStudioView()) }); }
@@ -2211,6 +2253,7 @@ async function api(req, res, route, query) {
     }
   }
   // a device that is turned away is not "connected": Home says why instead
+  if (!local) phoneWays[encrypted ? (req.sealed ? 'encrypted' : 'old') : req.sealed ? 'sealed' : 'open'] = Date.now();
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; if (!refused) phoneHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''); }
   else if (await pcOnly(req, res, route, query, version) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
@@ -2226,6 +2269,7 @@ async function api(req, res, route, query) {
     if (wiped) h.wiped = wiped;
     if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
+    else if (!local && !req.sealed) h[encrypted ? 'oldCode' : 'open'] = true;      // a code from before, from anywhere or on the same Wi-Fi: the phone says so
     h.now = Date.now();                                                    // the phone says so when this computer's clock is off
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
@@ -2377,9 +2421,9 @@ async function api(req, res, route, query) {
       aside = true;
       try {
         // a sentence alone starts no build at a cloud service: that takes a press where its name and the words stand
-        const company = cameWith.builder?.provider.cloud && !cfg.builder.workIq ? SERVICES[cameWith.builder.service]?.company ?? 'a cloud service' : '';
+        const company = cameWith.builder?.provider.cloud && !cfg.builder.workIq ? companyFor(cameWith.builder) : '';
         if (company) reply = isChinese(text)
-          ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company}。`, cfg.chinese)
+          ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company.replace(' and ', ' 和 ')}。`, cfg.chinese)
           : `Nothing is built yet. On the computer, open Apps and press Build: only then are your words sent to ${company}.`;
         else {
           startBuild(want, '', { then: cameWith.builder });
@@ -2392,9 +2436,24 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`, cameWith);
       return finish({ heard: text, reply });
     }
-    const from = { ...tools, encrypted, here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore };
+    const from = { ...tools, encrypted, sealed: Boolean(req.sealed), here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore };
     const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });
     ctx.lastDeed = lastDeed;
+    // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
+    const offerTo = {
+      kept: () => { try { return readReminders(paths.kept).filter((i) => i.at > Date.now()); } catch { return []; } },
+      may: mayUse(paths.kept), ctx, listed: Boolean(tools.has?.includes('list') || tools.about?.kind === 'list'), running: (tools.about?.timers ?? tools.timers ?? []).length,
+      understand: (line) => featureFor(line, { ...featureContext({ ...from, text: line, typed: true }), write: () => Promise.reject(new Error('No model is asked about an offer.')) }),
+    };
+    // "三点该给花浇水了，帮我记着" (features/kept.mjs): the reminder to be tapped, or null, and then it is a note. Only the model on this
+    // computer is asked, and nothing it says is passed on but a line that may be offered
+    if (!cfg.provider.cloud && !cfg.workIq && onThisComputer(cfg.llmUrl)) ctx.reminderLine = async (said) => {
+      // the wait is over when the time is, also while the model is being loaded or answers somebody else
+      const over = AbortSignal.timeout(REMINDER_LINE_MS), tooLate = new Promise((_, no) => { over.addEventListener('abort', () => no(new Error('No line came in time.')), { once: true }); });
+      const zh = isChinese(said), wrote = await Promise.race([ctx.write({ system: cfg.system + SORT, want: said + nowNote(said, Date.now(), ctx.zone, cfg.chinese) + firstNoteFor(['remind'], zh), most: 80, asIs: true, unless: over }), tooLate]);
+      const { said: tag, message } = untagMessage({ content: wrote }), meant = tag === 'order' ? await offerOf(lineOf(message.content), said, offerTo) : [];
+      return meant.length ? { reply: meantLine(said, meant), tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(meant.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : null;
+    };
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     const secret = wanted && (wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx));
     if (wanted) { unkept = false; aside = true; }                         // unless it goes into the conversation (keepInTalk)
@@ -2428,7 +2487,8 @@ async function api(req, res, route, query) {
         });
         const text = answered.refused ? NEEDS_ENCRYPTION : answered.reply;
         looked = Boolean(answered.usedWorkIq);
-        if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
+        if (tool?.kind === 'meant') { tool = { ...tool, answer: text }; reply = [text, reply].join('\n\n'); under = text; }      // the answer first, and what may be tapped under it (glasses/meant.js)
+        else if (under) under = text; else reply = [reply, text].filter(Boolean).join('\n\n');
         if (lastAsked?.turn === turn) lastAsked.ordered = true;          // "undo" right after is about the order (talk/)
       }
       const did = [wanted.asked.two?.order ?? wanted.asked].filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
@@ -2445,12 +2505,6 @@ async function api(req, res, route, query) {
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
     noteOrder(null, ctx);
-    // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
-    const offerTo = {
-      kept: () => { try { return readReminders(paths.kept).filter((i) => i.at > Date.now()); } catch { return []; } },
-      may: mayUse(paths.kept), ctx, listed: Boolean(tools.has?.includes('list') || tools.about?.kind === 'list'), running: (tools.about?.timers ?? tools.timers ?? []).length,
-      understand: (line) => featureFor(line, { ...featureContext({ ...from, text: line, typed: true }), write: () => Promise.reject(new Error('No model is asked about an offer.')) }),
-    };
     const { reply, model, usedWorkIq, order, offered, looked, refused: refusedLater, unsent, sight, meant } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true, offerTo }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
@@ -2558,28 +2612,51 @@ const WRONG_HOST = 'This address uses a name, and the bridge answers only at a n
   + 'so that web pages cannot reach it. Open the CanUEven window on the computer and use the address shown under the code on Home. '
   + 'To use a name, such as a Tailscale https:// address, add it in Settings under Away from this Wi-Fi.';
 
-const server = http.createServer((req, res) => {
+const server = http.createServer((req, res) => asPage(req, res, handle));
+const asPage = (req, res, work) => {
   const page = String(req.headers['x-page'] ?? '');
-  phonePages.run(/^[a-z0-9]{4,32}$/.test(page) ? page : '', handle, req, res);
-});
+  return phonePages.run(/^[a-z0-9]{4,32}$/.test(page) ? page : '', answered, req, res, work);
+};
+/** A sealed request, opened (sealed.mjs): the same routes, and never those of this computer's own screen. */
+async function handleSealed(req, res) {
+  let url;
+  try { url = new URL(req.url, 'http://bridge/k/'); } catch { return notFound(res); }
+  const route = url.pathname.match(/^\/k\/(.*)$/)?.[1];
+  return route === undefined ? notFound(res) : api(req, res, route, url.searchParams);
+}
+/** The page behind the code for the phone: its scripts and nothing else. What it asks comes sealed. */
+function phonePageOnly(req, res, route) {
+  if (req.method !== 'GET' || readFromAnotherSite(req)) return notFound(res);
+  const [, version, named] = route.match(/^v\/([0-9a-f]{16})\/(.+\.js)$/) || [], address = named ?? route;
+  if (route === '' || route === 'index.html') return page(req, res, 'app.html', {}, `<meta name="canueven-door" content="${seal.door()}">\n<link rel="modulepreload" href="{at}glasses/sodium.js">\n<link rel="modulepreload" href="{at}glasses/sodium-core.js">\n`);
+  return /^(?:sdk|glasses\/.*)\.js$/.test(address) ? script(req, res, address, version) : notFound(res);
+}
 async function handle(req, res) {
-  try {
-    // how to reach CanUEven is explained only to somebody who has the key: without it nothing tells that it runs here
-    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', tokenOk(req.url.match(/^\/k\/([^/?]+)/)?.[1], TOKEN) ? WRONG_HOST : 'not found');
-    let url;
-    try { url = new URL(req.url, 'http://bridge'); } catch { return notFound(res); }     // "//[" is no address: not an error to tell about
-    const { pathname, searchParams } = url;
-    const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/);
-    if (m && !tokenOk(m[1], TOKEN) && !onThisPc(req)) phoneOldCodeAt = Date.now();
-    if (opensPage(req, pathname) && !tokenOk(pathname.split('/')[2] ?? '', TOKEN)) return send(res, 404, 'text/html; charset=utf-8', OLD_CODE, { 'Content-Security-Policy': "default-src 'none'" });
-    if (m) return tokenOk(m[1], TOKEN) ? await api(req, res, m[2], searchParams) : notFound(res);
-    const bare = pathname.match(/^\/k\/([^/]+)$/);                        // key without the final slash
-    if (bare && tokenOk(bare[1], TOKEN)) return send(res, 302, 'text/plain', '', { Location: `/k/${TOKEN}/` });
-    const frame = req.method === 'GET' && pathname.match(/^\/t\/([\w-]{20,})\/$/);   // a built app, for its locked frame
-    const ticket = frame && onThisPc(req) && tickets.get(frame[1]);
-    if (ticket && ticket.until > Date.now()) return send(res, 200, 'text/html; charset=utf-8', withReporter(appStore.html(ticket.id)), APP_RULES);
-    notFound(res);
-  } catch (e) {
+  // how to reach CanUEven is explained only to somebody who has the key: without it nothing tells that it runs here
+  if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', keyIn(req.url.match(/^\/k\/([^/?]+)/)?.[1], req) ? WRONG_HOST : 'not found');
+  let url;
+  try { url = new URL(req.url, 'http://bridge'); } catch { return notFound(res); }     // "//[" is no address: not an error to tell about
+  const { pathname, searchParams } = url;
+  if (req.method === 'POST' && pathname === '/s') return await seal.serve(req, res, { answer: (q, r) => asPage(q, r, handleSealed), oldCode: () => { phoneOldCodeAt = Date.now(); }, most: 2 * MAX_BODY });
+  const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/), key = keyIn(m?.[1] ?? pathname.split('/')[2], req);
+  if (m && !key && !onThisPc(req)) phoneOldCodeAt = Date.now();
+  if (opensPage(req, pathname) && !key) return send(res, 404, 'text/html; charset=utf-8', OLD_CODE, { 'Content-Security-Policy': "default-src 'none'" });
+  if (m) return key === 'page' ? phonePageOnly(req, res, m[2]) : key ? await api(req, res, m[2], searchParams) : notFound(res);
+  const bare = pathname.match(/^\/k\/([^/]+)$/);                        // key without the final slash
+  if (bare && key) return send(res, 302, 'text/plain', '', { Location: `/k/${bare[1]}/` });          // as it was given: the word of a page is not told the bridge key
+  const frame = req.method === 'GET' && pathname.match(/^\/t\/([\w-]{20,})\/$/);   // a built app, for its locked frame
+  const ticket = frame && onThisPc(req) && tickets.get(frame[1]);
+  if (ticket && ticket.until > Date.now()) return send(res, 200, 'text/html; charset=utf-8', withReporter(appStore.html(ticket.id)), APP_RULES);
+  notFound(res);
+}
+/** What a request may do by the key in its address. 'all': the bridge key. Before the first sealed connection phones with
+ *  an old code still have it; from then on it is this computer's own, on every way in. 'page': the code for the phone. */
+function keyIn(given, req) {
+  if (tokenOk(given, TOKEN)) return onThisPc(req) || !seal.plainOff() ? 'all' : '';
+  return seal.opens(given) ? 'page' : '';
+}
+async function answered(req, res, work) {
+  try { await work(req, res); } catch (e) {
     // Why a question failed can repeat the question, or what Work IQ found: the asker gets the
     // reason, the window only says that it happened (the details need LOG_TEXT=1, Work IQ off).
     if (e.question && e.code === 'unreachable' && req.glassesText !== undefined && !cfg.provider.cloud && e.message !== LM_STARTING_ASKED)
@@ -2671,7 +2748,8 @@ export const ready = new Promise((resolve) => {
     saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
-    ownFilesOnly(paths.settings, paths.token);
+    orRefuse(() => seal.keep());
+    ownFilesOnly(paths.settings, paths.token, paths.seal); tidyPart(paths.local);
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();

@@ -42,6 +42,7 @@ async function day() {
 const { cleanEnv } = await import('./helpers.mjs');
 const { freePort } = await import('./fixtures/port.mjs');
 const { fakeService, fakeCalendar } = await import('./fixtures/connect-servers.mjs');
+const { phone: sealedPhone, fetchAs } = await import('./fixtures/listener.mjs'), { savedCode } = await import('../sealed.mjs');
 const { watchEnv, readLog } = await import('./fixtures/watch.mjs');       // watches the app from outside: every file, connection and program
 
 const keep = process.argv.includes('--keep'), verbose = process.argv.includes('--verbose');
@@ -124,7 +125,7 @@ const env = cleanEnv({
   STT_CMD: `"${process.execPath}" "${me}" say`, DAY_SAID: saidFile,
   ...watchEnv(watchedLog, [...UNSAVED, KEPT]),
 });
-let app = null, key = '', printed = '', clockAhead = 0;
+let app = null, scanned = null, key = '', printed = '', clockAhead = 0;
 /** also, extra: further stand-ins to load into it, and settings that differ (undefined: not set). */
 async function startApp({ also = [], extra = {} } = {}) {
   const hooks = [`${pathToFileURL(me).href}?app`, ...also.map((f) => pathToFileURL(path.join(here, 'fixtures', f)).href)].flatMap((f) => ['--import', f]);
@@ -156,9 +157,10 @@ function moveClock(ms) {
 }
 
 // ---- what the computer's screen and the phone send -------------------------------------------
-/** route as the page names it. from: 'pc' (a browser on this computer) or 'phone'. */
-function call(route, body, { from = 'pc', type, headers = {}, raw, quick = false, abortAfter } = {}) {
-  const host = from === 'pc' ? `localhost:${port}` : `192.168.1.20:${port}`;
+/** route as the page names it. from: 'pc' (a browser on this computer), 'phone' or 'old phone'. */
+async function call(route, body, { from = 'pc', type, headers = {}, raw, quick = false, abortAfter } = {}) {
+  if (from === 'phone') return fromPhone(route, body, { type, headers, raw, abortAfter });
+  const host = from === 'pc' ? `localhost:${port}` : `192.168.1.20:${port}`;                  // 'old phone': it still has a code from before, and does not seal
   const bytes = raw ?? (body === undefined ? undefined : Buffer.from(JSON.stringify(body)));
   return new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port, method: bytes === undefined ? 'GET' : 'POST', path: `/k/${key}/${route}`,
@@ -177,6 +179,17 @@ function call(route, body, { from = 'pc', type, headers = {}, raw, quick = false
     if (abortAfter) setTimeout(() => { r.destroy(); resolve({ status: 0, text: '', json: null }); }, abortAfter);
     r.end(bytes);
   });
+}
+/** The phone scans the code on Home once in the morning, and sends everything sealed (glasses/line.js). */
+async function fromPhone(route, body, { type = 'application/json', headers, raw, abortAfter }) {
+  scanned ??= sealedPhone(port, savedCode(path.join(data, '.bridge-seal'), key), { fetch: fetchAs(port, `192.168.1.20:${port}`) });
+  const { ask: send } = await scanned, bytes = raw ?? (body === undefined ? undefined : JSON.stringify(body)), signal = AbortSignal.timeout(abortAfter ?? 60000);
+  try {
+    const res = await send(route, { method: bytes === undefined ? 'GET' : 'POST', headers: { ...(bytes === undefined ? {} : { 'Content-Type': type }), ...headers }, body: bytes, signal });
+    const text = await res.text(), kind = res.headers.get('content-type');
+    let json = null; try { json = JSON.parse(/ndjson/.test(kind) ? text.trim().split('\n').at(-1) : text); } catch { /* not JSON */ }
+    return { status: res.status, text, json, type: kind };
+  } catch (e) { if (abortAfter && signal.aborted) return { status: 0, text: '', json: null }; throw e; }
 }
 /** A call that must work: its answer. */
 async function ok(route, body, opts) {
@@ -272,7 +285,7 @@ await step('the phone page connects', async () => {
   // a phone that still holds the code of an earlier time: it is told, and so is Home
   const mine = key;
   key = 'an-old-code-0000000000000000000';
-  const old = await call('', undefined, { from: 'phone', headers: { Accept: 'text/html' } }).finally(() => { key = mine; });
+  const old = await call('', undefined, { from: 'old phone', headers: { Accept: 'text/html' } }).finally(() => { key = mine; });
   expect(old.status === 404 && /scan|code/i.test(old.text), `a phone with an old code sees: ${JSON.stringify(old.text.slice(0, 120))}`);
   expect((await ok('pc')).phoneOldCodeAt > 0, 'Home is told that a phone came with an old code');
 });

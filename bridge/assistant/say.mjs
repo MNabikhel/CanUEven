@@ -9,7 +9,7 @@ export const SAY = {
     sealed: 'What is connected is shown only over an encrypted connection. On the computer, open Home and scan the code for "From anywhere".', off: OFF.en,
     notOpened: (n) => `${n} was not opened: the display holds one thing at a time. Ask for it again.`, foundNone: (n) => `${n} found nothing.`, noReads: (n) => `Everything that could answer that is switched off for ${n}.`, unsure: (n) => `I could not work out what to ask ${n}. Say it another way.`,
     undone: 'Taken back.', tooLate: 'That can not be taken back any more. Open the app to check.', partBack: 'The timer or list is taken back. The app can not be taken back any more.', nothing: 'Nothing to take back.',
-    tap: 'This waits for your tap.', cannotYet: (what, n) => `It does not know "${what}" yet. Nothing was changed.\nTo teach it, say: change ${n} so that it hears "${what}".`, which: (l) => `Which one: ${l}? Say its name too. Nothing was changed there.`, newer: (n) => `${n} has changed since. Say it again.`, tooSlow: (n) => `${n} took too long. Say it again.`, slow: () => 'That took too long. Nothing was changed. Say it again.', phone: 'Open CanUEven on your phone for this.', everywhere: (x) => `Nothing about ${x} was found.`, nogap: 'Say it with the length, like "ten minutes".', found: 'found',
+    tap: 'This waits for your tap.', cannotYet: (what, n) => `It does not know "${what}" yet. Nothing was changed.\nTo teach it, say: change ${n} so that it hears "${what}".`, which: (l) => `Which one: ${l}? Say its name too. Nothing was changed there.`, newer: (n) => `${n} has changed since. Say it again.`, tooSlow: (n, part) => `${n} took too long. Say this part again: ${part}`, slow: () => 'That took too long. Nothing was changed. Say it again.', phone: 'Open CanUEven on your phone for this.', everywhere: (x) => `Nothing about ${x} was found.`, nogap: 'Say it with the length, like "ten minutes".', found: 'found',
   },
   zh: {
     none: (x) => `没有找到：${x}。那里什么都没有改。`, over: '没有做成。那里什么都没有改。', late: (n) => `${n}没有回应。`,
@@ -19,7 +19,7 @@ export const SAY = {
     sealed: '你连接的内容只在加密连接下显示。请在电脑上打开“主页”，扫描“在任何地方”的二维码。', off: OFF.zh,
     notOpened: (n) => `没有打开${n}：屏幕上一次只能显示一样。请再说一次。`, foundNone: (n) => `${n} 没有找到内容。`, noReads: (n) => `${n} 里能回答这个问题的功能都已关闭。`, unsure: (n) => `我不确定要向 ${n} 查什么。请换个说法。`,
     undone: '已撤回。', tooLate: '已经不能撤回了。请打开应用看看。', partBack: '计时器或清单已撤回。应用里的改动不能再撤回了。', nothing: '没有可以撤回的。',
-    tap: '等你轻点确认。', cannotYet: (what, n) => `它还不懂“${what}”。什么都没有改。\n要教它，请说：修改${n}，让它听懂“${what}”。`, which: (l) => `是哪一个：${l}？请把名字也说出来。那里什么都没有改。`, newer: (n) => `${n}之后又有改动，请再说一次。`, tooSlow: (n) => `“${n}”花的时间太长，请再说一次。`, slow: () => '花的时间太长了，没有做任何更改。请再说一次。', phone: '请在手机上打开 CanUEven 来做这个。', everywhere: (x) => `没有找到关于${x}的内容。`, nogap: '请说出时间长短，例如“十分钟”。', found: '找到',
+    tap: '等你轻点确认。', cannotYet: (what, n) => `它还不懂“${what}”。什么都没有改。\n要教它，请说：修改${n}，让它听懂“${what}”。`, which: (l) => `是哪一个：${l}？请把名字也说出来。那里什么都没有改。`, newer: (n) => `${n}之后又有改动，请再说一次。`, tooSlow: (n, part) => `“${n}”花的时间太长。请再说一次这部分：${part}`, slow: () => '花的时间太长了，没有做任何更改。请再说一次。', phone: '请在手机上打开 CanUEven 来做这个。', everywhere: (x) => `没有找到关于${x}的内容。`, nogap: '请说出时间长短，例如“十分钟”。', found: '找到',
   },
 };
 export const words = (ctx) => (ctx.zh ? SAY.zh : SAY.en);

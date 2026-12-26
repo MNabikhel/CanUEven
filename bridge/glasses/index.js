@@ -37,6 +37,8 @@
 //   listens()         would a tap switch the microphone on now?
 //   untap()           Even's own menu opens with a tap and then a hold: the tap just made was meant for the
 //                     menu, so what it did is taken back. See sure().
+//   engaged()         true while the wearer is in the middle of something here (a question, a talk): what comes by itself waits. It changes
+//                     nothing about a tap: that is asks()
 //   aside(on)         another tool covers this one (true), or it is back (false). Not for a timer that rings.
 //   note()            one line for the first screen about what runs on behind it, or '': how it stands, not
 //                     what a touch does. FIRST below says whose line comes first.
@@ -69,6 +71,7 @@
 //   others()          one line about what runs on behind this tool, or ''
 //   dues()            what the other tools are waiting to show (their due()), for a tool that keeps clear
 //   keptClear()       true while the tool on the display keeps it clear
+//   showing()         the kind of the tool on the display, or '': what comes by itself waits for some of them (along.js)
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
 //   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
@@ -110,6 +113,7 @@ import photo from './photo.js';
 import builder from './builder.js';
 import touch from './touch.js';
 import stage from './stage.js';
+import along from './along.js';
 import app from './app.js';
 import write from './write.js';
 import bars from './bars.js';
@@ -124,8 +128,8 @@ import { PASS, STAY } from './text.js';
 
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
-const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight];
+const FIRST = ['timer', 'focus', 'stage', 'steps', 'along', 'app', 'list'], MOST_LINES = 2;
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, along, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight];
 export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
@@ -202,7 +206,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
     keeps: (forgetting) => Object.values(tools).map((t) => t.keeps?.(forgetting) ?? '').filter(Boolean),
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
-    keptClear: () => Boolean(tools[open]?.keepsClear?.()),
+    keptClear: () => Boolean(tools[open]?.keepsClear?.()), showing: () => open,
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text, true, null, null, null, true); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {
@@ -240,7 +244,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     forgetAll() {
       const was = open;
       tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
-      for (const t of Object.values(tools)) t.forget?.();
+      for (const t of Object.values(tools)) t.forget?.(was);
       more.forgot?.(); if (was) home('');
     },
     /** Work IQ went off: what came from it goes. What the wearer set themselves (timers, lists) stays, on this page only. */
@@ -266,6 +270,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     /** The timers that run, on the display or behind it: their names go with a question too. */
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
+    /** When the running timers are up, for the day on the first screen. */
+    get ends() { return tools.timer?.ends?.() ?? []; },
     /** How many timers, and whether a list, are kept from before and say nothing about themselves: a number, no words. */
     get older() { const { timers = 0, reminders = 0 } = tools.timer?.older?.() ?? {}, list = Boolean(tools.list?.older?.()); return timers || reminders || list ? { timers, reminders, list } : undefined; },
     /** A stamp of the last change of the timers and of the list: the same as long as nothing changed them. The computer's chat

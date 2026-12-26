@@ -12,6 +12,7 @@ import { namedIn } from '../assistant/apps.mjs';
 import { appOff, offSaid, OFF } from './off.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
 import { namedApps } from '../assistant/apps.mjs';
+import { saidAsTalk } from '../assistant/said.mjs';
 import { HOME, forHome, unclear, notNow, usedToday, choices } from './home-or-timer.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
@@ -124,7 +125,9 @@ export default {
     const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c, slow: () => { slow = app; } }).catch(() => null);   // its file is held: it hears nothing
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
     const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
-    return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : slow ? { slow } : null;
+    if (mine.length) return { waits: open.length ? open : mine.slice(0, 1) };
+    // "put the kettle on a five minute timer" fits a line of the app that was too slow, and is a timer's: talk.mjs has it next
+    return slow && !await saidAsTalk(text, ctx) ? { slow } : null;
   },
   async run({ waits, off, two, slow }, ctx) {
     latest = {};
