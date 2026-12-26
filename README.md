@@ -4,51 +4,40 @@
 最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。  
 最高等級的隱私只有 LM Studio。使用 ChatGPT、Claude 或任何其他網路服務時，請當作你說的話沒有任何隱私。
 <h1 align="center">CanUEven</h1>
-<h3 align="center">Ask your glasses anything.</h3>
-<p align="center">Answers on your <b>Even Realities G2</b> glasses, by default from an AI on <b>your own computer</b>.</p>
+<h3 align="center">See what is next, and ask out loud, on your Even Realities G2 glasses.</h3>
 
-<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/banner-tall-dark.png"><source media="(max-width: 600px)" srcset="docs/readme/banner-tall-light.png"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png"><img src="docs/readme/banner-light.png" width="830" alt="CanUEven: ask your glasses anything. For Even Realities G2. A glasses screen counts down to coffee with Priya."></picture></p>
+<p align="center"><img src="docs/readme/front-day.png" width="520" alt="The glasses in the morning: 9:12 AM, next at 10:30 call the plumber, in 1 hour 18 minutes, and the day's four reminders on one line"></p>
+
+<p align="center"><b>This is a beta. Nobody has used it on real glasses yet.</b> The pictures come from the program itself, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
+
+- **Your day at a glance.** Say "Remind me today at 5 PM to buy flowers". The glasses then show what is next and how long you have.
+- **Take it along.** Copy a door code or a short list on your computer and press **Ctrl+V** on Home (**Cmd+V** on a Mac). It is on the glasses, until midnight at the latest.
+- **Ask in your own words.** "Set a ten minute timer for the pasta and add milk to my list." Or get an app of your own: "Make me an app that counts my push-ups."
 
 <p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>Download (ZIP)</b></a> · <a href="#start">How to start</a> · <a href="docs/guide.md">Guide</a></p>
 
-<p align="center"><b>This is a beta. Nobody has tried it on real glasses yet.</b> The pictures are simulated, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
+## Try it without glasses
 
-<p align="center"><img src="docs/readme/assistant.webp" width="600" alt="Say it once: set a ten minute timer for the pasta, add milk to my list, and remind me at five to call Priya. The glasses show all three done."></p>
+1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack it into your own user folder. On a computer from work, ask IT first.
+2. Double-click `windows-start.bat`, or `mac-start.command` on a Mac. The first start takes a few minutes. If it is refused, see [Start](#start), also for Linux.
+3. Your web browser opens on Home. Press one of the three sentences or type your own. You need no glasses, no account and no AI for these.
 
-## Tap. Speak. Tap.
+<p align="center"><img src="docs/readme/front-home.png" width="720" alt="Home on the computer, headed Try it now: the glasses' display shows a push-up counter at 12, with buttons for the touches and three sentences to press"></p>
+
+## What it can do
 
 <p align="center">
-<img src="docs/readme/say-1.png" width="410" alt="How does rain form? A circle of four signs, with Evaporation explained">
-<img src="docs/readme/say-2.png" width="410" alt="How do you write thank you in Chinese? Thank you in large characters, with how to say it">
-<img src="docs/readme/say-3.png" width="410" alt="Set a timer for ten minutes: a timer with 9:55 left">
-<img src="docs/readme/say-4.png" width="410" alt="Open Time Plan: a ring with 25 minutes for email, then the report">
-<img src="docs/readme/say-5.png" width="410" alt="Open Next Meeting: 24 minutes until coffee with Priya, from a calendar">
-<img src="docs/readme/say-6.png" width="410" alt="When can we meet? Three free hours, from a connected calendar">
+<img src="docs/readme/assistant.webp" width="410" alt="Say it once: set a ten minute timer for the pasta, add milk to my list, and remind me at five to call Priya. The glasses show all three done.">
+<img src="docs/readme/front-along.png" width="410" alt="A card taken along: Room B2.14, door code 0917#, the code in large figures">
 </p>
 
-Ask in English or Mandarin. **"What can you do?"** tells you the rest, and so does [this page](docs/glasses.md). Calendar answers need [your calendar connected](docs/connect.md). The AI can be wrong: do not rely on it for medicine, contracts or an emergency.
-
-## Apps that draw
+- **Tap, speak, tap,** in English or Mandarin. "What can you do?" tells you the rest, and so does [this page](docs/glasses.md).
+- **You keep the last word.** "Undo" takes back a timer or a list. Sending, spending, deleting apps or notes, and any change in a connected service wait for your tap.
+- **Questions of any kind** need an AI: one on your own computer, or a service such as ChatGPT or Claude. It can be wrong: do not rely on it for medicine, contracts or an emergency.
+- **28 apps are included.** **Home By** says when you can really go home. [All the apps](docs/apps.md)
+- **Your own apps:** a counter like the one above is made at once. For most other wishes an AI writes the app, and a small model on your computer often fails at this (3 of 8 simple wishes came out right in our test); ChatGPT and Claude have not been tried for it.
 
 <p align="center"><a href="docs/apps.md"><picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="Sample screens of eight included apps: Next Meeting, Time Plan, Speaking Time, Day Board, Friend Sky, Focus Tree, Look Up and Spin It"></picture></a></p>
-
-**28 apps are included.** **Home By** says when you can really go home, with your day as a strip: the meetings, what is left to do, and your leaving time. Others show your week, who talks how long in a meeting, or the planets over your city.
-
-<p align="center"><img src="docs/readme/home-by-day-en.png" width="830" alt="Home By on the glasses: when you will be done, when you leave and how much time is spare, in the morning, after ticking a task off, after a swipe, and when the day is too full"></p>
-
-*Four moments of Home By with made-up tasks ([in Chinese](docs/readme/home-by-day-zh.png)): screens painted by the project's own drawing code, not taken on glasses or in a simulator.*
-
-**Say what you want, get your own app.** Try "Make me an app that counts my push-ups". A small model on your computer often fails at this (3 of 8 simple wishes came out right in our test), and no Claude or ChatGPT has been tried. [All the apps](docs/apps.md)
-
-## More than answers
-
-<p align="center">
-<img src="docs/readme/assist.png" width="270" alt="One assistant for everything: put milk on my list and give me ten minutes for the pasta">
-<img src="docs/readme/connect.png" width="270" alt="Your calendar and to-do list: Day Board sorts sample to-dos into Now and Later">
-<img src="docs/readme/chat.png" width="270" alt="Ask the chat on the computer: where do I add my calendar?">
-</p>
-
-Say several things at once; a swipe up then takes back changes to your lists, timers and apps. After one order, "take that back" or "undo" does that for a timer or a list; "never mind" only drops what still waits for your tap. Sending, spending, deleting apps or notes, and any change in a connected service wait for your tap. The chat line on the computer works without the glasses.
 
 ## Start
 

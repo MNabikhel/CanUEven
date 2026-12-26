@@ -2,47 +2,40 @@
 
 **最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。**
 <h1 align="center">CanUEven</h1>
-<h3 align="center">对着眼镜问，什么都行。</h3>
-<p align="center">在你的 <b>Even Realities G2</b> 眼镜上回答问题，默认由<b>你自己电脑上</b>的 AI 来答。</p>
+<h3 align="center">在 Even Realities G2 眼镜上，看到下一件事，开口就能问。</h3>
 
-<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/banner-tall-dark.png"><source media="(max-width: 600px)" srcset="docs/readme/banner-tall-light.png"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png"><img src="docs/readme/banner-light.png" width="830" alt="CanUEven：对着眼镜问，什么都行。适用于 Even Realities G2。眼镜屏幕上显示离和 Priya 喝咖啡还有多久。"></picture></p>
+<p align="center"><img src="docs/readme/front-day.png" width="520" alt="早上的眼镜画面：上午 9:12，下一件事是 10:30 给水管工打电话，还有 1 小时 18 分钟，今天的四个提醒排在一条线上（英文画面）"></p>
+
+<p align="center"><b>这是测试版（beta）。还没有人在真的眼镜上用过。</b> 图片来自程序本身（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
+
+- **一眼看到今天。** 说“今天下午五点提醒我买花”，眼镜就会显示下一件事和还剩多少时间。
+- **随身带上。** 在电脑上复制门禁码或一张短清单，在“主页”按 **Ctrl+V**（Mac 上按 **Cmd+V**）。它就出现在眼镜上，最晚保留到午夜。
+- **用自己的话问。** “定一个十分钟的计时器”，“把牛奶加到清单”。也可以要一个自己的应用：“给我做一个数俯卧撑的应用”。
 
 <p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>下载（ZIP）</b></a> · <a href="#开始使用">怎么开始</a> · <a href="docs/guide.md">使用指南（英文）</a></p>
 
-<p align="center"><b>这是测试版（beta）。还没有人在真的眼镜上试过。</b> 图片都是模拟画面（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
+## 没有眼镜也能试
 
-<p align="center"><img src="docs/readme/assistant.webp" width="600" alt="一句话说三件事：给意面定十分钟计时器，把牛奶加到清单，五点提醒我给 Priya 打电话。眼镜显示三件都已完成。（英文画面）"></p>
+1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)并解压到你自己的用户文件夹。如果是工作单位的电脑，请先问 IT 部门。
+2. 双击 `windows-start.bat`，Mac 上双击 `mac-start.command`。第一次启动要几分钟。如果系统不让打开，请看[开始使用](#开始使用)，Linux 也在那里。
+3. 浏览器会打开“主页”。点三句话中的一句，或输入你自己的话。这些不需要眼镜、账号，也不需要 AI。
 
-## 轻点，说话，再轻点
+<p align="center"><img src="docs/readme/front-home.png" width="720" alt="电脑上的“主页”，标题是“现在就试试”：眼镜画面显示俯卧撑计数 12，下面是触碰按钮和三句可以点的话（英文画面）"></p>
+
+## 它能做什么
 
 <p align="center">
-<img src="docs/readme/say-1.png" width="410" alt="“How does rain form?” 四个图标围成一圈，解释蒸发">
-<img src="docs/readme/say-2.png" width="410" alt="“How do you write thank you in Chinese?” 大字显示“谢谢”和读音">
-<img src="docs/readme/say-3.png" width="410" alt="“Set a timer for ten minutes” 计时器还剩 9:55">
-<img src="docs/readme/say-4.png" width="410" alt="“Open Time Plan” 圆环显示先处理邮件 25 分钟，再写报告">
-<img src="docs/readme/say-5.png" width="410" alt="“Open Next Meeting” 根据日历，离和 Priya 喝咖啡还有 24 分钟">
-<img src="docs/readme/say-6.png" width="410" alt="“When can we meet?” 根据已连接的日历列出三个空闲时间">
+<img src="docs/readme/assistant.webp" width="410" alt="一句话说三件事：给意面定十分钟计时器，把牛奶加到清单，五点提醒我给 Priya 打电话。眼镜显示三件都已完成。（英文画面）">
+<img src="docs/readme/front-along.png" width="410" alt="随身带着的一张卡片：B2.14 房间，门禁码 0917#，号码用大字显示（英文画面）">
 </p>
 
-可以用英语或普通话提问。问 **“What can you do?”** 了解其余功能，或看[这一页](docs/glasses.md)。日历类问题需要先[连接日历](docs/connect.md)。AI 可能出错：看病、合同和紧急情况不要依赖它。
-
-## 会画图的应用
+- **轻点，说话，再轻点，** 可以用英语或普通话。问“你能做什么？”了解其余功能，或看[这一页](docs/glasses.md)。
+- **最后由你决定。** 说“撤销”可以撤回计时器或清单的改动。发送、花钱、删除应用或笔记，以及对已连接服务的任何改动，都要等你轻点确认。
+- **其他各种问题**需要 AI：你自己电脑上的，或 ChatGPT、Claude 这样的服务。AI 可能出错：看病、合同和紧急情况不要依赖它。
+- **自带 28 个应用。** **几点下班**（Home By）告诉你今天几点能真正下班。[全部应用](docs/apps.md)
+- **你自己的应用：** 像上面那样的计数应用马上就能做好。其他愿望大多要由 AI 来写，电脑上的小模型常常做不成（我们的测试里 8 个简单愿望做对了 3 个）；ChatGPT 和 Claude 还没有试过。
 
 <p align="center"><a href="docs/apps.md"><picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="八个自带应用的示例画面：Next Meeting、Time Plan、Speaking Time、Day Board、Friend Sky、Focus Tree、Look Up 和 Spin It"></picture></a></p>
-
-**自带 28 个应用。** **几点下班**（Home By）告诉你今天几点能真正下班，并把一天画成一条时间带：会议、还要做的事和下班时间。其他应用能显示你的一周、开会时谁说了多久，或者你所在城市上空的行星。
-
-**说出你想要的，得到你自己的应用。** 试试 “Make me an app that counts my push-ups”。电脑上的小模型常常做不成（我们的测试里 8 个简单愿望做对了 3 个），Claude 和 ChatGPT 还没有试过。[全部应用](docs/apps.md)
-
-## 不只是回答
-
-<p align="center">
-<img src="docs/readme/assist.png" width="270" alt="一个助手办所有事：把牛奶加到清单，再给意面计时十分钟">
-<img src="docs/readme/connect.png" width="270" alt="你的日历和待办清单：Day Board 把示例待办分成“现在”和“以后”">
-<img src="docs/readme/chat.png" width="270" alt="在电脑上问聊天框：在哪里添加日历？">
-</p>
-
-可以一次说几件事；之后向上滑动，撤回对清单、计时器和应用的改动。只下了一个指令时，说“撤销”可以撤回计时器或清单的改动；“算了”只取消还在等你轻点确认的事。发送、花钱、删除应用或笔记，以及对已连接服务的任何改动，都要等你轻点确认。电脑上的聊天框不用眼镜也能用。
 
 ## 开始使用
 
