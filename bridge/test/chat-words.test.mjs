@@ -203,6 +203,7 @@ const ASKED = {
   cost: 'is it free | do i pay per question | are there hidden costs | what does this cost | 要钱吗 | 收费吗',
   uninstall: 'how do i uninstall this | how can i uninstal it | how do i get rid of canueven | 怎么卸载',
   'use-cloud': 'i have chatgpt plus, can i use it | how do i get an api key | 怎么获取 API 密钥',
+  'use-copilot': 'does it work with github copilot | can i use my copilot subscription | i have copilot from work | how do i set up copilot | 能用 GitHub Copilot 吗 | 我有 Copilot 订阅',
   'from-anywhere': 'can i use it outside | can i use it on the train | what about tailscale | 出门能用吗',
   'computer-sleeps': 'does the computer have to stay on | it stops when i close the laptop lid | 电脑要一直开着吗',
   'phone-lost': 'it keeps disconnecting | it stops when i lock my phone | 老是断开 | 锁屏就断了',

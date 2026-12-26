@@ -341,8 +341,8 @@ place: page.language
 ## cost
 ask: will i be charged; i am worried about the cost; am i paying for every question; stop it from spending money; subscription; is it free; what does it cost; do i pay per question; hidden costs; is there a subscription; how much money; price
 问: 使用要花钱吗; 会不会扣费; 要钱吗; 收费吗; 免费吗; 多少钱; 按次收费吗; 需要订阅吗
-en: CanUEven and LM Studio cost nothing. Claude or ChatGPT, if you choose one, charges your own key for each question and each app. Work IQ is billed to your company.
-zh: CanUEven 和 LM Studio 不收费。如果选了 Claude 或 ChatGPT，每个提问、每个应用都会记在你密钥所属的账户上收费。Work IQ 由微软向公司收费。
+en: CanUEven and LM Studio cost nothing. Claude or ChatGPT charges your own key for each question and app. Copilot uses up its allowance, then may charge. Work IQ is billed to your company.
+zh: CanUEven 和 LM Studio 不收费。Claude 或 ChatGPT 每个提问、每个应用都向你的密钥收费。Copilot 先用额度，超出后可能收费。Work IQ 由微软向公司收费。
 place: answers.from
 
 ## use-cloud
@@ -351,6 +351,13 @@ ask: can i use chatgpt; can i use claude; i have chatgpt plus; i have a claude s
 en: With your own API key from OpenAI or Anthropic; a ChatGPT or Claude subscription is not one. Your questions then go to that company, and it charges for each.
 zh: 需要 OpenAI 或 Anthropic 的 API 密钥，ChatGPT 或 Claude 会员不算。之后问题会发给那家公司，按次收费。
 place: answers.cloud
+
+## use-copilot
+ask: can i use github copilot; can i use copilot; i have a copilot subscription; i have copilot at work; how do i use copilot; does github copilot work; set up copilot
+问: 可以用 github copilot 吗; 可以用 copilot 吗; 我有 copilot 订阅; 公司有 copilot; 怎么用 copilot; 怎么设置 copilot
+en: Yes. Choose GitHub Copilot in Settings: it shows the steps. Questions then go to GitHub and the company that made the model, and use your Copilot allowance. At work, ask IT first.
+zh: 可以。在“设置”里选择 GitHub Copilot，按步骤操作。之后问题会发给 GitHub 和制作模型的公司，并用掉你的 Copilot 额度。在公司使用前，请先问 IT 部门。
+place: answers.from
 
 ## key-refused
 ask: the key is not accepted; invalid api key; my key does not work; out of credit; error 401; too many requests
