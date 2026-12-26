@@ -2,6 +2,7 @@
 
 <h1 align="center">CanUEven</h1>
 <h3 align="center">See what is next, and ask out loud, on your Even Realities G2 glasses.</h3>
+<p align="center">CanUEven is a program for your own computer. An AI there answers you (with LM Studio, a free program), or a service such as ChatGPT or Claude if you choose one.</p>
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="The glasses in the morning: 9:12 AM, next at 10:30 call the plumber, in 1 hour 18 minutes, and the day's four reminders on one line"></p>
 
@@ -104,7 +105,7 @@ Automated checks with stand-ins were run on Linux. GitHub is set up to run them 
 
 ## Updating CanUEven
 
-**Settings**, **Updates**, **Look for an update**, **Download version**, then close CanUEven and start it again. Your things stay. Coming from 0.6.0 or earlier, scan the code on Home again with every phone. [More](docs/guide.md#updating-canueven).
+**Settings**, **Updates**, **Look for an update**, **Download version**, then close CanUEven and start it again. Your things stay. Coming from 0.6.0 or earlier, scan the code on Home again with every phone, before you leave the house; timers and lists on the phone end with that ([what to do first](docs/guide.md#new-after-an-update-from-060-or-earlier)). [More](docs/guide.md#updating-canueven).
 
 ## Help and more
 

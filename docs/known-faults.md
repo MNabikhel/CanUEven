@@ -54,12 +54,21 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   it may offer the wrong one. Read the line before you tap.
 - Asked "my reminder for the parents' evening, was that half six or seven", it offered to cancel the reminder.
 - "My brother always sets a timer for his tea, two minutes exactly" starts a timer. So do "Give me five minutes,
-  and I'll be with you" and "just five more minutes, Mum".
+  and I'll be with you" and "just five more minutes, Mum". "Give me two secs" starts one of two seconds, which
+  rings at once; "give me a sec" starts nothing.
 - "Give him another five minutes", said while a timer runs, makes that timer longer. The answer says so, and
   "undo" takes it back.
 - 意面还硬着呢，再来两分钟 ("the pasta is still hard, another two minutes") starts a second timer. With 再加 instead
   of 再来 the pasta timer gets the two minutes.
 - The AI sometimes writes "I will remind you at noon" when no reminder was made. A real one is shown as a reminder.
+
+## After the update from 0.6.0, until you scan the code again
+
+- Home can say "Ready" or "Put your glasses on" and not that your phone still uses an old code. When it does say so,
+  the line stands under **What is running**, and in a small window you have to scroll down to it. **Settings**,
+  under **Phone**, says it whenever that phone is connected. To scan, press **Show the code for the phone** on Home.
+- A page that stayed open on the phone during the update does not say it until you open it again, and the start
+  window does not say it either.
 
 ## After you switch Work IQ off (not tried again)
 
@@ -80,6 +89,9 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 ## Making an app by talking
 
+- While an app is being made, "call it Bird Book" and then "make the number bigger": only the second is kept, and
+  you are not told. A name, a length or a number, and "also show ..." are kept together; any other wish takes the
+  place of what was kept before. The line "Then: ..." shows what is kept. Say the rest when the app is ready.
 - Once you have said yes to a cloud service, a private sentence that sounds like a change ("add my blood
   pressure numbers") is sent without asking again. [security.md](security.md) says so (not tried again).
 - "Can you add a reminder line" is taken for a reminder: it asks "When?". "Get rid of it" closes the app and

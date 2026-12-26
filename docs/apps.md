@@ -226,8 +226,9 @@ A model on your computer can take some minutes for a change. The glasses show ho
 
 **While an app is still being made** you can already say how it should be: "90 seconds each", "call it Daily
 Stand-up", "also show the total". The glasses answer **Then: …** and offer the change when the app is ready: swipe
-down to make it. Several of these are kept together, as many as fit on that screen; one more than that is not kept,
-and the glasses say so. With "Stop building this app?" up, such a change is kept too, "yes" stops and "no" or "keep going"
+down to make it. A tap opens the app without the change. A name, a length or a number, and sentences with "also show"
+are kept together, as many as fit on that screen; one more than that is not kept, and the glasses say so. Any other
+wish ("make the number bigger") takes the place of what was kept before, so say it when the app is ready. With "Stop building this app?" up, such a change is kept too, "yes" stops and "no" or "keep going"
 goes on. A timer you ask for ("set a timer for 10 minutes") still starts.
 
 ## Which AI should build it?

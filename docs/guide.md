@@ -606,7 +606,8 @@ How an update is handled:
 - **Your things stay.** Settings, keys, your apps and what they kept,
   everything on **My things**, your connections, the speech model and the downloaded parts are
   not touched. (A new version can bring new parts; the next start then fetches them.) The phone's code
-  can change: see [New after an update from 0.6.0 or earlier](#new-after-an-update-from-060-or-earlier).
+  can change: see [New after an update from 0.6.0 or earlier](#new-after-an-update-from-060-or-earlier). One switch
+  goes off with every update: the one that lets a cloud service see what is in your apps.
 - **Put back if it fails.** The files an update replaces are first kept in
   `bridge/.local/previous/`. If the update cannot be completed, they are put back,
   CanUEven starts as it was, and Settings says why. If the start window is closed
@@ -619,9 +620,14 @@ How an update is handled:
 
 ### New after an update from 0.6.0 or earlier
 
-- Scan the code on Home again with every phone, before you leave the house: once one phone has, codes from
-  before stop working. Timers, lists and unsaved reminders on a phone end with the new scan, so finish them
-  first. A reminder is saved only if you had switched notes on under **My things**.
+- Scan the code on Home again with every phone, before you leave the house. The old code may still seem to
+  work, but until a phone has scanned the new one, people on the same Wi-Fi can read along as before. Once one
+  phone has, codes from before stop working. If Home does not show the code, press **Show the code for the
+  phone**. **Settings**, under **Phone**, says whether a phone is still connected with an old code.
+- Timers, lists and unsaved reminders on a phone end with the new scan, so finish them first. Reminders like
+  "in two hours" are never saved. Those for a time of day are, if you had switched notes on under **My things**.
+- If you had switched on **Let OpenAI see what is in your apps, when you tap Send** (Anthropic, for Claude), it
+  is off now, as after every update. Switch it on again in **Settings** if you want it.
 
 ### New after an update from 0.5.0 or earlier
 

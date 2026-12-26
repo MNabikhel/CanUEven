@@ -2,6 +2,7 @@
 
 <h1 align="center">CanUEven</h1>
 <h3 align="center">在 Even Realities G2 眼镜上，看到下一件事，开口就能问。</h3>
+<p align="center">CanUEven 是在你自己电脑上运行的程序。由电脑上的 AI 回答（通过免费的 LM Studio），你也可以选择 ChatGPT 或 Claude 这样的服务。</p>
 
 <p align="center"><img src="docs/readme/front-day.png" width="520" alt="早上的眼镜画面：上午 9:12，下一件事是 10:30 给水管工打电话，还有 1 小时 18 分钟，今天的四个提醒排在一条线上（英文画面）"></p>
 
@@ -103,7 +104,7 @@
 
 ## 更新 CanUEven
 
-打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven 再启动。你的东西都保留。从 0.6.0 或更早的版本更新后，请用每部手机重新扫描主页上的二维码。[更多](docs/guide.md#updating-canueven)。
+打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven 再启动。你的东西都保留。从 0.6.0 或更早的版本更新后，请在出门前用每部手机重新扫描主页上的二维码；手机上的计时器和清单会随之结束（[先做什么（英文）](docs/guide.md#new-after-an-update-from-060-or-earlier)）。[更多](docs/guide.md#updating-canueven)。
 
 ## 帮助与更多（英文）
 

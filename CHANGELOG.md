@@ -8,12 +8,14 @@ see [Updating CanUEven](README.md#updating-canueven).
 
 This is a beta: nobody has used it on real glasses yet.
 
-**After the update, scan the code on Home again with every phone,** before you leave the house. Once one
-phone has, codes from before stop working. Timers, lists and unsaved reminders on a phone end with the new
-scan, so finish them first. A reminder is saved only if you had switched notes on under **My things**.
+**After the update, scan the code on Home again with every phone,** before you leave the house. The old code
+may still seem to work, but until a phone has scanned the new one, people on the same Wi-Fi can read along as
+before. Once one phone has, codes from before stop working.
 
-- **Try it first.** Until you choose an AI, Home shows what the glasses show, with three sentences to
-  press. They need no glasses, no account and no AI.
+**Finish what runs on the phone first.** Its timers, lists and unsaved reminders end with the new scan.
+Reminders like "in two hours" are never saved. Those for a time of day are, if you had switched notes on
+under **My things**.
+
 - **Your day at a glance.** With reminders today, the glasses' first screen shows what is next and how long
   you have.
 - **Take it along.** Copy a door code, an address or a list and press Ctrl+V on Home (Cmd+V on a Mac). It is
@@ -23,12 +25,18 @@ scan, so finish them first. A reminder is saved only if you had switched notes o
   tap. Read it first: it can be the wrong one.
 - **What you only tell it does less, on purpose.** "The ribs take 50 minutes" and "Can I add bread to my
   list?" offer something to tap. "Can I cancel the tea timer?" stops nothing, and "give me a sec" starts nothing.
-- **Making an app by talking:** what you say while it is being made is kept for it, a change keeps the app's
-  name, and you are told when a change hides what the app had saved.
-- **On the same Wi-Fi, people who only listen cannot read along.** Only they are kept out: somebody who
-  tampers with the network can still read everything. [The difference](docs/security.md#the-same-wi-fi)
+- **Making an app by talking:** say a change while the app is being made, and it is offered when the app is ready:
+  swipe down to make it. [Which ones are kept together](docs/apps.md#build-it-with-me). A change keeps the
+  app's name, and you are told when a change hides what the app had saved.
+- **On the same Wi-Fi, people who only listen cannot read along,** once your phone has scanned the new code.
+  Only they are kept out: somebody who tampers with the network can still read everything.
+  [The difference](docs/security.md#the-same-wi-fi)
 - **GitHub Copilot can answer,** if you have a paid plan. It is off until you choose it, and nobody has tried
-  it with a real key. Your questions then go to GitHub and to the maker of the model.
+  it with a real key. Your questions then go to GitHub and to the company that made the model; Claude models may
+  run at Amazon or Google. With a plan of your own, GitHub may use what you send and what comes back to train its
+  AI, unless you [switch that off at GitHub](docs/guide.md#use-github-copilot-instead-cloud).
+- **Try it first.** Until you choose an AI, Home shows what the glasses show, with three sentences to
+  press. They need no glasses, no account and no AI.
 - **"Undo" in the chat line** on the computer takes back the timer or list change you just made there.
 - **Repaired: a reminder could lose its time.** With a reminder set for today, a sentence about something else ("I've
   put the wash on, it's an hour and ten") could turn it into a timer. Now it changes nothing.
@@ -36,16 +44,19 @@ scan, so finish them first. A reminder is saved only if you had switched notes o
   next one showed for a second and vanished. It now rings until you put it away.
 - **Repaired: the wrong timer could stop.** "Cancel the reminder" with no reminder stopped a kitchen timer, and
   "cancel the potato timer" said twice stopped the potato salad too.
-- **Put right: what 0.6.0 said about ChatGPT and Claude.** What an app has saved can also go along when the
-  app itself asks the AI. The screen before you switch now says so, and the tick under **Connectors** now says
-  that it also covers the apps you let look at your services.
+- **Put right: what 0.6.0 said about ChatGPT and Claude.** It said that what your apps saved is sent only if you
+  allow it. That was not right: an app that asks the AI itself can send what it saved without asking you. Of the
+  apps that come with CanUEven only Three Cards asks, and it sends only the cards drawn and their texts; an app you had
+  built can send anything it saved. The screen before you switch now says so. The tick under **Connectors** now says that it
+  also covers the apps you let look at your services.
 - **Also repaired:** two first starts at once on Windows could say Node.js could not be unpacked, and some
   warnings on the glasses were cut off or left out.
 
 **Not in this version:** the first screen does not read your calendar by itself, and there is no button to
 talk to CanUEven through the computer's microphone.
 
-**Good to know.** What has not been tried is in [what was tested](docs/tested.md), and what is known to go
+**Good to know.** With ChatGPT, Claude, GitHub Copilot or another service on the internet, assume that nothing you say
+or type is private. What has not been tried is in [what was tested](docs/tested.md), and what is known to go
 wrong is in the [known faults](docs/known-faults.md). To go back, see
 [Going back to 0.6.0](docs/guide.md#going-back-to-060).
 

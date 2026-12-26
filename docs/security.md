@@ -729,8 +729,9 @@ Work IQ, and what you allowed only over an encrypted connection, stay off it.
 
 **After an update, scan once.** A phone with a code from before goes on in the open, as before, until any phone
 has used the new code. From then on the old code opens nothing on any way in, "From anywhere" included,
-so each phone has to scan the new one, best before you leave the house. The phone's page and Settings say so while a phone still
-comes with an old code, on the same Wi-Fi and from anywhere, and so does Home once everything is ready. An older version of CanUEven sent the old code in the open: somebody who listened
+so each phone has to scan the new one, best before you leave the house. The phone's page (once it has been opened again after the update) and
+Settings say so while a phone still comes with an old code, on the same Wi-Fi and from anywhere. So does Home, under **What is running**, but only once
+everything is ready, and you may have to scroll down to it. An older version of CanUEven sent the old code in the open: somebody who listened
 then could have kept it, and it ends here too.
 
 **If the Even app drops a part of the code.** The secrets stand behind the `#` in the address, a part that
