@@ -8,6 +8,7 @@ import { REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
 import { NUMBER, number, zhNumber } from '../features/said.mjs';
 
+const LET_RUN = /\b(?:let|leave) (?:it|them|the timer) (?:run|go on|finish|running|going)\b|让[它他她]?(?:们)?(?:走|跑|继续)/u;      // "leave it, let it run" holds nothing
 // "whatever is counting down for the soup, hold it": one part points at a timer by its name, and the order in another
 // says "it". The name, when exactly one of the timers that run is pointed at so and none is set aside
 const SET_ASIDE = /\b(?:not|except|but|keep|leave|besides)\b|不是|[别別]|除了|留[着著]|不(?:用|要)(?:动|動|管|停)|先?不(?:管|动|動)|先放/u;
@@ -322,7 +323,7 @@ function running(said, now, here) {
   if (does('left')) return { say: zh ? '计时器还剩多久' : 'How much time is left on the timer?' };
   if (asks(said, each, !here) || read.times.some((t) => !t.bare && t.seconds > 60)) return null;
   // "clear the list. No. Wait." takes back what was said about something else: the timer goes on
-  if (does('pause') && !(each.some((c) => /^(?:clear|delete|remove|erase|forget)\b/.test(c)) && each.some((c) => weak.test(c))) && !(does('stop') && !each.some((c) => !weak.test(c) && [...talk.pause.far, ...talk.pause.here].some((r) => r.test(c))))) return { say: its('Pause', '暂停') };
+  if (does('pause') && !LET_RUN.test(said.s) && !(each.some((c) => /^(?:clear|delete|remove|erase|forget)\b/.test(c)) && each.some((c) => weak.test(c))) && !(does('stop') && !each.some((c) => !weak.test(c) && [...talk.pause.far, ...talk.pause.here].some((r) => r.test(c))))) return { say: its('Pause', '暂停') };
   if (does('restart') || (here && timers.some((t) => !t.paused) && !timers.some((t) => t.paused) && got([/^(?:start|go) again$/]))) return { say: zh ? '重新开始计时器' : 'Restart the timer' };
   // a paused one that waits behind the first screen: "unpause" can only be meant for it
   const waits = !now.about?.kind && !now.has.includes('steps') && timers.some((t) => t.paused) && got([zh ? talk.resume.here[0] : /^(?:resume|continue|unpause|un-pause|carry on|go on|keep going)(?: it| that)?$/]);

@@ -73,14 +73,15 @@ async function forUs(sentence, { ask, onProgress = null, cancel = null }) {
   return !refused && saidWho(message?.content) === true;
 }
 export const WHO_MOST = 6;                 // one word, and room for a mark before it
-// stopping one and letting one go on are never asked about: "okay, stop, thanks" is said while it rings, and must not wait
-const DOES = ['start', 'add', 'pause'];
+// only a timer that starts or gets longer. "Okay, stop, thanks" is said while it rings and must not wait, and "hold the clock a sec,
+// someone's at the door" is as urgent: a pause is seen on the glasses, and one tap takes it back
+const DOES = ['start', 'add'];
 const FILLS = /^(?:ok(?:ay)?|hey|hi|oh|um+|uh+|so|well|now|right|yes|please|pls|thanks|thank you|cheers|好的?|嗯+|哦|喂|那个|请|麻烦(?:你|了)?|谢谢你?)$/iu;
 /** What a rule does to a timer after a sentence that has more than one part: { do, seconds, label }, else null. "再玩五分钟妈妈就来收玩具了" is
  *  told to a child, and the rules see five minutes in it. A plain order ("okay, ten minutes for the pasta, please") is done at once, as ever. */
 export function chatty(sentence, wanted) {
   const it = wanted?.feature?.name === 'talk' ? wanted.asked?.tool ?? wanted.asked?.asked : null;
-  if (it?.kind !== 'timer' || !DOES.includes(it.do) || it.timers || it.all || (['start', 'add'].includes(it.do) && !(it.seconds > 0))) return null;
+  if (it?.kind !== 'timer' || !DOES.includes(it.do) || it.timers || it.all || !(it.seconds > 0)) return null;
   return cleaned(String(sentence ?? '').trim()).split(/[,;:.!?，、；：。！？]+(?!\d)/u).filter((x) => /[\p{L}\p{N}]/u.test(x) && !FILLS.test(x.trim())).length > 1 ? { do: it.do, seconds: it.seconds, label: it.label ?? it.name ?? '' } : null;
 }
 /** The plain line for what is done to a timer that runs, in the language of the sentence. */

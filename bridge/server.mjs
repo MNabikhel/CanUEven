@@ -2563,12 +2563,14 @@ const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. Thi
  *  computer says in a word whether that was meant for the glasses. On a clear no it is a card to be tapped, and nothing
  *  was done. Without a model in memory, with one that is busy, or with one elsewhere it is done as ever. */
 const WHO_WAITS_MS = 4000;
+const whoLate = { times: 0, at: 0 }, WHO_RESTS_MS = 30 * 60000;    // two answers in a row that came too late: a slow computer is left alone for half an hour, and timers start at once
 async function notForUs(text, wanted, ctx) {
   const timer = chatty(text, wanted);
-  if (!timer || cfg.provider.cloud || !onThisComputer(cfg.llmUrl)) return null;
+  if (!timer || (whoLate.times >= 2 && Date.now() - whoLate.at < WHO_RESTS_MS) || cfg.provider.cloud || !onThisComputer(cfg.llmUrl)) return null;
   const late = AbortSignal.timeout(WHO_WAITS_MS), { system, history: before } = whoFor(text), want = before.pop().content;
   const asked = cfg.provider.model().then((m) => (m && m.loaded !== false && !late.aborted ? ctx.write({ system, history: before, want, asIs: true, exact: true, most: WHO_MOST, unless: late }) : '')).then(saidWho).catch(() => null);
   const said = await Promise.race([asked, new Promise((done) => { late.addEventListener('abort', () => done(null), { once: true }); })]);
+  Object.assign(whoLate, late.aborted ? { times: whoLate.times + 1, at: Date.now() } : { times: 0 });
   if (said !== false) return null;
   if (timer.do === 'start') return timerCard(text, [{ thing: timer.label, seconds: timer.seconds }], ctx);
   const found = [{ say: timerLine(timer, ctx.zh) }];

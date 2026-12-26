@@ -113,6 +113,9 @@ test('a model that says neither, fails, or takes too long does not keep a timer 
   w.model.answer = () => new Promise((done) => { setTimeout(done, 20000, 'no').unref(); });
   const began = Date.now(), got = await w.send(CHILD, null, [], 'no');
   assert.equal(got.tool.do, 'start'); assert.ok(Date.now() - began < 9000, `${Date.now() - began} ms`);
+  // a computer that is always too slow is not waited for every time
+  await w.send(CHILD, null, [], 'no');
+  const third = Date.now(); assert.equal((await w.send(CHILD, null, [], 'no')).tool.do, 'start'); assert.ok(Date.now() - third < 2500, `${Date.now() - third} ms`);
 });
 
 // ---- the parts, without a bridge -------------------------------------------------------------
@@ -177,9 +180,11 @@ test('the timer that was named is the one that stops, also when a rule says the 
   }
   for (const text of ['the rice smells great, hold on a sec', 'not the rice countdown, hold it']) assert.ok(!(await w.send(text, null, [one('rice'), one('bath')])).tool?.name, text);
 });
-test('"leave it, let it run" does not hold the timer on the display', async (t) => {
-  const w = await bridge(t), got = await w.send('别动它，让它走完', null, [one('米饭')], 'no');
-  assert.equal(got.tool.kind, 'meant', got.reply); assert.match(offersOf(got)[0], /^暂停/);
+test('a timer is held at once, whatever else is in the sentence, and "leave it, let it run" does not hold it', async (t) => {
+  const w = await bridge(t); let got;
+  got = await w.send("Hang on, hold the clock a sec, someone's at the door", null, [one('rice')], 'no');
+  assert.equal(got.tool?.do, 'pause', got.reply); assert.equal(w.model.asked.length, 0, 'no model is asked');
+  for (const text of ['别动它，让它走完', 'Leave it, let it run']) { got = await w.send(text, { deed: 'nothing' }, [one('米饭')], 'no'); assert.equal(got.tool, undefined, `${text}: ${got.reply}`); }
 });
 test('which sentences are worth it, and what counts as a yes', () => {
   for (const s of ['Could we have eight more on that?', 'the glue needs an hour', '牛奶没了，记一下']) assert.equal(worthAsking(s), true, s);
@@ -192,8 +197,7 @@ test('only a timer that starts, out of a sentence with more than one part, is as
   assert.deepEqual(chatty('Love, five minutes', starts), { do: 'start', seconds: 300, label: '' });
   assert.equal(chatty('five minutes please', starts), null);
   assert.equal(chatty('Love, five minutes', { ...starts, feature: { name: 'basics' } }), null);
-  assert.deepEqual(chatty('leave it, let it run', { feature: { name: 'talk' }, asked: { tool: { kind: 'timer', do: 'pause', name: 'rice' } } }), { do: 'pause', seconds: undefined, label: 'rice' });
-  for (const what of ['stop', 'resume']) assert.equal(chatty("okay, that's done, stop", { feature: { name: 'talk' }, asked: { tool: { kind: 'timer', do: what } } }), null, what);
+  for (const what of ['stop', 'resume', 'pause']) assert.equal(chatty("okay, that's done, stop", { feature: { name: 'talk' }, asked: { tool: { kind: 'timer', do: what } } }), null, what);
   assert.equal(chatty('Okay, five minutes, please.', starts), null);
   assert.equal(chatty('well, how long is left', { feature: { name: 'talk' }, asked: { tool: { kind: 'timer', do: 'when' } } }), null);
 });
