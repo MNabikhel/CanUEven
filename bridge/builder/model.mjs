@@ -4,13 +4,15 @@
 // The words that recommend one of the strongest models stand here once and are shown wherever it is offered.
 import { makeProvider } from '../providers.mjs';
 import { isLocalUrl, isLoopbackAddress, oddKey, oddKeyWords } from '../lib.mjs';
-import { SERVICES, serviceOf } from '../settings.mjs';
+import { COPILOT_GETS, SERVICES, companyOf, serviceOf } from '../settings.mjs';
+import { firstOf, keyProblem } from '../copilot-models.mjs';
 
 /** What the services ask for each million tokens in and out, in US dollars, from their published pages. */
 export const PRICED_ON = '2026-12-22';
 export const PRICE_PAGES = {
   anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing',
   openai: 'https://developers.openai.com/api/docs/pricing',
+  copilot: 'https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing',
 };
 const PRICES = {
   anthropic: { 'claude-fable-5-2': [8, 40], 'claude-opus-5-6': [4, 20], 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-6': [2, 10], 'claude-sonnet-5-5': [2, 10] },
@@ -21,11 +23,11 @@ const PRICES = {
 const BEST = { anthropic: ['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6'], openai: ['gpt-6.3-astra', 'gpt-6.2-sol'] };
 /** "claude-opus-5-6" as people know it: "Claude Opus 5.6". A name nobody here knows stays as it is. */
 export const nameOf = (model) => {
-  const claude = String(model ?? '').match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/), gpt = String(model ?? '').match(/^gpt-([\d.]+)(?:-([a-z]+))?$/), big = (w) => w[0].toUpperCase() + w.slice(1);
+  const claude = String(model ?? '').match(/^claude-([a-z]+)-(\d+)(?:[-.](\d{1,2}))?(?:-\d{8})?$/), gpt = String(model ?? '').match(/^gpt-([\d.]+)(?:-([a-z]+))?$/), big = (w) => w[0].toUpperCase() + w.slice(1);
   return claude ? `Claude ${big(claude[1])} ${claude[2]}${claude[3] ? `.${claude[3]}` : ''}` : gpt ? `GPT-${gpt[1]}${gpt[2] ? ` ${big(gpt[2])}` : ''}` : String(model ?? '');
 };
 export const usualBuilder = (service) => BEST[service]?.[0] ?? '';
-export const bestOf = (service, ids) => BEST[service]?.find((id) => ids.includes(id)) ?? '';
+export const bestOf = (service, ids) => (service === 'copilot' ? firstOf(ids, 'build') : BEST[service]?.find((id) => ids.includes(id)) ?? '');
 
 /** One app in tokens: the instructions and what the model writes and thinks, from one try to a few corrections. */
 const ONE_APP = { low: [6000, 4000], high: [25000, 16000] };
@@ -58,6 +60,11 @@ export const ADVICE = {
     ['Your questions', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.'],
     ['What the company keeps', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.'],
   ],
+  /** GitHub Copilot is paid for in another way, and GitHub says less. */
+  copilot: {
+    costs: "Each app and each change takes several requests from your Copilot allowance, or your company's. Beyond it, GitHub may charge more. What an app costs is not known here.",
+    keeps: 'GitHub does not say clearly how long it keeps such requests. The models offered here are ones whose maker has agreed with GitHub not to keep them. Google may hold them for up to 24 hours.',
+  },
 };
 
 const fail = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
@@ -71,18 +78,19 @@ export const chosenModel = (env) => env.BUILD_MODEL || '';   // chat:
 export const chosen = (env) => { const w = (env.BUILD_PROVIDER || '').toLowerCase(); return Object.hasOwn(SERVICES, w) ? w : ''; };
 
 /** What the screen Apps sent about the model that builds, as changes for the settings file.
- *  input: { provider: '' | 'lmstudio' | 'openai' | 'anthropic', model, apiKey, cloudOk } */
+ *  input: { provider: '' | 'lmstudio' | 'openai' | 'anthropic' | 'copilot', model, apiKey, cloudOk } */
 export function buildChanges(input, env) {
   const provider = String(input?.provider ?? '');
-  if (provider && !Object.hasOwn(SERVICES, provider)) fail('Choose LM Studio, OpenAI or Anthropic.');
+  if (provider && !Object.hasOwn(SERVICES, provider)) fail('Choose LM Studio, OpenAI, Anthropic or GitHub Copilot.');
   const service = SERVICES[provider], changes = { BUILD_PROVIDER: provider, BUILD_MODEL: provider ? word(input.model, 200, 'The model name') : '' };
   if (!service?.cloud) return changes;
   const key = word(input.apiKey, 400, 'The API key');
   if (oddKey(key)) fail(oddKeyWords());                                    // see lib.mjs
+  if (key && provider === 'copilot' && keyProblem(key)) fail(keyProblem(key));
   if (key) changes[service.keyName] = key;
   else if (!env[service.keyName]) fail(`Paste your ${service.company} API key first.`);
   // descriptions leave this computer from now on: asked for in so many words
-  if (provider !== chosen(env) && input.cloudOk !== true) fail(`Tick the box to confirm that descriptions of apps and their code may be sent to ${service.company}.`);
+  if (provider !== chosen(env) && input.cloudOk !== true) fail(`Tick the box to confirm that descriptions of apps and their code may be sent to ${provider === 'copilot' ? COPILOT_GETS : service.company}.`);
   return changes;
 }
 
@@ -110,18 +118,21 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
 /** A wish goes where it would have gone when it was made (then: the builder of that moment), or stays
  *  nearer: never to a company that was chosen since, while it waited for the builds before it. */
 export function sameBuilder(then, who) {
-  if (who.provider.cloud && !(then.provider.cloud && then.service === who.service)) throw new Error('The settings were just changed. Ask again.');
+  if (who.provider.cloud && !(then.provider.cloud && then.service === who.service && then.provider.name === who.provider.name)) throw new Error('The settings were just changed. Ask again.');
   return who;
 }
 
+/** The company a wish goes to with this builder: "OpenAI", or "GitHub and OpenAI". Only for a cloud service. */
+export const companyFor = (who) => (who.service === 'copilot' ? who.provider.name : SERVICES[who.service]?.company ?? 'a cloud service');
+
 /** What the screen Apps shows about it. No key, only whether one is saved. */
 export function builderView(env, builder) {
-  const services = Object.fromEntries(['anthropic', 'openai'].map((id) => [id, {
-    company: SERVICES[id].company, usual: usualBuilder(id), names: Object.fromEntries(Object.keys(PRICES[id]).map((m) => [m, nameOf(m)])), key: Boolean(env[SERVICES[id].keyName]), cost: roughCost(id, usualBuilder(id)), costs: Object.fromEntries(Object.keys(PRICES[id]).map((m) => [m, roughCost(id, m)])), prices: PRICE_PAGES[id],
+  const services = Object.fromEntries(['anthropic', 'openai', 'copilot'].map((id) => [id, {
+    company: SERVICES[id].company, usual: usualBuilder(id), names: Object.fromEntries(Object.keys(PRICES[id] ?? {}).map((m) => [m, nameOf(m)])), key: Boolean(env[SERVICES[id].keyName]), cost: roughCost(id, usualBuilder(id)), costs: Object.fromEntries(Object.keys(PRICES[id] ?? {}).map((m) => [m, roughCost(id, m)])), prices: PRICE_PAGES[id],
   }]));
   // the model really in use: with none chosen, the one the service gives for questions
   const cloud = builder.provider.cloud, model = builder.own ? env.BUILD_MODEL || usualBuilder(builder.service) : env.LLM_MODEL || (cloud ? SERVICES[builder.service]?.usual ?? '' : '');
   const best = cloud ? usualBuilder(builder.service) : '', price = (m) => priceOf(builder.service, m, ONE_APP.high) ?? Infinity;
-  return { workIq: builder.workIq === true, here: isHere(env.LLM_URL), chosen: chosen(env), own: builder.own, model, name: cloud ? nameOf(model) : model, better: best && best !== model && price(model) <= price(best) ? nameOf(best) : '', service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud, questionsCloud: SERVICES[serviceOf(env)]?.cloud === true,
+  return { workIq: builder.workIq === true, here: isHere(env.LLM_URL), chosen: chosen(env), own: builder.own, model, name: cloud ? nameOf(model) : model, better: best && best !== model && price(model) <= price(best) ? nameOf(best) : '', service: builder.service, company: companyOf(builder.service, model), cloud, questionsCloud: SERVICES[serviceOf(env)]?.cloud === true,
     cost: roughCost(builder.service, model), problem: builder.problem, services, pricedOn: PRICED_ON, advice: ADVICE };
 }

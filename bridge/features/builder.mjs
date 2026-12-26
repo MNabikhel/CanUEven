@@ -1,11 +1,11 @@
 // "Make me an app that ...", "make the text shorter", "undo that": apps for the glasses, asked for by
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
+import { companyFor } from '../builder/model.mjs';
 import { wrap, LINE_WIDTH } from '../glasses/text.js';
 import { changedByVoice } from '../builder/howto.mjs';
 import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
-import { SERVICES } from '../settings.mjs';
 import { wishFor, offerFor, changeFor, answerKind, notForBuilder, looksAsked, YES_ANSWER, stopFor, stopsNamed, deletes, whereFor, oneThing } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
@@ -77,7 +77,7 @@ const sentOn = (text, ctx) => passOn === (ctx.unplain ?? text);      // also whe
 const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
 /** The builder as it is chosen now, and the company a build would be sent to with it: '' while it is built here. */
 const chosenIn = (ctx) => ctx.cameBuilder ?? ctx.cfg?.builder;
-const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.workIq ? SERVICES[chosenIn(ctx).service]?.company ?? 'a cloud service' : '');
+const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.workIq ? companyFor(chosenIn(ctx)) : '');
 /** "Build this as an app?" with the company's name, if the words would leave: nothing is sent before the tap. id: the
  *  app that is changed. covers: this tap also covers what is said about that app until it is closed. */
 function offered(ctx, wish, id, stays, ask) {

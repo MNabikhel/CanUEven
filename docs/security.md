@@ -15,7 +15,7 @@ change something. The right column says what you would have to choose first.
 | What | Where it goes | What changes that |
 | --- | --- | --- |
 | **Your voice** | From the glasses to the phone, then to CanUEven on this computer, which turns it into text here. | A speech server or speech program of your own, set by hand. |
-| **A question, and its answer** | To the model in LM Studio on this computer. | Choosing ChatGPT or Claude, in Settings or with a key on Home: then questions go to OpenAI or Anthropic. |
+| **A question, and its answer** | To the model in LM Studio on this computer. | Choosing ChatGPT or Claude, in Settings or with a key on Home: then questions go to OpenAI or Anthropic. Choosing GitHub Copilot: then they go to GitHub and the company that made the model. |
 | **A question about your work** | Like any other question. Nothing is looked up, unless a service you connected holds the answer: then words of the question go to it. When you ask what you have about something, the words you look for go to every connected service that can be searched. | Switching on Work IQ: then a look-up goes to Microsoft. The answer is written on this computer and never goes to a cloud AI service. |
 | **A wish for an app** ("make me an app that ...") | To the model that answers your questions. | Choosing a cloud service under "The model that builds": then wishes, the apps' code and what you say about an app while you [shape it by talking](#making-an-app-by-talking-one-yes-for-that-app) go there, and your questions do not. While Work IQ is on, they stay here. |
 | **A picture** | To the model on this computer. It is never saved. | Only an LM Studio on another computer in your own network. Pictures never go to a cloud service. |
@@ -76,6 +76,10 @@ Anthropic over an encrypted connection, with your API key. They get:
 - what you and the other person say through the interpreter, but only after your yes on the glasses;
 - what your connected services answer, but only after a tick under Connectors.
 
+**With GitHub Copilot** the same goes to GitHub, over an encrypted connection, and GitHub passes it on to the
+company that made the model: OpenAI, Anthropic, Google or xAI. The box at the side of the screen names both.
+See [GitHub Copilot](#github-copilot-what-is-different).
+
 What apps keep is not on that list, with one exception:
 **the apps switch**, below, which is off. Without it, asking what you have about something, giving an
 order or using the chat on the computer sends a cloud service nothing of what your apps keep. The
@@ -89,6 +93,30 @@ sentences your apps listen for are never sent. These can go:
   and their texts. An app you had built can put anything it keeps into its question. One made or used
   with Work IQ on asks no cloud service.
 - **What one app has saved, when you tap Send**, if you switched that on. See below.
+
+#### GitHub Copilot: what is different
+
+Copilot can only be asked through a program made by GitHub. It was made for writing code: by itself it reads files,
+runs commands and keeps conversations. CanUEven uses it as a messenger only.
+
+- **It comes only when asked for.** Pressing **Get GitHub's program** fetches one fixed version from the npm registry.
+  Every file must match a check sum that is part of CanUEven, and their sizes are compared before each start.
+- **It sees nothing of this computer that CanUEven could keep from it.** It starts in an empty folder of its own, which
+  is deleted when it ends, and without your settings, sign-ins, `gh`, or the keys in the computer's settings. It still
+  runs as your user account: it is not locked in like an app is.
+- **It has no tools.** If the model asks for one, the answer is stopped and nothing is carried out.
+- **It writes no question and no answer to the disk.** What it wants to keep of a conversation stays in memory until the
+  answer is there. Conversations are not passed to GitHub's website, and its reports on its own use are switched off.
+- **One question is one request.** It does not ask again by itself.
+- **What GitHub gets besides your words:** your key, that the program is used by "canueven", Windows, macOS or
+  Linux, the date and time, and a few numbers that hold a conversation together. The one that stands for this computer was a
+  new one at each start on Linux, because the program's folder is new. At the start of an answer it also asks GitHub for
+  your company's Copilot settings; no question is in that.
+- **Left out:** models whose makers keep what is asked, and models CanUEven knows nothing about. Work IQ, your papers
+  and pictures never go there, as with every cloud service. The apps switch below is not offered with it.
+
+All of this was seen with GitHub's real program and a stand-in for GitHub, never with a real key: see
+[tested.md](tested.md#lm-studio-cloud-services-and-work-iq).
 
 #### The apps switch: an app, after a tap
 
@@ -253,6 +281,9 @@ cloud services, Microsoft's program and connected services.
   speech program or one you connect under Connectors, are started without keys, tokens, secrets
   and passwords (any setting whose name ends in one of these words), except what npm itself
   needs. A program that read its key from the computer's settings no longer gets it.
+- **The Copilot key is a key like the others:** it lies in `bridge/.env`, and everything above holds for it.
+  CanUEven asks for one with the single permission "Copilot Requests" and a life of 30 days, and refuses classic
+  keys, which open much more. It cannot see whether a key has further permissions without trying them, so it does not.
 - **A switch starts afresh.** When you choose another model or service, or switch Work IQ on or
   off, the conversation and the picture are forgotten. The phone can still have a practice talk,
   steps or a quiz open from before. (For the rest of a quiz, the phone sends its subject and the
@@ -707,7 +738,8 @@ it is switched off: it shows the exact words, and sends them once if you press "
   else. It does not make the app correct: a model can write an app that miscalculates or
   misleads. Don't rely on one for anything that matters without checking it.
 - **A cloud service, if you choose one.** What OpenAI or Anthropic do with questions, wishes and
-  code is set by their terms for API customers, not by this project. What they already got
+  code is set by their terms for API customers, not by this project. For GitHub Copilot it is GitHub's terms,
+  and those between GitHub and the maker of the model; how long GitHub keeps questions it does not say clearly. What they already got
   cannot be deleted from here.
 - **A connected service.** What it does with a look-up is set by its own terms.
 - **LM Studio's own records.** LM Studio is a separate program. It writes the requests

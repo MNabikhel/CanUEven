@@ -5,6 +5,7 @@ import { homeState, homeFacts, inFewWords, startAgain, HOME_PARTS } from './pane
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
+import { copilotPart } from './panel/copilot.js';
 import { mirror } from './glasses/blocks.js';
 import { privacyOf } from './glasses/privacy.js';
 import { pageLanguage } from './glasses/language.js';
@@ -346,8 +347,10 @@ function offerWords(both = true) {
     low: low ? `This computer has about ${low.freeGb} GB free, and ${usual.name} needs ${usual.gb} GB. ${low.freeGb > usual.gb ? 'That leaves too little for the computer itself. ' : ''}Free some space first${both && smaller && !low.smaller ? ', or take the smaller one' : ''}.` : '',
   };
 }
+const COPILOT_GOES = ['With this choice, questions for the AI and its answers go to GitHub over the internet, and from there to the company that made the model: OpenAI, Anthropic, Google or xAI.',
+  "They use your Copilot allowance, or your company's. Beyond it, GitHub may charge more.", 'GitHub does not say clearly how long it keeps them. At work, ask IT first.'];
 /** What choosing a company means, sentence by sentence: on Home and in Settings. */
-const cloudWarning = (company) => [`With this choice, questions for the AI and its answers go to ${company} over the internet, and ${company} charges your account for each one.`,
+const cloudWarning = (company) => [company === 'GitHub' ? COPILOT_GOES : `With this choice, questions for the AI and its answers go to ${company} over the internet, and ${company} charges your account for each one.`,
   'Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors.', "Don't use it for company or confidential information unless that is approved.", speechGoes(health)];
 /** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-. '': neither. */
 const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : '');
@@ -386,6 +389,7 @@ $('home-key').oninput = () => {
   const key = homeKey();
   const stray = /[^\x00-\x7e]/.test(key);                     // a curly quote from a chat, say: before the key it hides whose it is
   note('home-key-note', stray ? 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.'
+    : /^github_pat_/.test(key) ? 'This is a key for GitHub Copilot. Open Settings and choose GitHub Copilot there.'
     : whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
   drawHomeKey();
 };
@@ -940,7 +944,7 @@ function stopPlaying() {
 // Apps for the glasses, and the model that builds: panel/builder.js, which also has the field and its buttons.
 let ownApps = null;
 import('./panel/builder.js').then((m) => {
-  ownApps = m.makeOwnApps({ $, call: post, leave: askToLeave, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
+  ownApps = m.makeOwnApps({ $, call: post, look: (route) => call(route), leave: askToLeave, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
     say(text) { $('say').textContent = text; }, go: (name) => go(name, true),
     show: (id) => go(`app-${id}`, true), back: leaveApp, play: playOnScreen, stop: stopPlaying,
     model: () => ({ ok: !health || health.llm.ok, missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
@@ -1050,6 +1054,7 @@ function toWant() {
 const SERVICES = {
   openai: { company: 'OpenAI', keysAt: KEYS_AT.openai },
   anthropic: { company: 'Anthropic', keysAt: KEYS_AT.anthropic },
+  copilot: { company: 'GitHub', keysAt: KEYS_AT.copilot },
 };
 const form = $('form');
 const chosen = () => form.elements.provider.value;
@@ -1066,19 +1071,27 @@ const modelWanted = () => ($('cloud-model').value === OTHER ? $('model-name').va
 const called = (id) => settings?.names?.[id] ?? id;              // "Claude Opus 5.6" for claude-opus-5-6
 function drawCloudModels(keep = '') {
   const p = chosen(), pick = $('cloud-model'), list = cloudLists[p];
-  const usual = settings?.usual?.[p] ?? '';
+  const usual = settings?.usual?.[p] ?? '', named = p === 'copilot';      // named: the company behind the model gets the words too, so one is always chosen
   pick.innerHTML = '';
-  pick.add(new Option(usual ? `The usual one (${called(usual)})` : 'The usual one', ''));
-  for (const m of list ?? []) pick.add(new Option(m.name && m.name !== m.id ? m.name : called(m.id), m.id));
+  if (named && !keep) keep = settings?.provider === p && settings.model ? settings.model : cloudFirst;
+  if (!named) pick.add(new Option(usual ? `The usual one (${called(usual)})` : 'The usual one', ''));
+  for (const m of list ?? []) pick.add(new Option(`${m.name && m.name !== m.id ? m.name : called(m.id)}${m.by ? ` (${m.by})` : ''}`, m.id));
   if (keep && keep !== OTHER && ![...pick.options].some((o) => o.value === keep)) pick.add(new Option(called(keep), keep));   // e.g. the saved one, before the list is fetched
-  pick.add(new Option('Another model: type its name', OTHER));
+  if (!named) pick.add(new Option('Another model: type its name', OTHER));
   pick.value = keep;
   $('model-name-part').hidden = pick.value !== OTHER;
   const saved = settings?.keys?.[p];
-  $('cloud-model-part').hidden = !(list || saved || $('api-key').value.trim());      // without a key there is nothing to choose from
+  $('cloud-model-part').hidden = !(list || saved || $('api-key').value.trim()) || !pick.options.length;      // without a key there is nothing to choose from
   $('key-does').hidden = !(saved || $('api-key').value.trim());
 }
 
+/** The model to start with, for a service that has no usual one. */
+let cloudFirst = '';
+/** Under the list for GitHub Copilot: why it is shorter than GitHub's own. */
+function drawLeftOut(left) {
+  const said = [left?.kept && `Left out, because the company behind them keeps what is asked: ${left.kept}.`, left?.off && `Switched off for your account at GitHub: ${left.off}.`].filter(Boolean);
+  $('cloud-left').replaceChildren(...said.flatMap((x, i) => (i ? [' ', el('span', '', x)] : [el('span', '', x)]))); $('cloud-left').hidden = !said.length;
+}
 let keyAgain = false;                                           // a key pasted or checked while a check was running
 async function checkKey() {
   const p = chosen(), service = SERVICES[p];
@@ -1095,9 +1108,9 @@ async function checkKey() {
   try {
     const r = await post('settings/models', { provider: p, apiKey: sent });
     // With another service chosen, a list for the saved key (an empty field) still holds when it is chosen again.
-    if (current() || (chosen() !== p && !sent)) cloudLists[p] = r.models;
+    if (current() || (chosen() !== p && !sent)) { cloudLists[p] = r.models; if (p === 'copilot') cloudFirst = r.first ?? ''; }
     if (current()) {
-      drawCloudModels($('cloud-model').value);
+      drawCloudModels($('cloud-model').value); drawLeftOut(r.left);
       note('key-note', r.models.length ? 'The key works.' :`The key works, but ${service.company} listed no models for it.`, r.models.length ? 'good' : '');
     }
   } catch (e) { if (current()) note('key-note', e.message, 'bad'); }
@@ -1119,11 +1132,22 @@ function drawWorkIqPart() {
   $('workiq-lmstudio-part').hidden = program;
 }
 
+/** GitHub's program came or went: only then is a key of use. */
+const copilot = copilotPart({ box: $('copilot-part'), call: (route, data) => (data ? post(route, data) : call(route)), onChange: (here) => {
+  if (settings) settings.copilot = undefined;                 // it knows better than what was loaded with the settings
+  if (chosen() !== 'copilot') return;
+  $('key-part').hidden = !here; drawUnsaved();
+  if (here) { $('say').textContent = "GitHub's program is here."; $('api-key').focus({ preventScroll: true }); }
+} });
+
 function drawProviderPart() {
   const p = chosen(), service = SERVICES[p];
   $('local-part').hidden = Boolean(service);
   $('cloud-part').hidden = !service;
   drawWorkIqPart();
+  $('copilot-part').hidden = p !== 'copilot';
+  if (p === 'copilot') copilot.draw(settings?.copilot, { key: Boolean(settings?.keys?.copilot) });
+  $('key-part').hidden = p === 'copilot' && !copilot.here();
   if (!service) return;
   const switching = settings && settings.provider !== p;
   const [goes, never, ...rest] = cloudWarning(service.company);
@@ -1132,11 +1156,11 @@ function drawProviderPart() {
   const saved = settings?.keys?.[p];
   $('api-key').value = '';
   $('key-remove').hidden = !saved;
-  $('key-help').hidden = Boolean(saved);                       // what a key is: only while there is none
+  $('key-help').hidden = Boolean(saved) || p === 'copilot';                       // what a key is: only while there is none
   $('api-key').placeholder = saved ? `A key is ${saved}.` : '';
-  $('key-at').href = service.keysAt;
+  $('key-at').href = service.keysAt; $('key-at').hidden = p === 'copilot' && !saved;      // the steps above lead there
   note('key-note', '');
-  $('model-name').value = '';
+  $('model-name').value = ''; drawLeftOut();
   drawCloudModels(switching ? '' : settings?.model ?? '');
   // The service in use, with a key already saved: fetch its list without being asked, once.
   if (!switching && saved && !cloudLists[p] && !autoChecked.has(p)) { autoChecked.add(p); checkKey(); }
@@ -1216,14 +1240,14 @@ function changed() {
 /** What Save still waits for: the fields and ticks that are missing, in the order they stand. */
 function lacking() {
   const p = chosen(), cloud = Boolean(SERVICES[p]);
-  return [cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok'].filter(Boolean);
+  return [p === 'copilot' && !copilot.here() && 'copilot-part-get', cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok'].filter(Boolean);
 }
 /** The bar under Settings is there while something is not saved, or was just answered (panel.html); the menu says it on every screen. */
 function drawUnsaved() {
   if (!dirty && $('save-bar').contains(document.activeElement)) $('settings').querySelector('h1').focus({ preventScroll: true });
   $('unsaved').hidden = $('undo').hidden = $('save').hidden = !dirty;
-  const no = dirty ? lacking() : [], key = no.includes('api-key'), tick = no.length > Number(key);
-  news($('unsaved'), key && tick ? 'To save, add your key and tick the box.' : key ? 'To save, add your key.' : tick ? 'To save, tick the box.' : 'Not saved yet');
+  const no = dirty ? lacking() : [], part = no.includes('copilot-part-get'), key = no.includes('api-key'), tick = no.length > Number(key);
+  news($('unsaved'), part ? "To save, get GitHub's program first." : key && tick ? 'To save, add your key and tick the box.' : key ? 'To save, add your key.' : tick ? 'To save, tick the box.' : 'Not saved yet');
   $('save').classList.toggle('next', !no.length); $('save').setAttribute('aria-disabled', String(no.length > 0));
   news(document.querySelector('.rail [data-go=settings]'), dirty ? 'Settings: not saved' : 'Settings');
 }
@@ -1371,9 +1395,9 @@ $('key-remove').addEventListener('click', async (e) => {
   askToRemove();
   $('key-remove').disabled = true;
   try {
-    const { keys } = await post('settings', { removeKey: p });
-    settings.keys = keys; delete cloudLists[p]; autoChecked.delete(p);
-    if (chosen() === p) { drawProviderPart(); note('key-note', `The key is gone from this computer. It still works elsewhere: to end it, delete it at ${keysAt.replace('https://', '')}.`, 'good'); $('api-key').focus(); }
+    const { keys, copilot: part } = await post('settings', { removeKey: p });
+    settings.keys = keys; settings.copilot = part; delete cloudLists[p]; autoChecked.delete(p);
+    if (chosen() === p) { drawProviderPart(); note(p === 'copilot' ? 'saved' : 'key-note', p === 'copilot' ? "The key and GitHub's program are gone from this computer. To end the key, delete it at github.com/settings/personal-access-tokens." : `The key is gone from this computer. It still works elsewhere: to end it, delete it at ${keysAt.replace('https://', '')}.`, 'good'); if (p !== 'copilot') $('api-key').focus(); }
   } catch (e) { if (chosen() === p) note('key-note', e.message, 'bad'); }
   $('key-remove').disabled = false;
 });

@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { makeProvider } from '../providers.mjs';
-import { asOne, cleanSurroundings, keyProblem, stopCopilot } from '../copilot.mjs';
+import { asOne, cleanSurroundings, stopCopilot } from '../copilot.mjs';
+import { keyProblem } from '../copilot-models.mjs';
 import { stillRunning } from './helpers.mjs';
 import { copilotService, json, KEY, model, MODELS, stream, wantsTool } from './fixtures/copilot-service.mjs';
 import { putPart, starts } from './fixtures/copilot-part.mjs';
@@ -152,7 +153,7 @@ test('without a question for a while the program ends, and stopCopilot ends ever
 test('the models: none that a company keeps the words of, none that is switched off or not known', async (t) => {
   const s = await set(t);
   const list = await s.provider.choices();
-  assert.deepEqual([...list].sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'claude-opus-5.5', name: 'Claude Opus 5.5' }, { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' }]);
+  assert.deepEqual([...list].sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'claude-opus-5.5', name: 'Claude Opus 5.5', by: 'Anthropic' }, { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', by: 'OpenAI' }]);
   assert.deepEqual([list.kept, list.off, list.other], [2, 1, 1]);
   for (const [id, form] of [['claude-opus-5.6', /keeps what is asked/], ['Claude Fable 5.1', /keeps what is asked/], ['mai-code-2', /not known here/], ['auto', /not known here/], ['grok-4.7', /does not offer/], ['gpt-9', /does not offer/]]) {
     const other = await set(t, {}, { LLM_MODEL: id });

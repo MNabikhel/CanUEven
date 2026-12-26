@@ -7,10 +7,12 @@ import { wordsIn, pageLanguage, keepLanguage, inPlace } from './language.js';
 import { paint, WIDTH, HEIGHT } from './paint.js';
 import { sayingsFor, GROUPS } from './sayings.js';
 import { ZH as PRIVACY } from './privacy.js';
+import { COPILOT_ZH, COPILOT_FORMS } from './copilot-words.js';
 
 const NO_COMPUTER = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
 const withNames = ([en]) => en.includes('{'), goes = Object.entries(PRIVACY);
 export const ZH = {
+  ...COPILOT_ZH,
   ...Object.fromEntries(goes.filter((e) => !withNames(e))), 'Cloud model in use.': '正在使用云端模型。', 'Model on the internet.': '模型在互联网上。',
   'What the glasses show:': '眼镜上显示的内容：', 'The answer appears here, as it would on the glasses:': '答案会显示在这里，和眼镜上一样：',
   'CanUEven (cloud AI)': 'CanUEven（云端 AI）', 'CanUEven (local AI)': 'CanUEven（本地 AI）', 'CanUEven (local AI with Work IQ)': 'CanUEven（本地 AI 加 Work IQ）',
@@ -82,6 +84,7 @@ export const ZH = {
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
+  ...COPILOT_FORMS,
   'Not ready: {why}': '还没有就绪：{why}',   // first: a reason that begins with a name ({c} took too long) would take these words for the name
   ...Object.fromEntries(goes.filter(withNames)),
   'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',

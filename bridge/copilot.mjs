@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { asFits, identityOf, patience, proxyCloud, remembered, sent, tooSlow, keyHidden } from './providers.mjs';
-import { firstOf, isKept, makerOf, offered, whoGets } from './copilot-models.mjs';
+import { firstOf, isKept, keyProblem, makerOf, offered, whoGets } from './copilot-models.mjs';
 import { loadPart, TAKEN } from './copilot-part.mjs';
 import { proxyInWay } from './update.mjs';
 import { proxyFor } from './proxy.mjs';
@@ -20,15 +20,8 @@ import { oddKey, oddKeyWords } from './lib.mjs';
 
 const REST_MS = 120000;                                                   // the program is ended after that long without a question
 const SERVICE = 'https://api.githubcopilot.com';
+const USED_UP = 'Your Copilot allowance is used up. See GitHub, or ask who looks after Copilot at work. Or choose something else in Settings.';
 const STOPPED = "GitHub's program for Copilot stopped before the answer was there. Try again.";
-
-/** What is wrong with this key, or ''. A key with other rights cannot be told apart without trying them, so only its kind is looked at. */
-export function keyProblem(key) {
-  if (/^github_pat_\w{20,}$/.test(key)) return '';
-  if (/^ghp_/.test(key)) return 'This is a classic GitHub key. Copilot does not take it, and it opens much more than Copilot. Make a fine-grained key with the one permission "Copilot Requests".';
-  if (/^gh[ousr]_/.test(key)) return 'This is the sign-in of another program, not a key. Make a fine-grained key at GitHub with the one permission "Copilot Requests".';
-  return 'This is not a key for GitHub Copilot, or not all of it was copied. A fine-grained key from GitHub begins with github_pat_.';
-}
 
 // ---- the program ---------------------------------------------------------------------------------
 /** Its environment: what a program needs to start at all, and a home of its own. */
@@ -140,7 +133,7 @@ export function copilot({ wanted = '', key, local, test = '', answerMs, mostMs, 
   async function explain({ status = 0, said = '', code = '', transport = '' }) {
     const own = hide(plainOf(said)).slice(0, 200);
     if (status === 401) return Object.assign(new Error('GitHub did not accept the key. It may have expired, or been removed at GitHub. Make a new one and save it in Settings.'), { code: 'token' });
-    if (status === 402 || /quota|out of credit/i.test(`${code} ${said}`)) return Object.assign(new Error('The Copilot allowance is used up. See GitHub, under Copilot in your settings, or ask who looks after Copilot at work. You can also choose something else in Settings.'), { noCredit: true });
+    if (status === 402 || /quota|out of credit/i.test(`${code} ${said}`)) return Object.assign(new Error(USED_UP), { noCredit: true });
     if (status === 403) return Object.assign(new Error(`GitHub refused this. The key may lack the permission "Copilot Requests", the account may have no Copilot, or your company does not allow it. CanUEven does not try to get around that: ask who looks after Copilot at work.${own ? ` GitHub says: ${own}` : ''}`), { code: 'refused' });
     if (status === 404) return new Error('GitHub Copilot was not found for this account. Copilot of a company with an address of its own at ghe.com does not work with CanUEven yet.');
     if (status === 429) return new Error('GitHub Copilot says: too many requests right now. Try again in a few minutes.');
@@ -261,12 +254,14 @@ export function copilot({ wanted = '', key, local, test = '', answerMs, mostMs, 
   }
 
   return {
-    name, cloud: true, identity: identityOf(test || SERVICE, key), appsStay: true,
+    name, cloud: true, identity: identityOf(test || SERVICE, key),
     model: async (opts) => {
-      if (out) throw Object.assign(new Error('The Copilot allowance is used up. See GitHub, under Copilot in your settings. When there is some again, ask your question again.'), { code: 'no credit' });
+      if (out) throw Object.assign(new Error(USED_UP), { code: 'no credit' });
       return model(opts);
     },
     ask, load: async () => wanted, list: async () => [], choices: async () => { const got = await listed(); return Object.assign(got.models, { kept: got.kept, off: got.off, other: got.other }); },
+    /** Not in use any more: the program ends, after the answer it is at. */
+    retire: () => { restMs = 0; idle(); },
     close: () => { clearTimeout(rest); program?.end(); program = null; },
     pid: () => program?.client.cliProcess?.pid, kill: () => { try { program?.client.cliProcess?.kill('SIGKILL'); } catch { /* it has ended */ } },   // for the checks
   };

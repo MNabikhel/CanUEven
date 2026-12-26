@@ -89,8 +89,8 @@ export function evenedChinese(text) {
 const rule = (action, pattern, values) => ({ action, re: new RegExp(`^(?:${pattern})$`, 'u'), values });
 const help = (id, pattern) => ({ help: id, re: new RegExp(`^(?:${pattern})$`, 'u') });
 
-const CLOUD = '(claude|chatgpt|anthropic|openai)';
-const companyOf = (word) => ({ claude: 'anthropic', anthropic: 'anthropic', chatgpt: 'openai', openai: 'openai' })[word];
+const CLOUD = '(claude|chatgpt|anthropic|openai|github copilot|copilot)';
+const companyOf = (word) => ({ claude: 'anthropic', anthropic: 'anthropic', chatgpt: 'openai', openai: 'openai', copilot: 'copilot', 'github copilot': 'copilot', githubcopilot: 'copilot' })[word];
 const company = (m) => ({ company: companyOf(m.slice(1).find((x) => companyOf(x))) });
 const on = (thing) => `(?:(?:turn|switch) on (?:the )?${thing}|(?:turn|switch) (?:the )?${thing} on|enable (?:the )?${thing}|activate (?:the )?${thing}|${thing} on)`;
 const off = (thing) => `(?:(?:turn|switch) off (?:the )?${thing}|(?:turn|switch) (?:the )?${thing} off|disable (?:the )?${thing}|deactivate (?:the )?${thing}|stop (?:using )?(?:the )?${thing}|${thing} off|no more ${thing}|(?:dont|do not) use (?:the )?${thing})`;
@@ -120,8 +120,8 @@ const EN = [
   rule('answers.local', '(?:keep|answer) (?:my )?(?:questions|everything|it all|it) (?:on|here on) this computer|(?:use|switch to|change to|go back to|switch back to|change back to) (?:(?:the )?lm studio|(?:the |a )?local (?:model|ai|llm)|my own computer|this computer)(?: again)?(?: for (?:my )?(?:questions|answers))?|(?:stop using|dont use|do not use|no more) (?:the )?(?:cloud|claude|chatgpt|openai|anthropic)(?: anymore| any more)?|answer (?:my questions )?(?:locally|on this computer)'),
   rule('answers.cloud', `(?:use|switch to|change to) ${CLOUD}(?: (?:to answer|for)(?: my)?(?: questions| answers)?)?|let ${CLOUD} answer(?: my questions)?|answer (?:my questions )?with ${CLOUD}|i want ${CLOUD}(?: to answer(?: my questions)?)?`, company),
   rule('answers.model-cloud', `(?:use|switch to|change to|choose|pick) (?:a |the )?(?:better|cheaper|different|bigger|smaller|faster|newer) ${CLOUD} model`),
-  rule('answers.key-remove', `(?:remove|delete|forget|erase) (?:my |the )?(?:(?:claude|chatgpt|openai|anthropic) )?(?:api )?key`),
-  rule('answers.key-check', `(?:check|test) (?:my |the )?(?:(?:claude|chatgpt|openai|anthropic) )?(?:api )?key|does my (?:api )?key work`),
+  rule('answers.key-remove', `(?:remove|delete|forget|erase) (?:my |the )?(?:(?:claude|chatgpt|openai|anthropic|(?:github )?copilot) )?(?:api )?key`),
+  rule('answers.key-check', `(?:check|test) (?:my |the )?(?:(?:claude|chatgpt|openai|anthropic|(?:github )?copilot) )?(?:api )?key|does my (?:api )?key work`),
   rule('answers.show-thinking', 'show(?: me)?(?: your| the| its)? (?:thinking|thoughts|reasoning)(?: process)?|show me what (?:you are|youre|it is|its) thinking|let me see (?:your |the |its )?(?:thinking|thoughts)', { on: 'yes' }),
   rule('answers.show-thinking', 'hide (?:your |the |its )?(?:thinking|thoughts|reasoning)|(?:stop showing|dont show|do not show)(?: me)? (?:your |the |its )?(?:thinking|thoughts|reasoning)|(?:turn|switch) off (?:the )?show(?:ing)? (?:the )?thinking', { on: 'no' }),
   rule('answers.think', `${on('(?:deep )?(?:thinking|think mode)')}|think (?:longer|harder|more|more carefully|carefully)(?: before (?:you )?answer(?:ing)?)?|think (?:first|before (?:you )?answer(?:ing)?)|let the model think`, { on: 'yes' }),
@@ -198,7 +198,7 @@ const EN = [
     (m) => ({ to: WHERE[m[1] ?? m[2]] })),
 ];
 
-const ZCLOUD = '(claude|chatgpt|anthropic|openai)';
+const ZCLOUD = '(claude|chatgpt|anthropic|openai|githubcopilot|copilot)';
 const ZSERVICE = '(?:todoist|ticktick|anydo|notion|fastmail|homeassistant)';
 const zh = {
   on: '(?:打开|开启|启用|开)', off: '(?:关闭|关掉|关上|关|停用|禁用|取消)', use: '(?:用|使用|改用|换成|换到|切换到|切到)', del: '(?:删除|删掉|移除|去掉)',

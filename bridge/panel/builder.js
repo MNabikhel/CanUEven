@@ -6,11 +6,12 @@ import { paintOn } from './picture.js';
 import { dimmed } from '../glasses/builder.js';
 import { inWords, SHORT } from './words.js';
 import { KEYS_AT } from './keys.js';
+import { copilotPart } from './copilot.js';
 import { pageLanguage, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
 
 const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props, el = Object.assign(document.createElement(tag), rest); if (style) el.style.cssText = style; el.append(...inside); return el; };
-const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI' }, SHOWN = { anthropic: 'Claude', openai: 'GPT' };
+const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI', copilot: 'GitHub' }, SHOWN = { anthropic: 'Claude', openai: 'GPT', copilot: 'GitHub Copilot' };
 const OTHER = '*', FEW = 6;
 /** The order of the cards: the six that show best what the glasses are for come first. Any other comes after them. */
 const ORDER = ['home-by', 'two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'focus-tree', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'ready-together', 'look-up', 'friend-sky', 'score', 'spin-it', 'draw-this', 'mind-reader', 'three-cards'];
@@ -28,8 +29,8 @@ const NEEDS = {
 export const STOPPED = { closed: ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'], other: ['The build was stopped.', 'The change was stopped.'] };
 const USES = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };
 
-/** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-. '': not known. */
-export const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : '');
+/** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-, GitHub's with github_pat_. '': not known. */
+export const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : key.startsWith('github_pat_') ? 'copilot' : '');
 /** What is said and offered when an app was not built, by the kind of failure (builder/maker.mjs): { title, why, ways }, in
  *  English. The first way is the next step. stays: made while Work IQ was on, so no cloud model is ever offered for it. */
 export function failure({ kind = 'broken', change = false, stays = false, to = '', why = '' }) {
@@ -49,7 +50,7 @@ const WAYS = { stronger: 'Use a stronger model', local: 'Load a stronger model i
 /** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
 const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
 
-export function makeOwnApps({ $, get, post, call, leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
+export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
@@ -454,7 +455,7 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
 
   // ---- the model that builds ----
   const lists = {};                        // service -> the models its key can use
-  let formOpen = false, pick = '', service = 'anthropic', formFor = '', saving = false, checks = 0;    // pick: '' | 'lmstudio' | 'cloud'. checks: a check of the key that saving overtook says nothing any more
+  let formOpen = false, asked = false, pick = '', service = 'anthropic', formFor = '', saving = false, checks = 0;    // pick: '' | 'lmstudio' | 'cloud'. checks: a check of the key that saving overtook says nothing any more
   /** The way that builds now, as the form names it. */
   const current = () => (COMPANY[builder.chosen] ? 'cloud' : builder.chosen || (builder.here && !builder.questionsCloud ? 'lmstudio' : ''));
   function drawModel(next, anew = false) {
@@ -468,9 +469,11 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     $('build-problem').hidden = !b.problem; $('build-problem').textContent = t(b.problem);
     $('build-same').hidden = !b.questionsCloud && b.here; $('build-same-name').textContent = b.questionsCloud && !b.own && b.cloud ? name : t('The model that answers my questions');
     $('build-same-also').hidden = !(b.questionsCloud && !b.own && b.cloud);       // only under a model's name
-    $('build-points').replaceChildren(...b.advice.points.flatMap(([k, d]) => [make('dt', { textContent: t(k) }), make('dd', { textContent: t(d) })]));
     formFor = '\0'; drawForm();
   }
+  // GitHub Copilot needs GitHub's own program first
+  const copilot = copilotPart({ box: $('build-copilot'), t: (s, v) => t(s, v), call: (route, data) => (data ? call(route, data) : look(route)), onChange: () => { formFor = '\0'; drawForm(); } });
+  const lacksProgram = () => service === 'copilot' && !copilot.here();
   const saved = () => builder.services[service].key, using = () => builder.chosen === service;
   function drawForm() {
     const b = builder, s = b.services[service], c = COMPANY[service];
@@ -484,17 +487,23 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
       $('build-key-help').replaceChildren(t('A key is a password for programs. A ChatGPT or Claude subscription is not a key.'), ' ', t('It is saved on this computer only and never shown again. Make one:'), ' ',
         ...['anthropic', 'openai'].flatMap((x, i) => [...(i ? [' · '] : []), make('a', { className: 'text', href: KEYS_AT[x], target: '_blank', rel: 'noopener', textContent: KEYS_AT[x].replace(/^https:\/\/|\/.*$/g, (m) => (m === 'https://' ? '' : '')) })]));
       $('build-costs').textContent = t(b.advice.costs); $('build-sends').textContent = t('Sent to {c}:', { c }); $('build-leaves').textContent = t(b.advice.leaves);
-      const other = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-other-row').hidden = !b.services[other].key; $('build-other').textContent = t('Use {n} instead: a key is saved', { n: SHOWN[other] });
-      drawModels(using() ? b.model : ''); if (pick === 'cloud' && s.key && !lists[service]) check();
+      const isCopilot = service === 'copilot', others = Object.keys(COMPANY).filter((x) => x !== service && (b.services[x].key || x === 'copilot' || isCopilot));
+      $('build-other-row').replaceChildren(...others.flatMap((x, i) => { const go = make('button', { type: 'button', className: 'text', textContent: b.services[x].key ? t('Use {n} instead: a key is saved', { n: SHOWN[x] }) : t('Use {n} instead', { n: SHOWN[x] }) }); go.onclick = () => { service = x; $('build-key').value = ''; note2(''); drawForm(); }; return i ? [' ', go] : [go]; }));
+      $('build-copilot').hidden = !isCopilot; if (isCopilot) { copilot.draw(null, { key: s.key }); if (!asked) { asked = true; copilot.look(); } }
+      for (const id of ['build-key-name', 'build-key-row', 'build-key-help']) $(id).hidden = lacksProgram();
+      if (isCopilot) { $('build-key-help').replaceChildren(t('It is saved on this computer only and is never shown again.')); $('build-costs').textContent = t(b.advice.copilot.costs); $('build-sends').textContent = t('Sent to GitHub, and from there to the company that made the model:'); }
+      const points = isCopilot ? [b.advice.points[0], [b.advice.points[1][0], b.advice.copilot.keeps]] : b.advice.points;
+      $('build-points').replaceChildren(...points.flatMap(([k, d]) => [make('dt', { textContent: t(k) }), make('dd', { textContent: t(d) })]));
+      drawModels(using() ? b.model : ''); if (pick === 'cloud' && s.key && !lists[service] && !lacksProgram()) check();
     }
     drawSave();
   }
-  const mayUse = () => pick !== 'cloud' || ((Boolean($('build-key').value.trim()) || saved()) );
+  const mayUse = () => pick !== 'cloud' || !lacksProgram() && ((Boolean($('build-key').value.trim()) || saved()) );
   function drawSave() {
     const b = $('build-save'), may = mayUse() && !saving;
     b.textContent = pick === 'cloud' ? t('Use {n}', { n: SHOWN[service] }) : t('Done'); b.setAttribute('aria-disabled', String(!may)); b.classList.toggle('next', may && pick === 'cloud');
   }
-  const called = (m) => builder.services[service].names?.[m] ?? m;
+  const called = (m) => builder.services[service].names?.[m] ?? lists[service]?.models.find((x) => x.id === m)?.name ?? m;
   /** Of the model that is chosen in the list, not of the usual one. */
   function price() {
     const s = builder.services[service], m = $('build-model').value, cost = s.costs[m];
@@ -505,10 +514,10 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     const s = $('build-model'), list = lists[service], best = list?.best || (list ? '' : builder.services[service].usual);
     s.replaceChildren();
     if (best) s.add(new Option(t('{m} (recommended)', { m: called(best) }), best));
-    for (const m of list?.models ?? []) if (m.id !== best) s.add(new Option(m.name && m.name !== m.id ? m.name : called(m.id), m.id));
+    for (const m of list?.models ?? []) if (m.id !== best) s.add(new Option(`${m.name && m.name !== m.id ? m.name : called(m.id)}${m.by ? ` (${m.by})` : ''}`, m.id));
     if (keep && ![...s.options].some((o) => o.value === keep)) s.add(new Option(called(keep), keep));
-    s.add(new Option(t('Another model: type its name'), OTHER));
-    s.value = keep || best || s.options[0].value;
+    if (service !== 'copilot') s.add(new Option(t('Another model: type its name'), OTHER));    // there the company behind the model has to be known
+    s.value = keep || best || s.options[0]?.value || '';
     $('build-name-row').hidden = s.value !== OTHER;
     price();
   }
@@ -529,7 +538,7 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
   /** The choice opens right here, under the field. first: the way that is marked. */
   function choose(first = '') {
     if (!builder) return;
-    formOpen = true; pick = first in COMPANY ? 'cloud' : first || current(); service = first in COMPANY ? first : COMPANY[builder.chosen] ? builder.chosen : ['anthropic', 'openai'].find((s) => builder.services[s].key) ?? 'anthropic';
+    formOpen = true; pick = first in COMPANY ? 'cloud' : first || current(); service = first in COMPANY ? first : COMPANY[builder.chosen] ? builder.chosen : Object.keys(COMPANY).find((s) => builder.services[s].key) ?? 'anthropic';
     $('build-key').value = ''; formFor = '\0'; note2(''); drawForm();
     $('build-form').scrollIntoView?.({ block: 'nearest' }); document.querySelector('[name=build]:checked')?.focus({ preventScroll: true });
   }
@@ -538,16 +547,15 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
   $('build-form').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) shut(true); });
   for (const r of document.getElementsByName('build')) r.onchange = () => { pick = r.value; note2(''); drawForm(); };
   $('build-model').onchange = () => { price(); $('build-name-row').hidden = $('build-model').value !== OTHER; if (!$('build-name-row').hidden) $('build-model-name').focus(); };
-  $('build-other').onclick = () => { service = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-key').value = ''; note2(''); drawForm(); };
   $('build-key').oninput = () => {
     const of = whoseKey($('build-key').value.trim());
     if (of && of !== service) { service = of; drawForm(); } else drawSave();
   };
-  $('build-key').onchange = () => { if ($('build-key').value.trim()) check(); };
+  $('build-key').onchange = () => { if ($('build-key').value.trim() && !lacksProgram()) check(); };
   $('build-form').onsubmit = async (e) => {
     e?.preventDefault?.();
     if (saving) return;
-    if (!mayUse()) { $('build-key').focus(); return; }       // what is still missing
+    if (!mayUse()) { (lacksProgram() ? $('build-copilot').querySelector('button') : $('build-key'))?.focus(); return; }       // what is still missing
     if (pick !== 'cloud' && pick === current()) { shut(true); return; }                                          // as it was
     saving = true; checks++; drawSave();
     const m = $('build-model').value, cloud = pick === 'cloud';

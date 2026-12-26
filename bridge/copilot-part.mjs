@@ -101,7 +101,7 @@ export function partView(local) {
 /** Fetches it. Answers once it is there or could not be fetched, never throws: partView says which. */
 export function fetchPart(local, seams = {}) {
   if (busy) return busy.done;
-  if (!nodeFits()) return Promise.resolve();
+  if (!nodeFits() || noted(local).state === 'here') return Promise.resolve();
   problem = '';
   const mine = busy = { child: null, stopped: false, mb: 0, done: null };
   mine.done = fetchNow(local, mine, seams).then((code) => { if (code && !mine.stopped) problem = partReason(code); }).finally(() => { busy = null; });

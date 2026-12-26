@@ -36,6 +36,7 @@ parts it holds) is in `bridge/.local/node/LICENSE` on a Mac, and beside `node.ex
 | --- | --- | --- |
 | Electron | The window of its own, in Settings | MIT, with those of the parts it holds |
 | SenseVoice Small, a speech model by FunAudioLLM (Alibaba Group), <https://huggingface.co/FunAudioLLM/SenseVoiceSmall>, in the form prepared by istupakov, <https://huggingface.co/istupakov/sensevoice-small-onnx> | **Hears better**, in Settings | [FunASR Model Open Source License Agreement](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE). It says "for reference and learning purposes only": read it before you use the model for work. |
+| GitHub's program for Copilot (`@microsoft/copilot-sdk` 2.0.16 and what it needs, named in `bridge/app/copilot/package-lock.json`) | GitHub Copilot, in Settings or under Apps | MIT for the library; the licence of each part comes with it. Using Copilot is under GitHub's terms, which only you can accept |
 | Microsoft's Work IQ program | Work IQ, in Settings | Microsoft's own terms, which only you can accept |
 | A model in LM Studio | The button on Home | The model's own licence, shown in LM Studio |
 

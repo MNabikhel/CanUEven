@@ -156,7 +156,7 @@ test('the Settings screen sees the choices and the models LM Studio has, and nev
   assert.equal(r.json.chinese, 'simplified');
   assert.equal(r.json.showThinking, false);
   assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
-  assert.deepEqual(r.json.keys, { openai: '', anthropic: '', lmstudio: '' });
+  assert.deepEqual(r.json.keys, { openai: '', anthropic: '', copilot: '', lmstudio: '' });
   assert.deepEqual(r.json.workIq, { on: false, via: 'lmstudio', server: 'workiq' }, 'Work IQ is off unless switched on');
 });
 
@@ -354,7 +354,7 @@ test('a cloud key is tried first, and the model is then chosen from the ones tha
   assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY);
   assert.equal((await models({ provider: 'openai', apiKey: '' })).json.models.length, 3);
   // only for a cloud service, only as JSON from the app's own screen, and never from another device
-  assert.match((await models({ provider: 'lmstudio', apiKey: OPENAI_KEY })).json.error, /Choose ChatGPT or Claude first/);
+  assert.match((await models({ provider: 'lmstudio', apiKey: OPENAI_KEY })).json.error, /Choose ChatGPT, Claude or GitHub Copilot first/);
   assert.match((await models({ provider: 'openai', apiKey: 'two words' })).json.error, /no spaces/);
   assert.equal((await models({ provider: 'openai', apiKey: OPENAI_KEY }, { Origin: 'https://evil.example' })).status, 403);
   assert.equal((await models({ provider: 'openai', apiKey: OPENAI_KEY }, { Host: `192.168.1.20:${port}` })).status, 404, 'not for the phone or anything else on the network');
@@ -642,6 +642,7 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
     'ANTHROPIC_AUTH_TOKEN',           // the Anthropic library reads it itself; looked at only to notice that it changed
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
     'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks
+    'COPILOT_REST_MS', 'COPILOT_TEST_URL',   // the same, and a stand-in for GitHub on this computer
     'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
   ]);
   const readBy = namesTheBridgeReads();
@@ -683,7 +684,7 @@ test('what the screen may change is a short, checked list', () => {
   const { changes } = settingsChanges({ provider: 'lmstudio', model: 'm', PORT: '1', LLM_URL: 'https://evil.example/v1', ALLOW_REMOTE: '1', BRIDGE_TOKEN: 'x', SYSTEM: 'x' }, {});
   assert.deepEqual(Object.keys(changes).sort(), ['LLM_MODEL', 'PROVIDER'], 'where the model server is, the bridge key and the safety switches are not on the list');
   assert.throws(() => settingsChanges({ provider: 'openai', apiKey: 'has space' }, {}), /no spaces/);
-  assert.deepEqual(settingsView({ PROVIDER: 'claude', ANTHROPIC_API_KEY: 'short' }).keys, { openai: '', anthropic: 'saved', lmstudio: '' });
+  assert.deepEqual(settingsView({ PROVIDER: 'claude', ANTHROPIC_API_KEY: 'short' }).keys, { openai: '', anthropic: 'saved', copilot: '', lmstudio: '' });
 });
 
 /** The part of panel.js that knows what is saved and what is not, with a form that only remembers its values. */
