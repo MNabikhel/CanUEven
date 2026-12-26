@@ -119,13 +119,16 @@ export const FORMS = {
 /** Why something failed, on a screen in lang: in Chinese where the list above has it, else as it came. */
 export const failure = (lang, message) => (String(lang).startsWith('zh') ? wordsIn(lang, ZH, FORMS)(message) : message);
 
+/** The 16 steps of light on the phone's own screen: painted one to one, the faint words of a picture could not be read there. Now
+ *  they can (light 4: about 4.5 to 1 on black), and each step is still brighter than the one below. */
+const onScreen = (level) => 15 * (level / 15) ** 0.45;
 /** Paints the picture of an app, { shapes, bottom }, in the green of the glasses. Answers whether that worked. */
 export function paintOn(canvas, { shapes, bottom = '' }) {
   const sharp = 2;
   try {
     canvas.width = WIDTH * sharp; canvas.height = HEIGHT * sharp;
     const c = canvas.getContext('2d');
-    paint(c, [...shapes, { text: bottom, at: [16, 270], size: 20, light: 8, room: WIDTH - 32 }]);
+    paint(c, [...shapes, { text: bottom, at: [16, 270], size: 20, light: 8, room: WIDTH - 32 }], { light: onScreen });
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = getComputedStyle(canvas).color; c.fillRect(0, 0, canvas.width, canvas.height);
     return true;
   } catch { return false; }

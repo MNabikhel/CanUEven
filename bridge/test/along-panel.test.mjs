@@ -183,3 +183,24 @@ test('a question comes into view as a whole, and a refusal is seen, also on a pa
 test('traditional Chinese keeps its meaning', () => {
   const all = Object.values(ZH).map(traditional).join(' '); assert.doesNotMatch(all, /網址|补|这|后|发|带|码/); assert.match(all, /住址/);
 });
+
+test('how it stands on the page: air between the field and the cards, and answers that look like buttons on the notice', () => {
+  assert.match(source, /field: \{ marginBottom: '24px'/);
+  const css = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'), ground = (rule) => css.match(new RegExp(`\\n {2}${rule.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{[^}]*background: ([^;]+);`))?.[1];
+  assert.equal(ground('.care'), 'var(--fill)'); assert.equal(ground('.care .btn:not(.next)'), 'var(--paper)');
+});
+
+test('the faintest line of a card can be read on the phone\'s page, and each step of light is brighter than the one below', async () => {
+  const { paintOn } = await import('../glasses/phone.js'), { paint } = await import('../glasses/paint.js'), was = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ color: '#4df08c' });
+  const lit = [], c = new Proxy({ canvas: { width: 576 }, measureText: () => ({ width: 10 }), fillText: (text) => lit.push([text, Number(c.fillStyle.match(/^rgb\((\d+),/)?.[1])]) }, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const shapes = [0, 1, 2, 4, 6, 8, 11, 15].map((light) => ({ text: `L${light}`, at: [10, 40], size: 20, light }));
+  try {
+    assert.equal(paintOn({ width: 0, height: 0, getContext: () => c }, { shapes }), true);
+    const on = Object.fromEntries(lit.splice(0)), steps = shapes.map((s) => on[s.text]);
+    assert.equal(steps[0], 0, 'off stays off'); assert.equal(steps.at(-1), 255); assert.ok(steps.every((v, i) => !i || v > steps[i - 1] + 15), `${steps}`);
+    const part = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), bright = [[0.2126, 0x4d], [0.7152, 0xf0], [0.0722, 0x8c]].reduce((n, [k, v]) => n + k * part((v * on.L4) / 255), 0);
+    assert.ok((bright + 0.05) / 0.05 >= 4.45, `contrast ${((bright + 0.05) / 0.05).toFixed(2)}`);
+    paint(c, shapes); assert.deepEqual(lit.map(([, v]) => v), [0, 17, 34, 68, 102, 136, 187, 255], 'the glasses and the computer get the light as it was');
+  } finally { if (was) globalThis.getComputedStyle = was; else delete globalThis.getComputedStyle; }
+});

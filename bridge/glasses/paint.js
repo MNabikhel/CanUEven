@@ -19,7 +19,9 @@ export const codeWide = (text, size) => [...String(text)].length * CODE_STEP * s
 const num = (v, otherwise = 0, low = -5000, high = 5000) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : otherwise);
 const nums = (v) => (Array.isArray(v) ? v.map((x) => num(x)) : []);
 /** Brightness 0 (off, see-through) to 15 (brightest), as a grey. */
-const grey = (level) => { const l = Math.round(num(level, 15, 0, 15) * 17); return `rgb(${l},${l},${l})`; };
+const same = (level) => level;
+let shine = same;                                                  // how bright a step is, while one picture is painted (paint)
+const grey = (level) => { const l = Math.round(shine(num(level, 15, 0, 15)) * 17); return `rgb(${l},${l},${l})`; };
 const turn = (degrees) => ((num(degrees) - 90) * Math.PI) / 180;      // 0 is up, and it goes clockwise, as on a clock
 
 // Icons, on a square of 24 x 24, drawn with lines.
@@ -152,8 +154,8 @@ const KINDS = {
 };
 
 /** Paints a picture (a list of shapes) on a 2d context of 576 x 288, on black. */
-export function paint(c, shapes, { plainZero: zero = plainZero } = {}) {
-  c.save(); const sharp = c.canvas?.width / WIDTH || 1; c.setTransform(sharp, 0, 0, sharp, 0, 0); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, WIDTH, HEIGHT);
+export function paint(c, shapes, { plainZero: zero = plainZero, light = same } = {}) {
+  shine = light; c.save(); const sharp = c.canvas?.width / WIDTH || 1; c.setTransform(sharp, 0, 0, sharp, 0, 0); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, WIDTH, HEIGHT);
   let shapesLeft = MOST_SHAPES, pointsLeft = MOST_POINTS;
   const all = (list, deep) => {
     if (!Array.isArray(list) || deep > MOST_DEEP) return;
@@ -167,7 +169,7 @@ export function paint(c, shapes, { plainZero: zero = plainZero } = {}) {
       if (kind) try { KINDS[kind](c, s, zero); } catch { /* this one is left out */ }
     }
   };
-  all(shapes, 0); c.restore();
+  try { all(shapes, 0); } finally { shine = same; c.restore(); }
 }
 
 /** The canvas as brightness, one byte (0 to 255) for each dot, row by row. */

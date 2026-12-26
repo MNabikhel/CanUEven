@@ -621,6 +621,11 @@ function drawWays() {
   $('way-row').hidden = ways.length < 2;
   drawCode();
 }
+/** The squares fill the column from edge to edge, and the four squares of white around them lie outside it (qrSvg in lib.mjs). */
+function codeFits(img) {
+  const squares = img.naturalWidth / 10 - 8;
+  if (squares > 0) Object.assign(img.style, { width: `${100 + 800 / squares}%`, margin: `${-400 / squares}%` });
+}
 function drawCode() {
   const way = pc?.targets?.[$('way').value];
   // a firewall is the usual reason a phone on the Wi-Fi or the VPN gets nowhere; IT needs the port to allow it.
@@ -632,6 +637,7 @@ function drawCode() {
   note('fw-note', (way?.kind === 'wifi' || way?.kind === 'vpn') && !pc?.localOnly && pc?.port ? fw : '', '', true);
   $('vpn-note').hidden = !(way?.kind === 'wifi' && pc.targets.some((w) => w.otherVpn));
   if (!way) return;
+  $('qr').onload = (e) => codeFits(e.target);
   $('qr').src = `qr.svg?t=${$('way').value}&v=${encodeURIComponent(way.label)}&n=${pc.codeAt ?? 0}`;
   $('step1').textContent = way.step;
 }
