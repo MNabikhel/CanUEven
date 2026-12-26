@@ -166,3 +166,30 @@ test('an order to stop that is taken back with "wait, I changed my mind" stops n
   // alone it is the reason for the order (test/taking-back.test.mjs), and in front of it as well
   for (const s of ['cancel the tea timer, I changed my mind', 'wait, I changed my mind, cancel the tea timer']) assert.deepEqual((await say('set a tea timer for 10 minutes', s)).timers, [], s);
 });
+
+test('"make it fifteen" after a length changes that timer; after "a timer for the rice" it is the answer to "How long?"', async () => {
+  for (const [first, then, after] of [
+    ['set a timer for ten minutes', 'make it fifteen', ['- 15']], ['set a timer for ten minutes', 'make it an hour', ['- 60']], ['can you set a timer for twenty minutes', 'make it 25', ['- 25']],
+    ['set a timer for ten minutes for the pasta', 'make it fifteen', ['pasta 15']], ['set a timer for the rice', 'make it fifteen', ['rice 15']], ['set a timer for the rice', 'ten', ['rice 10']],
+    ['set a timer for seven', 'eight', ['- 7']],
+  ]) assert.deepEqual((await say(first, then)).timers, after, `${first} / ${then}`);
+  // a time of day is no name either (what "noon" itself starts depends on the hour)
+  for (const [first, then] of [['set a timer for noon', 'one'], ['set a timer for tomorrow', 'ten']]) assert.doesNotMatch((await say(first, then)).timers.join(), /noon|tomorrow/, first);
+});
+
+test('a length beside the word timer names that timer, and is not the time that is added', async () => {
+  const ten = 'set a timer for 10 minutes', long = 'set a timer for 25 minutes', rice = 'set a rice timer for 10 minutes', forty = 'set a 40 minute timer';
+  for (const [said, after] of [
+    [[forty, 'add five minutes to the 40 minute timer'], ['- 45']], [[ten, long, 'add five minutes to the 10 minute timer'], ['- 15', '- 25']], [[ten, long, 'add five minutes'], ['- 10', '- 30']],
+    [[rice, forty, 'take five minutes off the 40 minute timer'], ['- 35', 'rice 10']], [[rice, forty, 'make the 40 minute timer thirty minutes'], ['- 30', 'rice 10']],
+    [[forty, 'make a 10 minute timer'], ['- 10', '- 40']], [[forty, 'add five minutes'], ['- 45']],
+  ]) assert.deepEqual((await say(...said)).timers, after, said.join(' / '));
+});
+
+test('"an hour and ten" is seventy minutes, for a timer and for a reminder, and "an hour and ten people" is an hour', async () => {
+  for (const [said, after] of [
+    ['remind me in an hour and ten to call mum', ['call mum 70']], ['remind me in one hour ten to call mum', ['call mum 70']], ['set a timer for an hour and ten', ['- 70']], ['set a rice timer for an hour and ten', ['rice 70']],
+    ['remind me in an hour to call mum', ['call mum 60']], ['set timers for an hour and for ten minutes', ['- 10', '- 60']],
+  ]) { const got = await say(said); assert.deepEqual(got.timers.map((x) => x.toLowerCase()), after, `${said}: ${got.reply}`); assert.doesNotMatch(got.reply, /Not done/, said); }
+  for (const s of ['remind me in an hour and ten people to greet', 'remind me in an hour and two people to greet']) assert.match((await say(s)).timers.join(), / 60$/, s);
+});

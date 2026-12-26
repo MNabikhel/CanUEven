@@ -27,7 +27,7 @@ const keeps = (text) => KEEPS.test(String(text ?? '').replace(/[’‘]/g, "'").
 export const closesCard = {
   name: 'closesCard',
   // not over a question of an app that is being made, and not to a timer that rings over the card
-  match: (text, ctx) => (ctx.card && !ctx.maker?.answering?.() && ctx.about?.last?.did !== 'rang' && (saysNo(text) || (ctx.card === 'delete' && keeps(text))) ? { do: 'close' } : null),
+  match: (text, ctx) => (ctx.card && ctx.card !== 'offer' && !ctx.maker?.answering?.() && ctx.about?.last?.did !== 'rang' && (saysNo(text) || (ctx.card === 'delete' && keeps(text))) ? { do: 'close' } : null),
   onDisplay: (text, ctx) => Boolean(closesCard.match(text, ctx)),
   run(asked, ctx) {
     stillThere(ctx.lastDeed);                                              // "undo" still reaches what was done before the card

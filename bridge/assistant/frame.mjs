@@ -148,7 +148,7 @@ function partSaid(name, both) {
 function wordsShared(label, s) {
   const it = String(label ?? '').toLowerCase();
   if (HAN.test(it)) {
-    const flat = it.replace(/\s/g, ''), own = [...s.replace(/\s/g, '')], runs = own.flatMap((_, i) => { let n = 0; while (i + n < own.length && flat.includes(own.slice(i, i + n + 1).join(''))) n++; return n ? [own.slice(i, i + n).join('')] : []; });
+    const flat = it.replace(/\s/g, ''), own = [...s.replace(/[^\S\n]/g, '')], runs = own.flatMap((_, i) => { let n = 0; while (i + n < own.length && flat.includes(own.slice(i, i + n + 1).join(''))) n++; return n ? [own.slice(i, i + n).join('')] : []; });
     return runs.filter((r) => HAN.test(r)).sort((a, b) => b.length - a.length)[0] ?? '';
   }
   // the very words first: "rang" also counts as "call", and is no name for it
@@ -162,7 +162,7 @@ export async function nowOf(sentence, { ctx, listed: aList = false, kept = [], m
   const s = await readAs(sentence), both = `${s}\n${String(sentence).toLowerCase()}`, all = may('own:timers') ? ctx.about?.timers ?? ctx.timers ?? [] : [], known = lists && ctx.about?.kind === 'list' && !ctx.about.held;
   const timers = all.filter((t) => !t.at && !t.remind).map((t) => ({ ...t, name: t.label || `${Math.round(t.seconds / 6) / 10} ${HAN.test(s) ? '分钟' : 'minutes'}`, said: partSaid(t.label, both) }));
   // of the list and the reminders the model sees only what the sentence names: the rest leads a small one astray
-  return { s, both, timers, reminders: [...all.filter((t) => (t.at || t.remind) && t.label), ...(may('own:timers') ? kept : []).map((r) => ({ ...r, saved: true }))].filter((t) => partSaid(t.label, both)).map((t) => ({ ...t, name: wordsShared(t.label, s), said: true })).filter((t) => t.name), listed, known,
+  return { s, both, timers, reminders: [...all.filter((t) => (t.at || t.remind) && t.label), ...(may('own:timers') ? kept : []).map((r) => ({ ...r, saved: true }))].filter((t) => partSaid(t.label, both)).map((t) => ({ ...t, name: wordsShared(t.label, HAN.test(t.label) ? both : s), said: true })).filter((t) => t.name), listed, known,
     list: known ? [...new Set(ctx.about.items.filter((i) => !i.done && partSaid(i.text, both)).map((i) => i.text))].slice(0, 12) : [], other: known && listType(ctx.about.title) !== 'shopping', days: daysIn(s), at: clocks(s), long: seconds(s).length > 0 || Boolean(bareNumber(s)), clock: clocks(s).length > 0 || (!HAN.test(s) && (PAST_TO.test(s) || bareNumber(s)?.n <= 12)) };
 }
 export function wantFor(sentence, now) {

@@ -278,3 +278,10 @@ test('where 7 may be the morning or the evening, both can be tapped, and each ta
     for (const line of offered) { const tapped = await w.send(line, { deed: 'nothing' }); assert.doesNotMatch(tapped.reply, /Nothing set|没有设|还是/, line); assert.ok(tapped.tool || /remind|提醒/i.test(tapped.reply), `${line}: ${tapped.reply}`); assert.equal(w.model.asked.length, 0, line); }
   }
 });
+
+test('a reminder kept in traditional Chinese is found for a sentence in either script, and only with words that were said', async () => {
+  for (const [label, said, name] of [['繳電費', '電費我老公已經去繳好了', /^(?:電費|繳)$/u], ['會議', '會議他們說不開了', /^會議$/u], ['看牙醫', '牙醫那邊不用去了', /^牙醫$/u], ['交电费', '电费我老公已经去交好了', /^(?:电费|交)$/u]]) {
+    const now = await nowWith(said, { kept: [{ label }] }); assert.equal(now.reminders.length, 1, said); assert.match(now.reminders[0].name, name, said); assert.ok(said.includes(now.reminders[0].name), 'only what was said');
+  }
+  assert.deepEqual((await nowWith('天氣真好', { kept: [{ label: '繳電費' }] })).reminders, []);
+});

@@ -125,3 +125,8 @@ test('the same rule in English', async () => {
   assert.equal((await say('never mind')).reply, 'Not kept.');
   for (const s of ['undo the last change to the app', 'how do I undo a commit', '撤回微信消息怎么弄']) assert.ok(!undoWord(s), s);
 });
+
+test('"turn off", "tick off" and 关了 are called off in the same breath too, and mean what they mean without that', async () => {
+  for (const s of ['turn off the timer, never mind', 'turn the rice timer off, never mind', 'switch off the rice timer, never mind', 'tick off the eggs, never mind', '把计时器关了，算了', '勾掉鸡蛋，算了']) assert.ok(goesNowhere(s), s);
+  for (const s of ['turn off the timer', 'tick off the eggs', '把计时器关了', 'turn on the light, never mind', 'check the oven, never mind']) assert.ok(!goesNowhere(s), s);
+});

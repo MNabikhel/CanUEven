@@ -551,9 +551,16 @@ export function means(heard, now) {
   if (/(?:停|取消|删|关)/u.test(heard.raw) && /(?:所有|全部|都)/u.test(heard.raw) && /计时|定时/u.test(heard.raw) && /[，,].{0,8}只/u.test(heard.raw)) return { sure: true, whole: true, reply: '什么都没有改。要停哪一个？例如：停止煮面的计时器。' };
   // "forget it" alone never stops a timer that runs: only one that rings
   if (now.about?.kind === 'timer' && now.about.last?.did !== 'rang' && (now.about.timers ?? now.timers ?? []).some((t) => t.left > 0) && /^(?:(?:oh|no|actually)[, ]+)?forget (?:it|about it)[.!]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed. To stop the timer, say: stop the timer.' };
+  // "add five minutes to the 40 minute timer", "make the 40 minute timer thirty minutes": the length beside "timer" only names it
+  const its = !heard.zh && /^(?:(?:please|can you|could you|ok(?:ay)?)[, ]+)*(add|put|give|take|make|change)\b.*?\bthe ((?:\d{1,3}|[a-z]+(?:[- ][a-z]+)?)[- ](?:minute|min|hour|second))[- ](?:timer|one)\b/i.exec(told), which = its && lengthOfTime(its[2])?.seconds;
+  const by = which && (now.about?.timers ?? now.timers ?? []).some((t) => t.seconds === which) ? lengthOfTime(told.replace(its[2], ''))?.seconds : 0;
+  if (by > 0 && by <= LONGEST) {
+    const less = /^take$/i.test(its[1]) || /\b(?:shorter|less)\b/i.test(told), set = !less && /^(?:make|change)$/i.test(its[1]) && !/\b(?:longer|more)\b/i.test(told);
+    return { sure: true, whole: true, tool: { kind: 'timer', do: set ? 'set' : 'add', seconds: less ? -by : by, length: which }, reply: set ? `Changed to ${inWords(by)}.` : `${by === 60 ? '1 minute' : inWords(by)} ${less ? 'less' : 'more'}.` };
+  }
   // the answer to "How long?": a bare number is minutes, and the answer says so
   const order = !heard.zh && now.last?.text && !now.last.ordered ? now.last.text.trim().replace(OPENERS, '') : '';
-  const short = order && (/^(?:(?:set|start|put on) )?(?:a |the )?(?:([a-z]+) )?timer(?: please)?[.!?]*$/i.exec(order) ?? /^(?:set|start|run)(?: me)? (?:a|another) (?:new )?timer (?:for|on) (?:the |my )?([a-z][a-z ]{0,28}?)(?: please)?[.!?]*$/i.exec(order));
+  const short = order && (/^(?:(?:set|start|put on) )?(?:a |the )?(?:([a-z]+) )?timer(?: please)?[.!?]*$/i.exec(order) ?? (now.last.timers?.length ? null : /^(?:set|start|run)(?: me)? (?:a|another) (?:new )?timer (?:for|on) (?:the |my )?(?!(?:noon|midnight|today|tonight|tomorrow)\b)([a-z][a-z ]{0,28}?)(?: please)?[.!?]*$/i.exec(order)));
   const many = short && /^(?:make it |for )?(\d{1,3}|[a-z]+(?:[- ][a-z]+)?)(?: (?:minutes?|mins?))?[.!]*$/i.exec(heard.raw.trim());
   // "half an hour", "an hour and ten minutes": a whole length and nothing else
   const alone = short && heard.raw.trim().replace(/^(?:make it|for) /i, '').replace(/[.!]+$/, ''), long = alone && lengthOfTime(alone), full = Boolean(long) && !long.from && long.to === alone.length;

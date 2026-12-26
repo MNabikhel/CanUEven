@@ -12,7 +12,6 @@ back, say or type the change again.
 
 ## The wrong thing is done, or something is replaced
 
-- "Oh and we need lemons too": the list gets "we need lemons". Say "add lemons" instead.
 - "Clear my shopping list" (or 清空购物清单) when you also have to-dos: they are one list, and a yes empties
   both. It asks first and says how many things there are.
 - 新建一个旅行清单 ("make a new travel list") with a list open: the AI's new list takes its place on the
@@ -26,9 +25,7 @@ back, say or type the change again.
 
 ## The screen says something that is not so
 
-- "That is not what I said", then "undo that": it says "Nothing was changed just now." and the wrong item
-  stays. Take the item off by its name.
-- "Scratch that" says "To take it back, say: undo.", then "undo" says "Nothing was changed just now."
+- After you set a timer, "That is not what I said" takes the timer away but does not say so.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
 
 ## Dead ends
@@ -37,20 +34,14 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
-- "Add bread" or "remove milk" before there is any list: it says "I did not do that."
 
 ## Everyday sentences it does not understand
 
 The sentence goes to the AI instead, or nothing happens.
 
-- 交电费做完了 ("paying the electricity bill is done"): nothing is ticked.
-- Answering "pasta" to "Which one should stop?": goes to the AI.
-- 把拍嗝那个关掉 ("turn off the burping one") with a timer called 拍嗝: goes to the AI.
-- 不清了，撤销 ("don't clear it, undo") after a list was emptied: the list does not come back. 撤销 alone does
-  bring it back.
 - 煮面八分钟 ("noodles, eight minutes", without the word for timing) makes a reminder, not a timer, so
   "cancel all timers" leaves it. The answer says so.
-- "Cancel my alarm for 930" with a timer called "catch bus 930" running: it is not stopped.
+- "Cancel my alarm for 9:30" with a timer called "catch bus 930" running: it is not stopped.
 - "Cancel all my timers, and my reminders", said with a comma or with "thanks" at the end: only the timers
   stop. The answer says so.
 - When the app maker has asked you something and timers are running, "cancel both" or "stop everything" is

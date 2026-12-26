@@ -92,6 +92,7 @@ export default {
         return undefined;
       },
       asks: () => view?.mode === 'offer' && view.step === 'ask',
+      offers: () => view?.mode === 'offer' && view.step === 'ask',
       /** What waits while a talk keeps the display (stage.js): one short line each. */
       due: () => due.map((d) => { const lang = d.lang ?? 'en', t = inLanguage(WORDS, lang); return { id: `reminder ${d.id}`, text: `${timeText(d.at, { lang })} ${(d.hidden ? t.due : d.label || t.noWords).replace(/\s+/g, ' ')}` }; }),
       close() {

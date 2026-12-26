@@ -179,6 +179,7 @@ export default {
       untap,
       shown() { it?.read.add(it.page); },
       asks: () => it?.mode === 'forget' && it.step === 'ask',
+      offers: () => ['keep', 'forget'].includes(it?.mode) && it.step === 'ask',
       up() { if (swipeAsks() && it.page === 0) return toAi(); return move(-1); },
       down() { if (it.mode === 'keep' && it.step === 'done') undo(); else if (swipeAsks() && it.page === it.pages.length - 1) toAi(); else move(1); },
       /** A double tap is a no, and the display says what became of it. */

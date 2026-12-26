@@ -737,7 +737,7 @@ const heldTimers = (timers) => timers.filter((t) => t && typeof t === 'object' &
 function fromTools(header) {
   if (!header) return {};
   let about = null, card = '', offered = [], has = [], timers = [], alarms = [], older = null, hour12;
-  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (['meant', 'along', 'delete'].includes(said.card)) card = said.card; if (card === 'meant' && Array.isArray(said.offered)) offered = said.offered.filter((s) => typeof s === 'string' && s.trim() && s.length <= 500).slice(0, 4); if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = heldTimers(said.timers); alarms = timeReminders(said.alarms); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
+  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (['meant', 'along', 'delete', 'offer'].includes(said.card)) card = said.card; if (card === 'meant' && Array.isArray(said.offered)) offered = said.offered.filter((s) => typeof s === 'string' && s.trim() && s.length <= 500).slice(0, 4); if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = heldTimers(said.timers); alarms = timeReminders(said.alarms); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
   return { tools: true, about, card, offered, has, timers, alarms, older, hour12 };
 }
 /** The reminders for a time of day a typed page on this computer holds: only for "cancel my 9:30 alarm" (features/stop-at.mjs). */
@@ -767,7 +767,10 @@ async function featureAnswer(where, req, res, name, query) {
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
-  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), sealed: Boolean(req.sealed), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
+  const got = await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), sealed: Boolean(req.sealed), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {};
+  // Work IQ was switched on while this one waited (stage-wait is held open): another device gets nothing over the plain Wi-Fi any more
+  if (cfg.workIq && !onThisPc(req) && !arrivedEncrypted(req)) return json(res, 403, { error: NEEDS_ENCRYPTION });
+  return json(res, 200, got);
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------

@@ -90,6 +90,8 @@ export function lengthOfTime(text) {
     let bare = last > 1 && s.slice(to).match(new RegExp(`^\\s+(\\d{1,2}|${WORD})(?=\\s*(?:$|[.,!?]|timer\\b|for\\b))`, 'i'));
     // "a minute thirty rest timer": a word for what it times stands before "timer" (ten or more: "one egg timer" is one egg)
     if (!bare && last > 1) { const got = s.slice(to).match(new RegExp(`^\\s+(\\d\\d|${WORD})(?=\\s+[a-z]+\\s+timer\\b)`, 'i')); if (got && number(got[1]) >= 10) bare = got; }
+    // "an hour and ten", "one hour ten to call mum": minutes, but "an hour and ten people" stays an hour
+    if (!bare && last === 3600) { const got = s.slice(to).match(new RegExp(`^\\s+(?:and\\s+)?(\\d{1,2}|${WORD})(?=\\s*(?:$|[.,!?])|\\s+(?:to|for|timer|and (?:add|put|set|start|remind))\\b)`, 'i')); if (got && number(got[1]) >= 5 && number(got[1]) < 60) bare = got; }
     if (bare) { seconds += number(bare[1]) * (last / 60); to += bare[0].length; }
     break;
   }

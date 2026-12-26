@@ -15,6 +15,7 @@ import { makeTools } from '../glasses/index.js';
 import { MOST_CARDS, LONGEST } from '../glasses/along-kind.js';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { watched } from './fixtures/watch.mjs';
 
 const settle = async () => { for (let i = 0; i < 20; i++) await null; await new Promise((r) => setImmediate(r)); };
 
@@ -248,4 +249,15 @@ test('"New conversation" does not say that the cards are gone: they stay', async
     const said = (await call(`ask-text?lang=${lang}`, { text }, { phone: true })).json; assert.match(said.reply, /Earlier questions are forgotten|之前的问题都忘掉了/); assert.doesNotMatch(said.reply, gone); assert.equal((await call('pc/along', {})).json.cards.length, 1);
   }
   for (const [text, gone] of [['forget everything', /What you took along is gone too/], ['忘掉一切', /随身带着的内容也清除了/]]) { await call('pc/along-add', { text: 'B2.14' }); assert.match((await call('ask-text', { text }, { phone: true })).json.reply, gone); assert.equal((await call('pc/along', {})).json.cards.length, 0); }
+});
+
+test('Work IQ switched on while a phone on the plain Wi-Fi waits: what is taken along then does not go to it', async (t) => {
+  const afters = [], w = await watched({ after: (f) => afters.push(f) }, { env: { WORK_IQ_CMD: `"${process.execPath}" "${fileURLToPath(new URL('./fixtures/fake-workiq.mjs', import.meta.url))}"` } });
+  t.after(async () => { for (const f of afters) await f(); });
+  const PC = { from: 'computer', headers: { 'Content-Type': 'application/json' } }, before = w.get('do/stage-wait?on=1&along='); await new Promise((r) => setTimeout(r, 300));
+  await w.post('pc/along-add', { text: 'Gate 5520', lang: 'en', sure: true }, PC); assert.match((await before).text, /Gate 5520/, 'before the switch it goes there');
+  const mark = (await w.get('do/stage-wait')).json.along.mark, waits = w.get(`do/stage-wait?on=1&along=${mark}`); await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await w.post('settings', { provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }, PC)).status, 200);
+  await w.post('pc/along-add', { text: 'Gate 4417', lang: 'en', sure: true }, PC);
+  const got = await waits; assert.doesNotMatch(got.text, /4417|5520/); assert.equal(got.status, 403); assert.match(got.text, /encrypted/);
 });

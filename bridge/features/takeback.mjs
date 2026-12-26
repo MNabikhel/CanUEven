@@ -15,6 +15,7 @@ import { takeHeard } from './hears.mjs';
 import { noteThing } from './thread.mjs';
 import { cancelWord, undoWord, thatOneNotWanted, letGo } from './calledoff.mjs';
 import { UNDO, ZH_UNDO } from '../talk/timer.mjs';
+import { saysNo } from './closes-card.mjs';
 
 const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|收回|复原|復原|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
 const BACK = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(scrap (?:that|it|this))(?: please)?[.!?。！？\s]*$/iu;    // only after an app's addition, or a question
@@ -151,6 +152,8 @@ function match(text, ctx) {
   const { just, lastAsked } = mine();
   let said = String(text ?? '').trim();
   said = plainUndo(said);
+  // "no thanks" to "Keep this?" or "Set this reminder?" is about that card, never about the timer behind it
+  if (ctx.card === 'offer' && saysNo(said) && !undoWord(said)) said = /\p{Script=Han}/u.test(said) ? '算了' : 'never mind';
   if (thatOneNotWanted(said) && just && Date.now() - just.at <= JUST_NOW_MS) said = '撤回';   // with nothing just done, it means nothing here
   const phrase = said.match(PHRASE)?.[1] ?? (letGo(said) ? '算了' : undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();

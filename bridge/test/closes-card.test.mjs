@@ -93,3 +93,23 @@ test('a no to "Delete this app?" is not asked of the AI and deletes nothing, and
   // a timer that rings over the question: the no is not about the app
   await g.say('set a timer for 1 minute'); ask(); await g.pass(70); assert.equal(g.tools.open, 'timer'); g.tools.away(); assert.notEqual(g.tools.card, 'delete');
 });
+test('a no to "Keep this?", "Set this reminder?" or "Remove this reminder?" is about that card, and the timer behind it runs on', async () => {
+  for (const t of g.tools.timers) await g.say(`cancel the ${t.label || t.seconds / 60 + ' minute'} timer`);
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  await g.say('set a rice timer for 40 minutes'); assert.deepEqual(running(), ['rice']);
+  for (const [ask, tool, no, says] of [
+    ['remember the key is in the drawer', 'kept', 'no thanks', /^Not kept/], ['remember the key is in the drawer', 'kept', 'cancel', /^Not kept/], ['remember the key is in the drawer', 'kept', 'no', /^Not kept/], ['记住钥匙在抽屉里', 'kept', '不要', /没有记/],
+    ['remind me tomorrow at 3 pm to call mum', 'reminders', 'stop', /^Not set/], ['remind me tomorrow at 3 pm to call mum', 'reminders', 'no thanks', /^Not set/], ['明天下午三点提醒我交电费', 'reminders', '不要', /没有设/],
+  ]) {
+    await g.say(ask); assert.equal(g.tools.open, tool, ask); const asked = g.sent.length;
+    const got = await g.say(no); assert.match(got.reply, says, `${ask} / ${no}: ${got.reply}`); assert.deepEqual(running(), ['rice'], `${ask} / ${no}`); assert.equal(g.sent.length, asked, 'the AI is not asked');
+  }
+  // the opposite: a tap still says yes, and once the card is closed the word means the timer again
+  await g.say('remember the key is in the drawer'); await g.tap(); assert.match(g.screen(), /Kept/); g.tools.close();
+  await g.say('remember the spare key is with Ann'); await g.doubleTap(); await g.say('cancel the rice timer'); assert.deepEqual(running(), []);
+});
+test('记着呢 and 记着了 say that somebody remembers: no note is offered, and 帮我记着… still offers one', async () => {
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  for (const s of ['记着呢', '记着呢，放心', '记着了', '记着就好', '記著呢']) { const got = await g.say(s); assert.notEqual(got.tool?.kind, 'kept', `${s}: ${got.reply}`); }
+  for (const s of ['帮我记着钥匙在抽屉里', '记着鸡蛋在冰箱里']) { const got = await g.say(s); assert.equal(got.tool?.kind, 'kept', `${s}: ${got.reply}`); g.tools.close(); g.tools.close(); }
+});
