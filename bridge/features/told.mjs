@@ -36,7 +36,7 @@ const MORE_ASKED = /\b(?:or|without|while|if|when|whether|how|still|at the same 
 const ZH_TIMER_WISH = /^(?:请问)?我(?:们)?(?:现在)?(?:可以|能|能不能|可不可以)(?![^，,。]*(?:同时|还是|或者|超过))(?:请你?|帮我)?(?:(?:设|定|开)(?:置)?(?:一)?个?(?=[^，,。？?]*(?:计时|定时|倒计时))|(?=[0-9零一二两三四五六七八九十百半]+个?半?(?:秒钟?|分钟|小时|钟头)的?(?:计时|定时|倒计时)))/u;
 const lengthy = (s) => Boolean(lengthOfTime(s)) && !ELSEWHERE.test(s);
 // "can I add a timer to my slides?", "a shopping list in Excel": how something is done in another program or on another thing. Such a question is answered
-const ELSEWHERE = /\b(?:in|on|to|into|onto|with|using) (?:(?:my|our|a|an|the|this) (?:[\w'-]+ ){0,2}?)?(?:slides?|slideshow|presentation|power ?point|deck|keynote|excel|word|outlook|teams|onenote|spreadsheets?|google|notion|spotify|youtube|netflix|siri|alexa|i?phone|i?pad|tablet|laptop|computer|mac|pc|watch|tv|oven|microwave|cooker|home ?screen|website|web ?page|video|workout|document|calendar)\b/i;
+const ELSEWHERE = /\b(?:in|on|to|into|onto|with|using) (?:(?:my|our|a|an|the|this) (?:[\w'-]+ ){0,2}?)?(?:slides?|slideshow|presentation|power ?point|deck|keynote|excel|word|outlook|teams|onenote|spreadsheets?|google|notion|spotify|youtube|netflix|siri|alexa|i?phone|i?pad|tablet|laptop|computer|mac|pc|watch|tv|oven|microwave|cooker|home ?screen|website|web ?page|video|workout|document|calendar)\b(?! (?:timer|countdown|alarm|reminder|list)\b)/i;
 
 // ---- a later clause, as an order by itself ----------------------------------------------
 const FILLER = /^(?:(?:and|so|but|just|about|around|maybe|like|for|大概|大约|差不多|就|也)\s*)+/iu;

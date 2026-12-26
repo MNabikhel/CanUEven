@@ -58,6 +58,8 @@ test('"can I add a timer to my slides?" asks how: no timer starts, and none is o
   for (const [said, deed] of [['Can I add a timer for ten minutes?', 'timer start'], ['Can I add a ten minute timer for the eggs?', 'timer start'], ['can I set a timer for 5 minutes on my glasses', 'timer start'], ['Can I add a timer for ten minutes to check the oven?', 'timer start']]) {
     assert.deepEqual((await done(said)).deeds, [deed], said);
   }
+  // a timer that is called after such a thing is one of ours
+  assert.equal((await done('can I add 5 minutes to the oven timer?', { timers: [{ ...TEA, label: 'oven' }] })).tool?.offers?.[0]?.say, 'add 5 minutes to the oven timer');
   for (const said of ['can I add a reminder to call mum in ten minutes', 'can I make a packing list with socks', '我可以加五分钟吗', '我可以给茶加两分钟吗']) assert.ok(askedToAdd(said), said);
 });
 
