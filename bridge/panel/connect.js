@@ -26,7 +26,7 @@ export function calendarPaste(text) {
 
 /** Draws the screen in box; answers what to do each time it opens. */
 export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, words = (text) => text }) {
-  let all = null, busy = false, asking = '', renaming = '', opened = '', waiting = null, which = 'google', fresh = null, drawnServices = '';
+  let all = null, busy = false, asking = '', renaming = '', opened = '', waiting = null, which = 'google', fresh = null, drawnServices = '', dayOn = false;
   let tools = null;                                                       // what the open one can do
   const page = Math.random().toString(36).slice(2);                       // which open page the glasses' wish was given to
   const glasses = make('li', { className: 'wanted-line' }, make('span', { textContent: 'Your glasses are waiting for this.' }));
@@ -48,7 +48,12 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     busy = false;
     return r;
   }
-  async function load() { try { all = await get('connect'); } catch (e) { noteIn(box); tell(e.message, true); } draw(); }
+  async function load() {
+    // whether the day is on the first screen: only for its tick, so without an answer that stays unticked
+    dayOn = (await get('day-show').catch(() => null))?.on === true;
+    try { all = await get('connect'); } catch (e) { noteIn(box); tell(e.message, true); }
+    draw();
+  }
 
   // ---- what is connected: only when there is something ----
   const result = make('div', { id: 'connect-done', hidden: true }), list = make('ul', { className: 'mine', id: 'connect-list' }), mine = make('section', { className: 'gap', hidden: true }, result, list);
@@ -288,7 +293,11 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const safeRow = make('label', { className: 'option' }, safe, make('span', {}, 'Show it only over an encrypted connection', make('small', { textContent: 'On ordinary Wi-Fi these answers are not encrypted. This also applies to apps that looked there.' })));
   const more = make('div', { className: 'in' }, make('p', { textContent: 'The service gets only the words needed to look something up, such as "wifi note".' }), make('p', { textContent: 'Its answer goes to your glasses through the phone. CanUEven does not save it. An app you allowed to look can keep what it saw.' }), reads, work, safeRow);
   const who = make('details', {}, make('summary', {}, make('span', { textContent: 'Who sees it' }), chevron()), more);
-  const seen = make('section', { className: 'gap', id: 'connect-seen' }, who, cloudRow);
+  // the day on the first screen of the glasses (features/day.mjs): the same yes as the tap there, and never ticked beforehand
+  const day = make('input', { type: 'checkbox', id: 'connect-day' }), dayRow = make('div', { className: 'care' }, make('label', { className: 'option' }, day, make('span', {}, 'Show my day on the first screen of the glasses',
+    make('small', { textContent: 'What begins next, with its title and place. For this, every calendar you connect here is read about every five minutes while CanUEven is open on the phone. The titles travel over the Wi-Fi to the phone.' }))));
+  const seen = make('section', { className: 'gap', id: 'connect-seen' }, who, dayRow, cloudRow);
+  day.addEventListener('change', async () => { noteIn(seen); if (await act('day-show', { on: day.checked }, { done: day.checked ? 'Your day is shown on the first screen of the glasses.' : 'Your calendar is not shown on the first screen any more. Your reminders stay there.' })) dayOn = day.checked; else day.checked = !day.checked; });
   safe.addEventListener('change', async () => { noteIn(seen); if (await act('connect-set', { encryptedOnly: safe.checked }, { done: safe.checked ? 'Shown only over an encrypted connection.' : 'Shown over any connection.' })) all.encryptedOnly = safe.checked; else safe.checked = !safe.checked; });
   cloud.addEventListener('change', async () => { noteIn(seen); if (await act('connect-set', { cloudOk: cloud.checked }, { done: cloud.checked ? `${all.cloud} may read what your services answer.` : `${all.cloud} is not shown anything from your services.` })) all.cloudOk = cloud.checked ? all.cloud : ''; else cloud.checked = !cloud.checked; });
 
@@ -302,6 +311,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     for (const li of list.querySelectorAll('li')) li.hidden = Boolean(fresh) && li.dataset.id === fresh.id;      // its result stands for it until something else is done
     mine.hidden = !all.list.length && !(note.parentElement === mine && !note.hidden);
     drawResult(); drawCalendars(); drawServices();
+    dayRow.hidden = !all.list.some((c) => c.kind === 'calendar'); day.checked = dayOn;
     safe.checked = all.encryptedOnly; work.hidden = !all.workIq;
     cloudRow.hidden = !all.cloud || !all.list.length; reads.hidden = Boolean(all.cloud); cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
     if (all.cloud) cloudText.textContent = `Let ${all.cloud} read what my services answer, for my questions and for apps I let look`;

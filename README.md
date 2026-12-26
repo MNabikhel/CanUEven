@@ -134,6 +134,7 @@ To remove CanUEven, disconnect your services, press **Remove it** in **Settings*
 | `bridge/kept/cards/` | Flash cards |
 | `bridge/kept/my-words.txt` | Names it should hear correctly |
 | `bridge/kept/assistant.json` | What you switched off for the assistant |
+| `bridge/kept/day.json` | Your yes to show your day on the first screen |
 | `bridge/kept/connectors.json` | What you connected, with its sign-in |
 | `bridge/kept/forgot-at` | The time you last said "forget everything", nothing else |
 

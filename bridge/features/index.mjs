@@ -26,6 +26,7 @@
 //                     or null: for "what do you hold?" and "forget everything". May be async, and left out.
 //                     For something in memory only: { en, zh, memory: true, gone: { en, zh }, questions },
 //                     with what to say once it is forgotten (why: 'everything' or 'new' when that is about to happen), and how many questions it holds outside the conversation
+//   health()          { name: value } that goes along with what every open page hears twice a minute
 //   quiet             true: its sentences are left out of the log, also with LOG_TEXT=1
 //   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
@@ -144,6 +145,7 @@ export const FEATURES = [
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
   size,                                    // bigger letters: before the AI, which would say that it did it
+  day,                                     // "show my day on the first screen", "hide my day": whole sentences of its own
   touch,
   desk,                                    // before the others: "put that on my computer" is a whole sentence of its own
   walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
@@ -180,7 +182,6 @@ export const FEATURES = [
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
-  day,                                     // the day on the first screen: only what the page asks for, no sentence
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */

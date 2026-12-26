@@ -63,3 +63,13 @@ test('Enter that ends a word in a Chinese keyboard does not save the name yet', 
   assert.equal(saved(), 0); assert.ok(s.box.querySelector('[data-name=field]'), 'and the field stays');
   field.say('keydown', { key: 'Enter' }); await settle(); assert.equal(saved(), 1);
 });
+
+test('the day on the first screen: a tick that is not set beforehand, only with a calendar of one\'s own', async (t) => {
+  let on = false; const set = (body) => { on = body.on; return { on }; };
+  const s = await screen(t, [{ ...MINE, id: 'example', name: 'Sample', kind: 'example' }, NOTION], { 'day-show': (body) => (body ? set(body) : { on }) }), tick = () => s.box.querySelector('#connect-day'), seen = () => s.page.seen(tick(), s.box);
+  s.open(); await settle(); assert.equal(seen(), false, 'the made-up calendar is never shown there');
+  s.all.list.unshift(MINE); s.open(); await settle(); assert.deepEqual([seen(), tick().checked, s.posts], [true, false, []]); assert.equal(s.sees('titles travel over the Wi-Fi') || /titles travel over the Wi-Fi/.test(s.box.textContent), true);
+  tick().checked = true; tick().say('change'); await settle(); assert.deepEqual(s.posts, [['day-show', { on: true }]]); assert.ok(s.sees('Your day is shown on the first screen'));
+  on = false; s.open(); await settle(); assert.equal(tick().checked, false, 'taken back on the glasses meanwhile');
+  s.answers['day-show'] = (body) => (body ? new Error('The disk is full.') : { on: false }); tick().checked = true; tick().say('change'); await settle(); assert.equal(tick().checked, false, 'not saved: not ticked'); assert.ok(s.sees('The disk is full.'));
+});

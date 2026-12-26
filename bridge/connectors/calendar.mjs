@@ -8,6 +8,7 @@ import { EVENTS_TOOL, eventsAnswer, eventsWindow } from './events.mjs';
 import { plain } from './store.mjs';
 
 const FRESH_MS = 5 * 60000, KEEP_MS = 24 * 3600000, MOST = 25 * 1024 * 1024, WAIT_WITH_COPY_MS = 4000;
+const MOST_QUIET = 500;
 
 /** A pasted address, checked for the mistakes people make: the address of the web page instead of the calendar's. */
 export function calendarAddress(text) {
@@ -64,8 +65,11 @@ export function calendarDriver({ connection, now = Date.now }) {
   }
   return {
     async tools({ fresh = false } = {}) { if (fresh) letGo(); return [EVENTS_TOOL]; },
-    async call(name, args, { signal } = {}) {
+    async call(name, args, { signal, quiet = false } = {}) {
       const { calendar: c, at } = await calendar(signal), w = eventsWindow(args, now()), data = eventsAnswer(c.events(w.from, w.to), args, { now: now() });
+      // for the first screen of the glasses (features/day.mjs): only what has a time and takes some, so that a hundred birthdays leave room
+      // for the one meeting, and exactly when it was read
+      if (quiet) { const day = { ...eventsAnswer(c.events(w.from, w.to).filter((e) => !e.allDay && !e.open), { ...args, most: MOST_QUIET }, { now: now() }), readAt: at }; return { data: day, text: JSON.stringify(day), failed: false }; }
       if (now() - at > 30 * 60000) data.old = Math.round((now() - at) / 60000);
       return { data, text: JSON.stringify(data), failed: false };
     },

@@ -1677,7 +1677,7 @@ async function health(quick = false) {
   const out = {
     ok: false, showThinking,
     off: FEATURES.flatMap((f) => (f.ready && !f.ready(featureContext()) ? [f.name] : f.lacks?.(featureContext()) ?? [])),      // features and single examples that cannot be used now, for the examples of what to say (glasses/sayings.js)
-    services: servicesNow(),
+    services: servicesNow(), ...Object.assign({}, ...FEATURES.map((f) => f.health?.())),
     ...(workIqLeftAt ? { workIqAt: workIqLeftAt } : {}),
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl, at: whereIs(llmUrl) }), ok: false },

@@ -720,11 +720,11 @@ function endTool() { askedOver = cardShown; notice = null; tools.away(); toolBut
 // when the computer cannot be reached; day.js marks what is old and drops it.
 const DAY_MS = 5 * 60000, DAY_SOON_MS = 20000, DAY_TRIES = 3, DAY_HELD_MS = 54 * 60000;
 const NO_DAY = { pieces: [], calendars: {}, calendar: false, readAt: 0, partly: false };
-let known = NO_DAY, dayAsked = -Infinity, dayAsks = 0, dayWait = DAY_MS, dayTries = 0;
+let known = NO_DAY, dayAsked = -Infinity, dayAsks = 0, dayWait = DAY_MS, dayTries = 0, dayAt;
 async function askDay() {
   if (!glasses) return;                    // the page alone shows no picture of the day
   const mine = ++dayAsks; dayAsked = Date.now();
-  const got = await call('do/day', {}, 20000).catch(() => null);
+  const got = await call(`do/day?zone=${encodeURIComponent(phoneZone())}`, {}, 20000).catch(() => null);
   if (!Array.isArray(got?.pieces) || mine !== dayAsks) return;
   // how old each calendar is, by the computer's own clock: the phone's can be a little off
   const here = Date.now(), calendars = {}, late = got.missing ?? [], silent = late.filter((id) => id !== 'reminders');
@@ -1576,7 +1576,8 @@ async function checkHealth() {
   try {
     if (failed) throw failed;
     if (!now?.llm || !now?.stt) throw new Error(CANT_REACH);        // another program answers at this address
-    if (!health && started) dayAsked = -Infinity;                     // back again: the day is asked for at once
+    if (started && (!health || now.dayAt !== dayAt)) dayAsked = -Infinity;      // back again, or the calendar was put there or taken away: the day is asked for at once
+    dayAt = now.dayAt;
     health = now;
     // typed while Work IQ was on: not left in the box once it is off, for what is typed there can go to a cloud builder
     seenWorkIqAt ??= health.workIqAt ?? 0;

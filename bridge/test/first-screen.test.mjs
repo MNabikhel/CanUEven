@@ -211,6 +211,7 @@ const OWN = {
   cards: 'Tap: turn over | Up: I knew it | Down: not yet | 轻点：翻面 | 上滑：我知道 | 下滑：还不会 | 輕點：翻面 | 上滑：我知道 | 下滑：還不會',
   counter: 'Tap: add one | Down: take one off | 轻点：加一 | 下滑：减一 | 輕點：加一 | 下滑：減一',
   connect: "Tap: do it | Tap: add it | Tap: yes | Double tap: don't | Down: read on | 轻点：添加 | 轻点：是 | 輕點：新增 | 輕點：是 | 轻点：执行 | 点两下：不要 | 下滑：继续看 | 輕點：執行 | 點兩下：不要 | 下滑：繼續看",
+  dayask: "Tap: yes | Double tap: don't | 轻点：是 | 点两下：不要 | 輕點：是 | 點兩下：不要",
   stopwatch: 'Tap: lap | Swipe: stop | Tap: go on | Down: reset | Tap: start | 轻点：记圈 | 滑动：停止 | 轻点：继续 | 下滑：清零 | 轻点：开始 | 輕點：記圈 | 滑動：停止 | 輕點：繼續 | 下滑：清零 | 輕點：開始',
   counter: 'Tap: add one | Down: take one off | 轻点：加一 | 下滑：减一 | 輕點：加一 | 下滑：減一',
   decide: 'Down: skip | Up: back | Tap: see your reasons | Up: say it again | Tap: matters most | Down: next | Down: sum up | 下滑：跳过 | 上滑：返回 | 轻点：看你的理由 | 上滑：重说 | 轻点：最重要 | 下滑：下一条 | 下滑：小结 | 下滑：跳過 | 輕點：看你的理由 | 上滑：重說 | 輕點：最重要 | 下滑：下一條 | 下滑：小結',

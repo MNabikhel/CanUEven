@@ -125,6 +125,7 @@
 | `bridge/kept/cards/` | 记忆卡片 |
 | `bridge/kept/my-words.txt` | 需要听准的名字 |
 | `bridge/kept/assistant.json` | 你为助手关掉的项目 |
+| `bridge/kept/day.json` | 你同意在首页显示日程 |
 | `bridge/kept/connectors.json` | 你连接过的服务及其登录信息 |
 | `bridge/kept/forgot-at` | 你上次说“忘掉一切”的时间，别无其他 |
 

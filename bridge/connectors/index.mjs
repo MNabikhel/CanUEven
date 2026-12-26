@@ -304,7 +304,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       if (signal?.aborted) throw plain('Stopped.', 'stopped');
       let r;
       asked = true;
-      try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s }))); }
+      try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s, quiet }))); }
       catch (e) {
         // the service said no to the request itself: its tools may have changed, so the list is asked for again next time
         if (e.rpc !== undefined && open.has(c.id)) open.get(c.id).old = true;

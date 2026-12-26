@@ -133,6 +133,7 @@ CanUEven itself.
 | Look at this | Send a picture from the phone, then ask | | Yes |
 | Write it large, compare | "How do you write thank you in Chinese?", "Compare calories of rice and bread", "Show the clock" | 谢谢怎么写？ | Translations and numbers you did not say |
 | Your calendar and to-dos | "What is on my calendar today?", "Am I free at 3?", "Add milk to my to-do list" | 我今天有什么安排？, 我三点有空吗？ | No |
+| Your day on the first screen | "Show my day on the first screen", "Hide my day" | 在首页显示我的日程, 隐藏我的日程 | No |
 | When can we meet? | "Find an hour this week", "When am I free tomorrow?", then "not on Friday" | 这周找一个小时, 我明天什么时候有空？ | No |
 | Get ready for somebody | "Brief me", "Brief me on Priya" | 帮我准备下一个会议, 说说小陈的事 | No |
 | Your apps | "Show my apps", "Open Look Up", "Make me an app that counts my push-ups", "Change this: bigger numbers", "Delete this app" | 给我做一个记俯卧撑的应用 | Yes, for apps it builds |
@@ -175,6 +176,13 @@ be wrong.
 **Your calendar.** Once it is connected on the computer, also ask "What is my day like?", "What is
 next?" or "Am I free at 3?". Events that last all day are named, but do not count as busy.
 "Find an hour this week" draws three free times: [more about it](connect.md#your-calendar).
+
+**Your day on the first screen.** Off until you want it. Say "Show my day on the first screen": a card
+says what will be shown and from which calendars, a tap says yes, a double tap no. The same yes is a tick
+on the computer, under Connectors. "Hide my day" takes the calendar off at once, and your reminders
+stay; "show my day" alone still just answers what is on today. When a calendar does not answer, the first
+screen says so, and does not call you free. The made-up calendar is never shown there, nor what is marked "free".
+[What is read, and what travels](security.md#connected-services-calendar-to-dos-notes-home).
 
 **A brief.** Say "Brief me" before a meeting, or "Brief me on Priya". You see the next date and up to
 three lines from your to-dos, notes and papers, word for word. Swipe to see each in full and where it

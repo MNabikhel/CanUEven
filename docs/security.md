@@ -289,6 +289,7 @@ cloud services, Microsoft's program and connected services.
 | `kept/my-words.txt` | Names and words it should hear correctly | You press Add on My things | My things |
 | `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
 | `kept/assistant.json` | What you switched off under What the assistant may use | You change a switch there | Switch it back on; the file: by hand |
+| `kept/day.json` | Your yes to show your day on the first screen, nothing else | You tap yes on the glasses, or tick it under Connectors | Say "hide my day", or take the tick away. It goes with the last calendar you disconnect too |
 | `kept/apps-seen.json`, `.apps-seen-mark` | Your yes to the [apps switch](#the-apps-switch-an-app-after-a-tap): the company, a fingerprint of its address and your key (not the key), and the random mark that belongs to it | You press the switch | Switch it off |
 | `kept/forgot-at` | When you last said "forget everything": the time, nothing else | You say it | By hand |
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar, and what each app may look at, with the name you gave that connection | You ask for an app, or use one | Apps |
@@ -415,7 +416,16 @@ Nothing is connected until you do it, one at a time.
 
 - Connecting is done by you, on the computer. You sign in at the service itself, in your browser.
 - Looking something up needs your question, or an app that you allowed to look: it can look
-  whenever it is open.
+  whenever it is open. The one exception is your day on the first screen, below.
+- **Your day on the first screen** is off until you say yes: with a tap on the card that "Show my day
+  on the first screen" brings, or with the tick under Connectors. From then on your calendars are read
+  without a question, about every five minutes, while CanUEven is open on the phone. That is every
+  calendar you connect here, also one you connect later, but never Work IQ or a to-do list. The titles,
+  places and times of the day travel over the Wi-Fi to the phone, which on plain Wi-Fi is not
+  encrypted: with **Show it only over an encrypted connection** ticked, nothing is sent there. A
+  calendar that you switched off, under Connectors or under **What the assistant may use**, is not read.
+  No AI has a part in it. The day is held in memory for an hour at most, the calendar as said
+  above, and nothing of it is logged or written to disk; only your yes is. "Hide my day" ends it at once, the tick within half a minute.
 - One question can look in several connected services, your notes, papers and apps. Under **What
   the assistant may use** you switch off what it should leave alone. That holds for connected
   services, for "Brief me", for "what do I have about ..." when it looks in more than your notes,

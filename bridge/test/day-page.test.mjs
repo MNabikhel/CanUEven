@@ -9,7 +9,7 @@ const TIMER = { kind: 'timer', do: 'start', seconds: 1500, label: 'tea', lang: '
 /** What the computer answers: a meeting that begins so many minutes from now, and what else is given. */
 const day = (inMinutes, more = {}) => { const now = Date.now(), start = Math.floor(now / MIN) * MIN + inMinutes * MIN; return { pieces: [{ kind: 'meeting', title: 'Budget review', start, end: start + 30 * MIN, where: 'Room 4', from: 'work' }], calendars: [{ id: 'work', readAt: now }], now, missing: [], ...more }; };
 const run = (steps, more = {}) => runPage({ health: [{ say: HEALTH }], beatMs: 100, recheckMs: 100, do: { day: day(40) }, steps, ...more });
-const asks = (r) => r.fetches.filter((f) => f.route === 'do/day').length;
+const asks = (r) => r.fetches.filter((f) => /^do\/day\?zone=./.test(f.route)).length;
 
 test('the page asks for the day once it is ready, and the first screen says what is next without a touch', async () => {
   const r = await run(async (page) => { await page.until('the day', () => /Budget review, Room 4/.test(page.last())); await page.wait(1300); });
@@ -25,12 +25,12 @@ test('it asks again after five minutes, on a new date, and when a reminder was s
   const r = await run(async (page) => {
     const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
     await page.until('the day', () => /Budget/.test(page.last())); later = 4 * 60000; await page.wait(1200);
-    if (page.sent('do/day') !== 1) throw new Error('too soon');
-    later = 5.1 * 60000; await page.until('asked again', () => page.sent('do/day') === 2);
-    await page.wait(1200); if (page.sent('do/day') !== 2) throw new Error('more than once');
+    if (page.sent('do/day?') !== 1) throw new Error('too soon');
+    later = 5.1 * 60000; await page.until('asked again', () => page.sent('do/day?') === 2);
+    await page.wait(1200); if (page.sent('do/day?') !== 2) throw new Error('more than once');
     page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap();
     await page.until('the question', () => /Set this reminder/.test(page.last())); await page.wait(700); page.tap();
-    await page.until('set', () => page.sent('do/reminders-yes') === 1); await page.until('asked once more', () => page.sent('do/day') === 3);
+    await page.until('set', () => page.sent('do/reminders-yes') === 1); await page.until('asked once more', () => page.sent('do/day?') === 3);
   }, { tool: { kind: 'reminders', do: 'set', id: 'a', text: 'Call Sam', lang: 'en' }, do: { day: day(40), 'reminders-yes': { ok: true } } });
   assert.equal(asks(r), 3);
 });
@@ -48,7 +48,7 @@ test('the connection is lost in the middle: the day and the timer stay, a swipe 
     const left = page.last(); await page.wait(6000); if (page.last() === left) throw new Error('the timer stands still');
     page.doubleTap(); await page.until('back', () => /No connection to the computer/.test(page.last()));
     page.tap(); await page.until('nothing recorded', () => /reach the computer[^]*Nothing was recorded/.test(page.last())); page.doubleTap(); await page.until('back again', () => /No connection to the computer/.test(page.last()));
-    page.opts.health = [{ say: ${JSON.stringify(HEALTH)} }]; await page.until('there again', () => /Local AI ready/.test(page.last()) && /Budget/.test(page.last())); await page.until('asked at once', () => page.sent('do/day') === 2);
+    page.opts.health = [{ say: ${JSON.stringify(HEALTH)} }]; await page.until('there again', () => /Local AI ready/.test(page.last()) && /Budget/.test(page.last())); await page.until('asked at once', () => page.sent('do/day?') === 2);
     page.doubleTap(); await page.until('asked to leave', () => page.calls('shutDownPageContainer').length === 1); }`, { tool: TIMER });
   assert.equal(mic(r).filter(Boolean).length, 1, 'only for the timer');
 });
@@ -70,7 +70,7 @@ test('what is old is marked after a quarter of an hour and gone after an hour; a
   await run(async (page) => {
     const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
     await page.until('the day', () => /Budget/.test(page.last())); page.opts.do.day = { pieces: [], calendars: [], now: 5, missing: ['work'] };
-    later = 6 * 60000; await page.until('asked again', () => page.sent('do/day') === 2); await page.wait(1200); if (!/Budget/.test(page.last())) throw new Error(page.last());
+    later = 6 * 60000; await page.until('asked again', () => page.sent('do/day?') === 2); await page.wait(1200); if (!/Budget/.test(page.last())) throw new Error(page.last());
     page.opts.do.day = { pieces: [], calendars: [], now: 5, missing: [] };                  // switched off: gone at once
     later = 12 * 60000; await page.until('hidden', () => page.last() === 'Local AI ready.\nTap to talk.');
   });
@@ -80,14 +80,22 @@ test('a calendar that is silent from the start is asked for again soon, and said
   await run(async (page) => {
     const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
     await page.until('said', () => page.last() === 'A calendar did not answer\n\nLocal AI ready.\nTap to talk.');
-    for (const n of [2, 3, 4]) { later += 21000; await page.until('asked again soon', () => page.sent('do/day') === n); }
-    later += 21000; await page.wait(1300); if (page.sent('do/day') !== 4) throw new Error('for ever'); later += 5 * 60000; await page.until('and then every five minutes', () => page.sent('do/day') === 5);
+    for (const n of [2, 3, 4]) { later += 21000; await page.until('asked again soon', () => page.sent('do/day?') === n); }
+    later += 21000; await page.wait(1300); if (page.sent('do/day?') !== 4) throw new Error('for ever'); later += 5 * 60000; await page.until('and then every five minutes', () => page.sent('do/day?') === 5);
   }, { do: { day: { pieces: [], calendars: [], now: 1, missing: ['work'] } } });
   await run(async (page) => {
     const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
     await page.until('the day', () => /Budget/.test(page.last())); page.opts.do.day = { pieces: [], calendars: [], now: 1, missing: ['home'] }; later = 5.1 * 60000;
     await page.until('gone', () => !/Budget/.test(page.last()) && /did not answer/.test(page.last()));
   });
+});
+
+test('taken off or put there on the computer: an open page hears of it, and asks at once and not at its next look', async () => {
+  await run(async (page) => {
+    await page.until('the day', () => /Budget/.test(page.last())); await page.wait(500); if (page.sent('do/day?') !== 1) throw new Error('asked without a reason');
+    page.opts.do.day = { pieces: [], calendars: [], now: 5, missing: [] }; page.opts.health = [{ say: { ...page.opts.health[0].say, dayAt: 9 } }];
+    await page.until('gone', () => page.last() === 'Local AI ready.\nTap to talk.'); await page.wait(500); if (page.sent('do/day?') !== 2) throw new Error('asked more than once');
+  }, { health: [{ say: { ...HEALTH, dayAt: 0 } }] });
 });
 
 test('the picture goes to the glasses, and no other one follows within the same minute', async () => {

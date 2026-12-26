@@ -255,7 +255,7 @@ globalThis.fetch = async (route, init = {}) => {
   if (route.startsWith('ask-audio') && opts.again && route.includes('id=')) return json({ resend: true });
   if (route.startsWith('ask-audio')) return json(opts.answer ?? { heard: 'what is two plus two', reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
   if (route.startsWith('ask-text')) return json({ reply: opts.reply ?? 'Four.', ...(opts.tool ? { tool: opts.tool } : {}) });
-  if (route.startsWith('do/') && opts.do?.[route.slice(3)]) return json(opts.do[route.slice(3)]);
+  if (route.startsWith('do/') && opts.do?.[route.slice(3).split('?')[0]]) return json(opts.do[route.slice(3).split('?')[0]]);
   return new Response('{}', { status: 404 });
 };
 const log = console.log;
