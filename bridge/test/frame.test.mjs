@@ -193,7 +193,7 @@ test('what is finished on the to-do list is not said to be on the shopping list,
   const w = await bridge(t);
   const seen = (title) => ({ headers: { 'x-tools': Buffer.from(JSON.stringify({ has: ['list'], timers: [], about: { kind: 'list', title, at: Date.now(), items: [{ text: 'trim the hedge', done: false }, { text: 'call the bank', done: false }] } })).toString('base64') } });
   Object.assign(w.say, { form: { deed: 'tick_off', things: ['trim the hedge'] }, who: 'yes' });
-  for (const [title, line] of [['To-do list', 'tick off trim the hedge on my list'], ['', 'tick off trim the hedge on my shopping list']]) {
+  for (const [title, line] of [['To-do list', 'tick off trim the hedge on my list'], ['', 'tick off trim the hedge on my list'], ['Shopping list', 'tick off trim the hedge on my shopping list']]) {
     const got = (await w.post('ask-text', { text: 'The hedge looks lovely now, that was a job and a half to trim' }, seen(title))).json;
     assert.deepEqual(offersOf(got), [line], got.reply);
     const tapped = (await w.post('ask-text', { text: line }, seen(title))).json;
@@ -252,4 +252,29 @@ test('only a timer that starts, out of a sentence with more than one part, is as
 test('"写进采购的单子" puts something on the list there is: the model does not make one up', () => {
   assert.equal(toolRequest('猫砂只剩一点点了啦，写进采购的清单')?.do === 'make', false);
   assert.equal(toolRequest('列一个去北京出差的行李清单')?.do, 'make');
+});
+test('"an hour and ten" is seventy minutes, and "an hour and two people" is an hour', async () => {
+  const minutes = async (text, words) => linesOf({ deed: 'start_timer', thing: '', words }, await nowWith(text)).map((l) => l.seconds / 60);
+  for (const [text, words, n] of [
+    ["I've put the wash on, it's an hour and ten", 'an hour and ten', 70], ["it's an hour and twenty, the wash", 'an hour and twenty', 80], ['one hour and forty-five it says on the tin', 'one hour and forty-five', 105],
+    ['two hours and five for the stew, shout then', 'two hours and five', 125], ['one hour forty-five and I want to hear about it', 'one hour forty-five', 105], ['an hour and ten before I look at it', 'an hour and ten', 70],
+    ['an hour and ten minutes for the stew', 'an hour and ten minutes', 70], ['an hour and a half for the stew', 'an hour and a half', 90], ['两个小时一刻钟以后叫我看锅', '两个小时一刻钟', 135], ['一个小时二十，锅里的', '一个小时二十', 80],
+    // the opposite: the number counts something else
+    ['the stew needs an hour and two people are coming', 'an hour', 60], ['the stew needs an hour and ten people are coming', 'an hour and ten', 60], ['give it an hour and 20 guests will be here', 'an hour', 60],
+  ]) assert.deepEqual(await minutes(text, words), [n], text);
+});
+test('where 7 may be the morning or the evening, both can be tapped, and each tap sets a reminder', async (t) => {
+  // about nine in the evening
+  let e = new Date().getUTCHours() - 21; if (e < -14) e += 24; if (e > 12) e -= 24;
+  const zone = e === 0 ? 'UTC' : `Etc/GMT${e > 0 ? '+' : ''}${e}`, w = await bridge(t, { env: { TZ: zone } });
+  for (const [text, form, lines] of [
+    ["The bus goes at seven, don't let me miss it", { deed: 'set_reminder', thing: 'bus', words: 'seven' }, ['remind me at 7 am about bus', 'remind me tomorrow at 7 pm about bus']],
+    ["The bus goes at three, don't let me miss it", { deed: 'set_reminder', thing: 'bus', words: 'three' }, ['remind me tomorrow at 3 pm about bus', 'remind me at 3 am about bus']],
+    ["The bus goes at seven in the morning, don't let me miss it", { deed: 'set_reminder', thing: 'bus', words: 'seven in the morning' }, ['remind me at 7 am about bus']],
+    ['七点一刻的车，别让我错过', { deed: 'set_reminder', thing: '车', words: '七点一刻' }, null],
+  ]) {
+    const got = await w.send(text, form), offered = offersOf(got);
+    if (lines) assert.deepEqual(offered, lines, got.reply); else assert.equal(offered.length, 2, got.reply);
+    for (const line of offered) { const tapped = await w.send(line, { deed: 'nothing' }); assert.doesNotMatch(tapped.reply, /Nothing set|没有设|还是/, line); assert.ok(tapped.tool || /remind|提醒/i.test(tapped.reply), `${line}: ${tapped.reply}`); assert.equal(w.model.asked.length, 0, line); }
+  }
 });

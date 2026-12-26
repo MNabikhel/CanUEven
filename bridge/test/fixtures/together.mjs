@@ -79,7 +79,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
     /** A sentence said by holding and speaking. */
     async say(text) {
       tools.away();
-      const x = Buffer.from(JSON.stringify({ about: tools.about, card: tools.card, has: tools.has, timers: tools.timers, older: tools.older, hour12: false })).toString('base64');
+      const x = Buffer.from(JSON.stringify({ about: tools.about, card: tools.card, offered: tools.offered, has: tools.has, timers: tools.timers, older: tools.older, hour12: false })).toString('base64');
       const before = drawn.length, r = await call('ask-text', { text }, { 'X-Tools': x });
       const took = Boolean(r.tool) && tools.take(r.tool);
       await settle();

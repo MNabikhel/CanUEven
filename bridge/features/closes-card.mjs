@@ -11,6 +11,15 @@ export function saysNo(text) {
   return NO.test(s) || ZH_NO.test(s) || cancelWord(s);
 }
 
+// "Yes" to "Did you mean ...?" is the line on the display (server.mjs). With anything more in it, it is a sentence of its own
+const YES = /^(?:(?:oh|ah|um+|uh+|well|hm+)[, ]+)*(?:(?:yes|yeah|yep|yup|ok|okay|sure|exactly|correct|right)(?:[, ]+(?:please|please do|do(?: it| that)?|go ahead|exactly|correct|i did|i do|it is|that one|that's (?:it|right|the one)|that is (?:it|right)|that's what i (?:meant|mean|said|want|wanted)|thanks|thank you))*|please do|do (?:it|that)|go ahead|that's (?:it|right|the one|what i (?:meant|mean|said|want|wanted)))$/i;
+const ZH_YES = /^(?:(?:哦|噢|嗯+|啊)[，, ]*)?(?:是|是的|对|對|对的|對的|没错|沒錯|好|好的|好啊|行|可以|要|要的|就是(?:这|這)(?:个|個)|就(?:这|這)(?:个|個)|就是(?:这|這)(?:个|個)意思)(?:[，, ]*(?:是的|对|對|好的|谢谢|謝謝))?$/u;
+/** Is the whole sentence a yes to what is on the display? */
+export function saysYes(text) {
+  const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[\s.!。！]+$/u, '');
+  return YES.test(s) || ZH_YES.test(s);
+}
+
 export const closesCard = {
   name: 'closesCard',
   // not over a question of an app that is being made, and not to a timer that rings over the card

@@ -22,7 +22,7 @@ export default {
     const rows = () => [...it.head, ...it.offers.map((o, i) => `${i === it.on ? '>' : ' '} ${o.label ?? o.say}`)];
     return {
       take(tool) {
-        it = { use: tool.use === true, lang: tool.lang ?? 'en', head: tool.answer ? wrapDots(tool.answer, LINE_PIXELS, LINES - 2 - (tool.offers ?? []).length) : wrap(inLanguage(tool.use ? USE : tool.timer ? ASIDE : tool.which ? WHICH : HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
+        it = { use: tool.use === true, asks: !tool.use && !tool.answer && !tool.timer, lang: tool.lang ?? 'en', head: tool.answer ? wrapDots(tool.answer, LINE_PIXELS, LINES - 2 - (tool.offers ?? []).length) : wrap(inLanguage(tool.use ? USE : tool.timer ? ASIDE : tool.which ? WHICH : HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
         return open();
       },
       screen() {
@@ -32,6 +32,8 @@ export default {
       },
       // said while the question "Use this as the answer?" is up, "yes" and "no" are about this sentence
       about: () => (it?.use ? { kind: 'meant', held: it.offers[0]?.label } : null),
+      /** The lines on the display while it asks "did you mean" or "which one": a spoken yes is about these and no others. */
+      offered: () => (it?.asks ? it.offers.map((o) => o.say) : []),
       tap() { ask(it.offers[it.on].say); },
       down() { it.on = Math.min(it.offers.length - 1, it.on + 1); },
       up() { it.on = Math.max(0, it.on - 1); },
