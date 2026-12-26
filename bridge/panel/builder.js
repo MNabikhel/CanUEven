@@ -6,7 +6,7 @@ import { paintOn } from './picture.js';
 import { dimmed } from '../glasses/builder.js';
 import { inWords, SHORT } from './words.js';
 import { KEYS_AT } from './keys.js';
-import { copilotPart } from './copilot.js';
+import { copilotPart, leftOut } from './copilot.js';
 import { pageLanguage, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
 
@@ -411,6 +411,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     const lost = watching && !j && (!a || (seen?.change && seen.updated !== undefined && a.updated === seen.updated));
     if (watching && a && !j && !lost && !(one && (one === from || one === a.id)) && !seen?.change) fresh = watching;        // finished while its own screen is not open
     drawModel(r.builder);
+    if (formOpen && service === 'copilot') copilot.look();       // it may have come or gone on Settings
     if (one && first) begin();
     if (one && loaded && !here()) go('apps');
     if (lost) {                                                            // nobody is building it any more, and it is not there
@@ -472,7 +473,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     formFor = '\0'; drawForm();
   }
   // GitHub Copilot needs GitHub's own program first
-  const copilot = copilotPart({ box: $('build-copilot'), t: (s, v) => t(s, v), call: (route, data) => (data ? call(route, data) : look(route)), onChange: () => { formFor = '\0'; drawForm(); } });
+  const copilot = copilotPart({ box: $('build-copilot'), t: (s, v) => t(s, v), call: (route, data) => (data ? call(route, data) : look(route)), onChange: (here, had) => { formFor = '\0'; drawForm(); if (here && had) $('build-key').focus(); } });
   const lacksProgram = () => service === 'copilot' && !copilot.here();
   const saved = () => builder.services[service].key, using = () => builder.chosen === service;
   function drawForm() {
@@ -488,7 +489,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
         ...['anthropic', 'openai'].flatMap((x, i) => [...(i ? [' · '] : []), make('a', { className: 'text', href: KEYS_AT[x], target: '_blank', rel: 'noopener', textContent: KEYS_AT[x].replace(/^https:\/\/|\/.*$/g, (m) => (m === 'https://' ? '' : '')) })]));
       $('build-costs').textContent = t(b.advice.costs); $('build-sends').textContent = t('Sent to {c}:', { c }); $('build-leaves').textContent = t(b.advice.leaves);
       const isCopilot = service === 'copilot', others = Object.keys(COMPANY).filter((x) => x !== service && (b.services[x].key || x === 'copilot' || isCopilot));
-      $('build-other-row').replaceChildren(...others.flatMap((x, i) => { const go = make('button', { type: 'button', className: 'text', textContent: b.services[x].key ? t('Use {n} instead: a key is saved', { n: SHOWN[x] }) : t('Use {n} instead', { n: SHOWN[x] }) }); go.onclick = () => { service = x; $('build-key').value = ''; note2(''); drawForm(); }; return i ? [' ', go] : [go]; }));
+      $('build-other-row').replaceChildren(...others.flatMap((x, i) => { const go = make('button', { type: 'button', className: 'text', textContent: b.services[x].key ? t('Use {n} instead: a key is saved', { n: SHOWN[x] }) : t('Use {n} instead', { n: SHOWN[x] }) }); go.onclick = () => { service = x; $('build-key').value = ''; note2(''); drawForm(); if (x === 'copilot') copilot.look().then(() => { if (service === x && !lacksProgram()) $('build-key').focus(); else copilot.focus(); }); else $('build-key').focus(); }; return i ? [' ', go] : [go]; }));
       $('build-copilot').hidden = !isCopilot; if (isCopilot) { copilot.draw(null, { key: s.key }); if (!asked) { asked = true; copilot.look(); } }
       for (const id of ['build-key-name', 'build-key-row', 'build-key-help']) $(id).hidden = lacksProgram();
       if (isCopilot) { $('build-key-help').replaceChildren(t('It is saved on this computer only and is never shown again.')); $('build-costs').textContent = t(b.advice.copilot.costs); $('build-sends').textContent = t('Sent to GitHub, and from there to the company that made the model:'); }
@@ -507,7 +508,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   /** Of the model that is chosen in the list, not of the usual one. */
   function price() {
     const s = builder.services[service], m = $('build-model').value, cost = s.costs[m];
-    $('build-price').replaceChildren(m === OTHER || !m ? '' : cost ? t('Roughly {cost} for an app with {m}, by the prices of {day}. ', { cost: t(cost), m: called(m), day: dayOf(builder.pricedOn) }) : t('What an app costs with {m} is not known here. ', { m }),
+    $('build-price').replaceChildren(m === OTHER || !m ? '' : cost ? t('Roughly {cost} for an app with {m}, by the prices of {day}. ', { cost: t(cost), m: called(m), day: dayOf(builder.pricedOn) }) : t('What an app costs with {m} is not known here. ', { m: called(m) }),
       make('a', { className: 'text', href: s.prices, target: '_blank', rel: 'noopener', textContent: t("{c}'s prices", { c: COMPANY[service] }) }), dot());
   }
   function drawModels(keep = '') {
@@ -519,6 +520,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     if (service !== 'copilot') s.add(new Option(t('Another model: type its name'), OTHER));    // there the company behind the model has to be known
     s.value = keep || best || s.options[0]?.value || '';
     $('build-name-row').hidden = s.value !== OTHER;
+    $('build-left').textContent = leftOut(list?.left).map((x) => t(x)).join(zh() ? '' : ' '); $('build-left').hidden = !leftOut(list?.left).length;
     price();
   }
   async function check() {
@@ -528,7 +530,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     try {
       const r = await call('settings/models', { provider: mine, apiKey: key });
       if (mine !== service || key !== $('build-key').value.trim()) return;
-      lists[mine] = { models: r.models, best: r.best };
+      lists[mine] = { models: r.models, best: r.best, left: r.left };
       const had = $('build-model').value;
       drawModels(had !== OTHER && r.models.some((m) => m.id === had) ? had : '');
       if (said === checks) note2(t('The key works.'));
@@ -538,7 +540,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   /** The choice opens right here, under the field. first: the way that is marked. */
   function choose(first = '') {
     if (!builder) return;
-    formOpen = true; pick = first in COMPANY ? 'cloud' : first || current(); service = first in COMPANY ? first : COMPANY[builder.chosen] ? builder.chosen : Object.keys(COMPANY).find((s) => builder.services[s].key) ?? 'anthropic';
+    asked = false; formOpen = true; pick = first in COMPANY ? 'cloud' : first || current(); service = first in COMPANY ? first : COMPANY[builder.chosen] ? builder.chosen : Object.keys(COMPANY).find((s) => builder.services[s].key) ?? 'anthropic';
     $('build-key').value = ''; formFor = '\0'; note2(''); drawForm();
     $('build-form').scrollIntoView?.({ block: 'nearest' }); document.querySelector('[name=build]:checked')?.focus({ preventScroll: true });
   }

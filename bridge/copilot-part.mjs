@@ -58,6 +58,12 @@ async function sizeOf(dir) {
   return sum;
 }
 
+/** What a download or a run that was cut off left behind, by a CanUEven that has ended: a run's folder holds the account's name. */
+export async function tidyPart(local) {
+  for (const name of names(local)) { const by = Number(name.match(/^copilot-(?:new|run)-(\d+)/)?.[1]); if (by && by !== process.pid && !alive(by)) await remove(path.join(local, name)).catch(() => {}); }
+  if (!busy) await remove(path.join(local, 'copilot-cache')).catch(() => {});
+}
+
 /** The folder with the program for this computer. Linux has two kinds, and npm brings the one that fits. */
 const forHere = () => [`${process.platform}-${process.arch}`, ...(process.platform === 'linux' ? [`linuxmusl-${process.arch}`] : [])];
 export const programIn = (modules, platform = process.platform, kinds = forHere()) => {
@@ -80,9 +86,10 @@ function noted(local) {
 export async function loadPart(local) {
   if (!nodeFits()) throw new Error(NODE_OLD());
   const { state, list } = noted(local), modules = path.join(place(local), 'node_modules');
-  if (state !== 'here') throw Object.assign(new Error(state === 'old' ? OLD : NOT_HERE), { code: 'part' });
+  if (state !== 'here') throw Object.assign(new Error(state === 'old' ? OLD : problem === TAKEN ? TAKEN : NOT_HERE), { code: 'part' });
   const { damaged, gone } = compareParts(modules, list, { mostMs: 2000 }), program = programIn(modules);
   const whole = fs.existsSync(path.join(modules, '@microsoft', 'copilot-sdk', 'package.json'));
+  if (whole && (gone.length || !program)) { spoil(local); problem = TAKEN; }   // Settings says it, and offers to get it again once it is allowed
   if (whole && (gone.length || !program)) throw Object.assign(new Error(TAKEN), { code: 'part' });
   if (!whole || damaged.length) { spoil(local); throw Object.assign(new Error(DAMAGED), { code: 'part' }); }
   try { return { sdk: await import(pathToFileURL(path.join(modules, '@microsoft', 'copilot-sdk', 'dist', 'index.js')).href), program }; }
@@ -114,8 +121,7 @@ async function fetchNow(local, mine, { npm = 'npm' }) {
   const fresh = path.join(local, `copilot-new-${process.pid}`), cache = path.join(local, 'copilot-cache'), modules = path.join(fresh, 'node_modules');
   let watching = null;
   try {
-    // what a download that was cut off left behind, by a program that has ended
-    for (const name of names(local)) { const by = Number(name.match(/^copilot-(?:new|run)-(\d+)/)?.[1]); if (by && by !== process.pid && !alive(by)) await remove(path.join(local, name)).catch(() => {}); }
+    await tidyPart(local);
     await remove(fresh);
     fs.mkdirSync(fresh, { recursive: true });
     for (const name of ['package.json', 'package-lock.json']) fs.copyFileSync(path.join(LISTS, name), path.join(fresh, name));

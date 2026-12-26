@@ -1,11 +1,15 @@
 // The Chinese words for GitHub Copilot, for both places where it can be chosen: Settings and Apps. What GitHub's program
 // (copilot-part.mjs), the key (copilot-models.mjs) and the service (copilot.mjs) answer stands here as well, also for the phone.
+/** "GitHub and OpenAI" inside a Chinese sentence. */
+export const inChinese = (name) => (typeof name === 'string' ? name.replace(/^GitHub and (?=(?:OpenAI|Anthropic|Google|xAI)$)/, 'GitHub 和 ') : name);
 export const COPILOT_ZH = {
+  'GitHub and the company that made the model': 'GitHub 和制作模型的公司',
   "Copilot needs a program made by GitHub: about 110 MB to download, and up to 300 MB on this computer. It runs only while Copilot is in use.": 'Copilot 需要 GitHub 制作的一个程序：下载约 110 MB，在这台电脑上最多占 300 MB。只在使用 Copilot 时运行。',
   "This version of CanUEven needs a newer copy of GitHub's program: about 110 MB to download.": '这个版本的 CanUEven 需要更新 GitHub 的程序：下载约 110 MB。',
   "Get GitHub's program": '下载 GitHub 的程序', 'Stop the download': '停止下载', "Remove GitHub's program again": '移除 GitHub 的程序', 'Use {n} instead': '改用 {n}',
-  "Open GitHub's page for a new key": '打开 GitHub 创建密钥的页面', 'and sign in. Name, 30 days and the permission are filled in.': '并登录。名称、30 天期限和权限都已填好。',
-  'Look before you go on: the owner is you, and the only permission is "Copilot Requests". Then press Generate token.': '继续之前请核对：所有者是你自己，权限只有“Copilot Requests”。然后按 Generate token。',
+  "Open GitHub's page for a new key": '打开 GitHub 创建密钥的页面', 'and sign in. Name, 30 days and the permission should be filled in.': '并登录。名称、30 天期限和权限应该已经填好。',
+  'Look before you go on: the owner is you, it ends in 30 days, and the only permission is "Copilot Requests". If it is missing, add it under the account permissions. Then press Generate token.': '继续之前请核对：所有者是你自己，30 天后到期，权限只有“Copilot Requests”。如果没有，请在账户权限里添加它。然后按 Generate token。',
+  'A key is saved.': '已保存一个密钥。', 'GitHub Copilot sent an empty answer. Ask again.': 'GitHub Copilot 的回答是空的。请再问一次。', 'Your Copilot limit for this week is reached. Choose something else in Settings until then.': '你本周的 Copilot 限额已用完。在此之前，请在“设置”里选择别的。',
   'Copy the key and paste it here. It begins with github_pat_.': '复制密钥，粘贴到这里。它以 github_pat_ 开头。',
   'Sent to GitHub, and from there to the company that made the model:': '发送给 GitHub，再转给制作模型的公司：',
   // the download
@@ -46,6 +50,8 @@ export const COPILOT_ZH = {
   'GitHub Copilot declined to answer that.': 'GitHub Copilot 不愿意回答这个。', 'GitHub Copilot declined to do that. The answer stays as it was.': 'GitHub Copilot 不愿意这样做。原来的回答没有变。',
 };
 export const COPILOT_FORMS = {
+  'Not known to CanUEven yet: {n}.': 'CanUEven 还不认识的：{n} 个。',
+  'Your Copilot limit for this week is reached. Choose something else in Settings until then. GitHub says: {s}': '你本周的 Copilot 限额已用完。在此之前，请在“设置”里选择别的。GitHub 说：{s}',
   "Downloading GitHub's program: {n} MB so far.": '正在下载 GitHub 的程序：已下载 {n} MB。',
   'The download did not finish. Check the internet connection, then try again. (code {c})': '下载没有完成。请检查网络连接，然后再试。（代码 {c}）',
   'GitHub Copilot needs a newer Node.js than the one on this computer ({v}). Get the version marked LTS at nodejs.org, install it, and start CanUEven again.': 'GitHub Copilot 需要比这台电脑上（{v}）更新的 Node.js。请到 nodejs.org 下载标有 LTS 的版本，安装后重新启动 CanUEven。',

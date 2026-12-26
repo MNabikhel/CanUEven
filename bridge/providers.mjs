@@ -127,7 +127,7 @@ export function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
     })();
     return pending;
   };
-  get.forget = () => { value = null; };                                   // a question found it is no longer so
+  get.forget = () => { value = error = null; };                           // a question found it is no longer so
   return get;
 }
 

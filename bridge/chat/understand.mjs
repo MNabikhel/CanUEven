@@ -117,7 +117,7 @@ const EN = [
   rule('lm.get-model', '(?:download|get)(?: me)? (?:a|the|another) (?:(?:new|smaller|chat|ai) )?model|download (?:a )?model'),
   rule('lm.token', '(?:enter|add|paste|put in|set|type in) (?:the |my |an? )?(?:lm studio )?(?:api )?token|lm studio (?:asks for|wants|needs) (?:a |an )?(?:api )?token'),
   // where the answers come from
-  rule('answers.local', '(?:keep|answer) (?:my )?(?:questions|everything|it all|it) (?:on|here on) this computer|(?:use|switch to|change to|go back to|switch back to|change back to) (?:(?:the )?lm studio|(?:the |a )?local (?:model|ai|llm)|my own computer|this computer)(?: again)?(?: for (?:my )?(?:questions|answers))?|(?:stop using|dont use|do not use|no more) (?:the )?(?:cloud|claude|chatgpt|openai|anthropic)(?: anymore| any more)?|answer (?:my questions )?(?:locally|on this computer)'),
+  rule('answers.local', '(?:keep|answer) (?:my )?(?:questions|everything|it all|it) (?:on|here on) this computer|(?:use|switch to|change to|go back to|switch back to|change back to) (?:(?:the )?lm studio|(?:the |a )?local (?:model|ai|llm)|my own computer|this computer)(?: again)?(?: for (?:my )?(?:questions|answers))?|(?:stop using|dont use|do not use|no more) (?:the )?(?:cloud|claude|chatgpt|openai|anthropic|(?:github )?copilot)(?: anymore| any more)?|answer (?:my questions )?(?:locally|on this computer)'),
   rule('answers.cloud', `(?:use|switch to|change to) ${CLOUD}(?: (?:to answer|for)(?: my)?(?: questions| answers)?)?|let ${CLOUD} answer(?: my questions)?|answer (?:my questions )?with ${CLOUD}|i want ${CLOUD}(?: to answer(?: my questions)?)?`, company),
   rule('answers.model-cloud', `(?:use|switch to|change to|choose|pick) (?:a |the )?(?:better|cheaper|different|bigger|smaller|faster|newer) ${CLOUD} model`),
   rule('answers.key-remove', `(?:remove|delete|forget|erase) (?:my |the )?(?:(?:claude|chatgpt|openai|anthropic|(?:github )?copilot) )?(?:api )?key`),
@@ -217,7 +217,7 @@ const ZH = [
   rule('lm.get', '(?:下载|安装)lmstudio'),
   rule('lm.get-model', '下载(?:一个|个)?(?:小一点的|新的?|聊天)?模型'),
   rule('lm.token', '(?:输入|填写|粘贴|添加)(?:lmstudio(?:的)?)?(?:api)?令牌|lmstudio(?:要|需要)(?:api)?令牌'),
-  rule('answers.local', `(?:让)?(?:我的)?(?:问题|提问)(?:都)?留在(?:这台|本机|我的)(?:电脑)?(?:上)?|${zh.use}(?:本地(?:的)?(?:模型|ai)|本机(?:的)?模型|这台电脑(?:上的模型)?|lmstudio)(?:回答)?(?:我的问题)?|(?:不要|别|停止|不再)(?:使)?用(?:云端|claude|chatgpt|openai|anthropic|云服务)|(?:在)?(?:本地|本机)回答`),
+  rule('answers.local', `(?:让)?(?:我的)?(?:问题|提问)(?:都)?留在(?:这台|本机|我的)(?:电脑)?(?:上)?|${zh.use}(?:本地(?:的)?(?:模型|ai)|本机(?:的)?模型|这台电脑(?:上的模型)?|lmstudio)(?:回答)?(?:我的问题)?|(?:不要|别|停止|停|不再)(?:使)?用(?:云端|claude|chatgpt|openai|anthropic|(?:github)?copilot|云服务)|(?:在)?(?:本地|本机)回答`),
   rule('answers.cloud', `${zh.use}${ZCLOUD}(?:来)?(?:回答)?(?:我的)?(?:问题|提问)?|让${ZCLOUD}(?:来)?回答(?:我的)?(?:问题|提问)?`, (m) => ({ company: companyOf(m[1] ?? m[2]) })),
   rule('answers.model-cloud', `(?:换|用)(?:一个|个)?(?:更好|更便宜|更快|别的|其他)的${ZCLOUD}模型`),
   rule('answers.key-remove', `${zh.del}(?:我的)?(?:${ZCLOUD}(?:的)?)?(?:api)?密钥`),

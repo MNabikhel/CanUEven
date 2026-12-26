@@ -20,6 +20,8 @@ export function stream(res, pieces, finish = 'stop') {
   for (const p of pieces) part(typeof p === 'string' ? { role: 'assistant', content: p } : p);
   if (finish) { part({}, { finish_reason: finish }); res.end('data: [DONE]\n\n'); }
 }
+/** A failure told inside an answer that began well. */
+export const failsInside = (res, code, message = 'made up') => { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.end(`data: ${JSON.stringify({ error: { code, message } })}\n\n`); };
 export const wantsTool = (res, command = 'touch /tmp/never') => stream(res, [{ role: 'assistant', content: null, tool_calls: [{ index: 0, id: 'c1', type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command }) } }] }], 'tool_calls');
 
 /** chat, user, meta: (res, seen) => an answer of its own. -> { url, seen, asked(), close() }. seen: every request. asked: the questions. */
@@ -32,10 +34,11 @@ export async function copilotService(ways = {}) {
       if (req.headers['content-encoding'] === 'zstd') body = zlib.zstdDecompressSync(body);
       const it = { method: req.method, path: req.url, headers: req.headers, body: body.toString() };
       seen.push(it);
-      if (req.url.startsWith('/copilot_internal/user')) return now.user ? now.user(res, it) : json(res, { login: 'made-up', copilot_plan: 'business', chat_enabled: true, endpoints: { api: url }, quota_snapshots: {} });
+      if (req.url.startsWith('/copilot_internal/user')) return now.user ? now.user(res, it) : json(res, { login: 'made-up', copilot_plan: 'business', chat_enabled: true, is_mcp_enabled: true, endpoints: { api: url }, quota_snapshots: {} });
       if (req.url === '/meta') return now.meta ? now.meta(res, it) : json(res, { models: { data: now.models ?? MODELS } });
       if (req.url === '/models') return json(res, { data: now.models ?? MODELS });
       if (req.url === '/chat/completions') return now.chat ? now.chat(res, it) : stream(res, ['Hello ', 'there.']);
+      if (req.url === '/responses' && now.responses) return now.responses(res, it);    // asked there when the list of models was refused
       return json(res, { message: 'Not Found' }, 404);
     });
   });

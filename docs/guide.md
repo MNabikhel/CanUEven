@@ -473,16 +473,18 @@ you choose it. **Nobody has tried this with a real key yet.**
 After 30 days the key ends and CanUEven says so. Make a new one the same way.
 
 - **Models that are left out.** Some makers keep what is asked, also through GitHub. CanUEven does not offer those,
-  nor models it knows nothing about, and says how many it left out. The list was read on GitHub's
-  [page about it](https://docs.github.com/en/copilot/reference/ai-models/model-hosting) on December 26, 2026. Google
+  nor models of makers it does not know, and says how many it left out. This was read on GitHub's
+  [page about it](https://docs.github.com/en/copilot/reference/ai-models/model-hosting) on December 26, 2026. For OpenAI,
+  Google and xAI that page speaks of the company, not of each model, so a new model of theirs is offered as well. Google
   may hold questions for up to 24 hours. A model you, or your company, have not switched on at GitHub is not offered either.
 - **Copilot Free does not work here.** With it GitHub picks the model itself, and then nobody could say which company
   gets your words.
 - **A company's own address** that ends in `ghe.com` does not work yet.
 - **If your company does not allow it,** CanUEven shows GitHub's refusal and leaves it at that.
 - **For building apps,** choose it on the screen **Apps**, under **The model that builds**. An app takes several requests.
-- **To take it off:** choose something else in Settings and press **Remove this key**. The program goes with it. To
-  end the key itself, delete it at [github.com](https://github.com/settings/personal-access-tokens).
+- **To take it off:** choose something else in **Settings** and press **Save**. Then choose **GitHub Copilot** once more,
+  without saving, and press **Remove this key**. The program goes with it. (If Copilot also builds your apps, choose
+  another model for that first, under **Apps**.) To end the key itself, delete it at [github.com](https://github.com/settings/personal-access-tokens).
 
 What never goes to a cloud service holds here too. The switch for what one app has saved is not offered with Copilot.
 

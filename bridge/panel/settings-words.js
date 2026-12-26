@@ -59,7 +59,7 @@ export const ZH = {
   'The service was changed. Close Settings, open it again and look.': '服务已经换了。请关闭“设置”，重新打开看看。',
   'Let questions use Work IQ': '允许提问时使用 Work IQ', 'The Work IQ guide': 'Work IQ 说明',
   'Answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats. CanUEven never sees your Microsoft sign-in.': '根据你自己在 Microsoft 365 里的工作内容回答：邮件、日历、会议、文件和聊天。CanUEven 看不到你的 Microsoft 登录信息。',
-  'Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.': '选了云端服务时不能使用：公司信息绝不会发送给 OpenAI 或 Anthropic。要使用 Work IQ，请在上面选择 LM Studio。',
+  'Not available with a cloud service: company information is never sent to one. Choose LM Studio above to use Work IQ.': '选了云端服务时不能使用：公司信息绝不会发送给云端服务。要使用 Work IQ，请在上面选择 LM Studio。',
   'With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:': '打开 Work IQ 后，回答里可能有公司信息，所以请先确认公司允许。打开期间：',
   'Answers reach the phone only over an encrypted connection.': '回答只通过加密连接传到手机。','They pass through the Even app on their way to the glasses.': '回答会经过 Even 应用传到眼镜。',
   'Microsoft bills Work IQ use to your company, in Copilot Credits.': 'Microsoft 会向你的公司收取 Work IQ 的费用，以 Copilot Credits 计。', "LM Studio's own log files on this computer keep the questions and what Work IQ answered.": '这台电脑上 LM Studio 自己的日志文件会保留问题和 Work IQ 的回答。',

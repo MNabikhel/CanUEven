@@ -6,11 +6,15 @@ import { wordsIn } from '../glasses/language.js';
 
 const EVERY_MS = 1000;
 
+/** Why the list of models is shorter than GitHub's own. left: how many, for each reason. */
+export const leftOut = (left) => [left?.kept && `Left out, because the company behind them keeps what is asked: ${left.kept}.`, left?.off && `Switched off for your account at GitHub: ${left.off}.`,
+  left?.other && `Not known to CanUEven yet: ${left.other}.`].filter(Boolean);
+
 /** box: where it stands. call(route, data): asks this computer; with data it is a POST. t: the words of the page's language.
- *  onChange(here): the program came or went. -> { draw(view, { key }), look(), here() }. look: asks the computer itself. view: what the computer says of it
+ *  onChange(here, had): the program came or went; had: the keyboard was in this part. -> { draw(view, { key }), look(), here() }. look: asks the computer itself. view: what the computer says of it
  *  (copilot-part.mjs, partView). key: one is saved, so the steps are read. */
 export function copilotPart({ box, call, t = wordsIn('en', {}), onChange = () => {} }) {
-  let now = null, saved = false, timer = 0, failed = '';
+  let now = null, saved = false, timer = 0, failed = '', stepsIn = '';
   const about = make('p', { className: 'small soft' }), said = make('p', { className: 'small' }), get = make('button', { type: 'button', className: 'btn' }), stop = make('button', { type: 'button', className: 'btn' });
   const steps = make('ol', { className: 'small soft' }), remove = make('button', { type: 'button', className: 'text' }), left = make('p', { className: 'small' }, remove);
   get.id = `${box.id}-get`;
@@ -31,20 +35,22 @@ export function copilotPart({ box, call, t = wordsIn('en', {}), onChange = () =>
     said.hidden = !words; said.className = busy ? 'small' : 'small bad';
     left.hidden = !here() || saved; remove.textContent = t("Remove GitHub's program again");
     steps.hidden = !here() || saved;
-    steps.replaceChildren(
-      make('li', {}, make('a', { className: 'text', href: KEYS_AT.copilot, target: '_blank', rel: 'noopener', textContent: t("Open GitHub's page for a new key") }), make('span', { textContent: ` ${t('and sign in. Name, 30 days and the permission are filled in.')}` })),
-      make('li', { textContent: t('Look before you go on: the owner is you, and the only permission is "Copilot Requests". Then press Generate token.') }),
-      make('li', { textContent: t('Copy the key and paste it here. It begins with github_pat_.') }));
+    if (stepsIn !== t('Get GitHub\'s program')) { stepsIn = t('Get GitHub\'s program'); steps.replaceChildren(     // once for each language: a link that is made anew loses the keyboard
+      make('li', {}, make('a', { className: 'text', href: KEYS_AT.copilot, target: '_blank', rel: 'noopener', textContent: t("Open GitHub's page for a new key") }), make('span', { textContent: ` ${t('and sign in. Name, 30 days and the permission should be filled in.')}` })),
+      make('li', { textContent: t('Look before you go on: the owner is you, it ends in 30 days, and the only permission is "Copilot Requests". If it is missing, add it under the account permissions. Then press Generate token.') }),
+      make('li', { textContent: t('Copy the key and paste it here. It begins with github_pat_.') })); }
   }
   const again = () => { clearTimeout(timer); if (now?.state === 'busy') timer = setTimeout(() => ask('copilot'), EVERY_MS); };
   async function ask(route, data) {
-    const was = here();
+    const was = here(), busy = now?.state === 'busy', had = box.contains(document.activeElement);
     try { now = await call(route, data); failed = ''; } catch (e) { failed = e.message; }
     paint(); again();
-    if (here() !== was) onChange(here());
+    // a button that is hidden takes the keyboard with it. It stays in this part, and goes nowhere if it was somewhere else
+    if (had && now?.state === 'busy' && !busy) stop.focus(); else if (had && !here() && (busy || was) && now?.state !== 'busy') get.focus();
+    if (here() !== was) onChange(here(), had);
   }
-  get.onclick = async () => { get.disabled = true; await ask('copilot/get', {}); get.disabled = false; if (!stop.hidden) stop.focus(); };
-  stop.onclick = async () => { stop.disabled = true; await ask('copilot/stop', {}); stop.disabled = false; };
+  get.onclick = async () => { if (now?.state !== 'busy') await ask('copilot/get', {}); };
+  stop.onclick = () => ask('copilot/stop', {});
   remove.onclick = (e) => { if (!(e?.detail > 1)) ask('copilot/remove', {}); };
-  return { here, look: () => ask('copilot'), draw(view, { key = false } = {}) { if (view) now = view; saved = key; paint(); again(); } };
+  return { here, focus: () => [get, stop, steps.querySelector('a')].find((e) => e && !e.closest('[hidden]'))?.focus(), look: () => ask('copilot'), draw(view, { key = false } = {}) { if (view) now = view; saved = key; paint(); again(); } };
 }

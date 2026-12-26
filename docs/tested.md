@@ -244,7 +244,7 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
   program (`@microsoft/copilot-sdk` 2.0.16) was downloaded and run on Linux, without internet, against a stand-in
   for GitHub that records every request: the words sent, one request for one question, the files on the disk before and
   after, a model that asks for a tool, a kill in the middle, no network, a refused key, a refusal by a company, planted
-  settings and sign-ins. The folders and settings it is started with on Windows were
+  settings files, programs and sign-ins. The folders and settings it is started with on Windows were
   checked as text only. `bridge/test/real-copilot.mjs` does it all again by hand. The screens were looked at in a browser. **Only a real key can show:**
   - whether GitHub's page comes with the name, the 30 days and the permission filled in;
   - whether a key with the one permission "Copilot Requests" is enough to list the models and to answer;

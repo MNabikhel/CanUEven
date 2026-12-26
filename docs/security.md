@@ -102,9 +102,10 @@ runs commands and keeps conversations. CanUEven uses it as a messenger only.
 - **It comes only when asked for.** Pressing **Get GitHub's program** fetches one fixed version from the npm registry.
   Every file must match a check sum that is part of CanUEven, and their sizes are compared before each start.
 - **It sees nothing of this computer that CanUEven could keep from it.** It starts in an empty folder of its own, which
-  is deleted when it ends, and without your settings, sign-ins, `gh`, or the keys in the computer's settings. It still
+  is deleted when it ends (after a crash, at the next start), and without your settings, sign-ins, `gh`, or the keys in the computer's settings. It still
   runs as your user account: it is not locked in like an app is.
-- **It has no tools.** If the model asks for one, the answer is stopped and nothing is carried out.
+- **It has no tools.** If the model asks for one, the answer is stopped and nothing is carried out. By itself the program
+  would also sign in to GitHub's own tool server with your key; CanUEven switches that off.
 - **It writes no question and no answer to the disk.** What it wants to keep of a conversation stays in memory until the
   answer is there. Conversations are not passed to GitHub's website, and its reports on its own use are switched off.
 - **One question is one request.** It does not ask again by itself.
@@ -112,7 +113,8 @@ runs commands and keeps conversations. CanUEven uses it as a messenger only.
   Linux, the date and time, and a few numbers that hold a conversation together. The one that stands for this computer was a
   new one at each start on Linux, because the program's folder is new. At the start of an answer it also asks GitHub for
   your company's Copilot settings; no question is in that.
-- **Left out:** models whose makers keep what is asked, and models CanUEven knows nothing about. Work IQ, your papers
+- **Left out:** models that GitHub's page names as kept by their maker, and models of makers CanUEven does not know. For
+  OpenAI, Google and xAI the page speaks of the company, so a new model of theirs is offered too. Work IQ, your papers
   and pictures never go there, as with every cloud service. The apps switch below is not offered with it.
 
 All of this was seen with GitHub's real program and a stand-in for GitHub, never with a real key: see

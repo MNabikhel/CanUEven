@@ -38,7 +38,7 @@ import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { stopCopilot } from './copilot.mjs';
 import { firstOf } from './copilot-models.mjs';
-import { fetchPart, partView, removePart, stopFetch } from './copilot-part.mjs';
+import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
@@ -1910,7 +1910,7 @@ async function cloudChoices(input) {
   try {
     provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
     const models = await provider.choices();
-    return { models, usual: service.usual, ...(which === 'copilot' ? { first: firstOf(models.map((m) => m.id)), left: { kept: models.kept, off: models.off } } : {}), best: bestOf(which, models.map((m) => m.id)) };
+    return { models, usual: service.usual, ...(which === 'copilot' ? { first: firstOf(models.map((m) => m.id)), left: { kept: models.kept, off: models.off, other: models.other } } : {}), best: bestOf(which, models.map((m) => m.id)) };
   } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); } finally { provider?.retire?.(); }
 }
 
@@ -2157,7 +2157,7 @@ async function pcOnly(req, res, route, query, version) {
     return json(res, 200, { ok: true, ...(await settingsNow()) });
   }
   // GitHub's program for Copilot: fetched when the person presses for it, and never otherwise (copilot-part.mjs)
-  if (route === 'copilot/get') { fetchPart(paths.local).then(() => { const { state, problem } = partView(paths.local); log(`GitHub's program for Copilot: ${state === 'here' ? 'downloaded' : problem || 'the download was stopped'}`); }); return json(res, 200, partView(paths.local)); }
+  if (route === 'copilot/get') { fetchPart(paths.local).then(() => { for (const c of [cfg.provider, cfg.builder?.provider]) c?.renew?.(); const { state, problem } = partView(paths.local); log(`GitHub's program for Copilot: ${state === 'here' ? 'downloaded' : problem || 'the download was stopped'}`); }); return json(res, 200, partView(paths.local)); }
   if (route === 'copilot/stop') { stopFetch(); return json(res, 200, partView(paths.local)); }
   if (route === 'copilot/remove') {
     if (env.COPILOT_REQUESTS_KEY) throw Object.assign(new Error('A key for GitHub Copilot is saved. Remove the key, and the program goes with it.'), { status: 409 });
@@ -2391,7 +2391,7 @@ async function api(req, res, route, query) {
         // a sentence alone starts no build at a cloud service: that takes a press where its name and the words stand
         const company = cameWith.builder?.provider.cloud && !cfg.builder.workIq ? companyFor(cameWith.builder) : '';
         if (company) reply = isChinese(text)
-          ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company}。`, cfg.chinese)
+          ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company.replace(' and ', ' 和 ')}。`, cfg.chinese)
           : `Nothing is built yet. On the computer, open Apps and press Build: only then are your words sent to ${company}.`;
         else {
           startBuild(want, '', { then: cameWith.builder });
@@ -2667,7 +2667,7 @@ export const ready = new Promise((resolve) => {
     saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
     removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
-    ownFilesOnly(paths.settings, paths.token);
+    ownFilesOnly(paths.settings, paths.token); tidyPart(paths.local);
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();

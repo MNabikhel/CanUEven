@@ -2,6 +2,7 @@
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
 import { companyFor } from '../builder/model.mjs';
+import { inChinese } from '../glasses/copilot-words.js';
 import { wrap, LINE_WIDTH } from '../glasses/text.js';
 import { changedByVoice } from '../builder/howto.mjs';
 import { lookFirst } from '../builder/stays.mjs';
@@ -86,7 +87,7 @@ function offered(ctx, wish, id, stays, ask) {
   const ticket = crypto.randomBytes(9).toString('base64url'), to = stays ? '' : companyOf(ctx), key = chosenIn(ctx)?.provider;
   const name = id ? ctx.maker?.names?.().find((a) => a.id === id)?.name ?? '' : '';
   const covers = Boolean(to) && !stays && ctx.tools !== false && !(id && together.allowed(id, to, key));
-  const w = words(ctx), asks = name ? (to ? w.sendFor(to, name) : w.forApp(name)) : (to ? w.offerTo(to) : w.offer);
+  const w = words(ctx), who = ctx.zh ? inChinese(to) : to, asks = name ? (to ? w.sendFor(who, name) : w.forApp(name)) : (to ? w.offerTo(who) : w.offer);
   offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();             // the wish does not stay when nobody taps
   const tool = { kind: 'builder', do: 'offer', ticket, wish, to, name, covers, ask, lang: ctx.lang };

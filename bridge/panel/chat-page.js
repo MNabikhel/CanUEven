@@ -51,7 +51,7 @@ export const MARKS = {
   'apps.builder': ['#build-form'],
   'apps.builder-key': ['#build-key', 1],
   'apps.builder-model': ['#build-model', 1],
-  'apps.builder-other': ['#build-other'],
+  'apps.builder-other': ['#build-other-row'],
   'apps.for-computer': ['#app-build'],
   'apps.show-all': ['#came-all'],
   'apps.bring-back': ['#own-back'],

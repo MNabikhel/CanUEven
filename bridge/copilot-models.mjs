@@ -1,5 +1,8 @@
 // Which of GitHub Copilot's models CanUEven offers, and which company is behind each. Imports nothing.
 //
+// Of OpenAI, Google and xAI that page speaks as companies, so a new model of theirs is offered too; of Anthropic it names
+// models that are outside, so there each one is written down.
+//
 // GitHub passes a question on to the company that made the model. Its page
 // https://docs.github.com/en/copilot/reference/ai-models/model-hosting (read on 2026-12-26) says with which of them
 // it has agreed that they keep nothing. The list of models that the service sends does not say it, so it is written
@@ -14,7 +17,7 @@ const plain = (id) => String(id ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
 const KEPT = /^claude-(?:fable-5-[12]|opus-5-6)(?:-|$)/;
 // Those of Anthropic's that the page has under the agreement. A newer one is not offered before somebody has read about it.
 const CLAUDE = /^claude-(?:haiku-(?:4-5|5-5)|opus-(?:4-8|5-5)|sonnet-(?:4-6|5|5-5|5-6))$/;
-const MAKERS = [[/^(?:gpt|chatgpt|o\d)(?:-|$)/, 'OpenAI'], [CLAUDE, 'Anthropic'], [/^gemini(?:-|$)/, 'Google'], [/^grok(?:-|$)/, 'xAI']];
+const MAKERS = [[/^(?:gpt-\d|o\d)/, 'OpenAI'], [CLAUDE, 'Anthropic'], [/^gemini(?:-|$)/, 'Google'], [/^grok(?:-|$)/, 'xAI']];
 
 /** The company behind a model that may be used: 'OpenAI', 'Anthropic', 'Google', 'xAI'. '': not one CanUEven uses. */
 export const makerOf = (id) => MAKERS.find(([form]) => form.test(plain(id)))?.[1] ?? '';

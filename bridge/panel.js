@@ -5,7 +5,7 @@ import { homeState, homeFacts, inFewWords, startAgain, HOME_PARTS } from './pane
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
-import { copilotPart } from './panel/copilot.js';
+import { copilotPart, leftOut } from './panel/copilot.js';
 import { mirror } from './glasses/blocks.js';
 import { privacyOf } from './glasses/privacy.js';
 import { pageLanguage } from './glasses/language.js';
@@ -1089,7 +1089,7 @@ function drawCloudModels(keep = '') {
 let cloudFirst = '';
 /** Under the list for GitHub Copilot: why it is shorter than GitHub's own. */
 function drawLeftOut(left) {
-  const said = [left?.kept && `Left out, because the company behind them keeps what is asked: ${left.kept}.`, left?.off && `Switched off for your account at GitHub: ${left.off}.`].filter(Boolean);
+  const said = leftOut(left);
   $('cloud-left').replaceChildren(...said.flatMap((x, i) => (i ? [' ', el('span', '', x)] : [el('span', '', x)]))); $('cloud-left').hidden = !said.length;
 }
 let keyAgain = false;                                           // a key pasted or checked while a check was running
@@ -1133,13 +1133,23 @@ function drawWorkIqPart() {
 }
 
 /** GitHub's program came or went: only then is a key of use. */
-const copilot = copilotPart({ box: $('copilot-part'), call: (route, data) => (data ? post(route, data) : call(route)), onChange: (here) => {
+const copilot = copilotPart({ box: $('copilot-part'), call: (route, data) => (data ? post(route, data) : call(route)), onChange: (here, had) => {
   if (settings) settings.copilot = undefined;                 // it knows better than what was loaded with the settings
   if (chosen() !== 'copilot') return;
-  $('key-part').hidden = !here; drawUnsaved();
-  if (here) { $('say').textContent = "GitHub's program is here."; $('api-key').focus({ preventScroll: true }); }
+  drawKeyPart(); drawUnsaved(); note('key-note', '');
+  if (!here) return;
+  $('say').textContent = "GitHub's program is here.";
+  if (had) $('api-key').focus({ preventScroll: true });          // not while somebody types elsewhere: the download takes a while
+  if (settings?.keys?.copilot) checkKey();
 } });
 
+/** Without GitHub's program a key cannot be tried, but one that is saved can still be removed. */
+function drawKeyPart() {
+  const p = chosen(), lacks = p === 'copilot' && !copilot.here(), saved = Boolean(settings?.keys?.[p]);
+  $('key-part').hidden = lacks && !saved;
+  for (const id of ['key-field', 'key-check', 'cloud-models']) $(id).hidden = lacks;
+  $('key-saved').hidden = !lacks || !saved;
+}
 function drawProviderPart() {
   const p = chosen(), service = SERVICES[p];
   $('local-part').hidden = Boolean(service);
@@ -1147,7 +1157,7 @@ function drawProviderPart() {
   drawWorkIqPart();
   $('copilot-part').hidden = p !== 'copilot';
   if (p === 'copilot') copilot.draw(settings?.copilot, { key: Boolean(settings?.keys?.copilot) });
-  $('key-part').hidden = p === 'copilot' && !copilot.here();
+  drawKeyPart();
   if (!service) return;
   const switching = settings && settings.provider !== p;
   const [goes, never, ...rest] = cloudWarning(service.company);
@@ -1163,7 +1173,7 @@ function drawProviderPart() {
   $('model-name').value = ''; drawLeftOut();
   drawCloudModels(switching ? '' : settings?.model ?? '');
   // The service in use, with a key already saved: fetch its list without being asked, once.
-  if (!switching && saved && !cloudLists[p] && !autoChecked.has(p)) { autoChecked.add(p); checkKey(); }
+  if (!switching && saved && !cloudLists[p] && !autoChecked.has(p) && !(p === 'copilot' && !copilot.here())) { autoChecked.add(p); checkKey(); }
 }
 
 function drawModels() {
@@ -1397,7 +1407,7 @@ $('key-remove').addEventListener('click', async (e) => {
   try {
     const { keys, copilot: part } = await post('settings', { removeKey: p });
     settings.keys = keys; settings.copilot = part; delete cloudLists[p]; autoChecked.delete(p);
-    if (chosen() === p) { drawProviderPart(); note(p === 'copilot' ? 'saved' : 'key-note', p === 'copilot' ? "The key and GitHub's program are gone from this computer. To end the key, delete it at github.com/settings/personal-access-tokens." : `The key is gone from this computer. It still works elsewhere: to end it, delete it at ${keysAt.replace('https://', '')}.`, 'good'); if (p !== 'copilot') $('api-key').focus(); }
+    if (chosen() === p) { drawProviderPart(); note(p === 'copilot' ? 'saved' : 'key-note', p === 'copilot' ? "The key and GitHub's program are gone from this computer. To end the key, delete it at github.com/settings/personal-access-tokens." : `The key is gone from this computer. It still works elsewhere: to end it, delete it at ${keysAt.replace('https://', '')}.`, 'good'); drawUnsaved(); if (p === 'copilot') copilot.focus(); else $('api-key').focus(); }
   } catch (e) { if (chosen() === p) note('key-note', e.message, 'bad'); }
   $('key-remove').disabled = false;
 });

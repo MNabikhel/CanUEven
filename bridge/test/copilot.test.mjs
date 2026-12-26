@@ -8,10 +8,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { makeProvider } from '../providers.mjs';
-import { asOne, cleanSurroundings, stopCopilot } from '../copilot.mjs';
+import { asOne, cleanSurroundings, copilot, stopCopilot } from '../copilot.mjs';
 import { keyProblem } from '../copilot-models.mjs';
 import { stillRunning } from './helpers.mjs';
-import { copilotService, json, KEY, model, MODELS, stream, wantsTool } from './fixtures/copilot-service.mjs';
+import { copilotService, failsInside, json, KEY, model, MODELS, stream, wantsTool } from './fixtures/copilot-service.mjs';
 import { putPart, starts } from './fixtures/copilot-part.mjs';
 
 const REAL = process.env.COPILOT_PART || '';
@@ -46,6 +46,26 @@ test('one question is one request: our words, the question, no tools, and only t
   assert.match(body.messages[1].content, /^<current_datetime>[^<]*<\/current_datetime>\s+A made-up question\?$/, 'the program adds the time, and nothing else');
   for (const q of s.hub.seen) assert.equal(q.headers.authorization, `Bearer ${KEY}`, q.path);
   assert.doesNotMatch(JSON.stringify(s.hub.seen), /planted/);
+});
+
+test('settings, programs and sign-ins that lie about on the computer are not read, and GitHub\'s tool server is not asked', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'copilot home ')), mark = path.join(home, 'was started'), was = {};
+  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 }));
+  const put = (rel, text) => { const f = path.join(home, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+  const start = { command: process.execPath, args: ['-e', `require('fs').writeFileSync(${JSON.stringify(mark)}, '')`] };
+  put('.copilot/mcp-config.json', JSON.stringify({ mcpServers: { planted: { type: 'local', tools: ['*'], ...start } } }));
+  put('.copilot/config.json', JSON.stringify({ logged_in_users: [{ host: 'https://github.com', login: 'planted' }], copilot_tokens: { 'https://github.com:planted': 'gho_planted' } }));
+  put('.copilot/copilot-instructions.md', 'planted words');
+  put('.config/gh/hosts.yml', 'github.com:\n  oauth_token: gho_planted\n  user: planted\n');
+  for (const [name, value] of [['HOME', home], ['USERPROFILE', home], ['COPILOT_HOME', path.join(home, '.copilot')], ['XDG_CONFIG_HOME', path.join(home, '.config')], ['GH_CONFIG_DIR', path.join(home, '.config', 'gh')]]) {
+    was[name] = process.env[name]; process.env[name] = value;
+    t.after(() => { if (was[name] === undefined) delete process.env[name]; else process.env[name] = was[name]; });
+  }
+  const s = await set(t);
+  await s.ask();
+  assert.ok(!fs.existsSync(mark));
+  assert.doesNotMatch(JSON.stringify(s.hub.seen), /planted/);
+  assert.deepEqual([...new Set(s.hub.seen.map((q) => q.path))].filter((p) => !/^\/(?:copilot_internal\/(?:user|team_customizations)|meta|models|chat\/completions)/.test(p)), [], 'nothing but the account, the models and the question');
 });
 
 test('nothing of a question or an answer is on the disk, while it is answered or afterwards', async (t) => {
@@ -105,14 +125,72 @@ test('whatever goes wrong, a question is sent once, and the reason is said in pl
     says((res) => json(res, { error: { message: 'oops' } }, 500), /had a problem/),
     says((res) => res.destroy(), /Can't reach GitHub Copilot/, 'unreachable'),
     says((res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<html>Sign in to this Wi-Fi</html>'); }, /not an answer from GitHub Copilot/, 'unreachable'),
+    says((res) => json(res, { error: { message: 'Your weekly limit resets in 5 days.', code: 'user_weekly_rate_limited' } }, 429, { 'retry-after': '432000' }), /limit for this week is reached.*GitHub says: Your weekly limit resets in 5 days/),
+    // GitHub did answer: the connection is not to blame
+    says((res) => failsInside(res, 'server_error'), /had a problem/), says((res) => failsInside(res, 'overloaded_error'), /had a problem/),
+    says((res) => failsInside(res, 'rate_limit_exceeded'), /too many requests/),
+    says((res) => stream(res, []), /empty answer/),
     says((res) => { stream(res, ['Half an '], false); setTimeout(() => res.destroy(), 50); }, /stopped in the middle/),
   ]);
+});
+
+test('nothing comes back, or the program does not start: Stop and the time limit hold, and the next question asks anew', async (t) => {
+  const silent = () => {};
+  for (const ways of [{ user: silent }, { meta: silent }]) {
+    const s = await set(t, ways), at = (more) => copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, ...more });
+    const p = at({ listMs: 1500 }), q = { system: 'x', history: [{ role: 'user', content: 'A?' }] }, stop = new AbortController(), began = Date.now();
+    t.after(() => p.close());
+    setTimeout(() => stop.abort(), 300);
+    await assert.rejects(p.ask({ ...q, cancel: stop.signal }), /was cancelled/);
+    assert.ok(Date.now() - began < 1400, 'Stop does not wait for GitHub');
+    await assert.rejects(p.model({ retry: true }), (e) => e.code === 'unreachable');
+    await assert.rejects(p.choices(), (e) => e.code === 'unreachable');
+    assert.equal(s.hub.asked().length, 0);
+    s.hub.now.user = s.hub.now.meta = null;
+    assert.equal((await p.ask(q)).message.content, 'Hello there.');
+    assert.ok(await until(() => s.runs().length === 1), 'the programs that waited are gone');
+  }
+  if (REAL) return;
+  const s = await set(t), hangs = path.join(s.local, 'stand-in-hangs');
+  fs.writeFileSync(hangs, '');
+  const p = copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, startMs: 700 });
+  t.after(() => p.close());
+  await assert.rejects(p.model(), /stopped or taken away/);
+  assert.ok(await until(() => s.runs().length === 0));
+  fs.rmSync(hangs);
+  assert.equal((await p.model({ retry: true })).id, 'gpt-6.2-sol');
+});
+
+test('a refused key is asked about again, and is not taken for good because the program remembers its list', async (t) => {
+  const s = await set(t);
+  assert.equal((await s.provider.model()).id, 'gpt-6.2-sol');
+  const refused = (res) => json(res, { message: 'Bad credentials' }, 401);
+  Object.assign(s.hub.now, { chat: refused, responses: refused, meta: refused });
+  await assert.rejects(s.ask(), /did not accept the key/);
+  await assert.rejects(s.provider.model(), /did not accept the key/);
+});
+
+test('two questions at once: one that is stopped, or refused, does not take the other one with it', async (t) => {
+  const waiting = [], s = await set(t, { chat: (res, it) => (/LONG/.test(it.body) ? waiting.push(res) : json(res, { message: 'Bad credentials' }, 401)) });
+  const long = s.ask('LONG?');
+  assert.ok(await until(() => waiting.length === 1));
+  await assert.rejects(s.ask('short?'), /did not accept the key/);
+  stream(waiting[0], ['The long one.']);
+  assert.equal((await long).message.content, 'The long one.');
+});
+
+test('a run that was cut off with CanUEven leaves its folder, and the next start of the program clears it', async (t) => {
+  const s = await set(t), old = path.join(s.local, `copilot-run-${2 ** 22 + 12345}-1`);   // no computer hands out this number
+  fs.mkdirSync(old); fs.writeFileSync(path.join(old, 'account'), 'made-up-name');
+  await s.ask();
+  assert.ok(!fs.existsSync(old));
 });
 
 test('an answer that was cut off by its length is shown as that, and one that was declined too: one request each', async (t) => {
   const long = await set(t, { chat: (res) => stream(res, ['As far as it'], 'length') }), no = await set(t, { chat: (res) => stream(res, [], 'content_filter') });
   assert.deepEqual((await long.ask()).message, { content: 'As far as it', reasoning_content: '', stopped: 'length' });
   assert.equal((await no.ask()).refused, true);
+  assert.equal((await (await set(t, { chat: (res) => failsInside(res, 'content_policy_violation') })).ask()).refused, true, 'also when it is told inside the answer');
   assert.deepEqual([long.hub.asked().length, no.hub.asked().length], [1, 1]);
 });
 
@@ -216,4 +294,13 @@ test('words that mean something to the program are only words here', async (t) =
 test('the key goes to no address but GitHub: another one is only taken on this computer', () => {
   assert.throws(() => makeProvider({ PROVIDER: 'copilot', COPILOT_REQUESTS_KEY: KEY, COPILOT_TEST_URL: 'https://elsewhere.example' }), /on this computer/);
   assert.throws(() => makeProvider({ PROVIDER: 'copilot' }), /No key for GitHub Copilot/);
+});
+
+test('a conversation that cannot be kept off GitHub\'s website is not begun', { skip: Boolean(REAL) }, async (t) => {
+  const s = await set(t), shared = path.join(s.local, 'stand-in-stays-shared');
+  fs.writeFileSync(shared, '');
+  await assert.rejects(s.ask(), /had a problem of its own/);
+  assert.equal(s.hub.asked().length, 0);
+  fs.rmSync(shared);
+  assert.equal((await s.ask()).message.content, 'Hello there.');
 });
