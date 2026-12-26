@@ -1,6 +1,5 @@
 <p align="right"><a href="README.md">English</a></p>
 
-**最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。**
 <h1 align="center">CanUEven</h1>
 <h3 align="center">在 Even Realities G2 眼镜上，看到下一件事，开口就能问。</h3>
 
@@ -9,8 +8,11 @@
 <p align="center"><b>这是测试版（beta）。还没有人在真的眼镜上用过。</b> 图片来自程序本身（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
 
 - **一眼看到今天。** 说“今天下午五点提醒我买花”，眼镜就会显示下一件事和还剩多少时间。
-- **随身带上。** 在电脑上复制门禁码或一张短清单，在“主页”按 **Ctrl+V**（Mac 上按 **Cmd+V**）。它就出现在眼镜上，最晚保留到午夜。
+- **随身带上。** 在电脑上复制门禁码或一张短清单，在“主页”按 **Ctrl+V**（Mac 上按 **Cmd+V**）。它就出现在眼镜上，最晚保留到午夜。选好 AI 并连接眼镜后，“主页”就会提供这个功能。
 - **用自己的话问。** “定一个十分钟的计时器”，“把牛奶加到清单”。也可以要一个自己的应用：“给我做一个数俯卧撑的应用”。
+
+**最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。**  
+最高等級的隱私只有 LM Studio。使用 ChatGPT、Claude 或任何其他網路服務時，請當作你說的話沒有任何隱私。
 
 <p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>下载（ZIP）</b></a> · <a href="#开始使用">怎么开始</a> · <a href="docs/guide.md">使用指南（英文）</a></p>
 
@@ -64,8 +66,6 @@
 </details>
 
 第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。如果是工作单位的电脑：请到此为止，先问 IT 部门。
-
-**想先看看？** “主页”会显示眼镜的画面，下面有三句话可以点：一个计时、一个你自己的小应用、一张清单。不需要眼镜，也不需要 AI。
 
 **谁来回答？** 安装 [LM Studio](https://lmstudio.ai)（免费，有它自己的条款），打开一次，再按下载推荐模型的按钮。也可以用你自己的 API 密钥使用 ChatGPT 或 Claude，按问题收费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。如果你有付费的 GitHub Copilot 订阅，也可以用它（[Copilot 密钥](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read)，[步骤](docs/guide.md#use-github-copilot-instead-cloud)）；还没有人用真实的密钥试过。
 

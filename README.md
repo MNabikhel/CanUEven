@@ -1,8 +1,5 @@
 <p align="right"><a href="README.zh-CN.md">简体中文</a></p>
 
-**Top privacy means LM Studio. With ChatGPT, Claude or any other service on the internet, assume that nothing you say is private.**  
-最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。  
-最高等級的隱私只有 LM Studio。使用 ChatGPT、Claude 或任何其他網路服務時，請當作你說的話沒有任何隱私。
 <h1 align="center">CanUEven</h1>
 <h3 align="center">See what is next, and ask out loud, on your Even Realities G2 glasses.</h3>
 
@@ -11,8 +8,10 @@
 <p align="center"><b>This is a beta. Nobody has used it on real glasses yet.</b> The pictures come from the program itself, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
 
 - **Your day at a glance.** Say "Remind me today at 5 PM to buy flowers". The glasses then show what is next and how long you have.
-- **Take it along.** Copy a door code or a short list on your computer and press **Ctrl+V** on Home (**Cmd+V** on a Mac). It is on the glasses, until midnight at the latest.
+- **Take it along.** Copy a door code or a short list on your computer and press **Ctrl+V** on Home (**Cmd+V** on a Mac). It is on the glasses, until midnight at the latest. Home offers this once an AI is chosen and your glasses are connected.
 - **Ask in your own words.** "Set a ten minute timer for the pasta and add milk to my list." Or get an app of your own: "Make me an app that counts my push-ups."
+
+**Top privacy means LM Studio. With ChatGPT, Claude or any other service on the internet, assume that nothing you say is private.**
 
 <p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>Download (ZIP)</b></a> · <a href="#start">How to start</a> · <a href="docs/guide.md">Guide</a></p>
 
@@ -66,8 +65,6 @@ You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB fre
 </details>
 
 The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network. On a computer from work: stop here and ask IT first.
-
-**Want to look first?** Home shows the glasses' display and three sentences to press: a timer, a small app of your own, a list. They need no glasses and no AI.
 
 **Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key. With a paid GitHub Copilot plan you can use that instead ([Copilot key](https://github.com/settings/personal-access-tokens/new?name=CanUEven&expires_in=30&user_copilot_requests=read), [how](docs/guide.md#use-github-copilot-instead-cloud)); nobody has tried it with a real key yet.
 
