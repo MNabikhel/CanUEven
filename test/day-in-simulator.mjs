@@ -27,7 +27,7 @@ const proxy = http.createServer((req, res) => {
   const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', () => {
     if (req.url === '/from-the-test') { res.end(JSON.stringify({ ahead: page.ahead, type: page.type })); page.type = ''; return; }
     if (page.down) { req.socket.destroy(); return; }                       // the computer cannot be reached
-    if (req.url.endsWith('/do/day')) { const now = Date.now(); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ pieces: PIECES, calendars: [{ id: 'made-up', readAt: now }], now, missing: [] })); return; }
+    if (/\/do\/day(?:\?|$)/.test(req.url)) { const now = Date.now(); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ pieces: PIECES, calendars: [{ id: 'made-up', readAt: now }], now, missing: [] })); return; }
     const on = http.request({ host: '127.0.0.1', port: PORT, method: req.method, path: req.url, headers: { ...req.headers, host: `127.0.0.1:${PORT}`, 'accept-encoding': 'identity' } }, (r) => {
       if (req.url !== `/k/${KEY}/`) { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
       const got = []; r.on('data', (c) => got.push(c)); r.on('end', () => { res.writeHead(r.statusCode, { 'Content-Type': r.headers['content-type'] }); res.end(Buffer.concat(got).toString().replace(/<head[^>]*>/, (h) => h + CLOCK.replace('__AHEAD__', String(page.ahead)))); });
