@@ -86,6 +86,32 @@ test('the connection is lost in the middle: the day and the timer stay, a swipe 
   assert.equal(mic(r).filter(Boolean).length, 1, 'only for the timer');
 });
 
+test('no AI is chosen: the day, the timer and the cards stay with a word about the AI, a swipe down opens the line, a tap listens', async () => {
+  const NONE = { ok: false, llm: { ok: false, code: 'no model', error: 'No AI is chosen yet. Open Home and choose where the answers come from.', none: { zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。' } }, stt: { ok: true }, workIq: { on: false } };
+  const cards = { mark: 'm1', lang: 'en', left: 3600000, cards: [{ id: 'c1', text: 'B2.14', asText: false, shown: true }] };
+  const r = await run(`async (page) => { const noAi = /No AI yet\\. Choose one in CanUEven on the computer\\./;
+    await page.until('the day', () => /Budget/.test(page.last()) && noAi.test(page.last())); if (/Not ready|Tap to talk/.test(page.last())) throw new Error(page.last()); ${startTimer}
+    await page.until('the line', () => /Tea: up at/.test(page.last()) && noAi.test(page.last()));
+    if (page.screen().bottom !== 'Tap: talk   Down: open') throw new Error(page.screen().bottom);
+    const count = page.drawn().length; await page.wait(1500); if (page.drawn().length > count + 1) throw new Error('drawn again and again');
+    page.swipeDown(); await page.until('the timer is open', () => /^Tea/.test(page.last()) && !/Budget/.test(page.last()));
+    page.doubleTap(); await page.until('back', () => /Budget/.test(page.last()) && noAi.test(page.last()));
+    page.opts.health = [{ down: true }]; await page.until('lost', () => /No connection to the computer/.test(page.last()) && !noAi.test(page.last()));
+    page.opts.health = [{ say: ${JSON.stringify(NONE)} }]; await page.until('there again', () => noAi.test(page.last()));
+    page.opts.health = [{ say: ${JSON.stringify(HEALTH)} }]; await page.until('chosen', () => /Local AI ready/.test(page.last()) && /Budget/.test(page.last()) && !noAi.test(page.last())); }`, { health: [{ say: NONE }], tool: TIMER });
+  assert.ok(mic(r).includes(true));
+  // only a card, and nothing of the day: it stands there too, and what it opens
+  await run(async (page) => {
+    await page.until('the card', () => /With you: 1/.test(page.last()) && /No AI yet/.test(page.last())); await page.wait(700); page.swipeDown();
+    await page.until('the card is open', () => /B2\.14/.test(page.last())); page.doubleTap(); await page.until('back', () => /With you: 1/.test(page.last()) && /No AI yet/.test(page.last()));
+  }, { health: [{ say: NONE }], sent: { along: cards }, do: {} });
+  // nothing of its own: the whole reason, as before; and so when nothing can be heard either
+  const bare = await run(async (page) => { await page.until('not ready', () => /^Not ready: No AI is chosen yet/.test(page.last())); await page.wait(1300); page.swipeDown(); await page.wait(200); }, { health: [{ say: NONE }], do: {} });
+  assert.match(drawn(bare).at(-1), /^Not ready: No AI is chosen yet/);
+  const deaf = await run(async (page) => { await page.until('not ready', () => /^Not ready: /.test(page.last())); await page.wait(1300); }, { health: [{ say: { ...NONE, stt: { ok: false, error: 'Made up.' } } }] });
+  assert.doesNotMatch(drawn(deaf).join('\n'), /Budget|No AI yet/);
+});
+
 test('with nothing worth keeping, and for every other reason, "Not ready" is what it was', async () => {
   const gone = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); page.opts.health = [{ down: true }]; await page.until('not ready', () => /^Not ready: Can't reach the computer\./.test(page.last())); await page.wait(200); page.swipeDown(); await page.wait(200); if (!/^Not ready/.test(page.last())) throw new Error(page.last()); }, { do: {} });
   assert.doesNotMatch(drawn(gone).join('\n'), /No connection/);
