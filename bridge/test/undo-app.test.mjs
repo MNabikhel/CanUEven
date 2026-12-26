@@ -76,3 +76,30 @@ test('a sentence that names what it takes back is about that, and not about the 
   for (const t of ['撤销', '撤回刚才的', '撤销刚才的修改', '撤銷剛才的', '撤销上一步', '撤回吧。', 'undo that', 'put it back', 'take that back please']) assert.ok(wantsBack(t), t);
   for (const t of ['撤销三点的提醒', '撤销计时器', '撤回发给小王的消息', '撤銷三點的提醒', '撤销牛奶', 'undo the reminder', 'put the milk back', 'cancel the reminder']) assert.ok(!wantsBack(t), t);
 });
+
+test('after an app was deleted, or captions or help were opened, nothing older of a list or a timer is taken for it', async (t) => {
+  for (const [first, back] of [[MAKE, 'undo that'], [MAKE, 'undo'], [MAKE, 'that was a mistake'], [MAKE_ZH, '撤销']]) for (const tap of [true, false]) {
+    const w = await wearer(t), zh = /[一-龥]/.test(first); await w.says(zh ? '把牛奶加到购物清单' : 'add milk to my shopping list', zh ? '十分钟泡茶计时' : 'set a tea timer for ten minutes', first, zh ? '删除俯卧撑' : 'delete push-ups'); const had = w.holds(); assert.equal(had[0].length + had[1].length, 2);
+    if (tap) await w.tap();
+    const r = await w.says(back); assert.deepEqual(w.holds(), had, `${back}, ${tap ? 'tapped' : 'not tapped'}: ${r.reply}`);
+  }
+  for (const other of ['what can you do', 'show my apps', 'start captions', 'start the interpreter', 'help me decide between tea and coffee', 'show my day']) {
+    const w = await wearer(t); await w.says('add milk to my shopping list', other); const r = await w.says('undo that'); assert.deepEqual(w.holds()[0], ['milk'], `${other}: ${r.reply}`);
+  }
+});
+
+test('"that was a mistake", "I didn\'t mean that": about the last thing done, and never an older list', async (t) => {
+  const q = await wearer(t); assert.equal((await q.says('what is the capital of peru', 'that was wrong')).reply, 'An ordinary answer.', 'about the answer: it goes to the AI');
+  for (const said of ['that was a mistake', "I didn't mean that", 'that was wrong']) {
+    const w = await wearer(t); await w.says('add milk to my shopping list', MAKE, 'make the goal 30', said); assert.deepEqual(w.holds()[0], ['milk'], said);
+    await w.says('what is the capital of peru', said); assert.deepEqual(w.holds()[0], ['milk'], `${said}, after a question`);
+    await w.says('add eggs to my shopping list', said); assert.deepEqual(w.holds()[0], ['milk'], `${said}: the line that was just added goes`);
+  }
+});
+
+test('the opposite: a list that was emptied and a timer that was stopped still come back after help or another screen', async (t) => {
+  const w = await wearer(t); await w.says('add milk to my shopping list', 'clear my list'); if (w.holds()[0].length) await w.tap(); assert.deepEqual(w.holds()[0], []);
+  await w.says('what can you do', 'undo that'); assert.deepEqual(w.holds()[0], ['milk']);
+  const v = await wearer(t); await v.says('set a tea timer for ten minutes', 'cancel the tea timer'); assert.deepEqual(v.holds()[1], []);
+  await v.says('show my apps', 'undo that'); assert.deepEqual(v.holds()[1], ['tea']);
+});

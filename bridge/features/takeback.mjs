@@ -147,6 +147,7 @@ function plainUndo(said) {
 }
 const lastChanged = (name) => [`What you said last changed nothing. To take back the app's last change, say "undo the change to ${name}".`, `上一句话什么都没有改。要撤销这个应用的上一次修改，请说“恢复${name}的上一个版本”。`];
 
+const SLIP = /^(?:(?:oh|no|wait|oops|sorry)[,.! ]+)*(?:that was (?:a mistake|an accident|wrong)|i (?:did not|didn['’]t) (?:mean|want) (?:that|to do that))[.! ]*$/i;
 function match(text, ctx) {
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
@@ -155,6 +156,8 @@ function match(text, ctx) {
   // "no thanks" to "Keep this?" or "Set this reminder?" is about that card, never about the timer behind it
   if (ctx.card === 'offer' && saysNo(said) && !undoWord(said)) said = /\p{Script=Han}/u.test(said) ? '算了' : 'never mind';
   if (thatOneNotWanted(said) && just && Date.now() - just.at <= JUST_NOW_MS) said = '撤回';   // with nothing just done, it means nothing here
+  // "that was a mistake" is "undo" for a list and a timer (talk/): not for one from before the last sentence
+  if (SLIP.test(said) && (just?.feature === 'builder' || (['start', 'add', 'undo'].includes(ctx.about?.last?.did) && ctx.about.last.at === (just ? just.before : lastAsked) && !just?.tools.some((t) => MINE.includes(t.kind))))) said = 'undo';
   const phrase = said.match(PHRASE)?.[1] ?? (letGo(said) ? '算了' : undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
   // the last change of the open app was a tap: nothing older is taken for it, neither a list line nor a change to the app
@@ -214,6 +217,8 @@ function match(text, ctx) {
   if (scrap && fresh && just.tools.every((t) => t.kind === 'list' && t.do !== 'show')) return { ...asked, undo: true };
   // the sentence before changed something these words cannot take back (an app's note): nothing older is taken for it
   if (fresh && ['list', 'timer'].includes(about?.kind) && asksBack(said) && just.feature !== 'takeback' && !just.tools.some((t) => MINE.includes(t.kind) || t.kind === about?.kind) && !just.tools.every(reversible)) return { phrase: said, undo: true, nothing: true, cannot: true };
+  // the same with anything else on the display (an app deleted, help or captions opened): undoing would take away a list line or a timer from before it
+  if (wantsBack(said) && fresh && !phrase && !['takeback', 'builder'].includes(just.feature) && ['start', 'add', 'undo'].includes(about?.last?.did) && about.last.at === just.before && just.tools.length && !just.tools.some((t) => reversible(t) || itsOwn(t, ctx, said))) return { phrase: said, undo: true, nothing: true, cannot: true };
   // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
   if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
   // "forget that" after a note was only shown is about that note: kept.mjs asks before it removes it

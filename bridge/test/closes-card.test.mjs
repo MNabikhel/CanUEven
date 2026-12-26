@@ -113,3 +113,16 @@ test('记着呢 and 记着了 say that somebody remembers: no note is offered, a
   for (const s of ['记着呢', '记着呢，放心', '记着了', '记着就好', '記著呢']) { const got = await g.say(s); assert.notEqual(got.tool?.kind, 'kept', `${s}: ${got.reply}`); }
   for (const s of ['帮我记着钥匙在抽屉里', '记着鸡蛋在冰箱里']) { const got = await g.say(s); assert.equal(got.tool?.kind, 'kept', `${s}: ${got.reply}`); g.tools.close(); g.tools.close(); }
 });
+test('typed on the computer: a yes to what the display asks says what to press and does nothing, and a no closes it', async () => {
+  const say = async (text, around, language = 'en') => {
+    const r = await fetch(`${g.base}/k/${g.key}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: g.base }, body: JSON.stringify({ text, language, at: { screen: 'home', ...(around ? { around } : {}) } }) });
+    const got = await r.json(); return got.line ?? got.lines?.at(-1) ?? got;
+  };
+  for (const [yes, language, says] of [['yes', 'en', /^Press Tap under the glasses/], ['OK', 'en', /^Press Tap/], ['好的', 'zh', /轻点/]]) { const got = await say(yes, { asks: true }, language); assert.match(got.text, says, JSON.stringify(got).slice(0, 300)); assert.equal(got.tool, undefined); }
+  assert.deepEqual((await say('no', { asks: true })).tool, { kind: 'page', do: 'no' });
+  assert.match((await say('yes')).text, /^Nothing is waiting for a yes/, 'nothing asks');
+  // a question of the chat itself, with its own button
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  const asks = await say('remind me tomorrow at 3 pm to water the plants'); assert.match(asks.text, /Set this reminder/, JSON.stringify(asks).slice(0, 300));
+  assert.match((await say('yes')).text, /^Press its button/);
+});

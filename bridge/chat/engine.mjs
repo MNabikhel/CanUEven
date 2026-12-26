@@ -72,6 +72,7 @@ export const FIXED = {
   noYes: say('Nothing is waiting for a yes.', '现在没有等你确认的事。'),
   pressKeep: say('Press the button above to keep it.', '请按上面的按钮来保存。'),
   pressIt: say('Press its button to go ahead.', '请按那个按钮继续。'),
+  tapIt: say('Press Tap under the glasses to go ahead.', '请按眼镜画面下面的“轻点”继续。'),
   letters: say('The size of the letters on the glasses cannot be changed here. An app can be changed: open it, then say what should be bigger.', '这里不能改眼镜上字的大小。应用可以改：先打开它，再说哪里要大一点。'),
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
@@ -378,7 +379,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const last = lines.findLast((l) => l.text !== pick(language, FIXED.pressKeep)), keeps = [last?.tool, ...(last?.next ?? [])].some((t) => t?.kind === 'kept' && t.do === 'keep');
       if (keeps) return add({ said: text, text: pick(language, FIXED.pressKeep) });
     }
-    if (YES.test(text)) { const last = lines.at(-1); return add({ said: text, text: pick(language, (last?.choose && !last.offer) || last?.press ? FIXED.pressIt : FIXED.noYes) }); }
+    if (YES.test(text)) { const last = lines.at(-1); return add({ said: text, text: pick(language, (last?.choose && !last.offer) || last?.press ? FIXED.pressIt : at.around?.asks === true ? FIXED.tapIt : last?.next?.length ? FIXED.pressIt : FIXED.noYes) }); }
     // a game, or anything else that needs a screen: the glasses' rules leave it, and it is built for this computer
     const wished = hands.wish?.(text);
     if (wished) {

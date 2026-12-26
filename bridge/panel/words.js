@@ -9,6 +9,7 @@ export const ZH = {
   ...COPILOT_ZH,
   // the screen itself
   Apps: '应用', 'Open {n}': '打开{n}',
+  'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'Say what you want, and the AI builds an app for your glasses. You can also say it to the glasses: “Make me an app that counts my push-ups”.': '说出你想要什么，AI 就为你的眼镜做一个应用。也可以直接对眼镜说：“帮我做一个数俯卧撑的应用”。',
   'Language of this screen': '这个页面的语言',
   'Build something new': '做一个新应用',
