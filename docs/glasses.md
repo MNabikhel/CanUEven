@@ -147,6 +147,8 @@ from one card to the next. A long text or a list is swiped through first.
   its heading above it, and a tap ticks it. Everything else is text; a table of three columns or more keeps
   its columns, and one that is too wide shows an empty cell as a dash. When it is not sure, it shows the text. It never changes,
   rounds or leaves out a character. **Show as text instead** is under each picture.
+- **A code that mixes letters and digits** is written so that a small l, a capital I and a 1 differ, and a zero has a mark
+  in it and an O has none. This holds for a code or password that stands alone or after its name, not inside a longer text.
 - **Seven cards at most**, 4,000 characters each. The eighth asks you to remove one first.
 - **What looks like a password is not sent at once.** Home asks first. It cannot recognise every password, and
   sometimes asks about something harmless.

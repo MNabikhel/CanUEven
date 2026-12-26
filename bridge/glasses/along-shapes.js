@@ -7,8 +7,9 @@
 import { L, T, quiet, mark, lineOf } from './lens.js';
 import { glued } from './text.js';
 import { wideOf } from './pick.js';
+import { codeWide } from './paint.js';
 import { keys, withHold } from './menu.js';
-import { kindOf, guessWide, wholeOf, isValue } from './along-kind.js';
+import { kindOf, guessWide, wholeOf, isValue, looksAlike } from './along-kind.js';
 
 const Z = L.size, TOP = 40, LOW = L.last - 6, HIGH = LOW - TOP;               // between the top line and the lowest thing that is painted
 export const WORDS = {
@@ -24,11 +25,11 @@ const TAB = '   ';                                                             /
 const PIECES = /[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+|\s+|./gu;
 const letters = (s) => (globalThis.Intl?.Segmenter ? [...new Intl.Segmenter().segment(s)].map((x) => x.segment) : [...s]);
 /** A text on lines that fit into room, every letter of it on one of them. Only the spaces at which a line ends are not shown. */
-export function linesFor(text, size, room = L.wide) {
+export function linesFor(text, size, room = L.wide, code = false) {
   const out = [];
   for (const part of String(text).split('\n')) {
     let line = '';
-    const fits = (s) => wide(s, size) <= room;
+    const fits = (s) => (code ? codeWide(s, size) : wide(s, size)) <= room;
     for (const piece of glued(part.match(PIECES) ?? [])) {
       if (fits(line + piece)) { line += piece; continue; }
       if (!piece.trim()) { if (line.trim()) { out.push(line); line = ''; } continue; }
@@ -42,21 +43,21 @@ export function linesFor(text, size, room = L.wide) {
 }
 const inOne = (text, size, room) => wide(text, size) <= room && !/\n/.test(text);
 /** Does no word have to be broken at this size? */
-const whole = (text, size, room) => (text.match(/[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+/g) ?? []).every((w) => wide(w, size) <= room);
-/** The largest way to show all of a text: { size, lines }, or null. ways: [size, lines]. */
-function largest(text, ways, room = L.wide) {
-  for (const [size, most] of ways) { if (!whole(text, size, room) && size !== ways.at(-1)[0]) continue; const lines = linesFor(text, size, room); if (lines.length <= most) return { size, lines, high: lines.length * lineOf(size) }; }
+const whole = (text, size, room, code) => (text.match(/[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+/g) ?? []).every((w) => (code ? codeWide(w, size) : wide(w, size)) <= room);
+/** The largest way to show all of a text: { size, lines }, or null. ways: [size, lines]. A code (looksAlike) is painted letter by letter. */
+function largest(text, ways, room = L.wide, code = false) {
+  for (const [size, most] of ways) { if (!whole(text, size, room, code) && size !== ways.at(-1)[0]) continue; const lines = linesFor(text, size, room, code); if (lines.length <= most) return { size, lines, high: lines.length * lineOf(size), code }; }
   return null;
 }
 /** Lines from a height on, y being the upper edge of the first one. */
-const column = (make, { size, lines }, x, y, more = {}) => lines.flatMap((line, i) => (line.trim() ? [make(line.replaceAll('\t', TAB), x - (size === Z.hero ? L.ink.hero : 0), Math.round(y + (i + 0.5) * lineOf(size)), size, more)] : []));
+const column = (make, { size, lines, code }, x, y, more = code ? { code } : {}) => lines.flatMap((line, i) => (line.trim() ? [make(line.replaceAll('\t', TAB), x - (size === Z.hero ? L.ink.hero : 0), Math.round(y + (i + 0.5) * lineOf(size)), size, more)] : []));
 
 // ---- one large thing: a number, or one row of names and values ------------------------------------------------------------
 function large({ pre = '', main, post = '' }) {
   const small = (s) => (s ? largest(s, [[Z.text, 2], [Z.small, 3]]) : null), before = small(pre.trim()), after = small(post.trim());
   if ((pre.trim() && !before) || (post.trim() && !after)) return null;
   const room = HIGH - (before ? before.high + 6 : 0) - (after ? after.high + 6 : 0);
-  const now = largest(main, [[Z.hero, 1], [Z.number, 1], [Z.title, Math.floor(room / lineOf(Z.title))]]);
+  const now = largest(main, [[Z.hero, 1], [Z.number, 1], [Z.title, Math.floor(room / lineOf(Z.title))]], L.wide, looksAlike(main));
   if (!now) return null;
   // the large thing stands in the middle; the words keep close to it
   const y = Math.min(Math.max(L.middle + 6 - now.high / 2, TOP + (before ? before.high + 6 : 0)), LOW - now.high - (after ? after.high + 6 : 0));
@@ -64,14 +65,14 @@ function large({ pre = '', main, post = '' }) {
 }
 
 // ---- names and values: the table -----------------------------------------------------------------------------------------------
-function table(rows) {
-  const n = rows.length;
+function table(rows, codes = true) {
+  const n = rows.length, code = (r) => codes && looksAlike(r.value);
   for (const [name, value, step] of [[Z.text, Z.title, 62], [Z.text, Z.title, 50], [Z.text, Z.text, 40], [Z.text, Z.text, 34], [Z.small, Z.small, 34]]) {
-    if (n * step > HIGH || !rows.every((r) => wide(r.name, name) + 24 + wide(r.value, value) <= L.wide)) continue;
+    if (n * step > HIGH || !rows.every((r) => wide(r.name, name) + 24 + (code(r) ? codeWide(r.value, value) : wide(r.value, value)) <= L.wide)) continue;
     const from = TOP + (HIGH - n * step) / 2;
-    return rows.flatMap((r, i) => { const y = Math.round(from + (i + 0.5) * step); return [quiet(r.name, L.left, y, name), T(r.value, L.right, y, value, { align: 'right' })]; });
+    return rows.flatMap((r, i) => { const y = Math.round(from + (i + 0.5) * step); return [quiet(r.name, L.left, y, name), T(r.value, L.right, y, value, { align: 'right', ...(code(r) ? { code: true } : {}) })]; });
   }
-  return null;
+  return codes ? table(rows, false) : null;                                 // a long one: each line large, a tap away, has it letter by letter
 }
 
 // ---- a list: one line large, the next ones quiet under it -------------------------------------------------------------------------
@@ -95,7 +96,7 @@ function listAt({ head, items }, at, ticked) {
 // ---- a text: large when it is short, else pages --------------------------------------------------------------------------------------
 const PAGE = Math.floor(HIGH / lineOf(Z.text));
 export function pagesOf(text) {
-  const one = largest(text, [[Z.hero, 1], [Z.number, 2], [Z.title, Math.floor(HIGH / lineOf(Z.title))], [Z.text, PAGE]]);
+  const one = largest(text, [[Z.hero, 1], [Z.number, 2], [Z.title, Math.floor(HIGH / lineOf(Z.title))], [Z.text, PAGE]], L.wide, looksAlike(text));
   if (one) return [one];
   const pages = [], lines = linesFor(text, Z.text);
   for (let page = []; lines.length || page.length;) {

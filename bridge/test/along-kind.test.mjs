@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { kindOf, wholeOf, tidy, looksSecret, valueIn, LONGEST } from '../glasses/along-kind.js';
 import { cardOf, shapesOf, pagesOf, linesFor } from '../glasses/along-shapes.js';
 import { L } from '../glasses/lens.js';
+import { paint, codeWide } from '../glasses/paint.js';
 
 const [FIRST, SECOND, THIRD] = ['along-pastes', 'along-pastes-2', 'along-pastes-3'].map((name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))), PASTES = [...FIRST, ...SECOND, ...THIRD];
 const screens = (text, more = {}) => { const card = cardOf(text, more.asText); return { card, all: Array.from({ length: card.screens }, (_, screen) => shapesOf(card, { screen, ...more })) }; };
@@ -128,4 +129,28 @@ test('a long table keeps its columns on every page, under its heading; a wide on
   const titled = screens(`Costs of the whole house 2026\t\t\n${text}`).all; assert.deepEqual(at(titled[1], 'Power')?.length, 2); assert.equal(at(titled[1], 'Costs of the whole house 2026'), undefined); assert.ok(at(titled[0], 'Costs of the whole house 2026')); assert.deepEqual(at(titled[0], '71'), at(titled[0], 'Power'));
   const wide = ['Name\tFirst quarter\tSecond quarter\tThird quarter\tFourth quarter\tTogether', 'North\t1.234.567,00\t\t1.234.569,00\t1.234.570,00\t9'].join('\n'), got = screens(wide);
   assert.equal(got.card.pages[0].columns, undefined); assert.match(got.all.flatMap((s) => s.shapes).map((s) => s.text ?? '').join(' '), /567,00\s+–\s+1\.234\.569/);
+});
+
+test('a code whose letters look alike is painted letter by letter in a fixed-width font; words and figures are not', () => {
+  const codes = (text, more) => screens(text, more).all.map((s) => s.shapes.filter((x) => x.code).map((x) => x.text).join(''));
+  for (const [text, want] of [['Booking: QX7-1O0', 'QX7-1O0'], ['kL0Il9x-4x40', 'kL0Il9x-4x40'], ['Passwort: kL0Il9xQ', 'kL0Il9xQ'], ['WiFi password: kL0Il9xQ', 'kL0Il9xQ'], ['Wi-Fi 密码：kL0Il9xQ', 'kL0Il9xQ'], ['Booking: XKOIQL', 'XKOIQL']]) {
+    assert.equal(codes(text)[0], want, text); assert.equal(wholeOf(kindOf(text)), text);
+  }
+  const wifi = 'Network: Guest\nPassword: kL0Il9xQ'; assert.deepEqual(codes(wifi), ['kL0Il9xQ', '', 'kL0Il9xQ']);
+  for (const text of ['Door code 4711', '0151 23456789', 'Illinois', 'All in one line', '10:30 AM', '1.234,56 €', '100ml', 'Total: 1.100 kWh', 'https://example.org/l1I0', 'Tea\nOil\nMilk', 'Name: Olli\nRoom: 101', '密码：0101']) assert.deepEqual(codes(text).join(''), '', text);
+  // a long one: every letter of it, on as many lines as it needs, inside the picture
+  for (const n of [9, 10, 14, 15, 24, 25, 48, 63]) for (const text of ['kL0Il9xQ'.repeat(8).slice(0, n), `Password: ${'mW0@lI1W'.repeat(8).slice(0, n)}`]) for (const s of screens(text).all) {
+    const lines = s.shapes.filter((x) => x.code); assert.equal(lines.map((x) => x.text).join(''), text.replace('Password: ', ''), `${n}: ${text}`);
+    for (const one of lines) assert.ok(one.at[0] + codeWide(one.text, one.size) <= L.right + 1 && one.at[1] + one.size / 2 <= L.last + 2, `${n}: ${one.text}`);
+  }
+});
+
+test('how a code is painted: each letter by itself in its own place, and a plain zero gets a dot', () => {
+  const painted = (mark) => {
+    const said = [], dots = [], c = { canvas: { width: 576 }, save() {}, restore() {}, setTransform() {}, fillRect() {}, beginPath() {}, arc: (...a) => dots.push(a), fill() {}, fillText(t, x) { said.push([t, x, this.font]); }, measureText: () => ({ width: 10, actualBoundingBoxAscent: 20, actualBoundingBoxDescent: 10 }) };
+    paint(c, [{ text: '4x0', at: [100, 50], size: 60, code: true, light: 15 }, { text: '0l', at: [500, 50], size: 60, code: true, align: 'right' }], { plainZero: () => mark }); return { said, dots };
+  };
+  const { said, dots } = painted(true); assert.deepEqual(said.map(([t]) => t).join(''), '4x00l'); const step = codeWide('0', 60);
+  assert.ok(Math.abs(said[1][1] - said[0][1] - step) < 0.01 && Math.abs(said[4][1] + step / 2 - 500) < 0.01); assert.ok(said.every(([, , font]) => /ui-monospace.*monospace$/.test(font))); assert.equal(dots.length, 2); assert.equal(dots[0][0], said[2][1]);
+  assert.equal(painted(false).dots.length, 0, 'a zero that has a mark already keeps it');
 });
