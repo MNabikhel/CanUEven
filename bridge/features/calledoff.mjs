@@ -21,12 +21,20 @@ export function cancelWord(text) {
  *  away (takeback.mjs); with "取消" among the words it is an order to cancel. */
 export const letGo = (text) => cancelWord(text) && /算[了啦]|不用[了啦]/u.test(plain(text)) && !/取消/u.test(plain(text));
 
+const LEAD = '(?:[\\s,.…]+(?:oh|no|wait|actually|sorry|um+|uh+))';
+const AT_THE_END = new RegExp(`${LEAD}*[\\s,.…]+(?:never ?mind(?: that)?|(?:forget|cancel|scratch) (?:it|that)|forget about (?:it|that))[\\s.!…]*$`, 'i');
+// these can be words of the order ("a timer for ten minutes to stop"), so they count right after the time or the word timer
+const NO_AT_THE_END = new RegExp(`(?<=\\b(?:hours?|minutes?|mins?|seconds?|secs?|timer))(?:${LEAD}+[\\s,.…]+(?:stop|don'?t(?: do (?:that|it))?|do not)|${LEAD}*[\\s,.…]+(?:actually|no)[\\s,.…]+no)[\\s.!…]*$`, 'i');
+
 /** "<an order>，算了": true when what stands before the word is an order that would be carried out. */
 export async function calledOffOrder(said, ctx) {
   const text = String(said ?? '').replace(/^(?:(?:ok|okay|um+|uh+|hey|now|can you|could you|would you|will you)\b[,. ]*)+/i, '');     // said before the wish itself
   // "add ladder wax, never mind, to the shopping list": the word stands before the list is named
   if (/^\s*(?:please )?(?:add|put)\b.*?\S[,.]?\s+(?:never ?mind|scratch that|forget (?:it|that)|cancel that)[,.]?\s+(?:to|on|onto) (?:the|my|that) [\w ]*list[\s.!]*$/i.test(String(text ?? ''))) return true;
   if (/^\s*(?:please )?(?:add|put)\b.*?\S[,.]?\s+(?:never ?mind|scratch that)[\s.!]*$/i.test(String(text ?? ''))) return true;
+  // a timer, and the word without the comma that nobody hears: "set a timer for ten minutes no wait don't". A reminder's words can end so.
+  const end = /\bremind/i.test(text) ? null : AT_THE_END.exec(text) ?? NO_AT_THE_END.exec(text);
+  if (end) { const order = toolRequest(text.slice(0, end.index)); if (order?.kind === 'timer' && order.do === 'start') return true; }
   const got = String(text ?? '').match(/^(.*[^\s，,。.！!…])\s*[，,。.！!…]+\s*([^，,。.！!…]+)[\s。.！!…]*$/su);
   if (!got || !cancelWord(got[2])) return false;
   const head = await inPlainChinese(got[1], ctx) ?? got[1];
