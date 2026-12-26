@@ -148,8 +148,8 @@ function match(text, ctx) {
   if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > (just?.at ?? 0)) return { phrase: said, undo: true, cannot: 'tap' };
   // a step has its own way back
   if (wants && ctx.about?.kind === 'steps' && !(just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind !== 'steps' && t.kind !== 'kept'))) return { phrase: said, undo: true, cannot: 'step' };
-  // something done at a service (a task added, a light switched) is not taken back by words: said, and nothing older is taken for it
-  if (just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind === 'connect') && asksBack(said) && !ctx.maker?.answering?.()) return { phrase: said, undo: true, cannot: true };
+  // something done at a service (a task added, a light switched), or cards taken along that are gone, is not taken back by words: said, and nothing older is taken for it
+  if (just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind === 'connect' || (t.kind === 'along' && t.do === 'done')) && asksBack(said) && !ctx.maker?.answering?.()) return { phrase: said, undo: true, cannot: true };
   // a timer was just changed with a list up, or the other way round: that is what comes back, whatever is on the display
   const did = ctx.lastDeed?.kinds?.length === 1 && ['timer', 'list'].includes(ctx.lastDeed.kinds[0]) ? ctx.lastDeed.kinds[0] : null;
   const shown = ['timer', 'list'].includes(ctx.about?.kind) ? ctx.about.kind : ctx.about?.last?.kind;

@@ -157,10 +157,10 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   const atHome = () => $('lens').textContent === home;
   const nothing = () => HOME[pageLanguage()] ?? HOME.en;
   /** Nothing is open: the first screen of the glasses, with the time and what runs on behind it. The line about the touches is
-   *  left out, since there is nothing to touch, and so is which AI answers, which the menu says. Every idea on it works without one. */
+   *  left out, since there is nothing to touch; which AI answers is said in the menu. Every idea on it works without one. */
   const resting = () => {
     const lang = pageLanguage(), { shapes } = homePicture({ lang, time: timeText(new Date(), { lang }), notes: tools.notes, nth: 3, words: '' });
-    return { picture: { shapes: shapes.slice(1), bottom: '' } };
+    return { picture: { shapes, bottom: '' } };
   };
   const drawHome = () => { card = null; waiting = null; home = [tools.note, nothing()].filter(Boolean).join('\n\n'); write(home); display?.classList.add('empty'); paint(resting()); };
   // What the box under the picture does: it asks, or answers an app that waits for words.
@@ -305,7 +305,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     /** What was typed, for an app or a tool that waits for words: true when it was taken, null when it is a question. */
     typed(text) { const took = heard(() => tools.typed(text)); if (!took) owed = null; buttons(); return took; },
     /** What the computer wants to know with a question: what is on the display, and how the time is written here. */
-    get asking() { return { about: tools.about, hour12: twelve(), ...alarms() }; },
+    get asking() { return { about: tools.about, card: tools.card, hour12: twelve(), ...alarms() }; },
     /** A question takes the black box; a running timer runs on. */
     away() { owed = null; emptied = false; tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
   };

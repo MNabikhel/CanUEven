@@ -206,7 +206,8 @@ is allowed.
   huggingface.co (the speech model) and nodejs.org (only if the computer has no
   Node.js). Only when you ask for them in the app: GitHub (the window of its own, and
   updates), LM Studio's own catalogue (a first model) and the npm registry again
-  (Microsoft's Work IQ program, if you switch Work IQ on), and huggingface.co again
+  (Microsoft's Work IQ program, if you switch Work IQ on, and GitHub's program for Copilot, about 110 MB, if you
+  choose GitHub Copilot), and huggingface.co again
   (**Hears better**, about 243 MB). The services you connect, or a cloud service you
   choose, are contacted too. These sites can hand a
   download on to their own download servers, so this list is a starting point for IT,
@@ -635,7 +636,8 @@ How an update is handled:
 
 ### Going back to 0.5.0
 
-1. Close CanUEven.
+1. If GitHub Copilot answers your questions or builds your apps, choose LM Studio, ChatGPT or Claude there and
+   press **Save**: 0.5.0 does not know Copilot and would not start. Then close CanUEven.
 2. Download [0.5.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/13904e8af590b6a61a2487fabb5f1e8f5260e0ad.zip)
    and unzip it next to your folder, not over it.
 3. From your `bridge` folder, copy `.env`, `.bridge-token`, `apps`, `kept` and `models` into the new
@@ -664,7 +666,8 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
    | Copy | It keeps |
    | --- | --- |
    | `.env` | Your settings, and an API key or LM Studio token if you added one |
-   | `.bridge-token` | The code the phone already scanned |
+   | `.bridge-token` | The secret key of this copy |
+   | `.bridge-seal` | The code the phone already scanned, if the file is there |
    | `apps` | The apps the AI built |
    | `kept` | What you asked it to keep, if the folder is there |
    | `models` | The speech model, so that it is not downloaded again |
@@ -824,11 +827,12 @@ them, so keep no passwords or card numbers there.
 | --- | --- |
 | `bridge/node_modules/` | The app's parts, and the program that draws the window if you switched that on |
 | `bridge/models/` | The speech model. With **Hears better** also `sensevoice-small/`; untick it in Settings before you delete that folder |
-| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
+| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). GitHub's program for Copilot if you chose it (`copilot/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
 
 **On the phone**, the page keeps a small note of the language, the letter size, and which first steps
-and tips it has shown. It holds nothing you said.
+and tips it has shown and, if the Even app drops a part of the code, the secret that lets this page in, until it
+is closed. It holds nothing you said.
 
 Outside the folder, and not under CanUEven's control:
 

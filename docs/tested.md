@@ -217,6 +217,10 @@ to-do is no longer said to be on the shopping list, and a timer is held at once 
 models: with an 8B one 39 came out right; with the smallest model that CanUEven suggests 31, against 12 before.
 A spoken sentence was tried in the simulator, with a computer voice.
 
+After the count, the form was changed once more: of a reminder the model is now given only the words that you said yourself. With the two
+sets that the builders had worked with, the 4B model did as well as before: 37 of 40 and 75 of 94 orders right, with and without
+the change. That is thin evidence, because only 5 of those orders are about a reminder that is already there.
+
 **The waiting time** was measured with orders, questions and talk taking turns, 16 sentences in one conversation, with the 4B and
 an 8B model, in another program than LM Studio. What was counted is how much the model has to read and write; the seconds are reckoned from that
 for a computer that reads 300 and writes 30 pieces of words (tokens) a second. For the 4B model, until the answer begins:

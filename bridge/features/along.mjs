@@ -52,15 +52,18 @@ const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|l
 const EN = {
   show: /^(?:(?:show|open|bring up|let me see|see)(?: me)? (?:what|the things|everything) i(?:'ve| have)? (?:took|taken|take|brought) (?:along|with me)|what did i take along)$/i,
   done: /^(?:i'm |i am |we're )?done with (?:these|those)(?: now)?$/i,
+  // these name it, so they hold whatever else is on the display
+  gone: /^(?:(?:delete|remove|clear|throw away|get rid of|forget)(?: all(?: of)?)?|(?:i'm |i am |we're )?done with) (?:what|the things|everything) i(?:'ve| have)? (?:took|taken|brought) (?:along|with me)$/i,
 };
 const ZH = {
   show: /^(?:(?:显示|顯示|打开|打開|看看|看一下|给我看看?|給我看看?)(?:我)?|我)?(?:随身|隨身)(?:带|帶)[着著]?的(?:东西|東西|内容|內容)?$/u,
   done: /^(?:这些|這些)(?:都)?(?:用完|看完|不用|不要)了$/u,
+  gone: /^(?:(?:删掉|刪掉|删除|刪除|清除|清空|扔掉)(?:我)?(?:随身|隨身)(?:带|帶)(?:[着著])?的(?:东西|東西|内容|內容)?|把(?:我)?(?:随身|隨身)(?:带|帶)(?:[着著])?的(?:东西|東西|内容|內容)?(?:都|全)?(?:删掉|刪掉|删除|刪除|删了|刪了|清除|清空|清掉|扔掉|扔了)|(?:我)?(?:随身|隨身)(?:带|帶)(?:[着著])?的(?:东西|東西|内容|內容)?(?:都)?(?:不用|不要|用完)了)$/u,
 };
-/** 'show', 'done' or '': whole sentences only. */
+/** 'show', 'done', 'gone' (done, named in full) or '': whole sentences only. */
 export function alongRequest(text) {
   const s = plain(text).replace(POLITE, '').replace(/[\s,]+(?:please|thanks|thank you|now)$/i, '').replace(/^(?:好了?|好的|请|請|麻烦|麻煩)[，,\s]*/u, '').replace(/[，,\s]*(?:谢谢|謝謝)$/u, '');
-  return ['show', 'done'].find((what) => EN[what].test(s) || ZH[what].test(s)) ?? '';
+  return ['show', 'done', 'gone'].find((what) => EN[what].test(s) || ZH[what].test(s)) ?? '';
 }
 
 const refuse = (why, more = {}) => ({ why, ...more });
@@ -86,7 +89,7 @@ export default {
   match(text, ctx) {
     const asked = alongRequest(text);
     // with something else on the display (a list, steps), "done with these" is about that
-    return asked && !(asked === 'done' && ctx?.about?.kind) ? { do: asked } : null;
+    return asked && !(asked === 'done' && ctx?.about?.kind) ? { do: asked === 'gone' ? 'done' : asked } : null;
   },
   run(asked, ctx) {
     const say = (en, zh) => (ctx.zh ? (ctx.lang === 'zh-Hant' ? zh[1] : zh[0]) : en), n = held().length;

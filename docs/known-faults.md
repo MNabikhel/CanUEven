@@ -26,12 +26,8 @@ back, say or type the change again.
 
 ## Dead ends
 
-- "Another timer for five minutes": it asks "How long for the five minutes?" and no timer starts. Say
-  "set a timer for five minutes".
 - "Set two timers ten minutes rice twenty minutes pasta", heard without a comma: both run, but without their
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
-- "Pause the potato timer" when the timer is called "Potatoes": it says there is no "potato timer". Use the
-  timer's own name.
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
 - "Add bread" or "remove milk" before there is any list: it says "I did not do that."
@@ -40,18 +36,9 @@ back, say or type the change again.
 
 The sentence goes to the AI instead, or nothing happens.
 
-- "Cancel the reminder to call the client": the reminder stays.
-- "Move the call mum reminder to 9 pm" or 把关火的提醒改到晚上十一点 ("move the turn-off-the-stove reminder to
-  eleven at night"): the reminder is not moved.
-- "Actually make that ten o'clock" after a reminder: it asks whether you mean AM or PM, or the sentence goes
-  to the AI. The reminder is not moved.
-- 加一个任务给老板回邮件 ("add a task: answer the boss's mail"): nothing is added, also with the to-do list on
-  the screen.
 - 交电费做完了 ("paying the electricity bill is done"): nothing is ticked.
-- 我有哪些计时器 ("which timers do I have") with a timer running: goes to the AI.
-- "Pause the pasta" when two timers run, or answering "pasta" to "Which one should stop?": goes to the AI.
+- Answering "pasta" to "Which one should stop?": goes to the AI.
 - 把拍嗝那个关掉 ("turn off the burping one") with a timer called 拍嗝: goes to the AI.
-- "Put the eggs back on the list": it only shows the list.
 - 不清了，撤销 ("don't clear it, undo") after a list was emptied: the list does not come back. 撤销 alone does
   bring it back.
 - 煮面八分钟 ("noodles, eight minutes", without the word for timing) makes a reminder, not a timer, so
@@ -61,7 +48,6 @@ The sentence goes to the AI instead, or nothing happens.
   stop. The answer says so.
 - When the app maker has asked you something and timers are running, "cancel both" or "stop everything" is
   taken as your answer to the app maker, and the timers stay.
-- "Cancel everything" leaves reminders saved for another day, and does not say so.
 
 In your own words it offers a line to tap more often than before, but not always the right one:
 
@@ -109,10 +95,7 @@ In your own words it offers a line to tap more often than before, but not always
 
 - A double tap on a paused timer takes it away (the screen says "Double tap: remove"). A tap on the next
   screen brings it back, but saying "undo" does not.
-- "Can I cancel the tea timer?" stops it, like "can you cancel it?".
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
-- Saying "cancel the potato timer" twice can stop a "potato salad" timer the second time. Said once, the
-  right one stops at once.
 - After "add reading to my to-dos and take email off", "undo" can say that it cannot be taken back, when the
   clock moved on to the next minute in between.
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the

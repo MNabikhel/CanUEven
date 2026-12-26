@@ -127,12 +127,14 @@ import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import cant from './cant.mjs';
 import takeback from './takeback.mjs';
+import { closesCard } from './closes-card.mjs';
 import bare from '../assistant/bare.mjs';
 import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
 import day from './day.mjs';
 
 export const FEATURES = [
+  closesCard,                              // "no thanks" to a card on the display: before what runs behind it hears a "cancel" in that
   older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it

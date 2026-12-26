@@ -35,8 +35,8 @@ This is a beta: nobody has used it on real glasses yet.
   connection is tried again. (This helps from the update after this one.)
 - **With a proxy** set by its address, updates, the speech model and a cloud service now go
   through it. Automatic proxy scripts and SOCKS proxies are not used.
-- Your settings, keys, the phone's code, the speech model and the pages the AI built stay as
-  they were. No connector and no cloud service is switched on by itself. If you use Work IQ
+- **Scan the code on Home again** with every phone. Once one has, codes from before stop working.
+- Your settings, keys, the speech model and the pages the AI built stay as they were. No connector and no cloud service is switched on by itself. If you use Work IQ
   together with a speech server on the internet, read
   [this first](docs/guide.md#new-after-an-update-from-050-or-earlier).
 
