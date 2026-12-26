@@ -64,11 +64,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 ## After the update from 0.6.0, until you scan the code again
 
-- Home can say "Ready" or "Put your glasses on" and not that your phone still uses an old code. When it does say so,
-  the line stands under **What is running**, and in a small window you have to scroll down to it. **Settings**,
-  under **Phone**, says it whenever that phone is connected. To scan, press **Show the code for the phone** on Home.
-- A page that stayed open on the phone during the update does not say it until you open it again, and the start
-  window does not say it either.
+- A page that stayed open on the phone during the update does not say that its code is old until you open it again,
+  and the start window does not say it either. Home on the computer does.
 
 ## After you switch Work IQ off (not tried again)
 
