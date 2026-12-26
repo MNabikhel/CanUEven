@@ -14,7 +14,6 @@ code and looked at. "Helper" means an AI helper, not a person.
 | The rules and every tool | Automated checks, with stand-ins for everything outside CanUEven |
 | Questions and tools on the glasses | The simulator on Linux, with computer voices, recordings of people and typing |
 | Screens on the computer, the page on the phone | Chromium (a web browser) on Linux |
-| Talk, on the computer's page (switched off in this version) | Chromium on Linux, with a recording and a computer voice as its microphone, and the real speech model. Nobody has tried a real microphone, Safari, Windows or a Mac |
 | The 28 included apps | Their own checks and painted pictures; most also random touches; some in the simulator. The newest nine: see [Apps](#apps) |
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |

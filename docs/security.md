@@ -327,7 +327,6 @@ temporary file for a speech program of your own (see above).
 | --- | --- | --- |
 | A question, or an answer in a practice talk, in the interpreter or in a decision | A tap, or holding the touchpad | 30 seconds |
 | Speaking to an app | A tap | 30 seconds |
-| Talk, on the computer's page (switched off in this version) | A press on **Talk**. The browser asks first, and the display on the page shows "Listening" | 30 seconds. A second press, Escape or leaving the page ends it |
 | Your talk ("Mic on") | A tap on "Start, with the microphone" or "Rehearse" | Two hours, or five minutes of silence |
 | Captions and listening along ("MIC ON") | A tap on a screen that says to ask the others first | 30 minutes, or five without speech |
 

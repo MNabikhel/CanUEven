@@ -149,6 +149,6 @@ test('one page: no touch is named, since there is nothing to touch; and what is 
 
 test('the page empties the display in one place only, so that nothing deleted stays behind the picture', () => {
   const js = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8');
-  assert.deepEqual(js.split('\n').filter((l) => l.includes("lens('')")), ["function wipeDisplay() { wipes += 1; talk?.cancel(); if (look) look.wipe(); else lens(''); }"]);
+  assert.deepEqual(js.split('\n').filter((l) => l.includes("lens('')")), ["function wipeDisplay() { wipes += 1; if (look) look.wipe(); else lens(''); }"]);
   assert.equal(js.match(/wipeDisplay\(\);/g).length, 2, 'Work IQ switched off, and "This conversation" deleted'); assert.match(js, /cleared: wipeDisplay/);
 });

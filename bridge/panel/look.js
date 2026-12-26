@@ -4,7 +4,7 @@ import { sayingsFor, sayingsOff, GROUPS, firstOf, sayingsLanguage } from '../gla
 import { makeTools } from '../glasses/index.js';
 import { paintFrame } from './picture.js';
 import { newCard, cardPages, cardScreen, splitMark, waitingLang } from '../glasses/card.js';
-import { thinkShapes, fewLines, voiceWords, homePicture, listenScreen } from '../glasses/voice.js';
+import { thinkShapes, fewLines, voiceWords, homePicture } from '../glasses/voice.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
 import { pageLanguage } from '../glasses/language.js';
 import { twelve, timeText } from '../glasses/text.js';
@@ -241,16 +241,8 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     thinks(q, whole, thinking = '') { if (!thinking || rested()) putCard(q, whole, { thinking }); buttons(); },
     writes(q, whole, answer) { if (rested()) putCard(q, whole, { fresh: answer }); buttons(); },
     answers(q, whole, reply, lang) { const { body, mark } = splitMark(reply); putCard(q, whole, { parts: [body], mark, writing: false, ...(lang ? { lang } : {}) }); buttons(); },
-    /** The computer's own microphone is on (panel/talk.js), or no longer: the screen of the glasses that says so. */
-    listens(on) {
-      if (!on) { this.rests(); return; }
-      const { shapes, main } = listenScreen(pageLanguage(), '');
-      card = null; display?.classList.remove('empty'); show(voiceWords(pageLanguage()).listening, { voice: { shapes, main, bottom: '' } }); buttons();
-    },
     /** What stood here was deleted: nothing of it is kept to be painted again, by a touch or when the display is in sight. */
     wipe() { card = asked = null; waiting = null; painted = ''; canvas.hidden = true; this.away(); drawHome(); buttons(); },
-    /** Nothing is on the display. */
-    rests() { drawHome(); buttons(); },
     /** A message in place of an answer. */
     tells(text) { draw(text); buttons(); },
     /** "Do this" was pressed in the chat and the computer did it (panel/chat-page.js). */
