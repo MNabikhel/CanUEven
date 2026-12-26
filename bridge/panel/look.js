@@ -58,6 +58,13 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   // ---- the painted display: the same boxes and drawings as on the glasses (lens-paint.js), over the words ----
   const display = $('lens').parentElement, canvas = $('lens-picture');
   const unseen = () => display?.getClientRects?.().length === 0;         // on a screen that is not open: painted when it is
+  /** The display asks something that a tap would do ("Delete this app?", "Delete Shopping list?", an offer): the touch that is its
+   *  "no", as its own last line says, or '' where nothing is asked. */
+  const noTo = () => {
+    const words = $('lens').textContent;
+    if (tools.open === 'meant' || /Double tap: (?:don't|not now|just answer|keep)|(?:点两下|點兩下)：(?:不|保留|以后|以後|直接回答)/.test(words)) return 'close';
+    return /(?:Swipe|Down): (?:no\b|go on)|(?:滑动|滑動|下滑|滑)：(?:不|否|继续|繼續)/.test(words) ? 'down' : '';
+  };
   const inSight = () => (display?.getClientRects ? !unseen() : !$('try').hidden);
   let painted = '', waiting = null;                            // what stands on the canvas; what is painted once it is in sight
   const keyOf = (frame) => JSON.stringify(frame, (name, v) => (name === 'draw' ? undefined : v));
@@ -256,6 +263,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     confirmed(entry) { tools.answeredElsewhere(entry); buttons(); },
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
     open(tool) {
+      if (tool?.kind === 'page') { const no = noTo(); if (no) { owed = null; tools[no](); } buttons(); return true; }      // a typed "no" to the question on the display
       if (tool?.kind === 'app' && tool.do === 'words') { this.speakTo(tool.words); return true; }   // typed into the chat for the open app
       if (tool?.kind === 'interpreter') {
         if (tool.do === 'phrase') return false;                 // the answer in words says all of it
@@ -269,7 +277,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
      *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
     held: () => {
       const screen = $('lens').textContent, talk = tools.open === 'app' && /Tap: talk|轻点：说话|輕點：說話/.test(screen) ? screen.split('\n')[0].trim() : '';
-      return { list: tools.list, timers: tools.timers, marks: tools.marks, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), timers: tools.timers, ...alarms() } };
+      return { list: tools.list, timers: tools.timers, marks: tools.marks, around: { ...(inSight() && noTo() ? { asks: true } : {}), ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), timers: tools.timers, ...alarms() } };
     },
     /** The open app waits for a tap before it listens: tapped, and the words are typed to it. */
     async speakTo(words) {

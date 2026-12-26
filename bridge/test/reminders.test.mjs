@@ -298,6 +298,11 @@ test('a timer of the computer\'s page says that it stops with the page', async (
   const five = await typed('remind me at five to call Sam');
   assert.equal(five.tool.kind, 'timer');
   assert.match(five.reply, /Runs while this page is open\.\nTo keep it when the page closes, open My things/);
+  // in the chat it stands on one line: whole sentences, and the names that My things has
+  for (const [language, text, is] of [['en', 'remind me at five to call Sam', /open\. To keep it when the page closes, open My things, then Notes, and switch notes on\.$/], ['zh', '五点提醒我买花', /才会计时。想在页面关闭后也保留，请打开“我的内容”里的“记事”，再开启记事。$/]]) {
+    const { line } = (await request('POST', 'chat/say', { text, language, zone: 'UTC' }, false, { Origin: `http://localhost:${port}` })).json;
+    assert.match(line.text, is); assert.doesNotMatch(line.text, /[.。][,，]/);
+  }
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
 });
 

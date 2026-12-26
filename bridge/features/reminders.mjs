@@ -505,8 +505,8 @@ export function whenText(at, ctx, now = Date.now()) {
 
 // ---- typed on this computer, for today -----------------------------------------------------------
 const PAGE = {
-  en: { runs: 'Runs while this page is open.', keep: 'To keep it when the page closes, open My things and switch keeping things on.' },
-  zh: { runs: '页面打开时才会计时。', keep: '想在页面关闭后也保留，请打开“我的内容”并开启记事功能。' },
+  en: { runs: 'Runs while this page is open.', keep: 'To keep it when the page closes, open My things, then Notes, and switch notes on.' },
+  zh: { runs: '页面打开时才会计时。', keep: '想在页面关闭后也保留，请打开“我的内容”里的“记事”，再开启记事。' },
 };
 const OPENS_LINE = /^[(（](?:Opens on the glasses\.|在眼镜上打开)[)）]$/;
 /** What timers.mjs made of a sentence typed on this computer. A reminder for a time of day goes the way one for

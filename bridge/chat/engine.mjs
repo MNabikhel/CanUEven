@@ -21,6 +21,7 @@ import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 import { inTaiwan } from '../features/taiwan.mjs';
+import { saysNo } from '../features/closes-card.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
@@ -537,6 +538,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       }
       const around = at?.around && typeof at.around === 'object' && JSON.stringify(at.around).length < 20000 ? at.around : null;
       const where = { screen: String(at?.screen ?? ''), ...(at?.trying === true ? { trying: true } : {}), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
+      // the display on the page asks "Delete this app?": a typed no is for that, and closes it before a tap can say yes
+      if (around?.asks === true && saysNo(said)) return add({ said, text: pick(language, FIXED.notDone), tool: { kind: 'page', do: 'no' } });
       if (BACK.test(said)) {
         // only the last thing: typed "undo" must not reach an older change and, say, set an address again
         const newest = [...lines].reverse().find((l) => l.back || l.did);
