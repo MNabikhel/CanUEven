@@ -7,6 +7,8 @@ import { inPlainChinese } from './chinese.mjs';
 // the whole of what was said, without its commas and full stops. A question (吗, ？, ?) is none of these
 const WORD = /^(?:啊|哎呀?|唉|呃|嗯+|哦|噢|那个|那個|那|还是|還是|好吧|好了)*(?:(?:帮我|幫我)?取消(?:掉|它|吧)?|算(?:了|啦)|不要(?:了|啦)|不用(?:了|啦)|当我没说|當我沒說)+(?:啊|呀|啦|吧|了|喔|哦|噢|咯|囉)*$/u;
 const EN_WORD = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|nah|yeah|wait|sorry|actually|please) )*(?:never ?mind(?: that)?|(?:cancel|scratch|forget|delete|remove) (?:that|this|it)|forget about (?:that|it))(?: (?:please|thanks|thank you|then|actually))*$/i;
+/** "我改主意了": behind an order to set or add something it calls that off. Said alone it is for the AI. */
+export const ZH_MIND = /^我?(?:又|突然)?改(?:变|變)?主意了$/u;
 const NOW = '(?:(?:刚才|剛才|刚刚|剛剛|上一步)(?:的|那个|那個|那条|那條|那一步|操作)*|那个|那個|操作)';
 const UNDO = new RegExp(`^(?:帮我|幫我|请|請)?(?:把?${NOW})?(?:撤回|撤销|撤銷|撤消|收回|复原|復原)(?:一下)?${NOW}?[吧啦了]?$`, 'u');
 const EN_UNDO = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|wait|sorry|actually|please) )*(?:take (?:that|it) back|take back (?:that|it)|undo(?: (?:that|this|it|the last one))?)(?: (?:please|thanks|thank you))*$/i;
@@ -36,7 +38,7 @@ export async function calledOffOrder(said, ctx) {
   const end = /\bremind/i.test(text) ? null : AT_THE_END.exec(text) ?? NO_AT_THE_END.exec(text);
   if (end) { const order = toolRequest(text.slice(0, end.index)); if (order?.kind === 'timer' && order.do === 'start') return true; }
   const got = String(text ?? '').match(/^(.*[^\s，,。.！!…])\s*[，,。.！!…]+\s*([^，,。.！!…]+)[\s。.！!…]*$/su);
-  if (!got || !cancelWord(got[2])) return false;
+  if (!got || !(cancelWord(got[2]) || ZH_MIND.test(got[2].trim()))) return false;
   const head = await inPlainChinese(got[1], ctx) ?? got[1];
   const asked = toolRequest(head);
   return (asked?.kind === 'timer' && ['start', 'clock', 'far', 'wake', 'alarm'].includes(asked.do))
