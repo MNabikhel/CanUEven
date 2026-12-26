@@ -22,6 +22,15 @@ const nums = (v) => (Array.isArray(v) ? v.map((x) => num(x)) : []);
 const grey = (level) => { const l = Math.round(num(level, 15, 0, 15) * 17); return `rgb(${l},${l},${l})`; };
 const turn = (degrees) => ((num(degrees) - 90) * Math.PI) / 180;      // 0 is up, and it goes clockwise, as on a clock
 
+/** How bright a grey of 0 to 255 looks on the glasses. */
+export const SEEN = Uint8ClampedArray.from({ length: 256 }, (_, v) => (v < 8.5 ? v * 10 : 85 + v * 21 / 17));
+/** The light as the glasses show it: even the faintest of their 16 steps is light, and stands well above black. */
+export function asTheySee(c, w, h) {
+  const all = c.getImageData(0, 0, w, h), dots = all.data;
+  for (let i = 0; i < dots.length; i += 4) if (dots[i]) dots[i] = dots[i + 1] = dots[i + 2] = SEEN[dots[i]];      // most of it is black
+  c.putImageData(all, 0, 0);
+}
+
 // Icons, on a square of 24 x 24, drawn with lines.
 const ICONS = {
   heart: 'M12 20S3.5 14.8 3.5 8.9A4.6 4.6 0 0 1 12 6.5a4.6 4.6 0 0 1 8.5 2.4C20.5 14.8 12 20 12 20Z',

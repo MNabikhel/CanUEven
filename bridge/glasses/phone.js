@@ -4,7 +4,7 @@
 // and its Chinese stands beside it. What the glasses show is not touched: that is in the language of the question.
 import { pressGuard } from './sight.js';
 import { wordsIn, pageLanguage, keepLanguage, inPlace } from './language.js';
-import { paint, WIDTH, HEIGHT } from './paint.js';
+import { paint, asTheySee, WIDTH, HEIGHT } from './paint.js';
 import { sayingsFor, GROUPS } from './sayings.js';
 import { ZH as PRIVACY } from './privacy.js';
 import { COPILOT_ZH, COPILOT_FORMS } from './copilot-words.js';
@@ -124,8 +124,9 @@ export function paintOn(canvas, { shapes, bottom = '' }) {
   const sharp = 2;
   try {
     canvas.width = WIDTH * sharp; canvas.height = HEIGHT * sharp;
-    const c = canvas.getContext('2d');
+    const c = canvas.getContext('2d', { willReadFrequently: true });
     paint(c, [...shapes, { text: bottom, at: [16, 270], size: 20, light: 8, room: WIDTH - 32 }]);
+    asTheySee(c, canvas.width, canvas.height);                             // painted one to one, the faint lines could not be read here
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = getComputedStyle(canvas).color; c.fillRect(0, 0, canvas.width, canvas.height);
     return true;
   } catch { return false; }

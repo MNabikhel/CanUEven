@@ -29,7 +29,7 @@ export const ZH = {
 const CLEAR = { scrollMarginTop: '24px', scrollMarginBottom: 'calc(var(--chat-h, 96px) + 24px)' };        // brought into view, it stands clear of the chat's line at the foot
 const STYLE = {
   list: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '24px' }, press: { minHeight: '44px' }, row: { marginTop: '4px', gap: '4px 20px' },
-  line: { marginTop: '8px' }, field: { maxWidth: '34em' }, side: { marginTop: '12px', gap: '4px 20px' }, care: { marginBottom: '24px', maxWidth: '34em', ...CLEAR }, area: { width: '100%' },
+  line: { marginTop: '8px' }, field: { marginBottom: '24px', maxWidth: '34em' }, side: { marginTop: '12px', gap: '4px 20px' }, care: { marginBottom: '24px', maxWidth: '34em', ...CLEAR }, area: { width: '100%' },
 };
 const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props, el = Object.assign(document.createElement(tag), rest); Object.assign(el.style, style); el.append(...inside); return el; };
 const FIELDS = 'input, textarea, select, [contenteditable], dialog, iframe';

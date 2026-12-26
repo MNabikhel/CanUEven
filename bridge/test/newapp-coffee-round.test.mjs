@@ -165,3 +165,9 @@ test('the crown never lies over the empty seat', async () => {
     }
   }
 });
+
+test('what somebody does all day long is talk, and seats no one; a name that only looks like it does', () => {
+  const heard = (words) => { const a = closed({}, 'zh'), m = words.match(/^(.+?)(爱喝|要喝|喝)(.*)$/u); return [a.said(words, { ask: false, name: m[1], text: m[3] }), (a.kept.round?.people ?? []).map((p) => p.name)]; };
+  for (const words of ['他一天到晚都在喝茶', '我爸天天在家喝茶', '小王老在办公室喝咖啡', '小王老在辦公室喝咖啡', '小王总是喝茶', '小王總是喝茶', '小王正在喝茶', '小王一直喝茶', '小王整天喝茶', '小王在公司喝咖啡', '大家都喝茶', '我们都喝茶', '他老婆喝茶', '他喝茶']) assert.deepEqual(heard(words), [false, []], words);
+  for (const [words, name] of [['小王喝茶', '小王'], ['我爸喝茶', '我爸'], ['张总喝茶', '张总'], ['老王爱喝咖啡', '老王'], ['阿都喝茶', '阿都'], ['小王也喝茶', '小王']]) assert.deepEqual(heard(words)[1], [name], words);
+});

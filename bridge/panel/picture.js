@@ -1,18 +1,10 @@
 // The screens of the glasses on the computer, in the colour of the glasses: a whole screen on the display (paintFrame), and
 // a drawn screen of an app (glasses/paint.js) as a small picture on Apps and Home (paintOn).
-import { paint, WIDTH, HEIGHT } from '../glasses/paint.js';
+import { paint, asTheySee, WIDTH, HEIGHT } from '../glasses/paint.js';
 import { layout, paintLayout } from './lens-paint.js';
 
 const SHARP = 2;                                              // twice the dots of the glasses: a screen shows it larger than they do
-/** How bright a grey of 0 to 255 looks on the glasses. */
-export const SEEN = Uint8ClampedArray.from({ length: 256 }, (_, v) => (v < 8.5 ? v * 10 : 85 + v * 21 / 17));
 
-/** The light as the glasses show it: even the faintest of their 16 steps is light, and stands well above black. */
-function asTheySee(c, w, h) {
-  const all = c.getImageData(0, 0, w, h), dots = all.data;
-  for (let i = 0; i < dots.length; i += 4) if (dots[i]) dots[i] = dots[i + 1] = dots[i + 2] = SEEN[dots[i]];      // most of it is black
-  c.putImageData(all, 0, 0);
-}
 /** Grey becomes the green of the glasses. */
 function inGreen(c, canvas) {
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);

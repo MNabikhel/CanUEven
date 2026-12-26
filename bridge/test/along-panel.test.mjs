@@ -183,3 +183,22 @@ test('a question comes into view as a whole, and a refusal is seen, also on a pa
 test('traditional Chinese keeps its meaning', () => {
   const all = Object.values(ZH).map(traditional).join(' '); assert.doesNotMatch(all, /網址|补|这|后|发|带|码/); assert.match(all, /住址/);
 });
+
+test('how it stands on the page: air between the field and the cards, and answers that look like buttons on the notice', () => {
+  assert.match(source, /field: \{ marginBottom: '24px'/);
+  const css = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'), ground = (rule) => css.match(new RegExp(`\\n {2}${rule.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{[^}]*background: ([^;]+);`))?.[1];
+  assert.equal(ground('.care'), 'var(--fill)'); assert.equal(ground('.care .btn:not(.next)'), 'var(--paper)');
+});
+
+test('the faintest line of a card can be read on the phone\'s page', async () => {
+  const { paintOn } = await import('../glasses/phone.js'), was = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ color: 'rgb(78, 242, 141)' });
+  try {
+    let left = null;                                                        // four dots: off, and light 4, 8 and 15 of the glasses
+    const c = new Proxy({ getImageData: () => ({ data: Uint8ClampedArray.from([0, 4 * 17, 8 * 17, 255].flatMap((v) => [v, v, v, 255])) }), putImageData: (d) => { left = [...d.data].filter((_, i) => i % 4 === 1); }, measureText: () => ({ width: 10 }) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+    assert.equal(paintOn({ width: 0, height: 0, getContext: () => c }, { shapes: [] }), true);
+    assert.equal(left[0], 0, 'black stays black'); assert.equal(left[3], 255); assert.ok(left[1] < left[2] && left[2] < left[3], 'fainter stays fainter');
+    const part = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), bright = [[0.2126, 78], [0.7152, 242], [0.0722, 141]].reduce((n, [k, v]) => n + k * part((v * left[1]) / 255), 0);
+    assert.ok((bright + 0.05) / 0.05 >= 4.5, `contrast ${((bright + 0.05) / 0.05).toFixed(2)}`);
+  } finally { if (was) globalThis.getComputedStyle = was; else delete globalThis.getComputedStyle; }
+});
