@@ -243,7 +243,14 @@ export async function featureFor(text, ctx, features = FEATURES) {
     if (held) return { feature: keptWords, asked: held };
     // "do I have any timers?" with one kept from before: this computer answers, never "none"
     const old = features.find((f) => f.name === 'older'), about = old?.match(text, ctx);
-    return about ? { feature: old, asked: about } : null;
+    if (about) return { feature: old, asked: about };
+    // "do I have any reminders?": the model is not told of them, so the saved ones are listed, those that run on the glasses
+    // are opened there, or it is said that there are none
+    if (!/\breminders?\b|提醒/iu.test(text)) return null;
+    const reminding = features.find((f) => f.name === 'reminders'), listed = reminding?.match(text, ctx);
+    if (listed?.do === 'list') return { feature: reminding, asked: listed };
+    const timing = features.includes(basics) ? basics.match(text, ctx) : null;
+    return timing?.kind === 'timer' && timing.do === 'show' ? { feature: basics, asked: timing } : null;
   }
   if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
   // the builder alone was asked and had nothing: the others are asked after all ("make it bigger")

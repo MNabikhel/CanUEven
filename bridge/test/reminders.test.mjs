@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { reminderRequest, momentFor, FILE } from '../features/reminders.mjs';
+import { timerRequest } from '../features/timers.mjs';
 import { makeTools } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
 import { cleanEnv, stopped } from './helpers.mjs';
@@ -17,6 +18,11 @@ import { freePort } from './fixtures/port.mjs';
 
 const NOW = Date.parse('2026-12-22T14:00:00Z');       // a Tuesday
 const when = (said, zone = 'UTC', now = NOW) => { const r = reminderRequest(said); if (r?.do !== 'set' || r.day.repeat || r.day.vague) return r; const { at, bad } = momentFor(r, { zone, now }); return [bad ? 'no such date' : new Date(at).toISOString().slice(0, 16), r.label]; };
+
+test('a question about reminders is never answered by the AI, also with none set', async () => {
+  for (const text of ['What are my reminders today?', 'Do I have any reminders today?', 'When is my next reminder?', "What's my next reminder?"]) assert.equal(timerRequest(text)?.do, 'show', text);
+  for (const text of ['what are my reminders of home', 'when is my next meeting', 'what is a reminder']) { assert.notEqual(timerRequest(text)?.do, 'show', text); assert.notEqual(reminderRequest(text)?.do, 'list', text); }
+});
 
 test('a day and a time, in English and both ways of writing Chinese', () => {
   for (const [said, at, label] of [
@@ -118,6 +124,16 @@ test('set only after a tap, listed, counted, and cancelled by name after a tap',
   const list = (await say('What reminders do I have?')).reply;
   assert.match(list, /^Your reminders:\nFriday 25 December, 9:00\nCall Sam\nSunday 3 January 2027, 14:00\n交房租\n.*only while CanUEven is open/);
   assert.match((await say('我有什么提醒')).reply, /1月3日星期日 14:00/);
+  for (const text of ['What are my reminders today?', 'What are my reminders for today?', 'Do I have any reminders today?', 'Do I have any reminders for tomorrow?', 'What reminders do I have today?', 'When is my next reminder?', "When's my next reminder?", "What's my next reminder?", 'What is the next reminder?']) assert.match((await say(text)).reply, /^Your reminders:\nFriday 25 December, 9:00\nCall Sam/, text);
+  for (const text of ['我的下一个提醒是什么？', '下一个提醒是什么时候？', '我下個提醒是幾點？']) assert.match((await say(text)).reply, /12月25日星期五 9:00/, text);
+  // none is saved, and one of today runs on the glasses: it is opened there
+  const none = fs.readFileSync(file, 'utf8'); fs.rmSync(file);
+  const runs = async (text, timers) => (await request('POST', 'ask-text?zone=UTC', { text }, true, { 'X-Tools': Buffer.from(JSON.stringify({ about: null, has: timers.length ? ['timer'] : [], timers })).toString('base64') })).json;
+  for (const text of ['Do I have any reminders today?', 'What are my reminders today?', 'When is my next reminder?']) {
+    const r = await runs(text, [{ label: 'call Sam', seconds: 3600, left: 3000, at: true }]); assert.deepEqual([r.tool?.kind, r.tool?.do], ['timer', 'show'], text);
+    assert.match((await runs(text, [])).reply, /no reminders?/i, text);
+  }
+  fs.writeFileSync(file, none);
   assert.match((await say('what do you hold?')).reply, /2 reminders for other days/);
   assert.match((await say('cancel the reminder to feed the cat')).reply, /no reminder like that/);
   const c = await say('Cancel the reminder to call Sam');

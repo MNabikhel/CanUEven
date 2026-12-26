@@ -589,7 +589,7 @@ function show(content, { full = false, bottom = '', rest = false, top = '', limi
   if (talks) promised = content;
   const answer = Boolean(card && idle), home = !full && idle && content === homeText() && !first.guides;
   // the first screen in words says itself that a tap talks: below stands what the swipes do
-  const back = bottom || (home ? keys(menuLang, tools.notes[0]?.opens ? 'first' : !lost() && 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
+  const back = bottom || (home ? keys(menuLang, runsOn()[0]?.opens ? 'first' : !lost() && 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
   upIsAnswer = Boolean(card && back) && !full && (!picture || picture.home);
   // a screen of one text takes its lowest line off the end of that text (draw), the others have a place for it
   const low = back ? '' : touchLine(content, told), one = full === true && low;
@@ -734,7 +734,7 @@ async function askDay() {
   // what did not answer this time keeps what it said within the hour; what is not named any more was taken away, and goes
   for (const id of silent) if (here - known.calendars[id] < DAY_HELD_MS) calendars[id] = known.calendars[id];
   const kept = known.pieces.filter((p) => late.includes(p.from) && (p.from === 'reminders' || p.from in calendars)), times = Object.values(calendars);
-  known = { pieces: [...got.pieces, ...kept], calendars, calendar: times.length > 0, readAt: times.length ? Math.min(...times) : 0, partly: silent.some((id) => !(id in calendars)) };
+  known = { mark: got.mark, pieces: [...got.pieces, ...kept], calendars, calendar: times.length > 0, readAt: times.length ? Math.min(...times) : 0, partly: silent.some((id) => !(id in calendars)) };
   dayTries = silent.length ? dayTries + 1 : 0;
   dayWait = dayTries && dayTries <= DAY_TRIES ? DAY_SOON_MS : DAY_MS;      // a slow one is often there a moment later
 }
@@ -744,7 +744,9 @@ const theDay = () => (first.guides ? null : dayPicture({ now: Date.now(), ...kno
 /** The computer cannot be reached, and there is something of its own on this page that is worth more than the news of that: the
  *  day as it was last heard, a timer that runs, a list. Every other reason not to be ready is shown as it is. */
 const lost = () => started && !health && !first.guides && Boolean(tools.note || theDay());
-const homeText = () => [theDay()?.words, tools.note, lost() ? offWords(menuLang) : readyScreen()].filter(Boolean).join('\n\n');
+/** What runs on, as the first screen shows it: with the day there is room for one line. */
+const runsOn = (day = theDay()) => day?.notes ?? tools.notes;
+const homeText = () => { const day = theDay(); return [day?.words, runsOn(day).map((n) => n.text).join('\n'), lost() ? offWords(menuLang) : readyScreen()].filter(Boolean).join('\n\n'); };
 /** The first screen as a picture, or null where nothing can be painted: then it is shown in words. */
 const homeDrawn = () => {
   if (!paints() || (!health?.ok && !lost())) return null;
@@ -820,7 +822,8 @@ const tools = makeTools({
   talks: () => promised !== null && $('lens').textContent === promised,
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
-  get: (name, limit) => call(`do/${name}`, {}, limit), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+  // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here
+  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); if (/^(?:reminders|day|did)-/.test(name)) askDay(); return r; }),
   ask: (text) => askText(text), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,

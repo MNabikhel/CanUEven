@@ -220,8 +220,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const does = (what) => {
     if (!open && what === 'tap' && more.talks?.()) return false;            // the page has just said that a tap talks
     if (!open && what === 'down' && free()) {
-      const [line] = notes();              // the first one, and only while the display shows it
-      if (line?.opens && current().includes(line.text)) { tools[line.kind].fromHome?.(); return openUp(line.kind); }
+      const line = notes().find((n) => n.opens && current().includes(n.text));              // the first one that the display shows
+      if (line) { tools[line.kind].fromHome?.(); return openUp(line.kind); }
     }
     if (!open) {
       // after a question the display goes back to the tool it was asked from
@@ -281,7 +281,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get list() { const held = tools.list?.about?.() ?? null; return held?.held ? null : held; },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
-    get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
+    get notes() { return notes(open).map(({ kind, text, opens, ends }) => ({ kind, text, opens, ends })); },
     get note() { return notes(open).map((n) => n.text).join('\n'); },
     tap() { const was = open, ignored = open && (early() || unseen()), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
