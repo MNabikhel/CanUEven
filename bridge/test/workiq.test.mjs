@@ -716,7 +716,9 @@ test('without LM Studio on this computer it says that no AI is chosen, not to pr
   const words = 'No AI is chosen yet. Open Home and choose where the answers come from.', { llm } = (await request(b.port, 'GET', 'health')).json;
   assert.equal(llm.error, words); assert.equal(llm.code, 'unreachable'); assert.match(llm.none.zh, /还没有选择 AI/);
   assert.equal(await ask('Why is the sky blue?'), words); assert.match(await ask('天空为什么是蓝色的？'), /^还没有选择 AI。/);
-  fs.mkdirSync(path.join(home, '.lmstudio'));                                                       // installed meanwhile
+  const bin = path.join(home, '.lmstudio', 'bin'); fs.mkdirSync(path.dirname(bin));                  // installed meanwhile, and never opened: nothing could start it
+  assert.equal((await request(b.port, 'GET', 'health')).json.llm.error, words);
+  fs.mkdirSync(bin); fs.writeFileSync(path.join(bin, process.platform === 'win32' ? 'lms.exe' : 'lms'), '');      // opened once
   assert.match((await request(b.port, 'GET', 'health')).json.llm.error, /Press Start LM Studio's server/);
 });
 

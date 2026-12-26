@@ -1191,7 +1191,7 @@ test('started again just after a new version was installed: it says to close the
 
 test('says so plainly when LM Studio is not running', async () => {
   const deadPort = await freePort(), p2 = await freePort(), home = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-lmhome-'));
-  fs.mkdirSync(path.join(home, '.lmstudio'));                              // it is installed, only not running
+  const bin = path.join(home, '.lmstudio', 'bin'); fs.mkdirSync(bin, { recursive: true }); fs.writeFileSync(path.join(bin, process.platform === 'win32' ? 'lms.exe' : 'lms'), '');      // it is installed and was opened, only not running
   const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, HOME: home, USERPROFILE: home, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
   try {
     let r;
