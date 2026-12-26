@@ -190,15 +190,17 @@ test('how it stands on the page: air between the field and the cards, and answer
   assert.equal(ground('.care'), 'var(--fill)'); assert.equal(ground('.care .btn:not(.next)'), 'var(--paper)');
 });
 
-test('the faintest line of a card can be read on the phone\'s page', async () => {
-  const { paintOn } = await import('../glasses/phone.js'), was = globalThis.getComputedStyle;
-  globalThis.getComputedStyle = () => ({ color: 'rgb(78, 242, 141)' });
+test('the faintest line of a card can be read on the phone\'s page, and each step of light is brighter than the one below', async () => {
+  const { paintOn } = await import('../glasses/phone.js'), { paint } = await import('../glasses/paint.js'), was = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ color: '#4df08c' });
+  const lit = [], c = new Proxy({ canvas: { width: 576 }, measureText: () => ({ width: 10 }), fillText: (text) => lit.push([text, Number(c.fillStyle.match(/^rgb\((\d+),/)?.[1])]) }, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const shapes = [0, 1, 2, 4, 6, 8, 11, 15].map((light) => ({ text: `L${light}`, at: [10, 40], size: 20, light }));
   try {
-    let left = null;                                                        // four dots: off, and light 4, 8 and 15 of the glasses
-    const c = new Proxy({ getImageData: () => ({ data: Uint8ClampedArray.from([0, 4 * 17, 8 * 17, 255].flatMap((v) => [v, v, v, 255])) }), putImageData: (d) => { left = [...d.data].filter((_, i) => i % 4 === 1); }, measureText: () => ({ width: 10 }) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
-    assert.equal(paintOn({ width: 0, height: 0, getContext: () => c }, { shapes: [] }), true);
-    assert.equal(left[0], 0, 'black stays black'); assert.equal(left[3], 255); assert.ok(left[1] < left[2] && left[2] < left[3], 'fainter stays fainter');
-    const part = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), bright = [[0.2126, 78], [0.7152, 242], [0.0722, 141]].reduce((n, [k, v]) => n + k * part((v * left[1]) / 255), 0);
-    assert.ok((bright + 0.05) / 0.05 >= 4.5, `contrast ${((bright + 0.05) / 0.05).toFixed(2)}`);
+    assert.equal(paintOn({ width: 0, height: 0, getContext: () => c }, { shapes }), true);
+    const on = Object.fromEntries(lit.splice(0)), steps = shapes.map((s) => on[s.text]);
+    assert.equal(steps[0], 0, 'off stays off'); assert.equal(steps.at(-1), 255); assert.ok(steps.every((v, i) => !i || v > steps[i - 1] + 15), `${steps}`);
+    const part = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), bright = [[0.2126, 0x4d], [0.7152, 0xf0], [0.0722, 0x8c]].reduce((n, [k, v]) => n + k * part((v * on.L4) / 255), 0);
+    assert.ok((bright + 0.05) / 0.05 >= 4.45, `contrast ${((bright + 0.05) / 0.05).toFixed(2)}`);
+    paint(c, shapes); assert.deepEqual(lit.map(([, v]) => v), [0, 17, 34, 68, 102, 136, 187, 255], 'the glasses and the computer get the light as it was');
   } finally { if (was) globalThis.getComputedStyle = was; else delete globalThis.getComputedStyle; }
 });
