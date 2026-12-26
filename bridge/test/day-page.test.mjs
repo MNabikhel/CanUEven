@@ -7,7 +7,7 @@ import { drawn, mic, runPage } from './page.mjs';
 const MIN = 60000, HEALTH = { ok: true, llm: { ok: true, model: 'x', cloud: false }, stt: { ok: true }, workIq: { on: false } };
 const TIMER = { kind: 'timer', do: 'start', seconds: 1500, label: 'tea', lang: 'en' };
 /** What the computer answers: a meeting that begins so many minutes from now, and what else is given. */
-const day = (inMinutes, more = {}) => { const now = Date.now(), start = Math.floor(now / MIN) * MIN + inMinutes * MIN; return { pieces: [{ kind: 'meeting', title: 'Budget review', start, end: start + 30 * MIN, where: 'Room 4' }], calendar: true, now, readAt: now, missing: [], ...more }; };
+const day = (inMinutes, more = {}) => { const now = Date.now(), start = Math.floor(now / MIN) * MIN + inMinutes * MIN; return { pieces: [{ kind: 'meeting', title: 'Budget review', start, end: start + 30 * MIN, where: 'Room 4', from: 'work' }], calendars: [{ id: 'work', readAt: now }], now, missing: [], ...more }; };
 const run = (steps, more = {}) => runPage({ health: [{ say: HEALTH }], beatMs: 100, recheckMs: 100, do: { day: day(40) }, steps, ...more });
 const asks = (r) => r.fetches.filter((f) => f.route === 'do/day').length;
 
@@ -15,7 +15,7 @@ test('the page asks for the day once it is ready, and the first screen says what
   const r = await run(async (page) => { await page.until('the day', () => /Budget review, Room 4/.test(page.last())); await page.wait(1300); });
   assert.match(drawn(r).at(-1), /^(?:40|39) min\n\d+:\d\d(?: [AP]M)? {2}Budget review, Room 4\n\nLocal AI ready\.\nTap to talk\.$/);
   assert.equal(asks(r), 1, 'not again within five minutes'); assert.deepEqual(mic(r), []);
-  const none = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); await page.wait(1300); }, { do: { day: { pieces: [], calendar: false, now: 1, readAt: 1, missing: [] } } });
+  const none = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); await page.wait(1300); }, { do: { day: { pieces: [], calendars: [], now: 1, missing: [] } } });
   assert.deepEqual(drawn(none), ['Local AI ready.\nTap to talk.'], 'with nothing known it is as it was');
   const old = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); await page.wait(1300); }, { do: {} });
   assert.deepEqual(drawn(old), ['Local AI ready.\nTap to talk.'], 'and so with a computer that does not know the question');
@@ -69,10 +69,24 @@ test('what is old is marked after a quarter of an hour and gone after an hour; a
   }, { do: { day: day(130) } });
   await run(async (page) => {
     const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
-    await page.until('the day', () => /Budget/.test(page.last())); page.opts.do.day = { pieces: [], calendar: false, now: 5, readAt: 5, missing: ['work'] };
+    await page.until('the day', () => /Budget/.test(page.last())); page.opts.do.day = { pieces: [], calendars: [], now: 5, missing: ['work'] };
     later = 6 * 60000; await page.until('asked again', () => page.sent('do/day') === 2); await page.wait(1200); if (!/Budget/.test(page.last())) throw new Error(page.last());
-    page.opts.do.day = { pieces: [], calendar: false, now: 5, readAt: 5, missing: [] };                  // switched off: gone at once
+    page.opts.do.day = { pieces: [], calendars: [], now: 5, missing: [] };                  // switched off: gone at once
     later = 12 * 60000; await page.until('hidden', () => page.last() === 'Local AI ready.\nTap to talk.');
+  });
+});
+
+test('a calendar that is silent from the start is asked for again soon, and said; one that was taken away goes, though another is silent', async () => {
+  await run(async (page) => {
+    const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
+    await page.until('said', () => page.last() === 'A calendar did not answer\n\nLocal AI ready.\nTap to talk.');
+    for (const n of [2, 3, 4]) { later += 21000; await page.until('asked again soon', () => page.sent('do/day') === n); }
+    later += 21000; await page.wait(1300); if (page.sent('do/day') !== 4) throw new Error('for ever'); later += 5 * 60000; await page.until('and then every five minutes', () => page.sent('do/day') === 5);
+  }, { do: { day: { pieces: [], calendars: [], now: 1, missing: ['work'] } } });
+  await run(async (page) => {
+    const real = Date.now.bind(Date); let later = 0; Date.now = () => real() + later;
+    await page.until('the day', () => /Budget/.test(page.last())); page.opts.do.day = { pieces: [], calendars: [], now: 1, missing: ['home'] }; later = 5.1 * 60000;
+    await page.until('gone', () => !/Budget/.test(page.last()) && /did not answer/.test(page.last()));
   });
 });
 

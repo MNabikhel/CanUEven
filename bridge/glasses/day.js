@@ -19,9 +19,9 @@ export const OLD_MS = 15 * MIN, GONE_MS = HOUR;   // what was read longer ago th
 const Z = L.size, S = L.strip;
 
 const WORDS = {
-  en: { next: 'Next {t}, {n}', in: 'in {d}', at: '{t}  {n}', until: 'Free until {t}, then {n}', done: 'No more meetings today', left: '{d} left', min: '{m} min', hours: '{h} h', both: '{h} h {m} min', meeting: 'Meeting', reminder: 'Reminder', off: ['No connection', 'No connection to the computer.'], asOf: 'as of {t}', and: ', ', status: ['', 'Cloud AI', 'Work IQ'] },
-  zh: { next: '下一个 {t}，{n}', in: '{d}后', at: '{t}  {n}', until: '{t} 前有空，然后{n}', done: '今天没有会议了', left: '还剩 {d}', min: '{m} 分钟', hours: '{h} 小时', both: '{h} 小时 {m} 分', meeting: '会议', reminder: '提醒', off: ['没有连接', '现在连不上电脑。'], asOf: '{t} 的日程', and: '，', status: ['', '云端 AI', 'Work IQ'] },
-  'zh-Hant': { next: '下一個 {t}，{n}', in: '{d}後', at: '{t}  {n}', until: '{t} 前有空，然後{n}', done: '今天沒有會議了', left: '還剩 {d}', min: '{m} 分鐘', hours: '{h} 小時', both: '{h} 小時 {m} 分', meeting: '會議', reminder: '提醒', off: ['沒有連線', '現在連不上電腦。'], asOf: '{t} 的行程', and: '，', status: ['', '雲端 AI', 'Work IQ'] },
+  en: { next: 'Next {t}, {n}', in: 'in {d}', at: '{t}  {n}', until: 'Free until {t}, then {n}', done: 'No more meetings today', left: '{d} left', min: '{m} min', hours: '{h} h', both: '{h} h {m} min', meeting: 'Meeting', reminder: 'Reminder', off: ['No connection', 'No connection to the computer.'], asOf: 'as of {t}', part: 'A calendar did not answer', and: ', ', status: ['', 'Cloud AI', 'Work IQ'] },
+  zh: { next: '下一个 {t}，{n}', in: '{d}后', at: '{t}  {n}', until: '{t} 前有空，然后{n}', done: '今天没有会议了', left: '还剩 {d}', min: '{m} 分钟', hours: '{h} 小时', both: '{h} 小时 {m} 分', meeting: '会议', reminder: '提醒', off: ['没有连接', '现在连不上电脑。'], asOf: '{t} 的日程', part: '有日历没有回应', and: '，', status: ['', '云端 AI', 'Work IQ'] },
+  'zh-Hant': { next: '下一個 {t}，{n}', in: '{d}後', at: '{t}  {n}', until: '{t} 前有空，然後{n}', done: '今天沒有會議了', left: '還剩 {d}', min: '{m} 分鐘', hours: '{h} 小時', both: '{h} 小時 {m} 分', meeting: '會議', reminder: '提醒', off: ['沒有連線', '現在連不上電腦。'], asOf: '{t} 的行程', part: '有行事曆沒有回應', and: '，', status: ['', '雲端 AI', 'Work IQ'] },
 };
 /** Where the AI is, as far as it is a warning: nothing for this computer's own. kind: 0 on this computer, 1 a cloud service, 2 with
  *  Work IQ. off: the computer cannot be reached, which counts for more. */
@@ -60,12 +60,16 @@ const midnight = (t, days = 0) => { const d = new Date(t); d.setHours(24 * days,
 const wholeHour = (t) => { const d = new Date(t); d.setMinutes(0, 0, 0); return d.getTime(); };
 
 /** What is known, put in order. pieces: [{ kind: 'meeting', 'reminder' or 'timer', title, start, end, where, line }].
- *  Answers { state, at, blocks, marks, next, minutes, now }, or null when there is nothing to show but the clock. */
-export function readDay({ now, pieces = [], calendar = false, readAt = 0 }) {
+ *  partly: one of the calendars did not answer, and nothing it said is held. Answers { state, blocks, marks, next, minutes, now }, or
+ *  null when there is nothing to show but the clock. */
+export function readDay({ now, pieces = [], calendar = false, readAt = 0, partly = false }) {
   const m = Math.floor(now / MIN) * MIN, age = m - Math.floor(readAt / MIN) * MIN, tonight = midnight(m, 1);
   // what was read long ago, or yesterday, says nothing about now
   const known = calendar && age < GONE_MS && !(age >= OLD_MS && midnight(readAt) !== midnight(m));
-  const good = pieces.filter((p) => Number.isFinite(p.start) && !p.allDay && (p.kind !== 'meeting' || (known && p.end > p.start)));
+  // only then may it say that nothing comes: "free until", "no more meetings", the house at the end
+  const sure = known && !partly && midnight(readAt) === midnight(m);
+  // one without an end is a moment: it can come next, but is never on
+  const good = pieces.filter((p) => Number.isFinite(p.start) && !p.allDay && (p.kind !== 'meeting' || (known && p.end >= p.start)));
   const blocks = [];
   for (const p of good.filter((x) => x.kind === 'meeting' && x.end > midnight(m)).sort((a, b) => a.start - b.start || a.end - b.end)) {
     const last = blocks.at(-1);
@@ -73,13 +77,14 @@ export function readDay({ now, pieces = [], calendar = false, readAt = 0 }) {
   }
   while (blocks.at(-1)?.start >= tonight + HOUR) blocks.pop();             // only now: one of the night can lengthen one of the evening
   const marks = good.filter((p) => p.kind !== 'meeting' && p.start > m && p.start < tonight + HOUR).sort((a, b) => a.start - b.start);
-  const on = blocks.find((b) => b.start <= m && b.end > m), ahead = blocks.filter((b) => b.start > m), before = blocks.filter((b) => b.end <= m).at(-1);
+  const on = blocks.find((b) => b.start <= m && b.end > m), ahead = blocks.filter((b) => b.start > m), before = blocks.filter((b) => b.end <= m && b.end > b.start).at(-1);
   // a timer is a mark on the strip and has its own line: what is next is what begins
   const next = [...ahead, ...marks.filter((x) => x.kind === 'reminder')].sort((a, b) => a.start - b.start)[0] ?? null;
-  if (!known && !next && !marks.length) return null;
-  const minutes = on ? Math.ceil((on.end - m) / MIN) : next ? Math.ceil((next.start - m) / MIN) : 0;
-  const state = on ? 'meeting' : next && minutes <= SOON ? 'soon' : known && next && before && m - before.end < JUST * MIN ? 'justFree' : next || marks.length ? 'free' : 'done';
-  return { state, known, now: m, on, next, minutes, blocks, ahead, marks, old: known && age >= OLD_MS ? readAt : 0 };
+  if (!sure && !partly && !on && !next && !marks.length) return null;
+  // between whole minutes, as both clocks show them: 10:00 and "20 min" is 10:20
+  const until = (t) => Math.max(1, Math.floor(t / MIN) - m / MIN), minutes = on ? until(on.end) : next ? until(next.start) : 0;
+  const state = on ? 'meeting' : next && minutes <= SOON ? 'soon' : sure && next && before && m - before.end < JUST * MIN ? 'justFree' : next || marks.length || !sure ? 'free' : 'done';
+  return { state, sure, now: m, on, next, minutes, blocks, ahead, marks, old: known && age >= OLD_MS ? readAt : 0 };
 }
 
 const HOUSE = [L.right - S.house - 2, S.y + S.high / 2];
@@ -89,10 +94,10 @@ function house(lit) {
   return [{ path: [x, roof + 11, x + w / 2, roof, x + w, roof + 11], line, width: L.line }, { path: [x + 4, roof + 11, x + 4, low, x + w - 4, low, x + w - 4, roof + 11], line, width: L.line }];
 }
 /** Where a moment lies on the strip. It begins with the hour of the first thing, or with this one, and ends with the last thing. */
-function scale({ now, blocks, marks, known }) {
+function scale({ now, blocks, marks, sure }) {
   // one that lasts for days is as long as this one
   const all = [...blocks, ...marks], from = wholeHour(Math.max(midnight(now), Math.min(now, ...all.map((p) => p.start))));
-  const to = Math.max(from + HOUR, now + MIN, Math.min(midnight(now, 1) + HOUR, Math.max(...all.map((p) => p.end ?? p.start)))), room = (known ? HOUSE[0] - 10 : L.right - 6) - L.left;
+  const to = Math.max(from + HOUR, now + MIN, Math.min(midnight(now, 1) + HOUR, Math.max(...all.map((p) => p.end ?? p.start)))), room = (sure ? HOUSE[0] - 10 : L.right - 6) - L.left;
   return { from, to, end: L.left + room, x: (t) => Math.round(L.left + (Math.min(to, Math.max(from, t)) - from) / (to - from) * room) };
 }
 function strip(day, { lang, hour12, hours }) {
@@ -114,7 +119,7 @@ function strip(day, { lang, hour12, hours }) {
     out.push({ path: [x, S.mark + 6, x, more && x > at.end - wide(more, Z.small) - 6 ? S.y - 10 : S.y], line, width: L.line, blunt: true }, { circle: [x, S.mark, 5], line, width: L.line, ...(p.kind === 'reminder' ? { fill: line } : { fill: 0 }) });
   }
   if (!empty) out.push({ path: [here, S.y - S.high / 2 - 2, here, S.y + S.high / 2 + 2], line: L.on, width: L.line });
-  if (day.known) out.push(...house(empty));
+  if (day.sure) out.push(...house(empty));
   if (hours && !empty) {
     const steps = [1, 2, 3, 4, 6], per = (at.end - L.left) / ((at.to - at.from) / HOUR), step = steps.find((n) => n * per >= 52) ?? 6;
     for (const d = new Date(at.from); d.getTime() <= at.to; d.setHours(d.getHours() + 1)) {
@@ -130,14 +135,14 @@ function strip(day, { lang, hour12, hours }) {
  *  one of them needs its own double tap. kind: 0 on this computer, 1 a cloud service, 2 with Work IQ. off: the computer cannot be
  *  reached. answer: is there a last answer to go back to. Answers { shapes, words, bottom, state };
  *  words: what is next, said in lines, without the clock and the line that runs on. */
-export function dayPicture({ now, pieces, calendar, readAt, notes = [], lang = 'en', hour12 = false, kind = 0, off = false, answer = false }) {
+export function dayPicture({ now, pieces, calendar, readAt, partly = false, notes = [], lang = 'en', hour12 = false, kind = 0, off = false, answer = false }) {
   if (notes.length > 1 || notes.some((n) => n.ends)) return null;
-  const day = readDay({ now, pieces, calendar, readAt });
+  const day = readDay({ now, pieces, calendar, readAt, partly });
   if (!day) return null;
   const w = WORDS[lang] ?? WORDS.en, time = (t) => timeText(t, { hour12, lang }), { state, next, minutes } = day;
-  const old = day.old ? fill(w.asOf, { t: time(day.old) }) : '', about = [whereWords(lang, kind, off), old].filter(Boolean).join('   ');
+  const news = partly && !off ? w.part : day.old ? fill(w.asOf, { t: time(day.old) }) : '', about = [whereWords(lang, kind, off), news].filter(Boolean).join('   ');
   const note = notes[0], bottom = homeKeys(lang, { notes, answer, off });
-  const shapes = about ? [quiet(about, L.left, L.top, Z.small, { room: 400 })] : [], clock = time(day.now), words = [old];
+  const shapes = about ? [quiet(about, L.left, L.top, Z.small, { room: 400 })] : [], clock = time(day.now), words = [news];
   const corner = () => shapes.push(quiet(clock, L.right, L.top + 4, Z.text, { align: 'right' }));
   const under = () => { if (note) shapes.push(...(note.opens ? [{ icon: 'down', at: [MARK, S.under + 2], size: L.icon.mark, width: L.line, light: L.on }] : []), (note.opens ? T : quiet)(note.text, L.mark, S.under + 2, wide(note.text, Z.text) > L.right - L.mark ? Z.small : Z.text, { room: L.right - L.mark })); };
   const done = () => ({ shapes, bottom, state, words: words.filter(Boolean).join('\n') });
@@ -154,7 +159,11 @@ export function dayPicture({ now, pieces, calendar, readAt, notes = [], lang = '
   // the one line that runs on is what is next itself: it is said once, with its arrow
   const same = Boolean(note && next?.line && next.line === note.text);
   if (state === 'soon') { const text = fill(w.min, { m: minutes }); corner(); big(text); words.push(text); } else big(clock);
-  if (same) { shapes.push(...(note.opens ? [{ icon: 'down', at: [MARK, S.line], size: L.icon.mark, width: L.line, light: L.on }] : []), T(note.text, L.mark, S.line, Z.text, { room: L.right - L.mark })); } else if (state === 'done') line(w.done);
+  if (same) {
+    const much = state === 'soon' ? '' : fill(w.in, { d: span(w, minutes) }), room = L.right - L.mark - (much ? wide(much, Z.small) + 16 : 0);
+    shapes.push(...(note.opens ? [{ icon: 'down', at: [MARK, S.line], size: L.icon.mark, width: L.line, light: L.on }] : []), T(note.text, L.mark, S.line, Z.text, { room }));
+    if (much) { shapes.push(quiet(much, L.right, S.line, Z.small, { align: 'right' })); words.push(much); }
+  } else if (state === 'done') line(w.done);
   else if (next) {
     const soon = state === 'soon', form = w[{ soon: 'at', justFree: 'until' }[state] ?? 'next'], long = span(w, minutes), much = soon ? '' : state === 'justFree' ? long : fill(w.in, { d: long });
     const where = soon ? String(next.of?.[0]?.where ?? '').trim() : '', room = L.wide - (much ? wide(much, Z.small) + 20 : 0);

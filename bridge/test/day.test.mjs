@@ -37,7 +37,7 @@ function lasts(m, lang) {
 }
 /** { left } while a meeting is on, { until } when something begins within the hour, or else { } for the clock. */
 function rule(now, pieces, calendar = true) {
-  const shown = now - (now % MIN), up = (t) => Math.ceil((t - shown) / MIN), meetings = calendar ? pieces.filter((p) => p.kind === 'meeting' && !p.allDay) : [];
+  const shown = now - (now % MIN), up = (t) => Math.max(1, (t - (t % MIN) - shown) / MIN), meetings = calendar ? pieces.filter((p) => p.kind === 'meeting' && !p.allDay && !(p.end < p.start)) : [];
   let end = Math.max(0, ...meetings.filter((p) => p.start <= shown && shown < p.end).map((p) => p.end));
   if (end) {
     // whatever begins before this ends makes it longer, and that may bring in another one
@@ -80,6 +80,7 @@ const DAYS = {
   'more than 8 pieces': [...Array.from({ length: 12 }, (_, i) => meet(`Number ${i + 1}`, at(8, i * 45), at(8, i * 45 + 30))), remind('Call', at(9, 40)), timer(at(12, 12))],
   'reminders and timers, no calendar': [remind('Tablets', at(8)), timer(at(8, 20)), timer(at(12)), remind('Call', at(12, 30)), remind('Shop', at(17, 5)), timer(at(23, 30))],
   'odd seconds': [meet('Odd', at(10, 0, 20), at(10, 30, 40)), meet('Within one minute', at(12, 0, 10), at(12, 0, 50)), meet('Next to it', at(13, 0, 59), at(13, 45, 1)), remind('Call', at(15, 15, 30))],
+  'without an end': [meet('Pick up the children', at(9), at(9)), meet('Weekly', at(11), at(12)), meet('Inside it', at(11, 30), at(11, 30)), meet('Doorbell', at(15, 0, 30), at(15, 0, 30)), meet('Backwards', at(17), at(16))],
   'a long title and none': [meet(LONG, at(9), at(10)), meet('', at(11), at(12)), meet(undefined, at(13), at(14)), remind(LONG, at(16)), remind('', at(18))],
 };
 const without = (name) => (name.includes('no calendar') ? { calendar: false } : {});
@@ -238,6 +239,25 @@ test("what was read a while ago says from when it is, and is gone after an hour 
   // read at 23:30: at midnight that was yesterday's, though it is only half an hour old
   assert.match(picture(at(23, 59), pieces, { readAt: at(23, 30) }).words, /as of 23:30[\s\S]*Night/);
   for (const m of [0, 1, 29, 31]) assert.doesNotMatch(picture(at(24, m), pieces, { readAt: at(23, 30) }).words, /Night|as of/);
+});
+test('a calendar that did not answer: it is said, and nothing is claimed to be free or over', () => {
+  const pieces = DAYS['back to back'];
+  for (const view of VIEWS) for (let now = at(0); now < at(24); now += MIN) {
+    const p = picture(now, pieces, { ...view, partly: true });
+    assert.match(p.words.split('\n')[0], /did not answer|没有回应|沒有回應/); assert.doesNotMatch(p.words, /Free until|No more|前有空|没有会议|沒有會議/); assert.ok(!['justFree', 'done'].includes(p.state));
+    assert.ok(!p.shapes.some((s) => s.path?.length === 10 && s.path[1] > 150), 'and no house'); if (!(now % (15 * MIN))) assert.deepEqual(outside(p), []);
+  }
+  assert.equal(picture(at(9), [], { calendar: false, partly: true }).words, 'A calendar did not answer');
+  assert.doesNotMatch(picture(at(9), [], { partly: true, off: true }).words, /did not answer/, 'without a connection that is all there is to say');
+});
+test('a new day is not called over or free before it was read', () => {
+  assert.equal(picture(at(24, 3), [], { readAt: at(23, 58) }), null); assert.equal(picture(at(23, 59), [], { readAt: at(23, 58) }).state, 'done');
+  assert.match(picture(at(24, 3), [meet('Night', at(24, 40), at(25))], { readAt: at(23, 58) }).words, /^37 min\n/);
+});
+test('"in 20 minutes" said at half past a minute is 20 minutes, and fits both times that are shown', () => {
+  const start = at(10, 20, 30), pieces = [{ ...remind('Call Sam', start), line: 'Call Sam: up at 10:20' }], notes = [{ text: 'Call Sam: up at 10:20', opens: true }];
+  assert.equal(picture(at(10, 0, 30), pieces, { notes }).words, '20 min'); assert.equal(picture(at(10, 19, 59), pieces, { notes }).words, '1 min');
+  const far = picture(at(8, 5, 31), pieces, { notes }); assert.equal(far.words, 'in 2 h 15 min', 'how long is said beside the line too'); assert.deepEqual(outside(far), []);
 });
 test('two running lines, or one with a double tap of its own, are left to the ordinary first screen', () => {
   const pieces = DAYS['back to back'], now = at(8, 30);

@@ -718,20 +718,25 @@ function endTool() { askedOver = cardShown; notice = null; tools.away(); toolBut
 // ---- the day on the first screen (glasses/day.js) ----
 // What the computer knows of today (features/day.mjs), as it was last heard, and the timers that run on this page. It is kept
 // when the computer cannot be reached; day.js marks what is old and drops it.
-const DAY_MS = 5 * 60000;
-let known = { pieces: [], calendar: false, readAt: 0 }, dayAsked = -Infinity, dayAsks = 0;
+const DAY_MS = 5 * 60000, DAY_SOON_MS = 20000, DAY_TRIES = 3, DAY_HELD_MS = 54 * 60000;
+const NO_DAY = { pieces: [], calendars: {}, calendar: false, readAt: 0, partly: false };
+let known = NO_DAY, dayAsked = -Infinity, dayAsks = 0, dayWait = DAY_MS, dayTries = 0;
 async function askDay() {
   if (!glasses) return;                    // the page alone shows no picture of the day
   const mine = ++dayAsks; dayAsked = Date.now();
   const got = await call('do/day', {}, 20000).catch(() => null);
   if (!Array.isArray(got?.pieces) || mine !== dayAsks) return;
-  const calendar = (list) => list.filter((p) => p.kind === 'meeting'), others = got.pieces.filter((p) => p.kind !== 'meeting');
-  // the calendar did not answer this time: what it said before stays, with its own age
-  if (!got.calendar && got.missing?.some((m) => m !== 'reminders')) known = { ...known, pieces: [...calendar(known.pieces), ...others] };
-  // how old it is by the computer's own clock: the phone's can be a little off
-  else known = { pieces: got.pieces, calendar: got.calendar === true, readAt: Date.now() - Math.max(0, (got.now - got.readAt) || 0) };
+  // how old each calendar is, by the computer's own clock: the phone's can be a little off
+  const here = Date.now(), calendars = {}, late = got.missing ?? [], silent = late.filter((id) => id !== 'reminders');
+  for (const c of got.calendars ?? []) calendars[c.id] = here - Math.max(0, (got.now - c.readAt) || 0);
+  // what did not answer this time keeps what it said within the hour; what is not named any more was taken away, and goes
+  for (const id of silent) if (here - known.calendars[id] < DAY_HELD_MS) calendars[id] = known.calendars[id];
+  const kept = known.pieces.filter((p) => late.includes(p.from) && (p.from === 'reminders' || p.from in calendars)), times = Object.values(calendars);
+  known = { pieces: [...got.pieces, ...kept], calendars, calendar: times.length > 0, readAt: times.length ? Math.min(...times) : 0, partly: silent.some((id) => !(id in calendars)) };
+  dayTries = silent.length ? dayTries + 1 : 0;
+  dayWait = dayTries && dayTries <= DAY_TRIES ? DAY_SOON_MS : DAY_MS;      // a slow one is often there a moment later
 }
-const dayIsOver = () => Math.abs(Date.now() - dayAsked) >= DAY_MS || new Date(dayAsked).getDate() !== new Date().getDate();
+const dayIsOver = () => Math.abs(Date.now() - dayAsked) >= dayWait || new Date(dayAsked).getDate() !== new Date().getDate();
 /** The picture of the day with its words, or null when nothing is known of it, or more runs on than it has room for. */
 const theDay = () => (first.guides ? null : dayPicture({ now: Date.now(), ...known, pieces: [...known.pieces, ...tools.ends], notes: tools.notes, lang: menuLang, hour12: twelve(), kind: readyKind(), off: !health, answer: Boolean(card) }));
 /** The computer cannot be reached, and there is something of its own on this page that is worth more than the news of that: the
@@ -1554,7 +1559,7 @@ let wipedSeen = null;
 function heardWiped(wiped = '') {
   const clear = wipedSeen !== null && wiped !== wipedSeen;       // also a mark that is gone: then nobody can tell
   wipedSeen = wiped;
-  if (clear) { card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons(); known = { pieces: [], calendar: false, readAt: 0 }; askDay(); }
+  if (clear) { card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons(); known = NO_DAY; askDay(); }
 }
 /** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
 function leaveWorkIq() {

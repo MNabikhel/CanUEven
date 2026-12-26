@@ -18,7 +18,7 @@ const item = (id, inHours, label = 'Call Sam') => ({ id, at: Date.now() + inHour
 test('the reminders of today go to the first screen, those of other days and those that are over do not', async (t) => {
   const r = await ask(folder(t, { items: [item('a', -1), item('b', 2), item('c', 24 * 3)] }));
   assert.equal(r.pieces.length, 1); assert.deepEqual([r.pieces[0].kind, r.pieces[0].title], ['reminder', 'Call Sam']); assert.ok(Math.abs(r.pieces[0].start - Date.now() - 2 * HOUR) < 5000);
-  assert.equal(r.calendar, false); assert.deepEqual(r.missing, []); assert.ok(Math.abs(r.readAt - Date.now()) < 5000);
+  assert.equal(r.pieces[0].from, 'reminders'); assert.deepEqual([r.calendars, r.missing], [[], []]); assert.ok(Math.abs(r.now - Date.now()) < 5000);
 });
 
 test('with notes off there are none, and one for encrypted connections only stays away from a page without one', async (t) => {

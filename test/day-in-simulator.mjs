@@ -17,9 +17,9 @@ const until = async (what, ok, tries = 120) => { for (let i = 0; i < tries; i++)
 const start = (cmd, args, env = {}, cwd = root) => { const log = fs.openSync(path.join(out, `${procs.length + 1}-${path.basename(cmd)}.log`), 'w'), p = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', log, log] }); procs.push(p); return p; };
 
 const at = (h, m) => new Date(2026, 11, 28, h, m, 5).getTime(), whole = (h, m) => new Date(2026, 11, 28, h, m).getTime();
-const meet = (title, a, b, where = '') => ({ kind: 'meeting', title, start: a, end: b, where });
+const meet = (title, a, b, where = '') => ({ kind: 'meeting', title, start: a, end: b, where, from: 'made-up' });
 const PIECES = [meet(zh ? '周会' : 'Weekly', whole(8, 30), whole(9, 0)), meet(zh ? '预算评审' : 'Budget review', whole(10, 30), whole(11, 30), zh ? '4 号会议室' : 'Room 4'), meet(zh ? '设计' : 'Design', whole(13, 0), whole(14, 0)),
-  { kind: 'reminder', title: zh ? '给水管工打电话' : 'Call the plumber', start: whole(16, 0) }, meet(zh ? '一对一' : 'One to one', whole(16, 30), whole(17, 30))];
+  { kind: 'reminder', title: zh ? '给水管工打电话' : 'Call the plumber', start: whole(16, 0), from: 'reminders' }, meet(zh ? '一对一' : 'One to one', whole(16, 30), whole(17, 30))];
 const page = { ahead: 0, down: false, type: '' };
 const CLOCK = `<script>{ localStorage.setItem('canueven-first-steps', '{"asked":true,"tips":{},"closed":2}'); const Real = Date; let ahead = __AHEAD__; globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + ahead); } static now() { return Real.now() + ahead; } };
   setInterval(async () => { const r = await fetch('/from-the-test').then((x) => x.json()).catch(() => null); if (!r) return; ahead = r.ahead; if (r.type) { document.getElementById('q').value = r.type; document.getElementById('s').click(); } }, 200); }</script>`;
@@ -27,7 +27,7 @@ const proxy = http.createServer((req, res) => {
   const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', () => {
     if (req.url === '/from-the-test') { res.end(JSON.stringify({ ahead: page.ahead, type: page.type })); page.type = ''; return; }
     if (page.down) { req.socket.destroy(); return; }                       // the computer cannot be reached
-    if (req.url.endsWith('/do/day')) { const now = Date.now(); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ pieces: PIECES, calendar: true, now, readAt: now, missing: [] })); return; }
+    if (req.url.endsWith('/do/day')) { const now = Date.now(); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ pieces: PIECES, calendars: [{ id: 'made-up', readAt: now }], now, missing: [] })); return; }
     const on = http.request({ host: '127.0.0.1', port: PORT, method: req.method, path: req.url, headers: { ...req.headers, host: `127.0.0.1:${PORT}`, 'accept-encoding': 'identity' } }, (r) => {
       if (req.url !== `/k/${KEY}/`) { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
       const got = []; r.on('data', (c) => got.push(c)); r.on('end', () => { res.writeHead(r.statusCode, { 'Content-Type': r.headers['content-type'] }); res.end(Buffer.concat(got).toString().replace(/<head[^>]*>/, (h) => h + CLOCK.replace('__AHEAD__', String(page.ahead)))); });

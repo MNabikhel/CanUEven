@@ -9,7 +9,7 @@ const NAMES = { en: ['Budget review', 'Room 4', 'Design', 'Weekly', 'Call the pl
 
 export default async function ({ add }) {
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const hour12 of [false, true]) {
-    const [budget, room, design, weekly, call, pasta, long, list] = NAMES[lang], tag = hour12 ? '12h' : '24h';
+    const [budget, room, design, weekly, call, pasta, long, list] = NAMES[lang], tag = hour12 ? '12h' : '24h', up = lang === 'en' ? `${call}: up at ${hour12 ? '4:00 PM' : '16:00'}` : `${call}：${hour12 ? '下午4:00' : '16:00'} 到${lang === 'zh' ? '点' : '點'}`;
     const meet = (title, start, end, where = '') => ({ kind: 'meeting', title, start, end, where });
     const pieces = [meet(weekly, at(8, 30), at(9)), meet(budget, at(10, 30), at(11, 30), room), meet(design, at(13), at(14)), meet(design, at(14, 15), at(15)), { kind: 'reminder', title: call, start: at(16) }, meet(weekly, at(16, 30), at(17, 30))];
     const day = (id, h, m, more = {}, note = '') => { const picture = dayPicture({ now: at(h, m), pieces, calendar: true, readAt: at(h, m), lang, hour12, ...more }); add(`${id}-${tag}`, lang, picture && { picture }, note); };
@@ -22,6 +22,8 @@ export default async function ({ add }) {
       day('meeting-list', 11, 5, { notes: [{ text: list, opens: true }] });
       day('off', 9, 32, { off: true, readAt: at(9, 10) }); day('cloud', 9, 12, { kind: 1 });
       day('reminders-only', 9, 12, { calendar: false }); day('reminder-soon', 15, 40, { calendar: false }); day('hour-away', 9, 30);
+      day('silent', 9, 12, { partly: true }); day('silent-all', 9, 12, { pieces: [], calendar: false, partly: true }); day('silent-old', 9, 32, { partly: true, kind: 1, readAt: at(9, 10) });
+      day('one-reminder', 9, 12, { calendar: false, pieces: [{ kind: 'reminder', title: call, start: at(16), line: up }], notes: [{ text: up, opens: true }] });
       add(`today-${tag}`, lang, { picture: homePicture({ lang, time: hour12 ? '9:12 AM' : '9:12', words: '' }) }, "today's first screen");
     }
   }

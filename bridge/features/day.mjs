@@ -13,19 +13,20 @@ const DAY_MS = 26 * 3600000;               // the day and a little of the next: 
 function reminders(ctx, now) {
   const kept = switches(ctx.folder);
   if (!kept.on || (kept.encryptedOnly && !ctx.encrypted)) return [];
-  return readReminders(ctx.folder).filter((i) => i.at > now && i.at < now + DAY_MS).map((i) => ({ kind: 'reminder', title: String(i.label ?? ''), start: i.at }));
+  return readReminders(ctx.folder).filter((i) => i.at > now && i.at < now + DAY_MS).map((i) => ({ kind: 'reminder', title: String(i.label ?? ''), start: i.at, from: 'reminders' }));
 }
 
 const day = {
   name: 'day',
   phone: {
-    /** { pieces: [{ kind, title, start, end, where, allDay }], calendar, now, readAt, missing }. calendar: is a calendar among them; missing: what could
-     *  not be read ('reminders'), never why, and never a title. */
+    /** { pieces: [{ kind, title, start, end, where, allDay, from }], calendars: [{ id, readAt }], now, missing }, in milliseconds. from: which
+     *  calendar a piece is of, or 'reminders'; calendars: those that are among them; missing: what could not be read, by the same names,
+     *  never why, and never a title. The page keeps for a while what a missing one said before. */
     'GET day': (ctx) => {
       const now = Date.now(), missing = [];
       let pieces = [];
       try { pieces = reminders(ctx, now); } catch { missing.push('reminders'); }
-      return { pieces, calendar: false, now, readAt: now, missing };
+      return { pieces, calendars: [], now, missing };
     },
   },
 };
