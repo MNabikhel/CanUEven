@@ -1,24 +1,25 @@
 // A checklist: swipe to move, tap to tick. It is kept until the page closes; the next page takes it back (carried.js).
 import { listScene, titleFits } from './scenes.js';
 import { canPaint } from './pick.js';
+import { keys } from './menu.js';
 import { cut, wrap, widthOf, inLanguage, timeText, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
-    list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', left: '{t}: {n} left', none: '{t}: all done', noList: 'There is no list yet.\nSay "make a packing list for a weekend".', noneHere: 'No list on this page.\nFor one on your glasses, ask there.',
+    list: 'List', left: '{t}: {n} left', none: '{t}: all done', noList: 'There is no list yet.\nSay "make a packing list for a weekend".', noneHere: 'No list on this page.\nFor one on your glasses, ask there.',
     said: '{item}, {state}, {at} of {all}', ticked: '{item}, ticked', done: 'ticked', open: 'not ticked',
     allDone: 'All done!', more: 'and {n} more',
-    over: 'Not taken: {x} more', long: 'Only the first {x} lines', back: 'Back as it was: {x}', noSuch: 'There is no {x} on this list.', already: 'Already on the list: {x}', empty: 'Nothing is on the list.\nSay "add milk".', gone: 'The list is gone again.', nothing: 'There is nothing to take back.', replaced: 'Say "undo" for {x}', oldOne: 'Old one: "show my old list"', noList_: 'No {x} list. This is another', addedTo: 'Added to {x}', del: 'Delete {x}? {n} things.', delOne: 'Delete {x}? 1 thing.', bring: 'Bring back {x}?', yesNo: 'Tap: yes   Swipe: no',
+    over: 'Not taken: {x} more', long: 'Only the first {x} lines', back: 'Back as it was: {x}', noSuch: 'There is no {x} on this list.', already: 'Already on the list: {x}', empty: 'Nothing is on the list.\nSay "add milk".', gone: 'The list is gone again.', nothing: 'There is nothing to take back.', replaced: 'Say "undo" for {x}', oldOne: 'Old one: "show my old {x}"', noList_: 'No {x} list. This is another', addedTo: 'Added to {x}', del: 'Delete {x}? {n} things.', delOne: 'Delete {x}? 1 thing.', bring: 'Bring back {x}?', yesNo: 'Tap: yes   Swipe: no',
   },
   zh: {
     said: '{item}，{state}，第 {at} 项，共 {all} 项', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
-    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', noneHere: '这个页面上没有清单。\n眼镜上的清单，请在眼镜上问。', allDone: '全部完成！', more: '还有 {n} 项',
-    over: '还有 {x} 项没加上', long: '只取了前 {x} 项', back: '已恢复：{x}', noSuch: '清单上没有{x}。', already: '清单上已经有了：{x}', empty: '清单是空的。\n可以说“加牛奶”。', gone: '清单又没有了。', nothing: '没有可以撤销的。', replaced: '说“撤销”找回{x}', oldOne: '旧的：说“显示旧清单”', noList_: '没有{x}清单，这是另一个', addedTo: '已加到{x}', del: '要删除{x}吗？共 {n} 项。', delOne: '要删除{x}吗？共 1 项。', bring: '要找回{x}吗？', yesNo: '轻点：是   滑动：否',
+    list: '清单', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', noneHere: '这个页面上没有清单。\n眼镜上的清单，请在眼镜上问。', allDone: '全部完成！', more: '还有 {n} 项',
+    over: '还有 {x} 项没加上', long: '只取了前 {x} 项', back: '已恢复：{x}', noSuch: '清单上没有{x}。', already: '清单上已经有了：{x}', empty: '清单是空的。\n可以说“加牛奶”。', gone: '清单又没有了。', nothing: '没有可以撤销的。', replaced: '说“撤销”找回{x}', oldOne: '旧的：说“显示旧{x}”', noList_: '没有{x}清单，这是另一个', addedTo: '已加到{x}', del: '要删除{x}吗？共 {n} 项。', delOne: '要删除{x}吗？共 1 项。', bring: '要找回{x}吗？', yesNo: '轻点：是   滑动：否',
   },
   'zh-Hant': {
     said: '{item}，{state}，第 {at} 項，共 {all} 項', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
-    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', noneHere: '這個頁面上沒有清單。\n眼鏡上的清單，請在眼鏡上問。', allDone: '全部完成！', more: '還有 {n} 項',
-    over: '還有 {x} 項沒加上', long: '只取了前 {x} 項', back: '已恢復：{x}', noSuch: '清單上沒有{x}。', already: '清單上已經有了：{x}', empty: '清單是空的。\n可以說「加牛奶」。', gone: '清單又沒有了。', nothing: '沒有可以撤銷的。', replaced: '說「撤銷」找回{x}', oldOne: '舊的：說「顯示舊清單」', noList_: '沒有{x}清單，這是另一個', addedTo: '已加到{x}', del: '要刪除{x}嗎？共 {n} 項。', delOne: '要刪除{x}嗎？共 1 項。', bring: '要找回{x}嗎？', yesNo: '輕點：是   滑動：否',
+    list: '清單', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', noneHere: '這個頁面上沒有清單。\n眼鏡上的清單，請在眼鏡上問。', allDone: '全部完成！', more: '還有 {n} 項',
+    over: '還有 {x} 項沒加上', long: '只取了前 {x} 項', back: '已恢復：{x}', noSuch: '清單上沒有{x}。', already: '清單上已經有了：{x}', empty: '清單是空的。\n可以說「加牛奶」。', gone: '清單又沒有了。', nothing: '沒有可以撤銷的。', replaced: '說「撤銷」找回{x}', oldOne: '舊的：說「顯示舊{x}」', noList_: '沒有{x}清單，這是另一個', addedTo: '已加到{x}', del: '要刪除{x}嗎？共 {n} 項。', delOne: '要刪除{x}嗎？共 1 項。', bring: '要找回{x}嗎？', yesNo: '輕點：是   滑動：否',
   },
 };
 
@@ -83,10 +84,10 @@ export default {
     }
     const within = (l) => { l.at = Math.max(0, Math.min(l.at, l.items.length - 1)); };
     /** Lines go, are ticked, become another or are added. A name that is not there is said, not guessed. */
-    function change({ add = [], off = [], tick = [], untick = [], swap = [], offAt, tickAt }) {
+    function change({ add = [], off = [], tick = [], untick = [], swap = [], offAt, tickAt }, title = '') {
       const was = copy(), missing = [], there = [], names = [];
       let what = '';
-      list ??= { id: ++lists, title: '', items: [], at: 0 };
+      list ??= { id: ++lists, title, items: [], at: 0 };
       // "the first one", said of a list whose words only the glasses have (talk/list.mjs)
       const placed = (which) => (which && list.items.length ? [list.items.at(which === 'last' ? -1 : 0).text] : []);
       off = [...off, ...placed(offAt)]; tick = [...tick, ...placed(tickAt)];
@@ -119,29 +120,33 @@ export default {
         let then = null;
         line = null;
         if (tool.do === 'start') { const was = copy(); setAside(copy()); list = { id: ++lists, mark: tool.mark, title: tool.title, items: lines(tool.items), at: 0 }; did('start', [tool.title || words.list], was);
-          // one list is held: the one that made room is named, while something on it was still open
-          if (was?.items.some((i) => !i.done)) then = () => (was.title && was.title === list.title ? tellTop('oldOne', '') : tellTop('replaced', was.title || words.list)); }
+          // one list is held: the one that made room is named, while something on it was still open. An older one of
+          // the same kind comes first: the new one looks like it, and nothing else says that it is still there
+          const waits = (l) => l?.items.some((i) => !i.done), type = listType(list.title), same = type ? older.findLast((o) => o.id !== was?.id && listType(o.title) === type) : null;
+          if (waits(was) && was.title && was.title === list.title) then = () => tellTop('oldOne', words.list.toLowerCase());
+          else if (waits(same)) then = () => tellTop('oldOne', titleOf(type, tool.lang).toLowerCase());
+          else if (waits(was)) then = () => tellTop('replaced', was.title || words.list); }
         else if (tool.do === 'add') {
           // "add bananas to my shopping list" with the packing list up: not on that one
-          const got = bring(tool.name, false);
-          if (got === 'none') { setAside(copy()); list = { id: ++lists, title: titleOf(tool.name, tool.lang), items: [], at: 0 }; }
-          then = change({ add: tool.items });
+          const got = bring(tool.name, false), was = copy(), last = done;
+          if (got === 'none') { setAside(was); list = null; }
+          then = change({ add: tool.items }, TITLES[tool.name] ? titleOf(tool.name, tool.lang) : '');      // a new list has the name that was said
+          if (got === 'none' && done !== last) done.was = was;             // "undo": the list before it, not an empty new one
           if (got !== 'same') { const say = then, to = list.title || words.list; then = () => { say(); tellTop('addedTo', to); }; }
         }
         else if (tool.do === 'undo') {
           if (!done) return tell(words.nothing);
-          const was = copy(), { label } = done;
+          const was = copy(), { label, did: how } = done;
           list = done.was && { ...done.was }; did('undo', [label], was);   // undo again puts it forward
           if (!list) return tell(words.gone);
           older = older.filter((o) => o.id !== list.id);
-          if (was && was.id !== list.id) setAside(was);
+          if (was && was.id !== list.id && how !== 'add') setAside(was);      // one that only the taken back line had made is gone
           then = () => tellTop('back', was && was.id !== list.id ? list.title || words.list : label);     // what is shown now
         } else if (tool.do === 'show' && list && bring(tool.name, tool.old) === 'none') then = () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name);
         else if (!list) return tell(voice?.() === false ? words.noneHere : words.noList);       // the computer's page knows nothing of the list on the glasses
         else if (tool.do !== 'change') { /* shown as it is */ }
-        else if (!tool.clear) then = change(tool);
-        else if (bring(tool.name, false, true) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
-        else then = change({ off: list.items.map((i) => i.text) });
+        else if (bring(tool.name, false, tool.clear) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
+        else then = change(tool.clear ? { off: list.items.map((i) => i.text) } : tool);
         list.lang = tool.lang; came = '';
         // what was over the limit is said here, after anything else this order has to say
         if (tool.over || tool.cut) { const first = then; then = () => { first?.(); tellTop(tool.over ? 'over' : 'long', tool.over || list.items.length); }; }
@@ -149,11 +154,12 @@ export default {
         return open();
       },
       /** For another tool: these lines go on the list without opening it, on a new one with this title when there is
-       *  none or another title is given. Answers a function that takes just these lines away again. "Undo" does so too. */
-      put(title, items, lang) {
-        const was = copy(), fresh = !list || Boolean(title && title !== list.title), by = {};
+       *  none or another title is given. name: the kind of list that was said, as take() has it. Answers a function that
+       *  takes just these lines away again. "Undo" does so too. */
+      put(title, items, lang, name) {
+        const got = title ? 'same' : bring(name, false), was = copy(), fresh = !list || got === 'none' || Boolean(title && title !== list.title), by = {};
         if (fresh) setAside(copy());       // by: on these lines, also in the copies of the list
-        if (fresh) list = { id: ++lists, title: title ?? '', items: [], at: 0, by };
+        if (fresh) list = { id: ++lists, title: title || (TITLES[name] ? titleOf(name, lang) : ''), items: [], at: 0, by };
         list.lang = lang ?? list.lang; list.at = list.items.length; list.items.push(...lines(items).map((i) => ({ ...i, by })));
         did('add', items, was);
         const mine = done, without = (l) => {
@@ -161,11 +167,12 @@ export default {
           l.items = l.items.filter((i) => i.by !== by); within(l);
           return l.items.length ? l : l.by === by ? was : null;
         };
-        return () => { list = without(list); if (done === mine) done = null; else if (done) done.was = without(done.was); };
+        return () => { list = without(list); older = older.filter((l) => { without(l); return l.items.length; }); if (done === mine) done = null; else if (done) done.was = without(done.was); };
       },
       /** For another tool: these lines come off the list without opening it. Answers which were not on it, and a
        *  function that puts just the others back, or null when none came off. "Undo" does so too. */
-      strike(items) {
+      strike(items, type) {
+        if (bring(type, false) === 'none') return { missing: items, undo: null };
         const was = copy(), mine = list, gone = [], missing = [];
         for (const name of items) {
           const at = list ? findLine(list.items, name) : -1;
@@ -175,7 +182,7 @@ export default {
         if (!gone.length) return { missing, undo: null };
         did('off', gone.map((g) => g.item.text), was);
         const change = done;
-        return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
+        return { missing, undo: () => { if (!list) return; const l = [list, ...older].find((o) => o.id === mine.id) ?? mine; for (const g of [...gone].reverse()) l.items.splice(g.at, 0, g.item); if (l !== list) setAside(l); if (done === change) done = null; } };
       },
       // of a list kept from before, that something was done and when, so that "undo" works: never its words
       // a list that was cleared is said for ten minutes (keep), so that "undo" still brings it back; its words for three, as any
@@ -189,6 +196,7 @@ export default {
         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
         if (!all) return [cut(line?.text || list.title || t.list, LINE_WIDTH), '', ...t.empty.split('\n')];
         const count = `  ${done}/${all}${done === all ? `  ${t.allDone}` : ''}`, top = line?.text || list.title || t.list, head = cut(top, LINE_WIDTH - widthOf(count)) + count;
+        const low = keys(list.lang, list.items[list.at].done ? 'untick' : 'tick', 'move', 'close');
         // the lines around the one the wearer is on; that one in full, over two lines if it needs them
         // as many rows as it needs, the other lines make way for it
         const full = wrap(list.items[list.at].text, LINE_WIDTH - 8, 6), room = Math.max(1, LINES - 4 - Math.max(0, full.length - 2)), from = Math.max(0, Math.min(list.at - 2, all - room));
@@ -196,12 +204,12 @@ export default {
           const here = from + i === list.at, mark = `${here ? '>' : '  '} ${item.done ? '[x]' : '[  ]'} `;
           if (!here) return [`${mark}${cut(item.text, LINE_WIDTH - 8)}`];
           return full.map((row, k) => `${k ? '          ' : mark}${row}`);
-        }), list.mark || '', t.listKeys];
+        }), list.mark || '', low];
         if (!canPaint()) return words;
         const note = [done === all && !(line && list.mark) ? t.allDone : '', list.mark].filter(Boolean).join('   '), clock = timeText(now(), { lang: list.lang });
         if (line && !titleFits(line.text, [`${done}/${all}`, note].filter(Boolean).join('   '), clock)) return words;      // "There is no ... on this list" is read whole
-        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note, clock, before: list.items[list.at - 1], chosen: list.items[list.at],
-          after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: t.listKeys, words });
+        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note, clock, before: list.items.slice(0, list.at), chosen: list.items[list.at],
+          after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: low, words });
       },
       /** Read out in place of the screen's signs: the line the wearer is on; after a tap on another line, what was ticked too. */
       words() {

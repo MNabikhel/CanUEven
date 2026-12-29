@@ -14,7 +14,7 @@ test('each suggested sentence is taken by the computer itself, not left to the m
   const said = new Set(['stop all timers and reminders', 'cancel all timers', 'show my timers', '取消所有计时器和提醒']);
   for (const file of SOURCES) for (const [, one] of fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').matchAll(SUGGESTED)) if (!/===|^wish$/.test(one)) said.add(one.trim());
   assert.ok(said.size > 15, [...said].join(' | '));
-  for (const one of ['忘掉这个', 'open Home By', '打开 Home By']) said.delete(one);     // of a note on the display, and an app that is installed
+  for (const one of ['忘掉这个', 'open Home By', '打开几点下班']) said.delete(one);     // of a note on the display, and an app that is installed
   const timers = [{ seconds: 600, label: 'pasta', left: 500 }, { seconds: 600, label: '煮面', left: 500 }];
   const left = [];
   for (const text of said) {

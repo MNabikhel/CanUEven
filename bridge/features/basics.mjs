@@ -20,18 +20,20 @@ export { lengthOfTime, NUMBER, number, zhNumber };
 export const MOST_ITEMS = 20;              // lines in a list
 
 // ---- what was asked for ---------------------------------------------------------------
-/** Words that name nothing by themselves: no line for a list. */
-export const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?|note|message|sentence))?(?: (?:here|too|as well))?|[这這那它](?:一)?(?:个东西|個東西|些东西|些東西|个事情?|個事情?|件事?|事情?|句话?|句話|段话?|段話|个|個|些|条|條|项|項)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
+/** Words that name nothing by themselves: no line for a list. "The ingredients" of a recipe are not known here either. */
+export const ONLY_POINTS = /^(?:(?:(?:all|of|the|my|its) )*ingredients?|(?:所有|全部)?的?(?:食材|配料)|(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?|note|message|sentence))?(?: (?:here|too|as well))?|[这這那它](?:一)?(?:个东西|個東西|些东西|些東西|个事情?|個事情?|件事?|事情?|句话?|句話|段话?|段話|个|個|些|条|條|项|項)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
 /** With a picture held, is a list or a quiz about what is in it ("quiz me on this page")? */
 function aboutPicture({ kind, topic }) {
   const it = kind === 'quiz' ? topic : isChinese(topic) ? topic.replace(/的?(?:购物|購物|采购|採購|行李|待办|待辦|检查|檢查)?(?:清单|清單)$/u, '') : topic.match(/list for (.+)$/i)?.[1] ?? '';
   return ONLY_POINTS.test(it) || pointsAtPicture(it);
 }
 
+// both languages in one sentence: "milk 和 coffee", "鸡蛋 and 面包". In a Chinese one "and" parts only beside Chinese: "mac and cheese" is a name
+const BETWEEN = /[，,、；;]|还有|還有|以及|和|\band then\b|\band\b|\bplus\b/iu;
+const BETWEEN_ZH = /[，,、；;]|还有|還有|以及|和|(?<=\p{Script=Han}\s*)\band\b|\band\b(?=\s*\p{Script=Han})/iu;
 /** Things said one after another: "milk, eggs and bread" -> three lines. */
 export function saidItems(text, most = MOST_ITEMS) {
-  const zh = isChinese(text);
-  const parts = String(text ?? '').split(zh ? /[，,、；;]|(?:还有|還有|以及|和)/u : /[,;]|\band then\b|\band\b|\bplus\b/i);
+  const parts = String(text ?? '').split(isChinese(text) ? BETWEEN_ZH : BETWEEN);
   return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, most);
 }
 /** All that was said, for a list order: what is over the limit is said to be left out (withItems). */
@@ -162,7 +164,7 @@ function enRequest(whole) {
     const items = allItems(more.replace(/\band\b(?:[\s,]*\band\b)+/gi, 'and'));
     if (items.length) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first ? first[1] : also[2]), items });
   }
-  const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
+  const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+?)(?:[\s,]+please)?$/i);
   if (named && /pack|do|check/i.test(named[1]) && /,|:|packing list of/i.test(s.slice(named[1].length, -named[2].length)) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${tidy(named[1])} for ${named[2]}`, 200) };
   if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: allItems(named[2]) });
   const list = s.match(/^(?:make|create|write|build|give|start|prepare)(?: me| us)?\s+(?:an?\s+|my\s+|the\s+|new\s+)*((?:[\w'-]+\s+){0,4}?)(check\s?-?list|packing list|shopping list|grocery list|to-?\s?do list)(?:\s+(?:for|to|about|of|on)\s+(.+))?$/i);
@@ -290,7 +292,7 @@ export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
 }
 
 // "cancel all timers" and nothing else: these words leave the reminders
-export const ALL_TIMERS = /^(?:(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: (?:of )?(?:my|the))? timers(?:[,.]? (?:please|now|for me|thanks|thank you|too))*|(?:请|帮我)?(?:取消|停止|删掉|关掉)所有(?:的)?(?:计时器|计时)(?:[，,]?(?:谢谢|謝謝))?)[.!?。！？]*$/i;
+export const ALL_TIMERS = /^(?:(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: (?:of )?(?:my|the))? timers(?:[,.]? (?:please|now|for me|thanks|thank you|too))*|(?:[请請]|[帮幫]我)?(?:取消|停止|[删刪]掉|[关關]掉)所有(?:的)?[计計][时時]器?(?:[，,]?(?:谢谢|謝謝))?)[.!?。！？]*$/i;
 
 /** What a change does to the list: "Added: butter. Taken off: milk." */
 export function changeText({ add, off, tick, untick, swap }, zh = false) {
@@ -415,8 +417,10 @@ export default {
     // "stop all timers" leaves the reminders that run, and says so
     const only = asked.kind === 'timer' && asked.do === 'stop' && asked.all && !asked.both && ALL_TIMERS.test(String(ctx.text ?? '').trim());
     if (only) asked = { ...asked, only: true };
-    if (only && (ctx.about?.timers ?? ctx.timers ?? []).some((t) => t.at || t.remind)) {
-      return { reply: `${ctx.zh ? '提醒还在。要一起取消，请说“取消所有计时器和提醒”。' : 'Your reminders stay. To stop them too, say: stop all timers and reminders.'}\n${toolText(asked, ctx.zh)}`, tool: asked };
+    const running = only ? ctx.about?.timers ?? ctx.timers ?? [] : [], kept = (t) => t.at || t.remind;
+    if (running.some(kept)) {
+      const none = running.every(kept);                                    // first what became of the timers, then what is still there
+      return { reply: `${ctx.zh ? `${none ? '现在没有计时。' : '所有计时都已停止。'}提醒还在。要一起取消，请说“取消所有计时器和提醒”。` : `${none ? 'No timer is running.' : 'All timers stopped.'} Your reminders stay. To stop them too, say: stop all timers and reminders.`}\n${toolText(asked, ctx.zh)}`, tool: asked };
     }
     const stays = await savedStay(asked, ctx);                                    // "stop all timers and reminders", with one saved
     if (stays) return { reply: `${stays}\n${toolText(asked, ctx.zh)}`, tool: { ...asked, stays } };

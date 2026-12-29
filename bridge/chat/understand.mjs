@@ -5,6 +5,7 @@
 // changes. Timers, lists, notes, cards, calendar, building apps and opening them by name are not here: the
 // rules of the glasses do those (features/).
 import { traditional, TAIWAN } from '../glasses/traditional.js';
+import { LEAVES, ZH_LEAVES } from '../features/said.mjs';
 
 // ---- the sentence, evened out ---------------------------------------------------------------------------------
 // Traditional characters are read as simplified ones: the page's own table turned round, and a few it lacks.
@@ -73,7 +74,7 @@ export function evenedEnglish(text) {
   return s;
 }
 
-const ZH_BEFORE = /^(?:(?:请|麻烦你|麻烦|劳驾|帮我|帮忙|帮|给我|你能不能|能不能|可不可以|你可以|可以|能否|你能|我要|我想要|我想|现在|马上|直接|快点|快|喂|嗨|那就|那|就)\s*)+/u;
+const ZH_BEFORE = /^(?:(?:请问?|麻烦你|麻烦|劳驾|帮我|帮忙|帮|给我|你能不能|能不能|可不可以|你可以|可以|能否|你能|我要|我想要|我想|现在|马上|直接|快点|快|喂|嗨|那就|那|就)\s*)+/u;
 const ZH_AFTER = /(?:[,，\s]*(?:吧|一下|一下子|好吗|好不好|可以吗|行吗|行不行|谢谢你|谢谢|啦|呗|啊|呀|哦|了|嘛))+$/u;
 /** A Chinese sentence as the rules read it: simplified, no spaces or marks, no politeness. */
 export function evenedChinese(text) {
@@ -194,7 +195,7 @@ const EN = [
   rule('look.hearing-trouble', '(?:it|you|canueven|the glasses)? ?(?:does not|doesnt|cannot|cant|can not) (?:understand|hear) me|why (?:cant|can not|cannot|dont|doesnt) (?:you|it) (?:hear|understand) me|(?:the )?(?:microphone|mic|hearing) (?:is not|isnt|does not|doesnt) work(?:ing)?|speech (?:is not|isnt) working'),
   rule('look.phone-trouble', '(?:(?:my|the) )?phone (?:cannot|cant|does not|doesnt|will not|wont) (?:open|connect|load)(?: (?:the )?page| it| to (?:the |my )?(?:computer|pc|mac))?|(?:my )?phone (?:is )?not connect(?:ing|ed)|nothing happens (?:after|when) i scan(?: (?:it|the (?:qr )?code))?|i cant connect my phone'),
   rule('look.glasses-trouble', '(?:(?:my|the) )?glasses (?:stay|are|remain) (?:dark|blank|black|empty)|(?:(?:my|the) )?glasses (?:show nothing|show nothing at all|dont work|do not work|arent working|are not working|dont answer|do not answer|arent answering|dont respond)|why (?:do|are) (?:my |the )?glasses (?:not )?(?:answer|answering|work|working)(?: not)?|why dont my glasses (?:answer|work)|nothing (?:shows |is )?on (?:my |the )?glasses'),
-  rule('look.privacy', 'where (?:do|are) my questions (?:go|sent|going)|who (?:can see|sees|reads|can read) my questions|is (?:this|it|canueven) private'),
+  rule('look.privacy', `where (?:do|are) my questions (?:go|sent|going)|who (?:can see|sees|reads|can read) my questions|is (?:this|it|canueven) private|${LEAVES}`),
   rule('look.kept', 'what do you (?:hold|know|keep|have|store) (?:about|on) me|what (?:have you|did you) (?:saved?|kept|stored?) about me'),
   rule('look.sayings', 'what (?:can|could|should) i say(?: to (?:the |my )?glasses)?|show (?:me )?what i can say'),
   rule('look.go', '(?:open|go to|show(?: me)?|take me to) (?:the )?(home|apps|my things|things|connectors|connections|settings|sayings|what to say)(?: screen| page| tab)?|(settings|home)(?: screen| page)?',
@@ -281,7 +282,7 @@ const ZH = [
   rule('look.hearing-trouble', '(?:它|眼镜|你)?(?:听不清|听不懂|听不到|听不见)(?:我(?:说的话|说话|的话)?)?|(?:麦克风|话筒|语音)(?:没反应|不能用|用不了|坏)'),
   rule('look.phone-trouble', '手机(?:打不开(?:页面|网页)?|连不上(?:电脑)?|连接不上|没反应)|扫(?:描|码)?(?:了)?(?:以)?(?:之)?后(?:没有反应|没反应|打不开)'),
   rule('look.glasses-trouble', '眼镜(?:没有显示|不显示(?:任何东西)?|不亮|是黑的|黑屏|不回答|没反应|不能用|用不了|上什么都没有)|为什么眼镜(?:不回答|没有显示|不显示)'),
-  rule('look.privacy', '我的(?:提问|问题)(?:会)?(?:发(?:送)?到哪里|传到哪里|去哪里|会传出去吗|谁能看到)|谁能(?:看到|看)我的(?:问题|提问)'),
+  rule('look.privacy', `我的(?:提问|问题)(?:会)?(?:发(?:送)?到哪里|传到哪里|去哪里|会传出去吗|谁能看到)|谁能(?:看到|看)我的(?:问题|提问)|(?:${ZH_LEAVES})吗?`),
   rule('look.kept', '你(?:保存|记|存|知道)(?:了)?(?:我的|我)(?:哪些|什么)(?:内容|信息|东西)?'),
   rule('look.sayings', '我(?:可以|能)说(?:什么|些什么)|(?:可以|能)说什么'),
   rule('look.go', '(?:打开|进入|回到|转到|去|显示)(主页|首页|应用页面?|我的东西|我的内容|连接页面?|设置页面?|设置|可以说什么)(?:页面|页)?',

@@ -35,6 +35,8 @@ test('questions about the calendar are recognised, in both languages', () => {
     ['我明天有什么安排？', 'day', '明天'], ['今天的日程', 'day', '今天'], ['看看我的日历', 'day', ''], ['我這週有什麼會議', 'day', '这周'], ['下一个会议是什么时候', 'next', ''], ['周五有什么安排', 'day', '周五'],
   ]) { const got = calendarRequest(text); assert.equal(got?.do, what, text); assert.equal(got.when ?? '', when, text); }
   assert.deepEqual(calendarRequest('When is my dentist appointment?'), { do: 'find', about: 'dentist', surely: true });
+  for (const [said, about] of [['when is the dentist', 'dentist'], ['What time is the dentist on Friday?', 'dentist'], ["when's the vet tomorrow", 'vet'], ['看牙医是几点', '牙医'], ['我什么时候看牙医', '牙医'], ['我什麼時候看牙醫？', '牙醫']]) assert.deepEqual(calendarRequest(said), { do: 'find', about }, said);
+  for (const said of ['when is the match', 'when is the doctor in', 'when is the dentist open', 'where is the vet', 'when is the next Doctor Who', '牙医几点开门']) assert.equal(calendarRequest(said), null, said);
 });
 
 test('an ordinary question stays one', () => {

@@ -35,7 +35,7 @@ import * as more from '../talk/more.mjs';
 import { inWords } from '../talk/times.mjs';
 import { orderAndQuestion, twoOrders } from '../talk/two.mjs';
 import { REMARK } from '../talk/answers.mjs';
-import { calendarOpen } from './connect.mjs';
+import { calendarDay, calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
 import { toolOff, offSaid } from './off.mjs';
 import { offerStated, another } from './stated-time.mjs';
@@ -45,7 +45,7 @@ const LONGEST = 400;                       // characters: who talks longer than 
 
 /** What is there while a sentence is said. Looked at once: the other features change it while they are asked. */
 function now(ctx) {
-  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], timers: ctx.about?.timers ?? ctx.timers ?? [], last: ctx.last ?? null, older: ctx.older, unplain: ctx.unplain, zone: ctx.zone, corrected: ctx.corrected, calendar: calendarOpen(), typed: ctx.typed,
+  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], timers: ctx.about?.timers ?? ctx.timers ?? [], last: ctx.last ?? null, older: ctx.older, unplain: ctx.unplain, zone: ctx.zone, corrected: ctx.corrected, calendar: calendarOpen(), day: calendarDay(), typed: ctx.typed,
     get apps() { try { return glassApps(ctx).store.list().filter((a) => !a.broken); } catch { return []; } } };
 }
 /** The first rule that knows this sentence. sure: only one that is sure. */

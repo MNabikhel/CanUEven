@@ -482,7 +482,7 @@ const dueIn = (text, ctx) => { const said = ctx.unplain ?? text; return ctx.tool
 
 const SAY = {
   en: {
-    off: 'Not kept: notes are switched off. On the computer, open My things and switch them on.', inOneGo: 'Say it in one go: take a note, buy ink.',
+    off: 'Not kept: notes are switched off. On the computer, open My things, then Notes, and switch them on. Then say it again.', inOneGo: 'Say it in one go: take a note, buy ink.',
     allStays: 'Nothing was deleted. Delete your notes on the computer, under My things.',
     noAnswer: 'There is no answer to keep yet. Ask a question first, then say "keep that".',
     notAnswer: 'That cannot be kept: only an answer from the AI can.\n\nTo keep something in your own words, say "remember that ..."',
@@ -498,7 +498,7 @@ const SAY = {
     forget: '(Only a tap on the glasses forgets it. On this computer, use My things.)', forgetHead: 'Forget this?', more: (n) => `(and ${n} more, under My things)`,
   },
   zh: {
-    off: '没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。', inOneGo: '请一次说完：记一下，买墨水。',
+    off: '没有记下：记事功能没有打开。请在电脑上打开“我的内容”里的“记事”并开启，然后再说一遍。', inOneGo: '请一次说完：记一下，买墨水。',
     allStays: '没有删除任何内容。请在电脑上的“我的内容”里删除笔记。',
     noAnswer: '还没有可以保存的回答。先问一个问题，再说“记住这个”。',
     notAnswer: '这个不能保存，只能保存 AI 的回答。\n\n想用自己的话记下什么，可以说“记住……”。',
