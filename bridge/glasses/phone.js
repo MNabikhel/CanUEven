@@ -99,7 +99,7 @@ export const FORMS = {
   '{c} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at {d}.': '{c} 说：请求太多，或者账户余额用完了。请稍后再试。如果一直这样，请到 {d} 查看你的账户。',
   '{c} had a problem answering (error {d}). Try again in a minute.': '{c} 回答时出了问题（错误 {d}）。请一分钟后再试。',
   'The model server had a problem answering (error {d}). Try again. If it goes on, restart the model server.': '模型服务器回答时出了问题（错误 {d}）。请再试一次。如果一直这样，请重新启动模型服务器。',
-  '{c} stopped in the middle of its reply.': '{c} 回答到一半就停了。',
+  '{c} stopped in the middle of its reply.': '{c} 回答到一半就停了。', 'The model server stopped in the middle of its reply: {r}': '模型服务器回答到一半就停了：{r}', '{c} stopped in the middle of its reply: {r}': '{c} 回答到一半就停了：{r}',
   'That is too much for this {c} account to take at once. Ask something shorter.': '这个问题对这个 {c} 账户来说太长了。请问得短一些。',
   'That is too much for {c} to read at once. Ask something shorter.': '内容太长，{c} 一次读不完。请问得短一点。',
   'Getting the speech model ready (a one-time download of about {n} MB, {p}% done). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB，已完成 {p}%）。现在已经可以打字提问。',

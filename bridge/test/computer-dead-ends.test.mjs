@@ -107,6 +107,7 @@ test('the model did not fit into the memory: the chat says so in the words of th
   const url = await answers(t, (req) => (req.url === '/api/v1/models' ? [200, { models: [{ type: 'llm', key: 'made-up/big', loaded_instances: [] }] }] : req.method === 'POST' ? [400, { error: { message: 'Failed to load model "made-up/big". Error: insufficient system resources' } }] : [404, {}]));
   const w = await watched(t, { before: installed(), env: { LLM_URL: url } }), headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
   const say = async (text, language) => { const got = JSON.parse((await w.post('chat/say', { text, language, at: { screen: 'home' } }, { from: 'computer', headers })).text.trim().split('\n').at(-1)); return got.error ?? got.line.text; };
+  assert.match(await say('天空為什麼是藍色的？', 'zh-Hant'), /LM Studio 載入不了這個模型.*程式/, 'the words of the screens in Traditional characters too');
   assert.match(await say('why is the sky blue?', 'en'), /^LM Studio could not load the model\. Choose a smaller one/);
   assert.match(await say('天空为什么是蓝色的？', 'zh'), /LM Studio 加载不了这个模型/);
   assert.match(await say('why does it not work?', 'en'), /^LM Studio could not load the model/);

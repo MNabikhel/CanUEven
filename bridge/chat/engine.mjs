@@ -171,7 +171,8 @@ const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|
 /** The parts of the choice of an AI on Home, and where the same is done once one was chosen. */
 const CHOICE = { 'home.choose': 'answers.from', 'home.lm-get': 'answers.from', 'home.use-cloud': 'answers.from', 'home.key': 'answers.key', 'home.key-use': 'answers.key' };
 
-const inChinese = wordsIn('zh', { ...PHONE_ZH, ...CHINESE }, { ...PHONE_FORMS, ...CHINESE_FORMS });        // the reasons the screens have in Chinese
+const [inSimplified, inTraditional] = ['zh', 'zh-Hant'].map((lang) => wordsIn(lang, { ...PHONE_ZH, ...CHINESE }, { ...PHONE_FORMS, ...CHINESE_FORMS }));
+const asScreens = (lang, text) => (lang === 'en' ? text : (lang === 'zh-Hant' ? inTraditional : inSimplified)(text));        // the reasons in the words the screens have for them
 
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
@@ -189,7 +190,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (e?.none) return lang === 'en' ? e.none.en : e.none[lang] ?? own(lang, e.none.zh);
     const made = e?.status || e?.said || e?.code === 'unreachable' || e?.code === 'slow';
     if (!made || !e.message) return pick(lang, FIXED.failed);
-    return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, inChinese(e.message))}`).text;
+    return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${asScreens(lang, e.message)}`).text;
   }
 
   // ---- lines ----------------------------------------------------------------------------
@@ -229,7 +230,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
   // ---- the written help -------------------------------------------------------------------
   // an AI was chosen and is not there now (its server is off, a refused key, a model that is still downloaded): its own reason, not "none is chosen"
-  const reason = (state, language) => (!state.notNow || language === 'en' ? here(state.notNow).text : `${state.company ? `${pick(language, FIXED.noAnswer)}\n` : ''}${script(language, inChinese(state.notNow))}`);
+  const reason = (state, language) => (!state.notNow || language === 'en' ? here(state.notNow).text : `${state.company ? `${pick(language, FIXED.noAnswer)}\n` : ''}${asScreens(language, state.notNow)}`);
   const words = (id, state, language) => {
     const why = reason(state, language), instead = why && (id === 'no-ai' ? 'home.trouble' : (id === 'lm-model' && !state.mayFetch) || (id === 'lm-server' && (state.starting || state.answers === 'far')) ? 'home.model' : '');
     return instead ? { en: why, zh: why, place: instead, ...(id === 'no-ai' ? { ways: ways(state, language, ['answers.from']) } : {}) } : help.words(help.book, id, state, language);
@@ -534,7 +535,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     catch (e) {
       // no credit, the first time or still, or an answer that broke off: why, and one press to try again
       if (!retry && !e.noCredit && !/out of credit|stopped in the middle of its reply/.test(e.message)) throw e;
-      return add({ said: text, text: script(language, language === 'en' ? e.message : inChinese(e.message)), choose: [{ label: pick(language, say('Ask again', '再问一次')), say: text }] });
+      return add({ said: text, text: asScreens(language, e.message), choose: [{ label: pick(language, say('Ask again', '再问一次')), say: text }] });
     }
     // "Send what your app holds?": nothing has gone anywhere, and only the buttons under the line send it
     if (got.unsent) return add({ said: text, text: got.text, ...(got.send ? { send: got.send } : {}) });
