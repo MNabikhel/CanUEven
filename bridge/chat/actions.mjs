@@ -589,7 +589,7 @@ export const ACTIONS = {
   'apps.builder': press('apps.build', 'N2', 'Let a cloud service build the apps', say('Choose who builds apps', '选择谁来做应用'), { holds: (s) => s.builder === 'cloud', done: done('Apps are built by the cloud service now.', '应用现在由云端服务来做。') }),
   'notes.delete': press('things.notes', 'N13', 'Delete notes', say('Delete notes', '删除笔记'), {
     // how many notes there are is not the chat's to read (server.mjs), and "Delete all notes" is there from two on
-    en: 'Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', zh: '按某条记事下面的“删除”，或最下面的“删除全部记事”。没有记事时，就没有可删的。',
+    en: 'Press "Delete" under a note, or "Delete all notes" below them.', zh: '按某条记事下面的“删除”，或最下面的“删除全部记事”。',
   }),
   'connect.calendar': press('connect.calendar', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { values: { calendar: { from: CALENDARS.map((c) => c.id), optional: true } }, holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
   'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { values: { service: { from: SERVICES.map((s) => s.id), optional: true } }, tell: HERE_ALREADY, holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),

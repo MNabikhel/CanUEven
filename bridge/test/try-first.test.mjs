@@ -595,3 +595,27 @@ test('a long note is read by scrolling, and its button stays in sight at every w
     await page.locator('#chat .chat-short').evaluate((e) => { e.scrollTop = e.scrollHeight; }); assert.equal((await at()).hit, true, `${width}: also at the end`); assert.deepEqual(page.faults, []);
   }
 });
+
+test('Notes shows what was kept elsewhere while it is open, leaves what is being typed alone, and once on takes "notes are switched off" away', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), chat = page.locator('#chat'), field = chat.getByRole('textbox'), keep = (text) => w.post('pc/kept-save', { text }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });
+  await field.fill('remind me on Friday at 6:30 pm to call Sam'); await field.press('Enter'); await chat.getByText(/^Not set: /).first().waitFor();
+  await page.locator('#things-kept').getByText('What you ask it to remember, and reminders for another day, are kept in a file on this computer.').waitFor();
+  await page.locator('#kept-on').check(); await chat.locator('.chat-came').waitFor({ state: 'hidden' });
+  assert.equal((await keep('The bike is in the shed')).status, 200); await page.locator('#kept-list').getByText('The bike is in the shed').waitFor();
+  await page.locator('#kept-new').fill('half a sente'); await keep('The key is under the mat'); await page.locator('#kept-list').getByText('The key is under the mat').waitFor();
+  assert.deepEqual([await page.locator('#kept-new').inputValue(), await page.evaluate(() => document.activeElement.id)], ['half a sente', 'kept-new']);
+  await page.locator('#kept-list').getByRole('button', { name: 'Change: The bike is in the shed' }).click(); await page.keyboard.type(' now'); await keep('One more'); await page.waitForTimeout(6000);
+  assert.equal(await page.locator('#kept-list textarea').inputValue(), 'The bike is in the shed now', 'not under the hands of the person'); assert.equal(await page.locator('#kept-list').getByText('One more').count(), 0);
+  await page.locator('#kept-list').getByRole('button', { name: 'Cancel' }).click();
+  await field.fill('remind me on Friday at 6:30 pm to call Sam'); await field.press('Enter'); await chat.getByText('It rings only while CanUEven is open, here or on the phone.').first().waitFor();
+  assert.deepEqual(page.faults, []);
+});
+
+test('a list made on the computer says where it is, typed or pressed, and the field on Try it is free after the answer', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), chat = page.locator('#chat'), field = chat.getByRole('textbox'), says = 'Only on this page, while it is open. For the glasses, say it there.';
+  await field.fill('make a shopping list with milk and eggs'); await field.press('Enter'); await chat.getByText(says).first().waitFor();
+  assert.deepEqual((await chat.locator('.chat-came .chat-words > span').allInnerTexts()).slice(0, 3), ['Shopping list', says, '• milk']);
+  await page.locator('#said-first').getByRole('button', { name: /Shopping list with milk/ }).click(); await page.locator('#try-note').getByText(says).waitFor(); assert.equal(await page.locator('#q').inputValue(), '');
+  await page.locator('#said-first').getByRole('button', { name: /What time is it in Tokyo/ }).click(); await page.locator('#try-note').waitFor({ state: 'hidden' });
+  assert.deepEqual(page.faults, []);
+});

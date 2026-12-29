@@ -253,13 +253,13 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   }
   const ready = (a, later) => stage(pictureOf(a, later, ''), make('h2', { textContent: t('{n} is ready', { n: nameOf(a) }) }), make('p', { className: 'soft', style: 'margin-top:8px', textContent: openSaid(a) }),
     make('p', { style: 'margin:20px 0' }, button(t('Try it'), 'btn next', a.id, 'open', () => open(a.id), t('Try {n} on this computer', { n: nameOf(a) }))),
-    make('p', { className: 'small soft', textContent: t('Example') }));
+    make('p', { className: 'small soft', textContent: t('Preview') }));
 
   // ---- all apps ----
   function card(a, later) {
-    const name = nameOf(a), short = SHORT[a.id], example = a.included ? PEOPLE.has(a.id) : Boolean(a.preview?.length);
-    const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${t('Example')}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
-    if (example) title.append(make('small', { className: 'small soft', textContent: t('Example') }));
+    const name = nameOf(a), short = SHORT[a.id], example = a.included ? PEOPLE.has(a.id) : Boolean(a.preview?.length), label = t(a.included ? 'Example' : 'Preview');      // one's own app: not what it holds now
+    const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${label}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
+    if (example) title.append(make('small', { className: 'small soft', textContent: label }));
     b.append(pictureOf(a, later), title);
     const by = !a.included && a.model ? [make('p', { className: 'small soft', textContent: t('Built by {m}.', { m: a.modelName ?? a.model }) })] : [];
     return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }), ...by);

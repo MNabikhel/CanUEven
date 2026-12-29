@@ -166,7 +166,7 @@ function screen({ to, local = true, from = local ? 'lmstudio' : '', builds = fal
     const way = !local ? (builds ? 'moves' : 'other') : builds ? 'builds' : 'goes', more = to === 'copilot' ? W.copilot : null;
     const said = make('p', { textContent: text(more ? more[way] : W[way](product, company)) });
     box.append(title, said, ...(more ? [make('p', { textContent: text(more.costs) }), make('p', { textContent: text(more.trains) })] : []), make('p', { className: 'small soft', textContent: text(builds ? W.unsent : (more ?? W).never) }), part, note, make('div', { className: 'buttons' }, stay, use, both));
-    const open = () => { document.body.append(box); box.showModal(); stay.focus(); };
+    const open = () => { document.body.append(box); box.showModal(); stay.focus({ preventScroll: true }); box.scrollTop = 0; };      // at large letters it is taller than the window: read from the top
     if (local) draw().then(open); else open();
   });
 }

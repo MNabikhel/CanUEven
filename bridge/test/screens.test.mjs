@@ -660,7 +660,7 @@ test('a phone that can be read along: Home says so under the title in every stat
   // nobody was ever connected, something else comes first, or the code stands there anyway
   for (const more of [{ pc: pc() }, { health: null }, { health: down('unreachable'), lm: { inUse: true } }, { health: { ...good, stt: { ok: false, error: 'It is missing.' } } }, { setup: { glasses: 'browser' } }]) assert.equal(scan(more), false, JSON.stringify(more));
   const home = screen('home'), line = home.match(/id="scan-again" hidden><p>([^<]+)<\/p>/)?.[1] ?? '';
-  assert.match(line, /^Scan the code again with your phone\./); assert.ok(chinese(inZh(line)), line); assert.doesNotMatch(line, /secure/i);
+  assert.match(line, /^Scan the code again with every phone you use\./); assert.ok(chinese(inZh(line)), line); assert.doesNotMatch(line, /secure/i);
   assert.ok(home.indexOf('id="scan-again"') < home.indexOf('id="home-wait"'), 'right under the title and its sentence');
 });
 

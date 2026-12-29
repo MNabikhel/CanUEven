@@ -65,6 +65,7 @@ export const NAMES = {
   "things.notes-safe": ["Notes", "记事"],
   "things.cards": ["Flash cards", "卡片"],
   "things.talks": ["Talks", "演讲"],
+  "things.send": ["Send to glasses", "发到眼镜"],
   "things.papers": ["Papers", "文件"],
   "hearing.words": ["Names", "名字"],
   "connect.list": ["Connectors", "连接"],

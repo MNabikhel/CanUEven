@@ -62,7 +62,8 @@ export const ZH = {
   'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码',
   'Everything works': '一切正常', 'Everything else works': '其他一切正常', 'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', Glasses: '眼镜', Connected: '已连接', 'Connected, with an old code': '已连接，用的是旧二维码',
   'CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.': 'CanUEven 启动时无法打开设置文件，可能有别的程序正在使用它。现在先用默认设置，你的文件没有改动。请关闭 CanUEven 再重新启动。',
-  'Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.': '请用手机再扫一次二维码。在那之前，同一个 Wi-Fi 上的人能看到你的问题和回答。手机上现有的计时器和清单会在扫码后结束。',
+  'Only on this page, while it is open. For the glasses, say it there.': '只在这个页面上，关掉就没了。要在眼镜上用，请对眼镜说。',
+  'Scan the code again with every phone you use. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.': '请用你的每部手机再扫一次二维码。在那之前，同一个 Wi-Fi 上的人能看到你的问题和回答。手机上现有的计时器和清单会在扫码后结束。',
   'Connected on the same Wi-Fi, with an old code. Not encrypted: others on this network may be able to read along. Scan the code on Home again.': '已通过同一个 Wi-Fi 连接，用的是旧二维码。没有加密：这个网络上的其他人可能看得到内容。请重新扫描主页上的二维码。',
   'Connected on the same Wi-Fi. Hidden from people who only listen, not from someone who tampers with the network.': '已通过同一个 Wi-Fi 连接。只是监听的人看不到内容，但篡改网络的人仍然可以。',
   'Connected over an encrypted connection, with an old code that will stop working. Scan the code on Home again.': '已通过加密连接连上，但用的是旧二维码，它以后会失效。请再扫一次“主页”上的码。',
@@ -144,7 +145,7 @@ Object.assign(FORMS, {
 
 // Home: a shortcut to CanUEven (panel/shortcut.js)
 Object.assign(ZH, {
-  'Start it more easily': '更方便地启动', 'No thanks': '不用了', 'Put it there': '放过去', 'Start CanUEven from the desktop': '从桌面启动 CanUEven', 'Start CanUEven from Applications': '从“应用程序”启动 CanUEven', 'Start CanUEven from the app menu': '从应用菜单启动 CanUEven', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',
+  'Start it more easily': '更方便地启动', 'No thanks': '不用了', 'Put it there': '创建快捷方式', 'Start CanUEven from the desktop': '从桌面启动 CanUEven', 'Start CanUEven from Applications': '从“应用程序”启动 CanUEven', 'Start CanUEven from the app menu': '从应用菜单启动 CanUEven', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',
   'Put CanUEven on this desktop': '把 CanUEven 放到桌面上', 'Put CanUEven in Applications': '把 CanUEven 放进“应用程序”', 'Put CanUEven in the app menu': '把 CanUEven 放进应用菜单',
   'This saves one small file outside the CanUEven folder: the shortcut CanUEven on your desktop. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：桌面上的快捷方式 CanUEven。你随时可以在这里移除它。',
   'This saves one small file outside the CanUEven folder: CanUEven in Applications in your home folder. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：个人文件夹里“应用程序”中的 CanUEven。你随时可以在这里移除它。',

@@ -457,7 +457,7 @@ const SAY = {
     shut: (file) => `A file on your computer cannot be opened: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. Close other programs that may be using the file, then try again.`,
     set: 'Set this reminder?', cancel: 'Remove this reminder?', cancelAll: (n) => `Remove all ${n} reminders?`,
     tapSet: '(Only a tap on the glasses sets it.)', tapCancel: '(Only a tap on the glasses removes it.)',
-    open: 'It rings only while CanUEven is open on the phone.', listOpen: '(They ring only while CanUEven is open on the phone.)',
+    open: 'It rings only while CanUEven is open on the phone.', openHere: 'It rings only while CanUEven is open, here or on the phone.', listOpen: '(They ring only while CanUEven is open on the phone.)',
     repeat: 'A reminder rings once. It cannot repeat. Say which day, for example: remind me on Friday at nine to call Sam.',
     vague: 'Which day? Say, for example: remind me on Friday at nine to call Sam.',
     bad: 'There is no such date. Say, for example: remind me on the 3rd of January at two to call Sam.',
@@ -760,7 +760,7 @@ const reminders = {
       const words = [whenText(at, ctx, now), label || say.nothing, ...(saved ? [`${say.instead} ${whenText(saved.at, ctx, now)}`] : [])].join('\n');
       const id = offer({ item, before });
       latest = { turn: ctx.turn, asked: { day: asked.day, part: asked.part, time: asked.time, label: asked.label }, item, id, before, until: now + WAITS_MS };
-      return { reply: [say.set, words, say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };
+      return { reply: [say.set, words, (ctx.desk && say.openHere) || say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };
     }
     if (asked.do === 'list' && !kept.unread && !readReminders(ctx.folder).length) return { reply: say.empty };
     if (!kept.on) return { reply: say.offList };

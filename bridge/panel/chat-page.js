@@ -7,7 +7,7 @@ import { pageLanguage, keepLanguage } from '../glasses/language.js';
 export const MARKS = {
   'home.choose': ['#where-from'], 'home.model': ['#fix'], 'home.connect': ['#connect'], 'home.connect-help': ['#no-connect'], 'home.trouble': ['#lead'], 'home.sayings': ['#said-first'],
   'apps.list': ['#came-list'], 'apps.build': ['#wish'], 'apps.building': ['#app-now'], 'apps.open': ['#app-one'], 'apps.better': ['#app-place'],
-  'things.notes': ['#things-kept', 1], 'things.cards': ['#things-cards', 1], 'things.talks': ['#things-talks', 1], 'things.papers': ['#things-papers', 1], 'hearing.words': ['#things-words', 1],
+  'things.send': ['#things-send'], 'things.notes': ['#things-kept', 1], 'things.cards': ['#things-cards', 1], 'things.talks': ['#things-talks', 1], 'things.papers': ['#things-papers', 1], 'hearing.words': ['#things-words', 1],
   'connect.list': ['#connect-list'], 'connect.add': ['#connect-services'],
   'answers.from': ['#form [aria-labelledby="from-title"]'], 'answers.cloud': ['#cloud-part'], 'answers.key': ['#api-key', 1], 'answers.model': ['#local-part'], 'answers.think': ['#line-thinking'],
   'hearing.language': ['#language', 1], 'hearing.chinese': ['#chinese-part'], 'hearing.better': ['#better-part'], 'hearing.pause': ['#after-pause', 1],

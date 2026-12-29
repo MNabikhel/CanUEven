@@ -822,7 +822,8 @@ async function askTyped() {
     if (health?.llm.none && r.tool?.kind === 'builder' && r.tool.do === 'watch') askForAi();      // an app that a model has to build
     else worked();
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
-    if (document.activeElement === $('q')) $('q').select();
+    if (document.activeElement === $('q')) $('q').select(); else if ($('q').value.trim() === text) $('q').value = '';      // answered: the field is free for the next one
+    if (!trying() && r.tool?.kind === 'list' && ['start', 'add'].includes(r.tool.do)) note('try-note', 'Only on this page, while it is open. For the glasses, say it there.');
   } catch (e) {
     const none = Boolean(health?.llm.none) && (e.noAi || [health.llm.error, ...Object.values(health.llm.none)].includes(e.message));
     if (mine === wipes) shows.tells(inScreen(e.message));
@@ -1638,7 +1639,9 @@ await import('./panel/along.js').then(({ mountAlong }) => mountAlong($('along'),
 // The parts of My things, a file each in panel/. One that fails leaves the others standing.
 async function drawThings() {
   const { mountThings } = await import('./panel/index.js');
-  mountThings($('things-parts'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) });
+  // notes were switched on: "Not set: ... notes are switched off" no longer stands in the chat's line
+  const turnedOn = (name, body, got) => { if (name === 'kept-switch' && body.on) chat?.rest?.(true); return got; };
+  mountThings($('things-parts'), { get: (name) => call(`pc/${name}`), post: async (name, body) => turnedOn(name, body, await post(`pc/${name}`, body)), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) });
   // the days in the lists are written in the page's language
   addEventListener('page-language', () => { if (!$('things').hidden) for (const fn of whenThings) fn(); });
 }

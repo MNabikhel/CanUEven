@@ -598,7 +598,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   let refreshing = Promise.resolve();
   async function refreshNow(language) {
     const state = await look(hands, { language, now: now() });
-    seen = { ai: state.ai, company: state.company, step: state.step };
+    seen = { ai: state.ai, company: state.company, step: state.step, calendar: Boolean(state.calendar) };
     const [own, pages, view, update] = await Promise.all([
       quiet(() => hands.feature('GET', 'own-apps'), {}), quiet(() => hands.pages.list(), []), quiet(() => hands.lm.view(), {}), quiet(() => hands.updateView(), {}),
     ]);

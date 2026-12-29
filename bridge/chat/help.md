@@ -548,6 +548,13 @@ en: Switch keeping on under My things, then say "remember that ..." and tap to c
 zh: 在“我的内容”里打开记事，然后说“记住……”再点一下确认。内容是这台电脑上的普通文件，不要存密码。
 place: things.notes
 
+## send-text
+ask: how do i send a text to my glasses; can i put text on the glasses; how do i read a text on my glasses; send something to the glasses
+问: 怎么把文字发到眼镜; 能在眼镜上看一段文字吗; 怎么在眼镜上看我的文字
+en: Under My things, "Send to glasses" opens a text on the glasses at once. It is not saved.
+zh: “我的内容”里的“发到眼镜”会马上在眼镜上打开一段文字，不会保存。
+place: things.send
+
 ## papers
 ask: can it read my pdf; ask about a document; read my files; take a picture with the glasses; my scanned file does not work
 问: 能看我的文件吗; 能读 pdf 吗; 能拍照吗

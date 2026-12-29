@@ -7,7 +7,7 @@ import { fakePage } from './fixtures/dom.mjs';
 import { mountConnect } from '../panel/connect.js';
 import cards from '../panel/cards.js';
 import names from '../panel/speech.js';
-import { talks } from '../panel/stage.js';
+import { talks, send } from '../panel/stage.js';
 import kept from '../panel/kept.js';
 import papers from '../panel/papers.js';
 import { makeLook } from '../panel/look.js';
@@ -425,4 +425,12 @@ test('Try it: an order and a question in one sentence: the timer runs on, and th
   t.mock.timers.tick(601_000); await settle();
   assert.match($('lens').textContent, /Time/i, 'the timer that came with the question rings');
   assert.match(fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), /if \(mine === wipes && !await openTool\(r\)\) shows\.answers\([^\n]*r\.under/);
+});
+
+test('Send to glasses: a text that was shown leaves the box, one written meanwhile or not shown stays', async (t) => {
+  let state = 'shown';
+  const s = part(t, send.mount, { 'stage-send': { id: 'a' }, 'stage-sent': () => ({ state }) }), box = s.box.querySelector('textarea'), sends = async (words, meanwhile = words) => { box.value = words; s.button('Send').press(); box.value = meanwhile; await new Promise((r) => { setTimeout(r, 650); }); return box.value; };
+  assert.equal(await sends('The code is 1234'), ''); assert.equal(await sends('One', 'Two'), 'Two');
+  state = 'gone'; assert.equal(await sends('Three'), 'Three');
+  assert.deepEqual(s.posts.map(([, body]) => body.text), ['The code is 1234', 'One', 'Three']);
 });

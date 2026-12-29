@@ -141,7 +141,7 @@ export const ZH = {
   '{n} is ready': '“{n}”做好了',
   'Try {n} on this computer': '在这台电脑上试试“{n}”',
   'Details': '详情',
-  'Example': '示例',
+  'Example': '示例', 'Preview': '示意图',
   'It stopped with a mistake.': '它出错停下了。',
   'Show all {n}': '显示全部 {n} 个',
   '{n} is as it was before the last change.': '“{n}”已恢复到上次修改之前。',
