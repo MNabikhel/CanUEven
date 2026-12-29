@@ -1274,6 +1274,8 @@ async function toggle() {
       checkHealth().then(upToDate);                                        // it may be back: then "ready" takes its place
       return;
     }
+    // The first screen on the glasses still names the AI from before (nothing is drawn while "leave?" stands there): the right name first
+    if (started && isHome() && voiceWords(menuLang).ready.some((w) => w !== readyText() && $('lens').textContent.includes(w))) { goHome(); arrived(LATE_LONG_MS); return; }
     endTool();
     bytes = 0; words = '';
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
