@@ -10,8 +10,8 @@ export default async function ({ add }) {
     const notes = [{ text: lang === 'zh' ? '计时器 意面 4:12' : 'Timer: pasta 4:12', opens: true }, { text: lang === 'zh' ? '购物清单：还剩 3 项' : 'Shopping list: 3 left', opens: false }];
     const home = homePicture({ lang, time: '10:59', notes: [], words: '' });
     add('home', lang, { picture: home }, 'first screen');
-    add('home-notes', lang, { picture: homePicture({ lang, time: '10:59 PM', notes, answer: true, words: '' }) }, 'first screen with two lines');
-    add('home-cloud-long', lang, { picture: homePicture({ lang, kind: 2, time: '12:59 PM', notes: [{ text: 'Time Plan: write the quarterly report and send it to the whole team before lunch, 25 min left', opens: true }], words: '' }) });
+    add('home-notes', lang, { picture: homePicture({ lang, time: lang === 'zh' ? '下午10:59' : '10:59 PM', notes, answer: true, words: '' }) }, 'first screen with two lines');
+    add('home-cloud-long', lang, { picture: homePicture({ lang, kind: 2, time: lang === 'zh' ? '下午12:59' : '12:59 PM', notes: [{ text: 'Time Plan: write the quarterly report and send it to the whole team before lunch, 25 min left', opens: true }], words: '' }) });
     add('first-ever', lang, { picture: firstPicture({ lang, words: '' }) });
     add('nothing-heard', lang, { picture: shortPicture({ lang, which: 'nothing', words: '' }) });
     add('no-answer-yet', lang, { picture: shortPicture({ lang, which: 'noAnswer', words: '' }) });

@@ -9,7 +9,7 @@
 import { WORDS, linesOf } from './card.js';
 import { keys } from './menu.js';
 import { L, T, quiet, ring, sign, SIGN, MARK } from './lens.js';
-import { linesOfBold } from './pick.js';
+import { linesOfBold, clockShapes } from './pick.js';
 import { homeKeys, whereWords } from './day.js';
 export { dayPicture, homeKeys, offWords } from './day.js';
 
@@ -55,7 +55,7 @@ const status = (text) => quiet(text, L.left, L.top, Z.small, { room: 420 });
 export function homeShapes({ time, status: where, notes = [], idea = '' }) {
   const room = L.right - L.mark;
   return [
-    ...(where ? [status(where)] : []), T(time, L.left - L.ink.hero, 96, Z.hero, { room: 548 }),
+    ...(where ? [status(where)] : []), ...clockShapes(time),
     ...notes.flatMap(({ text, opens }, i) => {
       // a long line is smaller: its end says when, or how many
       const y = 184 + i * 36, first = i === 0 && opens, size = linesOfBold(text, Z.text, room) > 1 ? Z.small : Z.text;
