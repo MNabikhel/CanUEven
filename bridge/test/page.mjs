@@ -40,6 +40,8 @@ export function pageScript() {
   src = replaceOnce(src, 'const BEAT_MS = 30000', 'const BEAT_MS = globalThis.testBeatMs');
   // how long "No connection" stays at least
   src = replaceOnce(src, 'READ_MS = 4000;', 'READ_MS = globalThis.testReadMs;');
+  // how often the page looks whether the computer is there while an answer is waited for, and how long it waits for that
+  src = replaceOnce(src, 'const THERE_MS = 15000, LOOK_MS = 3000;', 'const THERE_MS = globalThis.testThereMs, LOOK_MS = globalThis.testLookMs;');
   // how long a tap counts as meant for the screen before: only the scenarios about such a tap (lateTaps)
   // run with the real times, in the others the person taps as soon as a screen is there
   src = replaceOnce(src, 'const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000', 'const [LATE_MS, LATE_LONG_MS, LATE_MOST_MS] = globalThis.testLateMs');
@@ -93,6 +95,8 @@ globalThis.testDrawMs = opts.drawMs ?? 3000;
 globalThis.testGiveUp = opts.giveUp ?? 40;
 globalThis.testBeatMs = opts.beatMs ?? 30000;
 globalThis.testReadMs = opts.readMs ?? 4000;
+globalThis.testThereMs = opts.thereMs ?? 15000;
+globalThis.testLookMs = opts.lookMs ?? 3000;
 globalThis.testLateMs = opts.lateTaps ? [400, 1200, 10000] : [0, 0, 0];
 globalThis.location = { hostname: opts.host ?? '192.168.1.20' };
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
@@ -228,6 +232,10 @@ globalThis.fetch = async (route, init = {}) => {
     }), { headers: { 'content-type': 'application/x-ndjson' } });
   }
   if (route === 'reset') return json({ ok: true });
+  // the page's sign of life: the program answers it at once, also while an answer takes long; gone: 'silent', nothing comes back
+  if (route === 'do/seen' && opts.gone === 'silent') return new Promise((_, no) => { init.signal?.addEventListener('abort', () => no(init.signal.reason)); });
+  if (route === 'do/seen' && opts.gone !== 'refuse') { if (opts.seenDelayMs) await wait(opts.seenDelayMs); return json({}); }
+  if (route === 'do/seen') throw new TypeError('Failed to fetch');
   if (opts.sent && route.startsWith('do/stage-wait')) return json(opts.sent);      // something sent from the computer waits
   if (opts.askDelayMs) await wait(opts.askDelayMs);
   if (opts.ask) {

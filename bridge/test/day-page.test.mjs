@@ -2,7 +2,7 @@
 // old, and that every touch does what it did. The picture is checked in day.test.mjs; here the display shows its words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawn, mic, runPage } from './page.mjs';
+import { drawn, html, mic, runPage } from './page.mjs';
 
 const MIN = 60000, HEALTH = { ok: true, llm: { ok: true, model: 'x', cloud: false }, stt: { ok: true }, workIq: { on: false } };
 const TIMER = { kind: 'timer', do: 'start', seconds: 1500, label: 'tea', lang: 'en' };
@@ -172,4 +172,39 @@ test('the computer goes to sleep during a question: "still working" is not said 
     page.opts.health = [{ say: ${JSON.stringify(HEALTH)} }]; await page.until('there again', () => /^still working/.test(foot()));
     page.tap(); await page.until('stopped', () => /Stopped/.test(page.last()));
   }`);
+});
+
+test('a question that no computer answers: "No connection" within 20 seconds, whether packets vanish or are refused; the question waits on and is sent once', async () => {
+  const [, there, look] = html.match(/THERE_MS = (\d+), LOOK_MS = (\d+);/).map(Number);
+  assert.ok(there >= 10000 && there + look < 20000, `told after ${there + look} ms, and a computer that is only slow has ${there} ms to say that it is there`);
+  for (const gone of ['silent', 'refuse']) {
+    await run(`async (page) => {
+      const foot = () => page.screen().bottom, looks = () => page.sent('do/seen');
+      await page.until('the day', () => /Budget/.test(page.last()));
+      page.opts.asks = [[[{ heard: 'why', lang: 'en', turn: 't1' }, 50], [{ done: true, heard: 'why', reply: 'Because of the air.', lang: 'en', turn: 't1' }, 5000]]];
+      page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap(); await page.until('thinking', () => /Thinking/.test(page.last()));
+      await page.wait(1200);
+      const real = performance.now.bind(performance); performance.now = () => real() + 9000;
+      await page.until('it takes long', () => /^still working, \\d+ s {3}Tap: stop$/.test(foot()));
+      page.opts.gone = ${JSON.stringify(gone)}; const from = looks();
+      await page.until('no connection', () => /^No connection to the computer\\. {3}Tap: stop$/.test(foot())); const n = looks() - from; if (n > 12) throw new Error('a storm of ' + n);
+      delete page.opts.gone; await page.until('there again', () => /^still working/.test(foot()));
+      await page.until('the answer by itself', () => page.screen().main === 'Because of the air.');
+      if (page.asked().length !== 1) throw new Error('sent ' + page.asked().length + ' times');
+      const after = looks(); await page.wait(500); if (looks() !== after) throw new Error('it goes on asking after the answer');
+    }`, { lookMs: 100, thereMs: 300, beatMs: 30000 });
+  }
+});
+
+test('a computer that is only slow to say that it is there is not said to be gone', async () => {
+  await run(`async (page) => {
+    await page.until('the day', () => /Budget/.test(page.last())); page.opts.ask = 'hang'; page.opts.seenDelayMs = 300;
+    page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap(); await page.until('thinking', () => /Thinking/.test(page.last()));
+    await page.wait(1200);
+    const real = performance.now.bind(performance); performance.now = () => real() + 9000;
+    await page.until('it takes long', () => /^still working/.test(page.screen().bottom)); const n = page.sent('do/seen');
+    for (let i = 0; i < 25; i++) { await page.wait(100); if (!/^still working/.test(page.screen().bottom)) throw new Error(page.screen().bottom); }
+    if (page.sent('do/seen') < n + 3) throw new Error('nobody looked');
+    page.tap(); await page.until('stopped', () => /Stopped/.test(page.last()));
+  }`, { lookMs: 100, thereMs: 900, beatMs: 30000 });
 });

@@ -673,10 +673,19 @@ const first = makeFirst({
 // How far this phone got, for the steps on Home on the computer. Never what was asked.
 // page: a random name for this page, so that two open pages do not overwrite each other's steps.
 const got = { page: Math.random().toString(36).slice(2, 12).padEnd(4, '0'), glasses: '', asked: '' };
-const report = (news) => {
+const report = (news, signal) => {
   Object.assign(got, news);
-  if (got.glasses) fetchFrom('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got) }).catch(() => {});
+  return got.glasses ? fetchFrom('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got), signal }).then(() => true, () => false) : Promise.resolve(true);
 };
+/** Is the computer there at all? The program answers a report itself and at once, whatever the AI is busy with. Only while it
+ *  turns speech into text, or opens the model for that, it answers nothing: a slow computer gets this long. */
+const THERE_MS = 15000, LOOK_MS = 3000;
+const isThere = () => report({}, AbortSignal.timeout(THERE_MS));
+let silent = false;                        // a question is on its way, and nothing comes from the computer: it sleeps, or the phone left the Wi-Fi
+/** Asked again and again while an answer is waited for, one at a time. The question itself is left alone: it is answered once the computer is back. */
+async function lookForIt(mine) {
+  for (silent = false; await sleep(LOOK_MS), asking === mine;) { const there = await isThere(); if (asking === mine) silent = !there; }
+}
 
 // ---- tools: a timer, a checklist, a quiz ------------------------------------------------
 // The computer recognises what was asked for and sends the tool's contents; the files in
@@ -1103,7 +1112,7 @@ const seconds = () => (busy ? Math.floor((performance.now() - busySince) / 1000)
 // a timer that is up rings only after the answer: until then its name stands there, instead of how long the answer takes
 const UP_WIDTH = 26, upNow = () => (busy && tools.dueNow ? cut(tools.dueNow, UP_WIDTH) : '');
 const stopKey = () => voiceWords(menuLang)[upNow() ? 'stopAnswer' : 'stop'];   // beside "Pasta is up" a bare "Tap: stop" would be about the timer
-const waited = () => upNow() || (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
+const waited = () => upNow() || (seconds() < LONG_S ? '' : health && !silent ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
 let thinkKey = '', thinkNow = null;        // thinkNow: "Thinking" before the computer has said what it heard
 setInterval(() => {
   if (!busy || closed || leaving || tools.open) { thinkKey = ''; return; }
@@ -1185,6 +1194,7 @@ let touched = false;                       // the person has tapped or asked sin
 const askState = () => { $('s').disabled = busy || micWanted(); };
 const working = (on) => {
   busy = on; busySince = performance.now(); thinkNow = null; asking = on ? new AbortController() : null;
+  if (on) lookForIt(asking);
   lensBusy(on); askState(); talkButton(listening); answerButtons();
   if (!on && next) { const does = next; next = ''; setTimeout(() => change(does)); }
   if (state === 'browser' || state === 'refused') $('talk-row').hidden = !on;   // no microphone here, but there is an answer to stop
