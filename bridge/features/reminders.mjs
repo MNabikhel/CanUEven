@@ -85,13 +85,14 @@ function momentOf({ y, mo, d, h, m }, zone) {
 }
 
 /** The day that was meant, as { y, mo, d } in the zone, or null when there is no such date.
- *  day: { plus } days from today, { weekday }, or { date, month, year }. */
+ *  day: { plus } days from today, { weekday, nextWeek }, or { date, month, year }. */
 export function dayMeant(day, now, zone) {
   const c = wallClock(zone)(now), today = Date.UTC(c.year, c.month - 1, c.day);
   const as = (t) => { const x = new Date(t); return { y: x.getUTCFullYear(), mo: x.getUTCMonth() + 1, d: x.getUTCDate() }; };
   if (day.plus !== undefined) return as(today + day.plus * 864e5);
   if (day.weekday !== undefined) {
     const by = (day.weekday - new Date(today).getUTCDay() + 7) % 7;
+    if (day.nextWeek) return as(today + (7 - (new Date(today).getUTCDay() + 6) % 7 + (day.weekday + 6) % 7) * 864e5);      // 下周五: of the week that begins next Monday
     return as(today + (by || (day.thisOne ? 0 : 7)) * 864e5);
   }
   const real = (y, mo) => { const t = Date.UTC(y, mo - 1, day.date); return new Date(t).getUTCDate() === day.date ? t : null; };
@@ -224,7 +225,7 @@ const partOf = (p = '') => (/早|上午|凌晨/.test(p) ? 'morning' : /下午|�
 const DAY_ZH = [
   [`大后天`, () => ({ plus: 3 })], [`后天`, () => ({ plus: 2 })], [`明天|明日`, () => ({ plus: 1 })],
   [`明(?=早|晚)`, () => ({ plus: 1 })],
-  [`(?<next>下个?)?(?:周|星期|礼拜)(?<w>[一二三四五六日天])`, (g) => ({ weekday: '日一二三四五六'.indexOf(g.w === '天' ? '日' : g.w) })],
+  [`(?<next>下个?)?(?:周|星期|礼拜)(?<w>[一二三四五六日天])`, (g) => ({ weekday: '日一二三四五六'.indexOf(g.w === '天' ? '日' : g.w), ...(g.next ? { nextWeek: true } : {}) })],
   [`(?<y>明年)?(?<mo>${ZN})月(?<d>${ZN})[日号]`, (g) => ({ date: zhNumber(g.d), month: zhNumber(g.mo), nextYear: Boolean(g.y) })],
   [`(?<next>下个?月)?(?<d>${ZN})[日号](?!线|楼|门|房|车)`, (g) => ({ date: zhNumber(g.d), nextMonth: Boolean(g.next) })],
   [`(?<n>${ZN})天(?:以后|之后|后)`, (g) => ({ plus: zhNumber(g.n) })],

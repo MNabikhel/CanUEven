@@ -35,7 +35,8 @@ test('a day and a time, in English and both ways of writing Chinese', () => {
     ['please remind me in three days at noon to post it', '2026-12-25T12:00', 'post it'], ['remind me the day after tomorrow to ring', '2026-12-24T09:00', 'ring'],
     ['tomorrow at 8 am, remind me to run', '2026-12-23T08:00', 'run'],
     ['周五九点提醒我给Sam打电话', '2026-12-25T09:00', '给Sam打电话'], ['提醒我明天早上浇花', '2026-12-23T09:00', '浇花'],
-    ['1月3日两点提醒我交房租', '2027-01-03T14:00', '交房租'], ['下週三下午三點提醒我開會', '2026-12-23T15:00', '開會'],
+    ['1月3日两点提醒我交房租', '2027-01-03T14:00', '交房租'], ['下週三下午三點提醒我開會', '2026-12-30T15:00', '開會'],
+    ['下周五九点提醒我交房租', '2027-01-01T09:00', '交房租'], ['下个星期一九点提醒我交房租', '2026-12-28T09:00', '交房租'], ['下周日九点提醒我交房租', '2027-01-03T09:00', '交房租'], ['周三九点提醒我交房租', '2026-12-23T09:00', '交房租'],
     ['明晚八点提醒我看球', '2026-12-23T20:00', '看球'], ['三天后提醒我取快递', '2026-12-25T09:00', '取快递'], ['后天提醒我吃药', '2026-12-24T09:00', '吃药'],
   ]) assert.deepEqual(when(said), [at, label], said);
   assert.deepEqual(when('remind me on Friday at nine to call Sam', 'Asia/Shanghai'), ['2026-12-25T01:00', 'call Sam']);
