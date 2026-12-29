@@ -1911,7 +1911,9 @@ async function applySettingsNow(input, overtaken) {
   // So is Work IQ, when it is switched on or something it depends on changes: does Microsoft's
   // program start and have the tool, or does LM Studio allow it?
   const otherWorkIq = JSON.stringify(fresh.workIq) !== JSON.stringify(cfg.workIq);
+  if (cfg.workIq?.via === 'program') setUpWorkIq.inUse();                // on already: nothing more is asked of anybody
   if (fresh.workIq?.via === 'program') {
+    if (otherWorkIq && !setUpWorkIq.ready()) throw Object.assign(new Error(setUpWorkIq.view().first), { status: 400 });      // nothing of Microsoft's is started or fetched before that
     if (otherWorkIq) {
       try { await unlessOvertaken(lookUpFor(fresh.workIq).check()); }
       catch (e) { programAsBefore(); throw bad(e); }

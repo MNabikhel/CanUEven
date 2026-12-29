@@ -1237,7 +1237,7 @@ function drawWorkIqPart() {
 }
 let workIqShown = '';
 const workIqOn = () => Boolean(settings?.workIq?.on && settings.workIq.via === 'program');
-const workIqSetUp = workIqPart({ box: $('workiq-setup'), call: (route, data) => (data ? post(route, data) : call(route)), allowed: () => workIqOn() || $('workiq-ok').checked, on: workIqOn });
+const workIqSetUp = workIqPart({ box: $('workiq-setup'), call: (route, data) => (data ? post(route, data) : call(route)), allowed: () => workIqOn() || $('workiq-ok').checked, on: workIqOn, onChange: () => drawUnsaved() });
 
 /** GitHub's program came or went: only then is a key of use. */
 const copilot = copilotPart({ box: $('copilot-part'), call: (route, data) => (data ? post(route, data) : call(route)), onChange: (here, had) => {
@@ -1355,17 +1355,19 @@ function changed() {
   asNow = now; edits += 1; dirty = now !== asSaved;
   note('saved', ''); drawUnsaved();
 }
+/** Microsoft's program is started by Save only after a step in its box: the sentence that says which, or ''. */
+const workIqWaits = () => ($('workiq').checked && form.elements.workiqVia.value === 'program' && !workIqOn() && ($('workiq-ok').checked || settings?.workIq?.on) ? workIqSetUp.first() : '');
 /** What Save still waits for: the fields and ticks that are missing, in the order they stand. */
 function lacking() {
   const p = chosen(), cloud = Boolean(SERVICES[p]);
-  return [p === 'copilot' && !copilot.here() && 'copilot-part-get', cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok'].filter(Boolean);
+  return [p === 'copilot' && !copilot.here() && 'copilot-part-get', cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok', !cloud && workIqWaits() && 'workiq-setup-go'].filter(Boolean);
 }
 /** The bar under Settings is there while something is not saved, or was just answered (panel.html); the menu says it on every screen. */
 function drawUnsaved() {
   if (!dirty && $('save-bar').contains(document.activeElement)) $('settings').querySelector('h1').focus({ preventScroll: true });
   $('unsaved').hidden = $('undo').hidden = $('save').hidden = !dirty;
-  const no = dirty ? lacking() : [], part = no.includes('copilot-part-get'), key = no.includes('api-key'), tick = no.length > Number(key);
-  news($('unsaved'), part ? "To save, get GitHub's program first." : key && tick ? 'To save, add your key and tick the box.' : key ? 'To save, add your key.' : tick ? 'To save, tick the box.' : 'Not saved yet');
+  const no = dirty ? lacking() : [], part = no.includes('copilot-part-get'), key = no.includes('api-key'), tick = no.includes('workiq-ok'), steps = no.includes('workiq-setup-go');
+  news($('unsaved'), part ? "To save, get GitHub's program first." : key && tick ? 'To save, add your key and tick the box.' : key ? 'To save, add your key.' : tick ? 'To save, tick the box.' : steps ? workIqWaits() : 'Not saved yet');
   $('save').classList.toggle('next', !no.length); $('save').setAttribute('aria-disabled', String(no.length > 0));
   news(document.querySelector('.rail [data-go=settings]'), dirty ? 'Settings: not saved' : 'Settings');
 }
@@ -1531,7 +1533,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!dirty) return;                                          // Enter in a field, with nothing to save
   const [missing] = lacking();
-  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $('say').textContent = $('unsaved').textContent; $(missing).focus(); return; }
+  if (missing) { if (missing.startsWith('workiq-')) $('line-workiq').open = true; $('say').textContent = $('unsaved').textContent; $(missing).focus(); return; }
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const switching = cloud && settings?.provider !== p;
@@ -1546,7 +1548,7 @@ form.addEventListener('submit', async (e) => {
   if (had) title.focus({ preventScroll: true });
   const again = () => { $('save').disabled = $('undo').disabled = false; if (had && dirty && document.activeElement === title) $('save').focus(); };
   $('save').disabled = $('undo').disabled = true;           // Undo could not call this save back
-  note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded (about 115 MB), which can take a few minutes...'
+  note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. If it is not on this computer yet, it is downloaded (about 115 MB), which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
     const windowWas = Boolean(settings?.window?.on);

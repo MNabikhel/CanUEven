@@ -67,6 +67,9 @@ export const ZH = {
   'Nothing to set up in LM Studio.': '不用在 LM Studio 里设置。','Through LM Studio': '通过 LM Studio',
   "For when Work IQ is already set up there. Needs LM Studio's API token.": '适用于已经在那里设置好 Work IQ 的情况。需要 LM Studio 的 API 令牌。',
   // Work IQ, set up by presses (panel/workiq.js, workiq-setup.mjs)
+  "To save, accept Microsoft's terms under Work IQ first, or check there that it answers.": '要保存，请先在 Work IQ 下面接受 Microsoft 的条款，或者在那里检查它有没有回答。',
+  'To save, sign in to Microsoft under Work IQ, then check that it answers.': '要保存，请先在 Work IQ 下面登录 Microsoft，再检查它有没有回答。',
+  'To save, check under Work IQ that it answers.': '要保存，请先在 Work IQ 下面检查它有没有回答。',
   "Getting Microsoft's program and passing on your yes. The first time this takes a few minutes.": '正在获取 Microsoft 的程序，并转达你的同意。第一次需要几分钟。',
   "Waiting for you in Microsoft's window. This page goes on when you are done.": '正在等你在 Microsoft 的窗口里完成登录。完成后，这个页面会继续。',
   "Asking Work IQ. This can take a few minutes. If Microsoft's window opens, sign in there.": '正在询问 Work IQ，可能需要几分钟。如果 Microsoft 的窗口打开了，请在那里登录。',
@@ -123,7 +126,7 @@ export const ZH = {
   'Not saved yet': '还没有保存', Save: '保存', Undo: '撤回', 'Settings: not saved': '设置：未保存', 'Saving...': '正在保存……', 'Saved. In use from the next question.': '已保存。从下一个问题开始生效。',
   'Saved.': '已保存。',
   'Saved. What you changed on this page after that is not saved yet: save again to keep it.': '已保存。之后在这个页面上的更改还没有保存：要保留就再保存一次。',
-  'Starting the Work IQ program. The first time it is downloaded (about 115 MB), which can take a few minutes...': '正在启动 Work IQ 程序。第一次要下载（约 115 MB），可能需要几分钟……', 'Checking with LM Studio, which can take a minute if the model is not loaded...': '正在向 LM Studio 核对。如果模型还没有加载，可能要一分钟……',
+  'Starting the Work IQ program. If it is not on this computer yet, it is downloaded (about 115 MB), which can take a few minutes...': '正在启动 Work IQ 程序。如果这台电脑上还没有，会先下载（约 115 MB），可能需要几分钟……', 'Checking with LM Studio, which can take a minute if the model is not loaded...': '正在向 LM Studio 核对。如果模型还没有加载，可能要一分钟……',
   'Saved. It opens in its own window from the next start: close CanUEven, then start it again.': '已保存。下次启动时会在独立窗口里打开：请关闭 CanUEven，再重新启动。', 'Saved. It opens in its own window from the next start: close CanUEven, then start it again. The first time, the window is downloaded.': '已保存。下次启动时会在独立窗口里打开：请关闭 CanUEven，再重新启动。第一次会下载这个窗口的程序。',
   'Saved. It opens in the web browser from the next start.': '已保存。下次启动时会在浏览器里打开。',
   'Another window saved the settings, so this page was not saved. What you changed here is still on the page: look it over, then save again. To see the settings as they are, reload the page.': '另一个窗口保存了设置，所以这个页面没有保存。你在这里的更改还在页面上：请看一遍，然后再保存。要看现在的设置，请重新加载页面。',

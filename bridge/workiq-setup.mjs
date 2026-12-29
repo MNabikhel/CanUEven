@@ -3,8 +3,8 @@
 //
 //   terms    accepts Microsoft's terms, and only this step does. It uses the program's own tool for it, made for an app that
 //            started it: "requires explicit user confirmation". The press on "I accept Microsoft's terms" is that.
-//            Nothing else in CanUEven accepts them. The check, and Save, start the program too (and fetch it, if it is
-//            not there): for somebody who accepted them before, in a terminal or for another app.
+//            Nothing else in CanUEven accepts them, and Save starts nothing of Microsoft's before this step or a check
+//            has passed (ready). The check may come first: for somebody who accepted them in a terminal or for another app.
 //   signin   Microsoft's program opens Microsoft's own window. What it prints is thrown away unread: it can hold the account.
 //   check    one question that asks for nothing from the person's work. Of the answer only this is kept: there was one.
 //
@@ -44,6 +44,12 @@ export const WHY = {
   odd: 'Something came back, but no date, so CanUEven does not count it as an answer. The guide has the line that shows it in a terminal.',
   unsupported: "Microsoft's program does not run on this kind of computer.",
   window: "The sign-in did not finish. If Microsoft's window named a reason, such as a rule of your company, ask IT. Otherwise try again.",
+};
+/** What Save waits for, by the step that is next. */
+export const FIRST = {
+  terms: "To save, accept Microsoft's terms under Work IQ first, or check there that it answers.",
+  signin: 'To save, sign in to Microsoft under Work IQ, then check that it answers.',
+  check: 'To save, check under Work IQ that it answers.',
 };
 // In this order: a sentence about a missing consent also says "sign in", one about billing also says "Forbidden", and a
 // network that is gone is told as a failed sign-in too. 65004 is the person's own no to Microsoft's question.
@@ -90,9 +96,11 @@ export const signInLine = (command) => `start "Microsoft sign-in" /wait cmd /s /
 
 /** command(): the program's command as it is now. note(sentence): for the log. running(): started for a step, or not. */
 export function workIqSetup({ command, note = () => {}, make = toolProgram, platform = process.platform, start = spawn, wait = WAIT }) {
-  let step = 'terms', doing = null, why = '', signed = false, refused = false;
+  let step = 'terms', doing = null, why = '', signed = false, refused = false, passed = false;
   const byHand = () => !commandFor(command(), ['auth', 'login']);
-  const view = () => ({ step, doing: doing?.what ?? '', why: why && WHY[why], ...(byHand() ? { hand: true } : {}), ...(platform === 'win32' ? { windows: true } : {}) });
+  /** May Save start the program? A command of the owner's own is theirs: it has no steps here. */
+  const ready = () => passed || byHand();
+  const view = () => ({ step, first: ready() ? '' : FIRST[step] ?? FIRST.check, doing: doing?.what ?? '', why: why && WHY[why], ...(byHand() ? { hand: true } : {}), ...(platform === 'win32' ? { windows: true } : {}) });
 
   /** The program for one step. It goes when the step is over: the one that answers questions is another. */
   async function withProgram(mine, use) {
@@ -112,6 +120,7 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
       if (!said) return 'unsure';
       if (said.failed) return 'terms';
       if (!mine.stopped) { step = 'signin'; refused = false; }
+      passed = true;
       return '';
     }),
     signin: async (mine) => {
@@ -130,9 +139,9 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
       const got = await program.call('ask', { question: CHECK_QUESTION }, { timeoutMs: wait.check, signal: mine.gone.signal }).catch((e) => ({ failed: true, text: e.message, slow: e.slow }));
       if (mine.stopped) return '';
       const said = kindOf(got.text);
-      if (!got.failed && said === 'silent' && holdsToday(got.text)) { step = 'answered'; signed = false; return ''; }
+      if (!got.failed && said === 'silent' && holdsToday(got.text)) { step = 'answered'; signed = false; refused = false; passed = true; return ''; }
       const kind = got.slow ? 'slow' : said === 'silent' && !got.failed && got.text.trim() ? 'odd' : said;
-      refused = kind === 'licence';
+      if (kind === 'licence') { refused = true; passed = false; }
       step = kind === 'licence' ? 'terms' : kind === 'signin' ? 'signin' : 'check';
       return kind === 'signin' && signed && platform === 'win32' ? 'unseen' : kind;
     }),
@@ -161,7 +170,8 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
     /** Called off by the person, or CanUEven is closing. What was reached before stays. */
     stop() { const mine = doing; if (mine) { mine.stopped = true; doing = null; why = mine.sent && step === 'terms' ? 'unsure' : ''; end(mine); } return view(); },
     /** Work IQ is in use through this program already: what is left is the check, unless that said the terms are missing. */
-    inUse() { if (step === 'terms' && !doing && !refused) step = 'check'; },
+    inUse() { if (refused) return; passed = true; if (step === 'terms' && !doing) step = 'check'; },
+    ready,
     done: () => doing?.done ?? Promise.resolve(),
   };
 }

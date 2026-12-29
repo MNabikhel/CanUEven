@@ -707,7 +707,7 @@ function savePart() {
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), els = {}, events = {};
   const el = () => ({ value: '', checked: false, hidden: false, textContent: '', attrs: {}, classList: { toggle() {} }, setAttribute(k, v) { this.attrs[k] = v; }, contains: () => false, querySelector: (q) => (this_[q] ??= el()), open: false }), this_ = {};
   const $ = (id) => (els[id] ??= Object.assign(el(), { querySelector: () => (els[`${id} how`] ??= el()) })), menu = el();
-  const page = vm.createContext({ $, SERVICES: { openai: {} }, chosen: () => page.form.elements.provider.value, modelWanted: () => $('cloud-model').value, pauseWanted: false, settings: null, edits: 0, dirty: false,
+  const page = vm.createContext({ $, SERVICES: { openai: {} }, chosen: () => page.form.elements.provider.value, modelWanted: () => $('cloud-model').value, workIqOn: () => Boolean(page.settings?.workIq?.on), workIqSetUp: { first: () => page.workIqNext ?? '' }, pauseWanted: false, settings: null, edits: 0, dirty: false,
     form: { elements: { provider: { value: 'lmstudio' }, workiqVia: { value: 'program' }, thinks: { value: 'off' } } }, news: (e, t) => { e.textContent = t; }, note: (id, t) => { $(id).textContent = t; $(id).hidden = !t; },
     document: { activeElement: null, querySelector: () => menu }, addEventListener: (name, f) => { events[name] = f; } });
   const from = js.indexOf('/** The rare choices, a line each'), to = js.indexOf('\n// ', js.indexOf("addEventListener('beforeunload'"));
@@ -740,6 +740,9 @@ test('Save says what is still missing, and waits for the key and the Work IQ yes
   page.settings.keys.openai = 'saved'; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false'], 'a key from before counts');
   // Work IQ asks for its yes when it is switched on, and not again while it is on
   page.form.elements.provider.value = 'lmstudio'; $('workiq').checked = true; s.run('changed()'); assert.deepEqual(says(), ['To save, tick the box.', 'true']);
+  // then for the steps with Microsoft's program, and for none of them where they do not apply
+  page.workIqNext = 'To save, check under Work IQ that it answers.'; $('workiq-ok').checked = true; s.run('changed()'); assert.deepEqual(says(), [page.workIqNext, 'true']); assert.equal(s.run('lacking()[0]'), 'workiq-setup-go');
+  page.form.elements.workiqVia.value = 'lmstudio'; s.run('changed()'); assert.deepEqual(says(), ['Not saved yet', 'false']); page.form.elements.workiqVia.value = 'program';
   page.settings.workIq.on = true; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false']);
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'); assert.match(js.slice(js.indexOf("form.addEventListener('submit'")), /const \[missing\] = lacking\(\);\s+if \(missing\) \{[^\n]*\$\(missing\)\.focus\(\); return; \}/, 'pressed all the same, it goes to what is missing');
 });

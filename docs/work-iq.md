@@ -75,8 +75,9 @@ sequenceDiagram
 
    ![The Work IQ box in Settings, with what switching it on means](app-workiq.png)
 
-3. **Press Save.** CanUEven starts the program and checks that it has the `ask` tool and that its
-   terms are accepted.
+3. **Press Save.** It waits until you accepted the terms there or a check has passed, and says which step
+   is next. Then CanUEven starts the program and checks that it has the `ask` tool and that its terms are
+   accepted. Where Work IQ is on already, nothing is asked again.
 4. **Open Try it and ask "When is my next meeting?".** While Work IQ is on, every
    answer to a question ends with a line that says where it came from: `(from Work IQ)` if
    it was looked up, `(not from Work IQ)` if the model answered on its own (`（来自 Work IQ）`
@@ -104,7 +105,7 @@ https://github.com/microsoft/work-iq. The second opens a Microsoft sign-in the f
 prints an answer. If it asks you to sign in first, run `npx -y @microsoft/workiq auth login`. If the
 terminal does not know `npx`, install Node.js (the LTS version) from https://nodejs.org: the copy
 CanUEven fetched works only inside its start window. On a company computer that may be IT's to do.
-Then press **Save** in Settings.
+Then, in Settings, press **I set this up before: go to the check**, **Check it** and **Save**.
 
 ### Switching it off
 

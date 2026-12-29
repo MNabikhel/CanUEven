@@ -532,7 +532,7 @@ First get your company's yes: Microsoft bills your company for its use.
      answered, or why not.
 
    You would rather type? [The two lines for a terminal](work-iq.md#in-a-terminal-instead) do the same.
-2. Press **Save**.
+2. Press **Save**. It waits until you accepted the terms or a check has passed, and says which is next.
 3. In the line at the foot of the screen, ask "When is my next meeting?". This check stays on the computer:
    no phone or glasses are needed.
 4. For the glasses, set up the encrypted connection ([From anywhere](#from-anywhere))

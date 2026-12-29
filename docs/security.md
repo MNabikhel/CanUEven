@@ -853,7 +853,8 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   folder. What it stores and sends is covered by Microsoft's terms, not by this
   project. CanUEven hands it the question, reads back the answer, and stops it when
   CanUEven itself quits. **Sign in to Microsoft** in Settings starts Microsoft's own sign-in: CanUEven
-  does not read what it prints. **Check it** sends one fixed question, about today's date, and keeps only
+  does not read what it prints. **Save** neither fetches nor starts the program before you accepted the
+  terms there or a check has passed; for whoever had Work IQ on already, nothing changes. **Check it** sends one fixed question, about today's date, and keeps only
   whether an answer with a date came.
 - **What a model makes of Work IQ.** A model can answer a work question without looking
   it up, or misreport what came back. While Work IQ is on, every answer to a question ends with

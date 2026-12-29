@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
-import { CHECK_QUESTION, commandFor, holdsToday, kindOf, signInLine, WHY, whyNotStarted, workIqSetup } from '../workiq-setup.mjs';
+import { CHECK_QUESTION, commandFor, FIRST, holdsToday, kindOf, signInLine, WHY, whyNotStarted, workIqSetup } from '../workiq-setup.mjs';
 import { WORK_IQ_PROGRAM } from '../workiq.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), fake = path.join(here, 'fixtures', 'fake-workiq.mjs'), KEY = 'workiq-setup-test-key-000001';
@@ -70,6 +70,31 @@ test('nothing is accepted without the company\'s yes and the press that says so,
   const on = await bridge({ settings: 'WORK_IQ=1\nWORK_IQ_VIA=program\n' });
   await sleep(1500); assert.ok(!accepted(on), 'a start accepts nothing');
   assert.equal((await on.ask('GET', 'workiq')).json.step, 'check', 'in use already: only the check is left');
+});
+
+const SAVE = { provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' };
+test('Save starts nothing of Microsoft\'s program before the terms are accepted here or a check has passed, and says what is next', async () => {
+  const b = await bridge(), save = async () => { const r = await b.ask('POST', 'settings', SAVE); return [r.status, r.json.error]; };
+  assert.deepEqual(await save(), [400, FIRST.terms]); assert.equal((await b.ask('GET', 'workiq')).json.first, FIRST.terms);
+  assert.deepEqual(b.calls(), [], 'not started, so not fetched either'); assert.equal(fs.readFileSync(b.file, 'utf8'), '');
+  assert.equal((await b.ask('POST', 'settings', { provider: 'lmstudio', language: 'zh' })).status, 200, 'everything else is saved as before');
+  await b.does('check'); assert.deepEqual(await save(), [400, FIRST.terms], 'a check that did not pass is none');
+  await b.does('terms'); assert.equal((await save())[0], 200); assert.equal((await b.ask('GET', 'workiq')).json.first, '');
+  // the terms accepted before, elsewhere: the check is enough
+  const c = await bridge(); fs.writeFileSync(path.join(c.state, 'accepted'), '');
+  await c.does('check'); assert.deepEqual([(await c.ask('POST', 'settings', SAVE)).json.error, c.calls().length], [FIRST.signin, 1]);
+  await c.does('signin'); assert.equal((await c.ask('POST', 'settings', SAVE)).json.error, FIRST.check);
+  await c.does('check'); assert.equal((await c.ask('POST', 'settings', SAVE)).status, 200);
+});
+
+test('whoever has Work IQ on already notices nothing: saved, changed, off and on again with no step asked', async () => {
+  const b = await bridge({ settings: 'WORK_IQ=1\nWORK_IQ_VIA=program\n' }); for (const f of ['accepted', 'signed']) fs.writeFileSync(path.join(b.state, f), '');
+  assert.equal((await b.ask('GET', 'health')).json.workIq.on, true); assert.deepEqual(b.calls(), []);
+  for (const more of [{ language: 'zh' }, { language: 'en', workIq: true, workIqVia: 'program' }]) assert.equal((await b.ask('POST', 'settings', { provider: 'lmstudio', ...more })).status, 200);
+  assert.deepEqual((({ step, first, why }) => [step, first, why])((await b.ask('GET', 'workiq')).json), ['check', '', '']);
+  assert.equal((await b.ask('POST', 'settings', { provider: 'lmstudio', workIq: false })).status, 200);
+  assert.equal((await b.ask('POST', 'settings', SAVE)).status, 200, 'off and on again');
+  assert.ok(b.calls().every((l) => /list_agents/.test(l)), `nothing accepted, nobody signed in, nothing asked: ${b.calls()}`);
 });
 
 test('in use, and the terms are missing after all: the button for them is there, and stays', async () => {
@@ -137,7 +162,7 @@ test('a command of the owner\'s own is left to the owner', async () => {
   for (const odd of [['workiq'], ['mcp'], ['workiq', 'mcp', '--account', 'x'], ['C:\\a&b\\workiq.exe', 'mcp'], [], undefined]) assert.equal(commandFor(odd, ['auth', 'login']), null, String(odd));
   const b = await bridge({ WORK_IQ_CMD: `"${process.execPath}" "${fake}"` });
   assert.equal((await b.ask('GET', 'workiq')).json.hand, true);
-  assert.equal((await b.press('terms')).json.doing, ''); assert.deepEqual(b.calls(), []);
+  assert.equal((await b.press('terms')).json.doing, ''); assert.deepEqual(b.calls(), []); assert.equal((await b.ask('GET', 'workiq')).json.first, '', 'and Save waits for no step that is not there');
 });
 
 test('Windows: the sign-in gets a window that can be seen, also from a folder with a space, and stays open after a failure', () => {
@@ -183,7 +208,7 @@ test('every sentence of the box, and every reason, is there in Chinese', async (
   const { ZH } = await import('../panel/screens.js'), js = fs.readFileSync(path.join(here, '..', 'panel', 'workiq.js'), 'utf8').replace(/^\s*(?:\/\/|\/\*\*| \*).*$/gm, '');
   const said = [...js.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g)].map((m) => (m[1] ?? m[2]).replace(/\\u201c/g, '\u201c').replace(/\\u201d/g, '\u201d')).filter((w) => /^[A-Z][a-z]*,? .|^(?:Stop|Back)$/.test(w));
   assert.ok(said.length >= 18, `${said.length} found`);
-  for (const words of [...said, ...Object.values(WHY)]) assert.ok(ZH[words], words);
+  for (const words of [...said, ...Object.values(WHY), ...Object.values(FIRST)]) assert.ok(ZH[words], words);
   assert.ok(said.some((w) => w.includes(CHECK_QUESTION)), 'the screen names the question that is really asked');
 });
 

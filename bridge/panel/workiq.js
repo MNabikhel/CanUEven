@@ -15,9 +15,10 @@ const ABOUT = {
 };
 
 /** box: where it stands. call(route, data): asks this computer; with data it is a POST. allowed(): "My company allows this" is ticked,
- *  or Work IQ is on. on(): it is in use through this program. -> { look(), draw(), stop() } */
-export function workIqPart({ box, call, allowed, on }) {
-  let now = null, before = false, failed = '', timer = 0, sending = false, ended = '', called = false, began = 0;      // ended: the step this page saw end well
+ *  or Work IQ is on. on(): it is in use through this program. onChange(): how it stands was asked.
+ *  -> { look(), draw(), stop(), first(): what Save waits for, or '' } */
+export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
+  let now = null, before = false, toTerms = false, failed = '', timer = 0, sending = false, ended = '', called = false, began = 0;      // ended: the step this page saw end well
   const first = make('p', { className: 'small', textContent: 'To set it up, first tick \u201cMy company allows this\u201d above.' });
   const hand = make('p', { className: 'small', textContent: 'The settings file names a command of its own for this program (WORK_IQ_CMD). Set it up in a terminal, as the guide says.' });
   const about = make('p', { className: 'small' }), more = make('p', { className: 'small soft' }), said = make('p', { className: 'small' });
@@ -29,7 +30,7 @@ export function workIqPart({ box, call, allowed, on }) {
   box.replaceChildren(said, about, terms, more, buttons, first, hand);
   const write = (e, words) => { if (e.textContent !== words) e.textContent = words; e.hidden = !words; };
   // an answer counts for the page that saw it come: later, somebody may have signed out
-  const step = () => ((before && ['terms', 'signin'].includes(now?.step)) || (now?.step === 'answered' && ended !== 'check') ? 'check' : now?.step ?? 'terms');
+  const step = () => (toTerms ? 'terms' : (before && ['terms', 'signin'].includes(now?.step)) || (now?.step === 'answered' && ended !== 'check') ? 'check' : now?.step ?? 'terms');
 
   function draw() {
     const ok = allowed(), v = now ?? { step: 'terms', doing: '' }, busy = Boolean(v.doing), at = step(), open = ok && !v.hand;
@@ -43,7 +44,7 @@ export function workIqPart({ box, call, allowed, on }) {
       : at === 'signin' ? (v.windows ? ABOUT.windows : '') : at === 'answered' ? 'Checking again asks one more question, which Microsoft may bill to your company.'
         : before ? 'If the program is not on this computer yet, it is downloaded first, about 115 MB.' : '');
     buttons.hidden = !open; go.hidden = busy; stop.hidden = !busy; go.textContent = PRESS[at]; go.disabled = sending;
-    skip.hidden = busy || !['terms', 'signin'].includes(at); again.hidden = busy || at !== 'check' || !['check', 'answered'].includes(v.step); back.hidden = busy || !before || at !== 'check' || v.step === 'check';
+    skip.hidden = busy || !['terms', 'signin'].includes(at); again.hidden = busy || at !== 'check' || !['check', 'answered'].includes(v.step); back.hidden = busy || at !== 'check' || !(before || (v.step === 'check' && v.first));      // the terms can still be accepted when the check does not pass
   }
   const later = () => { clearTimeout(timer); if (now?.doing) timer = setTimeout(() => ask('workiq'), EVERY_MS); };
   async function ask(route, data) {
@@ -51,9 +52,9 @@ export function workIqPart({ box, call, allowed, on }) {
     sending = Boolean(data); failed = '';
     try { now = await call(route, data); } catch (e) { failed = e.message; }
     sending = false;
-    if (was && !now?.doing) { before = false; ended = now.why || route === 'workiq/stop' ? '' : what; }      // the step is over: what comes next is what the computer says
+    if (was && !now?.doing) { before = toTerms = false; ended = now.why || route === 'workiq/stop' ? '' : what; }      // the step is over: what comes next is what the computer says
     if (!was && now?.doing) began = Date.now();
-    draw(); later();
+    draw(); later(); onChange();
     if (called) { called = false; if (now?.doing) return ask('workiq/stop', {}); }
     // a button that is hidden takes the keyboard with it: it goes to the one that took its place
     if (had && Boolean(now?.doing) !== was) (now?.doing ? stop : go).focus();
@@ -61,9 +62,9 @@ export function workIqPart({ box, call, allowed, on }) {
   go.onclick = () => { if (sending || now?.doing) return; const at = step(), what = at === 'answered' ? 'check' : at; ask(`workiq/${what}`, { company: allowed(), ...(what === 'terms' ? { accept: true } : {}) }); };
   again.onclick = () => { if (!sending && !now?.doing) ask('workiq/signin', { company: allowed() }); };
   stop.onclick = () => { if (Date.now() - began > HELD_MS) ask('workiq/stop', {}); };      // Enter held down, or pressed twice, is no Stop
-  skip.onclick = () => { before = true; draw(); go.focus(); };
-  back.onclick = () => { before = false; draw(); go.focus(); };
+  skip.onclick = () => { before = true; toTerms = false; draw(); go.focus(); };
+  back.onclick = () => { toTerms = !before; before = false; draw(); go.focus(); };
   draw();
-  return { draw, look: () => ask('workiq'), /** Nothing goes on that the person can no longer see, also not a press that is still on its way. */
-    stop: () => { before = false; ended = ''; if (sending) called = true; else if (now?.doing) ask('workiq/stop', {}); } };
+  return { draw, first: () => now?.first ?? '', look: () => ask('workiq'), /** Nothing goes on that the person can no longer see, also not a press that is still on its way. */
+    stop: () => { before = toTerms = false; ended = ''; if (sending) called = true; else if (now?.doing) ask('workiq/stop', {}); } };
 }
