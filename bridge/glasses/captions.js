@@ -47,6 +47,7 @@ const TEXT_LINES = LINES - 2;              // between the top line and the one t
 //
 //   CAPTIONS                    tap                     swipe up                        swipe down
 //   what was missed             back (the captions)     -                               -
+//   MICROPHONE OFF              start again             further back in what was said   down again
 //
 // A timer or a reminder that is due ends nothing: the top line says it beside "MIC ON" until the captions end, or until a
 // swipe down on the running captions (or on the almost empty display) says that it was seen. It comes as a whole afterwards.
@@ -140,9 +141,11 @@ export default {
       if (!s || s.stage === 'ask') return;
       // was speech still to be turned into text? Not counted: the sentence that stands there cut off, with "..."
       const lost = Boolean(s.sending?.done || s.again || s.phrases?.waits(s.early?.id));
+      const all = s.said ? lines().length : 0, first = !s.listen && !s.view && s.up ? Math.max(0, all - s.up - TEXT_LINES) : -1;       // the line that stood at the top of what is being read back
       round++; s.panel?.off?.abort(); goOn(true);
       deaf();
-      s = { lang: s.lang, listen: s.listen, stage: 'off', why, words, lost, offAt: now(), said: s.listen ? [] : s.said ?? [], early: s.listen ? null : s.early };
+      s = { lang: s.lang, listen: s.listen, stage: 'off', why, words, lost, offAt: now(), said: s.listen ? [] : s.said ?? [], early: s.listen ? null : s.early, up: 0 };
+      if (first >= 0) s.up = Math.max(0, all - first - offRoom());          // it stands there still
       changed();
     }
 
@@ -225,6 +228,10 @@ export default {
     /** The part of some lines that fits, counted from the end; up: how many lines further back. */
     const part = (all, up, room = TEXT_LINES) => { const to = Math.max(Math.min(room, all.length), all.length - up); return all.slice(Math.max(0, to - room), to); };
     const filled = (some, room = TEXT_LINES) => [...some, ...Array(Math.max(0, room - some.length)).fill('')];
+    /** Why it is off. That closing forgets the text is said as long as there is any. */
+    const offWhy = () => (s.why === 'tap' && !whole() ? '' : s.why === 'lost' && s.words ? failure(s.lang, s.words) : w().why[s.why]);
+    const offLines = () => (offWhy() ? wrap(offWhy(), LINE_WIDTH, 3) : []);
+    const offRoom = () => TEXT_LINES - offLines().length - 1;
     const swiped = (by, all, room = TEXT_LINES) => { s.up = Math.max(0, Math.min(s.up + by, all.length - room)); };
 
     /** The newest numbers, times and dates, as many whole ones as the line takes. */
@@ -415,8 +422,8 @@ export default {
         if (s.stage === 'ask') return [s.listen ? t.along : t.captions, '', ...wrap(t.ask, LINE_WIDTH, 2), '', ...wrap(s.listen ? t.whatAlong : t.what, LINE_WIDTH, 2), '', t.begin];
         if (s.stage === 'starting') return [s.listen ? t.along : t.captions, '', t.starting];
         if (s.stage === 'off') {
-          const why = wrap(s.why === 'lost' && s.words ? failure(s.lang, s.words) : t.why[s.why], LINE_WIDTH, 3), said = part(lines(), 0, TEXT_LINES - why.length - 1);
-          return [t.off, ...why, ...(said.length ? ['', ...said] : []), t.again];
+          const all = lines(), room = offRoom(), said = part(all, s.up, room);
+          return [t.off, ...offLines(), ...(said.length ? ['', ...said] : []), all.length <= room ? t.again : `${t.again}   ${s.up ? t.move.split('   ')[1] : t.upMore}`];
         }
         if (s.panel?.stop >= 0) return askedScreen();
         if (s.view === 'heard') {
@@ -443,12 +450,14 @@ export default {
       // the table of the touches is at the top
       up() {
         const p = s.panel;
+        if (s.stage === 'off') return swiped(offRoom() - 1, lines(), offRoom());      // for as long as the text is held
         if (s.stage !== 'on' || p?.failed || p?.busy) return;
         if (p?.stop >= 0) { p.stop--; if (p.stop < 0) { s.up = 0; p.reading = true; } return; }
         if (!s.view) swiped(TEXT_LINES - 2, lines()); else if (s.view === 'heard') swiped(TEXT_LINES - 2, heardLines(), heardRoom());
       },
       down() {
         const p = s.panel;
+        if (s.stage === 'off') return swiped(1 - offRoom(), lines(), offRoom());
         if (s.stage !== 'on' || p?.busy) return;
         if (p?.failed) return backToLive();
         if (!s.view && !s.up) { const due = unseen().at(-1); if (due && now() - s.dues.get(due.id) >= DUE_READ) s.seen.add(due.id); return; }
@@ -461,7 +470,7 @@ export default {
       /** For a screen reader on the phone: the signs and keys and what has come onto the screen, not what others said. It would stay in the page. */
       words() {
         const t = w(), on = this.screen(), all = on.words ?? on, p = s?.panel;
-        if (s?.stage === 'off') return `${t.off}\n${s.why === 'lost' && s.words ? failure(s.lang, s.words) : t.why[s.why]}`;
+        if (s?.stage === 'off') return [t.off, offWhy()].filter(Boolean).join('\n');
         if (s?.stage !== 'on') return all.join('\n');
         const what = s.tries ? t.reaching : !s.view ? '' : p.busy ? (s.view === 'heard' ? t.writing : t.thinking) : p.stop >= 0 ? t.asked : p.failed || p.unasked ? t.noAnswer
           : p.empty ? t.noWords : s.view === 'heard' ? (heardLines().length ? t.all : t.nothing) : t.missed;

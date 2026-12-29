@@ -294,7 +294,7 @@ test('a double tap while the wearer reads switches the microphone off and leaves
   const answer = { 'captions-missed': { lines: ['The bus is late'], here: true } }, talk = async (g) => { await g.begin(); for (let i = 0; i < 12; i++) { await g.say(`Sentence number ${i} is long enough for a line.`); await g.hear(3000, ROOM); } };
   for (const [what, read] of [['what was missed', async (g) => { g.tools.tap(); await settle(); assert.match(g.screen, /The bus is late/); }], ['still being worked out', async (g) => { g.hold = new Promise(() => {}); g.tools.tap(); }], ['read back', async (g) => g.tools.up()]]) {
     const g = setUp({ answer }); await talk(g); await read(g); assert.match(g.screen, /^● MIC ON[\s\S]*Double tap: microphone off$/, what);
-    g.tools.close(); assert.ok(!g.micOn, `${what}: the microphone is off`); assert.equal(g.tools.open, 'captions'); assert.match(g.screen, /^Microphone off\nYou switched it off[\s\S]*number 11[\s\S]*Tap: start again {3}Double tap: close$/, what);
+    g.tools.close(); assert.ok(!g.micOn, `${what}: the microphone is off`); assert.equal(g.tools.open, 'captions'); assert.match(g.screen, /^Microphone off\nYou switched it off[\s\S]*Tap: start again {3}Double tap: close {3}(?:Up: more|Swipe: move)$/, what); for (let i = 0; i < 9; i++) g.tools.down(); assert.match(g.screen, /number 11/, what);
     g.t += 200; g.tools.tap(); await settle(); assert.equal(g.starts, 1, 'a third tap that slipped in does not switch it on again');
     const n = g.posts.length; await g.pass(4 * 60000); assert.match(g.screen, /number 11/); assert.equal(g.posts.length, n); await g.pass(70000); assert.doesNotMatch(g.screen, /number/, 'forgotten after five minutes'); assert.ok(!g.micOn); assert.equal(g.starts, 1);
     const twice = setUp({ answer }); await talk(twice); await read(twice); twice.tools.close(); await twice.pass(2000); twice.tools.close(); assert.equal(twice.screen, 'HOME'); assert.ok(!twice.micOn);
@@ -304,6 +304,16 @@ test('a double tap while the wearer reads switches the microphone off and leaves
   const g = setUp({ answer }); await talk(g); assert.match(g.screen, /Double tap: end$/); g.tools.close(); assert.equal(g.screen, 'HOME'); assert.ok(!g.micOn);
   const none = setUp(); await none.begin(); none.tools.tap(); assert.match(none.screen, /Nothing has been said yet[\s\S]*Tap: back$/); none.tools.close(); assert.equal(none.screen, 'HOME'); assert.ok(!none.micOn);
   const along = setUp(); await along.begin(true); await along.say('Is it five?'); along.tools.tap(); await settle(); along.tools.close(); assert.equal(along.screen, 'HOME'); assert.ok(!along.micOn);
+});
+test('with the microphone off, what was said is read back by swiping for as long as it is held, from where the wearer was reading', async () => {
+  const talk = async (o) => { const g = setUp(o); await g.begin(); for (let i = 0; i < 20; i++) { await g.say(`Sentence number ${i} is long enough for a line.`); await g.hear(3000, ROOM); } return g; }, first = (g) => Number(/Sentence number (\d+)/.exec(g.screen)[1]);
+  const g = await talk(); g.tools.up(); g.tools.up(); const reading = first(g); assert.ok(reading < 10); g.tools.close(); assert.ok(!g.micOn); assert.equal(first(g), reading, 'what was at the top still is'); assert.match(g.screen, /Swipe: move$/, 'there is more, below too');
+  for (let i = 0; i < 20; i++) g.tools.up(); assert.equal(first(g), 0); assert.match(g.screen, /Swipe: move$/); assert.equal(g.screen.split('\n').length, 9);
+  for (let i = 0; i < 20; i++) g.tools.down(); assert.match(g.screen, /number 19[\s\S]*Up: more$/); g.tools.up(); assert.doesNotMatch(g.screen, /number 19/); assert.ok(!g.micOn); assert.equal(g.starts, 1);
+  await g.pass(5 * 60000 + 2000); assert.doesNotMatch(g.screen, /number|Closing forgets|Up: more|Swipe/, 'held no longer than before, and nothing says that there is still something to forget'); g.tools.up(); assert.doesNotMatch(g.screen, /number/); assert.match(g.screen, /^Microphone off\n[\s\S]*Tap: start again/); assert.equal(g.aloud.at(-1), 'Microphone off');
+  // one that went off by itself, too
+  const lost = await talk(); lost.down = true; await lost.hear(18000, VOICE); assert.match(lost.screen, /^Microphone off\nCan't reach[\s\S]*number 19[\s\S]*Up: more$/); lost.tools.up(); lost.tools.up(); assert.ok(first(lost) < 15); assert.doesNotMatch(lost.screen, /number 19/);
+  lost.down = false; lost.tools.tap(); await settle(); assert.match(lost.screen, /number 19/, 'started again, the newest stands there'); assert.ok(lost.micOn);
 });
 test('without a model the last words are shown instead of a summary, with the reason', async () => {
   const g = setUp({ answer: { 'captions-missed': { lines: [], here: false } } }); await g.begin(); await g.say('The bus is late.');
