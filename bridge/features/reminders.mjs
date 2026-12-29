@@ -452,8 +452,8 @@ export async function savedStay(tool, ctx) {
 // ---- what is said back -----------------------------------------------------------------
 const SAY = {
   en: {
-    off: 'Not set: reminders for another day are kept on your computer, and notes are switched off. On the computer, open My things and switch them on.',
-    offList: 'The reminders kept on your computer are not shown, and do not ring, while notes are switched off. On the computer, open My things and switch them on.',
+    off: 'Not set: reminders for another day are kept on your computer, and notes are switched off. On the computer, open My things, then Notes, and switch them on. Then say it again.',
+    offList: 'The reminders kept on your computer are not shown, and do not ring, while notes are switched off. On the computer, open My things, then Notes, and switch them on.',
     hidden: 'Your reminders are shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".',
     damaged: (file) => `A file on your computer is damaged: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. To fix it: move that file somewhere else, for example to the desktop (your notes stay in it). Then open My things and switch notes on again: until you do, reminders do not ring.`,
     shut: (file) => `A file on your computer cannot be opened: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. Close other programs that may be using the file, then try again.`,
@@ -474,8 +474,8 @@ const SAY = {
     timers: 'For what runs today, say: show my timers.', stopToday: 'This leaves what runs today. To stop that, say: stop all timers and reminders.',
   },
   zh: {
-    off: '没有设置：其他日子的提醒要保存在电脑上，而记事功能没有打开。请在电脑上打开“我的内容”并开启。',
-    offList: '记事功能关闭时，保存在电脑上的提醒不会显示，也不会响起。请在电脑上打开“我的内容”并开启。',
+    off: '没有设置：其他日子的提醒要保存在电脑上，而记事功能没有打开。请在电脑上打开“我的内容”里的“记事”并开启，然后再说一遍。',
+    offList: '记事功能关闭时，保存在电脑上的提醒不会显示，也不会响起。请在电脑上打开“我的内容”里的“记事”并开启。',
     hidden: '提醒只在加密连接上显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     damaged: (file) => `电脑上有一个文件损坏了：${file}。里面保存着你的记事，以及记事功能是否打开。已经设置的提醒仍会响起，但现在不能设置新的。解决办法：把这个文件移到别处，例如桌面（记事仍在文件里）。然后在电脑上打开“我的内容”，重新开启记事功能；开启之前，提醒不会响起。`,
     shut: (file) => `电脑上有一个文件打不开：${file}。里面保存着你的记事，以及记事功能是否打开。已经设置的提醒仍会响起，但现在不能设置新的。请关闭可能正在使用它的其他程序，然后再试一次。`,
@@ -505,6 +505,12 @@ export function whenText(at, ctx, now = Date.now()) {
   const cap = (w) => w[0].toUpperCase() + w.slice(1);
   return `${cap(WEEKDAYS[weekday])} ${c.day} ${cap(MONTHS[c.month - 1])}${year ? ` ${c.year}` : ''}, ${time}`;
 }
+
+/** What runs on the glasses, as { label, at, timer, paused }. A time of day is a whole minute: what is left of it comes in seconds, and one
+ *  too few would say 9:59 for 10:00. timer: a length of time, not a reminder. */
+export const runsNow = (ctx, now = Date.now()) => (ctx.about?.timers ?? ctx.timers ?? []).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at, timer: !(t.at || t.remind), paused: Boolean(t.paused) }; }).sort((a, b) => a.at - b.at);
+/** Why saved ones are not shown: 'offList', 'hidden' or 'unreadable', in the words of the list. */
+export const notShown = (why, ctx) => { const said = (ctx.zh ? SAY.zh : SAY.en)[why]; return typeof said === 'function' ? said(path.join(ctx.folder, FILE)) : said; };
 
 // ---- typed on this computer, for today -----------------------------------------------------------
 const PAGE = {
@@ -790,9 +796,8 @@ const reminders = {
     const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
-    // today's run on the glasses: they are named first, or one of them would seem to be gone. A time of day is a whole
-    // minute: what is left of it comes in seconds, and one too few would say 9:59 for 10:00
-    const todays = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at }; }).sort((a, b) => a.at - b.at);
+    // today's run on the glasses: they are named first, or one of them would seem to be gone
+    const todays = runsNow(ctx, now).filter((t) => !t.timer);
     if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some([...todays, ...items]), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };

@@ -35,6 +35,8 @@ test('questions about the calendar are recognised, in both languages', () => {
     ['我明天有什么安排？', 'day', '明天'], ['今天的日程', 'day', '今天'], ['看看我的日历', 'day', ''], ['我這週有什麼會議', 'day', '这周'], ['下一个会议是什么时候', 'next', ''], ['周五有什么安排', 'day', '周五'],
   ]) { const got = calendarRequest(text); assert.equal(got?.do, what, text); assert.equal(got.when ?? '', when, text); }
   assert.deepEqual(calendarRequest('When is my dentist appointment?'), { do: 'find', about: 'dentist', surely: true });
+  for (const [said, about] of [['when is the dentist', 'dentist'], ['What time is the dentist on Friday?', 'dentist'], ["when's the vet tomorrow", 'vet'], ['看牙医是几点', '牙医'], ['我什么时候看牙医', '牙医'], ['我什麼時候看牙醫？', '牙醫']]) assert.deepEqual(calendarRequest(said), { do: 'find', about }, said);
+  for (const said of ['when is the match', 'when is the doctor in', 'when is the dentist open', 'where is the vet', 'when is the next Doctor Who', '牙医几点开门']) assert.equal(calendarRequest(said), null, said);
 });
 
 test('an ordinary question stays one', () => {
@@ -92,6 +94,17 @@ test('the calendar is answered by code, with no model, also with a cloud service
   assert.equal(await say('and tomorrow?', ctx), null);
   connectorsFor(d).set({ encryptedOnly: true });
   assert.match((await say('What is on my calendar tomorrow?', request(d, { encrypted: false }))).reply, /only over an encrypted connection/);
+});
+
+test('"the call with Meridian" is looked up as "my call with Meridian" is; what only could be in a calendar stays with the AI', async (t) => {
+  const d = folder(), x = new Date(Date.now() + 86400000), day = `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`;
+  const events = ['Call with Meridian', 'Station cleanup', 'Class reunion', 'Election party', 'Team lunch'].map((title, i) => `BEGIN:VEVENT\nUID:${i}\nDTSTART:${day}T1${i}0000\nDTEND:${day}T1${i}3000\nSUMMARY:${title}\nEND:VEVENT\n`).join('');
+  const server = await fakeCalendar(() => [200, { 'Content-Type': 'text/calendar' }, `BEGIN:VCALENDAR\nVERSION:2.0\n${events}END:VCALENDAR\n`]); t.after(() => server.close());
+  await connectorsFor(d).addCalendar({ address: server.address });
+  const ctx = request(d, { cfg: CLOUD });                                 // a cloud service, and what it may be told is off: the calendar is answered by code
+  for (const text of ['When is my call with Meridian?', 'When is the call with Meridian?', 'what time is the next call with Meridian', "when's the Meridian call", 'Can you tell me, when is the call with Meridian']) assert.match((await say(text, ctx)).reply, /^Call with Meridian\nTomorrow, /, text);
+  for (const text of ['where is the station', 'when is the class', 'when is the next class', 'when is the next election', 'when is the sun going down', 'when is the lunch', 'When is the call with Orion?', 'when is the UN climate meeting', 'who is the call with']) assert.equal(await say(text, ctx), null, text);
+  server.close(); connectorsFor(d).stop?.();
 });
 
 test('to-dos: read by code; adding one waits for a tap, and is done once', async () => {

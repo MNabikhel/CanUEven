@@ -1022,6 +1022,7 @@ async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
   if ($('app-build').disabled) return;                       // pressed twice: once is enough
+  if (ownApps?.undecided()) { note('app-note', ownApps.undecided(), 'bad'); return; }      // who builds is not saved yet (panel/builder.js)
   let going = false;
   // pressed with the keyboard: the button is switched off, and then goes. A click or a tap moves nothing, so that no phone opens its keyboard
   if ([$('app-build'), $('app-build-glasses')].some((b) => document.activeElement === b && b.matches?.(':focus-visible') !== false)) $('app-want').focus();
@@ -1121,6 +1122,7 @@ window.addEventListener('message', (e) => {
 async function change(request) {
   const text = request.trim();
   if (!openApp || !text) { $('app-change').focus(); return; }
+  if (ownApps?.undecided()) { note('player-note', ownApps.undecided(), 'bad'); return; }
   $('app-change-go').disabled = true; $('player-fix').disabled = true;
   try {
     watching = (await post(`apps/${openApp.id}/change`, { request: text })).id;

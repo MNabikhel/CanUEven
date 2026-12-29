@@ -7,6 +7,7 @@ import { WORDS } from './chat-words.js';
 import { STYLE } from './chat-style.js';
 import { traditional } from '../glasses/traditional.js';
 import { pressGuard } from '../glasses/sight.js';
+import { timeText, twelve } from '../glasses/text.js';
 
 const POLL_MS = 2000;
 const styled = new WeakSet();
@@ -178,8 +179,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     if (one) {
       if (!got || got.refused) return { ...line, text: not(line.said, got?.refused) };
       if (!tool.until || tool.timers) return line;
-      // no ticking: the moment it rings, as this computer writes the time
-      const at = new Date(tool.until).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
+      // no ticking: the moment it rings, written as in the answer above it
+      const at = timeText(new Date(tool.until), { lang: language() });
       const [first, ...rest] = String(line.text).split('\n');
       return { ...line, text: [first, t('ringsAt').replace('{x}', () => at), ...rest].join('\n') };
     }
@@ -335,7 +336,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       const has = await held();
       // "undo" reaches a timer or a list only when this page made that change and nothing has touched it since
       const around = carried && (!carried.kind || has?.marks?.[carried.kind] === carried.stamp) ? { ...has.around, did: carried.mark } : has?.around;
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.timers || around?.alarms || around?.did ? { around } : {}), ...(settled.size ? { settled: [...settled].slice(-40) } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), hour12: twelve(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.timers || around?.alarms || around?.did ? { around } : {}), ...(settled.size ? { settled: [...settled].slice(-40) } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();

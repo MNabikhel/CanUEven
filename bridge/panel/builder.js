@@ -51,13 +51,19 @@ const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Loa
 /** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
 const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
 
-export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', chooseAi = () => go('home'), known = async () => {}, spoken = () => {} }) {
+export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', chooseAi = () => go('home'), known = async () => {}, spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
   let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', draftStays = false, wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
   let out = false;                                             // the computer did not answer the last time it was asked
   let retrying = false;                                        // "Try again" was pressed, and the wish is on its way
+  // While a choice of who builds stands there unsaved, nothing that the AI builds from is sent: it would go to the one from before,
+  // and the screen would show another ("Never mind" to a question sends nothing to the AI)
+  const post = async (name, body) => {
+    if (/^own-apps-(build|change|answer|repair)$/.test(name) && undecided() && !(body.text === '' && jobs.find((j) => j.id === body.id)?.open)) throw new Error(undecided());
+    return ask(name, body);
+  };
   let unsent = null;                                           // { id, text }: a change that is to be tried again, with a stronger model
   // ---- the language of this screen ----
   let lang = pageLanguage(), t = inWords(lang), samples = null;
@@ -241,6 +247,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
         },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
         again: async () => {                                  // the words go with their own mark, whatever the fields hold
+          if (undecided()) { note(undecided(), 'bad'); say(undecided()); return; }      // before the wish is taken away
           if (retrying) return;                               // pressed twice: one build, and one bill
           retrying = true;
           try {
@@ -500,6 +507,9 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   const copilot = copilotPart({ box: $('build-copilot'), t: (s, v) => t(s, v), call: (route, data) => (data ? call(route, data) : look(route)), onChange: (here, had) => { formFor = '\0'; drawForm(); if (here && had) $('build-key').focus(); } });
   const lacksProgram = () => service === 'copilot' && !copilot.here();
   const saved = () => builder.services[service].key, using = () => builder.chosen === service;
+  /** Another choice than the saved one stands in the open form: what to press first, or ''. */
+  const undecided = () => (!formOpen || !builder || (pick === current() && (pick !== 'cloud' || using() && !$('build-key').value.trim())) ? ''
+    : t('Nothing was sent, because your choice of who builds your apps is not saved yet. On Apps, press "{b}" first. Or press Esc in that choice to leave it as it was.', { b: pick === 'cloud' ? t('Use {n}', { n: SHOWN[service] }) : t('Done') }));
   function drawForm() {
     const b = builder, s = b.services[service], c = COMPANY[service];
     $('build-form').hidden = !formOpen; $('build-line').hidden = formOpen || $('wish').hidden; $('build-choose').setAttribute('aria-expanded', String(formOpen));
@@ -600,7 +610,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     else if (detail?.change && one) { part = 'ask'; draft = detail.change; draftStays = Boolean(builder?.workIq); draw(); find('app-part', one, 'change-text')?.focus(); }
   });
   speak(lang);
-  return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed, ai: aiNow, sentTo, empty: () => { draft = ''; draftStays = false; unsent = null; },
+  return { refresh, choose, show, undecided, build: (text) => { putWish(text); return build(''); }, typed, ai: aiNow, sentTo, empty: () => { draft = ''; draftStays = false; unsent = null; },
     /** What to say to open the app that was made from these words, or '' (panel/try-first.js). */
     async madeFrom(text) { const a = (await get('own-apps')).apps.find((one) => !one.included && one.request && text.includes(one.request)); return a ? orderFor(a) : ''; },
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language

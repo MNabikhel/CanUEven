@@ -18,6 +18,8 @@ import { glassApps } from '../features/glassapps.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { flat } from '../features/connect-service.mjs';
 import { todoRequest } from '../features/connect.mjs';
+import { toolRequest } from '../features/basics.mjs';
+import { listType } from '../glasses/list.js';
 import { readKept } from '../features/kept.mjs';
 import { listPapers } from '../features/papers.mjs';
 
@@ -119,6 +121,9 @@ export async function planEarly(text, ctx) {
   for (const parts of all) { const some = await partly(parts, ctx, may, named); if (some) return { text, ...some }; }
   return null;
 }
+// "To-do list: call the dentist, pay rent, buy stamps": what begins like an order is a line of that list. "Send it to Bob" is none
+const startsTodo = (part) => { const t = toolRequest(part); return t?.do === 'start' && listType(t.title) === 'todo'; };
+const WITH_IT = /^\S+ (?:it|(?:the|my|this) list)\b/i;
 /** "A timer for five minutes and send an email to Bob": the timer is done, and the other part is said as not done. */
 async function partly(parts, ctx, may, named) {
   const sure = [], left = [], lines = [], say = words(ctx);
@@ -138,6 +143,7 @@ async function partly(parts, ctx, may, named) {
     else return null;
   }
   if (!sure.length || !(left.length || lines.length)) return null;
+  if (sure.length === 1 && !lines.length && startsTodo(sure[0]) && !left.some((p) => WITH_IT.test(p))) return null;     // the list takes the whole itself
   const steps = await together(sure, ctx, may, named);
   // "add milk to my list and add eggs": the eggs belong on the list too, so the whole sentence is not for here
   const onList = steps?.some((s) => s.ways[0].of.id === 'own:lists');

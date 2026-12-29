@@ -301,8 +301,8 @@ function enTimer(text) {
       ?? m.match(/^in ~\s*,?\s*(?:please )?(?:remind me|tell me(?= to\b))\s*(?:to|about|that)?\s*(.*)$/i);
     if (remind) return start([one(times[0], remind[1] ?? remind[2])]);
     if (/^(?:wake me(?: up)? in ~|in ~\s*,?\s*(?:please )?wake me(?: up)?)$/i.test(m)) return start([one(times[0], 'Wake up')]);
-    // "pasta timer, eight minutes"; not "reduce the timer five minutes"
-    const bareName = m.match(new RegExp(`^(?!(?:${NO_NAME})\\b)([\\w'&-]+(?: (?!(?:is|was|for|the|a|an|my|your|this|that)\\b)[\\w'&-]+)?) timer\\s*,?\\s*(?:for |of |at )?~$`, 'i'));
+    // "pasta timer, eight minutes"; not "reduce the timer five minutes", and the "and" of "and timer for six minutes" is no name
+    const bareName = m.match(new RegExp(`^(?:(?:and|then|also|plus)[\\s,]+)*(?!(?:${NO_NAME}|and|then|also|plus|(?:another|new|second) timer)\\b)([\\w'&-]+(?: (?!(?:is|was|for|the|a|an|my|your|this|that)\\b)[\\w'&-]+)?) timer\\s*,?\\s*(?:for |of |at )?~$`, 'i'));
     if (bareName && enOne(m) === null) return start([one(times[0], bareName[1])]);
     if (/^count down(?: from)? ~$/i.test(m)) return start([one(times[0])]);
     const add = m.match(new RegExp(`^(?:add|put) (?:another |an extra )?~(?: more)?(?: (?:to|on) ${THE})?$`, 'i')) ?? m.match(new RegExp(`^(?:give|extend|increase|lengthen|prolong) ${THE} (?:by |another )?~(?: more)?$`, 'i'));

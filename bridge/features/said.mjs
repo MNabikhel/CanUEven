@@ -12,6 +12,19 @@ export const settingsChanged = (ctx, since, zh = ctx.zh) => (since === ctx.since
 export const isHere = (url) => { try { const h = new URL(url).hostname; return h === 'localhost' || isLoopbackAddress(h.replace(/^\[|\]$/g, '')); } catch { return false; } };
 export const whereIs = (url) => (isHere(url) ? 'here' : isLocalUrl(url) ? 'network' : hostOnInternet(url) || 'network');
 
+// "What do you send to Anthropic?", "Does anything leave this computer?": whole sentences only, for the glasses (touch.mjs) and
+// the chat (chat/understand.mjs). They are answered here, and are not sent to the company they ask about. ALONE: these name nobody
+// who sends ("What is sent to Microsoft?"), and after a talk about something else they may be about that.
+const AI = '(?:anthropic|claude|open ?ai|chat ?gpt|(?:github )?copilot)', FAR = '(?:github|microsoft|google|(?:the )?(?:internet|cloud))', THERE = `(?:${AI}|${FAR})`, IT = '(?:you|canueven|this app)';
+const MY = '(?:my (?:questions?|answers?|voice|words)|what i (?:say|ask))', ANY = '(?:anything|something|my (?:data|conversations?|recordings))', MINE = `(?:${MY}|${ANY})`, HERE = '(?:this|my|the) (?:computer|laptop|pc|mac)';
+const LOOSE = `(?:(?:what (?:is|gets)|(?:is|are) ${ANY}) sent to|(?:do|does) ${ANY} go to)`;
+export const LEAVES = `what (?:(?:data|information) )?(?:(?:do|does) ${IT} (?:send to|share with)|are you sending to) ${THERE}|tell me what you (?:send to|share with) ${THERE}|(?:(?:do|does) ${IT} send|are you sending) ${MINE} to ${THERE}|(?:do|does) ${IT} share ${MINE} with ${THERE}|(?:is|are) ${MY} sent to ${THERE}|(?:do|does) ${MY} go to ${THERE}|(?:do|does) ${MINE} leave ${HERE}|what leaves ${HERE}|(?:does|can) ${AI} (?:see|hear|read|get) ${MY}|${LOOSE} ${AI}`;
+export const LEAVES_ALONE = `${LOOSE} ${FAR}`;
+const ZH_AI = '(?:anthropic|claude|openai|chatgpt|(?:github)?copilot)', ZH_FAR = '(?:github|microsoft|google|微软|谷歌|互联网|云端)', ZH_THERE = `(?:${ZH_AI}|${ZH_FAR})`, ZH_SEND = '(?:发送|传送|发|传)', ZH_SENDS = `${ZH_SEND}(?:给|到)`;
+const ZH_MY = '我(?:的(?:问题|提问|话|声音)|说的话)', ZH_MINE = `(?:${ZH_MY}|我的(?:数据|资料))`, ZH_WHAT = '(?:什么|哪些)(?:内容|东西|数据)?', ZH_LOOSE = `(?:${ZH_WHAT}|我的(?:数据|资料))(?:会不会|会)?(?:被)?${ZH_SENDS}`;
+export const ZH_LEAVES = `你会?把${ZH_WHAT}${ZH_SENDS}${ZH_THERE}|你会?${ZH_SEND}${ZH_WHAT}(?:给|到)${ZH_THERE}|你会?给${ZH_THERE}${ZH_SEND}${ZH_WHAT}|你?(?:会不会|会)把${ZH_MINE}${ZH_SENDS}${ZH_THERE}|${ZH_MY}(?:会不会|会)?(?:被)?${ZH_SENDS}${ZH_THERE}|${ZH_AI}(?:能|会)?(?:看到|听到)${ZH_MY}|(?:(?:有(?:没有)?)?(?:什么|哪些)?(?:内容|东西|数据)|有?什么|${ZH_MINE})会?离开(?:这台|我的)电脑|${ZH_LOOSE}${ZH_AI}`;
+export const ZH_LEAVES_ALONE = `${ZH_LOOSE}${ZH_FAR}`;
+
 const LONGEST_ITEM = 80;                   // characters in one line
 
 // ---- numbers and times as people say them ---------------------------------------------

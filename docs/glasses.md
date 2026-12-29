@@ -194,7 +194,8 @@ Otherwise it says that it runs only while the page is open. The glasses make no 
 phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
 for anything that matters.
 
-**Lists.** A list, like a timer, lives on the screen it was made on: CanUEven on your phone, or the
+**Lists.** Shopping, packing and to-dos are lists of their own when you name them: "add milk to my shopping list", "show my
+to-do list". A list, like a timer, lives on the screen it was made on: CanUEven on your phone, or the
 page on your computer. Timers, today's reminders and lists on the phone are back after you reload the page
 or scan the code again; what ran out meanwhile is said, with its time. When CanUEven on the computer was closed and
 opened again, leave the page on the phone open for half a minute before you do that, or they are gone.

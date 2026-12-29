@@ -340,7 +340,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     return add({ said: text, text: choose ? `${words}${language === 'en' ? ' ' : ''}${asked}` : words, asked, choose, next, press: last.press, show: last.press ? last.show : undefined });
   }
 
-  async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
+  async function sentenceOf(text, { language, zone, hour12, at }, { signal, onWords, came }) {
     if (saysKeep(text) && toKeep(lines.at(-1))) return pressThere(text, language, at);
     const state = await see(language);
     const context = { said: text, state, language, at };
@@ -374,7 +374,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       try { return (await hands.ask(question, { signal, onWords, language, came: came.mark, joined: true, whole: text })).text; } catch (e) { return sentence(e, language); }
     };
     const looked = LOOKUPS.map(([re, to]) => [re.exec(text.trim()), to]).find(([m]) => m);
-    const part = await assistant.order(looked ? looked[1](looked[0]) : text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
+    const part = await assistant.order(looked ? looked[1](looked[0]) : text, { ...at, zone, hour12, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
     if (part?.go) { const c = checked(part.go.id, part.go.values); if (c) return perform(c, context); }
     if (part?.turnOn) return noteCard(text, part.turnOn, state, language);
     if (part?.off) return keep(newLine({ said: text, text: pick(language, offSaid(part.off.en, part.off.zh)), open: { place: 'assistant.may' } }));
@@ -570,7 +570,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
-  async function sayIt({ text, language = 'en', zone = '', at = {}, anyway = false }, { signal, onWords } = {}) {
+  async function sayIt({ text, language = 'en', zone = '', hour12, at = {}, anyway = false }, { signal, onWords } = {}) {
     const said = String(text ?? '').trim().slice(0, MOST_TEXT);
     language = languageOf(said, language);                  // answered in the language of the sentence
     if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
@@ -620,7 +620,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         if (kind === 'timer' || kind === 'list') return add({ said, text: pick(language, kind === 'timer' ? FIXED.stillOn : FIXED.stillListed) });
       }
       try {
-        const line = await sentenceOf(said, { language, zone: String(zone ?? '').slice(0, 64), at: where }, { signal, onWords, came });
+        const line = await sentenceOf(said, { language, zone: String(zone ?? '').slice(0, 64), hour12: hour12 === true, at: where }, { signal, onWords, came });
         return line;
       }
       catch (e) {

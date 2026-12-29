@@ -28,7 +28,9 @@ const OFFERED = [
 
 test('an order said another way: offered as one question, nothing changed, and the tap does it', async (t) => {
   let line = '';
-  const w = await watched(t, { answer: () => line });
+  // around noon where this one runs: late in the evening "at eight" is rightly asked back
+  const past = new Date().getUTCHours() - 12, TZ = `Etc/GMT${past < 0 ? '-' : '+'}${Math.abs(past)}`;
+  const w = await watched(t, { answer: () => line, env: { TZ } });
   for (const [text, wrote, say, deed] of OFFERED) {
     line = wrote;
     const before = w.model.asked.length;
