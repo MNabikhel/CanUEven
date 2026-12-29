@@ -693,6 +693,7 @@ test('a model that did not load: "Try again" loads it, shows that it works, and 
   assert.match(await page.locator('#lead').textContent(), /^LM Studio could not load the model\. If it fails again, choose another model in Settings\.$/);
   assert.deepEqual([await again.getAttribute('class'), await page.locator('#fix-open').getAttribute('class')], ['btn next', 'text']);
   await again.click(); await until('it works', async () => /Loading the model/.test(await again.textContent())); await again.click({ force: true }); assert.equal(asked, 1, 'once');
+  await until('its words can be read while the mouse is on it', () => again.evaluate((b) => { const soft = document.createElement('i'); soft.style.color = 'var(--fill)'; b.after(soft); const fill = getComputedStyle(soft).color; soft.remove(); return getComputedStyle(b).backgroundColor === fill; }));
   assert.equal(await note.isVisible(), false); go();
   await until('it failed again', async () => /did not load this time either/.test(await note.textContent())); assert.equal(await again.textContent(), 'Try again'); assert.doesNotMatch(await page.locator('#home').innerText(), /insufficient/);
   await again.click(); await until('the second press', () => asked === 2); llm = { ok: true }; go();

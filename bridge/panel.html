@@ -85,7 +85,7 @@
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 8px; background: var(--fill); font-weight: 600; white-space: nowrap; transition: background var(--quick), color var(--quick); }
   .btn:hover { background: var(--fill-over); }
   .btn.next { background: var(--next); color: var(--on-next); }
-  .btn.next:hover { background: var(--next-over); }
+  .btn.next:not(:disabled, [aria-disabled="true"]):hover { background: var(--next-over); }
   .btn:active { transform: translateY(1px); }
   .btn:focus-visible { outline-offset: 2px; border-radius: 8px; }
   .btn:is([aria-disabled="true"], :disabled) { color: var(--soft); background: var(--fill); cursor: default; transform: none; }
