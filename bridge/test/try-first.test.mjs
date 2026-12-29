@@ -565,3 +565,15 @@ test('a second or a held Enter on OK or Close does not send the half-written sen
   await chat.getByRole('button', { name: 'Close' }).focus(); await page.keyboard.press('Enter'); await page.keyboard.type('I'); await page.keyboard.press('Enter');
   await until('it was sent at once', () => sent.length === 1); assert.deepEqual(sent, [half]); assert.deepEqual(page.faults, []);
 });
+
+test('a long note is read by scrolling, and its button stays in sight at every width', { skip: why }, async (t) => {
+  const w = await watched(t, {}), long = `remember that ${Array.from({ length: 70 }, (_, i) => `bed ${i + 1} gets water`).join(', ')}`.slice(0, 700);
+  assert.equal((await w.post('pc/kept-switch', { on: true }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } })).status, 200);
+  for (const [width, height] of [[1200, 800], [770, 800], [390, 800]]) {
+    const page = await opened(t, w, { width, height }), field = page.locator('#chat').getByRole('textbox'), keep = page.locator('#chat').getByRole('button', { name: /^Keep it/ });
+    await field.fill(long); await field.press('Enter'); await keep.waitFor();
+    const at = () => keep.evaluate((e) => { const r = e.getBoundingClientRect(), box = e.closest('.chat-short'); return { hit: e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), more: box.scrollHeight - box.clientHeight }; });
+    const before = await at(); assert.ok(before.more > 50, `${width}: it does scroll`); assert.equal(before.hit, true, `${width}: the button is in sight`);
+    await page.locator('#chat .chat-short').evaluate((e) => { e.scrollTop = e.scrollHeight; }); assert.equal((await at()).hit, true, `${width}: also at the end`); assert.deepEqual(page.faults, []);
+  }
+});
