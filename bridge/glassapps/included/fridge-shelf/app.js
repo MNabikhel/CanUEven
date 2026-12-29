@@ -51,14 +51,20 @@ const zhNum = (s) => { if (/^\d/.test(s)) return Number(s); const d = (c) => '�
 const ENDS = "(?:(?:that|which|it|they)(?:'ll)? )?(?:will )?(?:expir(?:es?|ing|y)|go(?:es)? (?:off|bad)|off|best before|use(?: up| by)?|lasts?)", ZH_ENDS = '(?:过期|過期|到期|坏掉?|壞掉?|吃完|喝完|用完)';
 const DAYS_EN = new RegExp(`(?:\\b(?:(?:(?:it )?(?:keeps?|is good|good)|${ENDS}) )?(?:for |about |in |within |only )*)\\b(\\d+|an?|${WORDS.slice(1).join('|')}) (?:more )?(day|week)s?\\b(?: left)?`, 'i');
 const DAYS_ZH = new RegExp(`(?:大概|大约)?(?:[还還]?能放|可以放|放|(?:保[质質]期|有效期)(?:[还還]有|是)?)?\\s*(\\d+|[二两兩三]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])\\s*[个個]?(天|周|週|星期|礼拜)(?:(?:[之以]?[后後内內])?(?:就|要|会|會|快)*${ZH_ENDS}了?)?`);
-const NEAR_EN = new RegExp(`\\b(${ENDS}) (today|tomorrow)\\b`, 'i'), NEAR_ZH = new RegExp(`(?:今天|明天|大?[后後]天)(?=(?:就|要|会|會|快)*${ZH_ENDS})`);
+const NEAR_EN = new RegExp(`\\b(${ENDS}) (?:on )?(today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\b`, 'i'), NEAR_ZH = new RegExp(`(?:今天|明天|大?[后後]天|下?(?:周|週|星期|[礼禮]拜)[日天一二三四五六])(?=(?:就|要|会|會|快)*${ZH_ENDS})`);
+/** The days until such a word. On a Friday, "Friday" is today: with food the sooner one is the safe one. */
+function daysTo(word, now) {
+  const near = { today: 0, tomorrow: 1, 今天: 0, 明天: 1 }[word.toLowerCase()], zh = '日一二三四五六'.indexOf(word.at(-1).replace('天', '日')), en = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(word.slice(0, 3).toLowerCase());
+  if (near !== undefined || /[后後]天$/.test(word)) return near ?? word.length;
+  return word[0] === '下' ? 7 - ((now + 6) % 7) + ((zh + 6) % 7) : (Math.max(zh, en) - now + 7) % 7;                 // 下周五: in the week that begins next Monday
+}
 /** How old a thing is, which is not how long it still has: "two day old", "three days ago", "放了三天了". */
 const AGE = new RegExp(`\\b(?:\\d+|an?|${WORDS.slice(1).join('|')})[ -](?:day|week)s?[ -](?:old|ago)\\b|(?:放了|已经)\\s*[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)了?|[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)(?:之)?前的?`, 'gi');
 /** Words that answer the question but name no food. */
 const NO_FOOD = /^(?:nothing|it|that|this|these|those|them|one|something|stuff|things?|东西|什么|它们?|这个?|那个?|这些|那些)(?: (?:back|all|away|there))?$|^that(?:'s| is) (?:it|all)$|^(?:never ?mind|cancel|stop|no|yes|okay|ok|thanks|thank you|no thanks|forget it|算|算了|取消|好|好的|谢谢)?$/i;
 /** One part of a sentence: the food's name (maybe none) and the days that were said (maybe none). */
-function part(text) {
-  let t = ` ${String(text).replace(AGE, ' ').replace(/\byesterday\b|昨天/gi, ' ').replace(NEAR_EN, (_, ends, d) => `${ends} ${/^today/i.test(d) ? 0 : 1} days`).replace(NEAR_ZH, (d) => `${{ 今天: 0, 明天: 1 }[d] ?? d.length}天`)} `, days = null;
+function part(text, now) {
+  let t = ` ${String(text).replace(AGE, ' ').replace(/\byesterday\b|昨天/gi, ' ').replace(NEAR_EN, (_, ends, d) => `${ends} ${daysTo(d, now)} days`).replace(NEAR_ZH, (d) => `${daysTo(d, now)}天`)} `, days = null;
   const en = DAYS_EN.exec(t), zh = DAYS_ZH.exec(t), m = en ?? zh;
   if (m) {
     const n = en ? (/^an?$/i.test(m[1]) ? 1 : /^\d/.test(m[1]) ? Number(m[1]) : WORDS.indexOf(m[1].toLowerCase())) : zhNum(m[1]);
@@ -77,11 +83,11 @@ function part(text) {
 /** Two words for one food: their "and" does not split. A space that does not break stands in; part() makes it a space again. */
 const ONE = /\b(?:(?:mac|macaroni) (?:and|&|n) cheese|fish (?:and|&) chips|sweet (?:and|&) sour|salt (?:and|&) (?:pepper|vinegar)|rice (?:and|&) (?:beans|peas)|peanut butter (?:and|&) (?:jelly|jam)|half (?:and|&) half|bread (?:and|&) butter|sausages? (?:and|&) mash|(?:ham (?:and|&) cheese|chicken (?:and|&) mushroom|tomato (?:and|&) basil|leek (?:and|&) potato|carrot (?:and|&) coriander) (?:soup|pie|sandwich|toastie|quiche|pizza)|and a half)\b/gi;
 const BETWEEN = /[,，、;；]|\. |。|(?:^| )(?:and then|and|plus|&)(?= |$)|(?<![温暖])和(?![牛果菓风風面])|还有|還有|以及|跟/i;
-/** The foods in a sentence. Days said on their own ("rice, 2 days") go with the food before. */
-function foods(text) {
+/** The foods in a sentence. Days said on their own ("rice, 2 days") go with the food before. now: the day of the week. */
+function foods(text, now = 0) {
   const out = [];
   for (const piece of String(text).replace(ONE, (m) => m.replace(/ /g, '\u00a0')).split(BETWEEN)) {
-    const p = part(piece);
+    const p = part(piece, now);
     if (NO_FOOD.test(p.name)) { if (p.days !== null && out.length) out.at(-1).days = p.days; } else out.push(p);
   }
   return out;
@@ -221,7 +227,7 @@ app({
     this.busy = false; this.since = +g.now(); this.note = ''; this.view = 'list';
     const asks = /[?？吗嗎]\s*$|^(?:what|is|are|do|did|can|should|how)\b|什么|甚麼|什麼/i.test(text);
     const ate = ATE.test(text.replace(/[\s.!?。！？]+$/, '')), found = ate && !asks ? onShelf(this.items, text) : [];
-    const list = !ate && !asks && !/\b(?:not|didn't|don't|never)\b|[没沒不]/i.test(text) ? foods(text) : [];
+    const list = !ate && !asks && !/\b(?:not|didn't|don't|never)\b|[没沒不]/i.test(text) ? foods(text, g.now().getDay()) : [];
     if (found.length) { this.shelf(g); this.takeOut(g, found); }
     else if (list.length && (this.items?.length ?? 0) + list.length > MOST) { this.note = this.w.full; this.sel = this.items.length; }
     else if (list.length) { this.fresh = this.put(g, list); this.view = 'new'; }
@@ -289,7 +295,7 @@ app({
       this.shelf(g); this.takeOut(g, out); this.draw(g);
       return fill(this.w.ate, { x: out.map((f) => f.n).join(g.lang === 'en' ? ', ' : '、') });
     }
-    const list = foods(found.text ?? '');
+    const list = foods(found.text ?? '', g.now().getDay());
     // nothing is left out without a word, and a list of another kind is another app's
     if (!list.length || (this.items?.length ?? 0) + list.length > MOST || list.some((f) => /\blist\b|清单|清單/i.test(f.name))) return false;
     this.fresh = this.put(g, list); this.view = 'new'; this.draw(g);
