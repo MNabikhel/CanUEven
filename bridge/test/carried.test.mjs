@@ -269,6 +269,12 @@ test('a timer that was stopped on the newer page does not run again when CanUEve
     const names = (await open(phone)).names(), where = JSON.stringify([opened, after, olderFirst, apart, names]); assert.ok(!names.includes('tea'), where); if (after > 10) assert.deepEqual(names, ['rice'], where);
   }
 });
+test('Work IQ is on, which counts as switched at each start: a timer that was stopped on a newer page, closed since, does not come back from the older one', async (t) => {
+  t.mock.method(Date, 'now', () => clock);
+  const phone = aPhone(), older = await open(phone); older.tools.take(minutes(60, 'tea')); older.tools.take(minutes(70, 'rice')); await older.pass();
+  const newer = await open(phone); newer.tools.take({ kind: 'timer', do: 'stop', lang: 'en', name: 'tea' }); assert.deepEqual(newer.names(), ['rice']); await newer.pass();
+  startAgain(); work = older.page.work = 7; await older.pass(20); assert.deepEqual((await open(phone)).names(), []);
+});
 test('a page that is opened out of reach, after everything was forgotten, still gives the phone a new mark', async () => {
   const phone = aPhone(), one = await open(phone); one.tools.take(minutes(60, 'tea')); await one.pass(); const mark = () => JSON.parse(phone.store).mark, first = mark();
   carried.forget('everything'); wiped = 'w1'; phone.cut = true; const two = await open(phone, { seen: '' }); await two.pass(); phone.cut = false; two.page.seen = wiped; await two.pass(8);
@@ -332,7 +338,7 @@ test('numbers of another copy never take a timer away: what the storage of one a
 test('after a restart of CanUEven, or a switch of Work IQ, an open page leaves its copy again within a minute or so', async () => {
   const phone = aPhone(), one = await open(phone); one.tools.take(minutes(50, 'tea')); await one.pass();
   dropCarried(); await one.pass(65); assert.deepEqual((await open(phone)).names(), ['tea']);
-  dropCarried(); work = 7; one.page.work = 7; await one.pass(3); assert.equal(carriedHeld(), 1, 'at once after the switch');
+  const last = await open(phone); await last.pass(); dropCarried(); work = 7; last.page.work = 7; await last.pass(3); assert.equal(carriedHeld(), 1, 'at once after the switch');
 });
 
 test('what was up yesterday, while the page was closed, says so; what was up today has its time alone', async () => {

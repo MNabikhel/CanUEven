@@ -126,11 +126,11 @@ export default {
       return undefined;
     }
     async function leaveCopy(kept, text, again) {
-      const mine = turn, n = own.n, look = again && carry.work() === sentWork;      // not after a switch of Work IQ: the page that is open leaves its copy at once
+      const mine = turn, n = own.n;
       sends(kept ?? EMPTY); busy = true; sentAt = now(); sentWork = carry.work(); sentRun = carry.run?.();
       try {
         // after a new start the computer cannot tell which page counts, but the storage of this phone can: a page that was opened later wrote there
-        const stored = look ? await Promise.resolve(carry.load()).then(JSON.parse).catch(() => null) : null;
+        const stored = again ? await Promise.resolve(carry.load()).then(JSON.parse).catch(() => null) : null;
         if (mine !== turn) return undefined;
         if (stored?.mark === own.mark && stored.opened > own.opened) { theirs = true; return undefined; }
         const r = await send('carried', { n, kept, ...(again ? { again } : {}) });
