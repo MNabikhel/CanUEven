@@ -2472,7 +2472,7 @@ async function api(req, res, route, query) {
       else {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again (unless that one was given to an app)
         const theirs = fixesNote(text) || (!cameBefore?.answered && !last?.heard?.ticket && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
-        const meant = !theirs && !onDraft(tools.about) && (correction(text, last && timePutRight(last.text)) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
+        const meant = !theirs && !onDraft(tools.about) && (correction(text, last && timePutRight(last.text), Boolean(last?.heard?.ticket)) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
@@ -2550,7 +2550,7 @@ async function api(req, res, route, query) {
       if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: (wanted.asked.two?.order ?? wanted.asked).feature?.name ?? wanted.feature.name, tools: done }, ctx);
       noteDeed(done);
       // what an app noted, for "No, Friday" after it. When that changed nothing, the sentence before is still the one to put right
-      if (wanted.feature.name === 'hears' && lastAsked?.turn === turn) Object.assign(lastAsked, wanted.asked.still && ctx.noted ? { text: last.text, heard: ctx.noted } : { heard: lastHeard() });
+      if (wanted.feature.name === 'hears' && lastAsked?.turn === turn) Object.assign(lastAsked, !tool && ctx.noted ? { text: last.text, heard: ctx.noted } : { heard: lastHeard() });
       const started = done.filter((t) => t.kind === 'timer' && t.do === 'start');      // several orders in one sentence too
       // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
       if (wanted.asked.redo && lastAsked?.turn === turn) {

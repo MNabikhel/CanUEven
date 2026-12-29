@@ -224,15 +224,15 @@ function swapNumber(question, wrong, right) {
   return [...words.slice(0, old.i), old.before + withoutTwice(right, rest.join(' ')) + old.after + old.end, ...rest].join(' ');
 }
 
-// "No, I said Anna" after "the slides on Thursday": "on" sounds like it, and is not what was misheard
+// "No, I said Anna" after "the slides on Thursday": "on" sounds like it, and an app would note it so. In a question it can be what was misheard ("in to minutes")
 const LITTLE = /^(?:an?|the|on|in|at|to|of|for|and|or|by|is|i|my)$/i;
 /** Puts the words that were meant in the place of those that sound most like them. */
-function putRight(question, meant, enough) {
+function putRight(question, meant, enough, noted) {
   const words = question.match(/\S+/g) ?? [], size = meant.split(' ').length;
   let best = null;
   for (let n = Math.max(1, size - 1); n <= size + 2; n++) {
     for (let i = 0; i + n <= words.length; i++) {
-      if (n === 1 && LITTLE.test(words[i]) && !LITTLE.test(meant)) continue;
+      if (noted && n === 1 && LITTLE.test(words[i]) && !LITTLE.test(meant)) continue;
       const score = alike(words.slice(i, i + n).join(' '), meant);
       if (score > (best?.score ?? enough - 0.001)) best = { score, i, n };
     }
@@ -242,20 +242,23 @@ function putRight(question, meant, enough) {
   return [...words.slice(0, best.i), meant.replace(/(?:'s)?$/, '') + end, ...words.slice(best.i + best.n)].join(' ');
 }
 
-const KINDS = ['(?:mon|tues|wednes|thurs|fri|satur|sun)day|yesterday|today|tomorrow|tonight', 'january|february|march|april|may|june|july|august|september|october|november|december'];
+const KINDS = ['(?:mon|tues|wednes|thurs|fri|satur|sun)day', 'january|february|march|april|may|june|july|august|september|october|november|december', 'yesterday|today|tomorrow|tonight'];
+// "No, Friday" after "... tomorrow": only of what an app noted. After "what day is tomorrow?" it is no other question, and "tonight at nine" would become nine in the morning
+const NOTED_KINDS = [`${KINDS[0]}|${KINDS[2]}`, KINDS[1]];
 /** Are there words in it that nobody said? correction() adds them for the model, when what was meant has no place in the question. No app gets them. */
 export const unsaid = (text) => /\(I said: |（我[说說]的是：/u.test(String(text ?? ''));
 const CHAT = /^(?:an?|the|so|yes|no|not|it|that|this|to|i|we|you|hi|hello|nothing|never|too|sorry|thanks?|please|ok|okay|stop|wait|forget|cancel|leave|close|enough|more|need|don't|that's)\b/i;
 
 /** The question the wearer meant, when a sentence puts the last one right; else null.
- *  "No, I said Australia" after "What is the capital of Austria?" -> "What is the capital of Australia?" */
-export function correction(text, last) {
+ *  "No, I said Australia" after "What is the capital of Austria?" -> "What is the capital of Australia?"
+ *  noted: an app noted that last sentence (features/hears.mjs), so it is no question. */
+export function correction(text, last, noted = false) {
   const s = tidy(text).replace(/\b[A-Z][a-z]{1,3}(?:-[a-z]{1,4}){2,}\b/g, (w) => w.replaceAll('-', '')), was = String(last ?? '').replace(/’/g, "'").trim();
   if (!s || !was || s.length > 300) return null;
-  if (isChinese(s)) return zhCorrection(s, was);
+  if (isChinese(s)) return zhCorrection(s, was, noted);
   // a day takes the place of a day, a month of a month, and never that of a name that sounds like it
   const dated = s.match(/^(no[\s,.]+(?:no[\s,.]+)?)?(?:sorry[\s,.]+)?(?:i (?:said|meant)[\s,:]+)?([a-z]+)[.!]*$/i);
-  const kind = dated && /\b(?:no|i)\b/i.test(s) && KINDS.find((k) => new RegExp(`^(?:${k})$`, 'i').test(dated[2]));
+  const kind = dated && /\b(?:no|i)\b/i.test(s) && (noted ? NOTED_KINDS : KINDS).find((k) => new RegExp(`^(?:${k})$`, 'i').test(dated[2]));
   if (kind) {
     const there = [...was.matchAll(new RegExp(`\\b(?:${kind})\\b`, 'gi'))];
     if (there.length === 1 && there[0][0].toLowerCase() !== dated[2].toLowerCase()) {
@@ -278,7 +281,7 @@ export function correction(text, last) {
   if (!said) {                                                            // just "No, Australia": only for what sounds a lot like it
     const [, word] = s.match(/^(?:no[\s,.]+)+(.{1,40})$/i) ?? [];
     if (!word || /[,.;!?]/.test(word) || word.split(' ').length > 3 || ASKS.test(word) || CHAT.test(word)) return null;
-    return rightNumber(was, word) ?? putRight(was, word, 0.6);
+    return rightNumber(was, word) ?? putRight(was, word, 0.6, noted);
   }
   const but = said[2].match(/^(.{1,60}?)[,.;]?\s+not\s+(.{1,60})$/i);
   if (but) { const right = swap(but[2], but[1]); if (right) return right; }
@@ -290,17 +293,17 @@ export function correction(text, last) {
   // without "no" in front, everyday talk ("I said a lot", "I said yes") is not a correction
   if (!sure && (count > 3 || CHAT.test(meant))) return null;
   if (count > 6) return sure && alike(meant, was) >= SOUNDS_LIKE ? meant : null;
-  const first = meant.match(/^([^,.;!]+)[,.;!]/)?.[1], begins = first && first.split(' ').length <= 3 && putRight(was, first, SOUNDS_LIKE);     // "Australia, you know, Sydney"
+  const first = meant.match(/^([^,.;!]+)[,.;!]/)?.[1], begins = first && first.split(' ').length <= 3 && putRight(was, first, SOUNDS_LIKE, noted);     // "Australia, you know, Sydney"
   if (begins) return begins;
-  const right = rightNumber(was, meant) ?? putRight(was, meant, sure ? SOUNDS_LIKE : 0.6);
+  const right = rightNumber(was, meant) ?? putRight(was, meant, sure ? SOUNDS_LIKE : 0.6, noted);
   if (right) return right;
   // nothing in the question sounds like it: the model is told both
   return sure ? `${was.replace(/[.?!\s]+$/, '')} (I said: ${meant})` : null;
 }
 const ZH_NUMBER = /[零一二两兩三四五六七八九十百千\d]+/u;
 const ZH_DAY = '大?[后後]天|昨天|今天|明天|(?:下?[周週]|下?(?:星期|[礼禮]拜))[一二三四五六日天]';
-function zhCorrection(s, was) {
-  const day = s.match(new RegExp(`^(?:不(?:是|[对對])?[，, ]*(?:(?:我(?:[说說]的)?)?是)?|我[说說]的是)[，,：: ]*(${ZH_DAY})[。！!]*$`, 'u'))?.[1];      // "不对，周五" after 明天: a day takes the place of the day
+function zhCorrection(s, was, noted) {
+  const day = noted && s.match(new RegExp(`^(?:不(?:[对對][，, ]*|是?[，, ]+)(?:(?:我(?:[说說]的)?)?是)?|我[说說]的是)[，,：: ]*(${ZH_DAY})[。！!]*$`, 'u'))?.[1];      // "不对，周五" after 明天: a day takes the place of the day. "不是周五" says which day it is not
   if (day) { const there = [...was.matchAll(new RegExp(ZH_DAY, 'gu'))]; if (there.length === 1 && there[0][0] !== day) return was.slice(0, there[0].index) + day + was.slice(there[0].index + there[0][0].length); }
   const swap = s.match(/^(?:不[对對]?[，, ]*)?(?:我(?:说|說|问|問)的)?不是(.{1,20}?)[，, ]+(?:我(?:说|說|问|問)的)?(?:而)?是(.{1,20})$/u) ;
   if (swap && was.includes(swap[1]) && !/[，,]/u.test(swap[2])) {
