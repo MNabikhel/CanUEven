@@ -56,6 +56,7 @@ const KEPT = {
   'home-by': () => ({ day: { own: [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: new Date().toLocaleDateString('en-CA') }], leave: null, askedOn: [] } }),
   'far-windows': () => ({ city: 'Tokyo' }),
   'door-run': () => ({ state: { run: { set: 0, leave: Date.now() + HOUR, from: Date.now(), taps: [] } } }),
+  'focus-tree': () => ({ run: { start: Date.now() - 60000, minutes: 25, seed: 1 } }),              // one grows: "stop the focus tree" is the app's
   'big-climb': () => ({ climb: { total: 30, done: 2, unit: '篇作文 essays', due: Date.now() + 3 * DAY, start: Date.now() - DAY } }),
   'money-tank': () => ({ tank: { budget: 3000, per: 'month', cur: '', spends: [] } }),
   'paper-kites': () => ({ kites: ['Anna', '小明'].map((name) => ({ name, what: name === 'Anna' ? 'slides' : '报告', made: Date.now() - DAY, due: 0 })) }),
@@ -97,7 +98,9 @@ I'm leaving at nine
 出门时间改成8点15
 8点出门
 我们八点一刻走
-9点出发`,
+9点出发
+Stop door run
+停止出门赛跑`,
   'big-climb': `New climb 40 essays
 I have to grade 30 essays by Friday
 I finished 12 essays
@@ -369,7 +372,9 @@ How is my tree doing
 种一棵专注树
 我今天种了几棵树
 我这周种了几棵树
-我的专注树怎么样了`,
+我的专注树怎么样了
+Stop the focus tree
+停止专注树`,
   'ready-together': `Dinner 10 minutes later
 The rice is on
 The rice is in the oven now

@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
-import { dropHeard } from './hears.mjs';
+import hears, { dropHeard } from './hears.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { together } from '../builder/together.mjs';
 import { howTo } from '../builder/howto.mjs';
@@ -174,7 +174,11 @@ const glassapps = {
   async match(text, ctx) {
     if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|关|關|退出|显示|顯示/i.test(text)) return null;
     const { store: apps } = glassApps(ctx);
-    if (!/\p{Script=Han}/u.test(text)) return appWish(text, apps.list(), { heard: !ctx.typed });
+    if (!/\p{Script=Han}/u.test(text)) {
+      const wish = appWish(text, apps.list(), { heard: !ctx.typed });
+      // "stop the focus tree": an app that listens for that ends what it runs, after a tap (hears.mjs). "Close" leaves it running
+      return wish?.do === 'close' && /\bstop\b/i.test(text) && (await hears.match(text, ctx))?.waits ? null : wish;
+    }
     // both in the same Chinese script: 喝水记录 is the app 喝水記錄
     const all = apps.list(), script = async (t) => (await ctx.script?.(t.replace(/計畫/g, '計劃'))) ?? t;
     const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });

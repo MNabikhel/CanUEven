@@ -139,9 +139,25 @@ test('"what are my reminders" names the one that runs today, also when there is 
   const got = await g.say('what are my reminders');
   assert.match(got.reply, /pills[\s\S]*dentist/i, got.reply); assert.match(got.reply, /show my timers/);
 });
-test('"stop the focus tree" says that its reminder still comes, and does not claim that it ended', async () => {
+test('"close the focus tree" says that its reminder still comes, and does not claim that it ended', async () => {
   await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
-  assert.match((await g.say('stop the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
+  assert.match((await g.say('close the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
+});
+test('"stop the focus tree" and "stop door run" really stop it, after a tap: no reminder, no line on the first screen; "undo" brings both back', async () => {
+  const left = async () => { const { home, reminders } = await g.call('do/app-reminders'); return [home?.name ?? '', reminders.length]; };
+  await g.call('pc/glassapp-forget', { id: 'focus-tree' });                  // the one of the check before
+  for (const [start, stop, name, many] of [['start a focus tree for 25 minutes', 'stop the focus tree', 'Focus Tree', 1], ['开始专注树25分钟', '停止专注树', '专注树', 1], ['we need to leave at 11:58 pm', 'stop door run', 'Door Run', 2], ['我们23:58走', '停止出门赛跑', '出门赛跑', 2]]) {
+    await g.say(start); g.tools.close(); assert.deepEqual(await left(), [name, many], start);
+    for (const no of [`don't ${stop}`, `did I ${stop}?`, `不要${stop}`, `我${stop}了吗？`]) { const { tool } = await g.say(no); assert.ok(!tool?.asks, no); assert.deepEqual(await left(), [name, many], no); }
+    const { tool } = await g.say(stop); assert.ok(tool?.asks, stop); assert.deepEqual(await left(), [name, many], `${stop}: nothing before the tap`);
+    const done = await g.call('do/app-said', { ticket: tool.ticket, lang: tool.lang }); assert.deepEqual(await left(), ['', 0], stop);
+    assert.equal((await g.call('do/app-undo', { ticket: done.tool.ticket, lang: tool.lang })).ok, true); assert.deepEqual(await left(), [name, many], 'undo');
+    const again = await g.say(stop); await g.call('do/app-said', { ticket: again.tool.ticket, lang: again.tool.lang }); g.tools.close();
+  }
+  // said, too, not only with the swipe under the picture
+  await g.say('start a focus tree for 25 minutes'); g.tools.close(); await g.say('stop the focus tree'); await g.pass(1); await g.tap(); assert.deepEqual(await left(), ['', 0]);
+  assert.match((await g.say('take that back')).reply, /^Taken back/); assert.deepEqual(await left(), ['Focus Tree', 1]);
+  assert.match((await g.say('stop door run')).reply, /^Door Run is closed\.$/, 'nothing of it runs');
 });
 test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
   for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
