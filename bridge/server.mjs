@@ -1349,6 +1349,8 @@ async function whisper(name, force, started) {
   hearFileErrors();
   tf.env.cacheDir = paths.models;
   tf.env.fetch = speechGet;
+  // Tried and taken back: without the encoder's memory arena it needs about 0.7 GB less, but a short question takes about
+  // 0.3 s longer (16% of the hearing, 4 cores).
   const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
