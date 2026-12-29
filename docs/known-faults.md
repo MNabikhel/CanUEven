@@ -111,6 +111,10 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - Promises: "today at midnight" and "today at 8 in the evening" get no time and no reminder. 今天三点接孩子，不对，四点半接
   ("pick up the child at three today, no, half past four") reminds you at three.
 - Time Plan: "report from ten to eleven, emails" can put things in the wrong order.
+- Last Time finds a thing by the words it was noted with. After "gave the baby a bottle", "when did I last feed the baby"
+  says "Not noted yet", although it is there. The same with "I took my medicine" and "when did I last take my pills", and
+  with 给宝宝喂奶了 and 上次喂宝宝是什么时候. Ask with the same words, or open the app and look at its list. **Do not go by "Not
+  noted yet" alone before you give a medicine again.**
 - Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it.
 
 ## Making an app by talking
