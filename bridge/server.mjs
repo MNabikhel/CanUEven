@@ -901,7 +901,8 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   aside = true;
   const got = await chat(text, { joined, whole, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn, sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
-    else if (e.code === 'no model' && chatComing(language)) e = Object.assign(new Error(chatComing(language)), { code: e.code });
+    else if (e.code === 'no model' && !cfg.provider.cloud && lmComing()) e = Object.assign(new Error(chatNotNow(language, { code: e.code })), { code: e.code });
+    else if (e.noLoad && !e.code && !e.slow) { loadFailed = true; autoLoadFailedAt = Date.now(); e = new Error(NOT_LOADED); }        // as for the glasses (fromQuestion)
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code, none: e.none });
     throw Object.assign(e, { said: true, question: true });
   });
@@ -910,8 +911,15 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.bare ?? got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
 const chatWhere = () => (cfg.provider.cloud ? ({ anthropic: 'claude', copilot: 'copilot' }[serviceOf(env)] ?? 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
-/** What the chat says for a question while LM Studio downloads the model, as the glasses do; '' at any other time. */
-const chatComing = (language) => (!cfg.provider.cloud && lmComing() ? needsAi({ code: 'no model' }, '', Math.max(0, ['en', 'zh', 'zh-Hant'].indexOf(language))) : '');
+/** What the chat says for a question while the AI that was chosen is not there (llm: of the health answer), as the glasses do. '': it is there, or none was ever chosen. */
+function chatNotNow(language, llm) {
+  if (llm.ok || llm.none) return '';
+  if (cfg.provider.cloud || !llm.code) return llm.error ?? '';
+  if (llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) return LM_STARTING;
+  if (llm.code !== 'unreachable' && !(llm.code === 'no model' && lmComing())) return llm.error;
+  const said = needsAi(llm, '', Math.max(0, ['en', 'zh', 'zh-Hant'].indexOf(language)));
+  return llm.code === 'unreachable' && onThisComputer(cfg.llmUrl) ? said.split('\n')[0] : said;       // the chat has the button under it: with more lines the conversation would open over Home, where that button is
+}
 const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
@@ -927,7 +935,7 @@ const helper = makeChat({
   namesApp,                                                             // then no model sorts the sentence
   sight: async (input) => sendSight(input),                             // the two buttons under "Send what your app holds?"
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
-  where: chatWhere, mark: chatMark, coming: chatComing,
+  where: chatWhere, mark: chatMark, notNow: chatNotNow,
   wish: (text) => { const w = wishFor(text), want = w ? (w.where === 'computer' && !w.unclear ? w.wish : '') : appRequest(text); return want && whereFor(want) === 'computer' ? want : ''; },
   log: (line) => log(line),
   forgetAll: (why) => { forgetAll(why); if (why === 'new') listening.clear(); },
