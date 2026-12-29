@@ -546,6 +546,9 @@ test('a question from the glasses while the AI is downloaded: how far it is, and
     ['why does it not work?', 'en', /^That needs the AI, and the computer is still downloading it/], ['为什么不能用？', 'zh-Hant', /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單和計數器現在就能用：「/], ['which AI is this?', 'en', /^That needs the AI, and the computer is still downloading it/], ['set a timer for 5 minutes, and why is the sky blue?', 'en', /the computer is still downloading it/]]) {
     const got = await typed(asked, lang); assert.match(got.error ?? got.line?.text ?? JSON.stringify(got), says, asked);
   }
+  lm.job.status = 'paused'; await until('it is paused', async () => (await w.get('lmstudio', pc)).json.download.state === 'paused');
+  for (const [got, says] of [[(await typed('why is the sky blue?', 'en')).line.text, /^That needs the AI, and its download is paused in LM Studio: go on with it there\.\nTimers/], [(await typed('天空為什麼是藍色的？', 'zh-Hant')).line.text, /^這個問題要用 AI，但它的下載在 LM Studio 裡暫停了/], [(await ask('why is the sky blue?')).error, /download is paused in LM Studio/]]) assert.match(got, says, 'nobody waits for a download that stands still');
+  lm.job.status = 'downloading'; await until('it goes on', async () => (await w.get('lmstudio', pc)).json.download.state === 'downloading');
   await w.post('settings', { chinese: 'traditional' }, pc);
   assert.match((await ask('天空為什麼是藍色的？')).error, /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單和計數器/);
   ears.closeAllConnections(); ears.close();

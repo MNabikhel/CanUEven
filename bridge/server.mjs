@@ -2649,6 +2649,8 @@ const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.r
 /** A question that needs the AI that is not there: what to do, and two things that work without it. script: 0 English, 1 simplified, 2 traditional. */
 function needsAi(e, text, script = isChinese(text) ? (cfg.chinese === 'traditional' ? 2 : 1) : 0) {
   const part = lmFetch?.total > 100e6 ? Math.floor(100 * lmFetch.got / lmFetch.total) : 0;      // before that LM Studio still looks up what to fetch
+  if (e.code === 'no model' && lmFetch?.state === 'paused') return ['That needs the AI, and its download is paused in LM Studio: go on with it there.\nTimers, lists and counters work now: “set a timer for 5 minutes”.',
+    '这个问题要用 AI，但它的下载在 LM Studio 里暂停了：请在那里继续。\n计时、清单和计数器现在就能用：“定一个5分钟的计时器”。', '這個問題要用 AI，但它的下載在 LM Studio 裡暫停了：請在那裡繼續。\n計時、清單和計數器現在就能用：「定一個5分鐘的計時器」。'][script];
   if (e.code === 'no model') return [`That needs the AI, and the computer is still downloading it${part ? ` (${part}% done)` : ''}.\nTimers, lists and counters work now: “set a timer for 5 minutes”.`,
     `这个问题要用 AI，电脑还在下载它${part ? `（已完成 ${part}%）` : ''}。\n计时、清单和计数器现在就能用：“定一个5分钟的计时器”。`, `這個問題要用 AI，電腦還在下載它${part ? `（已完成 ${part}%）` : ''}。\n計時、清單和計數器現在就能用：「定一個5分鐘的計時器」。`][script];
   const elsewhere = !e.none && !onThisComputer(cfg.llmUrl);     // nothing on Home starts a server on another computer
