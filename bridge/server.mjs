@@ -2467,7 +2467,8 @@ async function api(req, res, route, query) {
       if (changed.gone) return finish({ heard: '', gone: true, reply: 'That conversation has been forgotten. Ask the question again.' });
       return finish({ heard: q, again, reply: changed.reply, ...(changed.nothing ? { nothing: true } : {}), ...(changed.usedWorkIq ? { workIq: true } : {}), ...about(q) });
     }
-    live?.write({ heard: text, ...about(text), ...open() });
+    // wrong: the timers of the misheard sentence go, also when this one starts none (app.html)
+    live?.write({ heard: text, ...about(text), ...open(), ...(misheard && instead ? { wrong: instead } : {}) });
     // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
     const answers = !desk && maker.answering() && answerKind(text) !== 'other', wish = answers || desk ? null : wishFor(text), want = desk || answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it

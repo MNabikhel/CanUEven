@@ -140,8 +140,13 @@ test('"the push-up app" is Push-Up Counter, when no other app has those words', 
 // "Make me an app that counts my push-ups", the first example of the README, makes the app Push-Ups
 test('"the push-up app" is Push-Ups too: one or many of a thing is the same name', () => {
   const apps = ['Push-Ups', 'My Habits', 'New Recipes', 'Chess Clock'].map((name, i) => ({ id: `${i}`, name })), says = (said) => { const got = appWish(said, apps); return got && `${got.do} ${got.app?.name ?? ''}`.trim(); };
-  for (const [said, want] of [['open my push-up app', 'open Push-Ups'], ['Delete the push-up app', 'delete Push-Ups'], ['please delete my pushup app', 'delete Push-Ups'], ['open the push-ups app', 'open Push-Ups'], ['open the habit app', 'open My Habits'], ['open the chess app', 'open Chess Clock'],
+  for (const [said, want] of [['open my push-up app', 'open Push-Ups'], ['Delete the push-up app', 'delete Push-Ups'], ['please delete my pushup app', 'delete Push-Ups'], ['open the push-ups app', 'open Push-Ups'], ['open the habit app', 'open My Habits'], ['open the chess app', 'open Chess Clock'], ['open the push up app', 'open Push-Ups'],
     ['open the news app', 'none'], ['delete the news app', 'none'], ['do not delete the push-up app', null], ['did I delete the push-up app?', null], ['how do I delete the push-up app?', null], ['my push-up app broke yesterday', null]]) assert.equal(says(said), want, said);
+});
+
+test('"the note app" is Notes, also beside an app that has the word in a longer name', () => {
+  const apps = ['Tea Notes', 'Notes', 'Work', 'Work Time'].map((name, i) => ({ id: `${i}`, name }));
+  for (const [said, want] of [['open the note app', 'open Notes'], ['delete the note app', 'delete Notes'], ['open the works app', 'open Work'], ['delete the tea app', 'delete Tea Notes']]) { const got = appWish(said, apps); assert.equal(`${got?.do} ${got?.app?.name}`, want, said); }
 });
 
 test('an unclear part of a name opens no app and deletes none: what fits is offered', () => {

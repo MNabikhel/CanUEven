@@ -945,6 +945,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     const onEvent = (ev) => {
       if (ev.heard) {
         replacing = '';
+        if (ev.wrong) tools.take({ kind: 'timer', do: 'stop', instead: ev.wrong });   // "That's not what I said": what the misheard sentence started
         if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
         if (ev.again && !again) { how = ev.again; card = before?.turn && before.turn === ev.turn ? beginAgain(how) : newCard(ev.heard); }   // "shorter", said out loud
         else if (!again) begin(ev.heard);

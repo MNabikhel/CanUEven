@@ -285,6 +285,14 @@ test('with nothing said yet, "shorter" and "that is not what I said" are answere
   assert.equal(lm.requests.length, 0);
 });
 
+test("what is said after \"That's not what I said\" tells the page at once which timers the misheard sentence started", async () => {
+  await fresh(); const has = { headers: { 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{}').toString('base64') } };
+  const live = async (text, more = '') => (await (await post(`ask-text?stream=live${more}`, { text }, has)).text()).trim().split('\n').map((l) => JSON.parse(l));
+  for (const right of ['what is a balloon', '月亮是什么', 'set a timer for fifty minutes']) {
+    const { turn } = (await live('set a timer for fifteen minutes for the pasta'))[0], next = await live(right, `&instead=${turn}`);
+    assert.deepEqual(next[0].wrong, [{ seconds: 900, label: 'pasta' }], right); assert.equal((await live('what is the moon'))[0].wrong, undefined, 'only once');
+  }
+});
 test('an answer that was stopped is not noted as a fault', () => { assert.match(log, /stopped before the answer was finished/); assert.doesNotMatch(log, /code 500\).*cancelled/); });
 
 test('new words after "Summarize this:" or "Translate into English," are worked on, not the answer before; without them nothing changes', async () => {

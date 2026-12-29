@@ -66,6 +66,10 @@ test('what fits a sentence to delete an app is offered, and the line that is tap
     for (const id of ids) assert.ok(store.get(id), 'nothing is deleted without the tap');
   } finally { for (const id of ids) store.remove(id); }
 });
+test('to delete an app beside another order is not done, and the card says so', async () => {
+  const id = store.save('', { name: 'Water' }, COUNT);
+  try { for (const said of ['delete the water app and set a timer for five minutes', 'set a timer for five minutes and delete the water app']) { const r = await say(said); assert.match(r.reply, /Timer 5:00[\s\S]*Not done: delete the water app/, said); assert.equal(r.tool.open, null); } } finally { store.remove(id); }
+});
 test('an app a model wrote gets no words because a phrase fits, only when it is named or on the display', async () => {
   assert.equal((await say('add ten')).reply, 'Add ten to what?'); assert.deepEqual(store.kept(pushups), {});
   const r = await say('add ten to Push-ups'); assert.match(r.reply, /10 today/); assert.deepEqual(store.kept(pushups), { n: 10 });

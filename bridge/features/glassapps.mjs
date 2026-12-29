@@ -119,7 +119,8 @@ export function appWish(text, apps, { heard = false } = {}) {
       const own = !inner && what !== 'close' && /^\p{Script=Han}{3,}$/u.test(said) ? partly(apps, said) : null;
       if (own?.begins.length === 1 && own.holds.length === 1 && !own.begins[0].included) return { do: 'several', what: what === 'open' ? 'near' : 'part', apps: own.begins };
       if (!inner) continue;
-      const app = named(apps, inner, how);
+      // "the note app" is Notes, also beside Tea Notes
+      const alone = apps.filter((a) => sounds(a).some((n) => single(n) === single(soundOf(inner)))), app = named(apps, inner, how) ?? (alone.length === 1 ? alone[0] : null);
       if (app) return found(app);
       // the first words of one app's name, and of no other's: that one (a deletion still asks, with the whole name). Of several,
       // or further on in a name ("the counter app"): offered to choose from

@@ -1969,6 +1969,15 @@ test("glasses: \"That's not what I said\" replaces the misheard question, not th
   assert.deepEqual(askedAs(tool), ['ask-audio', 'ask-audio', 'ask-audio?instead=t2']);
 });
 
+test('glasses: the timer of a misheard sentence goes, also when the right one is a question', async () => {
+  const instead = [{ seconds: 600, label: '' }];
+  await runPage({ asks: [[[Q2, 0], [{ done: true, heard: 'set a timer', reply: 'Timer', tool: { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' } }, 0]], [[{ ...Q1, wrong: instead }, 0], [done('Air.'), 0]],
+    [[{ ...Q1, heard: 'that is not what I said' }, 0], [{ done: true, heard: 'that is not what I said', reply: 'Sorry.', forget: true, lang: 'en', tool: { kind: 'timer', do: 'stop', instead, lang: 'en' } }, 0]]],
+    steps: steps(`${speak} await page.until('the tool', () => !document.getElementById('tool-row').hidden); await page.until('free', idle);
+      ${notWhatISaid} await page.until('the new answer', () => page.screen().main === 'Air.'); await page.until('free', idle); await askText('that is not what I said');
+      await page.until('nothing left to take away', () => page.screen().main === 'Sorry.\\nTap to talk.');`) });
+});
+
 test('glasses: "that is not what I said" after a timer shows that the timer is taken away', async () => {
   await runPage({ asks: [[[Q2, 0], [{ done: true, heard: 'set a timer', reply: 'Timer', tool: { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' } }, 0]],
     [[{ ...Q1, heard: 'that is not what I said' }, 0], [{ done: true, heard: 'that is not what I said', reply: 'Sorry. Please say it again.', forget: true, lang: 'en', tool: { kind: 'timer', do: 'stop', instead: [{ seconds: 600, label: '' }], lang: 'en' } }, 0]]],

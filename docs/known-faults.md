@@ -151,6 +151,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   page changes and you do not see there that the time is up (not tried again).
 - With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
   second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
+- After a timer that was set by mistake, "No, I said what is the capital of Peru" answers the question, and the timer runs
+  on. Say "that is not what I said" by itself first, or "stop the timer".
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
 - Timers and lists come back after a reload as long as CanUEven on the computer keeps running. With two pages open at
   once, or right after "forget everything", look once whether they are there.
