@@ -696,7 +696,11 @@ export default {
       const text = String(body?.text ?? '').trim();
       if (!text) throw plain('Write something first.', 400);
       if ([...text].length > LONGEST) throw plain(`That is too long. ${LONGEST} characters is the most.`, 400);
-      if (!body.id) { add(ctx.folder, { id: crypto.randomBytes(8).toString('hex'), at: Date.now(), kind: 'said', text }); return { ok: true }; }
+      if (!body.id) {
+        const id = crypto.randomBytes(8).toString('hex'); add(ctx.folder, { id, at: Date.now(), kind: 'said', text });
+        if (body.talk === true) meant(id);                                  // kept from the computer's chat: "forget that" is about it
+        return { ok: true };
+      }
       change(ctx.folder, (kept) => {
         const item = kept.items.find((i) => i.id === body.id);
         if (!item) throw plain('That one is not there any more.', 404);
