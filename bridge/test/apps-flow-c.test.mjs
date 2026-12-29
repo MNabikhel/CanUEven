@@ -87,3 +87,11 @@ test('Fridge Shelf: raw fish and mince are to be used before eggs and butter, wh
   const c = open('fridge-shelf', { at, says: ['eggs for two days, fish four days'] }); await c.start(); await c.tap(); assert.deepEqual(days(c), [['Eggs', 2], ['Fish', 4]]);
   const old = open('fridge-shelf', { at, kept: { items: [{ n: 'Eggs', by: day + 3 }, { n: 'Raw fish', by: day + 3 }] } }); await old.start(); assert.match(old.text, /^Eggs: 3 days left/, 'what stood there before is left alone');
 });
+
+
+// ---- My Habits
+test('My Habits: "did I take my vitamins" is answered by the habit too, without the word "today"', async () => {
+  const kept = { habits: [{ n: 'Take my vitamins', i: 'star', d: [day] }, { n: 'Read ten pages', i: 'book', d: [] }, { n: '吃维生素', i: 'star', d: [day] }], away: [] };
+  for (const [said, want] of [['did I take my vitamins', /^Take my vitamins. Done today/], ['Have I taken my vitamins?', /^Take my vitamins. Done today/], ['did I read ten pages', /^Read ten pages. Today is open/], ['我吃维生素了吗', /^吃维生素. 今天完成了/]]) { const r = await hears('habits', said, { at, kept }); assert.ok(r?.mine && r.found.ask, said); assert.match(r.text, want); assert.deepEqual(r.kept, kept); }
+  for (const said of ['did I take the right train', 'did I read that right', 'did I miss anything', 'did I take my vitamins yesterday', '我看错了吗']) assert.ok(!(await hears('habits', said, { at, kept }))?.mine, said);
+});

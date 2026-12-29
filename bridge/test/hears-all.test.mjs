@@ -279,7 +279,10 @@ Which habits are still open?
 我刚锻炼完了
 我做完锻炼了吗
 我今天锻炼了吗
-今天还有哪些习惯没做`,
+今天还有哪些习惯没做
+Did I go for a walk
+Have I read ten pages?
+我冥想了吗`,
   'promises': `What did I promise?
 What did I promise Anna?
 I promised Anna the report by Friday
@@ -601,6 +604,12 @@ who is winning the election
 what is the score of the game last night
 whose turn is it to vote
 did I miss anything today
+did I miss anything
+did I read that right
+have I read this before
+did I say that
+did I go too far
+did I walk into a trap
 did I do the right thing
 have I done enough
 did we win the war
@@ -669,6 +678,10 @@ I promised Anna something and now I regret it
 给我一分钟
 我换了发型
 我把手机关了还能响吗
+我说错了吗
+我听懂了吗
+我看错了吗
+我胖了吗
 我答应了一个陌生人
 我答应过自己`.split('\n');
 /** What an app is asked, and only one that has something to say about it: without that it is a question like any other. */
