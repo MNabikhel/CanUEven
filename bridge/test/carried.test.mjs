@@ -27,7 +27,7 @@ const aPhone = (way = { sealed: true }) => ({ store: '', cut: false, way, sent: 
 /** The storages of a phone that uses CanUEven at home and from anywhere: one for each address, and the Even app's for both. silent: that one does not answer in time. */
 const storages = () => { const local = {}, all = { app: '', silent: false, load: (at) => newerOf(local[at] ?? '', all.silent ? '' : all.app), save: (at, t) => { local[at] = all.app = t; } }; return all; };
 /** A page on it. Without `reload` it is simply opened. */
-async function open(phone, { seen = wiped, free = () => true, due = null, at = '' } = {}) {
+async function open(phone, { seen = wiped, free = () => true, due = null, at = '', lang = 'en' } = {}) {
   const drawn = [], page = { seen, work, id: `page${++pages}` };
   const tools = makeTools({
     draw: (t) => drawn.push(t), now: () => clock, free, home: () => drawn.push('HOME'), current: () => drawn.at(-1) ?? '',
@@ -38,7 +38,7 @@ async function open(phone, { seen = wiped, free = () => true, due = null, at = '
       if (phone.cut) throw new Error("Can't reach the computer.");
       return JSON.parse(JSON.stringify(await carried.phone[`POST ${name}`]({ ...phone.way, page: page.id, wiped: () => wiped, workIqAt: () => work }, { body: JSON.parse(JSON.stringify(body)) })));
     },
-    carry: { load: async () => (at ? phone.both.load(at) : phone.store), save: (t) => { if (at) phone.both.save(at, t); else phone.store = t; }, ready: () => !phone.cut, wiped: () => page.seen, work: () => page.work, lang: () => 'en', look() {} },
+    carry: { load: async () => (at ? phone.both.load(at) : phone.store), save: (t) => { if (at) phone.both.save(at, t); else phone.store = t; }, ready: () => !phone.cut, wiped: () => page.seen, work: () => page.work, lang: () => lang, look() {} },
   });
   const pass = async (s = 3) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await settle(); } };
   await pass();
@@ -303,6 +303,14 @@ test('after a restart of CanUEven, or a switch of Work IQ, an open page leaves i
   dropCarried(); work = 7; one.page.work = 7; await one.pass(3); assert.equal(carriedHeld(), 1, 'at once after the switch');
 });
 
+test('what was up yesterday, while the page was closed, says so; what was up today has its time alone', async () => {
+  for (const [lang, yesterday] of [['en', /yesterday 6:07 PM +Take the pill/], ['zh', /昨天.*(?:18:07|6:07) +Take the pill/]]) for (const next of [false, true]) {
+    dropCarried(); clock = new Date(2026, 11, 29, 17, 0).getTime(); const phone = aPhone(), at = new Date(2026, 11, 29, 18, 7).getTime(), one = await open(phone, { lang });
+    one.tools.take({ kind: 'timer', do: 'start', lang, timers: [{ seconds: (at - clock) / 1000, label: 'Take the pill', at, clock: 18 * 60 + 7 }] }); await one.pass();
+    clock = new Date(2026, 11, 29 + next, next ? 8 : 21, 0).getTime(); const two = await open(phone, { lang }), said = two.tools.words ?? two.screen();
+    for (const text of [two.screen(), said]) if (next) assert.match(text, yesterday); else { assert.match(text, /(?:18:07|6:07(?: PM)?) +Take the pill/); assert.doesNotMatch(text, /yesterday|昨天|today|今天/i); }
+  }
+});
 test('a missed reminder does not wipe away what is said about the time the page was closed: it waits for a tap, or a minute', async () => {
   const due = [{ id: 'r', at: 1, label: 'Call Ann', lang: 'en', missed: true }], phone = aPhone(), one = await open(phone); one.tools.take(minutes(5, 'pasta')); await one.pass();
   const two = await open(phone); await two.pass(); clock += 600_000;
