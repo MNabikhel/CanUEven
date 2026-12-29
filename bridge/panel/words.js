@@ -174,7 +174,7 @@ export const ZH = {
   'Nothing was sent, because your choice of who builds your apps is not saved yet. On Apps, press "{b}" first. Or press Esc in that choice to leave it as it was.': '什么都没有发送，因为由谁制作应用的选择还没有保存。请先在“应用”里按“{b}”。想保持原样，就在那里按 Esc 键。',
   'The key works.': '密钥可用。',
   'The key works. Tick the box to go on.': '密钥可用。勾选方框后继续。',
-  'Say what you want. The AI builds it for your glasses.': '说出你想要什么，AI 就为你的眼镜做出来。', 'Say what you want, and it is made for your glasses.': '说出你想要什么，就会为你的眼镜做出来。', 'This app needs an AI, so nothing was built.': '这个应用需要 AI，所以没有做成。', 'There is an AI now, so this can be built.': '现在有 AI 了，可以开始制作。', 'There is an AI now, so this can be changed.': '现在有 AI 了，可以开始修改。', 'Hide this': '收起',
+  'Say what you want. The AI builds it for your glasses.': '说出你想要什么，AI 就为你的眼镜做出来。', 'Say what you want, and it is made for your glasses.': '说出你想要什么，就会为你的眼镜做出来。', 'This app needs an AI, so nothing was built.': '这个应用需要 AI，所以没有做成。', 'You asked for it on the glasses. Nothing is built yet.': '这是你在眼镜上要的，还没有制作。', 'There is an AI now, so this can be built.': '现在有 AI 了，可以开始制作。', 'There is an AI now, so this can be changed.': '现在有 AI 了，可以开始修改。', 'Hide this': '收起',
   'What app do you want on your glasses?': '你想在眼镜上要什么应用？',
   'Count my push-ups': '数我的俯卧撑',
   'It answers your questions too.': '它也回答你的提问。',

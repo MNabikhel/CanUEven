@@ -1,9 +1,10 @@
 // Faults found in making an app by talking. All words and apps are made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wishFor, changeFor } from '../builder/wish.mjs';
+import { wishFor, changeFor, whereFor } from '../builder/wish.mjs';
 import { plainlyNot, makeTogether } from '../builder/together.mjs';
-import { together, reply } from './fixtures/together.mjs';
+import { together, reply, until } from './fixtures/together.mjs';
+import { wrap, LINE_WIDTH } from '../glasses/text.js';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -68,4 +69,21 @@ test('the check\'s own glasses wait for a busy computer: after a tap the screen 
     await g.tap();
     assert.doesNotMatch(g.screen(), /Send to OpenAI/);
   } finally { await g.close(); }
+});
+
+test('an app with a chart or a graph is one for the glasses; a game or a map stays one for the computer', async (t) => {
+  for (const wish of ['app that shows my spending as a chart', 'app that shows my steps as a graph by month', 'app with a graph of my weight', '应用，用图表显示我的开销']) assert.equal(whereFor(wish), 'glasses', wish);
+  for (const wish of ['chart racing game', 'chess game', 'app that shows a map of my town', 'app that shows my spending as a chart on my computer']) assert.equal(whereFor(wish), 'computer', wish);
+  const g = await together(); t.after(() => g.close());
+  const r = await g.say('make me an app that shows my spending as a chart'); assert.equal(r.tool?.kind, 'builder', r.reply); assert.match(r.reply, /the glasses say when it is ready/);
+  await until(async () => !(await g.call('pc/own-apps')).jobs.length); assert.equal(g.builds(), 1); assert.equal((await g.call('apps')).apps.length, 0);
+});
+
+test('with a cloud service, a wish for the computer said on the glasses waits under Apps, once, and nothing is sent before the press there', async (t) => {
+  const g = await together({ cloud: true }); t.after(() => g.close());
+  const r = await g.say('create a ping pong game'); await g.say('create a ping pong game');
+  assert.match(r.reply, /^Nothing is built yet: [^]*Your wish waits there under Apps[^]*Press Build it there: only then are your words sent to OpenAI\.$/); assert.ok(wrap(r.reply, LINE_WIDTH, 99).length <= 9, r.reply);
+  assert.match((await g.say('做一个乒乓球游戏')).reply, /^还没有制作：[^]*“开始制作”[^]*OpenAI。$/);
+  const there = async () => (await g.call('apps')).apps.map((a) => [a.request, a.state, a.wished]);
+  assert.deepEqual((await there()).sort(), [['ping pong game', 'failed', true], ['乒乓球游戏', 'failed', true]].sort()); assert.equal(g.sent.length, 0);
 });

@@ -883,7 +883,7 @@ function appStatus(a) {
     const doing = a.written ? 'the model is writing it' : a.thinking ? 'the model is planning it' : 'the model is working on it';
     return `${t(a.state === 'building' ? 'Being built: ' : 'Being changed: ')}${t(doing)}${written}${far}${t('.')}`;
   }
-  if (a.state === 'failed') return [canNow(a) ? t('There is an AI now, so this can be built.') : t('Could not be built. ') + t(a.error ?? ''), ownApps?.sentTo(a.stays)].filter(Boolean).join(pageLanguage() === 'en' ? ' ' : '');
+  if (a.state === 'failed') return [canNow(a) ? t(a.wished ? 'You asked for it on the glasses. Nothing is built yet.' : 'There is an AI now, so this can be built.') : t('Could not be built. ') + t(a.error ?? ''), ownApps?.sentTo(a.stays)].filter(Boolean).join(pageLanguage() === 'en' ? ' ' : '');
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
   if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
