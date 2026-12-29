@@ -65,6 +65,7 @@ export default {
     // What the computer may have by now: the timers and lists of every copy sent since the last one that surely arrived. An answer
     // can be on its way, or lost, while the page is loaded again
     let sent = { timers: new Set(), lists: new Set() };
+    const born = now();
     let theirs = false;                    // another page of this phone counts: the numbers in the storage are about that one
     let early = false;                     // something was set here before the computer has answered for the first time
     let missed = [], note = '', seen = false, at = 0, behind = false;               // behind: the computer has an older one, though nothing changes here any more
@@ -98,12 +99,12 @@ export default {
       const mine = turn;
       let r;
       // everything was forgotten while no page was open: a new mark then, too
-      if (own.wiped !== undefined && own.wiped !== carry.wiped()) { own = { mark: newMark(), opened: own.opened + 1, n: 0, has: 0, wiped: carry.wiped() }; keep(); }
+      if (own.wiped !== undefined && own.wiped !== carry.wiped()) { own = { mark: newMark(), opened: own.opened + 1, n: 0, has: 0, wiped: carry.wiped() }; early = false; keep(); }
       busy = true;
       try {
         r = await send('carried-take');
-        // there were more pages than the storage of this address knows: this one is the newest all the same
-        if (r?.opened > own.opened && mine === turn) { own.opened = r.opened + 1; keep(); number(); r = await send('carried-take'); }
+        // there were more pages than the storage of this address knows. This one is the newest all the same, when the one that counts was there before it
+        if (r?.opened > own.opened && r.ago > now() - born && mine === turn) { own.opened = r.opened + 1; keep(); number(); r = await send('carried-take'); }
       } catch { return later(RETRY_MS); } finally { busy = false; }
       if (r?.no) return later(REFUSED_MS);
       if (r?.later || !r) { carry.look(); return later(RETRY_MS); }
@@ -152,7 +153,7 @@ export default {
         }
         if (busy || now() < notBefore || !carry.ready()) return;
         if (text !== there || behind) leaveCopy(kept, text, false);
-        else if (own.n && (now() - sentAt > AGAIN_MS || now() < sentAt || (kept && carry.work() !== sentWork))) leaveCopy(kept, text, true);
+        else if (own.n && !theirs && (now() - sentAt > AGAIN_MS || now() < sentAt || (kept && carry.work() !== sentWork))) leaveCopy(kept, text, true);
         return;
       }
       // loaded again before that answer, the next page says at least that something is missing
@@ -182,14 +183,14 @@ export default {
        *  already and given it a new one: then that one is used here too, or what is set there would be lost with it. */
       forget() {
         turn++; missed = []; note = ''; seen = false;
-        if (own) { const was = own.mark, mine = turn; own = { mark: newMark(), opened: own.opened + 1, n: 0, has: 0, wiped: carry.wiped() }; there = noted = 'null'; sent = { timers: new Set(), lists: new Set() }; theirs = behind = false; loading = true;
+        if (own) { const was = own.mark, mine = turn; own = { mark: newMark(), opened: own.opened + 1, n: 0, has: 0, wiped: carry.wiped() }; there = noted = 'null'; sent = { timers: new Set(), lists: new Set() }; theirs = behind = early = false; loading = true;
           carry.load().then(JSON.parse).catch(() => null).then((stored) => {
             if (mine !== turn) return;
             loading = false;
             if (!/^[0-9a-f]{32}$/.test(stored?.mark ?? '') || stored.mark === was || stored.wiped !== own.wiped) return keep();
             // the newer page counts, and has what was set since; the older one takes nothing from it
             const newer = own.opened >= (stored.opened ?? 0);
-            own = { ...stored, opened: Math.max(own.opened, stored.opened ?? 0) }; taken = theirs = !newer; if (newer) keep();
+            own = { ...stored, opened: own.opened }; taken = theirs = !newer; if (newer) keep();
           }); }
       },
       /** Work IQ went off: what was up is still said, and goes nowhere any more. */
