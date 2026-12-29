@@ -177,9 +177,10 @@ test('several pages: a tap says that it keeps them all, and the last page does n
 });
 
 test('keep: talking on while the yes is on its way does not take it back', async () => {
-  const g = setUp({ answer: () => new Promise(() => {}) });
+  let arrives; const g = setUp({ answer: () => new Promise((r) => { arrives = r; }) });
   g.tools.take(offer); await g.later(); g.tools.tap(); await g.later(); g.tools.away(); await g.later();
   assert.deepEqual(g.sent.map(([n]) => n), ['kept-yes']);
+  arrives({ ok: true });                                    // else this file waits for the limit of the glasses, ten seconds
 });
 
 test('keep: a timer that rings over it gives it back, and a second tap meant for the timer keeps nothing', async () => {

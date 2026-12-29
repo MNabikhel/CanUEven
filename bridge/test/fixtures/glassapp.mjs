@@ -1,5 +1,6 @@
 // A stand-in for the locked box: runs an app from glassapps/ in this process with a clock that the
 // check moves, and says what a wearer would see. Every screen is measured as it is drawn.
+import './engine.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -27,7 +28,7 @@ export function clocksOf(place) {
 /** inside: names from the app's own code to look at ("understand"). */
 export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept = {}, says = [], use = null, ask = null, inside = [], hour12 = false } = {}) {
   let now = +at, app = null, screen = null, home = null;
-  const drawn = [];
+  const drawn = [], { uses } = aboutOf(id);
   const hints = [], reminders = [], used = [], heard = [...says];
   // setTimeout goes by the check's clock: what is due runs when the check lets time pass
   let timers = [], timer = 0;
@@ -46,19 +47,20 @@ export function open(id, { lang = 'en', at = new Date(2026, 11, 22, 17, 0), kept
       for (const l of [top, bottom]) assert.ok(widthOf(l) <= LINE_WIDTH, `${id}: too wide (${widthOf(l)}): ${l}`);
       screen = { top, lines, bottom, text };
     },
-    /** The picture is held to what bridge/glasses/paint.js and the glasses can take; the words are what a check reads. */
+    /** The picture is held to what bridge/glasses/paint.js and the glasses can take; the words are what a check reads. A check
+     *  draws thousands of them, so what is wrong is put into words only when something is, and the copy is unpacked when it is looked at. */
     draw({ shapes, bottom, words }) {
-      const size = JSON.stringify(shapes).length; let count = 0;
-      const all = (list) => { for (const s of list) { count += 1; if (s.group) all(s.group); for (const v of Object.values(s)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${id}: ${JSON.stringify(s)}`); else if (Array.isArray(v) && v !== s.group) assert.ok(v.every(Number.isFinite), `${id}: ${JSON.stringify(s)}`); if (s.text !== undefined) { assert.equal(typeof s.text, 'string'); assert.ok(s.size >= 18, `${id}: too small to read: ${s.text}`); assert.ok(!/undefined|NaN|\[object|\{\w\}|null/.test(s.text), `${id}: ${s.text}`); } if (s.icon) assert.ok(ICON_NAMES.includes(s.icon), `${id}: ${s.icon}`); } };
+      const copy = JSON.stringify(shapes), size = copy.length, whole = (v, s) => { if (!v) assert.fail(`${id}: ${JSON.stringify(s)}`); }; let count = 0, unpacked = null;
+      const all = (list) => { for (const s of list) { count += 1; if (s.group) all(s.group); for (const v of Object.values(s)) if (typeof v === 'number') whole(Number.isFinite(v), s); else if (Array.isArray(v) && v !== s.group) whole(v.every(Number.isFinite), s); if (s.text !== undefined) { assert.equal(typeof s.text, 'string'); assert.ok(s.size >= 18, `${id}: too small to read: ${s.text}`); assert.ok(!/undefined|NaN|\[object|\{\w\}|null/.test(s.text), `${id}: ${s.text}`); } if (s.icon) assert.ok(ICON_NAMES.includes(s.icon), `${id}: ${s.icon}`); } };
       all(shapes); assert.ok(count > 0 && count <= 600 && size < 60000, `${id}: ${count} shapes, ${size} characters`);
-      g.show({ top: words.split('\n')[0], body: words.split('\n').slice(1), bottom }); screen.shapes = JSON.parse(JSON.stringify(shapes)); drawn.push(screen);
+      g.show({ top: words.split('\n')[0], body: words.split('\n').slice(1), bottom }); Object.defineProperty(screen, 'shapes', { enumerable: true, get: () => (unpacked ??= JSON.parse(copy)) }); drawn.push(screen);
     },
     parts: (said) => { const p = parts(said, now); return { ...p, times: p.times.map((t) => new Date(t)) }; },
     listen: async (hint) => { hints.push(hint ?? ''); return heard.shift() ?? ''; },
     ask: async (t) => { if (!ask) throw new Error('no model here'); return ask(t); },
-    async has(connector) { assert.ok(aboutOf(id).uses.some((u) => u.connector === connector), `${id} did not name ${connector}`); return Boolean(use); },
+    async has(connector) { assert.ok(uses.some((u) => u.connector === connector), `${id} did not name ${connector}`); return Boolean(use); },
     async use(connector, tool, args) {
-      assert.ok(aboutOf(id).uses.some((u) => u.connector === connector && u.tools.includes(tool)), `${id} did not name ${connector}.${tool}`);
+      assert.ok(uses.some((u) => u.connector === connector && u.tools.includes(tool)), `${id} did not name ${connector}.${tool}`);
       used.push({ connector, tool, args });
       if (!use) throw Object.assign(new Error('No calendar is connected.'), { code: 'not-connected' });
       return use(tool, args, now);

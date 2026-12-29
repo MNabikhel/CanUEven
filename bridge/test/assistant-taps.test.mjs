@@ -1,5 +1,6 @@
 // The assistant after the first answer: the tap on a removal that was said with other orders, taking a sentence back,
 // saying where it looked, and what a brief leaves to the assistant. All people and things here are made up.
+import './fixtures/engine.mjs';
 import test, { after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
