@@ -19,6 +19,9 @@ async function inDecember(t) {
   await d.call('pc/kept-switch', { on: true, encryptedOnly: false });
   return d;
 }
+/** Early afternoon there, at every hour here. An app has a clock of its own, so moving the bridge's is not enough. */
+const afternoon = () => 13 - new Date().getUTCHours();
+async function inTheAfternoon(t, off = afternoon()) { const d = await together({ env: { TZ: `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` } }); t.after(() => d.close()); return d; }
 const OFFER = 'My wife wants me to set a timer for twenty minutes', NO = ['no thanks', 'No, thank you.', 'cancel', 'cancel that', 'stop', 'not now', 'forget it', 'never mind', '不要', '不用了，谢谢', '取消', '别', '算了'];
 const running = () => g.tools.timers.map((t) => t.label);
 
@@ -215,9 +218,9 @@ test('"close the focus tree" says that its reminder still comes, and does not cl
   await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
   assert.match((await g.say('close the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
 });
-test('"stop the focus tree" and "stop door run" really stop it, after a tap: no reminder, no line on the first screen; "undo" brings both back', async () => {
+test('"stop the focus tree" and "stop door run" really stop it, after a tap: no reminder, no line on the first screen; "undo" brings both back', async (t) => {
+  const g = await inTheAfternoon(t);                                         // late in the evening one of the reminders for 11:58 pm is over
   const left = async () => { const { home, reminders } = await g.call('do/app-reminders'); return [home?.name ?? '', reminders.length]; };
-  await g.call('pc/glassapp-forget', { id: 'focus-tree' });                  // the one of the check before
   for (const [start, stop, name, many] of [['start a focus tree for 25 minutes', 'stop the focus tree', 'Focus Tree', 1], ['开始专注树25分钟', '停止专注树', '专注树', 1], ['we need to leave at 11:58 pm', 'stop door run', 'Door Run', 2], ['我们23:58走', '停止出门赛跑', '出门赛跑', 2]]) {
     await g.say(start); g.tools.close(); assert.deepEqual(await left(), [name, many], start);
     for (const no of [`don't ${stop}`, `did I ${stop}?`, `不要${stop}`, `我${stop}了吗？`]) { const { tool } = await g.say(no); assert.ok(!tool?.asks, no); assert.deepEqual(await left(), [name, many], no); }
@@ -257,7 +260,7 @@ test('today\'s reminder is listed with the minute it was set for, a second more 
 
 // "Done", to the reminder of Promises: "OK." alone was believed, and the promise stayed open
 test('"done" to a reminder of Promises ticks it off with a tap, and is never only answered "OK."', async (t) => {
-  const off = 13 - new Date().getUTCHours(), d = await together({ env: { TZ: `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` } }); t.after(() => d.close());      // early afternoon there, at every hour
+  const off = afternoon(), d = await inTheAfternoon(t, off);
   const inTwo = () => new Date(Date.now() + 2 * 60000 + off * 3600000), promise = async (who, at = inTwo()) => { const said = await d.say(`I promised ${who} to send the budget today at ${at.getUTCHours()}:${String(at.getUTCMinutes()).padStart(2, '0')}`); assert.match(said.reply, /Noted/); };
   const rings = async () => { await d.pass(8); assert.ok(await d.shows(/Tap: OK|轻点：知道了/), d.screen()); assert.equal(d.tools.open, 'app'); };
   const open = async (re, why) => assert.match((await d.say('what are my promises')).screen, re, why);
