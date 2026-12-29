@@ -847,13 +847,18 @@ async function chatRules(text, at = {}) {
   const list = at.around?.list?.kind === 'list' && (LIST_TALK.test(text) || addsBought(text)) ? at.around.list : null;
   const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), alarms: timeReminders(at.around?.alarms), ...(Array.isArray(at.around?.timers) ? { timers: heldTimers(at.around.timers) } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn(true) }), cameIn = forgotten;
   ctx.desk = true;                                                         // the chat on the computer, not the glasses
-  if (at.away) ctx.maker = { ...maker, current: () => ({ id: '', open: false }) };      // on a screen without an app: one is meant only by its name
+  const open = at.away ? maker.current() : null;
+  if (open) ctx.maker = { ...maker, current: () => ({ id: '', open: false }) };      // on a screen without an app: one is meant only by its name
   ctx.timersUnknown = !Array.isArray(at.around?.timers);                    // then nothing may say that there is none
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
   // "make the text bigger" said beside an app's page is a change to that app, not to the letters on the glasses
   // of a list that is not there, the computer's own line says more: where to make one (chat/assistant.mjs)
+  if (!wanted && open?.open) {                                              // on Try it this would have changed the open app: said with the answer
+    const meant = changeFor(text, { names: maker.names(), current: open.id, open: true }) ?? (maker.recipeChange?.(open.id, text) ? {} : null);
+    return meant && !meant.undo && !meant.redo ? { unnamed: maker.names().find((a) => a.id === open.id)?.name } : null;
+  }
   if (!wanted || (wanted.feature.name === 'size' && at.app) || wanted.asked?.none) return null;
   // What is switched off under "What the assistant may use" is left alone when typed here too.
   const off = chatOff(wanted);
@@ -1540,7 +1545,7 @@ async function warmUp() {
     for (let twice = 0; twice < 2; twice++) for (const feature of FEATURES) {     // twice: a rule is made fast the second time it is used
       await new Promise(setImmediate);
       if (lastAsked) return;
-      await featureFor(text, featureContext({ text }), [feature]);
+      await featureFor(text, Object.assign(featureContext({ text }), { maker: { ...maker, passed() {} } }), [feature]);      // nobody said it: an app just opened stays the one meant
     }
   }
 }

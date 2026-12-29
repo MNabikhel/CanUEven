@@ -237,11 +237,11 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   for (const { id, name } of [...names].sort((a, b) => b.name.length - a.name.length)) {
     const n = escaped(bare(name));
     if (!n) continue;
-    // A name of one word is also just a word ("Score", "Promises"): it needs "app" beside it, or "so that" behind it
+    // A name of one word is also just a word ("Score", "Promises"): it needs "app" beside it, or "so that" or, after "change", a colon behind it
     const sure = String.raw`(?:(?:the |my )?${n} app|the app ${n})`, oneWord = /^[\w'-]+$/.test(bare(name)) && id !== current;
     const app = oneWord ? sure : String.raw`(?:${sure}|(?:the |my )?${n})`;
     if (new RegExp(`^(?:undo (?:the )?(?:last )?changes? (?:to|in|of) (?:${app}|${n})|(?:撤销|撤銷)(?:对|對)?${n}(?:的)?(?:修改|更改)?|(?:恢复|恢復)${n}(?:的)?(?:上一个版本|上一個版本))$`, 'iu').test(s)) return { id, undo: true };
-    const said = s.match(new RegExp(`^(?:change|fix|improve|update) ${app}(?:$|[\\s,:]+(.+)$)`, 'iu')) ?? s.match(new RegExp(`^(?:change|fix|improve|update) (?:the )?${n},? (so (?:that )?.+)$`, 'iu'))
+    const said = s.match(new RegExp(`^(?:change|fix|improve|update) ${app}(?:$|[\\s,:]+(.+)$)`, 'iu')) ?? s.match(new RegExp(`^(?:change|fix|improve|update) (?:the )?${n},? (so (?:that )?.+)$`, 'iu')) ?? s.match(new RegExp(`^change (?:the )?${n} ?[:：] *(.+)$`, 'iu'))
       ?? s.match(new RegExp(`^(?:修改|改一下)${n}(?:$|[\\s，,：:]*(.+)$)`, 'iu')) ?? s.match(new RegExp(`^把${n}(?:里|裡|这个应用|這個應用)?[\\s，,：:]*((?:的|改|变|變|换|換|做|加|减|減|修|里|裡).+)$`, 'iu'));
     if (said) {
       const change = (said[1] ?? '').replace(/^(?:so (?:that )?|to |and )/i, '').trim();

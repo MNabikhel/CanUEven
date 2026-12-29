@@ -74,6 +74,8 @@ export const FIXED = {
   pressKeep: say('Press the button below to keep it.', '请按下面的按钮来保存。'),
   pressIt: say('Press its button to go ahead.', '请按那个按钮继续。'),
   tapIt: say('Press Tap under the glasses to go ahead.', '请按眼镜画面下面的“轻点”继续。'),
+  notInApp: say(({ x }) => `${x} was not changed. This is only an answer:`, ({ x }) => `“${x}”没有改动。以下只是回答：`),
+  changeIt: say(({ x }) => `Change ${x}`, ({ x }) => `修改“${x}”`), changeSay: say(({ x, y }) => `change ${x}: ${y}`, ({ x, y }) => `修改${x}：${y}`),
   letters: say('The size of the letters on the glasses cannot be changed here. An app can be changed: open it, then say what should be bigger.', '这里不能改眼镜上字的大小。应用可以改：先打开它，再说哪里要大一点。'),
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
@@ -347,7 +349,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const wish = text.slice(0, 600);
       return perform(part.app ? { id: 'apps.change', values: { app: part.app, change: wish } } : { id: 'apps.build', values: { wish } }, context);
     }
-    if (part) {
+    const unnamed = part?.unnamed;                                        // the app that is open elsewhere: this sentence would change it there
+    if (part && !unnamed) {
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
       // what the rules wrote for the phone or the glasses is read here, at the computer: the screen it names opens
@@ -503,7 +506,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
     // the answer arrives whole (assistant/meant.mjs); while it may still get the line above, it is not streamed
     let got;
-    try { got = await hands.ask(text, { signal, onWords: nothingDone(text) ? undefined : onWords, language, came: came.mark }); }
+    try { got = await hands.ask(text, { signal, onWords: unnamed || nothingDone(text) ? undefined : onWords, language, came: came.mark }); }
     catch (e) {
       // no credit, the first time or still: why, and one press to try again
       if (!retry && !e.noCredit && !/out of credit/.test(e.message)) throw e;
@@ -513,12 +516,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (got.unsent) return add({ said: text, text: got.text, ...(got.send ? { send: got.send } : {}) });
     const answered = got.raw ?? got.text, kind = got.usedWorkIq ? '' : above(text, answered);
     const order = Boolean(got.order) || kind === 'all', meant = got.meant ?? [];
-    const taps = meant.map((o) => ({ label: o.say, say: o.say }));
+    const taps = unnamed && !meant.length ? [{ label: pick(language, FIXED.changeIt, { x: unnamed }), say: pick(language, FIXED.changeSay, { x: unnamed, y: text }) }] : meant.map((o) => ({ label: o.say, say: o.say }));
     let line;
     if (order) line = newLine({ said: text, text: script(language, meantLine(text, meant)), ...(taps.length ? { choose: taps } : {}) });
     else {
       const lined = /^(?:Nothing was done\.|什么都没有做。|什麼都沒有做。)/.test(got.text);     // the bridge may have put it there
-      const words_ = kind && !lined ? `${script(language, lineAbove(text))}\n\n${got.text}` : got.text;
+      const words_ = unnamed ? `${pick(language, FIXED.notInApp, { x: unnamed })}\n\n${got.text}` : kind && !lined ? `${script(language, lineAbove(text))}\n\n${got.text}` : got.text;
       // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
       const doubts = UNSURE.test(answered) && aboutUs(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim());
       const some = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;

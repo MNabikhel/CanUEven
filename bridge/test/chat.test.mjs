@@ -522,6 +522,25 @@ test('with an app open, a screen without it changes that app only by its name; T
   }
 });
 
+test('an app of one word is changed by its name from Settings too, and a wish that names none says so, with the change one press away', async (t) => {
+  const id = 'abcdefabcdee', put = (dir) => {
+    const at = path.join(dir, 'apps', id); fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, 'about.json'), JSON.stringify({ kind: 'glasses', name: 'Bottles', about: 'Made up for a check', uses: [] }));
+    fs.copyFileSync(new URL('../glassapps/included/fridge-shelf/app.js', import.meta.url), path.join(at, 'app.js'));
+  };
+  const w = await watched(t, { before: put }), page = { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } };
+  const type = async (text, at, language = 'en') => JSON.parse((await w.post('chat/say', { text, language, at }, page)).text.trim().split('\n').at(-1)).line;
+  const jobs = async () => (await w.get('pc/own-apps', { from: 'computer' })).json.jobs, over = async () => { for (let i = 0; i < 200 && (await jobs()).some((j) => j.state === 'building'); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const open = async () => assert.equal((await type('open Bottles', { screen: 'try' })).tool?.do, 'run');
+  for (const [text, language, says, press] of [['make it red', 'en', /^Bottles was not changed\. This is only an answer:\n\n/, 'Change Bottles'], ['add a clock', 'en', /^Bottles was not changed/, 'Change Bottles'], ['把它变大', 'zh', /^“Bottles”没有改动/, '修改“Bottles”']]) {
+    await open(); const line = await type(text, { screen: 'settings' }, language); assert.match(line.text, says, JSON.stringify(line)); assert.equal(line.work, undefined); assert.deepEqual(line.choose.map((c) => c.label), [press]); assert.deepEqual((await jobs()).length, 0, text);
+  }
+  for (const text of ['how do I make a bigger loaf?', 'why is the sky blue?', 'what is the capital of France', 'undo that']) { await open(); const line = await type(text, { screen: 'settings' }); assert.doesNotMatch(line.text, /Bottles/, text); assert.ok(!line.choose?.some((c) => /Bottles/.test(c.label)), text); }
+  const pressed = async () => { await open(); const line = await type('make it red', { screen: 'home' }); return type(line.choose[0].say, { screen: 'home' }); };
+  for (const go of [pressed, async () => { await open(); return type('change Bottles: show the days in red', { screen: 'settings' }); }]) { const line = await go(); assert.equal(line.work?.id, id, line.text); await over(); }
+  assert.deepEqual((await jobs()).map((j) => j.request).at(-1), 'show the days in red');
+});
+
 test('an English screen is answered in English, also when speech is set to Mandarin only', async (t) => {
   const w = await watched(t, { env: { STT_LANGUAGE: 'zh' } });
   const got = await w.post('chat/say', { text: 'what do you hold?', language: 'en' }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });

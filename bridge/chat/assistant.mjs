@@ -31,6 +31,7 @@ export function makeAssistant(hands) {
       const wanted = await hands.rules(text, at);
       if (!wanted) return null;
       if (wanted.off) return { off: wanted.off };
+      if ('unnamed' in wanted) return wanted.unnamed ? { unnamed: wanted.unnamed } : null;
       if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: ['answer', 'confirm'].includes(wanted.does) ? 'answer' : true, app: wanted.app };
       if (wanted.name === 'connect' && wanted.does === 'link') return { go: toConnect(text) };
       const got = await wanted.run();
