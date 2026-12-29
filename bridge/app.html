@@ -721,7 +721,7 @@ function drawWaiting() {
   })();
 }
 /** The page needs the display: the tool on it makes way (a running timer runs on), and nothing of it is drawn any more. */
-function endTool() { askedOver = cardShown; notice = null; tools.away(cardShown); toolButtons(); toolText = null; coming = false; draws++; }
+function endTool() { askedOver = cardShown; notice = null; tools.away(); toolButtons(); toolText = null; coming = false; draws++; }
 // ---- the day on the first screen (glasses/day.js) ----
 // What the computer knows of today (features/day.mjs), as it was last heard, and the timers that run on this page. It is kept
 // when the computer cannot be reached; day.js marks what is old and drops it.

@@ -27,8 +27,6 @@ export function glassApps(ctx) {
   }
   return { store, runner };
 }
-/** What runs the apps, once one was used; else null. */
-export const openRunner = () => runner;
 
 // ---- what a sentence asks for ------------------------------------------------------------------
 const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|i want (?:you )?to|i'd like (?:you )?to|let's|now)[\s,]+)*/i;
