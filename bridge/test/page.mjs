@@ -80,8 +80,9 @@ const opts = JSON.parse(process.argv[2]);
 // The clock of this process is one that nobody has to wait for. The page, the SDK and the steps all read it and set
 // their timers on it, and it goes on to the next timer as soon as everything that can happen now has happened. So ten
 // seconds on the phone take no time here, and a slow computer changes nothing. It starts with the page's own first line
-// (pageStarts), because loading the page's files is the one thing here that takes real time.
-{
+// (pageStarts), because loading the page's files is the one thing here that takes real time. With a real bridge
+// (opts.computer) the answers take real time too, and the clock is the real one.
+if (!opts.computer) {
   const timers = new Map(), dayAt = Date.now() - 200, RealDate = Date, soon = setImmediate;
   let now = 200, last = 0, going = false;                  // a page is a moment old when its first line runs
   const set = (f, ms, args, again) => { const every = Math.max(1, Math.trunc(ms) || 0); timers.set(++last, { f, args, every: again ? every : 0, at: now + every }); return last; };
