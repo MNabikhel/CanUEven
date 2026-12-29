@@ -76,6 +76,7 @@ import { noteDeed, noteOrder, stillThere, takeDeed } from './features/takeback.m
 import { saysYes } from './features/closes-card.mjs';
 import { ofAThing } from './features/thread.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
+import { convert } from './features/taiwan.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
@@ -1482,9 +1483,7 @@ let scripts = null;
 const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
-    scripts ??= await import('opencc-js').then((o) => ({
-      simplified: o.Converter({ from: 'tw', to: 'cn' }), traditional: o.Converter({ from: 'cn', to: 'tw' }),
-    }));
+    scripts ??= { simplified: (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' }), traditional: convert };
   } catch {}                                                              // the converter is missing: text stays as it is
 }
 // the converter is loaded once, so a streamed answer can be converted piece by piece without waiting
@@ -1505,6 +1504,7 @@ async function inChosenScript(text, chinese) {
 async function warmUp() {
   await speechModels.get(cfg.sttModel)?.catch(() => {});
   await loadScripts();
+  scriptNow('设', cfg.chinese);                                             // Traditional chosen: its large table now. Chosen later, the first such sentence waits about 0.1 s for it
   for (const text of ['What is the capital of France?', '法国的首都是什么？']) {
     for (let twice = 0; twice < 2; twice++) for (const feature of FEATURES) {     // twice: a rule is made fast the second time it is used
       await new Promise(setImmediate);

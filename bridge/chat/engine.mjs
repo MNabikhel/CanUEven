@@ -17,18 +17,16 @@ import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
 import { nothingDone, asks } from '../assistant/nothing.mjs';
 import { meantLine, above, lineAbove } from '../assistant/meant.mjs';
-import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
-import { inTaiwan } from '../features/taiwan.mjs';
+import { inTaiwan, convert } from '../features/taiwan.mjs';
 import { saysNo } from '../features/closes-card.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
 // The sentences are written in simplified characters; a traditional page gets them turned, with Taiwan's words
 // (features/taiwan.mjs).
-let turn = null;
-const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(v) : v);
+const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? convert(v) : v);
 /** The sentences of design section 3, which the engine holds. */
 export const FIXED = {
   listThere: say('Nothing was changed: there is no list on this page. To make one here, type “Make a list: milk, eggs”.', '什么都没有改：这个页面上还没有清单。要在这里建一个，请输入“新建清单：牛奶、鸡蛋”。'),
