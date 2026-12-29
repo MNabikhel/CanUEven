@@ -355,6 +355,18 @@ test('"put away Score", as its button says it: asked before it is done; the dish
   for (const said of ['put away the dishes', 'put my phone away', 'don\'t put away Score', 'did I put away Score?', 'how do I put Score away?', '不要收起记分板', '把餐具收起来']) assert.equal(await feature.match(said, ctx(/\p{Script=Han}/u.test(said))), null, said);
 });
 
+test('"open Score" after it was put away says where to bring it back, and nothing else is answered with that', async () => {
+  const dir = folder(), ctx = (zh) => ({ appsFolder: dir, folder: dir, lang: zh ? 'zh' : 'en', zh, script: async (x) => x }), at = (said) => ctx(/\p{Script=Han}/u.test(said));
+  const { ticket } = (await feature.run(await feature.match('put away Score', ctx(false)), ctx(false))).tool;
+  assert.equal((await feature.match('open Score', ctx(false))).do, 'open'); await feature.phone['POST app-delete']({ ...ctx(false) }, { body: { ticket } });
+  for (const said of ['open Score', 'Open the Score app, please', '打开记分板']) {
+    const got = await feature.run(await feature.match(said, at(said)), at(said)); assert.equal(got.tool, undefined, said);
+    assert.equal(got.reply, at(said).zh ? '你把“记分板”收起来了。想用它，请在电脑上打开“应用”，按最下面的“找回收起来的应用”。' : 'You put "Score" away. To have it back, open Apps on the computer and press "Bring back the ones you put away", at the end.');
+  }
+  for (const said of ['delete Score', 'close Score', "don't open Score", 'what is the score', 'open the door']) assert.equal(await feature.match(said, ctx(false)), null, said);
+  assert.equal((await feature.match('open Promises', ctx(false))).do, 'open');
+});
+
 test('a name heard nearly right is offered, never opened; "delete the app ..." answers that there is none', () => {
   const apps = [{ id: '1', name: 'Score' }, { id: '2', name: 'Tea' }];
   assert.deepEqual(appWish('Open store', apps, { heard: true }), { do: 'several', what: 'near', apps: [apps[0]] });

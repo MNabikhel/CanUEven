@@ -11,6 +11,7 @@ import { howTo } from '../builder/howto.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
 import { meantLine } from '../assistant/meant.mjs';
 import { zoneLine } from './connect.mjs';
+import { simplifiedNow } from './chinese.mjs';
 import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
 
 const MOST_OFFERED = 5;                    // lines to choose from on one screen (glasses/meant.js)
@@ -163,6 +164,24 @@ function subject(ctx, id) {
   if (glassApps(ctx).store.list().some((a) => a.id === id && !a.included)) together.look(id);
 }
 
+const NAMES_ONE = /\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|away|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|收起|关|關|退出|显示|顯示/i;
+/** Which app is meant, of those that are there. */
+async function wished(text, ctx) {
+  const { store: apps } = glassApps(ctx);
+  // "put the score away" with it on the display: it is closed, as by "put this away" (talk/apps.mjs), and what it kept stays
+  const shut = (wish) => (wish?.do === 'delete' && ctx.about?.kind === 'app' && ctx.about.id === wish.app.id && /\baway\b|收起/i.test(text) ? { do: 'close', app: wish.app } : wish);
+  if (!/\p{Script=Han}/u.test(text)) {
+    const wish = shut(appWish(text, apps.list(), { heard: !ctx.typed }));
+    // "stop the focus tree": an app that listens for that ends what it runs, after a tap (hears.mjs). "Close" leaves it running
+    return wish?.do === 'close' && /\bstop\b/i.test(text) && (await hears.match(text, ctx))?.waits ? null : wish;
+  }
+  // both in the same Chinese script: 喝水记录 is the app 喝水記錄
+  const all = apps.list(), script = async (t) => (await ctx.script?.(t.replace(/計畫/g, '計劃'))) ?? t;
+  const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = shut(appWish(await script(text), same, { heard: !ctx.typed }));
+  const own = (a) => all.find((x) => x.id === a.id);
+  return wish && { ...wish, ...(wish.app ? { app: own(wish.app) } : {}), ...(wish.apps ? { apps: wish.apps.map(own) } : {}) };
+}
+
 const glassapps = {
   name: 'app', group: 'apps',
   says: (ctx) => {
@@ -173,24 +192,21 @@ const glassapps = {
     ] : [];
   },
   async match(text, ctx) {
-    if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|away|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|收起|关|關|退出|显示|顯示/i.test(text)) return null;
-    const { store: apps } = glassApps(ctx);
-    // "put the score away" with it on the display: it is closed, as by "put this away" (talk/apps.mjs), and what it kept stays
-    const shut = (wish) => (wish?.do === 'delete' && ctx.about?.kind === 'app' && ctx.about.id === wish.app.id && /\baway\b|收起/i.test(text) ? { do: 'close', app: wish.app } : wish);
-    if (!/\p{Script=Han}/u.test(text)) {
-      const wish = shut(appWish(text, apps.list(), { heard: !ctx.typed }));
-      // "stop the focus tree": an app that listens for that ends what it runs, after a tap (hears.mjs). "Close" leaves it running
-      return wish?.do === 'close' && /\bstop\b/i.test(text) && (await hears.match(text, ctx))?.waits ? null : wish;
-    }
-    // both in the same Chinese script: 喝水记录 is the app 喝水記錄
-    const all = apps.list(), script = async (t) => (await ctx.script?.(t.replace(/計畫/g, '計劃'))) ?? t;
-    const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = shut(appWish(await script(text), same, { heard: !ctx.typed }));
-    const own = (a) => all.find((x) => x.id === a.id);
-    return wish && { ...wish, ...(wish.app ? { app: own(wish.app) } : {}), ...(wish.apps ? { apps: wish.apps.map(own) } : {}) };
+    if (!NAMES_ONE.test(text)) return null;
+    const wish = await wished(text, ctx);
+    if (wish && wish.do !== 'none') return wish;
+    // "open Mind Reader" after it was put away: where to bring it back, and not a guess of the AI
+    const { store: apps } = glassApps(ctx), away = apps.putAway().map((id) => { try { return apps.get(id, []); } catch { return null; } }).filter(Boolean);
+    const gone = away.length ? appWish(simplifiedNow(text), away) : null;
+    return gone?.do === 'open' ? { do: 'away', gone: gone.app } : wish;
   },
   async run(asked, ctx) {
     const { store: apps, runner: run } = glassApps(ctx), zh = ctx.zh;
     // switched off for the assistant: saying so neither opens nor deletes it (the list of apps, and a tap there, are by hand)
+    if (asked.do === 'away') {
+      const { name } = await inWords(asked.gone, ctx.lang, ctx.script);
+      return { reply: zh ? `你把“${name}”收起来了。想用它，请在电脑上打开“应用”，按最下面的“找回收起来的应用”。` : `You put "${name}" away. To have it back, open Apps on the computer and press "Bring back the ones you put away", at the end.` };
+    }
     if (asked.app && asked.do !== 'close' && appOff(ctx, asked.app)) return offSaid(ctx, appOff(ctx, asked.app));
     if (asked.do === 'several') {
       const on = asked.apps.filter((a) => !appOff(ctx, a));
