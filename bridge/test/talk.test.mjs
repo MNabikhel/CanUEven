@@ -557,7 +557,7 @@ test('"stop" and "don\'t" end nothing that was not meant, and the last word hold
   const of = (t) => meaning(t, there);
   for (const t of ["don't", "Don't save that", "stop, I'm serious", "stop it I'm talking to my boss", 'stop the music', 'stop talking', "don't stop the timer"]) assert.equal(of(t), null, t);
   for (const t of ["stop please I'm done cooking", "oh stop that, I don't want it any more", 'Stop the timer it is finish']) assert.ok(of(t), t);
-  assert.equal(of('stop the timer, no wait, pause it, I\'m getting a coffee').say, 'Pause the timer');
+  assert.deepEqual(of('stop the timer, no wait, pause it, I\'m getting a coffee').tool, { kind: 'timer', do: 'pause', timer: true });      // timer: and not the reminder beside it
   // the length said twice over is for something else: the timer that runs keeps its own
   assert.notEqual(meaning("Two minutes on the naughty step— no, I mean, time out, two minutes.", { ...there, about: { kind: 'timer', timers: [{ label: 'pasta', seconds: 540, left: 500 }], last: { kind: 'timer', did: 'start' } } })?.tool?.do, 'set');
 });
