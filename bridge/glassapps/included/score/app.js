@@ -6,13 +6,13 @@ const WORDS = {
     title: 'Score', pick: 'What are you playing?', sports: { table: 'Table tennis', tennis: 'Tennis or padel', badminton: 'Badminton', count: 'Just count' }, keysPick: 'Tap: choose   Swipe: move',
     first: 'Who serves first?', keysFirst: 'Up: we do   Down: they do', us: 'US', them: 'THEM', games: 'Games', sets: 'Sets', weServe: 'We serve', theyServe: 'They serve', right: 'from the right', left: 'from the left',
     keysStart: 'Tap: games   Up: our point   Down: theirs', keys: 'Tap: undo   Up: our point   Down: theirs', ends: '>> Change ends <<', deuce: 'Deuce', advUs: 'Advantage: us', advThem: 'Advantage: them', tie: 'Tie-break', gameUs: 'Game to us', gameThem: 'Game to them', setUs: 'Set to us', setThem: 'Set to them',
-    fresh: 'Throw this match away?', keysFresh: 'Tap: yes, a new one   Up: play on', undo: 'Take back the last point ({p})?', ourPoint: 'ours', theirPoint: 'theirs', keysUndo: 'Tap: yes   Up: play on   Down: new match', won: 'We won!', lost: 'They won.', keysWon: 'Tap: undo or new match', old: 'Go on with this match?', keysOld: 'Up: go on   Down: new match',
+    fresh: 'Throw this match away?', keysFresh: 'Tap: yes, a new one   Up: play on', undo: 'Take back the last point ({p})?', ourPoint: 'ours', theirPoint: 'theirs', keysUndo: 'Tap: yes   Up: play on   Down: new match', won: 'We won!', lost: 'They won.', keysWon: 'Tap: undo   Swipe: next match', old: 'Go on with this match?', keysOld: 'Up: go on   Down: new match',
   },
   zh: {
     title: '记分板', pick: '打什么球？', sports: { table: '乒乓球', tennis: '网球或板式网球', badminton: '羽毛球', count: '只计数' }, keysPick: '轻点：选择   滑动：移动',
     first: '谁先发球？', keysFirst: '上滑：我们   下滑：对方', us: '我方', them: '对方', games: '局', sets: '盘', weServe: '我方发球', theyServe: '对方发球', right: '右区', left: '左区',
     keysStart: '轻点：换项目   上滑：我方得分   下滑：对方', keys: '轻点：撤回   上滑：我方得分   下滑：对方', ends: '>> 交换场地 <<', deuce: '平分', advUs: '我方占先', advThem: '对方占先', tie: '抢七', gameUs: '我方赢一局', gameThem: '对方赢一局', setUs: '我方赢一盘', setThem: '对方赢一盘',
-    fresh: '不要这场比赛了吗？', keysFresh: '轻点：是，新比赛   上滑：继续', undo: '撤回上一分（{p}）？', ourPoint: '我方', theirPoint: '对方', keysUndo: '轻点：是   上滑：继续   下滑：新比赛', won: '我们赢了！', lost: '对方赢了。', keysWon: '轻点：撤回或新比赛', old: '继续这场比赛吗？', keysOld: '上滑：继续   下滑：新比赛',
+    fresh: '不要这场比赛了吗？', keysFresh: '轻点：是，新比赛   上滑：继续', undo: '撤回上一分（{p}）？', ourPoint: '我方', theirPoint: '对方', keysUndo: '轻点：是   上滑：继续   下滑：新比赛', won: '我们赢了！', lost: '对方赢了。', keysWon: '轻点：撤回   滑动：下一场', old: '继续这场比赛吗？', keysOld: '上滑：继续   下滑：新比赛',
   },
 };
 const RULES = {
@@ -68,6 +68,7 @@ function tennis(points, first) {
 }
 const pointsOf = () => [...match.points].map(Number);
 const work = () => (match.sport === 'tennis' ? tennis(pointsOf(), match.first) : match.sport === 'count' ? { p: [pointsOf().filter((x) => !x).length, pointsOf().filter(Boolean).length], past: [] } : rally(pointsOf(), match.first, RULES[match.sport]));
+const over = () => match.sport !== 'count' && work().over;
 function tennisPoints(s) {
   const [a, b] = s.p, name = (n) => ['0', '15', '30', '40'][n];
   if (s.tie) return [`${a}`, `${b}`, w.tie];
@@ -141,12 +142,16 @@ function read(k) {
 const fresh = (g) => { match = null; view = 'pick'; at = Math.max(0, SPORTS.indexOf(g.load('sport'))); g.save('match', null); };
 function point(g, who) {
   if (ms(g) - last < 700) return;                                        // one swipe that arrives twice
-  if (match.sport !== 'count' && work().over) return;
+  if (over()) return;
   last = ms(g); match.points += who; match.at = last; g.save('match', match);
 }
 const swipe = (g, who) => {
   if (view === 'pick') at = Math.max(0, Math.min(SPORTS.length - 1, at + (who ? 1 : -1)));
-  else if (view === 'first') { match.first = who; view = 'play'; last = ms(g); g.save('match', match); }
+  else if (view === 'first') { if (ms(g) - last < 700) return; match.first = who; view = 'play'; last = ms(g); g.save('match', match); }
+  else if (view === 'play' && over()) {
+    // the next match of the same game; a swipe too many right after the last point does not leave the win
+    if (ms(g) - last >= 2000) { match = { sport: match.sport, first: 0, points: '', at: ms(g) }; view = 'first'; last = ms(g); }      // kept once the server is chosen: until then the won one stays
+  } else if (view === 'undo' && who && over()) fresh(g);
   else if (view === 'undo' || view === 'old') { view = who ? 'fresh' : 'play'; last = ms(g); } else if (view === 'fresh') { if (!who) view = 'play'; last = ms(g); } else point(g, who);
   draw(g);
 };
@@ -163,7 +168,7 @@ app({
   /** "Point for us", "what's the score", with the app not open: only while a match is going on, and not for one that start() would ask about. */
   said(g, words, found) {
     w = g.lang === 'en' ? WORDS.en : WORDS.zh; match = g.load('match') ?? null; view = 'play';
-    if (!match || ms(g) - match.at > 2 * 3600000 || (match.sport !== 'count' && work().over)) return false;
+    if (!match || ms(g) - match.at > 2 * 3600000 || over()) return false;
     const who = whose(words, found.name);
     if (!found.ask) { if (who < 0) return false; point(g, who); scored = (g.lang === 'en' ? ['Point to us', 'Point to them'] : ['我方得一分', '对方得一分'])[who]; }
     draw(g);
@@ -172,7 +177,8 @@ app({
   start(g) {
     w = g.lang === 'en' ? WORDS.en : WORDS.zh;
     match = read(g.load('match'));
-    if (match) view = ms(g) - match.at > 2 * 3600000 ? 'old' : 'play'; else fresh(g);
+    const old = match && ms(g) - match.at > 2 * 3600000;
+    if (!match || (old && over())) fresh(g); else view = old ? 'old' : 'play';      // nobody goes on with a match that was won hours ago
     draw(g);
   },
   tap(g) {

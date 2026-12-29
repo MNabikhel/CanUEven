@@ -173,3 +173,25 @@ test('Mind Reader: a birthday without its year asks for the year, and the year a
   const a = open('mind-reader', { at: PARTY }); await a.start(); await a.tap(); await a.say('the third of May'); await a.say('15 March'); assert.match(a.text, /15 Mar\. Which year/); await a.say('fourth of June 1988'); assert.match(a.text, /^4 Jun 1988/);
   await a.say('the third of May'); await a.down(); await a.tap(); await a.say('1990'); assert.match(a.text, /No full date/, 'left for the other tricks: forgotten');
 });
+
+/** Table tennis, won 3 to 0 by us at this moment. */
+const won = (at) => ({ sport: 'table', match: { sport: 'table', first: 0, points: '0'.repeat(33), at: +at } });
+
+test('Score: after a win a swipe leads to the next match, and the win stays until its server is chosen', async () => {
+  for (const [lang, keys, who] of [['en', /Tap: undo {3}Swipe: next match/, /Who serves first/], ['zh', /轻点：撤回 {3}滑动：下一场/, /谁先发球/]]) for (const way of ['up', 'down']) {
+    const kept = won(PARTY); kept.match.points = kept.match.points.slice(1); const a = open('score', { lang, at: PARTY, kept }); await a.start(); await a.wait(0.05); await a.up(); assert.match(a.text, keys);
+    await a[way](); assert.match(a.text, keys, 'one swipe too many right after the last point'); await a.wait(0.05);
+    await a[way](); assert.match(a.text, who); assert.equal(a.kept.match.points.length, 33, 'the win is still kept');
+    await a.wait(0.05); await a.up(); assert.match(a.text, /0 {2}: {2}0/); assert.deepEqual([a.kept.match.sport, a.kept.match.points], ['table', '']);
+  }
+  const a = open('score', { at: PARTY, kept: won(PARTY) }); await a.start(); await a.tap(); assert.match(a.text, /Take back the last point/); await a.down(); assert.match(a.text, /What are you playing/, 'another game: nobody is asked whether to throw a won match away');
+  const b = open('score', { at: PARTY, kept: won(PARTY) }); await b.start(); await b.tap(); await b.tap(); assert.equal(b.kept.match.points.length, 32);
+});
+
+test('Score: hours later a match that was won is over, and one that was not is asked about', async () => {
+  const later = new Date(+PARTY + 5 * 3600000);
+  const a = open('score', { at: later, kept: won(PARTY) }); await a.start(); assert.match(a.text, /What are you playing\?[^]*> Table tennis/);
+  const half = won(PARTY); half.match.points = '0'.repeat(24); const b = open('score', { at: later, kept: half }); await b.start(); assert.match(b.text, /Go on with this match\?/);
+  const count = { sport: 'count', match: { sport: 'count', first: 0, points: '0'.repeat(33), at: +PARTY } }, c = open('score', { at: later, kept: count }); await c.start(); assert.match(c.text, /Go on with this match\?/);
+  const soon = open('score', { at: new Date(+PARTY + 600000), kept: won(PARTY) }); await soon.start(); assert.match(soon.text, /We won!/);
+});
