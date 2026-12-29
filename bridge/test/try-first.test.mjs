@@ -566,6 +566,17 @@ test('the first day: the code stands on Home before, during and after the downlo
   assert.deepEqual(page.faults, []);
 });
 
+test('no advice about a fault while somebody signs in at Even and looks for "Scan QR", nor after the computer slept; it comes when the code has stood for minutes', { skip: why }, async (t) => {
+  const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } }), page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: 'en-GB' });
+  t.after(() => page.close());
+  await page.clock.install(); await page.goto(`http://localhost:${w.port}/k/${KEY}/panel`);
+  const lead = () => page.locator('#lead').textContent(), pass = async (seconds) => { for (let s = 0; s < seconds; s += 3) { await page.clock.runFor(3000); await new Promise((r) => setTimeout(r, 20)); } };
+  await until('the code', async () => { await page.clock.runFor(1000); return page.locator('#qr').isVisible(); });
+  await pass(150); assert.equal(await lead(), 'This computer is ready.');
+  await page.clock.fastForward(3600000); await pass(6); assert.equal(await lead(), 'This computer is ready.', 'it slept for an hour');
+  await until('it is said now', async () => { await pass(15); return /^No phone has reached this computer yet\./.test(await lead()); });
+});
+
 test('a question from the glasses while the AI is downloaded: how far it is, and what works now, which does', async (t) => {
   const ears = http.createServer((req, res) => res.end()); await new Promise((r) => { ears.listen(0, '127.0.0.1', r); }); t.after(() => ears.close());
   const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', STT_URL: `http://127.0.0.1:${ears.address().port}/v1` } }), pc = { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } };
