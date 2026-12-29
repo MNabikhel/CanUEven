@@ -258,7 +258,7 @@ test('today\'s reminder is listed with the minute it was set for, a second more 
 // "Done", to the reminder of Promises: "OK." alone was believed, and the promise stayed open
 test('"done" to a reminder of Promises ticks it off with a tap, and is never only answered "OK."', async (t) => {
   const off = 13 - new Date().getUTCHours(), d = await together({ env: { TZ: `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` } }); t.after(() => d.close());      // early afternoon there, at every hour
-  const promise = async (who) => { const at = new Date(Date.now() + 2 * 60000 + off * 3600000), said = await d.say(`I promised ${who} to send the budget today at ${at.getUTCHours()}:${String(at.getUTCMinutes()).padStart(2, '0')}`); assert.match(said.reply, /Noted/); };
+  const inTwo = () => new Date(Date.now() + 2 * 60000 + off * 3600000), promise = async (who, at = inTwo()) => { const said = await d.say(`I promised ${who} to send the budget today at ${at.getUTCHours()}:${String(at.getUTCMinutes()).padStart(2, '0')}`); assert.match(said.reply, /Noted/); };
   const rings = async () => { await d.pass(8); assert.ok(await d.shows(/Tap: OK|轻点：知道了/), d.screen()); assert.equal(d.tools.open, 'app'); };
   const open = async (re, why) => assert.match((await d.say('what are my promises')).screen, re, why);
   await promise('Priya'); await rings();
@@ -274,7 +274,7 @@ test('"done" to a reminder of Promises ticks it off with a tap, and is never onl
   await open(/No promises left/, 'after the tap'); assert.equal(d.tools.timers.length, 1);
   await d.doubleTap(); await d.pass(9); assert.doesNotMatch(d.screen(), /Tap: OK/, 'what is done does not remind again');
   // one reminder for two: it cannot be told which is done, and that is said
-  await promise('Anna'); await promise('Tom'); await rings();
+  const both = inTwo(); await promise('Anna', both); await promise('Tom', both); await rings();
   assert.equal((await d.say('done')).reply, 'Nothing was changed in Promises. To do that, say: open Promises.');
   await rings(); assert.equal((await d.say('做完了')).reply, '“承诺”里什么都没有改。要改，请说：打开承诺。'); await rings(); await d.tap();
   // and with no reminder there it is an ordinary "done"
