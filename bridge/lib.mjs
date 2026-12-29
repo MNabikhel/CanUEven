@@ -295,21 +295,27 @@ export function withoutPaths(message, instead = 'the speech model could not be o
  *  sign-in page until the person has signed in. No model file and no calendar begins like this. */
 export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b|body\b|title\b|script\b|meta\b|\?xml|!--)/i.test(String(text).slice(0, 500));
 
+/** Did a network say no to a download? Then it is not asked again until the next start. */
+const NOT_ALLOWED = /Forbidden access|Unauthorized access|\b40[137]\b/;
+export const isRefusal = (message, proxyKind = '') => proxyKind === 'refused' || (!proxyKind && NOT_ALLOWED.test(String(message ?? '')));
+const onceAllowed = (button) => (button ? 'Once it is allowed, press Try again in Settings, under Hearing.' : 'Once it is allowed, start CanUEven again.');
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
- *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
-export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false, proxyKind = '' } = {}) {
-  if (proxyKind) return proxyWords(proxyKind, 'huggingface.co');
+ *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder.
+ *  button: Settings has "Try again" for this model. */
+export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false, proxyKind = '', button = false } = {}) {
+  if (proxyKind) return proxyWords(proxyKind, 'huggingface.co') + (proxyKind === 'refused' ? ` ${onceAllowed(button)}` : '');
   const text = String(message ?? '');
   const full = /ENOSPC|EDQUOT/.test(text);
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
   const refused = !noWay && /\b(?:EACCES|EPERM|EROFS)\b/.test(text);          // the folder, or a program that guards it; not a connection a firewall refused
   const page = /\bweb page\b/.test(text);                                        // see isWebPage
-  const busy = /\((?:429|5\d\d)\)|Internal server error|Bad gateway|Service unavailable|Gateway timeout|Request timeout/i.test(text);
+  const no = isRefusal(text);
+  const busy = /\((?:429|5\d\d)\)|\b(?:429|5\d\d) from the server|Internal server error|Bad gateway|Service unavailable|Gateway timeout|Request timeout/i.test(text);
   const reason = full ? 'the disk is full'
     : page ? 'this network showed a web page instead, as a sign-in page or a block page does'
     : refused ? 'this computer did not let CanUEven save it in its folder'
-    : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
+    : no ? 'the download was refused (a company network may block it)'
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
         : busy ? 'huggingface.co is too busy right now'
         : noWay
@@ -320,6 +326,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77,
     : refused ? 'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
       : page ? 'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. '
+    : no ? `On a company computer, ask IT whether huggingface.co is allowed. ${onceAllowed(button)} `
     : busy ? 'Leave CanUEven open: it tries again in a few minutes or when you ask a spoken question. '
     : noWay && proxy ? `${PROXY} On a company computer, ask IT whether this computer may reach huggingface.co without the proxy. CanUEven tries again in a few minutes or when you ask a spoken question. `
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
@@ -417,17 +424,18 @@ export const isBatchFile = (program, platform = process.platform) => platform ==
 /** Remembers, in memory only, a download that failed, so it is not tried again on every
  *  status check (the screens ask every few seconds; on a company network each try can be
  *  recorded as a blocked download). blocked(name) gives the remembered error until waitMs
- *  has passed, then null. */
+ *  has passed, then null; one that is marked refused (a network that said no) for good, until clear().
+ *  last(name) gives it also after the wait, as long as nothing has worked since. */
 export function retryLater({ waitMs, now = Date.now }) {
   const failures = new Map();              // name -> { error, until }
   return {
     failed(name, error) { failures.set(name, { error, until: now() + waitMs }); },
     blocked(name) {
       const f = failures.get(name);
-      if (f && now() < f.until && f.until - now() <= waitMs) return f.error;    // further off: the clock was set back
-      failures.delete(name);
+      if (f?.error.refused || (f && now() < f.until && f.until - now() <= waitMs)) return f.error;    // further off: the clock was set back
       return null;
     },
+    last: (name) => failures.get(name)?.error ?? null,
     clear(name) { failures.delete(name); },
   };
 }

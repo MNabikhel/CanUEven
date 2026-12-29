@@ -115,6 +115,9 @@ test('what is wrong with the speech model is said in Chinese under "Hears better
   const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
   const said = ['', ', 40% done'].flatMap((done) => [`Getting the speech model ready (a one-time download of about 243 MB${done}). Typed questions already work.`, `The speech model that hears better is being downloaded (once, about 243 MB${done}). Until it is here, the standard one is used.`]);
   for (const why of ['ENOSPC', 'Forbidden access', 'Could not locate file', 'fetch failed', 'a web page arrived']) for (const isDefault of [true, false]) said.push(speechModelProblem(why, 'onnx/some-model', { isDefault, mb: 243 }));
+  said.push(speechModelProblem('', 'm', { proxyKind: 'refused' }));
+  const glasses = wordsIn('zh', phone.ZH, phone.FORMS);
+  for (const x of said) assert.ok(chinese(glasses(x)) || !/^(?:The speech model \(|The proxy)/.test(x), `on the glasses: ${x}`);
   said.push('Getting the speech model ready (a one-time download). Typed questions already work.', `The standard speech model is used. ${said.at(-2)}`, speechPartMessage(new Error('x'), 'darwin', 'x64'), speechPartMessage(new SyntaxError('x'), 'win32', 'x64'), speechPartMessage(new Error('x'), 'win32', 'x64'));
   for (const x of said) assert.doesNotMatch(plain(x), /[A-Za-z]{2}/, `${x} -> ${t(x)}`);
 });
@@ -489,7 +492,7 @@ async function ownScreen(run) {
   globalThis.document = { createElement: (tag) => Object.assign(el(), { tag }), getElementsByName: () => [], querySelector: () => null, activeElement: null, body: null };
   try {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
-    const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView({}, makeBuilder({}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
+    const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView(pc.env ?? {}, makeBuilder(pc.env ?? {}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
     const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {}, show: (id) => own.show(id),
       post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
@@ -538,6 +541,32 @@ test('a change that failed while its app was not open: the ways out lead to that
   const again = act('app-now', 'again').onclick; pc.jobs = []; again(); await settle();
   assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger', stays: false });
 }));
+
+for (const [provider, key, model] of [['anthropic', 'ANTHROPIC_API_KEY', 'claude-opus-5-6'], ['openai', 'OPENAI_API_KEY', 'gpt-5'], ['copilot', 'COPILOT_REQUESTS_KEY', 'gpt-5']]) {
+  test(`while "On this computer" is marked and not saved, nothing goes to the service from before: ${provider}`, () => ownScreen(async ({ own, pc, $, words, act }) => {
+    pc.env = { BUILD_PROVIDER: provider, BUILD_MODEL: model, [key]: 'made-up' };
+    pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [], fault: 'It stopped.' }]; await own.refresh();
+    const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); }, said = /Nothing was sent[\s\S]*press "Done" first/;
+    assert.equal(builderView(pc.env, makeBuilder(pc.env, { cloud: false })).cloud, true);
+    own.choose('lmstudio'); await own.build('my private wish');
+    assert.deepEqual(pc.sent, []); assert.match(words($('app-note')), said); assert.equal($('app-want').value, 'my private wish', 'the wish is still there');
+    assert.match(own.undecided(), said, 'panel.js asks this before it builds or changes an app for the computer');
+    // "Try again" of a wish that failed: it is neither sent nor taken away
+    pc.jobs = [{ id: 'x', name: 'x', request: 'x', state: 'failed', kind: 'noModel', why: 'No answer.' }]; await own.refresh(); act('app-now', 'again').onclick(); await settle();
+    assert.deepEqual(pc.sent, []); pc.jobs = []; await own.refresh();
+    // a change, and a repair, on the app's own screen
+    own.show('push'); act('app-end', 'change').onclick(); const box = act('app-part', 'change-text'); box.value = 'bigger'; box.oninput(); act('app-part', 'change-go').onclick(); await settle();
+    assert.deepEqual(pc.sent, []); assert.match(words($('app-one-note')), said); assert.equal(act('app-part', 'change-text').value, 'bigger');
+    own.show(''); own.show('push'); act('app-end', 'repair').onclick(); await settle(); assert.deepEqual(pc.sent, []); own.show('');
+    // the same choice as the saved one, or none open, holds nothing up
+    own.choose(); assert.equal(own.undecided(), ''); await own.build('a wish'); assert.deepEqual(pc.sent, ['own-apps-build']);
+  }));
+}
+
+test('an app for this computer is built and changed only once the choice of who builds is saved', () => {
+  const code = read('panel.js');
+  for (const name of ['build', 'change']) { const from = code.indexOf(`async function ${name}(`), body = code.slice(from, code.indexOf('\n}\n', from)); assert.ok(body.indexOf('ownApps.undecided()') > 0 && body.indexOf('ownApps.undecided()') < body.indexOf('await post('), name); }
+});
 
 test('before the computer has answered, the screen Apps shows no empty button and no line that waits for its words', () => {
   for (const id of ['came-end', 'build-line', 'own-box', 'own-back']) assert.match(screen('apps'), new RegExp(`id="${id}"[^>]* hidden`), id);

@@ -1,11 +1,11 @@
-# Known faults of version 0.7.0
+# Known faults of version 0.7.1
 
 These are things we know go wrong. They were found by trying sentences on the app's own code and on the
 screens of the glasses as the code draws them (a few on the computer's page in a web browser), with a
 stand-in for the AI and made-up data. A "stand-in" is a small program that answers in place of the real
 thing. No real glasses were used. Only what is said below about sentences in your own words comes from a
 real AI, one small model; what others do is not known. The list was made for version 0.6.0 and gone through
-again for this one. Entries marked "not tried again" are carried over. There can be faults that are not on it.
+again for 0.7.0. For 0.7.1 only what that version changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
 
 **What helps most:** look at the screen after you ask for a change. Where "undo" does not bring something
 back, say or type the change again.
@@ -26,6 +26,8 @@ back, say or type the change again.
 
 ## The screen says something that is not so
 
+- The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
+  chose ChatGPT or Claude. What you ask in that time goes to that company.
 - After you set a timer, "That is not what I said" takes the timer away but does not say so.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
 - With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
@@ -44,8 +46,6 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
-- When no speech model is on the computer yet and the network refuses the download, the glasses go on saying "Getting the
-  speech model ready". **Settings** says the real reason.
 - After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
   again on the glasses first.
 - "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
@@ -128,6 +128,9 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   says "Not noted yet", although it is there. The same with "I took my medicine" and "when did I last take my pills", and
   with 给宝宝喂奶了 and 上次喂宝宝是什么时候. Ask with the same words, or open the app and look at its list. **Do not go by "Not
   noted yet" alone before you give a medicine again.**
+- **Last Time:** its screen "Did you do it now?" is open, you ask it a question, and the answer goes away after about 4
+  seconds. A tap in that moment notes the entry on the screen as done now.
+- **Last Time,** asked while it is closed: the answer is right, but a tap then opens the list on the newest entry.
 - Ready Together: "the potatoes are in" said twice, then a swipe up: it says "Taken back", but they stay started.
 - Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it.
 
@@ -148,6 +151,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 ## Timers and lists
 
+- A timer runs and the phone's page is loaded again: a question about it in the first seconds can get "No timer on this
+  page". The timer still runs; "show my timers" shows it.
 - A double tap on a paused timer takes it away (the screen says "Double tap: remove"). A tap on the next
   screen brings it back, but saying "undo" does not.
 - A timer you try on the computer's first page, before an AI is ready: if the AI becomes ready while it runs, that

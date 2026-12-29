@@ -41,6 +41,7 @@ const files = http.createServer((req, res) => {
   if (way === 'other') return res.end('x'.repeat(f.bytes));
   if (way === 'cut') { res.writeHead(200, { 'Content-Length': f.bytes }); res.write(f.text.slice(0, 5)); return setTimeout(() => res.destroy(), 30); }
   if (way === 'stalls') { res.writeHead(200); res.write(f.text.slice(0, 5)); return; }
+  if (way === 'silent') { files.begin = () => { res.writeHead(200); res.write(f.text.slice(0, 5)); files.held.push(() => res.end(f.text.slice(5))); }; return; }
   if (way === 'held') return files.held.push(() => res.end(f.text));   // until the check lets go: a busy computer changes nothing
   res.end(f.text);
 });
@@ -628,6 +629,58 @@ test('bridge: the model is downloaded once; meanwhile the status says so, or the
   assert.ok(older.looks().length >= 2, 'the new model heard it');
 });
 
+test('bridge: a network that said no is not asked again for a question, only when "Hears better" is chosen anew', async () => {
+  files.way = 'refused';
+  const [b, older] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true })]);
+  for (const x of [b, older]) for (let i = 0; i < 100 && !/NOT READY/.test(x.log); i++) await sleep(20);
+  const asked = files.asked.length;
+  for (let i = 0; i < 2; i++) assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /the download was refused .*Once it is allowed, press Try again in Settings, under Hearing\./);
+  assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  await b.call('POST', 'settings', { sendAfterPause: true });
+  assert.equal(files.asked.length, asked, 'neither a question nor another setting asks that network again');
+  files.way = '';
+  for (const betterHearing of [false, true]) await older.call('POST', 'settings', { betterHearing });
+  for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(older.log); i++) await sleep(50);
+  assert.equal((await older.call('GET', 'health')).json.stt.note, undefined, 'chosen anew, it is fetched');
+});
+test('bridge: "Set it up for me" switches it on, saves it and fetches it with one press, and "Try again" asks a network that said no once more', async () => {
+  const b = await bridge({ BETTER_HEARING: '' }, { model: false, whisper: true });
+  const better = async () => { const s = (await b.call('GET', 'settings')).json; return [s.betterHearing, s.better]; };
+  files.asked = [];
+  assert.deepEqual(await better(), [false, { name: 'SenseVoice Small', here: false }]);
+  await b.call('POST', 'settings', { chinese: 'traditional' });
+  assert.deepEqual(files.asked, [], 'nothing is fetched without the press');
+  files.way = 'refused';
+  const said = (await b.call('POST', 'settings', { setUpHearing: true })).json;
+  assert.deepEqual([said.betterHearing, said.chinese], [true, 'traditional'], 'the rest stays as it was');
+  assert.match(fs.readFileSync(path.join(b.dir, '.env'), 'utf8'), /^BETTER_HEARING=1$/m);
+  await ready(b, (stt) => stt.failed);
+  assert.equal(files.asked.length, 1);
+  assert.match((await b.call('GET', 'health')).json.stt.note, /refused .*press Try again in Settings, under Hearing/);
+  await b.call('POST', 'settings', { betterHearing: true });
+  assert.equal(files.asked.length, 1, 'an ordinary Save is no press');
+  files.way = '';
+  await b.call('POST', 'settings', { setUpHearing: true });
+  await ready(b, (stt) => stt.ok && !stt.note);
+  assert.equal((await b.call('GET', 'health')).json.stt.failed, undefined);
+  assert.deepEqual(await better(), [true, { name: 'SenseVoice Small', here: true }]);
+});
+test('bridge: after a download that failed a question is told why, not that it is on its way; what does arrive is said', async () => {
+  files.way = 'cut';
+  const b = await bridge({}, { model: false });
+  for (let i = 0; i < 100 && !/NOT READY/.test(b.log); i++) await sleep(20);
+  files.way = 'silent';                                                   // asked again, and nobody answers
+  const asked = files.asked.length;
+  assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /^The speech model \(about 243 MB\) is downloaded once from huggingface\.co, and that did not work/);
+  assert.equal(files.asked.length, asked + 1, 'the question did try again');
+  files.way = 'held';
+  files.begin();                                                          // now the first bytes come
+  for (let i = 0; i < 100 && !files.held.length; i++) await sleep(20);
+  assert.match((await b.call('POST', 'ask-audio', sound(1))).json.error, /^Getting the speech model ready/);
+  files.letGo();
+  for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(b.log); i++) await sleep(50);
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+});
 test('bridge: a download that is refused is said in plain words, and a missing part too', async () => {
   files.way = 'refused';
   const [refused, older, missing] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true }), bridge({ FAKE_SPEECH_MISSING: '1' })]);

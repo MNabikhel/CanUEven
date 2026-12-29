@@ -115,7 +115,7 @@
 
   /* one of several, or yes and no */
   .option { display: grid; grid-template-columns: 20px 1fr; gap: 0 12px; padding: 8px 0; cursor: pointer; }
-  .option:first-child { padding-top: 2px; }
+  .option:first-child { padding-top: 2px; } .option:has(> input[hidden]) { display: block; cursor: default; }
   .option input { appearance: none; width: 20px; height: 20px; margin: calc(.75rem - 10px) 0 0; border: 1.5px solid var(--edge); border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
   .option input[type="radio"]:checked { border: 6px solid var(--ink); }
   .option input[type="checkbox"] { border-radius: 6px; }
@@ -205,11 +205,11 @@
   /* ---- Settings, Connectors, My things ---- */
   .over { display: block; margin-bottom: 6px; }
   #settings .more { margin-top: 16px; } #chinese-part { margin-top: 12px; }
-  #settings .more .field + .small, #model-help { margin-top: 8px; } #settings .more p + p, #lm-token-part, #cloud-model-part, #better-note, #speech-goes { margin-top: 8px; }
+  #settings .more .field + .small, #model-help { margin-top: 8px; } #settings .more p + p, #lm-token-part, #cloud-model-part, #better-own, #speech-goes { margin-top: 8px; } #better-part > :is(#better-note, #better-again) { margin: 0 0 8px 32px; } #better-set-up { margin: 12px 0 8px; white-space: normal; }
   #lm-token-part, #cloud-model-part, #model-name-part { margin-top: 12px; } #copilot-part > * + *, #build-copilot > * + * { margin-top: 8px; } #copilot-part ol, #build-copilot ol { padding-left: 20px; list-style: decimal; } #copilot-part li + li, #build-copilot li + li { margin-top: 4px; } #copilot-part:not([hidden]) + #key-part:not([hidden]) { margin-top: 16px; } #build-copilot { margin-bottom: 16px; } #cloud-warn { margin-top: 16px; }
   #build-goes, #update-note, #update-asks { margin-top: 12px; } #update-does { margin-top: 16px; }
   #better-part { margin-top: 12px; } #better-part .option:first-child { padding-top: 8px; }
-  #licence p + p { padding-bottom: 4px; } #licence .small a + a, .links button:not([hidden]) ~ button { margin-left: 16px; }
+  #licence { margin-bottom: 8px; } #licence p + p { padding-bottom: 4px; } .links button:not([hidden]) ~ button { margin-left: 16px; }
   #settings .note { font-size: .875rem; line-height: 1.25rem; } #settings .note:not(.bad), #saved.note { color: var(--soft); } #saved.note { color: inherit; font-size: 1rem; line-height: 1.5rem; } #saved.note.bad { color: var(--stop); }
   #lm-checks { display: grid; gap: 16px; margin-top: 16px; } #lm-checks li > * { display: block; } #lm-checks .detail { color: var(--soft); overflow-wrap: anywhere; } #lm-checks .btn { margin-top: 8px; }
   #lm-checks .bad { color: inherit; } #lm-checks .bad .detail { color: var(--stop); }
@@ -782,6 +782,7 @@
             <div class="field plain"><input type="password" id="lm-token" autocomplete="new-password" spellcheck="false"></div>
             <p class="small soft">Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.</p>
           </div>
+          <label class="option"><input type="checkbox" id="lm-window"><span>Open LM Studio's window<small>When CanUEven starts LM Studio. Minimise the window rather than close it: closing it can stop the answers.</small><small>Without the tick LM Studio runs hidden, and you may not be able to open it.</small><small>No window, though LM Studio is running? On Windows press Ctrl+Shift+Esc, choose LM Studio, press "End task". On a Mac or Linux quit it. Then press "Start LM Studio's server" on Home.</small></span></label>
         </div>
 
         <div class="more arrive" id="cloud-part" hidden>
@@ -824,15 +825,21 @@
         </select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></div>
         <div id="better-part">
           <label class="option"><input type="checkbox" id="better-hearing"><span>Hears better<small>Fewer mistakes, above all in Mandarin and noise. It also answers sooner, most of all on a slower computer.</small></span></label>
+          <p class="small soft" id="better-note" role="status" hidden></p>
+          <button class="btn" type="button" id="better-again" hidden>Try again</button>
           <div class="care arrive" id="licence" hidden>
             <p>It also shows your words while you speak: for that, the sound goes to this computer as you speak.</p>
-            <p>Downloads 243 MB once. Its licence says “for reference and learning purposes only”. On 24 December 2026 its maker added: “Commercial use is permitted.” Read it before using it for work.
-              <a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall/blob/main/MODEL_LICENSE.md" target="_blank" rel="noopener">Read the licence</a></p>
-            <p class="small"><a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a></p>
+            <p>Downloads 243 MB once. Its licence says “for reference and learning purposes only”. On 24 December 2026 its maker added: “Commercial use is permitted.” Read it before using it for work.</p>
+            <button class="btn" type="button" id="better-set-up" hidden>Set it up for me (243 MB)</button>
+            <p class="small soft">Only to read, nothing to download there:<br>
+              <a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall/blob/main/MODEL_LICENSE.md" target="_blank" rel="noopener">The licence</a><br>
+              <a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a></p>
           </div>
+        </div>
+        <div id="pause-part">
           <label class="option"><input type="checkbox" id="after-pause"><span>Send by itself<small>After two seconds of quiet. It can cut you off if you pause to think.</small><small id="after-pause-note">Needs "Hears better".</small></span></label>
         </div>
-        <p class="small soft" id="better-note" role="status" hidden></p>
+        <p class="small soft" id="better-own" hidden>Another speech model is set in the settings file, so "Hears better" cannot be chosen here.</p>
         <p class="small soft" id="speech-goes" hidden></p>
       </div></div>
 

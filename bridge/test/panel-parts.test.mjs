@@ -203,7 +203,7 @@ test('Settings, Undo: the keyboard goes back to what was changed, not to the top
 test('a game for this computer: the keyboard is in the field, not lost with the button that is switched off', async () => {
   for (const id of ['app-build', 'app-build-glasses']) {
     const { page, $ } = screenOf();
-    const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+    const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, ownApps: null, watching: '', watchTurn: 0, refreshApps: async () => {} });
     $(id).focus(); await build('pong'); assert.equal(page.activeElement, $('app-want'), id);
   }
 });
@@ -325,13 +325,70 @@ test('Try it: what a tap or typed words change in an app is said once when it co
   assert.deepEqual(said, []);
 });
 
+/** The part "Hears better" of Settings, with stand-ins: draw it, press its button. */
+function hearing(settings, more = {}) {
+  const { $, page } = screenOf(), wrote = new WeakMap(), at = { settings: { language: 'en', ...settings }, health: null, dirty: false, sent: [], drawn: 0, changed: 0, ...more };
+  $('language').value = 'en'; $('better-hearing').checked = Boolean(settings.betterHearing);
+  const names = { $, at, BETTER_HEARS: ['en', 'zh'], wrote, document: page, news: (el, text) => { if (wrote.get(el) === text) return false; wrote.set(el, text); el.textContent = text; return true; },
+    chat: { rest() { at.rested = true; } }, post: async (route, body) => { at.sent.push([route, body]); return at.answer(); }, refreshHealth: async () => { at.health = at.then; } };
+  const source = piece('panel.js', 'let betterDoing = false', "betterDoing = false; drawHearing();\n}").concat('\n', piece('panel.js', 'function backAgain() {', '\n}\n')).replace(/\b(settings|health|dirty|asSaved)\b(?=[ ?.,)=;])(?!')/g, 'at.$1');
+  return { $, at, page, ...runs(`const pauseWanted = false, drawSettings = () => { at.drawn += 1; }, changed = () => { at.changed += 1; }; let away = true;\n${source}\nreturn { drawHearing, setUpHearing, backAgain };`, names) };
+}
 test('"Hears better" is not read out again for each percent of its download', () => {
-  const { $ } = screenOf(), wrote = new WeakMap(), language = $('language'); language.value = 'en';
-  const health = { stt: { ok: false, note: 'Downloading 4%.' } };
-  const draw = runs(`${piece('panel.js', 'function drawHearing() {', '\n}')}\nreturn drawHearing;`, { $, health, settings: { betterHearing: true }, pauseWanted: false, BETTER_HEARS: ['en'], wrote, news: (el, text) => { if (wrote.get(el) === text) return false; wrote.set(el, text); el.textContent = text; return true; } });
-  $('better-hearing').checked = true; draw(); const live = () => $('better-note').attrs['aria-live'];
-  health.stt = { ok: false, note: 'Downloading 5%.' }; draw(); assert.equal(live(), 'off');
-  health.stt = { ok: true, note: 'In use.' }; draw(); assert.equal(live(), 'polite');
+  const { $, at, drawHearing: draw } = hearing({ betterHearing: true }), live = () => $('better-note').attrs['aria-live'];
+  at.health = { stt: { ok: false, note: 'Downloading 4%.' } }; draw();
+  at.health = { stt: { ok: false, note: 'Downloading 5%.' } }; draw(); assert.equal(live(), 'off');
+  at.health = { stt: { ok: true, note: 'In use.' } }; draw(); assert.equal(live(), 'polite');
+});
+
+test('a choice whose box is hidden has the whole width for its words, not the narrow column of the box', () => {
+  assert.match(sheet(), /\.option \{ display: grid; grid-template-columns: 20px 1fr/);
+  assert.match(sheet(), /\.option:has\(> input\[hidden\]\) \{ display: block/);
+});
+test('"Set it up for me" beside an open change: another window\'s save is not covered up, and a key just used on Home is no fault', async () => {
+  const better = { name: 'The better one', here: false };
+  const { at, $, setUpHearing } = hearing({ betterHearing: false, better, mark: 'as read' }, { dirty: true, asSaved: '' });     // '': what is saved is another now (the key on Home)
+  at.answer = () => ({ language: 'en', betterHearing: true, better, mark: 'newer' });
+  await setUpHearing();
+  assert.deepEqual(at.sent, [['settings', { setUpHearing: true, mark: 'as read' }]], 'the bridge says no when another window saved meanwhile');
+  assert.deepEqual([$('better-note').textContent, at.asSaved, at.changed], ['', '', 1]);
+  at.dirty = false; await setUpHearing();
+  assert.deepEqual(at.sent[1], ['settings', { setUpHearing: true }], 'with nothing open the page shows what is saved, whoever saved it');
+});
+test('"CanUEven has stopped" does not stay beside the button once it runs again', async () => {
+  const { at, $, page, drawHearing, setUpHearing, backAgain } = hearing({ betterHearing: false, better: { name: 'The better one', here: false } });
+  for (const id of ['settings', 'apps', 'connectors', 'things']) $(id).hidden = true;
+  page.querySelectorAll = () => [$('better-note')];
+  at.answer = () => { throw new Error('CanUEven has stopped. Start it again.'); }; await setUpHearing();
+  assert.match($('better-note').textContent, /has stopped/);
+  backAgain(); drawHearing();
+  assert.doesNotMatch($('better-note').textContent, /has stopped/);
+});
+test('"Hears better" that is not here yet is one button: pressed, it is switched on, its progress stands there, then "In use."; a failure has "Try again"', async () => {
+  const better = { name: 'The better one', here: false };
+  const { $, at, page, drawHearing: draw, setUpHearing } = hearing({ betterHearing: false, better, mark: 'm' }, { dirty: true, asSaved: '{"language":"en","betterHearing":false,"sendAfterPause":false}' });
+  const seen = () => ['better-hearing', 'licence', 'better-set-up', 'better-again', 'better-note'].filter((id) => !$(id).hidden);
+  at.health = { stt: { ok: true, model: 'The standard one' } }; draw();
+  assert.deepEqual(seen(), ['licence', 'better-set-up'], 'the licence before the press, and no box beside the button');
+  at.answer = () => { throw new Error('The disk is full.'); }; await setUpHearing();
+  assert.deepEqual([seen(), $('better-note').textContent, at.rested], [['licence', 'better-set-up', 'better-note'], 'The disk is full.', undefined]);
+  at.answer = () => ({ language: 'en', betterHearing: true, better }); at.then = { stt: { ok: true, model: 'The better one', note: 'Being downloaded, 3% done.' } };
+  $('better-set-up').focus(); await setUpHearing();
+  assert.deepEqual(at.sent.at(-1), ['settings', { setUpHearing: true, mark: 'm' }]);
+  assert.deepEqual([seen(), $('better-hearing').checked, $('better-note').textContent], [['better-hearing', 'better-note'], true, 'Being downloaded, 3% done.']);
+  assert.equal(page.activeElement, $('better-hearing'), 'the keyboard is not lost with the button');
+  assert.ok(at.rested, 'the chat no longer says to press the button');
+  assert.deepEqual([at.asSaved, at.drawn], ['{"language":"en","betterHearing":true,"sendAfterPause":false}', 0], 'what else was changed on the page stays, unsaved');
+  at.health = { stt: { ok: true, failed: true, model: 'The better one', note: 'It was refused.' } }; draw();
+  assert.deepEqual(seen(), ['better-hearing', 'better-again', 'better-note']);
+  at.health = { stt: { ok: true, model: 'The better one' } }; draw();
+  assert.deepEqual([seen(), $('better-note').textContent], [['better-hearing', 'better-note'], 'In use.']);
+  at.health = { stt: { ok: true, model: 'The standard one' } }; draw();
+  assert.equal($('better-note').textContent, 'Setting it up...', 'not said to be in use before it is');
+  // switched off again, and here from before: the box, as ever
+  Object.assign(at.settings, { betterHearing: false, better: { ...better, here: true } }); $('better-hearing').checked = false; draw();
+  assert.deepEqual(seen(), ['better-hearing']);
+  $('better-hearing').checked = true; draw(); assert.deepEqual(seen(), ['better-hearing', 'licence']);
 });
 
 test('"More to say" has its headings one step under the title', () => {
@@ -396,7 +453,7 @@ test('Settings, Undo and Build with a click or a tap: the page does not jump and
   assert.equal(page.activeElement, top, 'nothing but the drawing moved the focus');
 
   const s = screenOf();
-  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $: s.$, document: s.page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $: s.$, document: s.page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, ownApps: null, watching: '', watchTurn: 0, refreshApps: async () => {} });
   s.$('app-build').matches = () => false;                      // tapped: no focus ring
   s.$('app-build').focus(); await build('pong'); assert.notEqual(s.page.activeElement, s.$('app-want'));
 });
