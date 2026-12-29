@@ -16,9 +16,10 @@ import { makeMaker } from '../builder/maker.mjs';
 import { makeBuilder, buildChanges, builderView, bestOf, costOf, ADVICE } from '../builder/model.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeTools } from '../glasses/index.js';
-import { LINES, LINE_WIDTH, widthOf, twelve } from '../glasses/text.js';
+import { LINES, LINE_WIDTH, pixelsOf, widthOf, twelve } from '../glasses/text.js';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { writeText } from '../lib.mjs';
 
 const COUNTER = `app({
   start(g) { this.n = g.load('n') || 0; this.draw(g); },
@@ -412,6 +413,26 @@ test('the app looked at last is meant only until something else is said', async 
   assert.equal(w.maker.current().id, id); w.maker.passed(); assert.equal(w.maker.current().id, '');
   w.runner.openNow = () => [{ session: 's', app: id }]; assert.deepEqual(w.maker.current(), { id, open: true }, 'an open one is meant all the same');
   w.maker.passed(); assert.equal(w.maker.current().id, '', 'an answer is on the display over it'); w.maker.look(id); assert.equal(w.maker.current().id, id);
+});
+test('a finished app that cannot be saved that second waits in memory and is saved a little later; stop, and a disk that stays full, end that', async (t) => {
+  const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more')), reply('Two'), reply('三', COUNTER.replace('Glasses: ', '杯数：').replace('Tap: one more', '轻点：加一')), reply('Four')]), lines = [], file = (id, f) => path.join(w.dir, id, f);
+  const inTurn = ((queue) => (fn) => (queue = queue.then(fn)))(Promise.resolve()), runner = { open: async () => {}, close() {}, openNow: () => [], drop() {}, fault: () => null };
+  const maker = makeMaker({ store: w.store, runner, builder: () => w.builder(), inTurn, log: (...a) => lines.push(a.join(' ')), again: 50, most: 4000, told: (e) => e.message, check: async () => ({ problems: [], preview: [] }),
+    writable: (id) => { for (const f of ['app.js', 'about.json']) writeText(file(id, f), fs.readFileSync(file(id, f), 'utf8')); } });
+  const begin = (wish, how) => maker.begin(wish, { tapped: true, from: 'glasses', ...how }).id, settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; }), waits = (id) => until(() => { const n = maker.news(id); return /^Not saved yet|^还没保存/.test(n.request) && n; }, 15000);
+  const rename = fs.renameSync; let busy = true; const held = t.mock.method(fs, 'renameSync', (from, to) => { if (busy && String(to).startsWith(w.dir)) throw Object.assign(new Error('EBUSY: rename'), { code: 'EBUSY', syscall: 'rename' }); return rename(from, to); });
+  const one = begin('count my water'); let now = await waits(one);
+  assert.match(now.request, /another program may be using its file/); assert.deepEqual([now.state, now.drawn], ['building', undefined]); assert.ok(pixelsOf(now.request) * 21 / 17.5 < 2 * 306 * 0.9, 'both lines of the picture hold it');
+  busy = false; assert.equal((await settled(one)).state, 'ready'); assert.equal(w.store.code(one), COUNTER);
+  // a change: no second copy of the version before it, so that "undo" goes back to it and there is nothing behind it
+  busy = true; begin('shorter', { id: one }); await waits(one); await new Promise((r) => setTimeout(r, 100)); busy = false;
+  assert.equal((await settled(one)).state, 'ready'); assert.match(w.store.code(one), /Tap: more/); maker.undo(one); assert.equal(w.store.code(one), COUNTER); assert.equal(w.store.get(one).canUndo, false);
+  busy = true; const two = begin('two'); await waits(two); maker.drop(two); busy = false; await new Promise((r) => setTimeout(r, 200)); assert.equal(maker.news(two).state, 'stopped'); assert.equal(w.store.list().length, 1);
+  held.mock.restore(); const write = fs.writeFileSync; let full = true; t.mock.method(fs, 'writeFileSync', (to, ...rest) => { if (full && String(to).startsWith(w.dir)) throw Object.assign(new Error('ENOSPC: write'), { code: 'ENOSPC', syscall: 'write' }); return write(to, ...rest); });
+  const three = begin('数一数', { lang: 'zh' }); now = await waits(three); assert.match(now.request, /没有空间/); maker.forget('everything'); full = false;
+  await new Promise((r) => setTimeout(r, 200)); assert.equal(maker.news(three).state, 'stopped'); assert.equal(w.store.list().length, 1);
+  full = true; const four = begin('four'); now = await settled(four); full = false; assert.deepEqual([now.state, now.request], ['failed', 'four']); assert.match(now.why, /^The disk is full\./);
+  assert.equal(w.asked.length, 5, 'the model was asked once for each'); assert.doesNotMatch(lines.join('\n').replace(/\|.*/g, ''), /water|数一数|four/);
 });
 test('an undone change can be put back; reminders stay; an undo that is refused touches nothing', async () => {
   const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more'))]);
