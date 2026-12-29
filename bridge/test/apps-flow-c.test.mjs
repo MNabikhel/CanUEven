@@ -57,3 +57,15 @@ test('Last Time: a question about somebody notes no dose, also without a questio
   for (const said of ['took the pill', 'did the dishes', 'did the laundry and fed the cat', 'did my yoga and had a shower']) { const a = await told(said); if (!a.kept.things?.length) await a.tap(); assert.equal(a.kept.things?.length, 1, `${said}\n${a.text}`); }
   const a = await told('did I take the pill', pill()); assert.match(a.text, /1 day|26 h|yesterday/i); assert.deepEqual(a.kept.things, pill().things);
 });
+test('Last Time: a tap after a question notes nothing, also when it was asked in the open app', async () => {
+  for (const [lang, name, question] of [['en', 'Took my pill', 'when did I last take my pill'], ['en', 'Fed the cat', 'did I feed the cat?'], ['zh', '吃了药', '我上次什么时候吃了药'], ['zh-Hant', '吃了藥', '我上次什麼時候吃了藥']]) {
+    const things = [{ name, times: [ago(8)] }], a = open('last-time', { at, lang, kept: { things: structuredClone(things) }, says: [question] });
+    await a.start(); await a.down(); await a.tap();
+    assert.match(a.text, /8 h ago|8小时前/, question); assert.match(a.screen.bottom, /^(?:Tap: my list|轻点：列表)$/, question); assert.doesNotMatch(a.text, /Did you|是现在做的吗/, question);
+    await a.tap(); assert.deepEqual(a.kept.things, things, 'one tap leads to the list'); assert.match(a.screen.bottom, /^(?:Tap: open|轻点：打开)/);
+    await a.tap(); assert.match(a.screen.bottom, /^(?:Tap: yes|轻点：是)/); await a.tap(); assert.equal(a.kept.things[0].times.length, 2, 'from the list it can still be noted');
+  }
+  // asked with the app closed: a tap on the answer leads to that entry in the list, not to another one behind it
+  const things = [{ name: 'Fed the cat', times: [ago(1)] }, { name: 'Took my pill', times: [ago(8)] }], a = open('last-time', { at, kept: { things: structuredClone(things) } });
+  await a.said('when did I last take my pill', { ask: true }); assert.match(a.text, /^Took my pill\n8 h ago/); await a.tap(); assert.match(a.text, /> Took my pill/); assert.deepEqual(a.kept.things, things);
+});
