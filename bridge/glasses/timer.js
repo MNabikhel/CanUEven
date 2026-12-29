@@ -333,7 +333,12 @@ export default {
           // "all timers" leaves the reminders, unless both were asked for or one of them is ringing
           const kept = tool.do === 'stop' && tool.only ? timers.filter((x) => (x.at || x.remind) && !x.rang) : [];
           if (tool.do !== 'show') changes(tool.do, timers.filter((x) => !kept.includes(x)), tool.seconds);
-          if (tool.do === 'stop') { timers = kept; return tell(kept.length ? t.allOffKept : [t.allOff, tool.stays].filter(Boolean).join('\n')); }
+          if (tool.do === 'stop') {                                        // both kinds are named: what stopped, and what is still there
+            const off = timers.filter((x) => !kept.includes(x)), theirs = (x) => x.at || x.remind;
+            timers = kept;
+            if (kept.length) return tell(off.length ? `${t.allOff}\n${t.allOffKept}` : t.theyStay);
+            return tell([(tool.stays || !off.every(theirs)) && t.allOff, tool.stays ?? (off.some(theirs) && t.remindersOff)].filter(Boolean).join('\n'));
+          }
           for (const each of timers) DO[tool.do]?.(each, tool.seconds);
           return showAll();
         }
