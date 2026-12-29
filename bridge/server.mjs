@@ -2773,7 +2773,10 @@ export const showScreenWith = (open) => { openScreen = open; };
 /** start.mjs asks for this where LM Studio answers: its model is loaded while the speech model is being opened, not after
  *  it. Not before the port is ours: a second start of CanUEven asks LM Studio for nothing. */
 let atOnce = null, firstLoad = null;
-export const loadAtOnce = () => { atOnce = () => { firstLoad = loadModel(); firstLoad.catch(() => {}); }; };
+export const loadAtOnce = () => { atOnce = () => {
+  // with no model there yet nothing is asked for: that would count as one that could not be loaded
+  cfg.provider.model().then((m) => { if (m.loaded === true) return; firstLoad = loadModel(); firstLoad.catch(() => {}); }).catch(() => {});
+}; };
 
 /** Resolves once the bridge is listening and has checked the model and speech-to-text. */
 export const ready = new Promise((resolve) => {

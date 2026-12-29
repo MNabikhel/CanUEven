@@ -759,6 +759,25 @@ test('LM Studio loads its model while the speech model is being opened, not afte
   }
 });
 
+test('LM Studio without a model at the start is asked for none, and a model put there later is not called broken', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-none-yet-')), l = smallLm(), at = await l.on(), bridgePort = await freePort();
+  let said = '';
+  const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: cleanEnv({
+    HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0',
+    LLM_URL: `http://127.0.0.1:${at}/v1`, STT_URL: '', STT_CMD: 'x' }) });
+  child.stdout.on('data', (d) => { said += d; }); child.stderr.on('data', (d) => { said += d; });
+  const llm = () => new Promise((resolve) => { http.get({ host: '127.0.0.1', port: bridgePort, path: `/k/${KEY}/health`, headers: { Host: `localhost:${bridgePort}` } }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve(JSON.parse(t).llm)); }).on('error', () => resolve({})); });
+  try {
+    await until('the window saying how it is', () => /Speech-to-text:/.test(said), 20000);
+    assert.equal((await llm()).ok, false); assert.equal(l.loads ?? 0, 0);
+    l.models.push({ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] });
+    await until('the model being seen', async () => { const now = await llm(); assert.notEqual(now.code, 'not loaded', now.error); return now.ok; });
+  } finally {
+    const ended = new Promise((r) => child.once('exit', r)); child.kill(); await ended; await l.off();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test("with START_LM_STUDIO=0 the window still says the model server is not ready", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-off-'));
   const starts = path.join(home, 'starts');
