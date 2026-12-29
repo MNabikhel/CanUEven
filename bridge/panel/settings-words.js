@@ -70,6 +70,7 @@ export const ZH = {
   'If the second line answers, it works here too.': '如果第二行有回答，在这里也能用。',
   "Its name in LM Studio's mcp.json": '它在 LM Studio 的 mcp.json 里的名称', 'Leave empty if it is called workiq.': '如果它叫 workiq，就留空。',
   'Thinking\u200b': '思考', 'Away from this Wi-Fi\u200b': '不在同一个 Wi-Fi 时', Off: '关', 'Think first: slower, can help with hard questions': '先思考：较慢，对难题可能有帮助', 'Think first, and show the thinking': '先思考，并显示过程',
+  'With Tailscale switched on, on this computer and on the phone, nothing is needed here: Home offers “From anywhere” by itself.': '如果这台电脑和手机都打开了 Tailscale，这里就不用填：“主页”会自己提供“在任何地方”。', 'Saved. Scan the new code on Home with the phone.': '已保存。请用手机扫描“主页”上的新二维码。',
   'An https:// address for this computer, for example from Tailscale.': '这台电脑的 https:// 地址，例如来自 Tailscale。','How to get one': '怎样得到一个地址',
   'Used from the next start. Downloads Electron, about 100 MB. Company computers often block it.': '下次启动时生效。会下载 Electron 程序，约 100 MB。公司电脑常常不允许。',
   'The program is here already, from an earlier version. Switching it on downloads nothing.': '这个程序已经在电脑上，是以前的版本留下的。开启时不会再下载。',

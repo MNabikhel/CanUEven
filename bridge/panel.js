@@ -1564,7 +1564,7 @@ form.addEventListener('submit', async (e) => {
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
-    const windowWas = Boolean(settings?.window?.on);
+    const windowWas = Boolean(settings?.window?.on), remoteWas = settings?.remoteUrl ?? '';
     settings = await post('settings', { ...data, ...(switching ? { cloudOk: true } : {}), mark: settings?.mark });
     if (switching) chat?.screen();
     windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
@@ -1574,8 +1574,9 @@ form.addEventListener('submit', async (e) => {
       : 'Saved. It opens in the web browser from the next start.';
     if (edits === sent) {
       drawSettings();
-      note('saved', windowSaved ? 'Saved.' : 'Saved. In use from the next question.', 'good');   // the window says its own "next start"
-      setTimeout(() => { if (edits === sent && !dirty) { note('saved', ''); } }, 6000);
+      const newCode = Boolean(settings.remoteUrl) && settings.remoteUrl !== remoteWas;      // the phone still has the old one: this stays until something else is changed
+      note('saved', newCode ? 'Saved. Scan the new code on Home with the phone.' : windowSaved ? 'Saved.' : 'Saved. In use from the next question.', 'good');   // the window says its own "next start"
+      if (!newCode) setTimeout(() => { if (edits === sent && !dirty) { note('saved', ''); } }, 6000);
     } else {                                                   // more was changed while this was being checked: it stays, unsaved
       asSaved = JSON.stringify(data);
       drawWindow(); drawLines();

@@ -698,3 +698,11 @@ test('a model that did not load: "Try again" loads it, shows that it works, and 
   await again.click(); await until('the second press', () => asked === 2); llm = { ok: true }; go();
   await until('it is well again', async () => !await page.locator('#fix').isVisible()); assert.equal(await note.isVisible(), false); assert.deepEqual(page.faults, []);
 });
+
+test('an address for away from this Wi-Fi: with Tailscale none is needed, and once saved the new code is asked for', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w, { at: '#settings' });
+  await page.locator('#line-remote summary').click(); assert.match(await page.locator('#remote-help').textContent(), /nothing is needed here/);
+  await page.locator('#remote').fill('https://made-up.example'); await page.locator('#save').click();
+  await until('what comes next', async () => (await page.locator('#saved').textContent()) === 'Saved. Scan the new code on Home with the phone.');
+  await page.locator('#menu [data-go="home"]').click(); await until('the new way', async () => /From anywhere: made-up\.example/.test(await page.locator('#way').textContent()));
+});

@@ -906,7 +906,8 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         <details id="line-remote"><summary><span>Away from this Wi-Fi&#8203;</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
           <div class="in">
             <label for="remote">An https:// address for this computer, for example from Tailscale.</label>
-            <div class="field plain"><input type="text" id="remote" placeholder="https://" spellcheck="false"></div>
+            <p class="small soft" id="remote-help" style="margin:4px 0 10px">With Tailscale switched on, on this computer and on the phone, nothing is needed here: Home offers “From anywhere” by itself.</p>
+            <div class="field plain"><input type="text" id="remote" placeholder="https://" spellcheck="false" aria-describedby="remote-help"></div>
             <p class="small"><a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">How to get one</a></p>
           </div>
         </details>
