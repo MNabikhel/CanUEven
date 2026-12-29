@@ -178,7 +178,7 @@ from one card to the next. A long text or a list is swiped through first.
   goes into that field, as always.
 
 **Timers.** A timer runs on while you do other things, takes the display when time is up (while an
-answer is on its way, right after it), and its ring blinks. A swipe up puts a minute on; with one
+answer is on its way, right after it; until then its name stands below), and its ring blinks. A swipe up puts a minute on; with one
 timer a swipe down takes one off, with several it shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
 at most twelve hours ahead. If that would be on another day, or late at night, it sets nothing and

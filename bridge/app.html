@@ -620,7 +620,7 @@ function showCard(options) {
   cardShown = true;
   const text = cardText(card), all = [...card.parts, card.fresh].filter(Boolean), whole = all.join('\n\n');
   $('lens').setAttribute('data-from', String(all.length > 1 ? text.indexOf(whole) + whole.length - all.at(-1).length : 0));   // where the newest part begins: the phone goes there
-  const screen = cardScreen(card, { back: !tools.open && tools.waiting, wait: waited() }), word = voiceWords(card.lang).thinking;
+  const screen = cardScreen(card.writing && cardPages(card).length ? { ...card, note: card.note || upNow() } : card, { back: !tools.open && tools.waiting, wait: waited() }), word = voiceWords(card.lang).thinking;
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
   const drawn = letters.big && !card.writing && cardPages(card).length && paints() ? bigScreen(screen) : null;      // bigger letters
@@ -1072,15 +1072,19 @@ function showShort(which, { hint = '', ...options } = {}) {
 const LONG_S = 8, SAID_S = 4, BEAT_S = 2;
 let busySince = 0;
 const seconds = () => (busy ? Math.floor((performance.now() - busySince) / 1000) : 0), beat = () => Math.floor(seconds() / BEAT_S);
-const waited = () => (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
+// a timer that is up rings only after the answer: until then its name stands there, instead of how long the answer takes
+const UP_WIDTH = 26, upNow = () => (busy && tools.dueNow ? cut(tools.dueNow, UP_WIDTH) : '');
+const waited = () => upNow() || (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
 let thinkKey = '', thinkNow = null;        // thinkNow: "Thinking" before the computer has said what it heard
 setInterval(() => {
   if (!busy || closed || leaving || tools.open) { thinkKey = ''; return; }
-  const early = thinkNow, key = `${paints() ? beat() : ''} ${waited()}`;
-  if (!early && !(cardShown && card?.writing && !cardPages(card).length)) return;
+  const early = thinkNow;
+  if (!early && !(cardShown && card?.writing)) return;
+  // once the words come in, only a timer that is up changes the line below them
+  const key = !early && cardPages(card).length ? `words ${upNow()}` : `${paints() ? beat() : ''} ${waited()}`;
   if (key === thinkKey) return;
   const was = thinkKey; thinkKey = key;
-  if (was) cardChanged(early ?? undefined);
+  if (was || upNow()) cardChanged(early ?? undefined);
 }, 1000);
 // "Shorter" and the like, chosen while the answer is still on its way: done as soon as it is there.
 let next = '';
