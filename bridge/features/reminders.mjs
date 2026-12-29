@@ -565,7 +565,7 @@ export async function putBackRemoved(id, ctx) {
   const { on, unread } = switches(ctx.folder), say = ctx.zh ? SAY.zh : SAY.en, not = unread ? say[unread](path.join(ctx.folder, KEPT_FILE)) : on ? '' : say.off;
   if (not) return ctx.zh ? ctx.script(not) : not;
   const what = offers.get(id), items = readReminders(ctx.folder, 5);
-  write(ctx.folder, [...items, ...what.gone.filter((i) => !items.some((o) => o.id === i.id))]);
+  write(ctx.folder, [...items, ...what.gone.filter((i) => !items.some((o) => o.id === i.id || same(o, i)))]);
   delete what.gone;
   return '';
 }

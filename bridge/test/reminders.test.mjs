@@ -282,6 +282,10 @@ test('"undo" after "cancel all reminders" and its tap brings back every one of t
   p = await start(); await on(p, 'what time is it'); await on(p, 'forget everything'); await on(p, 'undo'); assert.deepEqual(labels(), []);
   p = await start(); await on(p, 'what time is it'); setClock(time + 4 * 60000); await on(p, 'undo'); assert.deepEqual(labels(), []);
   p = await start(); await on(p, 'what time is it'); await request('POST', 'pc/kept-switch', { on: false }, false); assert.match((await on(p, 'undo')).reply, /notes are switched off/); assert.deepEqual([runs(p), labels()], [['pasta'], []]); await request('POST', 'pc/kept-switch', { on: true }, false);
+  // "delete it" after a question is about what that showed: what was removed stays away, today's too
+  for (const [between, away] of [['what are my reminders', 'delete it'], ['what time is it', 'please remove that'], ['show my notes', 'delete that'], ['what time is it', 'scrap that']]) {
+    p = await start(); await on(p, between); p.tools.close(); const got = await on(p, away); assert.doesNotMatch(got.reply, /Back/, away); assert.deepEqual([runs(p), labels()], [['pasta'], []], `${between}: ${away}`);
+  }
   // four minutes later they are gone for good, and with notes switched off since it is said that none came back
   p = await start(); setClock(time + 4 * 60000); await on(p, 'undo'); assert.deepEqual(labels(), []);
   p = await start(); await request('POST', 'pc/kept-switch', { on: false }, false);
@@ -327,6 +331,9 @@ test('"cancel that" said on another phone takes nothing from the one that remove
   await on('phonetwo', 'what time is it'); await on('phonetwo', 'undo'); assert.equal(items().length, 0, 'nor does "undo" on another phone bring it back');
   await on('phoneone', 'what time is it');
   const r = await on('phoneone', 'undo'); assert.equal(r.reply, 'Back as it was.'); assert.equal(items().length, 1);
+  // set again meanwhile on the other phone: it is there once, not twice
+  await yes('phoneone', await on('phoneone', 'cancel all reminders')); await yes('phonetwo', await on('phonetwo', 'remind me tomorrow at nine to call Sam'));
+  await on('phoneone', 'undo'); assert.equal(items().length, 1, 'not twice');
   fs.rmSync(file, { force: true });
 });
 

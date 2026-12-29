@@ -159,6 +159,7 @@ function plainUndo(said) {
   const rest = s.replace(BEFORE_UNDO, '');
   return UNDO_TOO.test(rest) || (rest !== s && /^(?:please )?undo(?: (?:that|it))?$/i.test(rest)) ? 'undo' : said;
 }
+const AWAY = /\b(?:scrap|bin|remove|delete) (?:that|it)\b/i;            // after a question these are about what was asked for (a note, a list), and bring nothing back
 const lastChanged = (name) => [`What you said last changed nothing. To take back the app's last change, say "undo the change to ${name}".`, `上一句话什么都没有改。要撤销这个应用的上一次修改，请说“恢复${name}的上一个版本”。`];
 
 const SLIP = /^(?:(?:oh|no|wait|oops|sorry)[,.! ]+)*(?:that was (?:a mistake|an accident|wrong)|i (?:did not|didn['’]t) (?:mean|want) (?:that|to do that))[.! ]*$/i;
@@ -185,7 +186,7 @@ function match(text, ctx) {
   if (last && ctx.about?.kind === 'did') return null;
   // reminders a tap has just removed come back, and today's, which that tap stopped on the glasses, with them: also when something
   // was only asked since, and when it is asked politely ("can you put them back"). An order, or a touch that changed a timer or a list since, is what "undo" is about instead
-  const { removed } = mine(), gone = (last || (wantsBack(bare(said)) && !ctx.maker?.answering?.())) && !['app', 'builder'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang' && removed && !removed.past && removedJustNow(removed.id) ? removed : null;
+  const { removed } = mine(), gone = (last || (wantsBack(bare(said)) && !ctx.maker?.answering?.())) && !['app', 'builder'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang' && removed && !removed.past && !('after' in removed && AWAY.test(said)) && removedJustNow(removed.id) ? removed : null;
   if (gone) {
     const did = ctx.about?.last, touched = did && did.at !== gone.before, since = 'after' in gone && did?.at !== gone.after, today = Boolean(gone.today && touched && did.kind === 'timer' && did.did === 'stop');
     if (!since && (!touched || today)) return { phrase: said, undo: true, restore: gone.id, today };
@@ -207,7 +208,7 @@ function match(text, ctx) {
   }
   // a timer changed a moment ago and nothing done since: still taken back after a sentence that only asked something or was refused.
   // Not a new timer: after only a question nothing is removed
-  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && ctx.about?.last?.kind === 'timer' && ['stop', 'add', 'set', 'pause', 'resume', 'restart'].includes(ctx.about.last.did) && Date.now() - ctx.about.last.at < JUST_NOW_MS) {
+  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !AWAY.test(said) && ctx.about?.last?.kind === 'timer' && ['stop', 'add', 'set', 'pause', 'resume', 'restart'].includes(ctx.about.last.did) && Date.now() - ctx.about.last.at < JUST_NOW_MS) {
     // those were today's reminders, stopped by the tap that removed the saved ones: all of them, or it would seem that all are back
     if (removed?.today && ctx.about.last.did === 'stop' && ctx.about.last.at === removed.after && removedJustNow(removed.id)) return { phrase: said, undo: true, restore: removed.id, today: true };
     return { phrase: said, undo: true, nothing: true, back: 'timer' };
