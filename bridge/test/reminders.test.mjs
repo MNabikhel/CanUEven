@@ -207,6 +207,127 @@ test('two reminders for another day in one sentence: neither is set, and the sec
   for (const one of ['remind me on Friday to buy bread and milk', 'remind me on Friday, at two, to call Sam', 'remind me tomorrow, at two to call Sam']) assert.equal((await say(one)).tool?.kind, 'reminders', one);
 });
 
+test('a day or a time put right after the tap takes the place of the reminder just set, however shortly it is said', async () => {
+  const kept = () => items().map((i) => `${new Date(i.at).toISOString().slice(5, 16)} ${i.label}`);
+  for (const [first, said, want] of [
+    ...['no friday', 'no, friday', 'actually friday', 'friday instead', 'make it friday', 'no, make it friday', 'no, not thursday, friday'].map((s) => ['remind me thursday at nine dentist', s, '12-25T09:00 Dentist']),
+    ...['no at ten', 'no, at ten', 'make it ten'].map((s) => ['remind me thursday at nine dentist', s, '12-24T10:00 Dentist']),
+    ['周四九点提醒我看牙医', '不对，改成星期五', '12-25T09:00 看牙医'], ['周四九点提醒我看牙医', '不是周四，是周五', '12-25T09:00 看牙医'], ['周四九点提醒我看牙医', '不对，十点', '12-24T10:00 看牙医'],
+  ]) {
+    fs.rmSync(file, { force: true });
+    const p = page(); await set(p, first);
+    const r = await say(said);
+    assert.match(r.tool?.text ?? '', /\n(?:Instead of:|替换：) .*9:00$/, `${said}: ${r.reply}`);
+    assert.equal(items().length, 1, 'nothing without a tap');
+    p.tools.take(r.tool); await p.tap();
+    assert.deepEqual(kept(), [want], said);
+  }
+  // of two, the one set last; one that was only offered is no longer there to be tapped; and long after, nothing is changed
+  fs.rmSync(file, { force: true });
+  const p = page(); await set(p, 'remind me thursday at nine dentist'); await set(p, 'remind me saturday at two to call mum');
+  p.tools.take((await say('no friday')).tool); await p.tap();
+  assert.deepEqual(kept(), ['12-24T09:00 Dentist', '12-25T14:00 Call mum']);
+  const offered = await say('remind me monday at nine plumber'), right = await say('no tuesday');
+  assert.doesNotMatch(right.tool.text, /Instead of/);
+  assert.equal((await request('POST', 'do/reminders-yes', { id: offered.tool.id })).json.ok, false);
+  assert.equal(items().length, 2);
+  await set(p, 'remind me sunday at nine to run'); setClock(time + 11 * 60000);
+  assert.equal((await say('no monday')).tool, undefined); assert.equal(items().length, 3);
+  setClock(NOW); fs.rmSync(file, { force: true });
+});
+
+test('"undo" after "cancel all reminders" and its tap brings back every one of them, today\'s and the saved ones', async () => {
+  const labels = () => items().map((i) => i.label).sort(), runs = (p) => p.tools.timers.map((t) => t.label || t.seconds).sort();
+  /** A sentence with all that the page says of its tools, as app.html does it. */
+  const on = async (p, text) => {
+    setClock(time + 2000); p.tools.away();
+    const { json } = await request('POST', 'ask-text?zone=UTC', { text }, true, { 'X-Tools': Buffer.from(JSON.stringify({ about: p.tools.about, has: p.tools.has, timers: p.tools.timers, hour12: false })).toString('base64') });
+    if (json.tool) p.tools.take(json.tool);
+    await p.wait(); return json;
+  };
+  const start = async (cancel = 'cancel all reminders', today = true) => {
+    setClock(NOW); fs.rmSync(file, { force: true }); await request('POST', 'reset', {});
+    const p = page(); await on(p, 'set a pasta timer for nine minutes');
+    if (today) for (const s of ['remind me at 8 pm to eat', 'remind me at 9 pm to run']) await on(p, s);
+    for (const s of ['remind me tomorrow at nine to call Zebedee', 'remind me on Friday at two to pay rent']) { await on(p, s); await p.tap(); }
+    assert.deepEqual([runs(p), labels()], [today ? ['eat', 'pasta', 'run'] : ['pasta'], ['Call Zebedee', 'Pay rent']]);
+    if (cancel) { await on(p, cancel); await p.tap(); }
+    return p;
+  };
+  for (const [cancel, back, today] of [['cancel all reminders', 'undo'], ['cancel all reminders', 'put it back'], ['cancel all reminders', 'undo that'], ['取消所有提醒', '撤销'], ['取消所有提醒', '撤銷'], ['cancel all reminders', 'undo', false]]) {
+    const p = await start(cancel, today); assert.deepEqual([runs(p), labels()], [['pasta'], []], cancel);
+    const r = await on(p, back);
+    assert.match(r.reply, /^(?:Back as it was\.|已恢复。)$/, `${back}: ${r.reply}`);
+    assert.deepEqual([runs(p), labels()], [today === false ? ['pasta'] : ['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']], back);
+  }
+  // one of them
+  let p = await start('cancel the rent reminder'); assert.deepEqual(labels(), ['Call Zebedee']);
+  await on(p, 'undo'); assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']]);
+  // before the tap nothing went; "never mind" takes nothing back; and an order or a question since is what "undo" is about
+  p = await start(''); await on(p, 'cancel all reminders'); await on(p, 'undo'); assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']]);
+  for (const said of [['never mind'], ['set a tea timer for five minutes', 'undo'], ['forget everything', 'undo']]) { p = await start(); for (const s of said) await on(p, s); assert.deepEqual(labels(), [], said.join()); }
+  // four minutes later they are gone for good, and with notes switched off since it is said that none came back
+  p = await start(); setClock(time + 4 * 60000); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await request('POST', 'pc/kept-switch', { on: false }, false);
+  const r = await on(p, 'undo'); assert.match(r.reply, /notes are switched off/); assert.deepEqual([runs(p), labels()], [['pasta'], []]);
+  await request('POST', 'pc/kept-switch', { on: true }, false);
+  assert.doesNotMatch(log, /Zebedee/);
+  setClock(NOW); fs.rmSync(file, { force: true });
+});
+
+test('the card says before the tap which reminder goes: its words when they are other ones, and that one goes also where none may be shown', async () => {
+  for (const [first, said, line] of [
+    ['remind me friday at nine to call Sam', 'no, call Tom', 'Instead of: Friday 25 December, 9:00 Call Sam'], ['remind me friday at nine to call Sam', 'no monday', 'Instead of: Friday 25 December, 9:00'],
+    ['remind me friday at nine to call Sam', 'no, I said set a reminder for monday to water the plants', 'Instead of: Friday 25 December, 9:00 Call Sam'],
+    ['周五九点提醒我给小李打电话', '不是小李，是小王', '替换： 12月25日星期五 9:00 给小李打电话'], ['週五九點提醒我給小李打電話', '不是週五，是週六', '替换： 12月25日星期五 9:00'],
+  ]) {
+    fs.rmSync(file, { force: true });
+    const p = page(); await set(p, first);
+    const { tool } = await say(said);
+    assert.equal(tool.text.split('\n').at(-1), line, said);
+    p.tools.take(tool); p.fits(); assert.ok(p.screen.replace(/\s+/g, ' ').includes(line), p.screen);
+  }
+  for (const [first, said, line] of [['remind me friday at nine to call Sam', 'no monday', 'Instead of the one before.'], ['remind me friday at nine to call Sam', 'make it monday', 'Instead of the one before.'], ['周五九点提醒我看牙医', '不是周五，是周六', '替换前一个提醒。']]) {
+    fs.rmSync(file, { force: true });
+    const p = page(); await set(p, first);
+    await request('POST', 'pc/kept-switch', { encryptedOnly: true }, false);
+    const { tool } = await say(said);
+    await request('POST', 'pc/kept-switch', { encryptedOnly: false }, false);
+    assert.equal(tool.text.split('\n').at(-1), line, said);
+    p.tools.take(tool); await p.tap(); assert.equal(items().length, 1, said);
+  }
+  // nothing was set before: nothing goes
+  fs.rmSync(file, { force: true });
+  await say('remind me friday at nine to call Sam'); assert.equal((await say('no monday')).tool.text, 'Monday 28 December, 9:00\nCall Sam');
+});
+
+test('"cancel that" said on another phone takes nothing from the one that removed the reminder', async () => {
+  fs.rmSync(file, { force: true }); await request('POST', 'reset', {});
+  const on = async (who, text, about) => (await request('POST', 'ask-text?zone=UTC', { text }, true, { 'X-Page': who, 'X-Tools': Buffer.from(JSON.stringify({ hour12: false, ...about })).toString('base64') })).json;
+  const yes = (who, r) => request('POST', 'do/reminders-yes', { id: r.tool.id }, true, { 'X-Page': who });
+  await yes('phoneone', await on('phoneone', 'remind me tomorrow at nine to call Sam')); await yes('phoneone', await on('phoneone', 'cancel all reminders'));
+  assert.equal(items().length, 0);
+  await on('phonetwo', 'cancel that'); assert.equal(items().length, 0);
+  const r = await on('phoneone', 'undo'); assert.equal(r.reply, 'Back as it was.'); assert.equal(items().length, 1);
+  fs.rmSync(file, { force: true });
+});
+
+test('with notes switched off, only the reminders kept on the computer are said not to ring', async () => {
+  fs.rmSync(file, { force: true });
+  await set(page(), 'remind me tomorrow at nine to call Sam');
+  await request('POST', 'pc/kept-switch', { on: false }, false);
+  const today = { hour12: false, has: ['timer'], timers: [{ seconds: 21600, label: 'eat', left: 21000, at: true, clock: 1200 }] };
+  const ask = async (text, tools) => (await request('POST', 'ask-text?zone=UTC', { text }, true, { 'X-Tools': Buffer.from(JSON.stringify(tools)).toString('base64') })).json.reply;
+  const kept = /^The reminders kept on your computer are not shown, and do not ring, while notes are switched off\./;
+  for (const text of ['what are my reminders', 'cancel all reminders']) { const said = await ask(text, today); assert.match(said, kept, text); assert.match(said, /\nFor what runs today, say: show my timers\.$/, text); }
+  assert.doesNotMatch(await ask('what are my reminders', { hour12: false }), /today/);
+  assert.match(await ask('我有什么提醒', today), /^记事功能关闭时，保存在电脑上的提醒不会显示，也不会响起。.*\n今天正在计时的，可以说“显示计时器”。$/u);
+  await request('POST', 'settings', { chinese: 'traditional' }, false);
+  assert.match(await ask('我有什麼提醒', today), /^記事功能關閉時，保存在電腦上的提醒不會顯示，也不會響起。/u);
+  await request('POST', 'settings', { chinese: 'simplified' }, false); await request('POST', 'pc/kept-switch', { on: true }, false);
+  fs.rmSync(file, { force: true });
+});
+
 test('"no, make that ten" after a reminder for another day is about that reminder, and no timer is touched', async () => {
   fs.rmSync(file, { force: true });
   const p = page();

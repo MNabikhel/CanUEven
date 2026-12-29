@@ -9,6 +9,7 @@ import { holdList } from '../features/connect-service.mjs';
 import builder from '../features/builder.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
+import reminders from '../features/reminders.mjs';
 import { watched } from './fixtures/watch.mjs';
 
 test('"Build this as an app?" waits for its tap for a short time, and then the wish is dropped', async (t) => {
@@ -67,4 +68,20 @@ test('the names on a list that was looked up leave memory when "the second one" 
   assert.equal(await inMemory(), true, 'the check cannot see what is held');
   t.mock.timers.tick(6 * 60000);
   assert.equal(await inMemory(), false, 'still in memory after its time');
+});
+
+test('a reminder that was removed is held for "undo" for three minutes, and not after "forget everything"', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.parse('2026-12-22T14:00:00Z') });
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'sec-kept-')), label = () => Buffer.from('VmlzaXQgUXVhc3RlbGhvZg==', 'base64').toString();
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(folder, 'remembered.json'), '{"on":true,"items":[]}');
+  const ctx = { folder, lang: 'en', zone: 'UTC', script: async (x) => x }, inMemory = async () => (await heapText()).includes(label());
+  const removed = async () => {
+    fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'made-up', at: Date.now() + 864e5, label: label() }] }));
+    const { tool: { id } } = await reminders.run({ do: 'cancel', all: true }, ctx);
+    await reminders.phone['POST reminders-yes'](ctx, { body: { id } });
+  };
+  await removed(); assert.equal(await inMemory(), true, 'the check cannot see what is held');
+  t.mock.timers.tick(3 * 60000); assert.equal(await inMemory(), false, 'still in memory after its time');
+  await removed(); reminders.held(ctx, 'everything'); reminders.forget('everything'); assert.equal(await inMemory(), false, 'still in memory after "forget everything"');
 });

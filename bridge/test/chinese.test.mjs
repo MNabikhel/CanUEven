@@ -65,3 +65,35 @@ test('the same through 撤回 of the order just given', async () => {
   const now = { ...ctx, has: ['timer'], about: { kind: 'timer', timers: [{}], last: { kind: 'timer', did: 'start', at: Date.now() } } };
   assert.equal((await takeback.run(takeback.match('撤回', now), now)).reply, '已撤回。');
 });
+
+// English with a Chinese word in it: features/chinese/clock.mjs took "remind me" at its start for its own and lost the time
+const inEnglish = async (s, more = {}) => {
+  const got = await featureFor(s, { text: s, zh: false, lang: 'en', typed: true, tools: true, zone: 'UTC', folder, appsFolder: path.join(root, 'apps'), script: (t) => t, about: null, cfg: { workIq: false }, maker, later: () => ({ lang: 'en', script: (t) => t, folder, appsFolder: path.join(root, 'apps'), cfg: { workIq: false } }), kept: () => true, before: null, ...more }, RULES);
+  return got ? { who: `${got.feature.name}:${got.asked.do}`, asked: got.asked } : { who: '', asked: {} };
+};
+test('an English reminder with a Chinese word in it keeps its time and its words', async () => {
+  for (const [s, who, has] of [
+    ['remind me in ten minutes to buy 牛奶', 'basics:start', { seconds: 600, label: 'buy 牛奶', remind: true }], ['remind me to buy 牛奶 in ten minutes', 'basics:start', { seconds: 600, label: 'buy 牛奶' }],
+    ['remind me in an hour to buy 雞蛋', 'basics:start', { seconds: 3600, label: 'buy 雞蛋' }], ['remind me at 3pm to call 妈妈', 'basics:clock', { h: 3, half: 'pm', label: 'call 妈妈' }],
+    ['remind me at five to call 媽媽', 'basics:clock', { h: 5, label: 'call 媽媽' }], ['remind me tonight at eight to call 妈妈', 'basics:clock', { h: 8, half: 'pm', label: 'call 妈妈' }],
+    ['remind me tomorrow at 3pm to call 妈妈', 'reminders:set', { day: { plus: 1 }, label: 'call 妈妈' }], ['remind me on Thursday at nine to call 妈妈', 'reminders:set', { label: 'call 妈妈' }],
+    ['remind me that 妈妈 likes tea', 'kept:keep', {}], ['remind me to buy 牛奶', 'basics:when', {}],
+    // asked politely in Chinese first
+    ['请 remind me at 3pm to call 妈妈', 'basics:clock', { h: 3, half: 'pm', label: 'call 妈妈' }], ['麻煩 remind me tomorrow at 3pm to call 媽媽', 'reminders:set', { day: { plus: 1 }, label: 'call 媽媽' }], ['帮我 remind me in ten minutes to call mum', 'basics:start', { seconds: 600, label: 'call mum' }],
+    // the time said in Chinese goes on being read
+    ['remind me 三点 to call mum', 'basics:clock', { h: 3 }], ['remind me 下午三点 to call mum', 'basics:clock', { h: 3, half: 'pm' }],
+  ]) {
+    const got = await inEnglish(s);
+    assert.equal(got.who, who, s);
+    for (const [k, v] of Object.entries(has)) assert.deepEqual(got.asked[k], v, `${s}: ${k}`);
+  }
+  for (const s of ['do not remind me at 3pm to call 妈妈', "don't remind me to call 妈妈", 'did you remind me to buy 牛奶?', 'remind me what 牛奶 means', 'remind me how to say 牛奶']) assert.equal((await inEnglish(s)).who, '', s);
+});
+test('a reminder with a Chinese name is moved by it in an English sentence', async () => {
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: 'call 妈妈', left: 599, at: true, clock: 900 }] };
+  const { who, asked } = await inEnglish('move the 妈妈 reminder to four', { about });
+  assert.deepEqual([who, asked.name, asked.found?.length, asked.when?.time?.h], ['reminders:move', '妈妈', 1, 4]);
+  // written the other way than it was set
+  assert.equal((await inEnglish('move the 媽媽 reminder to four', { about })).asked.found?.length, 1);
+  for (const s of ['do not move the 妈妈 reminder to four', 'did you move the 妈妈 reminder to four?']) assert.notEqual((await inEnglish(s, { about })).who, 'reminders:move', s);
+});

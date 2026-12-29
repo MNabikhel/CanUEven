@@ -344,7 +344,7 @@ cloud services, Microsoft's program and connected services.
 | File, in `bridge/` | What is in it | Written when | Where to delete it |
 | --- | --- | --- | --- |
 | `kept/remembered.json` | What you asked it to remember | You tap on the words it shows, after switching this on under My things | My things |
-| `kept/reminders.json` | Reminders for another day: the words, the day and time | You tap on the words it shows, with notes switched on under My things | Say "cancel the ... reminder" or "forget everything". One that has rung goes once your phone has shown it. The file goes with the last one |
+| `kept/reminders.json` | Reminders for another day: the words, the day and time | You tap on the words it shows, with notes switched on under My things | Say "cancel the ... reminder" or "forget everything". One you cancel is held in memory for three minutes, for "undo". One that has rung goes once your phone has shown it. The file goes with the last one |
 | `kept/cards/` | Flash cards | You choose "Keep these cards", or write them on My things | My things |
 | `kept/talks/` | Your talks | You save one on My things | My things |
 | `kept/papers/` | The text of papers you added, not the files | You add one on My things | My things |

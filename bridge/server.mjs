@@ -2493,6 +2493,7 @@ async function api(req, res, route, query) {
     const from = { ...tools, encrypted, sealed: Boolean(req.sealed), here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before: cameIn === forgotten ? before : null, last: cameBefore };
     const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });
     ctx.lastDeed = lastDeed;
+    ctx.corrected = corrected;                                            // "no, Friday": the sentence before this one, said again with that in it (features/reminders.mjs)
     // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
     const offerTo = {
       // not with notes off, and not where their words may not be shown (features/kept.mjs): an offer says them
