@@ -16,6 +16,7 @@ before(async () => {
 after(async () => { for (const end of ends) await end(); });
 
 /** What the last of these sentences gives: "timer call Anna 1800", "timer call Anna at 20:00", "Friday 8 January, 9:00 Call Anna", or the reply. */
+let running = [];                          // what is there on the glasses after it: "bread 1200", "take pills (reminder)"
 async function last(...said) {
   await w.post('reset', {});
   const tools = makeTools({ draw() {}, post: async () => ({}) });
@@ -25,6 +26,7 @@ async function last(...said) {
     got = await w.ask(text, { query: `zone=${encodeURIComponent(HERE)}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, card: tools.card, has: tools.has, timers: tools.timers })).toString('base64') } });
     if (got.tool) tools.take(got.tool);
   }
+  running = tools.timers.map((t) => `${t.label} ${t.at ? '(reminder)' : t.seconds}`);
   const t = got.tool;
   return !t ? got.reply : t.kind === 'timer' ? `timer ${t.label} ${t.clock !== undefined ? `at ${Math.floor(t.clock / 60)}:${String(t.clock % 60).padStart(2, '0')}` : t.seconds}` : String(t.text ?? t.kind).replaceAll('\n', ' ');
 }
@@ -91,4 +93,24 @@ test('after "When?", a question is a question, and only the next sentence is the
   assert.ok(performance.now() - from < 10_000, `${Math.round(performance.now() - from)} ms`);
   // Reset forgets what waited
   await last(whole, 'tonight'); assert.equal(await last('at eight'), 'MODEL');
+});
+
+test('a correction after a reminder that was not set is about that reminder, and a timer that runs is left alone', async () => {
+  const BREAD = 'set a 20 minute bread timer', PILLS = 'remind me at ten to take pills', bread = 'bread 1200';
+  assert.match(await last(BREAD, PILLS), /AM or/); assert.deepEqual(running, [bread]);
+  for (const [said, at] of [['no, at nine', '21:00'], ['no, nine', '21:00'], ['make it nine', '21:00'], ['no, at 9:15', '21:15'], ['sorry, I meant at quarter to nine', '20:45'], ['pm', '22:00']]) {
+    assert.equal(await last(BREAD, PILLS, said), `timer take pills at ${at}`, said); assert.deepEqual(running, [bread, 'take pills (reminder)'], said);
+  }
+  for (const said of [[PILLS, 'no, at ten'], ['remind me to take pills', 'no, at ten']]) { assert.match(await last(BREAD, ...said), /AM or/, said.join(' > ')); assert.deepEqual(running, [bread], said.join(' > ')); }
+  assert.match(await last(BREAD, 'remind me next week to pay the rent', 'no, at ten'), /^Which day/); assert.deepEqual(running, [bread]);
+  assert.match(await last(BREAD, 'remind me next week to pay the rent', 'at ten', 'monday'), /10:00 Pay the rent$/);
+  for (const [said, at] of [['不对，九点', '21:00'], ['不对，晚上九点', '21:00'], ['下午', '22:00']]) {
+    assert.equal(await last('定一个20分钟的面包计时器', '十点提醒我吃药', said), `timer 吃药 at ${at}`, said); assert.deepEqual(running, ['面包 1200', '吃药 (reminder)'], said);
+  }
+  // straight after the timer: a time of day is no length, and a length still is one
+  assert.match(await last(BREAD, 'no, at ten'), /^Nothing was changed/); assert.deepEqual(running, [bread]);
+  for (const said of ['make it ten', 'no, ten', 'no, ten minutes']) { await last(BREAD, said); assert.deepEqual(running, ['bread 600'], said); }
+  // the timer by its name is the timer; and one that was set is not set twice
+  await last(BREAD, PILLS, 'make the bread timer nine minutes'); assert.deepEqual(running, ['bread 540']);
+  assert.equal(await last('remind me at 5 pm to call Anna', 'at six'), 'MODEL'); assert.equal(running.length, 1);
 });
