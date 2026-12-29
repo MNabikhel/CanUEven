@@ -117,6 +117,7 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   says "Not noted yet", although it is there. The same with "I took my medicine" and "when did I last take my pills", and
   with 给宝宝喂奶了 and 上次喂宝宝是什么时候. Ask with the same words, or open the app and look at its list. **Do not go by "Not
   noted yet" alone before you give a medicine again.**
+- Ready Together: "the potatoes are in" said twice, then a swipe up: it says "Taken back", but they stay started.
 - Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it.
 
 ## Making an app by talking
