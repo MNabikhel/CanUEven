@@ -32,6 +32,8 @@ back, say or type the change again.
   sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
 - With no AI chosen, a wish for an app that fits none of the ready designs is answered "Building it now" or "Building your
   app". Nothing is built: the screen **Apps** says so. Choose an AI first.
+- "Change Promises: show the days in red" typed on Settings does not change the app. Say "change my Promises app: ...".
+- With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
 - With Traditional Chinese chosen, a timer that rings on the computer's page can say so in Simplified characters.
 
 ## Dead ends
@@ -148,7 +150,7 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
 - A timer cannot be renamed by voice.
-- A reminder without words ("remind me at five", 十分钟后提醒我) counts as a timer, so "stop the timer" stops it.
+- A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
 - 把第一个计时器关掉 ("turn the first timer off") with one timer and one reminder says there is none, and changes nothing.
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the

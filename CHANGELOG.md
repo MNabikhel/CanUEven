@@ -49,7 +49,8 @@ Reminders for another day stay, if you had saved them under **My things**.
   Say "connect my Outlook calendar" and Outlook's steps open. Say "forget my locker" and My things opens, where you
   delete it yourself. Typing "yes" never keeps or deletes anything: that takes a press.
 - **You see what rings on every screen of the computer's page.** A timer, a reminder or a text you sent from the glasses
-  stands in one line above that field, with a button. The browser tab gets a dot, never the words.
+  stands in one line above that field, with a button; in a very low window scroll down for it. The browser tab gets a
+  dot, never the words.
 - **"Put that on my computer" means the answer on your glasses,** also when you asked something else on the computer
   meanwhile.
 - **"Undo" in the chat line** on the computer takes back the timer or list change you just made there.
