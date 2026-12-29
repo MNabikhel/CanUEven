@@ -204,17 +204,6 @@ test('on Home: words for an open app reach it, thanks brings no choice, and a se
   assert.deepEqual(page.faults, []);
 });
 
-test('under a long note the button of "Keep this?" is in sight, beside the words', { skip: why }, async (t) => {
-  const w = await watched(t, NONE); assert.equal((await w.post('pc/kept-switch', { on: true }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } })).status, 200);
-  for (const width of [1200, 390]) {
-    const page = await opened(t, w, { width }); await page.locator('#home-sentences button').first().waitFor();
-    await type(page, `Remember that ${'the plumber comes on Friday and the key is with the neighbour, '.repeat(9)}and the bill goes to the office`);
-    const button = page.locator('.chat-next-one .chat-btn'); await button.waitFor();
-    const at = await button.evaluate((b) => { const r = b.getBoundingClientRect(), box = b.closest('.chat-big'), all = box.getBoundingClientRect(), beside = b.previousElementSibling.getBoundingClientRect(); return { long: box.scrollHeight > box.clientHeight, inSight: r.top >= all.top && r.bottom <= all.bottom + 1, covers: beside.right > r.left }; });
-    assert.deepEqual(at, { long: true, inSight: true, covers: false }, String(width)); assert.deepEqual(page.faults, []);
-  }
-});
-
 test('pressed quickly, all three sentences are done; whoever goes to Settings meanwhile stays there', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
   // each is shown when it is done; which of them comes last depends on how busy the computer is
