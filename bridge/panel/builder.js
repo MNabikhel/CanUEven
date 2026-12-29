@@ -17,8 +17,9 @@ const OTHER = '*', FEW = 6;
 /** The order of the cards: the six that show best what the glasses are for come first. Any other comes after them. */
 const ORDER = ['home-by', 'two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'focus-tree', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'ready-together', 'look-up', 'friend-sky', 'score', 'spin-it', 'draw-this', 'mind-reader', 'three-cards'];
 const place = (a) => ORDER.indexOf(a.id) + 1 || ORDER.length + 1;
-/** Their pictures show made-up people, meetings or to-dos, and say so. */
-const PEOPLE = new Set(['home-by', 'next-meeting', 'day-board', 'promises', 'my-week', 'meeting-pilot', 'friend-sky']);
+/** Their pictures show made-up people, meetings, to-dos or numbers, as if someone had put them in, and say so. (Ready Together and Far Windows say it in the picture.) */
+const PEOPLE = new Set(['home-by', 'two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'friend-sky',
+  'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf', 'fair-split', 'coffee-round']);
 const NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 /** The line under the list, while some of these wait for something to be connected: [one of them, several]. */
 const NEEDS = {
@@ -613,9 +614,9 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     /** What to say to open the app that was made from these words, or '' (panel/try-first.js). */
     async madeFrom(text) { const a = (await get('own-apps')).apps.find((one) => !one.included && one.request && text.includes(one.request)); return a ? orderFor(a) : ''; },
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language
-     *  of the screen. open: what to say to open it; person: its picture shows made-up people. Not one that was put away. */
+     *  of the screen. open: what to say to open it; person: its picture shows something made up. Not one that was put away. */
     async pictures(ids) {
       samples ??= (await get('own-apps-samples')).samples; const { apps: there } = await get('own-apps');
-      return ids.map((id) => [there.find((a) => a.id === id), sampleOf(id)]).filter(([a, s]) => a && s).map(([a, s]) => { const canvas = make('canvas', { className: 'shot', ariaHidden: 'true' }), name = nameOf(a); if (zh()) canvas.lang = lang; return { id: a.id, name, open: orderFor(a), person: a.id === 'next-meeting', canvas, paint: () => paintOn(canvas, { shapes: s.shapes }, { asSeen: true }) }; });
+      return ids.map((id) => [there.find((a) => a.id === id), sampleOf(id)]).filter(([a, s]) => a && s).map(([a, s]) => { const canvas = make('canvas', { className: 'shot', ariaHidden: 'true' }), name = nameOf(a); if (zh()) canvas.lang = lang; return { id: a.id, name, open: orderFor(a), person: PEOPLE.has(a.id), canvas, paint: () => paintOn(canvas, { shapes: s.shapes }, { asSeen: true }) }; });
     }, busy: () => Boolean(watching) || jobs.some((j) => j.state === 'building') };
 }
