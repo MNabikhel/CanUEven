@@ -124,3 +124,18 @@ test('once an AI was chosen, nothing leads to the choice on Home, which is not t
   }
   assert.equal((await (await says(t, NONE))('How do I choose an AI?', { screen: 'home' })).show.place, 'home.choose', 'with none chosen it is there');
 });
+
+test('an answer that breaks off in the middle: why, and one press asks again', async (t) => {
+  const server = http.createServer(async (req, res) => {
+    let body = ''; for await (const c of req) body += c;
+    if (req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: [{ id: 'made-up' }] })); }
+    if (!JSON.parse(body).stream) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ choices: [{ message: { content: '{}' } }] })); }
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'The sky is blue because' } }] })}\n\n`); setTimeout(() => res.destroy(), 200);
+  });
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); }); t.after(() => { server.closeAllConnections(); server.close(); });
+  const url = `http://127.0.0.1:${server.address().port}/v1`, say = await says(t, { env: { PROVIDER: 'openai', LLM_MODEL: 'made-up', OPENAI_API_KEY: 'sk-made-up-0123456789abcdefghij', OPENAI_BASE_URL: url }, also: [url] });
+  for (const [text, says_, again] of [['why is the sky blue?', /^OpenAI stopped in the middle of its reply\./, 'Ask again'], ['天空为什么是蓝色的？', /^OpenAI 回答到一半就停了/, '再问一次']]) {
+    const line = await say(text, { screen: 'home' });
+    assert.match(line?.text ?? 'no line: only an error', says_); assert.deepEqual(line.choose, [{ label: again, say: text }]);
+  }
+});
