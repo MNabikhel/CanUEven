@@ -40,7 +40,7 @@ seconds, then what was on the display before is back.
 | **Work Time** | "Start working on the report", "I stopped working", "What am I working on?" | 收工 | The project |
 | **Score** | "Point for us", "What's the score?" | 对方得一分 | A match that is going on |
 | **Money Tank** | "I spent 8 on lunch", "How much money do I have left?" | 我花了8块钱 | A budget |
-| **Fridge Shelf** | "I put the soup in the fridge", "We finished the soup", "What's in my fridge?" | 我把汤放进冰箱了，汤喝完了 | No |
+| **Fridge Shelf** | "I put the soup in the fridge", "What's in my fridge?" | 我把汤放进冰箱了 | No |
 | **Paper Kites** | "Sam owes me the budget", "Who owes me?" | 小王欠我预算 | No |
 | **Fair Split** | "Ben paid 12 pounds for milk", "Cat paid 16 for the taxi for me and Cat", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
 | **Coffee Round** | "Sam made the tea", "Whose turn is it to make tea?" | 现在该谁泡茶 | The person |
@@ -94,7 +94,7 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star, and the next open one comes by itself. A missed day takes nothing away. |
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". When you ask for something that is noted in other words, you see what is close to it, under its own name. It gives no medical advice. |
-| **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. It reminds you at nine on that day, and later the same day of what you promise for today: at the hour you said, if you said one. What is late or due today stands on its first screen. "I sent Priya the budget" ends that promise, if you say the same words. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
+| **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. It reminds you at nine on that day, and later the same day of what you promise for today: at the hour you said, if you said one. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
 | **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
 
 **For meetings**
@@ -134,10 +134,6 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | App | What it does |
 | --- | --- |
 | **Look Up** | The planets, stars and constellations over your city tonight, and where to look. It cannot see clouds. |
-
-With one of these 28 open, its lowest line can also be said: hold and say "pause", "done" or "five more minutes"
-instead of the tap or swipe it stands for, in English or Chinese.
-What deletes, ends, pays or starts something over stays a tap or a swipe, and so does every touch of Three Cards.
 
 Home By, Next Meeting, Meeting Pilot and My Week use your calendar, Home By, Day Board and Promises your
 to-do list, if you connected one and say yes on the glasses. What the ones for work keep, and for how long, is in

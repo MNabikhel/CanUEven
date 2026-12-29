@@ -67,16 +67,11 @@ test('Last Time: it still asks when the words do not say that it is done, or nam
 
 // ---- Fridge Shelf
 const day = Math.round(Date.UTC(2026, 11, 22) / 86400000), shelf = (...foods) => ({ items: foods.map((f, i) => ({ n: f, by: day + 2 + i })) }), left = (kept) => kept.items.map((x) => x.n);
-test('Fridge Shelf: what was eaten, finished or thrown away comes off the shelf when it is said, without the word "fridge"', async () => {
-  for (const said of ['I ate the soup', 'We finished the soup.', 'we ate the soup for dinner', "I've eaten the soup", 'I drank the soup', 'I threw away the soup', 'I threw the soup out', 'I used up the soup', 'the soup is gone', 'Soup is finished', 'I took the soup out of the fridge', 'I ate the soup from the fridge']) {
-    const r = await hears('fridge-shelf', said, { at, kept: shelf('Soup', 'Rice') }); assert.ok(r?.mine, said); assert.deepEqual(left(r.kept), ['Rice'], said); assert.match(r.text, /^TAKEN OUT: Soup\n[^]*Swipe: put it back$/);
+test('Fridge Shelf: "we finished the soup" is no sentence for the closed app, and open a question or a correction takes nothing out', async () => {
+  for (const said of ['we finished the soup', 'the soup is gone', 'we finished the soup, no, the milk', '汤喝完了']) assert.ok(!(await hears('fridge-shelf', said, { at, kept: shelf('Soup', 'Milk', '汤') }))?.mine, said);
+  for (const [said, gone] of [['we finished the soup', ['Milk', '汤']], ['we finished the soup, no, the milk'], ['we finished the soup, I mean the milk'], ['we finished the soup?'], ['汤喝完了吗'], ['汤喝完了，不对']]) {
+    const a = open('fridge-shelf', { at, kept: shelf('Soup', 'Milk', '汤'), says: [said] }); await a.start(); await a.up(); await a.tap(); assert.deepEqual(left(a.kept), gone ?? ['Soup', 'Milk', '汤'], `${said}: ${a.text}`);
   }
-  for (const said of ['汤喝完了', '我把汤喝了', '我们吃完了汤', '我刚把汤扔了', '我把冰箱里的汤喝完了', '我把湯喝完了']) { const r = await hears('fridge-shelf', said, { at, kept: shelf(said.includes('湯') ? '湯' : '汤', '米饭') }); assert.ok(r?.mine, said); assert.deepEqual(left(r.kept), ['米饭'], said); }
-  assert.deepEqual(left((await hears('fridge-shelf', 'we finished the milk and the rice', { at, kept: shelf('Milk', 'Soup', 'Rice') })).kept), ['Soup']);
-});
-test('Fridge Shelf: what is not on the shelf, or was eaten only in part, changes nothing', async () => {
-  for (const said of ['I ate the sandwich', 'my patience is gone', 'I finished the report', 'I ate an egg', 'I ate some cheese', 'I ate half the soup', 'the party is finished', '手机没了', '鸡蛋没了', '一个鸡蛋吃掉了', '作业用完了']) assert.ok(!(await hears('fridge-shelf', said, { at, kept: shelf('Soup', 'Eggs', 'Cheese', '鸡蛋') }))?.mine, said);
-  assert.ok(!(await hears('fridge-shelf', 'I ate the soup', { at }))?.mine, 'nothing was ever put in');
 });
 test('Fridge Shelf: raw fish and mince are to be used before eggs and butter, whatever was put in first', async () => {
   const days = (a) => a.kept.items.map((x) => [x.n, x.by - day]);
@@ -134,4 +129,15 @@ test('Coffee Round: "I have green tea" sets up the wearer\'s own cup, and "I mad
 
 test('Last Time: two chores in one sentence are no question about somebody', async () => {
   for (const said of ['did the dishes and fed the cat', 'did the laundry and fed the cat', 'did my yoga and had a shower']) { const a = open('last-time', { at, says: [said] }); await a.start(); await a.tap(); assert.doesNotMatch(a.text, /Nothing was noted/, said); }
+});
+test('Last Time: whoever was fed a moment ago is never simply "not noted yet"', async () => {
+  for (const [noted, asked, name] of [['给宝宝喂了奶', '宝宝喂了吗', '给宝宝喂奶'], ['给宝宝喂了奶', '宝宝喂了没', '给宝宝喂奶'], ['给宝宝喂了奶', '喂宝宝了吗', '给宝宝喂奶'], ['给宝宝喂了奶', '上次喂宝宝是什么时候', '给宝宝喂奶'], ['给狗喂了食', '狗喂了吗', '给狗喂食'], ['给寶寶餵了奶', '寶寶餵了嗎', '奶'],
+    ['喂了宝宝', '给宝宝喂奶了吗', '喂宝宝'], ['给宝宝换了尿布', '宝宝换了吗', '尿布'], ['I gave the baby milk', 'did I feed the baby', 'Gave the baby milk'], ['I fed the baby', 'did I give the baby her bottle', 'Fed the baby'], ['I took vitamin D', 'did I take my vitamins', 'Took vitamin D']]) {
+    const zh = /\p{Script=Han}/u.test(noted), a = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [noted, asked] }); await a.start(); await a.tap(); assert.equal(a.kept.things?.length, 1, noted); const b = open('last-time', { at: new Date(+at + 600000), lang: zh ? 'zh' : 'en', says: [asked], kept: structuredClone(a.kept) });
+    await b.start(); await b.down(); await b.tap(); assert.ok(b.text.replace(/了/g, '').includes(name), `${asked}: ${b.text}`); assert.equal(b.kept.things.length, 1);
+    const h = await hears('last-time', asked, { at: new Date(+at + 600000), kept: a.kept }); if (h?.mine) assert.ok(h.text.replace(/了/g, '').includes(name), `closed, ${asked}: ${h.text}`);
+  }
+  for (const [noted, asked] of [['给宝宝喂了奶', '猫喂了吗'], ['给宝宝喂了奶', '宝宝洗了吗'], ['I gave the baby milk', 'did I feed the cat'], ['I gave the baby a bath', 'did I feed the baby'], ['I took vitamin D', 'did I take my pills']]) {
+    const zh = /\p{Script=Han}/u.test(noted), a = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [noted] }); await a.start(); await a.tap(); const b = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [asked], kept: structuredClone(a.kept) }); await b.start(); await b.down(); await b.tap(); assert.match(b.text, /Nothing noted for|没有记录：/, `${asked}: ${b.text}`); assert.doesNotMatch(b.text, /Close to|相近/);
+  }
 });

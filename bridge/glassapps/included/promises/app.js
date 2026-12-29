@@ -5,13 +5,13 @@ const WORDS = {
     title: 'Promises', hello: ['What did you say you would do?', '', '"send Priya the budget by Friday"', '"call the school tomorrow"'], keysHello: 'Tap: talk', hint: 'What will you do, and by when? Like:\n"send Priya the budget by Friday"', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', noAdd: 'Nothing was added.', make: 'Make a promise',
     keysNew: 'Tap: talk   Swipe: your promises', keysDue: 'Tap: talk   Down: open it', keysItem: 'Tap: done or change   Swipe: move', lateBy: '{n} days late', lateOne: '1 day late', moreToday: '+{n} today', moreLate: '+{n} late', and: ', ', noDay: 'no day', by: 'by {d}', today: 'today', tomorrow: 'tomorrow', inDays: '{d}, in {n} days', late: '{d}, {n} days late', yesterday: 'yesterday',
     check: 'Is this right?', keysCheck: 'Tap: keep it   Swipe: another day', menu: { done: 'Done', day: 'Another day', list: 'Into my to-do list', drop: 'Delete it', back: 'Back' }, keysMore: 'Tap: choose   Swipe: move', gone: 'Deleted', keysGone: 'Tap: my list   Down: bring it back', done: 'Done. Well kept!', keysDone: 'Tap: my list   Down: not done yet', sending: 'One moment...', inList: 'in your to-dos', keysBack: 'Tap: my list',
-    full: 'That is 40 promises. Finish one first.', remind: 'Today: {t}', soon: 'today, I remind you at {t}', others: ' and {n} more', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), stampKept: 'NOTED', stampSent: 'ADDED', stampDone: 'DONE',
+    full: 'That is 40 promises. Finish one first.', remind: 'Today: {t}', soon: 'today, {t}', others: ' and {n} more', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), stampKept: 'NOTED', stampSent: 'ADDED', stampDone: 'DONE',
   },
   zh: {
     title: '承诺', hello: ['你答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '轻点：说话', hint: '要做什么？什么时候之前？比如：\n“周五前把预算发给小李”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', noAdd: '没有添加任何内容。', make: '许个承诺',
     keysNew: '轻点：说话   滑动：看承诺', keysDue: '轻点：说话   下滑：打开', keysItem: '轻点：完成或更改   滑动：移动', lateBy: '晚了{n}天', lateOne: '晚了1天', moreToday: '今天还有{n}个', moreLate: '还有{n}个晚了', and: '，', noDay: '没有日期', by: '期限：{d}', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
     check: '对吗？', keysCheck: '轻点：记下   滑动：换日期', menu: { done: '完成', day: '改天', list: '加到待办清单', drop: '删掉', back: '返回' }, keysMore: '轻点：选择   滑动：移动', gone: '已删除', keysGone: '轻点：我的清单   下滑：恢复', done: '做完了，说到做到！', keysDone: '轻点：列表   下滑：还没做完', sending: '请稍等……', inList: '已在待办里', keysBack: '轻点：列表',
-    full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', soon: '今天，{t}提醒你', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampSent: '已加入', stampDone: '做到了',
+    full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', soon: '今天，{t}', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampSent: '已加入', stampDone: '做到了',
   },
 };
 let w, zh, items = [], at = 0, view = 'list', one = null, pick = 0, moving = false, message = '', busy = false, ended = 0, connected = false, flash = null;      // connected: there is a to-do list. flash: { one, text }, the stamp on a card for two seconds
@@ -193,22 +193,6 @@ function withName(name) {
   const plain = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), there = /[\u4e00-\u9fff]/.test(name) ? new RegExp(plain) : new RegExp(`(?<!\\p{L})${plain}(?!\\p{L})`, 'iu');
   return items.filter((i) => there.test(i.text));
 }
-const DID = { sent: 'send', gave: 'give', brought: 'bring', returned: 'return', finished: 'finish', paid: 'pay', called: 'call', wrote: 'write', bought: 'buy', made: 'make', fixed: 'fix', booked: 'book' };
-const DONE = new RegExp(`^(?:I(?:'ve| have)? )?(?:(?:just|already) )?(${Object.keys(DID).join('|')}) (.+?)(?: (?:just now|today|yesterday|this (?:morning|afternoon|evening)))?[\\s.!]*$`, 'i'), ZH_DONE = /^我?(?:已经|已經|刚刚|剛剛|刚才|剛才|刚|剛)?把(.+)了[\s。！!.]*$/;
-/** The words of a promise that count, in one order and without its hour: "send the budget to Priya" and "send the budget (Priya)" are "send Priya the budget". */
-function bare(text) {
-  const t = text.toLowerCase().replace(/’/g, "'").replace(/ ?[(（](?:morning|afternoon|evening|night|早上|上午|中午|下午|晚上?)[)）]$/, '');
-  if (/[\u4e00-\u9fff]/.test(t)) return t.replace(new RegExp(`^${ZH_AT}`), '').replace(/^把|[\s，,。]/g, '');
-  const [, who = '', name] = /^(.*) \(([^()]+)\)$/.exec(t) ?? [], s = (name ? who : t).replace(new RegExp(` ${AT}$`), ''), [, verb = '', rest] = new RegExp(`^(?:(${Object.values(DID).join('|')}) )?(.+)$`).exec(s) ?? [];
-  const to = /^(.+) to (.+)$/.exec(rest ?? ''), all = name ? [verb, name, rest] : verb && to ? [verb, to[2], to[1]] : [s];
-  return (all.join(' ').match(/[\p{L}\d'-]+/gu) ?? []).filter((x) => !/^(?:the|an?|to|my)$/.test(x)).join(' ');
-}
-/** The open promise that "I sent Priya the budget" says is done: only the one with the very same words. A near miss, or two that fit, ends nothing. */
-function fulfilled(words) {
-  const said = words.trim().replace(/’/g, "'"), en = DONE.exec(said), cn = ZH_DONE.exec(said); if (!en && !cn) return undefined;
-  const verb = en && DID[en[1].toLowerCase()], ways = cn ? [bare(cn[1])] : [bare(`${verb} ${en[2]}`), ...(/^(?:send|give|bring)$/.test(verb) ? [bare(en[2])] : [])];      // "the report (Anna)" has no verb
-  const list = items.filter((i) => ways.includes(bare(i.text))); return list.length === 1 ? list[0] : undefined;
-}
 /** It is done: off the list, with the way back while the app is open. */
 const drawDone = (g, bottom) => put(g, { top: w.done, body: [cut(one.text, 160)], bottom }, [...paper(one, 162, 180, g.now()).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 38, 15, 0.85), ...[[532, 30, 26], [556, 62, 18], [310, 32, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
 /** One promise as its card, with the stamp when it was just kept. */
@@ -234,11 +218,6 @@ function heard(g, words, found) {
     // "what did I promise last week" names nobody
     if (!list.length && !/^(?!I\b)\p{Lu}|^\p{Script=Han}{1,4}$/u.test(name)) return false;
     return drawAnswer(g, list, say(t.noneFor, { n: name }));
-  }
-  if (/sent|把/.test(found.say)) {                                     // "I sent Priya the budget"
-    if (found.ask) return items.length ? drawAnswer(g, items, t.none) : false;
-    one = fulfilled(words); if (!one) return false;
-    items = items.filter((i) => i !== one); drawDone(g); return keep(g);
   }
   const made = promiseIn(words, g.now()), there = made && items.find((i) => i.text === made.text && i.due === made.due);
   if (!made) return false;
@@ -382,8 +361,6 @@ app({
     let text = '';
     try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
     if (!text) { message = w.deaf; view = 'message'; return draw(g); }
-    const did = fulfilled(text);
-    if (did) { one = did; items = items.filter((i) => i !== one); view = 'done'; ended = +g.now(); draw(g); return keep(g); }
     const made = understand(text, g.now());
     if (made.text) { one = made; setHour(g, one); view = 'check'; }
     return draw(g);
