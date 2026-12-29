@@ -2,7 +2,7 @@
 // painting them: they fit on the display, take no more than the glasses allow, and leave nothing out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listScene, stepScene, questionScene, answerScene, scoreScene, talkScene, ringScene, saidScene, askedScene, cardScene, yesScene, severalScene } from '../glasses/scenes.js';
+import { listScene, stepScene, questionScene, answerScene, scoreScene, talkScene, ringScene, saidScene, askedScene, cardScene, yesScene } from '../glasses/scenes.js';
 import { pickOne } from '../glasses/pick.js';
 import { L, MARK, SIGN, RING, sign } from '../glasses/lens.js';
 import { linesOf, pagesOf, cardScreen, newCard, widthOf as dotsOf, PAGE_WIDTH } from '../glasses/card.js';
@@ -49,7 +49,6 @@ test('every drawn screen fits, with short words and with the longest ones', () =
     fits(answerScene({ title: w, count: '1/5', ask: w, right: false, said: 'Not quite. It is:', answer: w, yours: `You said: ${w}`, keys, page: 'a', words: [] }), note);
     for (const lines of [[], [w], [{ text: w, lit: true, most: 2 }, w, w]]) fits(ringScene({ title: w, clock: '10:59 PM', share: 0.4, number: '120', unit: 'min', name: w, lines, keys, words: [] }), note);
     fits(ringScene({ title: w, clock: '1:00', share: 1, icon: 'bell', blank: true, name: w, keys, words: [] }), note);
-    fits(severalScene({ rows: [{ icon: 'clock', words: w, state: 'done' }, { icon: 'list', words: w, state: 'back' }, { words: w, state: 'not' }, { words: w, state: 'asks' }], at: 1, keys, words: [] }), note);
     { const s = saidScene({ icon: 'check', top: w, said: w, note: w, keys, page: 'k', words: [] }); if (s) fits(s, note); }
     fits(scoreScene({ title: w, score: 3, of: 5, lines: ['The AI wrote this quiz', '> New questions'], keys, words: [] }), note);
     fits(talkScene({ time: '12:30 left', late: false, count: '1/5', now: w, done: false, next: [w, w], mic: 'Mic on', keys, words: [] }), note);
