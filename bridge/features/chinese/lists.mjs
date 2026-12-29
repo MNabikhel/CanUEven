@@ -39,6 +39,9 @@ const LIST = `(?:(?:shopping|packing) ?list|${KIND}?(?:清单|单子|checklist|l
 const MINE = '(?:我(?:的|那个|刚[刚才](?:那个)?)?|那个|这个)?';
 const titleOf = (words) => (/购物|买|shopping/u.test(words) ? '购物清单' : /行李|打包|packing/u.test(words) ? '行李清单' : '检查清单');
 
+// which list was named stays in the plain words: a to-do and the shopping are two lists (glasses/list.js)
+const kindOf = (words) => (/购物|买菜|采[买购]|shopping/u.test(words) ? '购物' : /行李|打包|packing/u.test(words) ? '行李' : '');
+
 /** Lines said one after another, each as it was said, without "还有", "再来" and the like. */
 function lines(said, [from, to]) {
   const text = said.s.slice(from, to), out = [];
@@ -89,7 +92,7 @@ function add(said) {
   // "清单上加了牛奶" tells, "清单加什么好" asks, "清单添加功能" is about the list
   if (!item || /^(?:了|过|班|油|功能)/u.test(item) || QUESTION.test(item) || /[吗呢没]$|比较|应该/u.test(item)) return null;
   if (NOT_A_LINE.test(item)) return null;
-  return `把${said.cut(a, b)}加到清单里`;
+  return `把${said.cut(a, b)}加到${kindOf(said.s.slice(0, a) + said.s.slice(b))}清单里`;
 }
 
 function show(said) {
@@ -100,7 +103,7 @@ function show(said) {
     ?? read(said, `^(?:给我看(?:一下|看)?|看看?|看一下|打开|显示|show)(?:一下)?(?:我(?=那个))?${list}(?:给我)?(?:看看|看一下)?$`)
     ?? read(said, `^(?:我(?:的|那个|刚[刚才](?:那个)?))${LIST}(?:(?:上|里面?)?(?:还)?有(?:什么|啥|哪些)|${look})?$`)
     ?? read(said, `^(?:${list})(?:上|里面?)(?:还)?(?:有|剩)(?:什么|啥|哪些)(?:东西)?(?:(?:没|要)(?:买|带|拿|做)(?:的)?)?$`);
-  return hit ? '打开清单' : null;
+  return hit ? `打开${kindOf(said.s)}清单` : null;
 }
 
 function make(said) {
@@ -241,7 +244,7 @@ const THE_LIST = new RegExp(`(?:${FOR}的?)*(?:清单|单子|checklist|list|购�
 const LOOK_AT = /看看?|show|秀|念|读|打开|拿出来|翻|(?:一项项|一个个|逐项|照着)?过(?:一遍|一下)?$|有(?:什么|啥|哪些)|剩(?:下)?(?:什么|啥|哪些)/u;
 const LIST_MAY = /我们?|咱们?|那[个张份]|这[个张份]|[给帮]我?|来|听|一下|看看?|里面?|上面?|现在|目前|有什么|有啥|show|来|还|有|把|东西|出来|开始|照着|一项项|没买的?|要买的?/gu;
 function looked(said) {
-  return bag(said.s.replace(/[，, ]/gu, ''), [THE_LIST, LOOK_AT], LIST_MAY) ? '打开清单' : null;
+  return bag(said.s.replace(/[，, ]/gu, ''), [THE_LIST, LOOK_AT], LIST_MAY) ? `打开${kindOf(said.s)}清单` : null;
 }
 
 const ADD_VERB = '(?:添加|加上|加进去?|加到|加|添|add|列上去?|列进去?|记到|记上|写上去?|放进去?)';
@@ -253,13 +256,13 @@ function added(said) {
   // "还有生抽" and then where it goes
   if (parts.length === 2) {
     const a = parts[0].t.match(/^(?:还有|还要|再来|再加)(?<item>.{1,12})$/du);
-    if (a && plain(a.groups.item) && new RegExp(`^(?:也|都)?${ADD_VERB}(?:在|到)?(?:${where})${inside}(?:去)?$`, 'u').test(parts[1].t)) return `把${cut(a, parts[0])}加到清单里`;
+    if (a && plain(a.groups.item) && new RegExp(`^(?:也|都)?${ADD_VERB}(?:在|到)?(?:${where})${inside}(?:去)?$`, 'u').test(parts[1].t)) return `把${cut(a, parts[0])}加到${kindOf(parts[1].t)}清单里`;
   }
   if (parts.length !== 1) return null;
   const c = parts[0];
   const m = c.t.match(new RegExp(`^把(?<item>.{1,12}?)(?:也|都)?(?:列上去?|列进去|加上去|加进去|写上去)$`, 'du'))
     ?? c.t.match(new RegExp(`^(?:${FOR})+(?:清单|单子|list)${inside}(?:再|也)?(?:加|添|add)(?:多|上)?(?:一[个样]|个)?(?<item>.{1,12})$`, 'du'));
-  return m && plain(m.groups.item) ? `把${cut(m, c)}加到清单里` : null;
+  return m && plain(m.groups.item) ? `把${cut(m, c)}加到${kindOf(c.t.replace(m.groups.item, ''))}清单里` : null;
 }
 
 function made(said) {

@@ -162,8 +162,8 @@ from one card to the next. A long text or a list is swiped through first.
 
 - **CanUEven chooses the picture from how the text looks.** One number is large. Two to six lines
   with a name and a value become a table, and a tap makes one line large. A list shows one line at a time, with
-  its heading above it, and a tap ticks it. Everything else is text; a table of three columns or more keeps
-  its columns, and one that is too wide shows an empty cell as a dash. When it is not sure, it shows the text. It never changes,
+  its heading above it, and a tap ticks it and goes on to the next one that is open. Everything else is text;
+  a table of three columns or more keeps its columns, and one that is too wide shows an empty cell as a dash. When it is not sure, it shows the text. It never changes,
   rounds or leaves out a character. **Show as text instead** is under each picture.
 - **A code that mixes letters and digits** is written so that a small l, a capital I and a 1 differ, and a zero has a mark
   in it and an O has none. This holds for a code or password that stands alone or after its name, not inside a longer text.
@@ -194,7 +194,8 @@ Otherwise it says that it runs only while the page is open. The glasses make no 
 phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
 for anything that matters.
 
-**Lists.** A list, like a timer, lives on the screen it was made on: CanUEven on your phone, or the
+**Lists.** Shopping, packing and to-dos are lists of their own when you name them: "add milk to my shopping list", "show my
+to-do list". A list, like a timer, lives on the screen it was made on: CanUEven on your phone, or the
 page on your computer. Timers, today's reminders and lists on the phone are back after you reload the page
 or scan the code again; what ran out meanwhile is said, with its time. When CanUEven on the computer was closed and
 opened again, leave the page on the phone open for half a minute before you do that, or they are gone.

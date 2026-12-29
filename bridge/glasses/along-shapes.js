@@ -13,9 +13,9 @@ import { kindOf, guessWide, wholeOf, isValue, looksAlike } from './along-kind.js
 
 const Z = L.size, TOP = 40, LOW = L.last - 6, HIGH = LOW - TOP;               // between the top line and the lowest thing that is painted
 export const WORDS = {
-  en: { here: 'With you', page: 'Page {n}', line: 'Line {n}' },
-  zh: { here: '随身带着', page: '第 {n} 页', line: '第 {n} 行' },
-  'zh-Hant': { here: '隨身帶著', page: '第 {n} 頁', line: '第 {n} 行' },
+  en: { here: 'With you', page: 'Page {n}', line: 'Line {n}', done: '{n} done' },
+  zh: { here: '随身带着', page: '第 {n} 页', line: '第 {n} 行', done: '完成 {n} 行' },
+  'zh-Hant': { here: '隨身帶著', page: '第 {n} 頁', line: '第 {n} 行', done: '完成 {n} 行' },
 };
 const wordsOf = (lang) => WORDS[lang] ?? WORDS.en;
 
@@ -160,11 +160,12 @@ export function cardOf(text, asText = false) {
  *  list that are done; still: how many cards and screens a swipe can reach. */
 export function shapesOf(card, { lang = 'en', screen = 0, at = 0, of = 1, ticked = [] } = {}) {
   const w = wordsOf(lang), { kind, parts } = card, n = Math.max(0, Math.min(card.screens - 1, screen)), move = (of > 1 || (kind !== 'pairs' && card.screens > 1)) && 'move';
-  const right = kind === 'pairs' || card.screens < 2 ? '' : (kind === 'list' ? w.line : w.page).replace('{n}', `${n + 1}/${card.screens}`);
+  // which line it is, and how many are ticked: one that was left out further up is not in sight at the end
+  const right = kind === 'pairs' || card.screens < 2 ? '' : [(kind === 'list' ? w.line : w.page).replace('{n}', `${n + 1}/${card.screens}`), ...(kind === 'list' && ticked.length ? [w.done.replace('{n}', ticked.length)] : [])].join('   ');
   const left = of > 1 ? `${w.here}   ${at + 1}/${of}` : w.here, row = kind === 'pairs' && n ? parts.rows[n - 1] : null;
   const body = kind === 'number' ? large({ ...parts, main: parts.number }) : row ? large({ pre: row.name, main: row.value }) : kind === 'pairs' ? table(parts.rows)
     : kind === 'list' ? listAt(parts, n, ticked) : card.pages[n].columns ? grid(card.pages[n], card.screens > 1 ? TOP : TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8)) : column(T, card.pages[n], L.left, card.screens > 1 ? TOP : TOP + Math.max(0, (HIGH - card.pages[n].high) / 2 - 8));
-  const touch = kind === 'list' ? 'tick' : kind === 'pairs' ? 'show' : '';
+  const touch = kind === 'list' ? (ticked.includes(n) ? 'untick' : 'tick') : kind === 'pairs' ? 'show' : '';
   // where a tap has a use of its own, the page puts "Hold: talk" into the words itself, and the picture has it from here
   const low = touch ? keys(lang, touch, move, 'back') : keys(lang, 'hold', move, 'back'), bottom = withHold(low);
   const done = (i) => (ticked.includes(i) ? '√' : '○');
