@@ -135,6 +135,9 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | --- | --- |
 | **Look Up** | The planets, stars and constellations over your city tonight, and where to look. It cannot see clouds. |
 
+With one of these 28 open, its lowest line can also be said: hold and say "pause", "done" or "five more minutes"
+instead of the tap or swipe it stands for, in English or Chinese.
+
 Home By, Next Meeting, Meeting Pilot and My Week use your calendar, Home By, Day Board and Promises your
 to-do list, if you connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
 [security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). Twenty-seven of the 28 never ask the AI: what you
