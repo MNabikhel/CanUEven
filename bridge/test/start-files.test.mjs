@@ -473,6 +473,19 @@ test('What Home and the glasses are quoted as saying in README and the guide is 
   assert.ok(read('docs/guide.md').includes('**Connect your glasses**') && read('README.md').includes('**Tap and ask**'));
 });
 
+// "HEAD.zip" arrives under a name of 40 letters and digits; the branch's own ZIP is called CanUEven-main.zip, as its folder is.
+// The guide also names two earlier versions by their commit, on purpose.
+test('README and the guide: the ZIP of the main branch, the Mac way as open as the Windows one, and the way for somebody who has CanUEven already', () => {
+  const branch = read('.github/workflows/checks.yml').match(/^ {6}- (\S+)\r?$/m)[1];
+  for (const [name, links] of [['README.md', 5], ['README.zh-CN.md', 5], ['docs/guide.md', 1]]) {
+    assert.deepEqual(read(name).match(/CanUEven\/archive\/(?![0-9a-f]{40}\.)[^)"\s]+/g), Array(links).fill(`CanUEven/archive/refs/heads/${branch}.zip`), name);
+  }
+  for (const name of ['README.md', 'README.zh-CN.md']) {
+    for (const system of ['Windows', 'Mac']) assert.match(read(name), new RegExp(`<details open>\\r?\\n<summary><b>${system}</b>`), `${name}: ${system}`);
+  }
+  for (const [name, words] of [['README.md', 'Already have CanUEven?'], ['README.zh-CN.md', '已经有 CanUEven？'], ['docs/guide.md', 'Already have CanUEven?']]) assert.ok(read(name).includes(words), name);
+});
+
 // docs/apps.md counts the included apps and names the ones that listen while closed. An app added later changes both.
 test('docs/apps.md counts and names the included apps, and those that listen while closed, as the code has them', () => {
   const dir = path.join(root, 'bridge', 'glassapps', 'included');

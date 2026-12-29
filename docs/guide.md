@@ -49,7 +49,10 @@ are for the person who owns the glasses.
 
 ### Step 1. Download CanUEven (once)
 
-**[Download CanUEven (ZIP, about 7 MB)](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)**, then
+Already have CanUEven? Do not download it again: open **Settings**, **Updates** in it, as
+[Updating CanUEven](#updating-canueven) says.
+
+**[Download CanUEven (ZIP, about 7 MB)](https://github.com/MNabikhel/CanUEven/archive/refs/heads/main.zip)**, then
 unpack it where you want to keep it, best your own user folder: the folder with your name, not Documents or
 Desktop (those are often copied to the internet by OneDrive or iCloud, and your keys would go along):
 
