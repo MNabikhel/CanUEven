@@ -88,6 +88,7 @@ Is it too late to call Tokyo
 现在能给伦敦打电话吗
 现在可以给东京打电话吗`,
   'door-run': `When do we have to leave
+When do I have to leave
 Are we on time to leave
 We have to leave at 8:15
 I'm leaving at nine
@@ -95,6 +96,7 @@ I'm leaving at nine
 出门还来得及
 出门时间改成8点15
 8点出门
+我们八点一刻走
 9点出发`,
   'big-climb': `New climb 40 essays
 I have to grade 30 essays by Friday
