@@ -146,14 +146,6 @@ export function wavFromPcm(pcm, rate = 16000) {
   return Buffer.concat([h, pcm]);
 }
 
-/** Length in seconds and loudness (RMS, 0..1) of 16 kHz 16-bit mono PCM. */
-export function pcmStats(pcm, rate = 16000) {
-  const n = pcm.length >> 1;
-  let sum = 0;
-  for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2) / 32768; sum += v * v; }
-  return { seconds: n / rate, rms: n ? Math.sqrt(sum / n) : 0 };
-}
-
 /** Decide whether a recording contains speech, before spending time on it.
  *  Whisper invents words ("you", "and", whole sentences) when given silence or steady
  *  noise, and those would be sent to the model as if they were a question.
