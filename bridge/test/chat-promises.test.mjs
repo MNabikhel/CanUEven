@@ -51,6 +51,14 @@ describe('the chat, a model on this computer', () => {
   });
   after(async () => { for (const f of afters) await f(); });
 
+  test('a time is written as this computer and the glasses write it: 3:30 PM, or 15:30', async () => {
+    const east = 12 - new Date().getUTCHours(), zone = `Etc/GMT${east > 0 ? '-' : '+'}${Math.abs(east)}`;      // about noon there, whatever the hour of the run
+    const says = async (text, language, hour12) => JSON.parse((await s.post('chat/say', { text, language, zone, hour12, at: { screen: 'home' } })).text.trim().split('\n').at(-1)).line.text;
+    assert.match(await says('remind me at 3:30 pm to lock the door', 'en', true), /^3:30 PM, Lock the door/);
+    assert.match(await says('下午三点半提醒我锁门', 'zh', true), /^下午3:30，锁门/);
+    assert.match(await says('remind me at 3:30 pm to lock the door', 'en', false), /^15:30, Lock the door/);
+  });
+
   test('only the page of this computer can call it', async () => {
     const { port } = w, body = { text: 'show my apps', language: 'en' }, json = { 'Content-Type': 'application/json' };
     const call = async (headers, from = 'computer', route = 'chat/say') => (await w.post(route, body, { from, headers })).status;
