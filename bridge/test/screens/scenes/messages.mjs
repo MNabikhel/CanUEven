@@ -30,7 +30,7 @@ const NOT_READY = {
   'model-coming': 'The computer is still downloading the AI. Timers, lists and counters work now.',
   'low-memory': 'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.',
   'model-gone': 'LM Studio no longer has the model chosen in Settings (qwen2.5-vl-7b-instruct@q4_k_m). Choose another one in Settings.',
-  'load-failed': 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.',
+  'load-failed': 'LM Studio could not load the model. Ask again to try once more. If it fails again, choose another model in CanUEven on the computer.',
   'token-wrong': 'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.',
   'token-needed': 'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.',
   'token-odd': 'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.',

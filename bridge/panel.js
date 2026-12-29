@@ -203,6 +203,7 @@ let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, co
 let aiOpen = null, needsAi = false;
 const trying = () => !$('home').hidden && shownState === 'try first', aiShown = () => shownState === 'try first' && (aiOpen ?? Boolean(lm?.unopened));
 // A question on the glasses was answered once: kept in this browser, so a new day does not begin with "Ask your first question".
+let loadingAgain = false;                                       // "Try again" on Home was pressed: LM Studio loads the model
 let before = false; try { before = localStorage.getItem('canueven-asked') === '1'; } catch { /* then it is asked for once more */ }
 // An Even app has opened the code: kept in this browser too, because the program knows it only until it is closed. Then nobody has to sign in at Even's site.
 let came = before; try { came ||= localStorage.getItem('canueven-came') === '1'; } catch { /* then that step stands until the phone is back */ }
@@ -267,8 +268,9 @@ function drawStatus() {
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
   $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
-  const creditAt = h && !h.llm.ok && h.llm.code === 'no credit' ? CREDIT_AT[h.llm.provider] : '', first = Boolean(creditAt);      // the blue button is what helps; Settings steps back
+  const creditAt = h && !h.llm.ok && h.llm.code === 'no credit' ? CREDIT_AT[h.llm.provider] : '', notLoaded = Boolean(h && !h.llm.ok && h.llm.code === 'not loaded'), first = Boolean(creditAt || notLoaded || loadingAgain);      // the blue button is what helps; Settings steps back
   $('add-credit').hidden = !creditAt; if (creditAt) { $('add-credit').href = creditAt; news($('add-credit'), `Add credit at ${h.llm.provider}`); }
+  $('load-again').hidden = !(notLoaded || loadingAgain); if (!notLoaded && !loadingAgain) note('load-again-note', '');
   $('fix-first').hidden = !first; $('fix-open').className = first ? 'text' : 'btn next';
   // LM Studio has no chat model: one that suits this computer is a button away
   const offer = (noModel || tooBig) && !fetching() ? lm.suggestion : null;
@@ -682,6 +684,16 @@ async function refreshPc() {
   news($('phone-way'), phoneWay(pc));
 }
 
+$('load-again').onclick = async () => {
+  const b = $('load-again');
+  if (loadingAgain || lmDoing) return;
+  loadingAgain = true; note('load-again-note', '');
+  b.setAttribute('aria-disabled', 'true'); b.replaceChildren(el('span', 'spin'), 'Loading the model...'); $('say').textContent = 'Loading the model...';
+  await lmStep('load', 'lmstudio/reload', 'model');
+  loadingAgain = false; b.setAttribute('aria-disabled', 'false'); b.textContent = 'Try again';
+  drawStatus();
+  if (health?.llm.code === 'not loaded') { note('load-again-note', 'It did not load this time either. Choose another model in Settings.', 'bad'); if (document.activeElement === document.body && !$('home').hidden) b.focus(); }
+};
 $('start-lm').onclick = async () => {
   const b = $('start-lm');
   if (b.getAttribute('aria-disabled') === 'true') return;

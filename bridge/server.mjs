@@ -1079,7 +1079,7 @@ function ticketFor(id) {
  *  again: also when it is in memory already, to give it that room. Nothing to do for a cloud service. */
 let loading = '';                          // the model LM Studio is loading for us right now
 let loadFailed = false;                    // the last load did not work: until one does, or the model is in memory anyway
-const NOT_LOADED = 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.';
+const NOT_LOADED = 'LM Studio could not load the model. Ask again to try once more. If it fails again, choose another model in CanUEven on the computer.';
 export async function loadModel({ again = false } = {}) {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();

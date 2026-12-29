@@ -49,6 +49,8 @@ export const ZH = {
   // Home: which AI answers
   'This computer': '这台电脑', 'Free and private: what you ask is answered on this computer. It needs LM Studio.': '免费、私密：你问的内容在这台电脑上回答。需要 LM Studio。',
   'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it and open it once. CanUEven does the rest.': '约 700 MB，来自 lmstudio.ai。安装后打开一次，其余的由 CanUEven 完成。',
+  'LM Studio could not load the model. If it fails again, choose another model in Settings.': 'LM Studio 没能加载这个模型。如果再次失败，请在“设置”里换一个模型。',
+  'It did not load this time either. Choose another model in Settings.': '这次还是没能加载。请在“设置”里换一个模型。', 'Loading the model...': '正在加载模型……',
   'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once. CanUEven does the rest.': '打开一次，其余的由 CanUEven 完成。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
   'Paste your key': '粘贴你的密钥', 'A key is a long password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。新账户可能要先充一点钱。', 'Make one:': '在这里创建：',

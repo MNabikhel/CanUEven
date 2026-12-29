@@ -684,3 +684,17 @@ test('out of credit: the blue button leads to where that company takes it, Setti
   const page = await opened(t, w); await faulty(page, spent('GitHub'));
   assert.equal(await page.locator('#add-credit').isVisible(), false, 'no address is guessed'); assert.equal(await page.locator('#fix-open').getAttribute('class'), 'btn next');
 });
+
+test('a model that did not load: "Try again" loads it, shows that it works, and says so if it failed again', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), again = page.locator('#load-again'), note = page.locator('#load-again-note');
+  let llm = { ok: false, code: 'not loaded', error: 'LM Studio could not load the model.' }, asked = 0, go;
+  await page.route('**/lmstudio/reload*', async (r) => { asked++; await new Promise((ok) => { go = ok; }); await r.fulfill({ status: 400, json: { error: 'insufficient memory' } }); });
+  await faulty(page, () => llm); await again.waitFor();
+  assert.match(await page.locator('#lead').textContent(), /^LM Studio could not load the model\. If it fails again, choose another model in Settings\.$/);
+  assert.deepEqual([await again.getAttribute('class'), await page.locator('#fix-open').getAttribute('class')], ['btn next', 'text']);
+  await again.click(); await until('it works', async () => /Loading the model/.test(await again.textContent())); await again.click({ force: true }); assert.equal(asked, 1, 'once');
+  assert.equal(await note.isVisible(), false); go();
+  await until('it failed again', async () => /did not load this time either/.test(await note.textContent())); assert.equal(await again.textContent(), 'Try again'); assert.doesNotMatch(await page.locator('#home').innerText(), /insufficient/);
+  await again.click(); await until('the second press', () => asked === 2); llm = { ok: true }; go();
+  await until('it is well again', async () => !await page.locator('#fix').isVisible()); assert.equal(await note.isVisible(), false); assert.deepEqual(page.faults, []);
+});
