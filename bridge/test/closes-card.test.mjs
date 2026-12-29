@@ -154,6 +154,10 @@ test('"stop the focus tree" and "stop door run" really stop it, after a tap: no 
     assert.equal((await g.call('do/app-undo', { ticket: done.tool.ticket, lang: tool.lang })).ok, true); assert.deepEqual(await left(), [name, many], 'undo');
     const again = await g.say(stop); await g.call('do/app-said', { ticket: again.tool.ticket, lang: again.tool.lang }); g.tools.close();
   }
+  // politely, and with the word "app": the same
+  await g.say('start a focus tree for 25 minutes'); g.tools.close();
+  for (const said of ['could you stop the focus tree', 'stop the focus tree app', 'Can you stop the Focus Tree app, please?']) { assert.ok((await g.say(said)).tool?.asks, said); g.tools.close(); }
+  await g.call('pc/glassapp-forget', { id: 'focus-tree' });
   // said, too, not only with the swipe under the picture
   await g.say('start a focus tree for 25 minutes'); g.tools.close(); await g.say('stop the focus tree'); await g.pass(1); await g.tap(); assert.deepEqual(await left(), ['', 0]);
   assert.match((await g.say('take that back')).reply, /^Taken back/); assert.deepEqual(await left(), ['Focus Tree', 1]);
