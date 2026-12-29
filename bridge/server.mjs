@@ -850,10 +850,12 @@ const LIST_TALK = /\b(?:remove|delete|cross off|take|tick|check off|bought|got)\
 // everybody buys, so that "add a button" stays a change to an app
 const LIST_ADD = /^(?:(?:(?:can|could|would) you|please|and|also|then|oh),? +)*add +(.{1,60}?)(?:(?: +(?:too|as well|also|please))*)[.!?]*$|^(?:请|帮我|再|还要?|也)*(?:添加|加上?(?!油))(.{1,20}?)[吧啊。！]*$/i;
 const addsBought = (text) => { const m = LIST_ADD.exec(String(text).trim()); return Boolean(m && things(m[1] ?? m[2])?.every((x) => thing(x) >= 0)); };
+let typedTurn = '';                        // of the last sentence typed there that a rule or the AI answered
 async function chatRules(text, at = {}) {
   const list = at.around?.list?.kind === 'list' && (LIST_TALK.test(text) || addsBought(text)) ? at.around.list : null;
   const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), alarms: timeReminders(at.around?.alarms), ...(Array.isArray(at.around?.timers) ? { timers: heldTimers(at.around.timers) } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', hour12: at.hour12, turn: newTurn(true) }), cameIn = forgotten;
   ctx.desk = true;                                                         // the chat on the computer, not the glasses
+  ctx.typedBefore = typedTurn;                                             // "undo", "no, at eight": the reminder of the sentence before (features/reminders.mjs)
   if (at.away) ctx.maker = { ...maker, current: () => ({ id: '', open: false }) };      // on a screen without an app: one is meant only by its name
   ctx.timersUnknown = !Array.isArray(at.around?.timers);                    // then nothing may say that there is none
   // an English screen is answered in English, also when speech is set to Mandarin only
@@ -870,6 +872,7 @@ async function chatRules(text, at = {}) {
     spends: wanted.feature.name === 'builder' && ['build', 'change', 'answer', 'confirm', 'offer', 'might', 'yes'].includes(wanted.asked.do) && !wanted.asked.undo && !wanted.asked.redo,
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined, what: wanted.asked.change ?? wanted.asked.wish,
     async run() {
+      typedTurn = ctx.turn;
       aside = true;                                                       // as in ask-text
       ctx.before = deskBefore(history, ctx.turn);
       const answered_ = await ran(wanted, ctx).finally(idleFromNow).catch((e) => (e.held ? null : fromQuestion(e)));
@@ -902,7 +905,7 @@ const CHAT_SYSTEM = 'You are the chat inside the app CanUEven on the person\'s c
 async function chatAsk(text, { signal = null, onWords, language, came = chatMark(), joined = false, whole = '' } = {}) {
   // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
   if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
-  const turn = newTurn(true);
+  const turn = typedTurn = newTurn(true);
   if (!joined) deskBefore(history, turn);                                // answered now: "that" is no longer what stood there
   passUsed(text);                                                        // so the same sentence said again is held again
   aside = true;

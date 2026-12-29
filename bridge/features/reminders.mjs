@@ -330,13 +330,13 @@ function named(items, name) {
 // ---- "no, make that ten", right after a reminder was offered or set ----------------------------
 let latest = null;                         // { turn, asked, item, id, before: the ones it takes the place of }, or item: null
 const BACK = /^(?:(?:no|wait|actually|oh|sorry)[,.]? )*(?:(?:cancel|delete|remove|undo|forget|scratch) (?:that|it|this|the reminder|that reminder|that one)|undo)(?: please)?$/i;
-const ZH_BACK = /^(?:(?:不对|不|算了)[，, ]*)*(?:取消|删掉|删除|撤销)(?:掉)?(?:它|这个|那个)?(?:提醒)?(?:吧)?$/u;
+const ZH_BACK = /^(?:(?:不对|不|算了)[，, ]*)*(?:取消|删掉|删除|撤销|撤回)(?:掉)?(?:它|这个|那个)?(?:提醒)?(?:吧)?$/u;
 const NEW_NAME = /^(?:(?:no|sorry|actually|wait)[,.]? )+to (.{2,60})$/i;
 const CHANGES = /^(?:(?:no|wait|actually|sorry|oh)[,.]? )*(?:(?:move|change|make|set|switch|push|put|bring) (?:it|that|this|the reminder)\b|(?:at |half past |quarter (?:past|to) )(?:\\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve).{0,30}$|not .{0,40}$)|^(?:(?:no|wait|actually|sorry)[,.]? )+.*\b(?:\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter|noon|minutes?|hours?|tomorrow|[a-z]+day)\b/i;
 const ZH_CHANGES = /^(?:(?:不对|不是|不|错了)[，,。 ]*)*(?:改|挪|调|换)|^(?:不对|错了)/u;
 /** What a short sentence does to the reminder that was just offered or set, or null when it is about something else. */
 function follow(text, ctx) {
-  if (!latest || ctx.last?.turn !== latest.turn || latest.until < Date.now() || ctx.about?.last?.did === 'rang') return null;
+  if (!latest || (ctx.last?.turn ?? ctx.typedBefore) !== latest.turn || latest.until < Date.now() || ctx.about?.last?.did === 'rang') return null;
   const zh = isChinese(text), s = (zh ? plainZh(bareZh(text).s) : halfPast(String(text).trim()).replace(/[’‘]/g, "'")).replace(/[.!。！\s]+$/u, '');
   if ((zh ? ZH_BACK : BACK).test(s) || thatOneNotWanted(text)) return { do: 'back' };
   // "sorry, quarter past" says no hour: nothing is guessed
@@ -534,8 +534,8 @@ export const notShown = (why, ctx) => { const said = (ctx.zh ? SAY.zh : SAY.en)[
 
 // ---- typed on this computer, for today -----------------------------------------------------------
 const PAGE = {
-  en: { runs: 'Runs while this page is open.', keep: 'To keep it when the page closes, open My things, then Notes, and switch notes on.' },
-  zh: { runs: '页面打开时才会计时。', keep: '想在页面关闭后也保留，请打开“我的内容”里的“记事”，再开启记事。' },
+  en: { runs: 'Runs while this page is open.', keep: 'It is gone when the page closes. To keep it, open My things, then Notes, switch notes on, and set it again.' },
+  zh: { runs: '页面打开时才会计时。', keep: '页面关闭后就没有了。想保留，请打开“我的内容”里的“记事”，开启记事，然后再设一次。' },
 };
 const OPENS_LINE = /^[(（](?:Opens on the glasses\.|在眼镜上打开)[)）]$/;
 /** What timers.mjs made of a sentence typed on this computer. A reminder for a time of day goes the way one for
