@@ -133,3 +133,9 @@ test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and 
   }
   assert.match((await g.say('what are my reminders')).reply, /no reminders/i);
 });
+test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
+  await g.say('remind me in two hours to take my pills');
+  await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
+  const got = await g.say('what are my reminders');
+  assert.match(got.reply, /pills[\s\S]*dentist/i, got.reply); assert.match(got.reply, /show my timers/);
+});
