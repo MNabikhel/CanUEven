@@ -7,7 +7,7 @@ import { walkTo } from './walk-to.mjs';
 import { ours, aboutUs } from './ours.mjs';
 import { NAMES } from './names.mjs';
 import { traditional } from '../glasses/traditional.js';
-import { MAP, nearest, entryAt, mayOffer } from './map.mjs';
+import { nearest, entryAt, mayOffer } from './map.mjs';
 import { paperWish } from './papers.mjs';
 import { languageOf } from './language.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';

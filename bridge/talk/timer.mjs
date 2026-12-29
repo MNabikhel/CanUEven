@@ -244,7 +244,6 @@ function several(said) {
 }
 
 // ---- one that runs -------------------------------------------------------------------------
-const clock = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:` : `${Math.floor(s / 60)}:`) + String(s % 60).padStart(2, '0');
 const MORE = /\b(?:more|another|extra|extend|extended|add|push|prolong|have|additional|plus|on top|longer|increase|(?:stick|bung|bum|chuck|throw|whack|tack|pop|put|slap|take|give)\b[^~]*~[^~]*\b(?:on|onto|long)(?: (?:it|that|there|top))?$)\b/;
 const LESS = /~ (?:less|shorter|off|sooner|earlier)\b|\b(?:less|minus|shorter) (?:by )?~|\b(?:take|knock|shave|cut|drop)(?: off)?(?: it| that)?(?: (?:by|down by|off))? ~|\b(?:reduce|shorten|decrease|lower)\b[^~]* by ~|(?:[少减]|短(?!了))[^，,。~]{0,3}~|提前~/u;
 const ZH_MORE = /加|[再多][^，,。~]{0,6}~|延|续|~(?:更多|多)|extend|\bmore\b|久一点~|家~/iu;

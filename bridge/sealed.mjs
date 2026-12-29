@@ -1,7 +1,6 @@
 // The computer's side of the sealed way (glasses/seal.js, glasses/line.js): the codes a phone scans, who may come in
 // with them, and a sealed request turned into one that server.mjs answers like any other. What it is good for, and
 // what not: docs/security.md, "The same Wi-Fi".
-import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';

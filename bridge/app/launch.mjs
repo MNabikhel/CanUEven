@@ -155,8 +155,6 @@ const { NOTE_NAME, programPath, programOnDisk, partsHere, windowChoice, windowPl
 const paths = dataPaths(base);
 const note = path.join(paths.dir, NOTE_NAME);
 const electronDir = path.join(base, 'node_modules', 'electron');
-const fromProject = path.relative(path.join(base, '..'), note);
-const noteShown = fromProject.startsWith('..') ? note : fromProject;   // "bridge/window-not-available.txt", unless the data is kept elsewhere
 const gap = ' '.repeat(15);
 
 async function inBrowser(lines = []) {
