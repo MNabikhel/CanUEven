@@ -141,7 +141,9 @@ const ZH_VERB = '(关掉|关了|停掉|停止|取消|删掉|删除|暂停|继续
 // read as any whole sentence is. A part of a day ("tonight", "after lunch") has no hour yet: that is asked, and the wish stays.
 const N_WORD = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty', DAY_WORD = 'monday|tuesday|wednesday|thursday|friday|saturday|sunday';
 const MONTH_WORD = 'january|february|march|april|may|june|july|august|september|october|november|december';
-const TIME_WORDS = new RegExp(`^(?:(?:in|at|on|by|around|about|this|next|every|the|an?|and|of|to|past|half|quarter|noon|midday|midnight|today|tonight|tomorrow|day after|morning|afternoon|evening|night|minutes?|mins?|hours?|days?|weeks?|o'? ?clock|[ap]\\.?m\\.?|${N_WORD}|${DAY_WORD}|${MONTH_WORD}|\\d{1,2}(?:[:.]\\d\\d)?(?:[ap]m|st|nd|rd|th)?|\\d{2,3})(?:[ ,-]+|$))+$`);
+const TIME_WORDS = new RegExp(`(?:in|at|on|by|around|about|this|next|every|the|an?|and|of|to|past|half|quarter|noon|midday|midnight|today|tonight|tomorrow|day after|morning|afternoon|evening|night|minutes?|mins?|hours?|days?|weeks?|o'? ?clock|[ap]\\.?m\\.?|${N_WORD}|${DAY_WORD}|${MONTH_WORD}|\\d{1,2}(?:[:.]\\d\\d)?(?:[ap]m|st|nd|rd|th)?|\\d{3})(?:[ ,-]+|$)`, 'g');
+// taken out one after the other: as one pattern for the whole sentence, a long row of numbers held up the program for minutes
+const nothingBut = (words, s) => s !== '' && s.replace(words, '') === '';
 const NAMES_ONE = new RegExp(`\\d|\\b(?:${N_WORD}|${DAY_WORD}|half|quarter|noon|midday|midnight|tomorrow|morning|minute|hour|day|week)`);
 const NO_HOUR = /^(?:(?:after|before|at|during) (?:lunch(?:time)?|dinner|breakfast|work|school)|lunchtime|later(?: today| on)?|soon|(today|tonight|this (?:morning|afternoon|evening))|in the (afternoon|evening)|(at night))$/;
 const LONG = new RegExp(`^(?:(?:an?|half|and|\\d{1,3}|${N_WORD})[ -])+(?:minutes?|mins?|hours?|days?|weeks?)(?: and a half)?$`), HOUR = new RegExp(`^(?:\\d|half past|(?:a )?quarter (?:past|to)|noon|midday|midnight|(?:${N_WORD})\\b)`);
@@ -149,7 +151,7 @@ const DATE = new RegExp(`^(?:the )?\\d{1,2}(?:st|nd|rd|th| (?:${MONTH_WORD}))\\b
 // a part of today in the wish, and an answer that has a day or a length of its own: "remind me tonight to call Anna", "tomorrow"
 const PART = / (?:today|tonight|this (?:morning|afternoon|evening))(?= to |$)/, OWN_DAY = new RegExp(`\\b(?:today|tonight|tomorrow|this|morning|afternoon|evening|night|minutes?|mins?|hours?|days?|weeks?|${DAY_WORD}|${MONTH_WORD}|\\d+(?:st|nd|rd|th))\\b`);
 const ZH_N = '[\\d一二两三四五六七八九十]', ZH_DAY = /(?:下个?|这个?)?(?:周|星期|礼拜)([一二三四五六日天])/u;
-const ZH_TIME_WORDS = new RegExp(`^(?:今天|明天|大?后天|今晚|明晚|早上|上午|中午|下午|傍晚|晚上|${ZH_DAY.source}|${ZH_N}+[月日号天]|[\\d一二两三四五六七八九十:：]+|点钟?|半个?|分钟?|一?刻|个半?|小时|钟头|以后|之后|后)+$`, 'u');
+const ZH_TIME_WORDS = new RegExp(`今天|明天|大?后天|今晚|明晚|早上|上午|中午|下午|傍晚|晚上|${ZH_DAY.source}|[\\d一二两三四五六七八九十:：月日号天]|点钟?|半个?|分钟?|一?刻|个半?|小时|钟头|以后|之后|后`, 'gu');
 const ZH_NO_HOUR = /^(?:(今天|今晚|早上|上午|中午|下午|傍晚|晚上)|(?:吃?(?:午|晚|早)饭|下班|放学)(?:之?后|以后|之?前|以前)?|等一?下|晚点|待会儿?|一会儿?)$/u, ZH_PART = /^(?:今天|今晚|早上|上午|中午|下午|傍晚|晚上)/u;
 let wish = null;                           // { said, text, before }: the wish as it stands after the sentence said, for the next one only; in memory only
 /** Reset (features/thread.mjs). */
@@ -169,7 +171,7 @@ function whenSaid(heard, now) {
     if (!lack) return null;
     if (lack === 'time' && /^下个?(?:周|星期|礼拜)$/u.test(s)) return keep(`下周${text}`);
     if (lack === 'time' && ZH_NO_HOUR.test(s)) return keep(`${ZH_NO_HOUR.exec(s)[1] ?? ''}${text.replace(ZH_PART, (part) => (ZH_NO_HOUR.exec(s)[1] ? '' : part))}`, { reply: '几点？例如：八点。' });
-    if (!ZH_TIME_WORDS.test(s) || new RegExp(`^${ZH_N}+$`, 'u').test(s)) return null;
+    if (!nothingBut(ZH_TIME_WORDS, s) || new RegExp(`^${ZH_N}+$`, 'u').test(s)) return null;
     if (lack === 'day') return day ? keep(`${dayOfNextWeek('一二三四五六日'.indexOf(day[1].replace('天', '日')), now.zone, true)}${s.replace(day[0], '')}${text.replace(/下[个個]?(?:周|週|星期|[礼禮]拜)/u, '')}`) : null;
     const long = new RegExp(`(?:分钟?|小时|钟头|${ZH_N}天)$`, 'u').test(s) && !/点/u.test(s), own = long || /后$|天|周|星期|礼拜|[月日号]|今晚|明晚/u.test(s);
     return keep(text.replace(ZH_PART, (part) => (own ? '' : part)).replace(/^(?:今天|今晚|早上|上午|中午|下午|傍晚|晚上)?/u, (part) => `${part}${s}${long ? '后' : ''}`));
@@ -183,7 +185,7 @@ function whenSaid(heard, now) {
   const wished = OWN_DAY.test(s) ? text.replace(PART, '') : text;
   if (lack === 'time' && s === 'next week') return keep(`${wished} next week`);
   if (lack === 'time' && NO_HOUR.test(s)) { const [, part, its, night] = NO_HOUR.exec(s); return keep(`${wished}${part || its || night ? ` ${part ?? (its ? `this ${its}` : 'tonight')}` : ''}`, { reply: 'At what time? For example: at eight.' }); }
-  if (!TIME_WORDS.test(s) || !NAMES_ONE.test(s)) return null;
+  if (!nothingBut(TIME_WORDS, s) || !NAMES_ONE.test(s)) return null;
   const spoken = /^in [\w-]+$/.test(s) ? `${s} minutes` : LONG.test(s) ? `in ${s}` : DATE.test(s) ? `on ${s}` : HOUR.test(s) ? `at ${s}` : s.replace(/^in the morning/, 'tomorrow morning');
   if (lack === 'time') return keep(`${wished} ${spoken}`);
   // "remind me next week to pay the rent", "Which day?": the one of next week, by its date

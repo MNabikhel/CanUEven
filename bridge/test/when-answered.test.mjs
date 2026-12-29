@@ -85,6 +85,10 @@ test('after "When?", a question is a question, and only the next sentence is the
   for (const said of [['remind me what a haiku is', 'at three'], ['what is a haiku', 'at three'], ['tell me a joke', 'tomorrow'], ['remind me to call Anna at 5 pm', 'at six'], [ZH, '法国的首都是哪里'], [ZH, '明天天气怎么样']]) assert.equal(await last(...said), 'MODEL', said.join(' > '));
   assert.match(await last(whole, 'never mind'), /^OK/); assert.match(await last(ZH, '算了'), /^好/);
   assert.equal(await last(whole, 'what time is it in Paris'), await last('what time is it in Paris'));
+  // a long row of numbers is read as fast as anything else
+  const from = performance.now();
+  for (const said of [[ANNA, '12 '.repeat(19) + 'x'], [ANNA, '12 '.repeat(120) + 'x'], [ZH, '1'.repeat(58) + '好'], [ZH, '11月'.repeat(19) + '好'], [ZH, '1'.repeat(390) + '好'], [ZH, '后天'.repeat(150) + '好'], [ZH, '半个'.repeat(150) + '好']]) await last(...said);
+  assert.ok(performance.now() - from < 10_000, `${Math.round(performance.now() - from)} ms`);
   // Reset forgets what waited
   await last(whole, 'tonight'); assert.equal(await last('at eight'), 'MODEL');
 });
