@@ -86,6 +86,7 @@ const SAID = {
   'far-windows': `Can I call Tokyo now
 Is it too late to call Tokyo
 现在能给伦敦打电话吗
+能打给伦敦吗
 现在可以给东京打电话吗`,
   'door-run': `When do we have to leave
 When do I have to leave
@@ -410,10 +411,12 @@ Which planets are out tonight
 Where is Mars tonight
 Where is Mars in the sky
 Can I see Jupiter tonight
+Is the moon up tonight
 今晚天上能看到什么
 今晚能看到哪些行星
 金星现在在哪里
-今晚能看到金星吗`,
+今晚能看到金星吗
+今晚有月亮吗`,
 };
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */

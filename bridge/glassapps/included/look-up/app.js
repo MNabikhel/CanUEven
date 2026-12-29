@@ -137,6 +137,7 @@ const FIGURES = 'Orion|猎户座|919 148 886 203 910 201 930 142 906 96 888 74 8
 const ms = (g) => g.now().getTime();
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const PLANET_WORDS = { moon: /\bmoon\b|月亮/i, mercury: /\bmercury\b|水星/i, venus: /\bvenus\b|金星/i, mars: /\bmars\b|火星/i, jupiter: /\bjupiter\b|木星/i, saturn: /\bsaturn\b|土星/i };
+const planetIn = (t) => Object.entries(PLANET_WORDS).find(([, r]) => r.test(t))?.[0] ?? '';
 let wanted = '', w, zh, sight = null, seenAt = 0, seenNow = 0, chosen = false, place = null, page = 0, cards = [], drawn = 0, wrong = '', busy = false, visit = false, guess = null;      // visit: shown for a moment, without swipes; guess: a city that was only guessed, not yet taken: { city, said }
 /** Far from where the clock of the computer is: its time says nothing there, so "in 3:10 h" instead. */
 const abroad = () => { const d = new Date(seenNow), gap = Math.abs(place.lon / 15 + d.getTimezoneOffset() / 60); return Math.min(gap, 24 - gap) > 3; };
@@ -268,7 +269,7 @@ const dark1 = () => [...[[60, 40, 3], [150, 90, 2], [250, 34, 4], [356, 70, 2], 
 /** Takes a city, keeps it for next time, and turns to the planet that was named with it. */
 function take(g, city, said) {
   place = CITIES.find((c) => c.en === city.en); chosen = true; cards = []; page = 0; wrong = '';
-  wanted = Object.entries(PLANET_WORDS).find(([, r]) => r.test(said))?.[0] ?? ''; g.save('city', place.en);
+  wanted = planetIn(said); g.save('city', place.en);
 }
 function draw(g) {
   const t = ms(g);
@@ -292,7 +293,7 @@ app({
   said(g, words) {
     visit = true;
     // a planet that was named is noted before the first screen: the sky is worked out once, not twice (a sentence has half a second)
-    wanted = Object.entries(PLANET_WORDS).find(([, r]) => r.test(words))?.[0] ?? '';
+    wanted = planetIn(words);
     this.start(g);
     if (!place) return false;
     return cards[page].body.filter((l) => l && l !== w.fist).map((l) => (/[.。]$/.test(l) ? l : `${l}${zh ? '。' : '.'}`)).join(zh ? '' : ' ');
@@ -303,8 +304,8 @@ app({
     busy = true;
     let text = '';
     try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
-    const city = text ? cityIn(text) : null;
-    if (city?.guess) guess = { city, said: text }; else if (city) take(g, city, text); else if (text && !place) wrong = text.slice(0, 40);
+    const city = text ? cityIn(text) : null, asked = place && !city && planetIn(text);
+    if (city?.guess) guess = { city, said: text }; else if (city) take(g, city, text); else if (asked) { wanted = asked; cards = []; } else if (text && !place) wrong = text.slice(0, 40);
     else if (text) return put(g, { top: w.title, body: [say(w.unknown, { t: text.slice(0, 40) })], bottom: w.keys }, [...dark1(), T(say(w.unknown, { t: text.slice(0, 40) }), 288, 186, 24, { align: 'center', bold: true, room: 540, lines: 3 })]);
     else if (!text) return put(g, { top: w.title, body: [w.deaf, '', w.hint], bottom: w.keysDeaf }, [...dark1(), T(w.deaf, 288, 166, 24, { align: 'center', bold: true, room: 550, lines: 2 }), T(w.hint, 288, 224, 20, { align: 'center', light: 4, room: 550 })]);
     draw(g);

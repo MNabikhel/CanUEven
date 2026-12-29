@@ -13,7 +13,8 @@
       { "say": "is it (too late|too early|ok|okay) to call {text}", "ask": true }
     ],
     "zh": [
-      { "say": "现在(能|可以)给{text}打电话吗", "ask": true }
+      { "say": "[现在](能|可以)给{text}打电话吗", "ask": true },
+      { "say": "[现在](能|可以)(打给|打电话给){text}吗", "ask": true }
     ]
   }
 }

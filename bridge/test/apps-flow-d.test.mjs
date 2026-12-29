@@ -132,3 +132,29 @@ test('Money Tank: a taxi back is a ride that was paid for', async () => {
 test('Far Windows: a long sentence without a city is answered on one line', async () => {
   for (const [said, lang] of [['鸡75分钟，土豆40分钟，六点半吃', 'zh'], ['chicken 75 minutes, potatoes 40', 'en']]) { const a = open('far-windows', { lang, says: [said] }); await a.start(); await a.tap(); assert.match(a.text, /没找到城市|No city in/, said); }
 });
+
+// ---- Look Up and Far Windows
+const OUTSIDE = new Date(2026, 11, 29, 19, 30);
+
+test('Look Up: the plain questions about the sky are heard with the app closed', async () => {
+  const kept = { city: 'Madrid' };
+  for (const [text, want] of [['月亮在哪', /月亮/], ['木星在哪儿', /木星/], ['火星在哪边', /火星/], ['今晚有月亮吗', /月亮/], ["what's in the sky tonight", /\n/], ["what's in the sky right now", /\n/], ["where's Saturn tonight", /Saturn/], ['is Jupiter visible tonight', /Jupiter/], ['is the moon up', /Moon/]]) {
+    const h = await hears('look-up', text, { kept, at: OUTSIDE }); assert.equal(h?.mine, true, text); assert.match(h.text, want, text);
+    assert.notEqual((await hears('look-up', text, { at: OUTSIDE }))?.mine, true, `${text}: it knows no place yet`);
+  }
+  for (const text of ['where is Mars', 'is Mars a planet', '火星上有水吗', '今晚有火星任务吗', "what's in the fridge tonight"]) assert.equal(await hears('look-up', text, { kept, at: OUTSIDE }), null, text);
+});
+
+test('Look Up: a planet asked for in the app is shown, and is not taken for a city', async () => {
+  for (const [lang, text, want] of [['en', 'where is Jupiter', /Jupiter/], ['en', 'is the moon up', /Moon/], ['zh', '今晚能看到木星吗', /木星/]]) {
+    const a = open('look-up', { lang, at: OUTSIDE, kept: { city: 'Madrid' } }); await a.start(); await a.say(text); assert.match(a.text, want, text); assert.doesNotMatch(a.text, /know a city|我认识的城市/, text); assert.equal(a.kept.city, 'Madrid');
+  }
+  // a city still wins, and before there is a place it is asked for
+  const a = open('look-up', { at: OUTSIDE, kept: { city: 'Madrid' } }); await a.start(); await a.say('Jupiter in Shanghai'); assert.equal(a.kept.city, 'Shanghai');
+  const b = open('look-up', { at: OUTSIDE }); await b.start(); await b.say('where is Jupiter'); assert.match(b.text, /know a city/);
+});
+
+test('Far Windows: 能打给伦敦吗 is answered with the app closed, and my mum is still not a city', async () => {
+  for (const text of ['现在能打给伦敦吗', '能给伦敦打电话吗', '可以打电话给伦敦吗', '现在能给伦敦打电话吗']) { const h = await hears('far-windows', text, { at: OUTSIDE }); assert.equal(h?.mine, true, text); assert.match(h.text, /伦敦/); }
+  for (const text of ['能打给我妈吗', '能给我打电话吗', '能打给客服吗']) assert.notEqual((await hears('far-windows', text, { at: OUTSIDE }))?.mine, true, text);
+});
