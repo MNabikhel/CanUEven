@@ -215,11 +215,9 @@ Only for the LM Studio way.
    **My company allows this**, choose **Through LM Studio**, and save. CanUEven asks LM
    Studio there and then whether it may use Work IQ. If not, it says which switch is
    missing and saves nothing.
-7. Open **Try it** and ask "When is my next meeting?". Every answer ends with
-   `(from Work IQ)` if it was looked up, or `(not from Work IQ)` if the model answered
-   on its own (`（来自 Work IQ）` and `（未使用 Work IQ）` under a Chinese answer;
-   `（來自 Work IQ）` in place of the first when Traditional characters are chosen in
-   Settings).
+7. Open **Try it** and ask "When is my next meeting?". The answer ends with
+   `(from Work IQ)` if it was looked up. If it ends with `(not from Work IQ)`, it is a
+   guess: don't rely on it. The Chinese forms are in step 4 of [the quick way](#steps).
 8. On **Home**, scan the code again with the Even app. With Work IQ on, Home (and
    `npm run qr` and `npm run url` in a terminal) offers only the encrypted ways in.
 
