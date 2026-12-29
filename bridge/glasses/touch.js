@@ -11,6 +11,7 @@ const WORDS = {
     hold: 'What CanUEven holds', forget: 'Forgotten', fresh: 'New conversation', here: 'Kept for you: {t}', gone: 'Also gone: {t}',
     first: ['Your first question:', '', '1. Tap the touchpad once.', '2. Say: Why is the sky blue?', '3. Tap again to send.'],
     listening: ['Listening...', 'Say: Why is the sky blue?', 'Then tap to send.'],
+    noAi: { first: ['Try this first:', '', '1. Tap the touchpad once.', '2. Say: Set a timer for five minutes', '3. Tap again to send.'], listening: ['Listening...', 'Say: Set a timer for five minutes', 'Then tap to send.'] },
     silent: 'Wait for "Listening...", then speak normally.',
     tips: { hold: 'Tip: hold to speak, let go to send.', help: 'Tip: ask "What can you do?"', leave: 'Tip: double tap closes an answer.' },
   },
@@ -19,6 +20,7 @@ const WORDS = {
     hold: 'CanUEven 保存了什么', forget: '已忘掉', fresh: '新对话', here: '为你留着：{t}', gone: '也清除了：{t}',
     first: ['你的第一个问题：', '', '1. 轻点触控板。', '2. 说：天空为什么是蓝色的？', '3. 再轻点一下发送。'],
     listening: ['正在听……', '说：天空为什么是蓝色的？', '然后轻点发送。'],
+    noAi: { first: ['先试试这个：', '', '1. 轻点触控板。', '2. 说：定一个五分钟的计时器', '3. 再轻点一下发送。'], listening: ['正在听……', '说：定一个五分钟的计时器', '然后轻点发送。'] },
     silent: '等显示“正在听”后，用平常的音量说话。',
     tips: { hold: '提示：按住说话，松开就发送。', help: '提示：问“你能做什么？”', leave: '提示：点两下就会关闭回答。' },
   },
@@ -27,6 +29,7 @@ const WORDS = {
     hold: 'CanUEven 儲存了什麼', forget: '已忘掉', fresh: '新對話', here: '為你留著：{t}', gone: '也清除了：{t}',
     first: ['你的第一個問題：', '', '1. 輕點觸控板。', '2. 說：天空為什麼是藍色的？', '3. 再輕點一下傳送。'],
     listening: ['正在聽……', '說：天空為什麼是藍色的？', '然後輕點傳送。'],
+    noAi: { first: ['先試試這個：', '', '1. 輕點觸控板。', '2. 說：定一個五分鐘的計時器', '3. 再輕點一下傳送。'], listening: ['正在聽……', '說：定一個五分鐘的計時器', '然後輕點傳送。'] },
     silent: '等顯示「正在聽」後，用平常的音量說話。',
     tips: { hold: '提示：按住說話，放開就傳送。', help: '提示：問「你能做什麼？」', leave: '提示：點兩下就會關閉回答。' },
   },
@@ -151,9 +154,9 @@ export function makeFirst({ load, save = () => {} }) {
     },
     /** Shown the first question again, for someone new. False when it can't be. */
     again() { if (!state) return false; state.asked = false; return true; },
-    /** The first screen: with the steps of a first question until one was answered. */
-    ready: (text, lang = 'en') => [text, ...(state && !state.asked ? words(lang).first : [wordsFor(lang).talk])].join('\n'),
-    listening: (held, lang = 'en') => (!held && state && !state.asked ? words(lang).listening.join('\n') : `${wordsFor(lang).voice.hear}\n${held ? wordsFor(lang).voice.goSend : wordsFor(lang).voice.tapSend}`),
+    /** The first screen: with the steps of a first question until one was answered. ai: is one chosen? Without, they name a sentence that needs none. */
+    ready: (text, lang = 'en', ai = true) => [text, ...(state && !state.asked ? (ai ? words(lang) : words(lang).noAi).first : [wordsFor(lang).talk])].join('\n'),
+    listening: (held, lang = 'en', ai = true) => (!held && state && !state.asked ? (ai ? words(lang) : words(lang).noAi).listening.join('\n') : `${wordsFor(lang).voice.hear}\n${held ? wordsFor(lang).voice.goSend : wordsFor(lang).voice.tapSend}`),
     /** Are the steps of a first question still shown? */
     get guides() { return Boolean(state && !state.asked); },
     /** Has a double tap closed something twice? Until then the screens say that it does. */

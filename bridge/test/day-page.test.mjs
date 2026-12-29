@@ -105,9 +105,9 @@ test('no AI is chosen: the day, the timer and the cards stay with a word about t
     await page.until('the card', () => /With you: 1/.test(page.last()) && /No AI yet/.test(page.last())); await page.wait(700); page.swipeDown();
     await page.until('the card is open', () => /B2\.14/.test(page.last())); page.doubleTap(); await page.until('back', () => /With you: 1/.test(page.last()) && /No AI yet/.test(page.last()));
   }, { health: [{ say: NONE }], sent: { along: cards }, do: {} });
-  // nothing of its own: the whole reason, as before; and so when nothing can be heard either
-  const bare = await run(async (page) => { await page.until('not ready', () => /^Not ready: No AI is chosen yet/.test(page.last())); await page.wait(1300); page.swipeDown(); await page.wait(200); }, { health: [{ say: NONE }], do: {} });
-  assert.match(drawn(bare).at(-1), /^Not ready: No AI is chosen yet/);
+  // nothing of its own: the word about the AI alone (more in no-ai-glasses.test.mjs); when nothing can be heard either, the reason
+  const bare = await run(async (page) => { await page.until('no AI', () => /^No AI yet/.test(page.last())); await page.wait(1300); }, { health: [{ say: NONE }], do: {} });
+  assert.deepEqual(drawn(bare), ['No AI yet. Choose one in CanUEven on the computer.']);
   const deaf = await run(async (page) => { await page.until('not ready', () => /^Not ready: /.test(page.last())); await page.wait(1300); }, { health: [{ say: { ...NONE, stt: { ok: false, error: 'Made up.' } } }] });
   assert.doesNotMatch(drawn(deaf).join('\n'), /Budget|No AI yet/);
 });

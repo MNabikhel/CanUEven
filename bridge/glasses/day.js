@@ -29,10 +29,10 @@ export const whereWords = (lang, kind = 0, off = false) => { const w = WORDS[lan
 /** What the first screen says in words when the computer cannot be reached and something is worth keeping there all the same. */
 export const offWords = (lang, off = true) => { const w = WORDS[lang] ?? WORDS.en; return (off === 'ai' ? w.noAi : w.off)[1]; };
 /** What the touches do on the first screen. notes: as in homeShapes (voice.js); answer: is there a last answer to go back to; off: the
- *  computer cannot be reached, so nobody listens and there are no apps; 'ai': it listens, for all that needs no AI. */
+ *  computer cannot be reached, so nobody listens and there are no apps; 'ai': it listens, for all that needs no AI, and the apps open. */
 export function homeKeys(lang, { notes = [], answer = false, off = false } = {}) {
   // a picture in use says in its own line what a double tap does
-  return keys(lang, (!off || off === 'ai') && 'talk', notes[0]?.opens ? 'first' : !off && 'apps', answer ? 'answer' : notes.some((n) => n.ends) ? '' : 'leave');
+  return keys(lang, off !== true && 'talk', notes[0]?.opens ? 'first' : off !== true && 'apps', answer ? 'answer' : notes.some((n) => n.ends) ? '' : 'leave');
 }
 const fill = (s, v) => s.replace(/\{(\w)\}/g, (all, k) => v[k] ?? all);
 /** How long, in whole minutes: "25 min", "1 h 5 min". */

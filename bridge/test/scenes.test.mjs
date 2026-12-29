@@ -58,7 +58,7 @@ test('every drawn screen fits, with short words and with the longest ones', () =
     for (const foot of [[keys], ['This can not be undone here.', keys]]) { const s = yesScene({ icon: 'list', title: 'Do this?', head: w, note: 'Sample', fields: [['due', 'tomorrow']], all: ['a'], foot, page: 'y', words: [] }); if (s) fits(s, note); else assert.notEqual(w, 'Milk'); }
     for (const lang of ['en', 'zh', 'zh-Hant']) {
       for (const notes of [[], [{ text: w, opens: true }], [{ text: w, opens: true }, { text: w }]]) assert.deepEqual(odd(homePicture({ lang, time: '10:59', notes, nth: 3, words: '' })), [], note);
-      for (const s of [firstPicture({ lang, words: '' }), firstPicture({ lang, kind: 'cloud', words: '' }), shortPicture({ lang, which: 'nothing', hint: w, words: '' }), pairPicture({ lang, names: w, large: w, lines: [w, w], words: '' })]) assert.deepEqual(odd(s), [], note);
+      for (const s of [firstPicture({ lang, words: '' }), firstPicture({ lang, kind: 'cloud', words: '' }), firstPicture({ lang, off: 'ai', words: '' }), homePicture({ lang, time: '12:59 PM', off: 'ai', nth: 3, words: '' }), shortPicture({ lang, which: 'nothing', hint: w, words: '' }), pairPicture({ lang, names: w, large: w, lines: [w, w], words: '' })]) assert.deepEqual(odd(s), [], note);
       for (const shapes of [listenShapes('Listening'), thinkShapes('Thinking', 2)]) assert.deepEqual(odd({ shapes }), []);
     }
   }

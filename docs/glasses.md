@@ -40,8 +40,9 @@ A reminder that you set or remove on the computer is there, or gone, within abou
 
 **When the computer cannot be reached,** the day, your running timers and your list stay on the first screen, with
 "No connection" above them, and a swipe down still opens the first line. A saved reminder for another day does not ring
-then; a timer does. **While no AI is chosen,** they stay there too, with "No AI yet" above them, and a tap still
-listens: timers, lists and the other things that need no AI work as always.
+then; a timer does. **While no AI is chosen,** the first screen is the ordinary one, with "No AI yet" at the top. A tap
+listens, and a swipe down opens the first line there, or your apps: timers, lists, apps and the other things that need no
+AI work as always. What it suggests to say needs none either. Once an AI is chosen on the computer, the screen changes by itself.
 
 **While the microphone is on, the display shows a microphone and "Listening"**, the same in a
 question, a practice, a decision and the interpreter.
