@@ -194,6 +194,19 @@ test("glasses: every other reason is said as before: starting, no model, a token
   }
 });
 
+test('glasses: an answer that says the same words as the first screen without an AI, or without the computer, stays to be read', async () => {
+  const SAME = ["Start LM Studio's server on the computer.", 'No AI yet. Choose one in CanUEven on the computer.', 'No connection to the computer.', '请在电脑上启动 LM Studio 的服务器。', '還沒有 AI。請在電腦上的 CanUEven 裡選擇一個。', '現在連不上電腦。'];
+  for (const paints of [false, true]) for (const words of SAME) {
+    const reply = `Do this first. ${words} Then ask again.`;
+    const r = await runPage({ ...quick, paints, words, health: [HAS].map(JSON.parse), asks: [[[{ heard: 'what do I do', turn: 't', lang: 'en' }], [{ done: true, heard: 'what do I do', reply, turn: 't', lang: 'en' }]]], steps: async (page) => {
+      const lens = () => document.getElementById('lens').textContent, there = () => lens().includes(page.opts.words);
+      await page.until('ready', () => /ready/.test(lens())); page.tap(); await page.until('listening', () => /^Listening/.test(lens())); page.audio([1]); page.tap();
+      await page.until('the answer', there); await page.wait(500); if (!there()) throw new Error('wiped: ' + lens());
+    } });
+    assert.equal(r.failed, null, words);
+  }
+});
+
 test("the line about LM Studio's server fits, on the first picture and over the clock", () => {
   for (const [i, lang] of ['en', 'zh', 'zh-Hant'].entries()) for (const picture of [firstPicture({ lang, off: 'lm', words: '' }), homePicture({ lang, time: '10:59', off: 'lm', words: '' })]) {
     const line = picture.shapes.find((s) => s.text === START_IT[i]); assert.ok(line, lang);
