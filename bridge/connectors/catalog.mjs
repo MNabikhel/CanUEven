@@ -20,7 +20,7 @@ export const CALENDARS = [
     note: 'A work or school account may not have it: then your company does not allow it.', leak: 'Somebody else has it? Press "Reset" beside it at Google.', from: 'https://support.google.com/calendar/answer/37648' },
   { id: 'outlook', name: 'Outlook.com', open: 'https://outlook.live.com/calendar/', link: 'Open Outlook\'s calendar',
     steps: ['Open Settings, then Calendar, then "Shared calendars".', 'Under "Publish a calendar", choose your calendar and how much is shown, and press Publish.', 'Copy the ICS link (not the HTML one).'],
-    note: 'Outlook makes a link that anyone who has it can read.', leak: 'Somebody else has it? "Unpublish" in the same place ends it.', from: 'https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-com' },
+    note: 'Outlook makes a link that anyone who has it can read. For a calendar from work, ask your company first.', leak: 'Somebody else has it? "Unpublish" in the same place ends it.', from: 'https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-com' },
   { id: 'icloud', name: 'iCloud (Apple)', open: 'https://www.icloud.com/calendar', link: 'Open iCloud\'s calendar',
     steps: ['Point at your calendar in the list on the left and press the share icon.', 'Switch on "Public Calendar" and press Copy.'],
     note: 'Apple makes a public link: anyone who has it can read everything in this calendar.', leak: 'Somebody else has it? Switching "Public Calendar" off ends it.', from: 'https://support.apple.com/guide/icloud/share-a-calendar-mm6b1a9479/icloud' },
