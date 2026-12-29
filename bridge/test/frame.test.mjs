@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { watched, cloud, fakeModel } from './fixtures/watch.mjs';
+import { watched, shared, cloud, fakeModel } from './fixtures/watch.mjs';
 import { worthAsking, nowOf, schemaFor, linesOf, wantFor, saidWho, whoFor, chatty } from '../assistant/frame.mjs';
 import { toolRequest } from '../features/basics.mjs';
 
@@ -15,18 +15,27 @@ const NOTES = (dir) => { mkdirSync(join(dir, 'kept'), { recursive: true }); writ
 const one = (label, more = {}) => ({ label, seconds: 2400, left: 2000, ...more });
 const page = (timers = [], how = {}) => ({ ...how, headers: { 'x-tools': Buffer.from(JSON.stringify({ has: [...(timers.length ? ['timer'] : []), 'list'], timers, ...(timers.length ? { about: { kind: 'timer', timers } } : {}) })).toString('base64') } });
 const isWho = (asked) => /Answer yes or no|只回答yes或no/u.test(asked.messages?.[0].content ?? '');      // with Work IQ on, a question has no messages
+const talking = (say) => ({ before: NOTES, forms: () => say.form, answer: (q, asked) => (isWho(asked) ? say.who : say.answer) });
+const SAYS = () => ({ form: { deed: 'nothing' }, who: 'yes', answer: '[question] Fine words.' });
+const withSend = (w, say) => Object.assign(w, { say, send: async (text, form, timers = [], who = 'yes', how = {}) => { Object.assign(say, { form, who }); w.model.asked.length = 0; return (await w.post('ask-text', { text }, page(timers, how))).json; } });
 /** The bridge with a model that fills in `form` and answers `who` when asked whether the sentence was for the glasses. */
 async function bridge(t, more = {}) {
-  const say = { form: { deed: 'nothing' }, who: 'yes', answer: '[question] Fine words.' };
-  const w = await watched(t, { before: NOTES, forms: () => say.form, answer: (q, asked) => (isWho(asked) ? say.who : say.answer), ...more, env: { TZ, ...more.env } });
-  w.say = say;
-  w.send = async (text, form, timers = [], who = 'yes', how = {}) => { Object.assign(say, { form, who }); w.model.asked.length = 0; return (await w.post('ask-text', { text }, page(timers, how))).json; };
+  const say = SAYS();
+  return withSend(await watched(t, { ...talking(say), ...more, env: { TZ, ...more.env } }), say);
+}
+/** The same one for all the checks that need no other. A model that filled in no form twice is not asked for one again, and
+ *  "nothing is offered" would then be true of anything: so each check begins by seeing that the form is still asked for. */
+const ourSay = SAYS(), theOne = shared({ ...talking(ourSay), env: { TZ } });
+async function ours() {
+  const w = withSend(await theOne(), Object.assign(ourSay, SAYS()));
+  await w.send('My uncle spent forty minutes looking for his hat', { deed: 'nothing' }); assert.ok(w.model.asked[0]?.response_format, 'the form is still asked for');
+  await w.post('reset'); w.model.asked.length = 0;
   return w;
 }
 const offersOf = (got) => got.tool?.offers?.map((o) => o.say) ?? [];
 
-test('an order in anybody\'s words is offered in ours, nothing is done before the tap, and the tap does it', async (t) => {
-  const w = await bridge(t), OVEN = [one('oven')], DENTIST = [one('call the dentist', { at: true, remind: true, clock: 900 })];
+test('an order in anybody\'s words is offered in ours, nothing is done before the tap, and the tap does it', async () => {
+  const w = await ours(), OVEN = [one('oven')], DENTIST = [one('call the dentist', { at: true, remind: true, clock: 900 })];
   for (const [text, form, timers, say, deed] of [
     ['The varnish stays wet for an hour and a quarter, so say something after that', { deed: 'start_timer', thing: 'varnish', words: 'an hour and a quarter' }, [], 'set a timer for 75 minutes for varnish', { do: 'start', seconds: 4500 }],
     ["Hm, that's raw in the middle. I'd say eight extra for the oven", { deed: 'more_time', name: 'oven', words: 'eight' }, OVEN, 'add 8 minutes to the oven timer', { do: 'add', seconds: 480 }],
@@ -43,8 +52,8 @@ test('an order in anybody\'s words is offered in ours, nothing is done before th
   }
 });
 
-test('what is not for the glasses is answered as ever: a form that says nothing, or a no to the second question', async (t) => {
-  const w = await bridge(t);
+test('what is not for the glasses is answered as ever: a form that says nothing, or a no to the second question', async () => {
+  const w = await ours();
   let got = await w.send('My aunt spent forty minutes looking for her keys', { deed: 'nothing' });
   assert.equal(got.reply, 'Fine words.'); assert.equal(got.tool, undefined); assert.equal(w.model.asked.length, 2, 'the form, and the answer');
   got = await w.send('My aunt spent forty minutes looking for her keys', { deed: 'start_timer', thing: 'keys', words: 'forty minutes' }, [], 'no');
@@ -52,18 +61,18 @@ test('what is not for the glasses is answered as ever: a form that says nothing,
   assert.doesNotMatch(JSON.stringify(w.model.asked.at(-1).messages), /start_timer|Answer yes or no/, 'nothing of it is in the question that is answered');
 });
 
-test('a sentence the form found nothing in gets no timer under its answer, whatever tag the model puts', async (t) => {
-  const w = await bridge(t); w.say.answer = '[order] Buses are often late.';
+test('a sentence the form found nothing in gets no timer under its answer, whatever tag the model puts', async () => {
+  const w = await ours(); w.say.answer = '[order] Buses are often late.';
   const got = await w.send('The bus is ten minutes late again, typical', { deed: 'nothing' });
   assert.equal(got.tool, undefined, got.reply); assert.doesNotMatch(got.reply, /timer/);
 });
-test('a plain question does not wait for a form', async (t) => {
-  const w = await bridge(t);
+test('a plain question does not wait for a form', async () => {
+  const w = await ours();
   for (const text of ['How long do I boil an egg?', '鸡蛋要煮几分钟？']) { await w.send(text, { deed: 'start_timer', thing: 'egg', words: 'an egg' }); assert.equal(w.model.asked.length, 1, text); assert.equal(w.model.asked[0].response_format, undefined); }
 });
 
-test('nothing the model makes up is offered', async (t) => {
-  const w = await bridge(t);
+test('nothing the model makes up is offered', async () => {
+  const w = await ours();
   for (const [text, form, timers] of [
     ['Ooh, the varnish is still wet', { deed: 'start_timer', thing: 'varnish', words: 'ten minutes' }],                     // a length nobody said
     ["We're down to the last candle", { deed: 'buy', things: ['matches'] }],                                              // a thing nobody said
@@ -90,8 +99,8 @@ test('a cloud service is asked for no form and no second question', async (t) =>
 
 // ---- a timer that a rule reads out of talk ---------------------------------------------------
 const CHILD = '宝贝你自己看钟哦，再玩五分钟妈妈就来收玩具了。';
-test('a timer read out of talk is a card to be tapped when the model says it was not for the glasses; else it starts at once', async (t) => {
-  const w = await bridge(t);
+test('a timer read out of talk is a card to be tapped when the model says it was not for the glasses; else it starts at once', async () => {
+  const w = await ours();
   let got = await w.send(CHILD, null, [], 'no');
   assert.equal(got.tool.kind, 'meant', got.reply); assert.equal(got.tool.timer, true); assert.match(got.reply, /还没有开始计时/);
   assert.equal(w.model.asked.length, 1, 'one word, and no answer to wait for');
@@ -192,8 +201,8 @@ test('two that may be meant are both offered, the likelier one first', async () 
   const later = 'the dentist one can wait till four', then = await nowWith(later, { timers: [one('call the dentist', { at: true, clock: 780 })] });
   assert.match(linesOf({ deed: 'set_reminder', thing: 'dentist', words: 'four' }, then)[0].line, /^move the call the dentist reminder to 4/);
 });
-test('what is finished on the to-do list is not said to be on the shopping list, and the tap ticks it', async (t) => {
-  const w = await bridge(t);
+test('what is finished on the to-do list is not said to be on the shopping list, and the tap ticks it', async () => {
+  const w = await ours();
   const seen = (title) => ({ headers: { 'x-tools': Buffer.from(JSON.stringify({ has: ['list'], timers: [], about: { kind: 'list', title, at: Date.now(), items: [{ text: 'trim the hedge', done: false }, { text: 'call the bank', done: false }] } })).toString('base64') } });
   Object.assign(w.say, { form: { deed: 'tick_off', things: ['trim the hedge'] }, who: 'yes' });
   for (const [title, line] of [['To-do list', 'tick off trim the hedge on my list'], ['', 'tick off trim the hedge on my list'], ['Shopping list', 'tick off trim the hedge on my shopping list']]) {
@@ -203,8 +212,8 @@ test('what is finished on the to-do list is not said to be on the shopping list,
     assert.deepEqual(tapped.tool?.tick, ['trim the hedge'], tapped.reply);
   }
 });
-test('when the second question fails, the question itself is still asked, and nothing is offered', async (t) => {
-  const w = await bridge(t); w.say.answer = '[question] Varnish dries slowly.';
+test('when the second question fails, the question itself is still asked, and nothing is offered', async () => {
+  const w = await ours(); w.say.answer = '[question] Varnish dries slowly.';
   const got = await w.send('The varnish stays wet for an hour and a quarter, so say something after that', { deed: 'start_timer', thing: 'varnish', words: 'an hour and a quarter' }, [], { status: 500 });
   assert.match(got.reply ?? JSON.stringify(got), /Varnish dries slowly/); assert.equal(got.tool, undefined);
 });
@@ -220,8 +229,8 @@ test('where the model says stop, holding the timer is offered as well', async ()
   const text = "Wait, not while I'm out of the room", now = await nowWith(text, { timers: [one('chess')] });
   assert.deepEqual(linesOf({ deed: 'stop_timer', name: 'chess' }, now).map((l) => l.line), ['cancel the chess timer', 'pause the chess timer']);
 });
-test('the timer that was named is the one that stops, also when a rule says the order again without its name', async (t) => {
-  const w = await bridge(t);
+test('the timer that was named is the one that stops, also when a rule says the order again without its name', async () => {
+  const w = await ours();
   for (const [text, name] of [['Scrap the rice countdown', 'rice'], ['kill the bath countdown', 'bath']]) {
     assert.equal((await w.send(text, null, [one('rice'), one('bath')])).tool?.name, name, text);
     // also right after another one was started: that one is not taken back
@@ -231,8 +240,8 @@ test('the timer that was named is the one that stops, also when a rule says the 
   }
   for (const text of ['the rice smells great, hold on a sec', 'not the rice countdown, hold it']) assert.ok(!(await w.send(text, null, [one('rice'), one('bath')])).tool?.name, text);
 });
-test('a timer is held at once, whatever else is in the sentence, and "leave it, let it run" does not hold it', async (t) => {
-  const w = await bridge(t); let got;
+test('a timer is held at once, whatever else is in the sentence, and "leave it, let it run" does not hold it', async () => {
+  const w = await ours(); let got;
   got = await w.send("Hang on, hold the clock a sec, someone's at the door", null, [one('rice')], 'no');
   assert.equal(got.tool?.do, 'pause', got.reply); assert.equal(w.model.asked.length, 0, 'no model is asked');
   for (const text of ['别动它，让它走完', 'Leave it, let it run']) { got = await w.send(text, { deed: 'nothing' }, [one('米饭')], 'no'); assert.equal(got.tool, undefined, `${text}: ${got.reply}`); }

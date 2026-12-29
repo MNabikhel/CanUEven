@@ -41,6 +41,13 @@
 //   files(mark)             the files in which the word stands now, from the data folder
 //   stop()                  ends it, waits until it is gone; the folder stays until the check is over
 //
+// SEVERAL CHECKS, ONE BRIDGE. A start costs more than most checks do. Checks of one file that need the very same bridge share it:
+//   const ours = shared({ answer: 'NONE' });  test('...', async () => { const w = await ours(); ... });
+// Each begins with a new conversation, as after "Start over", and with nothing asked of the model yet. What was printed, written,
+// started and connected to is never emptied: stays() then looks at all of it, also at what an earlier check left. So a check
+// that something WAS written or printed needs a word of its own. What a check switches off or puts away it puts back, or the
+// file does so before each. A check about a start, about files a start finds, or with settings of its own starts its own.
+//
 // WHAT IT CANNOT SEE: programs that are not Node.js (their start is seen, not what they do), parts written in another
 // language (the speech model), what stays in memory, and anything inside the page on the phone. What was compressed or
 // encrypted before it was written is not recognised.
@@ -49,6 +56,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { after } from 'node:test';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from '../helpers.mjs';
@@ -156,4 +164,15 @@ export async function watched(t, { marks = [], env = {}, answer, forms, heard = 
     await new Promise((r) => setTimeout(r, 50));
   }
   return w;
+}
+/** One bridge for several checks of a file: see above. Gives the function that hands it out; the first check that asks starts it. */
+export function shared(how = {}) {
+  const ends = []; let one = null;
+  after(async () => { for (const end of ends) await end(); });
+  return async () => {
+    const w = await (one ??= watched({ after: (end) => ends.push(end) }, how));
+    assert.equal((await w.post('reset')).status, 200, 'a new conversation');
+    w.model.asked.length = 0; w.model.refused.length = 0; w.model.answer = how.answer ?? 'Four.'; w.model.forms = how.forms ?? null;
+    return w;
+  };
 }
