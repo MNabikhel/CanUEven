@@ -65,8 +65,16 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   field.append(input, send);
   // what rings or came while another screen is open: { words, press, leaves }, or null. It stays through every redraw
   let news = null;
-  const newsLine = make('div', 'chat-news'), newsWords = make('span'), newsButton = button('chat-btn', '', () => {
+  // Its line goes with the press, and what stood above comes down to where the pointer is: "Turn on and keep", "Do this".
+  // The second half of a double click is not a press on that. The keyboard (detail 0) presses what has the focus
+  let last = null;
+  const twice = (e) => {
+    if (!last || !e.detail || e.timeStamp - last.at > 500 || Math.hypot(e.clientX - last.x, e.clientY - last.y) > 24) return;
+    last.at = e.timeStamp; e.preventDefault(); e.stopImmediatePropagation();
+  };
+  const newsLine = make('div', 'chat-news'), newsWords = make('span'), newsButton = button('chat-btn', '', (e) => {
     const { press, leaves } = news ?? {};
+    if (e?.detail) last = { at: e.timeStamp, x: e.clientX, y: e.clientY };
     if (leaves && whole) { whole = false; draw(); }                 // the screen it opens is behind the conversation
     press?.();
   });
@@ -626,6 +634,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   };
   const turned = () => { moved(); draw(); };
   document.addEventListener?.('pointerdown', touched, true);
+  document.addEventListener?.('click', twice, true);
   document.addEventListener?.('click', clicked, true);
   globalThis.addEventListener?.('hashchange', turned);
 
@@ -656,6 +665,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       whole = false; putAway();
       mark(document.body, 'chat-typing', false);
       document.removeEventListener?.('pointerdown', touched, true);
+      document.removeEventListener?.('click', twice, true);
       document.removeEventListener?.('click', clicked, true);
       globalThis.removeEventListener?.('hashchange', turned);
       mark(host, 'chat', false); mark(host, 'chat-whole', false);

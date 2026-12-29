@@ -392,3 +392,25 @@ test("Home begins with the one-time sign-in at Even's site until an Even app has
   await other.goto(page.url()); await other.locator('#connect').waitFor(); assert.equal(await other.locator('#connect ol.numbers > li:visible').count(), 3);
   assert.deepEqual(page.faults, []);
 });
+
+test('a double click on OK stops what rings and presses nothing that slides under the pointer; "Show it" shows the text also from the open conversation', { skip: why }, async (t) => {
+  const w = await watched(t, {}), text = (words) => w.ask(`put on my computer: ${words}`), page = await opened(t, w), chat = page.locator('#chat'), line = page.locator('.chat-news'), field = chat.getByRole('textbox');
+  const say = async (words) => { await field.fill(words); await field.press('Enter'); }, notes = async () => (await (await page.request.get(`http://localhost:${w.port}/k/${KEY}/pc/kept`)).json()).on;
+  await say('set a pasta timer for 3 seconds'); await until('it runs', async () => /Pasta/i.test(await words(page)));
+  await page.locator('#menu [data-go="settings"]').click(); await say('remember that the door code word is blue');
+  const keep = chat.getByRole('button', { name: 'Turn on and keep' }); await keep.waitFor(); await line.waitFor();
+  const ok = await line.getByRole('button').boundingBox(), x = ok.x + ok.width / 2, y = ok.y + ok.height / 2;
+  await new Promise((r) => { setTimeout(r, 900); });                                                          // a press in the first moment does nothing
+  await page.mouse.click(x, y); await line.waitFor({ state: 'hidden' });
+  const under = await keep.boundingBox(); assert.ok(y > under.y && y < under.y + under.height && x > under.x && x < under.x + under.width, 'the button did come down to the pointer');
+  await page.mouse.click(x, y, { clickCount: 2 }); await page.waitForTimeout(700); assert.equal(await notes(), false, 'nothing was switched on or kept');
+  await page.mouse.click(x, y); await until('a press of its own does count', notes);
+
+  for (const words of ['one', 'two', 'three']) await text(words);
+  await page.locator('#menu [data-go="home"]').click(); await page.locator('#desk').getByText('three').waitFor(); await page.locator('#menu [data-go="settings"]').click();
+  for (const words of ['tell me about bread', 'tell me about salt']) { await say(words); await chat.getByRole('button', { name: 'Stop' }).waitFor({ state: 'hidden' }); }
+  await chat.getByRole('button', { name: 'Earlier' }).click(); await page.locator('.chat-heading').waitFor();
+  await text('four'); await line.waitFor(); await line.getByRole('button').click();
+  await line.waitFor({ state: 'hidden' }); const head = await page.locator('#desk h2').boundingBox(); assert.ok(head.y >= 0 && head.y < 700, `the card is in sight: ${head.y}`);
+  assert.deepEqual(page.faults, []);
+});

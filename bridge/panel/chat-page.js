@@ -130,7 +130,9 @@ export function mountChat({ $, go, openTool, inSight = () => false, trying = () 
   // title gets a dot meanwhile, and never the words: titles are kept in the browser's history.
   const title = document.title, came = { rings: '', seen: true, texts: 0 };
   let said = '';
-  const showText = () => { go('home'); const card = $('desk').querySelector('h2'); card?.focus(); };
+  // the page is scrolled past the chat's height: measured first, or the height of the open conversation still counts
+  const fit = () => document.documentElement.style.setProperty('--chat-h', `${host.offsetHeight}px`);
+  const showText = () => { go('home'); fit(); const card = $('desk').querySelector('h2'); card?.focus(); };
   const news = (more) => {
     Object.assign(came, more);
     const { rings, seen, texts } = came, line = rings && !seen ? rings : texts ? `${texts}` : '';
@@ -144,7 +146,7 @@ export function mountChat({ $, go, openTool, inSight = () => false, trying = () 
   };
   document.body.classList.add('has-chat');
   // the bar that saves Settings sticks above the chat, not behind it
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => document.documentElement.style.setProperty('--chat-h', `${host.offsetHeight}px`)).observe(host);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(host);
   addEventListener('page-language', () => chat.look());
   return { ...chat, news, screen: () => { chat.look(); } };
 }
