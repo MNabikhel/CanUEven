@@ -377,6 +377,16 @@ test('a timer without a name is told by its length in minutes when it is stopped
   const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'pasta', lang: 'en' }); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); assert.match(g.screen, /^Pasta: stopped\./);
 });
 
+test('the computer\'s page speaks for itself alone when it has no timer or no list: one may be on the glasses', () => {
+  for (const [lang, timer, list] of [['en', /^No timer on this page\.\nFor one on your glasses, ask there\.$/, /^No list on this page\.\nFor one on your glasses, ask there\.$/], ['zh', /^这个页面上没有计时。\n眼镜上的/, /^这个页面上没有清单。\n眼镜上的/], ['zh-Hant', /^這個頁面上沒有計時。\n眼鏡上的/, /^這個頁面上沒有清單。\n眼鏡上的/]]) for (const [kind, says] of [['timer', timer], ['list', list]]) {
+    const computer = setUp({ voice: () => false }), glasses = setUp({ voice: () => true });
+    for (const g of [computer, glasses]) g.tools.take({ kind, do: 'show', lang });
+    assert.match(computer.screen, says); for (const line of computer.screen.split('\n')) assert.ok(widthOf(line) <= LINE_WIDTH, line);
+    assert.match(glasses.screen, /No timer is running|There is no list yet|现在没有计时|还没有清单|現在沒有計時|還沒有清單/);
+  }
+  const g = setUp({ voice: () => false }); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); assert.match(g.screen, /^No timer on this page/);
+});
+
 test('a timer that lost the display to a late answer rings again, and the ones after it ring too', async () => {
   const soon = () => new Promise((r) => { setTimeout(r, 5); }), two = { kind: 'timer', do: 'start', lang: 'en', timers: [{ seconds: 5, label: 'pasta' }, { seconds: 30, label: 'eggs' }] };
   // "Send what your app holds?" was answered with a tap, and the answer comes while the timer rings: it waits behind it
