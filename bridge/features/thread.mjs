@@ -9,6 +9,7 @@
 // said again in full words is offered to features only.
 import { thing } from '../talk/things.mjs';
 import { things } from '../talk/on-list.mjs';
+import { forgetWish } from '../talk/timer.mjs';
 import { reminderRequest } from './reminders.mjs';
 import { toolOff, offSaid } from './off.mjs';
 import { glassApps } from './glassapps.mjs';
@@ -18,7 +19,7 @@ let top = null, prior = null;              // { kind, at, ... }: what was last s
 let asked = null;                          // a question of ours that the next sentence may answer: { at, take(s) }
 
 const fresh = (t) => (t && Date.now() - t.at <= HOLDS_MS ? t : null);
-export function forgetThread() { top = prior = asked = null; }
+export function forgetThread() { top = prior = asked = null; forgetWish(); }
 
 /** After every sentence (takeback.mjs, which server.mjs tells). done: { feature, tools } of an order, or null for an answer. */
 export function noteThing(done, ctx) {

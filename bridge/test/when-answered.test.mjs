@@ -1,0 +1,90 @@
+// "Remind me to call Anna" is answered "When?", and what is said next is its time: it gives what the whole sentence would have
+// given. Said to the real server, with the real timers of the glasses, the notes switched on and a stand-in model.
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { watched } from './fixtures/watch.mjs';
+import { makeTools } from '../glasses/index.js';
+
+// a time zone in which it is now about ten in the morning, so that "at eight tonight" is still to come
+const off = ((new Date().getUTCHours() - 10 + 36) % 24) - 12, HERE = off ? `Etc/GMT${off > 0 ? '+' : ''}${off}` : 'UTC';
+let w;
+const ends = [];
+before(async () => {
+  w = await watched({ after: (fn) => ends.push(fn) }, { answer: 'MODEL' });
+  assert.equal((await w.post('pc/kept-switch', { on: true }, { from: 'computer', headers: { 'Content-Type': 'application/json' } })).status, 200);
+});
+after(async () => { for (const end of ends) await end(); });
+
+/** What the last of these sentences gives: "timer call Anna 1800", "timer call Anna at 20:00", "Friday 8 January, 9:00 Call Anna", or the reply. */
+async function last(...said) {
+  await w.post('reset', {});
+  const tools = makeTools({ draw() {}, post: async () => ({}) });
+  let got;
+  for (const text of said) {
+    tools.away();
+    got = await w.ask(text, { query: `zone=${encodeURIComponent(HERE)}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, card: tools.card, has: tools.has, timers: tools.timers })).toString('base64') } });
+    if (got.tool) tools.take(got.tool);
+  }
+  const t = got.tool;
+  return !t ? got.reply : t.kind === 'timer' ? `timer ${t.label} ${t.clock !== undefined ? `at ${Math.floor(t.clock / 60)}:${String(t.clock % 60).padStart(2, '0')}` : t.seconds}` : String(t.text ?? t.kind).replaceAll('\n', ' ');
+}
+const ANNA = 'remind me to call Anna', ZH = '提醒我给安娜打电话';
+
+test('"When?": a time or a day alone gives the same as the whole sentence', async () => {
+  assert.match(await last(ANNA), /^When\?/); assert.match(await last(ZH), /^什么时候/);
+  for (const time of ['in half an hour', 'In an hour and a half.', 'tonight at eight', 'at three pm please', 'tomorrow morning', 'on friday at ten', 'tomorrow', 'tomorrow at nine', 'in an hour', 'at noon', 'friday at 10', 'next monday at nine',
+    'at seven thirty', 'this afternoon at four', 'at 8 pm tonight', 'friday', 'the day after tomorrow', 'in three days', 'at quarter to nine', 'at 15:30', 'at half past eight', 'on the 5th', 'january 8 at nine', 'in two weeks']) {
+    const whole = await last(`${ANNA} ${time}`);
+    assert.match(whole, /call Anna/i, time); assert.equal(await last(ANNA, time), whole, time);
+  }
+  // shorter than in a whole sentence
+  for (const [time, whole] of [['ten minutes', 'in ten minutes'], ['eight tonight', 'at eight tonight'], ['8:30', 'at 8:30'], ['three', 'at three'], ['maybe at five', 'at five'], ['in the morning', 'tomorrow morning'], ['in 10', 'in ten minutes'], ['in ten', 'in ten minutes'], ['and friday', 'on friday']]) assert.equal(await last(ANNA, time), await last(`${ANNA} ${whole}`), time);
+  for (const time of ['半小时后', '今晚八点', '明天', '明天早上', '周五十点', '下午三点', '九点半', '三天后', '后天']) {
+    const whole = await last(`${time}${ZH}`);
+    assert.match(whole, /给安娜打电话/, time); assert.equal(await last(ZH, time), whole, time); assert.equal(await last(ZH, `${time}吧。`), whole, time);
+  }
+  assert.equal(await last('提醒我給安娜打電話', '下午三點'), 'timer 給安娜打電話 at 15:00');
+  assert.equal(await last('Remind me before the call with Meridian to print the numbers', 'At three'), await last('Remind me before the call with Meridian to print the numbers at three'));
+  assert.equal(await last('set a reminder to call Anna', 'tonight at eight'), 'timer call Anna at 20:00');
+});
+
+test('a part of a day has no hour yet: that is asked, and the reminder is not lost', async () => {
+  for (const [want, ...said] of [
+    ['timer call Anna at 20:00', 'tonight', 'at eight'], ['timer call Anna at 20:00', 'this evening', 'eight'], ['timer call Anna at 14:00', 'after lunch', 'at two'], ['timer call Anna 3600', 'later', 'in an hour'],
+    ['timer call Anna at 16:00', 'after lunch', 'this afternoon', 'at four'], ['timer call Anna at 22:00', 'at ten', 'pm'], ['timer call Anna at 22:00', 'ten', 'in the evening'],
+  ]) {
+    assert.match(await last(ANNA, ...said.slice(0, -1)), /^At what time\?|AM or/, said.join(' > ')); assert.equal(await last(ANNA, ...said), want, said.join(' > '));
+  }
+  assert.equal(await last('remind me at ten to call Anna', 'pm'), 'timer call Anna at 22:00');
+  assert.equal(await last(ANNA, 'at ten', 'am'), await last(`${ANNA} at ten am`));
+  // a day or a length of its own takes the place of the part of the day, also of one in the first sentence; what gives no time leaves nothing behind
+  const tomorrow = await last(`${ANNA} tomorrow`);
+  for (const said of [[ANNA, 'tonight', 'tomorrow'], ['remind me tonight to call Anna', 'tomorrow'], [ANNA, 'after lunch', 'tomorrow']]) assert.equal(await last(...said), tomorrow, said.join(' > '));
+  assert.equal(await last(ANNA, 'tonight', 'in an hour'), 'timer call Anna 3600'); assert.equal(await last('remind me tonight to call Anna', 'at nine'), 'timer call Anna at 21:00');
+  assert.match(await last(ANNA, 'a half'), /^When\?/); assert.equal(await last(ANNA, 'a half', 'at eight'), 'timer call Anna at 20:00');
+  assert.equal(await last(ZH, '今晚', '明天'), await last(`明天${ZH}`)); assert.equal(await last(ZH, '今晚', '半小时后'), 'timer 给安娜打电话 1800');
+  assert.match(await last(ZH, '今晚'), /^几点/);
+  assert.equal(await last(ZH, '今晚', '八点'), 'timer 给安娜打电话 at 20:00'); assert.equal(await last(ZH, '午饭后', '两点'), 'timer 给安娜打电话 at 14:00');
+});
+
+test('"Which day?" of next week is a day of next week, not of this one', async () => {
+  const here = new Date(new Date().toLocaleString('en-US', { timeZone: HERE })), monday = new Date(here.getFullYear(), here.getMonth(), here.getDate() + 7 - ((here.getDay() + 6) % 7));
+  const days = ['monday', 'wednesday', 'friday', 'sunday'], months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  for (const [i, n] of [[0, 0], [1, 2], [2, 4], [3, 6]]) for (const said of [['remind me next week to pay the rent'], ['remind me to pay the rent', 'next week']]) {
+    const day = new Date(monday); day.setDate(day.getDate() + n);
+    const got = await last(...said, `${days[i]} at ten`);
+    assert.ok(got.includes(` ${day.getDate()} ${months[day.getMonth()]}`) && /10:00 Pay the rent$/.test(got), `${said} > ${days[i]}: ${got}`);
+    const zh = await last('下周提醒我交房租', `周${'一三五日'[i]}十点`);
+    assert.ok(zh.includes(`${day.getMonth() + 1}月${day.getDate()}日`) && /10:00 交房租$/.test(zh), zh);
+  }
+});
+
+test('after "When?", a question is a question, and only the next sentence is the answer', async () => {
+  const whole = 'remind me to call Anna';
+  for (const said of [['what is the capital of France'], ['what is the capital of France', 'at eight'], ['tonight', 'what is the capital of France', 'at eight'], ['tell me about tomorrow']]) assert.equal(await last(whole, ...said), 'MODEL', said.join(' > '));
+  for (const said of [['remind me what a haiku is', 'at three'], ['what is a haiku', 'at three'], ['tell me a joke', 'tomorrow'], ['remind me to call Anna at 5 pm', 'at six'], [ZH, '法国的首都是哪里'], [ZH, '明天天气怎么样']]) assert.equal(await last(...said), 'MODEL', said.join(' > '));
+  assert.match(await last(whole, 'never mind'), /^OK/); assert.match(await last(ZH, '算了'), /^好/);
+  assert.equal(await last(whole, 'what time is it in Paris'), await last('what time is it in Paris'));
+  // Reset forgets what waited
+  await last(whole, 'tonight'); assert.equal(await last('at eight'), 'MODEL');
+});

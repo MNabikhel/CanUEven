@@ -2,7 +2,8 @@ import { ALL_TIMERS } from '../features/basics.mjs';
 // What people say about timers: "pasta, eight minutes please", "no, make that twenty", "how are we doing on time?".
 // features/timers.mjs knows the plain sentences and glasses/timer.js the timers. A new one is said again in
 // plain words; what is about a timer that runs goes to the page, for "that" is settled there (it: true).
-import { namesClock, timerRequest } from '../features/timers.mjs';
+import { lostReminder, namesClock, timerRequest } from '../features/timers.mjs';
+import { reminderRequest } from '../features/reminders.mjs';
 import { loosen } from './words.mjs';
 import { REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
@@ -135,6 +136,67 @@ function calledOff(said, timers, last) {
 // that runs. 关掉 alone is said to a machine ("把烤箱关掉"): for a timer it takes 那个. "Stop the pasta" is calledOff's.
 const ORDER_NAMED = /^(?:(?:can|could|would|will) you )?(pause|resume|unpause|continue|restart) (?:the |my |that )?(.+?)(?: one)?$/;
 const ZH_VERB = '(关掉|关了|停掉|停止|取消|删掉|删除|暂停|继续|恢复)', ZH_DOES = { 暂停: 'pause', 继续: 'resume', 恢复: 'resume' };
+// ---- the answer to "When?" ----------------------------------------------------------------------
+// "Remind me to call Anna" waits for its time. A next sentence that is nothing but a time or a day is said again with it, and
+// read as any whole sentence is. A part of a day ("tonight", "after lunch") has no hour yet: that is asked, and the wish stays.
+const N_WORD = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty', DAY_WORD = 'monday|tuesday|wednesday|thursday|friday|saturday|sunday';
+const MONTH_WORD = 'january|february|march|april|may|june|july|august|september|october|november|december';
+const TIME_WORDS = new RegExp(`^(?:(?:in|at|on|by|around|about|this|next|every|the|an?|and|of|to|past|half|quarter|noon|midday|midnight|today|tonight|tomorrow|day after|morning|afternoon|evening|night|minutes?|mins?|hours?|days?|weeks?|o'? ?clock|[ap]\\.?m\\.?|${N_WORD}|${DAY_WORD}|${MONTH_WORD}|\\d{1,2}(?:[:.]\\d\\d)?(?:[ap]m|st|nd|rd|th)?|\\d{2,3})(?:[ ,-]+|$))+$`);
+const NAMES_ONE = new RegExp(`\\d|\\b(?:${N_WORD}|${DAY_WORD}|half|quarter|noon|midday|midnight|tomorrow|morning|minute|hour|day|week)`);
+const NO_HOUR = /^(?:(?:after|before|at|during) (?:lunch(?:time)?|dinner|breakfast|work|school)|lunchtime|later(?: today| on)?|soon|(today|tonight|this (?:morning|afternoon|evening))|in the (afternoon|evening)|(at night))$/;
+const LONG = new RegExp(`^(?:(?:an?|half|and|\\d{1,3}|${N_WORD})[ -])+(?:minutes?|mins?|hours?|days?|weeks?)(?: and a half)?$`), HOUR = new RegExp(`^(?:\\d|half past|(?:a )?quarter (?:past|to)|noon|midday|midnight|(?:${N_WORD})\\b)`);
+const DATE = new RegExp(`^(?:the )?\\d{1,2}(?:st|nd|rd|th| (?:${MONTH_WORD}))\\b`);
+// a part of today in the wish, and an answer that has a day or a length of its own: "remind me tonight to call Anna", "tomorrow"
+const PART = / (?:today|tonight|this (?:morning|afternoon|evening))(?= to |$)/, OWN_DAY = new RegExp(`\\b(?:today|tonight|tomorrow|this|morning|afternoon|evening|night|minutes?|mins?|hours?|days?|weeks?|${DAY_WORD}|${MONTH_WORD}|\\d+(?:st|nd|rd|th))\\b`);
+const ZH_N = '[\\d一二两三四五六七八九十]', ZH_DAY = /(?:下个?|这个?)?(?:周|星期|礼拜)([一二三四五六日天])/u;
+const ZH_TIME_WORDS = new RegExp(`^(?:今天|明天|大?后天|今晚|明晚|早上|上午|中午|下午|傍晚|晚上|${ZH_DAY.source}|${ZH_N}+[月日号天]|[\\d一二两三四五六七八九十:：]+|点钟?|半个?|分钟?|一?刻|个半?|小时|钟头|以后|之后|后)+$`, 'u');
+const ZH_NO_HOUR = /^(?:(今天|今晚|早上|上午|中午|下午|傍晚|晚上)|(?:吃?(?:午|晚|早)饭|下班|放学)(?:之?后|以后|之?前|以前)?|等一?下|晚点|待会儿?|一会儿?)$/u, ZH_PART = /^(?:今天|今晚|早上|上午|中午|下午|傍晚|晚上)/u;
+let wish = null;                           // { said, text, before }: the wish as it stands after the sentence said, for the next one only; in memory only
+/** Reset (features/thread.mjs). */
+export function forgetWish() { wish = null; }
+/** What a reminder still waits for: 'time', 'day' (of next week), or ''. */
+const lacks = (text) => { const day = reminderRequest(text)?.day; return day?.vague ? 'day' : !day && !timerRequest(text) && lostReminder.match(text)?.do === 'when' ? 'time' : ''; };
+function whenSaid(heard, now) {
+  if (!now.last?.text || now.last.ordered || now.about?.kind === 'reminders' || now.about?.last?.did === 'rang') return null;
+  const tidy = (t) => t.trim().replace(/[.!?。！？\s]+$/u, ''), said = tidy(now.unplain ?? heard.raw);
+  const old = [wish, wish?.before].find((it) => it && it.said === tidy(now.last.text)), text = old?.text ?? tidy(now.last.text);      // before: asked twice about one sentence
+  // where still no time comes out ("a half"), the wish stays as it was and is asked about again
+  const keep = (whole, more) => { const as = !more && lacks(whole) === 'time' ? text : whole; wish = { said, text: as, before: old && { ...old, before: null } }; return more ?? { say: as }; };
+  if (/\p{Script=Han}/u.test(said) !== /\p{Script=Han}/u.test(text)) return null;
+  if (heard.zh) {
+    const s = [...said].map((c) => ({ 點: '点', 兩: '两', 鐘: '钟', 後: '后', 個: '个', 週: '周', 這: '这', 禮: '礼', 飯: '饭', 會: '会', 兒: '儿', 號: '号' })[c] ?? HAN.get(c) ?? c).join('').replace(/^(?:在|就|那就?)/u, '').replace(/吧$/u, '');
+    const lack = lacks(text), day = lack === 'day' && ZH_DAY.exec(s);
+    if (!lack) return null;
+    if (lack === 'time' && /^下个?(?:周|星期|礼拜)$/u.test(s)) return keep(`下周${text}`);
+    if (lack === 'time' && ZH_NO_HOUR.test(s)) return keep(`${ZH_NO_HOUR.exec(s)[1] ?? ''}${text.replace(ZH_PART, (part) => (ZH_NO_HOUR.exec(s)[1] ? '' : part))}`, { reply: '几点？例如：八点。' });
+    if (!ZH_TIME_WORDS.test(s) || new RegExp(`^${ZH_N}+$`, 'u').test(s)) return null;
+    if (lack === 'day') return day ? keep(`${dayOfNextWeek('一二三四五六日'.indexOf(day[1].replace('天', '日')), now.zone, true)}${s.replace(day[0], '')}${text.replace(/下[个個]?(?:周|週|星期|[礼禮]拜)/u, '')}`) : null;
+    const long = new RegExp(`(?:分钟?|小时|钟头|${ZH_N}天)$`, 'u').test(s) && !/点/u.test(s), own = long || /后$|天|周|星期|礼拜|[月日号]|今晚|明晚/u.test(s);
+    return keep(text.replace(ZH_PART, (part) => (own ? '' : part)).replace(/^(?:今天|今晚|早上|上午|中午|下午|傍晚|晚上)?/u, (part) => `${part}${s}${long ? '后' : ''}`));
+  }
+  const s = said.toLowerCase().replace(/^(?:(?:oh|um+|uh+|ok|okay|maybe|and|say|let's say|make it)[, ]+)+/, '').replace(/[, ]+please$/, '').replace(/,/g, '');
+  // "11 AM or 11 PM?"
+  const half = /^(?:(am|pm|a\.m\.?|p\.m\.?)|in the (morning|afternoon|evening)|at night)$/.exec(s), clock = half && timerRequest(text);
+  if (clock?.do === 'clock' && !clock.half && clock.label) return keep(`remind me to ${clock.label} at ${clock.h}:${String(clock.m).padStart(2, '0')} ${/^a\.?m|morning/.test(s) ? 'am' : 'pm'}`);
+  const lack = lacks(text);
+  if (!lack) return null;
+  const wished = OWN_DAY.test(s) ? text.replace(PART, '') : text;
+  if (lack === 'time' && s === 'next week') return keep(`${wished} next week`);
+  if (lack === 'time' && NO_HOUR.test(s)) { const [, part, its, night] = NO_HOUR.exec(s); return keep(`${wished}${part || its || night ? ` ${part ?? (its ? `this ${its}` : 'tonight')}` : ''}`, { reply: 'At what time? For example: at eight.' }); }
+  if (!TIME_WORDS.test(s) || !NAMES_ONE.test(s)) return null;
+  const spoken = /^in [\w-]+$/.test(s) ? `${s} minutes` : LONG.test(s) ? `in ${s}` : DATE.test(s) ? `on ${s}` : HOUR.test(s) ? `at ${s}` : s.replace(/^in the morning/, 'tomorrow morning');
+  if (lack === 'time') return keep(`${wished} ${spoken}`);
+  // "remind me next week to pay the rent", "Which day?": the one of next week, by its date
+  const day = new RegExp(`\\b(?:(?:on|next) )*(${DAY_WORD})\\b`).exec(s), rest = day && s.replace(day[0], '').trim();
+  return !day ? null : keep(`${text.replace(/,? ?\bnext week\b,?/i, '')} on ${dayOfNextWeek(DAY_WORD.split('|').indexOf(day[1]), now.zone)}${rest ? ` ${HOUR.test(rest) ? 'at ' : ''}${rest}` : ''}`);
+}
+/** That day of the week after this one, where the person is: "January 8", 1月8日. n: 0 is Monday. */
+function dayOfNextWeek(n, zone, zh) {
+  let today; try { today = new Date(new Date().toLocaleString('en-US', { timeZone: zone || undefined })); } catch { today = new Date(); }
+  today.setDate(today.getDate() + 7 - ((today.getDay() + 6) % 7) + n);
+  return zh ? `${today.getMonth() + 1}月${today.getDate()}日` : today.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+}
+
 /** The answer to "Which one should stop?" by its row or its length: "the first one", "ten minutes", "both". It never starts another. */
 const ROW = { first: 1, '1st': 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, last: -1, 一: 1, 二: 2, 三: 3, 四: 4 };
 const ONE_ROW = /^(?:the )?(first|1st|second|2nd|third|3rd|fourth|last)(?: (?:one|timer|reminder))?$|^(?:第([一二三四])|最后一?)个?(?:计时器|定时器|提醒)?$/u;
@@ -686,12 +748,8 @@ function read(heard, now) {
     if (seconds > 0 && seconds <= LONGEST) return { sure: true, whole: true, tool: { kind: 'timer', do: 'start', seconds, ...(name ? { label: name } : {}) }, reply: `${n === 1 ? '1 minute' : inWords(seconds)}${name ? ` for ${name}` : ''}.` };
   }
   // the answer to "When?": said with the reminder that was asked about
-  const waits = now.last?.text && !now.last.ordered ? now.last.text.replace(/[.!?。！？\s]+$/u, '') : '';
-  const asked = !heard.zh && /^remind me (?!(?:at|in|on|of|every|again|what|when|where|who|why|how|which|if) )/i.test(waits) && !/\b(?:at|in) (?:\d|a |an |one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)|\b(?:tomorrow|tonight)\b/i.test(waits) && /^(?:(at|in) (\d{1,4}(?::\d\d)?(?: ?[ap]m)?|[a-z]+(?: thirty| fifteen)?)( (?:minutes?|hours?|mins?))?|(\d{1,2}(?::\d\d)? ?[ap]m)|(?:at )?((?:half past |(?:a )?quarter (?:past|to) )?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])(?::\d\d| thirty| fifteen| o'? ?clock)?(?: ?[ap]\.?m\.?)?(?: tonight| this (?:morning|afternoon|evening))?))[.!]*$/i.exec(heard.raw.trim());
-  if (asked) return { sure: true, whole: true, say: `${waits} ${asked[4] || asked[5] ? `at ${asked[4] ?? asked[5]}` : `${asked[1]} ${asked[2]}${asked[3] ?? (asked[1] === 'in' && /^\d+$/.test(asked[2]) ? ' minutes' : '')}`}` };
-  const hour = heard.zh ? heard.raw.trim().replace(/[點兩]/gu, (c) => (c === '點' ? '点' : '两')).replace(/[。！!]+$/u, '') : '';
-  if (heard.zh && /^提醒我[^点點分]+$/u.test(waits) && /^(?:今天|明天|后天)?(?:早上|上午|中午|下午|晚上)?[\d一二两三四五六七八九十]+点(?:半|[\d一二三四五六七八九十]+分?)?$/u.test(hour)) return { sure: true, whole: true, say: `${hour}${waits}` };
-  if (!heard.zh && /^remind me (?:to |about |the )/i.test(waits) && !/\btomorrow\b/i.test(waits) && /^tomorrow(?: (?:morning|afternoon|evening|night))? at (?:\d{1,2}(?::\d\d)?|[a-z]+)(?: ?[ap]m)?[.!]*$/i.test(heard.raw.trim())) return { sure: true, whole: true, say: `${waits} ${heard.raw.trim().replace(/[.!]+$/, '')}` };
+  const waits = now.last?.text && !now.last.ordered ? now.last.text.replace(/[.!?。！？\s]+$/u, '') : '', whole = whenSaid(heard, now);
+  if (whole) return { sure: true, whole: true, ...whole };
   // a Chinese time said to an English "When?"
   const zhWhen = heard.zh && /^remind me (?:to |about |the )/i.test(waits) && /^(明天)?(早上|上午|下午|晚上)?([\d一二两三四五六七八九十]{1,3})点(半)?[。！!]*$/u.exec(heard.raw.trim());
   if (zhWhen) {
