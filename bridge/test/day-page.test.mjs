@@ -7,9 +7,6 @@ import { drawn, html, mic, runPage } from './page.mjs';
 // It is about noon where these checks run, whatever the hour: late in the evening "in two hours" is another day, and rightly not shown.
 const west = new Date().getUTCHours() - 12; process.env.TZ = `Etc/GMT${west < 0 ? west : `+${west}`}`;
 
-// It is about noon where these checks run, whatever the hour: late in the evening "in two hours" is another day, and rightly not shown.
-const west = new Date().getUTCHours() - 12; process.env.TZ = `Etc/GMT${west < 0 ? west : `+${west}`}`;
-
 const MIN = 60000, HEALTH = { ok: true, llm: { ok: true, model: 'x', cloud: false }, stt: { ok: true }, workIq: { on: false } };
 const TIMER = { kind: 'timer', do: 'start', seconds: 1500, label: 'tea', lang: 'en' };
 /** What the computer answers: a meeting that begins so many minutes from now, and what else is given. */
