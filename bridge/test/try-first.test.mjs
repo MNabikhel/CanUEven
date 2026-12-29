@@ -766,4 +766,16 @@ test('LM Studio off: the Developer tab is named once, not above the button and b
   await until('the reason', async () => /didn't start/.test(await page.locator('#lead').textContent())); assert.equal(await named(), 1);
   startWhy = ''; await page.reload(); await until('no reason', async () => /Its server is off/.test(await page.locator('#lead').textContent())); assert.equal(await named(), 1);
 });
+
+test('Apps with LM Studio off: a short reason above the button that starts it, and no button where starting was refused', { skip: why }, async (t) => {
+  const w = await watched(t, {}), REFUSED = "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on.";
+  for (const [locale, refused, says] of [['en-GB', false, "LM Studio's server is off. Start it, or use another AI."], ['zh-CN', false, 'LM Studio 的服务器没有开。请启动它，或者改用别的 AI。'], ['en-GB', true, REFUSED]]) {
+    const page = await opened(t, w, { locale });
+    await page.route(/\/lmstudio(\?|$)/, async (r) => { const got = await r.fetch(); await r.fulfill({ response: got, json: { ...await got.json(), server: false, missing: false, unopened: false, refused, startWhy: refused ? REFUSED : '' } }); });
+    await faulty(page, () => ({ ok: false, code: 'unreachable', at: 'here', error: "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab." }));
+    await page.locator('#menu [data-go="apps"]').click(); await page.locator('#build-none').waitFor();
+    await until(says, async () => await page.locator('#build-none-why').textContent() === says);
+    assert.equal(await page.locator('#build-start').isVisible(), !refused); assert.equal(await page.locator('#build-use-cloud').isVisible(), true); await page.context().close();
+  }
+});
 });

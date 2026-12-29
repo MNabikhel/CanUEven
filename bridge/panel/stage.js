@@ -18,7 +18,7 @@ function noteLine(page) {
 
 /** Sends something and says how far it has got, until the glasses show it. */
 let sending = 0;
-async function sendAndWatch(page, body, note, shown = () => {}) {
+async function sendAndWatch(page, body, note) {
   const mine = ++sending;
   try {
     const { id } = await page.post('stage-send', body);
@@ -27,7 +27,7 @@ async function sendAndWatch(page, body, note, shown = () => {}) {
       await new Promise((r) => { setTimeout(r, i < 20 ? 500 : 2000); });
       const { state } = await page.get(`stage-sent?id=${id}`);
       if (mine !== sending) break;
-      if (state === 'shown') { shown(); return note.say('It is on the glasses now.', 'good'); }
+      if (state === 'shown') return note.say('It is on the glasses now.', 'good');
       if (state === 'page') return note.say('It is open on the phone page, but no glasses are connected there. It opens on the glasses if they connect within ten minutes.', 'bad');
       if (state === 'gone') return note.say('The glasses did not show it within ten minutes, so it was forgotten. Open CanUEven in the Even app on the phone, then send it again.', 'bad');
       if (i === 12) note.say('Still waiting. Open CanUEven in the Even app on the phone, with the phone unlocked. If a talk or a recording is under way on the glasses, this comes after it, if that ends within ten minutes.');
@@ -145,8 +145,8 @@ export const send = {
     // one line until more is pasted or written; then as tall as the words, up to a few
     const fit = () => { if (!text.style) return; text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 200)}px`; };
     text.addEventListener('input', fit);
-    // once it was shown it does not stay in the box; what was written meanwhile does
-    const go = () => { const sent = text.value; return sendAndWatch(page, { text: sent }, note, () => { if (text.value === sent) { text.value = ''; fit(); } }); };
+    // the text stays, also once it was shown: whoever closes it on the glasses, or sees a slip in it, sends it again
+    const go = () => sendAndWatch(page, { text: text.value }, note);
     box.append(el('h2', {}, el('label', { htmlFor: text.id, textContent: 'Send to glasses' })), el('div', { className: 'field tall' }, text, button('Send', go)), about, note.p);
   },
 };
