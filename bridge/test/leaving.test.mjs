@@ -104,13 +104,14 @@ test('from one company to another, the button that changes nothing names the one
 
 test('without LM Studio on this computer nobody is asked to stay with it: from Home, Settings and Apps the button says "Change nothing"', async () => {
   const js = read('panel.js'), at = js.indexOf('async function askToLeave('), code = js.slice(at, js.indexOf('\n}\n', at) + 2).replace(/await import\([^)]*\)/, '{ leaving: (x) => x }');
-  const asked = (llm, provider, more) => new Function('health', 'settings', 'SERVICES', 'pageLanguage', 'call', 'posted', 'inScreen', `${code}; return askToLeave;`)({ llm }, { provider }, { openai: {}, anthropic: {}, copilot: {} }, () => 'en', async (route) => HELD[route], async () => ({}), (x) => x)('openai', more);
+  const asked = (llm, provider, more) => new Function('health', 'settings', 'SERVICES', 'pageLanguage', 'call', 'posted', 'inScreen', `${code}; return askToLeave;`)({ llm }, { provider }, { openai: {}, anthropic: {}, copilot: {} }, () => 'en', async (route) => HELD[route], async () => ({}), (x) => `in Chinese: ${x}`)('openai', more);
   const none = { ok: false, none: true }, here = { ok: false }, home = {}, form = { local: true }, builder = { builds: true, local: true, from: 'lmstudio' };
   for (const [llm, more, words] of [[none, home, 'Change nothing'], [none, form, 'Change nothing'], [none, builder, 'Change nothing'], [none, { builds: true, local: false, from: 'anthropic' }, 'Stay with Claude'],
     [here, home, 'Stay with LM Studio'], [here, form, 'Stay with LM Studio'], [here, builder, 'Stay with LM Studio']]) {
     const s = await open(await asked(llm, 'lmstudio', more));
     assert.equal(s.doc.focused.textContent, words); s.doc.focused.onclick(); await soon(); assert.deepEqual([s.answer, s.did], [false, []]);
   }
+  await assert.rejects((await asked(none, 'lmstudio', { check: async () => { throw new Error('Refused.'); } })).check(), /^Error: in Chinese: Refused\.$/, 'a refused key is said in the language of the page');
   for (const [language, words] of [['zh', '什么都不改'], ['zh-Hant', '什麼都不改']]) assert.equal((await open({ from: '', language })).doc.focused.textContent, words);
 });
 

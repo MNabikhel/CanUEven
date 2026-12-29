@@ -480,7 +480,8 @@ async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
   return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
     local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more,
-    ...(health?.llm?.none && !SERVICES[more.from] ? { from: '' } : {}) });      // no LM Studio here, or never opened: there is none to stay with
+    ...(health?.llm?.none && !SERVICES[more.from] ? { from: '' } : {}),      // no LM Studio here, or never opened: there is none to stay with
+    ...(more.check ? { check: () => more.check().catch((e) => { throw new Error(inScreen(e.message)); }) } : {}) });      // that screen is not put into Chinese by itself
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
 async function toldAlready() {
@@ -1490,6 +1491,7 @@ $('undo').addEventListener('click', (e) => {
 });
 $('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);
+for (const id of ['home-key', 'api-key', 'build-key']) $(id).addEventListener('paste', () => $(id).select());      // a pasted key takes the place of the one that was refused, which nobody can see behind the dots
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
 $('api-key').addEventListener('input', () => {                           // another key may see other models
   delete cloudLists[chosen()];

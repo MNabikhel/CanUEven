@@ -224,11 +224,19 @@ test('OpenAI: a wrong key and a wrong model name each give a message a person ca
   const wrongKey = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-wrong', OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1` });
   const h1 = (await request(wrongKey.port, 'GET', k('health'))).json;
   assert.equal(h1.llm.ok, false);
-  assert.match(h1.llm.error, /OpenAI did not accept the API key/);
+  assert.equal(h1.llm.error, 'OpenAI did not accept the API key. Check it in the settings.', 'said later, also on the glasses and the phone: nothing can be pasted there');
   assert.match((await ask(wrongKey.port, 'hi')).json.error, /OpenAI did not accept the API key/);
 
   const wrongModel = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakePort}/v1`, LLM_MODEL: 'no-such-model' });
   assert.match((await request(wrongModel.port, 'GET', k('health'))).json.llm.error, /no model called "no-such-model"/);
+});
+
+test('a whole key that OpenAI knows and does not allow is not said to be cut off', async () => {
+  const far = http.createServer((req, res) => { res.writeHead(403, { 'Content-Type': 'application/json' }); res.end('{"error":{"code":"unsupported_country_region_territory","message":"Country, region, or territory not supported"}}'); });
+  await new Promise((r) => far.listen(0, '127.0.0.1', r));
+  const b = await startBridge({ OPENAI_BASE_URL: `http://127.0.0.1:${far.address().port}/v1` });
+  const r = await request(b.port, 'POST', k('settings'), { headers: { Host: `localhost:${b.port}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'openai', model: '', apiKey: OPENAI_KEY, cloudOk: true }) });
+  far.closeAllConnections(); far.close(); assert.equal(r.json.error, 'OpenAI did not accept the API key. Check it in the settings.');
 });
 
 test('a key pasted on Home: refused without the tick, tried before it is saved, and shown nowhere afterwards', async () => {
@@ -238,7 +246,9 @@ test('a key pasted on Home: refused without the tick, tried before it is saved, 
     const screen = { Host: `localhost:${b.port}`, 'Content-Type': 'application/json' }, stand = provider === 'openai' ? fakeOpenAi : fakeClaude, before = stand.seen.length;
     const save = (more) => request(b.port, 'POST', k('settings'), { headers: screen, body: JSON.stringify({ provider, model: '', ...more }) });
     const none = await save({ apiKey: key, cloudOk: false }); assert.equal(none.status, 400); assert.match(none.json.error, new RegExp(`^Tick the box .* sent to ${company}\\.$`)); assert.equal(stand.seen.length, before, 'the key went nowhere');
-    const wrong = await save({ apiKey: `${key.slice(0, 8)}wrong`, cloudOk: true }); assert.equal(wrong.status, 400); assert.match(wrong.json.error, new RegExp(`^${company} did not accept the API key`));
+    const wrong = await save({ apiKey: `${key.slice(0, 8)}wrong`, cloudOk: true }); assert.equal(wrong.status, 400); assert.equal(wrong.json.error, `${company} did not accept the API key. Copy the whole key again and paste it.`);
+    const post = async (route, data) => (await request(b.port, 'POST', k(route), { headers: screen, body: JSON.stringify(data) })).json.error;
+    for (const said of [await post('settings/models', { provider, apiKey: 'sk-wrong' }), await post('settings', { build: { provider, model: 'any', apiKey: 'sk-wrong', cloudOk: true } })]) assert.equal(said, wrong.json.error, 'in Settings and on Apps too');
     assert.equal((await save({ apiKey: 'sk-two words', cloudOk: true })).status, 400); assert.equal(fs.existsSync(file), false, 'nothing was saved');
     const good = await save({ apiKey: key, cloudOk: true }); assert.equal(good.status, 200, good.text); assert.equal(good.json.provider, provider);
     const health = await request(b.port, 'GET', k('health'), { headers: screen }); assert.equal(health.json.llm.ok, true); assert.equal(health.json.llm.cloud, true);

@@ -577,6 +577,20 @@ test('no advice about a fault while somebody signs in at Even and looks for "Sca
   await until('it is said now', async () => { await pass(15); return /^No phone has reached this computer yet\./.test(await lead()); });
 });
 
+test('a key that was refused is replaced by the next one that is pasted, on Home, in Settings and on Apps', { skip: why }, async (t) => {
+  const far = http.createServer((req, res) => { const right = req.headers.authorization === 'Bearer sk-right-one'; res.writeHead(right ? 200 : 401, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(right ? { object: 'list', data: [{ id: 'gpt-5', object: 'model' }] } : { error: { message: 'Incorrect API key' } })); });
+  await new Promise((r) => far.listen(0, '127.0.0.1', r)); t.after(() => { far.closeAllConnections(); far.close(); });
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', OPENAI_BASE_URL: `http://127.0.0.1:${far.address().port}/v1` } }), ctx = await browser.newContext({ locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage();
+  t.after(() => ctx.close()); page.setDefaultTimeout(9000);
+  const paste = async (field, key) => { await page.evaluate((x) => navigator.clipboard.writeText(x), key); await page.locator(field).click(); await page.keyboard.press('ControlOrMeta+V'); };
+  const twice = async (field) => { await paste(field, 'sk-wrong'); await paste(field, 'sk-right-one'); assert.equal(await page.locator(field).inputValue(), 'sk-right-one', field); };
+  await page.goto(`http://localhost:${w.port}/k/${KEY}/panel`); await page.locator('#home-ai').click(); await twice('#home-key');
+  await page.goto('about:blank'); await page.goto(`http://localhost:${w.port}/k/${KEY}/panel#settings`); await page.waitForFunction(() => document.querySelector('[name=provider][value=openai]')); await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('[name=provider][value=openai]').click()); await twice('#api-key');
+  // the field on Apps stands behind a choice; what is pasted there goes the same way
+  assert.equal(await page.evaluate(() => { const f = document.getElementById('build-key'); let all = false; f.select = () => { all = true; }; f.dispatchEvent(new Event('paste')); return all; }), true, 'Apps');
+});
+
 test('a question from the glasses while the AI is downloaded: how far it is, and what works now, which does', async (t) => {
   const ears = http.createServer((req, res) => res.end()); await new Promise((r) => { ears.listen(0, '127.0.0.1', r); }); t.after(() => ears.close());
   const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', STT_URL: `http://127.0.0.1:${ears.address().port}/v1` } }), pc = { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } };
