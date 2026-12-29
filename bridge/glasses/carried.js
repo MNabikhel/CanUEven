@@ -8,6 +8,7 @@
 // gone since. So a timer that was stopped without a connection stays stopped.
 //
 // It works only on a page that gives it `carry`: { load(), save(text), ready(), wiped(), work(), lang(), look() }.
+import { dayOf } from './kept.js';
 import { keys } from './menu.js';
 import { cut, wrap, page as paged, inLanguage, timeText, LINE_WIDTH, LINES } from './text.js';
 
@@ -70,6 +71,8 @@ export default {
     let early = false;                     // something was set here before the computer has answered for the first time
     let missed = [], note = '', seen = false, at = 0, behind = false;               // behind: the computer has an older one, though nothing changes here any more
     const w = () => inLanguage(WORDS, carry.lang());
+    /** The time, with its day in front when that is over. */
+    const when = (t) => (new Date(t).toDateString() === new Date(now()).toDateString() ? timeText(t, { lang: carry.lang() }) : dayOf(t, now(), carry.lang()));
     const send = (name, body) => post(name, { mark: own.mark, opened: own.opened, wiped: carry.wiped(), work: carry.work(), ...body }, undefined, WAIT_MS);
     const later = (ms) => { notBefore = now() + ms; };
     /** How it stands here: null when there is nothing. What was up and has not been read yet is still in it. */
@@ -165,11 +168,11 @@ export default {
       tick: step,
       screen() {
         const t = w(), room = LINES - 2 - (note ? 3 : 0), many = missed.length > room - 1 ? room - 2 : missed.length;
-        const line = (m) => cut(`${timeText(m.end, { lang: carry.lang() })}   ${m.name}`);
+        const line = (m) => cut(`${when(m.end)}   ${m.name}`);
         return paged([...(missed.length ? [cut(t.up), ...missed.slice(0, many).map(line), ...(many < missed.length ? [t.more.replace('{n}', missed.length - many)] : [])] : []),
           ...(note ? wrap(t[note], LINE_WIDTH, 4) : [])], [keys(carry.lang(), 'close')]);
       },
-      words() { return [...(missed.length ? [w().up, ...missed.map((m) => `${timeText(m.end, { lang: carry.lang() })} ${m.name}`)] : []), ...(note ? [w()[note]] : [])].join('\n'); },
+      words() { return [...(missed.length ? [w().up, ...missed.map((m) => `${when(m.end)} ${m.name}`)] : []), ...(note ? [w()[note]] : [])].join('\n'); },
       shown() { seen = true; at ||= now(); },
       tap() { over(); return leave(); },
       close() { over(); },
