@@ -185,6 +185,8 @@ I did the laundry
 I've locked the door
 I called Grandma
 When did I last water the plants?
+When did I feed the cat
+When did we change the sheets?
 When was the last time I changed the sheets
 Did I take my pill?
 How long ago did I feed the cat?
@@ -200,6 +202,11 @@ How long ago did I feed the cat?
 我把门锁了
 我上次浇花是什么时候
 我上次什么时候浇花
+花浇了吗
+药吃了没有
+床单换了没
+我什么时候喂的猫
+什么时候给猫喂的药
 我多久没换床单了`,
   'friend-sky': `I just called Anna
 I've met Tom
@@ -541,6 +548,14 @@ took the wrong train
 我浇了花叶子还是黄
 我该不该浇花
 我多久浇一次花
+什么时候浇花最好
+我们什么时候换工作
+什么时候换的工作
+什么时候吃饭
+你吃了吗
+饭吃了吗
+作业做了吗
+汇率换了吗
 我完成了学业以后做什么好
 我做完了作业你能帮我检查吗
 我答应了
@@ -583,6 +598,11 @@ did we win the war
 have we found life on Mars
 when was the last time we landed on the moon
 when did we last go to the moon
+when did we land on the moon
+when did I start school
+when did I ask you that
+when did we win the world cup
+when did I get so old
 when was the last time the euro fell
 when did I last have a day off
 start working on my abs

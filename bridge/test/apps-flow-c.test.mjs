@@ -37,3 +37,13 @@ test('Last Time: the same question inside the app finds it too, and noting never
   assert.match(a.text, /^Not noted: Give the medicine. Close to it:\nGave the baby her medicine\n[^]*Tap: my list$/); await a.tap(); assert.match(a.text, /> Gave the baby her medicine/); assert.equal(a.kept.things[0].times.length, 1);
   const r = await hears('last-time', 'I gave the baby the medicine', { at, kept: list(['Gave the baby her medicine', 2]) }); assert.deepEqual(r.kept.things.map((t) => [t.name, t.times.length]), [['Gave the baby her medicine', 1], ['Gave the baby the medicine', 1]]);
 });
+test('Last Time: "when did I feed the baby" and 花浇了吗 are heard, without the word "last"', async () => {
+  const kept = list(['Fed the baby', 2], ['浇了花', 3], ['给宝宝喂了药', 4]), is = async (question, name, hours) => assert.ok((await asks(question, kept)).startsWith(`${name}\n${hours}${/[a-z]/i.test(name) ? ' h ago' : '小时前'}`), question);
+  for (const q of ['when did I feed the baby', 'When did we feed the baby?']) await is(q, 'Fed the baby', 2);
+  for (const q of ['花浇了吗', '花今天浇了没有', '花澆了嗎', '什么时候浇的花', '我们什么时候浇的花？']) await is(q, '浇了花', 3);
+  for (const q of ['宝宝的药喂了吗', '宝宝药喂了没', '我什么时候给宝宝喂的药', '寶寶的藥餵了嗎']) await is(q, '给宝宝喂了药', 4);
+  assert.match(await asks('药吃了吗', kept), /^没有记录：吃药。相近的有：\n给宝宝喂了药/, 'nobody said whose'); assert.match(await asks('我药吃了吗', kept), /^吃药\n还没有记录/); assert.match(await asks('小明的药吃了吗', kept), /还没有记录/);
+  assert.match(await asks('when did I feed the cat', kept), /^Feed the cat\nNot noted yet/); assert.match(await asks('垃圾倒了吗', kept), /^倒垃圾\n还没有记录/);
+  for (const q of ['when did I start school', 'when did we land on the moon', '什么时候浇花', '我们什么时候浇花最好', '什么时候换的工作', '你吃了吗', '饭吃了吗']) assert.ok(!(await hears('last-time', q, { at, kept }))?.mine, `for the AI: ${q}`);
+  for (const [said, name] of [['我两小时前给猫喂了药', '给猫喂了药'], ['我八点给奶奶量了血压', '给奶奶量了血压']]) assert.equal((await hears('last-time', said, { at })).kept.things[0].name, name);
+});

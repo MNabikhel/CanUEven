@@ -33,7 +33,7 @@ seconds, then what was on the display before is back.
 | App | Say, for example | In Mandarin | It has to know already |
 | --- | --- | --- | --- |
 | **Home By** | "I need 30 minutes for the budget", "When can I go home?" | 几点能下班 | No |
-| **Last Time** | "I just watered the plants", "When did I last water the plants?" | 我刚浇了花 | No, for everyday chores |
+| **Last Time** | "I just watered the plants", "When did I water the plants?" | 我刚浇了花，花浇了吗 | No, for everyday chores |
 | **My Habits** | "I did my reading", "Which habits are still open?" | 我读了十页书 | The habit |
 | **Friend Sky** | "I just called Anna", "When did I last see Anna?" | 我刚见了小明 | The person |
 | **Promises** | "I promised Anna the report by Friday", "What did I promise Anna?" | 我答应了安娜什么 | No |
@@ -93,7 +93,7 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | **Day Board** | Your to-dos, already sorted: what is late or due today lies under Now, the rest under Later. One tap, and you see only the first one, in a ring that fills with everything you get done. Swipe up to sort them yourself; what you put under Now or Later stays there the next day. No list connected? Say your tasks with "next" between them. |
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star, and the next open one comes by itself. A missed day takes nothing away. |
-| **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
+| **Last Time** | "When did I last do that?" Say "I just watered the plants". When you ask for something that is noted in other words, you see what is close to it, under its own name. It gives no medical advice. |
 | **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. It reminds you at nine on that day, and later the same day of what you promise for today: at the hour you said, if you said one. What is late or due today stands on its first screen. "I sent Priya the budget" ends that promise, if you say the same words. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
 | **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
 
