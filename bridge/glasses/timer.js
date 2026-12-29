@@ -14,7 +14,7 @@ const WORDS = {
     manyKeys: 'Tap: pause   Up: +1 min   Down: all {n}   Double tap: close', manyPaused: 'Tap: go on   Up: +1 min   Down: all {n}   Double tap: remove', atMany: 'Up: +1 min   Down: all {n}   Double tap: close', atOne: 'Up: +1 min   Double tap: close',
     listKeys: 'Tap: open   Swipe: move   Double tap: close', stepsKeys: 'Tap: open   Swipe: move   Double tap: back', backKeys: 'Tap: back to the steps   Up: +1 min   Down: pause', backPaused: 'Tap: back to the steps   Up: +1 min   Down: go on', backMany: 'Tap: back to the steps   Up: +1 min   Down: all {n}', backHere: 'Tap: back',
     stop: 'Which one should stop?', pause: 'Which one should pause?', resume: 'Which one should go on?', restart: 'Which one from the start?', add: 'Which one gets {t} more?', less: 'Which one gets {t} less?', set: 'Which one should be {t}?', back: 'Back: {n}', asWas: 'Back as it was.', nothing: 'There is nothing to take back.', pickKeys: 'Tap: choose   Swipe: move   Double tap: close',
-    noTimer: 'No timer is running.\nSay "set a timer for five minutes".', noneHere: 'No timer on this page.\nFor one on your glasses, ask there.', noSuch: 'There is no {n}. These are running:', timerOff: '{n}: stopped.', allOff: 'All timers stopped.', allOffKept: 'Your reminders stay.', remindersOff: 'All reminders removed.', noReminders: 'There are no reminders. Nothing was stopped.',
+    noTimer: 'No timer is running.\nSay "set a timer for five minutes".', noneHere: 'No timer on this page.\nFor one on your glasses, ask there.', noSuch: 'There is no {n}. These are running:', timerOff: '{n}: stopped.', allOff: 'All timers stopped.', allOffKept: 'Your reminders stay.', remindersOff: 'All reminders removed.', noReminders: 'There are no reminders. Nothing was stopped.', itStays: 'No timer is running. Your reminder stays. To remove it, say: cancel the reminder.', theyStay: 'No timer is running. Your reminders stay.', itWaits: 'No timer is running. Your reminder is paused. Say: resume the reminder.',
     tooMany: '{n} timers at once is the most. Stop one first.', tooLong: 'A timer can run for 24 hours at most.', minutes: '{m} min timer', until: '{n}: up at {t}', untilMany: '{k} timers, the next is up at {t}', pausedAt: '{n}: paused at {t}',
     reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
   },
@@ -24,7 +24,7 @@ const WORDS = {
     manyKeys: '轻点：暂停   上滑：加1分钟   下滑：全部{n}个   点两下：关闭', manyPaused: '轻点：继续   上滑：加1分钟   下滑：全部{n}个   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
     listKeys: '轻点：打开   滑动：移动   点两下：关闭', stepsKeys: '轻点：打开   滑动：移动   点两下：返回', backKeys: '轻点：回到步骤   上滑：加1分钟   下滑：暂停', backPaused: '轻点：回到步骤   上滑：加1分钟   下滑：继续', backMany: '轻点：回到步骤   上滑：加1分钟   下滑：全部{n}个', backHere: '轻点：返回',
     stop: '停止哪一个？', pause: '暂停哪一个？', resume: '继续哪一个？', restart: '哪一个重新开始？', add: '哪一个加 {t}？', less: '哪一个减 {t}？', set: '哪一个改成 {t}？', back: '已恢复：{n}', asWas: '已恢复。', nothing: '没有可以撤销的。', pickKeys: '轻点：选择   滑动：移动   点两下：关闭',
-    noTimer: '现在没有计时。\n可以说“五分钟计时”。', noneHere: '这个页面上没有计时。\n眼镜上的计时，请在眼镜上问。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', allOff: '所有计时都已停止。', allOffKept: '提醒还在。', remindersOff: '提醒都取消了。', noReminders: '没有提醒。什么都没有停止。',
+    noTimer: '现在没有计时。\n可以说“五分钟计时”。', noneHere: '这个页面上没有计时。\n眼镜上的计时，请在眼镜上问。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', allOff: '所有计时都已停止。', allOffKept: '提醒还在。', remindersOff: '提醒都取消了。', noReminders: '没有提醒。什么都没有停止。', itStays: '现在没有计时。提醒还在。要取消它，请说：取消提醒。', theyStay: '现在没有计时。提醒都还在。', itWaits: '现在没有计时。提醒已暂停。请说：继续提醒。',
     tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', minutes: '{m}分钟计时', seconds: '{s}秒计时', both: '{m}分{s}秒计时', until: '{n}：{t} 到点', untilMany: '{k} 个计时，下一个 {t} 到点', pausedAt: '{n}：暂停在 {t}',
     reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
@@ -34,7 +34,7 @@ const WORDS = {
     manyKeys: '輕點：暫停   上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', manyPaused: '輕點：繼續   上滑：加1分鐘   下滑：全部{n}個   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
     listKeys: '輕點：打開   滑動：移動   點兩下：關閉', stepsKeys: '輕點：打開   滑動：移動   點兩下：返回', backKeys: '輕點：回到步驟   上滑：加1分鐘   下滑：暫停', backPaused: '輕點：回到步驟   上滑：加1分鐘   下滑：繼續', backMany: '輕點：回到步驟   上滑：加1分鐘   下滑：全部{n}個', backHere: '輕點：返回',
     stop: '停止哪一個？', pause: '暫停哪一個？', resume: '繼續哪一個？', restart: '哪一個重新開始？', add: '哪一個加 {t}？', less: '哪一個減 {t}？', set: '哪一個改成 {t}？', back: '已恢復：{n}', asWas: '已恢復。', nothing: '沒有可以撤銷的。', pickKeys: '輕點：選擇   滑動：移動   點兩下：關閉',
-    noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noneHere: '這個頁面上沒有計時。\n眼鏡上的計時，請在眼鏡上問。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', allOff: '所有計時都已停止。', allOffKept: '提醒還在。', remindersOff: '提醒都取消了。', noReminders: '沒有提醒。什麼都沒有停止。',
+    noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noneHere: '這個頁面上沒有計時。\n眼鏡上的計時，請在眼鏡上問。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', allOff: '所有計時都已停止。', allOffKept: '提醒還在。', remindersOff: '提醒都取消了。', noReminders: '沒有提醒。什麼都沒有停止。', itStays: '現在沒有計時。提醒還在。要取消它，請說：取消提醒。', theyStay: '現在沒有計時。提醒都還在。', itWaits: '現在沒有計時。提醒已暫停。請說：繼續提醒。',
     tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', minutes: '{m}分鐘計時', seconds: '{s}秒計時', both: '{m}分{s}秒計時', until: '{n}：{t} 到點', untilMany: '{k} 個計時，下一個 {t} 到點', pausedAt: '{n}：暫停在 {t}',
     reminder: '提醒', inMinutes: '還有{m}分鐘', inHours: '還有{h}小時', inBoth: '還有{h}小時{m}分', soon: '不到1分鐘', talk: '輕點：說話', whileOpen: '手機上開著 CanUEven 時才會提醒。',
   },
@@ -198,13 +198,14 @@ export default {
     /** The time of day a reminder is up, in minutes after midnight on this phone. */
     const clockOf = (t) => { const d = new Date(t.end); return d.getHours() * 60 + d.getMinutes(); };
     /** The timers a request means: by name, by length, by the time of day, or all of them. */
-    function meant({ name, length, order, clock: times, reminder }, among = timers) {
+    function meant({ name, length, order, clock: times, reminder, timer }, among = timers) {
+      // timer: "the timer" was said, and that is none of the reminders while a timer is there; reminder: the other way round
+      const own = among.filter((t) => !t.at && !t.remind);
       if (times) return among.filter((t) => t.at && times.includes(clockOf(t)));
-      // "the first timer" is none of the reminders for a time of day, while there is a timer
-      if (order) { const those = among.filter((t) => (reminder ? t.at || t.remind : !t.at)); return (those.length || reminder ? those : among).slice(order - 1, order); }
+      if (order) return (reminder ? among.filter((t) => t.at || t.remind) : own.length ? own : among).slice(order - 1, order);
       if (length) return among.filter((t) => t.seconds === length);
       const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), wanted = plain(name ?? '');
-      if (!wanted) return among;
+      if (!wanted) return timer && own.length ? own : among;
       const exact = among.filter((t) => plain(t.label) === wanted);
       if (exact.length) return exact;
       // "the potato timer" and "Potatoes": the whole name only, so "potato salad" is neither
@@ -293,10 +294,13 @@ export default {
         if (late && ['add', 'restart', 'set'].includes(tool.do)) {         // "two more minutes" to the one that has just rung
           const there = timers.includes(late);
           if (!there) timers.push(late);
-          if (!meant(tool).includes(late)) { if (!there) remove(late); }
+          if (!(tool.timer && !tool.order) && !meant(tool).includes(late)) { if (!there) remove(late); }
           else { late.rang = 0; if (tool.do === 'add') late.end = now(); if (!tool.all && !tool.name && !tool.length && !tool.order) return act(tool.do, late, tool.seconds); }
         }
         if (!timers.length) return no(tool.stays ?? none());
+        // "the timer", and there are only reminders: they stay as they are. One for a time of day without a name may have been set
+        // as a timer ("set a timer for five o'clock"), and only looking at one changes nothing
+        if (tool.timer && tool.do !== 'show' && timers.every((x) => x.remind || (x.at && x.label))) return no(tool.do === 'resume' && timers.some((x) => x.pausedAt) ? t.itWaits : timers.length > 1 ? t.theyStay : t.itStays);
         // a reminder of today moved to another time of day (features/reminders.mjs): that one, told by its name and length
         if (tool.do === 'move') {
           const it = timers.find((each) => (each.at || each.remind) && each.label === tool.label && each.seconds === tool.of);
@@ -332,7 +336,7 @@ export default {
         // it: the one that is looked at, or was just started or changed
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
         // reminder: said to a reminder ("cancel that reminder"): a kitchen timer is never meant
-        let found = tool.reminder && !tool.order ? timers.filter(reminder) : same ? [same] : meant(tool);
+        let found = tool.reminder && !tool.order ? timers.filter(reminder) : same && !(tool.timer && reminder(same)) ? [same] : meant(tool);
         if (goneNow(tool.name, found)) found = [];
         if (!found.length) {
           if (tool.reminder && !timers.some(reminder)) return no(t.noReminders);
@@ -385,6 +389,7 @@ export default {
       /** For the result card: stop, pause, resume, restart or add without opening. Answers { names, undo }, or null when it
        *  is not clear which timer is meant. undo() puts these back as they were. */
       quietly(tool) {
+        if (tool.timer && timers.every((x) => x.at || x.remind)) return null;
         const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : tool.reminder && !tool.order ? timers.filter((x) => x.at || x.remind) : timers.length ? meant(tool) : [];
         if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all) || (!tool.all && unsure(tool, found))) return null;
         const was = found.map((t) => [t, { ...t }]), names = found.map(lasts);

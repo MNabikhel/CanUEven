@@ -165,10 +165,14 @@ const known = (name) => things.find((t) => meaning(t.name) === meaning(name));
 const BY = /^(?:his|her|their|its)$/, LINK = /^(?:at|in|on|for|with|before|after|from|to|and|by|off|out)$/;
 /** Words that people swap: "did I take my tablet" after "took the pill". What is found so is only near. */
 const SWAP = { pill: 'medicin', tablet: 'medicin', capsule: 'medicin', med: 'medicin', medication: 'medicin', nappy: 'diaper' };
+const FOOD = /^(?:milk|bottl|formula|food|breakfast|lunch|dinner|porridg|kibbl)$/;      // as meaning() leaves them
 /** How near two names are that are not the same: 2, only his, her or the order differs ("give the baby her medicine"); 1, one of them says more ("take my vitamin D pill"); 0, two things. Never for noting: only a question looks for these. */
 function nearness(asked, other, anyone = false) {
   if (/[\u4e00-\u9fff]/.test(asked + other)) return nearnessZh(meaning(asked).replace(/^给[他她]([吃服])?/, (_, eats) => (eats ? '喂' : '')), meaning(other), anyone);
   const holds = (x, y) => y.every((z) => x.includes(z)), names = [asked, other].map((n) => { const x = meaning(n).split(' ').filter((y, i) => i < 2 || !BY.test(y)); return x[0] === 'giv' ? x.filter((y) => y !== 'to') : x; });
+  // "did I feed the baby" after "gave the baby milk", either way round
+  const feed = meaning('feed'), [fed, gave] = names[0][0] === feed ? names : [names[1], names[0]];
+  if (fed[0] === feed && gave[0] === 'giv' && fed.length > 1 && gave.length > 2 && FOOD.test(gave.at(-1)) && fed.slice(1).every((x) => gave.includes(x))) return 1;
   if (names[0][0] !== names[1][0]) return 0;
   if (holds(...names) && holds(names[1], names[0])) return 2;
   const whom = names[0][0] === 'giv' && /^(?:him|her|them)$/.test(names[0][1]) && names[0][1];      // "did I give her the medicine" may mean the baby: its name says whose it was
@@ -176,11 +180,14 @@ function nearness(asked, other, anyone = false) {
   if (whom && names[1][1] !== whom) names[0].splice(1, 1);
   const [short, long] = names.map((n) => n.map((x) => SWAP[x] ?? x)).sort((a, b) => a.length - b.length);
   if (short.length < 2 || !holds(long, short) || (short[0] === 'tak' && long.some((x) => /^(?:him|them)$/.test(x) || BY.test(x)))) return 0;      // "took his pill" is not mine
-  return short.at(-1) === long.at(-1) || (short.every((x, i) => x === long[i]) && (!long[short.length] || LINK.test(long[short.length]) || short[0] === 'giv')) ? 1 : 0;      // "vitamin" is not "vitamin D"
+  if (short.length === 2 && short[1] === 'vitamin' && long[1] === 'vitamin') return 1;      // "did I take my vitamins" after "took vitamin D"
+  return short.at(-1) === long.at(-1) || (short.every((x, i) => x === long[i]) && (!long[short.length] || LINK.test(long[short.length]) || short[0] === 'giv')) ? 1 : 0;
 }
 function nearnessZh(one, other, anyone) {
   const [a, b] = [one, other].map((s) => new RegExp(`^(?:给(.{1,8}?))?(${VERBS_ZH})(.+)$`).exec(s.replace(/药[片丸]$/, '药').replace(/尿片|尿不湿|纸尿裤/, '尿布'))), ends = (x, y) => x.endsWith(y) || y.endsWith(x), does = (m) => (/[吃服]/.test(m[2]) ? (m[1] || anyone ? '喂' : '吃') : m[2]);      // 吃了药 is mine, 给宝宝吃了药 is not
   if (!a || !b || does(a) !== does(b)) return 0;
+  // 喂宝宝 after 给宝宝喂奶, either way round: whom it was done to is the same
+  if (/^[喂换洗遛]$/.test(a[2]) && ((!a[1] && b[1] === a[3]) || (!b[1] && a[1] === b[3]))) return 1;
   const [who, whom] = [a[1] ?? '', b[1] ?? ''], all = who + a[3], whole = whom + b[3];
   return (who === whom && ends(a[3], b[3])) || (!who !== !whom && ends(all, whole)) ? (all === whole && a[2] === b[2] ? 2 : 1) : 0;
 }
@@ -193,8 +200,8 @@ function meant({ name, anyone }) {
 /** The name in a Chinese question: 花浇了 is 浇花, 喂的宝宝 is 喂宝宝. */
 const turned = (s) => s.replace(/^把/, '').replace(/^([^给給浇澆喂餵換换洗遛吃].*?)(?:今天|刚才|剛才|已经|已經)?([浇澆喂餵换換洗倒遛吃锁鎖关關拖擦剪量])了$/, '$2$1').replace(/^((?:[给給].+?)?[浇澆喂餵换換洗倒遛吃])的/, '$1');
 function understand(text, now) {
-  const asks = /^(?:when|how long|(?:did|have) (?:i|we)|what time)\b|什么时候|甚麼時候|什麼時候|几点|幾點|哪天|多久|[吗嗎][？?。]?$|[?？]$/i.test(text.trim());
-  if (asks) { const name = tidy(text.replace(/^(?:when (?:did|was the last time|have) (?:i|we)(?: last)?|when was the last time (?:that )?(?:i|we)|how long (?:ago (?:did|have) (?:i|we)|since i|is it since i)|what time did i|(?:did|have) (?:i|we))\s*(?:last|already)?/i, '').replace(/上次|上一次|(?:是)?(?:什么|甚麼|什麼)[时時]候|几点|幾點|哪天|多久(?:[没沒]有?)?|[吗嗎]|是/g, '')), t = turned(name); return { asks, name: t, anyone: /了$/.test(name) && t !== name && !/^我/.test(text) }; }      // 药吃了吗 does not say whose
+  const asks = /^(?:when|how long|(?:did|have) (?:i|we)|what time)\b|什么时候|甚麼時候|什麼時候|几点|幾點|哪天|多久|[吗嗎][？?。]?$|了[没沒]有?[？?。]?$|[?？]$/i.test(text.trim());
+  if (asks) { const name = tidy(text.replace(/^(?:when (?:did|was the last time|have) (?:i|we)(?: last)?|when was the last time (?:that )?(?:i|we)|how long (?:ago (?:did|have) (?:i|we)|since i|is it since i)|what time did i|(?:did|have) (?:i|we))\s*(?:last|already)?/i, '').replace(/上次|上一次|(?:是)?(?:什么|甚麼|什麼)[时時]候|几点|幾點|哪天|多久(?:[没沒]有?)?|[吗嗎]|(?<=了)[没沒]有?(?=[？?。\s]*$)|是/g, '')), t = turned(name); return { asks, name: t, anyone: /了$/.test(name) && t !== name && !/^我/.test(text) }; }      // 药吃了吗 does not say whose
   // "did Tom take the pill" asks about Tom: nothing is noted, and nobody here can tell
   if (/^(?:did|has|does)\s+(?:(?!and\b|my\b)[^\s,]+\s+){1,3}?(?:take|taken|have|had|give|given|feed|fed|get|got|gotten|use|used|eat|eaten)\b/i.test(text)) return { not: true };
   if (/\b(?:didn't|did not|haven't|have not|hasn't|don't|never|forgot|not)\b|[没沒]|忘/i.test(text.replace(/’/g, "'"))) return { not: true };

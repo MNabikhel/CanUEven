@@ -350,9 +350,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get card() { return card || undefined; },
     /** The lines that card offered, for a spoken yes. */
     get offered() { return card === 'meant' && offered.length ? offered : undefined; },
-    /** Another screen has taken the display (a question, for example): nothing here is open.
-     *  answered: with nothing open, an answer is on the display, and not only "I heard nothing". */
-    away(answered = true) {
+    /** Another screen has taken the display (a question, for example): nothing here is open. */
+    away() {
       tapped = '';
       offered = open === 'meant' ? tools.meant.offered() : [];      // only what is on the display now: not what a ringing timer covers
       // a timer that rings only covers what was there: the question is about that, and goes back to it
@@ -360,7 +359,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }
       if (from && tools[from].comesBack?.()) under = from;
       if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
-      about = (from && tools[from].about?.(answered)) || null;
+      about = (from && tools[from].about?.()) || null;
       card = ['meant', 'along'].includes(from) ? from : open === 'app' && tools.app.asks() ? 'delete' : ['kept', 'reminders'].includes(open) && tools[open].offers?.() ? 'offer' : '';
       // 'delete': "Delete this app?", which a no closes and only a tap answers with yes. 'offer': "Keep this?", "Set this reminder?": a no is "never mind" (features/takeback.mjs)
       // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display

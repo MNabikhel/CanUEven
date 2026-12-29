@@ -225,7 +225,7 @@ test('a list without tickets opens the app, as ever', async () => {
 
 // ---- which app a question is about ------------------------------------------------------------------------------------------------
 test('a question over an open app is about that app; over a closed one, or a visit, it is about none', async () => {
-  const p = setUp(); await p.openApp(OTHER); p.tools.away(); assert.deepEqual(p.tools.about, { kind: 'app', app: 'habits', id: 'habits', name: 'My Habits', run: 'old-habits' });
+  const p = setUp(); await p.openApp(OTHER); p.tools.away(); assert.deepEqual(p.tools.about, { kind: 'app', app: 'habits', id: 'habits', name: 'My Habits' });
   p.tools.goBack(); p.tools.close(); p.tools.away(); assert.equal(p.tools.about, null);
   for (const first of [null, OTHER, PLANTS, LIST]) {
     const q = setUp(); if (first?.id) await q.openApp(first); else if (first) await q.ask(first);

@@ -198,6 +198,24 @@ test('"forget everything" gives the phone a new mark, also when no page was open
   one.tools.take(minutes(40, 'rice')); await one.pass(); assert.equal(mark(), second);
   wiped = 'twice'; dropCarried(); const two = await open(phone); assert.notEqual(mark(), second); assert.deepEqual([two.names(), two.drawn], [[], []], 'and nothing is said to be gone: it was meant so');
 });
+test('a page that is opened out of reach, after everything was forgotten, still gives the phone a new mark', async () => {
+  const phone = aPhone(), one = await open(phone); one.tools.take(minutes(60, 'tea')); await one.pass(); const mark = () => JSON.parse(phone.store).mark, first = mark();
+  carried.forget('everything'); wiped = 'w1'; phone.cut = true; const two = await open(phone, { seen: '' }); await two.pass(); phone.cut = false; two.page.seen = wiped; await two.pass(8);
+  assert.notEqual(mark(), first); assert.deepEqual(two.names(), []); two.tools.take(minutes(30, 'rice')); await two.pass(); assert.deepEqual((await open(phone)).names(), ['rice']);
+});
+test('"forget everything" with an older page still open: what is set afterwards outlasts the page, and nothing from before comes back', async (t) => {
+  t.mock.method(Date, 'now', () => clock);
+  for (const first of ['old', 'new']) for (const later of [2, 40]) for (const saves of [false, true]) {
+    dropCarried(); wiped = ''; const phone = aPhone(), one = await open(phone); one.tools.take(minutes(60, 'before')); await one.pass();
+    const two = await open(phone); assert.deepEqual(two.names(), ['before']); await one.pass(); await two.pass();
+    carried.forget('everything'); wiped = 'w1'; const pages = first === 'old' ? [one, two] : [two, one];
+    pages[0].page.seen = wiped; pages[0].tools.forgetAll(); await pages[0].pass(1); two.page.seen = wiped; if (first === 'new') two.tools.take(minutes(50, 'after'));
+    await two.pass(later); pages[1].page.seen = wiped; pages[1].tools.forgetAll(); if (first === 'old' || !two.names().length) two.tools.take(minutes(50, 'after'));
+    if (saves) one.tools.take(minutes(30, 'on the old page')); await one.pass(2); await two.pass(2); await one.pass(1); await two.pass(70);
+    const names = (await open(phone)).names(), where = JSON.stringify([first, later, saves, names]);
+    assert.ok(!names.includes('before'), where); assert.ok(names.includes('after'), where);
+  }
+});
 test('two pages of one phone: the older one never puts its state over the newer one, and counts again once that is closed', async (t) => {
   t.mock.method(Date, 'now', () => clock);                                          // the computer's clock is the same one here
   const phone = aPhone(), one = await open(phone);

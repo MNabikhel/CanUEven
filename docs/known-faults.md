@@ -84,6 +84,25 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - "Can you help me write a sick note": the built-in help offers things that have nothing to do with it
   ("where are my notes", "an app for shopping").
 
+## The first steps and the connection
+
+- After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
+- When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
+- At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
+- While a model is being downloaded, a question typed on Home that needs the AI tells you to press the button on
+  Home, though the download is already running.
+- When a timer rings over the message "That needs an AI", the line with the touches is missing afterwards. The touches work.
+
+## The apps that come along
+
+- "What are my reminders" names only your own reminders, not those an app has set (Promises, Door Run, Paper Kites).
+  They still come while CanUEven runs. After it was closed, open the app once so that it sets them again.
+- Promises: "today at midnight" and "today at 8 in the evening" get no time and no reminder. 今天三点接孩子，不对，四点半接
+  ("pick up the child at three today, no, half past four") reminds you at three.
+- Time Plan: "report from ten to eleven, emails" can put things in the wrong order.
+- Last Time: "gave the dog the cat's pill" can be found under the wrong animal.
+- Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it.
+
 ## Making an app by talking
 
 - While an app is being made, "call it Bird Book" and then "make the number bigger": only the second is kept, and
@@ -108,6 +127,9 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
   second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
+- A timer cannot be renamed by voice.
+- A reminder without words ("remind me at five", 十分钟后提醒我) counts as a timer, so "stop the timer" stops it.
+- 把第一个计时器关掉 ("turn the first timer off") with one timer and one reminder says there is none, and changes nothing.
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the
   glasses for up to 30 seconds (not tried again).

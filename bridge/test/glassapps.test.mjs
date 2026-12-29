@@ -991,7 +991,7 @@ test('on the phone: after a gap the open app is back within seconds, without a t
   g.cut(); await g.pass(5); assert.match(g.on, /does not answer|reach the computer/); g.away = false; await g.pass(5); assert.match(g.on, /2 today/);
 });
 test('on the phone: a touch whose answer did not come is asked about for a moment, and is not sent again by itself', async () => {
-  for (const [lang, says] of [['en', /^Did that arrive\? Look first\.$/], ['zh', /^刚才的触碰收到了吗？先看一下。$/], ['zh-Hant', /^剛才的觸碰收到了嗎？先看一下。$/]]) for (const picture of [false, true]) {
+  for (const [lang, says] of [['en', /^Did that arrive\? Look first\.$/], ['zh', /^刚才那一下收到了吗？先看一下。$/], ['zh-Hant', /^剛才那一下收到了嗎？先看一下。$/]]) for (const picture of [false, true]) {
     const g = counting({ lang, picture }); await g.pass(1);
     g.noTouch = true; await g.tap(); assert.match(g.on, /1 today/, 'the screen stays'); assert.match(g.bottom, says); assert.ok(widthOf(g.bottom) <= LINE_WIDTH);
     g.noTouch = false; await g.pass(5); assert.equal(g.bottom, 'Tap: one more'); assert.equal(g.touches, 0);

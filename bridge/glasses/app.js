@@ -37,12 +37,12 @@ const WORDS = {
     ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', notBack: 'Not taken back. Open the app to see.', holds: 'the app "{n}"', fun: 'With friends, and for fun', close: 'Double tap: close',
   },
   zh: {
-    apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', oneApp: '1 个应用', opening: '正在打开……', gone: '电脑没有回应。', lost: '刚才的触碰收到了吗？先看一下。', again: '轻点：再试一次   点两下：关闭',
+    apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', oneApp: '1 个应用', opening: '正在打开……', gone: '电脑没有回应。', lost: '刚才那一下收到了吗？先看一下。', again: '轻点：再试一次   点两下：关闭',
     remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '轻点：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '轻点：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间太久了，请再说一次。',
     ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', notBack: '撤回失败。请打开应用查看。', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
   },
   'zh-Hant': {
-    apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', oneApp: '1 個應用', opening: '正在打開……', gone: '電腦沒有回應。', lost: '剛才的觸碰收到了嗎？先看一下。', again: '輕點：再試一次   點兩下：關閉',
+    apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', oneApp: '1 個應用', opening: '正在打開……', gone: '電腦沒有回應。', lost: '剛才那一下收到了嗎？先看一下。', again: '輕點：再試一次   點兩下：關閉',
     remove: '要刪除這個應用嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '輕點：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用，可以在電腦上恢復。', putAwayKeys: '輕點：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間太久了，請再說一次。',
     ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '撤回失敗。請打開應用查看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
   },
@@ -314,11 +314,6 @@ export default {
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') {
-          // a touch that was said ("pause"): the app that is open shows what came of it, and goes on
-          if (tool.view?.id && session()?.view?.id === tool.view.id && !session().over) {
-            it = session(); under = null; passing = false; it.asked = it.behind = false; it.shut = 0;
-            arrived(it, tool.view, true); return open();
-          }
           begin(tool.app, lang, tool.view); // the wearer's words first, then the one idea; without one, how it is changed
           if (tool.said && it) it.said = { text: tool.said, until: now() + SAID_MS, then: tool.idea ? { text: tool.idea, ms: SAID_MS } : it.said?.hint ? { text: it.said.text, ms: HINT_MS, hint: true } : null };
           // closed before it got here (too many apps at once): the page's own screen takes its place
@@ -457,14 +452,10 @@ export default {
       /** After a visit the display goes back to what the question was asked over (index.js). */
       passes: () => passing && now() - passingAt < PASS_MS,
       empty: () => !it || passing,
-      /** The app a question is asked over. On a visit no app is open. run: only while the app itself is what the wearer looks at,
-       *  not an answer, a list or a reminder over it. */
-      about(answered = true) {
-        if (it?.mode === 'run' && it.asked && answered) it.behind = true;
-        return it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name, run: it?.mode === 'run' && !it.behind ? session().view?.id : undefined } : null;
-      },
+      /** The app a question is asked over. On a visit no app is open. */
+      about: () => (it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name } : null),
       comesUp() { if (it?.mode !== 'visit' && it?.mode !== 'list') passing = false; if (!it && lineNow()) begin({ id: line.app, name: line.name }, line.lang); else if (it?.mode === 'run') {
-        it.asked = it.behind = false; it.retryAt = 0;
+        it.asked = false; it.retryAt = 0;
         if (it.shut) it = anew(it);
         if (!it.view && !it.opening) openThere(it);
       } },

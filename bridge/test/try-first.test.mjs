@@ -4,12 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { watched, KEY } from './fixtures/watch.mjs';
 import { phone } from './fixtures/listener.mjs';
 import { savedCode } from '../sealed.mjs';
+import { ZH, FORMS } from '../glasses/phone.js';
+import { wordsIn } from '../glasses/language.js';
 
 const NONE = { env: { LLM_URL: 'http://127.0.0.1:1/v1' } };
 let browser = null, why = false;
@@ -413,4 +416,125 @@ test('a double click on OK stops what rings and presses nothing that slides unde
   await text('four'); await line.waitFor(); await line.getByRole('button').click();
   await line.waitFor({ state: 'hidden' }); const head = await page.locator('#desk h2').boundingBox(); assert.ok(head.y >= 0 && head.y < 700, `the card is in sight: ${head.y}`);
   assert.deepEqual(page.faults, []);
+});
+
+test('no AI yet, and the code is scanned: Home says that the glasses are connected and closes the code once, not the one opened for a second phone', { skip: why }, async (t) => {
+  for (const [width, height] of [[1200, 800], [390, 800]]) {
+    const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height });
+    const title = page.locator('#headline'), lead = page.locator('#lead'), code = page.locator('#connect'), button = page.locator('#home-code');
+    const even = await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY)), seen = (glasses) => even.json('do/seen', { page: 'evenapp1', glasses, asked: '' });
+    const inSight = (what) => what.evaluate((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; });
+    await page.locator('#home-sentences button').first().click();
+    await until('the timer', async () => /Timer/.test(await words(page))); assert.equal(await button.textContent(), 'I have the glasses: connect them');
+    await new Promise((r) => setTimeout(r, 400));                                                              // the page goes to the display by itself first: nobody presses faster
+    await button.click(); await code.waitFor(); await page.locator('#qr').scrollIntoViewIfNeeded();
+    // the phone's camera opened it: the code is still needed, and Home says where to scan it
+    await seen('browser'); await until('the camera', async () => /tap Scan QR there/.test(await lead.textContent())); assert.ok(await code.isVisible());
+
+    await seen('glasses'); await until('Home notices', async () => await title.textContent() === 'Your glasses are connected');
+    assert.equal(await lead.textContent(), 'Timers and lists work already. For questions, choose an AI.');
+    assert.equal(await code.isVisible(), false, 'it was scanned'); await until(`${width} wide: the title is in sight`, () => inSight(title));
+    assert.equal(await button.textContent(), 'Show the code for the phone', 'nobody has to connect them again'); assert.equal(await button.getAttribute('aria-expanded'), 'false');
+    assert.match(await words(page), /Timer/, 'the display to try stays'); assert.ok(await page.locator('#home-ai').isVisible());
+
+    // for a second phone: it stays, also when the first one reports again or loses its glasses for a moment
+    await button.click(); await code.waitFor();
+    const asked = () => page.waitForResponse((r) => r.url().endsWith('/pc/setup'));
+    for (const glasses of ['glasses', 'lost', 'glasses']) { await seen(glasses); await asked(); await asked(); assert.ok(await code.isVisible(), glasses); }
+    assert.deepEqual(page.faults, []);
+  }
+});
+
+test('the code closes by itself also after a choice in its list or its help, and stays while Home still asks for the scan', { skip: why }, async (t) => {
+  const focus = (page) => page.evaluate(() => document.activeElement.id);
+  for (const last of ['#way', '#no-connect summary']) {
+    const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w), code = page.locator('#connect'), title = page.locator('#headline');
+    await page.route('**/pc', async (r) => { const got = await r.fetch(), pc = await got.json(); if (pc.targets?.length === 1) pc.targets.push({ ...pc.targets[0], label: 'Another way: 192.0.2.2' }); await r.fulfill({ response: got, json: pc }); });      // two ways in, on every computer
+    await page.locator('#home-code').click(); await code.waitFor();
+    if (last === '#way') { await page.locator(last).waitFor(); await page.locator(last).focus(); await page.locator(last).selectOption({ index: 1 }); assert.equal(await focus(page), 'way'); } else await page.locator(last).click();
+    await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('do/seen', { page: 'evenapp1', glasses: 'glasses', asked: '' });
+    await until('Home notices', async () => await title.textContent() === 'Your glasses are connected');
+    assert.equal(await code.isVisible(), false, `${last}: it was scanned`); assert.equal(await page.locator('#home-code').textContent(), 'Show the code for the phone');
+    assert.equal(await focus(page), 'headline', `${last}: the keyboard goes on from the title`);
+    await until(`${last}: the title is in sight`, () => title.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+    assert.deepEqual(page.faults, []);
+  }
+  // a phone with its old code: its glasses come back, and it still has to scan
+  const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } }), seen = (glasses) => w.post('do/seen', { page: 'abcd1234', glasses, asked: '' }, { headers: { 'Content-Type': 'application/json' } });
+  await seen('lost');
+  const page = await opened(t, w), code = page.locator('#connect');
+  await page.locator('#scan-code').click(); await code.waitFor();
+  await seen('glasses'); await page.locator('#home[data-state="question"]').waitFor();
+  assert.ok(await page.locator('#scan-again').isVisible()); assert.ok(await code.isVisible(), 'Home still asks for the scan');
+  await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('health');
+  await page.locator('#scan-again').waitFor({ state: 'hidden' }); assert.equal(await code.isVisible(), false, 'now it was scanned');
+});
+
+/** A made-up LM Studio with no model, which downloads one when it is asked to. */
+async function emptyLm(t) {
+  const lm = { models: [], job: null }, server = http.createServer(async (req, res) => {
+    let body = ''; for await (const c of req) body += c;
+    const out = (o, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.url === '/api/v1/models') return out({ models: lm.models });
+    if (req.url === '/api/v1/models/download') { lm.wants = JSON.parse(body).model; return out(lm.job = { job_id: 'j', status: 'downloading', total_size_bytes: 64457 }); }
+    if (req.url.includes('/download/status/')) return out(lm.job);
+    if (req.url === '/api/v1/chat') { await lm.held; lm.models[0].loaded_instances = [{ id: lm.models[0].key, config: { context_length: 16384 } }]; return out({ output: [], stats: {} }); }
+    return out({ error: 'not found' }, 404);
+  });
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); }); t.after(() => { server.closeAllConnections(); server.close(); });
+  lm.url = `http://127.0.0.1:${server.address().port}/v1`;
+  lm.here = () => { lm.models = [{ type: 'llm', key: lm.wants, display_name: 'Made up', size_bytes: 2e9, max_context_length: 131072, loaded_instances: [], capabilities: {} }]; lm.job.status = 'completed'; };
+  return lm;
+}
+
+test('the first day: the code stands on Home before, during and after the download of the AI, and what is open there stays', { skip: why }, async (t) => {
+  const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w);
+  const home = (state) => page.locator(`#home[data-state="${state}"]`).waitFor(), lead = page.locator('#lead'), code = page.locator('#connect');
+  await home('no model'); await code.waitFor();
+  assert.match(await lead.textContent(), /Meanwhile, connect your glasses\.$/);
+  assert.deepEqual((await blue(page)).map((x) => x.split(' ')[0]), ['Download'], 'one blue button');
+  await page.locator('#no-connect summary').click();
+  await page.evaluate(() => { window.gone = []; const see = () => { const c = document.getElementById('connect'); if (c.hidden || !c.offsetHeight) window.gone.push(document.getElementById('home').dataset.state); }; new MutationObserver(see).observe(document.getElementById('home'), { subtree: true, attributes: true, childList: true }); });
+  const src = await page.locator('#qr').getAttribute('src'), top = () => code.evaluate((e) => e.getBoundingClientRect().top + scrollY);
+
+  await page.locator('#get-model').click(); await home('loading');
+  Object.assign(lm.job, { downloaded_bytes: 2.1e9, total_size_bytes: 6.3e9, bytes_per_second: 5e7 });
+  await until('how far it is', async () => /2\.1 of 6\.3 GB/.test(await page.locator('#home-wait-text').textContent()));
+  assert.match(await lead.textContent(), /^It is used as soon as it is here\. Meanwhile, connect your glasses\.$/);
+  assert.deepEqual(await blue(page), []);
+
+  let go; lm.held = new Promise((r) => { go = r; }); lm.here();
+  await until('it loads', async () => /^The model is loading\./.test(await lead.textContent()));
+  const was = await top(); go(); await home('first');
+  assert.equal(await top(), was, 'the code stays where it is');
+  assert.deepEqual(await page.evaluate(() => window.gone), [], 'the code was never away');
+  assert.equal(await page.locator('#qr').getAttribute('src'), src, 'nor drawn again');
+  assert.ok(await page.locator('#no-connect').evaluate((e) => e.open), 'what was opened stays open');
+  assert.deepEqual(page.faults, []);
+});
+
+test('a question from the glasses while the AI is downloaded: how far it is, and what works now, which does', async (t) => {
+  const ears = http.createServer((req, res) => res.end()); await new Promise((r) => { ears.listen(0, '127.0.0.1', r); }); t.after(() => ears.close());
+  const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', STT_URL: `http://127.0.0.1:${ears.address().port}/v1` } }), pc = { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } };
+  const ask = async (text) => { const r = await w.post('ask-text?stream=live&zone=UTC', { text }, { headers: { 'Content-Type': 'application/json', 'x-tools': Buffer.from(JSON.stringify({ about: null, has: ['app'], timers: [] })).toString('base64') } }); return JSON.parse(r.text.trim().split('\n').at(-1)); };
+  assert.match((await ask('why is the sky blue?')).error, /Home offers to download one/, 'nothing is downloaded yet: as before');
+  await w.post('lmstudio/download', {}, pc);
+  assert.match((await ask('why is the sky blue?')).error, /still downloading it\.\n/, 'how far is not known yet');
+  Object.assign(lm.job, { downloaded_bytes: 2.1e9, total_size_bytes: 6.3e9, bytes_per_second: 5e7 });
+  await until('how far it is', async () => (await w.get('lmstudio', pc)).json.download.got > 0);
+  const opens = (await w.get('health')).json.llm;                             // what stands on the glasses when the page opens
+  assert.deepEqual([opens.code, opens.error], ['no model', 'The computer is still downloading the AI. Timers, lists and counters work now.']);
+  for (const lang of ['zh', 'zh-Hant']) assert.match(wordsIn(lang, ZH, FORMS)(`Not ready: ${opens.error}`), lang === 'zh' ? /^还没有就绪：电脑还在下载 AI。计时/ : /^還沒有就緒：電腦還在下載 AI。計時/);
+  for (const [asked, says] of [['why is the sky blue?', /^That needs the AI, and the computer is still downloading it \(33% done\)\.\n.*[Tt]imers, lists and counters/], ['天空为什么是蓝色的？', /^这个问题要用 AI，电脑还在下载它（已完成 33%）。\n.*计时、清单和计数器/]]) {
+    const got = await ask(asked); assert.equal(got.noAi, true, asked); assert.match(got.error, says);
+  }
+  for (const works of ['set a timer for 5 minutes', 'add milk to my shopping list', 'make me a counter', '定一个5分钟的计时器', '把牛奶加到购物清单', '给我做一个计数器']) { const got = await ask(works); assert.ok(got.tool && !got.error, `${works}: ${JSON.stringify(got)}`); }
+  assert.match((await w.ask('why is the sky blue?')).error, /Home offers to download one/, 'typed and not from the glasses: as before');
+  await w.post('settings', { chinese: 'traditional' }, pc);
+  assert.match((await ask('天空為什麼是藍色的？')).error, /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單和計數器/);
+  ears.closeAllConnections(); ears.close();
+  const deaf = (await w.get('health')).json; assert.equal(deaf.stt.ok, false); assert.equal(deaf.llm.error, 'The computer is still downloading the AI.', 'what cannot be heard is not promised');
+  for (const lang of ['zh', 'zh-Hant']) assert.match(wordsIn(lang, ZH, FORMS)(`Not ready: ${deaf.llm.error}`), lang === 'zh' ? /^还没有就绪：电脑还在下载 AI。$/ : /^還沒有就緒：電腦還在下載 AI。$/);
+  lm.job.status = 'failed'; await until('it failed', async () => (await w.get('lmstudio', pc)).json.download.state === 'failed');
+  assert.match((await ask('why is the sky blue?')).error, /Home offers to download one/, 'it is offered again');
 });

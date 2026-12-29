@@ -41,10 +41,10 @@ test('glasses: a timer that is up during a slow answer is named at once, before 
       await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
       if (page.opts.spoken) { page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2, 3]); page.tap(); } else window.askText('why is the sky blue');
       await page.until('thinking', () => page.drawn().at(-1).includes('Thinking...')); if (low() !== 'Tap: stop') throw new Error(low());
-      window.up = 'Pasta is up'; await page.until('its name while it thinks', () => low() === 'Pasta is up   Tap: stop');
+      window.up = 'Pasta is up'; await page.until('its name while it thinks', () => low() === 'Pasta is up   Tap: stop answer');
       await page.wait(1200);
       window.up = ''; await page.until('the first words', () => page.screen().main === 'The air'); if (low() !== 'Tap: stop') throw new Error(low());
-      window.up = 'Pasta is up'; await page.until('its name while the words come in', () => low() === 'Pasta is up   Tap: stop');
+      window.up = 'Pasta is up'; await page.until('its name while the words come in', () => low() === 'Pasta is up   Tap: stop answer');
       await page.wait(1200);
       await page.until('the answer', () => page.screen().main === 'The air scatters it.'); await page.wait(100);
       if (/Pasta/.test(low())) throw new Error('it stays under the finished answer: ' + low());

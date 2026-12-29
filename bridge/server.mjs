@@ -1160,6 +1160,8 @@ async function lmStudioView() {
       ? 'LM Studio is starting its server. This can take a minute; this screen notices by itself when it is on.' : unopened ? NOT_OPENED : lmStartWhy,
   };
 }
+const LM_COMING = 'The computer is still downloading the AI.';
+const lmComing = () => ['downloading', 'paused'].includes(lmFetch?.state);
 async function startLmFetch(which = 'usual') {
   const stop = (message, status) => { throw Object.assign(new Error(message), { status }); };
   const { provider } = cfg;
@@ -1755,7 +1757,7 @@ async function health(quick = false) {
       if (m.loaded === true) loadFailed = false;
       else if ((loadFailed || provider.loadFailed?.()) && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
     }
-  } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
+  } catch (e) { out.llm.error = !provider.cloud && e.code === 'no model' && lmComing() ? LM_COMING : e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
     if (sttMode === 'built-in') {
@@ -1787,6 +1789,7 @@ async function health(quick = false) {
       if (sttTrouble) out.stt.note = sttTrouble;
     }
     out.stt.ok = true;
+    if (out.llm.error === LM_COMING) out.llm.error += ' Timers, lists and counters work now.';      // they have to be heard
     out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   finally { clearTimeout(timer); }
@@ -2633,6 +2636,9 @@ const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.r
 /** A question from the glasses that needs the AI that is not there: what to do, and two things that work without it. */
 function needsAi(e, text) {
   const script = isChinese(text) ? (cfg.chinese === 'traditional' ? 2 : 1) : 0;
+  const part = lmFetch?.total > 100e6 ? Math.floor(100 * lmFetch.got / lmFetch.total) : 0;      // before that LM Studio still looks up what to fetch
+  if (e.code === 'no model') return [`That needs the AI, and the computer is still downloading it${part ? ` (${part}% done)` : ''}.\nTimers, lists and counters work now: “set a timer for 5 minutes”.`,
+    `这个问题要用 AI，电脑还在下载它${part ? `（已完成 ${part}%）` : ''}。\n计时、清单和计数器现在就能用：“定一个5分钟的计时器”。`, `這個問題要用 AI，電腦還在下載它${part ? `（已完成 ${part}%）` : ''}。\n計時、清單和計數器現在就能用：「定一個5分鐘的計時器」。`][script];
   const elsewhere = !e.none && !onThisComputer(cfg.llmUrl);     // nothing on Home starts a server on another computer
   const what = elsewhere ? ['That needs the AI, and it is not answering: check that it is running on its computer.',
     '这个问题要用 AI，但它没有回应：请检查它所在的电脑上它是否在运行。', '這個問題要用 AI，但它沒有回應：請檢查它所在的電腦上它是否在執行。']
@@ -2713,7 +2719,7 @@ async function answered(req, res, work) {
   try { await work(req, res); } catch (e) {
     // Why a question failed can repeat the question, or what Work IQ found: the asker gets the
     // reason, the window only says that it happened (the details need LOG_TEXT=1, Work IQ off).
-    if (e.question && e.code === 'unreachable' && req.glassesText !== undefined && !cfg.provider.cloud && e.message !== LM_STARTING_ASKED)
+    if (e.question && (e.code === 'unreachable' || (e.code === 'no model' && lmComing())) && req.glassesText !== undefined && !cfg.provider.cloud && e.message !== LM_STARTING_ASKED)
       e = Object.assign(new Error(needsAi(e, req.glassesText)), { code: e.code, question: true, noAi: true, unlogged: e.unlogged });
     if (res.destroyed) log('a question was stopped before the answer was finished');
     else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, e.unlogged ? '' : `| ${e.message}`, req.cameWith);
