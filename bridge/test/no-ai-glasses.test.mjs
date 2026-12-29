@@ -314,10 +314,10 @@ test('with no AI chosen, a wish for an app is told at once that nothing is built
   const waiting = async () => (await g.call('pc/own-apps')).jobs.map((j) => [j.request, j.state, j.kind, j.unchosen]);
   try {
     for (const [text, is, wish] of [
-      ['make me an app that reads bird songs', /^Nothing is built yet: that needs an AI, and none is chosen\. Choose one on Home[^]*Your wish waits there under Apps until CanUEven is closed\.$/, 'app that reads bird songs'],
+      ['make me an app that reads bird songs', /^Nothing is built yet: that needs an AI, and none is chosen\. Choose one on Home[^]*Your wish waits under Apps until CanUEven is closed\.$/, 'app that reads bird songs'],
       ['please make me an app that reads bird songs', /^Nothing is built yet/, 'app that reads bird songs'],
       ['给我做一个听鸟叫的应用', /^还没有制作：这需要 AI，还没有选好。[^]*“主页”[^]*你的要求留在“应用”页面/, '听鸟叫的应用'],
-      ['create a ping pong game', /^Nothing is built yet: that needs an AI, and none is chosen\./, ''], ['做一个乒乓球游戏', /^还没有制作：这需要 AI，还没有选好。/, ''],
+      ['create a ping pong game', /^Nothing is built yet: that needs an AI, and none is chosen\./, ''], ['create a ping pong game', /^Nothing is built yet/, ''], ['做一个乒乓球游戏', /^还没有制作：这需要 AI，还没有选好。/, ''],
     ]) {
       const r = await g.say(text);
       assert.match(r.reply, is, text); assert.ok(FIT(r.reply), text);
@@ -354,6 +354,9 @@ test('with no AI chosen, a wish for an app is told at once that nothing is built
     const lines = (await g.call('chat')).lines ?? [];
     assert.ok(!lines.some((l) => /was not made/.test(l.text)), JSON.stringify(lines.at(-1)));
     assert.equal(g.builds(), 0);
+    // "forget everything" takes every wish that waits, also one for this computer
+    await g.call('holding/forget', {}, { Origin: g.base });
+    assert.deepEqual([await waiting(), (await g.call('apps')).apps], [[], []]);
   } finally { await g.close(); }
 });
 

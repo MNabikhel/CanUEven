@@ -39,7 +39,7 @@ export function failure({ kind = 'broken', change = false, stays = false, to = '
   if (kind === 'small') return { title: change ? 'This change is too much for the model on this computer.' : 'This one is too much for the model on this computer.', why: stays ? 'It was made or changed while Work IQ was on, so it is not sent to a cloud service.' : '', ways: [model, 'simpler'] };
   if (kind === 'noModel') return { title: 'No model answered, so nothing was built.', why, ways: ['again'] };
   if (kind === 'cannot') return { title: 'This app cannot be built.', why, ways: ['differently'] };
-  return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: kind === 'brokeOff' ? ['again', 'simpler'] : here ? ['simpler', model] : ['simpler'] };      // brokeOff: the model server stopped, and a stronger model is no help
+  return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: kind === 'brokeOff' ? ['again', 'simpler'] : here ? ['simpler', model] : ['simpler'] };      // brokeOff: no reply came, and a stronger model is no help
 }
 const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
 
@@ -57,6 +57,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
   let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', draftStays = false, wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
   let out = false;                                             // the computer did not answer the last time it was asked
+  let retrying = false;                                        // "Try again" was pressed, and the wish is on its way
   let unsent = null;                                           // { id, text }: a change that is to be tried again, with a stronger model
   // ---- the language of this screen ----
   let lang = pageLanguage(), t = inWords(lang), samples = null;
@@ -219,6 +220,8 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
   }
   /** Is there an AI that builds: 'there', 'none' is chosen, or '' for one that does not answer now. */
   const aiNow = () => { const now = model(); return now.ok || (builder?.own && builder.cloud) ? 'there' : now.none ? 'none' : ''; };
+  /** Before a press on a wish that is there already: what builds it, what that costs and to whom the wish goes, in the words under the field. '' for one that stays here. */
+  const sentTo = (itStays) => (builder?.cloud && !itStays ? $('build-now').textContent : '');
   /** What is being made: how far it is, its one question, or why it was not built. */
   function making(j, later) {
     const id = j.id, name = j.change && !one ? j.name : j.request;
@@ -226,9 +229,9 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
       under: [make('span', { textContent: j.open ? '' : t('Your wish: {n}', { n: j.request }) }), button(t(j.open ? 'Never mind' : 'You decide'), 'text', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) { watching = id; seen = j; } })] });
     if (j.state === 'failed') {
       // unasked: no AI is chosen. chosen: none was when this was wished, and one is now: its old reason is out of date, and one press builds it
-      const ai = aiNow(), unasked = j.kind === 'noModel' && ai === 'none', chosen = j.unchosen === true && !unasked, canNow = chosen && ai === 'there', to = canNow && builder?.cloud && !j.stays ? builder.company : '';
+      const ai = aiNow(), unasked = j.kind === 'noModel' && ai === 'none', chosen = j.unchosen === true && !unasked, canNow = chosen && ai === 'there';
       const f = canNow ? { title: j.change ? 'There is an AI now, so this can be changed.' : 'There is an AI now, so this can be built.', why: '', ways: ['again'] }
-        : unasked || chosen ? { ...failure(j), title: 'This app needs an AI, so nothing was built.', ...(chosen ? { why: '' } : {}) } : failure(j), title = t(f.title), ways = {
+        : unasked || chosen ? { ...failure(j), title: 'This app needs an AI, so nothing was built.', ...(chosen ? { why: '' } : {}) } : failure(j), to = !unasked && f.ways[0] === 'again' ? sentTo(j.stays) : '', title = t(f.title), ways = {
         ai: () => chooseAi(),
         stronger: async () => {
           const at = j.change ? one || changed(j)?.id : '';
@@ -238,17 +241,21 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
         },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
         again: async () => {                                  // the words go with their own mark, whatever the fields hold
-          const text = j.request, mark = j.stays === true, at = j.change ? one || changed(j)?.id : '';
-          if (!await drop(j)) return;
-          if (!j.change) return build('', { text, mark });
-          if (!at) return;
-          if (one !== at) open(at);
-          draftStays = mark; await change(text);
+          if (retrying) return;                               // pressed twice: one build, and one bill
+          retrying = true;
+          try {
+            const text = j.request, mark = j.stays === true, at = j.change ? one || changed(j)?.id : '';
+            if (!await drop(j)) return;
+            if (!j.change) return await build('', { text, mark });
+            if (!at) return;
+            if (one !== at) open(at);
+            draftStays = mark; await change(text);
+          } finally { retrying = false; }
         },
       };
       return make('div', { className: 'arrive' }, make(j.change ? 'h3' : 'h2', { textContent: title }),
         ...(f.why ? [make('p', { className: 'soft', textContent: t(f.why) })] : []), ...(j.change ? [make('p', { className: 'soft', textContent: t('The app is as it was.') })] : []),
-        make('p', { className: 'soft', textContent: t('Your wish: {n}', { n: j.request }) }), ...(to ? [make('p', { className: 'soft', textContent: t('The wish is sent to {c}.', { c: to }) })] : []),
+        make('p', { className: 'soft', textContent: t('Your wish: {n}', { n: j.request }) }), ...(to ? [make('p', { className: 'soft', textContent: to })] : []),
         make('p', { className: 'buttons', style: 'margin-top:20px' }, ...(unasked ? ['ai'] : f.ways).map((w, i) => button(t(canNow ? (j.change ? 'Change it' : 'Build it') : WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'remove', () => drop(j, false))));
     }
     const line = make('p', { className: 'small soft', textContent: status(j) }); details_.set(id, line);
@@ -273,7 +280,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     const later = [], first = apps.find((a) => a.id === fresh && !jobs.some((j) => j.id === a.id));
     if (first) met = fresh;
     const now = [...jobs].reverse();
-    if (changedSince('now', [lang, jobs.some((j) => j.state === 'failed') && [aiNow(), builder?.cloud && builder.company], first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
+    if (changedSince('now', [lang, jobs.some((j) => j.state === 'failed') && [aiNow(), sentTo(false)], first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
       details_.clear();
       renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local', 'ai']);
     }
@@ -339,7 +346,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     const was = from; stop(); if (await act('own-apps-delete', { id })) { open(was, true); find('app-end', was, 'change')?.focus(); }
   }
   function drawPart(a, j) {
-    if (!changedSince('part', [lang, one, part, j?.state === 'failed' && [aiNow(), builder?.cloud && builder.company], j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included])) return;
+    if (!changedSince('part', [lang, one, part, j?.state === 'failed' && [aiNow(), sentTo(false)], j && [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting'], a.included])) return;
     details_.clear();
     const id = j ? j.id : a.id, later = [], kids = j ? [making(j, later)]
       : part === 'ask' ? [field(id, 'change', { label: t('What should be different?'), hint: t('Make the text larger'), go: t('Change it'), send: change, under: [make('span', { textContent: `${a.included ? t('You get your own version. The original stays.') : t('You can undo it.')}${builder?.cloud && builder.company && !draftStays && !a.stays ? t(' The wish is sent to {c}.', { c: builder.company }) : ''}` }), button(t('Cancel'), 'text', id, 'cancel', () => { part = draft = ''; draw(); find('app-end', id, 'change')?.focus(); })] })]
@@ -590,7 +597,7 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     else if (detail?.change && one) { part = 'ask'; draft = detail.change; draftStays = Boolean(builder?.workIq); draw(); find('app-part', one, 'change-text')?.focus(); }
   });
   speak(lang);
-  return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed, empty: () => { draft = ''; draftStays = false; unsent = null; },
+  return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed, ai: aiNow, sentTo, empty: () => { draft = ''; draftStays = false; unsent = null; },
     /** What to say to open the app that was made from these words, or '' (panel/try-first.js). */
     async madeFrom(text) { const a = (await get('own-apps')).apps.find((one) => !one.included && one.request && text.includes(one.request)); return a ? orderFor(a) : ''; },
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language

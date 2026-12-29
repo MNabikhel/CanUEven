@@ -551,9 +551,9 @@ test('a wish from before an AI was chosen waits: first the button that chooses o
   // only a company that builds apps was chosen, none that answers
   const env = { BUILD_PROVIDER: 'openai', OPENAI_API_KEY: 'made-up' };
   pc.model = { ok: false, none: true }; pc.builder = builderView(env, makeBuilder(env, { cloud: false })); await own.refresh();
-  assert.match(words($('app-now')), /There is an AI now[^]*The wish is sent to OpenAI\.[^]*Build it/);
+  assert.match(words($('app-now')), /There is an AI now[^]*Built by GPT[^]* cents each\. The wish is sent to OpenAI\.[^]*Build it/);
   assert.ok(!pc.sent.includes('own-apps-build'), 'nothing is built before the press');
-  const press = act('app-now', 'again').onclick; pc.jobs = []; press(); for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); });
+  const press = act('app-now', 'again').onclick; pc.jobs = []; press(); press(); for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); });
   assert.deepEqual([pc.sent.filter((n) => n === 'own-apps-build').length, pc.bodies.at(-1).request], [1, 'bird songs']);
   // a change to an app that is there, on the app's own screen
   pc.builder = null; pc.model = { ok: false, none: true }; pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [] }]; pc.jobs = [{ ...wish, id: 'push', name: 'Laps', request: 'bigger', change: true }]; await own.refresh(); own.show('push');

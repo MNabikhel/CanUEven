@@ -298,7 +298,7 @@ function markWiped() {
   // not written: after a restart the screens see the mark of before, or none, and clear themselves
   try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(wipedFile, wiped, { mode: 0o600 }); } catch { /* as said */ }
 }
-function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); unkept = false; forgetAsked(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
+function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); unkept = false; forgetAsked(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); if (why === 'everything') for (const [id, j] of jobs) if (j.state === 'failed') jobs.delete(id); helper.forget(why); }   // chat: helper
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -979,6 +979,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, looked = 
   }
   const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, looked, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
   whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
+  for (const [other, j] of jobs) if (j.unchosen && !j.change && j.request === want) jobs.delete(other);      // wished again: it is not there twice
   jobs.set(job.id, job);
   buildInTurn(async () => {
     let provider = job.here ?? cfg.builder.provider;

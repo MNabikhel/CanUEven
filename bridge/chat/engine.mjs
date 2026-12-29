@@ -351,7 +351,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       // nobody is there to build it: said so, with the button that chooses an AI when none is chosen. The wish waits under Apps
       if (part.tool?.kind === 'builder' && part.tool.do === 'unbuilt') {
         jobs.delete(part.tool.id);                                           // it had asked what the app should do: it is told here, once
-        return keep(newLine({ said: text, text: here(script(language, part.text)).text, ...(part.tool.none ? { choose: chooseAi([], language), needsAi: true } : {}) }));
+        return keep(newLine({ said: text, text: script(language, here(part.text).text), ...(part.tool.none ? { choose: chooseAi([], language), needsAi: true } : {}) }));
       }
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });

@@ -125,6 +125,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
     job.chosen = then;                                                        // what was chosen when it was wished (sameBuilder)
     goesTo(job, whoBuilds(job, job.chosen));                                // refuses when it has to stay here and there is no model here
+    for (const [other, j] of jobs) if (j.noModel && j.state === 'failed' && j.wish === wish && j.base === id) jobs.delete(other);      // said again: it is not there twice
     jobs.set(job.id, job); done.delete(job.id);
     if (unclear) { job.state = 'asking'; job.question = OPEN_QUESTION[lang] ?? OPEN_QUESTION.en; job.open = true; } else queue(job);
     return job;
@@ -180,7 +181,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
-    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.code === 'broke off' ? 'brokeOff' : e.kind ?? 'broken';
+    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
   }
 
@@ -192,7 +193,6 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     const e = await nobodyFor(job.here ?? builder().provider);
     if (!e || jobs.get(id) !== job) return null;
     if (job.state === 'building') { failed(job, e); job.stop.abort(); }
-    for (const [other, j] of jobs) if (j !== job && j.noModel && j.state === 'failed' && j.wish === job.wish && j.base === job.base) jobs.delete(other);      // said again: it waits there once
     return { none: Boolean(e.none), text: notBuilt(e, job.lang, job.change || Boolean(job.base)) };
   }
 
@@ -286,9 +286,10 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         try {
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
           if (provider.cloud && named) { named = false; there = withoutNames(real); talk.splice(0, talk.length, { role: 'user', content: first() }); }
+          // no reply came, whoever was asked: that says nothing about the wish, unless it was too long or took too long
           got = await sendToBuild(provider, job, { system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
             onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; if (!job.round) job.sketch?.feed(a); },
-            most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
+            most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true }).catch((e) => { throw e.tooLong || e.slow ? e : Object.assign(e, { kind: 'brokeOff' }); });
           model = got.model;
           used.in += got.usage?.in ?? 0; used.out += got.usage?.out ?? 0;
           if (job.stop.signal.aborted) return;                                  // stopped while the reply was on its way

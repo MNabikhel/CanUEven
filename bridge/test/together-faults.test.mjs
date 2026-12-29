@@ -223,7 +223,17 @@ test('LM Studio stops while it writes an app or a change: "Try again" comes firs
     j = await until(async () => { const { jobs } = await g.call('pc/own-apps'); return jobs[0]?.state === 'failed' && jobs[0]; });
     assert.deepEqual([j.kind, j.change, j.request, failure(j).ways], ['brokeOff', true, 'make it blue', ['again', 'simpler']]);
     assert.ok((await g.call('pc/own-apps')).apps.some((a) => a.id === id));
+    // refused at once, because the model crashed: the same
+    g.answers.push({ refused: 'The model has crashed without additional information. (Exit code: 11)' }); await g.call('pc/own-apps-drop', { id }); await g.call('pc/own-apps-build', { request: 'app that reads owl songs' });
+    j = await until(async () => { const { jobs } = await g.call('pc/own-apps'); return jobs[0]?.state === 'failed' && jobs[0]; });
+    assert.match(j.why, /stopped working\. Try again/); assert.deepEqual(failure(j).ways, ['again', 'simpler']);
   } finally { await g.close(); }
+  const c = await together({ cloud: true });
+  try {
+    c.answers.push(cut); await c.call('pc/own-apps-build', { request: 'app that reads owl songs', stays: false, since: Date.now() });
+    const j = await until(async () => { const { jobs } = await c.call('pc/own-apps'); return jobs[0]?.state === 'failed' && jobs[0]; });
+    assert.deepEqual([j.why, j.to, failure(j).ways, c.builds('cloud')], ['OpenAI stopped in the middle of its reply.', 'OpenAI', ['again', 'simpler'], 1], 'and nothing is sent again by itself');
+  } finally { await c.close(); }
   const { inWords } = await import('../panel/words.js'); assert.equal(inWords('zh')('The model server stopped in the middle of its reply.'), '模型服务器回答到一半就停了。');
   // what the model could not do keeps its own advice
   assert.deepEqual(failure({ kind: 'broken' }).ways, ['simpler', 'stronger']); assert.deepEqual(failure({ kind: 'small' }).ways, ['stronger', 'simpler']);

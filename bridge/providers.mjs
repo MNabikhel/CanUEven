@@ -291,10 +291,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const said = hide((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
     return Object.assign(new Error((!cloud && inPlainWords(said)) || `${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said });
   };
-  /** The code tells the builder that the model server stopped, not that the wish was too much for the model. */
-  const cutShort = (e) => (cloud || e.tooLong ? e : Object.assign(e, { code: 'broke off' }));
   /** Why no whole reply came. */
-  const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.reason ? mark(e, e.reason) : e.name === 'TimeoutError' ? tooSlow(says.slow) : cutShort(mark(new Error(brokeOff(e)), e.said)));
+  const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.reason ? mark(e, e.reason) : e.name === 'TimeoutError' ? tooSlow(says.slow) : mark(new Error(brokeOff(e)), e.said));
 
   const cloudModel = remembered(async () => {
     const r = await call(`${url}/models/${encodeURIComponent(wanted)}`, {}, 15000);
