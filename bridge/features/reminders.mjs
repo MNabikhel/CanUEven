@@ -1,4 +1,4 @@
-import { withColon } from './timers.mjs';
+import { clockAnswer, withColon } from './timers.mjs';
 // "Remind me on Friday at nine to call Sam." A reminder for another day. Times within today stay
 // timers (timers.mjs); what names another day comes here. One typed on this computer for a time of
 // day comes here for today too (typedHere): a page's timer would be lost with the page.
@@ -282,7 +282,7 @@ function zhSet(text) {
   if (!/提醒我/u.test(head[0])) label = label.replace(/^(?:的)?提醒(?:我)?/u, '');
   const day = before.day ?? after.day;
   if (!day) return null;
-  return { do: 'set', day, part: before.part || after.part, time: after.time ?? before.time, label: tidy(label.replace(/^[，,:：\s]+/u, '')), ...(notThen ? { unread: true } : {}) };
+  return { do: 'set', day, part: before.part || after.part, time: after.time ?? before.time, label: tidy(label.replace(/^[，,:：\s]+/u, '')), ...(notThen ? { early: true } : {}) };
 }
 
 // ---- seeing and cancelling --------------------------------------------------------------
@@ -789,6 +789,7 @@ const reminders = {
       if (asked.day.vague) return none(say.vague);
       if (kept.unread) return none(say[kept.unread](path.join(ctx.folder, KEPT_FILE)));
       if (!kept.on) return none(say.off);
+      if (asked.early) return none(clockAnswer({ do: 'event' }, ctx).reply);
       if (asked.unread) return none(say.what);
       const { at, bad } = momentFor(asked, { zone: ctx.zone, now });
       if (bad) return none(say.bad);

@@ -25,8 +25,8 @@ const ZH_LONG = '\\s*[\\d一二两兩三四五六七八九十半]+\\s*(?:个|個
 /** What stands right behind a time or a day and makes it "before three" or "ten minutes before three": no time to remind at.
  *  Not 前往, 前台, 前面 and the like; of what can be both (前去) it is asked. */
 export const ZH_EARLIER = new RegExp(`^(?:之前|以前|前(?!往|台(?![湾灣])|臺|面(?![试試谈談])|[后後天妻辈輩院厅廳锋鋒]|夫(?!人)|女友|男友|端(?!午)|[门門](?![诊診])|排(?![队隊]))|提前${ZH_LONG})`, 'u');
-/** "提醒我三点开会，提前十分钟" */
-export const ZH_AHEAD = new RegExp(`[，,]\\s*提?前${ZH_LONG}`, 'u');
+/** "提醒我三点开会，提前十分钟", and without the comma at the end; not 提前十分钟出门 */
+export const ZH_AHEAD = new RegExp(`[，,]\\s*提?前${ZH_LONG}|提前${ZH_LONG}[钟鐘]?(?:提醒我?|叫我)?$`, 'u');
 /** day: what was said before it, for 今晚. */
 export function zhClockOf({ part = '', h: hour, min, rest = '' }, day = '') {
   const h = zhNumber(hour), m = min ? Number(min) : rest === '半' ? 30 : /刻/.test(rest) ? (rest[0] === '一' ? 15 : 45) : /^[整钟]?$/u.test(rest) ? 0 : zhNumber(rest.replace('分', ''));

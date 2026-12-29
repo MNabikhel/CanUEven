@@ -212,18 +212,21 @@ test('two reminders for another day in one sentence: neither is set, and the sec
 test('"before three" in Chinese is no time: nothing is set and the time is asked for, also for another day', async () => {
   for (const said of ['提醒我下午四点前十分钟去开会', '提醒我三点前给客户回电话', '提醒我三点之前给客户回电话', '提醒我下午三点以前交报告', '提醒我3:30前交稿', '提醒我今晚八点前打电话给妈妈', '设个提醒，三点前回电话', '記得提醒我三點前吃藥', '提醒我下午三點之前回電話給客戶',
     '三点前提醒我给客户回电话', '三点前十分钟提醒我开会', '帮我设个三点前的提醒，要回电话', '周五三点前提醒我交稿', '提醒我三点开会，提前十分钟', '提醒我三点提前十分钟去开会', '提醒我三点回电话，四点前交报告',
-    '提醒我明天三点前给客户回电话', '提醒我明天下午三點以前交報告', '提醒我周五下午三点前交稿', '提醒我周五前交报告', '提醒我明天之前交报告']) {
+    '提醒我明天三点前给客户回电话', '提醒我明天下午三點以前交報告', '提醒我周五下午三点前交稿', '提醒我周五前交报告', '提醒我明天之前交报告',
+    '五点之前记得提醒我接孩子', '五點之前記得提醒我接孩子', '今晚十点前提醒我睡觉', '周五前提醒我交报告', '週五之前提醒我交報告', '提醒我两点的会提前五分钟', '提醒我三点开会提前十分钟', '提醒我明天三點開會提前十分鐘提醒我']) {
     const r = await say(said);
     assert.equal(r.tool, undefined, `${said}: ${r.reply}`); assert.match(r.reply, /^(?:没有设置|一个也没设)/u, said);
+    // an example with a time of its own can be past by now, or of another day than was asked for
+    assert.doesNotMatch(r.reply, /例如/u, said);
   }
   // the same character in what is to be done, or in "about three", is no "before"
   for (const [said, label] of [['提醒我三点前往机场', '前往机场'], ['提醒我下午三點前往機場', '前往機場'], ['提醒我三点半前往机场', '前往机场'], ['提醒我三点前台拿快递', '前台拿快递'], ['提醒我三点前面开会', '前面开会'], ['提醒我三点前后门都要锁', '前后门都要锁'],
-    ['提醒我三点去前台拿包裹', '去前台拿包裹'], ['提醒我三点开会前打印资料', '开会前打印资料'], ['三点提醒我吃饭前吃药', '吃饭前吃药'], ['三点提醒我提前十分钟出门', '提前十分钟出门'], ['提醒我三点提前下班', '提前下班'], ['提醒我三点给前同事打电话', '给前同事打电话'], ['三点提醒我去前面买咖啡', '去前面买咖啡']]) {
+    ['提醒我三点去前台拿包裹', '去前台拿包裹'], ['提醒我三点开会前打印资料', '开会前打印资料'], ['三点提醒我吃饭前吃药', '吃饭前吃药'], ['三点提醒我提前十分钟出门', '提前十分钟出门'], ['三点提醒我提前二十分钟出门接人', '提前二十分钟出门接人'], ['提醒我三点提前下班', '提前下班'], ['提醒我三点给前同事打电话', '给前同事打电话'], ['三点提醒我去前面买咖啡', '去前面买咖啡']]) {
     const { tool } = await say(said);
     assert.deepEqual([tool?.kind, tool?.label, tool?.clock], ['timer', label, /半/u.test(said) ? 930 : 900], said);
   }
   // told, asked or refused: no answer about a reminder nobody ordered
-  for (const said of ['三点前提醒我了吗', '他三点前提醒我交报告', '不要三点前提醒我', '我昨天三点前就回家了']) assert.equal((await say(said)).reply, 'From the model.', said);
+  for (const said of ['三点前提醒我了吗', '周五前提醒我交报告了吗', '他三点前提醒我交报告', '老板三点前提醒我交报告', '周五前叫我爸来吃饭', '不要三点前提醒我', '我昨天三点前就回家了']) assert.equal((await say(said)).reply, 'From the model.', said);
   for (const said of ['提醒我明天三点前往机场', '明天三点提醒我前往机场', '提醒我周五下午三点前台取件', '周五提醒我以前的同事生日']) assert.equal((await say(said)).tool?.kind, 'reminders', said);
 });
 
