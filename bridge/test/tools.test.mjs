@@ -354,6 +354,20 @@ test('a timer that rang only for a blink before a hold or a question covered it 
   g = blink(); g.tools.take(say({ do: 'add', seconds: 60, name: 'roast' })); assert.match(g.screen, /Roast/); g.free = true; g.pass(1); assert.match(g.screen, /Time's up[^]*Egg/, 'the other one was meant, and this one still rings');
 });
 
+test('a timer that lost the display to a late answer rings again, and the ones after it ring too', async () => {
+  const soon = () => new Promise((r) => { setTimeout(r, 5); }), two = { kind: 'timer', do: 'start', lang: 'en', timers: [{ seconds: 5, label: 'pasta' }, { seconds: 30, label: 'eggs' }] };
+  // "Send what your app holds?" was answered with a tap, and the answer comes while the timer rings: it waits behind it
+  let done; let g = setUp({ post: (n, b) => (n === 'sight-send' && b.send ? new Promise((r) => { done = r; }) : Promise.resolve({})) });
+  g.tools.take(two); g.tools.close(); g.tools.take({ kind: 'sight', ticket: 'x', ask: 'Send 3 lines?', lang: 'en' }); g.t += 1000; g.tools.tap(); await soon(); g.pass(6); assert.ok(g.tools.rings);
+  done({ reply: 'Three glasses.' }); await soon(); assert.match(g.screen, /Time's up[^]*Pasta/, 'the ring stays'); g.tools.tap(); assert.match(g.screen, /Three glasses/, 'and the answer is there after it'); g.pass(1); g.tools.close(); g.pass(25); assert.match(g.screen, /Time's up[^]*Eggs/);
+  // "Set this reminder?" was answered on the computer meanwhile
+  g = setUp({ post: async () => ({}) }); g.tools.take(two); g.tools.close(); g.tools.take({ kind: 'reminders', do: 'set', id: 'q', text: 'Monday\nCall Ann', lang: 'en' }); g.pass(6); assert.ok(g.tools.rings);
+  g.tools.answeredElsewhere({ kind: 'reminders', id: 'q' }); assert.ok(g.tools.rings, 'the ring stays'); g.pass(1); g.tools.tap(); assert.equal(g.tools.open, ''); g.pass(25); assert.match(g.screen, /Time's up[^]*Eggs/);
+  // whatever else comes over it without asking
+  g = setUp(); g.tools.take(two); g.tools.close(); g.pass(5); assert.ok(g.tools.rings); g.tools.take({ kind: 'list', do: 'start', title: 'List', items: ['a'], lang: 'en' }); assert.match(g.screen, /^List/);
+  g.pass(1); assert.match(g.screen, /Time's up[^]*Pasta/); g.pass(1); g.tools.tap(); assert.match(g.screen, /^List/); g.pass(30); assert.match(g.screen, /Time's up[^]*Eggs/);
+});
+
 test('a picture the person has just chosen closes at once', async () => {
   const g = setUp({ get: () => new Promise(() => {}), post: async () => ({}) });
   g.tools.take({ kind: 'photo', do: 'send', file: {} }); assert.equal(g.tools.open, 'photo'); g.t += 100; g.tools.close(); assert.equal(g.tools.open, '');

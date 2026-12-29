@@ -512,6 +512,8 @@ export default {
       },
       tick() {
         for (const t of timers) if (!t.pausedAt && left(t) <= 0) ranOut.add(t.id);
+        const lost = !isOpen() && ringing();                                 // another screen came over it without asking: it is up again, and keeps no other one silent
+        if (lost) lost.rang = 0;
         const next = ringing() ? null : due(), back = isOpen() ? view : null;
         if (next) takeOver(() => { ring(next); view = { ...view, gone: undefined, until: 0, back }; });   // the words "Removed" are over: they would close what rings
         else if (view.gone && isOpen() && now() >= view.until) leave();
