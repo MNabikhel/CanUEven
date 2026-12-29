@@ -1,7 +1,7 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, HOME_PARTS } from './panel/setup.js';
+import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
@@ -204,6 +204,8 @@ let aiOpen = null, needsAi = false;
 const trying = () => !$('home').hidden && shownState === 'try first', aiShown = () => shownState === 'try first' && (aiOpen ?? Boolean(lm?.unopened));
 // A question on the glasses was answered once: kept in this browser, so a new day does not begin with "Ask your first question".
 let before = false; try { before = localStorage.getItem('canueven-asked') === '1'; } catch { /* then it is asked for once more */ }
+// An Even app has opened the code: kept in this browser too, because the program knows it only until it is closed. Then nobody has to sign in at Even's site.
+let came = before; try { came ||= localStorage.getItem('canueven-came') === '1'; } catch { /* then that step stands until the phone is back */ }
 const howToStart = () => startAgain(pc?.platform ?? (/Win/.test(navigator.platform) ? 'win32' : /Mac/.test(navigator.platform) ? 'darwin' : 'linux'), hasShortcut());
 /** On every other screen one line above the title says that CanUEven has stopped. What was typed there stays. */
 function drawStopped() {
@@ -219,6 +221,7 @@ function drawStatus() {
   const tooBig = Boolean(h?.llm.ok && !cloud && h.llm.loaded === false && !h.llm.loading && lm?.model?.tooBig && lm.suggestion);
   const getting = (noModel || tooBig) && fetching() ? `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}` : '';
   if (setup?.asked === 'answered' && !before) { before = true; try { localStorage.setItem('canueven-asked', '1'); } catch { /* it holds until the page is closed */ } }
+  if (!came && evenAppCame(setup)) { came = true; try { localStorage.setItem('canueven-came', '1'); } catch { /* it holds until the page is closed */ } }
   const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, openFor: Date.now() - openedAt }), { state } = now;
   if (!h) now.lead = howToStart();
   if (silent) { now.title = 'CanUEven is not answering'; now.lead = FROZEN; }
@@ -267,6 +270,7 @@ function drawStatus() {
   const closed = shut?.[0] ?? state;
   for (const [id, of] of [['local-only', 'blocked'], ['no-safe-way', 'no safe way']]) $(id).hidden = closed !== of;
   $('cannot-settings').hidden = closed !== 'no safe way';
+  $('sign-in').hidden = came || !setup;
   $('new-here').hidden = setup?.met !== false || !pc?.targets?.length;
   if (settings) drawHearing();
   drawFacts(state); asNext('home-want', 'home-build-go');
@@ -649,7 +653,7 @@ function drawCode() {
 $('way').onchange = () => { const way = pc?.targets?.[$('way').value]; chosenWay = way ? wayOf(way) : ''; drawCode(); };
 
 async function refreshPc() {
-  try { const now = await call('pc'); if (!now.version) return; pc = now; setup = await call('pc/setup'); } catch { return; }
+  try { const now = await call('pc'); if (!now.version) return; const far = await call('pc/setup'); pc = now; setup = far; } catch { return; }      // both at once: with one of them a step too few would be shown
   $('sim').disabled = !pc.simulator.available;
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
   drawWays();

@@ -338,3 +338,33 @@ test('after an update a phone with its old code: Home says so in sight, opens th
     assert.deepEqual(page.faults, []);
   }
 });
+
+test("Home begins with the one-time sign-in at Even's site until an Even app has opened the code, also after a restart; the phone's camera does not end it", { skip: why }, async (t) => {
+  const env = { REMOTE_URL: 'https://pc.example.test' };                                                  // an address, so that there is a code to show
+  const w = await watched(t, { env }), page = await opened(t, w), steps = page.locator('#connect ol.numbers > li:visible');
+  const seen = async (glasses, name) => (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('do/seen', { page: name, glasses, asked: '' });      // it scans the code of that moment
+  const heard = () => page.locator('#connect ol.numbers').ariaSnapshot();                                      // what a screen reader is given
+  await page.locator('#connect').waitFor();
+  assert.deepEqual((await steps.allTextContents()).map((x) => x.split(' ').slice(0, 3).join(' ')), ['Once: sign in', 'Give the phone', 'In the Even']);
+  assert.equal(await steps.first().textContent(), 'Once: sign in at hub.evenrealities.com with your Even account, then close the Even app fully and open it again.');
+  assert.equal((await heard()).match(/- listitem/g).length, 3);
+  const link = steps.first().getByRole('link'); assert.equal(await link.getAttribute('href'), 'https://hub.evenrealities.com');
+  for (let i = 0; i < 25 && !await link.evaluate((e) => e === document.activeElement); i++) await page.keyboard.press('Tab');
+  assert.ok(await link.evaluate((e) => e === document.activeElement), 'the link is reached with Tab');
+
+  await seen('browser', 'camera12');
+  await until('the camera opened it', async () => /ordinary browser/.test(await page.locator('#lead').textContent())); assert.equal(await steps.count(), 3, 'a camera needs no sign-in');
+  await seen('glasses', 'evenapp1');
+  await page.locator('#glass-code button').click(); await page.locator('#connect').waitFor();
+  assert.equal(await steps.count(), 2); assert.equal((await heard()).match(/- listitem/g).length, 2); assert.doesNotMatch(await heard(), /sign in/i);
+
+  // the program starts again and knows of no phone; this page does. How far the phone got is said late: nothing is shown and then taken back
+  await w.stop(); await watched(t, { env, dir: w.dir, port: w.port });
+  await page.route('**/pc/setup', async (r) => { await new Promise((go) => { setTimeout(go, 1200); }); await r.continue().catch(() => {}); });
+  await page.reload(); await page.locator('#connect').waitFor(); assert.equal(await steps.count(), 2);
+  assert.equal((await (await page.request.get(`http://localhost:${w.port}/k/${KEY}/pc/setup`)).json()).met, false, 'the program itself has forgotten it');
+  const other = await browser.newPage(); t.after(() => other.close());                                         // where nothing is known: three from the first moment
+  await other.route('**/pc/setup', async (r) => { await new Promise((go) => { setTimeout(go, 1200); }); await r.continue().catch(() => {}); });
+  await other.goto(page.url()); await other.locator('#connect').waitFor(); assert.equal(await other.locator('#connect ol.numbers > li:visible').count(), 3);
+  assert.deepEqual(page.faults, []);
+});
