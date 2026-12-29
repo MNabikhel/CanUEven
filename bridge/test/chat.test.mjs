@@ -238,6 +238,15 @@ test('about CanUEven there is no free answer, and without a model there is the s
   assert.deepEqual([none.did.written, none.did.asked], [[], []]);
 });
 
+test('a model that did not fit into the memory is asked again, as the screens say; the status still says that it is not there', async () => {
+  const s = standIn({ ready: false }), health = s.hands.health;
+  s.hands.health = async () => { const h = await health(); return { ...h, llm: { ...h.llm, code: 'not loaded', error: 'LM Studio could not load the model.' } }; };
+  assert.equal((await s.engine.say({ text: 'what is two plus two' }, {})).text, 'Four.');
+  assert.deepEqual(s.did.asked, ['what is two plus two']);
+  const state = await look(s.hands);
+  assert.deepEqual([state.ai, state.modelReady, trouble(state)], ['here', false, 'lm-model']);
+});
+
 test('one sentence at a time, Stop says so, and lines are forgotten with the questions', async () => {
   let let_go;
   const s = standIn(), stop = new AbortController();

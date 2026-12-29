@@ -27,10 +27,12 @@ const keeps = (text) => KEEPS.test(String(text ?? '').replace(/[’‘]/g, "'").
 export const closesCard = {
   name: 'closesCard',
   // not over a question of an app that is being made, and not to a timer that rings over the card
-  match: (text, ctx) => (ctx.card && ctx.card !== 'offer' && !ctx.maker?.answering?.() && ctx.about?.last?.did !== 'rang' && (saysNo(text) || (ctx.card === 'delete' && keeps(text))) ? { do: 'close' } : null),
+  // "Keep this?", "Set this reminder?": only a tap says yes. A spoken one is told so, or the AI would answer as if it was done
+  match: (text, ctx) => (ctx.card === 'offer' && !ctx.maker?.answering?.() && ctx.about?.last?.did !== 'rang' && saysYes(text) ? { do: 'tap' } : ctx.card && ctx.card !== 'offer' && !ctx.maker?.answering?.() && ctx.about?.last?.did !== 'rang' && (saysNo(text) || (ctx.card === 'delete' && keeps(text))) ? { do: 'close' } : null),
   onDisplay: (text, ctx) => Boolean(closesCard.match(text, ctx)),
   run(asked, ctx) {
     stillThere(ctx.lastDeed);                                              // "undo" still reaches what was done before the card
+    if (asked.do === 'tap') return { reply: ctx.zh ? '还没有完成：只有轻触才算同意。请再说一次，然后轻触。' : 'Not done yet: only a tap says yes. Say it once more, then tap.' };
     if (ctx.card === 'delete') return { reply: ctx.zh ? '好的，什么都没有删除。' : 'OK, nothing was deleted.', leave: true };
     return { reply: ctx.zh ? '好的，已关闭。别的都没有改。' : 'OK, closed. Nothing else was changed.', leave: true };
   },
