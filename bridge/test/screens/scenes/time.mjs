@@ -35,7 +35,7 @@ export default async function ({ add }) {
     const n = NAMES[lang];
     const put = (id, s, note = '') => add(id, lang, s.frame(), note);
     const both = (id, s, note = '') => { add(id, lang, s.frame(), note); add(`${id}-words`, lang, s.words(), `${note} (no pictures)`); };
-    const home = (id, s, note = '') => { s.tools.away(); add(id, lang, { picture: homePicture({ lang, time: timeText(s.now()), notes: s.tools.notes, words: '' }) }, note); };
+    const home = (id, s, note = '') => { s.tools.away(); add(id, lang, { picture: homePicture({ lang, time: timeText(s.now(), { lang }), notes: s.tools.notes, words: '' }) }, note); };
     let s;
 
     // ---- one timer -------------------------------------------------------------------------

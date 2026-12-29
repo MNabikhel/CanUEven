@@ -6,7 +6,7 @@
 import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, MARK, SIGN, RING } from './lens.js';
 import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
-import { picture, region, linesOfBold, wideOf } from './pick.js';
+import { picture, region, linesOfBold, wideOf, clockShapes } from './pick.js';
 
 const Z = L.size, WIDE = L.right - L.left + 8, BODY = 38;                      // BODY: where the picture begins, under the top line
 const text = (x, y, w, lines, more = {}) => ({ x, y, w, h: lines.length * LINE + 2, text: lines.join('\n'), dim: true, ...more });
@@ -76,8 +76,8 @@ export function timerScene({ title, clock, time, share, name, up, dim = false, f
 }
 /** A time of day, like the one on the first screen, with what it is under it. */
 export function clockScene({ title, clock = '', time, lines = [], foot, words }) {
-  const zh = /^([上下]午)(.+)$/.exec(time), [digits, half] = zh ? [zh[2], zh[1]] : time.split(' '), step = lines.length > 2 ? 28 : 32, y = lines.length > 2 ? 178 : 184;      // "AM" beside it, quiet
-  return scene({ title, clock, words, foot, page: 'clock', under: [L.left, 168, lines.map((l) => cutDots(l.text ?? l))], shapes: [T(digits, L.left - L.ink.hero, 96, Z.hero, { room: 420 }), ...(half ? [quiet(half, L.right, 118, Z.title, { align: 'right' })] : []), ...lines.map((l, i) => (l.lit ? T : quiet)(l.text ?? l, L.left, y + i * step, Z.text, { room: L.wide }))] });
+  const step = lines.length > 2 ? 28 : 32, y = lines.length > 2 ? 178 : 184;
+  return scene({ title, clock, words, foot, page: 'clock', under: [L.left, 168, lines.map((l) => cutDots(l.text ?? l))], shapes: [...clockShapes(time), ...lines.map((l, i) => (l.lit ? T : quiet)(l.text ?? l, L.left, y + i * step, Z.text, { room: L.wide }))] });
 }
 
 /** The list: the chosen line large between the one before it and those after it. A line has a ring to tick (done), or a lead before
