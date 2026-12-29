@@ -39,6 +39,17 @@ test('the other steps, a new time, and the same time the next morning', async ()
   await next.start(); assert.match(next.text, /Leave at 9:00 again\?/); await next.tap(); assert.match(next.text, /Leave 9:00/);
 });
 
+test('the time of the day before is offered with a tap; a swipe asks for another one, and nothing starts by then', async () => {
+  for (const [lang, first, other, ask, go] of [['en', '9:15', 'half past eight', /Say when you leave/, /Tap: go   Swipe: another time/], ['zh', '九点一刻', '八点半', /说出几点出门/, /轻点：出发   滑动：换时间/]]) {
+    const a = open('door-run', { at, says: [first], lang }); await a.start(); await a.tap(); const morning = new Date(2026, 11, 23, 7, 30);
+    const next = open('door-run', { at: morning, kept: a.kept, says: [other], lang }); await next.start();
+    assert.match(next.text, go); assert.doesNotMatch(next.text, ask, 'a tap goes: nothing is said to it');
+    await next.up(); assert.match(next.text, ask); assert.match(next.text, lang === 'en' ? /Work morning[^]*Tap: talk/ : /上班早晨[^]*轻点：说话/, 'the steps stay'); assert.equal(next.kept.state.run, null);
+    await next.tap(); assert.match(next.text, lang === 'en' ? /Leave 8:30/ : /8:30出门/); assert.deepEqual([...next.kept.state.run.taps], []);
+    const third = open('door-run', { at: new Date(2026, 11, 24, 7, 30), kept: next.kept, lang }); await third.start(); assert.match(third.text, /8:30/); await third.tap(); assert.ok(third.kept.state.run, 'the tap still goes');
+  }
+});
+
 test('nothing heard or no time says so, and damaged data still opens', async () => {
   const a = open('door-run', { says: ['', 'banana'] });
   await a.start(); await a.tap(); assert.match(a.text, /did not hear/); await a.tap(); assert.match(a.text, /no time/);
