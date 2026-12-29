@@ -52,13 +52,17 @@ export default {
   kind: 'carried',
   create({ now, post, other, takeOver, open, leave, isOpen, carry }) {
     if (!carry) return { take: () => false, screen: () => '' };
-    let own = null, loading = false;       // { mark, n, has, gone, more, holds, wiped }: what this phone's storage holds
+    let own = null, loading = false;       // { mark, opened, n, has, gone, more, holds, wiped }: what this phone's storage holds
     let taken = false, busy = false, notBefore = -Infinity, sentAt = -Infinity, sentWork = 0, turn = 0;   // turn: another one after "forget everything"
     let there = 'null', noted = 'null';    // what the computer has, and what was last noted in the storage
+    // What the computer may have by now: the timers and lists of every copy sent since the last one that surely arrived. An answer
+    // can be on its way, or lost, while the page is loaded again
+    let sent = { timers: new Set(), lists: new Set() };
     let theirs = false;                    // another page of this phone counts: the numbers in the storage are about that one
+    let early = false;                     // something was set here before the computer has answered for the first time
     let missed = [], note = '', seen = false, at = 0, behind = false;               // behind: the computer has an older one, though nothing changes here any more
     const w = () => inLanguage(WORDS, carry.lang());
-    const send = (name, body) => post(name, { mark: own.mark, wiped: carry.wiped(), work: carry.work(), ...body }, undefined, WAIT_MS);
+    const send = (name, body) => post(name, { mark: own.mark, opened: own.opened, wiped: carry.wiped(), work: carry.work(), ...body }, undefined, WAIT_MS);
     const later = (ms) => { notBefore = now() + ms; };
     /** How it stands here: null when there is nothing. What was up and has not been read yet is still in it. */
     function held() {
@@ -66,13 +70,21 @@ export default {
       return timers.length || lists.length ? { timers, lists } : null;
     }
     const keep = () => carry.save(JSON.stringify(own));
+    const sends = (copy) => { for (const kind of ['timers', 'lists']) for (const x of copy[kind]) sent[kind].add(x.id); };
+    /** What is gone or ticked, counted against what the computer has. Timers and lists have numbers of their own, which hold for every copy; a line's holds for that one alone. */
+    function count(is) {
+      const was = JSON.parse(there) ?? EMPTY, gone = goneSince(was, is), left = withoutGone(was, gone), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      for (const kind of ['timers', 'lists']) gone[kind] = [...new Set([...gone[kind], ...sent[kind]])].filter((id) => !is[kind].some((x) => x.id === id));
+      own.gone = gone; own.more = !same(left.timers, is.timers) || !same(left.lists, is.lists);
+    }
     async function load() {
       loading = true;
       let was = null;
       try { was = JSON.parse(await carry.load()); } catch { /* nothing there yet */ }
       // everything was forgotten while no page was open: a new mark then, too
       own = /^[0-9a-f]{32}$/.test(was?.mark ?? '') && (was.wiped === undefined || !carry.ready() || was.wiped === carry.wiped()) ? was : { mark: newMark(), n: 0, has: 0 };
-      if (own !== was) keep();
+      own.opened = (Number(own.opened) || 0) + 1; keep();                       // which page is the newest one: requests can overtake each other
+      for (const kind of ['timer', 'list']) other(kind).numbers(own.opened * 1000);
       loading = false;
     }
     async function takeBack() {
@@ -87,18 +99,18 @@ export default {
       const kept = Array.isArray(r.kept?.timers) && Array.isArray(r.kept.lists) ? r.kept : null;
       if (kept) {
         there = noted = JSON.stringify(kept);
-        const late = own.n > r.n, back = late ? withoutGone(kept, r.n === own.has ? own.gone ?? {} : { timers: own.gone?.timers }) : kept;
+        const late = own.n > r.n, back = late ? withoutGone(kept, r.n === own.has ? own.gone ?? {} : { timers: own.gone?.timers, lists: own.gone?.lists }) : kept;
         missed = other('timer').carried(back.timers);
         other('list').carried(back.lists);
         if (late && (own.more || r.n !== own.has)) note = 'part';
         behind = late;
       } else if (own.holds && own.wiped === carry.wiped()) note = 'gone';   // not after "forget everything": then it is meant so
-      own.has = r.n; own.n = Math.max(own.n, r.n);                           // the storage can be of another address, and older
+      own.has = r.n; own.gone = {}; own.more = false; own.n = Math.max(own.n, r.n);                           // the storage can be of another address, and older
       return undefined;
     }
     async function leaveCopy(kept, text, again) {
       const mine = turn, n = own.n;
-      busy = true; sentAt = now(); sentWork = carry.work();
+      sends(kept ?? EMPTY); busy = true; sentAt = now(); sentWork = carry.work();
       try {
         const r = await send('carried', { n, kept, ...(again ? { again } : {}) });
         if (r?.no) return later(REFUSED_MS);
@@ -106,7 +118,10 @@ export default {
         if (r?.later) { carry.look(); return later(RETRY_MS); }
         if (mine !== turn) return undefined;
         there = text; behind = theirs = false;
-        if (own.has !== n) { own.has = n; keep(); }
+        // what changed while it was on its way is counted from this copy now
+        sent = { timers: new Set(), lists: new Set() }; sends(kept ?? EMPTY);
+        own.opened = Math.max(own.opened, r?.opened ?? 0);                     // an older page that counts again: there were more since
+        if (own.has !== n) { own.has = n; count(JSON.parse(noted) ?? EMPTY); keep(); }
       } catch { later(RETRY_MS); } finally { busy = false; }
       return undefined;
     }
@@ -117,17 +132,18 @@ export default {
       if (taken) {
         const kept = held(), text = JSON.stringify(kept);
         if (text !== noted) {
-          const was = JSON.parse(there) ?? EMPTY, is = kept ?? EMPTY;
           noted = text; own.n++; own.holds = Boolean(kept); own.wiped = carry.wiped();
-          own.gone = goneSince(was, is);
-          const left = withoutGone(was, own.gone), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-          own.more = !same(left.timers, is.timers) || !same(left.lists, is.lists);
+          count(kept ?? EMPTY);
           if (!theirs) keep();
         }
         if (busy || now() < notBefore || !carry.ready()) return;
         if (text !== there || behind) leaveCopy(kept, text, false);
         else if (own.n && (now() - sentAt > AGAIN_MS || now() < sentAt || (kept && carry.work() !== sentWork))) leaveCopy(kept, text, true);
-      } else if (!busy && now() >= notBefore && carry.ready()) takeBack().then(step);     // at once: what was up is said as soon as the page is there
+        return;
+      }
+      // loaded again before that answer, the next page says at least that something is missing
+      if (!early && held()) { early = true; carry.save(JSON.stringify({ ...own, n: own.n + 1, more: true, holds: true, wiped: carry.wiped() })); }
+      if (!busy && now() >= notBefore && carry.ready()) takeBack().then(step);     // at once: what was up is said as soon as the page is there
     };
     return {
       take: () => false,
@@ -151,7 +167,7 @@ export default {
       /** The mark goes too: nothing from now on is known by the one from before. */
       forget() {
         turn++; missed = []; note = ''; seen = false;
-        if (own) { own = { mark: newMark(), n: 0, has: 0 }; there = noted = 'null'; theirs = behind = false; keep(); }
+        if (own) { own = { mark: newMark(), opened: own.opened, n: 0, has: 0 }; there = noted = 'null'; sent = { timers: new Set(), lists: new Set() }; theirs = behind = false; keep(); }
       },
       /** Work IQ went off: what was up is still said, and goes nowhere any more. */
       shelve() { turn++; for (const m of missed) m.held = true; },

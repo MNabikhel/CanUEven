@@ -360,7 +360,7 @@ cloud services, Microsoft's program and connected services.
 
 The phone page, and the screen in your computer's browser, also remember a few things in the browser's
 or the Even app's own storage: the language, the letter size on the glasses, which first steps and
-tips were shown, the phone's random mark with a few numbers (how many changes to timers and lists there were, whether there
+tips were shown, the phone's random mark with a few numbers (how often its page was opened, how many changes to timers and lists there were, whether there
 were any, which of them, by number, are gone or ticked, and when everything was last forgotten), and, if the Even app drops a part of the code, the secret this page was given, until the page is
 closed. Nothing you said is in them.
 
