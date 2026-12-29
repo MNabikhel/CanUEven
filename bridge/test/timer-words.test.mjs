@@ -245,3 +245,10 @@ test('near sentences that mean something else are what they were', async () => {
   ]);
   await all([NOODLES], [['设一个两分钟的煮面计时器', '煮面 120', '煮面 600'], ['不要把煮面计时器延长两分钟', '煮面 600'], ['不要停煮面计时器', '煮面 600'], ['把这个计时器停了'], ['把刚才的计时器停了'], ['把计时器停了'], ['把煮面计时器停了'], ['把所有计时器停了']]);
 });
+
+test('"make the timer longer" without a number ends no timer; "no longer" still does', async () => {
+  for (const said of ['make the timer longer', 'make my timer longer', 'can you make the timer longer', 'make the timer a bit longer', 'make the timer shorter']) {
+    const got = await session(PASTA, said); assert.deepEqual(got.timers, ['pasta 600'], `${said}: ${got.reply} ${got.screen}`); assert.match(got.reply, /^By how much\?/, said);
+  }
+  for (const said of ['the timer is no longer needed', 'timer no longer needed', 'I no longer need the timer']) assert.deepEqual((await session(PASTA, said)).timers, [], said);
+});

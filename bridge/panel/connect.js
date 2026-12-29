@@ -282,7 +282,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   }
 
   // ---- who sees it ----
-  const safe = make('input', { type: 'checkbox', id: 'connect-encrypted' }), cloud = make('input', { type: 'checkbox', id: 'connect-cloud' }), cloudText = make('span'), cloudRow = make('div', { className: 'care' }, make('p', { textContent: 'Without this, only your calendar and simple to-do questions are answered: those need no AI. Questions that need one are not, and nothing is sent.' }), make('label', { className: 'option' }, cloud, cloudText));
+  const safe = make('input', { type: 'checkbox', id: 'connect-encrypted' }), cloud = make('input', { type: 'checkbox', id: 'connect-cloud' }), cloudText = make('span'), cloudRow = make('div', { className: 'care' }, make('p', { textContent: 'Without this, your calendar and simple to-do questions are still answered: those need no AI. Any other question goes to the AI as you said it, with nothing from your services.' }), make('label', { className: 'option' }, cloud, cloudText));
   const work = help('Work IQ is on, so questions about "my calendar" and "my next meeting" go to Work IQ. To ask something connected here, say its name: "Ask My calendar about tomorrow".');
   const reads = make('p', { textContent: 'The AI reads it only when your question needs that. LM Studio may keep that question in its own log.' });
   const safeRow = make('label', { className: 'option' }, safe, make('span', {}, 'Show it only over an encrypted connection', make('small', { textContent: 'On the same Wi-Fi, someone who tampers with the network could read these answers. This also applies to apps that looked there.' })));

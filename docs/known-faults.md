@@ -31,12 +31,18 @@ back, say or type the change again.
   sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
 - With no AI chosen, a wish for an app that fits none of the ready designs is answered "Building it now" or "Building your
   app". Nothing is built: the screen **Apps** says so. Choose an AI first.
+- "Change Promises: show the days in red" typed on Settings does not change the app. Say "change my Promises app: ...".
+- With LM Studio's server off, a question typed on **Home** is answered "No AI is chosen". Your choice is still there:
+  the headline above says what is really wrong, and what to start.
+- With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
 - With Traditional Chinese chosen, a timer that rings on the computer's page can say so in Simplified characters.
 
 ## Dead ends
 
 - "Set two timers ten minutes rice twenty minutes pasta", heard without a comma: both run, but without their
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
+- When no speech model is on the computer yet and the network refuses the download, the glasses go on saying "Getting the
+  speech model ready". **Settings** says the real reason.
 - After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
   again on the glasses first.
 - "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
@@ -96,6 +102,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 ## The first steps and the connection
 
+- After CanUEven was closed and opened again, timers and lists that are still on the glasses are lost if you scan the
+  code at once. Leave the page on the phone open and wait two minutes before you scan. The glasses say so if they are gone.
 - After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
 - When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
 - At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
@@ -142,8 +150,12 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
   second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
+- Timers and lists come back after a reload as long as CanUEven on the computer keeps running. With two pages open at
+  once, or right after "forget everything", look once whether they are there.
+- "By how much?" about a timer, answered with "five minutes" alone, starts a second timer. Say "five more minutes".
+- English and Mandarin in one sentence, as 帮我 cancel 十分钟的 timer, can start a second timer instead of ending the first.
 - A timer cannot be renamed by voice.
-- A reminder without words ("remind me at five", 十分钟后提醒我) counts as a timer, so "stop the timer" stops it.
+- A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
 - 把第一个计时器关掉 ("turn the first timer off") with one timer and one reminder says there is none, and changes nothing.
 - "Stop it." closes the open app, also when you said it to somebody else in the room.
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the
