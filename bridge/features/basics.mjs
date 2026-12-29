@@ -28,10 +28,12 @@ function aboutPicture({ kind, topic }) {
   return ONLY_POINTS.test(it) || pointsAtPicture(it);
 }
 
+// both languages in one sentence: "milk 和 coffee", "鸡蛋 and 面包". In a Chinese one "and" parts only beside Chinese: "mac and cheese" is a name
+const BETWEEN = /[，,、；;]|还有|還有|以及|和|\band then\b|\band\b|\bplus\b/iu;
+const BETWEEN_ZH = /[，,、；;]|还有|還有|以及|和|(?<=\p{Script=Han}\s*)\band\b|\band\b(?=\s*\p{Script=Han})/iu;
 /** Things said one after another: "milk, eggs and bread" -> three lines. */
 export function saidItems(text, most = MOST_ITEMS) {
-  const zh = isChinese(text);
-  const parts = String(text ?? '').split(zh ? /[，,、；;]|(?:还有|還有|以及|和)/u : /[,;]|\band then\b|\band\b|\bplus\b/i);
+  const parts = String(text ?? '').split(isChinese(text) ? BETWEEN_ZH : BETWEEN);
   return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, most);
 }
 /** All that was said, for a list order: what is over the limit is said to be left out (withItems). */

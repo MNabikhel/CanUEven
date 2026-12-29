@@ -225,3 +225,9 @@ test('a second shopping list says how to see the first one, also with another li
   assert.match((await walk('shopping list with rice, soap', 'shopping list with flour and sugar')).top, /^Old one: "show my old list"/);
   assert.match((await walk('shopping list with rice, soap', 'packing list with socks, tent')).top, /^Say "undo" for Shopping list/);
 });
+
+test('"milk 和 coffee" and "鸡蛋 and 面包" are two lines each, whichever language is around them', async () => {
+  for (const way of WAYS) for (const [words, items] of [['把 milk 和 coffee 加到购物清单', ['milk', 'coffee']], ['把 milk 和 coffee 加到購物清單', ['milk', 'coffee']], ['add 鸡蛋 and 面包 to my shopping list', ['鸡蛋', '面包']], ['add 鸡蛋, 面包 and milk to my shopping list', ['鸡蛋', '面包', 'milk']], ['把鸡蛋和牛奶加到购物清单', ['鸡蛋', '牛奶']], ['add milk and eggs to my shopping list', ['milk', 'eggs']],
+    // a name with "and" in it stays one in a Chinese sentence
+    ['把mac and cheese和面包加到购物清单', ['mac and cheese', '面包']]]) assert.deepEqual((await say(words, { way }))?.tool?.items, items, `${way}: ${words}`);
+});
