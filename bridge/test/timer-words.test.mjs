@@ -270,3 +270,14 @@ test('"By how much?" is answered by a bare length: for the timer that was asked 
     [['pasta 900', 'water the plants 600'], PLANTS, PASTA, 'make the timer longer', 'five minutes'],
   ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
 });
+
+test('an English word and a space in a Chinese order: it stops, pauses or resumes the timer named by its length, and starts none', async () => {
+  const TEN = '定一个十分钟的计时器';
+  for (const [want, ...said] of [
+    [[], TEN, '帮我 cancel 十分钟的 timer'], [[], TEN, '把十分钟的 timer cancel 掉'], [[], TEN, '把十分钟的 timer 取消掉'], [[], TEN, 'cancel 掉十分钟的 timer'], [[], TEN, '十分钟的 timer 帮我 cancel'],
+    [[], TEN, '幫我 cancel 十分鐘的 timer'], [[], TEN, '取消所有的 timer'], [['- 600 paused'], TEN, '暂停十分钟的 timer'], [['- 600 paused'], TEN, 'pause 十分钟的 timer'], [['- 600'], TEN, '暂停计时器', '继续十分钟的 timer'],
+    // one that is not there, a refusal and a question change nothing; and a start stays one
+    [['- 600'], TEN, '帮我 cancel 五分钟的 timer'], [['- 600'], TEN, '别 cancel 十分钟的 timer'], [['- 600'], TEN, '怎么 cancel 十分钟的 timer'],
+    [['- 300', '- 600'], TEN, '再设一个五分钟的 timer'], [['- 600'], '帮我 set 一个十分钟的 timer'], [['- 600'], '帮我 start 十分钟的 timer'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
+});
