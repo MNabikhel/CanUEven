@@ -33,14 +33,13 @@ const titleRoom = (clock) => (clock ? WIDE - CLOCK - 16 : WIDE - 12);
 /** Is all of this title on the top line, beside the count? Where it is a refusal and is not, the words are shown. */
 export const titleFits = (title, count, clock = '') => cutDots(title, titleRoom(clock) - (count ? pixelsOf(`   ${count}`) : 0)) === title;
 /** foot: one line or more, the last one with the touches. under: [x, y, lines], the words of the picture. ask: ordinary text above
- *  the picture, which then begins further down (from). split: where the picture is cut across, between two lines of it; the words
- *  under it then keep one height too, so that going from line to line is never a new page, which the glasses show empty first. */
-function scene({ title = '', count = '', clock = '', shapes, from: top = BODY, split = 0, under = null, ask = null, foot, words, page, pictures }) {
+ *  the picture, which then begins further down (from). */
+function scene({ title = '', count = '', clock = '', shapes, from: top = BODY, under = null, ask = null, foot, words, page, pictures }) {
   const y = L.foot - (foot.length - 1) * LINE, high = Math.min(L.last, y - 2) - top;
   return {
     words, ...(page === undefined ? {} : { page }),
-    texts: [...topLine(counted(title, count, titleRoom(clock)), clock), ...(ask ? [ask] : []), ...(under ? [text(under[0], under[1], L.right - under[0] + 8, under[2], { dim: false, under: true, ...(split ? { h: L.last - under[1] } : {}) })] : []), text(L.left, y, WIDE, foot)],
-    pictures: pictures ?? (split ? [region(0, top, 576, split - top, shapes), region(0, split, 576, top + high - (high % 2) - split, shapes)] : [region(0, top, 576, high - (high % 2), shapes)]),
+    texts: [...topLine(counted(title, count, titleRoom(clock)), clock), ...(ask ? [ask] : []), ...(under ? [text(under[0], under[1], L.right - under[0] + 8, under[2], { dim: false, under: true })] : []), text(L.left, y, WIDE, foot)],
+    pictures: pictures ?? [region(0, top, 576, high - (high % 2), shapes)],
   };
 }
 
@@ -91,7 +90,7 @@ export function listScene({ title, count, clock, before, chosen, after, more, no
   const rest = after.length <= places ? after : places ? [...after.slice(0, places - 1), { more: more(after.length - places + 1) }] : [];
   const cut = (i) => cutDots(i.text ?? i.more, room - 16), row = (i, y) => [...(i.more ? [] : [lead(i, y, {})]), quiet(i.text ?? i.more, x, y, Z.text, { room })];
   return scene({
-    title, count: [count, note].filter(Boolean).join('   '), clock, words, foot: [keys], split: 172, under: [x, 44, [before ? cut(before) : ' ', ...wrapDots(chosen.text, room - 16, 6), ...rest.map(cut)]],
+    title, count: [count, note].filter(Boolean).join('   '), clock, words, foot: [keys], under: [x, 44, [before ? cut(before) : ' ', ...wrapDots(chosen.text, room - 16, 6), ...rest.map(cut)]],
     shapes: [...(before ? row(before, 58) : []), lead(chosen, 106, { lit: true }), T(chosen.text, x, 106, now.size, { bold: true, room, lines: now.lines }), ...rest.flatMap((i, n) => row(i, 154 + extra + n * 36))],
   });
 }

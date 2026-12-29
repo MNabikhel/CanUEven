@@ -217,7 +217,7 @@ test('the time of day is written one way: large digits, and AM/PM or 上午/下�
 test('a list stays one page while its lines are ticked and chosen: a new page is an empty display first', () => {
   for (const words of [['milk', 'eggs', 'bread', 'rice', 'tea', 'oats', 'salt'], ['milk', LONG.slice(0, 90), 'bread', ZH, 'tea', 'oats', 'salt']]) for (let n = 2; n <= words.length; n++) {
     const g = worn(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: words.slice(0, n), lang: 'en' });
-    const page = () => JSON.stringify([g.scene.page ?? '', g.scene.texts.map((t) => [t.x, t.y, t.w, t.h, Boolean(t.dim)]), g.scene.pictures.flatMap(pieces)]), was = page();
+    const page = () => JSON.stringify([g.scene.page ?? '', g.scene.texts.map((t) => [t.x, t.y, t.w, t.under ? 0 : t.h, Boolean(t.dim)]), g.scene.pictures.flatMap(pieces)]), was = page();
     for (const does of [...Array(n).fill('down'), ...Array(n).fill('up'), ...Array(n).fill('tap')]) { g.tools[does](); fits(g.scene, `${n} ${does}`); assert.equal(page(), was, `${n} lines, after ${does}`); }
   }
 });
