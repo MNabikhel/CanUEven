@@ -256,6 +256,12 @@ test('timers and lists: the rows that nothing follows show the lines before, so 
   const list = worn(); list.tools.take({ kind: 'list', do: 'start', lang: 'en', title: 'Shopping', items: ['milk', 'eggs', 'bread'] }); list.tools.take({ kind: 'list', do: 'add', lang: 'en', items: ['tea'] }); assert.deepEqual(said(list), ['milk', 'eggs', 'bread', 'tea']); fits(list.scene, 'list');
   list.tools.take({ kind: 'list', do: 'add', lang: 'en', items: ['a very long line about something that has to be bought '.repeat(4).trim()] }); assert.equal(said(list).length, 2); fits(list.scene, 'long');
 });
+test('a list: on a ticked line the lowest line says that a tap takes the tick off, in the picture and in words', () => {
+  for (const [lang, tick, untick] of [['en', 'Tap: tick', 'Tap: untick'], ['zh', '轻点：打勾', '轻点：取消打勾'], ['zh-Hant', '輕點：打勾', '輕點：取消打勾']]) {
+    const g = worn(), low = () => { assert.equal(g.text.split('\n').at(-1), g.bottom()); return g.bottom().split('   ')[0]; }; g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk', 'eggs'], lang });
+    assert.equal(low(), tick); g.tools.tap(); assert.equal(low(), tick, 'on to the eggs'); g.tools.up(); assert.equal(low(), untick); g.tools.tap(); assert.equal(low(), tick); assert.match(g.all(), /0\/2/);
+  }
+});
 test('a list stays one page while its lines are ticked and chosen: a new page is an empty display first', () => {
   for (const words of [['milk', 'eggs', 'bread', 'rice', 'tea', 'oats', 'salt'], ['milk', LONG.slice(0, 90), 'bread', ZH, 'tea', 'oats', 'salt']]) for (let n = 2; n <= words.length; n++) {
     const g = worn(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: words.slice(0, n), lang: 'en' });
