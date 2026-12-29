@@ -1,5 +1,4 @@
 // The templates rounds, countdown and picker: their pictures in the locked box, and their time with a clock that is moved by hand.
-import './fixtures/engine.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

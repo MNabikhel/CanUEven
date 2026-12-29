@@ -1,6 +1,5 @@
 // A sentence for an app that is not open: which lines about.json may have, what fits them, what the app gets and
 // may do, and that nothing lasts before it is wanted and everything goes back when it is taken back.
-import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

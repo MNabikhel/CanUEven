@@ -1,5 +1,4 @@
 // The templates 'count' and 'daily' of builder/recipes: run in the locked box and with a made-up clock.
-import './fixtures/engine.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

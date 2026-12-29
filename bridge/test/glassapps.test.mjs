@@ -1,6 +1,5 @@
 // Own apps on the glasses: the locked box and its limits, what an app may do outside of it, the screens,
 // the files, what a sentence asks for, and the tool on the phone.
-import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,6 +1,5 @@
 // The assistant when something goes wrong between the orders of one sentence, and afterwards: what was done and what
 // was not is said as it is, and what was done can still be taken back.
-import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

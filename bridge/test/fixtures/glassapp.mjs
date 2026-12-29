@@ -1,6 +1,5 @@
 // A stand-in for the locked box: runs an app from glassapps/ in this process with a clock that the
 // check moves, and says what a wearer would see. Every screen is measured as it is drawn.
-import './engine.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';

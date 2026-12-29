@@ -1,6 +1,5 @@
 // Every new app takes part by itself: what the model that builds is told about `hears`, how its lines are read and
 // tried, that none of it can cost the person the app, and three included apps that hear.
-import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

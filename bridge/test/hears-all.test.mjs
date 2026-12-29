@@ -1,7 +1,6 @@
 // Which sentence goes where, with every app that comes with CanUEven and every feature at once: a sentence an app
 // listens for has to get to it, and what people say to get an answer has to stay a question. A new line in the
 // about.json of an app is tried here by itself; one that belongs to a feature of today fails until it is in TAKEN.
-import './fixtures/engine.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

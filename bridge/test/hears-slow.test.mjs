@@ -5,8 +5,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { SAID } from '../glassapps/runner.mjs';
@@ -87,7 +85,8 @@ test('beside a timer or a list the slow app names its own part, and nothing that
 });
 
 // The engine of the locked box is held compiled (glassapps/box.mjs, holdEngine), so that a sentence for an app does not wait for
-// it each time. That may only save time: a box is as fresh and as shut as before.
+// it each time. That may only save time: a box is as fresh and as shut as before. How much it saves is said, not required: that
+// Node.js uses what is held is its own doing, and without it a box only takes as long as it used to.
 /** What an app shows after its start. */
 async function shows(code, still = null) {
   let shown = null, wrong = null;
@@ -97,7 +96,9 @@ async function shows(code, still = null) {
   return shown;
 }
 
-test('what one app does to its box is in no other, neither beside it nor after it', async () => {
+test('what one app does to its box is in no other, neither beside it nor after it', async (t) => {
+  const times = []; for (let i = 0; i < 3; i++) { const from = performance.now(); await shows("app({ start(g) { g.show('hi'); } });"); times.push(`${Math.round(performance.now() - from)} ms`); }
+  t.diagnostic(`three boxes, one after the other: ${times.join(', ')}`);
   const SPOIL = `globalThis.mark = 'left behind'; Array.prototype.mark = 'left behind'; Object.prototype.mark = 'left behind'; Math.max = () => 'left behind'; JSON.stringify.mark = 'left behind';
     const heap = []; app({ start(g) { g.save('mark', 'left behind'); for (let i = 0; i < 100; i++) heap.push(new Uint8Array(100000).fill(77)); g.show('spoilt ' + mark); } });`;
   const LOOK = `app({ start(g) { const blank = new Uint8Array(100000).every((b) => b === 0); g.show([typeof mark, [].mark, ({}).mark, Math.max(1, 2), JSON.stringify.mark, g.load('mark'), blank].map(String).join(' ')); } });`;
@@ -106,18 +107,4 @@ test('what one app does to its box is in no other, neither beside it nor after i
   assert.equal(await shows(SPOIL, async () => { beside = await shows(LOOK); }), 'spoilt left behind');
   assert.equal(beside, clean, 'beside it');
   assert.equal(await shows(LOOK), clean, 'after it');
-});
-
-test('the engine is worked out once: the second box finds it ready', { timeout: 120000 }, async () => {
-  // Node.js is asked whether the engine's part that reads an app's code is there compiled when every box is gone.
-  const code = `const { openBox } = await import(${JSON.stringify(new URL('../glassapps/box.mjs', import.meta.url).href)}), { readFileSync } = await import('node:fs');
-    const b = openBox({ code: "app({ start(g) { g.show('hi'); } });", limits: { startMs: 100000 }, on: {} }); await b.ready; b.end(); await new Promise((r) => { setTimeout(r, 1000); }); gc();
-    const engine = new WebAssembly.Module(readFileSync(new URL(${JSON.stringify(import.meta.resolve('@jitl/quickjs-wasmfile-release-sync/wasm'))}))), needs = {};
-    for (const { module, name, kind } of WebAssembly.Module.imports(engine)) (needs[module] ??= {})[name] = kind === 'memory' ? new WebAssembly.Memory({ initial: 256, maximum: 32768 }) : () => 0;
-    const all = Object.values(new WebAssembly.Instance(engine, needs).exports).filter((f) => typeof f === 'function');
-    console.log(all.filter((f) => !%IsUncompiledWasmFunction(f)).length);`;
-  const child = spawn(process.execPath, ['--allow-natives-syntax', '--expose-gc', '--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
-  let said = ''; child.stdout.on('data', (d) => { said += d; });
-  const [end] = await once(child, 'exit');
-  assert.equal(end, 0); assert.ok(Number(said) > 5, `${said.trim()} parts of the engine were ready`);
 });
