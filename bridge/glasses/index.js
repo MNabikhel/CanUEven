@@ -136,6 +136,7 @@ export { makeFirst, finished, inTheBox } from './touch.js';
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'along', 'app', 'list'], MOST_LINES = 2;
 const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, along, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight, carried];
 export { PASS, STAY };
+export { newerOf } from './carried.js';
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
