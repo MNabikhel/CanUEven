@@ -236,10 +236,10 @@ test('the last answer is still there after both messages, and the bottom line sa
 });
 
 test('every other message stays until it is touched, and nothing that is open is covered', async () => {
-  const other = [[{ ask: 'drop' }, /^The connection to the computer was lost\./], [{ ask: 'hang', askMs: 200 }, /^The computer took too long to answer\./]];
+  const other = [[{ ask: 'drop' }, /^Can't reach the computer\. It may have been done: look/], [{ ask: 'hang', askMs: 200 }, /^The computer took too long to answer\./]];
   for (const [more, want] of other) {
     const r = await network(async ({ page, lens }) => {
-      page.tap(); await page.until('listening', () => /^Listening/.test(lens())); page.audio([1]); page.tap(); await page.until('the problem', () => /Tap to try again\.$/.test(lens())); await page.wait(700);
+      page.tap(); await page.until('listening', () => /^Listening/.test(lens())); page.audio([1]); page.tap(); await page.until('the problem', () => /Tap to try again\.$|say it again\.\nTap to talk\.$/.test(lens())); await page.wait(700);
     }, { ...more, beatMs: 100 });
     assert.match(r.elements.lens.textContent, want);
   }
