@@ -609,7 +609,7 @@ export const ACTIONS = {
   'notes.encrypted-off': press('things.notes', '', 'Show notes over any connection', say('Allow any connection', '任何连接都可以')),
 
   // ---- show: nothing to press from here ------------------------------------------------------
-  'lm.open': show('home.choose', 'Open LM Studio', 'Open LM Studio once yourself, the way you open any program. CanUEven does the rest.', '请像打开别的程序一样打开一次 LM Studio，其余的由 CanUEven 完成。'),
+  'lm.open': show('home.choose', 'Open LM Studio', 'Open LM Studio yourself, the way you open any program. No window? Restart the computer and open LM Studio before CanUEven.', '请像打开别的程序一样打开 LM Studio。没有出现窗口？请重新启动电脑，先打开 LM Studio，再打开 CanUEven。'),
   'connect.program': show('connect.add', 'Connect a program on this computer', 'A program is connected only on the Connectors screen, where you see its whole command. It can do everything you can.', '程序只能在“连接”页面接入，在那里能看到完整的命令。它能做你能做的一切。'),
   'never.hand-settings': show('', 'Settings that are changed by hand in the settings file, such as logging questions', 'That cannot be changed from here. docs/guide.md says how to do it by hand, under "For developers".', '这个不能在这里改。docs/guide.md 的“For developers”一节写了怎样手动修改。'),
   'never.licence-signin': show('work.iq', 'Accept terms or sign in for the person', 'Accepting terms and signing in are yours to do. The commands are shown under Work IQ.', '接受条款和登录要你自己做。命令写在 Work IQ 下面。'),

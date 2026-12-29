@@ -1141,7 +1141,7 @@ function lmStudioNow(serverOn) {
   lmAwaited = !serverOn && is !== 'ready' && lmAwaited !== false;
   if (!came || env.START_LM_STUDIO === '0') return is;
   log('LM Studio is here now: asking it to start its server');
-  startLmStudio(cfg.llmUrl).then((r) => { noteLmStart(r.running ? '' : r.why); if (r.running && !cfg.provider.cloud) return loadModel(); }).catch(() => {});
+  startLmStudio(cfg.llmUrl, { settleMs: 20000 }).then((r) => { noteLmStart(r.running ? '' : r.why); if (r.running && !cfg.provider.cloud) return loadModel(); }).catch(() => {});
   return is;
 }
 /** The models offered for a download: when LM Studio has none, or only ones too big for this computer and nothing was
