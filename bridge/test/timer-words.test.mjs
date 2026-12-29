@@ -15,17 +15,22 @@ before(async () => { w = await watched({ after: (fn) => ends.push(fn) }, { answe
 after(async () => { for (const end of ends) await end(); });
 
 /** Says one after the other on a page of its own. timers: "pasta 480" is the pasta with eight minutes left; screen: what is drawn last. */
-async function session(...said) {
-  let time = Date.now(), screen = '', got;
+async function session(...said) { return (await steps(...said)).at(-1); }
+/** The same, with what is there after each sentence. */
+async function steps(...said) {
+  let time = Date.now(), screen = '', got; const after = [];
   const tools = makeTools({ draw(s) { screen = String(s); }, kinds, now: () => time, post: async () => ({}) });
   await w.post('reset', {});
   for (const text of said) {
-    if (text === '<rings>') { time += 5 * 60000 + 500; tools.tick(); time += 1500; tools.tick(); continue; }          // the timer of five minutes is up, and was seen to be
-    tools.away();
-    got = await w.ask(text, { query: `zone=${ZONE}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
-    if (got.tool) tools.take(got.tool);
+    if (text === '<rings>') { time += 5 * 60000 + 500; tools.tick(); time += 1500; tools.tick(); }          // the timer of five minutes is up, and was seen to be
+    else {
+      tools.away();
+      got = await w.ask(text, { query: `zone=${ZONE}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    after.push({ whole: got, reply: got?.reply, screen, timers: tools.timers.map((t) => `${t.label || '-'} ${t.at ? 'at' : t.left}${t.paused ? ' paused' : ''}`).sort() });
   }
-  return { whole: got, reply: got?.reply, screen, timers: tools.timers.map((t) => `${t.label || '-'} ${t.at ? 'at' : t.left}${t.paused ? ' paused' : ''}`).sort() };
+  return after;
 }
 const PASTA = 'set a pasta timer for ten minutes', TEA = 'set a tea timer for five minutes', NOODLES = '定一个十分钟的煮面计时器', NOODLES_TW = '定一個十分鐘的煮麵計時器', MOM = 'remind me at 5 pm to call Mom', PILLS = '下午五点提醒我吃药';
 const all = async (first, rows) => { for (const [said, ...want] of rows) { const got = await session(...first, said); assert.deepEqual(got.timers, want, `${said}: ${got.reply}`); } };
@@ -167,6 +172,36 @@ for (const [lang, rows] of Object.entries(DONE)) test(`the timer, whatever is do
     const asked = await look([tea, soon, rice, at], 300);
     assert.ok(asked.timers.some(isRice), said);
   }
+});
+
+// One order after another: what was said before opens no way to the reminder. Every order twice in a row, and after every other one.
+for (const [lang, rows] of Object.entries(DONE)) test(`the timer is no reminder the second time either: every order twice, and after every other (${lang})`, async () => {
+  const { tea, at, in: soon } = THERE[lang], isTea = (t) => /^(?:tea|泡茶) /u.test(t), said = rows.map(([what]) => what), wrong = [];
+  // a walk on which every order comes after every other one, and after itself: with a reminder alone nothing may change on it
+  const walk = said.flatMap((one, i) => [one, one, ...said.slice(i + 1).flatMap((other) => [other, one])]);
+  assert.equal(new Set(walk.slice(1).map((what, i) => `${walk[i]} ${what}`)).size >= said.length ** 2 - said.length, true);
+  for (const one of [at, soon]) {
+    const [first, ...after] = await steps(one, ...walk);
+    after.forEach((got, i) => { if (String(got.timers) !== String(first.timers)) wrong.push(`${one} > ${walk[i - 1] ?? ''} > ${walk[i]}: ${got.timers}`); });
+  }
+  // with the timer beside it, and over one that rings
+  let turn = 0;
+  for (const a of said) for (const b of said) for (const rings of [[], ['<rings>']]) {
+    const one = turn++ % 4 < 2 ? at : soon, got = await steps(one, tea, ...rings, a, b), kept = got.map((x) => x.timers.filter((t) => !isTea(t)).map((t) => t.replace(/ \d+/, '')).join());
+    if (kept.some((k) => k !== kept[0]) || got.some((x) => x.timers.length > 2)) wrong.push(`${one} + ${tea}${rings} > ${a} > ${b}: ${got.at(-1).timers}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('"put the timer on hold" and the like set no timer: the one after it is still not for the reminder', async () => {
+  for (const before of ['put the timer on hold', 'start the timer again', 'set the timer to five minutes', '停止计时', '停止定时器', '把定时器关了']) {
+    const zh = /\p{Script=Han}/u.test(before), got = await session(zh ? PILLS : MOM, before, zh ? '停止计时器' : 'stop the timer');
+    assert.deepEqual(got.timers, [zh ? '吃药 at' : 'call Mom at'], before);
+  }
+  // what does mean a reminder still does, also the second time
+  assert.deepEqual((await session(PILLS, '停止计时器', '取消闹钟')).timers, []); assert.deepEqual((await session(PILLS, '停止计时器', '取消提醒')).timers, []); assert.deepEqual((await session(MOM, 'stop the timer', 'cancel the reminder')).timers, []);
+  // a bare "stop" over the one that rings
+  for (const [one, stop] of [['remind me in five minutes to call Dad', 'stop'], ['五分钟后提醒我浇花', '停'], ['五分钟后提醒我浇花', '停止']]) assert.deepEqual((await session(one, '<rings>', stop)).timers, [], stop);
 });
 
 test('"the timer" when something else was said since it rang, and a reminder that rings or is paused', async () => {

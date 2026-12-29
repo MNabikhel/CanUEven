@@ -232,7 +232,7 @@ function noReminder(got, heard, now) {
   const asked = got?.tool && got.tool.do !== 'undo' ? got.tool : got && !got.say && !got.tool ? null : timerRequest(got?.say ?? heard.raw);
   if (!asked || !DONE_TO_ONE.has(asked.do) || ['name', 'length', 'order', 'clock', 'all', 'reminder'].some((k) => asked[k])) return got;
   // "set a timer for 5 pm for the pasta" is kept as a reminder is: just after it, "the timer" is that one
-  if (timers.every(reminds) && last?.did === 'start' && last.label === timers[0].label && /\b(?:set|start|put)\b.*\btimer\b|计时|定时/iu.test(now.last?.text ?? '')) return got;
+  if (timers.every(reminds) && last?.did === 'start' && last.label === timers[0].label && /\btimer\b/i.test(now.last?.text ?? '') && timerRequest(now.last.text)?.do === 'clock') return got;
   const sole = timers.filter((t) => !reminds(t)).length === 1;
   return { sure: true, ...(got?.whole ? { whole: true } : {}), tool: { ...asked, kind: 'timer', timer: true }, reply: (sole && got?.tool?.do === asked.do && got.reply) || (heard.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)') };
 }
