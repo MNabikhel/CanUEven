@@ -22,6 +22,7 @@ const KEEP_SOUND = 60;                     // seconds of sound that listening al
 const FIRST_PIECE = 10, NEXT_PIECE = 24, APART = 10000;   // seconds of speech written out at once: the newest first, soon; ms between phrases that go apart
 const EARLY = 1500, TOO_SLOW = 5000;       // ms: how much new sound is worth an early look, and when the computer is too slow for any
 const NEW_LINE = 2000;                     // a pause of this many ms starts a new line
+const LIKE_LEAST = 2000, LIKE_WITHIN = 2 * MINUTE;   // ms: a shorter phrase says too little about its language; two phrases this close to each other bring the hint
 const SHOWN = 2 * MINUTE;                  // what a tap brought up leaves the display by itself
 const DUE_SHOWN = 20000;                   // so long the top line says that a reminder is due: it comes as a whole after the captions
 const ASK_AGAIN = MINUTE;                  // off for longer than this: other people may be there, so the first screen comes again
@@ -55,7 +56,7 @@ const WORDS = {
     ask: 'Ask the people around you first if this is all right.', what: 'What they say appears here as text. CanUEven saves nothing.',
     whatAlong: 'This display stays almost empty. Only the last minute is held.', begin: 'Tap: start   Double tap: close',
     starting: 'Starting the microphone...', on: '● MIC ON', waiting: 'Listening. Swipe up to read back.',
-    keys: 'Tap: what did I miss?   Double tap: end', older: 'Down: back to now', behind: 'some words left out', ends: 'ends in {t}', reaching: 'computer not answering',
+    keys: 'Tap: what did I miss?   Double tap: end', older: 'Down: back to now', behind: 'some words left out', like: '(This sounds like {l}. To translate it:\nend this, then say "Interpret {l}".)', ends: 'ends in {t}', reaching: 'computer not answering',
     alongKeys: 'Tap: what was I asked?   Double tap: end', all: 'All words', writing: 'Writing out the last 30 seconds...', nothing: 'No speech was heard in the last minute.', move: 'Tap: back   Swipe: move', moveRetry: 'Tap: try again   Swipe: move',
     missed: 'What you missed', thinking: 'Looking for what mattered...', lastSaid: 'The last things said:', needsModel: '(Summing up needs a model on this computer.)', back: 'Tap: back', byAi: '(AI, can be wrong)',
     asked: 'What you were asked', noSummary: '(No summary this time.)', heard: 'heard: ', askedIt: 'Asked: ', noWords: 'Nothing has been said yet.',
@@ -70,7 +71,7 @@ const WORDS = {
     captions: '字幕', along: '旁听',
     ask: '请先问问身边的人是否同意。', what: '他们说的话会变成文字显示在这里。CanUEven 不会保存。', whatAlong: '屏幕几乎是空的，只保留最近一分钟。', begin: '轻点：开始   点两下：关闭',
     starting: '正在打开麦克风……', on: '● 麦克风已开', waiting: '正在听。上滑可以看前面说过的。',
-    keys: '轻点：我错过了什么？   点两下：结束', older: '下滑：回到现在', behind: '漏了几句', ends: '{t} 后结束', reaching: '电脑没有回应',
+    keys: '轻点：我错过了什么？   点两下：结束', older: '下滑：回到现在', behind: '漏了几句', like: '（听起来像{l}。\n要翻译就先结束，再说“{l}翻译”。）', ends: '{t} 后结束', reaching: '电脑没有回应',
     alongKeys: '轻点：问了我什么？   点两下：结束', all: '全部文字', writing: '正在写出最近 30 秒……', nothing: '最近一分钟没有听到有人说话。', move: '轻点：返回   滑动：移动', moveRetry: '轻点：再试一次   滑动：移动',
     missed: '刚才错过了什么', thinking: '正在找重点……', lastSaid: '刚才说的话：', needsModel: '（总结需要本机上的模型。）', back: '轻点：返回', byAi: '（AI 写的，可能有错）',
     asked: '别人问了你什么', noSummary: '（这次没有总结。）', heard: '听到：', askedIt: '有人问：', noWords: '还没有人说话。',
@@ -84,7 +85,7 @@ const WORDS = {
     captions: '字幕', along: '旁聽',
     ask: '請先問問身邊的人是否同意。', what: '他們說的話會變成文字顯示在這裡。CanUEven 不會儲存。', whatAlong: '螢幕幾乎是空的，只保留最近一分鐘。', begin: '輕點：開始   點兩下：關閉',
     starting: '正在打開麥克風……', on: '● 麥克風已開', waiting: '正在聽。上滑可以看前面說過的。',
-    keys: '輕點：我錯過了什麼？   點兩下：結束', older: '下滑：回到現在', behind: '漏了幾句', ends: '{t} 後結束', reaching: '電腦沒有回應',
+    keys: '輕點：我錯過了什麼？   點兩下：結束', older: '下滑：回到現在', behind: '漏了幾句', like: '（聽起來像{l}。\n要翻譯就先結束，再說「{l}翻譯」。）', ends: '{t} 後結束', reaching: '電腦沒有回應',
     alongKeys: '輕點：問了我什麼？   點兩下：結束', all: '全部文字', writing: '正在寫出最近 30 秒……', nothing: '最近一分鐘沒有聽到有人說話。', move: '輕點：返回   滑動：移動', moveRetry: '輕點：再試一次   滑動：移動',
     missed: '剛才錯過了什麼', thinking: '正在找重點……', lastSaid: '剛才說的話：', needsModel: '（總結需要本機上的模型。）', back: '輕點：返回', byAi: '（AI 寫的，可能有錯）',
     asked: '別人問了你什麼', noSummary: '（這次沒有總結。）', heard: '聽到：', askedIt: '有人問：', noWords: '還沒有人說話。',
@@ -113,17 +114,18 @@ export default {
     const goOn = (all = false) => { const due = waits.filter((x) => all || now() >= x.at); waits = waits.filter((x) => !due.includes(x)); for (const x of due) x.go(); };
     const forget = () => { round++; s?.panel?.off?.abort(); s = null; goOn(true); };
     const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases({ apart: several }), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: -NEW_LINE,
-      sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '', dues: new Map() });
+      sending: false, again: null, tries: 0, failedAt: 0, likely: null, hinted: new Set(), waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '', dues: new Map() });
 
     async function start() {
       const mine = ++round, { lang, listen } = s;
       // starting again within the minute: what was said is still there to read back. Its last sentence, cut off, stays as it is
       const said = s.stage === 'off' ? [...s.said, ...(s.early ? [{ ...s.early, text: unfinished(s.early.text) }] : [])] : [];
-      s = { lang, listen, stage: 'starting', said };
+      const hinted = said.length ? s.hinted : undefined;                   // the same talk goes on: a hint it has had does not come again
+      s = { lang, listen, stage: 'starting', said, hinted };
       const on = await Promise.resolve(hear((pcm) => { if (mine === round && s?.stage === 'on') sound(pcm); })).catch(() => false);
       if (mine !== round) return;          // closed, or stopped, while it was starting
       if (!on) return stop('mic');
-      s = { lang, listen, ...fresh(), said: s.said };
+      s = { lang, listen, ...fresh(), said: s.said, ...(hinted ? { hinted } : {}) };
       forgetOld();
       changed();
     }
@@ -132,7 +134,7 @@ export default {
       if (!s || s.stage === 'ask') return;
       round++; s.panel?.off?.abort(); goOn(true);
       deaf();
-      s = { lang: s.lang, listen: s.listen, stage: 'off', why, words, offAt: now(), said: s.listen ? [] : s.said ?? [], early: s.listen ? null : s.early };
+      s = { lang: s.lang, listen: s.listen, stage: 'off', why, words, offAt: now(), said: s.listen ? [] : s.said ?? [], early: s.listen ? null : s.early, hinted: s.hinted };
       changed();
     }
 
@@ -158,7 +160,8 @@ export default {
         // Telling the language takes the computer as long as the words do, so it is told once for a phrase;
         // twice when it is another one than before. (Chinese taken for English comes out as fluent, wrong English.)
         const known = s.phraseId === piece.id && (!piece.done || s.phraseLang === s.lastLang) ? s.phraseLang : '';
-        const r = await post(`captions-hear${known ? `?lang=${known}` : ''}`, piece.sound, undefined, SOUND_WAIT);
+        const ask = [known && `lang=${known}`, piece.done && piece.to - piece.from >= LIKE_LEAST && 'look=1'].filter(Boolean).join('&');
+        const r = await post(`captions-hear${ask && `?${ask}`}`, piece.sound, undefined, SOUND_WAIT);
         if (mine !== round) return;
         Object.assign(s, { sending: false, again: null, tries: 0, took: now() - from, contactAt: now(), phraseId: piece.id, phraseLang: r.lang, ...(piece.done && r.text ? { lastLang: r.lang } : {}) });
         write(piece, r);
@@ -177,7 +180,17 @@ export default {
     }
     const unfinished = (text) => `${text.replace(/[.。…]+$/u, '')}...`;
     const enough = (text) => (/[\u2e80-\u9fff]/.test(text) ? [...text].length >= 5 : text.trim().split(/\s+/).length >= 3);
-    function write(piece, { text = '', held = [] }) {
+    /** A phrase that sounds like a language nobody set, which is written in wrong words. After the second one a line among the
+     *  words says so and how to have it translated: once for each language, and nothing starts by itself. */
+    function foreign(like) {
+      const before = s.likely;
+      if (s.hinted.has(like.code) || s.lang.startsWith(like.code)) return;
+      s.likely = { code: like.code, at: now() };
+      if (before?.code !== like.code || now() - before.at > LIKE_WITHIN) return;
+      s.hinted.add(like.code);
+      s.said.push({ note: true, text: w().like.replaceAll('{l}', s.lang === 'en' ? like.en : like.zh), gap: NEW_LINE, at: now() });
+    }
+    function write(piece, { text = '', held = [], like = null }) {
       const before = s.up ? lines().length : 0;
       if (!piece.done) {                   // a word or two are mostly a wrong guess, and vanish again
         if (enough(text)) s.early = { id: piece.id, text, gap: piece.from - s.spokeTo, at: now() };
@@ -190,6 +203,7 @@ export default {
           s.said.push({ text, gap: s.said.length ? piece.from - s.spokeTo : 0, at: now() });
           s.spokeTo = piece.to;
           for (const h of held) s.held = [{ text: h, at: now() }, ...s.held.filter((x) => x.text.toLowerCase() !== h.toLowerCase())].slice(0, 5);
+          if (like) foreign(like);
         }
       }
       if (s.up) s.up = Math.max(1, s.up + lines().length - before);       // somebody is reading further up: what they read stays put
@@ -203,14 +217,14 @@ export default {
     }
 
     // ---- what is on the display
-    /** Everything said, as lines: phrases run on in one line until somebody pauses for longer. */
-    function lines() {
-      const parts = [];
-      for (const p of [...s.said, ...(s.early ? [{ ...s.early, text: unfinished(s.early.text) }] : [])]) {
-        if (parts.length && p.gap < NEW_LINE && parts.at(-1).length < 300) parts[parts.length - 1] += (/[\u2e80-\u9fff\uff00-\uffef]$/.test(parts.at(-1)) ? '' : ' ') + p.text;
+    /** Everything said, as lines: phrases run on in one line until somebody pauses for longer. A note of the app's own stands by itself. */
+    function lines(notes = true) {
+      const parts = [], all = [...s.said, ...(s.early ? [{ ...s.early, text: unfinished(s.early.text) }] : [])].filter((p) => notes || !p.note);
+      for (const [i, p] of all.entries()) {
+        if (parts.length && !p.note && !all[i - 1].note && p.gap < NEW_LINE && parts.at(-1).length < 300) parts[parts.length - 1] += (/[\u2e80-\u9fff\uff00-\uffef]$/.test(parts.at(-1)) ? '' : ' ') + p.text;
         else parts.push(p.text);
       }
-      return parts.flatMap((p) => wrap(p, LINE_WIDTH, Infinity));
+      return parts.flatMap((p) => p.split('\n')).flatMap((p) => wrap(p, LINE_WIDTH, Infinity));
     }
     /** The part of some lines that fits, counted from the end; up: how many lines further back. */
     const part = (all, up, room = TEXT_LINES) => { const to = Math.max(Math.min(room, all.length), all.length - up); return all.slice(Math.max(0, to - room), to); };
@@ -302,7 +316,7 @@ export default {
       Object.assign(panel, { busy: false, lines: read(r), at: now() });
       changed();
     }
-    const whole = () => [...s.said, ...(s.early ? [s.early] : [])].map((p) => p.text).join('\n');
+    const whole = () => [...s.said.filter((p) => !p.note), ...(s.early ? [s.early] : [])].map((p) => p.text).join('\n');
     function missed() {
       const t = w(), text = whole();
       if (!text) { s.view = 'missed'; s.panel = { lines: ['', t.noWords], empty: true, at: now() }; return; }
@@ -318,7 +332,7 @@ export default {
           return [...q, ...some, ...end];
         }
         const q = request(3), room = TEXT_LINES - q.length, note = cut(!r ? t.noAnswer : r.here ? t.noSummary : t.needsModel);
-        return [...q, t.lastSaid, ...part(lines(), 0, room - 2), note];
+        return [...q, t.lastSaid, ...part(lines(false), 0, room - 2), note];
       });
     }
     /** Listening along: the last minute as text, the newest words first. Older ones come in above them, to swipe up to. */
@@ -437,7 +451,7 @@ export default {
         const t = w(), on = this.screen(), all = on.words ?? on, p = s?.panel;
         if (s?.stage === 'off') return `${t.off}\n${s.why === 'lost' && s.words ? failure(s.lang, s.words) : t.why[s.why]}`;
         if (s?.stage !== 'on') return all.join('\n');
-        const what = s.tries ? t.reaching : !s.view ? '' : p.busy ? (s.view === 'heard' ? t.writing : t.thinking) : p.stop >= 0 ? t.asked : p.failed || p.unasked ? t.noAnswer
+        const what = s.tries ? t.reaching : !s.view ? (s.said.at(-1)?.note ? s.said.at(-1).text : '') : p.busy ? (s.view === 'heard' ? t.writing : t.thinking) : p.stop >= 0 ? t.asked : p.failed || p.unasked ? t.noAnswer
           : p.empty ? t.noWords : s.view === 'heard' ? (heardLines().length ? t.all : t.nothing) : t.missed;
         return [all[0].split('   ')[0], what, all.at(-1)].filter(Boolean).join('\n');
       },

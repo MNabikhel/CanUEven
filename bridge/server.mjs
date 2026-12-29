@@ -1439,20 +1439,20 @@ async function whisper(name, force, started) {
   if (fetched) sayHeard();
   return {
     live: false,                                                          // it takes a second or more for each look at the sound
-    async hear(audio, { languages = [], words = [] } = {}) {
+    async hear(audio, { languages = [], words = [], scores = false } = {}) {
       let read = null;
       const sound = () => (read ??= readOnce(asr, audio));
-      const { language, ahead } = await languageGuess({ tf, asr }, sound, languages);
+      const guess = await languageGuess({ tf, asr }, sound, languages, scores), { language } = guess;
       // the library's own way for what is not Whisper (STT_MODEL), and for more than Whisper takes at once
       if (asr.model.config?.model_type !== 'whisper' || audio.length > 30 * 16000) {
         const out = await asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
-        return { text: out.text ?? '', until: 0, language, ahead };
+        return { text: out.text ?? '', until: 0, ...guess };
       }
       const told = NAMES_HELP.includes(language) ? await withNames(asr, await sound(), language, words) : '';
-      if (told) return { text: told, until: 0, language, ahead };
+      if (told) return { text: told, until: 0, ...guess };
       const out = await asr.model.generate({ ...await sound(), ...(language ? { language } : {}) });
       const [text] = asr.tokenizer._decode_asr([{ tokens: out.tolist()[0], stride: [audio.length / 16000, 0, 0] }], { time_precision: 0.02, force_full_sequences: false });
-      return { text, until: 0, language, ahead };
+      return { text, until: 0, ...guess };
     },
   };
 }
@@ -1506,17 +1506,20 @@ async function speechNow(name) {
  *  word, which is always a language mark, and the likeliest of the allowed ones is taken.
  *  (Left to itself, the speech library assumes English.) Returns null for an English-only model. */
 /** And how sure that is: { language, ahead }. ahead is how far it is in front of the next
- *  one (2.3 is ten times as likely); Infinity when there was nothing to choose. */
-async function languageGuess({ tf, asr }, sound, allowed) {
+ *  one (2.3 is ten times as likely); Infinity when there was nothing to choose.
+ *  all: also { scores }, one for each language the model knows. They are there anyway once it is asked; when there was
+ *  nothing to choose it is asked for them (0.06 s on 4 cores). */
+async function languageGuess({ tf, asr }, sound, allowed, all = false) {
   const marks = asr.model.generation_config?.lang_to_id;
   if (!marks || asr.model.generation_config.is_multilingual === false) return { language: null, ahead: Infinity };
   const known = (allowed.length ? allowed : Object.keys(marks).map((m) => m.slice(2, -2))).filter((c) => marks[`<|${c}|>`] !== undefined);
-  if (known.length < 2) return { language: known[0] ?? null, ahead: Infinity };
+  if (known.length < 2 && !all) return { language: known[0] ?? null, ahead: Infinity };
   const first = asr.tokenizer.convert_tokens_to_ids(['<|startoftranscript|>'])[0];
   const out = await asr.model({ ...await sound(), decoder_input_ids: new tf.Tensor('int64', [BigInt(first)], [1, 1]) });
   const scores = out.logits.data;
-  const score = (c) => scores[marks[`<|${c}|>`]], language = likeliest(known, score);
-  return { language, ahead: score(language) - Math.max(...known.filter((c) => c !== language).map(score)) };
+  const score = (c) => scores[marks[`<|${c}|>`]], language = known.length ? likeliest(known, score) : null;
+  return { language, ahead: known.length < 2 ? Infinity : score(language) - Math.max(...known.filter((c) => c !== language).map(score)),
+    ...(all ? { scores: Object.fromEntries(Object.keys(marks).map((m) => [m.slice(2, -2), scores[marks[m]]])) } : {}) };
 }
 
 /** Write Chinese in the characters chosen in the settings. Whisper and the model mix
@@ -1599,8 +1602,9 @@ async function liveSpeech() {
 /** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
  *  Only the built-in speech model can tell which of several it is; language is then null elsewhere.
  *  others: what other people say. A program set up with STT_CMD may send sound anywhere, so it does
- *  not get theirs: the built-in model hears it, or nothing does. */
-function hearIn(pcm, languages, cancel = null, { others = false, zh = false } = {}) {
+ *  not get theirs: the built-in model hears it, or nothing does.
+ *  scores: also how much it sounds like each language, where Whisper hears it. */
+function hearIn(pcm, languages, cancel = null, { others = false, zh = false, scores = false } = {}) {
   recordingsWaiting++;
   return oneRecording(async () => {
     if (cancel?.aborted) throw new Error('The phone has gone away.');     // nobody waits for this any more
@@ -1613,9 +1617,9 @@ function hearIn(pcm, languages, cancel = null, { others = false, zh = false } = 
     const other = now.sttModel === MODEL.name && !hearsAll(languages), words = readWords(paths.kept);
     // with a speech program nothing fetched the built-in model at the start: nobody waits minutes for it here
     const asr = other ? readyAtOnce(WHISPER) : own && now.sttModel !== MODEL.name ? readyAtOnce(now.sttModel) : speechNow(now.sttModel);
-    const out = await (await asr.catch((e) => { throw own ? needsBuiltIn(e, zh) : e; })).hear(pcmToFloat32(pcm), { languages, words });
+    const out = await (await asr.catch((e) => { throw own ? needsBuiltIn(e, zh) : e; })).hear(pcmToFloat32(pcm), { languages, words, scores });
     const language = only ?? out.language ?? null;
-    return { language, ahead: only ? 0 : out.ahead ?? 0, text: await inChosenScript(putRight(out.text, words), chinese(language)) };
+    return { language, ahead: only ? 0 : out.ahead ?? 0, ...(out.scores ? { scores: out.scores } : {}), text: await inChosenScript(putRight(out.text, words), chinese(language)) };
   }).finally(() => { recordingsWaiting--; });
 }
 // Why a speech server of your own could not turn the last recording into text: its front page can

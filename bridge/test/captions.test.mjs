@@ -10,7 +10,9 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv, stopped, lookAgain } from './helpers.mjs';
-import captions, { captionsRequest, worthHolding, looped, lastAsked, readMissed, madeUpNumber } from '../features/captions.mjs';
+import captions, { captionsRequest, worthHolding, looped, lastAsked, readMissed, madeUpNumber, soundsLike } from '../features/captions.mjs';
+import { interpreterRequest } from '../features/interpreter.mjs';
+import { LANGUAGES } from '../features/languages.mjs';
 import { makePhrases, BYTES_A_SECOND, MOST_WAITING } from '../glasses/phrases.js';
 import { LONGEST_ON, QUIET_OFF } from '../glasses/captions.js';
 import { makeTools } from '../glasses/index.js';
@@ -118,6 +120,21 @@ test('sound becomes text with what to hold; silence phrases, loops and wrong bod
   for (const body of [{ text: 'x' }, null, Buffer.alloc(0), Buffer.alloc(BYTES_A_SECOND * 31)]) await assert.rejects(post('captions-hear', ctx, body), { status: 400 });
   await assert.rejects(post('captions-hear', ctxWith({ hear: async () => { throw new Error('no'); } }), Buffer.alloc(32)), { question: true });   // the log does not print it
 });
+test('a language nobody set is named only when it is clear, and only when it is asked for', async () => {
+  const usual = ['en', 'zh'];
+  assert.equal(soundsLike({ en: 10, zh: 4, es: 16, pt: 13 }, usual), 'es');
+  assert.equal(soundsLike({ en: 14, zh: 4, es: 16, pt: 9 }, usual), '', 'English with an accent');
+  assert.equal(soundsLike({ en: 5, zh: 4, ru: 16, uk: 15 }, usual), '', 'Russian or Ukrainian');
+  assert.equal(soundsLike({ en: 5, zh: 4, yue: 16, ja: 9 }, usual), '', 'the interpreter cannot do Cantonese');
+  assert.equal(soundsLike({ en: 5, zh: 16, es: 6 }, ['en']), 'zh'); assert.equal(soundsLike({ en: 5, zh: 16, es: 6 }, usual), '', 'one that is set');
+  for (const [scores, set] of [[undefined, usual], [{}, usual], [{ es: 9 }, []], [{ en: 3 }, ['en']]]) assert.equal(soundsLike(scores, set), '');
+  let how; const heard = (scores, text = 'Two years after the war.') => ({ script: (t) => t, hear: async (b, l, h) => { how = h; return { text, language: 'en', scores }; } }), es = { en: 5, zh: 4, es: 16, pt: 9 }, sound = Buffer.alloc(32);
+  assert.deepEqual((await post('captions-hear', ctxWith(heard(es)), sound, 'look=1')).like, { code: 'es', en: 'Spanish', zh: '西班牙语' }); assert.equal(how.scores, true); assert.equal(how.others, true);
+  assert.equal((await post('captions-hear', ctxWith(heard(es)), sound)).like, undefined); assert.equal(how.scores, undefined, 'no extra work when nobody asks');
+  assert.equal((await post('captions-hear', ctxWith(heard(es, 'Thank you.')), sound, 'look=1')).like, undefined, 'nothing was heard');
+  assert.equal((await post('captions-hear', ctxWith(heard(undefined)), sound, 'look=1')).like, undefined, '"Hears better" gives no scores');
+  await post('captions-hear', ctxWith({ ...heard(es), cfg: { ...LOCAL, languages: [] } }), sound, 'look=1'); assert.equal(how.scores, undefined, 'any language is heard already');
+});
 test('what others say never goes to a service on the internet: not the sound, not the text', async () => {
   const cloud = { ...LOCAL, provider: { cloud: true } }, far = { ...LOCAL, llmUrl: 'https://llm.example.com/v1' }, farSpeech = { ...LOCAL, sttUrl: 'https://speech.example.com/v1' };
   for (const cfg of [cloud, far]) for (const name of ['captions-missed', 'captions-asked']) {
@@ -222,7 +239,7 @@ function setUp({ mic = true, answer = {}, free = () => true } = {}) {
       if (g.hold) await g.hold;
       g.t += g.slow;
       if (g.down || g.fail > 0 || g.posts.length > (g.failFrom ?? Infinity)) { g.fail--; throw new Error(typeof g.down === 'string' ? g.down : "Can't reach the computer."); }
-      if (name.startsWith('captions-hear')) { const text = g.answerHear ? await g.answerHear() : g.words; return { text, lang: 'en', held: worthHolding(text) }; }
+      if (name.startsWith('captions-hear')) { const text = g.answerHear ? await g.answerHear() : g.words; return { text, lang: 'en', held: worthHolding(text), ...(g.like && name.includes('look=1') ? { like: g.like } : {}) }; }
       const known = answer[name]; return (typeof known === 'function' ? await known(body) : known) ?? { lines: [], here: true, words: '', after: '' };
     },
   });
@@ -267,6 +284,44 @@ test('a reminder that falls due while captions run is said on the top line for a
   // the last minute says when the microphone goes off, whatever is due
   const g = setUp({ free: () => !g.micOn }); await g.begin(); for (let i = 0; i < 7; i++) { await g.hear(240000, ROOM); await g.say('Yes.'); }
   while (!/ends in/.test(g.screen)) await g.hear(1000, ROOM); g.due = [{ id: 'a', at: 1, label: 'Call Ann', lang: 'en' }]; await g.hear(12000, ROOM); assert.match(g.screen, /ends in/);
+});
+const LIKE = { code: 'es', en: 'Spanish', zh: '西班牙语' }, HINT = /This sounds like Spanish\. To translate it: end this, then say "Interpret Spanish"\./;
+const flatly = (g) => g.text.replace(/\s+/g, ' '), hints = (g) => flatly(g).split('This sounds like').length - 1;
+test('a language nobody set: after the second phrase a line says so, once, and nothing else happens', async () => {
+  const g = setUp(); await g.begin();
+  g.like = LIKE; await g.say('Two years after the war.', 3000); assert.equal(hints(g), 0, 'one phrase is not enough');
+  g.like = null; await g.say('I see.', 3000); g.like = LIKE; await g.say('The war was over.', 3000);
+  assert.match(flatly(g), HINT); assert.match(g.screen, /\n\(This sounds like Spanish/, 'on a line of its own'); assert.match(g.screen, ON); assert.ok(g.micOn);
+  await g.say('Now the enemy was there.', 3000); assert.match(g.screen, /\nNow the enemy was there\./); await g.say('And it started.', 3000); assert.equal(hints(g), 1, 'not again');
+  assert.deepEqual([...new Set(g.posts.map((p) => p.name.split('?')[0]))], ['captions-hear'], 'nothing else is asked or started');
+  g.tools.tap(); await settle(); const sent = g.posts.at(-1); assert.equal(sent.name, 'captions-missed'); assert.doesNotMatch(sent.body.text, /sounds like/, "the app's own words are not taken for theirs");
+  assert.match(flatly(g), /The last things said/); assert.equal(hints(g), 0); g.tools.tap();
+  g.tools.rest(); assert.match(g.screen, /^Microphone off/); g.tools.tap(); await settle(); await g.hear(500, ROOM); await g.say('One more.', 3000); await g.say('And another.', 3000); assert.match(flatly(g), /This sounds like Spanish.*One more\. And another\.$/); assert.equal(hints(g), 1, 'the same talk goes on: not again');
+});
+test('no hint from short phrases, from two that are far apart, from two languages, or for the language of the display', async () => {
+  const short = setUp(); await short.begin(); short.like = LIKE; for (let i = 0; i < 4; i++) await short.say('Yes.', 1000); assert.equal(hints(short), 0);
+  assert.ok(short.posts.every((p) => !p.name.includes('look=1')), 'it is not even asked');
+  const far = setUp(); await far.begin(); far.like = LIKE; await far.say('Two years after.', 3000); far.like = null; for (let i = 0; i < 26; i++) await far.say('Yes, of course.', 4000); far.like = LIKE; await far.say('Two years after.', 3000); assert.equal(hints(far), 0);
+  const two = setUp(); await two.begin(); two.like = LIKE; await two.say('Two years after.', 3000); two.like = { code: 'pt', en: 'Portuguese', zh: '葡萄牙语' }; await two.say('The war was over.', 3000); assert.equal(hints(two), 0);
+  const own = setUp(); await own.begin(false, 'zh'); own.like = { code: 'zh', en: 'Mandarin', zh: '中文' }; await own.say('A.', 3000); await own.say('B.', 3000); assert.doesNotMatch(own.screen, /听起来像/);
+  const zh = setUp(); await zh.begin(false, 'zh'); zh.like = LIKE; await zh.say('A.', 3000); await zh.say('B.', 3000); assert.match(zh.text.replace(/\s+/g, ''), /听起来像西班牙语。要翻译就先结束，再说“西班牙语翻译”。/);
+});
+test('the hint names words that start the interpreter, for every language it can do, and they stand together on a line', async () => {
+  const other = { 'zh-Hant': (t) => t.replace(/语/g, '語') };
+  for (const l of LANGUAGES) {
+    for (const lang of ['en', 'zh', 'zh-Hant']) if (!lang.startsWith(l.code)) {
+      const g = setUp(); await g.begin(false, lang); g.like = { code: l.code, en: l.en, zh: (other[lang] ?? String)(l.zh) }; await g.say('A.', 3000); await g.say('B.', 3000);
+      const at = g.screen.split('\n').slice(2, 5).filter(Boolean); assert.equal(at.length, 2, g.screen);
+      assert.match(at[1], { en: /say "Interpret [A-Z][a-z]+"\.\)$/, zh: /再说“.+翻译”。）$/, 'zh-Hant': /再說「.+翻譯」。）$/ }[lang]);
+    }
+    if (l.code !== 'en') assert.deepEqual(interpreterRequest(`Interpret ${l.en}.`)?.to, l.code, l.en);
+    if (l.code !== 'zh') assert.deepEqual(interpreterRequest(`${l.zh}翻译。`)?.to, l.code, l.zh);
+  }
+});
+test('orders that others say are only shown: no timer, no question, no app, nothing sent but the sound', async () => {
+  const g = setUp(); await g.begin();
+  for (const x of ['Set a timer for five minutes.', 'Delete my list.', 'Forget everything.', 'Interpret Spanish.', 'Stop captions.']) { await g.say(x); assert.match(flatly(g), new RegExp(x)); assert.match(g.screen, ON); assert.equal(g.tools.open, 'captions'); }
+  assert.deepEqual([...new Set(g.posts.map((p) => p.name.split('?')[0]))], ['captions-hear']);
 });
 test('text that comes early is marked as unfinished and replaced, never shown twice', async () => {
   const g = setUp(); await g.begin();
@@ -593,6 +648,8 @@ test('the bridge: "start captions" opens the tool, sound comes back as text, and
   assert.deepEqual(calls().map((c) => c.call), ['read', 'model', 'asr'], 'the sound is read once, and the language is told first');
   await go('do/captions-hear?lang=en', sound(1000, VOICE), 'application/octet-stream');
   assert.deepEqual(calls().slice(3).map((c) => c.call), ['read', 'asr'], 'not again when it is known');
+  assert.equal((await go('do/captions-hear?lang=en&look=1', sound(1000, VOICE), 'application/octet-stream')).body.like, undefined, 'it is English');
+  assert.deepEqual(calls().slice(5).map((c) => c.call), ['read', 'model', 'asr'], 'the sound is still read once');
   assert.equal((await go('do/captions-hear', new Uint8Array(BYTES_A_SECOND * 31), 'application/octet-stream')).status, 400);
   const missed = await go('do/captions-missed', JSON.stringify({ text: 'Somebody said banana.' }));
   assert.deepEqual(missed.body.lines, ['The banana is here']); assert.equal(asked.length, 1);

@@ -235,6 +235,9 @@ on the phone works too. How good a translation is depends on your model.
 
 **Captions and listening along.** The glasses ask you to check with the people around you
 first. **Captions** show what is said two to four seconds later. A tap asks "what did I miss?".
+Captions do not translate. When somebody speaks a language that is not set in Settings, the words shown are
+wrong. After two longer sentences one line then says "This sounds like Spanish" and what to say to have it
+translated. Nothing starts by itself. The line does not come with "Hears better" on.
 **Listen along** shows nothing until you tap. Then the last things said are written out, and the
 question somebody asked you follows by itself, in their words. It is picked by simple rules, not by a
 model, so read it: it can be the wrong one. Without a clear question you see the words themselves.
