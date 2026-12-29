@@ -400,7 +400,8 @@ question is in. The answer comes back in the language of the question.
   downloads a second one (about 243 MB, once). In our test with recordings of people, 5 of 100
   Mandarin characters came out wrong instead of 16. It also shows your words while you speak: for
   that, your voice goes to your computer as you speak, not only when you send. Its licence
-  says "for reference and learning purposes only": read it before you use it for work.
+  says "for reference and learning purposes only"; on 24 December 2026 its maker added that "commercial use is
+  permitted". Read it before you use it for work.
 - Add names that are misheard under **Names** on the screen **My things**.
 - The glasses answer Mandarin in Chinese. Every screen on the computer and
   the page on the phone can be read in Chinese too. No native speaker has read the Chinese texts yet.
