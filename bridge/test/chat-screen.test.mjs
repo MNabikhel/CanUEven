@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fakePage } from './fixtures/dom.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { timeText } from '../glasses/text.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (file) => path.join(root, file);
 const FILES = ['chat.js', 'chat-places.js', 'chat-words.js', 'chat-style.js'];
@@ -518,4 +519,17 @@ test('what rings or came stands on one line above the field: it takes no keyboar
   assert.equal(read.textContent, 'A text came from your glasses');
   s.button('Show it').press(); assert.equal(pressed, 2); assert.doesNotMatch(s.text(), /This conversation/, 'the screen it opens is not behind the conversation');
   const { STYLE } = await import(pathToFileURL(at('panel/chat-style.js')).href); assert.doesNotMatch(STYLE.match(/\.chat-news > span \{[^}]*\}/)[0], /hidden|clamp|ellipsis/, 'OK takes a reminder away: none of its words are cut');
+});
+
+test('the page says with each sentence whether this computer writes 3 PM or 15:00', async (t) => {
+  const s = await screen(t, { on: 'home' }); await s.start();
+  await s.say('remind me at 3:30 pm to lock the door');
+  assert.equal(s.said().at(-1)[1].hour12, new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hour12);
+});
+
+test('the line under a Chinese answer writes the time as the answer does: 下午3:30, not 15:30 under 下午3:30', async (t) => {
+  const z = await screen(t, { on: 'home', lang: 'zh' }), rings = new Date(2030, 0, 2, 15, 30).getTime(); await z.start();
+  computer.says['下午三点半提醒我锁门'] = { line: { id: 'z', text: '下午3:30，锁门', tool: { kind: 'timer', do: 'start', seconds: 60, at: rings, until: rings, label: '锁门' } } };
+  await z.say('下午三点半提醒我锁门'); await until(() => /响铃/.test(z.text()));
+  assert.ok(z.text().includes(`${timeText(rings, { lang: 'zh' })} 响铃。`), z.text());
 });

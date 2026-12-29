@@ -11,7 +11,9 @@ import { formsOf } from '../assistant/reword.mjs';
 
 const TIMERS = [{ label: 'eggs', seconds: 600 }], PAGE = { has: ['timer', 'list'], timers: TIMERS };
 const page = (says = PAGE) => ({ headers: { 'x-tools': Buffer.from(JSON.stringify(says)).toString('base64') } });
-const theBridge = shared({ heard: 'we have run out of milk, sort it' });
+// around noon where this one runs: late in the evening "at eight" is rightly asked back
+const past = new Date().getUTCHours() - 12, TZ = `Etc/GMT${past < 0 ? '-' : '+'}${Math.abs(past)}`;
+const theBridge = shared({ heard: 'we have run out of milk, sort it', env: { TZ } });
 const lists = (w, on) => w.post('pc/assistant-may', { id: 'own:lists', on }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } });
 /** The one bridge of these checks, with the lists on; its model answers as said. */
 const answering = async (answer) => { const w = await theBridge(); w.model.answer = answer; assert.equal((await lists(w, true)).status, 200); return w; };
