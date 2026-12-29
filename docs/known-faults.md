@@ -31,6 +31,8 @@ back, say or type the change again.
   chose ChatGPT or Claude. What you ask in that time goes to that company.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
 - With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
+- "I promised Tom the slides on Thursday", and then "No, Friday": the promise stands there twice, or without its day. Say
+  "open Promises" and put it right there.
 
 ## Dead ends
 
