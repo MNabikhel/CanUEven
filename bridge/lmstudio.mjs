@@ -158,7 +158,7 @@ function openProgram(file) {
   const env = Object.fromEntries(Object.entries(withoutSecrets(process.env)).filter(([name]) => !/^(ELECTRON_RUN_AS_NODE|NODE_OPTIONS)$/i.test(name)));
   const [command, args] = process.platform === 'darwin' && file.endsWith('.app') ? ['/usr/bin/open', [file]] : [file, []];
   return new Promise((resolve) => {
-    const failed = (e) => resolve({ blocked: e.code === 'EACCES' || e.code === 'EPERM' });
+    const failed = (e) => resolve({ blocked: e.code !== 'ENOENT' });       // it was there a moment ago. A policy of Windows comes as UNKNOWN
     try {
       // No windowsHide, unlike run(): it can hide a program's first window. Its own folder, so that CanUEven's is not held.
       const child = spawn(command, args, { detached: true, stdio: 'ignore', cwd: path.dirname(file), env });
@@ -166,6 +166,14 @@ function openProgram(file) {
       child.once('spawn', () => { child.unref(); resolve({ child }); });
     } catch (e) { failed(e); }
   });
+}
+let saidOpen = false;
+/** One that runs already is left alone, and nobody can see from here whether it is hidden (one that an older CanUEven started is): said, with the way out. */
+const sayAlreadyOpen = () => { if (!saidOpen) console.log(say(process.platform === 'win32' ? `LM Studio was already running, so CanUEven did not open it. If you do not see its window: press Ctrl+Shift+Esc, choose LM Studio, press "End task", then press "Start LM Studio's server" on CanUEven's Home screen.`
+  : `LM Studio was already running, so CanUEven did not open it. If you do not see its window: quit LM Studio, then press "Start LM Studio's server" on CanUEven's Home screen.`)); saidOpen = true; };
+/** For a start at which the server answers already: the same words, if it is LM Studio and its window is wanted. */
+export async function lookForWindow() {
+  if (process.env.LM_STUDIO_WINDOW !== '0' && process.env.START_LM_STUDIO !== '0' && lmStudioState() === 'ready' && await lmStudioRuns() === 'open') sayAlreadyOpen();
 }
 /** Is LM Studio running, with or without its server? 'open', 'closed', 'blocked' (this computer refuses lms), or 'unknown'
  *  (no lms, or an older one). The one question lms answers without starting LM Studio itself. */
@@ -183,10 +191,13 @@ async function openFirst(llmUrl, until, settleMs) {
   let is = await lmStudioRuns();
   while (is === 'closed' && Date.now() - from < settleMs) { await sleep(700); is = await lmStudioRuns(); }
   if (is === 'blocked') return REFUSED;                                   // said, and not tried again
+  if (is === 'open' && !settleMs) sayAlreadyOpen();
   if (is === 'open' || (is === 'unknown' && settleMs)) return null;
   if (!stillThere()) {
+    if (lmStudioState() !== 'ready') return null;                         // never opened yet: the first time is the person's, as Home says
     const file = lmStudioProgram(), got = file ? await openProgram(file) : {};
-    if (got.blocked) console.log(say("This computer did not let CanUEven open LM Studio's window. A security setting may block it."));
+    if (got.blocked) return { ...REFUSED, program: true };                // and no other way round: lms would start the same program, hidden
+    if (!file) console.log(say('LM Studio is not in its usual folder, so it starts without its window. To see its window, open LM Studio yourself before CanUEven.'));
     if (!got.child) return null;
     opened = got.child;
     console.log(say('Opening LM Studio. You can minimise its window. If you close it, the answers can stop.'));
@@ -198,9 +209,9 @@ async function openFirst(llmUrl, until, settleMs) {
     if (is === 'blocked') return REFUSED;
     if (is === 'open' || (is === 'unknown' && Date.now() - since > 15000)) return null;
     if (stillThere()) continue;
-    // It ended. With a fault: it will not come, so lms is asked. Without: it handed over to one that is still starting (as
+    // It ended. With a fault, on Linux: it cannot show a window there, so lms is asked. Without: it handed over to one that is still starting (as
     // "open" on a Mac does), or the person closed it. Then no hidden one is started behind their back.
-    if (opened.exitCode !== 0) return null;
+    if (opened.exitCode !== 0 && process.platform === 'linux') return null;      // elsewhere it was ended in the Task Manager, perhaps
     endedAt ||= Date.now();
     if (Date.now() - endedAt > 45000) break;
   }
@@ -224,6 +235,7 @@ async function startOnce(llmUrl, waitMs, settleMs) {
   if (result.missing) return { running: false, why: 'LM Studio is not on this computer yet. Home shows how to get it, or how to use ChatGPT or Claude with your own key.', missing: true };
   // lms launches LM Studio on its own, so LM Studio can still be starting after lms was stopped
   if (result.timedOut) return { running: false, why: 'LM Studio is taking a long time to start its server, and may still be starting. Wait a minute. If it does not start, open LM Studio, go to the Developer tab and switch the server on.' };
+  if (result.program) return { running: false, why: 'This computer did not let CanUEven open LM Studio. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on.' };
   if (result.blocked) return { running: false, why: "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on." };
   if (result.spawnFailed) return { running: false, why: "CanUEven could not run LM Studio's command-line tool. Open LM Studio yourself, go to the Developer tab and switch the server on." };
   const said = String(result.out || '').trim().split('\n').pop().slice(0, 200).replace(/\.$/, '');   // no "found.)."

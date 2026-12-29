@@ -66,7 +66,8 @@ code and looked at. "Helper" means an AI helper, not a person.
   strangers are allowed.
 - Reading the Chinese words: no native Chinese reader has. The interpreter's other languages have not
   been read by native speakers either.
-- CanUEven used by hand on a Mac, or LM Studio's own window together with CanUEven.
+- CanUEven used by hand on a Mac, or LM Studio's own window together with CanUEven on Windows or a Mac, or with
+  a model loaded.
 - A real Tailscale network, work VPN or virtual machine.
 - A screen reader, Safari, Firefox, or a Chinese input method.
 - Living with it: a noisy kitchen, a real meeting, two people speaking two languages, a whole day's battery.

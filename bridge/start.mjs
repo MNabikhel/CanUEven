@@ -25,7 +25,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { dataPaths, loadSettings, serviceOf, withoutSecrets } = await import('./settings.mjs');
 loadSettings(dataPaths(here).settings);
 const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
-const { serverAnswers, startLmStudio, lmStudioState, onThisComputer } = await import('./lmstudio.mjs');
+const { serverAnswers, startLmStudio, lmStudioState, onThisComputer, lookForWindow } = await import('./lmstudio.mjs');
 const { printApart, firstStartNote } = await import('./app/print.mjs');
 const { say } = await import('./app/say.mjs');
 
@@ -62,6 +62,7 @@ const firstNote = firstStartNote({ platform: process.platform, localOnly: isLoca
 if (firstNote) console.log(firstNote);
 const { ready, loadModel, loadAtOnce, noteLmStart, showScreenWith } = await import('./server.mjs');
 if (!inAppWindow) showScreenWith((url) => openInBrowser(url, env));
+if (usesLmStudio && !lmStarting && onThisComputer(LLM_URL)) lookForWindow().catch(() => {});       // not awaited: lms can be slow
 if (usesLmStudio && !lmStarting) loadAtOnce();                             // LM Studio is there: its model comes beside the speech model
 const { health, startPage, targets, opened, firstLoad } = await ready;
 
