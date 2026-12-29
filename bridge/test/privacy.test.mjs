@@ -2,9 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
 import path from 'node:path';
 import { makeGlassStore } from '../glassapps/store.mjs';
-import { watched, fakeModel, sound } from './fixtures/watch.mjs';
+import { watched, fakeModel, sound, KEY as WATCHED } from './fixtures/watch.mjs';
+import { FILES } from './fixtures/fake-model.mjs';
+import { runPage, drawn } from './page.mjs';
 
 const KEY = 'sk-made-up-key';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -80,6 +83,35 @@ test('a page that missed the change hears of it when it asks next, and reads the
   for (const [say, reads] of [['Write a message to Anna that I am late', /Your AI is OpenAI now\. Ask again to send this there\./], ['给安娜写一条信息，说我会晚到', /现在回答的是 OpenAI。请再问一次，才会发过去。/]]) assert.match((await w.post('ask-text', { text: say }, page('here'))).text, reads);
   assert.match((await w.post('ask-again', { how: 'shorter', turn: 'turn00001' }, page('here'))).text, /forgotten/, 'an answer that is gone cannot be sent by asking again');
   assert.equal(far.asked.length, 0); w.close?.(); await Promise.race([open, wait(10)]);
+});
+
+test('page and computer: OpenAI is chosen in the middle of a turn that needs two requests: nothing of it reaches OpenAI, and the next question does', async (t) => {
+  // the computer listens along here, with a made-up speech model (fixtures/fake-speech-hook.mjs)
+  const hook = (name) => `--import=${new URL(`./fixtures/${name}`, import.meta.url).href}`, far = await service(t);
+  const w = await watched(t, { env: { OPENAI_BASE_URL: far.url, STT_CMD: undefined, BETTER_HEARING: '1', FAKE_SPEECH: 'call shivawn', NODE_OPTIONS: `${hook('watch-hook.mjs')} ${hook('fake-speech-hook.mjs')}` }, before: (dir) => {
+    const at = path.join(dir, 'models', 'sensevoice-small'); fs.mkdirSync(at, { recursive: true }); for (const f of FILES) fs.writeFileSync(path.join(at, f.name), f.text);
+  } });
+  const openai = { provider: 'openai', apiKey: KEY, model: 'made-up/model', cloudOk: true };
+  const common = `const choose = async () => { const r = await reach('settings', { from: 'localhost', method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(page.opts.openai) }); if (!r.ok) throw new Error(await r.text()); };
+    const named = () => page.until('the page names OpenAI', () => document.title === 'CanUEven (cloud AI)'), speak = async () => { page.tap(); await page.until('listening', () => /^Listening/.test(page.last())); page.audio([...new Uint8Array(Int16Array.from({ length: 32000 }, (_, i) => (Math.floor(i / 2400) % 3 === 2 ? 0 : Math.round(Math.sin(i / 5) * 8000))).buffer)]); };
+    await page.until('ready', () => /Local AI ready/.test(page.last()));`;
+  const ends = `await page.until('the end of it', () => !/Thinking|Listening/.test(page.last()) && !document.getElementById('s').disabled); await askText('What is a harbour?'); await page.until('the next one is answered', () => /Four\\./.test(page.last()));`;
+  const ways = {
+    // the end of a sentence of Help: its sound is turned into text, and then the whole is asked
+    'do/touch-hear': `await askText('help'); await page.until('help', () => /Double tap/.test(page.last()));
+      for (let i = 0; !/> How do I say in Mandarin/.test(page.last()); i++) { if (i > 60) throw new Error(page.last()); const was = page.last(); if (/> With other people/.test(was)) page.tap(); else page.swipeDown(); await page.until('a move', () => page.last() !== was); await page.wait(60); }
+      await speak(); page.after = async (route) => { if (route !== 'do/touch-hear') return; page.after = null; await choose(); await named(); }; page.tap();`,
+    // saving the settings clears what the computer has of a recording: the page is asked for all of it
+    'ask-audio': `await speak(); await page.until('the words', () => /shivawn/i.test(page.last())); await choose(); page.after = async (route) => { if (!route.startsWith('ask-audio')) return; page.after = null; await named(); }; page.tap();`,
+  };
+  for (const [first, steps] of Object.entries(ways)) {
+    await choose(w, { provider: 'lmstudio' }); far.asked.length = 0;
+    const r = await runPage({ computer: `http://127.0.0.1:${w.port}/k/${WATCHED}/`, openai, steps: `async (page) => { ${common} ${steps} ${ends} }` });
+    assert.equal(r.fetches.filter((f) => f.route.startsWith(first)).length > 0, true, first);
+    assert.doesNotMatch(JSON.stringify(far.asked), /shivawn/i, `${first}: it was said while the page named the AI on this computer`);
+    assert.match(drawn(r).join(), /Your AI is OpenAI now\. Ask again to send this there\./, `${first}: and the glasses say why`);
+    assert.match(JSON.stringify(far.asked), /harbour/, `${first}: the next question goes`);
+  }
 });
 
 test('a wish for an app that waits for another one is not sent to a company chosen meanwhile', async (t) => {
