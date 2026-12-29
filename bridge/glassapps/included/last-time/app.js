@@ -163,8 +163,9 @@ const meaning = (s) => simple(s.toLowerCase()).replace(HAN_GAP, '').replace(/[�
   .split(/\s+/).filter(Boolean).map((x) => (FORMS[x] ?? x).replace(/ie[sd]$/, 'y').replace(/(?<=[a-z]{2}(?:sh|ch|x|ss))es$/, '').replace(/(?<=[a-z]{2}[^s])s$/, '').replace(/(?<=[a-z]{2})ed$/, '').replace(/(?<=[aeiou])([bgmnpt])\1$/, '$1').replace(/(?<=[a-z]{3})e$/, '')).join(' ');
 const known = (name) => things.find((t) => meaning(t.name) === meaning(name));
 function understand(text, now) {
-  const asks = /^(?:when|how long|(?:did|have) (?:i|we)|what time)\b|什么时候|甚麼時候|什麼時候|几点|幾點|哪天|多久|[吗嗎][？?。]?$/i.test(text.trim());
-  if (asks) return { asks, name: tidy(text.replace(/^(?:when (?:did|was the last time|have) (?:i|we)(?: last)?|when was the last time (?:that )?(?:i|we)|how long (?:ago (?:did|have) (?:i|we)|since i|is it since i)|what time did i|(?:did|have) (?:i|we))\s*(?:last|already)?/i, '').replace(/上次|上一次|(?:是)?(?:什么|甚麼|什麼)[时時]候|几点|幾點|哪天|多久(?:[没沒]有?)?|[吗嗎]|是/g, '')) };
+  text = text.trim().replace(/^(?:(?:um|uh|er|so|and|then|okay|ok|well|hey|please)\b[\s,]*)+(?=(?:when|how|did|have|what)\b)/i, '');      // "um, when did I ...?" asks too
+  const asks = /^(?:when|how long|(?:did|have) (?:i|we)|what time)\b|什么时候|甚麼時候|什麼時候|几点|幾點|哪天|多久|[吗嗎嘛么麼][？?。]?$|^(?!(?:did|does|has)\b).*[？?]$/i.test(text);
+  if (asks) return { asks, name: tidy(text.replace(/^(?:when (?:did|was the last time|have) (?:i|we)(?: last)?|when was the last time (?:that )?(?:i|we)|how long (?:ago (?:did|have) (?:i|we)|since i|is it since i)|what time did i|(?:did|have) (?:i|we))\s*(?:last|already)?/i, '').replace(/上次|上一次|(?:是)?(?:什么|甚麼|什麼)[时時]候|几点|幾點|哪天|多久(?:[没沒]有?)?|[吗嗎]|[嘛么麼]?[？?。]*$|是/g, '')) };
   // "did Tom take the pill" asks, and notes no dose; "did the dishes and fed the cat" tells
   if (/^(?:(?:did|does)\s+(?:(?!and\b)\S+\s+){1,3}?(?:take|have|give|feed|get|use|eat)|has\s+(?:(?!and\b)\S+\s+){1,3}?(?:taken|had|given|fed|got|gotten|used|eaten))\b/i.test(text)) return { not: true };
   if (/\b(?:didn't|did not|haven't|have not|hasn't|don't|never|forgot|not)\b|[没沒]|忘/i.test(text.replace(/’/g, "'"))) return { not: true };

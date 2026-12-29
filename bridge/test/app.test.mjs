@@ -2469,6 +2469,19 @@ test('glasses: the name changes in the middle of a question: it goes out under t
   assert.deepEqual(r.fetches.filter((f) => /^ask-/.test(f.route)).map((f) => f.shown), ['here', 'OpenAI']);
 });
 
+test('glasses: a first screen that still names the AI from before: a tap shows the right one first, and only the next tap listens', async () => {
+  await runPage({ beatMs: 400, recheckMs: 400, health: [{}], steps: async (page) => {
+    const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+    await page.until('ready', () => page.last().startsWith('Local AI ready.'));
+    page.doubleTap(); await page.wait(200);                       // "leave?", and the person stays: nothing is drawn until they touch
+    page.opts.health = [cloud]; await page.until('the cloud is named on the phone', () => document.title === 'CanUEven (cloud AI)');
+    if (!page.last().startsWith('Local AI ready.')) throw new Error('drawn over the question: ' + page.last());
+    page.tap(); await page.until('the cloud is named on the glasses', () => page.last().startsWith('Cloud AI ready.'));
+    await page.wait(1400); if (page.drawn().some((t) => t.startsWith('Listening'))) throw new Error('the first tap listened');
+    page.tap(); await page.until('listening', () => page.last().startsWith('Listening'));
+  } });
+});
+
 test('another AI chosen in the middle of a turn: what was begun goes out under the name it was begun with, also in a second request; the next one under the new', async () => {
   const say = (more, name) => ({ say: { ok: true, llm: { ok: true, model: 'far', ...(name ? { cloud: true, provider: name } : {}) }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false }, ...more } });
   const HELP = { kind: 'touch', do: 'help', lang: 'en', groups: [{ id: 'apps', icon: 'spark', title: 'Your apps', about: 'a', items: [{ say: 'Show my apps', about: 'b' }, { say: 'Make me an app that ...', start: 'Make me an app that ...', like: 'counts my push-ups', about: 'c' }] }] };

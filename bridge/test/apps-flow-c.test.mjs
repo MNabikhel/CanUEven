@@ -83,6 +83,11 @@ test('Last Time: a tap after a question notes nothing, also when it was asked in
     await a.tap(); assert.deepEqual(a.kept.things, things, 'one tap leads to the list'); assert.match(a.screen.bottom, /^(?:Tap: open|轻点：打开)/);
     await a.tap(); assert.match(a.screen.bottom, /^(?:Tap: yes|轻点：是)/); await a.tap(); assert.equal(a.kept.things[0].times.length, 2, 'from the list it can still be noted');
   }
+  for (const [lang, name, question] of [['en', 'Took my pill', 'Um, when did I last take my pill?'], ['en', 'Took my pill', 'so did I take my pill'], ['en', 'Took my pill', 'I took my pill?'], ['zh', '吃了药', '吃药了？'], ['zh', '吃了药', '吃药了么']]) {
+    const things = [{ name, times: [ago(8)] }], a = open('last-time', { at, lang, kept: { things: structuredClone(things) }, says: [question] });
+    await a.start(); await a.down(); await a.tap(); assert.match(a.text, /8 h ago|8小时前/, question); assert.doesNotMatch(a.text, /Did you|是现在做的吗/, question);
+    await a.tap(); assert.deepEqual(a.kept.things, things, question);
+  }
   // asked with the app closed: a tap on the answer leads to that entry in the list, not to another one behind it
   const things = [{ name: 'Fed the cat', times: [ago(1)] }, { name: 'Took my pill', times: [ago(8)] }], a = open('last-time', { at, kept: { things: structuredClone(things) } });
   await a.said('when did I last take my pill', { ask: true }); assert.match(a.text, /^Took my pill\n8 h ago/); await a.tap(); assert.match(a.text, /> Took my pill/); assert.deepEqual(a.kept.things, things);

@@ -70,7 +70,7 @@ export const MARKS = {
   'answers.cloud-model': ['#cloud-model', 1],
   'answers.lm-start': ['#lm-start'],
   'answers.lm-do': ['#lm-do'],
-  'answers.token': ['#lm-token', 1],
+  'answers.lm-window': ['#lm-window', 1], 'answers.token': ['#lm-token', 1],
   'answers.build-goes': ['#settings-build-go'],
   'update.check': ['#update-check'],
   'update.get': ['#update-get'],

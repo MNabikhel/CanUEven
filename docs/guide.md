@@ -88,7 +88,7 @@ fetches what is still missing, and nothing half-done is used.
 | Node.js, which runs the app | Looks for Node.js 20.17 or newer on the computer, then for a private copy in the project folder | Fetches a private copy into the project folder (35 to 50 MB) and checks it against Node.js's official checksum. Nothing is installed on the computer. |
 | The app's parts | Looks for them in `bridge/node_modules` | Downloads them once |
 | The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
-| LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
+| LM Studio's server | Asks it | Opens LM Studio, with its window, and starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
 | A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
 
 While no AI is chosen yet, Home says **Try it now**: the black picture is what the glasses
@@ -314,7 +314,7 @@ Then ask the glasses **"What can you do?"**, or go on with [everything the glass
 
 Start CanUEven as you did the first time, wait for its page, and scan the code with the Even app. If you see no
 code, press **Show the code for the phone**. LM Studio does not have to be opened
-first: CanUEven starts its server and loads the model. Leave the start window open
+first: CanUEven opens it, starts its server and loads the model. Leave the start window open
 while the glasses are in use; closing it stops the answers.
 
 **Without looking for the folder.** After your first question on the glasses, Home offers a button that puts
@@ -676,6 +676,7 @@ next start. Nothing is saved until you press **Save**; until then the menu says 
 | Setting | Choices |
 | --- | --- |
 | Where the answers come from | LM Studio on this computer, ChatGPT, Claude or GitHub Copilot; which model; and, when something is missing in LM Studio, what, with a button. **Choose the model that builds apps** opens that choice on **Apps** |
+| **Open LM Studio's window** | On: when CanUEven starts LM Studio, its window opens too, and it stays open when CanUEven closes. Minimise the window rather than close it: closing it can end LM Studio, and with it the answers. Off: LM Studio runs hidden, and you may not be able to open it until it has ended. An LM Studio that is already running is left as it is |
 | Hearing | Questions in English or Mandarin, one of them only; Simplified or Traditional characters; **Hears better** (a second speech model, about 243 MB, downloaded once, with its own licence); **Send by itself** after two seconds of quiet (needs **Hears better**, and can cut you off) |
 | Updates | The version you have. **Look for an update** asks GitHub, only when you press it |
 | Work IQ | Lets questions use your own work information in Microsoft 365. Off unless you switch it on |
@@ -822,8 +823,8 @@ Outside the folder, and not under CanUEven's control:
 | --- | --- |
 | Times or days are wrong after the computer changed its time zone, on a journey for example | Restart CanUEven: close its window and start it again. |
 | Home: the model is not ready | Open LM Studio, or press **Start LM Studio's server** on Home. Home notices by itself when it is back. |
+| LM Studio does not open: it is in the Task Manager, but no window comes | It may be running hidden, as CanUEven up to 0.7.0 started it. Restart the computer and open LM Studio before CanUEven. In **Settings**, leave **Open LM Studio's window** ticked. If LM Studio is installed in a place of your own choice, CanUEven does not find its program and still starts it hidden: write that place into the file `bridge/.env`, as `bridge/.env.example` shows at `LM_STUDIO_PROGRAM`, and start CanUEven again. |
 | Home: `Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.` | Your phone still uses a code from before an update. Press **Show the code for the phone** under that line and scan it. The line goes by itself. |
-| LM Studio's window does not open | When LM Studio is closed, CanUEven starts it without its window. To see the window, end LM Studio in Task Manager on Windows, or in Activity Monitor on a Mac (it can also be called `llmster`), then open LM Studio the usual way. If the glasses then get no answers, press **Start LM Studio's server** on Home. To have the window from the start, open LM Studio before CanUEven. |
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
@@ -984,6 +985,9 @@ takes the new value, the others are removed).
 | `THINK` | `0` | `1` lets a model that can think do so before it answers |
 | `SHOW_THINKING` | `0` | `1` shows the model's thinking, then only the answer |
 | `LLM_CONTEXT` | `16384` | The room, in tokens, a model in LM Studio is loaded with. `0` leaves it to LM Studio. |
+| `START_LM_STUDIO` | `1` | `0`: CanUEven does not start LM Studio or its server by itself |
+| `LM_STUDIO_WINDOW` | `1` | `0`: LM Studio is started without its window. Settings writes it. |
+| `LM_STUDIO_PROGRAM` | the usual places | LM Studio's program, with its whole path, if it is installed somewhere else |
 | `REMOTE_URL` | not set | An `https://` address for use away from the Wi-Fi |
 | `SYSTEM` | short plain answers | The instruction given to the model. Your own replaces CanUEven's, and with it the reminder to answer Chinese questions in Chinese. |
 | `MAX_TOKENS` | `1024` with LM Studio | Longest answer |

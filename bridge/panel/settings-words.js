@@ -13,6 +13,8 @@ export const ZH = {
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',
   'Choose the model that builds apps': '选择制作应用的模型', 'Whichever is loaded': '已加载的模型',
   "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.": '列表是空的：LM Studio 的服务器没有回应，或者还没有下载聊天模型。',
+  "Open LM Studio's window": '打开 LM Studio 的窗口', 'When CanUEven starts LM Studio. Minimise the window rather than close it: closing it can stop the answers.': '由 CanUEven 启动 LM Studio 时。请把窗口最小化，不要关闭：关闭后可能就没有回答了。',
+  'Without the tick LM Studio runs hidden, and you may not be able to open it.': '不勾选时，LM Studio 在后台运行，你可能打不开它的窗口。',
   // LM Studio, when something is needed
   'Asking LM Studio to start it...': '正在让 LM Studio 启动它……', 'Running.': '正在运行。', 'Ready.': '已就绪。', 'Not running. Press the button, or open LM Studio.': '没有运行。请按这个按钮，或者打开 LM Studio。',
   'LM Studio is not on this computer. Get it from lmstudio.ai and open it once, or choose ChatGPT or Claude above.': '这台电脑上没有 LM Studio。请从 lmstudio.ai 下载并打开一次，或者在上面选择 ChatGPT 或 Claude。',

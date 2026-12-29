@@ -664,15 +664,12 @@
             <li id="lm-model"><b>The model</b><span class="detail small"></span>
               <span id="lm-model-fix" hidden><button class="btn" type="button" id="lm-do"></button></span></li>
           </ul>
-          <details class="short near" id="lm-window" hidden>
-            <summary><span>LM Studio's window does not open?</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
-            <div class="in arrive"><p id="lm-window-how"></p><p>If the glasses then get no answers, open Home and press <b>Start LM Studio's server</b>.</p></div>
-          </details>
           <div id="lm-token-part" hidden>
             <label class="small soft over" for="lm-token">LM Studio API token</label>
             <div class="field plain"><input type="password" id="lm-token" autocomplete="new-password" spellcheck="false"></div>
             <p class="small soft">Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.</p>
           </div>
+          <label class="option"><input type="checkbox" id="lm-window"><span>Open LM Studio's window<small>When CanUEven starts LM Studio. Minimise the window rather than close it: closing it can stop the answers.</small><small>Without the tick LM Studio runs hidden, and you may not be able to open it.</small></span></label>
         </div>
 
         <div class="more arrive" id="cloud-part" hidden>

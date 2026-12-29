@@ -401,19 +401,6 @@ test('LM Studio is off or cannot be started: Home also leads to where Claude or 
   }
 });
 
-test("LM Studio that CanUEven started has no window: Settings says how to see it, for this kind of computer, and else nothing", { skip: why }, async (t) => {
-  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
-  for (const [platform, width, locale, words] of [['win32', 1200, 'en-GB', /without its window\. .*Task Manager.*llmster/], ['darwin', 390, 'en-GB', /Activity Monitor/], ['win32', 390, 'zh-CN', /任务管理器.*请打开主页，按\s*启动 LM Studio 的服务器/s]]) {
-    let startedByUs = false; const page = await opened(t, w, { width, height: 800, locale }), line = page.locator('#lm-window');
-    await page.route(/\/lmstudio$/, async (r) => r.fulfill({ json: { inUse: true, server: true, token: 'none', startedByUs, model: { id: 'a', name: 'A', loaded: true } } }));
-    await page.route(/\/pc$/, async (r) => { const got = await r.fetch(); await r.fulfill({ response: got, json: { ...await got.json(), platform } }); });
-    const settings = async () => { await page.reload(); await page.evaluate(() => document.querySelector('[data-go="settings"]').click()); await page.locator('#settings #lm-fine').waitFor(); };
-    await settings(); assert.equal(await line.isVisible(), false, 'the person opened it');
-    startedByUs = true; await settings(); await line.waitFor(); await line.locator('summary').click(); await line.locator('.in').waitFor();
-    await until(String(words), async () => words.test(await line.locator('.in').innerText())); assert.deepEqual(page.faults, []);
-  }
-});
-
 test('what rings or arrives is seen on every screen, once: a timer and a text from the glasses', { skip: why }, async (t) => {
   const w = await watched(t, {}), text = (words) => w.ask(`put on my computer: ${words}`);
   await text('an old one');

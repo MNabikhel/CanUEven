@@ -211,7 +211,6 @@ function drawStopped() {
 }
 const using = (part) => part.contains(document.activeElement) && document.activeElement.matches('input, select, textarea');
 function drawStatus() {
-  sayNoWindow();
   if (!askedHealth) return;
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
@@ -523,7 +522,7 @@ async function refreshHealth() {
 
 /** CanUEven was away and is back: what was written about that is no longer so, and the open screen is read again. */
 function backAgain() {
-  away = false;
+  away = false; betterTrouble = '';
   for (const el of document.querySelectorAll('main p, main span, main div, main pre')) {
     if (el.children.length || !/^CanUEven (has stopped\.|已经?停止)/.test(el.textContent)) continue;
     wrote.delete(el);
@@ -551,7 +550,6 @@ function drawLm() {
   if (!settings) return;
   const viaLm = $('workiq').checked && form.elements.workiqVia.value === 'lmstudio' && !SERVICES[chosen()];
   $('lm-token-part').hidden = !(settings.keys?.lmstudio || viaLm || ['needed', 'refused', 'accepted'].includes(lm?.token));
-  $('lm-window').hidden = !(lm?.inUse && lm.startedByUs);
   if (!lm?.inUse) {                                            // a cloud service is in use: nothing is known about LM Studio until it is chosen and saved
     $('lm-checks').hidden = $('lm-fine').hidden = true;
     return;
@@ -596,12 +594,6 @@ function drawLm() {
   if (rows) $('model-help').hidden = true;                     // the row says why the list is empty, and what to do
 }
 
-const NO_WINDOW = {                                             // lms, which CanUEven starts it with, opens none
-  win32: 'CanUEven starts LM Studio without its window. To see it, end LM Studio in Task Manager (it can also be called llmster), then open LM Studio the usual way.',
-  darwin: 'CanUEven starts LM Studio without its window. To see it, end LM Studio in Activity Monitor (it can also be called llmster), then open LM Studio the usual way.',
-  linux: 'CanUEven starts LM Studio without its window. To see it, end LM Studio (it can also be called llmster), then open it the usual way.',
-};
-function sayNoWindow() { news($('lm-window-how'), NO_WINDOW[pc?.platform] ?? NO_WINDOW.linux); }      // the kind of computer can be known later than LM Studio
 let lmErrorFor = '';
 async function lmStep(what, route, forRow, data) {
   if (lmDoing) return;
@@ -1004,6 +996,7 @@ async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
   if ($('app-build').disabled) return;                       // pressed twice: once is enough
+  if (ownApps?.undecided()) { note('app-note', ownApps.undecided(), 'bad'); return; }      // who builds is not saved yet (panel/builder.js)
   let going = false;
   // pressed with the keyboard: the button is switched off, and then goes. A click or a tap moves nothing, so that no phone opens its keyboard
   if ([$('app-build'), $('app-build-glasses')].some((b) => document.activeElement === b && b.matches?.(':focus-visible') !== false)) $('app-want').focus();
@@ -1103,6 +1096,7 @@ window.addEventListener('message', (e) => {
 async function change(request) {
   const text = request.trim();
   if (!openApp || !text) { $('app-change').focus(); return; }
+  if (ownApps?.undecided()) { note('player-note', ownApps.undecided(), 'bad'); return; }
   $('app-change-go').disabled = true; $('player-fix').disabled = true;
   try {
     watching = (await post(`apps/${openApp.id}/change`, { request: text })).id;
@@ -1308,6 +1302,7 @@ function drawSettings() {
   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
   $('api-key').value = ''; $('workiq-ok').checked = false;
+  $('lm-window').checked = settings.lmWindow;
   drawProviderPart();
   drawLanguage();
   $('chinese').value = settings.chinese;
@@ -1346,7 +1341,7 @@ function filledIn() {
     language: $('language').value, chinese: $('chinese').value, betterHearing: $('better-hearing').checked, sendAfterPause: pauseWanted,
     showThinking: thinks === 'shown', think: thinks !== 'off', ownWindow: $('own-window').checked, remoteUrl: $('remote').value.trim(),
     ...(cloud ? { apiKey: $('api-key').value.trim(), workIq: false }
-      : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
+      : { lmToken: $('lm-token').value.trim(), lmWindow: $('lm-window').checked, workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
           ...($('workiq').checked ? { workIqVia: form.elements.workiqVia.value, workIqServer: $('workiq-server').value.trim() || 'workiq' } : {}) }),
   };
 }
@@ -1428,9 +1423,9 @@ async function setUpHearing() {
   const had = [$('better-set-up'), $('better-again')].includes(document.activeElement);
   betterDoing = true; betterTrouble = ''; drawHearing();
   try {
-    settings = await post('settings', { setUpHearing: true });
+    settings = await post('settings', { setUpHearing: true, ...(dirty ? { mark: settings.mark } : {}) });      // an open change: not over what another window saved
     $('better-hearing').checked = true;
-    if (dirty) { asSaved = JSON.stringify({ ...JSON.parse(asSaved), betterHearing: true }); changed(); } else drawSettings();
+    if (dirty) { if (asSaved) asSaved = JSON.stringify({ ...JSON.parse(asSaved), betterHearing: true }); changed(); } else drawSettings();
     drawHearing(); chat?.rest();                                          // the chat may still say to press it
     if (had) $('better-hearing').focus({ preventScroll: true });          // the button that had the keyboard is gone
     await refreshHealth();
