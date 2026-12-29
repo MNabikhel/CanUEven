@@ -252,7 +252,8 @@ const halt = (job) => { if (!job.done) { job.done = job.broken = true; job.off.a
 /** Asks the model for the steps. first: answers as soon as the first step is whole, with a job that goes on. */
 function writeSteps(ctx, first) {
   const job = { id: randomUUID(), page: ctx.page, off: new AbortController(), need: [], steps: [], done: false, broken: false, asked: performance.now(), at: Date.now() };
-  for (const old of jobs.values()) if (job.page && old.page === job.page) halt(old);      // this page asked for other steps: these come in their place
+  // the steps this page asked for before end once these are there: a wish that comes to nothing takes nothing away
+  const inPlace = () => { for (const old of jobs.values()) if (old !== job && job.page && old.page === job.page) halt(old); };
   return new Promise((resolve, reject) => {
     let shown = false, cut = false, goOn;  // cut: stopped here before the model was done
     const firstOut = new Promise((r) => { goOn = r; });
@@ -261,7 +262,7 @@ function writeSteps(ctx, first) {
       job.need = whole.need;
       job.steps = whole.steps.slice(0, -1);                                // the newest can still get another line
       if (first && !shown && job.steps.length) {
-        shown = true; goOn();
+        shown = true; goOn(); inPlace();
         // the second clock is for a computer that slept, when the first one stands still
         for (const [id, old] of jobs) if (performance.now() - old.asked > KEEP_MS || (old.done && Date.now() - old.at > KEEP_MS)) jobs.delete(id);
         jobs.set(job.id, job);
@@ -278,7 +279,7 @@ function writeSteps(ctx, first) {
       const { need, steps, more } = readSteps(reply);
       if (steps.length >= job.steps.length) Object.assign(job, { need, steps });
       job.done = true; job.broken = cut || more;                           // never "that was the last step" when it was not
-      if (!shown) resolve(job);
+      if (!shown) { if (job.steps.length) inPlace(); resolve(job); }
     }, (e) => { if (!shown) return reject(e); job.done = job.broken = true; return undefined; });
   });
 }

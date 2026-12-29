@@ -620,7 +620,7 @@ function showCard(options) {
   cardShown = true;
   const text = cardText(card), all = [...card.parts, card.fresh].filter(Boolean), whole = all.join('\n\n');
   $('lens').setAttribute('data-from', String(all.length > 1 ? text.indexOf(whole) + whole.length - all.at(-1).length : 0));   // where the newest part begins: the phone goes there
-  const screen = cardScreen(card.writing && cardPages(card).length ? { ...card, note: card.note || upNow() } : card, { back: !tools.open && tools.waiting, wait: waited() }), word = voiceWords(card.lang).thinking;
+  const screen = cardScreen(card.writing && cardPages(card).length ? { ...card, note: card.note || upNow() } : card, { back: !tools.open && tools.waiting, wait: waited(), up: Boolean(upNow()) }), word = voiceWords(card.lang).thinking;
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
   const drawn = letters.big && !card.writing && cardPages(card).length && paints() ? bigScreen(screen) : null;      // bigger letters
@@ -1101,6 +1101,7 @@ let busySince = 0;
 const seconds = () => (busy ? Math.floor((performance.now() - busySince) / 1000) : 0), beat = () => Math.floor(seconds() / BEAT_S);
 // a timer that is up rings only after the answer: until then its name stands there, instead of how long the answer takes
 const UP_WIDTH = 26, upNow = () => (busy && tools.dueNow ? cut(tools.dueNow, UP_WIDTH) : '');
+const stopKey = () => voiceWords(menuLang)[upNow() ? 'stopAnswer' : 'stop'];   // beside "Pasta is up" a bare "Tap: stop" would be about the timer
 const waited = () => upNow() || (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
 let thinkKey = '', thinkNow = null;        // thinkNow: "Thinking" before the computer has said what it heard
 setInterval(() => {
@@ -1329,8 +1330,8 @@ async function toggle() {
     const off = stopMic(), { query, rest, whole, id } = live.stop();
     st('Sending your question...', `sending ${(bytes / 32000).toFixed(1)} s of audio`);
     liveNew = null;
-    const said = words, wait = () => show(wordsFor(menuLang).thinking, { top: oneLine(said), bottom: [waited(), voiceWords(menuLang).stop].filter(Boolean).join('   '), stays: false,
-      voice: paints() ? { shapes: thinkShapes(voiceWords(menuLang).thinking, beat()), main: fewLines(said), bottom: [waited(), voiceWords(menuLang).stop].filter(Boolean).join('   ') } : null });
+    const said = words, wait = () => show(wordsFor(menuLang).thinking, { top: oneLine(said), bottom: [waited(), stopKey()].filter(Boolean).join('   '), stays: false,
+      voice: paints() ? { shapes: thinkShapes(voiceWords(menuLang).thinking, beat()), main: fewLines(said), bottom: [waited(), stopKey()].filter(Boolean).join('   ') } : null });
     thinkNow = () => (thinkNow ? wait() : null); wait();
     const sound = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body });
     const instead = replaces();
