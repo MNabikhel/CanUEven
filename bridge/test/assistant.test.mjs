@@ -55,6 +55,17 @@ test('"open my push-up app and add ten": the app that was named gets the rest, a
   assistant.seen(r.tool.id);
   const back = await say('undo that', { about: { kind: 'did', id: r.tool.id } }); assert.equal(back.reply, 'Taken back.'); assert.deepEqual(store.kept(pushups), {});
 });
+test('what fits a sentence to delete an app is offered, and the line that is tapped is the app, never the timer of that name', async () => {
+  const ids = ['Tea Timer', 'Tea Notes', '喝水记录', '喝水提醒'].map((name) => store.save('', { name }, COUNT));
+  try {
+    for (const [said, line, head] of [['delete the tea app', 'Delete the app Tea Timer', /^Which one\? Nothing is done yet\. /], ['删除喝水应用', '删除应用喝水记录', /^要哪一个？现在还什么都没做。/], ['delete the notes app', 'Delete the app Tea Notes', /^I did not do that\. Did you mean: /]]) {
+      const got = await say(said); assert.match(got.reply, head); assert.equal(got.tool.kind, 'meant'); assert.ok(got.tool.offers.some((o) => o.say === line), JSON.stringify(got.tool.offers));
+      const then = await say(line); assert.deepEqual([then.by, then.tool.kind, then.tool.do, line.endsWith(then.tool.name)], ['app', 'app', 'delete', true], line);
+    }
+    const timer = await say('delete the tea timer'); assert.equal(timer.tool?.kind, 'timer', 'without the word "app" it is the timer');
+    for (const id of ids) assert.ok(store.get(id), 'nothing is deleted without the tap');
+  } finally { for (const id of ids) store.remove(id); }
+});
 test('an app a model wrote gets no words because a phrase fits, only when it is named or on the display', async () => {
   assert.equal((await say('add ten')).reply, 'Add ten to what?'); assert.deepEqual(store.kept(pushups), {});
   const r = await say('add ten to Push-ups'); assert.match(r.reply, /10 today/); assert.deepEqual(store.kept(pushups), { n: 10 });

@@ -26,7 +26,6 @@ back, say or type the change again.
 
 ## The screen says something that is not so
 
-- After you set a timer, "That is not what I said" takes the timer away but does not say so.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
 - With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
   sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
@@ -38,8 +37,6 @@ back, say or type the change again.
 
 - "Set two timers ten minutes rice twenty minutes pasta", heard without a comma: both run, but without their
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
-- "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
-  is no app "push-up". Use the app's full name.
 - After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
   again on the glasses first.
 - "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside

@@ -1969,6 +1969,13 @@ test("glasses: \"That's not what I said\" replaces the misheard question, not th
   assert.deepEqual(askedAs(tool), ['ask-audio', 'ask-audio', 'ask-audio?instead=t2']);
 });
 
+test('glasses: "that is not what I said" after a timer shows that the timer is taken away', async () => {
+  await runPage({ asks: [[[Q2, 0], [{ done: true, heard: 'set a timer', reply: 'Timer', tool: { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' } }, 0]],
+    [[{ ...Q1, heard: 'that is not what I said' }, 0], [{ done: true, heard: 'that is not what I said', reply: 'Sorry. Please say it again.', forget: true, lang: 'en', tool: { kind: 'timer', do: 'stop', instead: [{ seconds: 600, label: '' }], lang: 'en' } }, 0]]],
+    steps: steps(`${speak} await page.until('the tool', () => !document.getElementById('tool-row').hidden); await page.until('free', idle); await askText('that is not what I said');
+      await page.until('what is gone', () => page.screen().main === 'Sorry. Please say it again.\\nThe timer is taken away.\\nTap to talk.');`) });
+});
+
 test('glasses: leaving the app right after choosing "That\'s not what I said" does not start the microphone', async () => {
   for (const leave of ['systemExit', 'doubleTap']) {
     const r = await runPage({ asks: [FIRST_ASK], steps: steps(`${answered1} page.menu(4); await page.wait(100); page.${leave}(); await page.wait(900);`) });
