@@ -109,8 +109,9 @@ after(async () => { if (bridge) await stopped(bridge); fake.close(); fs.rmSync(d
 
 test('notes off: nothing is set or written, and the glasses say how', async () => {
   const r = await say('Remind me on Friday at nine to call Sam');
-  assert.match(r.reply, /^Not set: .*notes are switched off.*My things/); assert.equal(r.tool, undefined);
-  assert.match((await say('周五九点提醒我给Sam打电话')).reply, /记事功能没有打开/);
+  // the whole way there, and that nothing waits meanwhile: the sentence has to be said once more
+  assert.match(r.reply, /^Not set: .*notes are switched off\. On the computer, open My things, then Notes, and switch them on\. Then say it again\.$/); assert.equal(r.tool, undefined);
+  assert.match((await say('周五九点提醒我给Sam打电话')).reply, /记事功能没有打开。请在电脑上打开“我的内容”里的“记事”并开启，然后再说一遍。$/);
   assert.equal(fs.existsSync(file), false);
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
 });
@@ -324,6 +325,7 @@ test('with notes switched off, only the reminders kept on the computer are said 
   assert.doesNotMatch(await ask('what are my reminders', { hour12: false }), /today/);
   assert.match(await ask('我有什么提醒', today), /^记事功能关闭时，保存在电脑上的提醒不会显示，也不会响起。.*\n今天正在计时的，可以说“显示计时器”。$/u);
   await request('POST', 'settings', { chinese: 'traditional' }, false);
+  assert.match((await say('下週五九點提醒我給Sam打電話')).reply, /請在電腦上打開「我的內容」裡的「記事」並開啟，然後再說一遍。$/);
   assert.match(await ask('我有什麼提醒', today), /^記事功能關閉時，保存在電腦上的提醒不會顯示，也不會響起。/u);
   await request('POST', 'settings', { chinese: 'simplified' }, false); await request('POST', 'pc/kept-switch', { on: true }, false);
   fs.rmSync(file, { force: true });
