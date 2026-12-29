@@ -525,7 +525,7 @@ async function refreshHealth() {
 
 /** CanUEven was away and is back: what was written about that is no longer so, and the open screen is read again. */
 function backAgain() {
-  away = false;
+  away = false; betterTrouble = '';
   for (const el of document.querySelectorAll('main p, main span, main div, main pre')) {
     if (el.children.length || !/^CanUEven (has stopped\.|已经?停止)/.test(el.textContent)) continue;
     wrote.delete(el);
@@ -1418,9 +1418,9 @@ async function setUpHearing() {
   const had = [$('better-set-up'), $('better-again')].includes(document.activeElement);
   betterDoing = true; betterTrouble = ''; drawHearing();
   try {
-    settings = await post('settings', { setUpHearing: true });
+    settings = await post('settings', { setUpHearing: true, ...(dirty ? { mark: settings.mark } : {}) });      // an open change: not over what another window saved
     $('better-hearing').checked = true;
-    if (dirty) { asSaved = JSON.stringify({ ...JSON.parse(asSaved), betterHearing: true }); changed(); } else drawSettings();
+    if (dirty) { if (asSaved) asSaved = JSON.stringify({ ...JSON.parse(asSaved), betterHearing: true }); changed(); } else drawSettings();
     drawHearing(); chat?.rest();                                          // the chat may still say to press it
     if (had) $('better-hearing').focus({ preventScroll: true });          // the button that had the keyboard is gone
     await refreshHealth();

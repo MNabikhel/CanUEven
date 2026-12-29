@@ -331,8 +331,8 @@ function hearing(settings, more = {}) {
   $('language').value = 'en'; $('better-hearing').checked = Boolean(settings.betterHearing);
   const names = { $, at, BETTER_HEARS: ['en', 'zh'], wrote, document: page, news: (el, text) => { if (wrote.get(el) === text) return false; wrote.set(el, text); el.textContent = text; return true; },
     chat: { rest() { at.rested = true; } }, post: async (route, body) => { at.sent.push([route, body]); return at.answer(); }, refreshHealth: async () => { at.health = at.then; } };
-  const source = piece('panel.js', 'let betterDoing = false', "betterDoing = false; drawHearing();\n}").replace(/\b(settings|health|dirty|asSaved)\b(?=[ ?.,)=;])(?!')/g, 'at.$1');
-  return { $, at, page, ...runs(`const pauseWanted = false, drawSettings = () => { at.drawn += 1; }, changed = () => { at.changed += 1; };\n${source}\nreturn { drawHearing, setUpHearing };`, names) };
+  const source = piece('panel.js', 'let betterDoing = false', "betterDoing = false; drawHearing();\n}").concat('\n', piece('panel.js', 'function backAgain() {', '\n}\n')).replace(/\b(settings|health|dirty|asSaved)\b(?=[ ?.,)=;])(?!')/g, 'at.$1');
+  return { $, at, page, ...runs(`const pauseWanted = false, drawSettings = () => { at.drawn += 1; }, changed = () => { at.changed += 1; }; let away = true;\n${source}\nreturn { drawHearing, setUpHearing, backAgain };`, names) };
 }
 test('"Hears better" is not read out again for each percent of its download', () => {
   const { $, at, drawHearing: draw } = hearing({ betterHearing: true }), live = () => $('better-note').attrs['aria-live'];
@@ -345,9 +345,28 @@ test('a choice whose box is hidden has the whole width for its words, not the na
   assert.match(sheet(), /\.option \{ display: grid; grid-template-columns: 20px 1fr/);
   assert.match(sheet(), /\.option:has\(> input\[hidden\]\) \{ display: block/);
 });
+test('"Set it up for me" beside an open change: another window\'s save is not covered up, and a key just used on Home is no fault', async () => {
+  const better = { name: 'The better one', here: false };
+  const { at, $, setUpHearing } = hearing({ betterHearing: false, better, mark: 'as read' }, { dirty: true, asSaved: '' });     // '': what is saved is another now (the key on Home)
+  at.answer = () => ({ language: 'en', betterHearing: true, better, mark: 'newer' });
+  await setUpHearing();
+  assert.deepEqual(at.sent, [['settings', { setUpHearing: true, mark: 'as read' }]], 'the bridge says no when another window saved meanwhile');
+  assert.deepEqual([$('better-note').textContent, at.asSaved, at.changed], ['', '', 1]);
+  at.dirty = false; await setUpHearing();
+  assert.deepEqual(at.sent[1], ['settings', { setUpHearing: true }], 'with nothing open the page shows what is saved, whoever saved it');
+});
+test('"CanUEven has stopped" does not stay beside the button once it runs again', async () => {
+  const { at, $, page, drawHearing, setUpHearing, backAgain } = hearing({ betterHearing: false, better: { name: 'The better one', here: false } });
+  for (const id of ['settings', 'apps', 'connectors', 'things']) $(id).hidden = true;
+  page.querySelectorAll = () => [$('better-note')];
+  at.answer = () => { throw new Error('CanUEven has stopped. Start it again.'); }; await setUpHearing();
+  assert.match($('better-note').textContent, /has stopped/);
+  backAgain(); drawHearing();
+  assert.doesNotMatch($('better-note').textContent, /has stopped/);
+});
 test('"Hears better" that is not here yet is one button: pressed, it is switched on, its progress stands there, then "In use."; a failure has "Try again"', async () => {
   const better = { name: 'The better one', here: false };
-  const { $, at, page, drawHearing: draw, setUpHearing } = hearing({ betterHearing: false, better }, { dirty: true, asSaved: '{"language":"en","betterHearing":false,"sendAfterPause":false}' });
+  const { $, at, page, drawHearing: draw, setUpHearing } = hearing({ betterHearing: false, better, mark: 'm' }, { dirty: true, asSaved: '{"language":"en","betterHearing":false,"sendAfterPause":false}' });
   const seen = () => ['better-hearing', 'licence', 'better-set-up', 'better-again', 'better-note'].filter((id) => !$(id).hidden);
   at.health = { stt: { ok: true, model: 'The standard one' } }; draw();
   assert.deepEqual(seen(), ['licence', 'better-set-up'], 'the licence before the press, and no box beside the button');
@@ -355,7 +374,7 @@ test('"Hears better" that is not here yet is one button: pressed, it is switched
   assert.deepEqual([seen(), $('better-note').textContent, at.rested], [['licence', 'better-set-up', 'better-note'], 'The disk is full.', undefined]);
   at.answer = () => ({ language: 'en', betterHearing: true, better }); at.then = { stt: { ok: true, model: 'The better one', note: 'Being downloaded, 3% done.' } };
   $('better-set-up').focus(); await setUpHearing();
-  assert.deepEqual(at.sent.at(-1), ['settings', { setUpHearing: true }]);
+  assert.deepEqual(at.sent.at(-1), ['settings', { setUpHearing: true, mark: 'm' }]);
   assert.deepEqual([seen(), $('better-hearing').checked, $('better-note').textContent], [['better-hearing', 'better-note'], true, 'Being downloaded, 3% done.']);
   assert.equal(page.activeElement, $('better-hearing'), 'the keyboard is not lost with the button');
   assert.ok(at.rested, 'the chat no longer says to press the button');
