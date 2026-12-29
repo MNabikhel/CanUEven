@@ -27,5 +27,8 @@ test('the screen that is named is offered', () => {
   assert.deepEqual(here('That is done on the computer: open CanUEven, then Connectors.'), { text: 'That is done under Connectors.', place: 'connect.add' });
   assert.equal(here('No to-do list is connected yet.\n\nOn the computer, open CanUEven, go to Connectors and add one.').place, 'connect.add');
   assert.equal(here('请在电脑上打开“我的内容”并开启。').text, '请打开“我的内容”并开启。');
+  // in traditional characters too, with the quotation marks of either
+  assert.deepEqual(here('沒有設定：而筆記功能沒有打開。請在電腦上打開「我的內容」裡的「記事」並開啟，然後再說一遍。'), { text: '沒有設定：而筆記功能沒有打開。請打開「我的內容」裡的「記事」並開啟，然後再說一遍。', place: 'things.notes' });
+  assert.deepEqual(here('請在電腦上打開 CanUEven，進入“連接”。'), { text: '請打開“連接”。', place: 'connect.add' });
   assert.deepEqual(here('Four.'), { text: 'Four.' });
 });

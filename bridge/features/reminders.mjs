@@ -453,7 +453,7 @@ export async function savedStay(tool, ctx) {
 const SAY = {
   en: {
     off: 'Not set: reminders for another day are kept on your computer, and notes are switched off. On the computer, open My things, then Notes, and switch them on. Then say it again.',
-    offList: 'The reminders kept on your computer are not shown, and do not ring, while notes are switched off. On the computer, open My things and switch them on.',
+    offList: 'The reminders kept on your computer are not shown, and do not ring, while notes are switched off. On the computer, open My things, then Notes, and switch them on.',
     hidden: 'Your reminders are shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".',
     damaged: (file) => `A file on your computer is damaged: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. To fix it: move that file somewhere else, for example to the desktop (your notes stay in it). Then open My things and switch notes on again: until you do, reminders do not ring.`,
     shut: (file) => `A file on your computer cannot be opened: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. Close other programs that may be using the file, then try again.`,
@@ -475,7 +475,7 @@ const SAY = {
   },
   zh: {
     off: '没有设置：其他日子的提醒要保存在电脑上，而记事功能没有打开。请在电脑上打开“我的内容”里的“记事”并开启，然后再说一遍。',
-    offList: '记事功能关闭时，保存在电脑上的提醒不会显示，也不会响起。请在电脑上打开“我的内容”并开启。',
+    offList: '记事功能关闭时，保存在电脑上的提醒不会显示，也不会响起。请在电脑上打开“我的内容”里的“记事”并开启。',
     hidden: '提醒只在加密连接上显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     damaged: (file) => `电脑上有一个文件损坏了：${file}。里面保存着你的记事，以及记事功能是否打开。已经设置的提醒仍会响起，但现在不能设置新的。解决办法：把这个文件移到别处，例如桌面（记事仍在文件里）。然后在电脑上打开“我的内容”，重新开启记事功能；开启之前，提醒不会响起。`,
     shut: (file) => `电脑上有一个文件打不开：${file}。里面保存着你的记事，以及记事功能是否打开。已经设置的提醒仍会响起，但现在不能设置新的。请关闭可能正在使用它的其他程序，然后再试一次。`,
