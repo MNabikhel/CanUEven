@@ -23,7 +23,7 @@ test('one tap covers the changes to that app: the first is asked about, the next
   together.start(APP.id);
   const first = await w.say('change Push-Ups so that it counts days in a row');
   assert.equal(first.tool.do, 'offer'); assert.equal(first.tool.covers, true); assert.equal(first.tool.name, 'Push-Ups'); assert.equal(first.tool.to, 'OpenAI');
-  assert.match(first.reply, /Send to OpenAI for Push-Ups\?[\s\S]*What you say about this app goes there too/);
+  assert.match(first.reply, /Send to OpenAI for Push-Ups\?[\s\S]*Your words about it go there until you close it\. It can take several paid requests\./);
   assert.equal(w.begun.length, 0, 'nothing is sent before the tap');
   assert.ok((await w.tap(first.tool.ticket)).id);
   assert.equal(w.begun[0][1].tapped, true);

@@ -26,7 +26,9 @@ const REPORT_ZH = /^(我)(?:刚刚?|已经)?[^我，]{1,3}了/u, DONE_ZH = /^(?:
 
 /** Ways to take it apart, finest first: [[part, ...], ...], at most seven, each with 2 to 4 parts in the order said. */
 export function ways(text) {
-  const s = twice(String(text ?? '').replace(/\s+/g, ' ').trim()).replace(FILL, (_, a, b) => a || b).replace(FILL_ZH, '，').replace(/^(?:first|firstly)[ ,]+/i, '').trim();
+  const said = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (said.length > 2 * LONGEST) return [];                                // before anything reads it: a long one takes long
+  const s = twice(said).replace(FILL, (_, a, b) => a || b).replace(FILL_ZH, '，').replace(/^(?:first|firstly)[ ,]+/i, '').trim();
   if (s.length < 5 || s.length > LONGEST) return [];
   const zh = HAN.test(s), report = (zh ? REPORT_ZH : REPORT).exec(plain(s)), cuts = [];
   // what follows "open Water and ..." is for that app, whose verbs nobody else knows: "pour", "brew"

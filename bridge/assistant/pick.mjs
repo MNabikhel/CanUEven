@@ -282,7 +282,7 @@ function numbersIn(low, counted) {
   return out;
 }
 /** Is this value there, in this order, with nothing but small words left out in between? */
-function saidSo(value, low) {
+export function saidSo(value, low) {
   if (HAN.test(value)) return low.replace(/\s/g, '').includes(value.replace(/\s/g, ''));
   const all = wordsOf(low).map((w) => [w, stem(w)]), want = wordsOf(value).map(stem);
   if (!want.length) return false;
@@ -317,7 +317,7 @@ export async function honest(step, text) {
   return { deed: step.deed, values };
 }
 /** The lengths of time in a sentence, in seconds. */
-function lengthsIn(low) { const out = []; let rest = low; for (let i = 0; i < 4; i++) { const t = lengthOfTime(rest); if (!t) break; out.push(t.seconds); rest = rest.slice(t.to); } return out; }
+export function lengthsIn(low) { const out = []; let rest = low; for (let i = 0; i < 4; i++) { const t = lengthOfTime(rest); if (!t) break; out.push(t.seconds); rest = rest.slice(t.to); } return out; }
 
 /** One question to the model, and one more try when its reply cannot be read: [{ deed, values, sentence }]. [] when none fits, with lost when neither reply could be used.
  *  Lines that are not on the menu and steps with nothing of the request in them (an example repeated) are noise and fall away.

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { makePages } from '../pages.mjs';
+import { makePages, asServed } from '../pages.mjs';
 import { stillRunning, cleanEnv as withoutShellSettings } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -184,7 +184,9 @@ const bytesOf = (route, headers) => new Promise((resolve, reject) => {
     const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
   }).on('error', reject);
 });
-const onDisk = (address) => fs.readFileSync(path.join(here, '..', ...(address === 'sdk.js' ? ['node_modules/@evenrealities/even_hub_sdk/dist/index.js'] : [address])));
+// (two files of a part of the app: glasses/line.js fetches them when it needs them)
+const SODIUM = { 'glasses/sodium.js': 'libsodium-wrappers', 'glasses/sodium-core.js': 'libsodium' };
+const onDisk = (address) => (SODIUM[address] ? asServed(address, fs.readFileSync(fileURLToPath(import.meta.resolve(SODIUM[address])))) : fs.readFileSync(path.join(here, '..', ...(address === 'sdk.js' ? ['node_modules/@evenrealities/even_hub_sdk/dist/index.js'] : [address]))));
 
 test('pages and scripts are sent compressed to a browser that takes it, and answers never are', async () => {
   for (const route of ['', 'sdk.js', 'glasses/index.js']) {
@@ -435,6 +437,30 @@ test("a screen reader hears the screen's notes once, when they change", () => {
   assert.match(panel, /setAttribute\('aria-busy', 'true'\)[^]*finally \{ \$\('lens'\)\.setAttribute\('aria-busy', 'false'\)/);
 });
 
+test('a Settings screen left open over an update does not offer the version that is installed by now', () => {
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), code = panel.slice(panel.indexOf('function drawUpdate('), panel.indexOf('async function loadUpdate('));
+  const draw = (upd) => {
+    const page = {}, $ = (id) => (page[id] ??= {});
+    new Function('$', 'note', 'upd', 'found', `let updDoing = '', updError = ''; ${code}; drawUpdate();`)($, (id, text) => { $(id).textContent = text; }, upd, { latest: '9.9.9', newer: true });
+    return page;
+  };
+  const before = draw({ version: '9.9.8' }), after = draw({ version: '9.9.9' });
+  assert.ok(!before['update-get'].hidden); assert.equal(before['update-note'].textContent, 'Version 9.9.9 is available.');
+  assert.equal(after['update-get'].hidden, true); assert.equal(after['update-note'].textContent, 'This is the newest version.');
+});
+
+test('a download of a new version that fails says why at once, and can be started again', async () => {
+  const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), code = panel.slice(panel.indexOf('function drawUpdate('), panel.indexOf("$('update-check').addEventListener"));
+  const page = {}, $ = (id) => (page[id] ??= {}), WHY = 'GitHub could not be reached. Check your internet connection.';
+  let fail, tick;
+  const update = new Function('$', 'note', 'call', 'post', 'setInterval', 'clearInterval', `let upd = { version: '9.9.8' }, found = { latest: '9.9.9', newer: true }, updDoing = '', updError = ''; ${code}; return updateStep;`)(
+    $, (id, text) => { $(id).textContent = text; }, async () => ({ version: '9.9.8', busy: true, count: { done: 272, total: 455 } }), () => new Promise((_, no) => { fail = no; }), (f) => { tick = f; return 1; }, () => {});
+  const over = update('download'); await tick();
+  assert.match(page['update-note'].textContent, /272 of 455/); assert.equal(page['update-get'].disabled, true);
+  fail(new Error(WHY)); await over;
+  assert.equal(page['update-note'].textContent, WHY); assert.equal(page['update-get'].disabled, false); assert.equal(page['update-check'].disabled, false);
+});
+
 test("Home's standing notes are shown without being read out each time the screen opens", async () => {
   // drawCode, refreshPc and note() run against a small stand-in for the page, as the screen opens
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
@@ -443,9 +469,9 @@ test("Home's standing notes are shown without being read out each time the scree
     + part('function note(', 'const lens =');
   const el = () => ({ hidden: true, textContent: '', className: '', value: '0', disabled: false, hasAttribute: () => false });
   const open = async (data) => {
-    const page = { say: el(), 'fw-note': el(), 'vpn-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el() };
-    const run = new Function('$', 'call', 'drawStatus', `let pc; const drawWays = () => drawCode(); ${code}; return refreshPc;`)(
-      (id) => page[id], async () => data, () => {});
+    const page = { say: el(), 'fw-note': el(), 'vpn-note': el(), 'sim-note': el(), qr: el(), step1: el(), way: el(), version: el(), sim: el(), 'phone-way': el() };
+    const run = new Function('$', 'call', 'drawStatus', 'phoneWay', `let pc; const drawWays = () => drawCode(); ${code}; return refreshPc;`)(
+      (id) => page[id], async () => data, () => {}, () => '');
     await run();
     return page;
   };
@@ -498,10 +524,10 @@ test("the room kept clear for Settings' Save bar is kept only on Settings, so Tr
 test('the screen links to the guides it names and promises only what CanUEven does', () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
-  // A guide is opened with one click, not hunted for by its file name.
+  // A guide is opened with one click, not hunted for by its file name. (An empty address is this page once more.)
   const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.includes('mark.svg'), 'the sign in the tab, from this computer');
-  for (const h of hrefs.filter((x) => x !== 'mark.svg')) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com|lmstudio\.ai\/$|github\.com\/modelscope\/FunASR\/blob\/main\/MODEL_LICENSE$|huggingface\.co\/(FunAudioLLM|istupakov)\/)/, h);
+  for (const h of hrefs.filter((x) => x && x !== 'mark.svg')) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com|lmstudio\.ai\/$|github\.com\/modelscope\/FunASR\/blob\/main\/MODEL_LICENSE$|huggingface\.co\/(FunAudioLLM|istupakov)\/)/, h);
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere'));
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md'));
   assert.match(fs.readFileSync(path.join(here, '..', '..', 'README.md'), 'utf8'), /^### From anywhere$/m, 'the link lands on a heading');
@@ -543,8 +569,9 @@ test('show thinking: the reply arrives live, thinking first, and the final answe
   assert.match(r.headers['content-type'], /ndjson/);
   const events = lines(r.text);
   assert.deepEqual(events[0], { heard: 'capital of France?' });
-  assert.deepEqual(events[1], { thinking: 'The user asks about France.' });
-  assert.deepEqual(events[2], { answer: 'Par' });
+  assert.deepEqual(events[1], { question: true }, 'no order: nothing is done for it, so it may be asked again when the answer is lost');
+  assert.deepEqual(events[2], { thinking: 'The user asks about France.' });
+  assert.deepEqual(events[3], { answer: 'Par' });
   assert.deepEqual(events.at(-1), { done: true, heard: 'capital of France?', reply: 'Paris.' });
   assert.equal(lm.requests[0].stream, true);
   // the next question's history holds the answer only
@@ -578,11 +605,16 @@ test('an answer cut off by the length limit ends with "...", so it is not taken 
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
+test('an order is not said to be a plain question: its answer may be lost, and it may have been done', async () => {
+  const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'set a timer for ten minutes' }) });
+  const events = lines(r.text); assert.equal(events.at(-1).tool?.kind, 'timer', r.text); assert.ok(events.every((e) => !e.question), r.text);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
 test('show thinking still works with a model server that cannot stream', async () => {
   lm.ignoreStream = true; lm.reply = { content: 'Four.' };
   const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'after three?' }) });
   lm.ignoreStream = false;
-  assert.deepEqual(lines(r.text), [{ heard: 'after three?' }, { done: true, heard: 'after three?', reply: 'Four.' }]);
+  assert.deepEqual(lines(r.text), [{ heard: 'after three?' }, { question: true }, { done: true, heard: 'after three?', reply: 'Four.' }]);
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
@@ -1191,7 +1223,7 @@ test('started again just after a new version was installed: it says to close the
 
 test('says so plainly when LM Studio is not running', async () => {
   const deadPort = await freePort(), p2 = await freePort(), home = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-lmhome-'));
-  fs.mkdirSync(path.join(home, '.lmstudio'));                              // it is installed, only not running
+  const bin = path.join(home, '.lmstudio', 'bin'); fs.mkdirSync(bin, { recursive: true }); fs.writeFileSync(path.join(bin, process.platform === 'win32' ? 'lms.exe' : 'lms'), '');      // it is installed and was opened, only not running
   const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, HOME: home, USERPROFILE: home, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
   try {
     let r;

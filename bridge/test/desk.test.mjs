@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-01234
 // ---- the feature alone ----------------------------------------------------------------------
 let replies = [], wrote = [];
 const zhIn = (s) => /[\u4e00-\u9fff]/.test(s);
-const context = (text = '', more = {}) => ({ text, zh: zhIn(text), lang: zhIn(text) ? 'zh' : 'en', aside: false, before: deskBefore(), about: null, folder: path.join(os.tmpdir(), 'canueven-none'), cfg: { provider: {}, workIq: null },
+const context = (text = '', more = {}) => ({ text, zh: zhIn(text), lang: zhIn(text) ? 'zh' : 'en', aside: false, before: deskBefore(more.aside ? [] : more.talk?.(), more.turn), about: null, folder: path.join(os.tmpdir(), 'canueven-none'), cfg: { provider: {}, workIq: null },
   script: async (t) => t, talk: () => [], kept: () => false, write: async (o) => { wrote.push(o); const r = replies.length > 1 ? replies.shift() : replies[0]; return typeof r === 'function' ? r() : r ?? ''; }, ...more });
 async function ask(text, more) {
   const ctx = context(text, more), asked = await desk.match(text, ctx);
@@ -111,6 +111,18 @@ test('"put that" takes the last answer: of the conversation, or of a service, wh
   saw({ feature: 'connect', reply: 'Do this?', tool: { kind: 'connect' } });
   assert.match((await ask('Put that on my computer', { aside: true, talk })).reply, /no answer/, 'a question to the wearer is not an answer, and an older answer is not meant');
   assert.match((await ask('Put that on my computer')).reply, /no answer/); assert.equal(waiting().length, 3);
+});
+
+test('what a service said to one side is not "that" for the other, stays marked, and goes with every clearing', async () => {
+  const PC = { turn: 'c0123456789a' }, put = (more) => ask('Put that on my computer', more);
+  deskSaw({ feature: 'connect', reply: 'Dentist at nine.' }, context());
+  deskSaw({ feature: 'connect', reply: 'Choir at eight.' }, context('', PC));
+  await put(PC); assert.equal((await put()).tool.text, ''); assert.deepEqual(waiting().map((x) => [x.text, x.from]), [['Dentist at nine.', 'connected'], ['Choir at eight.', 'connected']]);
+  for (const why of ['idle', 'new', 'settings', 'everything']) {
+    for (const side of [{}, PC]) deskSaw({ feature: 'connect', reply: 'Dentist at nine.' }, context('', side));
+    desk.forget(why); for (const side of [{}, PC]) assert.match((await put(side)).reply, /no answer/, why);
+  }
+  for (const side of [{}, PC]) { deskSaw({ feature: 'connect', reply: 'Dentist at nine.' }, context('', side)); assert.match((await put({ ...side, cfg: { provider: {}, workIq: {} } })).reply, /Work IQ is on/); }
 });
 
 test('their own words are put there as they are, without the model', async () => {
@@ -350,6 +362,65 @@ test('nothing of it is in a file or in the log, and "forget everything" empties 
   for (const [f, held] of lookAgain(() => walk(dataDir).map((x) => [x, fs.readFileSync(x)]))) assert.ok(!held.includes(SECRET), f);
   assert.match(log, /-> desk/, 'LOG_TEXT is on, and only the feature is named'); assert.ok(!log.includes(SECRET)); assert.ok(!log.includes('my own words')); assert.ok(!log.includes('Priya'));
   await say('Forget everything'); assert.deepEqual(await list(), []);
+});
+
+/** A sentence typed in the chat of this computer's page. */
+const typed = async (text) => JSON.parse((await request('POST', 'chat/say', { text, language: 'en', at: { screen: 'home' } }, own())).text.trim().split('\n').at(-1)).line;
+const PUT = 'Put that on my computer', newest = async () => { const [t] = await list(); return t && (t.from ? [t.text, t.from] : t.text); };
+
+test('said on the glasses "that" is what the glasses were answered; typed on the computer, what its page was', async () => {
+  await say('Forget everything'); assert.equal((await typed(PUT)).tool, undefined); assert.equal((await say(PUT)).tool, undefined);
+  model = 'Paris.'; await typed('What is the capital of France?');
+  assert.match((await say(PUT)).reply, /no answer to put/, 'the glasses were answered nothing: not what the computer was'); assert.deepEqual(await list(), []);
+  model = 'Bananas are yellow.'; await say('Which color are bananas?');
+  model = 'Rome.'; await typed('What is the capital of Italy?');
+  assert.equal((await say(PUT)).tool.text, 'Bananas are yellow.'); assert.equal(await newest(), 'Bananas are yellow.');
+  assert.equal((await typed(PUT)).tool.do, 'there'); assert.equal(await newest(), 'Rome.');
+  // what is beside the conversation on the one side takes nothing from the other
+  await typed('Set a timer for five minutes'); await request('POST', 'pc/desk-copied', { id: (await list())[1].id }, own());
+  assert.equal((await say(PUT)).tool.text, 'Bananas are yellow.'); assert.equal(await newest(), 'Bananas are yellow.', 'said again, it is the same again');
+  // the page with the drawn glasses is this computer's; the glasses' own page is not, also in the simulator on this computer
+  model = 'Madrid.'; await request('POST', 'ask-text', { text: 'What is the capital of Spain?' }, own());
+  model = 'Lisbon.'; await request('POST', 'ask-text', { text: 'What is the capital of Portugal?' }, { headers: { ...own().headers, 'X-Page': 'abcd1234' } });
+  await typed(PUT); assert.equal(await newest(), 'Madrid.'); await say(PUT); assert.equal(await newest(), 'Lisbon.');
+  await say('Forget everything');
+});
+
+test('"shorter" on the glasses, a draft, five texts and a new conversation: each side keeps to its own', async () => {
+  model = 'Bananas are yellow and grow in warm places.'; await say('What about bananas?');
+  model = 'Rome.'; await typed('What is the capital of Italy?');
+  model = 'Bananas are yellow.'; await say('Shorter'); await say(PUT); assert.equal(await newest(), 'Bananas are yellow.');
+  model = 'Yes, from March.'; const { tool } = await typed('Write a reply to Priya: yes, from March'); assert.equal(tool.do, 'draft');
+  await say(PUT); assert.equal(await newest(), 'Bananas are yellow.', 'the draft stands on the computer');
+  await typed(PUT); assert.equal(await newest(), 'Yes, from March.');
+  for (const n of ['one', 'two', 'three']) await say(`Put on my computer: ${n}`);
+  model = 'Four.'; await say('What is two and two?'); assert.match((await say(PUT)).reply, /already/); model = 'Rome.'; await typed('Which city has the Forum?');
+  await request('POST', 'pc/desk-copied', { id: (await list())[0].id }, own()); await say(PUT); assert.equal(await newest(), 'Four.');
+  await say('New conversation'); for (const x of await list()) await request('POST', 'pc/desk-copied', { id: x.id }, own());
+  assert.match((await say(PUT)).reply, /no answer/); assert.match((await typed(PUT)).text, /no answer/); assert.deepEqual(await list(), []);
+});
+
+test('a connected service: each side has what it was told, with its name, and none of it travels again', async (t) => {
+  const w = await watched(t, { answer: 'Paris.' }), page = { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } };
+  const type = async (text) => JSON.parse((await w.post('chat/say', { text, language: 'en', at: { screen: 'home' } }, page)).text.trim().split('\n').at(-1)).line, there = async () => (await w.post('pc/desk', {}, page)).json.texts;
+  assert.equal((await w.post('pc/connect-example', {}, page)).status, 200);
+  const told = (await w.ask('What is on my calendar tomorrow?')).reply; assert.match(told, /Sample/);
+  await type('What is the capital of France?'); const got = await w.ask(PUT);
+  assert.equal(got.tool.text, ''); let [item] = await there(); assert.equal(item.text, told); assert.ok(item.from, 'marked as from a service');
+  await w.post('pc/desk-copied', { id: item.id }, page);
+  await type('What is on my calendar tomorrow?'); await w.ask('What is the capital of France?');
+  const line = await type(PUT); assert.equal(line.tool.text, ''); [item] = await there(); assert.match(item.text, /Sample/); assert.ok(item.from);
+  assert.equal(w.model.got('Sample'), false, 'and the model has none of it');
+});
+
+test('with Work IQ on neither side puts an answer there, and none is left when it is switched off', async (t) => {
+  const w = await watched(t, { answer: 'The offer is 4 million.', env: { WORK_IQ: '1', WORK_IQ_VIA: 'program', WORK_IQ_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-workiq.mjs')}"` } }), page = { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } }, simulator = { from: 'computer', headers: { ...page.headers, 'X-Page': 'abcd1234' } };
+  const type = async (text) => JSON.parse((await w.post('chat/say', { text, language: 'en', at: { screen: 'home' } }, page)).text.trim().split('\n').at(-1)).line;
+  assert.match((await type('How high is the offer?')).text, /4 million/); assert.match((await w.ask('How high is the offer?', simulator)).reply, /4 million/);
+  assert.match((await type(PUT)).text, /Work IQ is on/); assert.match((await w.ask(PUT, simulator)).reply, /Work IQ is on/);
+  assert.equal((await w.post('settings', { workIq: false }, page)).status, 200);
+  assert.match((await type(PUT)).text, /no answer/); assert.match((await w.ask(PUT, simulator)).reply, /no answer/);
+  assert.deepEqual((await w.post('pc/desk', {}, page)).json.texts, []);
 });
 
 test('on a draft "No, I said April" is about the draft; behind a newer answer nothing is', async () => {

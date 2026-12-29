@@ -15,6 +15,7 @@ import { makeTools } from '../glasses/index.js';
 import timer from '../glasses/timer.js';
 import list from '../glasses/list.js';
 import did from '../glasses/did.js';
+import { MARKS } from '../panel/chat-page.js';
 
 // ---- stand-ins -----------------------------------------------------------------------
 const PRESS = Object.keys(ACTIONS).filter((id) => ACTIONS[id].kind === 'press');
@@ -166,6 +167,17 @@ test('6: taking it back in words does what the button does; "never mind" alone t
   assert.deepEqual(s.did.saved.at(-1), { think: false });
 });
 
+test('"stop using Claude" starts a new conversation, and its answer is the first line of it; "forget everything" meanwhile keeps nothing', async () => {
+  for (const [also, kept] of [[null, 1], ['everything', 0]]) {
+    const s = standIn({ where: 'claude', rules: () => ({ action: 'answers.local', values: {} }) }), save = s.hands.save;
+    s.world.settings.provider = 'anthropic';
+    s.hands.save = async (body) => { await save(body); s.engine.forget('settings'); if (also) s.engine.forget(also); };
+    const line = await s.engine.say({ text: 'stop using Claude', language: 'en' }, {});
+    assert.match(line.text, /this computer/);
+    assert.deepEqual(s.engine.view().lines.map((l) => l.id), kept ? [line.id] : [], also ?? 'only the change');
+  }
+});
+
 test('6: a save that forgets the conversation keeps the line of the chat that made it', async () => {
   const s = standIn();
   const save = s.hands.save;
@@ -224,6 +236,15 @@ test('about CanUEven there is no free answer, and without a model there is the s
   const none = standIn({ ready: false });
   assert.equal((await none.engine.say({ text: '天空是什么颜色', language: 'zh' }, {})).text, FIXED.setUp.zh);
   assert.deepEqual([none.did.written, none.did.asked], [[], []]);
+});
+
+test('a model that did not fit into the memory is asked again, as the screens say; the status still says that it is not there', async () => {
+  const s = standIn({ ready: false }), health = s.hands.health;
+  s.hands.health = async () => { const h = await health(); return { ...h, llm: { ...h.llm, code: 'not loaded', error: 'LM Studio could not load the model.' } }; };
+  assert.equal((await s.engine.say({ text: 'what is two plus two' }, {})).text, 'Four.');
+  assert.deepEqual(s.did.asked, ['what is two plus two']);
+  const state = await look(s.hands);
+  assert.deepEqual([state.ai, state.modelReady, trouble(state)], ['here', false, 'lm-model']);
 });
 
 test('one sentence at a time, Stop says so, and lines are forgotten with the questions', async () => {
@@ -477,6 +498,30 @@ test('a wish about letter size with no app open is answered plainly, and no mode
   assert.deepEqual(s.did.written, []);
 });
 
+test('with an app open, a screen without it changes that app only by its name; Try it and Apps change it as before', async (t) => {
+  const id = 'abcdefabcdef', put = (dir) => {
+    const at = path.join(dir, 'apps', id); fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, 'about.json'), JSON.stringify({ kind: 'glasses', name: 'Water Tracker', about: 'Made up for a check', uses: [] }));
+    fs.copyFileSync(new URL('../glassapps/included/fridge-shelf/app.js', import.meta.url), path.join(at, 'app.js'));
+  };
+  const w = await watched(t, { before: put }), page = { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } };
+  const type = async (text, at, language = 'en') => JSON.parse((await w.post('chat/say', { text, language, at }, page)).text.trim().split('\n').at(-1)).line;
+  const jobs = async () => (await w.get('pc/own-apps', { from: 'computer' })).json.jobs.map((j) => j.request);
+  // each build is over before the next sentence: the stand-in writes no app
+  const over = async () => { for (let i = 0; i < 200 && (await w.get('pc/own-apps', { from: 'computer' })).json.jobs.some((j) => j.state === 'building'); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const open = async () => { const line = await type('open Water Tracker', { screen: 'try' }); assert.equal(line.tool?.do, 'run', line.text); assert.ok(!line.tool.view.closed, 'it stays open'); };
+  for (const screen of ['settings', 'home', 'things', 'connectors']) {
+    await open();
+    assert.equal((await type('make the letters bigger', { screen })).text, FIXED.letters.en, screen);
+    assert.equal((await type('把字调大一点', { screen }, 'zh')).text, FIXED.letters.zh, screen);
+    for (const text of ['make it bigger', 'undo that', 'make the numbers blue']) assert.equal((await type(text, { screen })).work, undefined, `${screen}: ${text}`);
+  }
+  assert.deepEqual(await jobs(), [], 'nothing is being built');
+  for (const [text, at] of [['make the water tracker bigger', { screen: 'settings' }], ['make the letters bigger', { screen: 'try' }], ['make the letters bigger', { screen: 'apps' }], ['make the letters bigger', { screen: 'apps', app: id }], ['make the letters bigger', { screen: 'home', trying: true }]]) {
+    await open(); const line = await type(text, at); assert.equal(line.work?.id, id, `${JSON.stringify(at)}: ${line.text}`); assert.deepEqual(await jobs(), [text]); await over();
+  }
+});
+
 test('an English screen is answered in English, also when speech is set to Mandarin only', async (t) => {
   const w = await watched(t, { env: { STT_LANGUAGE: 'zh' } });
   const got = await w.post('chat/say', { text: 'what do you hold?', language: 'en' }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });
@@ -685,11 +730,40 @@ test('an AI on this computer is asked to pick nothing: one call, and its answer'
   assert.deepEqual([line.text, line.show, s.did.written], ['Four.', undefined, []]);
 });
 
-test('"yes" while something waits to be kept points at its button', async () => {
-  const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?', tool: { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' } }) } });
-  await s.engine.say({ text: 'remember my locker is 112' }, {});
-  s.world.rule = null;
-  for (const word of ['yes', 'ok']) assert.equal((await s.engine.say({ text: word }, {})).text, FIXED.pressKeep.en, word);
+test('"yes" does nothing itself: the buttons of what waits move under it, until it was answered', async () => {
+  const keep = { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' };
+  const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?\n"my locker is 112"\n(Only a tap on the glasses keeps it. On this computer, use My things.)', tool: keep }) } });
+  const first = await s.engine.say({ text: 'remember my locker is 112' }, {});
+  assert.deepEqual([first.text, first.next], ['Keep this?', [keep]]);
+  s.world.rule = null; const before = s.did.featured.length;
+  for (const word of ['yes', 'ok']) { const line = await s.engine.say({ text: word }, {}); assert.deepEqual([line.text, line.next], [FIXED.pressKeep.en, [keep]], word); }
+  assert.equal(s.engine.view().lines.filter((l) => l.next).length, 1, 'one offer, one button');
+  assert.deepEqual(s.did.featured.slice(before).filter(([r]) => r.startsWith('POST')), []);
+  assert.equal((await s.engine.say({ text: 'yes', at: { settled: ['k1'] } }, {})).text, FIXED.noYes.en, 'answered on the page');
+  // a note to forget: each with its own button and its own words
+  s.world.rule = { name: 'kept', run: async () => ({ reply: 'Forget this?\n\ntoday 9:00:\nmy locker is 112\n\n(Only a tap on the glasses forgets it. On this computer, use My things.)', tool: { kind: 'kept', do: 'forget', lang: 'en', items: [{ id: 'k1', at: Date.now(), text: 'my locker is 112' }] } }) };
+  const gone = await s.engine.say({ text: 'forget my locker', at: { settled: ['k1'] } }, {}); s.world.rule = null;
+  assert.deepEqual([gone.press.place, gone.next, gone.tool], ['things.notes', undefined, undefined]); assert.match(gone.text, /Press "Delete" under a note/); assert.doesNotMatch(JSON.stringify(gone), /112/, 'the words of the note stay where they are kept');
+  const { next } = gone; assert.deepEqual((await s.engine.say({ text: 'yes' }, {})).next, next);
+  // a choice of the chat's own: what was asked stands there again, once, and its button is not in two places
+  const asked = await s.engine.say({ text: 'add to my notes: buy ink' }, {});
+  await s.engine.say({ text: 'yes' }, {}); const again = await s.engine.say({ text: 'yes' }, {});
+  assert.equal(again.text, `${FIXED.pressIt.en} ${asked.text}`); assert.equal(again.choose[0].do.action, 'note.keep'); assert.equal(s.engine.view().lines.filter((l) => l.choose).length, 1);
+  assert.equal(s.did.featured.some(([r]) => r === 'POST kept-save'), false);
+});
+
+test('words about a button or a tap are only said where there is one', async () => {
+  const about = Object.entries(FIXED).filter(([, t]) => typeof t.en === 'string' && (/\b(?:press|button|tap)\b/i.test(t.en) || /按钮|请按|轻点/.test(t.zh))).map(([id]) => id);
+  assert.deepEqual(about.sort(), ['listens', 'pressIt', 'pressKeep', 'tapIt'], 'a new one needs its button, and a line here');
+  for (const [id, a] of Object.entries(ACTIONS)) {
+    if (a.kind === 'press') assert.ok(Object.hasOwn(MARKS, a.pressPlace ?? a.place), `${id}: its place is on no screen`);
+    for (const t of [a.ask, a.kind === 'show' ? a : null].filter(Boolean)) assert.doesNotMatch(`${typeof t.en === 'string' ? t.en : ''}`, /\b(?:button|tap)\b/i, id);
+  }
+  // a button that is named stands on the page under that name
+  const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  const words = ['chat/actions.mjs', 'chat/engine.mjs'].map(read).join('\n').replace(/\/\/ .*$/gm, ''), page = ['panel.html', 'panel.js', ...fs.readdirSync(new URL('../panel', import.meta.url)).filter((n) => n.endsWith('.js')).map((n) => `panel/${n}`)].map(read).join('\n');
+  const named = new Set([/\b(?:[Pp]ress|then|or|[Tt]ick|[Cc]hoose|[Oo]pen) "([^"\n]{2,60})"/g, /"([^"\n]{2,60})" (?:stands|beside|under|below)\b/g, /(?:按|点|勾选|选|打开)“([^”\n]{1,40})”/g].flatMap((r) => [...words.matchAll(r)].map((m) => m[1])).filter((n) => !n.includes('${')));
+  assert.ok(named.size > 10, [...named].join()); assert.deepEqual([...named].filter((n) => !page.includes(n)), []);
 });
 
 test('two things asked at once open no screen by themselves', async () => {
@@ -721,7 +795,7 @@ test('"add to notes" shows the words on a card, and only its button keeps them',
   assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), []);
   assert.equal(card.choose[0].label, FIXED.turnAndKeep.en);
   await s.engine.act(card.choose[0].do);
-  assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), [['POST kept-switch', { on: true }], ['POST kept-save', { text: 'bed 4 dressing not done' }]]);
+  assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), [['POST kept-switch', { on: true }], ['POST kept-save', { text: 'bed 4 dressing not done', talk: true }]]);
 });
 
 test('a look-up is answered by the glasses\' own rules, never by the model', async () => {

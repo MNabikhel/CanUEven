@@ -329,7 +329,8 @@ test('"forget that" forgets the thing just shown, after a tap; later it is an or
 test('keeping the same again and saying no puts the earlier one back; "no" does nothing to an older thing', async () => {
   const id = await keep('the ladder is in the shed'), again = await keep('the ladder is in the shed'); await press('kept-no', { id: again });
   assert.ok(JSON.parse(onDisk()).items.some((i) => i.id === id)); await press('kept-no', { id: 'unknown' });
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(onDisk()), items: [...JSON.parse(onDisk()).items, { id: 'old', at: 5, kind: 'said', text: 'old thing' }] })); assert.equal((await press('kept-no', { id: 'old' })).ok, false); assert.match(onDisk(), /old thing/);
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(onDisk()), items: [...JSON.parse(onDisk()).items, { id: 'old', at: 5, kind: 'said', text: 'old thing' }] })); const late = await press('kept-no', { id: 'old' }); assert.equal(late.ok, false); assert.match(onDisk(), /old thing/);
+  assert.match(late.zh, /^还留着/, 'its words in Chinese too, not the promise of them');
 });
 
 test('what someone wrote in the file by hand is not lost', async () => {

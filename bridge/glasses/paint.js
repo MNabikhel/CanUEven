@@ -11,10 +11,17 @@ export const WIDTH = 576, HEIGHT = 288;
 export const MOST_SHAPES = 600, MOST_POINTS = 4000, MOST_DEEP = 6;
 export const FONT = '"Noto Sans", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 
+// A code or a password is read here and typed somewhere else, so no letter may look like another one. In the letters of many a phone
+// l looks like I, and 4x40 is drawn as 4×40. With code: true a text is painted in letters of one width, each by itself in its own place.
+const CODE_FONT = 'ui-monospace, Menlo, Consolas, "Roboto Mono", "DejaVu Sans Mono", monospace', CODE_STEP = 0.62;
+export const codeWide = (text, size) => [...String(text)].length * CODE_STEP * size;
+
 const num = (v, otherwise = 0, low = -5000, high = 5000) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : otherwise);
 const nums = (v) => (Array.isArray(v) ? v.map((x) => num(x)) : []);
 /** Brightness 0 (off, see-through) to 15 (brightest), as a grey. */
-const grey = (level) => { const l = Math.round(num(level, 15, 0, 15) * 17); return `rgb(${l},${l},${l})`; };
+const same = (level) => level;
+let shine = same;                                                  // how bright a step is, while one picture is painted (paint)
+const grey = (level) => { const l = Math.round(shine(num(level, 15, 0, 15)) * 17); return `rgb(${l},${l},${l})`; };
 const turn = (degrees) => ((num(degrees) - 90) * Math.PI) / 180;      // 0 is up, and it goes clockwise, as on a clock
 
 // Icons, on a square of 24 x 24, drawn with lines.
@@ -83,6 +90,34 @@ export function linesThatFit(words, fits) {
   return keepCompany(rows, fits).map(said);
 }
 
+/** A text with no room of its own that would run off the picture is given the room there is, so that it is made smaller
+ *  or ends in "…" instead. 0: leave it. Only a text of several words that starts on the picture: a sign or a figure on
+ *  its way out is meant to. wide: what it measures. */
+export function fitted(s, wide) {
+  const x = num(s.at?.[0]), most = s.align === 'center' ? 2 * Math.min(x, WIDTH - x) - 16 : s.align === 'right' ? x - 8 : WIDTH - x - 8;
+  // one long figure too, when it is wider than the whole picture: nobody means both its ends to be off it
+  return x >= 0 && x <= WIDTH && most >= 120 && wide > most + 16 && (/\S\s+\S|[\u3400-\u9fff]{4}/.test(String(s.text)) || (s.align === 'center' && wide > WIDTH)) ? most : 0;
+}
+
+/** Is the middle of this phone's zero empty, as in an O? Looked at once, on a canvas of its own. */
+let plain; const middleOf = (c) => { const m = c.measureText('0'); return (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2; };
+function plainZero() {
+  if (plain === undefined) try {
+    const c = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d', { willReadFrequently: true });
+    c.font = `700 80px ${CODE_FONT}`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('0', 50, 50);
+    plain = !c.getImageData(47, Math.round(50 + middleOf(c)) - 3, 6, 6).data.some((v) => v > 60);
+  } catch { plain = false; }
+  return plain;
+}
+function code(c, s, x, y, size, dotted) {
+  const step = codeWide('0', size), all = [...String(s.text).slice(0, 400)], from = (x || 0) - (s.align === 'right' ? step * all.length : 0);
+  c.font = `${s.bold ? 700 : 500} ${size}px ${CODE_FONT}`; c.fillStyle = grey(s.light); c.textBaseline = 'middle'; c.textAlign = 'center';
+  all.forEach((ch, i) => {
+    const at = from + (i + 0.5) * step; c.fillText(ch, at, y || 0);
+    if (ch === '0' && dotted) { c.beginPath(); c.arc(at, (y || 0) + middleOf(c), Math.max(1.3, size * 0.065), 0, 2 * Math.PI); c.fill(); }
+  });
+}
+
 const KINDS = {
   box(c, s) { const [x, y, w, h] = nums(s.box); const p = new Path2D(); p.roundRect(x, y, Math.max(0, w || 0), Math.max(0, h || 0), num(s.round, 0, 0, 300)); ink(c, p, s); },
   circle(c, s) { const [x, y, r] = nums(s.circle); const p = new Path2D(); p.arc(x, y, Math.max(0, r || 0), 0, 2 * Math.PI); ink(c, p, s); },
@@ -94,11 +129,16 @@ const KINDS = {
   },
   line_(c, s) { ink(c, pathOf(nums(s.path), s), { ...s, fill: undefined }); },
   area(c, s) { ink(c, pathOf(nums(s.area), { smooth: s.smooth, closed: true }), { fill: s.line === undefined ? 15 : undefined, ...s }); },
-  text(c, s) {
+  text(c, s, zero) {
     const [x, y] = nums(s.at), size = num(s.size, 24, 8, 300), words = String(s.text).slice(0, 400);
+    if (s.code) { code(c, s, x, y, size, zero()); return; }
     c.font = `${s.bold ? 700 : s.thin ? 300 : 500} ${size}px ${FONT}`; c.fillStyle = grey(s.light); c.textBaseline = 'middle'; c.textAlign = ['left', 'center', 'right'].includes(s.align) ? s.align : 'left';
-    const room = num(s.room, 0, 0, 2000);                             // the most it may be wide: broken into lines, or made narrower
+    // the most it may be wide: broken into lines, or made narrower. Within a group the place is not the picture's
+    const as = num(s.room, 0, 0, 2000) ? null : c.getTransform?.();
+    const room = num(s.room, 0, 0, 2000) || (as && as.b === 0 && as.e === 0 ? fitted(s, c.measureText(words).width) : 0);
     if (!room) { c.fillText(words, x || 0, y || 0); return; }
+    // a figure that was given its room here: smaller, all of it, never "98765…"
+    if (!num(s.room, 0, 0, 2000) && /^[\d.,:+%-]+$/.test(words)) { c.font = c.font.replace(/[\d.]+px/, `${Math.floor((size * room) / c.measureText(words).width)}px`); c.fillText(words, x || 0, y || 0); return; }
     const most = Math.round(num(s.lines, 1, 1, 12)); let own = size, lines = linesThatFit(words, (t) => c.measureText(t).width <= room);
     // a little smaller rather than cut: a name nobody could foresee ("Printer cartridges black") is then read in full
     while (lines.length > most && own * 0.93 >= Math.max(18, size * 0.74)) { own *= 0.93; c.font = c.font.replace(/[\d.]+px/, `${own}px`); lines = linesThatFit(words, (t) => c.measureText(t).width <= room); }
@@ -114,8 +154,8 @@ const KINDS = {
 };
 
 /** Paints a picture (a list of shapes) on a 2d context of 576 x 288, on black. */
-export function paint(c, shapes) {
-  c.save(); const sharp = c.canvas?.width / WIDTH || 1; c.setTransform(sharp, 0, 0, sharp, 0, 0); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, WIDTH, HEIGHT);
+export function paint(c, shapes, { plainZero: zero = plainZero, light = same } = {}) {
+  shine = light; c.save(); const sharp = c.canvas?.width / WIDTH || 1; c.setTransform(sharp, 0, 0, sharp, 0, 0); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, WIDTH, HEIGHT);
   let shapesLeft = MOST_SHAPES, pointsLeft = MOST_POINTS;
   const all = (list, deep) => {
     if (!Array.isArray(list) || deep > MOST_DEEP) return;
@@ -126,10 +166,10 @@ export function paint(c, shapes) {
       }
       const kind = s.path ? 'line_' : ['box', 'circle', 'arc', 'area', 'text', 'icon'].find((k) => s[k] !== undefined);
       const points = s.path ?? s.area; if (points && (pointsLeft -= points.length / 2) < 0) continue;
-      if (kind) try { KINDS[kind](c, s); } catch { /* this one is left out */ }
+      if (kind) try { KINDS[kind](c, s, zero); } catch { /* this one is left out */ }
     }
   };
-  all(shapes, 0); c.restore();
+  try { all(shapes, 0); } finally { shine = same; c.restore(); }
 }
 
 /** The canvas as brightness, one byte (0 to 255) for each dot, row by row. */

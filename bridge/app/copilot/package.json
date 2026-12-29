@@ -1,0 +1,8 @@
+{
+  "name": "canueven-copilot-part",
+  "private": true,
+  "description": "GitHub's program for Copilot. Fetched only when somebody chooses GitHub Copilot (copilot-part.mjs), never with the other parts.",
+  "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.16"
+  }
+}

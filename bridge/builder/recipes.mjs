@@ -582,12 +582,13 @@ function meant(list, text) {
   const holds = low.map((t, i) => [` ${t} `, i]).filter(([t]) => (HAN.test(s) ? size(s) > 1 && t.includes(s) : s && t.includes(` ${s} `)));
   return holds.length === 1 ? holds[0][1] : -1;
 }
-function changedList(list, s, most, many, least, knows) {
+// several new lines at once are judged as in the wish that made the list: the person's own words count
+function changedList(list, s, most, many, least, knows, together = (more) => more.every(knows)) {
   const zh = HAN.test(s);
   let m = s.match(ADD) ?? (zh ? match(s, ZH_ADD) : null);
   if (m) {
     const more = /^(?:an?|the|more|some) /i.test(m[1]) ? null : lines(listOf(m[1], most, 1, many));
-    const next = more?.every(knows) && [...list, ...more.filter((t) => !list.some((had) => had.toLowerCase() === t.toLowerCase()))];
+    const next = more && together(more) && [...list, ...more.filter((t) => !list.some((had) => had.toLowerCase() === t.toLowerCase()))];
     return next && next.length > list.length && next.length <= many ? next : null;
   }
   m = s.match(DROP) ?? (zh ? match(s, ZH_DROP) : null);
@@ -612,6 +613,9 @@ const CHANGES = {
   },
   rounds(f, s) {
     const zh = HAN.test(s), t = simple(s);
+    // the number of rounds alone: "six rounds", "六组"
+    const alone = zh ? t.match(rx(`^(${ZN})${ZH_ROUND}$`)) : s.match(rx(`^(${NUM}) rounds?$`));
+    if (alone) { const n = (zh ? zhNumber : numberOf)(alone[1]); return goodRounds(n) ? { rounds: n } : null; }
     if (!(zh ? /改|换|设|变|每|加|减|多|少|不休息|不要休息|取消休息/u.test(t) : /^(?:make|set|change|let|put|move)\b|^(?:add|do|have) .*\brounds?\b|^(?:no|without) rest\b|\b(?:more|fewer|less) rounds?\b/i.test(s))) return null;
     if (!zh && /^add (?:a|one|another) (?:more )?round$/i.test(s)) return goodRounds(f.rounds + 1) ? { rounds: f.rounds + 1 } : null;
     const more = zh ? t.match(rx(`^(?:再加|再来|加|多|少|减)(${ZN})${ZH_ROUND}$`)) : s.match(rx(`^(?:add |do )?(${NUM}) (?:(?:more|fewer|less) rounds?|rounds? (?:more|fewer|less))$`));
@@ -622,7 +626,7 @@ const CHANGES = {
     const next = { ...('work' in p ? { work: p.work } : {}), ...('rest' in p ? { rest: p.rest } : {}), ...('rounds' in p ? { rounds: p.rounds } : {}) };
     return Object.keys(next).length && WHOLE.rounds({ ...f, ...next }) ? next : null;
   },
-  daily(f, s) { const items = changedList(f.items, s, ITEM, MOST_ITEMS, 1, knownLine); return items && { items }; },
+  daily(f, s) { const items = changedList(f.items, s, ITEM, MOST_ITEMS, 1, knownLine, listed); return items && { items }; },
   picker(f, s) { const choices = changedList(f.choices, s, CHOICE, MOST_CHOICES, 2, knownChoice); return choices && { choices }; },
   countdown(f, s, now) {
     if (/^(?:make it )?(?:every year|yearly)$|^每年(?:都数)?$/iu.test(simple(s))) return { yearly: true };
@@ -644,7 +648,7 @@ export function changedRecipe(was, said, lang = 'en', now = new Date(), { alread
   const called = s.match(RENAME) ?? match(s, ZH_RENAME);
   if (called) {
     const next = cut(HAN.test(called[1]) ? called[1] : title(tidy(called[1])), NAME);
-    if (/^(?:a (?:day|night|week|wrap|draw|tie)|nothing|quits|off|even|sick|in|out|up|back|later|now|soon|today|tonight|tomorrow|done|good|fine|that|this|it|again|here|over|first|last|wrong|right|whatever|anything|something|when\b.*)$/i.test(called[1]) || wordsIn(next) > 5 || next === name) return null;
+    if (/^(?:a (?:day|night|week|wrap|draw|tie)|nothing|quits|off|even|sick|in|out|up|back|later|now|soon|today|tonight|tomorrow|done|good|fine|that|this|it|again|here|over|first|last|wrong|right|whatever|anything|something|when\b.*)$/i.test(called[1]) || wordsIn(next) > 8 || next === name) return null;
     return recipe(was.kind, { ...was.fields, name: next });
   }
   const next = CHANGES[was.kind](was.fields, s, now);

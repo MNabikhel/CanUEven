@@ -517,16 +517,27 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
     for (const again of [1, 2, 3]) { await say(said); assert.deepEqual(timers(), ['pasta'], `${said} ${again}`); }
   }
   await clear();
-  // the chat on the computer cannot take back what its screen started: it never answers as if it had
-  const typed = async (text) => {
-    const r = await fetch(`http://localhost:${port}/k/${KEY}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${port}` }, body: JSON.stringify({ text, language: 'en', at: {} }) });
+  // the chat on the computer takes back a timer or list change only for the page that says it carried it out (by the line's
+  // mark), once; test/undo-chat.test.mjs has it with the page itself
+  const typed = async (text, at = {}) => {
+    const r = await fetch(`http://localhost:${port}/k/${KEY}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${port}` }, body: JSON.stringify({ text, language: 'en', zone: 'UTC', at }) });
     const got = (await r.text()).trim().split('\n').map((l) => JSON.parse(l)).at(-1);
     assert.ok(got.line, JSON.stringify(got)); return got.line;
   };
-  for (const [order, said] of [['set a pasta timer for ten minutes', 'take that back'], ['set a rice timer for twenty minutes', 'take it back'], ['set an egg timer for five minutes', 'undo']]) {
-    assert.equal((await typed(order)).tool?.kind, 'timer');
-    for (const again of [1, 2]) assert.match((await typed(said)).text, /^Not taken back\./, `${said} ${again}`);
+  const by = (line) => ({ around: { did: line.mark } });
+  for (const [order, said, kind] of [['set a pasta timer for ten minutes', 'take that back', 'timer'], ['set an egg timer for five minutes', 'undo', 'timer'], ['make a shopping list: milk, eggs', '撤销', 'list']]) {
+    const line = await typed(order); assert.equal(line.tool?.kind, kind);
+    const back = await typed(said, by(line));
+    assert.deepEqual([back.tool?.kind, back.tool?.do], [kind, 'undo'], `${said}: ${back.text}`);
+    const again = await typed('undo', by(line));
+    assert.equal(again.tool, undefined, again.text); assert.match(again.text, /^Not taken back\.|^没有撤回/, again.text);
   }
+  // only the sentence just before, and only from the page that carried it out
+  const rice = await typed('set a rice timer for twenty minutes');
+  assert.equal((await typed('undo')).tool, undefined);
+  await typed('why are bananas good for you');
+  const late = await typed('undo', by(rice));
+  assert.equal(late.tool, undefined, late.text); assert.match(late.text, /^Not taken back\./);
   // two times in one Chinese sentence are two reminders, no app takes the second half, and undo takes both
   for (const [said, back] of [['提醒我下午两点和四点喝水', '撤回'], ['下午两点和四点提醒我喝水', 'take that back']]) {
     await clear(); const r = await say(said); tools.away();
@@ -546,7 +557,7 @@ test('"stop" and "don\'t" end nothing that was not meant, and the last word hold
   const of = (t) => meaning(t, there);
   for (const t of ["don't", "Don't save that", "stop, I'm serious", "stop it I'm talking to my boss", 'stop the music', 'stop talking', "don't stop the timer"]) assert.equal(of(t), null, t);
   for (const t of ["stop please I'm done cooking", "oh stop that, I don't want it any more", 'Stop the timer it is finish']) assert.ok(of(t), t);
-  assert.equal(of('stop the timer, no wait, pause it, I\'m getting a coffee').say, 'Pause the timer');
+  assert.deepEqual(of('stop the timer, no wait, pause it, I\'m getting a coffee').tool, { kind: 'timer', do: 'pause', timer: true });      // timer: and not the reminder beside it
   // the length said twice over is for something else: the timer that runs keeps its own
   assert.notEqual(meaning("Two minutes on the naughty step— no, I mean, time out, two minutes.", { ...there, about: { kind: 'timer', timers: [{ label: 'pasta', seconds: 540, left: 500 }], last: { kind: 'timer', did: 'start' } } })?.tool?.do, 'set');
 });
@@ -613,7 +624,9 @@ test('what was not done is said, a remark starts nothing, and tonight is tonight
     assert.equal(got.tool, undefined, said);
   }
   for (const said of ['路上要四十分钟', '路上要四十分钟。', '开车过去大概要半个小时', '整个会议要两个小时']) assert.equal((await on(said))?.tool, undefined, said);
-  for (const said of ['煮面要十分钟', '泡面，三分钟']) assert.equal((await on(said))?.tool?.do, 'start', said);
+  assert.equal((await on('泡面，三分钟'))?.tool?.do, 'start');
+  // 要 only says how long it takes: offered to be tapped, not started (test/stated-time.test.mjs)
+  assert.equal((await on('煮面要十分钟'))?.tool?.kind, 'meant');
   assert.equal((await on('我有哪些提醒')).reply, '你没有提醒。');                  // none at all: said, never left to the model
   const late = clockAnswer(timerRequest('今天晚上十点提醒我锁门'), { zone: 'UTC', zh: true }, Date.parse('2026-12-23T04:00:00Z'));
   assert.equal(late.tool?.at, Date.parse('2026-12-23T22:00:00Z'), late.reply);

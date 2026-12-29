@@ -4,6 +4,7 @@
 // it is wanted, what is going on: "我怕忘了", "面还硬着呢"). One part that is none of these, and the whole sentence
 // is left to the model.
 import { zhNumber } from '../said.mjs';
+import { namesIn } from '../../talk/timer.mjs';
 
 // ---- lengths of time --------------------------------------------------------------------
 const N = '(?:\\d+(?:\\.\\d+)?|[零一二两三四五六七八九十百]+|俩|仨)';
@@ -220,12 +221,15 @@ export function means(said, ctx) {
     });
     if (got) return got;
   }
-  const more = only(list, (p) => {
+  // 煮面那个还没好，再加五分钟 with several timers: which one is told by the name (talk/timer.mjs)
+  const running = ctx?.about?.timers ?? ctx?.timers ?? [], whose = running.length > 1 ? namesIn(s, running) : null;
+  const one = whose?.named.length === 1 && !whose.out.length ? whose.named[0] : '';
+  const more = !one && (whose?.named.length || whose?.out.length) ? null : only(list, (p) => {
     const m = p.m.match(MORE);
     if (!m || p.times.length !== 1 || /分$/u.test(p.times[0].said)) return null;    // "加五分" is points
     if (m[4].startsWith('给') && !m[2] && !m[3]) return null;                        // "给我三分钟" asks a person
     if (m[4] === '加' && !m[1] && !m[2] && !m[3] && !free) return null;
-    return `再加${plain(p.times[0].seconds)}`;
+    return `${one && `给${one}`}再加${plain(p.times[0].seconds)}`;
   }, re(`${ALONG.source}|${SHORT.source}`));
   if (more) return more;
   return only(list, (p) => (free && SHOW.some((r) => r.test(p.m)) ? '计时器还剩多久' : null));

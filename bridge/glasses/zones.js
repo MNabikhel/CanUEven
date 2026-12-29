@@ -167,7 +167,8 @@ export default {
         // without the clocks once more when the answer has just listed them, or when they would not fit
         const again = answer.length && (tool.listed || said.length + rows.length + tail.length > LINES);
         const words = [...said, ...(again ? [] : rows.map((r) => cut(`${r.name}${t.colon}${r.time}${t.comma}${r.part}`))), ...tail];
-        if (!canPaint()) return words;
+        // the bands have one line of words. Where the answer says what that line does not ("say which"), the words are shown
+        if (!canPaint() || (answer.length && (tool.must ?? []).some((l) => l !== head))) return words;
         return zonesScene({ rows, head, keys: t.keys, words, places: tool.places, from, at: ms, now: is, fair: fairHours(tool.places, from, from + DAY) });
       },
       down: () => step(false),

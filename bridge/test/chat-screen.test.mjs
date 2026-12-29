@@ -69,11 +69,11 @@ async function screen(t, { lang = 'en', on = 'home', places = [] } = {}) {
   computer = fresh();
   const marks = {};
   for (const name of places) { marks[name] = page.createElement('div'); marks[name].dataset.place = name; main.append(marks[name]); }
-  const s = { page, body, main, menu, host, marks, at: { screen: on }, went: [], tools: [], confirmed: [], changed: 0, yes: true, lang, computer };
+  const s = { page, body, main, menu, host, marks, at: { screen: on }, went: [], tools: [], confirmed: [], changed: 0, yes: true, lang, computer, answers: [] };
   const shown = () => host.querySelectorAll('button, p, span, h1').filter((e) => page.seen(e, host));
   Object.assign(s, {
     start: async () => {
-      s.chat = startChat({ host, go: (to, more) => { s.went.push([to, more]); s.at = { screen: to, ...more }; if (s.pageLooks) s.chat.look(); }, at: () => s.at, language: () => s.lang, tool: async (x) => { s.tools.push(x); await null; return true; }, shows: (words) => s.onScreen === words, confirm: async (x) => { s.confirmed.push(x); return s.yes; }, changed: () => { s.changed += 1; } });
+      s.chat = startChat({ host, go: (to, more) => { s.went.push([to, more]); s.at = { screen: to, ...more }; if (s.pageLooks) s.chat.look(); }, at: () => s.at, language: () => s.lang, answered: (said, text) => s.answers.push([said, text]), tool: async (x) => { s.tools.push(x); await null; return true; }, shows: (words) => s.onScreen === words, confirm: async (x) => { s.confirmed.push(x); return s.yes; }, changed: () => { s.changed += 1; } });
       s.field = host.querySelector('input');
       s.send = host.querySelector('.chat-field button');
       await until(() => computer.asked.some(([a]) => a === 'GET chat')); await rest();
@@ -93,13 +93,22 @@ async function screen(t, { lang = 'en', on = 'home', places = [] } = {}) {
   return s;
 }
 
+for (const [name, tool, opens] of [['a long answer opens the conversation', undefined, true], ['one that the display on the page shows too does not: "forget everything" would end on an empty page', { kind: 'forgotten' }, false]]) test(name, async (t) => {
+  const s = await screen(t), was = globalThis.getComputedStyle, make = s.page.createElement;
+  t.after(() => { globalThis.getComputedStyle = was; }); globalThis.getComputedStyle = () => ({ lineHeight: '20px' });
+  s.page.createElement = (tag) => Object.defineProperty(make(tag), 'offsetHeight', { configurable: true, get: () => 200 });
+  await s.start(); computer.says['forget everything'] = { line: { id: 'l1', text: 'Everything is forgotten.', ...(tool ? { tool } : {}) } };
+  await s.say('forget everything'); await until(() => /forgotten/.test(s.text())); await rest();
+  assert.equal(/This conversation/.test(s.text()), opens, s.text());
+});
+
 test('one field and one button: grey while empty, blue with words, and three sentences on Home only', async (t) => {
   const s = await screen(t); await s.start();
   assert.equal(s.field.placeholder, 'What do you need?'); assert.equal(s.send.textContent, 'Send'); assert.equal(s.send.className.includes('chat-next'), false);
   assert.deepEqual(s.buttons(), ['What can my glasses do?', 'Only listen for Mandarin', 'Make me a push-up counter']);
   s.type('hello'); assert.ok(s.send.className.includes('chat-next')); assert.ok(s.body.className.includes('chat-typing'));
   s.type(''); assert.equal(s.body.className.includes('chat-typing'), false);
-  for (const [on, hint] of [['apps', 'What app do you want?'], ['settings', 'What should change?'], ['things', 'What do you need?']]) {
+  for (const [on, hint] of [['apps', 'What do you need?'], ['settings', 'What should change?'], ['things', 'What do you need?']]) {
     s.at = { screen: on }; await s.chat.look(); assert.equal(s.field.placeholder, hint); assert.deepEqual(s.buttons(), []);
   }
   s.at = { screen: 'apps', app: 'pushups' }; await s.chat.look(); assert.equal(s.field.placeholder, 'What should be different?');
@@ -107,6 +116,18 @@ test('one field and one button: grey while empty, blue with words, and three sen
   assert.equal(s.field.placeholder, 'Ask about setting up'); assert.equal(s.buttons()[0], 'What is LM Studio?');
   computer.state = { ai: 'here', company: '', step: 'connect' }; await s.chat.look(); assert.equal(s.buttons()[0], 'Nothing happens after I scan');
   assert.equal(s.page.head.children.filter((e) => e.tag === 'style').length, 1);
+});
+
+test('what was done stays said when the place it names does not come', async (t) => {
+  const s = await screen(t); await s.start();
+  computer.says['stop using Claude'] = { line: { id: 'l1', text: 'Questions stay on this computer now.', show: { place: 'home.choose' }, ran: true } };
+  await s.say('stop using Claude'); await new Promise((r) => { setTimeout(r, 1900); });
+  assert.match(s.text(), /Questions stay on this computer now/); assert.doesNotMatch(s.host.querySelector('.chat-read').textContent, /not on the screen/);
+});
+
+test('Apps keeps its own field for a wish beside the chat, whoever builds', async () => {
+  const { STYLE } = await import(pathToFileURL(at('panel/chat-style.js')).href);
+  assert.doesNotMatch(STYLE, /#wish|#app-want|#app-ideas|chat-cloud-build/);
 });
 
 test('a sentence: what is sent, the words as they come, the place opened and marked, and Take back', async (t) => {
@@ -226,6 +247,24 @@ test('what waits for a yes is shown whole and runs only on its own press', async
   await s.say('timer'); await until(() => s.tools.length); assert.deepEqual(s.tools, [{ kind: 'timer', seconds: 60 }]);
 });
 
+test('a note to keep has its own button; answered there or on the display, it is asked nowhere any more', async (t) => {
+  const s = await screen(t, { places: ['things.notes', 'connect.calendar'] }); await s.start();
+  const keep = { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' };
+  const at = () => s.said().filter(([a]) => a === 'POST chat/say').at(-1)[1].at.settled;
+  computer.says.one = { line: { id: 'a', text: 'Keep this?', next: [keep] } }; computer.says.yes = { line: { id: 'b', text: 'Press the button below to keep it.', next: [keep] } };
+  await s.say('one'); await until(() => s.button('Keep it')); await s.say('yes'); await until(() => /button below/.test(s.big()) && s.button('Keep it')); assert.equal(at(), undefined);
+  s.button('Keep it').press(); await until(() => s.big() === 'Kept. It is in My things.'); assert.deepEqual(s.confirmed, [keep]);
+  s.button('Open').press(); await until(() => s.marks['things.notes'].className.includes('chat-here'));
+  s.button('Earlier').press(); assert.equal(s.button('Keep it'), undefined, 'the same offer in an older line'); s.button('Close').press();
+  // too late: the reason alone
+  computer.says.late = { line: { id: 'd', text: 'Keep this?', next: [{ ...keep, id: 'k3' }] } }; s.yes = { why: 'Not kept: that was too long ago. Say it once more.' };
+  await s.say('late'); await until(() => s.button('Keep it')); s.button('Keep it').press(); await until(() => s.big() === 'Not kept: that was too long ago. Say it once more.');
+  // an answer that names a place opens it on a press, with what was named
+  const named = []; s.marks['connect.calendar'].dispatchEvent = (e) => named.push([e.type, e.detail]);
+  computer.says.next = { line: { id: 'e', text: "I can't see your calendar.", tool: { kind: 'plug' }, open: { place: 'connect.calendar', values: { calendar: 'outlook' } } } };
+  await s.say('next'); await until(() => s.button('Open')); s.button('Open').press(); await until(() => named.length); assert.deepEqual(named, [['chat-show', { calendar: 'outlook' }]]);
+});
+
 test('the lines of two orders are shown once, and Take back reaches what the screen started', async (t) => {
   const s = await screen(t); await s.start();
   const undone = { kind: 'did', do: 'undone', id: 'd1' };
@@ -314,8 +353,8 @@ test('a screen reader hears once what there is to say yes to, not what the scree
   const s = await screen(t); await s.start();
   const read = () => s.host.querySelector('.chat-read').textContent;
   computer.says.milk = { line: { id: 'm', text: 'Do this?', parts: [{ from: 'Tasks', text: 'one is open' }], next: [{ kind: 'kept', id: 'k', title: 'Delete the list' }] } };
-  await s.say('milk'); await until(() => s.button('Do this'));
-  assert.equal(read(), 'Do this?\nTasks: one is open\nDelete the list\nDo this');
+  await s.say('milk'); await until(() => s.button('Keep it'));
+  assert.equal(read(), 'Do this?\nTasks: one is open\nDelete the list\nKeep it');
   computer.says.slow = { line: { id: 'c', text: 'Do you mean this?', choose: [{ label: 'Think first', do: { action: 'x', values: {} } }] } };
   await s.say('slow'); await until(() => s.button('Think first')); assert.equal(read(), 'Do you mean this?\nThink first');
   s.onScreen = 'Build this as an app?';
@@ -443,4 +482,40 @@ test('My notes: the Delete button that is drawn a moment later is scrolled into 
   details.append(button);
   await until(() => seen.length);
   assert.deepEqual(seen, [['nearest', '124px']]);
+});
+
+test('an AI\'s answer is also handed to the page, for the display on Try it; the program\'s own lines and orders are not', async (t) => {
+  const s = await screen(t, { on: 'try' }); await s.start();
+  computer.says['how long do eggs boil'] = { words: ['Nine', 'Nine minutes.'], line: { id: 'a', text: 'Nine minutes.' } };
+  await s.say('how long do eggs boil'); await until(() => s.answers.length);
+  assert.deepEqual(s.answers, [['how long do eggs boil', 'Nine minutes.']]);
+  computer.says['open settings'] = { line: { id: 'b', text: 'Here is Settings.' } };
+  await s.say('open settings'); await rest();
+  computer.says['a timer'] = { words: ['10'], line: { id: 'c', text: '10 minutes.', tool: { kind: 'timer' } } };
+  await s.say('a timer'); await rest();
+  assert.equal(s.answers.length, 1);
+  const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(read('panel.js'), /answered: \(said, text\) => \{ if \(!inSight\(\)\) return; look\?\.away\(\); shows\.answers\(said, text/);
+});
+
+test('what rings or came stands on one line above the field: it takes no keyboard, moves no answer, stays through a redraw, and its button does one thing', async (t) => {
+  const s = await screen(t, { on: 'settings' }); await s.start();
+  computer.says['how long do eggs boil'] = { line: { id: 'a', text: 'Nine minutes.' } };
+  await s.say('how long do eggs boil'); await until(() => s.big() === 'Nine minutes.');
+  s.type('and soft'); s.field.focus();
+  const line = s.host.querySelector('.chat-news'), read = s.host.querySelector('.chat-read'), before = read.textContent; let pressed = 0;
+  assert.equal(line.hidden, true);
+  s.chat.news({ words: (w) => ["Time's up: Tea", w('ok')], press: () => { pressed += 1; } });
+  assert.match(s.text(), /Time's up: Tea/); assert.equal(s.big(), 'Nine minutes.'); assert.equal(s.page.activeElement, s.field); assert.equal(s.field.value, 'and soft');
+  assert.equal(read.textContent, before, 'the page says it itself');
+  const button = s.button('OK'); button.focus(); s.lang = 'zh'; await s.chat.look();
+  assert.equal(s.button('知道了'), button); assert.equal(s.page.activeElement, button, 'the same button through a redraw');
+  button.press(); assert.equal(pressed, 1); assert.equal(s.big(), 'Nine minutes.');
+  s.chat.news(null); assert.equal(line.hidden, true); assert.doesNotMatch(line.textContent, /Tea/); assert.equal(s.page.activeElement, s.field, 'the keyboard is not left nowhere');
+  // the open conversation hides the page's own line for screen readers: said here, once
+  s.lang = 'en'; await s.chat.look(); s.type(''); s.button('Close').press(); s.button('Earlier').press(); assert.match(s.text(), /This conversation/);
+  s.chat.news({ words: (w) => [w('textCame'), w('showIt')], press: () => { pressed += 1; }, leaves: true });
+  assert.equal(read.textContent, 'A text came from your glasses');
+  s.button('Show it').press(); assert.equal(pressed, 2); assert.doesNotMatch(s.text(), /This conversation/, 'the screen it opens is not behind the conversation');
+  const { STYLE } = await import(pathToFileURL(at('panel/chat-style.js')).href); assert.doesNotMatch(STYLE.match(/\.chat-news > span \{[^}]*\}/)[0], /hidden|clamp|ellipsis/, 'OK takes a reminder away: none of its words are cut');
 });

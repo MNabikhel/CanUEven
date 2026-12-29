@@ -75,9 +75,10 @@ export function loosen(said) {
   const keep = (next) => { const had = next !== t && WORDS.test(next); if (had) t = next; return had; };      // "please" alone stays what it is
   /** What the pattern finds in Simplified characters is taken out of the sentence as it was said; of what is said twice, one stays. */
   const without = (r) => { let out = '', at = 0; for (const m of simplified(t).matchAll(r)) { out += t.slice(at, m.index) + t.slice(m.index, m.index + (m[1] ?? m[2] ?? '').length); at = m.index + m[0].length; } return out + t.slice(at); };
-  for (let was = '', first = true; was !== t; first = false) {
+  // one layer each time round, over the whole sentence: nobody says more than twenty, and thousands take seconds
+  for (let was = '', turn = 0; was !== t && turn < 20; turn++) {
     was = t;
-    if (first || t.length < 4 * NEAR) {
+    if (!turn || t.length < 4 * NEAR) {
       t = t.replace(GOES_ON, '$1 ').replace(HUM, '');                     // these alone are nothing: then nothing is left
       if (zh) t = without(ZH_HUM);
       keep(t.replace(LOST, '$1 ').replace(ASIDE, ', ').replace(PLEASE, '$1').replace(TWICE, '$1').replace(ARTICLE, '$1 '));

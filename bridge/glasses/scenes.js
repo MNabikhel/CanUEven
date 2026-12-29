@@ -6,7 +6,7 @@
 import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, MARK, SIGN, RING } from './lens.js';
 import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
-import { picture, region, linesOfBold, wideOf } from './pick.js';
+import { picture, region, linesOfBold, wideOf, clockShapes } from './pick.js';
 
 const Z = L.size, WIDE = L.right - L.left + 8, BODY = 38;                      // BODY: where the picture begins, under the top line
 const text = (x, y, w, lines, more = {}) => ({ x, y, w, h: lines.length * LINE + 2, text: lines.join('\n'), dim: true, ...more });
@@ -29,13 +29,16 @@ export function topLine(title, clock = '') {
 }
 /** "Shopping list   1/5": the count is never cut. */
 const counted = (title, count, room) => (count ? `${cutDots(title, room - pixelsOf(`   ${count}`))}   ${count}` : title);
+const titleRoom = (clock) => (clock ? WIDE - CLOCK - 16 : WIDE - 12);
+/** Is all of this title on the top line, beside the count? Where it is a refusal and is not, the words are shown. */
+export const titleFits = (title, count, clock = '') => cutDots(title, titleRoom(clock) - (count ? pixelsOf(`   ${count}`) : 0)) === title;
 /** foot: one line or more, the last one with the touches. under: [x, y, lines], the words of the picture. ask: ordinary text above
  *  the picture, which then begins further down (from). */
 function scene({ title = '', count = '', clock = '', shapes, from: top = BODY, under = null, ask = null, foot, words, page, pictures }) {
   const y = L.foot - (foot.length - 1) * LINE, high = Math.min(L.last, y - 2) - top;
   return {
     words, ...(page === undefined ? {} : { page }),
-    texts: [...topLine(counted(title, count, clock ? WIDE - CLOCK - 16 : WIDE - 12), clock), ...(ask ? [ask] : []), ...(under ? [text(under[0], under[1], L.right - under[0] + 8, under[2], { dim: false, under: true })] : []), text(L.left, y, WIDE, foot)],
+    texts: [...topLine(counted(title, count, titleRoom(clock)), clock), ...(ask ? [ask] : []), ...(under ? [text(under[0], under[1], L.right - under[0] + 8, under[2], { dim: false, under: true })] : []), text(L.left, y, WIDE, foot)],
     pictures: pictures ?? [region(0, top, 576, high - (high % 2), shapes)],
   };
 }
@@ -73,8 +76,8 @@ export function timerScene({ title, clock, time, share, name, up, dim = false, f
 }
 /** A time of day, like the one on the first screen, with what it is under it. */
 export function clockScene({ title, clock = '', time, lines = [], foot, words }) {
-  const zh = /^([上下]午)(.+)$/.exec(time), [digits, half] = zh ? [zh[2], zh[1]] : time.split(' '), step = lines.length > 2 ? 28 : 32, y = lines.length > 2 ? 178 : 184;      // "AM" beside it, quiet
-  return scene({ title, clock, words, foot, page: 'clock', under: [L.left, 168, lines.map((l) => cutDots(l.text ?? l))], shapes: [T(digits, L.left - L.ink.hero, 96, Z.hero, { room: 420 }), ...(half ? [quiet(half, L.right, 118, Z.title, { align: 'right' })] : []), ...lines.map((l, i) => (l.lit ? T : quiet)(l.text ?? l, L.left, y + i * step, Z.text, { room: L.wide }))] });
+  const step = lines.length > 2 ? 28 : 32, y = lines.length > 2 ? 178 : 184;
+  return scene({ title, clock, words, foot, page: 'clock', under: [L.left, 168, lines.map((l) => cutDots(l.text ?? l))], shapes: [...clockShapes(time), ...lines.map((l, i) => (l.lit ? T : quiet)(l.text ?? l, L.left, y + i * step, Z.text, { room: L.wide }))] });
 }
 
 /** The list: the chosen line large between the one before it and those after it. A line has a ring to tick (done), or a lead before
@@ -93,7 +96,7 @@ export function listScene({ title, count, clock, before, chosen, after, more, no
 }
 
 /** One step: how far it is in the small ring, its words large where they fit. of: 0 while nobody knows how many there will be. null: too long for this, show the words. */
-export function stepScene({ at, of, title, clock, step = '', foot, words }) {
+export function stepScene({ at, of, title, clock, step = '', page = at, foot, words }) {
   if (step.includes('\n')) return null;                 // lines of their own (a step out of a paper): the words show them
   const room = L.right - L.sign, end = L.foot - (foot.length - 1) * LINE - 6;
   const sizes = [Z.title, Z.text, Z.small].map((size) => [size, Math.min(size === Z.title ? 3 : 12, Math.floor((end - 70 + lineOf(size) / 2 - size / 2) / lineOf(size)))]).filter(([, n]) => n > 0), now = sizes.length ? fitted(step, room, sizes) : { fits: false };
@@ -101,7 +104,7 @@ export function stepScene({ at, of, title, clock, step = '', foot, words }) {
   const y = Math.max(BODY + 4 + now.size / 2, now.rows > 5 ? 0 : L.row - (now.size === Z.title ? 0 : 12));
   if (y + (now.rows - 1) * lineOf(now.size) + now.size / 2 > end) return null;
   return scene({
-    title, clock, words, foot, page: at, under: [L.sign, 70, wrapDots(step, room - 10, Math.floor((end - 72) / LINE))],      // a page of its own for each step: its text is there before the picture
+    title, clock, words, foot, page, under: [L.sign, 70, wrapDots(step, room - 10, Math.floor((end - 72) / LINE))],      // a page of its own for each step: its text is there before the picture
     shapes: [...ring(of ? at / of : 0, SIGN), T(of ? `${at}/${of}` : at, SIGN.x, SIGN.y + 1, [...`${at}${of}`].length > 3 ? Z.small : Z.text, { bold: true, align: 'center' }), from(T, step, L.sign, y, now, room)],
   });
 }

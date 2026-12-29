@@ -6,7 +6,8 @@
 // reply of the bridge shows one.
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { isLocalHost, speechLanguages, readLines, writeText, oddKey, oddKeyWords } from './lib.mjs';
+import { keyProblem, whoGets } from './copilot-models.mjs';
+import { isLocalHost, speechLanguages, readLines, writeText, oddKey, oddKeyWords, shut, AT_START } from './lib.mjs';
 
 /** Where this computer's own files are kept. Everything the app saves or downloads stays
  *  inside the project folder: the settings, the bridge key, the speech model, apps the AI
@@ -15,7 +16,7 @@ import { isLocalHost, speechLanguages, readLines, writeText, oddKey, oddKeyWords
 export function dataPaths(here, env = process.env) {
   const dir = env.DATA_DIR || here;
   return {
-    dir, settings: env.SETTINGS_FILE || path.join(dir, '.env'), token: path.join(dir, '.bridge-token'),
+    dir, settings: env.SETTINGS_FILE || path.join(dir, '.env'), token: path.join(dir, '.bridge-token'), seal: path.join(dir, '.bridge-seal'),
     models: path.join(dir, 'models'), apps: path.join(dir, 'apps'), kept: path.join(dir, 'kept'), local: path.join(dir, '.local'), temp: path.join(dir, '.local', 'tmp'),
   };
 }
@@ -38,10 +39,14 @@ export function withoutSecrets(env = process.env) {
 /** Load the settings file into the environment, without replacing what is already set there.
  *  One that is there and holds nothing that can be read is said once, never with what is in it. */
 const told = new Set();
+const unseen = new Set();                  // files that never opened: what the screen shows is not what is in them
+/** Did it never open since the start? Home says so. */
+export const settingsUnseen = (file) => unseen.has(file);
 export function loadSettings(file) {
   const tell = (what) => { if (!told.has(file)) console.log(`${what}, so CanUEven uses its usual settings now: ${file}`); told.add(file); };
   let text;
-  try { text = readLines(file); } catch (e) {
+  try { text = readLines(file, told.has(file) ? undefined : AT_START); unseen.delete(file); } catch (e) {
+    if (shut(e)) unseen.add(file);
     if (e.code !== 'ENOENT') tell(e.code === 'DAMAGED' ? 'The settings file is damaged' : 'The settings file cannot be opened');
     return;                                                                // ENOENT: no settings saved yet
   }
@@ -72,6 +77,8 @@ const line = (name, value) => {
  *  changes: { NAME: 'value' }; an empty value removes the line. Only this user may read the file. */
 export function saveSettings(file, changes) {
   let lines = [];
+  // the Settings screen sends all it shows, and that would be the usual settings over the real ones
+  if (unseen.has(file)) throw Object.assign(new Error('The settings file could not be opened when CanUEven started, so this screen shows the usual settings and nothing was changed. Close CanUEven and start it again: your own settings are then back.'), { status: 500 });
   try { lines = readLines(file).split(/\r?\n/); } catch (e) {
     // Only a missing file is a first save: writing over a file that is there but could not be
     // read would throw away every key and setting in it.
@@ -102,7 +109,11 @@ export const SERVICES = {
   lmstudio: { label: 'LM Studio on this computer', cloud: false },
   openai: { label: 'ChatGPT (OpenAI)', company: 'OpenAI', cloud: true, keyName: 'OPENAI_API_KEY', usual: 'gpt-6.3-astra' },
   anthropic: { label: 'Claude (Anthropic)', company: 'Anthropic', cloud: true, keyName: 'ANTHROPIC_API_KEY', usual: 'claude-opus-5-5' },
+  // no usual model: which ones there are depends on the account, and the company behind the model gets the words too
+  copilot: { label: 'GitHub Copilot', company: 'GitHub', cloud: true, keyName: 'COPILOT_REQUESTS_KEY', usual: '' },
 };
+/** Who gets the words with this service and model: "OpenAI", "GitHub and OpenAI". '': nobody, it is a model of one's own. */
+export const companyOf = (which, model) => (which === 'copilot' ? whoGets(model) : SERVICES[which]?.company ?? '');
 export const serviceOf = (env) => ({ '': 'lmstudio', local: 'lmstudio', chatgpt: 'openai', claude: 'anthropic' }[(env.PROVIDER || '').toLowerCase()] ?? (env.PROVIDER || '').toLowerCase());
 export const chineseOf = (env) => (/^trad/i.test(env.STT_CHINESE || '') ? 'traditional' : 'simplified');
 // The instruction given to the model when SYSTEM is not set (also shown in .env.example).
@@ -114,15 +125,17 @@ export function settingsView(env) {
   let language = 'en,zh';
   try { language = speechLanguages(env.STT_LANGUAGE).join(',') || 'auto'; } catch { /* shown as the default */ }
   return {
-    provider: serviceOf(env), model: env.LLM_MODEL || '', language, chinese: chineseOf(env),
+    provider: serviceOf(env), model: env.LLM_MODEL || '', copilotModel: env.COPILOT_LAST_MODEL || '', language, chinese: chineseOf(env),
     showThinking: env.SHOW_THINKING === '1', think: env.THINK === '1', sendAfterPause: env.SEND_AFTER_PAUSE === '1', betterHearing: env.BETTER_HEARING === '1',
     ownSpeech: ['STT_CMD', 'STT_URL', 'STT_MODEL'].find((name) => env[name]) ?? '', remoteUrl: env.REMOTE_URL || '',
     workIq: { on: env.WORK_IQ === '1', via: env.WORK_IQ_VIA === 'program' ? 'program' : 'lmstudio', server: env.WORK_IQ_SERVER || 'workiq' },
-    keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY'), lmstudio: saved('LLM_API_KEY') },
-    usual: { openai: SERVICES.openai.usual, anthropic: SERVICES.anthropic.usual },
+    keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY'), copilot: saved('COPILOT_REQUESTS_KEY'), lmstudio: saved('LLM_API_KEY') },
+    usual: { openai: SERVICES.openai.usual, anthropic: SERVICES.anthropic.usual, copilot: '' },
   };
 }
 
+/** Before a model is chosen, all of those who may get the words. */
+export const COPILOT_GETS = 'GitHub and the company that made the model';
 const fail = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
 const plain = (v, max, what) => {
   const s = String(v ?? '').trim();
@@ -135,12 +148,13 @@ const plain = (v, max, what) => {
 export function keyToTry(input, env) {
   const which = String(input?.provider ?? '');
   const service = SERVICES[which];
-  if (!service?.cloud) fail('Choose ChatGPT or Claude first.');
+  if (!service?.cloud) fail('Choose ChatGPT, Claude or GitHub Copilot first.');
   const typed = plain(input.apiKey, 400, 'The API key');
   if (/\s/.test(typed)) fail('An API key has no spaces in it. Paste it again.');
   const key = typed || env[service.keyName] || '';
   if (!key) fail(`Paste your ${service.company} API key first.`);
   if (oddKey(key)) fail(oddKeyWords());                                    // typed or saved: see lib.mjs
+  if (which === 'copilot' && keyProblem(key)) fail(keyProblem(key));
   return { which, service, key };
 }
 
@@ -148,11 +162,11 @@ export function keyToTry(input, env) {
  *  so that the glasses never end up without a model by this button. saved: what the settings file holds. builds: whose model builds the apps, or ''. */
 export function keyRemoval(which, env, saved, builds = '') {
   const service = Object.hasOwn(SERVICES, String(which)) ? SERVICES[which] : null;
-  if (!service?.cloud) fail('Choose ChatGPT or Claude first.');
+  if (!service?.cloud) fail('Choose ChatGPT, Claude or GitHub Copilot first.');
   if (serviceOf(env) === which) fail('This key answers your questions now. Choose something else above and save, then remove the key.');
   if (builds === which) fail('This key builds your apps. Under Apps, choose something else that builds them, then remove the key.');
   if (env[service.keyName] && !(service.keyName in saved)) fail(`This key was not saved here: it is set on this computer as ${service.keyName}, outside CanUEven, and is removed there.`);
-  return { [service.keyName]: '' };
+  return { [service.keyName]: '', ...(which === 'copilot' ? { COPILOT_LAST_MODEL: '' } : {}) };
 }
 
 /** Turn what the Settings screen sent into changes for the settings file.
@@ -164,18 +178,22 @@ export function settingsChanges(input, env) {
   const now = serviceOf(env);
   const provider = input.provider === undefined ? now : String(input.provider);
   const service = SERVICES[provider];
-  if (!service) fail('Choose LM Studio, ChatGPT or Claude.');
+  if (!service) fail('Choose LM Studio, ChatGPT, Claude or GitHub Copilot.');
   changes.PROVIDER = provider === 'lmstudio' ? '' : provider;
 
   if (service.cloud) {
     const key = plain(input.apiKey, 400, 'The API key');
     if (/\s/.test(key)) fail('An API key has no spaces in it. Paste it again.');
     if (oddKey(key)) fail(oddKeyWords());                                  // see lib.mjs
+    if (key && provider === 'copilot' && keyProblem(key)) fail(keyProblem(key));
     if (key) changes[service.keyName] = key;
     // Switching to a cloud service sends questions off this PC: it must be asked for in so many words.
-    if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${service.company}.`);
+    if (provider !== now && input.cloudOk !== true) fail(`Tick the box to confirm that questions may be sent to ${provider === 'copilot' ? COPILOT_GETS : service.company}.`);
   }
-  if (input.model !== undefined || provider !== now) changes.LLM_MODEL = plain(input.model, 200, 'The model name');
+  // with Copilot the model says which company gets the words too: going back to it takes the one from before, not another company's
+  const before = provider === 'copilot' && provider !== now ? env.COPILOT_LAST_MODEL : '';
+  if (now === 'copilot' && provider !== now) changes.COPILOT_LAST_MODEL = env.LLM_MODEL || '';
+  if (input.model !== undefined || provider !== now) changes.LLM_MODEL = plain(input.model || before, 200, 'The model name');
 
   // LM Studio's own API token, for an LM Studio that has "Require Authentication" switched on
   if (!service.cloud && input.lmToken !== undefined) {

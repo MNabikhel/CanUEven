@@ -5,8 +5,12 @@ const HERE_MS = 75000;                     // the phone gives a sign of life eve
 const quiet = async (ask, instead) => { try { return (await ask()) ?? instead; } catch { return instead; } };
 const oneLine = (v) => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 40);
 
+/** The services that answer from somewhere else, as the chat calls them, and as a person does. */
+export const CLOUD_AI = { claude: 'Claude', chatgpt: 'ChatGPT', copilot: 'GitHub Copilot' };
+export const isCloud = (answers) => Object.hasOwn(CLOUD_AI, answers);
+
 function lmOf(answers, view) {
-  if (answers === 'claude' || answers === 'chatgpt') return '';
+  if (isCloud(answers)) return '';
   if (view.missing) return 'none';
   if (view.unopened) return 'unopened';
   if (!view.server) return 'off';
@@ -40,15 +44,16 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
   // the papers' names; switched off for the assistant, they are not even read
   const mayPapers = !(may?.rows ?? []).some((r) => r.id === 'own:papers' && !r.on);
   const papers = mayPapers ? (await quiet(() => hands.feature('GET', 'papers'), {})).papers ?? [] : [];
-  const answers = settings.provider === 'anthropic' ? 'claude' : settings.provider === 'openai' ? 'chatgpt' : where === 'far' ? 'far' : 'here';
+  const answers = { anthropic: 'claude', openai: 'chatgpt', copilot: 'copilot' }[settings.provider] ?? (where === 'far' ? 'far' : 'here');
   const modelReady = health.llm?.ok === true;
+  const notLoaded = health.llm?.code === 'not loaded';                 // it did not fit into the memory: a question tries again
   const phone = phoneOf(pc, now);
   const jobs = own.jobs ?? [], apps = own.apps ?? [];
   const state = {
     system: pc.platform === 'win32' ? 'windows' : pc.platform === 'darwin' ? 'mac' : 'linux',
     language, version: update.version ?? '', updateWaiting: Boolean(update.ready),
-    company: answers === 'claude' ? 'Anthropic' : answers === 'chatgpt' ? 'OpenAI' : '',
-    answers, ai: modelReady && where !== 'none' ? answers : 'none',
+    company: { claude: 'Anthropic', chatgpt: 'OpenAI', copilot: 'GitHub' }[answers] ?? '',
+    answers, ai: (modelReady || notLoaded) && where !== 'none' ? answers : 'none',
     modelSays: modelReady ? '' : health.llm?.error ?? '',
     noCredit: health.llm?.code === 'no credit',
     lm: lmOf(answers, view), modelReady, modelTooBig: Boolean(view.model?.tooBig), workIq: Boolean(settings.workIq?.on),
@@ -63,7 +68,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     window: settings.window?.on ? 'own' : 'browser', shortcut: shortcut.state === 'here',
     names: {
       apps: apps.map((a) => ({ id: a.id, name: oneLine(a.name), own: !a.included })),
-      services: (connect.list ?? []).map((c) => ({ id: c.id, name: c.kind === 'example' && language !== 'en' && c.name === 'Sample' ? '示例' : oneLine(c.name) })),
+      services: (connect.list ?? []).map((c) => ({ id: c.id, ...(c.service ? { service: c.service } : {}), name: c.kind === 'example' && language !== 'en' && c.name === 'Sample' ? '示例' : oneLine(c.name) })),
       models: (settings.models ?? []).map((m) => String(m.id ?? m).replace(/\p{C}/gu, '')),   // whole: a cut name is no model
     },
     // beside design 7.1, for holds(): never for a cloud model
@@ -88,13 +93,14 @@ function stepOf(s) {
 /** The first thing that is wrong, as a help id: the model, hearing, the phone, the glasses. */
 export function trouble(state) {
   if (state.ai === 'none') {
-    if (state.answers === 'claude' || state.answers === 'chatgpt') return 'no-ai';
+    if (isCloud(state.answers)) return 'no-ai';
     if (state.lm === 'none') return 'no-ai';
     if (state.lm === 'unopened') return 'lm-unopened';
     if (state.lm === 'off') return 'lm-server';
     return state.modelTooBig ? 'lm-too-big' : 'lm-model';
   }
   if (state.modelTooBig) return 'lm-too-big';
+  if (state.modelReady === false) return 'lm-model';
   if (state.hearing === 'trouble') return 'stt';
   if (state.phone === 'never') return 'firewall';
   if (state.phone === 'old-code') return 'old-code';

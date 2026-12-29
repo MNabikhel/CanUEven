@@ -20,6 +20,7 @@ import { means as onList } from '../talk/list.mjs';
 import { loosen } from '../talk/words.mjs';
 import glassapps, { glassApps, byName } from '../features/glassapps.mjs';
 import { isNamed } from './apps.mjs';
+import { saidAsTalk } from './said.mjs';
 import { fits, fill, plain, simple } from './phrases.mjs';
 
 const own = (id, name, zh) => ({ id: `own:${id}`, kind: 'own', name, zh });
@@ -61,7 +62,7 @@ export const RULES = [
   // a focus session and a breathing exercise count time: the switch of the timers is theirs too
   { of: (a) => (a.kind === 'steps' ? STEPS : TIMERS), opens: (a) => ['start', 'make', 'show'].includes(a.do), match: async (t, ctx) => { const a = await stepsFeature.match(t, ctx); return a?.do === 'go' ? null : a; }, run: (a, ctx) => stepsFeature.run(a, ctx) },
   // "... and remind me tomorrow at nine to call Sam": another day is the reminders', also beside another order
-  { of: () => TIMERS, match: (t, ctx) => { const a = reminders.match(t, ctx); return a?.do === 'set' ? a : null; }, run: (a, ctx) => reminders.run(a, ctx) },
+  { of: () => TIMERS, match: (t, ctx) => { const a = reminders.match(t, ctx); return ['set', 'today', 'none'].includes(a?.do) ? a : null; }, run: (a, ctx) => reminders.run(a, ctx) },
   { of: () => TIMERS, opens: (a) => a.do === 'show', about: aboutTimer, match: tool('timer'), run: (a, ctx) => basics.run(a, ctx) },
   // "my to-do list" is the connected one, when there is one
   { of: () => LISTS, opens: (a, t, ctx) => a.do === 'show' && !connectedTodos.match(t, ctx), about: (a, ctx) => (a.do === 'add' ? a.items.join(ctx.zh ? '和' : ' and ') : ctx.zh ? '清单' : 'my list'), match: tool('list', ['start', 'add', 'show', 'make']), run: (a, ctx) => basics.run(a, ctx) },
@@ -71,7 +72,7 @@ export const RULES = [
   { of: () => PLAIN, looks: true, match: (t, ctx) => sure.match(t, ctx), run: (a, ctx) => sure.run(a, ctx) },
   { of: () => LANGUAGES, opens: true, match: (t) => interpreter.match(t), run: (a, ctx) => interpreter.run(a, ctx) },
   { of: () => PAPERS, looks: true, match: async (t, ctx) => await papersWant(t, ctx) ?? (t === MY_PAPERS ? { do: 'list' } : null), run: (a, ctx) => papers.run(a, ctx) },
-  { of: () => NOTES, looks: true, match: notes, run: (a, ctx) => kept.run(a, ctx) },
+  { of: () => NOTES, looks: true, match: notes, run: (a, ctx) => kept.run({ ...a, due: '' }, ctx) },
   // "forget everything" and a new conversation are orders of their own
   { of: () => HELP, opens: true, match: (t) => { const a = touchRequest(t, true); return ['help', 'guide', 'hold', 'model', 'leave'].includes(a?.do) ? a : null; }, run: (a, ctx) => touch.run(a, ctx) },
 ];
@@ -121,7 +122,7 @@ export const PHRASES = [
   { of: PAPERS, near: /papers|文件/, looks: true, menu: true, en: [['[open|see|check] my papers', 'show my papers'], ['(look at|pull up) my papers', 'show my papers'], ...goTo('papers', 'show my papers')], zh: [['[打开|看看|显示]我的文件', MY_PAPERS], ...zhGoTo('文件', MY_PAPERS)] },
 ];
 
-export const HOLD_ON = /^(?:(?:hey|ok(?:ay)?|wait|can you|could you|please|just)[ ,]+)*give me (?:a|one) (?:minute|sec(?:ond)?|moment)(?:[ ,]+please)?[\s.?!]*$|^(?:请|請)?[给給]我一(?:分[钟鐘]|秒[钟鐘]?)(?:吧|好[吗嗎]|行[吗嗎])?[\s.。!！?？]*$/iu;     // "hang on", as people say it: not a timer
+export const HOLD_ON = /^(?:(?:hey|oh|um|and|hang on|ok(?:ay)?|wait|can you|could you|please|just)[ ,]+)*(?:give|gimme)(?: me| us)? (?:just )?(?:a|one) (?:minute|min|mo|sec(?:ond)?|moment)(?:[ ,]+please)?[\s.?!]*$|^(?:请|請)?[给給]我一(?:分[钟鐘]|秒[钟鐘]?)(?:吧|好[吗嗎]|行[吗嗎])?[\s.。!！?？]*$/iu;     // "hang on", as people say it: not a timer
 const IT = /^(?:it|that|this|them|these|those|这个|那个|它)$/iu, NOW = /\s+(?:please|(?:starting |right |from )?now)$/i, ASKED = /[?？]\s*$/;
 /** The sentences for a feature that these words are another way to say. before: what the part before it was about, for a bare "it". */
 async function otherWays(part, ctx, before = '') {
@@ -166,6 +167,11 @@ export async function byRule(part, ctx, may, { whole = false, it = '' } = {}) {
   };
   const got = (whole ? null : await tryAll([part.trim(), plain(part)])) ?? await tryAll(await otherWays(part, ctx, it));
   return got?.off ? null : got;
+}
+/** A part that an app also listens for and did not take, when it is a timer's, a list's or a reminder's as people talk. go() does it. */
+export async function bySaid(part, ctx, may) {
+  const got = await saidAsTalk(part, ctx), of = got?.kind === 'list' ? LISTS : TIMERS;
+  return got && may(of.id) ? { of, looks: false, opens: false, about: '', shownOnly: false, go: () => answer({ run: got.run }, got.asked, part, got.c, false) } : null;
 }
 /** What of our own stands on the menu for the model: phrases that take() turns into a step. */
 export const deeds = () => PHRASES.filter((p) => p.menu).flatMap((p) => ['en', 'zh'].flatMap((lang) => p[lang].map(([say]) => ({ of: p.of, say, lang, looks: Boolean(p.looks) }))));

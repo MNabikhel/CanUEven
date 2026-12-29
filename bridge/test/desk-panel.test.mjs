@@ -84,6 +84,20 @@ test('no card without a text; a new one comes by itself, the newest first, and i
   await wait(150); assert.deepEqual(said, ['A new text from your glasses', 'A new text from your glasses']);
 });
 
+test('a text that came while its card is not in sight is told to the page as a number, until the card is seen or the text is gone', async () => {
+  const told = []; let on = false;
+  doc.elementFromPoint = () => (on ? place.kids[0] : h1);                             // another screen, or the chat, lies there
+  const last = (n) => until(`news: ${n}`, () => told.at(-1) === n);
+  await put('It waited already.');
+  mountDesk(place, { post, every: 15, news: (...now) => { assert.equal(now.length, 1); told.push(now[0]); } });
+  await until('the text', () => shows('It waited already.')); await wait(40); assert.ok(told.every((n) => n === 0), 'what waited is no news');
+  await put('Call the hall.'); await last(1); await put('Bread'); await last(2);
+  await post('desk-copied', { id: waiting()[0].id }); await last(1);                   // copied in another window
+  on = true; await last(0); on = false; await wait(40); assert.equal(told.at(-1), 0, 'seen once is seen');
+  on = true; await put('Milk'); told.length = 0; await until('the third', () => shows('Milk')); await wait(40); assert.ok(told.every((n) => n === 0), 'on Home the card itself shows it');
+  on = false; await put('Eggs'); await last(1); up = false; await last(0);              // CanUEven has stopped, and the texts went with it
+});
+
 test('Copy takes the text away once it is copied, and Put it back brings it back', async () => {
   await put('Yes, from March.'); open(); await until('the text', () => shows('Yes, from March.'));
   press('Copy'); await until('copied', () => shows('Copied.'));

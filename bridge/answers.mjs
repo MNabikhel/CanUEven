@@ -239,6 +239,7 @@ function putRight(question, meant, enough) {
   return [...words.slice(0, best.i), meant.replace(/(?:'s)?$/, '') + end, ...words.slice(best.i + best.n)].join(' ');
 }
 
+const KINDS = ['(?:mon|tues|wednes|thurs|fri|satur|sun)day', 'january|february|march|april|may|june|july|august|september|october|november|december', 'yesterday|today|tomorrow|tonight'];
 const CHAT = /^(?:an?|the|so|yes|no|not|it|that|this|to|i|we|you|hi|hello|nothing|never|too|sorry|thanks?|please|ok|okay|stop|wait|forget|cancel|leave|close|enough|more|need|don't|that's)\b/i;
 
 /** The question the wearer meant, when a sentence puts the last one right; else null.
@@ -247,6 +248,14 @@ export function correction(text, last) {
   const s = tidy(text).replace(/\b[A-Z][a-z]{1,3}(?:-[a-z]{1,4}){2,}\b/g, (w) => w.replaceAll('-', '')), was = String(last ?? '').replace(/’/g, "'").trim();
   if (!s || !was || s.length > 300) return null;
   if (isChinese(s)) return zhCorrection(s, was);
+  // a day takes the place of a day, a month of a month, and never that of a name that sounds like it
+  const dated = s.match(/^(no[\s,.]+(?:no[\s,.]+)?)?(?:sorry[\s,.]+)?(?:i (?:said|meant)[\s,:]+)?([a-z]+)[.!]*$/i);
+  const kind = dated && /\b(?:no|i)\b/i.test(s) && KINDS.find((k) => new RegExp(`^(?:${k})$`, 'i').test(dated[2]));
+  if (kind) {
+    const there = [...was.matchAll(new RegExp(`\\b(?:${kind})\\b`, 'gi'))];
+    if (there.length === 1 && there[0][0].toLowerCase() !== dated[2].toLowerCase()) return was.slice(0, there[0].index) + dated[2] + was.slice(there[0].index + there[0][0].length);
+    return /\bi (?:said|meant)\b/i.test(s) && dated[1] ? `${was.replace(/[.?!\s]+$/, '')} (I said: ${dated[2]})` : null;
+  }
   const swap = (wrong, right) => {
     // "not May, what about June?" is a new question
     if (ASKS.test(right) || /^(?:just|only|maybe|really|but|and)\b/i.test(right) || right.split(' ').length > wrong.split(' ').length + 2) return null;

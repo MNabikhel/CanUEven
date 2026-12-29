@@ -208,6 +208,33 @@ function unfenced(text) {
   const before = text.slice(0, app).search(/^(?:const|let|var|function|class|async function|\/\/|\/\*)/m), at = before < 0 ? app : before;
   return { at, code: `${text.slice(at, end)}});` };
 }
+// ---- a name for an app that came without one, or with one too long to say ----
+const LONGEST_NAME = 40;
+/** Cut between words, never with dots: "open Focus Sess..." cannot be said. */
+function shortName(s) {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim(), c = [...t];
+  if (c.length <= LONGEST_NAME) return t;
+  const head = c.slice(0, LONGEST_NAME + 1).join(''), at = head.lastIndexOf(' ');
+  return (at > 8 && !/\p{Script=Han}/u.test(head) ? head.slice(0, at) : c.slice(0, LONGEST_NAME).join('')).replace(/(?:\s+(?:and|for|of|the|a|an|to|with|by|in|on|my|your))+$/i, '');
+}
+const PLAIN = new Set(('a an and the of for to in on at by with from my our your me we us i you he she they it its this that these those which who whom what when where how many much often more each every ' +
+  'is are was be been being do does did done get gets got have has had make makes want wants need app apps application tool glasses someone somebody something ' +
+  'count counts counting track tracks tracking keep keeps keeping show shows tell tells help helps remind reminds let lets say says said see times time put off so or if can will would').split(' '));
+/** The wish cut to what it is about, for a name: "app that counts how often someone says circle back" is "Circle Back". */
+function nameFrom(wish) {
+  const s = String(wish ?? '').replace(/^(?:(?:please|can you|could you)\s+)?(?:(?:make|build|create)(?: me)?\s+)?(?:(?:a|an|the)\s+)?(?:(?:app|tool)\s+(?:that|which|to|for)\s+)?/i, '').trim();
+  if (/\p{Script=Han}/u.test(s)) {
+    const t = s.replace(/^(?:请|帮我|给我|麻烦你?)*(?:做|写|建|弄)?(?:一个|个)?/u, '').replace(/^(?:可以|能|用来)?(?:记录|记下|统计|跟踪|帮我记)?(?:我?今天|每天)?/u, '').replace(/(?:的)?(?:小)?(?:应用|程序|工具|app)$/iu, '');
+    return [...t].slice(0, 10).join('');
+  }
+  if ([...s].length <= 24) return s;
+  const words = s.split(/[^\p{L}\p{N}'-]+/u).filter((w) => w && !PLAIN.has(w.toLowerCase()));
+  // "says circle back": what follows "says" is the thing itself
+  const said = /\bsays?\s+["“']?([\p{L}][\p{L}' -]{1,30}?)["”']?(?:$|[,.])/iu.exec(s)?.[1];
+  const kept = said ? said.split(' ').slice(0, 3) : words.slice(0, 2);
+  return kept.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || s;
+}
+
 /** Read a reply: { question } | { cannot } | { say } | { about: { kind, name, about, uses }, code }, or { problem }: what
  *  is wrong with its form, as a sentence for the model. known: the app as it is, for a change. talk: SAY may be answered.
  *  Each can carry next: the one idea offered with it. */
@@ -250,8 +277,7 @@ export function readReply(reply, { wish = '', known = null, talk = false } = {})
     for (const t of names.split(/\s*,\s*/)) if (t && !mine.tools.includes(t)) mine.tools.push(t);
   }
   const clean = (s) => s.replace(/^["'“”`]+|["'“”`.。]+$/g, '').trim();
-  const guess = wish.replace(/^(?:an?|the)\s+/i, '').replace(/^(?:app|tool)\s+(?:that|which|to|for)\s+/i, '');
-  const name = oneLine(clean(line('NAME')) || known?.name || guess, 40);
+  const name = shortName(clean(line('NAME')) || known?.name || nameFrom(wish));
   const hears = hearsIn(lines);
   return { ...offer, about: { ...(hears ? { hears } : {}), kind: 'glasses', name: name.charAt(0).toUpperCase() + name.slice(1), about: oneLine(line('ABOUT') || known?.about || wish, 160), uses }, code };
 }

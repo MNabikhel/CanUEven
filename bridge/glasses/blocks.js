@@ -11,6 +11,12 @@ const DIGITS = {
 /** Digits and colons, five lines tall: large enough to read at a glance. Seven characters
  *  ("1:05:00") are the most that fit next to each other. */
 export const bigDigits = (text) => [0, 1, 2, 3, 4].map((row) => [...text].map((ch) => (DIGITS[ch]?.[row] ?? '').replaceAll('#', '█').replaceAll(' ', EMPTY)).join('  ').trimEnd());
+/** And back: the digits those five lines draw, for someone who hears them. '' when they are something else. */
+export function digitsIn(five) {
+  const cells = five.map((row) => row.split('  ')), many = Math.max(...cells.map((c) => c.length)), drawn = (rows) => rows.map((r) => (r ?? '').replaceAll('█', '#').replaceAll(EMPTY, ' ').trimEnd()).join('/');
+  const read = Array.from({ length: many }, (_, i) => Object.keys(DIGITS).find((ch) => drawn(DIGITS[ch]) === drawn(cells.map((c) => c[i]))));
+  return read.includes(undefined) ? '' : read.join('');
+}
 
 /** A hill that rises and sinks: full from 0 to 1. Always the same number of lines. */
 export function hill(full, rows = 5, columns = 21) {

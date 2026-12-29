@@ -34,7 +34,7 @@ const folder = (name) => fs.mkdtempSync(path.join(tmp, `${name}-`));
 const all = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => [e.name, ...(e.isDirectory() ? all(path.join(dir, e.name)).map((n) => `${e.name}/${n}`) : [])]);
 
 // ---- a whole start ----------------------------------------------------------------------------
-const LEFT_OUT = new Set(['node_modules', 'test', 'models', 'apps', 'kept', '.local', '.env', '.bridge-token', 'window-not-available.txt']);
+const LEFT_OUT = new Set(['node_modules', 'test', 'models', 'apps', 'kept', '.local', '.env', '.bridge-token', '.bridge-seal', 'window-not-available.txt']);
 function copyFolder(from, to) {
   fs.mkdirSync(to, { recursive: true });
   for (const e of fs.readdirSync(from, { withFileTypes: true })) if (!LEFT_OUT.has(e.name)) { if (e.isDirectory()) copyFolder(path.join(from, e.name), path.join(to, e.name)); else fs.copyFileSync(path.join(from, e.name), path.join(to, e.name)); }
@@ -172,7 +172,7 @@ test('both start files use the Node.js they fetched only after its checksum fitt
   // the run below and start-runs try only the start file of the computer they are on: these two read both everywhere
   const bat = read('windows-start.bat').split(/\r?\n/), sum = bat.findIndex((l) => l === 'call certutil -hashfile "%NEW%\\node.zip" SHA256 | findstr /i /c:"%NODE_SUM%" >nul');
   assert.ok(sum > 0 && bat[sum + 1] === 'if errorlevel 1 goto not_official' && sum < bat.findIndex((l) => /^call tar /.test(l)), 'windows-start.bat');
-  const mac = read('mac-start.command').split('\n'), check = mac.findIndex((l) => /^\s*if \[ "\$got" != "\$sum" \]; then stop /.test(l));
+  const mac = read('mac-start.command').split('\n'), check = mac.findIndex((l) => /^\s*if \[ "\$got" != "\$sum" \]; then trouble=.*; return 1; fi$/.test(l));
   assert.ok(check > 0 && check < mac.findIndex((l) => /^\s*tar -x/.test(l)), 'mac-start.command');
 });
 
@@ -245,7 +245,7 @@ test('looking for and fetching an update asks only GitHub, sends nothing but the
 });
 
 test('an update is never put over the person\'s own files, and only the next start puts it in place', () => {
-  for (const file of ['bridge/.env', 'bridge/.bridge-token', 'bridge/apps/a.json', 'bridge/kept/remembered.json', 'bridge/kept/connectors.json', 'bridge/models/a/b.onnx', 'bridge/node_modules/a/index.js', 'bridge/.local/shortcut.json', 'bridge/window-not-available.txt']) {
+  for (const file of ['bridge/.env', 'bridge/.bridge-token', 'bridge/.bridge-seal', 'bridge/apps/a.json', 'bridge/kept/remembered.json', 'bridge/kept/connectors.json', 'bridge/models/a/b.onnx', 'bridge/node_modules/a/index.js', 'bridge/.local/shortcut.json', 'bridge/window-not-available.txt']) {
     assert.ok(isProtected(file), file);
   }
   const code = (dir) => fs.readdirSync(path.join(bridge, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (['node_modules', 'test', 'models', 'apps', 'kept', '.local'].includes(e.name) ? [] : code(path.join(dir, e.name))) : /\.(mjs|cjs|js)$/.test(e.name) ? [path.join(dir, e.name).replaceAll('\\', '/')] : []));

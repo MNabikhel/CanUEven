@@ -6,11 +6,13 @@ import { paintOn } from './picture.js';
 import { dimmed } from '../glasses/builder.js';
 import { inWords, SHORT } from './words.js';
 import { KEYS_AT } from './keys.js';
+import { copilotPart, leftOut } from './copilot.js';
 import { pageLanguage, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
+import { SIMPLE_IDEAS } from '../glasses/sayings.js';
 
 const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props, el = Object.assign(document.createElement(tag), rest); if (style) el.style.cssText = style; el.append(...inside); return el; };
-const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI' }, SHOWN = { anthropic: 'Claude', openai: 'GPT' };
+const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI', copilot: 'GitHub' }, SHOWN = { anthropic: 'Claude', openai: 'GPT', copilot: 'GitHub Copilot' };
 const OTHER = '*', FEW = 6;
 /** The order of the cards: the six that show best what the glasses are for come first. Any other comes after them. */
 const ORDER = ['home-by', 'two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'focus-tree', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'ready-together', 'look-up', 'friend-sky', 'score', 'spin-it', 'draw-this', 'mind-reader', 'three-cards'];
@@ -28,8 +30,8 @@ const NEEDS = {
 export const STOPPED = { closed: ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'], other: ['The build was stopped.', 'The change was stopped.'] };
 const USES = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };
 
-/** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-. '': not known. */
-export const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : '');
+/** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-, GitHub's with github_pat_. '': not known. */
+export const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : key.startsWith('github_pat_') ? 'copilot' : '');
 /** What is said and offered when an app was not built, by the kind of failure (builder/maker.mjs): { title, why, ways }, in
  *  English. The first way is the next step. stays: made while Work IQ was on, so no cloud model is ever offered for it. */
 export function failure({ kind = 'broken', change = false, stays = false, to = '', why = '' }) {
@@ -39,17 +41,17 @@ export function failure({ kind = 'broken', change = false, stays = false, to = '
   if (kind === 'cannot') return { title: 'This app cannot be built.', why, ways: ['differently'] };
   return { title: change ? 'The change did not work.' : 'This app could not be built.', why, ways: here ? ['simpler', model] : ['simpler'] };
 }
-const WAYS = { stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
+const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Load a stronger model in LM Studio', simpler: 'Make it simpler', differently: 'Say it differently', again: 'Try again' };
 
 /** get, post: the addresses for this computer ("pc/name"). call: any other. say: read out. buildPage(text): build a
  *  page for this computer. typedEnter(e): an Enter that sends. go(name): open that screen. show(id): open an app's own
  *  screen, back(): leave it. play(app, lang, left): run an app on the display that stands there, left() when it was
  *  closed on it; stop(): end it. model(): { ok, canStart } of the model that answers questions. startModel(): starts LM Studio's
- *  server, and answers what is wrong, or ''. spoken(t): called with the language's words when it is chosen. */
+ *  server, and answers what is wrong, or ''. chooseAi(): opens the choice of an AI. spoken(t): called with the language's words when it is chosen. */
 /** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
 const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
 
-export function makeOwnApps({ $, get, post, call, leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
+export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave = async () => true, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', chooseAi = () => go('home'), known = async () => {}, spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
@@ -87,13 +89,14 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     const text = given ? given.text : $('app-want').value.trim();
     if (!text) { $('app-want').focus(); return; }
     const here = given ? given.mark : stays;
-    const page = async () => { if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
+    const none = () => { const { ok, none: unset } = model(); return !ok && unset && !(builder?.own && builder.cloud); };
+    const page = async () => { await known(); if (none()) { note(t('This app needs an AI, so nothing was built.')); return; } if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
     if (where === 'computer') { if (byKeys($('app-build'))) $('app-want').focus(); return page(); }      // the button goes once the field is empty
     if (byKeys($('app-build-glasses'))) $('app-want').focus();                                                             // and this one is switched off
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
-      if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
+      if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim() || none()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
       watching = r.id; seen = { id: r.id, request: text, stays: here }; turn++; fresh = '';
       if (!given) putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
     } catch (e) { note(t(e.message), 'bad'); return; } finally { $('app-build-glasses').disabled = false; }
@@ -116,11 +119,12 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
   // ideas: under the empty field, for as long as the keyboard is there
   const showIdeas = () => { $('app-ideas').hidden = Boolean($('app-want').value.trim()) || !ideas.length; };
   $('app-want').addEventListener('focus', showIdeas);
-  $('wish').addEventListener('focusout', () => setTimeout(() => { if (!$('wish').contains(document.activeElement)) { $('app-ideas').hidden = true; document.activeElement?.scrollIntoView?.({ block: 'nearest' }); } }, 150));      // a press on one of them comes first
+  $('wish').addEventListener('focusout', () => setTimeout(() => { if (!$('wish').contains(document.activeElement)) { $('app-ideas').hidden = true; if ($('wish').getClientRects?.().length !== 0) document.activeElement?.scrollIntoView?.({ block: 'nearest' }); } }, 150));      // a press on one of them comes first
   $('wish').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('app-ideas').hidden) { $('app-want').focus(); $('app-ideas').hidden = true; } });
   function drawIdeas() {
-    if (!changedSince('ideas', [lang, ideas])) return;
-    $('app-ideas-list').replaceChildren(...ideas.map((i) => make('li', {}, make('button', { type: 'button', textContent: lang === 'en' ? `“${i.en}”` : lang === 'zh' ? `“${i.zh}”` : `「${i[lang]}」`, onclick: () => { putWish(i[lang]); $('app-want').focus(); $('app-ideas').hidden = true; } }))));
+    const some = model().none ? SIMPLE_IDEAS : ideas;
+    if (!changedSince('ideas', [lang, some])) return;
+    $('app-ideas-list').replaceChildren(...some.map((i) => make('li', {}, make('button', { type: 'button', textContent: lang === 'en' ? `“${i.en}”` : lang === 'zh' ? `“${i.zh}”` : `「${i[lang]}」`, onclick: () => { putWish(i[lang]); $('app-want').focus(); $('app-ideas').hidden = true; } }))));
   }
 
   // ---- parts that come again ----
@@ -219,7 +223,8 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     if (j.state === 'asking') return field(id, 'answer', { label: j.question, go: t('Answer'), send: async (text) => { draft = ''; const r = await act('own-apps-answer', { id, text }); if (r) { watching = r.id ?? id; seen = r.made ? null : j; if (r.made) await refresh(); } },
       under: [make('span', { textContent: j.open ? '' : t('Your wish: {n}', { n: j.request }) }), button(t(j.open ? 'Never mind' : 'You decide'), 'text', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) { watching = id; seen = j; } })] });
     if (j.state === 'failed') {
-      const f = failure(j), title = t(f.title), ways = {
+      const unasked = j.kind === 'noModel' && model().none, f = unasked ? { ...failure(j), title: 'This app needs an AI, so nothing was built.' } : failure(j), title = t(f.title), ways = {
+        ai: () => chooseAi(),
         stronger: async () => {
           const at = j.change ? one || changed(j)?.id : '';
           if (!await drop(j, !j.change)) return;
@@ -239,7 +244,7 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
       return make('div', { className: 'arrive' }, make(j.change ? 'h3' : 'h2', { textContent: title }),
         ...(f.why ? [make('p', { className: 'soft', textContent: t(f.why) })] : []), ...(j.change ? [make('p', { className: 'soft', textContent: t('The app is as it was.') })] : []),
         make('p', { className: 'soft', textContent: t('Your wish: {n}', { n: j.request }) }),
-        make('p', { className: 'buttons', style: 'margin-top:20px' }, ...f.ways.map((w, i) => button(t(WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'remove', () => drop(j, false))));
+        make('p', { className: 'buttons', style: 'margin-top:20px' }, ...(unasked ? ['ai'] : f.ways).map((w, i) => button(t(WAYS[w]), i ? 'btn' : 'btn next', id, w, ways[w])), button(t('Remove'), 'btn', id, 'remove', () => drop(j, false))));
     }
     const line = make('p', { className: 'small soft', textContent: status(j) }); details_.set(id, line);
     const title = make('h3', { textContent: t(j.change ? 'Changing: {n}' : 'Building: {n}', { n: name }) }), end = button(t('Stop'), 'btn', id, 'drop', () => drop(j), t('Stop building "{n}"', { n: name }));
@@ -263,9 +268,9 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     const later = [], first = apps.find((a) => a.id === fresh && !jobs.some((j) => j.id === a.id));
     if (first) met = fresh;
     const now = [...jobs].reverse();
-    if (changedSince('now', [lang, first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
+    if (changedSince('now', [lang, Boolean(model().none), first && [first.id, first.updated, first.name], now.map((j) => [j.id, j.state, j.kind, j.why, j.question, j.step === 'waiting', Boolean(j.first)])])) {
       details_.clear();
-      renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local']);
+      renew('app-now', [...(first ? [ready(first, later)] : []), ...now.map((j) => making(j, later))], ['answer-text', 'open', 'stronger', 'simpler', 'again', 'differently', 'local', 'ai']);
     }
     // the field is there when nothing stands in its place; a change belongs to an app that is there already
     const taken = Boolean(first) || jobs.some((j) => !j.change), was = $('wish').hidden;
@@ -410,6 +415,7 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     const lost = watching && !j && (!a || (seen?.change && seen.updated !== undefined && a.updated === seen.updated));
     if (watching && a && !j && !lost && !(one && (one === from || one === a.id)) && !seen?.change) fresh = watching;        // finished while its own screen is not open
     drawModel(r.builder);
+    if (formOpen && service === 'copilot') copilot.look();       // it may have come or gone on Settings
     if (one && first) begin();
     if (one && loaded && !here()) go('apps');
     if (lost) {                                                            // nobody is building it any more, and it is not there
@@ -440,7 +446,11 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
   // ---- is there a model to build with? ----
   function drawReady() {
     const now = model(), none = !now.ok && !(builder.own && builder.cloud);
-    $('build-none').hidden = !none; $('build-by').hidden = none; $('build-start').hidden = !now.canStart; $('build-get').hidden = now.canStart || !now.missing;
+    // while no AI is chosen, the field makes what needs none; a wish that does need one brings the choice with its own refusal
+    const lead = t(none && now.none ? 'Say what you want, and it is made for your glasses.' : 'Say what you want. The AI builds it for your glasses.');
+    if ($('apps-lead').dataset.says !== lead) { $('apps-lead').dataset.says = lead; $('apps-lead').textContent = lead; }
+    $('build-none').hidden = !none || Boolean(now.none); $('build-by').hidden = none; $('build-simple').hidden = !(none && now.none);
+    $('build-start').hidden = !now.canStart; $('build-get').hidden = now.canStart || !now.missing;
   }
   $('build-start').onclick = async () => {
     const b = $('build-start'), n = $('build-start-note');
@@ -450,11 +460,12 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     b.disabled = false; b.textContent = t("Start LM Studio's server"); drawReady();
   };
   $('build-get').onclick = () => go('home');
+  $('build-ai').onclick = () => chooseAi();
   $('build-use-cloud').onclick = () => choose('cloud');
 
   // ---- the model that builds ----
   const lists = {};                        // service -> the models its key can use
-  let formOpen = false, pick = '', service = 'anthropic', formFor = '', saving = false, checks = 0;    // pick: '' | 'lmstudio' | 'cloud'. checks: a check of the key that saving overtook says nothing any more
+  let formOpen = false, asked = false, pick = '', service = 'anthropic', formFor = '', saving = false, checks = 0;    // pick: '' | 'lmstudio' | 'cloud'. checks: a check of the key that saving overtook says nothing any more
   /** The way that builds now, as the form names it. */
   const current = () => (COMPANY[builder.chosen] ? 'cloud' : builder.chosen || (builder.here && !builder.questionsCloud ? 'lmstudio' : ''));
   function drawModel(next, anew = false) {
@@ -468,9 +479,11 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     $('build-problem').hidden = !b.problem; $('build-problem').textContent = t(b.problem);
     $('build-same').hidden = !b.questionsCloud && b.here; $('build-same-name').textContent = b.questionsCloud && !b.own && b.cloud ? name : t('The model that answers my questions');
     $('build-same-also').hidden = !(b.questionsCloud && !b.own && b.cloud);       // only under a model's name
-    $('build-points').replaceChildren(...b.advice.points.flatMap(([k, d]) => [make('dt', { textContent: t(k) }), make('dd', { textContent: t(d) })]));
     formFor = '\0'; drawForm();
   }
+  // GitHub Copilot needs GitHub's own program first
+  const copilot = copilotPart({ box: $('build-copilot'), t: (s, v) => t(s, v), call: (route, data) => (data ? call(route, data) : look(route)), onChange: (here, had) => { formFor = '\0'; drawForm(); if (here && had) $('build-key').focus(); } });
+  const lacksProgram = () => service === 'copilot' && !copilot.here();
   const saved = () => builder.services[service].key, using = () => builder.chosen === service;
   function drawForm() {
     const b = builder, s = b.services[service], c = COMPANY[service];
@@ -484,32 +497,40 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
       $('build-key-help').replaceChildren(t('A key is a password for programs. A ChatGPT or Claude subscription is not a key.'), ' ', t('It is saved on this computer only and never shown again. Make one:'), ' ',
         ...['anthropic', 'openai'].flatMap((x, i) => [...(i ? [' · '] : []), make('a', { className: 'text', href: KEYS_AT[x], target: '_blank', rel: 'noopener', textContent: KEYS_AT[x].replace(/^https:\/\/|\/.*$/g, (m) => (m === 'https://' ? '' : '')) })]));
       $('build-costs').textContent = t(b.advice.costs); $('build-sends').textContent = t('Sent to {c}:', { c }); $('build-leaves').textContent = t(b.advice.leaves);
-      const other = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-other-row').hidden = !b.services[other].key; $('build-other').textContent = t('Use {n} instead: a key is saved', { n: SHOWN[other] });
-      drawModels(using() ? b.model : ''); if (pick === 'cloud' && s.key && !lists[service]) check();
+      const isCopilot = service === 'copilot', others = Object.keys(COMPANY).filter((x) => x !== service && (b.services[x].key || x === 'copilot' || isCopilot));
+      $('build-other-row').replaceChildren(...others.flatMap((x, i) => { const go = make('button', { type: 'button', className: 'text', textContent: b.services[x].key ? t('Use {n} instead: a key is saved', { n: SHOWN[x] }) : t('Use {n} instead', { n: SHOWN[x] }) }); go.onclick = () => { service = x; $('build-key').value = ''; note2(''); drawForm(); if (x === 'copilot') copilot.look().then(() => { if (service === x && !lacksProgram()) $('build-key').focus(); else copilot.focus(); }); else $('build-key').focus(); }; return i ? [' ', go] : [go]; }));
+      $('build-copilot').hidden = !isCopilot; if (isCopilot) { copilot.draw(null, { key: s.key }); if (!asked) { asked = true; copilot.look(); } }
+      for (const id of ['build-key-name', 'build-key-row', 'build-key-help']) $(id).hidden = lacksProgram();
+      $('build-trains').hidden = !isCopilot; $('build-trains').textContent = isCopilot ? t(b.advice.copilot.trains) : '';
+      if (isCopilot) { $('build-key-help').replaceChildren(t('It is saved on this computer only and is never shown again.')); $('build-costs').textContent = t(b.advice.copilot.costs); $('build-sends').textContent = t('Sent to GitHub, and from there to the company that made the model:'); }
+      const points = isCopilot ? [b.advice.points[0], [b.advice.points[1][0], b.advice.copilot.keeps]] : b.advice.points;
+      $('build-points').replaceChildren(...points.flatMap(([k, d]) => [make('dt', { textContent: t(k) }), make('dd', { textContent: t(d) })]));
+      drawModels(using() ? b.model : ''); if (pick === 'cloud' && s.key && !lists[service] && !lacksProgram()) check();
     }
     drawSave();
   }
-  const mayUse = () => pick !== 'cloud' || ((Boolean($('build-key').value.trim()) || saved()) );
+  const mayUse = () => pick !== 'cloud' || !lacksProgram() && ((Boolean($('build-key').value.trim()) || saved()) );
   function drawSave() {
     const b = $('build-save'), may = mayUse() && !saving;
     b.textContent = pick === 'cloud' ? t('Use {n}', { n: SHOWN[service] }) : t('Done'); b.setAttribute('aria-disabled', String(!may)); b.classList.toggle('next', may && pick === 'cloud');
   }
-  const called = (m) => builder.services[service].names?.[m] ?? m;
+  const called = (m) => builder.services[service].names?.[m] ?? lists[service]?.models.find((x) => x.id === m)?.name ?? m;
   /** Of the model that is chosen in the list, not of the usual one. */
   function price() {
     const s = builder.services[service], m = $('build-model').value, cost = s.costs[m];
-    $('build-price').replaceChildren(m === OTHER || !m ? '' : cost ? t('Roughly {cost} for an app with {m}, by the prices of {day}. ', { cost: t(cost), m: called(m), day: dayOf(builder.pricedOn) }) : t('What an app costs with {m} is not known here. ', { m }),
+    $('build-price').replaceChildren(m === OTHER || !m ? '' : cost ? t('Roughly {cost} for an app with {m}, by the prices of {day}. ', { cost: t(cost), m: called(m), day: dayOf(builder.pricedOn) }) : t('What an app costs with {m} is not known here. ', { m: called(m) }),
       make('a', { className: 'text', href: s.prices, target: '_blank', rel: 'noopener', textContent: t("{c}'s prices", { c: COMPANY[service] }) }), dot());
   }
   function drawModels(keep = '') {
     const s = $('build-model'), list = lists[service], best = list?.best || (list ? '' : builder.services[service].usual);
     s.replaceChildren();
     if (best) s.add(new Option(t('{m} (recommended)', { m: called(best) }), best));
-    for (const m of list?.models ?? []) if (m.id !== best) s.add(new Option(m.name && m.name !== m.id ? m.name : called(m.id), m.id));
+    for (const m of list?.models ?? []) if (m.id !== best) s.add(new Option(`${m.name && m.name !== m.id ? m.name : called(m.id)}${m.by ? ` (${m.by})` : ''}`, m.id));
     if (keep && ![...s.options].some((o) => o.value === keep)) s.add(new Option(called(keep), keep));
-    s.add(new Option(t('Another model: type its name'), OTHER));
-    s.value = keep || best || s.options[0].value;
+    if (service !== 'copilot') s.add(new Option(t('Another model: type its name'), OTHER));    // there the company behind the model has to be known
+    s.value = keep || best || s.options[0]?.value || '';
     $('build-name-row').hidden = s.value !== OTHER;
+    $('build-left').textContent = leftOut(list?.left).map((x) => t(x)).join(zh() ? '' : ' '); $('build-left').hidden = !leftOut(list?.left).length;
     price();
   }
   async function check() {
@@ -519,7 +540,7 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
     try {
       const r = await call('settings/models', { provider: mine, apiKey: key });
       if (mine !== service || key !== $('build-key').value.trim()) return;
-      lists[mine] = { models: r.models, best: r.best };
+      lists[mine] = { models: r.models, best: r.best, left: r.left };
       const had = $('build-model').value;
       drawModels(had !== OTHER && r.models.some((m) => m.id === had) ? had : '');
       if (said === checks) note2(t('The key works.'));
@@ -529,7 +550,7 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
   /** The choice opens right here, under the field. first: the way that is marked. */
   function choose(first = '') {
     if (!builder) return;
-    formOpen = true; pick = first in COMPANY ? 'cloud' : first || current(); service = first in COMPANY ? first : COMPANY[builder.chosen] ? builder.chosen : ['anthropic', 'openai'].find((s) => builder.services[s].key) ?? 'anthropic';
+    asked = false; formOpen = true; pick = first in COMPANY ? 'cloud' : first || current(); service = first in COMPANY ? first : COMPANY[builder.chosen] ? builder.chosen : Object.keys(COMPANY).find((s) => builder.services[s].key) ?? 'anthropic';
     $('build-key').value = ''; formFor = '\0'; note2(''); drawForm();
     $('build-form').scrollIntoView?.({ block: 'nearest' }); document.querySelector('[name=build]:checked')?.focus({ preventScroll: true });
   }
@@ -538,20 +559,19 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
   $('build-form').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) shut(true); });
   for (const r of document.getElementsByName('build')) r.onchange = () => { pick = r.value; note2(''); drawForm(); };
   $('build-model').onchange = () => { price(); $('build-name-row').hidden = $('build-model').value !== OTHER; if (!$('build-name-row').hidden) $('build-model-name').focus(); };
-  $('build-other').onclick = () => { service = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-key').value = ''; note2(''); drawForm(); };
   $('build-key').oninput = () => {
     const of = whoseKey($('build-key').value.trim());
     if (of && of !== service) { service = of; drawForm(); } else drawSave();
   };
-  $('build-key').onchange = () => { if ($('build-key').value.trim()) check(); };
+  $('build-key').onchange = () => { if ($('build-key').value.trim() && !lacksProgram()) check(); };
   $('build-form').onsubmit = async (e) => {
     e?.preventDefault?.();
     if (saving) return;
-    if (!mayUse()) { $('build-key').focus(); return; }       // what is still missing
+    if (!mayUse()) { (lacksProgram() ? $('build-copilot').querySelector('button') : $('build-key'))?.focus(); return; }       // what is still missing
     if (pick !== 'cloud' && pick === current()) { shut(true); return; }                                          // as it was
     saving = true; checks++; drawSave();
     const m = $('build-model').value, cloud = pick === 'cloud';
-    if (cloud && !using() && !await leave(service, { builds: true, local: !builder.questionsCloud && !builder.cloud, check: () => call('settings/models', { provider: service, apiKey: $('build-key').value.trim() }) }).catch(() => false)) { saving = false; drawSave(); $('build-save').focus(); return; }
+    if (cloud && !using() && !await leave(service, { builds: true, local: !builder.questionsCloud && !builder.cloud, from: builder.cloud ? builder.service : 'lmstudio', check: () => call('settings/models', { provider: service, apiKey: $('build-key').value.trim() }) }).catch(() => false)) { saving = false; drawSave(); $('build-save').focus(); return; }
     note2(cloud ? t('Trying the model at {c}...', { c: COMPANY[service] }) : t('Saving...'));
     try {
       await call('settings', { build: { provider: cloud ? service : pick, model: cloud ? (m === OTHER ? $('build-model-name').value.trim() : m) : '', apiKey: cloud ? $('build-key').value.trim() : '', cloudOk: cloud } });
@@ -566,6 +586,8 @@ export function makeOwnApps({ $, get, post, call, leave = async () => true, say,
   });
   speak(lang);
   return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed, empty: () => { draft = ''; draftStays = false; unsent = null; },
+    /** What to say to open the app that was made from these words, or '' (panel/try-first.js). */
+    async madeFrom(text) { const a = (await get('own-apps')).apps.find((one) => !one.included && one.request && text.includes(one.request)); return a ? orderFor(a) : ''; },
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language
      *  of the screen. open: what to say to open it; person: its picture shows made-up people. Not one that was put away. */
     async pictures(ids) {

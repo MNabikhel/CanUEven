@@ -97,10 +97,11 @@ export const WORDS = {
   en: {
     voice: { listening: 'Listening', thinking: 'Thinking', translating: 'Translating', ...TOUCH.en, still: 'still working, {s} s', starting: 'Starting...',
       ready: ['Local AI ready.', 'Cloud AI ready.', 'Local AI with Work IQ ready.'], hear: 'Listening...', tapSend: 'Tap to send.', pauseSend: 'Pause to send, or tap.', goSend: 'Let go to send.',
-      stopped: 'Recording stopped.\nTap to talk.', nothing: 'I heard nothing', short: 'Hold, speak, then let go', noAnswer: 'No answer yet' },
+      stopped: 'Recording stopped.\nTap to talk.', nothing: 'I heard nothing', short: 'Hold, speak, then let go', noAnswer: 'No answer yet',
+      noConnection: 'No connection', connected: 'Connected again', aiReady: 'The AI is ready', unanswered: 'Your question was not answered. If it was an order, it may be done: look first.' },
     thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', source: '(source not known yet)',
     again: 'Say it again.\nTap to send.', fresh: 'New conversation.\nTap to talk.', problem: 'Up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
-    talk: 'Tap to talk.', retry: 'Tap to try again.', gone: 'That conversation is forgotten. Ask again.',
+    talk: 'Tap to talk.', ask: 'Tap to ask.', retry: 'Tap to try again.', gone: 'That conversation is forgotten. Ask again.',
     broken: 'That answer was cut off. Ask the question again.',
     notThis: "The menu can't change this screen.\nAsk for it in your own words.",
     menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English', 'Close this', 'My apps', 'Close this app'],
@@ -108,10 +109,11 @@ export const WORDS = {
   zh: {
     voice: { listening: '正在听', thinking: '正在想', translating: '正在翻译', ...TOUCH.zh, still: '还在想，{s} 秒', starting: '正在启动……',
       ready: ['本地 AI 已就绪。', '云端 AI 已就绪。', '本地 AI 和 Work IQ 已就绪。'], hear: '正在听……', tapSend: '轻点发送。', pauseSend: '停顿就发送，也可以轻点。', goSend: '松开就发送。',
-      stopped: '录音已停止。\n轻点说话。', nothing: '没有听到声音', short: '按住，说话，再松开', noAnswer: '还没有回答' },
+      stopped: '录音已停止。\n轻点说话。', nothing: '没有听到声音', short: '按住，说话，再松开', noAnswer: '还没有回答',
+      noConnection: '没有连接', connected: '重新连上了', aiReady: 'AI 已就绪', unanswered: '刚才的问题没有得到回答。如果是让它做事，可能已经做了：先看一看。' },
     thinking: '正在想……', stopped: '已停止', cut: '没有说完', source: '（来源还不清楚）',
     again: '请再说一遍。\n轻点发送。', fresh: '新对话。\n轻点说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n轻点说话。',
-    talk: '轻点说话。', retry: '轻点再试一次。', gone: '这段对话已清除，请再问一次。',
+    talk: '轻点说话。', ask: '轻点提问。', retry: '轻点再试一次。', gone: '这段对话已清除，请再问一次。',
     broken: '这个回答没有说完，请再问一次。',
     notThis: '菜单不能修改这个画面。\n请直接说出你想要的。',
     menu: ['短一点', '说简单点', '用中文说', '我说的不是这个', '新对话', '帮助', '用英文说', '关闭这个', '我的应用', '关闭这个应用'],
@@ -119,17 +121,23 @@ export const WORDS = {
   'zh-Hant': {
     voice: { listening: '正在聽', thinking: '正在想', translating: '正在翻譯', ...TOUCH['zh-Hant'], still: '還在想，{s} 秒', starting: '正在啟動……',
       ready: ['本地 AI 已就緒。', '雲端 AI 已就緒。', '本地 AI 和 Work IQ 已就緒。'], hear: '正在聽……', tapSend: '輕點傳送。', pauseSend: '停頓就傳送，也可以輕點。', goSend: '放開就傳送。',
-      stopped: '錄音已停止。\n輕點說話。', nothing: '沒有聽到聲音', short: '按住，說話，再放開', noAnswer: '還沒有回答' },
+      stopped: '錄音已停止。\n輕點說話。', nothing: '沒有聽到聲音', short: '按住，說話，再放開', noAnswer: '還沒有回答',
+      noConnection: '沒有連線', connected: '重新連上了', aiReady: 'AI 已就緒', unanswered: '剛才的問題沒有得到回答。如果是讓它做事，可能已經做了：先看一看。' },
     thinking: '正在想……', stopped: '已停止', cut: '沒有說完', source: '（來源還不清楚）',
     again: '請再說一遍。\n輕點傳送。', fresh: '新對話。\n輕點說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n輕點說話。',
-    talk: '輕點說話。', retry: '輕點再試一次。', gone: '這段對話已清除，請再問一次。',
+    talk: '輕點說話。', ask: '輕點提問。', retry: '輕點再試一次。', gone: '這段對話已清除，請再問一次。',
     broken: '這個回答沒有說完，請再問一次。',
     notThis: '選單不能修改這個畫面。\n請直接說出你想要的。',
     menu: ['短一點', '說簡單點', '用中文說', '我說的不是這個', '新對話', '幫助', '用英文說', '關閉這個', '我的應用', '關閉這個應用'],
   },
 };
-/** The short messages where nothing is painted: "I heard nothing." and what a tap does. which: 'nothing', 'short' or 'noAnswer'. */
-export function shortText(lang, which) { const w = wordsFor(lang), said = w.voice[which]; return `${said}${/[a-z]$/.test(said) ? '.' : '。'}\n${which === 'noAnswer' ? w.talk : w.retry}`; }
+/** The short messages where nothing is painted: "I heard nothing." and what a tap does. which: 'nothing', 'short', 'noAnswer',
+ *  'noConnection', 'connected' or 'aiReady'. asked: false when it was no question that met no connection ("Shorter", say): a tap does not
+ *  try that again, and no question is waiting. */
+export function shortText(lang, which, asked = true) {
+  const w = wordsFor(lang), said = w.voice[which], does = which === 'noAnswer' ? w.talk : ['connected', 'aiReady'].includes(which) ? w.ask : which === 'noConnection' && !asked ? '' : w.retry;
+  return [`${said}${/[a-z]$/.test(said) ? '.' : '。'}`, which === 'connected' && asked ? w.voice.unanswered : '', does].filter(Boolean).join('\n');
+}
 export const wordsFor = (lang) => WORDS[lang] ?? WORDS.en;
 const DOES = ['shorter', 'simply', 'mandarin', 'wrong', 'new', 'help', 'english', 'close', 'apps', 'close'];
 /** What an item of the glasses' own menu asks for. */
@@ -176,10 +184,10 @@ export function cardText(card) {
 }
 const line = (parts) => parts.filter(Boolean).join('   ');
 /** What the glasses show: { top, main, tip, bottom }. back: a tap goes back to what the question was asked
- *  over; wait: how long it has taken, for the time before the first word. */
-export function cardScreen(card, { back = false, wait = '' } = {}) {
+ *  over; wait: how long it has taken, for the time before the first word; up: a timer's name stands there, so the line says what a tap stops. */
+export function cardScreen(card, { back = false, wait = '', up = false } = {}) {
   const w = wordsFor(card.lang), t = w.voice, pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last)), ends = at === last;
-  const does = card.writing ? [t.stop] : !ends ? [back ? t.goBack : t.talk, t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
+  const does = card.writing ? [up ? t.stopAnswer : t.stop] : !ends ? [back ? t.goBack : t.talk, t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
   const count = last > 0 ? `${at + 1}/${last + 1}` : '', note = ends || card.writing ? card.note : '', waited = !pages.length ? wait : '';
   let bottom = line([count, card.mark, note, waited, ...does]);
   if (widthOf(bottom) > PAGE_WIDTH) {

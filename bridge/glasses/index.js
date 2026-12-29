@@ -1,7 +1,7 @@
 // The tools on the glasses. The computer recognises what was asked for and sends { kind, ... }
 // (features/); the tool of that kind, a file of its own in this folder with a line in TOOLS,
 // decides what is drawn and what taps and swipes do. Everything is held in the page's memory:
-// closing the app forgets it.
+// closing the app forgets it, but for the timers and the lists, which a new page takes back (carried.js).
 //
 // A tool is { kind, create(page) }; create answers an object with
 //   take(tool)        what the computer sent. Ends with open() (draw me) or tell(text) (only say
@@ -37,6 +37,8 @@
 //   listens()         would a tap switch the microphone on now?
 //   untap()           Even's own menu opens with a tap and then a hold: the tap just made was meant for the
 //                     menu, so what it did is taken back. See sure().
+//   engaged()         true while the wearer is in the middle of something here (a question, a talk): what comes by itself waits. It changes
+//                     nothing about a tap: that is asks()
 //   aside(on)         another tool covers this one (true), or it is back (false). Not for a timer that rings.
 //   note()            one line for the first screen about what runs on behind it, or '': how it stands, not
 //                     what a touch does. FIRST below says whose line comes first.
@@ -52,6 +54,7 @@
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
 //                     this tool, which then says so with tell()
 //   holds()           true while nothing may take over from this tool (a timer that rings)
+//   reminds()         since when a reminder of it that nobody has tapped is on the display, or 0
 //   keepsClear()      true while nothing may draw over this tool (the notes of a talk that runs): takeOver
 //                     answers false, so what cannot wait is tried again later
 //   due()             what is waiting to take the display: [{ id, text }], text being one short line
@@ -63,12 +66,15 @@
 //                     leave(true) goes to the page's own screen, whatever the tool had covered
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
-//                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
+//                     A second argument { bringBack: false }, for what the person chose just now: afterwards the first screen, not the text
+//                     it covered. Anything else came by itself: a tap or a double tap in its first 0.6 s does nothing to it.
 //   before()          only used here, after a tool that passes(): shows the answer again that the question was asked
 //                     over, and answers whether it did. A page may leave it out: then it is as after any other tool.
 //   others()          one line about what runs on behind this tool, or ''
 //   dues()            what the other tools are waiting to show (their due()), for a tool that keeps clear
 //   keptClear()       true while the tool on the display keeps it clear
+//   showing()         the kind of the tool on the display, or '': what comes by itself waits for some of them (along.js)
+//   turn()            false while a reminder of another tool has the display for its first minute: the next one waits for it
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
 //   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
@@ -85,6 +91,7 @@
 //   sure()            true when a tap was surely not the first half of Even's menu; otherwise a promise of
 //                     true or, when it was, false: the tool then takes the tap back itself if untap() was not called. What cannot be taken back (words sent, a note deleted) waits for it.
 //   keeps() forget()                     what all the tools hold; have all of them forget it
+//   carry             only on the phone's page: what carried.js needs to give the next page the timers and the lists
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
@@ -110,6 +117,7 @@ import photo from './photo.js';
 import builder from './builder.js';
 import touch from './touch.js';
 import stage from './stage.js';
+import along from './along.js';
 import app from './app.js';
 import write from './write.js';
 import bars from './bars.js';
@@ -120,16 +128,19 @@ import face from './clock.js';
 import stopwatch from './stopwatch.js';
 import counter from './counter.js';
 import zones from './zones.js';
-import { PASS, STAY } from './text.js';
+import carried from './carried.js';
+import { PASS, STAY, cut } from './text.js';
 
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
-const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight];
+const FIRST = ['timer', 'focus', 'stage', 'steps', 'along', 'app', 'list'], MOST_LINES = 2;
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, along, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight, carried];
 export { PASS, STAY };
+export { newerOf } from './carried.js';
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
+const TURN_MS = 60000;                      // a reminder that nobody taps gives way to the next one after this long, and comes back after that one's turn
 const CAME_MS = 600, ASKS = new Set(['connect', 'builder', 'reminders', 'kept', 'plug', 'did', 'app']);
 const SET_BACK = 2000;                     // ms: a smaller step back is the clock being put right
 /** The tools of one page.
@@ -143,14 +154,17 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
   let ticked = now();                      // the time at the last tick
+  let drawnTexts = '';                     // what a drawn screen writes beside its picture: the time of day is in none of its words
   let shownText = '';                      // its words alone, without the shapes that the key holds
   let there = '';                          // what the page has said is really on the display (confirms)
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
+  let card = '';                           // the card it is said over: 'meant' (an offer) or 'along' (what was taken along)
+  let offered = [];                       // what that card offered, while it was on the display
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
   // One rule for every screen, so that a new one cannot be forgotten: when it is back after something covered it
-  // (a timer that rang), a tap or a double tap right then is still meant for what was there before.
+  // (a timer that rang), or something comes up by itself (a reminder), a tap or a double tap right then is still meant for what was there before.
   let cameAt = -Infinity, held = '';
   const early = () => { const ago = now() - cameAt; return ago >= 0 && ago < CAME_MS; };      // not after the clock is set back
   { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
@@ -165,7 +179,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     held = rings;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
     const text = shownText = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
-    if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
+    // a new time of day alone (once a minute) is drawn, but it is no new screen: nothing is read out, and a question that was seen stays seen
+    const texts = drawn ? drawn.texts.filter((t) => !t.under).map((t) => t.text).join('\n') : '', same = key === last;
+    if (!same || texts !== drawnTexts) { last = key; drawnTexts = texts; if (!same) there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
     else if (there === key) tools[open].shown?.();
   };
   let said = '';
@@ -202,22 +218,25 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
     keeps: (forgetting) => Object.values(tools).map((t) => t.keeps?.(forgetting) ?? '').filter(Boolean),
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
-    keptClear: () => Boolean(tools[open]?.keepsClear?.()),
-    forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
+    turn: () => open === kind || !(now() - (tools[open]?.reminds?.() || -Infinity) < TURN_MS),
+    keptClear: () => Boolean(tools[open]?.keepsClear?.()), showing: () => open,
+    forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; card = ''; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text, true, null, null, null, true); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
-      if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
+      // two reminders that take turns stand in this chain once each, however long nobody taps
+      if (open !== kind) covered = open ? { which: open, then: tools[open].reminds?.() && covered?.which === kind ? covered.then : covered } : bringBack ? { text: current() } : null;
       before();
+      if (bringBack) cameAt = now();                      // it came by itself; a picture (photo.js) was chosen by the person
       return openUp(kind);
     },
   })]));
   const does = (what) => {
     if (!open && what === 'tap' && more.talks?.()) return false;            // the page has just said that a tap talks
     if (!open && what === 'down' && free()) {
-      const [line] = notes();              // the first one, and only while the display shows it
-      if (line?.opens && current().includes(line.text)) { tools[line.kind].fromHome?.(); return openUp(line.kind); }
+      const line = notes().find((n) => n.opens && current().includes(n.text));              // the first one that the display shows
+      if (line) { tools[line.kind].fromHome?.(); return openUp(line.kind); }
     }
     if (!open) {
       // after a question the display goes back to the tool it was asked from
@@ -239,15 +258,15 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** "Forget everything" was said on another screen: what the tools here hold goes too. */
     forgetAll() {
       const was = open;
-      tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
-      for (const t of Object.values(tools)) t.forget?.();
+      tapped = ''; deaf(); covered = null; under = ''; about = null; card = ''; open = ''; last = '';
+      for (const t of Object.values(tools)) t.forget?.(was);
       more.forgot?.(); if (was) home('');
     },
     /** Work IQ went off: what came from it goes. What the wearer set themselves (timers, lists) stays, on this page only. */
     leaveWorkIq() {
       const was = open;
       const theirs = [was, under].filter((kind) => tools[kind]?.shelve);
-      tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
+      tapped = ''; deaf(); covered = null; under = ''; about = null; card = ''; open = ''; last = '';
       for (const t of Object.values(tools)) (t.shelve ?? t.forget)?.call(t);
       under = theirs.find((kind) => tools[kind].comesBack?.()) ?? '';   // the next order is about the same list
       more.forgot?.(); if (was) home('');
@@ -266,13 +285,20 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     /** The timers that run, on the display or behind it: their names go with a question too. */
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
+    /** A timer that is up and waits for the display, as one short line, or '': the page can say it while a slow answer is worked out. */
+    get dueNow() { return cut(tools.timer?.due?.()[0]?.text); },
+    /** When the running timers are up, for the day on the first screen. */
+    get ends() { return tools.timer?.ends?.() ?? []; },
     /** How many timers, and whether a list, are kept from before and say nothing about themselves: a number, no words. */
     get older() { const { timers = 0, reminders = 0 } = tools.timer?.older?.() ?? {}, list = Boolean(tools.list?.older?.()); return timers || reminders || list ? { timers, reminders, list } : undefined; },
+    /** A stamp of the last change of the timers and of the list: the same as long as nothing changed them. The computer's chat
+     *  takes back only its own last change (panel/chat.js). */
+    get marks() { return Object.fromEntries(['timer', 'list'].map((kind) => { const did = tools[kind]?.didLast?.(); return [kind, did ? `${did.did} ${did.at}` : '']; })); },
     /** The list this page holds, for the computer's chat to show on its card. */
     get list() { const held = tools.list?.about?.() ?? null; return held?.held ? null : held; },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
-    get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
+    get notes() { return notes(open).map(({ kind, text, opens, ends }) => ({ kind, text, opens, ends })); },
     get note() { return notes(open).map((n) => n.text).join('\n'); },
     tap() { const was = open, ignored = open && (early() || unseen()), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
@@ -294,6 +320,14 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     clicked() { tapped = ''; },
     /** The last tap was the first half of Even's own menu: what it did on a tool is taken back. */
     untap() { const t = tools[tapped]; tapped = ''; t?.untap?.(); show(); },
+    /** "Do this" for a question of a tool was pressed on the computer's screen: the same question closes here, and
+     *  today's reminders that run here go with the saved ones, as on a tap. */
+    answeredElsewhere({ kind, id, today } = {}) {
+      if (kind !== 'reminders') return;
+      if (today) tools.timer?.dropReminders?.();
+      tools.reminders?.answered?.(id);
+      show();
+    },
     /** A double tap: back to the page's own screen. */
     close() {
       tapped = '';
@@ -313,15 +347,22 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     shown(text, picture) { const key = keyOf(text, picture); if (open && key === last) { there = key; tools[open].shown?.(); } },
     /** What the question asked now is about (a step, for example), or null. */
     get about() { return about; },
+    /** The card the question asked now is said over: "no thanks" closes that one, and nothing behind it (features/closes-card.mjs). */
+    get card() { return card || undefined; },
+    /** The lines that card offered, for a spoken yes. */
+    get offered() { return card === 'meant' && offered.length ? offered : undefined; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() {
       tapped = '';
+      offered = open === 'meant' ? tools.meant.offered() : [];      // only what is on the display now: not what a ringing timer covers
       // a timer that rings only covers what was there: the question is about that, and goes back to it
       let from = open, below = covered;
       while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }
       if (from && tools[from].comesBack?.()) under = from;
       if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
       about = (from && tools[from].about?.()) || null;
+      card = ['meant', 'along'].includes(from) ? from : open === 'app' && tools.app.asks() ? 'delete' : ['kept', 'reminders'].includes(open) && tools[open].offers?.() ? 'offer' : '';
+      // 'delete': "Delete this app?", which a no closes and only a tap answers with yes. 'offer': "Keep this?", "Set this reminder?": a no is "never mind" (features/takeback.mjs)
       // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display
       const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < (l.keep ?? JUST_NOW_MS)).sort((a, b) => b.at - a.at)[0];
       if (did) about = { ...about, last: { ...did, keep: undefined, label: String(did.label ?? '').slice(0, 40) } };

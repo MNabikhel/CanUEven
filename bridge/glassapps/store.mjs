@@ -89,6 +89,8 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
   // what is about to be written needs them for sure; a screen does without for a moment
   const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n) && readOrNone(() => fs.statSync(path.join(folder(id), 'before', n, 'about.json'))) !== null).sort();   // about.json is written last and goes first: without it, a save or a removal was cut off
   const versions = (id) => { try { return versionsForSure(id); } catch { return []; } };
+  /** The newest earlier version that still showed what was saved (none of its "hides", maker.mjs), by its folder's name. */
+  const showing = (id, names) => names.findLast((n) => { const a = parsed(readKept(path.join(folder(id), 'before', n, 'about.json'))); return isObject(a) && !a.hides; });
   let lastHidden = [];
   const setAside = new Set();                // whose kept file was damaged and put aside, and nobody was told yet
   const hiddenForSure = () => { const h = parsed(readKept(path.join(dir, 'hidden.json'))); return (lastHidden = Array.isArray(h) ? h.filter((x) => typeof x === 'string') : []); };
@@ -132,6 +134,13 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     },
     /** One screen of an app that comes with CanUEven, with made-up data (test/make-samples.mjs): { en, zh }, each { shapes, words, bottom }; or null. */
     sample(id) { try { return isOwn(id) ? null : JSON.parse(readKept(path.join(home(id), 'sample.json'))); } catch { return null; } },
+    /** For an app whose last changes hide what it had saved: the version that still showed it, { about, code }; or null. */
+    shown(id) {
+      const n = isOwn(id) && showing(id, versions(id));
+      if (!n) return null;
+      const from = path.join(folder(id), 'before', n), about = parsed(readKept(path.join(from, 'about.json'))), code = readKept(path.join(from, 'app.js'));
+      return about && code !== null ? { about, code } : null;
+    },
     /** A new app (id left out) or a new version of one. Answers the id. What else about holds is kept as it is. */
     save(id, about, code) {
       code = tidyCode(code);
@@ -140,16 +149,24 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       if (!isOwn(id)) throw plain('An app that comes with CanUEven cannot be changed. Save it as one of your own.');
       const at = folder(id), now = Date.now(), tidy = checkAbout(about);
       const was = readKept(path.join(at, 'about.json')), before = isObject(parsed(was)) ? parsed(was) : null;      // null: a new one, or damaged
-      if (before) {
-        const last = versionsForSure(id), next = String(Number(last.at(-1) ?? 0) + 1).padStart(6, '0'), to = path.join(at, 'before', next);
-        for (const [f, text] of [['app.js', readKept(path.join(at, 'app.js'))], ['about.json', was]]) { if (text === null) throw gone(); write(path.join(to, f), text); }
-        for (const old of [...last, next].slice(0, -MOST_VERSIONS)) awayVersion(path.join(at, 'before', old));
+      const last = before ? versionsForSure(id) : [], next = String(Number(last.at(-1) ?? 0) + 1).padStart(6, '0'), to = path.join(at, 'before', next), old = before && readKept(path.join(at, 'app.js'));
+      try {
+        if (before) for (const [f, text] of [['app.js', old], ['about.json', was]]) { if (text === null) throw gone(); write(path.join(to, f), text); }
+        // hears and recipe (see hears.mjs) go with the code they were made for: a new version has them only when it brings them
+        const stays = before || was !== null ? joined(before?.stays, about.stays) : about.stays;      // damaged: not known
+        // the mark first: if the rest cannot be written, new code never stands beside an old "free"
+        if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
+        together([[path.join(at, 'app.js'), code], [path.join(at, 'about.json'), `${JSON.stringify({ ...before, recipe: undefined, hears: undefined, hides: undefined, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`]]);
+      } catch (e) {
+        // nothing was changed, so nothing is kept of it either. Only if the old code could not be put back, this copy is the one that has it
+        if (before) try { if (old === null || readKept(path.join(at, 'app.js')) === old) awayVersion(to); } catch { /* the first problem is the one to tell */ }
+        throw e;
       }
-      // hears and recipe (see hears.mjs) go with the code they were made for: a new version has them only when it brings them
-      const stays = before || was !== null ? joined(before?.stays, about.stays) : about.stays;      // damaged: not known
-      // the mark first: if the rest cannot be written, new code never stands beside an old "free"
-      if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
-      together([[path.join(at, 'app.js'), code], [path.join(at, 'about.json'), `${JSON.stringify({ ...before, recipe: undefined, hears: undefined, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`]]);
+      if (before) {
+        // the one that still shows what was saved stays, however many changes come after: "undo that" goes back to it
+        const all = [...last, next], keep = about.hides ? showing(id, all) : undefined;
+        for (const n of all.filter((n) => n !== keep).slice(0, -MOST_VERSIONS)) try { awayVersion(path.join(at, 'before', n)); } catch { /* it is saved: one version too many goes with the next change */ }
+      }
       return id;
     },
     /** Back to the version before the last change. named: gives the name it comes back with, since another app can have its old one now. */

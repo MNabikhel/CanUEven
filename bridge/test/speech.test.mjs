@@ -329,6 +329,19 @@ test('built-in speech: Whisper reads each question once, for the language and th
   assert.deepEqual(words.calls.map((c) => c.call), ['read', 'model', 'generate']);
 });
 
+test('built-in speech: the standard model does no work twice; a model of the person\'s own is opened as it always was', async () => {
+  let all = 0; const quick = { extra: { session: { disable_quant_qdq: '1' } } };
+  for (const [env, options, outputs] of [[{}, quick, ['last_hidden_state']], [{ STT_MODEL: 'someone/whisper-of-their-own' }, undefined, undefined]]) {
+    const b = await startBridge(env);
+    await request(b.port, 'POST', k('ask-audio'), { body: tone });
+    assert.deepEqual(b.calls().find((c) => c.call === 'pipeline').opts.session_options, options, 'its table of words is unpacked once, not for every piece of a word');
+    const read = asked(b).find((c) => c.call === 'read');
+    if (outputs) assert.deepEqual(read.outputs, outputs, 'and only what is used is handed out');
+    else all = read.outputs.length;
+  }
+  assert.equal(all, 3, 'all the stand-in has');
+});
+
 test('built-in speech: with one language set, the question is read once too', async () => {
   const b = await startBridge({ STT_LANGUAGE: 'en' });
   await request(b.port, 'POST', k('ask-audio'), { body: tone });

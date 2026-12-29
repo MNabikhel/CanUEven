@@ -93,6 +93,29 @@ test('from one company to another: the warning only; in Chinese, both scripts', 
   assert.match((await open({ language: 'zh-Hant' })).doc.words(), /請當作沒有任何隱私/);
 });
 
+test('from one company to another, the button that changes nothing names the one that stays', async () => {
+  for (const [to, from, language, words] of [['anthropic', 'openai', 'en', 'Stay with ChatGPT'], ['copilot', 'openai', 'en', 'Stay with ChatGPT'], ['openai', 'copilot', 'en', 'Stay with GitHub Copilot'], ['anthropic', 'openai', 'zh', '继续用 ChatGPT'], ['anthropic', 'openai', 'zh-Hant', '繼續用 ChatGPT'], ['anthropic', undefined, 'en', 'Change nothing']]) {
+    const s = await open({ local: false, to, from, language });
+    assert.equal(s.doc.focused.textContent, words); assert.doesNotMatch(s.doc.words(), /LM Studio/);
+    s.doc.focused.onclick(); await soon(); assert.equal(s.answer, false);
+  }
+  assert.match(read('panel.js'), /SERVICES\[settings\?\.provider\] \? \{ from: settings\.provider \}/); assert.match(read('panel/builder.js'), /from: builder\.cloud \? builder\.service : 'lmstudio'/);
+});
+
+test('another company only for building apps: nothing is said to change for the questions', async () => {
+  for (const [to, language, form, not] of [['openai', 'en', /What you say an app should do, and its code, now go to OpenAI/, /What you ask or say|What an app saved/], ['copilot', 'en', /What you say an app should do, and its code, now go to GitHub/, /What you ask or say|What an app saved/],
+    ['openai', 'zh', /今后你对应用的要求和应用的代码会经互联网发送给 OpenAI/, /你问的、说的|应用里保存/], ['copilot', 'zh', /今后你对应用的要求和应用的代码会经互联网发送给 GitHub/, /你问的、说的|应用里保存/]]) {
+    const words = (await open({ local: false, builds: true, from: 'anthropic', to, language })).doc.words();
+    assert.match(words, form); assert.doesNotMatch(words, not); assert.match(words, /Stay with Claude|继续用 Claude/);
+  }
+});
+
+test('with GitHub Copilot it says that GitHub may train its AI with it, and where that is switched off', async () => {
+  for (const [language, form] of [['en', /to train its AI, unless you switch that off/], ['zh', /训练它的 AI/]]) {
+    for (const more of [{}, { builds: true }, { local: false }]) { const s = await open({ to: 'copilot', language, ...more }); assert.match(s.doc.words(), form); assert.match(s.doc.words(), /Allow GitHub to use my data for AI model training/); }
+    assert.doesNotMatch((await open({ to: 'openai', language })).doc.words(), form);
+  }
+});
 test('every way to a company on the computer goes through that screen before anything is saved', () => {
   const panel = read('panel.js'), builder = read('panel/builder.js');
   assert.match(panel, /const answer = await askToLeave\(p, [^\n]*\n\s+if \(answer === null\) return;\n\s+if \(!answer\) [^\n]*\n\s+note\([^\n]*\n\s+settings = await post\('settings', \{ provider: p/);
@@ -109,7 +132,7 @@ test('a company chosen by the settings file is said once; forget everything and 
   const at = `http://127.0.0.1:${port}/k/${token}/`;
   const ask = async (route, body, origin = `http://127.0.0.1:${port}`) => fetch(at + route, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) } : {});
   for (let i = 0; i < 100; i++) { try { if ((await ask('holding')).ok) break; } catch { /* not up yet */ } await new Promise((done) => setTimeout(done, 100)); }
-  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, texts: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
+  assert.deepEqual(await (await ask('holding')).json(), { questions: 0, texts: 0, along: 0, carried: 0, appReminders: 0, building: 0, picture: false, untold: { to: 'openai', builds: false } });
   assert.equal((await ask('holding/forget', {}, 'https://elsewhere.example')).status, 403);
   assert.equal((await ask('holding/told', { to: 'openai' })).status, 200);
   assert.equal((await (await ask('holding')).json()).untold, null);
@@ -155,4 +178,19 @@ test('with a real server: a text waiting on Home is counted, forgetting takes it
   assert.notEqual((await ask('settings/models', { provider: 'openai', apiKey: '' })).status, 404);
   assert.equal((await ask('pc/settings/models', { provider: 'openai', apiKey: '' })).status, 404);
   for (const [file, route] of [['panel/builder.js', /leave\(service[^\n]*check: \(\) => call\('settings\/models'/], ['panel.js', /const post = async \(route, data\)/]]) assert.match(read(file), route, file);
+});
+
+test('the line for the conversation is always there: the timers and lists on a phone cannot be known of, also right after a start', async () => {
+  const before = { ...HELD };
+  Object.assign(HELD, { holding: { questions: 0 }, 'pc/kept': { items: [] }, 'pc/stage-talks': { talks: [] }, 'pc/glassapps': { apps: [] }, 'pc/words': { words: [] } });
+  try {
+    assert.match((await open()).doc.words(), /Delete personal info first\?[^]*This conversation, and any timers and lists on the glasses/);
+  } finally { for (const k of Object.keys(HELD)) delete HELD[k]; Object.assign(HELD, before); }
+});
+
+test('where only the builder of apps changes, nothing is said about what apps ask: that stays on this computer', async () => {
+  const apps = await open({ builds: true });
+  assert.match(apps.doc.words(), /Papers and pictures are never sent\./);
+  assert.doesNotMatch(apps.doc.words(), /What an app saved/);
+  apps.doc.box().oncancel(); await soon();
 });

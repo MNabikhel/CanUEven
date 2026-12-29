@@ -1,7 +1,9 @@
 // What is settled about a whole sentence before any part of it is done: is it only asking, and was something in it
 // taken back? Both are about the sentence as one, so no feature may see a half of it first.
 
-import { lengthOfTime } from '../features/said.mjs';
+import { lengthOfTime, NUMBER } from '../features/said.mjs';
+import { ways } from './split.mjs';
+import { asRemind } from '../talk/again.mjs';
 
 const ORDER = 'set|start|add|put|move|remove|clear|give|stop|cancel|remind|open|tick|delete';
 
@@ -25,7 +27,7 @@ function given(s) {
     const after = rest.slice(t.to);
     if (/^\s+(?:for|to)\s+(?:it|that|this|them)\b/i.test(after)) return all;
     if (!/^(?:\s*$|\s*[,.;!?]|\s+(?:for|on|to|and|then|now|please|plus)\b)/i.test(after)) return all;
-    if (/^an? (?:minute|second)s?$/i.test(rest.slice(t.from, t.to)) && !/^\s+(?:for|on)\b/i.test(after)) return all;
+    if (/^(?:an?|one) (?:minute|second|sec|moment|min|mo)s?$/i.test(rest.slice(t.from, t.to)) && !/^\s+(?:for|on)\b/i.test(after)) return all;   // "give me a sec" is "hang on"
     return /^\s+to\s/i.test(after) ? 'remind me in ' : 'set a timer for ';
   });
 }
@@ -46,12 +48,33 @@ const SAID_TWICE = /^\s*((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten
 const STUTTER = /\b(add|put|set|start|stop|cancel|delete|remove|clear|take|read|show|make|can|pause|on|to|the|a|my|at|me)(?:,? +\1\b)+/gi;
 const THIRTY = /\b((?:at|by) (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)) (?:turdy|tirdy|tirty|therty)\b/gi;
 
+// "a potato timer for twenty, no, thirty minutes", "a ten no fifteen minute gravy timer": the last time holds. Put right here, so that
+// every rule sees one plain order and the name in it, and "no, I said fifteen" after it finds one time and not two.
+// Without "minutes" the second number stands alone: "no two eggs" and "actually a potato timer" are no times.
+const A_TIMER = /^(?:(?:ok(?:ay)?|hey|um+|uh+|now|please|(?:can|could|would|will) you)[ ,]+)*(?:set|start|put on|make|give me|run) (?:(?:a|an|the|another|my) )?(?=.*\b(?:timer|countdown)\b)/i;
+const A_UNIT = '[ -]?(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\\b';
+const FIXED = new RegExp(`(?<![\\w.:])(?:${NUMBER})(${A_UNIT})?(?:[ ,.…]+(?:wait|oh|uh|um|sorry))*[ ,.…]+(?:no|nope|sorry|actually|i mean|i meant|or rather|make (?:it|that))(?:[ ,.…]+(?:no|wait|sorry|actually|i mean|i meant|i said|rather|make (?:it|that)))*[ ,.…]+(${NUMBER})(?![\\w:/])(?:(${A_UNIT})(?! (?:timers?|more|less)\\b)|(?<! an?)(?= *(?:$|[,.!?]|(?:please|instead|for)\\b|(?:[a-z]+ )?(?:timer|countdown)\\b)))`, 'i');
+export function timePutRight(text) {
+  let s = String(text ?? '');
+  if (!A_TIMER.test(s)) return s;
+  // "ten, no, twelve, no, fifteen": again for the next one
+  for (let n = 0; n < 4; n++) {
+    const got = FIXED.exec(s), unit = got?.[3] ?? got?.[1];
+    if (!unit) break;
+    s = s.slice(0, got.index) + got[2] + unit + s.slice(got.index + got[0].length);
+  }
+  return s;
+}
+
 /** The sentence without what only makes it polite. */
 export function cleaned(text) {
-  const s = String(text ?? '');
+  let s = String(text ?? '');
+  // only beside something else: a reminder said alone in these words is read as it is (talk/again.mjs)
+  const plainly = asRemind(s);
+  if (plainly !== s && ways(plainly).length) s = plainly;
   if (/\p{Script=Han}/u.test(s)) return ZH_RUN_ON.reduce((t, r) => t.replace(r, '$1，'), s.replace(/(^|[，,。])把{2,}/gu, '$1把').replace(ZH_OPENING, '').replace(ZH_GIVE, '计时')) || s;
   const plainer = s.replace(/[’‘]/g, "'").replace(STUTTER, '$1').replace(THIRTY, '$1 thirty').replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
-  return RUN_ON.reduce((t, r) => t.replace(r, '$1, '), given(plainer.replace(SAID_TWICE, 'set a timer for $1'))).trim() || s;
+  return RUN_ON.reduce((t, r) => t.replace(r, '$1, '), timePutRight(given(plainer.replace(SAID_TWICE, 'set a timer for $1')))).trim() || s;
 }
 // ---- the one rule for questions -----------------------------------------------------------
 // A sentence that opens as a question carries nothing out, whatever is named in it after the question. "Order, and

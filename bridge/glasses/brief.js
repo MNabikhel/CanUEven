@@ -2,9 +2,10 @@
 // things, each with a sign for where it stands (features/brief.mjs finds them). A swipe shows each find
 // on a screen of its own, in full. What comes a moment later is put behind what is there: a line that
 // somebody is reading never moves.
-import { cut, wrap, inLanguage, pixelsOf, LINE_WIDTH, PASS } from './text.js';
+import { cut, wrap, inLanguage, pixelsOf, LINE_WIDTH, LINES, PASS } from './text.js';
 import { keys } from './menu.js';
 import { linesThatFit } from './paint.js';
+import { cutsShort } from './pick.js';
 
 const WORDS = {
   en: { min: 'min', lost: 'Not all of it could be fetched.' },
@@ -29,7 +30,9 @@ function ring(minutes, [x, y, r], number, [up, down], unit) {
 export function briefShapes({ title, sub, big, under, notes, more, rows, large }, minutes, unit) {
   // a second line where one is not enough, so that what did not answer is read to the end
   const foot = (text, x = LEFT, room = WIDE) => (!text ? [] : [wideAt(text, 20) > room ? { text, at: [x, 227], size: 20, light: QUIET, room, lines: 2 } : { text, at: [x, 236], size: 20, light: QUIET, room }]);
-  if (big) return [{ text: big, at: [LEFT, 74], size: 36, bold: true, light: NOW, room: WIDE, lines: 3 }, ...(under ? [{ text: under, at: [LEFT, 164], size: 24, light: QUIET, room: WIDE, lines: 2 }] : []), ...(notes ? [{ text: notes, at: [LEFT, 222], size: 20, light: QUIET, room: WIDE, lines: 2 }] : [])];
+  const first = { text: big, at: [LEFT, 74], size: 36, bold: true, light: NOW, room: WIDE, lines: 3 };
+  if (big) return [cutsShort([first]) ? { ...first, size: 24 } : first,      // "switch it on under ..." is long: smaller, to the end
+    ...(under ? [{ text: under, at: [LEFT, 164], size: 24, light: QUIET, room: WIDE, lines: 2 }] : []), ...(notes ? [{ text: notes, at: [LEFT, 222], size: 20, light: QUIET, room: WIDE, lines: 2 }] : [])];
   if (large) {
     const x = minutes === null ? LEFT : 232, room = RIGHT - x;
     return [...(minutes === null ? [] : ring(minutes, [108, 138, 88], 60, [10, 34], unit)), { text: title, at: [x, 84], size: 36, bold: true, light: NOW, room, lines: 3 }, { text: sub, at: [x, notes && wideAt(notes, 20) > room ? 170 : 180], size: 24, light: NOW, room, lines: 2 }, ...foot(notes, x, room)];
@@ -74,8 +77,8 @@ export default {
     const lines = () => {
       const all = finds();
       if (it.at) { const p = all[it.at - 1]; return [`${cut(p.head, LINE_WIDTH - 8)}${p.count ? `   ${p.count}` : ''}`, '', ...p.lines]; }
-      if (it.big) return [...wrap(it.big, LINE_WIDTH, 3), ...wrap(it.under, LINE_WIDTH, 2), ...wrap(it.notes, LINE_WIDTH, 2)];
-      const foot = wrap([it.more, it.notes].filter(Boolean).join('   '), LINE_WIDTH, 2), sub = spoken();
+      if (it.big) { const top = [...wrap(it.big, LINE_WIDTH, 3), ...wrap(it.under, LINE_WIDTH, 2)]; return [...top, ...wrap(it.notes, LINE_WIDTH, LINES - 1 - top.length)]; }      // the last line is for the touches
+      const foot = wrap([it.more, it.notes].filter(Boolean).join('   '), LINE_WIDTH, Math.max(2, LINES - 3 - it.rows.length)), sub = spoken();
       return [cut(it.title, LINE_WIDTH), ...(sub ? [cut(sub, LINE_WIDTH)] : []), ...(it.rows.length && foot.length < 2 ? [''] : []), ...it.rows.map((i) => cut(`${it.items[i].row}: ${it.items[i].line}`, LINE_WIDTH)), ...foot];
     };
     const inWords = () => { const top = lines(); return [...top, ...(top.length < 8 ? [''] : []), bottom(finds().length)].join('\n'); };
@@ -97,7 +100,10 @@ export default {
       screen: inWords,
       picture() {
         const all = finds();
-        return { shapes: it.at ? findShapes(all[it.at - 1], all[it.at - 1].count) : briefShapes(first(), minutes() || null, t().min), bottom: bottom(all.length), words: inWords() };
+        const shapes = it.at ? findShapes(all[it.at - 1], all[it.at - 1].count) : briefShapes(first(), minutes() || null, t().min);
+        // why there is nothing, and what did not answer, are read to the end, or else the whole screen is words
+        const notices = [it.big, it.under, it.notes, [it.more, it.notes].filter(Boolean).join('   ')];
+        return !it.at && cutsShort(shapes.filter((s) => notices.includes(s.text))) ? null : { shapes, bottom: bottom(all.length), words: inWords() };
       },
       words: () => lines().filter(Boolean).join('. '),
       tap: () => PASS,

@@ -21,8 +21,8 @@ test('one sentence starts the race, a tap moves you on, a swipe takes it back', 
   const a = open('door-run', { at, says: ['school run, quarter past eight'] });
   await a.start(); assert.ok(texts(a).includes('EXAMPLE')); assert.equal(a.kept.state, undefined, 'the example is not kept');
   await a.tap(); assert.match(a.text, /3 min to spare/); assert.match(a.text, /Leave 8:15/);
-  assert.equal(a.home.text, 'Leave at 8:15'); assert.equal(a.reminders.length, 1);
-  await a.wait(4); await a.tap(); assert.match(a.text, /4 min to spare[\s\S]*Dress the kids/);
+  assert.equal(a.home.text, 'Leave at 8:15'); assert.equal(a.reminders.length, 2, 'one to begin, one to be out');
+  await a.wait(4); await a.tap(); assert.equal(a.reminders.length, 1); assert.match(a.text, /4 min to spare[\s\S]*Dress the kids/);
   await a.wait(25); assert.match(a.text, /11 min late/); assert.ok(a.screen.shapes.some((s) => s.dash && s.line === 15), 'the gap to the ghost is marked');
   await a.tap(); assert.match(a.text, /Breakfast/); await a.up(); assert.match(a.text, /Dress the kids/);
   for (let i = 0; i < 5; i += 1) await a.tap();

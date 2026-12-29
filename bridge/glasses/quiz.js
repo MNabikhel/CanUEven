@@ -3,7 +3,7 @@
 import { questionScene, answerScene, scoreScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { thinkShapes, voiceWords } from './voice.js';
-import { cut, wrap, wrapDots, inLanguage, LINE_WIDTH } from './text.js';
+import { cut, wrap, wrapDots, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { makeMenu, MENU_KEYS, spaced } from './menu.js';
 import { failure } from './phone.js';
 import { labelled } from './language.js';
@@ -91,8 +91,11 @@ export default {
       const t = w(), total = quiz.rest.of, paint = canPaint();
       if (writes()) return [cut(quiz.title), '', writes(), '', t.shut];
       if (quiz.menu) {
-        const words = [cut(quiz.title), `${t.score}: ${quiz.score}/${total}`, ...wrap(failure(quiz.lang, quiz.note) || (quiz.score === total ? t.all : t.ended), LINE_WIDTH, 2), ...(quiz.mark ? [quiz.mark] : []), ...quiz.menu.lines(), inLanguage(MENU_KEYS, quiz.lang)];
-        if (!paint) return words;
+        // a reason has every line that the menu leaves free
+        const menu = quiz.menu.lines(), room = quiz.note ? Math.max(2, LINES - 3 - menu.length - (quiz.mark ? 1 : 0)) : 2;
+        const words = [cut(quiz.title), `${t.score}: ${quiz.score}/${total}`, ...wrap(failure(quiz.lang, quiz.note) || (quiz.score === total ? t.all : t.ended), LINE_WIDTH, room), ...(quiz.mark ? [quiz.mark] : []), ...quiz.menu.lines(), inLanguage(MENU_KEYS, quiz.lang)];
+        // why there are no new questions is read to the end: beside the ring there are three lines for it
+        if (!paint || wrapDots(failure(quiz.lang, quiz.note) ?? '', 318, Infinity).length > 3) return words;
         return scoreScene({ title: quiz.title, score: quiz.score, of: total, keys: words.at(-1), words, lines: [...wrapDots(failure(quiz.lang, quiz.note) || (quiz.score === total ? t.all : t.ended), 318, 3), ...(quiz.mark ? [quiz.mark] : []), '', ...quiz.menu.lines()] });
       }
       const q = quiz.questions[quiz.n], head = `${t.question} ${quiz.n + 1}/${total}`, choice = (i) => cut(`${'ABCD'[i]}. ${q.choices[i]}`);

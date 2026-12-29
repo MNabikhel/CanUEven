@@ -8,10 +8,13 @@ import zlib from 'node:zlib';
 
 const IMPORTS = /\b(?:from|import)\s*(\(?)\s*(['"])(\.\.?\/[\w./-]+\.js)\2/g;       // with "(": fetched only when it is needed
 
+// libsodium's two files ask for each other by a name that only Node.js knows
+export const asServed = (address, body) => (address === 'glasses/sodium.js' ? Buffer.from(body.toString().replace(/from\s*"libsodium"/, 'from"./sodium-core.js"')) : body);
+
 /** fileOf: the file on disk behind an address such as "glasses/index.js", or undefined. */
 export function makePages(fileOf) {
   const packed = new Map(), pages = new Map();             // address or page -> its bytes and their gzip; page -> the version last sent
-  const read = (address) => { const file = fileOf(address); try { return file && fs.readFileSync(file); } catch { return undefined; } };
+  const read = (address) => { const file = fileOf(address); try { return file && asServed(address, fs.readFileSync(file)); } catch { return undefined; } };
   // Packed once, and again when the bytes are others: no trust in a file's date
   const pack = (name, body) => {
     let was = packed.get(name);
@@ -40,17 +43,18 @@ export function makePages(fileOf) {
   const OWN = /(['"])(?:\.\/)?((?:[a-z]+\/)?[a-z][a-z-]*\.js)\1/g;
 
   return {
-    /** A page names its scripts by version, v/<version>/glasses/index.js: other bytes in any of them make another
+    /** head: more for the head of the page; {at} in it is where the scripts are.
+     *  A page names its scripts by version, v/<version>/glasses/index.js: other bytes in any of them make another
      *  version, and with it other addresses. It also names all that it needs at
      *  once: a browser that only finds them import by import asks for them in five rounds, one after the other. */
-    page(req, file) {
+    page(req, file, head = '') {
       const html = fs.readFileSync(file, 'utf8'), { files, now } = scriptsOf(html), sum = crypto.createHash('sha256');
       for (const [address, body] of files) sum.update(`${address} ${body.length}\n`).update(body);
       const version = sum.digest('hex').slice(0, 16), at = `v/${version}/`;
       pages.set(file, { version, files });
       const ahead = [...now].map((address) => `<link rel="modulepreload" href="${at}${address}">\n`).join('');
       const out = html.replace(OWN, (all, quote, address) => (files.has(address) ? `${quote}./${at}${address}${quote}` : all)).replace('</head>', () => `${ahead}</head>`);
-      return answer(req, pack(file, Buffer.from(out)));
+      return answer(req, pack(file + head, Buffer.from(head ? out.replace('</head>', () => `${head.replaceAll('{at}', at)}</head>`) : out)));
     },
     /** A script. With the version of a page that was sent: exactly the bytes that page was sent with. Without
      *  one, or with one from before a restart: as it is on disk now. */

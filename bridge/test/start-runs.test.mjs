@@ -73,7 +73,7 @@ test('a first start, the next one, and an app that stops with a problem', { skip
   let r = await c.run();
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +not on this (PC|computer), fetching[^]*App parts: +not here yet[^]*App parts: +downloaded\./);
-  assert.deepEqual(c.local(), ['deps-5', 'node'], 'no download is left over');
+  assert.deepEqual(c.local(), ['deps-6', 'node'], 'no download is left over');
   r = await copy().run({ NODE_OLD: '1' });
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +the one on this (PC is |computer does not fit \()too old/);
@@ -156,7 +156,7 @@ test('two starts fetch Node.js at once: the slower one leaves the copy of the ot
   fs.writeFileSync(go, '');
   const r = await slow;
   assert.deepEqual([r.code, r.launched > 0, fs.existsSync(mark)], [0, true, true], r.out);
-  assert.deepEqual(c.local(), ['deps-5', 'node']);
+  assert.deepEqual(c.local(), ['deps-6', 'node']);
 });
 
 test('the other start puts its Node.js there between the look and the move: that one is used, and nothing is said of a full disk', { skip: skip || (windows && 'the Windows file tries again') }, async () => {
@@ -173,13 +173,33 @@ test('the other start puts its Node.js there between the look and the move: that
   assert.deepEqual([none.code, none.launched], [1, 0]);
 });
 
+test('a second start has its Node.js in place when this one\'s download or unpacking fails: it goes on, and says nothing of a full disk', { skip }, async () => {
+  for (const more of [{ TAR: 'breaks' }, { CURL: '23' }]) {
+    const c = copy(), r = await c.run({ ...more, OTHER_START: '1' });
+    assert.deepEqual([r.code, r.launched], [0, 1], `${JSON.stringify(more)}:\n${r.out}`);
+    assert.doesNotMatch(r.out, /disk|could not|Could not/, JSON.stringify(more));
+  }
+});
+
+test('no folder for a new Node.js can be made, and the private one there is broken: it is not said to have been fetched', { skip: skip || (!windows && 'a matter of the Windows file') }, async () => {
+  const c = copy(), node = path.join(c.bridge, '.local', 'node');
+  fs.mkdirSync(node, { recursive: true });
+  fs.writeFileSync(path.join(node, 'npm.cmd'), '@exit /b 1\r\n');                 // there, and the Node.js beside it does not run
+  for (let i = 1; i <= 99; i++) fs.writeFileSync(path.join(c.bridge, '.local', `node-new-${i}`), '');
+  const r = await c.run();
+  assert.match(r.out, /The file could not be saved\./);
+  assert.doesNotMatch(r.out, /was fetched/);
+  assert.deepEqual([r.code, r.launched], [1, 0], r.out);
+});
+
+// ten times on Windows, where one of the two once ended with "could not be unpacked"
 test('two first starts at once: both open the app, and the parts are fetched once', { skip }, async () => {
-  const c = copy(), other = `${c.dir}.second`;
-  fs.writeFileSync(other, '');
-  const both = await Promise.all([c.run(), c.run()]);
-  for (const r of both) assert.equal(r.code, 0, both.map((b) => b.out).join('\n----\n'));
-  assert.deepEqual(c.local(), ['deps-5', 'node']);
-  assert.equal(both.filter((r) => /App parts: +downloaded\./.test(r.out)).length, 1);
+  for (let i = 0; i < (windows ? 10 : 1); i++) {
+    const c = copy(), both = await Promise.all([c.run(), c.run()]);
+    for (const r of both) assert.equal(r.code, 0, both.map((b) => b.out).join('\n----\n'));
+    assert.deepEqual(c.local(), ['deps-6', 'node']);
+    assert.equal(both.filter((r) => /App parts: +downloaded\./.test(r.out)).length, 1);
+  }
 });
 
 test('a folder name with the character that stands between folders in the PATH: said before anything is fetched', { skip }, async () => {

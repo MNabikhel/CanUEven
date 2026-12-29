@@ -246,18 +246,23 @@ export function timeIn(text) {
 const jobs = new Map();
 const GONE_MS = 60000;                     // the page asks every second: after this long it is gone, and the model stops
 const KEEP_MS = 5 * 60 * 1000;
+/** No more is written: at the model too, also when it has gone quiet. What is there stays. */
+const halt = (job) => { if (!job.done) { job.done = job.broken = true; job.off.abort(); } };
 
 /** Asks the model for the steps. first: answers as soon as the first step is whole, with a job that goes on. */
 function writeSteps(ctx, first) {
-  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: performance.now(), at: Date.now() };
+  const job = { id: randomUUID(), page: ctx.page, off: new AbortController(), need: [], steps: [], done: false, broken: false, asked: performance.now(), at: Date.now() };
+  // the steps this page asked for before end once these are there: a wish that comes to nothing takes nothing away
+  const inPlace = () => { for (const old of jobs.values()) if (old !== job && job.page && old.page === job.page) halt(old); };
   return new Promise((resolve, reject) => {
-    let shown = false, cut = false;        // cut: stopped here before the model was done
+    let shown = false, cut = false, goOn;  // cut: stopped here before the model was done
+    const firstOut = new Promise((r) => { goOn = r; });
     const enough = (sofar) => {
       const whole = readSteps(sofar.slice(0, sofar.lastIndexOf('\n') + 1), { partial: true });
       job.need = whole.need;
       job.steps = whole.steps.slice(0, -1);                                // the newest can still get another line
       if (first && !shown && job.steps.length) {
-        shown = true;
+        shown = true; goOn(); inPlace();
         // the second clock is for a computer that slept, when the first one stands still
         for (const [id, old] of jobs) if (performance.now() - old.asked > KEEP_MS || (old.done && Date.now() - old.at > KEEP_MS)) jobs.delete(id);
         jobs.set(job.id, job);
@@ -268,11 +273,13 @@ function writeSteps(ctx, first) {
       // a line without an end is a model that repeats itself
       return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && performance.now() - job.asked > GONE_MS));
     };
-    ctx.write({ system: STEPS_RULES, want: ctx.text, enough, ranOut: () => { cut = true; } }).then((reply) => {
+    // free: once the first step is on the display, what is asked next is answered beside the rest, also a question about the step
+    ctx.write({ system: STEPS_RULES, want: ctx.text, enough, unless: job.off.signal, free: firstOut, ranOut: () => { cut = true; } }).then((reply) => {
+      if (job.done) return;                                                // ended meanwhile, with what is there
       const { need, steps, more } = readSteps(reply);
       if (steps.length >= job.steps.length) Object.assign(job, { need, steps });
       job.done = true; job.broken = cut || more;                           // never "that was the last step" when it was not
-      if (!shown) resolve(job);
+      if (!shown) { if (job.steps.length) inPlace(); resolve(job); }
     }, (e) => { if (!shown) return reject(e); job.done = job.broken = true; return undefined; });
   });
 }
@@ -309,9 +316,9 @@ export default {
     const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? { broken: job.broken } : { id: job.id }) };
     return { reply: `${stepsText(asked.topic, job.need, job.steps, ctx.zh)}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool };
   },
-  /** Steps that are still being written go with "forget everything" and with other settings (asked: 0 stops the model).
+  /** Steps that are still being written go with "forget everything" and with other settings, at the model too.
    *  A new conversation and the idle time leave them, as they leave the steps on the glasses: KEEP_MS ends them. */
-  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = -Infinity; jobs.clear(); },
+  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) halt(job); jobs.clear(); },
   phone: {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
@@ -332,7 +339,7 @@ export function duringSteps(text) {
   const s = isChinese(text) ? bareZh(text).s : bare(text).replace(/’/g, "'").toLowerCase();
   if (/^(?:(?:the )?next(?: one)?|go on|continue|move on|carry on|(?:i'm |i am |that's |all )?(?:done|finished)|done that|what(?:'s| is) (?:the )?next(?: step| one)?|what(?: do i do)? next|下一步(?:是什么|做什么|怎么做)?|接下来(?:呢|做什么|怎么做)|下一个|继续|好了|做好了|完成了?|弄好了)$/u.test(s)) return { do: 'go', by: 1 };
   if (/^(?:(?:go )?back|(?:the )?previous(?: one)?|go back one|(?:go )?back to (?:the )?last (?:step|one)|后退|返回|上一个)$/u.test(s)) return { do: 'go', by: -1 };
-  if (/^(?:repeat(?: that| this| it| the step)?|(?:say|show)(?: that| it)? again|again|再说一遍|重复|再来一遍)$/u.test(s)) return { do: 'show' };
+  if (/^(?:repeat(?: that| this| it| (?:the|that|this) step)?(?: again)?|(?:say|show|read)(?: that| this| it| (?:the|that|this) step)? again|what does it say again|again|再说一遍|重复|再来一遍)$/u.test(s)) return { do: 'show' };
   if (/^(?:start (?:over|again)(?: from the (?:start|beginning))?|(?:go )?(?:back )?to the (?:start|beginning)|from the (?:start|beginning)|从头(?:再)?(?:来|开始)|重新开始)$/u.test(s)) return { do: 'go', to: 1 };
   const order = s.match(/^(?:go (?:back )?to |show (?:me )?|repeat )?(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last) (?:step|one)$/);
   if (order) return { do: 'go', to: ORDER[order[1]] };

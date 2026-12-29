@@ -29,8 +29,9 @@ const VERSION = `${JSON.parse(readText(PACKAGE)).version} ${PACKAGE} ${Math.roun
 const seal = (mark, where, version) => crypto.createHmac('sha256', mark).update(`pressed for ${where} with ${version}`).digest('hex');
 /** The mark lies beside the kept folder, never in it: with the phone's key (.bridge-token). */
 const markFile = (folder) => path.join(path.dirname(path.resolve(folder)), MARK_FILE);
-/** Where this model is sent to: the company, and a hash of its whole address and its key (providers.mjs); '' for a model of one's own. */
-const whereTo = (provider) => (provider?.cloud && provider.identity ? `${provider.name} ${provider.identity}` : '');
+/** Where this model is sent to: the company, and a hash of its whole address and its key (providers.mjs); '' for a model of one's own,
+ *  and for GitHub Copilot, which this switch is not offered for: two companies would read it. */
+export const whereTo = (provider) => (provider?.cloud && provider.identity && !provider.name.startsWith('GitHub') ? `${provider.name} ${provider.identity}` : '');
 /** Where the switch is on for, or ''. */
 function pressedFor(folder) {
   try {

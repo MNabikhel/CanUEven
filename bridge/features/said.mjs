@@ -51,7 +51,8 @@ const PER = { h: 3600, m: 60, s: 1 };
 /** The first length of time in a sentence: { seconds, from, to } (its place), or null.
  *  "5 minutes", "an hour and a half", "one hour twenty", "ninety seconds", "一个半小时". */
 export function lengthOfTime(text) {
-  const s = String(text ?? '');
+  // "a second timer" is another one, and no length
+  const s = String(text ?? '').replace(/\b(a|the|my) second(?= (?:[\w'-]+ )?(?:timer|countdown|alarm)\b)/gi, (all) => all.replace(/second/i, '~~~~~~'));
   const quarter = s.match(/\b(?:(three)[\s-]+quarters|(?:an?\s+)?quarter)[\s-]+(?:of\s+an?\s+)?hour\b/i) ?? s.match(/([一两兩三1-3])刻[钟鐘]/u);
   if (quarter && !lengthOfTime(s.slice(0, quarter.index))) {
     const many = /^[一两兩三1-3]$/u.test(quarter[1] ?? '') ? zhNumber(quarter[1]) : quarter[1] ? 3 : 1;
@@ -89,6 +90,8 @@ export function lengthOfTime(text) {
     let bare = last > 1 && s.slice(to).match(new RegExp(`^\\s+(\\d{1,2}|${WORD})(?=\\s*(?:$|[.,!?]|timer\\b|for\\b))`, 'i'));
     // "a minute thirty rest timer": a word for what it times stands before "timer" (ten or more: "one egg timer" is one egg)
     if (!bare && last > 1) { const got = s.slice(to).match(new RegExp(`^\\s+(\\d\\d|${WORD})(?=\\s+[a-z]+\\s+timer\\b)`, 'i')); if (got && number(got[1]) >= 10) bare = got; }
+    // "an hour and ten", "one hour ten to call mum": minutes, but "an hour and ten people" stays an hour
+    if (!bare && last === 3600) { const got = s.slice(to).match(new RegExp(`^\\s+(?:and\\s+)?(\\d{1,2}|${WORD})(?=\\s*(?:$|[.,!?])|\\s+(?:to|for|timer|and (?:add|put|set|start|remind))\\b)`, 'i')); if (got && number(got[1]) >= 5 && number(got[1]) < 60) bare = got; }
     if (bare) { seconds += number(bare[1]) * (last / 60); to += bare[0].length; }
     break;
   }

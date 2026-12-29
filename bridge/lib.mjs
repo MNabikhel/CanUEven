@@ -75,9 +75,9 @@ export function newToken() {
 }
 /** The bridge key in this file, or '': there is none yet, or the file holds something else (a power cut can leave zero bytes).
  *  Throws a plain sentence for a file that is there and cannot be opened: a new key in its place would shut out every phone. */
-export function savedKey(file) {
+export function savedKey(file, tries) {
   let key;
-  try { key = readText(file).trim(); } catch (e) {
+  try { key = readText(file, tries).trim(); } catch (e) {
     if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return '';         // a file in the way: making the folder says so
     throw new Error(`The file with the key to CanUEven cannot be opened: ${file}. Close other programs that use it, then start CanUEven again.`);
   }
@@ -92,11 +92,16 @@ export const asText = (bytes) => bytes.toString(bytes[0] === 0xff && bytes[1] ==
 export function readText(file, tries = 5) {
   for (let n = 0; ; n += 1) {
     try { return asText(fs.readFileSync(file)); } catch (e) {
-      if (n >= tries || !['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e;
+      if (n >= tries || !shut(e)) throw e;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);   // wait 0.1 s
     }
   }
 }
+/** So often a file that CanUEven cannot do without is tried at the start: five seconds. A sync program or a virus scanner
+ *  holds one for a moment just then, when the computer has started too. */
+export const AT_START = 50;
+/** Is it there and only held, or closed to this user? Then nothing is known of what is in it. */
+export const shut = (e) => ['EBUSY', 'EPERM', 'EACCES'].includes(e?.code);
 /** The same for a file of plain lines. Only zero bytes (a power cut leaves them) is an empty one; zero bytes between
  *  other text is no text at all: DAMAGED. */
 export function readLines(file, tries) {
@@ -1022,18 +1027,19 @@ export function sortWays(list, usual) {
 }
 
 /** The ways the phone can reach this PC, best first. Each has a label for the start page,
- *  the first step to tell the user, and the address the QR code holds. */
-export async function phoneTargets({ port, token, remoteUrl = '', mine = lanInterfaces(), usual }) {
+ *  the first step to tell the user, and the address the QR code holds.
+ *  code: the part of that address after the computer's (sealed.mjs), or the old kind, made from the bridge key alone. */
+export async function phoneTargets({ port, token = '', code = `/k/${token}/`, remoteUrl = '', mine = lanInterfaces(), usual }) {
   const out = [];
   if (remoteUrl) {
-    out.push({ kind: 'remote', label: `From anywhere: ${new URL(remoteUrl).host}`, url: `${remoteUrl}/k/${token}/`,
+    out.push({ kind: 'remote', label: `From anywhere: ${new URL(remoteUrl).host}`, url: `${remoteUrl}${code}`,
       step: 'Give the phone an internet connection (and switch on the VPN, if this address needs one).' });
   }
   const once = mine.filter((a, i) => mine.findIndex((b) => b.address === a.address) === i);
   for (const { address, name, sort } of sortWays(once, usual === undefined ? await defaultRouteAddress() : usual)) {
     const vpn = isVpnAddress(address, name);
     out.push({
-      kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}/k/${token}/`,
+      kind: vpn ? 'vpn' : 'wifi', url: `http://${address}:${port}${code}`,
       label: `${['other vpn', 'mobile', 'virtual'].includes(sort) ? 'Another connection, probably not for the phone' : vpn ? 'From anywhere, with the VPN on' : 'Same Wi-Fi'}: ${address} (${name})`,
       step: vpn ? 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.' : 'Put the phone on the same Wi-Fi as this computer.',
       ...(sort === 'other vpn' && { otherVpn: true }),
@@ -1085,7 +1091,7 @@ export function qrSvg(text) {
       c += w - 1;
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * 10}" height="${size * 10}" shape-rendering="crispEdges">`
     + `<rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 

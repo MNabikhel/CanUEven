@@ -64,6 +64,7 @@
 //                     unless: an AbortSignal that calls it off, also while it waits for its turn
 //                     asIs: true leaves out the note "answer in Chinese" and keeps the characters as written
 //                     whole: true answers '' when the length limit cut the reply off, not half of it
+//                     free: a promise: once it is there, the next question no longer waits for the rest of this answer
 //   hear(pcm, languages)  a recording (16 kHz, 16-bit, mono) as text, in one of these languages
 //                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
@@ -90,7 +91,8 @@ import { onlyAsks, cleaned } from '../assistant/whole.mjs';
 import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
-import basics, { stopsOnly } from './basics.mjs';
+import basics, { stopsOnly, listSaidWhole } from './basics.mjs';
+import { saidWhole } from '../talk/again.mjs';
 import stopAt from './stop-at.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
@@ -98,6 +100,8 @@ import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
 import walk from './walk.mjs';
 import stage from './stage.mjs';
+import along from './along.mjs';
+import carried from './carried.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
 import brief from './brief.mjs';
@@ -114,19 +118,25 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
-import { inPlainChinese } from './chinese.mjs';
+import { inPlainChinese, simplifier } from './chinese.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
+import { toolOff } from './off.mjs';
+import { onlyTold, acts, askedToAdd, wished, unjoined } from './told.mjs';
+import { keptAfterAll } from './reminders.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import cant from './cant.mjs';
 import takeback from './takeback.mjs';
+import { closesCard } from './closes-card.mjs';
 import bare from '../assistant/bare.mjs';
 import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
+import day from './day.mjs';
 
 export const FEATURES = [
+  closesCard,                              // "no thanks" to a card on the display: before what runs behind it hears a "cancel" in that
   older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
@@ -141,6 +151,7 @@ export const FEATURES = [
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
   size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
+  along,                                   // whole sentences only: "done with these" is no list and no app
   desk,                                    // before the others: "put that on my computer" is a whole sentence of its own
   walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,
@@ -176,6 +187,8 @@ export const FEATURES = [
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
+  carried,                                 // no sentence: the copy of the timers and lists for the phone's next page
+  day,                                     // the day on the first screen: only what the page asks for, no sentence
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */
@@ -190,21 +203,41 @@ function asksForText(text) {
   if (TEXT_EN.test(s)) return !STILL_EN.test(s);
   return TEXT_ZH.test(s) && !STILL_ZH.test(s);
 }
+// "can I see the water counter for a sec": the second is how one asks, and no length of time
+const A_LOOK = /^((?:(?:can|could|may) (?:i|we|you) |(?:please |just )*(?:let me )?)(?:just |please )?(?:see|show(?: me)?|open|view|check|look at|peek at|have a (?:look|peek) at|bring up|pull up)\b(?![^,]*\b(?:timer|countdown|alarm)\b).*?) (?:just )?(?:for )?(?:a|one) (?:quick )?(?:sec|second|mo|moment|minute|bit)(?= please\b|[?.!]*$)/i;
+// "a timer for the concrete, no, the kettle": the name that was taken back goes with its "no"
+const NOT_A_THING = /\d|\b(?:seconds?|minutes?|hours?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|half|no|not|don't|stop|cancel|wait|please|thanks|thank you|never ?mind|set|start|add|and)\b/i;
+const RENAMED = /(\b(?:timer|countdown)\b[^,]*?\bfor )((?:(?:the|my) )?[a-z' -]{2,30}?), ?(?:(?:no|nope|sorry|i mean|i meant|actually|or rather|make that)(?:[, ]+wait)?[, ]+)+(?:for )?((?:(?:the|my) )?[a-z' -]{2,30}?)(?=[.!]*$|,)/i;
+const ZH_RENAMED = /给([^，,。]{1,8}?)[，, ]+(?:(?:不对|不是|说错了|不)[，, ]*)+(?:是)?(?:给)?(?=[^，,。定设开]{1,8}(?:定|设|开|[。！!]*$))/u;
+const renamed = (text) => {
+  const zh = /定|计时|计時/u.test(text) && !/提醒/u.test(text) ? text.replace(ZH_RENAMED, '给') : text;
+  return zh.replace(RENAMED, (all, head, was, is) => (NOT_A_THING.test(was) || NOT_A_THING.test(is) ? all : `${head}${is}`));
+};
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // a long run of spaces says nothing, and holds several rules for long: none of them sees it
+  const close = text.replace(/\s{20,}/g, ' ');
+  if (close !== text) { text = close; ctx.text = close; }
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
+  // what is only told ("he set a timer", "the box says ...", "no need to ...") does nothing, in either language (told.mjs)
+  const told = !ctx.maker?.answering?.() && await onlyTold(text, (clause) => takes(clause, ctx, features));
+  const offer = !ctx.maker?.answering?.() && await offered(text, ctx, features);
+  const stays = !ctx.maker?.answering?.() && !asksForText(text) && keptAfterAll(text);       // "cancel that reminder, it can stay"
+  if (offer) return offer;
+  // "stop the timer, it can stay", 把面包删掉，别: said here for every feature, before any of them sees the order
+  if (stays === 'all') { for (const feature of features) feature.passed?.(); return { feature: leftAlone, asked: { do: 'nothing' } }; }
   const builds = features.find((f) => f.name === 'builder'), shaping = builds?.keeps?.(text, ctx) === true;
-  const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got)) && !((told || stays) && acts(got.feature) && !saysOnly(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
-  const bare = cleaned(text);
+  const bare = renamed(unjoined(cleaned(text)).replace(A_LOOK, '$1'));
   if (bare !== text) { text = bare; ctx.text = bare; }
   // "write a message because I forgot to add Sam to the list" asks for a text: its later words order nothing
   if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
-  const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
+  const plain = !here.length && !ctx.maker?.answering?.() && !listSaidWhole(text) && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
   // (the builder keeps a question about the app being shaped: "what could we add?")
   if (!plain && onlyAsks(text) && !ctx.maker?.answering?.() && !here.some((f) => f.name === 'builder') && !shaping) {
@@ -215,7 +248,14 @@ export async function featureFor(text, ctx, features = FEATURES) {
     if (held) return { feature: keptWords, asked: held };
     // "do I have any timers?" with one kept from before: this computer answers, never "none"
     const old = features.find((f) => f.name === 'older'), about = old?.match(text, ctx);
-    return about ? { feature: old, asked: about } : null;
+    if (about) return { feature: old, asked: about };
+    // "do I have any reminders?": the model is not told of them, so the saved ones are listed, those that run on the glasses
+    // are opened there, or it is said that there are none
+    if (!/\breminders?\b|提醒/iu.test(text)) return null;
+    const reminding = features.find((f) => f.name === 'reminders'), listed = reminding?.match(text, ctx);
+    if (listed?.do === 'list') return { feature: reminding, asked: listed };
+    const timing = features.includes(basics) ? basics.match(text, ctx) : null;
+    return timing?.kind === 'timer' && timing.do === 'show' ? { feature: basics, asked: timing } : null;
   }
   if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
   // the builder alone was asked and had nothing: the others are asked after all ("make it bigger")
@@ -224,6 +264,69 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const off = await offPart(text, ctx);
   return off ? { feature: switchedOff, asked: off } : null;
 }
+// The features that read an order out of the words alone. Not takeback: "never mind" after something told takes nothing back.
+const TAKERS = new Set(['basics', 'talk', 'reminders', 'stopwatch', 'counter']);
+/** Would this clause, said by itself, be an order that changes something? A question, or a card to tap, is none. */
+async function takes(clause, ctx, features) {
+  const said = cleaned(clause), at = { ...ctx, text: said };
+  if (await asks(said) || await toldOfEarlier(said)) return false;
+  for (const text of [await inPlainChinese(said, at), said]) {
+    if (!text) continue;
+    for (const feature of features) {
+      const asked = TAKERS.has(feature.name) && await feature.match?.(text, { ...at, text });
+      if (asked) return !onlyReads({ feature, asked }) && asked.tool?.kind !== 'meant';
+    }
+  }
+  return false;
+}
+// "can I add bread to my list?" and "my wife wants me to set a timer": nothing is done, and the order stands there
+// to be tapped (glasses/meant.js)
+async function offered(text, ctx, features) {
+  // the rules for asking read one kind of characters; ctx.script writes the order in the chosen ones
+  const add = askedToAdd(ctx.zh ? (await simplifier())(text) : text), order = add || wished(text), would = add ? await adds(add, ctx, features) : '';
+  if (!order || !(add ? would : await does(order, ctx, features))) return null;
+  // "could I add cumin to this?" with a list on the display: is it about the dish, or the list? It is a question, and answered
+  if (would === 'line' && !SAYS_LIST.test(add)) {
+    const to = TO_THIS.exec(add), line = to ? add.slice(0, to.index) : add;
+    if (to && await adds(line, ctx, features) !== 'line') return null;
+    // the tap comes from this card, where no list is on the display: the line names the list, and is read as such there
+    const named = ctx.zh ? `把${line.replace(/^(?:添加|加)(?:一?[点點些])?/u, '')}加到清单` : `${line} to my list`;
+    return await adds(named, { ...ctx, about: null }, features) ? answeredToo(text, named, ctx, features) : null;
+  }
+  for (const other of features) other.passed?.();
+  const say = await ctx.script(order), reply = await ctx.script(ctx.zh ? `什么都还没有做。要做，请轻点，或说“${order}”。` : `Nothing is done yet. Tap for it, or say “${order}”.`);
+  return { feature: { name: 'offer', run: () => ({ reply, tool: { kind: 'meant', do: 'show', lang: ctx.lang, offers: [{ say, label: say }] } }) }, asked: { do: 'ask' } };
+}
+const SAYS_LIST = /\b(?:list|task|to-?do|item)s?\b|清单|单子|列表|待办|任务/iu, TO_THIS = / (?:in(?:to)?|to|on(?:to)?) (?:this|that|it|these|those|them)$/i;
+/** The question goes to the model, and the line it may also mean stands under the answer, to be tapped. */
+async function answeredToo(text, line, ctx, features) {
+  for (const other of features) other.passed?.();
+  const say = await ctx.script(line), reply = await ctx.script(ctx.zh ? `要加到清单上，请轻点，或说“${line}”。` : `To put it on the list, tap, or say “${line}”.`);
+  return { feature: { name: 'offer', run: () => ({ reply, ask: text, under: true, tool: { kind: 'meant', do: 'show', lang: ctx.lang, offers: [{ say, label: say }] } }) }, asked: { do: 'ask' } };
+}
+async function does(order, ctx, features) {
+  const basics = features.find((f) => f.name === 'basics'), would = await basics?.match(order, { ...ctx, text: order });
+  return Boolean(would) && !onlyReads({ feature: basics, asked: would });
+}
+// What makes something that can be taken back. A list on the display takes "add olive oil" as it stands (talk.mjs)
+const MAKERS = ['reminders', 'basics', 'stopwatch', 'counter', 'talk'], MAKES = new Set(['add', 'start', 'make', 'set', 'clock']);
+async function adds(order, ctx, features) {
+  for (const feature of MAKERS.flatMap((name) => features.filter((f) => f.name === name))) {      // talk.mjs has two
+    let got = await feature.match?.(order, { ...ctx, text: order });
+    if (!got) continue;
+    if (got.feature && got.asked) got = got.asked;                        // talk.mjs hands on to another
+    const would = got.tool ?? got;
+    // a change of a list: only lines added, by the word for it ("put the kettle on" is no line)
+    if (toolOff(ctx, { kind: feature.name === 'reminders' ? 'timer' : would.kind, do: would.do })) return '';          // switched off: the tap could not do it
+    if (would.do === 'change') return would.add?.length && !would.done && !would.remove && /^(?:add\b|添加|加)/iu.test(order) ? 'line' : '';
+    return MAKES.has(would.do) ? 'own' : '';
+  }
+  return '';
+}
+
+const leftAlone = { name: 'takeback', quiet: true, run: async (asked, ctx) => ({ reply: await ctx.script(ctx.zh ? '你收回了，所以什么都没有做。' : 'You took that back, so nothing was done.') }) };
+// opening an app changes nothing, but "no need to open it" turns that down too
+const saysOnly = (got) => onlyReads(got) && !(got.asked.do === 'open' || got.asked.asked?.do === 'open');
 async function first(text, ctx, here, features, may) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
@@ -242,7 +345,7 @@ async function first(text, ctx, here, features, may) {
 const STARTED = { timer: ['start'], list: ['start', 'add'] };
 function whole(feature, said) {
   // only these start a timer or a list from a whole sentence; and one part alone leaves nothing over
-  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said)) return feature;
+  if (!['basics', 'talk', 'reminders'].includes(feature.name) || !inParts(said) || listSaidWhole(said) || saidWhole(said)) return feature;
   return {
     ...feature,
     async run(asked, ctx) {

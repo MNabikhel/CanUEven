@@ -87,11 +87,14 @@ test('cut off, damaged, and a kept file is gone too: not started, and the window
   assert.equal(r.status, 1);
   assert.match(r.stdout, /only partly installed/);
   assert.match(r.stdout, /ZIP[\s\S]*next to this folder[\s\S]*Keep this folder/);
+  const [, page, part] = r.stdout.match(/(\S+\.md) says which of your things to\s+copy across, under "([^"]+)"/);
+  const there = fs.readFileSync(path.join(bridgeDir, '..', page), 'utf8').split(`### ${part}\n`)[1].split(/\n##/)[0];
+  for (const own of ['.env', '.bridge-token', '.bridge-seal', 'kept', 'apps']) assert.ok(there.includes(own), `the page it names lists ${own}`);
 });
 
 /** The real launcher in the copy, with stand-ins for what it loads afterwards. */
 function withLauncher(copy) {
-  for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'lib.mjs', 'settings.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));
+  for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'lib.mjs', 'settings.mjs', 'copilot-models.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));
   copy.write('bridge/app/window.mjs', "export const NOTE_NAME = 'n', OLD_NODE = ''; export const programPath = () => '', programOnDisk = () => false, partsHere = () => false, windowChoice = () => 'off', windowPlan = () => 'browser', windowNodeProblem = () => '', fetchProgram = () => {}, rememberNoWindow = () => {}, noted = () => false;");
   copy.write('bridge/start.mjs', "import './server.mjs';");
   fs.symlinkSync(path.join(bridgeDir, 'node_modules'), path.join(copy.dir, 'bridge', 'node_modules'), 'junction');

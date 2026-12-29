@@ -10,7 +10,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, settingsUnseen, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
 import { KEYS_AT } from '../panel/keys.js';
 import { cleanEnv, SETTING_NAMES, held, fullDisk, utf16 } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
@@ -156,7 +156,7 @@ test('the Settings screen sees the choices and the models LM Studio has, and nev
   assert.equal(r.json.chinese, 'simplified');
   assert.equal(r.json.showThinking, false);
   assert.deepEqual(r.json.models, [{ id: 'google/gemma-3-1b', name: 'Gemma 3 1B', loaded: true }, { id: 'qwen/qwen3-1.7b', name: 'Qwen3 1.7B', loaded: false }]);
-  assert.deepEqual(r.json.keys, { openai: '', anthropic: '', lmstudio: '' });
+  assert.deepEqual(r.json.keys, { openai: '', anthropic: '', copilot: '', lmstudio: '' });
   assert.deepEqual(r.json.workIq, { on: false, via: 'lmstudio', server: 'workiq' }, 'Work IQ is off unless switched on');
 });
 
@@ -354,7 +354,7 @@ test('a cloud key is tried first, and the model is then chosen from the ones tha
   assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY);
   assert.equal((await models({ provider: 'openai', apiKey: '' })).json.models.length, 3);
   // only for a cloud service, only as JSON from the app's own screen, and never from another device
-  assert.match((await models({ provider: 'lmstudio', apiKey: OPENAI_KEY })).json.error, /Choose ChatGPT or Claude first/);
+  assert.match((await models({ provider: 'lmstudio', apiKey: OPENAI_KEY })).json.error, /Choose ChatGPT, Claude or GitHub Copilot first/);
   assert.match((await models({ provider: 'openai', apiKey: 'two words' })).json.error, /no spaces/);
   assert.equal((await models({ provider: 'openai', apiKey: OPENAI_KEY }, { Origin: 'https://evil.example' })).status, 403);
   assert.equal((await models({ provider: 'openai', apiKey: OPENAI_KEY }, { Host: `192.168.1.20:${port}` })).status, 404, 'not for the phone or anything else on the network');
@@ -570,6 +570,20 @@ test('the settings file: UTF-16 is read and written back clean, zero bytes are s
   } finally { log.mock.restore(); for (const n of [name]) delete process.env[n]; delete process.env.OPENAI_API_KEY; fs.rmSync(f, { force: true }); }
 });
 
+test('the settings file: held for some seconds at the start it is still read, and one that never opened is not written over', (t) => {
+  const f = path.join(os.tmpdir(), `g2-settings-held-${process.pid}.env`), name = `CANUEVEN_TEST_HELD_${process.pid}`, log = t.mock.method(console, 'log', () => {});
+  fs.writeFileSync(f, `${name}=from-file\nREMOTE_URL=https://example.test\n`); const before = fs.readFileSync(f, 'utf8');
+  try {
+    const long = held(t, f, { times: 20, code: 'EBUSY' }); loadSettings(f); long(); assert.equal(process.env[name], 'from-file', 'two seconds');
+    delete process.env[name];
+    const never = held(t, f); loadSettings(f); never(); assert.equal(process.env[name], undefined); assert.equal(settingsUnseen(f), true, 'for Home');
+    // it can be opened again now, but the screen shows the usual settings: saving them would put them over the real ones
+    assert.throws(() => saveSettings(f, { REMOTE_URL: '' }), (e) => e.status === 500 && /could not be opened when CanUEven started.*nothing was changed.*start it again/s.test(e.message));
+    assert.equal(fs.readFileSync(f, 'utf8'), before);
+    loadSettings(f); assert.equal(settingsUnseen(f), false); saveSettings(f, { REMOTE_URL: '' }); assert.equal(fs.readFileSync(f, 'utf8'), `${name}=from-file\n`, 'read after all');
+  } finally { log.mock.restore(); delete process.env[name]; delete process.env.REMOTE_URL; fs.rmSync(f, { force: true }); }
+});
+
 test('the settings file: a save that does not work leaves the key in no file, and one that is busy for a moment works', (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-settings-busy-')), f = path.join(folder, '.env'), rename = fs.renameSync, key = { OPENAI_API_KEY: 'made-up-key-1234567890' };
   let times = Infinity; fs.writeFileSync(f, 'THINK=1\n');
@@ -642,6 +656,8 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
     'ANTHROPIC_AUTH_TOKEN',           // the Anthropic library reads it itself; looked at only to notice that it changed
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
     'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks
+    'COPILOT_LAST_MODEL',   // kept by Settings when something else is chosen
+    'COPILOT_REST_MS', 'COPILOT_TEST_URL',   // the same, and a stand-in for GitHub on this computer
     'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
   ]);
   const readBy = namesTheBridgeReads();
@@ -683,7 +699,7 @@ test('what the screen may change is a short, checked list', () => {
   const { changes } = settingsChanges({ provider: 'lmstudio', model: 'm', PORT: '1', LLM_URL: 'https://evil.example/v1', ALLOW_REMOTE: '1', BRIDGE_TOKEN: 'x', SYSTEM: 'x' }, {});
   assert.deepEqual(Object.keys(changes).sort(), ['LLM_MODEL', 'PROVIDER'], 'where the model server is, the bridge key and the safety switches are not on the list');
   assert.throws(() => settingsChanges({ provider: 'openai', apiKey: 'has space' }, {}), /no spaces/);
-  assert.deepEqual(settingsView({ PROVIDER: 'claude', ANTHROPIC_API_KEY: 'short' }).keys, { openai: '', anthropic: 'saved', lmstudio: '' });
+  assert.deepEqual(settingsView({ PROVIDER: 'claude', ANTHROPIC_API_KEY: 'short' }).keys, { openai: '', anthropic: 'saved', copilot: '', lmstudio: '' });
 });
 
 /** The part of panel.js that knows what is saved and what is not, with a form that only remembers its values. */
@@ -732,7 +748,7 @@ test('while a save is under way, Undo cannot be pressed: it could not call the s
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), from = js.indexOf("form.addEventListener('submit'"), code = js.slice(from, js.indexOf('\n// ---- Settings: updates', from));
   for (const fails of [false, true]) {
     const s = savePart(), { page, $ } = s; let submit, answer, refuse;
-    Object.assign(page, { sleep: () => null, showOtherSave: async () => {}, windowSaved: '', waysKey: '', drawSettings: () => { page.dirty = false; }, drawWindow() {}, setTimeout() {}, refreshHealth() {}, refreshPc() {}, refreshLm() {},
+    Object.assign(page, { sleep: () => null, showOtherSave: async () => {}, windowSaved: '', waysKey: '', drawSettings: () => { page.dirty = false; }, drawWindow() {}, setTimeout() {}, refreshHealth() {}, refreshPc() {}, refreshLm() {}, mayAgain: 0, whenMay() { page.mayAgain++; },
       post: () => new Promise((ok, no) => { answer = ok; refuse = no; }) });
     page.form.addEventListener = (name, f) => { submit = f; };
     page.settings = { workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()'); $('language').value = 'zh'; s.run('changed()');
@@ -742,6 +758,7 @@ test('while a save is under way, Undo cannot be pressed: it could not call the s
     if (fails) refuse(new Error('CanUEven has stopped.')); else answer({ window: { on: false }, remoteUrl: '', workIq: { on: false } });
     await done;
     assert.deepEqual([$('save').disabled, $('undo').disabled], [false, false], fails ? 'after a failure both work again' : 'and after a save');
+    assert.equal(page.mayAgain, fails ? 0 : 1, 'the switch about your apps names the service that answers now');
   }
 });
 

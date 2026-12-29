@@ -27,6 +27,8 @@ export const STYLE = `
 .chat-said { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-top-buttons { display: flex; gap: 20px; flex: none; }
 .chat-big { flex: 1 1 18em; align-self: center; min-width: min(18em, 100%); max-width: 38em; font-size: 1.25rem; line-height: 1.75rem; overflow-wrap: anywhere; text-wrap: pretty; }
+/* the display on the page shows it too, and stays in view: a long list is scrolled here */
+.chat-short { max-height: 8.75rem; overflow-y: auto; }
 .chat-came .chat-words { min-width: 0; }
 .chat-words > span { display: block; }
 .chat-words > span + span { margin-top: 8px; }
@@ -47,6 +49,9 @@ export const STYLE = `
 .chat .chat-starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; align-items: end; padding-bottom: 12px; }
 .chat .chat-starts button { display: block; width: 100%; padding: 10px 0; font-size: 1.25rem; line-height: 1.75rem; }
 .chat .chat-starts button:hover { text-decoration: underline; text-decoration-color: var(--c-edge); text-underline-offset: 6px; }
+/* what rings or came while another screen is open: one line right above the field. Never cut: OK takes a reminder away */
+.chat-news { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; padding-bottom: 12px; }
+.chat-news > span { min-width: 0; overflow-wrap: anywhere; }
 /* one field: a frame with its button inside */
 .chat-field { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 6px 0 16px; border: 1px solid var(--c-edge); border-radius: 12px; background: var(--c-paper); }
 .chat-field:focus-within { border-color: var(--c-ink); box-shadow: inset 0 0 0 1px var(--c-ink); }
@@ -55,14 +60,12 @@ export const STYLE = `
 .chat .chat-field .chat-btn[aria-disabled="true"] { color: var(--c-soft); background: var(--c-fill); cursor: default; }
 /* while words stand in the field, its button is the one blue one */
 .chat-typing .btn.next { background: var(--c-fill, var(--fill, #eceeef)) !important; color: var(--c-ink, var(--ink, #16181a)) !important; }
-/* in the computer's page: the chat at the foot of the screen, and the only empty field for a wish */
+/* in the computer's page: the chat at the foot of the screen; Home and Try it show no second empty field beside it, Apps keeps its own */
 body.has-chat main { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 0; }
 body.has-chat .chat { margin-top: auto; flex: none; }
 body.has-chat .save { bottom: var(--chat-h, 0px); }
 /* a field somebody is typing in never goes, also when it is emptied */
 body.has-chat #home-build > :is(label, .field:has(input:placeholder-shown:not(:focus))):not(:has(~ .field input:focus)) { display: none; }
-body.has-chat:not(.chat-cloud-build) #wish:has(#app-want:placeholder-shown:not(:focus)) > :is(label, .field) { display: none; }
-body.has-chat:not(.chat-cloud-build) #wish:has(#app-want:placeholder-shown) > #app-ideas:has(li) { display: block !important; }
 body.has-chat #glasses:has(#tool-row[hidden]) > .field:has(input:placeholder-shown:not(:focus)) { display: none; }
 @media (max-width: 800px) { body.has-chat main { min-height: calc(100vh - 60px); } }
 /* the pointer of the menu, upright, beside the place meant */

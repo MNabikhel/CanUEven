@@ -168,7 +168,8 @@ export async function heldPages(ctx, features = ctx.features ?? []) {
         : far ? say(`Questions go over the internet to the model server you set up, ${far}.`, `问题会通过互联网发给你设置的模型服务器 ${far}。`)
           : isHere(cfg.llmUrl) ? say('Questions go only to the model on your computer.', '问题只交给你电脑上的模型。') : say('Questions go only to the model on your own network.', '问题只交给你局域网里的模型。'),
       ...(cfg.workIq ? [say('Work questions are also looked up in Microsoft 365, through Work IQ.', '工作问题还会通过 Work IQ 在 Microsoft 365 里查找。')] : []),
-      ...(open ? [say('The connection between this phone and the computer is not encrypted.', '手机和电脑之间的连接没有加密。')] : []),
+      ...(open && ctx.sealed ? [say('On this Wi-Fi your words are hidden from people who only listen, not from someone who tampers with the network.', '在这个 Wi-Fi 上，只是监听的人看不到你的话，但篡改网络的人仍然可以。')]
+        : open ? [say('The connection between this phone and the computer is not encrypted.', '手机和电脑之间的连接没有加密。')] : []),
       ...(cfg.logText ? [say("Questions and answers also show in CanUEven's window on the computer (LOG_TEXT is on).", '问题和回答还会显示在电脑上 CanUEven 的窗口里（LOG_TEXT 已打开）。')] : []),
     ],
     more: [

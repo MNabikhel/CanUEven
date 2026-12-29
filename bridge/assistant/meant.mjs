@@ -46,13 +46,14 @@ const asReminder = (t, zh) => {
   return say !== t && (reminderRequest(say)?.do === 'set' || toolRequest(say)?.kind === 'timer') ? say : null;
 };
 const asNote = (t, zh) => { const say = zh ? `记一下：${t}` : `make a note: ${t.replace(/[.!]+$/, '')}`; return keptRequest(say)?.do === 'keep' ? say : null; };
+// Showing something is never offered for an order: the order was to change it. Nor a new timer for one that is to go
+const UNDOES = /\b(?:cancel\w*|stop\w*|delete|remove|clear|kill|pause|no longer|don'?t need)\b|取消|删|停|关掉|不要了|不用了/i;
 // [the switch it belongs to, words of the sentence that are near it, what is offered in English, in Chinese]
 const NEAR = [
   ['own:timers', /\b(?:timer|countdown|eggs?|pasta|rice|oven|boil|bake|brew|steep|simmer|nap)\b|\b(?:minutes?|hours?|seconds?)\b|计时|计个时|分钟|小时后|鸡蛋|烤|煮|焖|蒸|泡茶/i,
-    (t) => { const l = lengthOfTime(t); if (!l) return 'show my timer'; const [n, en] = span(l.seconds); return `set a timer for ${n} ${en}${n === 1 ? '' : 's'}`; },
-    (t) => { const l = lengthOfTime(t); if (!l) return '打开计时器'; const [n, , zh] = span(l.seconds); return `设一个${n}${zh}的计时器`; }],
+    (t) => { const l = !UNDOES.test(t) && lengthOfTime(t); if (!l) return ''; const [n, en] = span(l.seconds); return `set a timer for ${n} ${en}${n === 1 ? '' : 's'}`; },
+    (t) => { const l = !UNDOES.test(t) && lengthOfTime(t); if (!l) return ''; const [n, , zh] = span(l.seconds); return `设一个${n}${zh}的计时器`; }],
   ['own:timers', /\b(?:nudge|ping|buzz|poke|prod|alert|warn|tell) me\b|\bforget\b|叫我|喊我|催我|别让我忘|別讓我忘/i, (t) => asReminder(t, false), (t) => asReminder(t, true)],
-  ['own:lists', /\b(?:list|shopping|groceries|grocery|buy|milk|eggs|bread|ran out|run out|out of|stock up|pick up|packing|to-?dos?|chores?)\b|清单|买(?![房车])|购物|没了|用完|快没|采购|待办/i, () => 'show my list', () => '打开清单'],
   ['own:notes', /\b(?:note|notes|remember|jot|memo|scribble|save)\b|\bwrite (?:this|that|it) down\b|记一|记下|记住|笔记|备忘/i, (t) => asNote(t, false), (t) => asNote(t, true)],
   ['own:captions', /\b(?:captions?|subtitles?|hard of hearing|can'?t hear|transcribe)\b|字幕|听不清|听不见/i, () => 'captions', () => '打开字幕'],
   ['own:interpreter', /\b(?:interpret(?:er)?|translat\w*|french|spanish|german|italian|japanese)\b|翻译|口译|法语|西班牙语|德语|日语/i, () => 'interpreter', () => '开始翻译'],
@@ -82,6 +83,9 @@ export function offers(text, may = () => true) {
   if (asks(said) || WORDS_ONLY.test(said) || EITHER.test(said)) return [];
   return NEAR.filter(([id, near]) => near.test(said) && (!id || may(id))).map(([, , en, inZh]) => (zh ? inZh : en)(said)).filter(Boolean).slice(0, 2).map((say) => ({ say }));
 }
+/** The same under an answer, after the form (assistant/frame.mjs) found no timer and no reminder in the sentence: "the bus is ten
+ *  minutes late" is answered, and no timer of ten minutes stands under it. */
+export const offersBut = (text, may, looked) => offers(text, may).filter((f) => !looked || !(toolRequest(f.say)?.kind === 'timer' || reminderRequest(f.say)));
 /** What is shown for an order that was not carried out, in the language of its words. */
 export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
   ? `这件事我没有做。${found.length ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ''}`
@@ -121,6 +125,9 @@ const LISTED = /^\W*(?:(?:ok(?:ay)?|sure|yes|alright|done)[,.!\s]+)?I(?:'ve|’v
 // by its form: a short answer that says something is now done, whatever the verb
 const SHORT = /^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?(?:已经?|已經)?(?:为您|为你|帮您|帮你|幫您|幫你)?(?:关|關|开|開|设好|設好|订好|訂好|买好|買好|发|發|删|刪|加上|停|记|記|改)(?:好|上|掉)?了[。.!！\s]*$|^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?已经?(?:经)?(?:成功)?(?:为您|为你|幫您|幫你|帮您|帮你|替你|替您)?(?:关闭|關閉|关掉|關掉|打开|打開|开启|開啟|取消|删除|刪除|添加|设置|設置|设定|設定|发送|發送|停止|暂停|暫停|保存|記下|记下)了?[。.!！\s]*$|^(?:(?:ok(?:ay)?|sure|done|all set|alright)[,.!\s]+)?(?:(?:done|all set)[.!]?$|i(?:'ve|’ve| have)\b.*|(?:\w+\s){1,3}(?:is|are) now (?:off|on|closed|open|locked|unlocked)[.!]?$)/i;
 
+// after a sentence with 记: "我已经记住了：…", 已记住, 已为你记录：… as the first words of a sentence, and nothing but a mark behind them
+const NOTED = /^[\s。，,!！]*(?:(?:好的?|行|嗯|收到|没问题|沒問題)[\s。，,!！]*)*(?:我)?(?:已经?|已經)(?:成功)?(?:(?:为|為|帮|幫|替)[你您])?(?:记住|記住|记下|記下|记录|記錄|记好|記好)(?:下来|下來|好)?了?(?=[\s：:，,。.!！]|$)/u;
+
 // "I have put / stopped / adjusted ..." as the answer's first words: untrue also after a question
 const FIRST = /^\W*(?:(?:ok(?:ay)?|sure|done|yes|alright|right|got it)[,.!\s]+)*i(?:'ve|’ve| have)(?: (?:now|also|already|just|successfully|gone ahead and))* (?!been\b|seen\b|heard\b|noticed\b|got\b|had\b|tried\b|read\b)(?:[a-z]{2,}ed|put|set|sent|made|written|taken) (?=[\w'’“"])/i;
 
@@ -147,6 +154,7 @@ export function claimsDeed(text, reply) {
   if (/\blist\b/i.test(own) && LISTED.test(whole)) return true;
   if (WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
   if (AGREES.test(whole) && WANTS.test(own)) return true;
+  if (/[记記]/u.test(own) && whole.split(/[。！？\n]/u).some((x) => NOTED.test(x))) return true;
   if (whole.length <= 25 && SHORT.test(whole)) return true;
   if (whole.length <= 80 && WILL.test(whole)) return true;
   return whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((x) => { const t = x.trim(); return OWN.test(t) || DIDIT.test(t) || PROMISE.test(t) || ANY.test(t) || FIRST.test(t); });

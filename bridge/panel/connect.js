@@ -183,13 +183,13 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const oneMore = make('details', {}, make('summary', {}, make('span', { textContent: 'Add one more calendar' }), make('span', {}, make('span'), chevron()))), calendar = make('section', { className: 'gap' }, first);
   const moreBody = make('div', { className: 'in' }); oneMore.append(moreBody);
   function drawCalendars() {
-    const c = all.calendars.find((x) => x.id === which) ?? all.calendars[0], has = all.list.some((x) => x.kind === 'calendar');
+    const c = all.calendars.find((x) => x.id === which) ?? all.calendars[0], has = all.list.some((x) => x.kind === 'calendar' || x.kind === 'example');
     // one is connected: the way to another is one line
     if (has !== calendar.contains(oneMore)) { if (has) { moreBody.append(calendarIn); calendar.replaceChildren(oneMore); oneMore.open = false; } else { firstBody.append(calendarIn); calendar.replaceChildren(first); } }
     sample.hidden = all.list.length > 0;
     choice.replaceChildren(...all.calendars.map((x) => { const b = make('button', { type: 'button', textContent: TABS[x.id] ?? x.name }); b.addEventListener('click', () => { which = x.id; if (note.parentElement === calendarSays) tell(''); drawCalendars(); choice.querySelector('[aria-pressed=true]').focus(); }); b.setAttribute('aria-pressed', String(x === c)); return b; }));
     steps.replaceChildren(...[...(c.open ? [link(c.open, c.link)] : []), ...c.steps.map((s) => make('span', { textContent: s }))].map((s) => { if (s.tag === 'a' || s.tagName === 'A') s.className = 'text'; return make('li', {}, make('span', {}, s)); }));
-    warns.textContent = c.note; warns.hidden = !c.note; leak.hidden = !c.leak; leak.textContent = c.leak;
+    warns.textContent = c.note; warns.hidden = !c.note; leak.hidden = !c.leak || !has; leak.textContent = c.leak;                  // only once there is an address to leak
   }
 
   // ---- services with a sign-in, another one by its address, a program ----
@@ -282,10 +282,10 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   }
 
   // ---- who sees it ----
-  const safe = make('input', { type: 'checkbox', id: 'connect-encrypted' }), cloud = make('input', { type: 'checkbox', id: 'connect-cloud' }), cloudText = make('span'), cloudRow = make('div', { className: 'care' }, make('p', { textContent: 'Without this, only your calendar and simple to-do questions are answered: those need no AI. Questions that need one are not, and nothing is sent.' }), make('label', { className: 'option' }, cloud, cloudText));
+  const safe = make('input', { type: 'checkbox', id: 'connect-encrypted' }), cloud = make('input', { type: 'checkbox', id: 'connect-cloud' }), cloudText = make('span'), cloudRow = make('div', { className: 'care' }, make('p', { textContent: 'Without this, your calendar and simple to-do questions are still answered: those need no AI. Any other question goes to the AI as you said it, with nothing from your services.' }), make('label', { className: 'option' }, cloud, cloudText));
   const work = help('Work IQ is on, so questions about "my calendar" and "my next meeting" go to Work IQ. To ask something connected here, say its name: "Ask My calendar about tomorrow".');
   const reads = make('p', { textContent: 'The AI reads it only when your question needs that. LM Studio may keep that question in its own log.' });
-  const safeRow = make('label', { className: 'option' }, safe, make('span', {}, 'Show it only over an encrypted connection', make('small', { textContent: 'On ordinary Wi-Fi these answers are not encrypted. This also applies to apps that looked there.' })));
+  const safeRow = make('label', { className: 'option' }, safe, make('span', {}, 'Show it only over an encrypted connection', make('small', { textContent: 'On the same Wi-Fi, someone who tampers with the network could read these answers. This also applies to apps that looked there.' })));
   const more = make('div', { className: 'in' }, make('p', { textContent: 'The service gets only the words needed to look something up, such as "wifi note".' }), make('p', { textContent: 'Its answer goes to your glasses through the phone. CanUEven does not save it. An app you allowed to look can keep what it saw.' }), reads, work, safeRow);
   const who = make('details', {}, make('summary', {}, make('span', { textContent: 'Who sees it' }), chevron()), more);
   const seen = make('section', { className: 'gap', id: 'connect-seen' }, who, cloudRow);
@@ -303,8 +303,8 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     mine.hidden = !all.list.length && !(note.parentElement === mine && !note.hidden);
     drawResult(); drawCalendars(); drawServices();
     safe.checked = all.encryptedOnly; work.hidden = !all.workIq;
-    cloudRow.hidden = !all.cloud; reads.hidden = Boolean(all.cloud); cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
-    if (all.cloud) cloudText.textContent = `Let ${all.cloud} read what my services answer, to answer my questions`;
+    cloudRow.hidden = !all.cloud || !all.list.length; reads.hidden = Boolean(all.cloud); cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
+    if (all.cloud) cloudText.textContent = `Let ${all.cloud} read what my services answer, for my questions and for apps I let look`;
   }
   // ---- a paste outside a field: an address of a calendar goes into its field; any other text is left alone ----
   document.addEventListener?.('paste', (e) => {
@@ -337,6 +337,16 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     line.scrollIntoView({ block: 'start' }); at.scrollIntoView({ block: 'nearest' }); at.focus({ preventScroll: true });
   }
 
+  /** The chat opened this screen and names what was asked for (chat-places.js): that calendar's steps, that service's line. Nothing is pressed. */
+  box.addEventListener?.('chat-show', ({ detail, target }) => {
+    if (!all) return;
+    if (all.calendars.some((c) => c.id === detail?.calendar)) { which = detail.calendar; drawCalendars(); target.scrollIntoView({ block: 'nearest' }); }
+    const row = rows.get(detail?.service);
+    if (!row) return;
+    const there = all.list.find((c) => c.service === detail.service);
+    if (!there) { if (row.li.hidden) { every = true; drawShown(); } row.show(true, false); }
+    (there ? list.querySelector(`[data-id="${there.id}"]`) : row.li)?.scrollIntoView({ block: 'center' });
+  });
   box.append(mine, calendar, others, seen); draw();
   const opening = () => { asking = renaming = opened = ''; fresh = null; if (!waiting) tell(''); load(); };
   opening.show = show; opening.wanted = wanted;

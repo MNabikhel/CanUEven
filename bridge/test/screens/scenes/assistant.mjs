@@ -250,7 +250,7 @@ async function plug(L, lang, put, add) {
   let state = { state: 'waiting' }, shownNotes = '';                  // what the first screen shows: a swipe down opens its line
   const make = (tool) => page(lang, { get: async () => state, post: async () => ({ ok: true }), current: () => shownNotes }).take({ ...base, ...tool });
   const tapped = async (tool) => { const s = make(tool); await s.wait(); s.tools.tap(); await sleep(); return s; };
-  const home = (id, s, note) => add(id, lang, { picture: homePicture({ lang, time: '2:00 PM', notes: s.tools.notes, words: '' }) }, note);
+  const home = (id, s, note) => add(id, lang, { picture: homePicture({ lang, time: L('2:00 PM', '下午2:00'), notes: s.tools.notes, words: '' }) }, note);
   put('plug-todos', make({ what: 'todos', question: q }), 'no to-do list, question kept');
   put('plug-calendar', make({ what: 'calendar', question: long }), 'no calendar, very long question');
   put('plug-service', make({ what: 'service', name: 'Todoist' }), '"connect Todoist", no question');

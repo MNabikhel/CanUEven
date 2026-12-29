@@ -18,7 +18,8 @@ import { ZH as PHONE_ZH } from '../glasses/phone.js';
 import { privacyOf, ZH as PRIVACY_ZH } from '../glasses/privacy.js';
 import { wordsIn } from '../glasses/language.js';
 import { caught } from '../panel/caught.js';
-import { look as lookNow } from './state.mjs';
+import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
+import { CLOUD_AI, isCloud, look as lookNow } from './state.mjs';
 import { OFF } from '../features/off.mjs';
 import { papersMeant } from './papers.mjs';
 
@@ -166,7 +167,17 @@ const done = (en, zh) => () => say(en, zh);
 const connected = (words, nothing) => (state) => (state.names.services.length ? words : nothing);
 const DISCONNECT = connected(say('Press "Change" beside the one you mean, then "Disconnect".', '请按要断开的那一项旁边的“更改”，再按“断开”。'), say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
 const NOTHING_CONNECTED = connected(null, say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
-const onCloud = (s) => s.answers === 'claude' || s.answers === 'chatgpt';
+// these two stand on the screen only when there is something to press them for (panel/connect.js)
+const SIGN_IN = connected(say('"Sign in again" stands beside the one that needs it. No button there: nothing needs it.', '需要重新登录的那一项旁边有“重新登录”。没有这个按钮，就不用重新登录。'), say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
+const LET_READ = (state) => (!state.names.services.length ? NOTHING_CONNECTED(state) : onCloud(state) ? say('Tick it there if you want that.', '如果你想这样，请在那里打勾。')
+  : say('No cloud service answers your questions, so none reads them.', '现在没有用云端服务回答问题，所以没有云端会读取。', { none: true }));
+// one that is connected already: its own line in the list
+const HERE_ALREADY = (state, _, { service }) => {
+  const one = service && state.names.services.find((c) => c.service === service);
+  return one ? say(`${one.name} is connected already. "Change" beside it shows what it may do.`, `${one.name} 已经连接了。旁边的“更改”里有它可以做的事。`, { place: 'connect.list' }) : null;
+};
+const CALLED = { anthropic: 'Claude', openai: 'ChatGPT', copilot: 'GitHub Copilot' };
+const onCloud = (s) => isCloud(s.answers);
 
 const GO = { home: 'home.trouble', apps: 'apps.list', things: 'things.notes', connectors: 'connect.list', settings: 'answers.from', sayings: 'home.sayings' };
 const HEARD = { 'en,zh': say('English or Mandarin', '英语或普通话'), en: say('English', '英语'), zh: say('Mandarin', '普通话') };
@@ -216,7 +227,7 @@ export const ACTIONS = {
   // ---- the model ----------------------------------------------------------------------
   'lm.start': {
     kind: 'chat', place: 'home.trouble', about: "Start LM Studio's server", label: say("Start LM Studio's server", '启动 LM Studio 服务器'),
-    can: (s) => (s.answers === 'claude' || s.answers === 'chatgpt' ? 'no-ai' : s.lm === 'none' ? 'no-ai' : s.lm === 'unopened' ? 'lm-unopened' : true),
+    can: (s) => (onCloud(s) ? 'no-ai' : s.lm === 'none' ? 'no-ai' : s.lm === 'unopened' ? 'lm-unopened' : true),
     async run(hands) {
       const got = await hands.lm.start();
       return got?.running ? say("LM Studio's server is on.", 'LM Studio 的服务器已打开。')
@@ -225,9 +236,9 @@ export const ACTIONS = {
   },
   'lm.reload': {
     kind: 'chat', place: 'answers.model', about: 'Load the model into memory again', label: say('Load the model again', '重新加载模型'),
-    can: (s) => (s.lm === 'ready' || s.answers === 'claude' || s.answers === 'chatgpt' ? true : 'lm-server'),
+    can: (s) => (s.lm === 'ready' || onCloud(s) ? true : 'lm-server'),
     async run(hands) {
-      const far = { claude: 'Claude', chatgpt: 'ChatGPT' }[hands.state.answers];
+      const far = CLOUD_AI[hands.state.answers];
       if (far) return say(`${far} answers at the moment, so there is no model on this computer to load.`, `现在由 ${far} 回答，这台电脑上没有要加载的模型。`);
       await hands.lm.reload();
       return say('The model was loaded again.', '模型已重新加载。');
@@ -250,7 +261,7 @@ export const ACTIONS = {
   },
   'answers.model-local': {
     kind: 'chat', place: 'answers.model', about: 'Choose which local model answers', label: say('Use this model', '使用这个模型'), values: { model: words(120) },
-    can: (s) => (s.answers === 'claude' || s.answers === 'chatgpt' ? 'no-ai' : s.lm === 'ready' ? true : 'lm-server'),
+    can: (s) => (onCloud(s) ? 'no-ai' : s.lm === 'ready' ? true : 'lm-server'),
     async run(hands, { model }) {
       const want = model.toLowerCase(), all = hands.state.names.models;
       const found = all.filter((m) => m.toLowerCase() === want).concat(all.filter((m) => m.toLowerCase() !== want && m.toLowerCase().includes(want)));
@@ -501,7 +512,7 @@ export const ACTIONS = {
     kind: 'chat', place: 'assistant.may', about: 'What the assistant may use, on or off', label: say('Change what it may use', '更改助手能用什么'), values: { id: words(80), ...YES_NO },
     can: (s) => s.assistantMay || 'not-yet',                                // for when the state does not say
     async run(hands, { id, on }) {
-      const cloud = hands.state.answers === 'claude' || hands.state.answers === 'chatgpt';
+      const cloud = onCloud(hands.state);
       // where the answers come from a cloud service, switching it on again lets that service read: the person's own press
       if (cloud && on === 'yes') return say('Answers come from a cloud service, so switch this on yourself in the list.', '回答来自云端服务，请在列表里自己打开。');
       await call(hands, 'POST', 'assistant-may', { id, on: on === 'yes' });
@@ -556,10 +567,10 @@ export const ACTIONS = {
   'lm.get': press('home.choose', '', 'Get LM Studio', say('Get LM Studio', '下载 LM Studio'), { holds: (s) => s.lm !== 'none' && s.lm !== '', done: done('LM Studio is here.', 'LM Studio 已经装好。') }),
   'lm.get-model': press('home.model', 'N6', 'Download a model', say('Get a model', '下载模型'), { holds: (s) => s.lm === 'ready', done: done('LM Studio is getting a model.', 'LM Studio 正在下载模型。') }),
   'lm.token': press('answers.from', '', 'Give the token LM Studio asks for', say('Enter the token', '填写令牌'), { holds: (s) => s.lm === 'ready', done: done('LM Studio accepted the token.', 'LM Studio 接受了令牌。') }),
-  'answers.cloud': press('answers.cloud', 'N1', 'Answer with Claude or ChatGPT', say('Use a cloud service', '使用云端服务'), {
-    values: { company: { from: ['anthropic', 'openai'] } }, holds: onCloud,
-    en: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} is a cloud service. Choose it and press Save: one screen says what changes, and you decide there.`, zh: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} 是云端服务。请选中它再按“保存”：会有一页说明变化，由你决定。`,
-    done: (s) => say(`Questions are answered by ${s.answers === 'claude' ? 'Claude' : 'ChatGPT'} now.`, `现在由 ${s.answers === 'claude' ? 'Claude' : 'ChatGPT'} 回答问题。`),
+  'answers.cloud': press('answers.cloud', 'N1', 'Answer with Claude, ChatGPT or GitHub Copilot', say('Use a cloud service', '使用云端服务'), {
+    values: { company: { from: ['anthropic', 'openai', 'copilot'] } }, holds: onCloud,
+    en: (v) => `${CALLED[v.company]} is a cloud service. Choose it and press Save: one screen says what changes, and you decide there.`, zh: (v) => `${CALLED[v.company]} 是云端服务。请选中它再按“保存”：会有一页说明变化，由你决定。`,
+    done: (s) => say(`Questions are answered by ${CLOUD_AI[s.answers]} now.`, `现在由 ${CLOUD_AI[s.answers]} 回答问题。`),
   }),
   'answers.key-check': press('answers.key', 'N1', 'Check whether an API key works', say('Check my key', '检查密钥')),
   'answers.key-remove': press('answers.key', 'N16', 'Remove a saved API key', say('Remove my key', '删除密钥')),
@@ -580,11 +591,11 @@ export const ACTIONS = {
     // how many notes there are is not the chat's to read (server.mjs), and "Delete all notes" is there from two on
     en: 'Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', zh: '按某条记事下面的“删除”，或最下面的“删除全部记事”。没有记事时，就没有可删的。',
   }),
-  'connect.calendar': press('connect.calendar', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
-  'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),
-  'connect.again': press('connect.list', 'N8', 'Sign in to a service again', say('Sign in again', '重新登录'), { tell: NOTHING_CONNECTED }),
+  'connect.calendar': press('connect.calendar', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { values: { calendar: { from: CALENDARS.map((c) => c.id), optional: true } }, holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
+  'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { values: { service: { from: SERVICES.map((s) => s.id), optional: true } }, tell: HERE_ALREADY, holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),
+  'connect.again': press('connect.list', 'N8', 'Sign in to a service again', say('Sign in again', '重新登录'), { tell: SIGN_IN }),
   'connect.remove': press('connect.list', 'N12', 'Disconnect a service', say('Disconnect', '断开连接'), { tell: DISCONNECT }),
-  'connect.cloud-reads': press('connect.list', 'N11', 'Let the cloud service read what connected services answer', say('Let the cloud read my services', '允许云端读取我的服务')),
+  'connect.cloud-reads': press('connect.seen', 'N11', 'Let the cloud service read what connected services answer', say('Let the cloud read my services', '允许云端读取我的服务'), { tell: LET_READ }),
   'connect.tool': press('connect.list', 'N10', 'Switch what a service may do on or off', say('Change a service tool', '更改服务能做的事'), { tell: NOTHING_CONNECTED }),
   'connect.encrypted-off': press('connect.list', '', 'Show the calendar over any connection', say('Allow any connection', '任何连接都可以')),
   'notes.encrypted-off': press('things.notes', '', 'Show notes over any connection', say('Allow any connection', '任何连接都可以')),
@@ -592,7 +603,7 @@ export const ACTIONS = {
   // ---- show: nothing to press from here ------------------------------------------------------
   'lm.open': show('home.choose', 'Open LM Studio', 'Open LM Studio once yourself, the way you open any program. CanUEven does the rest.', '请像打开别的程序一样打开一次 LM Studio，其余的由 CanUEven 完成。'),
   'connect.program': show('connect.add', 'Connect a program on this computer', 'A program is connected only on the Connectors screen, where you see its whole command. It can do everything you can.', '程序只能在“连接”页面接入，在那里能看到完整的命令。它能做你能做的一切。'),
-  'never.hand-settings': show('', 'Settings that are changed by hand in the settings file, such as logging questions', 'That cannot be changed from here. README.md says how to do it by hand.', '这个不能在这里改。README.md 里写了怎样手动修改。'),
+  'never.hand-settings': show('', 'Settings that are changed by hand in the settings file, such as logging questions', 'That cannot be changed from here. docs/guide.md says how to do it by hand, under "For developers".', '这个不能在这里改。docs/guide.md 的“For developers”一节写了怎样手动修改。'),
   'never.licence-signin': show('work.iq', 'Accept terms or sign in for the person', 'Accepting terms and signing in are yours to do. The commands are shown under Work IQ.', '接受条款和登录要你自己做。命令写在 Work IQ 下面。'),
   'never.lm-files': show('work.iq', "Change LM Studio's own files", "CanUEven does not write LM Studio's files. That file is yours to change.", 'CanUEven 不改 LM Studio 的文件。那个文件要你自己改。'),
   'never.around-block': show('home.trouble', 'Get around a block on a company computer', 'I do not get around a block. Ask your IT department, and say what was blocked.', '被拦住的地方我不会绕过去。请告诉你的 IT 部门是什么被拦住了。'),

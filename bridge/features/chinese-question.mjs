@@ -70,7 +70,8 @@ export async function orderFirst(text) {
 const ORDERS = /提醒|叫|喊|通知|告诉我|计时|定时|闹钟|闹铃|倒数|倒计时|timer|掐|[设定](?![好了])/iu;
 // before "给我" in an order stands nothing, or only words to the one who is asked
 const ASKED = /^(?:(?:好的?|那就?|就|再|先|多|还|现在|你|请|麻烦|帮忙|来|快|赶紧|嗯+|欸+|喂|对了|能不能|可不可以|可以|能)[，,、 ]*)*$/u;
-const GIVEN = new RegExp(`([^，,。；;！!？?]*?)给(?:了)?我(?:们)?(?:了)?(?:只有|最多|大概|整整)?${LENGTH}`, 'u');
+// (only from the start of a clause: from every place in it, a long one takes a quarter of a second)
+const GIVEN = new RegExp(`(?<![^，,。；;！!？?])([^，,。；;！!？?]*?)给(?:了)?我(?:们)?(?:了)?(?:只有|最多|大概|整整)?${LENGTH}`, 'u');
 const LEFT = new RegExp(`(?:还有|还剩|只剩|剩下?|只有|还要|还得|大概要)(?:不到|大概|差不多|最后)?${LENGTH}`, 'u');
 
 /** A length of time that is told about, not ordered. */

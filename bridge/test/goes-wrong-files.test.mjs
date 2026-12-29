@@ -70,7 +70,7 @@ test('an app is really on the disk before it takes the old one\'s place, so that
 });
 
 test('a half written settings file or key, left when CanUEven was stopped, is gone after the next start', async (t) => {
-  const dir = folder(t), port = await freePort(), left = ['.env.new', '.bridge-token.new'];
+  const dir = folder(t), port = await freePort(), left = ['.env.new', '.bridge-token.new', '.bridge-seal.new'];
   for (const f of left) fs.writeFileSync(path.join(dir, f), 'OPENAI_API_KEY=made-up-key-that-was-being-removed\n');
   const bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"` }), stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => stopped(bridge));

@@ -113,9 +113,10 @@ Home. Which others were looked at, and which of them can probably be added by th
 - **The service** gets the words needed to look something up.
 - **Addresses and sign-ins** are in `bridge/kept/connectors.json` on your computer. They are never sent to
   the phone. Whoever can use your account on this computer can read the file.
-- **On ordinary Wi-Fi** answers travel to the phone unencrypted. Tick **Show it only over an encrypted
+- **On the same Wi-Fi** answers are hidden from people who only listen, but somebody who tampers with the
+  network could read them ([more](security.md#the-same-wi-fi)). Tick **Show it only over an encrypted
   connection** if you do not want that, and set up [From anywhere](../README.md#from-anywhere). Apps that
-  have looked at what you connected then do not open on ordinary Wi-Fi either. Their reminders say only
+  have looked at what you connected then do not open on the same Wi-Fi either. Their reminders say only
   that there is one.
 - **LM Studio** may write what it is asked, looked-up text included, into its own log files.
 - **While Work IQ is on**, "my calendar" and "my next meeting" mean the one from work. Say "Ask My calendar

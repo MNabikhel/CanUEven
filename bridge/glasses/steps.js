@@ -143,7 +143,9 @@ export default {
         }
         const { n = it.at, part, more, where } = it.walk ? step() : {};
         const open = it.writing || it.broken, count = (open ? fill(t.step, { n }) : where ? t[where] : fill(t.of, { n, k: it.of ?? many })) + (part ? ` (${part})` : ''), head = `${count}   ${cut(it.title, LINE_WIDTH - widthOf(count) - 3)}`;
-        if (it.offer) return page([head, '', fill(t.offer, { t: long(step().seconds) })], [t.offerKeys]);
+        // nobody knows how many dots there are while they are being written, or when the rest did not arrive
+        const drawn = (text, foot, words, name = n) => (canPaint() && !where && stepScene({ at: n, of: open ? 0 : it.of ?? many, title: part ? `${it.title} (${part})` : it.title, clock: timeText(now(), { lang: it.lang }), step: text, page: name, foot, words })) || words;
+        if (it.offer) { const ask = fill(t.offer, { t: long(step().seconds) }); return drawn(ask, [t.offerKeys], page([head, '', ask], [t.offerKeys]), `${n} timer`); }      // in the place of the step: a swipe down says no here
         const down = more ? t.rest : offers() ? fill(t.timed, { t: long(step().seconds) }) : it.at === many && !it.writing && !it.broken ? t.finish : t.next;
         const keys = [t.ask, ...(it.at > first() ? [t.upBack] : []), down].join('   ');
         // the step itself comes first: a long one takes the room of the hints
@@ -152,8 +154,7 @@ export default {
         const foot = [...(it.mark ? [it.mark] : []), ...hints, keys];
         const text = it.walk ? wrapped(LINES - 1 - foot.length) : wrap(step().text, LINE_WIDTH, LINES - 1 - foot.length);
         const words = page([head, ...(text.length < LINES - 1 - foot.length ? [''] : []), ...text], foot);
-        // nobody knows how many dots there are while they are being written, or when the rest did not arrive
-        return (canPaint() && !where && stepScene({ at: n, of: open ? 0 : it.of ?? many, title: part ? `${it.title} (${part})` : it.title, clock: timeText(now(), { lang: it.lang }), step: step().text, foot, words })) || words;
+        return drawn(step().text, foot, words);
       },
       /** Closed at the end; everywhere else a tap asks. */
       tap() {
@@ -178,6 +179,7 @@ export default {
       /** A double tap on an answer or on the question about a timer goes back to the step.
        *  Left halfway, the steps can be asked for again; left at the end, they are gone. */
       close() { if (it.answer || it.offer) { it.answer = null; it.offer = false; return STAY; } if (it.at > it.steps.length && !it.writing) it = null; return undefined; },
+      engaged: () => Boolean(it?.offer),
       comesBack: () => Boolean(it),
       // it travels in a header, so it is kept under 8,000 letters
       about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', since: it.since, title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), ...(it.walk ? { walk: it.walk } : {}), steps: it.walk ? [] : it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),

@@ -27,6 +27,7 @@ const NOT_READY = {
   'server-off': "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.",
   'server-starting': 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.',
   'no-model': 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.',
+  'model-coming': 'The computer is still downloading the AI. Timers, lists and counters work now.',
   'low-memory': 'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.',
   'model-gone': 'LM Studio no longer has the model chosen in Settings (qwen2.5-vl-7b-instruct@q4_k_m). Choose another one in Settings.',
   'load-failed': 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.',
@@ -49,10 +50,9 @@ const NOTHING_RECORDED = { en: 'Nothing was recorded.', zh: '没有录音。' };
 
 // What a question can end in (turn() of app.html puts "Tap to try again." under it when it was spoken).
 const ERRORS = {
-  'cant-reach': "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?",
   'code-old': "This code is old. Scan the one on CanUEven's Home screen.",
   'too-slow': 'The computer took too long to answer. It may still be loading the model.',
-  'lost': 'The connection to the computer was lost. Try again.',
+  'lost': "Can't reach the computer. It may have been done: look before you say it again.",
   'http-500': 'Something went wrong on the computer (500). Try again.',
   'model-slow': 'The model took too long to answer.',
   'server-starting': 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.',
@@ -94,7 +94,7 @@ export default async function ({ add }) {
   for (const lang of ['en', 'zh']) {
     const inOwn = wordsIn(lang, ZH, FORMS), w = wordsFor(lang), voice = voiceWords(lang);
     const twoLines = (t) => t.replace(/\. |。/, (dot) => `${dot.trim()}\n`);
-    const problemText = (m) => `${inOwn(m).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${w.retry}`;
+    const problemText = (m) => `${inOwn(m).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${/It may have been done/.test(m) ? w.talk : w.retry}`;
     // show(): a message. last: there is an answer to go back to, which the bottom line says
     const show = (id, content, { top = '', bottom = '', last = false, note = '' } = {}) => add(id, lang, { card: { top, main: fit(content), tip: '', bottom: bottom || (last ? voice.answer : '') } }, note);
     const notReady = (why) => inOwn(`Not ready: ${why}`);
@@ -111,11 +111,10 @@ export default async function ({ add }) {
     // ---- errors after a question
     for (const [id, m] of Object.entries(ERRORS)) show(`error-${id}`, problemText(typeof m === 'string' ? m : m[lang]), { note: 'spoken question' });
     show('error-typed-lost', inOwn(ERRORS.lost), { note: 'typed question: no retry line' });
-    show('error-with-answer', problemText(ERRORS['cant-reach']), { last: true });
+    show('error-with-answer', problemText(ERRORS['too-slow']), { last: true });
     show('error-change-failed', inOwn(ERRORS['model-slow']), { bottom: w.problem, note: '"Shorter" and the like failed' });
     show('error-change-declined', inOwn('Claude declined to do that. The answer stays as it was.'), { bottom: w.problem });
     show('error-change-settings', inOwn(lang === 'zh' ? '设置刚刚改了，请再问一次。' : 'The settings were just changed. Ask again.'), { bottom: w.problem });
-    show('error-new-failed', ERRORS['cant-reach'], { note: 'New conversation failed: app.html:1303 shows e.message as it came' });
 
     // ---- stopped, the microphone, the glasses
     show('stopped', w.stoppedAll, { top: oneLine(LONG_Q[lang]) });

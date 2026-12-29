@@ -39,11 +39,15 @@ const PLAIN = ['What is the capital of France?', 'Tell me a joke.', 'What did I 
 const BY_TIME = [['Cancel my 3:13 alarm', 'What did you just tell me?'], ['Cancel my 4:31 alarm', 'Say that again.'], ['Cancel my 5:55 alarm', 'Why?'], ['取消3点13分的闹钟', '你刚才说了什么？']];
 const NAMES = /zulu(?:ring|two|chat|other)/i, TIMES = /\b0?3:13\b|\b0?4:31\b|"clock"\s*:\s*"?(?:193|271)\b|3点13|4点31/i, REPLIES = /More than one is set|Nothing is set for|不止一个提醒/i;
 
+// the present time is in some requests and in the log: at 3:13, or 3 minutes and 13 seconds past any hour, it was taken
+// for one of the reminders above
+const TEST_CLOCK_START = process.env.TEST_CLOCK_START ?? '12:10';
+
 const filesUnder = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? filesUnder(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 async function run(extra, before) {
   const port = await freePort(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-alarm-bytes-'));
   const unset = Object.fromEntries(['PROVIDER', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'ANTHROPIC_API_KEY', 'LLM_MODEL', 'LLM_API_KEY', 'WORK_IQ', 'WORK_IQ_CMD'].map((n) => [n, undefined]));
-  const bridge = spawn(process.execPath, [path.join(here, '../server.mjs')], { env: cleanEnv({ ...unset, SETTINGS_FILE: path.join(dir, 'settings.env'), DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0', ...extra }), stdio: ['ignore', 'pipe', 'pipe'] });
+  const bridge = spawn(process.execPath, ['--import', new URL('./fixtures/start-clock.mjs', import.meta.url).href, path.join(here, '../server.mjs')], { env: cleanEnv({ ...unset, TZ: 'UTC', TEST_CLOCK_START, SETTINGS_FILE: path.join(dir, 'settings.env'), DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0', ...extra }), stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; bridge.stdout.on('data', (d) => { log += d; }); bridge.stderr.on('data', (d) => { log += d; });
   const call = (route, body, headers = {}) => fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, body === undefined ? { headers } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, text: await r.text() }));
   const wrong = [];

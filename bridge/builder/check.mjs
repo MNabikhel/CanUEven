@@ -72,6 +72,13 @@ const GARBAGE = /\bundefined\b|\bNaN\b|\[object \w+\]|\bInvalid Date\b|\bInfinit
 const EMOJI = /(?![#*\d\u00a9\u00ae\u2122\u2194-\u21aa\u25a0-\u25ff\u2600-\u2606\u2713-\u2718\u2764])\p{Extended_Pictographic}/u;
 const textOf = (screen) => (screen?.shapes ? [screen.words, ...wordsIn(screen.shapes), screen.bottom] : screen?.lines ?? []).join('\n');
 
+/** An app in a language the wearer does not read: its own words are all the other one. */
+function languageProblem(screens, lang) {
+  const text = screens.map(textOf).join(' '), bottoms = screens.map((s) => s.bottom ?? s.lines?.at(-1) ?? '').join(' ');
+  if (/^zh/.test(lang)) return !/\p{Script=Han}/u.test(text) && (text.match(/[A-Za-z]{3,}/g) ?? []).length >= 2 ? [`The wearer reads ${lang === 'zh-Hant' ? 'Traditional' : 'Simplified'} Chinese, and every word on the screen is English. Write every word on it in Chinese.`] : [];
+  return /\p{Script=Han}/u.test(bottoms) && !/[A-Za-z]{3,}/.test(bottoms) ? ['The wearer reads English, and the line of touches is in Chinese. Write every word on the screen in English.'] : [];
+}
+
 function screenProblems(screens, how) {
   const out = [], once = (kind, text) => { if (!out.some((p) => p.kind === kind)) out.push({ kind, text }); };
   for (const s of screens) {
@@ -172,7 +179,7 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
   const touched = good.screens.findIndex((s) => ['tap', 'up', 'down'].includes(s.after));
   const opens = (touched > 0 ? good.screens.slice(0, touched) : good.screens).filter((s) => textOf(s).trim()).at(-1) ?? first[0];
   const preview = previewOf(opens, good.screens.slice(good.screens.indexOf(opens) + 1));
-  const problems = [...screenProblems(good.screens, ''), ...(good.warnings ?? [])];
+  const problems = [...languageProblem(first, lang), ...screenProblems(good.screens, ''), ...(good.warnings ?? [])];
   if (draws && !good.screens.some((s) => s.shapes) && !/\bshapes\b/.test(code)) problems.push('The app only shows text. Draw its main screen with g.draw: one large number, ring, line or symbol that is understood at the first glance.');
   const walks = [];
   for (const seed of [7, 4242, 99, 31337, 5]) {

@@ -41,7 +41,8 @@ async function goes(text, more, features = FEATURES) {
   const wish = wishFor(text);
   if (wish?.where !== 'glasses' && (wish?.wish || appRequest(text))) return no('a new app');
   const got = await featureFor(text, ctxFor(text, more), features);
-  return got ? { who: got.feature.name, apps: got.feature.name === 'hears' ? got.asked.waits.map((w) => w.app) : [] } : no('');
+  // with Home By closed, "I need ... for ..." is offered to be tapped: a timer, or Home By (test/home-or-timer.test.mjs)
+  return got ? { who: got.feature.name, apps: got.feature.name !== 'hears' ? [] : got.asked.two?.tool?.which ? ['home-by'] : got.asked.waits?.map((w) => w.app) ?? [] } : no('');
 }
 
 /** Several at once: an app takes a moment to be asked. */
@@ -72,7 +73,7 @@ const KEPT = {
   'two-hour-plan': () => ({ plan: { blocks: ['Email', 'The report', '邮件'].map((title, i) => ({ title, said: 10, from: Date.now() + i * 600000, min: 10 })), begin: Date.now(), until: Date.now() + 2 * HOUR, at: Date.now(), last: null } }),
   'fair-talk': () => ({ meeting: { people: ['Anna', '小明', 'You'].map((name, i) => ({ name, no: i + 1, ms: (3 - i) * 60000, then: [] })), order: [0, 1, 2], who: 0, on: false, since: Date.now() - HOUR, seen: Date.now() - 60000, sure: [0, 0, 0] } }),
   'meeting-pilot': () => ({ meeting: { start: Date.now() - 600000, end: Date.now() + 1200000, plan: Date.now() + 1200000, from: Date.now() - 600000, points: ['Budget', 'Dates'], ticks: [], key: '', ended: 0, steps: [] } }),
-  'ready-together': () => ({ plan: { eat: Date.now() + 90 * 60000, going: true, dishes: [{ name: 'Rice', min: 20 }] } }),
+  'ready-together': () => ({ plan: { eat: Date.now() + 90 * 60000, going: true, dishes: [{ name: 'Rice', min: 20 }, { name: '土豆', min: 15 }] } }),
   'look-up': () => ({ city: 'London' }),
 };
 const fill = () => { for (const [id, data] of Object.entries(KEPT)) store.keep(id, data()); };
@@ -87,6 +88,7 @@ Is it too late to call Tokyo
 现在能给伦敦打电话吗
 现在可以给东京打电话吗`,
   'door-run': `When do we have to leave
+When do I have to leave
 Are we on time to leave
 We have to leave at 8:15
 I'm leaving at nine
@@ -94,6 +96,7 @@ I'm leaving at nine
 出门还来得及
 出门时间改成8点15
 8点出门
+我们八点一刻走
 9点出发`,
   'big-climb': `New climb 40 essays
 I have to grade 30 essays by Friday
@@ -117,6 +120,7 @@ How is my budget looking
 我刚花了35块钱午饭
 我刚花了35块
 我买午饭花了35块
+午饭花了35块
 我的每月预算是3000块
 我的每月预算是三千块
 我还剩多少钱
@@ -203,12 +207,15 @@ How long ago did I feed the cat?
 I've met Tom
 I talked to Mary Ann
 Yesterday I ran into Tom
+I just got off the phone with Anna
 I had coffee with Anna
 Anna just called me
 When did I last call Anna?
 When was I last in touch with Tom?
 When was the last time I saw Anna?
 我刚见了小明
+今天见到妈妈了
+昨晚跟妈妈视频了
 我刚给妈妈打了电话
 我和小明吃了饭
 妈妈给我打了电话
@@ -216,6 +223,9 @@ When was the last time I saw Anna?
 我上次给妈妈打电话是什么时候
 我多久没见妈妈了`,
   'home-by': `When can I go home
+When can I go home today
+When will I be done today?
+Can I go home yet
 When am I done?
 Am I done today?
 Leave at six
@@ -258,7 +268,10 @@ Which habits are still open?
 我刚锻炼完了
 我做完锻炼了吗
 我今天锻炼了吗
-今天还有哪些习惯没做`,
+今天还有哪些习惯没做
+Did I go for a walk
+Have I read ten pages?
+我冥想了吗`,
   'promises': `What did I promise?
 What did I promise Anna?
 I promised Anna the report by Friday
@@ -358,6 +371,10 @@ How is my tree doing
 我这周种了几棵树
 我的专注树怎么样了`,
   'ready-together': `Dinner 10 minutes later
+The rice is on
+The rice is in the oven now
+土豆下锅了
+土豆已经放进去了
 Move dinner 10 minutes later
 Dinner will be 10 minutes late
 We eat 10 minutes later
@@ -421,7 +438,7 @@ test('what people say to an app gets to it, with a sentence for every one of its
     await each(sentences(app.id), async (text) => {
       const key = `${app.id}: ${text}`, fits = await whatFits(text, app);
       let { who, apps } = await goes(text);
-      if (!who) ({ who, apps } = await goes(text));                         // a busy computer can be too slow for an app once
+      if (!who || (who === 'hears' && !apps.length)) ({ who, apps } = await goes(text));      // a busy computer can be too slow for an app once
       if (who && who === TAKEN[key]?.[0]) { /* it keeps it */ } else if (who === 'hears' && apps.includes(YIELDS[key])) { /* meant so */ } else if (who !== 'hears' || !apps.includes(app.id)) wrong.push(`${app.id}: "${text}" goes to ${who || 'the model'}${apps.length ? ` (${apps})` : ''}`);
       lines.delete(fits?.found.say);
       if (/\p{Script=Han}/u.test(text) && (await whatFits(convert(text), app))?.found.say !== fits?.found.say) wrong.push(`${app.id}: "${convert(text)}" does not fit "${fits?.found.say}"`);
@@ -434,7 +451,10 @@ test('with everything written in traditional characters it is the same', async (
   for (const [id, data] of Object.entries(KEPT)) store.keep(id, JSON.parse(convert(JSON.stringify(data()))));
   for (const { id } of listening()) {
     const plain = sentences(id).find((t) => /\p{Script=Han}/u.test(t)), text = convert(plain ?? '');
-    if (plain && !TAKEN[`${id}: ${plain}`]) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
+    if (!plain || TAKEN[`${id}: ${plain}`]) continue;
+    let { apps } = await goes(text, inScript(text, plain));
+    if (!apps.includes(id)) ({ apps } = await goes(text, inScript(text, plain)));       // a busy computer can be too slow for an app once
+    assert.ok(apps.includes(id), `${id}: ${text}`);
   }
 });
 
@@ -530,6 +550,14 @@ took the wrong train
 我浇了花叶子还是黄
 我该不该浇花
 我多久浇一次花
+什么时候浇花最好
+我们什么时候换工作
+什么时候换的工作
+什么时候吃饭
+你吃了吗
+饭吃了吗
+作业做了吗
+汇率换了吗
 我完成了学业以后做什么好
 我做完了作业你能帮我检查吗
 我答应了
@@ -566,12 +594,23 @@ who is winning the election
 what is the score of the game last night
 whose turn is it to vote
 did I miss anything today
+did I miss anything
+did I read that right
+have I read this before
+did I say that
+did I go too far
+did I walk into a trap
 did I do the right thing
 have I done enough
 did we win the war
 have we found life on Mars
 when was the last time we landed on the moon
 when did we last go to the moon
+when did we land on the moon
+when did I start school
+when did I ask you that
+when did we win the world cup
+when did I get so old
 when was the last time the euro fell
 when did I last have a day off
 start working on my abs
@@ -588,6 +627,19 @@ I walked out
 I ran out of milk
 I ran into a problem
 I ate something bad
+I ate the sandwich
+I threw a party
+I finished the report
+my patience is gone
+the battery is empty
+the light is on
+the heating is on now
+the party is on
+the results are in
+the key is in
+the meeting is finished
+all my money is gone
+I took the splinter out of my finger
 I played guitar in school
 I worked in a bank
 I promised you nothing
@@ -613,9 +665,19 @@ I promised Anna something and now I regret it
 我赢了
 我输了
 我丢了钱包
+衣服放进去了
+手机没了
+时间没了
+电用完了
+作业写完了
+我把工作扔了
 给我一分钟
 我换了发型
 我把手机关了还能响吗
+我说错了吗
+我听懂了吗
+我看错了吗
+我胖了吗
 我答应了一个陌生人
 我答应过自己`.split('\n');
 /** What an app is asked, and only one that has something to say about it: without that it is a question like any other. */

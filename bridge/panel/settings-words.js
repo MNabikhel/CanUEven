@@ -2,6 +2,8 @@
 // papers.js, kept.js, cards.js, stage.js, speech.js), and what the computer answers there when something cannot be done.
 // screens.js puts them in place; screens.test.mjs sees that none is missing.
 
+import { COPILOT_ZH, COPILOT_FORMS } from '../glasses/copilot-words.js';
+
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
   Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Answered on this computer.': '在这台电脑上回答。',
@@ -31,13 +33,21 @@ export const ZH = {
   'Check the key': '检查密钥', 'Really remove it?': '真的移除？', 'Remove this key': '移除这个密钥', 'Paste the token here': '把令牌粘贴到这里',
   "The model's name": '模型的名称', "The model's name, as the service writes it": '模型的名称，照服务网站上的写法',
   'The usual one': '常用的那个', 'Another model: type its name': '别的模型：输入它的名称',
-  'The key works.': '密钥可以用。', 'Choose ChatGPT or Claude first.': '请先选择 ChatGPT 或 Claude。',
+  'The key works.': '密钥可以用。', 'Choose ChatGPT, Claude or GitHub Copilot first.': '请先选择 ChatGPT、Claude 或 GitHub Copilot。',
+  // GitHub Copilot
+  'Needs a Copilot plan and your own key from GitHub.': '需要 Copilot 订阅，以及你自己在 GitHub 的密钥。',
+  ...COPILOT_ZH,
+  "GitHub's program is here.": 'GitHub 的程序已经下载好。', "To save, get GitHub's program first.": '要保存，请先下载 GitHub 的程序。',
+  "The key and GitHub's program are gone from this computer. To end the key, delete it at github.com/settings/personal-access-tokens.": '密钥和 GitHub 的程序已从这台电脑上移除。要让密钥失效，请到 github.com/settings/personal-access-tokens 删除它。',
+  'With this choice, questions for the AI and its answers go to GitHub over the internet, and from there to the company that made the model: OpenAI, Anthropic, Google or xAI.': '选择这一项后，给 AI 的问题和它的回答会通过互联网发送给 GitHub，再转给制作模型的公司：OpenAI、Anthropic、Google 或 xAI。',
+  "They use your Copilot allowance, or your company's. Beyond it, GitHub may charge more.": '它们会用掉你或你公司的 Copilot 额度。超出后，GitHub 可能另外收费。', 'GitHub does not say clearly how long it keeps them. At work, ask IT first.': 'GitHub 没有说清楚会保留多久。在公司使用前，请先问 IT 部门。',
+  'This is a key for GitHub Copilot. Open Settings and choose GitHub Copilot there.': '这是 GitHub Copilot 的密钥。请打开“设置”，在那里选择 GitHub Copilot。',
   'This key answers your questions now. Choose something else above and save, then remove the key.': '现在正用这个密钥回答你的问题。请先在上面选择别的并保存，再移除密钥。', 'This key builds your apps. Under Apps, choose something else that builds them, then remove the key.': '现在正用这个密钥制作你的应用。请先在“应用”里选择别的，再移除密钥。',
   // hearing
   'Questions are spoken in': '提问用的语言', 'English or Mandarin': '英语和普通话', 'English only': '只用英语', 'Mandarin only': '只用普通话', 'Any (settings file)': '任何语言（设置文件）',
   'Write Chinese in': '中文显示为', 'Simplified (简体)': '简体字', 'Traditional (繁體)': '繁体字', 'Hears better': '听得更准',
-  'Fewer mistakes, above all in Mandarin and noise.': '错误更少，尤其是普通话和嘈杂环境。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
-  'Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.': '只需下载一次，243 MB。许可写明“仅供参考和学习”：用于工作前请先阅读。',
+  'Fewer mistakes, above all in Mandarin and noise. It also answers sooner, most of all on a slower computer.': '错误更少，尤其是普通话和嘈杂环境。回答也来得更快，电脑越慢越明显。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
+  'Downloads 243 MB once. Its licence says “for reference and learning purposes only”. On 24 December 2026 its maker added: “Commercial use is permitted.” Read it before using it for work.': '只需下载一次，243 MB。许可写明“仅作为参考和学习使用”。2026 年 12 月 24 日，模型作者补充说明：“允许商用”。用于工作前请先阅读。',
   'Read the licence': '阅读许可', 'SenseVoice Small, made by FunAudioLLM (Alibaba Group)': 'SenseVoice Small，由 FunAudioLLM（阿里巴巴集团）制作',
   'Send by itself': '自动发送', 'After two seconds of quiet. It can cut you off if you pause to think.': '安静两秒后发送。停下来想的时候可能会被打断。', 'Needs "Hears better".': '需要先选“听得更准”。',
   'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.': '设置文件里设定了别的语音识别模型，所以这里不能选“听得更准”。', 'It does not hear every language chosen above, so the standard speech model goes on doing the work.': '它听不懂上面选的所有语言，所以仍然使用标准的语音识别模型。', 'In use.': '正在使用。',
@@ -49,7 +59,7 @@ export const ZH = {
   'The service was changed. Close Settings, open it again and look.': '服务已经换了。请关闭“设置”，重新打开看看。',
   'Let questions use Work IQ': '允许提问时使用 Work IQ', 'The Work IQ guide': 'Work IQ 说明',
   'Answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats. CanUEven never sees your Microsoft sign-in.': '根据你自己在 Microsoft 365 里的工作内容回答：邮件、日历、会议、文件和聊天。CanUEven 看不到你的 Microsoft 登录信息。',
-  'Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.': '选了云端服务时不能使用：公司信息绝不会发送给 OpenAI 或 Anthropic。要使用 Work IQ，请在上面选择 LM Studio。',
+  'Not available with a cloud service: company information is never sent to one. Choose LM Studio above to use Work IQ.': '选了云端服务时不能使用：公司信息绝不会发送给云端服务。要使用 Work IQ，请在上面选择 LM Studio。',
   'With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:': '打开 Work IQ 后，回答里可能有公司信息，所以请先确认公司允许。打开期间：',
   'Answers reach the phone only over an encrypted connection.': '回答只通过加密连接传到手机。','They pass through the Even app on their way to the glasses.': '回答会经过 Even 应用传到眼镜。',
   'Microsoft bills Work IQ use to your company, in Copilot Credits.': 'Microsoft 会向你的公司收取 Work IQ 的费用，以 Copilot Credits 计。', "LM Studio's own log files on this computer keep the questions and what Work IQ answered.": '这台电脑上 LM Studio 自己的日志文件会保留问题和 Work IQ 的回答。',
@@ -76,8 +86,9 @@ export const ZH = {
   'Another window saved the settings, so this page was not saved. What you changed here is still on the page: look it over, then save again. To see the settings as they are, reload the page.': '另一个窗口保存了设置，所以这个页面没有保存。你在这里的更改还在页面上：请看一遍，然后再保存。要看现在的设置，请重新加载页面。',
   'Another window is saving the settings, so this change was not saved. The settings will be shown here as soon as that is done...': '另一个窗口正在保存设置，所以这个更改没有保存。等它完成，这里就会显示新的设置……',
   'The settings were saved from another window, so this change was not saved. This page now shows the settings as they are. If something is still missing, change it and save again.': '设置已从另一个窗口保存，所以这个更改没有保存。现在这个页面显示的是当前的设置。如果还缺什么，请更改后再保存。',
+  'The settings file could not be opened when CanUEven started, so this screen shows the usual settings and nothing was changed. Close CanUEven and start it again: your own settings are then back.': 'CanUEven 启动时无法打开设置文件，所以这里显示的是默认设置，什么都没有改动。请关闭 CanUEven 再重新启动，你自己的设置就会回来。',
   "That value has characters that can't be saved in the settings file. Check it and type or paste it again.": '里面有不能保存到设置文件里的字符。请检查一下，再输入或粘贴一次。', 'The settings file could not be read, so nothing was changed. Check that this computer user may open it, then try again.': '无法读取设置文件，所以什么都没有改动。请确认这个电脑用户可以打开它，然后再试。',
-  'Nothing to save.': '没有要保存的内容。', 'Choose LM Studio, ChatGPT or Claude.': '请选择 LM Studio、ChatGPT 或 Claude。', 'An API token has no spaces in it. Paste it again.': 'API 令牌里没有空格。请重新粘贴。',
+  'Nothing to save.': '没有要保存的内容。', 'Choose LM Studio, ChatGPT, Claude or GitHub Copilot.': '请选择 LM Studio、ChatGPT、Claude 或 GitHub Copilot。', 'An API token has no spaces in it. Paste it again.': 'API 令牌里没有空格。请重新粘贴。',
   'Work IQ only works with LM Studio on this computer. Company information is never sent to a cloud service.': 'Work IQ 只能和这台电脑上的 LM Studio 一起使用。公司信息绝不会发送给云端服务。', 'Work IQ only works with LM Studio on this computer.': 'Work IQ 只能和这台电脑上的 LM Studio 一起使用。',
   'Tick the box to confirm that Work IQ may be used.': '请勾选方框，确认可以使用 Work IQ。', 'Choose how CanUEven reaches Work IQ.': '请选择 CanUEven 怎样连接 Work IQ。', "That is not a server name. Use the name Work IQ has in LM Studio's mcp.json, for example workiq.": '这不是服务器的名称。请用 Work IQ 在 LM Studio 的 mcp.json 里的名称，例如 workiq。',
   'Choose the language from the list.': '请从列表里选择语言。', 'Choose Simplified or Traditional.': '请选择简体或繁体。', "That doesn't look like a web address. It should look like https://my-pc.example.ts.net": '这不像网址。它应该像这样：https://my-pc.example.ts.net',
@@ -104,6 +115,7 @@ export const ZH = {
 };
 /** Lines that come with something in them already. A longer one stands before a shorter one it begins with. */
 export const FORMS = {
+  ...COPILOT_FORMS,
   'Your apps and {c}': '应用与 {c}',
   'Let {c} see what is in your apps, when you tap Send': '你点“发送”时，让 {c} 看到应用里的内容',
   'Off: your questions take nothing from your apps. On: when a question names an app that has something saved, you are asked first, and that goes to {c} only when you tap Send.': '关闭时：你的提问不会带走应用里的任何内容。开启时：问题点名一个保存了内容的应用时会先问你，只有你点“发送”，这些内容才会发给 {c}。',
@@ -199,9 +211,9 @@ Object.assign(ZH, {
   'One moment: the last thing is not finished yet. Then press it again.': '请稍等：上一件事还没有做完。做完后再按一次。',
   // who sees it
   'Who sees it': '谁能看到', 'The service gets only the words needed to look something up, such as "wifi note".': '对方只会收到查找所需的词，例如“wifi 笔记”。', 'Its answer goes to your glasses through the phone. CanUEven does not save it. An app you allowed to look can keep what it saw.': '结果经手机传到眼镜，CanUEven 不保存。你允许查看的应用可以保留它看到的内容。',
-  'The AI reads it only when your question needs that. LM Studio may keep that question in its own log.': '只有问题需要时 AI 才会读取。LM Studio 可能会把问题记在自己的日志里。', 'Show it only over an encrypted connection': '只在加密连接时显示', 'On ordinary Wi-Fi these answers are not encrypted. This also applies to apps that looked there.': '普通 Wi-Fi 下这些内容没有加密。对查看过的应用同样有效。',
+  'The AI reads it only when your question needs that. LM Studio may keep that question in its own log.': '只有问题需要时 AI 才会读取。LM Studio 可能会把问题记在自己的日志里。', 'Show it only over an encrypted connection': '只在加密连接时显示', 'On the same Wi-Fi, someone who tampers with the network could read these answers. This also applies to apps that looked there.': '在同一个 Wi-Fi 下，篡改网络的人可能看到这些内容。对查看过的应用同样有效。',
   'Work IQ is on, so questions about "my calendar" and "my next meeting" go to Work IQ. To ask something connected here, say its name: "Ask My calendar about tomorrow".': 'Work IQ 开着，所以关于“我的日历”和“下个会议”的问题由 Work IQ 回答。要问这里连接的内容，请说出它的名称：“问问 My calendar 明天有什么安排”。',
-  'Without this, only your calendar and simple to-do questions are answered: those need no AI. Questions that need one are not, and nothing is sent.': '不勾选时，只回答关于日历和简单待办的问题：这些不需要 AI。需要 AI 的问题不会回答，也不会发送任何内容。', 'Shown only over an encrypted connection.': '只在加密连接时显示。', 'Shown over any connection.': '在任何连接下都显示。',
+  'Without this, your calendar and simple to-do questions are still answered: those need no AI. Any other question goes to the AI as you said it, with nothing from your services.': '不勾选时，仍会回答关于日历和简单待办的问题：这些不需要 AI。其他问题会按你说的原话发给 AI，但不带你的服务里的任何内容。', 'Shown only over an encrypted connection.': '只在加密连接时显示。', 'Shown over any connection.': '在任何连接下都显示。',
   // what the computer answers (connectors/*.mjs, features/connect.mjs)
   'That is the address of a Google page, not of the calendar. In Google Calendar\'s settings, choose your calendar on the left, go down to "Secret address in iCal format" and copy that.': '这是 Google 页面的地址，不是日历的地址。请在 Google 日历的设置里，在左边选择你的日历，往下找到“Secret address in iCal format”（iCal 格式的私密地址）并复制它。',
   'That is the public address, which works only for a calendar everyone may see. Copy the one below it, "Secret address in iCal format".': '这是公开地址，只适用于所有人都能看的日历。请复制它下面的“Secret address in iCal format”（iCal 格式的私密地址）。',
@@ -227,7 +239,7 @@ Object.assign(FORMS, {
   'Change: {n}': '更改：{n}', 'Close: {n}': '收起：{n}', 'Connect: {n}': '连接：{n}', '{n} is connected.': '{n} 已连接。', 'Say: in {n}, which lights are on?': '说：在 {n} 里，哪些灯开着？', 'Say: in {n}, find ...': '说：在 {n} 里查找……',
   'One moment: asking {n} where to sign in...': '请稍等：正在询问 {n} 在哪里登录……', 'Asking {n}...': '正在询问 {n}……', 'Sign in to {n} in your browser': '请在浏览器里登录 {n}', 'Sign in to {n} in your browser.': '请在浏览器里登录 {n}。',
   'You sign in at {h}. Check that name at the top of the page before you type anything, and come back here when it says so. Closed that page? Open it again, or press Stop.': '你要在 {h} 登录。输入任何内容之前，请先核对页面顶部的这个名称；页面提示后，请回到这里。页面关掉了？可以再次打开，或者按“停止”。', 'This sign-in lets {a} use your account at {h}. Go on only if you trust both.': '这次登录会让 {a} 使用你在 {h} 的账号。两者都信任才继续。',
-  '{c} may read what your services answer.': '{c} 可以读取你的服务给出的内容。', '{c} is not shown anything from your services.': '你的服务给出的内容不会给 {c} 看。', 'Let {c} read what my services answer, to answer my questions': '允许 {c} 读取我的服务给出的内容，用来回答我的问题',
+  '{c} may read what your services answer.': '{c} 可以读取你的服务给出的内容。', '{c} is not shown anything from your services.': '你的服务给出的内容不会给 {c} 看。', 'Let {c} read what my services answer, for my questions and for apps I let look': '允许 {c} 读取我的服务给出的内容，用于回答我的问题，也用于我允许查看它们的应用',
   "The calendar's address does not work any more ({h} answers {n}). Copy the address again and connect it anew.": '这个日历的地址不能用了（{h} 回应了 {n}）。请重新复制地址，再连接一次。', '{h} did not give the calendar (it answers {n}). Try again later.': '{h} 没有给出日历（它回应了 {n}）。请稍后再试。', '{h} has no calendar at this address. Copy the whole address once more and paste it.': '{h} 的这个地址上没有日历。请重新复制完整的地址，再粘贴。',
   '{h} gave no proper answer. It may have been done all the same: look in {n} before you ask for it again.': '{h} 没有给出正确的回应。它可能还是执行了：请先到 {n} 里看一下，再决定要不要重新说。', '{m} It may have been done all the same: look in {n}.': '{m}它可能还是执行了：请到 {n} 里看一下。', '{n} could not do that. It said: {w}': '{n} 没能做到。它说：{w}', 'What was given to "{n}" is not plain data.': '给“{n}”的内容格式不对。', '{h} wants you to sign in, under Connectors on the computer.': '{h} 要求你登录：请在电脑上的“连接”里登录。', '{h} wants you to sign in again, under Connectors on the computer.': '{h} 要求你重新登录：请在电脑上的“连接”里登录。',
   '{h} needs a further permission for that. Sign in again under Connectors on the computer.': '{h} 需要更多权限。请在电脑上的“连接”里重新登录。', '{h} sent CanUEven on to another address. That is not followed, so that your sign-in goes nowhere else.': '{h} 把 CanUEven 转到了另一个地址。为了不让你的登录信息去到别处，没有跟过去。', '{h} is asked too often. Wait a while.': '询问 {h} 太频繁了。请等一会儿。', 'There is a web page at {h}, not a connector.': '{h} 上是一个网页，不是连接地址。',
@@ -265,7 +277,7 @@ Object.assign(ZH, {
   // notes
   Notes: '记事', 'Things you ask it to remember': '你让它记住的事', 'Keep what I ask it to keep': '记住我让它记住的事', 'Off. The glasses keep nothing new and do not show what is below.': '已关闭。眼镜不会记下新的内容，也不会显示下面的内容。',
   'The glasses show the words first, and a tap keeps them. Anyone who can use your account on this computer can read what is kept, so do not keep passwords or card numbers. No AI model is shown what is kept.': '眼镜会先显示文字，轻点才会记下。能使用你这台电脑账户的人都能看到记下的内容，所以不要记密码或银行卡号。记下的内容不会给任何 AI 模型看。',
-  'Say "remember that I parked on level 3, row F" to the glasses. Later ask "where did I park?"': '对眼镜说“记住我的车停在三楼 F 排”。之后可以问“我的车停在哪里？”', 'On ordinary Wi-Fi, what you ask to see again travels to the phone unencrypted, as answers do. With this ticked, the glasses show it only when the phone is connected "From anywhere".': '在普通 Wi-Fi 下，你要再看的内容和回答一样，会不加密地传到手机。勾选后，只有手机通过“在任何地方”连接时，眼镜才会显示。',
+  'Say "remember that I parked on level 3, row F" to the glasses. Later ask "where did I park?"': '对眼镜说“记住我的车停在三楼 F 排”。之后可以问“我的车停在哪里？”', 'On the same Wi-Fi, someone who tampers with the network could read what you ask to see again, as they could any answer. With this ticked, the glasses show it only when the phone is connected "From anywhere".': '在同一个 Wi-Fi 下，篡改网络的人可能看到你要再看的内容，就像可能看到回答一样。勾选后，只有手机通过“在任何地方”连接时，眼镜才会显示。',
   'My locker is number 112': '我的储物柜是 112 号', 'Write something to keep': '写下要记住的内容', 'Keep it': '保留', 'A name or a word': '名字或词语', 'Search what is kept': '查找记下的内容', 'You asked:': '你问的是：', 'Change the words': '更改文字', 'Changed.': '已更改。', 'Deleted.': '已删除。', "Delete it for good? It can't be brought back.": '要永久删除吗？删除后无法恢复。',
   'Nothing here has those words.': '没有包含这些词的内容。', 'Nothing is kept yet.': '还没有记下任何内容。', 'Delete 1 thing for good?': '要永久删除这 1 条吗？',  'Delete all notes': '删除全部记事', 'Everything is deleted.': '已全部删除。', 'Switched off. What was kept is still here until you delete it.': '已关闭。记下的内容还在这里，直到你删除。', 'What is kept is shown only over an encrypted connection.': '记下的内容只在加密连接下显示。', 'What is kept is shown over any connection.': '记下的内容在任何连接下都显示。', 'Kept.': '已记下。',
   'This talk was changed somewhere else, so it was not saved. Your words are still here. Press Save again to put them in its place, or Cancel to keep the other one.': '这篇讲稿在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存”，用你的版本替换它；或按“取消”，保留那个版本。',

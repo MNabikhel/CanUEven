@@ -8,6 +8,7 @@ import { glassApps, soundOf, lasting } from '../features/glassapps.mjs';
 import { mayHear, hearsOf, whatFits } from '../glassapps/hears.mjs';
 import { HAN, plain } from './phrases.mjs';
 import { near, mayTellApps } from './allowed.mjs';
+import { HOME, unclear, lineFor } from '../features/home-or-timer.mjs';
 
 const ofApp = (a) => ({ id: `app:${a.id}`, kind: 'app', name: a.name, zh: a.zh?.name ?? '' });
 const read = new WeakMap();                // may -> the apps, read once for a question: it is asked for them several times
@@ -77,14 +78,23 @@ export async function byApp(part, ctx, { may, app = null, named: ids = new Set()
     if (seen.has(x.app.id)) continue;
     const fit = await whatFits(x.text, x.app, { script: ctx.script, named: x.named });
     if (!fit) continue;
+    // a thing and how long it takes, with Home By closed: not written into it unasked (features/home-or-timer.mjs)
+    if (x.app.id === HOME && !x.named && onDisplay !== HOME && may('own:timers') && unclear(part, fit)) continue;
     seen.add(x.app.id);
     out.push(step(x.app, fit, ctx, runner, x.named));
   }
   return out;
 }
+/** A part that byApp keeps out of Home By: the line that says which two things it may be, or ''. */
+export async function eitherWay(part, ctx, may) {
+  const app = usable(ctx, may).find((a) => a.id === HOME), text = plain(part), fit = app && await whatFits(text, app, { script: ctx.script });
+  return fit && may('own:timers') && unclear(text, fit) ? lineFor({ text, fit, app, runner: glassApps(ctx).runner }, ctx) : '';
+}
 function step(app, { words, found }, ctx, runner, named) {
   return { of: ofApp(app), app, named, about: found.name ?? found.text ?? '', looks: found.ask, async go() {
-    const it = await runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang), named });
+    let slow = false;
+    const it = await runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang), named, slow: () => { slow = true; } });
+    if (!it && slow) throw Object.assign(new Error('slow'), { code: 'slow' });
     if (!it) return null;
     const text = unheaded(it.said || it.view.picture?.words || it.view.lines.slice(0, -1).filter(Boolean).join('\n'), app);
     return { reply: text, looked: looked(ctx, app), ...(it.sealed || !it.changes ? {} : { less: it.less === true, commit: () => it.commit(ctx), undo: () => it.undo(ctx) }) };

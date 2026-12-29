@@ -1,0 +1,160 @@
+// "No thanks" over a card (an offer to tap, or what was taken along) closes that card. What runs behind it stays as it is.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { together } from './fixtures/together.mjs';
+import { saysNo, saysYes } from '../features/closes-card.mjs';
+
+let g;
+before(async () => { g = await together(); });
+after(async () => { await g?.close(); });
+const OFFER = 'My wife wants me to set a timer for twenty minutes', NO = ['no thanks', 'No, thank you.', 'cancel', 'cancel that', 'stop', 'not now', 'forget it', 'never mind', '不要', '不用了，谢谢', '取消', '别', '算了'];
+const running = () => g.tools.timers.map((t) => t.label);
+
+test('a no closes an offer, and the timer behind it runs on', async () => {
+  await g.say('set a rice timer for 40 minutes'); assert.deepEqual(running(), ['rice']);
+  for (const no of NO) {
+    await g.say(OFFER); assert.equal(g.tools.open, 'meant', no);
+    const got = await g.say(no);
+    assert.match(got.reply, /^OK, closed\.|^好的，已关闭/, `${no}: ${got.reply}`); assert.equal(got.tool, undefined, no);
+    assert.deepEqual(running(), ['rice'], no); assert.equal(g.tools.open, '', no);
+  }
+  await g.say(OFFER); await g.tap(); assert.match(g.asked.at(-1), /timer for (?:20|twenty) minutes/i, 'the tap still says yes');
+});
+test('a no over what was taken along closes the card, and the cards and the timer stay', async () => {
+  await g.call('pc/along-add', { text: 'Gate 7391', lang: 'en', sure: true }); await g.pass(3);
+  for (const no of NO) {
+    await g.say('Show what I took along'); assert.equal(g.tools.open, 'along', no);
+    const got = await g.say(no); assert.match(got.reply, /closed|已关闭/, `${no}: ${got.reply}`); assert.deepEqual(running(), ['rice'], no); assert.equal(g.tools.open, '', no);
+  }
+  await g.say('Show what I took along'); assert.equal(g.tools.open, 'along');
+});
+test('"undo" after the cards are gone says that it cannot, and takes back nothing older', async () => {
+  for (const [gone, undo] of [['Done with these', 'undo'], ['Delete what I took along', 'undo that'], ['删掉我随身带着的东西', '撤销']]) {
+    await g.call('pc/along-add', { text: 'Gate 7391', lang: 'en', sure: true }); await g.pass(3);
+    await g.say('add ten minutes to the rice timer'); const left = g.tools.timers[0].left;
+    await g.say('Show what I took along');
+    assert.match((await g.say(gone)).reply, /^Done\. Nothing is with you|都清除了/, gone);
+    const got = await g.say(undo); assert.match(got.reply, /cannot be taken back|没法撤销/, `${gone}: ${got.reply}`);
+    assert.ok(Math.abs(g.tools.timers[0].left - left) < 60, `${gone}: ${left} -> ${g.tools.timers[0].left}`);
+  }
+});
+test('without a card the same words mean what they meant', async () => {
+  assert.ok(running().includes('rice')); g.tools.close();
+  const got = await g.say('cancel the rice timer'); assert.equal(got.tool?.do, 'stop', got.reply); assert.ok(!running().includes('rice'));
+  for (const s of ['stop the timer', 'no, the other one', 'no milk', 'cancel the reminder', '不要糖', '取消计时器', '别删']) assert.equal(saysNo(s), false, s);
+});
+
+const YES = ['yes', 'Yes please', "Yes, that's what I meant.", 'yeah', 'OK', 'do it', '好的', '是的', '对'];
+test('a spoken yes does the line on the display, as a tap would', async () => {
+  for (const yes of YES) {
+    await g.call('forget', {}).catch(() => {}); for (const t of g.tools.timers) await g.say(`cancel the ${t.label || t.seconds / 60 + ' minute'} timer`);
+    const before = g.tools.timers.length;
+    await g.say(OFFER); assert.equal(g.tools.open, 'meant', yes);
+    const got = await g.say(yes);
+    assert.equal(got.tool?.do, 'start', `${yes}: ${got.reply}`); assert.equal(got.tool.seconds, 1200, yes); assert.equal(g.tools.timers.length, before + 1, yes);
+  }
+});
+test('with two lines on the display a yes asks which one, does nothing, and the card stays', async () => {
+  const at = g.tools.timers.length, two = ['set a timer for 7 minutes', 'set a timer for 9 minutes'];
+  g.tools.take({ kind: 'meant', lang: 'en', offers: two.map((say) => ({ say, label: say })) }); assert.equal(g.tools.open, 'meant');
+  for (let i = 0; i < 2; i++) {
+    const got = await g.say('yes'); assert.match(got.reply, /^Which one\?/); assert.deepEqual(got.tool.offers.map((o) => o.say), two);
+    assert.equal(g.tools.timers.length, at); assert.equal(g.tools.open, 'meant');
+  }
+});
+test('a yes is about nothing that is not on the display, and a yes with more in it is no yes', async () => {
+  const offers = [{ say: 'set a timer for 7 minutes', label: 'set a timer for 7 minutes' }], at = () => g.tools.timers.length, had = at();
+  // an answer with something to tap under it, and a time that was only told: neither asks a yes or no
+  for (const more of [{ answer: 'Eggs take seven minutes. Shall I say more?' }, { timer: true, which: true }]) {
+    g.tools.take({ kind: 'meant', lang: 'en', offers, ...more }); assert.equal(g.tools.open, 'meant'); g.tools.away(); assert.equal(g.tools.offered, undefined);
+  }
+  // it was closed, and something else has come up over it
+  g.tools.take({ kind: 'meant', lang: 'en', offers }); g.tools.close(); g.tools.away(); assert.equal(g.tools.offered, undefined, 'closed');
+  g.tools.take({ kind: 'meant', lang: 'en', offers }); g.tools.away(); assert.deepEqual(g.tools.offered, [offers[0].say]); g.tools.away(); assert.equal(g.tools.offered, undefined, 'the question after that');
+  assert.equal(at(), had);
+  for (const s of ['yes but nine minutes', 'yes and add milk', 'ok stop', 'yesterday', 'no', 'okay, cancel', '好吧算了', '是不是', '对不起', '要九分钟', '不对']) assert.equal(saysYes(s), false, s);
+});
+test('a timer that rings over the offer: a yes then starts nothing', async () => {
+  const offers = [{ say: 'set a timer for 7 minutes', label: 'set a timer for 7 minutes' }];
+  for (const t of g.tools.timers) await g.say(`cancel the ${t.label || t.seconds / 60 + ' minute'} timer`);
+  await g.say('set a timer for 1 minute'); g.tools.take({ kind: 'meant', lang: 'en', offers }); assert.equal(g.tools.open, 'meant');
+  await g.pass(70); assert.equal(g.tools.open, 'timer', 'it rings');
+  g.tools.away(); assert.equal(g.tools.offered, undefined);
+});
+test('a no to "Delete this app?" is not asked of the AI and deletes nothing, and a yes deletes nothing either', async () => {
+  const ask = () => { g.tools.take({ kind: 'app', do: 'delete', ticket: 'made-up', name: 'Tea', lang: 'en' }); assert.equal(g.tools.open, 'app'); };
+  for (const no of [...NO, "don't delete it", 'No, keep it', '不删', '别删']) {
+    ask(); const asked = g.sent.length, got = await g.say(no);
+    assert.match(got.reply, /^OK, nothing was deleted\.|^好的，什么都没有删除/, `${no}: ${got.reply}`); assert.equal(g.sent.length, asked, no); assert.equal(g.tools.open, '', no);
+  }
+  for (const yes of ['yes', 'yes please', 'do it', '好的']) {
+    ask(); const got = await g.say(yes); assert.doesNotMatch(got.reply, /deleted|已删除/, `${yes}: ${got.reply}`); assert.equal(g.tools.offered, undefined);
+  }
+  // a timer that rings over the question: the no is not about the app
+  await g.say('set a timer for 1 minute'); ask(); await g.pass(70); assert.equal(g.tools.open, 'timer'); g.tools.away(); assert.notEqual(g.tools.card, 'delete');
+});
+test('a no to "Keep this?", "Set this reminder?" or "Remove this reminder?" is about that card, and the timer behind it runs on', async () => {
+  for (const t of g.tools.timers) await g.say(`cancel the ${t.label || t.seconds / 60 + ' minute'} timer`);
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  await g.say('set a rice timer for 40 minutes'); assert.deepEqual(running(), ['rice']);
+  for (const [ask, tool, no, says] of [
+    ['remember the key is in the drawer', 'kept', 'no thanks', /^Not kept/], ['remember the key is in the drawer', 'kept', 'cancel', /^Not kept/], ['remember the key is in the drawer', 'kept', 'no', /^Not kept/], ['记住钥匙在抽屉里', 'kept', '不要', /没有记/],
+    ['remind me tomorrow at 3 pm to call mum', 'reminders', 'stop', /^Not set/], ['remind me tomorrow at 3 pm to call mum', 'reminders', 'no thanks', /^Not set/], ['明天下午三点提醒我交电费', 'reminders', '不要', /没有设/],
+  ]) {
+    await g.say(ask); assert.equal(g.tools.open, tool, ask); const asked = g.sent.length;
+    const got = await g.say(no); assert.match(got.reply, says, `${ask} / ${no}: ${got.reply}`); assert.deepEqual(running(), ['rice'], `${ask} / ${no}`); assert.equal(g.sent.length, asked, 'the AI is not asked');
+  }
+  // the opposite: a tap still says yes, and once the card is closed the word means the timer again
+  await g.say('remember the key is in the drawer'); await g.tap(); assert.match(g.screen(), /Kept/); g.tools.close();
+  await g.say('remember the spare key is with Ann'); await g.doubleTap(); await g.say('cancel the rice timer'); assert.deepEqual(running(), []);
+});
+test('记着呢 and 记着了 say that somebody remembers: no note is offered, and 帮我记着… still offers one', async () => {
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  for (const s of ['记着呢', '记着呢，放心', '记着了', '记着就好', '記著呢']) { const got = await g.say(s); assert.notEqual(got.tool?.kind, 'kept', `${s}: ${got.reply}`); }
+  for (const s of ['帮我记着钥匙在抽屉里', '记着鸡蛋在冰箱里']) { const got = await g.say(s); assert.equal(got.tool?.kind, 'kept', `${s}: ${got.reply}`); g.tools.close(); g.tools.close(); }
+});
+test('typed on the computer: a yes to what the display asks says what to press and does nothing, and a no closes it', async () => {
+  const say = async (text, around, language = 'en') => {
+    const r = await fetch(`${g.base}/k/${g.key}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: g.base }, body: JSON.stringify({ text, language, at: { screen: 'home', ...(around ? { around } : {}) } }) });
+    const got = await r.json(); return got.line ?? got.lines?.at(-1) ?? got;
+  };
+  for (const [yes, language, says] of [['yes', 'en', /^Press Tap under the glasses/], ['OK', 'en', /^Press Tap/], ['好的', 'zh', /轻点/]]) { const got = await say(yes, { asks: true }, language); assert.match(got.text, says, JSON.stringify(got).slice(0, 300)); assert.equal(got.tool, undefined); }
+  assert.deepEqual((await say('no', { asks: true })).tool, { kind: 'page', do: 'no' });
+  assert.match((await say('yes')).text, /^Nothing is waiting for a yes/, 'nothing asks');
+  // a question of the chat itself, with its own button
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  const asks = await say('remind me tomorrow at 3 pm to water the plants'); assert.match(asks.text, /Set this reminder/, JSON.stringify(asks).slice(0, 300));
+  assert.match((await say('yes')).text, /^Press its button/);
+});
+test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and goes to no AI', async () => {
+  for (const [ask, yes, says] of [['remind me on December 24 at nine to call the dentist', 'yes', /^Not done yet: only a tap/], ['remind me on December 24 at nine to call the dentist', 'OK', /^Not done yet/], ['12月24日上午九点提醒我给牙医打电话', '好的', /只有轻触/]]) {
+    await g.say(ask); assert.equal(g.tools.open, 'reminders', ask);
+    const got = await g.say(yes); assert.match(got.reply, says, `${yes}: ${got.reply}`); assert.equal(got.tool, undefined);
+  }
+  assert.match((await g.say('what are my reminders')).reply, /no reminders/i);
+});
+test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
+  await g.say('remind me in two hours to take my pills');
+  await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
+  const got = await g.say('what are my reminders');
+  assert.match(got.reply, /pills[\s\S]*dentist/i, got.reply); assert.match(got.reply, /show my timers/);
+});
+test('"stop the focus tree" says that its reminder still comes, and does not claim that it ended', async () => {
+  await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
+  assert.match((await g.say('stop the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
+});
+test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
+  for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
+    const first = await g.say('Remind me to water the plants'); assert.match(first.reply, /When/i, first.reply);
+    const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
+  }
+});
+test('today\'s reminder is listed with the minute it was set for, a second more or less', async () => {
+  await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
+  const due = Math.ceil(Date.now() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
+  for (const off of [-2000, -900, 0, 900]) {
+    const tools = { has: ['timer'], hour12: true, about: { kind: 'timer', timers: [{ label: 'pills', seconds: 5400, left: (due + off - Date.now()) / 1000, at: true }] } };
+    const got = await g.call('ask-text?zone=UTC', { text: 'what are my reminders' }, { 'X-Tools': Buffer.from(JSON.stringify(tools)).toString('base64') });
+    assert.ok(got.reply.replace(/\s/g, ' ').includes(`${want} pills`), `${off}: ${want} in ${got.reply}`);
+  }
+});

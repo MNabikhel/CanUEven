@@ -34,7 +34,7 @@ seconds, then what was on the display before is back.
 | --- | --- | --- | --- |
 | **Home By** | "I need 30 minutes for the budget", "When can I go home?" | 几点能下班 | No |
 | **Last Time** | "I just watered the plants", "When did I last water the plants?" | 我刚浇了花 | No, for everyday chores |
-| **My Habits** | "I did my reading", "Which habits are still open?" | 我读了十页书 | The habit |
+| **My Habits** | "I did my reading", "Did I take my vitamins?", "Which habits are still open?" | 我读了十页书 | The habit |
 | **Friend Sky** | "I just called Anna", "When did I last see Anna?" | 我刚见了小明 | The person |
 | **Promises** | "I promised Anna the report by Friday", "What did I promise Anna?" | 我答应了安娜什么 | No |
 | **Work Time** | "Start working on the report", "I stopped working", "What am I working on?" | 收工 | The project |
@@ -42,19 +42,21 @@ seconds, then what was on the display before is back.
 | **Money Tank** | "I spent 8 on lunch", "How much money do I have left?" | 我花了8块钱 | A budget |
 | **Fridge Shelf** | "I put the soup in the fridge", "What's in my fridge?" | 我把汤放进冰箱了 | No |
 | **Paper Kites** | "Sam owes me the budget", "Who owes me?" | 小王欠我预算 | No |
-| **Fair Split** | "Ben paid 12 pounds for milk", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
+| **Fair Split** | "Ben paid 12 pounds for milk", "Cat paid 16 for the taxi for me and Cat", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
 | **Coffee Round** | "Sam made the tea", "Whose turn is it to make tea?" | 现在该谁泡茶 | The person |
 | **Door Run** | "We leave at quarter past eight" | 八点一刻出发 | No |
 | **Time Plan** | "Plan email 20 minutes, then a walk", "What's next in my plan?" | 计划一下邮件20分钟然后散步 | No, to make a plan |
 | **Day Board** | "What is on my day board?", "Move the report to later" | 今日卡片有什么 | A card on the board, to move it |
 | **Focus Tree** | "Start a focus tree for 25 minutes", "How is my tree doing?" | 种一棵专注树 | No |
-| **Ready Together** | "When do we eat?", "Dinner 10 minutes later" | 什么时候开饭 | A meal that you planned |
+| **Ready Together** | "The chicken is in", "When do we eat?", "Dinner 10 minutes later" | 什么时候开饭，土豆下锅了 | A meal that you planned |
 | **Speaking Time** | "Who talked most?" | 谁说得最多 | A meeting you timed with it |
 | **Next Meeting** | "Make a note for my next meeting to ask about dates" | 给下个会议记一下问日期 | No |
 | **Meeting Pilot** | "How much time is left in my meeting?", "My meeting points are budget and dates" | 会议还剩多久 | A meeting that is running, for the time left |
 | **Far Windows** | "Can I call Tokyo now?" | 现在能给东京打电话吗 | No |
 | **Big Climb** | "I have to mark 30 essays by Friday", "I marked 5 essays" | 开始爬山改30篇作文周五 | A pile to climb, to count one off |
 | **Look Up** | "What planets are out tonight?" | 今晚天上能看到什么 | Your city |
+
+With **Home By** closed, "I need 30 minutes for the budget" first asks which you mean: a timer, or Home By.
 
 | While you see the picture | What it does |
 | --- | --- |
@@ -86,15 +88,15 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 
 | App | What it does |
 | --- | --- |
-| **Home By** | One big time: when you can really go home. Your meetings stay where your calendar has them, and what you still have to do is laid around them. Say "budget 45 minutes, email 20, leave at six". A tap on a task says Done, start it, longer, shorter or not today, and the time moves at once. With a connected to-do list, what is due today counts too, and Done ticks it off after your yes. With nothing connected and nothing said, it shows a made-up day. |
-| **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. In the plan, a tap does another block first. To take one off, say "skip the walk". |
+| **Home By** | One big time: when you can really go home. Your meetings stay where your calendar has them, and what you still have to do is laid around them. Say "budget 45 minutes, email 20, leave at six". A tap on a task says Done, start it, longer, shorter or not today, and the time moves at once. With a connected to-do list, what is due today counts too, and Done ticks it off after your yes. With nothing connected and nothing said, it shows a made-up day: tap to say your own. |
+| **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. In the plan, a tap does another block first. To take one off, say "skip the walk". What you say with a time, like "call Tom at ten", begins then. |
 | **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
 | **My Week** | The next seven days as seven bars. The busier the day, the higher. A tap shows what is on it. |
 | **Day Board** | Your to-dos, already sorted: what is late or due today lies under Now, the rest under Later. One tap, and you see only the first one, in a ring that fills with everything you get done. Swipe up to sort them yourself; what you put under Now or Later stays there the next day. No list connected? Say your tasks with "next" between them. |
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star, and the next open one comes by itself. A missed day takes nothing away. |
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
-| **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
+| **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. It reminds you at nine on that day, and later the same day of what you promise for today: at the hour you said, if you said one. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
 | **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
 
 **For meetings**
@@ -102,7 +104,7 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | App | What it does |
 | --- | --- |
 | **Speaking Time** | Who has talked how long. You swipe to whoever speaks: it knows no voices. |
-| **Next Meeting** | The next meeting, in a ring that runs down with the minutes until it begins. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. Once opened, it leaves today's next meeting on the first screen of the glasses. |
+| **Next Meeting** | The next meeting, in a ring that runs down with the minutes until it begins. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. A note you say before a meeting is for that one, and comes up by itself just before it begins. Once opened, it leaves today's next meeting on the first screen of the glasses. |
 | **Meeting Pilot** | A ring shows the time left. Without a meeting in your calendar you set the time: up is longer, down is shorter. Tick off your points with a tap, and see how long each took. |
 
 **With other people**
@@ -121,11 +123,11 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | App | What it does |
 | --- | --- |
 | **Far Windows** | See whether someone in another city is up: two skylines, day and night. |
-| **Door Run** | Get out of the door on time: a path, your place on it and a ghost that is on schedule. |
+| **Door Run** | Get out of the door on time: a path, your place on it and a ghost that is on schedule. It tells you when to begin, and when to go. |
 | **Big Climb** | A pile of essays, emails or boxes as a mountain, one step for each one you finish. |
 | **Money Tank** | What is left of the month's (or week's) money, as water in a tank. |
-| **Paper Kites** | Things you are waiting for from people. Late ones fly crooked. |
-| **Fridge Shelf** | What is in the fridge and what to eat first. Its days are a guess: it never says food is safe. |
+| **Paper Kites** | Things you are waiting for from people. In the app you can also say "I lent Anna my projector". Late ones fly crooked. |
+| **Fridge Shelf** | What is in the fridge and what to eat first. Its days are a guess (one for raw fish, ten for eggs, three for most food), and a swipe changes them: it never says food is safe. |
 | **Fair Split** | Who paid what among friends, and the fewest payments that settle it. |
 | **Coffee Round** | Whose turn it is to make the drinks, and how each person takes theirs. |
 
@@ -181,7 +183,7 @@ each new app.
 | Then | Do this |
 | --- | --- |
 | Change it | While it is open, hold the touchpad and say "make the text shorter". What the app has kept stays. One change at a time works best. |
-| Undo a change | Say "undo that", or press **Undo** on the screen Apps |
+| Undo a change | Say "undo that" right after it, or press **Undo** on the screen Apps. It is about the last thing you did: a list or a timer from before the change stays |
 | Answer a question back | If your wish can mean different things, the glasses ask one short question. Tap and answer, or double tap for "you decide". |
 | Change an included app | Open it on the screen Apps and press **Change**. The included one stays as it is. |
 
@@ -213,7 +215,7 @@ can go on afterwards. When the glasses are not sure that you meant the app, they
 Sometimes one idea appears, such as **Idea: cheer at the goal**. Swipe down to try it. Ignore it and it goes;
 after two ignored ones there are no more.
 
-**With a model on your computer** nothing you say leaves it. **With a cloud service** (Claude or ChatGPT)
+**With a model on your computer** nothing you say leaves it. **With a cloud service** (Claude, ChatGPT or GitHub Copilot)
 building your apps, the first card names the company and shows your words, and nothing is sent before your tap
 or your yes. That one yes then covers what you say about this app until you say "that's it", or after ten quiet
 minutes. What goes: the change you ask for, the app's code, and the last things you said about this app. Your
@@ -221,6 +223,13 @@ other questions, your lists, notes and what the app has saved do not go. Words t
 again. See [security.md](security.md).
 
 A model on your computer can take some minutes for a change. The glasses show how long it has been.
+
+**While an app is still being made** you can already say how it should be: "90 seconds each", "call it Daily
+Stand-up", "also show the total". The glasses answer **Then: …** and offer the change when the app is ready: swipe
+down to make it. A tap opens the app without the change. A name, a length or a number, and sentences with "also show"
+are kept together, as many as fit on that screen; one more than that is not kept, and the glasses say so. Any other
+wish ("make the number bigger") takes the place of what was kept before, so say it when the app is ready. With "Stop building this app?" up, such a change is kept too, "yes" stops and "no" or "keep going"
+goes on. A timer you ask for ("set a timer for 10 minutes") still starts.
 
 ## Which AI should build it?
 
@@ -238,7 +247,8 @@ Know this before you choose it:
   every change. A ChatGPT or Claude subscription does not cover it. The screen shows a rough
   figure: at the prices of December 22, 2026, some cents to under a dollar for one app. Prices
   change, and nobody has measured a real one here. Look at the company's price page and set a
-  limit in your account there.
+  limit in your account there. With [GitHub Copilot](guide.md#use-github-copilot-instead-cloud) an app takes
+  several requests from your Copilot allowance, and your wish goes to GitHub and the maker of the model.
 - **Your questions do not go there.** They stay with the model you chose in Settings.
 - **Apps made with Work IQ on never go there.** While Work IQ is on, only the model on your
   computer builds. An app made or changed then may hold company words, so it is never sent to a

@@ -74,6 +74,23 @@ export function named(apps, said, { heard = false, sure = false } = {}) {
 }
 /** The apps whose name sounds like this, but for so many sounds. */
 const byEar = (apps, said, most) => apps.filter((a) => [a.name, a.zh?.name].some((n) => n && soundsApart(n, said) <= most));
+// words that say which app without naming one: "the last app", "the new app", 这个应用
+const NO_NAME = /^(?:first|last|next|new|old|other|another|same|right|wrong|best|good|main|little|small|more|whole|only|this|that|web|phone|mobile|free|daily|store|game|all|any|one|two|fun|own|its|our|the)$|^(?:一|这|這|那|新|旧|舊|其他|别|別|手机|手機|网页|網頁|所有|什么|什麼)/iu;
+/** "the push-up app" for Push-Up Counter. holds: the apps with these words, whole and in a row, somewhere in a longer name
+ *  (of Chinese, these characters); begins: those whose name starts with them. Only for what is said with the word "app". */
+function partly(apps, said) {
+  const part = said.replace(/^(?:(?:the|my|our) |我的)/i, '').trim(), want = soundOf(part), han = /\p{Script=Han}/u.test(part);
+  if (NO_NAME.test(part) || want.length < (han ? 2 : 3)) return { begins: [], holds: [] };
+  // where in the name they stand: 0 at its start, above 0 further on, -1 nowhere
+  const at = (name) => {
+    if (han) return /\p{Script=Han}/u.test(name) && soundOf(name) !== want ? soundOf(name).indexOf(want) : -1;
+    const words = name.split(/\s+/);
+    for (let from = 0; from < words.length; from++) for (let to = from + 1; to <= words.length; to++) if (to - from < words.length && soundOf(words.slice(from, to).join(' ')) === want) return from;
+    return -1;
+  };
+  const where = apps.map((app) => ({ app, at: [app.name, app.zh?.name].filter(Boolean).map(at).filter((n) => n >= 0) })).filter((x) => x.at.length);
+  return { begins: where.filter((x) => x.at.includes(0)).map((x) => x.app), holds: where.map((x) => x.app) };
+}
 /** What is asked for: { do: 'list' }, { do: 'open' | 'delete' | 'close', app }, { do: 'none', said }, or null. */
 export function appWish(text, apps, { heard = false } = {}) {
   if (String(text).length > 200) return null;
@@ -97,6 +114,11 @@ export function appWish(text, apps, { heard = false } = {}) {
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);
+      // the first words of one app's name, and of no other's: that one (a deletion still asks, with the whole name). Of several,
+      // opening asks which; deleting takes none
+      const { begins, holds } = partly(apps, inner);
+      if (begins.length === 1 && holds.length === 1) return found(begins[0]);
+      if (begins.length && what === 'open') return { do: 'several', what: 'near', apps: holds };
       // "open the Promise app": nearly the name, and the word "app"
       const bareName = inner.replace(/^(?:the|my) /i, ''), like = what === 'open' && how.sure ? namesIn(bareName.toLowerCase(), apps).filter((m) => m.to - m.from === bareName.length) : [];
       if (like.length === 1) return found(like[0].app);
@@ -126,6 +148,11 @@ export const lasting = (ctx, lang) => {
   const kept = ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
   return Object.assign(kept, { zoneLine: zoneLine({ zone: ctx.zone, zh: kept.zh }) });
 };
+
+/** An app of one's own that is opened is the one that is talked about, also on another day (build-with-me). */
+function subject(ctx, id) {
+  if (glassApps(ctx).store.list().some((a) => a.id === id && !a.included)) together.look(id);
+}
 
 const glassapps = {
   name: 'app', group: 'apps',
@@ -158,6 +185,7 @@ const glassapps = {
     if (asked.app) asked = { ...asked, app: await inWords(asked.app, ctx.lang, ctx.script) };
     if (asked.do === 'open') {
       used(asked.app.id);
+      if (ctx.tools !== false && !ctx.desk) subject(ctx, asked.app.id);
       const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) });
       const hint = ctx.tools !== false && !view.closed ? howTo(apps, asked.app.id, ctx.lang) : '';
       return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view: hint ? { ...view, hint } : view } };
@@ -171,13 +199,15 @@ const glassapps = {
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
       if (together.of(asked.app.id)) together.end();           // said, not a new version: it ends at once
+      if (run.runsOn(asked.app.id)) return { reply: zh ? `“${asked.app.name}”已关闭，但它的提醒还会来。要停止，请打开这个应用。` : `${asked.app.name} is closed, but its reminder still comes. To stop that, open the app.` };
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {
       const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的“应用”里删除。' : 'Two have that name. Delete under Apps.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
-      return { reply: note, tool: { kind: 'app', do: 'list', note, apps: await listed(asked.apps, ctx) } };
+      return { reply: note, tool: { kind: 'app', do: 'list', note: (await ctx.script?.(note)) ?? note, apps: await listed(asked.apps, ctx) } };
     }
-    const all = await listed(apps.list(), ctx), none = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
+    const all = await listed(apps.list(), ctx), said = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
+    const none = said && ((await ctx.script?.(said)) ?? said);      // the glasses show the note as it is: in the wearer's script
     if (!all.length) return { reply: `${none ? `${none}\n` : ''}${zh ? '你还没有应用。' : 'You have no apps yet.'}` };
     return { reply: `${none ? `${none}\n` : ''}${all.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note: none, apps: all } };
   },
@@ -192,10 +222,11 @@ const glassapps = {
 
   phone: {
     'POST app-open': async (ctx, { body }) => {
-      const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
+      const { runner: run } = glassApps(ctx), { id, lang, hour12, zone, asked } = need(body), l = langOf(lang);
       used(String(id));
+      subject(ctx, String(id));
       together.opened(String(id)); together.back(String(id));
-      const got = await run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
+      const got = await run.open(String(id), { lang: l, hour12, asked, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
       const hint = got?.view && !got.view.closed ? howTo(glassApps(ctx).store, String(id), l) : '';
       return hint ? { ...got, view: { ...got.view, hint } } : got;
     },

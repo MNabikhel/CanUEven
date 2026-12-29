@@ -14,6 +14,7 @@
 #   play <file>     the same with a recording
 #   sound <file>    only play a recording into the microphone, with no taps, and wait until it is over
 #   picture <file>  chooses this picture on the phone page (see picture-proxy.mjs)
+#   paste <text>    takes this along, as a paste on Home does (\n and \t count), and says how long the glasses took to show it
 #   tap  double  up  down  menu      one touch (menu is the glasses' own menu)
 #   hold <words>    press and hold, speak the words, let go, wait for the answer
 #   press  release  the two halves of a hold, on their own
@@ -46,7 +47,8 @@ else echo "Model server: stand-in (LM Studio is not running)"; python3 "$HERE/st
 
 # 2. bridge, with built-in speech-to-text (a bridge from a run just before may still be letting go of the port)
 wait_for "! curl -s -m 1 -o /dev/null http://127.0.0.1:$PORT/" 40
-(cd "$ROOT/bridge" && SETTINGS_FILE="$WORK/none.env" PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
+mkdir -p "$WORK/data" "$ROOT/bridge/models"; ln -s "$ROOT/bridge/models" "$WORK/data/models"      # its own files, so that yours stay as they are; the speech model is shared
+(cd "$ROOT/bridge" && DATA_DIR="$WORK/data" SETTINGS_FILE="$WORK/none.env" PORT=$PORT BRIDGE_TOKEN=$KEY LOG_TEXT=1 exec node server.mjs) > "$OUT/bridge.log" 2>&1 & PIDS+=($!)
 wait_for "grep -q 'Privacy:' '$OUT/bridge.log'" 240
 grep -E "Model server|Speech-to-text" "$OUT/bridge.log"
 
@@ -79,6 +81,21 @@ sound() {
   local seconds; seconds=$(python3 -c "import os; print(os.path.getsize('$WORK/queue.tmp')/32000 + 1)")
   mv "$WORK/queue.tmp" "$WORK/queue.pcm"; wait_for "[ ! -e '$WORK/queue.pcm' ]" 20; sleep "$seconds"
 }
+# from the paste until the display changes, and until it has stopped changing (a picture arrives in four parts)
+paste() {
+  TEXT="$1" python3 - "http://127.0.0.1:$PORT/k/$KEY/pc/along-add" "$API/screenshot/glasses" <<'PY'
+import json, os, sys, time, urllib.request
+look = lambda: urllib.request.urlopen(sys.argv[2]).read()
+was, text = look(), os.environ['TEXT'].replace('\\n', '\n').replace('\\t', '\t')
+start = time.time()
+urllib.request.urlopen(urllib.request.Request(sys.argv[1], json.dumps({'text': text, 'lang': os.environ.get('LANGUAGE_NOW', 'en'), 'sure': True}).encode(), {'Content-Type': 'application/json'})).read()
+first = last = None; now = was
+while time.time() - start < 15 and not (last and time.time() - last > 1):
+    got = look()
+    if got != now: now, last = got, time.time(); first = first or last
+print('pasted: on the glasses after %.2f s, complete after %.2f s' % (first - start, last - start) if first else 'pasted: nothing changed on the glasses in 15 s')
+PY
+}
 while read -r what more <&3; do
   case "$what" in
     ''|'#'*) ;;
@@ -89,6 +106,7 @@ while read -r what more <&3; do
     play) speak "$more" ;;
     sound) sound "$more" ;;
     picture) curl -sf -T "$more" "http://127.0.0.1:$PAGE_PORT/picture" ;;
+    paste) paste "$more" ;;
     tap) tap click; sleep .5 ;;
     double) tap double_click; sleep .8 ;;
     up|down) tap "$what"; sleep .5 ;;

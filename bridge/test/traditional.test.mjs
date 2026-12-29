@@ -2,6 +2,7 @@
 // checked in server.test.mjs), and the Taiwan word for a calendar is understood.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { traditional } from '../glasses/traditional.js';
 import { calendarRequest } from '../features/connect.mjs';
 
@@ -27,4 +28,21 @@ test('a calendar is found by the word Taiwan has for it', () => {
 
 test("Taiwan's words for an example, a web address, a bank card and a plan", () => {
   for (const [from, to] of [['示例', '範例'], ['这个地址', '這個網址'], ['银行卡号', '金融卡號'], ['每屏', '每個畫面'], ['只听普通话', '只聽國語'], ['两小时计划', '兩小時計畫'], ['看不到你的文件', '看不到你的檔案']]) assert.equal(traditional(from), to, from);
+});
+
+// Each start of CanUEven asks this for 20,992 single characters (chat/understand.mjs). Looking first whether a word is there at
+// all made that 0.6 s into 0.04 s; it may change no result.
+test('looking first whether a word is there changes no result, for any character or any text of ours', async () => {
+  const file = new URL('../glasses/traditional.js', import.meta.url), now = fs.readFileSync(file, 'utf8');
+  const parts = now.split('(t.includes(a) ? t.split(a).join(b) : t)');
+  assert.equal(parts.length, 2, 'glasses/traditional.js looks first whether a word is there (written by test/make-traditional.mjs)');
+  const { traditional: plain } = await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(parts.join('t.split(a).join(b)'))}`);
+  const different = [], same = (text) => { if (traditional(text) !== plain(text)) different.push(text); };
+  for (let code = 0x3000; code <= 0x9fff; code++) same(String.fromCharCode(code));
+  let lines = 0;
+  const { simplifiedTexts } = await import('./make-traditional.mjs');
+  for (const text of [...await simplifiedTexts(), ...['../app.html', '../lib.mjs', '../chat/help.md', '../panel/words.js', '../panel/screens.js', '../panel/settings-words.js', '../../README.zh-CN.md']
+    .flatMap((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').split('\n'))]) { same(text); lines++; }
+  assert.ok(lines > 4000, `only ${lines} texts were compared`);
+  assert.deepEqual(different, []);
 });

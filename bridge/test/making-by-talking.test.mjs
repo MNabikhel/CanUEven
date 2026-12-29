@@ -1,0 +1,71 @@
+// Faults found in making an app by talking. All words and apps are made up.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { wishFor, changeFor } from '../builder/wish.mjs';
+import { plainlyNot, makeTogether } from '../builder/together.mjs';
+import { together, reply } from './fixtures/together.mjs';
+
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+test('a résumé for an app programmer is no wish for an app; a wish for an app still is', () => {
+  for (const said of ['帮我做个应用程序员的简历', '幫我做個應用程式員的簡歷', '帮我写一个应用开发工程师的简历', '帮我做一个应用工程师的自我介绍', '幫我寫一個應用程式開發人員的履歷']) assert.equal(wishFor(said), null, said);
+  for (const said of ['帮我做个应用，记录我喝了几杯水', '做一个应用程序显示倒计时给我看', '幫我做一個應用程式，記錄喝水', '做一个应用帮我记单词']) assert.ok(wishFor(said), said);
+});
+
+test('"can you add a line with a reminder?" in Chinese is about the app; other questions are not', () => {
+  for (const said of ['能加一行提醒吗', '能加一行提醒嗎', '可以加一行字吗', '能不能显示一个目标吗']) assert.equal(plainlyNot(said), false, said);
+  for (const said of ['这个字怎么读', '能加一个闹钟吗', '你能帮我吗', '今天会下雨吗', '能吃吗']) assert.equal(plainlyNot(said), true, said);
+});
+
+test('"恢复" alone takes the change back only with the app on the display', () => {
+  for (const said of ['恢复', '恢復', '还原一下']) {
+    assert.deepEqual(changeFor(said, { current: 'a', open: true }), { id: 'a', undo: true }, said);
+    assert.equal(changeFor(said, { current: 'a', open: false }), null, said);
+  }
+});
+
+test('an app that is opened is the subject only when no other is, and with no yes', () => {
+  let t = 0;
+  const s = makeTogether({ now: () => t });
+  s.look('a'); assert.equal(s.id(), 'a'); assert.equal(s.onlyOpened(), true); assert.equal(s.allowed('a', 'OpenAI', 'k'), false);
+  s.allow('a', 'OpenAI', 'k'); s.look('b'); assert.equal(s.id(), 'a', 'opening another takes nothing over'); assert.equal(s.allowed('a', 'OpenAI', 'k'), true);
+  t += 11 * 60000; s.look('b'); assert.equal(s.id(), 'b'); assert.equal(s.allowed('b', 'OpenAI', 'k'), false);
+});
+
+const made = async (g) => { const r = await g.say('Make me an app that counts push-ups.'); assert.equal(r.tool?.kind, 'app', JSON.stringify(r)); };
+
+test('on the next day an opened app is the subject: what is said about it is understood', { timeout: 180000 }, async () => {
+  const g = await together();
+  try {
+    await made(g);
+    for (const said of ['say it more simply', '说简单一点', '能加一行提醒吗']) {
+      await g.restart();
+      await g.say('open Push-Ups');
+      const before = g.builds(), r = await g.say(said);
+      assert.ok(g.builds() > before || r.tool?.kind === 'builder', `${said}: ${JSON.stringify(r).slice(0, 300)}`);
+      await wait(1500); await g.pass(3); await g.doubleTap(); await g.doubleTap();
+    }
+    // an ordinary question over the opened app still reaches the model
+    await g.restart(); await g.say('open Push-Ups');
+    assert.match((await g.say('What is the capital of France?')).reply, /An ordinary answer/);
+  } finally { await g.close(); }
+});
+
+test('with an answer over the app, "close the app" says that it is closed', { timeout: 120000 }, async () => {
+  const g = await together();
+  try {
+    await made(g); await g.say('open Push-Ups');
+    await g.say('What is the capital of France?');
+    assert.match((await g.say('close the app')).reply, /^Push-Ups is closed\.$/);
+  } finally { await g.close(); }
+});
+
+test('the check\'s own glasses wait for a busy computer: after a tap the screen has moved on', { timeout: 120000 }, async () => {
+  const g = await together({ cloud: true, busy: 300 });
+  try {
+    await g.say('Make me an app that counts Quastel push-ups.');
+    assert.match(g.screen(), /Send to OpenAI/);
+    await g.tap();
+    assert.doesNotMatch(g.screen(), /Send to OpenAI/);
+  } finally { await g.close(); }
+});

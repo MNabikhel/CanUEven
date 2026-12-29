@@ -270,7 +270,7 @@ function cutTail(t) {
 }
 const TITLE = /^(?:de|da|der|den|van|von|del|di|du|la|le|el|al|bin|of|aunt|auntie|uncle|grandma|grandpa|granny|mum|mom|dad|mrs?|ms|dr|miss|big|little|old|baby|cousin|sister|brother|friend|neighbou?r|coach|.+'s)$/;
 const TALK = new RegExp(`\\d|n't\\b|\\b(?:not|never|nobody|somebody|someone|everybody|everyone|anyone|people|friends|name|note|what|hello|hi|hey|yes|no|okay|ok|thanks|thank|hm+|nothing|cancel|stop|did|do|when|who|how|why|is|are|am|the|that|this|i|i'm|i've|me|we|us|you|he|she|they|him|her|them|it|its|it's|my|our|your|remember|${CAME}|${DOES}|${MEAL}|come|comes|has|have|gets?|gone|goes|going|was|were|be|been|said|says|loves?|likes?|wants?|needs?|works?|lives?|birthday|phone|back|again|today|yesterday|for|about|with|but|or|to|from|at|on|by|if|because|really|very|sick|ill|happy|sad|tired|there|here|visit|hospital|married)\\b`, 'i');
-const ZHTALK = /[我你他她它您咱]|生日|今天|昨天|明天|电话|電話|天气|天氣|[了着著吗嗎呢吧啊]$|吃|喝|聊|说|說|见|見|打|[给給]|去|在|很|的|知道|怎么|怎麼|什么|什麼|你好|谢谢|謝謝|算了|取消|没|沒|不|结婚|結婚|生病|住院|搬家|工作/;
+const ZHTALK = /[我你他她它您咱删刪]|去掉|改成|生日|今天|昨天|明天|电话|電話|天气|天氣|[了着著吗嗎呢吧啊]$|吃|喝|聊|说|說|见|見|打|[给給]|去|在|很|的|知道|怎么|怎麼|什么|什麼|你好|谢谢|謝謝|算了|取消|没|沒|不|结婚|結婚|生病|住院|搬家|工作/;
 /** A name, and not a piece of a sentence: "Anna", "Aunt May", "Leonardo da Vinci", but not "Anna called me" or "Mum back". */
 const isName = (s) => { const list = s.split(' '); return /\p{L}/u.test(s) && list.length <= 3 && short(s, 26) === s && !TALK.test(s) && !/^\p{Ll}.* \w+ed$/u.test(s) && !ZHTALK.test(s) && !/[\u4e00-\u9fff]{8}/.test(s) && (!/\p{Lu}/u.test(s) || list.every((x) => !/^\p{Ll}/u.test(x) || TITLE.test(x))); };
 /** Who of the sky the text begins with, also "Anna from work" and 同事的小明; `many` when two share that name. */
@@ -320,11 +320,11 @@ function namesOf(t, met) {
 /** "Anna and Ben from work" -> names and circles; also "I met Anna", "forget Anna", "ask Anna about her new job" and "clear the note for Anna". */
 function understand(text, now = new Date()) {
   const t = tidy(text); let m;
-  if ((m = /^(?:please )?(?:clear|remove|delete|erase|forget)(?: the| my| her| his)? (?:(.+)'s )?(?:note|reminder)(?: (?:for|about|of|on|from) (.+))?$/i.exec(t) ?? /^[请請把]?(?:清除|删掉|刪掉|删除|刪除)(.*?)的?(?:提醒|备注|備註)$/.exec(t))) {
+  if ((m = /^(?:please )?(?:clear|remove|delete|erase|forget)(?: the| my| her| his)? (?:(.+)'s )?(?:note|reminder)(?: (?:for|about|of|on|from) (.+))?$/i.exec(t) ?? /^[请請把]?(?:清除|删掉|刪掉|删除|刪除)(.*?)的?(?:提醒|备注|備註)$/.exec(t) ?? /^(?:请|請)?(?:把|将|將)(.*?)的?(?:提醒|备注|備註)(?:清除|删掉|刪掉|删了|刪了|删除|刪除|去掉)[了吧]*$/.exec(t))) {
     const said = m[1] || m[2], found = said ? startsWith(said) : null, noted = people.filter((p) => p.note), who = found ? found.p : !said && noted.length === 1 ? noted[0] : null;
     return found?.many ? { which: found.p } : who ? { note: '', who } : { whose: true };
   }
-  if ((m = /^(?:please )?(?:forget|remove|delete)(?: about)? (.+)$/i.exec(t) ?? /^(?:请|請)?(?:忘掉|忘了|忘記|删掉|刪掉|删除|刪除)(.+)$/.exec(t))) {
+  if ((m = /^(?:please )?(?:forget|remove|delete)(?: about)? (.+)$/i.exec(t) ?? /^(?:请|請)?(?:忘掉|忘了|忘記|删掉|刪掉|删除|刪除)(.+)$/.exec(t) ?? /^(?:请|請)?(?:把|将|將)(.+?)(?:从.*里|從.*裡)?(?:删掉|刪掉|删了|刪了|删除|刪除|去掉)[了吧]*$/.exec(t))) {
     if (/^(?:it|that|this|about it)$/i.test(m[1])) return {};
     const found = startsWith(m[1]);
     return found && !found.rest.trim() ? (found.many ? { which: found.p } : { forget: found.p.name, who: found.p }) : { forget: nice(m[1].trim()) };
@@ -431,7 +431,7 @@ app({
   /** "I just called Anna": only for somebody who is in the sky. Of two Annas none is touched before it is clear which. */
   said(g, words, found) {
     read(g);
-    const list = allOf(found.name, g.now()), unsure = list?.find((o) => o.many)?.p, picks = [...new Set((list ?? []).map((o) => o.p))];
+    const list = allOf(found.name.replace(/^with /i, ''), g.now()), unsure = list?.find((o) => o.many)?.p, picks = [...new Set((list ?? []).map((o) => o.p))];
     if (!list) return false;
     heard = found.ask ? 'look' : 'done';
     if (unsure) {

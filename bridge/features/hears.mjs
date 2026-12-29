@@ -10,6 +10,10 @@ import { glassApps, lasting } from './glassapps.mjs';
 import { mayHear, whatFits } from '../glassapps/hears.mjs';
 import { namedIn } from '../assistant/apps.mjs';
 import { appOff, offSaid, OFF } from './off.mjs';
+import { mayUse } from '../assistant/allowed.mjs';
+import { namedApps } from '../assistant/apps.mjs';
+import { saidAsTalk } from '../assistant/said.mjs';
+import { HOME, forHome, unclear, notNow, usedToday, choices } from './home-or-timer.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
 const held = new Map();                    // ticket -> { it, app, again, order, timer }: again() asks the app once more
@@ -28,8 +32,8 @@ export function dropHeard(app) { for (const [t, h] of held) if (h.app === app) d
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 const SAY = {
-  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
-  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
+  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', slow: '{app} took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
+  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', slow: '“{app}”花的时间太长，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
 };
 
 /** Shows what would be, and does it at the tap. That tap covers only what was shown. */
@@ -53,9 +57,7 @@ export async function takeHeard(ctx, onlyWaiting = false) {
 /** "I'm leaving at seven" is Home By's when it has a day from today, and Door Run's otherwise. */
 function oneOfTheLeavers(mine, runner) {
   if (!['home-by', 'door-run'].every((id) => mine.some((w) => w.app === id))) return mine;
-  const day = runner.kept('home-by', 'day'), now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const has = Boolean(day) && (day.leaveDay === today || day.done === today || (day.askedOn ?? []).includes(today) || (day.own ?? []).some((t) => t.day === today));
+  const has = usedToday(runner);
   return mine.filter((w) => w.app !== (has ? 'door-run' : 'home-by')).map((w) => ({ ...w, chosen: true }));
 }
 
@@ -77,7 +79,7 @@ async function visit(waits, ctx, yes = false) {
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
   if (waits.order) waits.order.ticket = ticket;
   const took = waits.chosen ? await ctx.script(zh ? `交给了“${it.app.name}”。` : `${it.app.name} took it.`) : '';
-  return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
+  return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket, ...(it.asked && !it.sealed ? { asked: it.asked } : {}) } };
 }
 
 export default {
@@ -91,7 +93,26 @@ export default {
     if (!text || text.length > 200) return null;
     const { store, runner } = glassApps(ctx), fits = [];
     const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
-    for (const app of all.filter((a) => !off.includes(a)).filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
+    const told = forHome(text), heard = all.filter((a) => !off.includes(a)).filter(mayHear);
+    if (told) {                                                        // the tap on "Add to Home By", or the same said
+      if (off.some((a) => a.id === HOME)) return { off: off.find((a) => a.id === HOME) };
+      const app = heard.find((a) => a.id === HOME), f = app && await whatFits(told, app, { script: ctx.script });
+      if (f) fits.push({ app, ...f });
+    } else {
+      for (const app of heard) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
+    }
+    // a thing and how long it takes, with Home By closed: a timer or a task? Nothing is done before the tap
+    const home = !told && fits.find((f) => f.app.id === HOME && unclear(text, f));
+    const shown = home && ctx.about?.kind === 'app' && ctx.about.app === HOME && runner.openNow().some((o) => o.app === HOME);
+    if (home && !shown && !namedApps([text], heard).has(HOME)) {
+      // refused, or about another time: said here, for the timers' looser rules would start one for "... yesterday"
+      if (notNow(text) && fits.length === 1) return { two: { reply: await ctx.script(ctx.zh ? '什么都没有改。' : 'Nothing was changed.') } };
+      if (notNow(text)) fits.splice(fits.indexOf(home), 1);
+      else if (fits.length === 1 && (!ctx.folder || mayUse(ctx.folder)('own:timers'))) {
+        const two = await choices({ text, fit: home, app: home.app, runner }, ctx);
+        if (two) return { two };
+      }
+    }
     if (!fits.length) {
       // the sentence was for an app that is switched off (it says which, or the app listens for it): said, and nothing is asked of it
       const called = off.length ? namedIn(text, off) : null;
@@ -100,13 +121,18 @@ export default {
       return null;
     }
     const c = lasting(ctx, ctx.lang), waits = [];
-    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c }).catch(() => null);   // its file is held: it hears nothing
+    let slow = null;                       // an app that ran out of time: the sentence was for it, and goes nowhere else
+    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c, slow: () => { slow = app; } }).catch(() => null);   // its file is held: it hears nothing
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
     const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
-    return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;
+    if (mine.length) return { waits: open.length ? open : mine.slice(0, 1) };
+    // "put the kettle on a five minute timer" fits a line of the app that was too slow, and is a timer's: talk.mjs has it next
+    return slow && !await saidAsTalk(text, ctx) ? { slow } : null;
   },
-  async run({ waits, off }, ctx) {
+  async run({ waits, off, two, slow }, ctx) {
     latest = {};
+    if (two) return two;
+    if (slow) return { reply: await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].slow.replace('{app}', ctx.zh ? slow.zh?.name ?? slow.name : slow.name)) };
     if (off) return offSaid(ctx, { en: off.name, zh: off.zh?.name ?? off.name });
     waits = waits.map((w) => ({ ...w, order: latest }));
     if (waits.length === 1) return visit(waits[0], ctx);

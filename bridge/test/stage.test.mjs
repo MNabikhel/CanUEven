@@ -298,6 +298,16 @@ test('reminders that are due during a talk are said in that line, each with its 
   await g.pass(3); assert.equal(g.tools.open, 'app'); assert.match(g.screen, /Call Sam/); g.tools.tap(); await g.pass(3); assert.match(g.screen, /Call Bo/);
 });
 
+test('a saved reminder that is due during a talk is said in that line too, and is shown whole after it', async () => {
+  const at = new Date(2026, 0, 5, 11, 0).getTime(), g = setUp({ answers: { 'reminders-due': () => ({ due: g.t < at ? [] : [{ id: 'k1', at, label: 'Call the\nclient', lang: 'en', missed: false }, { id: 'k2', at, label: '', hidden: true, lang: 'zh', missed: false }] }) } });
+  g.t = at - 15000; g.tools.take(start()); g.tools.down(); g.tools.tap(); await g.pass(5);
+  assert.match(g.screen, /Hold: talk|Tap: tick/, 'nothing yet');
+  await g.pass(25); assert.equal(g.tools.open, 'stage', 'the notes are not covered');
+  assert.match(g.screen.split('\n').at(-1), /^11:00( AM)? Call the client +(上午 ?)?11:00 提醒$/, 'one that may not be read over an open connection keeps its words back');
+  g.tools.close(); g.tools.down(); g.tools.tap(); await g.pass(12);
+  assert.equal(g.tools.open, 'reminders'); assert.match(g.screen, /^Reminder[^]*Call the/);
+});
+
 test('several talks: choose one; one that is gone says so', async () => {
   const g = setUp({ answers: { [`stage-talk?id=${POINTS.id}`]: { talk: POINTS } } });
   const list = { kind: 'stage', do: 'talks', talks: [{ id: 'b'.repeat(12), title: 'Other' }, { id: POINTS.id, title: 'Monday update' }], lang: 'en' };
@@ -324,6 +334,7 @@ test('text sent while a talk waits leaves the talk waiting; one taken back on th
   g.tools.take(start()); g.tools.down(); g.tools.tap(); g.tools.tap(); g.tools.close(); for (let i = 0; i < 3; i++) g.tools.down(); g.tools.tap(); assert.equal(g.tools.open, '');
   item = note; await g.pass(2); assert.match(g.screen, /^Note[^\n]*\nOne\.\n\nTwo\./, 'with the empty line between the paragraphs');
   assert.deepEqual(g.posts[0].body, { id: 'x3', glasses: false }, 'a page without glasses says so');
+  g.tools.close(); assert.match(g.screen, /^Note/, 'a double tap in the moment it came was meant for the screen before'); await g.pass(1);
   g.tools.close(); assert.match(g.tools.note, /Talk paused/); g.tools.up(); g.tools.tap(); assert.match(g.screen, /1\/4/);
   const h = setUp({ free: () => free, answers: { 'stage-wait': () => item ?? {} } });
   free = false; await h.pass(3); item = null; free = true; await h.pass(10); assert.equal(h.drawn.length, 0);
