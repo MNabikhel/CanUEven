@@ -14,7 +14,7 @@ import { layout, seen, linesOf } from '../glassapps/screen.mjs';
 import { makeGlassStore, checkAbout } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
-import { appWish, named } from '../features/glassapps.mjs';
+import feature, { appWish, named } from '../features/glassapps.mjs';
 import { appRequest } from '../apps.mjs';
 import { makeTools } from '../glasses/index.js';
 import { makeTiles } from '../glasses/tiles.js';
@@ -338,6 +338,15 @@ test('an app has its Chinese name, sentence and reason, and opens by either name
   const { app, view } = await runner.open(id, { lang: 'zh', ctx }); assert.equal(app.name, '读心术');
   await until(async () => /“读心术”想查看[^]*用来显示/.test((await runner.look(view.id, -1, ctx)).lines.join('\n')));
   assert.equal(checkAbout({ name: 'x' }).zh, undefined);
+});
+
+test('"put away Score", as its button says it: asked before it is done; the dishes and the phone are no app', async () => {
+  const dir = folder(), ctx = (zh) => ({ appsFolder: dir, folder: dir, lang: zh ? 'zh' : 'en', zh, script: async (x) => x });
+  for (const said of ['put away Score', 'Please put the score app away.', 'Put Score away, please', '收起记分板', '请把记分板收起来']) {
+    const zh = /\p{Script=Han}/u.test(said), asked = await feature.match(said, ctx(zh)); assert.deepEqual([asked?.do, asked?.app?.id], ['delete', 'score'], said);
+    const got = await feature.run(asked, ctx(zh)); assert.equal(got.reply, zh ? '要把“记分板”收起来吗？请在眼镜上轻点。' : 'Put "Score" away? Tap on the glasses to do it.'); assert.ok(got.tool.ticket);
+  }
+  for (const said of ['put away the dishes', 'put my phone away', 'don\'t put away Score', 'did I put away Score?', 'how do I put Score away?', '不要收起记分板', '把餐具收起来']) assert.equal(await feature.match(said, ctx(/\p{Script=Han}/u.test(said))), null, said);
 });
 
 test('a name heard nearly right is offered, never opened; "delete the app ..." answers that there is none', () => {
