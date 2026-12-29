@@ -2,3 +2,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, hears } from './fixtures/glassapp.mjs';
+
+const day = (h, m = 0) => new Date(2026, 11, 29, h, m), clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };      // a Tuesday
+const waiting = (a) => a.reminders.map((r) => clock(r.when)).sort();
+
+// ---- Promises
+test('Promises: what is promised for later today reminds you today, and the card says when', async () => {
+  for (const [said, at, when, lang = 'en'] of [
+    ['call Anna at 4 today', day(14), '16:00'], ['call Anna today at 4', day(14), '16:00'], ['call Anna this afternoon', day(14), '15:00'], ['call Anna tonight', day(14), '19:00'], ['call Anna tonight at ten', day(9, 30), '22:00'], ['call Anna today', day(14), '17:00'], ['call Anna today', day(18), '20:00'], ['call Anna today', day(7), '9:00'],
+    ['send the budget by 5 today', day(14), '16:30'], ['send the budget today by 5', day(16, 45), '17:00'],
+    ['今天下午四点给安娜打电话', day(14), '16:00', 'zh'], ['今晚给安娜打电话', day(14), '19:00', 'zh'], ['今晚十点给安娜打电话', day(9, 30), '22:00', 'zh'], ['今天五点前把预算发给小李', day(14), '16:30', 'zh'], ['今天下午四點給安娜打電話', day(14), '16:00', 'zh-Hant'],
+  ]) {
+    const a = open('promises', { lang, at }); await a.start(); await a.say(said); assert.ok(a.text.includes(lang === 'en' ? `today, I remind you at ${when}` : `今天，${when}提醒你`), `${said}\n${a.text}`);
+    await a.tap(); assert.deepEqual(waiting(a), [when], said); assert.match(a.reminders[0].text, /Anna|budget|安娜|预算/);
+    const again = open('promises', { lang, at: new Date(a.now + 60000), kept: a.kept }); await again.start(); assert.deepEqual(waiting(again), [when], `opened again: ${said}`);
+  }
+});
+test('Promises: a reminder that has come does not come again by itself, and nothing is said about one that cannot come', async () => {
+  const kept = { items: [{ text: 'Call Anna at 4', due: '2026-12-29' }] };
+  const a = open('promises', { kept: structuredClone(kept), at: day(16, 10) }); await a.start(); assert.deepEqual(waiting(a), []);
+  const b = open('promises', { kept: structuredClone(kept), at: day(7) }); await b.start(); assert.deepEqual(waiting(b), ['16:00', '9:00'], 'in the morning, and at its hour');
+  const c = open('promises', { at: day(21, 30) }); await c.start(); await c.say('call Anna today'); assert.match(c.text, /by today, Tue 29 Dec/); await c.tap(); assert.deepEqual(waiting(c), []);
+  const d = open('promises', { at: day(14) }); await d.start(); await d.say('call Anna at 4 tomorrow'); assert.match(d.text, /by tomorrow, Wed 30 Dec/); await d.tap(); assert.deepEqual(waiting(d), ['9:00']);
+});
+test('Promises: two for the same hour today come as one reminder', async () => {
+  const a = open('promises', { at: day(14), kept: { items: [{ text: 'Call Anna at 4', due: '2026-12-29' }, { text: 'Send the budget at 4', due: '2026-12-29' }, { text: 'Water the plants', due: '2026-12-29' }] } }); await a.start();
+  assert.deepEqual(a.reminders.map((r) => `${clock(r.when)} ${r.text}`), ['16:00 Today: Call Anna at 4 and 1 more', '17:00 Today: Water the plants']);
+});
+test('Promises: said with the app closed, today has its reminder too', async () => {
+  for (const [said, want] of [['I promised to call Anna today at 4', /^Noted\.\nCall Anna at 4\ntoday, I remind you at 16:00/], ['我答应了今天下午四点给安娜打电话', /^记下了。\n四点给安娜打电话（下午）\n今天，16:00提醒你/], ['我答应了小李今天五点前交报告', /五点前交报告（小李）\n今天，16:30提醒你/]]) { const r = await hears('promises', said, { at: day(14) }); assert.match(r.text, want); assert.equal(r.reminders.length, 1, said); }
+});
+test('Promises: the hour behind the day does not hide the day', async () => {
+  const { inside } = open('promises', { inside: ['understand'] });
+  for (const [said, text, due] of [['call Anna tomorrow at four', 'Call Anna at four', '2026-12-30'], ['see Tom Friday morning at 9.', 'See Tom at 9 (morning)', '2027-01-01'], ['send the budget by Friday at noon', 'Send the budget at noon', '2027-01-01'], ['be there today by five thirty', 'Be there by five thirty', '2026-12-29']]) assert.deepEqual({ ...inside.understand(said, day(14)) }, { text, due }, said);
+});
+test('Promises: a promise just made says it is noted, kept is what you have done', async () => {
+  const a = open('promises', { at: day(14) }); await a.start(); await a.say('call Anna'); await a.tap(); assert.match(a.text, /NOTED/); assert.doesNotMatch(a.text, /KEPT/);
+});

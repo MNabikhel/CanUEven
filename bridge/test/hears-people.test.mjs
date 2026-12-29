@@ -68,7 +68,7 @@ test('Promises: what was promised, to whom and by when', async () => {
   ]) {
     const r = await promise(said); assert.ok(r?.mine, said);
     const fresh = r.kept.items.filter((i) => !LIST.items.some((o) => o.text === i.text)); assert.deepEqual(fresh, [{ text, due }], said); assert.equal(r.kept.items.length, 4, said);
-    assert.match(r.text, /^(?:Kept|记下了)/, said); assert.ok(r.text.includes(text), said);
+    assert.match(r.text, /^(?:Noted|记下了)/, said); assert.ok(r.text.includes(text), said);
     if (due && due < '2027-01-10') assert.ok(r.reminders.some((x) => x.when === +new Date(...due.split('-').map((n, i) => Number(n) - (i === 1)), 9)), said);
   }
 });
@@ -83,7 +83,7 @@ test('Promises: asking for all of them, or for one person', async () => {
   const many = await promise('what did I promise', { kept: { items: Array.from({ length: 7 }, (_, i) => ({ text: `Thing ${i}`, due: '' })) } }); assert.match(many.text, /Thing 2.*\nand 4 more/);
 });
 test('Promises: said twice it is there once, and a full list loses nothing and says so', async () => {
-  const once = await promise('I promised Anna the report by Friday'), twice = await promise('I promised Anna the report by Friday', { kept: once.kept }); assert.deepEqual(twice.kept, once.kept); assert.match(twice.text, /^Kept/);
+  const once = await promise('I promised Anna the report by Friday'), twice = await promise('I promised Anna the report by Friday', { kept: once.kept }); assert.deepEqual(twice.kept, once.kept); assert.match(twice.text, /^Noted/);
   const kept = { items: Array.from({ length: 40 }, (_, i) => ({ text: `Thing ${i}`, due: '' })) }, full = await promise('I promised Anna the report by Friday', { kept });
   assert.deepEqual(full.kept, kept); assert.match(full.text, /Not noted: there are 40 promises already/); assert.deepEqual(full.reminders, []);
 });
@@ -137,7 +137,7 @@ test('in the real locked box: done at commit, and every byte, reminder and line 
   const say = async (id, said, lang = 'en') => { const f = await whatFits(said, store.get(id)); return f && runner.say(id, f.words, f.found, { lang, ctx }); };
   for (const [id, kept, said, want, was, look, no] of [
     ['friend-sky', { people: [friend('Anna', { since: now - 40 * 86400000, last: now - 20 * 86400000 })] }, 'I just called Anna', /Anna\nIn touch today/, /In touch 2 weeks ago/, 'when did I last call Anna', 'I called the bank'],
-    ['promises', { items: [{ text: 'Call Tom', due: '' }] }, 'I promised Anna the report tomorrow', /Kept\.\nThe report \(Anna\)\ntomorrow/, /Call Tom/, 'what did I promise', 'I promised you a story'],
+    ['promises', { items: [{ text: 'Call Tom', due: '' }] }, 'I promised Anna the report tomorrow', /Noted\.\nThe report \(Anna\)\ntomorrow/, /Call Tom/, 'what did I promise', 'I promised you a story'],
     ['work-bars', { work: { projects: [{ id: 'p1', name: 'Website' }, { id: 'p2', name: 'Mail' }], sel: 'p1', since: 0, seen: 0, stopped: 0, days: {}, next: 2 } }, 'start working on mail', /^Mail: 0 min/, /^Website: 0 min/, 'how long did I work on mail', 'start working on a plan for my holiday'],
   ]) {
     store.keep(id, kept); const file = path.join(dir, id, 'data.json'), bytes = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : JSON.stringify(store.kept(id));
