@@ -92,6 +92,7 @@ import { SORT, untag, untagPartial, untagMessage, isOrder, offers, offersBut, me
 import { formsOf, noteFor, firstNoteFor, offerOf, lineOf, isAsked, mayBeNone } from './assistant/reword.mjs';
 import { framed, chatty, timerLine, whoFor, saidWho, WHO_MOST } from './assistant/frame.mjs';
 import { timerCard } from './features/stated-time.mjs';
+import { sizeRequest } from './features/size.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -2434,6 +2435,7 @@ async function api(req, res, route, query) {
     if (route !== 'ask-again' && !forApp) {
       let said = spokenAgain(text) ?? againIn(text, featureContext({ text, ...tools, last: cameBefore }));
       if ((onStep(tools.about) || onDraft(tools.about) || tools.about?.kind === 'shape') && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step or the picture on the display (aboutStep, aboutShape, desk), not an older answer
+      if (said === 'shorter' && tools.about?.kind !== 'photo' && sizeRequest(text)?.unread) said = null;      // "I can't read that": the letters are too small (features/size.mjs), not the answer too long
       if (said && countingTakes(text, { ...tools, last: cameBefore })) said = null;      // "resume", "start over": for the stopwatch or the count
       if (said && ofAThing(text, { ...tools, zh: isChinese(text) })) said = null;   // "make it longer" after a timer is the timer's (features/thread.mjs)
       // "keep going" with a paused timer on the display, or behind the first screen with no answer to go on with, is for the timer (talk/timer.mjs)

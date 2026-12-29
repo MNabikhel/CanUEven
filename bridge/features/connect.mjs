@@ -617,6 +617,7 @@ async function wanted(text, ctx) {
   if (todo && one) return forList(one, todo, ctx);
   if (todo && listOff(c, may)) return { do: 'off', name: listOff(c, may) };
   // no service, but a list is held on the glasses: "我的待办有什么" reads the to-do list that lines were added to
+  if (todo?.plain && !lists(c).length && ctx.has?.includes('list') && /\bmy\b|\btasks?\b/i.test(text)) return { do: 'own-list' };      // "show my to-dos"
   if (todo && !lists(c).length && ctx.has?.includes('list') && /待办|待辦/u.test(text) && /有什么|有什麼|有啥|有哪些|看|查|显示|顯示|打开|打開/u.test(text) && !/加|删|刪|完成/u.test(text)) return { do: 'own-list' };
   // "cross off pay rent on my to-do list": the one on the glasses (glasses/list.js), which says so itself when it has no such list
   if (todo?.changes && !todo.task && !lists(c).length && ctx.has?.includes('list')) return null;
@@ -712,7 +713,7 @@ const connect = {
     if (asked.own) { ownAt = Date.now(); shownDay = asked.when ?? ''; return { reply: ownAnswer(ctx, asked) }; }
     const question = String(ctx.text ?? '').trim().slice(0, 300);
     if (asked.do === 'none') return plugged(say.none, { kind: 'calendar', service: '', name: '' }, ctx, question);
-    if (asked.do === 'own-list') return { reply: await ctx.script('（在眼镜上打开）'), tool: { kind: 'list', do: 'show', name: 'todo' } };
+    if (asked.do === 'own-list') return { reply: ctx.zh ? await ctx.script('（在眼镜上打开）') : '(Opens on the glasses.)', tool: { kind: 'list', do: 'show', name: 'todo' } };
     if (asked.do === 'no-todos') return plugged(say.noTodos, { kind: 'todos', service: '', name: '' }, ctx, question);
     if (asked.do === 'unnamed') return { reply: say.unnamed };
     if (asked.do === 'link') {
