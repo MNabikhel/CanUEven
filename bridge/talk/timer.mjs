@@ -396,7 +396,7 @@ function starts(said, now) {
 const TWO = rx(`\\b(?:two|2|three|3|both|couple of|separate)\\b[^~]*\\b${TIMER}\\b|\\b(?:two|three|both) (?:at|of them)|\\btimers\\b|at the same time|\\bone\\b[^~]*~.*\\b(?:other|another|one|second)\\b[^~]*~|~[^~]*\\btimer\\b[^~]*\\b(?:and|plus)\\b[^~]*~(?: long)? one\\b|~.*\\b(?:and|plus) (?:another )?one (?:for|of|with)\\b[^~]*~`);
 const ZH_TWO = /[两2三3二]个?[^~]{0,6}(?:计时|定时|timer|表|闹钟|倒计时|一起|同时)|两个都|同时|(?:一个|第一)[^~]*~.*(?:一个|第二|另)|~[^~]{0,3}一个.*~[^~]{0,3}一个|^[两三]个/iu, ZH_PAIR = rx(`^(?:${ZH_NAME}[，,\\s]*(?:要|得)?~[，,、和\\s]*){2,}$`);
 /** Home By is open and a day's lengths were held to the computer: it has added nothing, and says so. */
-const heldForIt = (said) => (several(said)?.reply ? { reply: said.zh ? '什么也没添加。请在 Home By 里轻点，再说一次。' : 'Nothing added. Tap in Home By, then say it again.' } : null);
+const heldForIt = (said) => (several(said)?.reply ? { reply: said.zh ? '什么也没添加。请在“几点下班”里轻点，再说一次。' : 'Nothing added. Tap in Home By, then say it again.' } : null);
 const ASKS_TIMERS = /\b(?:timers?|timing|countdown|count(?:ing)? down|set|start|alarms?|remind|wake|buzz|give|put|need)\b|计时|定时|倒计时|提醒|闹钟|定|设|开始|叫我/i;
 function several(said) {
   const all = measured(said, { bare: true }), { m, text, times } = all, n = times.length;
@@ -417,7 +417,7 @@ function several(said) {
   const say = said.zh ? `设${'两两两三四五六七八'[n] ?? '两'}个计时器：${times.map((t, i) => inWords(t.seconds, true) + names[i]).join('，')}`
     : `Set timers for ${times.map((t, i) => `${inWords(t.seconds)}${names[i] ? ` for ${names[i]}` : ''}`).join(' and ')}`;
   // "budget 45 minutes, email 20" may be a plan for the day: lengths beside things start nothing unasked
-  if (names.every(Boolean) && !ASKS_TIMERS.test(said.s)) return { sure: true, reply: said.zh ? `没有开始计时。要计时，请说：${say}。要安排今天，请说：打开 Home By。` : `Nothing was started. For timers, say: ${say[0].toLowerCase()}${say.slice(1)}. For your day, say: open Home By.` };
+  if (names.every(Boolean) && !ASKS_TIMERS.test(said.s)) return { sure: true, reply: said.zh ? `没有开始计时。要计时，请说：${say}。要安排今天，请说：打开几点下班。` : `Nothing was started. For timers, say: ${say[0].toLowerCase()}${say.slice(1)}. For your day, say: open Home By.` };
   return { say };
 }
 
