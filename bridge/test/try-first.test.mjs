@@ -206,8 +206,10 @@ test('on Home: words for an open app reach it, thanks brings no choice, and a se
 
 test('pressed quickly, all three sentences are done; whoever goes to Settings meanwhile stays there', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
+  // each is shown when it is done; which of them comes last depends on how busy the computer is
+  await page.evaluate(() => { const lens = document.querySelector('#lens'), seen = (window.seenOnLens = []); new MutationObserver(() => seen.push(lens.textContent)).observe(lens, { childList: true, characterData: true, subtree: true }); });
   await page.evaluate(() => { for (const b of document.querySelectorAll('#home-sentences button')) b.click(); });
-  await until('the list, last', async () => /milk[\s\S]*eggs/.test(await words(page)));
+  for (const [what, want] of [['the timer', /^Timer\s+(?:10:00|9:5\d)/], ['the list', /milk[\s\S]*eggs/], ['the app', /Push-Ups\s+0 today/]]) await until(what, async () => (await page.evaluate(() => window.seenOnLens)).some((s) => want.test(s)));
   assert.deepEqual((await w.get('pc/own-apps', { from: 'computer' })).json.apps.filter((a) => !a.included).map((a) => a.name), ['Push-Ups']);
   let go; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { await held; await r.continue(); });
   await page.evaluate(() => { const all = document.querySelectorAll('#home-sentences button'); all[0].click(); all[2].click(); });

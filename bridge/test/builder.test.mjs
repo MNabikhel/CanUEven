@@ -414,7 +414,7 @@ test('the app looked at last is meant only until something else is said', async 
   w.runner.openNow = () => [{ session: 's', app: id }]; assert.deepEqual(w.maker.current(), { id, open: true }, 'an open one is meant all the same');
   w.maker.passed(); assert.equal(w.maker.current().id, '', 'an answer is on the display over it'); w.maker.look(id); assert.equal(w.maker.current().id, id);
 });
-test('a finished app that cannot be saved that second waits in memory and is saved a little later; stop, and a disk that stays full, end that', async (t) => {
+test('a finished app that cannot be saved that second waits in memory and is saved a little later; stop ends that, and a full disk is said at once', async (t) => {
   const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more')), reply('Two'), reply('三', COUNTER.replace('Glasses: ', '杯数：').replace('Tap: one more', '轻点：加一')), reply('Four')]), lines = [], file = (id, f) => path.join(w.dir, id, f);
   const inTurn = ((queue) => (fn) => (queue = queue.then(fn)))(Promise.resolve()), runner = { open: async () => {}, close() {}, openNow: () => [], drop() {}, fault: () => null };
   const maker = makeMaker({ store: w.store, runner, builder: () => w.builder(), inTurn, log: (...a) => lines.push(a.join(' ')), again: 50, most: 4000, told: (e) => e.message, check: async () => ({ problems: [], preview: [] }),
@@ -429,8 +429,9 @@ test('a finished app that cannot be saved that second waits in memory and is sav
   assert.equal((await settled(one)).state, 'ready'); assert.match(w.store.code(one), /Tap: more/); maker.undo(one); assert.equal(w.store.code(one), COUNTER); assert.equal(w.store.get(one).canUndo, false);
   busy = true; const two = begin('two'); await waits(two); maker.drop(two); busy = false; await new Promise((r) => setTimeout(r, 200)); assert.equal(maker.news(two).state, 'stopped'); assert.equal(w.store.list().length, 1);
   held.mock.restore(); const write = fs.writeFileSync; let full = true; t.mock.method(fs, 'writeFileSync', (to, ...rest) => { if (full && String(to).startsWith(w.dir)) throw Object.assign(new Error('ENOSPC: write'), { code: 'ENOSPC', syscall: 'write' }); return write(to, ...rest); });
-  const three = begin('数一数', { lang: 'zh' }); now = await waits(three); assert.match(now.request, /没有空间/); maker.forget('everything'); full = false;
-  await new Promise((r) => setTimeout(r, 200)); assert.equal(maker.news(three).state, 'stopped'); assert.equal(w.store.list().length, 1);
+  // a full disk is said at once, and not tried again
+  const three = begin('数一数', { lang: 'zh' }); now = await settled(three); assert.deepEqual([now.state, now.request], ['failed', '数一数']); maker.forget('everything'); full = false;
+  assert.equal(w.store.list().length, 1);
   full = true; const four = begin('four'); now = await settled(four); full = false; assert.deepEqual([now.state, now.request], ['failed', 'four']); assert.match(now.why, /^The disk is full\./);
   assert.equal(w.asked.length, 5, 'the model was asked once for each'); assert.doesNotMatch(lines.join('\n').replace(/\|.*/g, ''), /water|数一数|four/);
 });

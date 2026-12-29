@@ -8,13 +8,18 @@
 // encrypted connection gets this far (server.mjs).
 const DAY_MS = 24 * 3600_000, MOST_PHONES = 12, LONGEST = 200_000;
 const CLOSED_MS = 150_000;                 // an open page is heard every minute (glasses/carried.js): after this long it is closed
-const copies = new Map();                  // mark -> { page, n, text, at }. page: the one whose state this is. text: its own JSON, not looked into here
+const copies = new Map();                  // mark -> { page, opened, n, text, at }. page: the one whose state this is. opened: how many pages of this phone there were by then. text: its own JSON, not looked into here
 let timer = null;
 
 function old() {
   for (const [mark, c] of copies) if (Date.now() - c.at >= DAY_MS || Date.now() < c.at - DAY_MS) copies.delete(mark);
   clearTimeout(timer);
   if (copies.size) { timer = setTimeout(old, 3600_000); timer.unref?.(); }
+}
+function put(mark, copy) {
+  copies.delete(mark);                                                     // the one heard last stands last
+  while (copies.size >= MOST_PHONES) copies.delete(copies.keys().next().value);
+  copies.set(mark, copy); old();
 }
 /** On how many phones there is something: said before a switch to a cloud service, which offers to forget everything. */
 export const carriedHeld = () => { old(); return [...copies.values()].filter((c) => c.text !== 'null').length; };
@@ -40,7 +45,10 @@ export default {
       if (!upToDate(ctx, body)) return { later: true };
       old();
       const copy = copies.get(markOf(body));
-      if (copy) Object.assign(copy, { at: Date.now(), page: ctx.page });     // the page opened last is the one that counts
+      // The page opened last is the one that counts, also where there is nothing yet: what the one before it sent can still be on its way
+      const opened = Number(body.opened) || 0;
+      if (!copy) put(markOf(body), { page: ctx.page, opened, n: 0, text: 'null', at: Date.now() });
+      else if (opened >= (copy.opened ?? 0)) Object.assign(copy, { at: Date.now(), page: ctx.page, opened });      // else: the request of a page that is closed by now came late
       return { n: copy?.n ?? 0, kept: copy ? JSON.parse(copy.text) : null };
     },
     /** { mark, n, kept, wiped, work, again }: how it stands on this phone now; kept null: nothing there, which is held too,
@@ -54,11 +62,9 @@ export default {
       if (there && there.page !== ctx.page && (body.again === true || Date.now() - there.at < CLOSED_MS)) return { other: true };
       const text = JSON.stringify(body.kept ?? null);
       if (text.length > LONGEST) { copies.delete(mark); return { no: true }; }
-      copies.delete(mark);                                                 // the one heard last stands last
-      while (copies.size >= MOST_PHONES) copies.delete(copies.keys().next().value);
-      copies.set(mark, { page: ctx.page, n: Number(body.n) || 0, text, at: Date.now() });
-      old();
-      return { ok: true };
+      const opened = Math.max(Number(body.opened) || 0, there?.opened ?? 0);
+      put(mark, { page: ctx.page, opened, n: Number(body.n) || 0, text, at: Date.now() });
+      return { ok: true, opened };
     },
   },
 };
