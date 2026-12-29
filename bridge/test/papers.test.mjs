@@ -283,6 +283,18 @@ test('other words from the model find what the question\'s own words do not', ()
   assert.match(find(both, 'can I bring my hamster', { other: ['pets', 'animals', 'the'] })[0].key, /small animals/);
   assert.match(find(both, '加班费怎么算', { other: ['payment', 'hours', 'overtime', 'rate'] })[0].key, /^Overtime is paid/, 'the sentence with most of the words');
 });
+test('"check out" and "check in" are looked for as "check-out" and "check-in"; "check in my lease" only says where to look', () => {
+  const hotel = takeApart({ id: 'h', name: 'Hotel', text: 'Lakeside Hotel\nCheck-in starts at 3 pm on the day of arrival.\nBreakfast is served from 7 to 10 on the terrace.\nCheck-out is until 11:00 in the morning.' });
+  const flat = takeApart({ id: 'f', name: 'Flat', text: 'Holiday flat\nGuests check in from 4 pm with the code.\nThe wifi password is lemon and stands on the fridge.\nPlease check out by 10:00 and leave the keys.' });
+  const lease = takeApart({ id: 'l', name: 'Lease', text: 'Lease of the flat\nThe deposit is 1800 euros.\nThe notice period is three months.' });
+  for (const [q, inHotel, inFlat] of [['when must I check out', /Check-out is until 11/, /check out by 10/], ['when do we have to check out of the room', /Check-out is until 11/, /check out by 10/], ['when can I check in', /Check-in starts at 3/, /check in from 4/], ['what time is check-out', /Check-out is until 11/, /check out by 10/]]) {
+    assert.match(find([hotel], q)[0]?.key ?? '', inHotel, q); assert.match(find([flat], q)[0]?.key ?? '', inFlat, q); assert.deepEqual(find([lease], q), [], q);
+  }
+  const zh = takeApart({ id: 'z', name: '酒店', text: '湖边酒店\n下午三点以后可以入住。\n早餐从七点到十点。\n请在上午十一点前退房。' });
+  for (const [q, want] of [['几点办理入住', /三点以后可以入住/], ['什么时候可以入住', /三点以后可以入住/], ['几点退房', /十一点前退房/], ['几点前要办理退房', /十一点前退房/]]) assert.match(find([zh], q)[0]?.key ?? '', want, q);
+  for (const [q, want] of [['check in my lease what the deposit is', /1800 euros/], ['check out the lease for the notice period', /three months/], ['check in which paper the deposit is', /1800 euros/]]) assert.match(find([hotel, flat, lease], q)[0]?.key ?? '', want, q);
+});
+
 test('sentences end where they end', () => {
   assert.deepEqual(sentences('See No. 5 and Dr. Smith at 6 p.m. on Monday. The fee (e.g. 3.50) is due. "Really?" Yes.'), ['See No. 5 and Dr. Smith at 6 p.m. on Monday.', 'The fee (e.g. 3.50) is due.', '"Really?"', 'Yes.']);
   assert.deepEqual(sentences('押金为两个月。三十天内退还！好'), ['押金为两个月。', '三十天内退还！', '好']);
