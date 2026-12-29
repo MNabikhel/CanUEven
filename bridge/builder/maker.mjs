@@ -148,18 +148,32 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     if (was.included || !was.recipe || busy(jobs.get(id))) return null;
     return changedRecipe({ ...was.recipe, name: was.name }, String(said), was.lang ?? 'en', new Date(now()), { alreadySo: true });
   }
-  /** A wish, or a change to an app made this way, that needs no model: { id, name, change } once it is saved. null: it is one
-   *  for begin(). Nothing of it leaves this computer, also not with a cloud service chosen. */
+  /** The app that was made of the same wish before and is still what it was wished to be: it holds what the wearer counted. Not
+   *  when they ask for "another" one; one with a goal or a name of its own is another app anyway. */
+  function madeBefore({ kind, fields, name }, wish) {
+    if (/\banother\b|另一[个個]/iu.test(wish)) return null;
+    const plain = (x) => JSON.stringify(x).toLowerCase().replace(/[-\s]/g, '');      // "push ups" is "push-ups": what was heard is written one way or the other
+    const same = store.list().filter((a) => !a.included && !a.broken && a.recipe?.kind === kind && plain(a.recipe.fields) === plain(fields) && !busy(jobs.get(a.id)));
+    return same.find((a) => plain(a.name) === plain(name)) ?? same[0] ?? null;
+  }
+  /** A wish, or a change to an app made this way, that needs no model: { id, name, change } once it is saved; had: that app was
+   *  there already, and nothing was made. null: it is one for begin(). Nothing of it leaves this computer, also not with a cloud
+   *  service chosen. */
   async function atOnce(request, { id = '', lang = 'en', stays = false } = {}) {
     const wish = String(request ?? '').replace(/\s+/g, ' ').trim(), t0 = Date.now();
     if (!wish || wish.length > MAX_REQUEST) return null;
     const was = id ? store.get(id) : null, recipe = was ? recipeChange(id, wish) : recipeFor(wish, lang, new Date(now()));
     if (!recipe) return null;
+    const there = () => { const had = was ? null : madeBefore(recipe, wish); if (had) look(had.id); return had && { id: had.id, name: had.name, change: false, had: true }; };
+    const had = there();
+    if (had) return had;
     if (recipe.same) { look(id); return { id, name: was.name, change: true, same: true }; }       // "goal 20" when it is 20: no model, no new version
     const marked = stays === true || builder().workIq === true;           // as it was said: the settings can change below
     const speaks = was?.lang ?? lang, { about, code } = appOf(recipe, speaks);
     const seen = await tryApp({ code, about, lang: speaks, steps: [] }), first = seen.screens[0];      // its first picture; and it is not saved unless it opens
     if (!seen.ok || !first?.shapes) { log(`an app that needs no model did not open, so a model builds it (${recipe.kind})`); return null; }
+    const meanwhile = there();                                             // said twice in one second
+    if (meanwhile) return meanwhile;
     if (was && busy(jobs.get(id))) return null;
     if (was && store.get(id).updated !== was.updated) return atOnce(request, { id, lang, stays: marked });   // changed meanwhile: from what is there now
     // a name it got because another app had the same one stays, unless the change was about the name
@@ -466,6 +480,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     passed() { put(looks, { id: '', at: 0, under: openHere().at(-1) ?? '' }); },
     openHere,
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
+    /** The app that was finished last since CanUEven was started and is still there: { id, name, change }, or null. */
+    lastDone: () => { const d = [...done].reverse().find(([id]) => !jobs.has(id) && store.list().some((a) => a.id === id)); return d ? { id: d[0], name: store.get(d[0]).name, change: d[1].change } : null; },
     jobs: () => [...jobs.values()].map(view),
     /** Its words stay out of the log and away from cloud services. */
     marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch (e) { return e.status !== 404; } },      // cannot be read: rather too careful

@@ -179,7 +179,7 @@ test('the glasses: today\'s screen first, then the sketch, a change said meanwhi
   assert.ok(wordsOf(g.shows()).includes('Then: make the number bigger')); assert.match(g.on(), /Then: make the number bigger/); await g.pass(5); assert.ok(!wordsOf(g.shows()).some((x) => /^Then/.test(x)), 'three seconds'); assert.doesNotMatch(g.on(), /Then/);
   await w.next(); await g.pass(4); assert.ok(wordsOf(g.shows()).includes('泡几分钟？'));
   await w.next(); const { id } = await w.settled(w.maker.jobs()[0]?.id ?? w.store.list()[0].id); await g.pass(4);
-  const ready = g.shows(); assert.equal(ready.bottom, 'Tap: open   Down: make that change'); assert.deepEqual(wordsOf(ready), ['0', 'Then: make the number bigger']); assert.equal(ready.shapes[0].light, undefined, 'full brightness'); assert.match(ready.words, /"Tea Timer" is ready\./);
+  const ready = g.shows(); assert.equal(ready.bottom, 'Tap: open   Down: make that change'); assert.deepEqual(wordsOf(ready), ['0', 'Then: make the number bigger', 'Ready']); assert.equal(ready.shapes[0].light, undefined, 'full brightness'); assert.match(ready.words, /"Tea Timer" is ready\./);
   await g.pass(30); assert.equal(w.asked, 1, 'never by itself');
   g.tools.down(); g.tools.down(); await w.writes(); await g.pass(4); assert.equal(w.asked, 2); assert.equal(g.posts.filter(([n]) => n === 'builder-then').length, 1); assert.ok(wordsOf(g.shows()).includes('Changing your app')); assert.equal(w.maker.job(id).request, 'make the number bigger'); assert.equal(w.maker.waits(), 0);
   await w.next(); await w.settled(id); await g.pass(4); assert.equal(g.shows().bottom, 'Tap: open   Double tap: later'); assert.match(g.shows().words, /is changed/);
@@ -259,6 +259,19 @@ test('a change said while an app was made is gone after ten minutes and with a n
 test('"what do you know about me?" names a waiting change also while another app is made', async () => {
   const w = workshop([[HALF, whole()], [HEAD, whole()]]), { id } = w.maker.begin('a tea timer'); await w.writes(); w.maker.later(id, 'make it blue', 'en'); await w.next(); await w.settled(id);
   w.maker.begin('a book list'); await w.writes(); assert.match(builder.held({ maker: w.maker }).en, /being built[^]*a change you asked for/);
+});
+
+test('an app that is ready says so over its first picture, which else looks as if it were open: new, changed, and with a change or an idea beside it', async () => {
+  const first = { shapes: [{ text: '0', at: [288, 120], size: 90 }], words: 'It is 0' }, name = 'Bin Day';
+  for (const [lang, news, want] of [
+    ['en', {}, ['"Bin Day" is ready.']], ['en', { change: true }, ['"Bin Day" is changed.']], ['zh', {}, ['“Bin Day”做好了。']], ['zh-Hant', { change: true }, ['「Bin Day」改好了。']],
+    ['en', { idea: 'show the week' }, ['Idea: show the week', 'Ready']], ['en', { change: true, then: 'make it bigger' }, ['Then: make it bigger', 'Changed']], ['zh', { idea: '显示一周' }, ['建议：显示一周', '做好了']],
+    ['en', { name: 'A name that is so long that no line of the glasses has room for all of it' }, ['Ready']],
+  ]) {
+    let on = null; const tools = makeTools({ draw: (text, full, picture) => { on = picture; }, get: async () => ({ id: 'a', state: 'ready', name, first, ...news }), post: async () => ({}), deaf() {} });
+    tools.take({ kind: 'builder', do: 'watch', id: 'a', lang }); await new Promise((r) => { setTimeout(r, 5); }); tools.tick();
+    assert.deepEqual(on.shapes.filter((x) => x.text).map((x) => x.text), ['0', ...want]); const { over, off, small } = drawingProblems(on.shapes); assert.deepEqual([over, off, small], [undefined, undefined, undefined], want[0]);
+  }
 });
 
 test('on the ready screen the change that waits stands where it covers nothing of the app', () => {

@@ -282,8 +282,15 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   };
 
   // ---- one action -------------------------------------------------------------------------
-  async function perform({ id, values }, { said, state, language, at }) {
-    const action = ACTIONS[id], kind = kindOf(id, state);
+  async function perform({ id, values }, { said, state, language, at, picked = false, what }) {
+    const action = ACTIONS[id];
+    let kind = kindOf(id, state), run = action.run;
+    // with a cloud service that builds, a wish waits for a press. One that needs no AI does not: nothing leaves this computer.
+    // Never one that a model picked: it runs nothing
+    if (kind === 'press' && action.free && said && !picked) {
+      const got = await quiet(() => action.free({ ...hands, language, state, at }, values, what), null);
+      if (got) { kind = 'chat'; run = async () => got; }
+    }
     hands.log(`chat: ${id}`);
     const shown = (place) => (place ? { place, ...(Object.keys(values).length ? { values } : {}) } : undefined);
     if (kind === 'press') {
@@ -299,7 +306,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (said && action.ask && action.takes(state)) return add({ said, text: pick(language, action.ask), choose: [{ label: pick(language, action.label), do: { action: id, values } }] });
     let out;
     const was = { cleared, switched };
-    try { out = await action.run({ ...hands, language, state, at }, values); } catch (e) { return add({ said, text: sentence(e, language) }); }
+    try { out = await run({ ...hands, language, state, at }, values); } catch (e) { return add({ said, text: sentence(e, language) }); }
     // "stop using Claude" begins a new conversation itself: its answer is the first line of that one. Forgotten for another reason: not kept
     if (saying === was.cleared && cleared - was.cleared === switched - was.switched) saying = cleared;
     const own = out.help ? words(out.help, state, language) : null;
@@ -381,7 +388,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (part?.spends) {
       // a change stays a change: the press must not build a second app
       const wish = text.slice(0, 600);
-      return perform(part.app ? { id: 'apps.change', values: { app: part.app, change: wish } } : { id: 'apps.build', values: { wish } }, context);
+      return perform(part.app ? { id: 'apps.change', values: { app: part.app, change: wish } } : { id: 'apps.build', values: { wish } }, { ...context, what: part.what });
     }
     if (part) {
       // nobody is there to build it: said so, with the button that chooses an AI when none is chosen. The wish waits under Apps
@@ -510,7 +517,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const c = checked(chosen.action, chosen.values);
       const kind = c && kindOf(c.id, state);
       // a model never runs anything and never opens a press; with a cloud builder a wish shows where to press
-      if (kind === 'show' || (kind === 'press' && ACTIONS[c.id].kind === 'chat')) return perform(c, context);
+      if (kind === 'show' || (kind === 'press' && ACTIONS[c.id].kind === 'chat')) return perform(c, { ...context, picked: true });
       if (kind === 'chat') return add({ said: text, text: pick(language, FIXED.meant), choose: [{ label: labelled(c.id, c.values, language), do: { action: c.id, values: c.values } }] });
     }
     // what is sure is read from the written help

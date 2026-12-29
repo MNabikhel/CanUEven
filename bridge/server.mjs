@@ -665,7 +665,10 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     kept: () => kept,
     forget: forgetAll,
     wiped: () => wiped, workIqAt: () => workIqLeftAt,
-    apps: () => appList().length + maker.names().filter((a) => !a.included).length,
+    pageBuilds: () => [...jobs.values()].some((j) => j.state === 'building'),
+    /** Wishes for the computer that wait on the screen Apps, or that did not work: in memory only, so they are not among what is saved. */
+    pageWishes: () => [...jobs.values()].filter((j) => j.state === 'failed' && !j.change).length,
+    apps: () => appList().filter((a) => a.state !== 'failed').length + maker.names().filter((a) => !a.included).length,
     maker, builderView: () => builderView(env, now.builder), cameBuilder: cameWith.builder,   // a wish goes where it went when it was said
     model: async () => (await now.provider.model()).id,
     // in turn, so that it does not land between another question and its answer; not when the conversation
@@ -865,7 +868,7 @@ async function chatRules(text, at = {}) {
   return {
     name: wanted.feature.name,
     spends: wanted.feature.name === 'builder' && ['build', 'change', 'answer', 'confirm', 'offer', 'might', 'yes'].includes(wanted.asked.do) && !wanted.asked.undo && !wanted.asked.redo,
-    does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
+    does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined, what: wanted.asked.change ?? wanted.asked.wish,
     async run() {
       aside = true;                                                       // as in ask-text
       ctx.before = deskBefore(history, ctx.turn);
@@ -1056,6 +1059,13 @@ function startBuild(request, id = '', { stays = false, tapped = false, looked = 
   return job;
 }
 
+/** A wish said on the glasses that a cloud service would build here: it waits on the screen Apps, and nothing is sent before "Build it" is pressed there. */
+function waitsForPress(request) {
+  const want = String(request).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), id = newAppId();
+  for (const [other, j] of jobs) if (j.unchosen && !j.change && j.request === want) jobs.delete(other);      // as in startBuild
+  jobs.set(id, { id, request: want, state: 'failed', unchosen: true, wished: true, error: 'You asked for it on the glasses. Nothing is built yet.', written: 0, startedAt: Date.now(), change: false, stays: stayed.has(mark(want)) });
+}
+
 /** As for an app of the glasses (builder/maker.mjs, unbuilt): is nobody there to build this page? It fails by itself, and waits on the screen Apps. */
 async function pageUnbuilt(job, chinese) {
   const e = await nobodyFor(job.here ?? cfg.builder.provider);
@@ -1075,7 +1085,7 @@ function appList() {
     };
   });
   const fresh = [...jobs.values()].filter((j) => !j.change)
-    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, ...(j.unchosen ? { unchosen: true } : {}), stays: j.stays, written: j.written, created: j.startedAt,
+    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, ...(j.unchosen ? { unchosen: true } : {}), ...(j.wished ? { wished: true } : {}), stays: j.stays, written: j.written, created: j.startedAt,
       ...(j.state === 'building' ? progressOf(j) : {}), ...(j.fixing && j.state === 'building' ? { fixing: true } : {}) }));
   return [...fresh.reverse(), ...saved];
 }
@@ -2501,9 +2511,10 @@ async function api(req, res, route, query) {
       try {
         // a sentence alone starts no build at a cloud service: that takes a press where its name and the words stand
         const company = cameWith.builder?.provider.cloud && !cfg.builder.workIq ? companyFor(cameWith.builder) : '';
+        if (company) waitsForPress(want);
         if (company) reply = isChinese(text)
-          ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company.replace(' and ', ' 和 ')}。`, cfg.chinese)
-          : `Nothing is built yet. On the computer, open Apps and press Build: only then are your words sent to ${company}.`;
+          ? await inChosenScript(`还没有制作：这要在电脑上做。你的要求留在电脑的“应用”页面，关闭 CanUEven 前都在。在那里按“开始制作”，这些话才会发给 ${company.replace(' and ', ' 和 ')}。`, cfg.chinese)
+          : `Nothing is built yet: this one is for the computer. Your wish waits there under Apps until CanUEven is closed. Press Build it there: only then are your words sent to ${company}.`;
         else {
           const job = startBuild(want, '', { then: cameWith.builder }), not = await pageUnbuilt(job, isChinese(text));
           tool = not && { kind: 'builder', do: 'unbuilt', id: job.id, none: not.none, text: not.text, lang: !isChinese(text) ? 'en' : cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh' };

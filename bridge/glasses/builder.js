@@ -106,7 +106,7 @@ function freeOf(places, taken) {
   return at ? { at, clear: [] } : { at: places[0], clear: [{ box: [places[0][0], places[0][1], places[0][2] - places[0][0], places[0][3] - places[0][1]], fill: 0 }] };
 }
 /** A change that was said, over one edge of whatever is shown: the upper one, or with low the lower one. */
-const noteOn = (then, low = false) => { const top = low ? FLOOR - 38 : 0, rule = low ? top : 38; return [{ box: [0, top, 576, 38], fill: 0 }, { path: [16, rule, 560, rule], line: 4, width: 2 }, { text: then, at: [16, top + 19], size: 22, room: 544 }]; };
+const noteOn = (then, low = false, done = '') => { const top = low ? FLOOR - 38 : 0, rule = low ? top : 38; return [{ box: [0, top, 576, 38], fill: 0 }, { path: [16, rule, 560, rule], line: 4, width: 2 }, { text: then, at: [16, top + 19], size: 22, room: 544 }, ...(done ? [{ text: done, at: [560, top + 19], size: SMALL, light: 9, align: 'right' }] : [])]; };
 /** The sketch at its true size and place, dim, the newest shape brighter; a small ring with how far it is, and to which
  *  company the wish went. These two stand at the top, or in a lower corner when the sketch has something there. */
 export function sketchPicture({ shapes, last = -1, step, beat = 0, label, sent = '', then = '', bottom }) {
@@ -179,10 +179,10 @@ export const offerPicture = ({ title, name = '', wish, covers = '', bottom }) =>
   ...(covers ? [{ text: covers, at: [28, 204], size: 21, light: 8, room: 520, lines: 2 }] : []),
 ] });
 /** The app that is ready: its own first picture out of the trial run, as it will look. */
-export const readyPicture = ({ first, then = '', bottom }) => {
+export const readyPicture = ({ first, then = '', done = '', bottom }) => {
   // where nothing of the app stands, so that its title stays whole
   const low = then && freeOf([[0, 0, 576, 40], [0, FLOOR - 40, 576, FLOOR]], placesOf(first.shapes)).at[1] > 0;
-  return { bottom, shapes: [...first.shapes, ...(then ? noteOn(then, low) : [])] };
+  return { bottom, shapes: [...first.shapes, ...(then ? noteOn(then, low, done) : [])] };
 };
 
 export default {
@@ -214,7 +214,7 @@ export default {
       try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: failure(was.lang, e.message) }; }
       if (got.again) { if (shown === was) { shown = { ...got.again, state: 'offer', step: 'ask', at: now() }; redraw(); } return; }      // another company now: asked again
       if (got.unbuilt) { if (shown === was) { shown = unbuilt(got.unbuilt); redraw(); } return; }
-      if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: was.wish }); return; }   // it needed no model
+      if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: got.said ?? was.wish }); return; }   // it needed no model
       if (got.id) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
       if (got.made) { heard(got.id, { state: 'ready', name: got.name, change: false }); return; }
       if (got.id) { askedAt = 0; look(); }
@@ -374,9 +374,14 @@ export default {
         }
         // a notice is words the wearer has to get: what was hidden, a name that stayed, finished before the stop
         if (s?.state === 'ready' && (s.forgets || s.sameName || s.finished)) return null;
-        if (s?.state === 'ready' && (pixelsOf(noted(s)) * 22) / 17.5 > 544) return null;     // drawn (noteOn), the kept changes would be cut
-        if (s?.state === 'ready' && !s.first?.shapes && !s.text && s.name) return { words: words(), ...donePicture({ name: s.name, done: s.change ? t.isChanged : t.isReady, note: noted(s) || ideaLine(s, t) || (s.hint ? t.change : ''), bottom: readyKeys(s, t) }) };
-        if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ first: s.first, then: noted(s) || ideaLine(s, t), bottom: readyKeys(s, t) }) };
+        // over the app's own picture stands that it is ready: without that it looks open, and a tap seems to count. What does not fit is read as text
+        const said = s?.state === 'ready' ? noted(s) || ideaLine(s, t) : '', done = s?.change ? t.isChanged : t.isReady;
+        if (lengthOf(s?.first?.shapes ? said : noted(s ?? {}), 22) + (said && s.first?.shapes ? 24 + lengthOf(done, SMALL) : 0) > 544) return null;
+        if (s?.state === 'ready' && !s.first?.shapes && !s.text && s.name) return { words: words(), ...donePicture({ name: s.name, done, note: said || (s.hint ? t.change : ''), bottom: readyKeys(s, t) }) };
+        if (s?.state === 'ready' && s.first?.shapes) {
+          const title = titled(s, t), line = said || (lengthOf(title, 22) > 544 ? done : title);
+          return { words: words(), ...readyPicture({ first: s.first, then: line, done: said ? done : '', bottom: readyKeys(s, t) }) };
+        }
         return null;
       },
       tap() {

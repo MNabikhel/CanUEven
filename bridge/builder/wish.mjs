@@ -25,8 +25,8 @@ const ZH_JOB = '[员員]|[开開][发發](?:工程|人员|人員|者|岗|崗)|�
 // "应用程序数俯卧撑" counts with the app: only after the bare 应用 do 数, 文, 题 make another word of it
 const ZH_APP = `(?:(?:应用程序|應用程式|小程序|小程式)(?!${ZH_JOB})|(?:应用|應用)(?![题題文数數]|程|${ZH_JOB})|眼镜[^？?。]{0,6}工具(?!${ZH_JOB})|眼鏡[^？?。]{0,6}工具(?!${ZH_JOB}))`;
 const ZH_WANT = new RegExp(`^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?${ZH_APP}[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$`, 'u');
-// 做一个应用，显示我接下来的两个会议: what it does comes after the word for it, with or without a comma
-const ZH_MAKE = new RegExp(`^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?${ZH_APP}[，,、：:]?[^？?]{2,300})$`, 'u');
+// 做一个应用，显示我接下来的两个会议: what it does comes after the word for it, with or without a comma (另一个 stays in the wish: it says that a second one is wanted)
+const ZH_MAKE = new RegExp(`^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個|(?=另一[个個]))([^？?]{0,40}?${ZH_APP}[，,、：:]?[^？?]{2,300})$`, 'u');
 const ZH_ONE_THAT = /^(?:一个|一個|一款)(?!很|非常|好|不错|不錯|最|更|新|旧|舊|老|有名|著名|有趣|免费|免費|流行|常用|[我你他她](?!的)|大家)([^？?，,。]{2,60}的小?(?:应用|應用|小程序|小程式))$/u;
 const ZH_SOMETHING = /^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我|给我|給我)?(?:做|弄)(?:一个|一個|个|個|点|點)?小?(?:东西|東西)(?:来|來)?[，, ]*((?:帮我|幫我|给我|給我|能|可以|用来|用來)*(?:记|記|数|數|提醒|统计|統計).{1,200})$/u;
 const ZH_BARE = /^(?:请|請|帮我|幫我|给我|給我)*(?:做|创建|創建|制作|製作)(?:一个|一個|个|個)?(?:眼镜|眼鏡)?(?:上的)?(?:小)?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)(?:吧)?$/u;
@@ -48,8 +48,8 @@ const MAKE_ME = /^(?:(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:make|
 const ON_COMPUTER = /\b(?:on|for|in) (?:my|the|this) (?:computer|laptop|pc|mac|desktop|browser|big screen|screen of (?:my|the) computer)\b|\b(?:web ?page|web ?site|web app|desktop app|in (?:a|the) browser)\b|(?:电脑|電腦|浏览器|瀏覽器|网页|網頁)/iu;
 const ON_GLASSES = /\b(?:on|for|in) (?:my|the|these) (?:smart )?glasses\b|\bglasses app\b|眼镜|眼鏡/iu;
 // The glasses show lines of text and know four touches. What lives from pictures, drawing, a keyboard or
-// something that moves many times a second is a page on the computer.
-const NEEDS_A_SCREEN = /\b(?:ping ?pong|pong|tetris|snake|pac-?man|breakout|asteroids|space (?:shooter|invaders)|flappy|platform(?:er| game)|racing|race car|shooter|shooting|pinball|air hockey|minesweeper|solitaire|chess|checkers|sudoku|2048|bricks?|arcade|jump(?:ing)? game|draw(?:ing)?|paint(?:ing)?|sketch|whiteboard|canvas|photo|picture|image|piano|drum|synth|music maker|animation|animated|3d|map|charts?|graphs?|spreadsheet|calculator with buttons|mouse|keyboard|typing)\b|乒乓|贪吃蛇|貪吃蛇|俄罗斯方块|俄羅斯方塊|赛车|賽車|射击|射擊|打砖块|打磚塊|扫雷|掃雷|象棋|数独|數獨|画画|畫畫|绘图|繪圖|画板|畫板|钢琴|鋼琴|动画|動畫|太空/iu;
+// something that moves many times a second is a page on the computer. Not a chart or a graph: the glasses draw those (docs/apps.md).
+const NEEDS_A_SCREEN = /\b(?:ping ?pong|pong|tetris|snake|pac-?man|breakout|asteroids|space (?:shooter|invaders)|flappy|platform(?:er| game)|racing|race car|shooter|shooting|pinball|air hockey|minesweeper|solitaire|chess|checkers|sudoku|2048|bricks?|arcade|jump(?:ing)? game|draw(?:ing)?|paint(?:ing)?|sketch|whiteboard|canvas|photo|picture|image|piano|drum|synth|music maker|animation|animated|3d|map|spreadsheet|calculator with buttons|mouse|keyboard|typing)\b|乒乓|贪吃蛇|貪吃蛇|俄罗斯方块|俄羅斯方塊|赛车|賽車|射击|射擊|打砖块|打磚塊|扫雷|掃雷|象棋|数独|數獨|画画|畫畫|绘图|繪圖|画板|畫板|钢琴|鋼琴|动画|動畫|太空/iu;
 const GAME = /\bgames?\b|游戏|遊戲/iu;
 const WORD_GAME = /\b(?:word|text|trivia|quiz|riddles?|guess(?:ing)?|twenty questions|20 questions|hangman|adventure|story|would you rather|truth or dare|charades|number|memory|dice|coin|spelling|rhym\w*|vocabulary|rock,? paper,? scissors|tic[ -]?tac[ -]?toe|noughts)\b|猜|谜|謎|文字|成语|成語|故事|冒险|冒險|问答|問答|骰子|记忆|記憶|石头剪刀布|石頭剪刀布|单词|單詞/iu;
 

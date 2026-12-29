@@ -60,7 +60,7 @@ const ZH = [
 ];
 const ZH_FIRST = [['help', /^(?:(?:这个|这|眼镜)?(?:要)?怎么(?:用|使用)|使用说明|我(?:还)?(?:能|可以|该|应该)说(?:些)?什么)$/u], ['hold', new RegExp(`^(?:谁能(?:看到|听到)(?:这个)?|这(?:个)?(?:是)?(?:私密|保密)的|${ZH_LEAVES_ALONE})$`, 'iu')]];
 // Traditional characters in the words above, so that one spelling of each pattern is enough
-const PLAIN = Object.fromEntries('嗎吗 剛刚 幫帮 請请 煩烦 給给 顯显 開开 還还 會会 個个 麼么 問问 說说 話话 記记 錄录 刪删 關关 這这 誰谁 聽听 對对 談谈 結结 傳传 發发 鏡镜 東东 們们 裡里 裏里 麥麦 風风 應应 該该 數数 據据 條条 離离 內内 電电 腦脑 雲云 聯联 網网 軟软 聲声 題题 資资'.split(' ').map((p) => [...p]));
+const PLAIN = Object.fromEntries('嗎吗 剛刚 幫帮 請请 煩烦 給给 顯显 開开 還还 會会 個个 麼么 問问 說说 話话 記记 錄录 刪删 關关 閉闭 這这 誰谁 聽听 對对 談谈 結结 傳传 發发 鏡镜 東东 們们 裡里 裏里 麥麦 風风 應应 該该 數数 據据 條条 離离 內内 電电 腦脑 雲云 聯联 網网 軟软 聲声 題题 資资'.split(' ').map((p) => [...p]));
 const first = (list, s) => { const found = list.find(([, is]) => is.test(s)); return found ? { do: found[0] } : null; };
 const plain = (s) => [...s].map((ch) => PLAIN[ch] ?? ch).join('');
 
@@ -267,7 +267,9 @@ export default {
       return done(text, { do: 'tell', text });
     }
     if (asked.do === 'leave') {
-      const text = pictureHeld() ? (zh ? '点两下触控板，会先忘掉图片。在首页再点两下，眼镜会先问你是否退出。' : 'A double tap forgets the picture first. After that, a double tap on the first screen leaves, and the glasses ask first.')
+      // with an app open, "this app" is that one: how to leave CanUEven would not close it. The glasses themselves are another question
+      const app = ctx.about?.kind === 'app' && !/glasses|even|眼镜|眼鏡/i.test(String(ctx.text ?? ''));
+      const text = app ? (zh ? '点两下触控板，先关掉这段话。再点两下，就关闭应用。' : 'Double tap to put these words away. Double tap once more, and the app closes.') : pictureHeld() ? (zh ? '点两下触控板，会先忘掉图片。在首页再点两下，眼镜会先问你是否退出。' : 'A double tap forgets the picture first. After that, a double tap on the first screen leaves, and the glasses ask first.')
         : zh ? '在首页点两下触控板，眼镜会先问你是否退出。' : 'Double tap on the first screen. The glasses ask first.';
       return done(text, { do: 'tell', text });
     }

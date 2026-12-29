@@ -161,6 +161,10 @@ function plainUndo(said) {
 }
 const AWAY = /\b(?:scrap|bin|remove|delete) (?:that|it)\b/i;            // after a question these are about what was asked for (a note, a list), and bring nothing back
 const lastChanged = (name) => [`What you said last changed nothing. To take back the app's last change, say "undo the change to ${name}".`, `上一句话什么都没有改。要撤销这个应用的上一次修改，请说“恢复${name}的上一个版本”。`];
+const tapBut = (name) => [`To take back the app's last change, say "undo the change to ${name}".`, `要撤销这个应用的上一次修改，请说“恢复${name}的上一个版本”。`];
+/** "undo that" once more, with the app that just went back on the display: it takes nothing older by itself, so what does is named. */
+const backAlready = ({ name, canUndo }) => (canUndo ? [`Taken back already. To go back one change more, say "undo the change to ${name}".`, `已经撤销了。要再退回一次修改，请说“恢复${name}的上一个版本”。`]
+  : ['Not taken back: there is no earlier version of this app.', '没有撤回：这个应用没有更早的版本。']);
 
 const SLIP = /^(?:(?:oh|no|wait|oops|sorry)[,.! ]+)*(?:that was (?:a mistake|an accident|wrong)|i (?:did not|didn['’]t) (?:mean|want) (?:that|to do that))[.! ]*$/i;
 function match(text, ctx) {
@@ -294,6 +298,9 @@ export default {
     // just is null when what cannot be taken back was a tap, with a question since
     const real = asked.nothing || !just ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx, just, asked.phrase));
     if (asked.back) return { reply: said(SAY.back), tool: { kind: asked.back, do: 'undo' } };
+    /** The app on the display (kind: how it is there), if it has what is asked. */
+    const shown = (kind, has) => (ctx.about?.kind === kind && ctx.about.id && ctx.maker?.list?.().find((a) => a.id === String(ctx.about.id) && has(a))) || null;
+    if (asked.cannot === 'tap') { const app = shown('app', (a) => a.canUndo && !a.included); return { reply: [said(SAY.tap), app && said(tapBut(app.name))].filter(Boolean).join(ctx.zh ? '' : ' ') }; }
     if (asked.cannot) return { reply: said(SAY[asked.cannot === true ? 'cannot' : asked.cannot]) };
     // "take the eggs off", said twice: the second changed nothing, and what the first took off is what is meant
     const last = ctx.about?.last, offered = last?.kind === 'list' && last.did === 'off' && Date.now() - last.at < 10 * 60000;
@@ -303,7 +310,8 @@ export default {
       if (offered) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
       // with an app up that was changed before, "nothing was changed just now" would not be so: how to take that back
       const app = ctx.about?.kind === 'app' && glassApps(ctx).store.list().find((a) => a.id === String(ctx.about.id) && a.canUndo);
-      return { reply: app ? said(lastChanged(app.name)) : said(SAY.justNow) };
+      const went = shown('builder', (a) => a.canRedo && !ctx.maker.job(a.id));      // not over a change that failed: nothing went back then
+      return { reply: said(app ? lastChanged(app.name) : went ? backAlready(went) : SAY.justNow) };
     }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
     // "never mind" and its like that dropped nothing are no sentence of their own: "undo" still reaches what was done before

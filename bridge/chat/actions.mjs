@@ -137,6 +137,13 @@ function changing(hands, id, before) {
 }
 /** Nobody is there to build it (builder/maker.mjs, unbuilt): that, and no build is waited for. */
 const notBuilt = ({ none, text }) => ({ ...say(text, text), place: '', needsAi: none });
+/** It needed no AI (builder/recipes.mjs): there at once, or there already, and nothing was sent. */
+const thereNow = (hands, { id, name, had }) => had && hands.state?.off?.includes(`app:${id}`) ? { ...offSaid(name), place: 'assistant.may' } : { ...(had
+  ? say(`You have this app already: "${name}". On the glasses, say: open ${name}. For a second one, say: make me another app that ...`, `你已经有“${name}”了。在眼镜上说：打开${name}。想再要一个，请说：做另一个应用，……`)
+  : say(`"${name}" is ready. It cost nothing, and nothing was sent. On the glasses, say: open ${name}.`, `“${name}”做好了。没有收费，也没有发送任何内容。在眼镜上说：打开${name}。`)), place: 'apps.list' };
+/** The same for a change: made, or it was like that. null: an AI has to make it. */
+const changedNow = (hands, name, { id, made, same }, before) => (same ? { ...say('It is already like that.', '已经是这样了。'), place: 'apps.list' }
+  : made ? { ...say(`"${name}" is changed. It cost nothing, and nothing was sent.`, `“${name}”改好了。没有收费，也没有发送任何内容。`), place: 'apps.list', change: changing(hands, id, before) } : null);
 const BEING_BUILT = say('It is being built. That takes a few minutes.', '正在制作，需要几分钟。');
 
 // ---- what is wrong --------------------------------------------------------------------
@@ -447,8 +454,14 @@ export const ACTIONS = {
     kind: 'chat', place: 'apps.building', pressPlace: 'apps.build', notice: 'N2', about: 'Build a new app from a description', label: say('Build this app', '制作这个应用'), values: { wish: words(600) },
     en: 'Building costs money with the service that builds your apps. Press the button to start.', zh: '制作应用的服务会收费。请自己按按钮开始。',
     done: done('It is being built.', '正在制作。'), holds: (s) => s.building > 0,
+    // free: only what needs no AI, so nothing is sent and nothing costs; null when it does need one, and then it is a press
+    async free(hands, { wish }, what = wish) {
+      const got = await call(hands, 'POST', 'own-apps-build', { request: what, free: true });
+      return got.made ? thereNow(hands, got) : null;
+    },
     async run(hands, { wish }) {
       const got = await call(hands, 'POST', 'own-apps-build', { request: wish });
+      if (got.made) return thereNow(hands, got);
       if (got.computer) {
         const job = hands.pages.build(wish), not = await hands.pages.unbuilt?.(job);
         if (not) return notBuilt(not);
@@ -462,11 +475,17 @@ export const ACTIONS = {
     kind: 'chat', place: 'apps.building', pressPlace: 'apps.build', notice: 'N2', about: 'Change an app: the one that is open, or the one named', label: say('Change the app', '修改应用'), values: { ...APP, change: words(600) },
     en: 'Changing an app costs money with the service that builds your apps. Press the button to start.', zh: '修改应用的服务会收费。请自己按按钮开始。',
     done: done('It is being changed.', '正在修改。'), holds: (s) => s.building > 0,
+    async free(hands, values, what = values.change) {                                             // as for a new one
+      const [app, other] = appsMeant(hands.state, values.app, hands.at);
+      if (!app || other || hands.state.off?.includes(`app:${app.id}`)) return null;
+      const before = await stamp(hands, app.id);
+      return changedNow(hands, app.name, await call(hands, 'POST', 'own-apps-change', { id: app.id, request: what, free: true }), before);
+    },
     run: (hands, values) => onApp(hands, 'apps.change', values, async (app) => {
       const before = await stamp(hands, app.id);
-      const { id, same, unbuilt } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      const got = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change }), { id, unbuilt } = got, now = changedNow(hands, app.name, got, before);
       if (unbuilt) return notBuilt(unbuilt);
-      if (same) return say('It is already like that.', '已经是这样了。');
+      if (now) return now;
       return { ...BEING_BUILT, work: { id }, job: { id, change: true }, change: id === app.id ? changing(hands, id, before) : undefined };
     }),
   },
