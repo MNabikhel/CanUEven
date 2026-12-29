@@ -135,18 +135,17 @@ export default {
         }
         else if (tool.do === 'undo') {
           if (!done) return tell(words.nothing);
-          const was = copy(), { label } = done;
+          const was = copy(), { label, did: how } = done;
           list = done.was && { ...done.was }; did('undo', [label], was);   // undo again puts it forward
           if (!list) return tell(words.gone);
           older = older.filter((o) => o.id !== list.id);
-          if (was && was.id !== list.id) setAside(was);
+          if (was && was.id !== list.id && how !== 'add') setAside(was);      // one that only the taken back line had made is gone
           then = () => tellTop('back', was && was.id !== list.id ? list.title || words.list : label);     // what is shown now
         } else if (tool.do === 'show' && list && bring(tool.name, tool.old) === 'none') then = () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name);
         else if (!list) return tell(voice?.() === false ? words.noneHere : words.noList);       // the computer's page knows nothing of the list on the glasses
         else if (tool.do !== 'change') { /* shown as it is */ }
-        else if (!tool.clear) then = change(tool);
-        else if (bring(tool.name, false, true) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
-        else then = change({ off: list.items.map((i) => i.text) });
+        else if (bring(tool.name, false, tool.clear) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
+        else then = change(tool.clear ? { off: list.items.map((i) => i.text) } : tool);
         list.lang = tool.lang; came = '';
         // what was over the limit is said here, after anything else this order has to say
         if (tool.over || tool.cut) { const first = then; then = () => { first?.(); tellTop(tool.over ? 'over' : 'long', tool.over || list.items.length); }; }
@@ -154,11 +153,12 @@ export default {
         return open();
       },
       /** For another tool: these lines go on the list without opening it, on a new one with this title when there is
-       *  none or another title is given. Answers a function that takes just these lines away again. "Undo" does so too. */
-      put(title, items, lang) {
-        const was = copy(), fresh = !list || Boolean(title && title !== list.title), by = {};
+       *  none or another title is given. name: the kind of list that was said, as take() has it. Answers a function that
+       *  takes just these lines away again. "Undo" does so too. */
+      put(title, items, lang, name) {
+        const got = title ? 'same' : bring(name, false), was = copy(), fresh = !list || got === 'none' || Boolean(title && title !== list.title), by = {};
         if (fresh) setAside(copy());       // by: on these lines, also in the copies of the list
-        if (fresh) list = { id: ++lists, title: title ?? '', items: [], at: 0, by };
+        if (fresh) list = { id: ++lists, title: title || (TITLES[name] ? titleOf(name, lang) : ''), items: [], at: 0, by };
         list.lang = lang ?? list.lang; list.at = list.items.length; list.items.push(...lines(items).map((i) => ({ ...i, by })));
         did('add', items, was);
         const mine = done, without = (l) => {
@@ -166,11 +166,12 @@ export default {
           l.items = l.items.filter((i) => i.by !== by); within(l);
           return l.items.length ? l : l.by === by ? was : null;
         };
-        return () => { list = without(list); if (done === mine) done = null; else if (done) done.was = without(done.was); };
+        return () => { list = without(list); older = older.filter((l) => { without(l); return l.items.length; }); if (done === mine) done = null; else if (done) done.was = without(done.was); };
       },
       /** For another tool: these lines come off the list without opening it. Answers which were not on it, and a
        *  function that puts just the others back, or null when none came off. "Undo" does so too. */
-      strike(items) {
+      strike(items, type) {
+        if (bring(type, false) === 'none') return { missing: items, undo: null };
         const was = copy(), mine = list, gone = [], missing = [];
         for (const name of items) {
           const at = list ? findLine(list.items, name) : -1;
@@ -180,7 +181,7 @@ export default {
         if (!gone.length) return { missing, undo: null };
         did('off', gone.map((g) => g.item.text), was);
         const change = done;
-        return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
+        return { missing, undo: () => { if (!list) return; const l = [list, ...older].find((o) => o.id === mine.id) ?? mine; for (const g of [...gone].reverse()) l.items.splice(g.at, 0, g.item); if (l !== list) setAside(l); if (done === change) done = null; } };
       },
       // of a list kept from before, that something was done and when, so that "undo" works: never its words
       // a list that was cleared is said for ten minutes (keep), so that "undo" still brings it back; its words for three, as any

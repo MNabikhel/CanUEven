@@ -123,7 +123,7 @@ export async function planEarly(text, ctx) {
 }
 // "To-do list: call the dentist, pay rent, buy stamps": what begins like an order is a line of that list. "Send it to Bob" is none
 const startsTodo = (part) => { const t = toolRequest(part); return t?.do === 'start' && listType(t.title) === 'todo'; };
-const WITH_IT = /^\S+ (?:it|this|that|them|(?:the|my|this) list)\b|它|清单|清單/iu;
+const WITH_IT = /^\S+ (?:it|(?:the|my|this) list)\b/i;
 /** "A timer for five minutes and send an email to Bob": the timer is done, and the other part is said as not done. */
 async function partly(parts, ctx, may, named) {
   const sure = [], left = [], lines = [], say = words(ctx);

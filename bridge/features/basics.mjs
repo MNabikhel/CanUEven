@@ -164,7 +164,7 @@ function enRequest(whole) {
     const items = allItems(more.replace(/\band\b(?:[\s,]*\band\b)+/gi, 'and'));
     if (items.length) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first ? first[1] : also[2]), items });
   }
-  const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
+  const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+?)(?:[\s,]+please)?$/i);
   if (named && /pack|do|check/i.test(named[1]) && /,|:|packing list of/i.test(s.slice(named[1].length, -named[2].length)) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${tidy(named[1])} for ${named[2]}`, 200) };
   if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: allItems(named[2]) });
   const list = s.match(/^(?:make|create|write|build|give|start|prepare)(?: me| us)?\s+(?:an?\s+|my\s+|the\s+|new\s+)*((?:[\w'-]+\s+){0,4}?)(check\s?-?list|packing list|shopping list|grocery list|to-?\s?do list)(?:\s+(?:for|to|about|of|on)\s+(.+))?$/i);

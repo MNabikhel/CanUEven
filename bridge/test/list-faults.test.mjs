@@ -171,6 +171,8 @@ test('"to-do list: call the dentist, pay rent, buy stamps" keeps all three', asy
   assert.match(timer.reply, /pay rent[^]*Timer 5:00/);
   assert.match((await say('To-do list: call the dentist and send it to Bob')).reply, /Not done: send it to Bob/);
   assert.match((await say('To-do list: call the dentist, pay rent, set a timer')).reply, /How long for the timer\?/);
+  for (const [words, on] of [["to-do list: call mum, pay this month's rent, buy stamps", ['call mum', "pay this month's rent", 'buy stamps']], ['to-do list: pay the bill, send that letter', ['pay the bill', 'send that letter']],
+    ['shopping list with milk and eggs please', ['milk', 'eggs']], ['to-do list: call Sam, buy stamps, please', ['call Sam', 'buy stamps']]]) assert.deepEqual((await walk(words)).on, on, words);
 });
 
 test('the first list has the name it was given, and to-dos go on a list of their own', async () => {
@@ -194,6 +196,10 @@ test('"undo" takes a whole new list away: there is none again, or the one before
   assert.deepEqual([list.about().title, list.about().items.map((i) => i.text)], ['Shopping list', ['milk']]);
   undo();
   assert.deepEqual([list.about().title, list.about().items.map((i) => i.text)], ['To-do list', ['call Sam']]);
+  // the line that was taken back does not come again with the next one
+  const again = listTool.create({ open: () => true, tell: () => false });
+  for (const [name, item] of [['shopping', 'milk'], ['todo', 'call Sam'], [], ['todo', 'pay rent']]) again.take({ kind: 'list', do: name ? 'add' : 'undo', title: '', name, items: [item], lang: 'en' });
+  assert.deepEqual([again.about().title, again.about().items.map((i) => i.text)], ['To-do list', ['pay rent']]);
   // lists kept from before, with no deed to take back, and an order that named nothing ("add um to my packing list")
   list.shelve(); list.take({ kind: 'list', do: 'add', title: '', name: 'packing', items: [], lang: 'en' });
   assert.equal(list.didLast(), null);
@@ -202,7 +208,7 @@ test('"undo" takes a whole new list away: there is none again, or the one before
 test('"is milk on the list?" opens the list, as "on my list" does; another list is left to the AI', async () => {
   const shown = async (words, more) => { const got = await say(words, { behind: true, ...more }); return got?.tool?.kind === 'list' && got.tool.do === 'show'; };
   for (const way of WAYS) for (const words of ['is milk on my list', 'is milk on the list', 'is milk on the list?', 'is the milk on the shopping list?', 'are the eggs on the list?', '牛奶在清单上吗', '清单上有牛奶吗？', '清單上有沒有牛奶']) assert.ok(await shown(words, { way }), `${way}: ${words}`);
-  for (const words of ['is Sam on the guest list', 'is Sam on the guest list?', 'is aspirin on the list the doctor gave me?', 'is Pluto on the list of planets?', 'why is milk on the list?', '小王在客人清单上吗']) assert.ok(!await shown(words), words);
+  for (const words of ['is Sam on the guest list', 'is Sam on the guest list?', 'is aspirin on the list the doctor gave me?', 'is Pluto on the list of planets?', 'why is milk on the list?', '小王在客人清单上吗', 'is anyone on the list?', 'are you on the list?', 'is my name on the list?', 'is my flight on the list yet?', 'is it on the list?', '我在清单上吗', '清单上有错吗', '清单上有牛奶']) assert.ok(!await shown(words), words);
   assert.ok(!await shown('is milk on the list?', { behind: false }), 'there is no list');
 });
 
@@ -242,4 +248,43 @@ test('a list that is named another way is that list too: the bread does not go o
     assert.deepEqual([got.list.about().title, got.on], [title, [on]], words);
     assert.deepEqual((await walk(task, words, task, show)).on, [on], show);
   }
+});
+
+test('what comes off a list that is named, or is ticked on it, is for that list, also with another one on the display', async () => {
+  const both = ['put milk and butter on my shopping list', 'put call Sam on my to-do list'];
+  for (const [words, item] of [['remove milk from the shopping list', { text: 'butter', done: false }], ['cross milk off my shopping list', { text: 'milk', done: true }], ['change milk to oat milk on the shopping list', { text: 'oat milk', done: false }], ['we have milk, take it off the shopping list', { text: 'butter', done: false }]]) {
+    const got = await walk(...both, words);
+    assert.deepEqual([got.list.about().title, got.list.about().items[0]], ['Shopping list', item], words);
+    assert.equal(got.got.reply, '(Opens on the glasses.)', words);
+    got.list.take({ kind: 'list', do: 'undo', lang: 'en' });
+    assert.deepEqual(got.list.about().items, [{ text: 'milk', done: false }, { text: 'butter', done: false }], words);
+  }
+  const zh = await walk('把牛奶和面包加到购物清单', '把交房租加到待办清单', '把牛奶从购物清单删掉');
+  assert.deepEqual([zh.list.about().title, zh.on], ['购物清单', ['面包']]);
+  // there is none of that name: said, and nothing is changed
+  const none = await walk(...both, 'remove socks from the packing list');
+  assert.match(none.top, /^No packing list\. This is another/); assert.deepEqual(none.on, ['call Sam']);
+  // one list with no name is every list, as before
+  assert.deepEqual((await walk('add milk to my list', 'add call Sam to my to-do list', 'remove milk from the shopping list')).on, ['call Sam']);
+  // "jot down milk": "down" is no part of the line
+  for (const words of ['jot down milk on my shopping list', 'write down milk on my list']) assert.deepEqual((await say(words, { lines: ['eggs'] }))?.tool?.items ?? (await say(words, { lines: ['eggs'] }))?.tool?.add, ['milk'], words);
+});
+
+test('several orders in one sentence: each line is on the list that was named, and "undo" takes back just those', () => {
+  const list = listTool.create({ open: () => true, tell: () => false }), all = () => list.carries().map((l) => [l.title, l.items.map((i) => i.text)]);
+  const first = list.put('', ['milk'], 'en', 'shopping');
+  assert.deepEqual(all(), [['Shopping list', ['milk']]]);
+  // "to-do list: call Sam and add bread to my shopping list"
+  const parts = [list.put('To-do list', ['call Sam'], 'en'), list.put('', ['bread'], 'en', 'shopping')];
+  assert.deepEqual(all(), [['Shopping list', ['milk', 'bread']], ['To-do list', ['call Sam']]]);
+  for (const undo of parts.reverse()) undo();
+  assert.deepEqual(all(), [['Shopping list', ['milk']]]);
+  // "remove milk from the shopping list and add pay rent to my to-do list"
+  list.put('', ['pay rent'], 'en', 'todo');
+  const { missing, undo } = list.strike(['milk'], 'shopping'), more = list.put('', ['call Ann'], 'en', 'todo');
+  assert.deepEqual([missing, all()], [[], [['To-do list', ['pay rent', 'call Ann']]]]);
+  more(); undo();
+  assert.deepEqual(all().sort(), [['Shopping list', ['milk']], ['To-do list', ['pay rent']]]);
+  assert.deepEqual(list.strike(['socks'], 'packing').missing, ['socks']);
+  first();
 });
