@@ -224,12 +224,15 @@ function swapNumber(question, wrong, right) {
   return [...words.slice(0, old.i), old.before + withoutTwice(right, rest.join(' ')) + old.after + old.end, ...rest].join(' ');
 }
 
+// "No, I said Anna" after "the slides on Thursday": "on" sounds like it, and is not what was misheard
+const LITTLE = /^(?:an?|the|on|in|at|to|of|for|and|or|by|is|i|my)$/i;
 /** Puts the words that were meant in the place of those that sound most like them. */
 function putRight(question, meant, enough) {
   const words = question.match(/\S+/g) ?? [], size = meant.split(' ').length;
   let best = null;
   for (let n = Math.max(1, size - 1); n <= size + 2; n++) {
     for (let i = 0; i + n <= words.length; i++) {
+      if (n === 1 && LITTLE.test(words[i]) && !LITTLE.test(meant)) continue;
       const score = alike(words.slice(i, i + n).join(' '), meant);
       if (score > (best?.score ?? enough - 0.001)) best = { score, i, n };
     }
@@ -239,7 +242,9 @@ function putRight(question, meant, enough) {
   return [...words.slice(0, best.i), meant.replace(/(?:'s)?$/, '') + end, ...words.slice(best.i + best.n)].join(' ');
 }
 
-const KINDS = ['(?:mon|tues|wednes|thurs|fri|satur|sun)day', 'january|february|march|april|may|june|july|august|september|october|november|december', 'yesterday|today|tomorrow|tonight'];
+const KINDS = ['(?:mon|tues|wednes|thurs|fri|satur|sun)day|yesterday|today|tomorrow|tonight', 'january|february|march|april|may|june|july|august|september|october|november|december'];
+/** Are there words in it that nobody said? correction() adds them for the model, when what was meant has no place in the question. No app gets them. */
+export const unsaid = (text) => /\(I said: |（我[说說]的是：/u.test(String(text ?? ''));
 const CHAT = /^(?:an?|the|so|yes|no|not|it|that|this|to|i|we|you|hi|hello|nothing|never|too|sorry|thanks?|please|ok|okay|stop|wait|forget|cancel|leave|close|enough|more|need|don't|that's)\b/i;
 
 /** The question the wearer meant, when a sentence puts the last one right; else null.
@@ -253,7 +258,10 @@ export function correction(text, last) {
   const kind = dated && /\b(?:no|i)\b/i.test(s) && KINDS.find((k) => new RegExp(`^(?:${k})$`, 'i').test(dated[2]));
   if (kind) {
     const there = [...was.matchAll(new RegExp(`\\b(?:${kind})\\b`, 'gi'))];
-    if (there.length === 1 && there[0][0].toLowerCase() !== dated[2].toLowerCase()) return was.slice(0, there[0].index) + dated[2] + was.slice(there[0].index + there[0][0].length);
+    if (there.length === 1 && there[0][0].toLowerCase() !== dated[2].toLowerCase()) {
+      const [day] = there, front = was.slice(0, day.index);               // "on Friday" becomes "tomorrow", and not "on tomorrow"
+      return (/^(?:yesterday|today|tomorrow|tonight)$/i.test(dated[2]) ? front.replace(/\b(?:on |(?:on )?(?:next|this|last) )$/i, '') : front) + dated[2] + was.slice(day.index + day[0].length);
+    }
     return /\bi (?:said|meant)\b/i.test(s) && dated[1] ? `${was.replace(/[.?!\s]+$/, '')} (I said: ${dated[2]})` : null;
   }
   const swap = (wrong, right) => {
@@ -290,7 +298,10 @@ export function correction(text, last) {
   return sure ? `${was.replace(/[.?!\s]+$/, '')} (I said: ${meant})` : null;
 }
 const ZH_NUMBER = /[零一二两兩三四五六七八九十百千\d]+/u;
+const ZH_DAY = '大?[后後]天|昨天|今天|明天|(?:下?[周週]|下?(?:星期|[礼禮]拜))[一二三四五六日天]';
 function zhCorrection(s, was) {
+  const day = s.match(new RegExp(`^(?:不(?:是|[对對])?[，, ]*(?:(?:我(?:[说說]的)?)?是)?|我[说說]的是)[，,：: ]*(${ZH_DAY})[。！!]*$`, 'u'))?.[1];      // "不对，周五" after 明天: a day takes the place of the day
+  if (day) { const there = [...was.matchAll(new RegExp(ZH_DAY, 'gu'))]; if (there.length === 1 && there[0][0] !== day) return was.slice(0, there[0].index) + day + was.slice(there[0].index + there[0][0].length); }
   const swap = s.match(/^(?:不[对對]?[，, ]*)?(?:我(?:说|說|问|問)的)?不是(.{1,20}?)[，, ]+(?:我(?:说|說|问|問)的)?(?:而)?是(.{1,20})$/u) ;
   if (swap && was.includes(swap[1]) && !/[，,]/u.test(swap[2])) {
     // "五十加十五" for the 三十 of "三十加十五是多少": what the question goes on with is not said twice
@@ -308,13 +319,14 @@ function zhCorrection(s, was) {
     const unit = meant.slice(number[0].length), rest = old && was.slice(old.index + old[0].length);
     if (old && old[0] !== number[0] && rest.startsWith(unit)) return was.slice(0, old.index) + meant + rest.slice(unit.length);
   }
-  // the run of characters that shares most with what was meant; of equals, the one nearest in length, then the first
+  // the run of characters that shares most with what was meant; of equals, the one nearest in length, then the one with them in their places
   let best = null;
   for (let n = Math.max(1, chars.length - 2); n <= chars.length + 1; n++) {
     for (let i = 0; i + n <= old.length; i++) {
       const part = old.slice(i, i + n), same = chars.filter((c) => part.includes(c)).length / Math.max(chars.length, n);
-      const nearer = best && same === best.same && Math.abs(n - chars.length) < Math.abs(best.n - chars.length);
-      if ((nearer || same > (best?.same ?? 0.249)) && same < 1 && !/[的是了吗嗎在有？?，,]/u.test(part.join(''))) best = { same, i, n };
+      const inPlace = part.filter((c, k) => c === chars[k]).length;       // 小李 for the 小王 of 答应小王, not for its 应小
+      const nearer = best && same === best.same && (Math.abs(n - chars.length) < Math.abs(best.n - chars.length) || (n === best.n && inPlace > best.inPlace));
+      if ((nearer || same > (best?.same ?? 0.249)) && same < 1 && !/[的是了吗嗎在有？?，,]/u.test(part.join(''))) best = { same, i, n, inPlace };
     }
   }
   if (best) return [...old.slice(0, best.i), ...chars, ...old.slice(best.i + best.n)].join('');

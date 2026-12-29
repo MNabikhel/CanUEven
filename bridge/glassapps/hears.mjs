@@ -2,6 +2,7 @@
 // read, and whether a sentence fits it. The shape is described in api.md, "hears". A line is taken
 // apart here, piece by piece; it is never handed to the engine for regular expressions.
 import { bare, bareZh, number, zhNumber } from '../features/said.mjs';
+import { unsaid } from '../answers.mjs';
 
 const MOST_LINES = 8, MOST_LONG = 120, MOST_TEXT = 60, MOST_SAID = 200;
 const GAPS = ['text', 'name', 'number'];
@@ -156,7 +157,7 @@ function plainly(text) {
 /** The first line of this app that the sentence fits: { words, found }, or null. script(text): Chinese in the characters the wearer reads. */
 export async function whatFits(text, app, { script = async (t) => t, named = false } = {}) {
   const lines = hearsOf(app, { named });
-  if (!lines.length || typeof text !== 'string' || !text.trim() || text.length > MOST_SAID) return null;
+  if (!lines.length || typeof text !== 'string' || !text.trim() || text.length > MOST_SAID || unsaid(text)) return null;
   // an order to be reminded or woken is the clock's, whatever words follow it
   if (ORDER_FIRST.test(text)) return null;
   const zh = HAN.test(text);

@@ -73,6 +73,7 @@ import { deskBefore, deskAgain, deskSaw, deskLeaves, answersHeld, onDraft, forDe
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
+import { lastHeard } from './features/hears.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { noteDeed, noteOrder, stillThere, takeDeed } from './features/takeback.mjs';
 import { saysYes } from './features/closes-card.mjs';
@@ -2469,8 +2470,8 @@ async function api(req, res, route, query) {
       }
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
-        // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
-        const theirs = fixesNote(text) || (!cameBefore?.answered && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
+        // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again (unless that one was given to an app)
+        const theirs = fixesNote(text) || (!cameBefore?.answered && !last?.heard?.ticket && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last && timePutRight(last.text)) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
@@ -2517,6 +2518,7 @@ async function api(req, res, route, query) {
     const from = { ...tools, encrypted, sealed: Boolean(req.sealed), here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before: cameIn === forgotten ? before : null, last: cameBefore };
     const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });
     ctx.lastDeed = lastDeed;
+    ctx.noted = corrected ? last?.heard : null;                            // ... and what an app noted of it (features/hears.mjs)
     ctx.corrected = corrected;                                            // "no, Friday": the sentence before this one, said again with that in it (features/reminders.mjs)
     // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
     const offerTo = {
@@ -2547,6 +2549,8 @@ async function api(req, res, route, query) {
       const done = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : []), ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
       if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: (wanted.asked.two?.order ?? wanted.asked).feature?.name ?? wanted.feature.name, tools: done }, ctx);
       noteDeed(done);
+      // what an app noted, for "No, Friday" after it. When that changed nothing, the sentence before is still the one to put right
+      if (wanted.feature.name === 'hears' && lastAsked?.turn === turn) Object.assign(lastAsked, wanted.asked.still && ctx.noted ? { text: last.text, heard: ctx.noted } : { heard: lastHeard() });
       const started = done.filter((t) => t.kind === 'timer' && t.do === 'start');      // several orders in one sentence too
       // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
       if (wanted.asked.redo && lastAsked?.turn === turn) {

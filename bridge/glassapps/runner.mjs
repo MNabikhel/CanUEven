@@ -583,13 +583,13 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   // ---- a sentence for an app that is not open (api.md, "hears") --------------------------------------------------------------
   /** Runs said(g, words, found) in a box of its own. What it wants is written down, not done: { screen, saves, asked }, or null for "not mine", a mistake, or too long. */
   /** slow(): called when the app ran out of time, so that it is not known what it would have done. */
-  async function hearOut(s, words, found, slow = () => {}) {
+  async function hearOut(s, words, found, slow = () => {}, data = Object.fromEntries(dataOf(s.app).map)) {
     const out = { screen: null, said: '', saves: new Map(), asked: [] };
     let ok = true, isOver;
     const tap = confirmed.getStore(), late = () => { if (tap) tap.late = true; slow(); return null; };
     const over = new Promise((r) => { isOver = r; }), no = () => { ok = false; isOver(); };
     const box = openBox({
-      code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits: tap ? { turnMs: TAPPED.ms, ...limits } : limits,
+      code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: data, limits: tap ? { turnMs: TAPPED.ms, ...limits } : limits,
       on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, sentence: ({ text }) => { out.said = [...seen(text).replace(/\s+/g, ' ').trim()].slice(0, MOST_SENTENCE).join(''); }, failed: no, late: () => { late(); no(); }, ended: (why) => { if (why === 'slow') late(); no(); }, settled: (what) => { if (what === 'said') isOver(); } },
     });
     letGo(s.app);
@@ -714,8 +714,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   return {
     tappedAt,
     /** A sentence for an app that is not open: null, or what waits for commit() (api.md, "hears"). Nothing lasts before that.
-     *  sentence: as it was said, for the question before a tap; words can be a tidied form of it. */
-    async say(app, words, found, { lang = 'en', hour12, ctx, named = false, sentence = words, slow = () => {} }) {
+     *  sentence: as it was said, for the question before a tap; words can be a tidied form of it.
+     *  instead: what `was()` of an earlier sentence answered. This one takes its place, in one write: the app starts from what it kept before that one. */
+    async say(app, words, found, { lang = 'en', hour12, ctx, named = false, sentence = words, slow = () => {}, instead = null }) {
       let info;
       try { info = store.get(app); } catch { return null; }
       if (!mayHear(info, { named }) || !may(`app:${app}`)) return null;      // switched off for the assistant: no sentence reaches it
@@ -723,11 +724,12 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const looks = found?.ask === true, it = { app: { id: app, name: s.about.name, about: s.about.about }, looks, ...(looks && info.included ? { asked: String(words).slice(0, 200) } : {}) };
       if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, less: false, said: '', sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
       const before = { kept: keptNow(app), data: Object.fromEntries(dataOf(app).map), any: store.keptSize(app) > 0 || dataOf(app).map.size > 0, reminders: reminders.filter((r) => r.app === app), home: homes.get(app) };
+      const base = instead ?? before;
       // Out of time: nothing has been written yet, so it is asked once more. A tap has waited long enough already.
       let ranOut = false, out = null;
       for (let tries = confirmed.getStore() ? 1 : 2; tries && !out; tries -= 1) {
         ranOut = false;
-        out = await hearOut(s, words, found, () => { ranOut = true; }).catch(() => null);
+        out = await hearOut(s, words, found, () => { ranOut = true; }, base.data).catch(() => null);
         letGo(app);
         if (!ranOut) break;
       }
@@ -735,9 +737,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       if (!out) return null;
       // an app made without a model begins a new day empty: what that day leaves behind is nothing the sentence takes away
       const newDay = (was, is) => Boolean(info.recipe && typeof was?.day === 'string' && typeof is?.day === 'string' && is.day > was.day);
-      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && ([...out.saves].some(([k, v]) => !newDay(before.data[k], JSON.parse(v)) && isLess(before.data[k], JSON.parse(v), !store.get(app).included))
+      const changes = !looks && Boolean(out.saves.size || (out.asked.length && !instead)), less = !looks && ([...out.saves].some(([k, v]) => !newDay(base.data[k], JSON.parse(v)) && isLess(base.data[k], JSON.parse(v), !store.get(app).included))
         // an app a model wrote takes back what it was going to remind of: that waits for a tap too
-        || (!store.get(app).included && out.asked.some(([what, x]) => what === 'remind' && x.none) && before.reminders.some((r) => !r.given))), view = less ? await askView(s, out.screen, sentence) : visitView(s, out.screen, changes ? w.visit : w.visitLook);
+        || (!store.get(app).included && out.asked.some(([what, x]) => what === 'remind' && x.none) && base.reminders.some((r) => !r.given))), view = less ? await askView(s, out.screen, sentence) : visitView(s, out.screen, changes ? w.visit : w.visitLook);
       const noted = less ? visitView(s, out.screen, w.visit) : view;   // after the tap the question is gone
       const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
       let done = null, undone = null, after = '', until = 0;
@@ -747,13 +749,18 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         // only now: after a failed write, what the app still had to save stays here and is tried again
         const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
       }
+      function backTo(then) {
+        reminders = [...reminders.filter((r) => r.app !== app), ...then.reminders];
+        if (then.home) homes.set(app, then.home); else homes.delete(app);
+      }
       // over: the request that wants it, when that is another one: its connection may not be encrypted
       const commit = async (over = ctx) => {
         if (await hidden(app, over.encrypted) || !sameAs(before.kept)) return { ok: false };
         if (!changes) return { ok: true, view };
         endOpen(app); tapped.delete(app);
         if (ctx.cfg?.workIq) store.heardWork(app);
-        if (out.saves.size) put({ ...before.data, ...Object.fromEntries([...out.saves].map(([k, v]) => [k, JSON.parse(v)])) });
+        if (out.saves.size) put({ ...base.data, ...Object.fromEntries([...out.saves].map(([k, v]) => [k, JSON.parse(v)])) });
+        if (instead) backTo(base);
         for (const [what, x] of out.asked) if (what === 'remind') remind(s, x); else leaveLine(s, x);
         after = keptNow(app); letGo(app); until = now() + UNDO_MS;
         return { ok: true, view: { ...noted, ...news(s) }, stands };
@@ -764,14 +771,16 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         if (!(await done)?.ok || !changes || now() > until || !sameAs(after)) return { ok: false };
         endOpen(app);
         if (out.saves.size) put(before.data, before.any);
-        reminders = [...reminders.filter((r) => r.app !== app), ...before.reminders];
-        if (before.home) homes.set(app, before.home); else homes.delete(app);
+        backTo(before);
         // the picture from before is the app's own: the same words again, only looking
         const was = await hidden(app, over.encrypted) ? null : await hearOut(s, words, { ...found, ask: true }).catch(() => null);
         letGo(app);
         return { ok: true, view: { ...(was ? visitView(s, was.screen, w.takenBack) : { lines: layout({ top: s.about.name, body: w.takenBack, bottom: null }, { close: w.close }).lines }), ...news(s) } };
       };
-      return { ...it, changes, less, said: out.said, sealed: false, view, // one that could not be written can be tried again, when there is room on the disk
+      /** For a sentence that puts this one right: what the app kept without this one, or null when it kept something else since.
+       *  Nothing to replace (undone already): false. */
+      const was = async (over = ctx) => (!changes || !(await done)?.ok || (await undone)?.ok ? false : await stands(over) ? base : null);
+      return { ...it, changes, less, was, said: out.said, sealed: false, view, // one that could not be written can be tried again, when there is room on the disk
         commit: (over) => (done ??= commit(over).catch((e) => { done = null; throw e; })), undo: (over) => (done ? undone ??= undo(over).catch((e) => { undone = null; throw e; }) : Promise.resolve({ ok: false })) };
     },
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request.
