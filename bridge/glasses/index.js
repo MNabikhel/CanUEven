@@ -77,6 +77,7 @@
 //   turn()            false while a reminder of another tool has the display for its first minute: the next one waits for it
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
+//   held()            the saved reminders of the next hours that the phone's page holds for its first screen (reminders.js)
 //   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
 //   other(kind)       another tool, to use what it offers (the timer: start, leftOf)
 //   ask(text)         asks a question as if it had been typed

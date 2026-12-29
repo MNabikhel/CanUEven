@@ -20,7 +20,7 @@ const DAY_MS = 26 * 3600000;               // the day and a little of the next: 
 function reminders(ctx, now) {
   const kept = switches(ctx.folder);
   if (!kept.on || (kept.encryptedOnly && !ctx.encrypted)) return [];
-  return readReminders(ctx.folder).filter((i) => i.at > now && i.at < now + DAY_MS).map((i) => ({ kind: 'reminder', title: String(i.label ?? ''), start: i.at, from: 'reminders' }));
+  return readReminders(ctx.folder).filter((i) => i.at > now && i.at < now + DAY_MS).map((i) => ({ kind: 'reminder', title: String(i.label ?? ''), start: i.at, from: 'reminders', id: i.id, lang: i.lang }));
 }
 
 /** The person's own reminders, saved ones and those that run on the glasses, and with timers: true the timers too, that a question { do: 'day' |
