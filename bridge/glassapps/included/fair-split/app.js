@@ -12,7 +12,7 @@ const WORDS = {
   zh: {
     me: '我', pays: (n) => `${n}付`, youPay: '我付', to: (n) => `给${n}`, toYou: '给我', paidBy: (n) => `${n}付了`, youPaid: '我付了',
     example: '示例', iou: () => '笔欠账', payment: () => '笔付款', was: (a, b) => `${a}笔账变${b}笔`,
-    square: '两清了', add: '说一笔花销', back: '撤回', paid: '已付清', fresh: '新加入', colon: '：', shares: '平摊之后的花销', late: '只平摊之后的花销', alone: ['先加上一起分账的人。', '说“加上小王”，再说这笔花销。'], added: (n) => `加上${n}`, gone: (n) => `${n}退出了`,
+    square: '两清了', add: '说一笔花销', back: '撤回', paid: '已付清', fresh: '新加入', colon: '：', shares: '平摊之后的花销', late: '不平摊之前的花销', alone: ['先加上一起分账的人。', '说“加上小王”，再说这笔花销。'], added: (n) => `加上${n}`, gone: (n) => `${n}退出了`,
     hint: '谁付了什么？比如：\n“小李花了12块买牛奶”\n加人：“加上小王”',
     sayWho: '说说谁付了什么', first: '轻点：说话', keysArrow: '轻点：付清了   滑动：下一笔', keysAdd: '轻点：说话   滑动：下一个', keysOpen: '轻点：说话   下滑：结清', only: (list) => `只有${list.length > 1 ? `${list.slice(0, -1).join('、')}和` : ''}${list.at(-1)}`, some: (n, of) => `${of}人中的${n}人分`, you: '我', keysBack: '轻点：撤回它   滑动：下一个', keysSaid: '轻点：好   下滑：撤回', keysPaid: '轻点：好   下滑：其实没付', keysNo: '轻点：再说一次   滑动：返回', keysWait: '轻点：跳过',
     deaf: ['什么也没听到。', '轻点再试一次。'], lost: '请说谁付了多少钱、买什么：', like: '“小李花了12块买牛奶”', full: ['桌子坐满了。', '最多8个人、100笔花销。'], tied: (n) => [`${n}付过一笔。`, '请先撤回那笔花销。'], nobody: ['桌上没有', '叫这个名字的人。'], mixed: (c) => [`这桌账用的是${c}。`, '请用同一种钱说金额。'],
