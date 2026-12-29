@@ -383,8 +383,8 @@ test('a key on Home: whose it is, the screen before the company, one request, an
   assert.equal(els['use-cloud-line'].hidden, false, 'the sentence names Settings, so the way there stands under it'); h.type('sk-'); assert.equal(els['use-cloud-line'].hidden, true); h.type('hello');
   // refused by the company: its own sentence, and the key stays to be put right
   answer = async () => { throw new Error('OpenAI did not accept the API key. Check it in the settings.'); };
-  h.type(' sk-wrong '); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Check it in the settings.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
-  assert.match(read('panel.js'), /note\('home-key-note', e\.message, 'bad'\);\s+\$\('home-key-use'\)\.scrollIntoView/, 'what went wrong moved the button under the chat');
+  h.type(' sk-wrong '); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Copy all of it again and paste it here.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
+  assert.match(read('panel.js'), / : e\.message, 'bad'\);\s+\$\('home-key-use'\)\.scrollIntoView/, 'what went wrong moved the button under the chat');
   answer = async () => ({ provider: 'openai' }); h.type('sk-right'); const going = els['home-key-use'].onclick(); assert.equal(els['home-key'].readOnly, true); await els['home-key-use'].onclick(); await going;
   assert.deepEqual(sent, [['settings', { provider: 'openai', model: '', apiKey: 'sk-wrong', cloudOk: true }], ['settings', { provider: 'openai', model: '', apiKey: 'sk-right', cloudOk: true }]]);
   assert.equal(key(), ''); assert.equal(els['home-key-part'].hidden, true); assert.equal(said(), ''); assert.equal(page.drawn, 1);
@@ -394,7 +394,7 @@ test('a key on Home: whose it is, the screen before the company, one request, an
   // with Work IQ on there is no field, only the way to Settings
   h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
   assert.ok(screen('home').indexOf('id="home-key-box"') < screen('home').indexOf('id="use-cloud">More choices in Settings')); assert.match(screen('home'), /<\/div>\s*<p[^>]*><button[^>]*id="use-cloud">More choices in Settings/, 'outside the part that goes away');
-  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
+  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'Tick the box to confirm that questions may be sent to OpenAI.', 'OpenAI did not accept the API key. Copy all of it again and paste it here.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
     'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask your question again.`)]) assert.ok(chinese(t(x)), x);
 });
 

@@ -114,6 +114,7 @@ export const ZH = {
   'Paste your Anthropic API key first.': '请先粘贴你的 Anthropic API 密钥。', 'Paste your OpenAI API key first.': '请先粘贴你的 OpenAI API 密钥。',
   'Tick the box to confirm that descriptions of apps and their code may be sent to Anthropic.': '请勾选方框，确认可以把应用的描述和代码发送给 Anthropic。', 'Tick the box to confirm that descriptions of apps and their code may be sent to OpenAI.': '请勾选方框，确认可以把应用的描述和代码发送给 OpenAI。',
   'Anthropic did not accept the API key. Check it in the settings.': 'Anthropic 没有接受这个 API 密钥。请检查一下。', 'OpenAI did not accept the API key. Check it in the settings.': 'OpenAI 没有接受这个 API 密钥。请检查一下。',
+  'Anthropic did not accept the API key. Copy all of it again and paste it here.': 'Anthropic 没有接受这个 API 密钥。请重新复制完整的密钥，粘贴到这里。', 'OpenAI did not accept the API key. Copy all of it again and paste it here.': 'OpenAI 没有接受这个 API 密钥。请重新复制完整的密钥，粘贴到这里。',
   'Work IQ is on, so nothing is sent to GitHub. Apps are built by LM Studio on this computer until Work IQ is switched off.': 'Work IQ 开着，所以什么都不会发送给 GitHub。关闭 Work IQ 之前，由这台电脑上的 LM Studio 制作应用。',
   'Work IQ is on, so nothing is sent to Anthropic. Apps are built by LM Studio on this computer until Work IQ is switched off.': 'Work IQ 开着，所以什么都不会发送给 Anthropic。关闭 Work IQ 之前，由这台电脑上的 LM Studio 制作应用。', 'Work IQ is on, so nothing is sent to OpenAI. Apps are built by LM Studio on this computer until Work IQ is switched off.': 'Work IQ 开着，所以什么都不会发送给 OpenAI。关闭 Work IQ 之前，由这台电脑上的 LM Studio 制作应用。',
   'CanUEven has stopped. Double-click the start file again and leave its window open.': 'CanUEven 已经停止。请再次双击启动文件，并让它的窗口一直开着。',

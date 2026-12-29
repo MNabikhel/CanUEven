@@ -461,7 +461,7 @@ $('home-key-use').onclick = async () => {
     if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); asSaved = ''; changed(); } else drawSettings();   // what is saved is another now: only Save or Undo ends the open change
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
     if (!$('home').hidden) $('headline').focus({ preventScroll: true });   // the button that had the keyboard is gone
-  } catch (e) { note('home-key-note', e.message, 'bad'); $('home-key-use').scrollIntoView?.({ block: 'nearest' }); }
+  } catch (e) { note('home-key-note', /did not accept the API key/.test(e.message) ? `${SERVICES[p].company} did not accept the API key. Copy all of it again and paste it here.` : e.message, 'bad'); $('home-key-use').scrollIntoView?.({ block: 'nearest' }); }
   homeKeyBusy = false; drawHomeKey();
 };
 /** Settings, with the part for a key of one's own open. Nothing is changed before Save. */
