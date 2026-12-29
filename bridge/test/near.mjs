@@ -11,6 +11,7 @@ import path from 'node:path';
 
 const MOST = 20;                                  // so many by their words; changed check files come on top
 const words = (text) => new Set(text.match(/[\w$-]+\.(?:mjs|cjs|js|jsonl?|html|txt|md|sh|py|bat|command|yml)\b|[A-Za-z_$][\w$]{3,}|[\u4e00-\u9fff]{2,}/g) ?? []);
+const named = (text) => new Set(text.match(/[\w$.-]+\.\w+(?=['"`?])/g) ?? []);     // the files a file uses: './fixtures/clock.mjs', not one a comment speaks of
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };   // deleted, or a folder
 
 /** The checkout the folder lies in: its top folder, and the way from there to it, and how to ask git there. */
@@ -40,14 +41,14 @@ export function near(dir, all, given) {
   const has = new Map(all.map((f) => [f, words(read(path.join(dir, f)))])), inTests = (f) => f.startsWith(`${tests}/`);
   // Always: the changed check files, and those that use something changed that lies beside them, also by way of another such file.
   const helping = names('ls-files', '-co', '--exclude-standard', '--', tests).filter((f) => !all.includes(path.posix.relative(tests, f)));
-  const touched = new Set(changed.filter((f) => inTests(f) && !f.endsWith('.test.mjs')).map((f) => path.posix.basename(f))), uses = (set) => [...touched].some((n) => set.has(n));
-  const rest = new Map(helping.map((f) => [path.posix.basename(f), words(read(path.join(top, f)))]));
-  for (let before = -1; before !== touched.size;) { before = touched.size; for (const [n, set] of rest) if (uses(set)) touched.add(n); }
-  const always = all.filter((f) => changed.includes(`${tests}/${f}`) || uses(has.get(f)));
+  const touched = new Set(changed.filter((f) => inTests(f) && !f.endsWith('.test.mjs')).map((f) => path.posix.basename(f))), uses = (text) => { const its = named(text); return [...touched].some((n) => its.has(n)); };
+  const rest = new Map(helping.map((f) => [path.posix.basename(f), read(path.join(top, f))]));
+  for (let before = -1; before !== touched.size;) { before = touched.size; for (const [n, text] of rest) if (uses(text)) touched.add(n); }
+  const always = all.filter((f) => changed.includes(`${tests}/${f}`) || uses(read(path.join(dir, f))));
 
-  // The others by the words of the changed lines, and by the names of the changed files, which count five times. Of a text for people only its name counts.
+  // The others by the words of the changed lines (and of the line git names as the one they stand under), and by the names of the changed files, which count five times. Of a text for people only its name counts.
   const others = changed.filter((f) => !f.endsWith('.test.mjs')), lined = others.filter((f) => !f.endsWith('.md')), called = new Set(others.map((f) => path.posix.basename(f)));
-  const lines = lined.length ? git('diff', '-U0', '--no-renames', base.commit, '--', ...lined).split('\n').filter((l) => /^[-+](?![-+]{2})/.test(l)) : [];
+  const lines = lined.length ? git('diff', '-U0', '--no-renames', base.commit, '--', ...lined).split('\n').filter((l) => /^(?:@@|[-+](?![-+]{2}))/.test(l)) : [];
   const wanted = words([...lines, ...lined.filter((f) => fresh.includes(f)).map((f) => read(path.join(top, f)))].join('\n'));
   for (const n of called) wanted.add(n);
   const parts = new Set([...called].flatMap((n) => n.replace(/\.\w+$/, '').split('-')).filter((w) => w.length > 3));

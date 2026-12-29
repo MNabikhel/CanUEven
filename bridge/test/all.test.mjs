@@ -57,7 +57,7 @@ test('a file that passes ends with 0; one that fails, crashes, hangs or has no c
 test('--near: what changed comes first, then the rarest shared word, committed or not', async () => {
   const { run, write, commit } = repository({
     'bridge/lamp.mjs': 'export const lamp = 1;\n', 'bridge/test/fixtures/stand.mjs': 'export const stand = 1;\n',
-    'bridge/test/app.test.mjs': good('flickering something'), 'bridge/test/one.test.mjs': good('something'), 'bridge/test/rare.test.mjs': good('flickering'),
+    'bridge/test/app.test.mjs': good('flickering something'), 'bridge/test/one.test.mjs': good('something like stand.mjs'), 'bridge/test/rare.test.mjs': good('flickering'),
     'bridge/test/two.test.mjs': good('something'), 'bridge/test/uses.test.mjs': `import './fixtures/stand.mjs';\n${good()}`, 'bridge/test/zebra.test.mjs': good(),
   });
   const same = await run(['--near']);
@@ -65,12 +65,12 @@ test('--near: what changed comes first, then the rarest shared word, committed o
   assert.match(same.out, /last commit shared with the\/line: 0 changed files\.\nNothing to choose from/);
   write('bridge/lamp.mjs', 'export const lamp = 1;\nexport const flickering = 2, something = 3;\n');
   const open = await run(['--near', '--list']);
-  assert.deepEqual(chosen(open), ['rare', 'one', 'two']);
+  assert.deepEqual(chosen(open), ['rare', 'two', 'one']);
   assert.match(open.out, /Left out: app\.test\.mjs/);
   commit();
-  assert.deepEqual(chosen(await run(['--near', '--list'])), ['rare', 'one', 'two'], 'the same once it is committed');
+  assert.deepEqual(chosen(await run(['--near', '--list'])), ['rare', 'two', 'one'], 'the same once it is committed');
   write('bridge/test/zebra.test.mjs', good('now with stripes')); write('bridge/test/fixtures/stand.mjs', 'export const stand = 2;\n'); write('bridge/test/new.test.mjs', good());
-  assert.deepEqual(chosen(await run(['--near', '--list'])), ['new', 'uses', 'zebra', 'rare', 'one', 'two'], 'a changed check, a new one and the user of a changed stand-in go first');
+  assert.deepEqual(chosen(await run(['--near', '--list'])), ['new', 'uses', 'zebra', 'one', 'rare', 'two'], 'a changed check, a new one and the user of a changed stand-in go first; to be spoken of in a comment is not to be used');
   commit(); write('bridge/quiet.mjs', 'unheard();\n');
   const none = await run(['--near', 'HEAD']);
   assert.equal(none.code, 1); assert.match(none.out, /No check file shares a word with bridge\/quiet\.mjs/);
