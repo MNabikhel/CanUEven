@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { touchSaid, touchesOf } from '../features/on-line.mjs';
 import { together } from './fixtures/together.mjs';
+import { open, hears } from './fixtures/glassapp.mjs';
 
 test('the words of the lowest line, and the ways people say them', () => {
   const plan = 'Tap: done   Up: 5 min more   Down: skip', pause = 'Tap: pause   Swipe: who speaks now';
@@ -99,4 +100,15 @@ test('an answer that is tapped opens the app on what was asked, and keeps nothin
   await g.doubleTap(); await g.pass(2);
   await g.say('open Far Windows'); await g.pass(3);
   assert.doesNotMatch(g.screen(), /成都|Chengdu/, `the next time it is what it was: ${g.screen()}`);
+});
+
+test('Meeting Pilot uses points that were said beforehand for 12 hours, as docs/security.md promises', async () => {
+  const said = new Date(2026, 11, 29, 20, 0), { kept } = await hears('meeting-pilot', 'The points for my meeting are budget next hiring plan next dates', { at: said });
+  assert.equal(kept.ahead.points.length, 3);
+  for (const [hours, points] of [[11.9, 3], [12.1, 0], [40, 0]]) {
+    const a = open('meeting-pilot', { at: new Date(+said + hours * 3600000), kept: structuredClone(kept) });
+    await a.start(); await a.tap();
+    assert.equal(a.kept.ahead, null, 'they are gone once a meeting starts');
+    assert.equal(a.kept.meeting.points.length, points, `${hours} hours later`);
+  }
 });
