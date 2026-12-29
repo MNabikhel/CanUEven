@@ -67,7 +67,7 @@ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { countingTakes } from './features/counting.mjs';
 import { alongHeld } from './features/along.mjs';
-import { deskBefore, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
+import { deskBefore, deskAgain, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
@@ -229,7 +229,7 @@ let history = [], lastUsed = 0;
 let lastAsked = null;                      // { turn, text, timers }: timers: the ones it has started, [{ seconds, label }]
 /** The idle time counts from now: something was asked that did not go to the model as a question. */
 const idleFromNow = () => { usedNow(); idleFrom(cfg.forgetAfterMs); };
-const newTurn = () => crypto.randomBytes(6).toString('hex');
+const newTurn = (pc = false) => (pc ? 'c' : '9') + crypto.randomBytes(6).toString('hex').slice(1);      // pc: asked on this computer's own page, not on the glasses (sideOf in features/desk.mjs)
 const answerOf = (turn) => (turn ? history.find((m) => m.turn === turn && m.role === 'assistant') : null);
 /** The conversation as the model gets it: without what CanUEven notes on it. */
 const forModel = (talk) => talk.map(({ role, content }) => ({ role, content }));
@@ -833,7 +833,7 @@ const LIST_ADD = /^(?:(?:(?:can|could|would) you|please|and|also|then|oh),? +)*a
 const addsBought = (text) => { const m = LIST_ADD.exec(String(text).trim()); return Boolean(m && things(m[1] ?? m[2])?.every((x) => thing(x) >= 0)); };
 async function chatRules(text, at = {}) {
   const list = at.around?.list?.kind === 'list' && (LIST_TALK.test(text) || addsBought(text)) ? at.around.list : null;
-  const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), alarms: timeReminders(at.around?.alarms), ...(Array.isArray(at.around?.timers) ? { timers: heldTimers(at.around.timers) } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), alarms: timeReminders(at.around?.alarms), ...(Array.isArray(at.around?.timers) ? { timers: heldTimers(at.around.timers) } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn(true) }), cameIn = forgotten;
   ctx.desk = true;                                                         // the chat on the computer, not the glasses
   if (at.away) ctx.maker = { ...maker, current: () => ({ id: '', open: false }) };      // on a screen without an app: one is meant only by its name
   ctx.timersUnknown = !Array.isArray(at.around?.timers);                    // then nothing may say that there is none
@@ -852,10 +852,12 @@ async function chatRules(text, at = {}) {
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text
+      ctx.before = deskBefore(history, ctx.turn);
       const answered_ = await ran(wanted, ctx).finally(idleFromNow).catch((e) => (e.held ? null : fromQuestion(e)));
       if (!answered_) return null;                                        // it names an app: the chat asks first, as for a question
       const { reply, tool: made, still, also: behind, ask } = await typedHere(answered_, wanted.asked, ctx), tool = await titled(made, ctx), also = await allTitled(behind, ctx);
       if (still) aside = ctx.aside;
+      if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool: made, still }, ctx);
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
       return { reply: await ctx.script(reply), ...(tool ? { tool: shown(tool) } : {}), ...(also ? { also: also.map((a) => ({ ...a, tool: shown(a.tool) })) } : {}), ...(ask ? { ask } : {}) };
@@ -881,9 +883,11 @@ const CHAT_SYSTEM = 'You are the chat inside the app CanUEven on the person\'s c
 async function chatAsk(text, { signal = null, onWords, language, came = chatMark(), joined = false, whole = '' } = {}) {
   // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
   if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
+  const turn = newTurn(true);
+  if (!joined) deskBefore(history, turn);                                // answered now: "that" is no longer what stood there
   passUsed(text);                                                        // so the same sentence said again is held again
   aside = true;
-  const got = await chat(text, { joined, whole, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
+  const got = await chat(text, { joined, whole, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn, sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code, none: e.none });
     throw Object.assign(e, { said: true, question: true });
@@ -2311,7 +2315,7 @@ async function api(req, res, route, query) {
       if (!all) return json(res, 200, { resend: true });                   // it does not have the rest (any more): the page sends all of it
       ({ pcm: body, text: known } = all);
     }
-    let again = '', turn = newTurn();
+    let again = '', turn = newTurn(local && !phonePage());               // the glasses' page names itself, also in the simulator here
     const misheard = (query.get('instead') || '').slice(0, 40);           // the misheard question this one takes the place of
     let instead = null;                                                   // ... and the timers that one has started
     let corrected = false;                                                // they are put right, not misheard: "undo" brings them back
@@ -2371,7 +2375,7 @@ async function api(req, res, route, query) {
     const onApp = ['app', 'builder'].includes(tools.about?.kind) && together.id() && String(tools.about.id) === together.id() && shapes(text);
     const goOn = tools.about?.stops === true && /keep (?:going|on)|go on|carry on|continue|继续|繼續/i.test(text);   // said to "Stop building this app?"
     const forApp = !desk && route !== 'ask-again' && (onApp || goOn || (maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
-    const before = deskBefore();                                          // what "put that on my computer" means (features/desk.mjs)
+    const before = deskBefore(history, turn);                             // what "put that on my computer" means (features/desk.mjs)
     const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
     const cameBefore = last && { turn: last.turn, text: last.text, timers: last.timers, ordered: last.ordered, answered: Boolean(answerOf(last.turn)) };
     if (route !== 'ask-again' && !forApp) {
@@ -2421,6 +2425,7 @@ async function api(req, res, route, query) {
     if (page) req.glassesText = text;      // a question that fails for want of an AI says what works without one
     if (again) {
       noteOrder(null);
+      deskAgain(answerOf(turn));
       const before = answerOf(turn), q = before ? history[history.indexOf(before) - 1]?.content ?? '' : '';
       if (before) live?.write({ heard: q, again, ...about(q), ...open() });
       const changed = await changeAnswer(again, turn, { onProgress: progress, cancel: gone.signal, encrypted, cameWith }).catch(fromQuestion);
@@ -2452,7 +2457,7 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`, cameWith);
       return finish({ heard: text, reply });
     }
-    const from = { ...tools, encrypted, sealed: Boolean(req.sealed), here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore };
+    const from = { ...tools, encrypted, sealed: Boolean(req.sealed), here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before: cameIn === forgotten ? before : null, last: cameBefore };
     const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });
     ctx.lastDeed = lastDeed;
     // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
@@ -2479,7 +2484,7 @@ async function api(req, res, route, query) {
     if (answered_) {                                                      // "set a timer for five minutes": a tool on the glasses
       let { reply, tool, still, leave, also, under, ask } = await typedHere(answered_, wanted.asked, ctx);
       if (still) aside = ctx.aside;
-      if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool }, ctx);
+      if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool, still }, ctx);
       // what "never mind" would take back next; with a question asked along, the words are about its answer
       const done = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : []), ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
       if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: (wanted.asked.two?.order ?? wanted.asked).feature?.name ?? wanted.feature.name, tools: done }, ctx);
