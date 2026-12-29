@@ -592,6 +592,9 @@ An app deletes what is too old when you next open it. A meeting you did not fini
 if it is more than two hours old. To delete everything at once, press **Delete what it kept** on the
 screen Apps.
 
+Next Meeting shows a line you said for a coming meeting as a reminder, two or three minutes before it starts:
+your own words, never the name of the meeting. Promises reminds you of what you promised in the same way.
+
 My Habits and Last Time keep your words too, and do not delete them because of their age:
 
 | App | What it keeps | How long |
