@@ -301,7 +301,7 @@ function draw(g) {
     // nothing has the name that was asked for: that comes first, then what is close to it, and neither is larger than the other
     const head = asked?.near && say(w.near, { n: cut(asked.name.replace(/(?<=[\u4e00-\u9fff])了$/, ''), 60) });
     if (view === 'look' && head) return put(g, { top: head, body: [open.name, ...body.slice(0, 1)], bottom: asked.keys }, [...pond(open.times, now), T(head, 268, 46, 20, { light: 6, room: 300, lines: 3 }), T(open.name, 268, 128, 24, { bold: true, room: 300, lines: 2 }), T(since, 268, 182, 24, { light: 15, room: 300 }), T(day(last, now), 268, 212, 20, { light: 6, room: 300 })]);
-    if (view === 'look') return put(g, { top: cut(open.name, 44), body }, [...pond(open.times, now), T(open.name, 268, 38, wide(open.name) > 28 ? 20 : 24, { light: 4, room: 300, lines: 2 }), T(since, 268, 108, wide(since) > 10 ? 36 : 48, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 152, 24, { light: 15, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 194 + y + n * 28, 20, { light: also ? 8 : 4, room: 300, ...two }))]);
+    if (view === 'look') return put(g, { top: cut(open.name, 44), body, bottom: asked?.keys }, [...pond(open.times, now), T(open.name, 268, 38, wide(open.name) > 28 ? 20 : 24, { light: 4, room: 300, lines: 2 }), T(since, 268, 108, wide(since) > 10 ? 36 : 48, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 152, 24, { light: 15, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 194 + y + n * 28, 20, { light: also ? 8 : 4, room: 300, ...two }))]);
     body.push('', question);
     return put(g, { top: cut(open.name, 44), body, bottom: view === 'noted' ? w.keysNoted : w.keysAsk }, [...pond(when && view === 'one' ? [when, ...open.times].sort((a, b) => b - a) : open.times, now), T(cut(open.name, 32), 268, 22, wide(open.name) > 28 ? 18 : 22, { light: 4, room: 300 }),
       T(last ? hero(last, now) : w.never, 268, 64, last ? 42 : 30, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 101, 20, { light: 4, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 138 + y + n * 24, 20, { light: also ? 8 : 4, room: 300, ...two })),
@@ -355,7 +355,7 @@ async function speak(g) {
   if (!text) tell([w.deaf, w.hello.at(-1)]);
   else if (said.not) tell(w.not);
   else if (said.name) {
-    if (said.asks) { const m = meant(said); if (m.near) look(said, w.keysBack); else if (m.thing) { see(m.thing); asked = m; } else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1 && !whole) tell(w.vague);
+    if (said.asks) { const m = meant(said); if (m.near || m.thing) look(said, w.keysBack); else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1 && !whole) tell(w.vague);
     else if (!found && things.length >= 20) tell([w.full]);
     else {
       see(found ?? { name: said.name, times: [] }, Math.max(0, said.time));
