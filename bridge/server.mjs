@@ -802,6 +802,8 @@ const glass = glassApps({ appsFolder: paths.apps, folder: paths.kept });
 sightOn(paths.kept, cfg);                                                 // chosen by hand while it was off: a yes for another service goes
 const maker = makeMaker({
   store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: (provider) => roomForBuilding(provider), log: (...said) => log(...said), builder: () => cfg.builder,
+  // looked at before a new version: a save that fails halfway leaves a second copy of the old one, and "undo" would go back to that
+  writable: (id) => { for (const f of ['app.js', 'about.json']) { const file = path.join(paths.apps, id, f); writeText(file, fs.readFileSync(file, 'utf8')); } },
   told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
   looksUp: () => { try { return connectorsFor(paths.kept).list().some((c) => !['calendar', 'example'].includes(c.kind)); } catch { return false; } },
   // what is connected, by name only: nothing in a connector is read for this

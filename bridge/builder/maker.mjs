@@ -17,6 +17,7 @@ import { sketchReader } from './sketch.mjs';
 import { recipeFor, changedRecipe, appOf } from './recipes.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
 import { MAX_REQUEST } from '../apps.mjs';
+import { plainSaveError } from '../lib.mjs';
 
 const CORRECTIONS = 3;                     // times the model may correct an app that does not work
 const MOST_JOBS = 3;                       // apps being made at the same time; they are made one after the other
@@ -40,6 +41,13 @@ export const DECLINED = 'The model declined to build this. Say it in other words
 const FORGETS = 'The new version does not show what the old code saves. Go on reading and writing the same keys with g.load and g.save, in the same form, so that the wearer keeps their count or their list.';
 const NOT_RUNNING = { en: 'The model could not get this app to work. Say it in other words, or ask for something simpler.', zh: '模型没能让这个应用运行起来。请换个说法，或者要一个简单一点的。', 'zh-Hant': '模型沒能讓這個應用運作起來。請換個說法，或者要一個簡單一點的。' };
 const TOO_SMALL = { en: 'The model on your computer is too small for this app. On the computer, open Apps and choose a stronger model.', zh: '你电脑上的模型太小，做不出这个应用。请在电脑上打开“应用”，选一个更强的模型。', 'zh-Hant': '你電腦上的模型太小，做不出這個應用。請在電腦上打開「應用」，選一個更強的模型。' };
+// Finished, and its file could not be written that second: why, while it is tried again. Short: the picture has two lines for it
+const NOT_YET = {
+  held: { en: 'Not saved yet: another program may be using its file.', zh: '还没保存：可能有别的程序正在用它的文件。', 'zh-Hant': '還沒儲存：可能有別的程式正在用它的檔案。' },
+  full: { en: 'Not saved yet: the disk is full. Free some space.', zh: '还没保存：电脑没有空间了，请腾出一些。', 'zh-Hant': '還沒儲存：電腦沒有空間了，請騰出一些。' },
+};
+/** Which of the two an error of the store is (it says it in plain words, with status 500), or '': one that waiting does not change. */
+const notYet = (e) => (['ENOSPC', 'EDQUOT'].some((code) => e.code === code || e.message === plainSaveError({ code })) ? 'full' : e.status === 500 || e.code === 'held' || ['EBUSY', 'EACCES', 'EPERM'].includes(e.code) ? 'held' : '');
 const OPEN_QUESTION = { en: 'What should the app do?', zh: '这个应用要做什么？', 'zh-Hant': '這個應用要做什麼？' };
 
 // Off means off: what is shown where a build was under way when its switch was pressed
@@ -62,8 +70,9 @@ function mayWish(wish, lang, looksUp) {
  *  looksUp(): is anything among that more than a calendar, so that it may know the weather or a price?
  *  runner: runs them (glassapps/runner.mjs); an open app is closed before it is changed.
  *  builder(): { provider, service } (model.mjs). inTurn(fn): one build at a time. before(): run first, such as
- *  giving a local model more room. told(e): an error in plain words. */
-export function makeMaker({ store, runner, connected = async () => [], looksUp = () => false, builder, inTurn, before = async () => {}, told = (e) => e.message, log = () => {}, check = checkApp, now = Date.now }) {
+ *  giving a local model more room. told(e): an error in plain words.
+ *  writable(id): throws while the files of an app cannot be written. again, most: ms between two tries to save, and for all. */
+export function makeMaker({ store, runner, connected = async () => [], looksUp = () => false, builder, inTurn, before = async () => {}, told = (e) => e.message, log = () => {}, check = checkApp, now = Date.now, writable = () => {}, again: againMs = 5000, most: mostMs = 60000 }) {
   const jobs = new Map();                  // id -> what is being made, waits for an answer, or did not work
   const done = new Map();                  // id -> { name, change, note, at }: finished a moment ago, for the glasses
   const offered = new Map();               // app id -> ideas already offered, none of them twice
@@ -295,11 +304,16 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         if (talk.length > 5) talk.splice(1, talk.length - 5);                // the wish, and the last two tries: a local model has little room
       }
       if (!best || best.broken) { const why = provider.cloud || nearly ? NOT_RUNNING : TOO_SMALL; throw Object.assign(new Error(why[job.lang] ?? why.en), { kind: why === TOO_SMALL ? 'small' : 'broken' }); }
-      if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
-      const name = freeName(job.change && !renames(job.wish) ? was.name : best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
+      const cost = costOf(service, model, used.in ? used : null);
+      let name = '';
       const lost = best.forgets === true || best.hidden === true;
+      await saved(job, () => {
+        if (job.change) { store.get(job.id); writable(job.id); runner.drop(job.id, { keep: true }); }     // deleted meanwhile: it stays deleted
+        name = freeName(job.change && !renames(job.wish) ? was.name : best.about.name, job.id);
+        store.save(job.id, { ...best.about, hides: job.change && lost ? true : undefined, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
+      });
+      if (job.stop.signal.aborted) return;
       const sameName = job.change && renames(job.wish) && name === was.name;     // a new name was asked for, and it is the old one
-      store.save(job.id, { ...best.about, hides: job.change && lost ? true : undefined, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
       job.saved = true;                                                       // from here on it is done: halt() leaves it
       let picture = best.preview?.[0]?.shapes ? best.preview[0] : null;
       if (job.change && picture) {
@@ -315,6 +329,22 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
       failed(job, e);
+    }
+  }
+
+  /** Saves what is finished. A file that is held, or a full disk, is often free again seconds later: the app waits in memory
+   *  meanwhile, for a minute, and nothing is asked of the model again. "Stop" and "forget everything" end the wait. */
+  async function saved(job, save) {
+    const t0 = performance.now(), off = job.stop.signal;
+    for (;;) {
+      try { save(); job.saving = ''; return; } catch (e) {
+        const why = notYet(e);
+        if (!why || performance.now() - t0 >= mostMs) { job.saving = ''; throw e; }
+        if (!job.saving) log(`a finished app could not be saved yet (${why === 'full' ? 'no room' : 'its file is held'}); it is tried again for a minute`);
+        job.saving = NOT_YET[why][job.lang] ?? NOT_YET[why].en;
+      }
+      await new Promise((done) => { const go = () => { clearTimeout(timer); off.removeEventListener('abort', go); done(); }, timer = setTimeout(go, againMs); off.addEventListener('abort', go); });
+      if (off.aborted) return;
     }
   }
 
@@ -375,7 +405,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   }
 
   // ---- the sketch, and a change said while it is made (sketch.mjs) ----
-  const sketchOf = (job) => (job?.state === 'building' ? job.sketch?.now ?? null : null);
+  const sketchOf = (job) => (job?.state === 'building' && !job.saving ? job.sketch?.now ?? null : null);
   /** A change said meanwhile is kept, one of them, and offered when the app is ready. It never starts by itself. */
   function later(id, text, lang) {
     const job = jobs.get(id);
@@ -441,7 +471,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     /** For the glasses: how is it going? { state: 'building' | 'asking' | 'failed' | 'ready' | 'stopped' | 'gone', ... } */
     news(id, { sketch = 0 } = {}) {
       const job = jobs.get(id), drawn = sketchOf(job);
-      if (job) return { ...view(job), ...(drawn && drawn.n !== sketch ? { drawn } : {}) };      // its shapes only when they are other ones
+      // the reason it waits stands where the wish did, on the glasses that show both alike
+      if (job) return { ...view(job), ...(job.saving && job.state === 'building' ? { request: job.saving } : {}), ...(drawn && drawn.n !== sketch ? { drawn } : {}) };      // its shapes only when they are other ones
       const d = done.get(id);
       return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, ...(d.sameName ? { sameName: true } : {}), ...(d.forgets ? { forgets: true } : {}), first: d.first, then: changeOf(d)?.text ?? '', ...(d.say ? { say: d.say } : {}), ...(d.idea ? { idea: d.idea } : {}) } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
