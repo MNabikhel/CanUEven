@@ -1,6 +1,7 @@
 // "Pause", "done", "five more minutes" with an app on the display: the words of its lowest line, said, do what that touch does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { touchSaid, touchesOf } from '../features/on-line.mjs';
 import { together } from './fixtures/together.mjs';
 
@@ -57,4 +58,17 @@ test('with the app on the display it is that touch, and the app goes on; elsewhe
   await g.pass(1);
   r = await g.say('what is a good name for a cat'); await g.pass(1);
   assert.match(r.reply, /An ordinary answer/);
+});
+
+test('every word on the lowest lines of the 28 apps can be said as it stands there', () => {
+  const dir = new URL('../glassapps/included/', import.meta.url), missed = []; let count = 0;
+  for (const id of fs.readdirSync(dir)) {
+    const code = fs.readFileSync(new URL(`${id}/app.js`, dir), 'utf8');
+    for (const [, , line] of code.matchAll(/(['`"])((?:Tap|Up|Down|Swipe|轻点|上滑|下滑|滑动) ?[:：].*?)\1/g)) {
+      if (line.includes('{')) continue;                                   // a name or a number comes in there
+      for (const t of touchesOf(line)) { count++; if (touchSaid(t.words, line) !== t.what) missed.push(`${id}: ${t.words} in ${line}`); }
+    }
+  }
+  assert.ok(count > 500, String(count));
+  assert.deepEqual(missed, []);
 });

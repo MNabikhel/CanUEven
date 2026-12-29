@@ -42,7 +42,7 @@ function plain(words) {
   let s = String(words ?? '').normalize('NFKC').toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/ +/g, ' ').trim();
   if (SAME.has(s)) return SAME.get(s);
   if (isHan(s)) {
-    s = simple(s).replace(/ /g, '').replace(ZH_POLITE, '');
+    s = simple(s).replace(/ /g, ''); s = s.replace(ZH_POLITE, '') || s;       // 我们 can be all there is
     if (SAME.has(s)) return SAME.get(s);
     return s.replace(/(?:再给|再加|再来|延长|多加|多给|加|多)(?:我)?(?=[\d一二两三四五六七八九十]+分钟$)/u, '加').replace(/[一二两三四五六七八九十]+(?=分钟)/u, (n) => ZH_NUMBER[n] ?? n);
   }
