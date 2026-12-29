@@ -14,6 +14,7 @@ import { HELLO, ASK, headOf } from '../glasses/seal.js';
 import { savedCode, makeSeal } from '../sealed.mjs';
 import { watched, sound, KEY } from './fixtures/watch.mjs';
 import { phone, fetchAs } from './fixtures/listener.mjs';
+import { homeState } from '../panel/setup.js';
 
 const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const codeOf = (w, key = KEY) => savedCode(path.join(w.dir, '.bridge-seal'), key);
@@ -144,4 +145,63 @@ test('a file of libsodium that did not arrive is asked for again, and until then
 test('nothing in the page of the phone asks the computer past glasses/line.js', () => {
   const files = ['app.html', ...fs.readdirSync(path.join(bridge, 'glasses')).filter((f) => f.endsWith('.js') && f !== 'line.js').map((f) => `glasses/${f}`)];
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(bridge, f), 'utf8'), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/, f);
+});
+
+/** Home of this bridge, as the screen on the computer works it out. */
+const homeOf = async (w) => { const [pc, setup] = await Promise.all(['pc', 'pc/setup'].map((r) => w.get(r, { from: 'computer' }))); return homeState({ health: { ok: true, llm: { ok: true, at: 'here', loaded: true }, stt: { ok: true, at: 'here' } }, pc: pc.json, setup: setup.json }).state; };
+/** A page as the phone has it open: it told how far it is, and holds its question. leave(): closed, so everything it holds breaks off. */
+async function openPage(ask, id, { waits = true, glasses = 'glasses' } = {}) {
+  const ends = new AbortController(), headers = { ...JSONS, 'X-Page': id }, send = (route, init = {}) => ask(route, { headers, signal: ends.signal, ...init });
+  await (await send('do/seen', { method: 'POST', headers: JSONS, body: JSON.stringify({ glasses, asked: 'answered', page: id }) })).text();
+  await (await send('health')).text(); await (await send('health?look', { headers: {} })).text();
+  const page = { send, wait: (signal = ends.signal) => { send('do/stage-wait', { signal }).then((r) => r.text()).catch(() => {}); return new Promise((r) => { setTimeout(r, 60); }); }, leave: () => ends.abort() };
+  if (waits) await page.wait();
+  return page;
+}
+/** Home stays as it is for so long, looked at all the time. */
+const calm = async (w, ms, why) => { for (const end = Date.now() + ms; Date.now() < end;) assert.equal(await homeOf(w), 'daily', why); };
+const QUICK = { REMOTE_URL: 'https://pc.example.test', PHONE_GONE_TICK_MS: '100' };        // an address of its own, so that there is a code; a second is a tenth here
+
+test('the phone\'s page is closed: Home has the code again within seconds, and is back at once when the phone is', async (t) => {
+  const w = await watched(t, { env: QUICK }), plain = fetchAs(w.port), code = codeOf(w);
+  const ways = { plain: async () => (route, init) => plain(`/k/${KEY}/${route}`, init), sealed: async () => (await phone(w.port, code)).ask };     // the first sealed one ends the plain way
+  let n = 0;
+  for (const [way, open] of Object.entries(ways)) {
+    const page = await openPage(await open(), `page${++n}`); assert.equal(await homeOf(w), 'daily', way);
+    const seen = (await w.get('pc', { from: 'computer' })).json; page.leave(); const left = Date.now();
+    await until(`the code, ${way}`, async () => await homeOf(w) === 'away'); assert.ok(Date.now() - left > 450, 'not at the first moment');
+    const now = (await w.get('pc', { from: 'computer' })).json; assert.equal(now.phoneSeenAt, seen.phoneSeenAt, 'when it was last here stays true'); assert.equal(now.phoneWay, seen.phoneWay); assert.equal(now.phoneRefusedAt, 0); assert.equal(now.phoneOldCodeAt, 0);
+    const back = await openPage(await open(), `page${++n}`); assert.equal(await homeOf(w), 'daily', `back, ${way}`); back.leave();
+    await until('away again', async () => await homeOf(w) === 'away');
+  }
+});
+
+test('after the page was closed, Home says how far the next one got, at once: not the glasses\' "Ready" of the one that is gone', async (t) => {
+  const w = await watched(t, { env: QUICK }), { ask } = await phone(w.port, codeOf(w)), glasses = async () => (await w.get('pc/setup', { from: 'computer' })).json.glasses;
+  for (const [i, how] of ['refused', 'browser'].entries()) {
+    const page = await openPage(ask, `good${i}`); assert.equal(await homeOf(w), 'daily');
+    const early = await openPage(ask, `both${i}`, { glasses: how }); assert.equal(await glasses(), 'glasses', 'the glasses are still on the other page'); early.leave();
+    page.leave(); await until('the code', async () => await homeOf(w) === 'away');
+    const next = await openPage(ask, `next${i}`, { glasses: how }); assert.equal(await glasses(), how); assert.notEqual(await homeOf(w), 'daily', how); next.leave(); await until('gone', async () => (await w.get('pc', { from: 'computer' })).json.phoneGone);
+    assert.equal(await glasses(), how, 'closed, and it keeps its help');
+  }
+  // away for a moment, and the same page comes back: what it told before counts again, before it tells it anew
+  const page = await openPage(ask, 'wifi'), gap = await openPage(ask, 'tabs', { glasses: 'browser' }); page.leave(); gap.leave(); await until('gone', async () => (await w.get('pc', { from: 'computer' })).json.phoneGone);
+  await openPage(ask, 'tabs', { glasses: 'browser' }); await page.wait(new AbortController().signal); assert.equal(await homeOf(w), 'daily');
+});
+
+test('Home stays calm: a page loaded again, one of two closed, a page that holds no question, a question on its way, a connection that is always cut', async (t) => {
+  let done; const w = await watched(t, { env: QUICK, answer: () => new Promise((r) => { done = () => r('Four.'); }) }), { ask } = await phone(w.port, codeOf(w));
+  const first = await openPage(ask, 'load1'); first.leave(); await new Promise((r) => { setTimeout(r, 300); });
+  const again = await openPage(ask, 'load2'); await calm(w, 900, 'loaded again');
+  const other = await openPage(ask, 'other'); again.leave(); await calm(w, 900, 'the other phone is still there');
+  const old = await openPage(ask, 'older', { waits: false }); other.leave(); await calm(w, 900, 'a page that holds no question is not gone because another one is');
+  // from here on nothing but one page: another bridge
+  const v = await watched(t, { env: QUICK, answer: () => new Promise((r) => { done = () => r('Four.'); }) }), way = (await phone(v.port, codeOf(v))).ask, page = await openPage(way, 'only1', { waits: false });
+  const cut = new AbortController(); await page.wait(cut.signal);
+  const answer = page.send('ask-text', { method: 'POST', body: '{"text":"Tell me about owls"}' }); await until('the model is asked', () => done);
+  cut.abort(); await calm(v, 900, 'its question is still on its way'); done(); await (await answer).text(); await calm(v, 900, 'and it was there to take the answer');
+  // something between them ends every open question: the page asks again after a moment, later after a longer one
+  for (const pause of [300, 300, 1500, 1500]) { const c = new AbortController(); await page.wait(c.signal); c.abort(); await calm(v, pause, 'cut, and asked again'); }
+  await page.wait(); page.leave(); old.leave(); await until('gone all the same', async () => await homeOf(v) === 'away');
 });

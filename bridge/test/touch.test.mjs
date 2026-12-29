@@ -2,6 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +16,8 @@ import { sayingsFor } from '../glasses/sayings.js';
 import { appRequest } from '../apps.mjs';
 import { makeTools, makeFirst, finished } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
-import { setupSteps } from '../panel/setup.js';
+import { setupSteps, phoneWay } from '../panel/setup.js';
+import { phoneWatch } from '../gone.mjs';
 import { cleanEnv } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -387,6 +389,25 @@ test('Home: the steps tick themselves off, and the one that is stuck says why', 
   assert.match(at({ pc: here }), /^3 +Put the glasses on/); for (const [g, why] of [['browser', /ordinary browser/], ['refused', /did not take it/], ['lost', /lost the glasses/]]) assert.match(at({ pc: here, setup: { glasses: g, asked: '' } }), why);
   const on = (asked) => at({ pc: here, setup: { glasses: 'glasses', asked } });
   assert.match(on(''), /^4 +Tap/); assert.match(on('microphone'), /^4 bad .*Allow the microphone/); assert.match(on('silent'), /heard nothing/); assert.match(on('failed'), /got no answer[\s\S]*Try it/); assert.equal(on('answered'), 'done');
+});
+
+test('Home: a phone whose page was closed is not there, but an ordinary browser that was closed keeps its help', () => {
+  const now = 1e9, pc = { targets: [{ kind: 'wifi' }], phoneSeenAt: now - 5000, phoneWay: 'sealed', phoneGone: true }, on = { glasses: 'glasses', asked: 'answered' };
+  const at = (setup) => setupSteps({ health: { ok: true }, pc, setup, now }).find((s) => s.state !== 'ok');
+  assert.match(at(on).detail, /^It was connected before and is not now\./); assert.match(at({ glasses: 'browser' }).detail, /open Even Hub and tap Scan QR/);
+  assert.equal(phoneWay(pc, now), 'No phone is connected now.'); assert.match(phoneWay({ ...pc, phoneGone: false }, now), /^Connected/);
+});
+
+test('a page that was closed counts as gone, never while this computer was only too busy to hear from it', async () => {
+  const tick = 20, ask = (watch, id, waits = true) => { const res = Object.assign(new EventEmitter(), { writableEnded: false }); watch.came(id, res, waits); return { cut: () => res.emit('close'), end: () => { res.writableEnded = true; res.emit('close'); } }; };
+  const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); }), goes = async (watch) => { for (let i = 0; i < 200 && !watch.gone(); i++) await sleep(tick); return watch.gone(); };
+  const one = phoneWatch({ tick }); ask(one, 'aaaa').cut(); assert.equal(one.gone(), false); assert.equal(await goes(one), true); ask(one, 'aaaa'); assert.equal(one.gone(), false, 'back at once');
+  const two = phoneWatch({ tick }); ask(two, 'aaaa').cut(); for (const end = Date.now() + 20 * tick; Date.now() < end;) { /* busy: nothing is read meanwhile */ }
+  await new Promise((r) => { setImmediate(r); }); await new Promise((r) => { setImmediate(r); }); assert.equal(two.gone(), false, 'what came meanwhile is read first'); assert.equal(await goes(two), true);
+  const again = phoneWatch({ tick }), first = ask(again, 'aaaa'); first.cut(); ask(again, 'aaaa').cut(); await sleep(12 * tick); assert.equal(again.gone(), false, 'one that came back once is waited for longer'); assert.equal(await goes(again), true);
+  await sleep(10 * tick); ask(again, 'bbbb').cut(); const at = Date.now(); assert.equal(await goes(again), true); assert.ok(Date.now() - at < 18 * tick, 'and that does not hold up the next page');
+  const mended = phoneWatch({ tick }); ask(mended, 'aaaa').cut(); const over = ask(mended, 'aaaa'); over.end(); ask(mended, 'aaaa').cut(); const shut = Date.now(); assert.equal(await goes(mended), true); assert.ok(Date.now() - shut < 18 * tick, 'its question was answered since: the break is over, and it is not waited for longer');
+  const three = phoneWatch({ tick }); ask(three, 'aaaa').end(); ask(three, '').cut(); ask(three, 'bbbb', false).cut(); await sleep(12 * tick); assert.equal(three.gone(), false, 'answered; a page without a name; not the question that stays open');
 });
 
 test("Home: the phone's browser got through and no Even app followed", () => {

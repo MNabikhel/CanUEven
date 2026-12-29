@@ -195,13 +195,14 @@ let met = false;                                           // glasses have shown
 // When the phone's own browser last got through (its camera opens the code there), and over which ways in: Home
 // says so when no Even app follows. An Even app that came makes it old news, also when that browser stays open.
 let browser = { at: 0, ways: '' }, evenAppAt = 0;
-export function report(body, now = Date.now(), ways = '') {
+export function report(body, now = Date.now(), ways = '', left = () => false) {
   const { glasses, asked = '', page = '' } = body ?? {};
   if (!GLASSES.includes(glasses) || !ASKED.includes(asked) || !/^[a-z0-9]{0,16}$/.test(page)) throw Object.assign(new Error('That is not a report from the page.'), { status: 400 });
   if (asked === 'answered') answered = true;
   if (glasses === 'glasses') met = true;
   const since = pages.get(page)?.glasses === glasses ? pages.get(page).since : now;
   if (glasses !== 'browser') { evenAppAt = now; browser = { at: 0, ways: '' }; } else if (!evenAppAt || since > evenAppAt) browser = { at: now, ways };
+  if (!pages.has(page)) for (const id of pages.keys()) if (left(id)) pages.delete(id);      // a new page after one that was closed (gone.mjs): that one's glasses are not this one's
   pages.delete(page); pages.set(page, { glasses, asked, at: now, since });
   if (pages.size > MOST_PAGES) pages.delete(pages.keys().next().value);
 }
@@ -274,7 +275,7 @@ export default {
       if (body.length > MAX_SOUND) throw Object.assign(new Error('That was longer than 30 seconds.'), { status: 413 });
       return { heard: hasSpeech(body).speech ? heardWords((await ctx.hear(body, ctx.cfg.languages)).text) : '' };   // a thank-you can be the end of the sentence
     },
-    'POST seen': (ctx, { body }) => { if (!ctx.here) report(body, Date.now(), waysNow(ctx)); return {}; },   // the simulator on this computer is not the phone
+    'POST seen': (ctx, { body }) => { if (!ctx.here) report(body, Date.now(), waysNow(ctx), ctx.left); return {}; },   // the simulator on this computer is not the phone
   },
   pc: { 'GET setup': (ctx) => furthest(Date.now(), waysNow(ctx)) },
 };

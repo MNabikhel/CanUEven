@@ -669,8 +669,8 @@ const first = makeFirst({
   save: (text) => { ownStore.set(text); return bridge.setLocalStorage(FIRST_KEY, text); },
 });
 // How far this phone got, for the steps on Home on the computer. Never what was asked.
-// page: a random name for this page, so that two open pages do not overwrite each other's steps.
-const got = { page: Math.random().toString(36).slice(2, 12).padEnd(4, '0'), glasses: '', asked: '' };
+// page: its name, so that two open pages do not overwrite each other's steps, and one that was closed is known (gone.mjs).
+const got = { page: PAGE, glasses: '', asked: '' };
 const report = (news) => {
   Object.assign(got, news);
   if (got.glasses) fetchFrom('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got) }).catch(() => {});

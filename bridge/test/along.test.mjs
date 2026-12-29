@@ -127,6 +127,12 @@ test('with the connection cut every card can still be swiped, and after a reload
   h.t += 3_600_000; await h.pass(); assert.equal(h.tools.note, '', 'gone at midnight, also with no connection'); assert.equal(h.tools.open, '');
 });
 
+test('a question that broke off is asked again within seconds, and only now and then once the computer stays away', async () => {
+  const g = glasses(), asks = async (s) => { const n = g.asked.length; await g.pass(s); return g.asked.length - n; };
+  g.cut = true; assert.equal(await asks(1), 1); assert.equal(await asks(3), 1, 'before Home could take the page for closed'); await asks(6); assert.equal(await asks(30), 2);
+  g.cut = false; await asks(16); g.cut = true; await g.send({}); assert.equal(await asks(4), 2, 'it had an answer in between: soon again');
+});
+
 test('a new card waits for the microphone, a question, a timer that rings and a talk, and then comes', async () => {
   let free = false; const g = glasses({ free: () => free }); await g.pass(); await g.send({ along: setOf('4711') }); await g.pass(3);
   assert.equal(g.drawn.length, 0, 'not over the microphone or a question on its way'); assert.deepEqual(g.posts, []); free = true; await g.pass(); assert.match(g.screen, /4711/);

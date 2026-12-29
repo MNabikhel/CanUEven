@@ -6,10 +6,13 @@ const HERE_MS = 75000;                                      // the phone's page 
 const BROWSER_MS = [2 * 60000, 30 * 60000];                 // how long after the phone's browser the Even app is missed, and until when
 const LONG_MS = 90000;                                      // nothing after this long: say what usually stops it
 
+/** Is a phone there now? phoneGone: its page was closed a moment ago (gone.mjs). An ordinary browser that was closed keeps the help it had. */
+const phoneHere = (pc, now, setup) => Boolean(pc?.phoneSeenAt) && now - pc.phoneSeenAt < HERE_MS && !(pc.phoneGone && setup?.glasses !== 'browser');
+
 /** The steps: [{ title, state: 'ok' | 'bad' | 'busy' | '', detail }]. Only the first one that is not
  *  done has a detail; those after it wait. */
 export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, now = Date.now() }) {
-  const seenAt = pc?.phoneSeenAt || 0, here = seenAt > 0 && now - seenAt < HERE_MS;
+  const seenAt = pc?.phoneSeenAt || 0, here = phoneHere(pc, now, setup);
   const recent = (at) => at > seenAt && now - at < 2 * 60000;
   const glasses = setup?.glasses || '', asked = setup?.asked || '', steps = [];
   const step = (title, ok, state, detail) => steps.push(ok ? { title, state: 'ok', detail: '' } : { title, state, detail });
@@ -109,13 +112,13 @@ const PHONE_WAY = {
   encrypted: 'Connected over an encrypted connection.',
 };
 /** The same in one line for Settings. */
-export const phoneWay = (pc, now = Date.now()) => (pc?.phoneSeenAt && now - pc.phoneSeenAt < HERE_MS && PHONE_WAY[pc.phoneWay]) || 'No phone is connected now.';
+export const phoneWay = (pc, now = Date.now()) => (phoneHere(pc, now) && PHONE_WAY[pc.phoneWay]) || 'No phone is connected now.';
 
 /** What is running, one fact a line: [[name, how it is, is it well]]. */
 export function homeFacts({ health: h, pc, setup, now = Date.now() }) {
   if (!h) return [];
   const { llm, stt, workIq } = h, at = (where) => (where === 'network' ? 'on another computer in your network' : `at ${where}, over the internet`);
-  const here = Boolean(pc?.phoneSeenAt) && now - pc.phoneSeenAt < HERE_MS, shows = here && setup?.glasses === 'glasses';
+  const here = phoneHere(pc, now, setup), shows = here && setup?.glasses === 'glasses';
   return [
     ['Model', !llm.ok ? 'Not ready' : `Ready, ${llm.cloud ? `at ${llm.provider}, over the internet` : llm.at && llm.at !== 'here' ? at(llm.at) : 'on this computer'}${llm.loaded === false && !llm.loading ? '. The first question will be slow while LM Studio loads it.' : ''}`, llm.ok],
     ['Hearing', !stt.ok ? stt.error : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],

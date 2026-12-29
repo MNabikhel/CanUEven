@@ -48,6 +48,7 @@ import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource, proxyInWay } from './update.mjs';
 import { netFetch } from './proxy.mjs';
 import { makeSeal } from './sealed.mjs';
+import { phoneWatch } from './gone.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
@@ -650,7 +651,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, card, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), left: phones.left, text, zh, typed, tools, about, card, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -1769,6 +1770,7 @@ async function health(quick = false) {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
+const phones = phoneWatch({ tick: Number(env.PHONE_GONE_TICK_MS) || 1000 });   // and whether its page was closed since, for Home alone
 const phoneWays = { open: 0, old: 0, sealed: 0, encrypted: 0 };   // when it last came that way. 'open' and 'old' are with a code from before (glasses/line.js): 'open' can be read along, 'old' is encrypted
 let phoneHost = '';                        // the address of this computer it asked for
 let phoneSeenSafelyAt = 0;                 // the same, but only over an encrypted connection
@@ -2098,7 +2100,7 @@ async function pcView() {
     // the address the phone used is none of this computer's any more: it went to another network
     addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
     phoneWay: phoneWayNow(), codeAt: seal.changedAt(),                       // codeAt: the code was used, so another one is shown now
-    targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
+    targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneGone: phones.gone(), phoneRefusedAt, phoneOldCodeAt,
     encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
     wishesTo: cfg.builder?.provider.cloud ? companyFor(cfg.builder) : '',      // wishes for apps leave this computer for this company
@@ -2264,6 +2266,8 @@ async function api(req, res, route, query) {
   if (!local) phoneWays[encrypted ? (req.sealed ? 'encrypted' : 'old') : req.sealed ? 'sealed' : 'open'] = Date.now();
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; if (!refused) phoneHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''); }
   else if (await pcOnly(req, res, route, query, version) !== false) return;
+  // what a page loads and reports comes without its name (health?look: glasses/look.js); an older page has none, and still gives its sign of life
+  if (!local && !refused) { if (phonePage() || (route === 'health' && !query.has('look'))) phones.came(phonePage(), res, route === 'do/stage-wait'); else phones.loads(); }
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
   if (req.method === 'GET' && /^(?:sdk|glasses\/.*)\.js$/.test(route)) return script(req, res, route, version);
   if (req.method === 'GET' && route === 'health') {
@@ -2646,6 +2650,7 @@ async function handleSealed(req, res) {
 /** The page behind the code for the phone: its scripts and nothing else. What it asks comes sealed. */
 function phonePageOnly(req, res, route) {
   if (req.method !== 'GET' || readFromAnotherSite(req)) return notFound(res);
+  phones.loads();
   const [, version, named] = route.match(/^v\/([0-9a-f]{16})\/(.+\.js)$/) || [], address = named ?? route;
   if (route === '' || route === 'index.html') return page(req, res, 'app.html', {}, `<meta name="canueven-door" content="${seal.door()}">\n<link rel="modulepreload" href="{at}glasses/sodium.js">\n<link rel="modulepreload" href="{at}glasses/sodium-core.js">\n`);
   return /^(?:sdk|glasses\/.*)\.js$/.test(address) ? script(req, res, address, version) : notFound(res);

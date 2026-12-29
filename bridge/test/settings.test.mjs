@@ -644,7 +644,7 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
     'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks
     'COPILOT_LAST_MODEL',   // kept by Settings when something else is chosen
     'COPILOT_REST_MS', 'COPILOT_TEST_URL',   // the same, and a stand-in for GitHub on this computer
-    'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
+    'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'PHONE_GONE_TICK_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',
   ]);
   const readBy = namesTheBridgeReads();
   const documented = new Set([...fs.readFileSync(path.join(bridge, '.env.example'), 'utf8').matchAll(/^#?([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));

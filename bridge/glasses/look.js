@@ -48,7 +48,7 @@ new MutationObserver(() => {
 }).observe($('st'), { childList: true });
 
 for (let wait = 1000; ; wait = Math.min(wait * 2, 30000)) {
-  const health = await ask('health').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const health = await ask('health?look').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (health) { draw(health); addEventListener('page-language', () => draw(health)); break; }
   await new Promise((r) => setTimeout(r, wait));
 }

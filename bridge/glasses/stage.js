@@ -332,7 +332,7 @@ export default {
       screen = 'text'; at = 0;
     }
     // Something sent from the computer: the page asks for it, and the computer answers when there is one.
-    let asking = false, round = 0, askAfter = 0, waiting = null, shownId = '';
+    let asking = false, round = 0, askAfter = 0, failed = 0, waiting = null, shownId = '';
     async function askForMore() {
       asking = true;
       const mine = ++round;                                                // an answer to an older question no longer counts
@@ -340,12 +340,14 @@ export default {
       try {
         const { id, tool, along } = await get(`stage-wait${page.other?.('along')?.asksWith?.() ?? ''}`, WAIT_MS);
         if (mine !== round) return;
+        failed = 0;
         // what was taken along comes with the same answer and is handed on at once; new cards are asked for again right away
         // (a phone that slept in between reads it too late to know how long the set is still good: it asks once more)
         if (along && (now() - since > WAIT_MS + 5000 || (page.other?.('along')?.came?.(along) && !id))) again = true;
         if (id && id !== shownId) waiting = { id, tool };
         else if (id) { askAfter = now() + 5000; await tellShown(id); }     // shown already; the computer does not know, or waits for glasses
-      } catch { if (mine === round) askAfter = now() + 15000; } finally { if (mine === round) asking = false; }
+      } catch { if (mine === round) askAfter = now() + (++failed > 3 ? 15000 : 2000); }     // soon again after a short gap: Home takes a page that stays away for closed (gone.mjs)
+      finally { if (mine === round) asking = false; }
       if (again) askForMore();
     }
     const tellShown = (id) => Promise.resolve(post('stage-got', { id, glasses: page.voice?.() ?? true })).catch(() => {});

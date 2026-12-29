@@ -66,6 +66,23 @@ test('an empty folder and no AI: one press paints a running timer, the next make
   assert.deepEqual(w.connections().filter((c) => c.outside), []);
 });
 
+test("the phone's own page, in a real browser: loaded again Home stays as it is, closed Home has the code again", { skip: why }, async (t) => {
+  const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test', PHONE_GONE_TICK_MS: '200' } }), page = await opened(t, w), phonePage = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  // the Even app's side: glasses that take everything
+  await phonePage.addInitScript(() => { globalThis.flutter_inappwebview = { callHandler: async (name, raw) => { const { method } = typeof raw === 'string' ? JSON.parse(raw) : raw; return /Info/.test(method) ? { model: 'g2', sn: 'x' } : method === 'createStartUpPageContainer' ? 0 : method === 'updateImageRawData' ? 'success' : true; } }; });
+  const state = () => page.evaluate(() => document.querySelector('#home').dataset.state);
+  await phonePage.goto(`http://127.0.0.1:${w.port}${savedCode(path.join(w.dir, '.bridge-seal'), KEY)}`);
+  await until('the phone is there', async () => await state() === 'question');
+  await phonePage.waitForTimeout(1500); await phonePage.reload();
+  for (const end = Date.now() + 2500; Date.now() < end; await page.waitForTimeout(50)) assert.equal(await state(), 'question');
+  await phonePage.close();
+  await until('the code again', async () => await state() === 'away' && page.locator('#qr').isVisible());
+  // then the phone's camera opens the code in an ordinary browser: that is said, not "Ready" for the glasses of the page before
+  const camera = await browser.newPage();
+  await camera.goto(`http://127.0.0.1:${w.port}${savedCode(path.join(w.dir, '.bridge-seal'), KEY)}`);
+  await until('the help for an ordinary browser', async () => await state() === 'first' && /ordinary browser/.test(await page.locator('#lead').textContent()));
+});
+
 test('what needs an AI brings the choice of one forward, and says why; the code for the phone is one press away', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w, { width: 390 });
   await page.locator('#home-sentences button').first().waitFor();
