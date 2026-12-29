@@ -86,6 +86,10 @@ test('with a cloud service, a wish for the computer said on the glasses waits un
   assert.match((await g.say('做一个乒乓球游戏')).reply, /^还没有制作：[^]*“开始制作”[^]*OpenAI。$/);
   const there = async () => (await g.call('apps')).apps.map((a) => [a.request, a.state, a.wished]);
   assert.deepEqual((await there()).sort(), [['ping pong game', 'failed', true], ['乒乓球游戏', 'failed', true]].sort()); assert.equal(g.sent.length, 0);
+  assert.equal((await g.say('is my app ready yet?')).reply, 'No app is being built right now. Your wish is on the computer, under Apps. Look there.');
+  // they are in memory only, so they are not among what is saved, and "forget everything" takes them
+  const holds = (await g.say('what do you know about me?')).reply; assert.match(holds, /^Nothing you said is saved by CanUEven\./); assert.match(holds, /In memory: what you asked for in 2 apps \(2 for the computer, not built\)\./);
+  assert.match((await g.say('forget everything')).reply, /What you asked for in an app that is not finished is gone\./); assert.deepEqual(await there(), []);
 });
 
 test('"is my app ready yet?" is answered from what is so: being made, ready, not made, or nothing is being made', async (t) => {
@@ -99,6 +103,13 @@ test('"is my app ready yet?" is answered from what is so: being made, ready, not
   assert.equal((await g.say(asks[1])).reply, '“Bin Day”做好了。要打开它，请说“打开Bin Day”。');
   g.answers.push({ refused: 'made up trouble' }); await g.say('make me an app that shows my shifts'); await until(async () => (await g.call('pc/own-apps')).jobs.some((j) => j.state === 'failed'));
   assert.match((await g.say(asks[0])).reply, /^It could not be built\. .*made up trouble/);
+  // a change that failed is not an app that was not built; one of a deleted app, or from before a newer app, is not what is asked about
+  g.answers.push({ refused: 'made up trouble' }); await g.say('change Bin Day so that the text is bigger'); await until(async () => (await g.call('pc/own-apps')).jobs.some((j) => j.change && j.state === 'failed'));
+  assert.match((await g.say(asks[0])).reply, /^It could not be changed\. The app is as it was\. .*made up trouble/); assert.match((await g.say(asks[1])).reply, /^没有改成。应用还是原来的样子。/);
+  g.answers.push({ refused: 'made up trouble' }); await g.say('make me an app that shows my tides'); await until(async () => (await g.call('pc/own-apps')).jobs.filter((j) => j.state === 'failed').length > 1);
+  await g.say('make me an app that counts my push-ups'); assert.match((await g.say('我的應用程式好了嗎')).reply, /^现在没有在制作应用。/); assert.doesNotMatch((await g.say(asks[0])).reply, /could not/);
+  g.answers.push({ refused: 'made up trouble' }); await g.say('change Bin Day so that the text is smaller'); await until(async () => (await g.call('pc/own-apps')).jobs.some((j) => j.change && j.state === 'failed' && j.request.includes('smaller')));
+  assert.match((await g.say(asks[0])).reply, /could not be changed/); await g.say('delete Bin Day'); assert.match(await g.tap(), /is deleted/); assert.doesNotMatch((await g.say(asks[0])).reply, /could not/, 'that app is gone');
   // about something else it stays a question for the AI
   for (const other of ['is dinner ready yet?', 'is my app ready for the app store?']) assert.equal((await g.say(other)).reply, 'An ordinary answer.', other);
 });
@@ -107,7 +118,7 @@ test('"how do I close this app?" with an app open says how that app is closed, a
   const g = await together(); t.after(() => g.close());
   const first = /^Double tap on the first screen\. The glasses ask first\.$/;
   assert.match((await g.say('how do I close this app?')).reply, first); await g.doubleTap();
-  for (const [said, want] of [['How do I close this app?', /^Double tap to put these words away\. Double tap once more, and the app closes\.$/], ['怎么关闭这个应用', /^点两下触控板，先关掉这段话。再点两下，就关闭应用。$/]]) {
+  for (const [said, want] of [['How do I close this app?', /^Double tap to put these words away\. Double tap once more, and the app closes\.$/], ['怎么关闭这个应用', /^点两下触控板，先关掉这段话。再点两下，就关闭应用。$/], ['怎麼關閉這個應用？', /^点两下触控板，先关掉这段话。再点两下，就关闭应用。$/]]) {
     await g.say('make me an app that counts my push-ups'); assert.equal(g.tools.open, 'app');
     assert.match((await g.say(said)).reply, want); await g.doubleTap(); assert.equal(g.tools.open, 'app', 'the words are gone, the app is there'); await g.doubleTap(); assert.equal(g.tools.open, '', 'closed');
   }

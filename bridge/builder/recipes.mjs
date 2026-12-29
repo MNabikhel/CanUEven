@@ -194,7 +194,7 @@ function unwrap(text) {
 
 const ZH_APP = '(?:眼镜(?:上的?|上用的?)?)?(?:小)?(?:应用程序|应用程式|应用|小程序|小程式|程序|程式|小工具|工具|app)', ZH_ADJ = '(?:很?简单的?|小的?|新的?){0,4}';
 const ZH_ASK = '(?:请你?|麻烦你?|帮我们?|给我们?|帮忙|你?能不能|你?可不可以|你?可以|你能|我想要|我想|我要|我需要|想要|需要)*', ZH_MAKE = '(?:做出?|创建|建立|生成|写|制作|开发|弄|来)(?:一下)?';
-const ZH_ONE = `(?:${ZH_ASK}(?:${ZH_MAKE})?(?:一个|一款|个)|${ZH_ASK}${ZH_MAKE}(?=${ZH_ADJ}${ZH_APP}))${ZH_ADJ}`;
+const ZH_ONE = `(?:${ZH_ASK}(?:${ZH_MAKE})?(?:另?一个|一款|个)|${ZH_ASK}${ZH_MAKE}(?=${ZH_ADJ}${ZH_APP}))${ZH_ADJ}`;
 const ZH_AFTER = rx(`[,.;]${ZH_ONE}(?:${ZH_APP}|计时器)(?:给我|吧)?$`), ZH_COUNTED = rx(`[,.;]${ZH_ONE}(?:倒计时|倒数日?)$`), ZH_BEFORE = rx(`^${ZH_ONE}`), ZH_NOUN = rx(`(?:的)?${ZH_ADJ}${ZH_APP}`), ZH_LEAD = rx(`^[,:]?${ZH_ASK}(?:能|会|用来|让我|它)?(?:能|可以)?`);
 const ZH_END = /(?:[,.!? ]|谢谢你?|好吗|好不好|吧|吗|呢|啊|在(?:我的)?眼镜上)+$/u, ZH_CALLED = /[,.](?:名字)?(?:就)?叫(?:做|它|作)?"?([^,.:"]{1,12})"?$/u, ZH_NAMED = rx(`^叫(?:做|作)?"?([^,.:"的]{1,12})"?的(?=${ZH_ADJ}${ZH_APP})`);
 function zhUnwrap(text) {

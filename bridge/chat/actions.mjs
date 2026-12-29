@@ -139,7 +139,7 @@ function changing(hands, id, before) {
 const notBuilt = ({ none, text }) => ({ ...say(text, text), place: '', needsAi: none });
 /** It needed no AI (builder/recipes.mjs): there at once, or there already, and nothing was sent. */
 const thereNow = (hands, { id, name, had }) => had && hands.state?.off?.includes(`app:${id}`) ? { ...offSaid(name), place: 'assistant.may' } : { ...(had
-  ? say(`You have this app already: "${name}". On the glasses, say: open ${name}. For a second one, say: make me another app that ...`, `你已经有“${name}”了。在眼镜上说：打开${name}。想再要一个，请给它起个名字，例如：做一个叫早晨的应用……`)
+  ? say(`You have this app already: "${name}". On the glasses, say: open ${name}. For a second one, say: make me another app that ...`, `你已经有“${name}”了。在眼镜上说：打开${name}。想再要一个，请说：做另一个应用，……`)
   : say(`"${name}" is ready. It cost nothing, and nothing was sent. On the glasses, say: open ${name}.`, `“${name}”做好了。没有收费，也没有发送任何内容。在眼镜上说：打开${name}。`)), place: 'apps.list' };
 /** The same for a change: made, or it was like that. null: an AI has to make it. */
 const changedNow = (hands, name, { id, made, same }, before) => (same ? { ...say('It is already like that.', '已经是这样了。'), place: 'apps.list' }

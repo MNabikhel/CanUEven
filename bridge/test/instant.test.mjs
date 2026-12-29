@@ -49,6 +49,7 @@ test('the same wish again is the app that is there, with what it counted; anothe
   const before = w.store.get(one.id).updated, again = await w.maker.atOnce('make me an app that counts my push-ups');
   assert.deepEqual([again.id, again.name, again.had], [one.id, one.name, true]); assert.deepEqual([w.store.list().length, w.store.get(one.id).updated, w.store.kept(one.id).kept.n], [1, before, 7]);
   const twice = await Promise.all([w.maker.atOnce('counts my squats'), w.maker.atOnce('counts my squats')]); assert.equal(twice[0].id, twice[1].id, 'said twice in one second');
+  assert.equal((await w.maker.atOnce('counts my push ups')).id, one.id, 'heard without the hyphen it is the same thing');
   const ids = new Set([one.id, twice[0].id]);
   for (const wish of ['counts my push-ups, goal 50', 'an app called Evening that counts my push-ups', 'another app that counts my push-ups']) { const made = await w.maker.atOnce(wish); assert.equal(made.had, undefined, wish); assert.ok(!ids.has(made.id), wish); ids.add(made.id); }
   await w.maker.atOnce('goal 20', { id: one.id }); assert.equal((await w.maker.atOnce('counts my push-ups, goal 20')).id, one.id, 'as it is now');
@@ -154,6 +155,9 @@ test('the same app wished for again: it opens with its count, and that is said, 
   const pc = await page('pc/own-apps-build', { request: 'an app that counts my lunges' }); assert.deepEqual([pc.id, pc.had, pc.name], [first.tool.app.id, true, 'Lunges']);
   const more = await page('ask-text', { text: 'make me another app that counts my lunges' }); assert.notEqual(more.tool.app.id, first.tool.app.id); assert.match(more.reply, /^"Lunges 2" is ready/);
   const zh = '给我做一个记深蹲的应用', a = await page('ask-text', { text: zh }), b = await page('ask-text', { text: zh }); assert.equal(b.tool.app.id, a.tool.app.id); assert.match(b.reply, /已经有“深蹲”了/);
+  // the sentence that is shown works as it stands, also for a third one, in traditional Chinese, and spoken without the comma
+  const start = /请说：(.*)……$/.exec(b.reply)[1], ids = new Set([a.tool.app.id]);
+  for (const said of [`${start}记深蹲`, `${start}记深蹲`, '做另一個應用，記深蹲', '做另一个应用记深蹲']) { const m = await page('ask-text', { text: said }); assert.ok(m.tool?.app?.id && !ids.has(m.tool.app.id), `${said}: ${m.reply}`); ids.add(m.tool.app.id); }
   const c = await page('ask-text', { text: '做一个叫早晨的应用，记深蹲' }); assert.notEqual(c.tool.app.id, a.tool.app.id, c.reply); assert.match(c.reply, /早晨/);
 });
 

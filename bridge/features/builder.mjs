@@ -21,7 +21,7 @@ const WORDS = {
   en: {
     building: (cloud) => `Building your app. It takes ${cloud ? 'a minute or two' : 'a few minutes'}, and the glasses say when it is ready.`, changing: (n) => `Changing "${n}". The glasses say when it is ready.`,
     atOnce: (n) => `"${n}" is ready.`, changedAtOnce: (n) => `"${n}" is changed.`, had: (n) => `You have it already: "${n}". For a second one, say: make me another app that ...`, hadShort: 'You have this app already.',
-    toOpen: (n) => `To open it, say "open ${n}".`, notReady: 'It could not be built.', noneNow: 'No app is being built right now. To see yours, say "show my apps".', forComputer: 'Still being built, for the computer. It will be under Apps there.',
+    toOpen: (n) => `To open it, say "open ${n}".`, notReady: 'It could not be built.', notChanged: 'It could not be changed. The app is as it was.', waitsThere: 'No app is being built right now. Your wish is on the computer, under Apps. Look there.', noneNow: 'No app is being built right now. To see yours, say "show my apps".', forComputer: 'Still being built, for the computer. It will be under Apps there.',
     going: 'Building it now.', finished: (n) => `It was already finished: ${n}`, already: () => 'It is already like that.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'Stopped. No app is built.', kept: (n) => `Stopped. ${n} is as it was.`, nothing: 'No app is being built right now.',
     offer: 'Build this as an app?', offerTo: (c) => `Send this to ${c} and build it?`, forApp: (n) => `For your app ${n}?`, sendFor: (c, n) => `Send to ${c} for ${n}?`, covers: 'Your words about it go there until you close it. It can take several paid requests.',
     kept1: 'Kept.', closed: (n) => `${n} is closed.`, keptAs: (n) => `Kept. Say "open ${n}" any time.`, noSend: 'All right, nothing was sent.', soFar: (t) => `Still being built, ${t} so far. I cannot say how long it takes.`, still: 'Your app is still being built. To stop it, say "stop building the app".', back: 'Put it back as it was', which: (n) => `Which app? Say its name, like: delete ${n}.`, then: (c) => `Then: ${c}. It is offered when the app is ready.`, thenShown: (c) => `Then: ${c}`, full: (c) => (c ? `That does not fit with the rest. Waiting: ${c}. Say it when the app is ready.` : 'That is too long to keep. Say it when the app is ready.'), goesOn: 'All right, it goes on.', first: 'Not taken back: there is no earlier version of this app.', underWay: 'Not taken back. To stop it, say: stop building the app.',
@@ -29,8 +29,8 @@ const WORDS = {
   },
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
-    atOnce: (n) => `“${n}”做好了。`, changedAtOnce: (n) => `“${n}”改好了。`, had: (n) => `你已经有“${n}”了。想再要一个，请给它起个名字，例如：做一个叫早晨的应用……`, hadShort: '这个应用你已经有了。',
-    toOpen: (n) => `要打开它，请说“打开${n}”。`, notReady: '没有做成。', noneNow: '现在没有在制作应用。要看你的应用，请说“显示我的应用”。', forComputer: '还在制作，是在电脑上用的。做好后在电脑的“应用”页面。',
+    atOnce: (n) => `“${n}”做好了。`, changedAtOnce: (n) => `“${n}”改好了。`, had: (n) => `你已经有“${n}”了。想再要一个，请说：做另一个应用，……`, hadShort: '这个应用你已经有了。',
+    toOpen: (n) => `要打开它，请说“打开${n}”。`, notReady: '没有做成。', notChanged: '没有改成。应用还是原来的样子。', waitsThere: '现在没有在制作应用。你的要求在电脑的“应用”页面，请到那里看看。', noneNow: '现在没有在制作应用。要看你的应用，请说“显示我的应用”。', forComputer: '还在制作，是在电脑上用的。做好后在电脑的“应用”页面。',
     going: '现在开始制作。', finished: (n) => `已经做好了：${n}`, already: () => '已经是这样了。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '已停止，没有制作应用。', kept: (n) => `已停止，“${n}”没有改动。`, nothing: '现在没有正在制作的应用。',
     offer: '要做成应用吗？', offerTo: (c) => `发给 ${c} 制作？`, forApp: (n) => `给你的应用“${n}”？`, sendFor: (c, n) => `为“${n}”发给 ${c}？`, covers: '关闭应用前，你说的相关内容也会发去。可能要发几次，每次都可能收费。',
     kept1: '已保留。', closed: (n) => `“${n}”已关闭。`, keptAs: (n) => `已保留。随时说“打开${n}”。`, noSend: '好的，什么都没有发送。', soFar: (t) => `还在制作，已经 ${t}。说不好还要多久。`, still: '应用还在制作中。要停止，请说“停止制作应用”。', back: '改回原来的样子', which: (n) => `哪个应用？请说出名字，例如：删掉${n}。`, then: (c) => `然后：${c}。应用做好后会问你。`, thenShown: (c) => `然后：${c}`, full: (c) => (c ? `这一句放不下了。已记下：${c}。应用做好后再说。` : '这一句太长，记不下。应用做好后再说。'), goesOn: '好的，继续制作。', first: '没有撤回：这个应用没有更早的版本。', underWay: '没有撤回。要停止，请说：停止制作应用。',
@@ -38,8 +38,8 @@ const WORDS = {
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
-    atOnce: (n) => `「${n}」做好了。`, changedAtOnce: (n) => `「${n}」改好了。`, had: (n) => `你已經有「${n}」了。想再要一個，請給它取個名字，例如：做一個叫早晨的應用……`, hadShort: '這個應用你已經有了。',
-    toOpen: (n) => `要打開它，請說「打開${n}」。`, notReady: '沒有做成。', noneNow: '現在沒有在製作應用。要看你的應用，請說「顯示我的應用」。', forComputer: '還在製作，是在電腦上用的。做好後在電腦的「應用」頁面。',
+    atOnce: (n) => `「${n}」做好了。`, changedAtOnce: (n) => `「${n}」改好了。`, had: (n) => `你已經有「${n}」了。想再要一個，請說：做另一個應用，……`, hadShort: '這個應用你已經有了。',
+    toOpen: (n) => `要打開它，請說「打開${n}」。`, notReady: '沒有做成。', notChanged: '沒有改成。應用還是原來的樣子。', waitsThere: '現在沒有在製作應用。你的要求在電腦的「應用」頁面，請到那裡看看。', noneNow: '現在沒有在製作應用。要看你的應用，請說「顯示我的應用」。', forComputer: '還在製作，是在電腦上用的。做好後在電腦的「應用」頁面。',
     going: '現在開始製作。', finished: (n) => `已經做好了：${n}`, already: () => '已經是這樣了。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '已停止，沒有製作應用。', kept: (n) => `已停止，「${n}」沒有改動。`, nothing: '現在沒有正在製作的應用。',
     offer: '要做成應用嗎？', offerTo: (c) => `發給 ${c} 製作？`, forApp: (n) => `給你的應用「${n}」？`, sendFor: (c, n) => `為「${n}」發給 ${c}？`, covers: '關閉應用前，你說的相關內容也會發去。可能要發幾次，每次都可能收費。',
     kept1: '已保留。', closed: (n) => `「${n}」已關閉。`, keptAs: (n) => `已保留。隨時說「打開${n}」。`, noSend: '好的，什麼都沒有發送。', soFar: (t) => `還在製作，已經 ${t}。說不好還要多久。`, still: '應用還在製作中。要停止，請說「停止製作應用」。', back: '改回原來的樣子', which: (n) => `哪個應用？請說出名字，例如：刪掉${n}。`, then: (c) => `然後：${c}。應用做好後會問你。`, thenShown: (c) => `然後：${c}`, full: (c) => (c ? `這一句放不下了。已記下：${c}。應用做好後再說。` : '這一句太長，記不下。應用做好後再說。'), goesOn: '好的，繼續製作。', first: '沒有撤回：這個應用沒有更早的版本。', underWay: '沒有撤回。要停止，請說：停止製作應用。',
@@ -211,11 +211,13 @@ export default {
     if (making.length && HOW_LONG.test(text.trim()) && (shown || (mine && !ctx.about))) return { do: 'how', id: (shown ?? making.at(-1)).id };
     if (IS_READY.test(text.trim())) {
       // the one that is being made, or waits for an answer; else what came last: it did not work, or it is there
-      const job = making.at(-1) ?? under.at(-1), last = maker.lastDone?.(), failed = maker.jobs().filter((j) => j.state === 'failed').at(-1);
+      const job = making.at(-1) ?? under.at(-1), last = maker.lastDone?.();
+      // (not one of an app that is deleted, nor one from before an app that was made since)
+      const failed = maker.jobs().filter((j) => j.state === 'failed' && (!j.change || maker.names().some((a) => a.id === j.id)) && !maker.list().some((a) => !a.included && a.id !== j.id && a.updated > j.startedAt)).at(-1);
       if (job) return { do: job.state === 'building' ? 'how' : 'state', id: job.id };
-      if (failed && !ctx.pageBuilds?.() && !(last?.at > failed.startedAt)) return { do: 'state', id: failed.id };
+      if (failed && !ctx.pageBuilds?.()) return { do: 'state', id: failed.id };
       if (last && !ctx.pageBuilds?.()) return { do: 'state', id: last.id, name: last.name, change: last.change };
-      if (ctx.pageBuilds?.() || /\bmy\b|我的/i.test(text)) return { do: 'state', id: '' };      // else it can be anybody's app: a question
+      if (ctx.pageBuilds?.() || ctx.pageWishes?.() || /\bmy\b|我的/i.test(text)) return { do: 'state', id: '' };      // else it can be anybody's app: a question
     }
     if (stop && !shown && mine && making.some((j) => j.id === mine) && !await others()) return { do: 'still' };
     const said = (under.length ? stopsNamed(text) : '').split(/[^\p{L}\p{N}]+/u).filter((x) => x && !/^(?:apps?|new|that|this)$/.test(x));
@@ -310,13 +312,14 @@ export default {
   },
   forget(why) { passOn = ''; if (why !== 'idle') together.end(); if (why !== 'idle') for (const [t, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(t); },
   /** For "what do you know about me?": wishes that are no app yet. "Forget everything" drops them (maker.forget). */
-  held({ maker }, why) {
-    if (!(maker?.jobs() ?? []).length && !maker?.waits?.() && together.held()) return { en: 'In memory: what you said about the app you are shaping, until you close it.', zh: '暂存中：你关于正在修改的应用说的话，关闭应用后清除。', memory: true };
-    const jobs = maker?.jobs() ?? [], all = jobs.length, n = (state) => jobs.filter((j) => j.state === state).length, asks = n('asking'), builds = n('building'), failed = n('failed');
+  held({ maker, pageWishes }, why) {
+    const pages = pageWishes?.() ?? 0;
+    if (!pages && !(maker?.jobs() ?? []).length && !maker?.waits?.() && together.held()) return { en: 'In memory: what you said about the app you are shaping, until you close it.', zh: '暂存中：你关于正在修改的应用说的话，关闭应用后清除。', memory: true };
+    const jobs = maker?.jobs() ?? [], all = jobs.length + pages, n = (state) => jobs.filter((j) => j.state === state).length, asks = n('asking'), builds = n('building'), failed = n('failed');
     if (!all) return maker?.waits?.() ? { en: 'In memory: a change you asked for, for an app that is ready.', zh: '暂存中：你想对一个做好的应用做的修改。', memory: true } : null;
     const waits = maker.waits?.() ?? 0;
-    const en = [asks && `${asks} waiting for your answer`, builds && `${builds} being built`, failed && `${failed} that did not work`, waits && 'and a change you asked for'].filter(Boolean).join(', ');
-    const zh = [asks && `${asks} 个在等你回答`, builds && `${builds} 个正在制作`, failed && `${failed} 个没有做成`, waits && '还有你想做的一处修改'].filter(Boolean).join('，');
+    const en = [asks && `${asks} waiting for your answer`, builds && `${builds} being built`, failed && `${failed} that did not work`, pages && `${pages} for the computer, not built`, waits && 'and a change you asked for'].filter(Boolean).join(', ');
+    const zh = [asks && `${asks} 个在等你回答`, builds && `${builds} 个正在制作`, failed && `${failed} 个没有做成`, pages && `${pages} 个要在电脑上用，还没有做`, waits && '还有你想做的一处修改'].filter(Boolean).join('，');
     return { en: `In memory: what you asked for in ${all === 1 ? 'an app' : `${all} apps`} (${en}).`, zh: `暂存中：你要求制作的 ${all} 个应用（${zh}）。`, memory: true,
       ...(why === 'everything' ? { gone: { en: builds ? 'The app being built is stopped, and what you asked for is gone.' : 'What you asked for in an app that is not finished is gone.', zh: builds ? '正在制作的应用已停止，你的要求也清除了。' : '没有做完的应用，你的要求也清除了。' } } : {}) };
   },
@@ -347,9 +350,9 @@ export default {
         const job = maker.job(asked.id);
         if (job?.state === 'asking') { maker.expect(asked.id); return { reply: job.question, tool: { kind: 'builder', do: 'ask', id: asked.id, question: job.question, open: job.open === true, lang: ctx.lang } }; }
         const on = ctx.desk ? {} : { tool: { ...watch(asked.id), change: Boolean(asked.change ?? job?.change) } };      // the glasses show its screen; the chat would wait for it
-        if (job) return { reply: [w.notReady, !ctx.zh || isChinese(job.why ?? '') ? job.why : ''].filter(Boolean).join(' '), ...on };
+        if (job) return { reply: [w[job.change ? 'notChanged' : 'notReady'], !ctx.zh || isChinese(job.why ?? '') ? job.why : ''].filter(Boolean).join(' '), ...on };
         if (asked.id) return { reply: `${w[asked.change ? 'changedAtOnce' : 'atOnce'](asked.name)}${ctx.zh ? '' : ' '}${w.toOpen(asked.name)}`, ...on };
-        return { reply: ctx.pageBuilds?.() ? w.forComputer : w.noneNow };
+        return { reply: ctx.pageBuilds?.() ? w.forComputer : ctx.pageWishes?.() ? w.waitsThere : w.noneNow };
       }
       if (asked.do === 'dislike') return { reply: w.back, tool: { kind: 'meant', id: asked.id, lang: ctx.lang, offers: [{ say: ctx.lang === 'zh-Hant' ? '撤銷' : ctx.zh ? '撤销' : 'undo that', label: w.back }] } };
       if (asked.do === 'say') return { reply: w[asked.what] };

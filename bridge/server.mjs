@@ -665,7 +665,9 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     forget: forgetAll,
     wiped: () => wiped, workIqAt: () => workIqLeftAt,
     pageBuilds: () => [...jobs.values()].some((j) => j.state === 'building'),
-    apps: () => appList().length + maker.names().filter((a) => !a.included).length,
+    /** Wishes for the computer that wait on the screen Apps, or that did not work: in memory only, so they are not among what is saved. */
+    pageWishes: () => [...jobs.values()].filter((j) => j.state === 'failed' && !j.change).length,
+    apps: () => appList().filter((a) => a.state !== 'failed').length + maker.names().filter((a) => !a.included).length,
     maker, builderView: () => builderView(env, now.builder), cameBuilder: cameWith.builder,   // a wish goes where it went when it was said
     model: async () => (await now.provider.model()).id,
     // in turn, so that it does not land between another question and its answer; not when the conversation
