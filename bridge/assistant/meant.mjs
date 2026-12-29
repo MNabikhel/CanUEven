@@ -150,7 +150,7 @@ export function claimsDeed(text, reply) {
   if (/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own)) return false;
   const whole = String(reply ?? '').trim();
   if (LETTER.test(whole)) return OWN.test(whole);
-  if (!WRITING.test(own) && !WORDS_ONLY.test(own) && whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((x) => VOW.test(x.trim()) || VOW_ZH.test(x.trim()))) return true;
+  if (!WORDS_ONLY.test(own) && whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((x) => VOW.test(x.trim()) || VOW_ZH.test(x.trim()))) return true;
   if (/\blist\b/i.test(own) && LISTED.test(whole)) return true;
   if (WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
   if (AGREES.test(whole) && WANTS.test(own)) return true;

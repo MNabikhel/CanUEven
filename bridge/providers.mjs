@@ -151,9 +151,9 @@ function creditAware(company, check, ask, isOut, forget = check.forget) {
   };
 }
 
-/** OpenAI lists every kind of model it has. Keep the ones that answer a question in text. */
 /** Has anything gone to a company since the program started? "Forget everything" says so only then. */
 export const sent = { toCompany: false };
+/** OpenAI lists every kind of model it has. Keep the ones that answer a question in text. */
 export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
   && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id)
   // "pro" and "codex" models answer only through OpenAI's other address (v1/responses), never
