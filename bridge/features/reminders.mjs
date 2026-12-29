@@ -767,8 +767,9 @@ const reminders = {
     const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
-    // today's run on the glasses: they are named first, or one of them would seem to be gone
-    const todays = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => ({ label: t.label, at: now + (t.left ?? t.seconds) * 1000 })).sort((a, b) => a.at - b.at);
+    // today's run on the glasses: they are named first, or one of them would seem to be gone. A time of day is a whole
+    // minute: what is left of it comes in seconds, and one too few would say 9:59 for 10:00
+    const todays = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at }; }).sort((a, b) => a.at - b.at);
     if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some([...todays, ...items]), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };
