@@ -42,7 +42,7 @@ it on the others in the same time. No AI has a part in this.
 **When the computer cannot be reached,** the day, your running timers and your list stay on the first screen, with
 "No connection" above them, and a swipe down still opens the first line. A timer rings
 then, and so does a saved reminder of the next day or so that this page had already heard of from the computer. One
-that you set or change on the computer meanwhile is not known on the glasses until the computer is back. **While no AI is chosen,** the first screen is the ordinary one, with "No AI yet" at the top. A tap
+that you set, change or remove on the computer meanwhile is not known on the glasses until the computer is back: one you removed can still ring. **While no AI is chosen,** the first screen is the ordinary one, with "No AI yet" at the top. A tap
 listens, and a swipe down opens the first line there, or your apps: timers, lists, apps and the other things that need no
 AI work as always. What it suggests to say needs none either. Once an AI is chosen on the computer, the screen changes by itself.
 **While LM Studio's server is off** on the computer, it is the same, with "Start LM Studio's server on the computer" at the
