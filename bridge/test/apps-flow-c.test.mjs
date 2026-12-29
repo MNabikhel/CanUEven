@@ -57,3 +57,21 @@ test('Last Time: a question about somebody notes no dose, also without a questio
   for (const said of ['took the pill', 'did the dishes', 'did the laundry and fed the cat', 'did my yoga and had a shower']) { const a = await told(said); if (!a.kept.things?.length) await a.tap(); assert.equal(a.kept.things?.length, 1, `${said}\n${a.text}`); }
   const a = await told('did I take the pill', pill()); assert.match(a.text, /1 day|26 h|yesterday/i); assert.deepEqual(a.kept.things, pill().things);
 });
+test('Time Plan: what has no time of its own goes into the free hour before "report from six to seven", unless it was said to come after', async () => {
+  const plan = async (said, lang = 'en') => { const a = open('two-hour-plan', { at, lang, says: [said] }); await a.start(); await a.tap(); return { text: a.text, blocks: a.kept.plan.blocks.map((b) => [b.gap ? '-' : b.title.split(' ')[0], (b.from - +at) / 60000, b.min]) }; };
+  let p = await plan('report from six to seven, emails'); assert.deepEqual(p.blocks, [['Emails', 0, 60], ['Report', 60, 60]]); assert.doesNotMatch(p.text, /more than two hours/);
+  assert.deepEqual((await plan('report from six to seven, emails, call Tom')).blocks, [['Emails', 0, 30], ['Call', 30, 30], ['Report', 60, 60]]);
+  assert.deepEqual((await plan('报告六点到七点，邮件', 'zh')).blocks.map((b) => b.slice(1)), [[0, 60], [60, 60]]);
+  assert.deepEqual((await plan('report from five to six, emails')).blocks, [['Report', 0, 60], ['Emails', 60, 60]], 'there is room behind it: as it was said');
+  p = await plan('report from six to seven, then emails'); assert.deepEqual(p.blocks.map((b) => b[0]), ['-', 'Report', 'Emails'], '"then" is an order'); assert.match(p.text, /more than two hours/);
+});
+test('Time Plan: a time range goes with what is done in it, and a time said last is not lost', async () => {
+  for (const [said, lang, want] of [
+    ['六点到七点写报告', 'zh', '空闲 60, 六点到七点写报告 60'], ['我想从六点到七点写报告，回邮件', 'zh', '回邮件 60, 从六点到七点写报告 60'], ['六點到七點，寫報告', 'zh-Hant', '空閒 60, 六點到七點寫報告 60'], ['回邮件，六点到七点写报告', 'zh', '回邮件 60, 六点到七点写报告 60'],
+    ['from six to seven write the report', 'en', 'Free 60, From six to seven write the report 60'], ['report, from six to seven', 'en', 'Free 60, Report from six to seven 60'],
+    ['report, at six', 'en', 'Free 60, Report at six 60'], ['emails, at six, call Sam', 'en', 'Emails 60, At six call Sam 60'], ['call Sam at six, at seven', 'en', 'Free 60, Call Sam at six 60'],
+  ]) {
+    const a = open('two-hour-plan', { lang, says: [said] }); await a.start(); await a.tap();
+    assert.equal(a.kept.plan.blocks.map((b) => `${b.title} ${b.min}`).join(', '), want, said);
+  }
+});
