@@ -1698,8 +1698,8 @@ setInterval(() => { if (health?.workIq?.on && !closed) checkHealth().then(upToDa
 async function upToDate() {
   if (!started || listening || starting || busy || closed || leaving || tools.open) return;
   const was = $('lens').textContent;
-  // the first screen without the computer stays as long as it has something to show; the clock on it goes on by itself
-  if (OFF.some((words) => was.includes(words))) { if (!lost() && !micWanted()) goHome(); return; }
+  // the first screen without the computer stays as long as it has something to show; the clock on it goes on by itself. (An answer can say the same words: it stays.)
+  if (!cardShown && OFF.some((words) => was.includes(words))) { if (!lost() && !micWanted()) goHome(); return; }
   // "No connection" goes once a check that was asked after it got through ("none is chosen yet": once one finds an AI), and "Connected again" when a tap cannot ask any more:
   // with something else in the way that is said, as below
   const wasAway = was === away.words, told = wasAway || was === away.back;
