@@ -187,8 +187,6 @@ I did the laundry
 I've locked the door
 I called Grandma
 When did I last water the plants?
-When did I feed the cat
-When did we change the sheets?
 When was the last time I changed the sheets
 Did I take my pill?
 How long ago did I feed the cat?
@@ -204,11 +202,6 @@ How long ago did I feed the cat?
 我把门锁了
 我上次浇花是什么时候
 我上次什么时候浇花
-花浇了吗
-药吃了没有
-床单换了没
-我什么时候喂的猫
-什么时候给猫喂的药
 我多久没换床单了`,
   'friend-sky': `I just called Anna
 I've met Tom

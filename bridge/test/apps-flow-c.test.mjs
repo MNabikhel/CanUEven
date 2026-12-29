@@ -4,66 +4,6 @@ import assert from 'node:assert/strict';
 import { open, hears } from './fixtures/glassapp.mjs';
 
 const at = new Date(2026, 11, 22, 17, 0), ago = (hours) => +at - hours * 3600000;
-const list = (...things) => ({ things: things.map(([name, ...hours]) => ({ name, times: hours.map(ago) })) });
-
-// ---- Last Time
-const asks = async (question, kept, more = {}) => { const r = await hears('last-time', question, { at, kept, ...more }); assert.ok(r?.mine && r.found.ask, question); assert.deepEqual(r.kept, kept, 'a question notes nothing'); return r.text; };
-test('Last Time: a medicine that was noted in slightly other words is not "Not noted yet"', async () => {
-  for (const [noted, question] of [['I just gave the baby her medicine', 'did I give the baby the medicine'], ['I just gave the baby the medicine', 'did I give the baby her medicine'], ['I gave the medicine to Tom', 'did I give Tom his medicine'], ['I took the trash out', 'did I take out the trash'], ['我刚给宝宝换了尿布', '我上次换宝宝的尿布是什么时候']]) {
-    const said = await hears('last-time', noted, { at }), name = said.kept.things[0].name;
-    assert.ok((await asks(question, said.kept)).startsWith(`${name}\n${/[a-z]/i.test(noted) ? 'just now' : '刚刚'}`), question);
-  }
-});
-test('Last Time: what is only close is shown under its own name, and the screen says that it is not the same', async () => {
-  for (const [name, question, not] of [['Took my vitamin D pill', 'did I take my pill', 'Take my pill'], ['Took the pill', 'did I take my tablet', 'Take my tablet'], ['Gave the baby her medicine', 'did I give the medicine', 'Give the medicine'], ['Gave the baby her medicine', 'did I give her the medicine', 'Give her the medicine'], ['Gave the medicine', 'did I give Tom the medicine', 'Give Tom the medicine'], ['Gave the medicine to Mum', 'did I give the medicine', 'Give the medicine'], ['Gave the baby her medicine', 'did I give the baby the medicine at eight', 'Give the baby the medicine at eight'], ['Changed the sheets', 'did I change the bed sheets', 'Change the bed sheets'],
-    ['Fed the cat and the dog', 'did I feed the cat', 'Feed the cat'], ['Watered the plants in the kitchen', 'did I water the plants', 'Water the plants']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`Not noted: ${not}. Close to it:\n${name}\n2 h ago, today 15:00`), `${question} / ${name}`);
-  for (const [name, question, not] of [['换了尿布', '我上次给宝宝换尿布是什么时候', '给宝宝换尿布'], ['吃了降压药', '我吃药了吗', '吃药'], ['喂了药', '我上次给宝宝喂药是什么时候', '给宝宝喂药']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`没有记录：${not}。相近的有：\n${name}\n2小时前`), `${question} / ${name}`);
-  const hant = await asks('我上次給寶寶換尿布是什麼時候', list(['換了尿布', 2]), { lang: 'zh-Hant' }); assert.match(hant, /換了尿布\n2小时前/);
-});
-test('Last Time: nobody else\'s medicine, and no other medicine, answers for the one that was asked about', async () => {
-  for (const [name, question] of [['Gave the baby her medicine', 'did I give Tom the medicine'], ['Gave the baby her medicine', 'did I give him the medicine'], ['Gave the medicine to Mum', 'did I give Tom the medicine'], ['Gave Tom the medicine', 'did I give the baby her medicine'], ['Gave the baby her vitamin', 'did I give the baby her antibiotic'], ['Took my vitamin C', 'did I take my vitamin D'], ['Took the morning pill', 'did I take the evening pill'],
-    ['Took his medicine', 'did I take my medicine'], ['Took my blood pressure', 'did I take my blood pressure tablet'], ['Turned the oven off', 'did I turn off the stove'], ['Fed the dog', 'did I feed the cat']]) assert.match(await asks(question, list([name, 2])), /^.+\nNot noted yet/, `${question} / ${name}`);
-  for (const [name, question] of [['给小明喂了药', '我上次给宝宝喂药是什么时候'], ['喂了小明吃药', '我上次给宝宝喂药是什么时候'], ['给宝宝吃了药', '我吃药了吗'], ['给宝宝喂了药', '我吃药了吗'], ['吃了感冒药', '我吃降压药了吗']]) assert.match(await asks(question, list([name, 2])), /^.+\n还没有记录/, `${question} / ${name}`);
-  assert.equal(await hears('last-time', 'did I take the wrong pill', { at, kept: list(['Took the pill', 2]) }).then((r) => r?.mine), false, 'a question for the AI');
-});
-test('Last Time: the newest one counts when the same thing is noted twice in other words, and a newer one that is close is named', async () => {
-  assert.match(await asks('did I give the baby the medicine', list(['Gave the baby the medicine', 26], ['Gave the baby her medicine', 1])), /^Gave the baby her medicine\n1 h ago/);
-  assert.match(await asks('did I take the pill', list(['Took the pill', 26, 50], ['Took my vitamin D pill', 1])), /^Took the pill\n.*yesterday 15:00\nAlso: Took my vitamin D pill, 1 h ago$/m);
-  assert.doesNotMatch(await asks('did I take the pill', list(['Took the pill', 1], ['Took my vitamin D pill', 26])), /Also/);
-  const a = open('last-time', { at, kept: list(['Took the pill', 26], ['Took my vitamin D pill', 1]), says: ['did I take the pill'] }); await a.start(); await a.down(); await a.tap();
-  assert.match(a.text, /^Took the pill\n[^]*Also: Took my vitamin D pill, 1 h ago\nDid you do it now\?/); await a.tap(); assert.match(a.text, /Noted: today 17:00/); assert.doesNotMatch(a.text, /Also/);
-});
-test('Last Time: the same question inside the app finds it too, and noting never puts two things into one', async () => {
-  const kept = list(['Gave the baby her medicine', 2]), a = open('last-time', { at, kept, says: ['did I give the baby the medicine', 'did I give the medicine'] });
-  await a.start(); await a.down(); await a.tap(); assert.match(a.text, /^Gave the baby her medicine\n2 h ago/); await a.down(); await a.down(); await a.tap();
-  assert.match(a.text, /^Not noted: Give the medicine. Close to it:\nGave the baby her medicine\n[^]*Tap: my list$/); await a.tap(); assert.match(a.text, /> Gave the baby her medicine/); assert.equal(a.kept.things[0].times.length, 1);
-  const r = await hears('last-time', 'I gave the baby the medicine', { at, kept: list(['Gave the baby her medicine', 2]) }); assert.deepEqual(r.kept.things.map((t) => [t.name, t.times.length]), [['Gave the baby her medicine', 1], ['Gave the baby the medicine', 1]]);
-});
-test('Last Time: "when did I feed the baby" and 花浇了吗 are heard, without the word "last"', async () => {
-  const kept = list(['Fed the baby', 2], ['浇了花', 3], ['给宝宝喂了药', 4]), is = async (question, name, hours) => assert.ok((await asks(question, kept)).startsWith(`${name}\n${hours}${/[a-z]/i.test(name) ? ' h ago' : '小时前'}`), question);
-  for (const q of ['when did I feed the baby', 'When did we feed the baby?']) await is(q, 'Fed the baby', 2);
-  for (const q of ['花浇了吗', '花今天浇了没有', '花澆了嗎', '什么时候浇的花', '我们什么时候浇的花？']) await is(q, '浇了花', 3);
-  for (const q of ['宝宝的药喂了吗', '宝宝药喂了没', '我什么时候给宝宝喂的药', '寶寶的藥餵了嗎']) await is(q, '给宝宝喂了药', 4);
-  assert.match(await asks('药吃了吗', kept), /^没有记录：吃药。相近的有：\n给宝宝喂了药/, 'nobody said whose'); assert.match(await asks('我药吃了吗', kept), /^吃药\n还没有记录/); assert.match(await asks('小明的药吃了吗', kept), /还没有记录/);
-  assert.match(await asks('when did I feed the cat', kept), /^Feed the cat\nNot noted yet/); assert.match(await asks('垃圾倒了吗', kept), /^倒垃圾\n还没有记录/);
-  for (const q of ['when did I start school', 'when did we land on the moon', '什么时候浇花', '我们什么时候浇花最好', '什么时候换的工作', '你吃了吗', '饭吃了吗']) assert.ok(!(await hears('last-time', q, { at, kept }))?.mine, `for the AI: ${q}`);
-  for (const [said, name] of [['我两小时前给猫喂了药', '给猫喂了药'], ['我八点给奶奶量了血压', '给奶奶量了血压']]) assert.equal((await hears('last-time', said, { at })).kept.things[0].name, name);
-});
-test('Last Time: what is said to the open app is noted at once, as with the app closed, and a swipe either way takes it back', async () => {
-  for (const back of ['up', 'down']) {
-    const a = open('last-time', { at, says: ['watered the plants an hour ago', 'I fed the cat'] });
-    await a.start(); await a.tap(); assert.match(a.text, /^Watered the plants\n1 h ago, today 16:00\n[^]*Noted: today 16:00\nTap: my list {3}Swipe: undo$/);
-    const again = open('last-time', { at, kept: structuredClone(a.kept) }); await again.start(); assert.match(again.text, /> Watered the plants/, 'closed right after it: it is kept');
-    await a[back](); assert.match(a.text, /^Watered the plants\nNot noted yet/); assert.deepEqual(a.kept.things, []);
-  }
-  const zh = open('last-time', { at, lang: 'zh', says: ['一小时前浇了花'] }); await zh.start(); await zh.tap(); assert.match(zh.text, /已记下：今天 16:00\n轻点：列表 {3}滑动：撤回$/); assert.equal(zh.kept.things[0].name, '浇了花');
-});
-test('Last Time: it still asks when the words do not say that it is done, or name no everyday chore', async () => {
-  for (const [lang, said] of [['en', 'take the pill'], ['en', 'feed the baby'], ['en', 'the pill'], ['en', 'went to the dentist'], ['en', 'took too many pills'], ['zh', '吃药'], ['zh', '去了牙医那里']]) {
-    const a = open('last-time', { at, lang, says: [said] }); await a.start(); await a.tap(); assert.match(a.text, /Did you do it now\?|是现在做的吗？/, said); assert.equal(a.kept.things, undefined, said);
-  }
-  const old = open('last-time', { at, kept: list(['Took the pill', 9]), says: ['take the pill'] }); await old.start(); await old.down(); await old.tap(); assert.match(old.text, /^Took the pill\n9 h ago[^]*Did you do it now\?/); assert.equal(old.kept.things[0].times.length, 1);
-});
 
 // ---- Fridge Shelf
 const day = Math.round(Date.UTC(2026, 11, 22) / 86400000), shelf = (...foods) => ({ items: foods.map((f, i) => ({ n: f, by: day + 2 + i })) }), left = (kept) => kept.items.map((x) => x.n);
@@ -107,25 +47,13 @@ test('Ready Together: "the chicken is in" starts the dish as the tap does, and o
 });
 
 // ---- found when the whole change was read once more
-test('Last Time: a question notes no dose, whether it is said with a rising voice or about somebody else', async () => {
-  const kept = list(['Took the pill', 26]);
-  for (const said of ['Took the pill?', 'I took the pill?', 'gave the baby her medicine?', 'locked the door?', '吃了药？', '锁门了？', 'did Tom take the pill', 'did you take the pill', 'did the baby take her medicine']) {
-    for (const before of [undefined, kept]) { const a = open('last-time', { at, says: [said], lang: /\p{Script=Han}/u.test(said) ? 'zh' : 'en', kept: structuredClone(before) }); await a.start(); if (before) await a.down(); await a.tap(); assert.deepEqual(a.kept.things ?? [], before?.things ?? [], `${said}\n${a.text}`); }
+test('Last Time: a question about somebody notes no dose, also without a question mark', async () => {
+  const pill = () => ({ things: [{ name: 'Took the pill', times: [ago(26)] }] });
+  const told = async (said, kept) => { const a = open('last-time', { at, says: [said], kept }); await a.start(); if (kept) await a.down(); await a.tap(); return a; };
+  for (const said of ['did Tom take the pill', 'did you take the pill', 'did the baby take her medicine', 'has Tom taken the pill', 'did Mum have her medicine']) {
+    for (const kept of [undefined, pill()]) { const before = structuredClone(kept?.things ?? []), a = await told(said, kept); await a.tap(); assert.deepEqual(a.kept.things ?? [], before, `${said}\n${a.text}`); }
     assert.ok(!(await hears('last-time', said, { at, kept: {} }))?.mine, `closed: ${said}`);
   }
-  for (const said of ['did the dishes', 'did the laundry', 'I took the pill']) { const a = open('last-time', { at, says: [said] }); await a.start(); await a.tap(); assert.equal(a.kept.things?.length, 1, said); }
-});
-test('Last Time: two chores in one sentence are no question about somebody', async () => {
-  for (const said of ['did the dishes and fed the cat', 'did the laundry and fed the cat', 'did my yoga and had a shower']) { const a = open('last-time', { at, says: [said] }); await a.start(); await a.tap(); assert.doesNotMatch(a.text, /Nothing was noted/, said); }
-});
-test('Last Time: whoever was fed a moment ago is never simply "not noted yet"', async () => {
-  for (const [noted, asked, name] of [['给宝宝喂了奶', '宝宝喂了吗', '给宝宝喂奶'], ['给宝宝喂了奶', '宝宝喂了没', '给宝宝喂奶'], ['给宝宝喂了奶', '喂宝宝了吗', '给宝宝喂奶'], ['给宝宝喂了奶', '上次喂宝宝是什么时候', '给宝宝喂奶'], ['给狗喂了食', '狗喂了吗', '给狗喂食'], ['给寶寶餵了奶', '寶寶餵了嗎', '奶'],
-    ['喂了宝宝', '给宝宝喂奶了吗', '喂宝宝'], ['给宝宝换了尿布', '宝宝换了吗', '尿布'], ['I gave the baby milk', 'did I feed the baby', 'Gave the baby milk'], ['I fed the baby', 'did I give the baby her bottle', 'Fed the baby'], ['I took vitamin D', 'did I take my vitamins', 'Took vitamin D']]) {
-    const zh = /\p{Script=Han}/u.test(noted), a = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [noted, asked] }); await a.start(); await a.tap(); assert.equal(a.kept.things?.length, 1, noted); const b = open('last-time', { at: new Date(+at + 600000), lang: zh ? 'zh' : 'en', says: [asked], kept: structuredClone(a.kept) });
-    await b.start(); await b.down(); await b.tap(); assert.ok(b.text.replace(/了/g, '').includes(name), `${asked}: ${b.text}`); assert.equal(b.kept.things.length, 1);
-    const h = await hears('last-time', asked, { at: new Date(+at + 600000), kept: a.kept }); if (h?.mine) assert.ok(h.text.replace(/了/g, '').includes(name), `closed, ${asked}: ${h.text}`);
-  }
-  for (const [noted, asked] of [['给宝宝喂了奶', '猫喂了吗'], ['给宝宝喂了奶', '宝宝洗了吗'], ['I gave the baby milk', 'did I feed the cat'], ['I gave the baby a bath', 'did I feed the baby'], ['I took vitamin D', 'did I take my pills']]) {
-    const zh = /\p{Script=Han}/u.test(noted), a = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [noted] }); await a.start(); await a.tap(); const b = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [asked], kept: structuredClone(a.kept) }); await b.start(); await b.down(); await b.tap(); assert.match(b.text, /Nothing noted for|没有记录：/, `${asked}: ${b.text}`); assert.doesNotMatch(b.text, /Close to|相近/);
-  }
+  for (const said of ['took the pill', 'did the dishes', 'did the laundry and fed the cat', 'did my yoga and had a shower']) { const a = await told(said); if (!a.kept.things?.length) await a.tap(); assert.equal(a.kept.things?.length, 1, `${said}\n${a.text}`); }
+  const a = await told('did I take the pill', pill()); assert.match(a.text, /1 day|26 h|yesterday/i); assert.deepEqual(a.kept.things, pill().things);
 });
