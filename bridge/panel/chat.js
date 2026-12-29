@@ -50,6 +50,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   let poll = null, forgetting = null, drawn = '';
   let opening = false;                  // the chat itself is changing the screen: that is not the person going on
   const known = new Set(), measured = new Set(), away = new Set();
+  const settled = new Set();            // what waited for a yes and was answered, here or on the display, by id
   const screened = new Map();           // line id -> what the screen's tool said it did with that line
 
   // ---- the parts that stay: the field is never made anew, so what is being typed stays ----
@@ -110,7 +111,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function clear() {
     version += 1;
     lines = []; current = null; whole = false;
-    known.clear(); measured.clear(); screened.clear(); carried = null;
+    known.clear(); measured.clear(); screened.clear(); settled.clear(); carried = null;
     read.textContent = '';              // what is forgotten does not stay to be read out
     shownFor += 1; unmark();
     clearTimeout(forgetting);
@@ -260,9 +261,10 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     const now = checked(line);
     if (!(move && line.tool && shows(now.text))) announce(spoken(now));
   }
+  const doing = (e) => t(e.kind === 'kept' ? 'keepIt' : 'doIt');
   /** What a screen reader hears of a line: its words, and what there is to say yes to. */
   const spoken = (line) => [line.text, ...(line.parts ?? []).map((p) => (p.from ? `${p.from}: ${p.text}` : p.text)).filter((x) => !String(line.text).split('\n').includes(x)),
-    ...(line.next ?? []).flatMap((e) => [...offered(e), t('doIt')]), ...(line.send && !line.answered ? [t('sendIt'), t('dont')] : []), ...(line.choose ?? []).slice(0, 3).map((c) => c.label)].join('\n');
+    ...(line.next ?? []).flatMap((e) => [...offered(e), doing(e)]), ...(line.send && !line.answered ? [t('sendIt'), t('dont')] : []), ...(line.choose ?? []).slice(0, 3).map((c) => c.label)].join('\n');
   const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t(error?.status ? 'failed' : 'lost') }), { move: false });
 
   // ---- what a person does ----
@@ -299,7 +301,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       const has = await held();
       // "undo" reaches a timer or a list only when this page made that change and nothing has touched it since
       const around = carried && (!carried.kind || has?.marks?.[carried.kind] === carried.stamp) ? { ...has.around, did: carried.mark } : has?.around;
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.timers || around?.alarms || around?.did ? { around } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: { ...(at() ?? {}), ...(around?.list || around?.talk || around?.timers || around?.alarms || around?.did ? { around } : {}), ...(settled.size ? { settled: [...settled].slice(-40) } : {}) }, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();
@@ -388,6 +390,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function refused({ why, unsure }) {
     const said = language() === 'zh-Hant' ? traditional(why) : why;
     if (unsure) return said;
+    if (/^(?:Not kept|没有记下|沒有記下)/.test(said)) return said;
     return `${t('wasNot')}${said.replace(/^(?:Not done|没有做|沒有做)[：:]\s*/, '')}`.trim();
   }
   /** "Send what your app holds?": the tap. The answer is a line of this page only, and the computer keeps none. */
@@ -406,6 +409,12 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     toField();
     look();
   }
+  /** What waited for a yes was answered: it is asked nowhere here any more. */
+  function settle(done) {
+    if (!done) return;
+    settled.add(done);
+    for (const line of lines) if (line.next?.some((e) => e.id === done)) Object.assign(line, { next: line.next.filter((e) => e.id !== done), answered: true });
+  }
   async function yes(id, entry) {
     const line = find(id);
     if (!line?.next) return;
@@ -415,9 +424,10 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     let ok = false;
     try { ok = await confirm(entry); } catch { ok = false; }
     version += 1;
+    if (ok !== false) settle(entry.id);                   // no answer at all: a typed yes may offer it once more
     // it changed under the question: asked again, with how it is now
     const again = ok?.again;
-    current = local({ said: offered(entry)[0], text: ok?.why !== undefined ? refused(ok) : t(ok === true ? 'done' : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}) }).id;
+    current = local({ said: offered(entry)[0], text: ok?.why !== undefined ? refused(ok) : t(ok === true ? (entry.kind === 'kept' ? 'kept' : 'done') : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}), ...(ok === true && entry.kind === 'kept' ? { open: { place: 'things.notes' } } : {}) }).id;
     draw();
     announce(find(current).text);
     changed();
@@ -437,8 +447,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     for (const entry of line.next ?? []) {
       const one = make('div', 'chat-next-one'), what = make('div', 'chat-words');
       what.append(...offered(entry).map((s) => make('span', '', s)));
-      const press = button('chat-btn', t('doIt'), () => yes(line.id, entry));
-      press.setAttribute('aria-label', `${t('doIt')}: ${offered(entry)[0]}`);
+      const does = doing(entry), press = button('chat-btn', does, () => yes(line.id, entry));
+      press.setAttribute('aria-label', `${does}: ${offered(entry)[0]}`);
       one.append(what, press);
       box.append(one);
     }
@@ -454,7 +464,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       return [yes, button(style, t('dont'), () => tapped(line.id, false))];
     }
     if (line.back) return [button(style, t('back'), () => takeBack(line.id))];
-    if (line.open) return [button(style, t('open'), () => { open(line.open.place, line.show?.values).then(() => { draw(); toField(); }); })];
+    if (line.open) return [button(style, t('open'), () => { open(line.open.place, line.open.values ?? line.show?.values).then(() => { draw(); toField(); }); })];
     const some = (line.choose ?? []).slice(0, 3).map((c) => button(line.also ? 'chat-link chat-also' : style, c.label, () => { answered(line.id); if (c.anyway) ask('do/kept-ask', { text: c.anyway, company: c.company }).then((res) => res.json()).then((r) => (r.ok === false ? Promise.reject(Object.assign(new Error(language() === 'en' ? r.en : r.zh), { said: true })) : say(c.anyway, true))).catch(failed); else if (c.say) say(c.say); else change(c.do.action, c.do.values); }));
     // under an AI's answer: a small line, not a question
     return line.also && some.length ? [make('span', 'chat-inapp', t('inApp')), ...some] : some;
@@ -470,7 +480,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       rest.append(earlier());
       return [rest];
     }
-    const came = make('div', 'chat-came'), head = make('div', 'chat-top'), nav = make('div', 'chat-top-buttons'), big = make('div', `chat-big${line?.tool ? ' chat-short' : ''}`);
+    const came = make('div', 'chat-came'), head = make('div', 'chat-top'), nav = make('div', 'chat-top-buttons'), big = make('div', `chat-big${line?.tool || line?.next?.length ? ' chat-short' : ''}`);
     if (others) nav.append(earlier());
     if (line) nav.append(button('chat-quiet', t('close'), closeLine));
     head.append(make('span', 'chat-said', busy ? busy.said : line.said), nav);
@@ -558,7 +568,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
    *  page shows too: after "forget everything" the conversation is empty, and what was forgotten stands there. */
   function tooLong() {
     const line = find(current), box = top.querySelector('.chat-big');
-    if (!line || !box || measured.has(line.id) || line.show || line.press || line.open || line.tool || typeof getComputedStyle !== 'function') return;
+    if (!line || !box || measured.has(line.id) || line.show || line.press || line.open || line.tool || line.next?.length || typeof getComputedStyle !== 'function') return;
     if (!box.offsetHeight) return;
     measured.add(line.id);
     if (box.offsetHeight > 4 * parseFloat(getComputedStyle(box).lineHeight) + 1) openWhole(true);
@@ -604,6 +614,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     look,
     /** A sentence was pressed on the page: the answer to the one before no longer stands here. */
     rest() { if (busy || whole || !find(current)) return; current = null; draw(); },
+    settled(id) { settle(id); draw(); },
     wipe() { clear(); draw(); },       // Work IQ went off: what it answered leaves this screen too
     close() {
       gone = true;

@@ -15,6 +15,7 @@ import { makeTools } from '../glasses/index.js';
 import timer from '../glasses/timer.js';
 import list from '../glasses/list.js';
 import did from '../glasses/did.js';
+import { MARKS } from '../panel/chat-page.js';
 
 // ---- stand-ins -----------------------------------------------------------------------
 const PRESS = Object.keys(ACTIONS).filter((id) => ACTIONS[id].kind === 'press');
@@ -696,11 +697,40 @@ test('an AI on this computer is asked to pick nothing: one call, and its answer'
   assert.deepEqual([line.text, line.show, s.did.written], ['Four.', undefined, []]);
 });
 
-test('"yes" while something waits to be kept points at its button', async () => {
-  const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?', tool: { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' } }) } });
-  await s.engine.say({ text: 'remember my locker is 112' }, {});
-  s.world.rule = null;
-  for (const word of ['yes', 'ok']) assert.equal((await s.engine.say({ text: word }, {})).text, FIXED.pressKeep.en, word);
+test('"yes" does nothing itself: the buttons of what waits move under it, until it was answered', async () => {
+  const keep = { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' };
+  const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?\n"my locker is 112"\n(Only a tap on the glasses keeps it. On this computer, use My things.)', tool: keep }) } });
+  const first = await s.engine.say({ text: 'remember my locker is 112' }, {});
+  assert.deepEqual([first.text, first.next], ['Keep this?', [keep]]);
+  s.world.rule = null; const before = s.did.featured.length;
+  for (const word of ['yes', 'ok']) { const line = await s.engine.say({ text: word }, {}); assert.deepEqual([line.text, line.next], [FIXED.pressKeep.en, [keep]], word); }
+  assert.equal(s.engine.view().lines.filter((l) => l.next).length, 1, 'one offer, one button');
+  assert.deepEqual(s.did.featured.slice(before).filter(([r]) => r.startsWith('POST')), []);
+  assert.equal((await s.engine.say({ text: 'yes', at: { settled: ['k1'] } }, {})).text, FIXED.noYes.en, 'answered on the page');
+  // a note to forget: each with its own button and its own words
+  s.world.rule = { name: 'kept', run: async () => ({ reply: 'Forget this?\n\ntoday 9:00:\nmy locker is 112\n\n(Only a tap on the glasses forgets it. On this computer, use My things.)', tool: { kind: 'kept', do: 'forget', lang: 'en', items: [{ id: 'k1', at: Date.now(), text: 'my locker is 112' }] } }) };
+  const gone = await s.engine.say({ text: 'forget my locker', at: { settled: ['k1'] } }, {}); s.world.rule = null;
+  assert.deepEqual([gone.press.place, gone.next, gone.tool], ['things.notes', undefined, undefined]); assert.match(gone.text, /Press "Delete" under a note/); assert.doesNotMatch(JSON.stringify(gone), /112/, 'the words of the note stay where they are kept');
+  const { next } = gone; assert.deepEqual((await s.engine.say({ text: 'yes' }, {})).next, next);
+  // a choice of the chat's own: what was asked stands there again, once, and its button is not in two places
+  const asked = await s.engine.say({ text: 'add to my notes: buy ink' }, {});
+  await s.engine.say({ text: 'yes' }, {}); const again = await s.engine.say({ text: 'yes' }, {});
+  assert.equal(again.text, `${FIXED.pressIt.en} ${asked.text}`); assert.equal(again.choose[0].do.action, 'note.keep'); assert.equal(s.engine.view().lines.filter((l) => l.choose).length, 1);
+  assert.equal(s.did.featured.some(([r]) => r === 'POST kept-save'), false);
+});
+
+test('words about a button or a tap are only said where there is one', async () => {
+  const about = Object.entries(FIXED).filter(([, t]) => typeof t.en === 'string' && (/\b(?:press|button|tap)\b/i.test(t.en) || /按钮|请按|轻点/.test(t.zh))).map(([id]) => id);
+  assert.deepEqual(about.sort(), ['listens', 'pressIt', 'pressKeep', 'tapIt'], 'a new one needs its button, and a line here');
+  for (const [id, a] of Object.entries(ACTIONS)) {
+    if (a.kind === 'press') assert.ok(Object.hasOwn(MARKS, a.pressPlace ?? a.place), `${id}: its place is on no screen`);
+    for (const t of [a.ask, a.kind === 'show' ? a : null].filter(Boolean)) assert.doesNotMatch(`${typeof t.en === 'string' ? t.en : ''}`, /\b(?:button|tap)\b/i, id);
+  }
+  // a button that is named stands on the page under that name
+  const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  const words = ['chat/actions.mjs', 'chat/engine.mjs'].map(read).join('\n').replace(/\/\/ .*$/gm, ''), page = ['panel.html', 'panel.js', ...fs.readdirSync(new URL('../panel', import.meta.url)).filter((n) => n.endsWith('.js')).map((n) => `panel/${n}`)].map(read).join('\n');
+  const named = new Set([/\b(?:[Pp]ress|then|or|[Tt]ick|[Cc]hoose|[Oo]pen) "([^"\n]{2,60})"/g, /"([^"\n]{2,60})" (?:stands|beside|under|below)\b/g, /(?:按|点|勾选|选|打开)“([^”\n]{1,40})”/g].flatMap((r) => [...words.matchAll(r)].map((m) => m[1])).filter((n) => !n.includes('${')));
+  assert.ok(named.size > 10, [...named].join()); assert.deepEqual([...named].filter((n) => !page.includes(n)), []);
 });
 
 test('two things asked at once open no screen by themselves', async () => {

@@ -67,7 +67,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     window: settings.window?.on ? 'own' : 'browser', shortcut: shortcut.state === 'here',
     names: {
       apps: apps.map((a) => ({ id: a.id, name: oneLine(a.name), own: !a.included })),
-      services: (connect.list ?? []).map((c) => ({ id: c.id, name: c.kind === 'example' && language !== 'en' && c.name === 'Sample' ? '示例' : oneLine(c.name) })),
+      services: (connect.list ?? []).map((c) => ({ id: c.id, ...(c.service ? { service: c.service } : {}), name: c.kind === 'example' && language !== 'en' && c.name === 'Sample' ? '示例' : oneLine(c.name) })),
       models: (settings.models ?? []).map((m) => String(m.id ?? m).replace(/\p{C}/gu, '')),   // whole: a cut name is no model
     },
     // beside design 7.1, for holds(): never for a cloud model

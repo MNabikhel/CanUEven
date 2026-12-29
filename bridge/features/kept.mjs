@@ -616,7 +616,8 @@ export default {
     if (asked.do === 'deleteAll') return { reply: say.allStays };
     if (asked.do === 'keep' || asked.do === 'keepLast') {
       const still = asked.do === 'keepLast';                               // "keep that" again, once it is switched on, means the same answer
-      if (!asked.on) return { reply: say.off, still };
+      // typed at the computer, the switch is one press away: the chat asks for both at once (chat/assistant.mjs)
+      if (!asked.on) return { reply: say.off, still, ...(ctx.desk && !still && [...asked.text].length <= LONGEST ? { tool: { kind: 'kept', do: 'off', text: asked.text } } : {}) };
       let what = { kind: 'said', text: asked.text };
       if (still) {
         if (asked.already) return { reply: say.already, still };

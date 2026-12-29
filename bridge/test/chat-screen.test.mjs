@@ -247,6 +247,24 @@ test('what waits for a yes is shown whole and runs only on its own press', async
   await s.say('timer'); await until(() => s.tools.length); assert.deepEqual(s.tools, [{ kind: 'timer', seconds: 60 }]);
 });
 
+test('a note to keep has its own button; answered there or on the display, it is asked nowhere any more', async (t) => {
+  const s = await screen(t, { places: ['things.notes', 'connect.calendar'] }); await s.start();
+  const keep = { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' };
+  const at = () => s.said().filter(([a]) => a === 'POST chat/say').at(-1)[1].at.settled;
+  computer.says.one = { line: { id: 'a', text: 'Keep this?', next: [keep] } }; computer.says.yes = { line: { id: 'b', text: 'Press the button below to keep it.', next: [keep] } };
+  await s.say('one'); await until(() => s.button('Keep it')); await s.say('yes'); await until(() => /button below/.test(s.big()) && s.button('Keep it')); assert.equal(at(), undefined);
+  s.button('Keep it').press(); await until(() => s.big() === 'Kept. It is in My things.'); assert.deepEqual(s.confirmed, [keep]);
+  s.button('Open').press(); await until(() => s.marks['things.notes'].className.includes('chat-here'));
+  s.button('Earlier').press(); assert.equal(s.button('Keep it'), undefined, 'the same offer in an older line'); s.button('Close').press();
+  // too late: the reason alone
+  computer.says.late = { line: { id: 'd', text: 'Keep this?', next: [{ ...keep, id: 'k3' }] } }; s.yes = { why: 'Not kept: that was too long ago. Say it once more.' };
+  await s.say('late'); await until(() => s.button('Keep it')); s.button('Keep it').press(); await until(() => s.big() === 'Not kept: that was too long ago. Say it once more.');
+  // an answer that names a place opens it on a press, with what was named
+  const named = []; s.marks['connect.calendar'].dispatchEvent = (e) => named.push([e.type, e.detail]);
+  computer.says.next = { line: { id: 'e', text: "I can't see your calendar.", tool: { kind: 'plug' }, open: { place: 'connect.calendar', values: { calendar: 'outlook' } } } };
+  await s.say('next'); await until(() => s.button('Open')); s.button('Open').press(); await until(() => named.length); assert.deepEqual(named, [['chat-show', { calendar: 'outlook' }]]);
+});
+
 test('the lines of two orders are shown once, and Take back reaches what the screen started', async (t) => {
   const s = await screen(t); await s.start();
   const undone = { kind: 'did', do: 'undone', id: 'd1' };
@@ -335,8 +353,8 @@ test('a screen reader hears once what there is to say yes to, not what the scree
   const s = await screen(t); await s.start();
   const read = () => s.host.querySelector('.chat-read').textContent;
   computer.says.milk = { line: { id: 'm', text: 'Do this?', parts: [{ from: 'Tasks', text: 'one is open' }], next: [{ kind: 'kept', id: 'k', title: 'Delete the list' }] } };
-  await s.say('milk'); await until(() => s.button('Do this'));
-  assert.equal(read(), 'Do this?\nTasks: one is open\nDelete the list\nDo this');
+  await s.say('milk'); await until(() => s.button('Keep it'));
+  assert.equal(read(), 'Do this?\nTasks: one is open\nDelete the list\nKeep it');
   computer.says.slow = { line: { id: 'c', text: 'Do you mean this?', choose: [{ label: 'Think first', do: { action: 'x', values: {} } }] } };
   await s.say('slow'); await until(() => s.button('Think first')); assert.equal(read(), 'Do you mean this?\nThink first');
   s.onScreen = 'Build this as an app?';

@@ -337,6 +337,16 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     line.scrollIntoView({ block: 'start' }); at.scrollIntoView({ block: 'nearest' }); at.focus({ preventScroll: true });
   }
 
+  /** The chat opened this screen and names what was asked for (chat-places.js): that calendar's steps, that service's line. Nothing is pressed. */
+  box.addEventListener?.('chat-show', ({ detail, target }) => {
+    if (!all) return;
+    if (all.calendars.some((c) => c.id === detail?.calendar)) { which = detail.calendar; drawCalendars(); target.scrollIntoView({ block: 'nearest' }); }
+    const row = rows.get(detail?.service);
+    if (!row) return;
+    const there = all.list.find((c) => c.service === detail.service);
+    if (!there) { if (row.li.hidden) { every = true; drawShown(); } row.show(true, false); }
+    (there ? list.querySelector(`[data-id="${there.id}"]`) : row.li)?.scrollIntoView({ block: 'center' });
+  });
   box.append(mine, calendar, others, seen); draw();
   const opening = () => { asking = renaming = opened = ''; fresh = null; if (!waiting) tell(''); load(); };
   opening.show = show; opening.wanted = wanted;

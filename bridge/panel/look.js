@@ -38,7 +38,7 @@ const make = (tag, cls = '', text = '') => Object.assign(document.createElement(
  *  is painted over them here. type(): the field one types in gets the keyboard. say(text): read out. busy(): is a
  *  question on its way. tryIt(text): ask it on Try it. build(text, examples): fill it in on Apps,
  *  unless something other than one of the examples is written there. */
-export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, go = () => {}, type = () => $('q').focus() }) {
+export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, settled = () => {}, go = () => {}, type = () => $('q').focus() }) {
   keepKeyboard();
   // The display is not read out by itself while a tool is on it (a timer would be, every second). What a tap or
   // typed words change there is said once: right away, or when it comes from the computer a moment later.
@@ -182,6 +182,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     $('q').value = '';                                          // the question before it is not what is said to the app
     if (inSight()) $('q').focus();
   };
+  let notes = [];                                              // the notes the display was given last, by their ids
   let playing = null;                                          // { left, words, asks }: an app that runs on its own screen
   let shownAt = 0;                                              // when the touch buttons came
   const buttons = () => {
@@ -207,7 +208,10 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     home(under) { if (emptied) { emptied = false; under = ''; } if (under && under === asked?.whole) { card = asked; showCard(); } else if (under) draw(under); else drawHome(); say($('lens').textContent); },
     get: (name) => call(`do/${name}`),
     // this page is no pair of glasses: what was sent may be shown here, but is not reported as shown
-    post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : post(`do/${name}`, body)),
+    post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : Promise.resolve(post(`do/${name}`, body)).then((r) => {
+      if (/^(?:kept|reminders)-(?:yes|no)$/.test(name) && r?.ok !== false) settled(body?.id);      // answered here: the chat does not ask it any more
+      return r;
+    })),
     ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen
   });
   const touch = (what) => {
@@ -260,7 +264,11 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     /** A message in place of an answer. */
     tells(text) { draw(text); buttons(); },
     /** "Do this" was pressed in the chat and the computer did it (panel/chat-page.js). */
-    confirmed(entry) { tools.answeredElsewhere(entry); buttons(); },
+    confirmed(entry) {
+      // a note: its question leaves the display. As if it had been a "no" it would be taken out again, so something that asks nothing takes its place first
+      if (entry.kind === 'kept' && tools.open === 'kept' && notes.includes(entry.id)) { tools.take({ kind: 'kept', do: 'show', items: [] }); this.away(); drawHome(); }
+      tools.answeredElsewhere(entry); buttons();
+    },
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
     open(tool) {
       if (tool?.kind === 'page') { const no = noTo(); if (no) { owed = null; tools[no](); } buttons(); return true; }      // a typed "no" to the question on the display
@@ -271,6 +279,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
         $('lens').setAttribute('aria-live', 'off');              // as for the tools: say() reads it out, once
         draw(text); say(text); return true;
       }
+      if (tool?.kind === 'kept') notes = [tool.id, ...(tool.items ?? []).map((i) => i.id)];
       $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done;
     },
     /** What came with an answer, as on the glasses page (app.html): an order that runs on behind, the tool to open, and

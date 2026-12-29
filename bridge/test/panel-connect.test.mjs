@@ -63,3 +63,15 @@ test('Enter that ends a word in a Chinese keyboard does not save the name yet', 
   assert.equal(saved(), 0); assert.ok(s.box.querySelector('[data-name=field]'), 'and the field stays');
   field.say('keydown', { key: 'Enter' }); await settle(); assert.equal(saved(), 1);
 });
+
+test('opened by the chat, the screen shows the steps of the calendar that was named, and the line of the service', async (t) => {
+  const s = await screen(t, []); s.open(); await settle();
+  const shows = (detail) => s.box.say('chat-show', { detail }), tab = () => s.box.querySelector('.tabs').querySelectorAll('button').find((b) => b.attrs['aria-pressed'] === 'true').textContent;
+  assert.equal(tab(), 'Google');
+  for (const c of CALENDARS) { shows({ calendar: c.id }); assert.ok(s.box.querySelector('.calendar').textContent.includes(c.steps[0]), c.id); }
+  shows({ calendar: 'outlook' }); shows({ calendar: 'made-up' }); assert.equal(tab(), 'Outlook.com');
+  for (const id of ['todoist', 'linear']) { shows({ service: id }); assert.equal(s.box.querySelector(`#connect-to-${id}`).open, true, id); assert.ok(s.button('Connect', s.box.querySelector(`#connect-to-${id}-in`)), `${id} is in sight, also when it was behind "Show all"`); }
+  assert.deepEqual(s.posts, [], 'nothing is connected by it');
+  // one that is connected has its line above: nothing opens to connect it again
+  const other = await screen(t, [NOTION]); other.open(); await settle(); other.box.say('chat-show', { detail: { service: 'notion' } }); assert.ok(!other.box.querySelector('#connect-to-notion').open); assert.deepEqual(other.posts, []);
+});

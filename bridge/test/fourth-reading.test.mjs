@@ -60,11 +60,11 @@ test('"take it off" after time was taken off does not add it back; after time wa
 });
 
 /** A window of the computer's app, wired as panel/chat-page.js wires it. */
-function window_(tools) {
+function window_(tools, lang = 'en') {
   const host = page.createElement('div'); body.append(host);
   const held = async () => ({ list: tools.list, timers: tools.timers, marks: tools.marks, around: { timers: tools.timers } });
-  const chat = startChat({ host, go() {}, at: () => ({ screen: 'home' }), language: () => 'en', tool: (x) => tools.take(x), held,
-    confirm: makeConfirm({ post, language: () => 'en', done: (entry) => tools.answeredElsewhere?.(entry) }) });
+  const chat = startChat({ host, go() {}, at: () => ({ screen: 'home' }), language: () => lang, tool: (x) => tools.take(x), held,
+    confirm: makeConfirm({ post, language: () => lang, done: (entry) => tools.answeredElsewhere?.(entry) }) });
   const lines = async () => (await (await fetch('chat')).json()).lines;
   const shown = () => host.querySelector('.chat-big')?.textContent ?? '';
   return {
@@ -138,5 +138,35 @@ test('"cancel that reminder" with a question behind it prints no empty name', as
       assert.doesNotMatch(got, /[“"]\s*[”"]|「\s*」/, got);
       assert.deepEqual(names(tools), extra.length ? ['stew'] : [], got);
     } finally { w.chat.close(); }
+  }
+});
+
+test('typed at the computer, every question has its button under it: a note is kept by a press, and deleted only under My things, a calendar or a list opens its place', async () => {
+  const notes = async () => (await g.call('pc/kept')).items.map((i) => i.text);
+  for (const [lang, say, note, yes, turnOn, keepIt, forget, open, asks] of [
+    ['en', 'Remember that the car is on level three', 'The car is on level three', 'yes', 'Turn on and keep', 'Keep it', 'Forget that', 'Open', [['What is next in my calendar', 'connect.calendar'], ['what are my tasks today', 'connect.add']]],
+    ['zh', '记住车在三楼', '车在三楼', '好的', '打开并保存', '保存', '忘掉这个', '打开', [['我今天有什么安排', 'connect.calendar'], ['我今天有哪些待办', 'connect.add']]],
+  ]) {
+    await g.call('reset', {}); await g.call('pc/kept-switch', { on: false });
+    for (const id of (await g.call('pc/kept')).items.map((i) => i.id)) await g.call('pc/kept-delete', { id });
+    const tools = glasses(), w = window_(tools, lang), last = async () => (await (await fetch('chat')).json()).lines.at(-1);
+    try {
+      await w.say(say); await w.say(yes); assert.deepEqual(await notes(), [], 'a typed yes keeps nothing');
+      await w.press(turnOn); assert.deepEqual(await notes(), [note]);
+      for (const id of (await g.call('pc/kept')).items.map((i) => i.id)) await g.call('pc/kept-delete', { id });
+      assert.doesNotMatch(await w.say(say), /tap|My things|轻点|我的内容/i); await w.say(yes); assert.deepEqual(await notes(), []);
+      await w.press(keepIt); assert.deepEqual(await notes(), [note]);
+      // the note's own words are not shown here, and nothing here deletes it: the line opens My things
+      for (const text of [forget, yes]) {
+        assert.doesNotMatch(await w.say(text), /level three|三楼|Only a tap|轻点/i, text); const line = await last();
+        assert.doesNotMatch(JSON.stringify(line), /level three|三楼/, text); assert.equal(line.show?.place ?? line.open?.place, 'things.notes', text); assert.deepEqual(await notes(), [note], 'a typed yes deletes nothing');
+      }
+      for (const [text, place] of asks) { await w.say(text); assert.deepEqual((await last()).open, { place }, text); await w.press(open); }
+    } finally { w.chat.close(); tools.away(); }
+  }
+  // named another way than the chat's own rules know: the same place, with the name
+  const at = async (text) => { const res = await fetch('chat/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, language: 'en', at: { screen: 'home' } }) }); return JSON.parse((await res.text()).trim().split('\n').at(-1)).line.show; };
+  for (const [text, place, values] of [['connect Linear', 'connect.add', { service: 'linear' }], ['connect Any.do', 'connect.add', { service: 'anydo' }], ['sync my outlook calendar', 'connect.calendar', { calendar: 'outlook' }], ['连接苹果日历', 'connect.calendar', { calendar: 'icloud' }], ['connect Todoist', 'connect.add', { service: 'todoist' }], ['set up my calendar', 'connect.calendar', undefined]]) {
+    assert.deepEqual(await at(text), { place, ...(values ? { values } : {}) }, text);
   }
 });

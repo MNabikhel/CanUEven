@@ -70,7 +70,7 @@ export const FIXED = {
   noteKept: say('Kept. It is in My things.', '已保存，在“我的内容”里。'),
   notBack: say('That cannot be taken back from here. Nothing was changed just now.', '这个在这里撤回不了。刚才没有改动任何东西。'),
   noYes: say('Nothing is waiting for a yes.', '现在没有等你确认的事。'),
-  pressKeep: say('Press the button above to keep it.', '请按上面的按钮来保存。'),
+  pressKeep: say('Press the button below to keep it.', '请按下面的按钮来保存。'),
   pressIt: say('Press its button to go ahead.', '请按那个按钮继续。'),
   tapIt: say('Press Tap under the glasses to go ahead.', '请按眼镜画面下面的“轻点”继续。'),
   letters: say('The size of the letters on the glasses cannot be changed here. An app can be changed: open it, then say what should be bigger.', '这里不能改眼镜上字的大小。应用可以改：先打开它，再说哪里要大一点。'),
@@ -258,9 +258,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const shown = (place) => (place ? { place, ...(Object.keys(values).length ? { values } : {}) } : undefined);
     if (kind === 'press') {
       const place = action.pressPlace ?? action.place;
-      const told = await quiet(() => action.tell?.(state, hands), null);
+      const told = await quiet(() => action.tell?.(state, hands, values), null);
       if (told?.none) return add({ said, text: pick(language, told) });
-      return add({ said, text: pick(language, told ?? action, values), press: { place, notice: action.notice ?? '' }, show: shown(place) });
+      return add({ said, text: pick(language, told ?? action, values), press: { place: told?.place ?? place, notice: action.notice ?? '' }, show: shown(told?.place ?? place) });
     }
     if (kind === 'show') return add({ said, text: pick(language, action, values), show: shown(action.place) });
     const can = action.can?.(state) ?? true;
@@ -330,6 +330,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     };
     const looked = LOOKUPS.map(([re, to]) => [re.exec(text.trim()), to]).find(([m]) => m);
     const part = await assistant.order(looked ? looked[1](looked[0]) : text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
+    if (part?.go) { const c = checked(part.go.id, part.go.values); if (c) return perform(c, context); }
+    if (part?.turnOn) return noteCard(text, part.turnOn, state, language);
     if (part?.off) return keep(newLine({ said: text, text: pick(language, offSaid(part.off.en, part.off.zh)), open: { place: 'assistant.may' } }));
     // an answer to the builder's own question is typed where the question stands, and makes no new app
     if (part?.spends === 'answer') return keep(newLine({ said: text, text: pick(language, FIXED.answerThere), show: { place: 'apps.building' } }));
@@ -356,7 +358,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const line = newLine({
         ...(kind === 'meant' && part.tool.which ? { choose: part.tool.offers.map((o) => ({ label: o.label, say: o.say })) } : {}),
         ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask, company: held.company }] } : {}),
-        said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
+        said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next, open: part.open,
         // worked out by the glasses' own rules, and no more than words: the display on the page shows them too
         ...(!tool && !place && !part.parts?.length && !held ? { answer: true } : {}),
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
@@ -376,10 +378,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // "undo" or "yes" with nothing waiting for it: said here, and no model claims to have done something
     if (BACK.test(text)) return add({ said: text, text: pick(language, lines.some((l) => l.did) ? FIXED.notBack : FIXED.noBack) });
     if (YES.test(text)) {
-      const last = lines.findLast((l) => l.text !== pick(language, FIXED.pressKeep)), keeps = [last?.tool, ...(last?.next ?? [])].some((t) => t?.kind === 'kept' && t.do === 'keep');
-      if (keeps) return add({ said: text, text: pick(language, FIXED.pressKeep) });
+      // the buttons move to this line, so that the words are true where they stand and nothing has its button twice
+      const last = lines.at(-1), next = last?.next, choose = last?.offer ? undefined : last?.choose, asked = choose && (last.asked ?? last.text);
+      if (!choose && !last?.press && !next?.length) return add({ said: text, text: pick(language, at.around?.asks === true ? FIXED.tapIt : FIXED.noYes) });
+      delete last.next; if (choose) delete last.choose;
+      const words = pick(language, next?.some((t) => t.kind === 'kept' && t.do === 'keep') ? FIXED.pressKeep : FIXED.pressIt);
+      return add({ said: text, text: choose ? `${words}${language === 'en' ? ' ' : ''}${asked}` : words, asked, choose, next, press: last.press, show: last.press ? last.show : undefined });
     }
-    if (YES.test(text)) { const last = lines.at(-1); return add({ said: text, text: pick(language, (last?.choose && !last.offer) || last?.press ? FIXED.pressIt : at.around?.asks === true ? FIXED.tapIt : last?.next?.length ? FIXED.pressIt : FIXED.noYes) }); }
     // a game, or anything else that needs a screen: the glasses' rules leave it, and it is built for this computer
     const wished = hands.wish?.(text);
     if (wished) {
@@ -543,6 +548,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       }
       const around = at?.around && typeof at.around === 'object' && JSON.stringify(at.around).length < 20000 ? at.around : null;
       const where = { screen: String(at?.screen ?? ''), ...(at?.trying === true ? { trying: true } : {}), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
+      // what waited for a press and was answered on the page waits no more
+      if (Array.isArray(at?.settled)) for (const l of lines) if (l.next) { l.next = l.next.filter((t) => !at.settled.includes(t.id)); if (!l.next.length) delete l.next; }
       // the display on the page asks "Delete this app?": a typed no is for that, and closes it before a tap can say yes
       if (around?.asks === true && saysNo(said)) return add({ said, text: pick(language, FIXED.notDone), tool: { kind: 'page', do: 'no' } });
       if (BACK.test(said)) {

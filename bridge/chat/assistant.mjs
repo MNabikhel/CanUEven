@@ -1,12 +1,21 @@
 // The adapter to the rules the glasses have, which the assistant takes part in (design 4.7 and 7.5).
 // The chat has no rules of its own for timers, notes, calendar and apps.
+import { SERVICES } from '../connectors/catalog.mjs';
+import { calendarOf } from './understand.mjs';
+
 const asPart = (l) => ({ from: String(l?.from ?? ''), text: String(l?.text ?? ''), ok: !l?.no });
 const OPENS = /\s*[(（](?:Opens on the glasses\.|在眼镜上打开|在眼鏡上打開)[)）]\s*$/;
 const HAN = /\p{Script=Han}/u;
 // kept reminders are known here, and there are none: what runs on a page or the glasses is not a kept one
 const NONE_KEPT = /^(?:You have no reminders\.|你[没沒]有提醒。)$/;
-// a kept reminder has its button under the line here: what is said of the glasses' tap would send the person away
-const BY_TAP = /\n?[(（](?:Only a tap on the glasses (?:sets|removes) it\.|在眼[镜鏡]上[轻輕][点點]才[会會](?:设置|設置|取消)。)[)）]/;
+// a kept reminder or note has its button under the line here: what is said of the glasses' tap would send the person away
+const BY_TAP = /\n*[(（](?:Only a tap on the glasses (?:sets|removes|keeps|forgets) it\.|在眼[镜鏡]上[轻輕][点點]才[会會](?:设置|設置|取消|记下|記下|删除|刪除)。)[^)）\n]*[)）]/;
+/** "Connect Linear", "sync my Outlook calendar": the screen where it is done, with what was named. */
+function toConnect(text) {
+  const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), service = SERVICES.find((x) => flat(text).includes(flat(x.name)))?.id;
+  if (service) return { id: 'connect.service', values: { service } };
+  return /cal[ae]nd[ae]r|outlook|日[历曆]|行事[历曆]/i.test(text) ? { id: 'connect.calendar', values: calendarOf(text) } : { id: 'connect.service', values: {} };
+}
 /** A timer's answer on one line. It runs on the screen beside the chat, so nothing is said about the glasses. */
 const APART = /\n(?=Runs while this page is open\.|[页頁]面打[开開][时時]才[会會][计計][时時]。)/;       // a sentence of its own stays one
 /** Lines made one: a comma between them, and none after a sentence that has its own end. */
@@ -23,6 +32,7 @@ export function makeAssistant(hands) {
       if (!wanted) return null;
       if (wanted.off) return { off: wanted.off };
       if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: ['answer', 'confirm'].includes(wanted.does) ? 'answer' : true, app: wanted.app };
+      if (wanted.name === 'connect' && wanted.does === 'link') return { go: toConnect(text) };
       const got = await wanted.run();
       if (!got) return null;
       const { reply = '', ask } = got, tool = got.tool ?? got.also?.[0]?.tool;
@@ -30,6 +40,12 @@ export function makeAssistant(hands) {
       if (tool?.kind !== 'did') {
         if (!tool && NONE_KEPT.test(reply)) return { ...part, tool: { kind: 'timer', do: 'show' } };
         if (tool?.kind === 'reminders') Object.assign(part, { text: reply.replace(BY_TAP, '').replace(`\n${tool.text}`, () => ''), next: [tool] });
+        if (tool?.kind === 'kept' && tool.do === 'off') return { turnOn: tool.text };
+        if (tool?.kind === 'kept' && tool.do === 'keep') Object.assign(part, { text: reply.replace(BY_TAP, '').replace(/\n["“「][\s\S]*$/, ''), next: [tool] });
+        // a note is deleted under My things, where its own words stand: this chat shows none and deletes none
+        if (tool?.kind === 'kept' && tool.do === 'forget') return { go: { id: 'notes.delete', values: {} } };
+        // not connected yet: the button opens the place where it is done. Nothing is connected by it
+        if (tool?.kind === 'plug') part.open = { place: tool.what === 'calendar' ? 'connect.calendar' : 'connect.add' };
         if (tool) Object.assign(part, { tool }, tool.kind === 'timer' ? { text: oneLine(reply) } : {});
         // a question said with the order is answered under what was done, also when the answer fails
         if (ask) { part.answered = await at.answer(ask); part.text = [part.text.replace(OPENS, ''), part.answered].filter(Boolean).join('\n\n'); }
