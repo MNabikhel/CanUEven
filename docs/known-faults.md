@@ -1,11 +1,11 @@
-# Known faults of version 0.7.0
+# Known faults of version 0.7.1
 
 These are things we know go wrong. They were found by trying sentences on the app's own code and on the
 screens of the glasses as the code draws them (a few on the computer's page in a web browser), with a
 stand-in for the AI and made-up data. A "stand-in" is a small program that answers in place of the real
 thing. No real glasses were used. Only what is said below about sentences in your own words comes from a
 real AI, one small model; what others do is not known. The list was made for version 0.6.0 and gone through
-again for this one. Entries marked "not tried again" are carried over. There can be faults that are not on it.
+again for 0.7.0. For 0.7.1 only what that version changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
 
 **What helps most:** look at the screen after you ask for a change. Where "undo" does not bring something
 back, say or type the change again.
@@ -44,8 +44,6 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
-- When no speech model is on the computer yet and the network refuses the download, the glasses go on saying "Getting the
-  speech model ready". **Settings** says the real reason.
 - After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
   again on the glasses first.
 - "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
