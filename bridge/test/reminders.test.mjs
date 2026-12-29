@@ -207,6 +207,35 @@ test('two reminders for another day in one sentence: neither is set, and the sec
   for (const one of ['remind me on Friday to buy bread and milk', 'remind me on Friday, at two, to call Sam', 'remind me tomorrow, at two to call Sam']) assert.equal((await say(one)).tool?.kind, 'reminders', one);
 });
 
+test('a day or a time put right after the tap takes the place of the reminder just set, however shortly it is said', async () => {
+  const kept = () => items().map((i) => `${new Date(i.at).toISOString().slice(5, 16)} ${i.label}`);
+  for (const [first, said, want] of [
+    ...['no friday', 'no, friday', 'actually friday', 'friday instead', 'make it friday', 'no, make it friday', 'no, not thursday, friday'].map((s) => ['remind me thursday at nine dentist', s, '12-25T09:00 Dentist']),
+    ...['no at ten', 'no, at ten', 'make it ten'].map((s) => ['remind me thursday at nine dentist', s, '12-24T10:00 Dentist']),
+    ['周四九点提醒我看牙医', '不对，改成星期五', '12-25T09:00 看牙医'], ['周四九点提醒我看牙医', '不是周四，是周五', '12-25T09:00 看牙医'], ['周四九点提醒我看牙医', '不对，十点', '12-24T10:00 看牙医'],
+  ]) {
+    fs.rmSync(file, { force: true });
+    const p = page(); await set(p, first);
+    const r = await say(said);
+    assert.match(r.tool?.text ?? '', /\n(?:Instead of:|替换：) .*9:00$/, `${said}: ${r.reply}`);
+    assert.equal(items().length, 1, 'nothing without a tap');
+    p.tools.take(r.tool); await p.tap();
+    assert.deepEqual(kept(), [want], said);
+  }
+  // of two, the one set last; one that was only offered is no longer there to be tapped; and long after, nothing is changed
+  fs.rmSync(file, { force: true });
+  const p = page(); await set(p, 'remind me thursday at nine dentist'); await set(p, 'remind me saturday at two to call mum');
+  p.tools.take((await say('no friday')).tool); await p.tap();
+  assert.deepEqual(kept(), ['12-24T09:00 Dentist', '12-25T14:00 Call mum']);
+  const offered = await say('remind me monday at nine plumber'), right = await say('no tuesday');
+  assert.doesNotMatch(right.tool.text, /Instead of/);
+  assert.equal((await request('POST', 'do/reminders-yes', { id: offered.tool.id })).json.ok, false);
+  assert.equal(items().length, 2);
+  await set(p, 'remind me sunday at nine to run'); setClock(time + 11 * 60000);
+  assert.equal((await say('no monday')).tool, undefined); assert.equal(items().length, 3);
+  setClock(NOW); fs.rmSync(file, { force: true });
+});
+
 test('"no, make that ten" after a reminder for another day is about that reminder, and no timer is touched', async () => {
   fs.rmSync(file, { force: true });
   const p = page();

@@ -754,8 +754,10 @@ const reminders = {
       const label = short(asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label, LONGEST_LABEL);
       const item = { id: crypto.randomBytes(8).toString('hex'), at, label, lang: ctx.lang };
       // a corrected one takes the place of the one before, whether that was tapped already or not
-      const before = asked.again && latest?.item ? [latest.item, ...(latest.before ?? [])] : [];
-      if (asked.again) offers.delete(latest?.id);
+      // ("no, Friday" comes here as the whole sentence with Friday in it: server.mjs has put it right)
+      const again = asked.again || (ctx.corrected && latest && ctx.last?.turn === latest.turn);
+      const before = again && latest?.item ? [latest.item, ...(latest.before ?? [])] : [];
+      if (again) offers.delete(latest?.id);
       const saved = before.length && (!kept.encryptedOnly || ctx.encrypted) ? readReminders(ctx.folder).find((i) => before.some((o) => same(i, o))) : null;
       const words = [whenText(at, ctx, now), label || say.nothing, ...(saved ? [`${say.instead} ${whenText(saved.at, ctx, now)}`] : [])].join('\n');
       const id = offer({ item, before });
