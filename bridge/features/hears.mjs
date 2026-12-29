@@ -14,11 +14,12 @@ import { mayUse } from '../assistant/allowed.mjs';
 import { namedApps } from '../assistant/apps.mjs';
 import { saidAsTalk } from '../assistant/said.mjs';
 import { unsaid } from '../answers.mjs';
+import { phonePage } from '../lib.mjs';
 import { HOME, forHome, unclear, notNow, usedToday, choices } from './home-or-timer.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
 const held = new Map();                    // ticket -> { it, app, again, order, timer }: again() asks the app once more
-let latest = null;                         // the last sentence an app was given: { app, ticket } of what it changed, once it has
+let latest = null;                         // the last sentence an app was given: { page, app, ticket }: the phone it came from, and what it changed, once it has
 /** That sentence, for "No, Friday" right after it (server.mjs, ctx.noted): the note then takes the place of the one before. */
 export const lastHeard = () => latest;
 function hold(what, ms) {
@@ -178,7 +179,7 @@ export default {
     return slow && !await saidAsTalk(text, ctx) ? { slow } : null;
   },
   async run({ waits, off, two, slow, still }, ctx) {
-    latest = {};
+    latest = { page: phonePage() };
     if (still) return { reply: await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].still.replaceAll('{app}', ctx.zh ? still.zh?.name ?? still.name : still.name)) };
     if (two) return two;
     if (slow) return { reply: await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].slow.replace('{app}', ctx.zh ? slow.zh?.name ?? slow.name : slow.name)) };

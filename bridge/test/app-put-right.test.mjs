@@ -69,6 +69,12 @@ test('the disk is full: the promise from before stays, and the same words put it
     await one(who, 'The report', again ? 'in 3 days' : 'in 2 days');
   }
 });
+test('two phones: what the other one had noted is not changed from this one', async () => {
+  const from = async (page, text) => (await g.call('ask-text', { text }, { 'X-Page': page })).reply;
+  await from('phoneone', `I promised Nora the keys on ${two}`); await from('phonetwo', `I promised Otto the cake on ${two}`);
+  assert.equal(await from('phoneone', `No, ${three}`), 'An ordinary answer.'); await one('Otto', 'The cake', 'in 2 days'); await one('Nora', 'The keys', 'in 2 days');
+  await from('phonetwo', `I promised Pia the cake on ${two}`); assert.match(await from('phonetwo', `No, ${three}`), /^Noted\./); await one('Pia', 'The cake', 'in 3 days');
+});
 test('a note that cannot be taken back any more stays, and that is said', async () => {
   await say(`I promised Kim the tickets on ${two}`); later(11);
   assert.equal(await say(`No, ${three}`), 'Nothing was changed in Promises. To do that, say: open Promises.');

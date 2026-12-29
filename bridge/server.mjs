@@ -32,7 +32,7 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
+  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages, othersWait } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
@@ -2470,8 +2470,9 @@ async function api(req, res, route, query) {
       }
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
-        // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again (unless that one was given to an app)
-        const theirs = fixesNote(text) || (!cameBefore?.answered && !last?.heard?.ticket && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
+        // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again (unless that one was given to an app).
+        // What an app noted for another phone is not put right from this one
+        const theirs = fixesNote(text) || othersWait(last?.heard) || (!cameBefore?.answered && !last?.heard?.ticket && (tools.about?.last?.kind === 'list' || Boolean(tools.about?.held)));
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last && timePutRight(last.text), Boolean(last?.heard?.ticket)) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
