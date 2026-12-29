@@ -62,10 +62,13 @@ sequenceDiagram
    ```
 
    The first accepts Microsoft's licence terms for the program; read them first at
-   https://github.com/microsoft/work-iq. CanUEven never accepts them for you. The second
+   https://github.com/microsoft/work-iq. Accepting them is your decision, or your company's;
+   CanUEven never accepts them for you. The second
    opens a Microsoft sign-in the first time and then prints an answer. If it asks you to
    sign in first, run `npx -y @microsoft/workiq auth login`. If the terminal does not know
-   `npx`, install Node.js (the LTS version) from https://nodejs.org.
+   `npx`, install Node.js (the LTS version) from https://nodejs.org: the copy of Node.js that
+   CanUEven fetched works only inside its start window. On a company computer, installing it
+   may be IT's to do.
 
    If the second line prints an answer, the rest should work. If it says your organisation
    has not consented or has no billing set up, that part is IT's: see
@@ -75,7 +78,8 @@ sequenceDiagram
 3. **In CanUEven, open Settings.** Under **Work IQ**, tick **Let questions use Work IQ**,
    read the notice, tick **My company allows this**, leave **Microsoft's Work IQ program
    on this computer** chosen, and save. CanUEven starts the program there and then and
-   checks that it has the `ask` tool and that its terms are accepted. The first time, the
+   checks that it has the `ask` tool and that its terms are accepted. If it cannot be used,
+   Settings says what is missing. The first time, the
    program is downloaded (about 150 MB), which can take a few minutes.
 
    ![The Work IQ box in Settings, with what switching it on means](app-workiq.png)
@@ -90,8 +94,8 @@ sequenceDiagram
 5. **For the glasses**, set up the encrypted connection ([From anywhere](../README.md#from-anywhere))
    and scan the code on **Home** again. With Work IQ on, Home (and `npm run qr` and
    `npm run url` in a terminal) offers only the encrypted ways in, and a phone on plain
-   Wi-Fi gets no answers. When no encrypted way is set up, they say
-   so and point to [From anywhere](../README.md#from-anywhere).
+   Wi-Fi gets no answers; Home says so when one came in that way. When no encrypted way is
+   set up, Home and both commands say so and point to [From anywhere](../README.md#from-anywhere).
 
 To switch it off, untick the box in Settings and save. CanUEven stops the program,
 questions go to the model alone again, and the conversation so far is forgotten. A practice
@@ -229,12 +233,13 @@ and `bridge/server.mjs`) and has an automated test (most of them in `bridge/test
 `bridge/test/workiq-program.test.mjs`).
 
 - **Off unless you switch it on**, with a tick that says your company allows it.
-- **Only with the model on your computer.** It cannot be on together with ChatGPT or
-  Claude: company information is never sent to a cloud AI service. Choosing one switches
-  Work IQ off. LM Studio must be on the same computer as CanUEven: `LLM_URL` has to use
+- **Only with the model on your computer.** It cannot be on together with ChatGPT,
+  Claude or GitHub Copilot: company information is never sent to a cloud AI service. Choosing
+  one switches Work IQ off. LM Studio must be on the same computer as CanUEven: `LLM_URL` has to use
   `localhost` or an address such as 127.0.0.1, not a name that only looks like one.
 - **No speech service on the internet.** What you say is turned into text on this computer or in
-  your own network. With a speech address on the internet (`STT_URL`), Work IQ cannot be on.
+  your own network. With a speech address on the internet (`STT_URL`), Work IQ cannot be on: if both
+  are set, CanUEven does not start, and says why.
 - **Read-only.** The model is offered one tool, `ask`. The Work IQ tools that create,
   change, delete or send cannot be put on the list, under any of the names Microsoft
   gives them (`create_entity`, `update_entity`, `delete_entity`, `do_action`, `create`,
@@ -259,6 +264,9 @@ and `bridge/server.mjs`) and has an automated test (most of them in `bridge/test
   after the idle time, and when Work IQ or the model is changed in Settings. While Work IQ is on,
   "keep that" does not save an answer, and flash cards made on the glasses are not saved. Your
   own words after "remember that ..." still can be.
+- **No drafts.** While Work IQ is on, CanUEven writes no message drafts ("Write a reply to Priya")
+  and puts no answer on your computer; your own words ("Put on my computer: ...") still go. Switch
+  Work IQ off in **Settings** and both are back.
 - **Apps the AI builds never use it.** While it is on, only a model on this computer builds apps.
   An app made or changed in that time never goes to a cloud service, also not after you switch
   Work IQ off.

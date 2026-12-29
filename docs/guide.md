@@ -500,79 +500,26 @@ What never goes to a cloud service holds here too. The switch for what one app h
 Work IQ is Microsoft's service that answers from a person's own work in Microsoft 365:
 mail, calendar, meetings, files and chats. With it switched on, "When is my next
 meeting?" asked on the glasses can be looked up there. It is **off** unless you switch
-it on, and it needs your company's go-ahead first.
+it on.
 
 > **Built, but no real work question has been answered through it yet.** That needs a
 > company's Microsoft 365 and a sign-in. It was tested against Microsoft's real Work IQ
-> program up to the sign-in, and against stand-ins beyond that. The full steps are in
-> [work-iq.md](work-iq.md).
+> program up to the sign-in, and against stand-ins beyond that.
 
-There are two ways to reach it, chosen in Settings. In both, the model runs on your
-computer and CanUEven never holds a Microsoft password or token.
+**[Work IQ](work-iq.md) has the steps** for both ways to reach it, everything CanUEven enforces
+while it is on, and what was tested. If you have never typed a command, ask IT. Know this first:
 
-**The quick way: Microsoft's Work IQ program.** This is the program Microsoft publishes
-for GitHub Copilot and other AI apps. If Work IQ already answers you in GitHub Copilot,
-your company has it switched on, and this will most likely work without anyone setting
-anything up. The second line below tells you within a minute:
-
-First get your company's yes: Microsoft bills your company for its use. If you have never typed a command, ask IT.
-
-1. In Terminal (Mac) or Command Prompt (Windows), run these two lines. The first accepts Microsoft's
-   licence terms for the program: read them first at https://github.com/microsoft/work-iq;
-   accepting them is your decision, or your company's, and CanUEven never does it for
-   you. The second signs you in the first time and prints an answer.
-
-   ```
-   npx -y @microsoft/workiq accept-eula
-   npx -y @microsoft/workiq ask -q "When is my next meeting?"
-   ```
-
-   If it does
-   not know `npx`, the computer has no Node.js of its own (the copy CanUEven fetched
-   works only inside its start window): install the LTS version from nodejs.org. On a
-   company computer that may be IT's to do.
-
-2. In CanUEven's **Settings**, tick **Let questions use Work IQ**, confirm, leave
-   **Microsoft's Work IQ program on this computer** chosen, and save. CanUEven starts
-   the program and says what is missing if it cannot be used.
-3. In the line at the foot of the screen, ask "When is my next meeting?". This check stays on the computer:
-   no phone or glasses are needed.
-4. For the glasses, set up the encrypted connection ([From anywhere](#from-anywhere))
-   and scan the code on Home again.
-
-![The Work IQ box in Settings, with what switching it on means](app-workiq.png)
-
-**The other way: through LM Studio.** Work IQ is added to LM Studio's `mcp.json` and you
-sign in to Microsoft there. It needs an app registration from IT, two switches in LM
-Studio's Server Settings and an LM Studio API token:
-[docs/work-iq.md](work-iq.md#the-other-way-through-lm-studio).
-
-What CanUEven enforces while it is on:
-
-- **Only with the model on your computer.** Never together with ChatGPT or Claude:
-  choosing one switches Work IQ off. Also never together with a speech server on the internet
-  (`STT_URL`): CanUEven then does not start, and says why.
-- **Read-only.** The model gets one tool, for asking. The tools that send mail or change
-  files cannot be offered. With Microsoft's program, only the question is passed on, at
-  most two look-ups are made for one question, and the program's licence terms are never
-  accepted for you.
-- **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
-  saying why. Home, `npm run qr` and `npm run url` offer only the encrypted ways in, and
-  Home says so when a phone came in over plain Wi-Fi.
-- **No drafts.** While Work IQ is on, CanUEven writes no message drafts ("Write a reply to
-  Priya") and puts no answer on your computer; your own words ("Put on my computer: ...") still go.
-  Switch Work IQ off in **Settings** and both are back.
-- **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
-  looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
-  writes that line.
-- **Not kept by CanUEven**, and never printed in its output. Apps never use it, and an app
-  made while it is on is never sent to a cloud service, also not later.
-
-What it cannot control: LM Studio writes the requests it receives to its own log files
-on the computer. In testing, both the questions and what the look-up returned were found
-there in plain text. Answers still pass through the Even app on the phone. Microsoft's
-program is Microsoft's software and keeps its own sign-in. And a model can misreport
-what Work IQ returned: check anything that matters in Outlook or Teams.
+- **Get your company's yes first.** It brings company information into the answers, and Microsoft
+  bills your company for its use.
+- **Only with the model on your computer**, never with ChatGPT, Claude or GitHub Copilot: choosing one
+  switches Work IQ off.
+- **It only reads.** It cannot send mail or change files.
+- **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, so the glasses need an
+  encrypted connection ([From anywhere](#from-anywhere)). Answers still pass through the Even app on
+  the phone.
+- **LM Studio keeps its own log files** on the computer. In testing, both the questions and what was
+  looked up were found there in plain text.
+- **A model can misreport** what Work IQ returned: check anything that matters in Outlook or Teams.
 
 ## Updating CanUEven
 
