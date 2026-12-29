@@ -1,6 +1,6 @@
 // A week of use: the clock is moved (set back, a phone or computer that slept), with a clock of
 // its own, so nothing here depends on the date or on how fast the machine is.
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -147,6 +147,8 @@ test('"at 23:30" from a computer whose summer time is an hour off stays 23:30 on
   }
 });
 
+// Both have a program or a worker of its own, whose clock is moved there, and mostly wait: side by side.
+describe('a clock set back in a program of its own', { concurrency: 2 }, () => {
 test("a clock set back after a quiet while does not delay an app's own timer by that while", async (t) => {
   const ahead = new SharedArrayBuffer(4);
   const code = "app({ start(g) { setTimeout(() => console.log('first'), 6000); setTimeout(() => console.log('quiet'), 100); }, tick(g) { setTimeout(() => console.log('second'), 5000); } });";
@@ -201,4 +203,5 @@ test('a clock set back does not keep the conversation past its idle time', async
   await post('ask-text', { text: 'What is my dog called?' });
   assert.match(sent.at(-1), /dog called\?/);
   assert.doesNotMatch(sent.at(-1), /Rex/);
+});
 });

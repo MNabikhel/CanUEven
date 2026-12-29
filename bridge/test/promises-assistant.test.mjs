@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { watched, fakeModel, cloud } from './fixtures/watch.mjs';
+import { watched, shared, fakeModel, cloud } from './fixtures/watch.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 
@@ -33,6 +33,17 @@ const note = (dir, text) => {
 const paper = async (w, text) => assert.equal((await w.post('pc/papers-paste', { name: 'Trip', text }, PC)).status, 200);
 const use = async (w, id, on) => assert.equal((await w.post('pc/assistant-may', { id, on }, PC)).status, 200);
 
+/** One bridge for the checks with no settings of their own: with the calendar and to-do list (Next Meeting may look), a note
+ *  and a paper. Each begins with every switch on again, and switches off what it is about. */
+let pasted = null;
+const theOne = shared({ answer: 'NONE', before: async (dir) => { await sample(dir, { meeting: true }); note(dir, 'The Lisbon hotel is Hagelzucker'); } });
+async function ours() {
+  const w = await theOne();
+  await (pasted ??= paper(w, 'The Lisbon museum is called Mondfalter. It opens at nine.'));
+  for (const id of ['service:example', 'own:notes', 'own:papers', 'own:timers', 'own:lists', 'app:last-time']) await use(w, id, true);
+  return w;
+}
+
 // ---- what holds -------------------------------------------------------------------------------------------
 test('with LOG_TEXT=1 the assistant prints nothing of an order or of what it found, and writes no list to disk', { skip }, async (t) => {
   const marks = ['Rabenfeder', 'Hagelzucker', 'Quastelhof'];
@@ -50,8 +61,8 @@ test('with LOG_TEXT=1 the assistant prints nothing of an order or of what it fou
   for (const m of ['Hagelzucker', 'Quastelhof']) w.stays(m, { in: FILES });
 });
 
-test('a change in a service waits for its tap, and a tap after the switch went off sends nothing', { skip }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: (dir) => sample(dir) });
+test('a change in a service waits for its tap, and a tap after the switch went off sends nothing', { skip }, async () => {
+  const w = await ours();
   const offered = async (what) => (await w.ask(`Add ${what} to my to-do list and set a timer for five minutes`, PHONE)).tool?.next?.[0];
   const list = async () => (await w.ask('What is on my to-do list', PHONE)).reply;
   const first = await offered('Rabenfeder');
@@ -102,16 +113,16 @@ test('Work IQ on and plain Wi-Fi: a question that looks everywhere shows nothing
 // in there, nor that something was found. What a person opens by hand is not the assistant and stays as it is.
 const OFF = /switched off/i;
 
-test('an app that is switched off is not changed by a sentence it listens for', { skip }, async (t) => {
-  const w = await watched(t, { answer: 'NONE' });
+test('an app that is switched off is not changed by a sentence it listens for', { skip }, async () => {
+  const w = await ours();
   await use(w, 'app:last-time', false);
   await w.ask('I just watered the plants', PHONE);
   const data = path.join(w.dir, 'apps', 'last-time', 'data.json');
   assert.doesNotMatch(fs.existsSync(data) ? fs.readFileSync(data, 'utf8') : '', /plants/i);
 });
 
-test('a calendar that is switched off is not looked in by way of an app that reads it', { skip }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: (dir) => sample(dir, { meeting: true }) });
+test('a calendar that is switched off is not looked in by way of an app that reads it', { skip }, async () => {
+  const w = await ours();
   await use(w, 'service:example', false);
   const open = (await w.post('do/app-open', { id: 'next-meeting', lang: 'en' }, PC)).json;
   let lines = all(open.view.lines);
@@ -122,8 +133,8 @@ test('a calendar that is switched off is not looked in by way of an app that rea
   assert.doesNotMatch(lines, /Priya|Corner Caf|Dentist/);
 });
 
-test('notes that are switched off: "show my notes" says so, and shows nothing of them', { skip }, async (t) => {
-  const w = await watched(t, { answer: 'NONE', before: (dir) => note(dir, 'The Lisbon hotel is Hagelzucker') });
+test('notes that are switched off: "show my notes" says so, and shows nothing of them', { skip }, async () => {
+  const w = await ours();
   await use(w, 'own:notes', false);
   for (const q of ['show my notes', 'What do I have about Lisbon?']) {
     const got = await w.ask(q, PHONE);
@@ -133,9 +144,8 @@ test('notes that are switched off: "show my notes" says so, and shows nothing of
   assert.equal(w.model.got('Hagelzucker'), false);
 });
 
-test('papers that are switched off: a question to them says so, and quotes nothing', { skip }, async (t) => {
-  const w = await watched(t, { answer: 'NONE' });
-  await paper(w, 'The Lisbon museum is called Mondfalter. It opens at nine.');
+test('papers that are switched off: a question to them says so, and quotes nothing', { skip }, async () => {
+  const w = await ours();
   await use(w, 'own:papers', false);
   const got = await w.ask('What do my papers say about the museum?', PHONE);
   assert.doesNotMatch(all(got), /Mondfalter/);
@@ -143,8 +153,8 @@ test('papers that are switched off: a question to them says so, and quotes nothi
   assert.equal(w.model.got('Mondfalter'), false);
 });
 
-test('timers and checklists that are switched off are not started or changed, and it says so', { skip }, async (t) => {
-  const w = await watched(t, { answer: 'NONE' });
+test('timers and checklists that are switched off are not started or changed, and it says so', { skip }, async () => {
+  const w = await ours();
   await use(w, 'own:timers', false); await use(w, 'own:lists', false);
   for (const [q, kind] of [['set a timer for five minutes', 'timer'], ['add milk to my shopping list', 'list']]) {
     const got = await w.ask(q, PHONE);
@@ -153,16 +163,16 @@ test('timers and checklists that are switched off are not started or changed, an
   }
 });
 
-test('an app that is switched off is not opened by saying so, and still opens by hand', { skip }, async (t) => {
-  const w = await watched(t, { answer: 'NONE' });
+test('an app that is switched off is not opened by saying so, and still opens by hand', { skip }, async () => {
+  const w = await ours();
   await use(w, 'app:last-time', false);
   const said = await w.ask('open Last Time', PHONE);
   assert.match(said.reply, OFF, all(said));
   assert.ok((await w.post('do/app-open', { id: 'last-time', lang: 'en' }, PC)).json?.view, 'by hand it opens');
 });
 
-test('a timer that runs when timers are switched off can still be stopped by saying so', { skip }, async (t) => {
-  const w = await watched(t, { answer: 'NONE' });
+test('a timer that runs when timers are switched off can still be stopped by saying so', { skip }, async () => {
+  const w = await ours();
   assert.equal((await w.ask('set a timer for five minutes', PHONE)).tool?.kind, 'timer');
   await use(w, 'own:timers', false);
   const got = await w.ask('stop the timer', PHONE);

@@ -133,7 +133,7 @@ const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nT
 const fewLimits = (text) => text.replace(/\n## Limits\n[^]*?(?=\n## )/, '\n## Limits\n\nHalf a second of work for each call (waiting for `await g...` does not count). An app that hangs is stopped.\n');
 /** short: for a model on this computer, which has less room: one of the examples, the one nearest to the wish. */
 /** A model on this computer is told the names of the choices, so it is not told how to fetch them: it has less room. */
-const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`').replace(' It asks the wearer nothing: offer what needs it only then.', '');
+const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`');
 export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? fewLimits(ownApi()) : theApi()}\n\n${HEARS_PART}\n\n${SKETCH_RULE}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.

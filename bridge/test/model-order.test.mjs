@@ -6,11 +6,17 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { watched, cloud, fakeModel } from './fixtures/watch.mjs';
+import { watched, shared, cloud, fakeModel } from './fixtures/watch.mjs';
 import { formsOf } from '../assistant/reword.mjs';
 
 const TIMERS = [{ label: 'eggs', seconds: 600 }], PAGE = { has: ['timer', 'list'], timers: TIMERS };
 const page = (says = PAGE) => ({ headers: { 'x-tools': Buffer.from(JSON.stringify(says)).toString('base64') } });
+// around noon where this one runs: late in the evening "at eight" is rightly asked back
+const past = new Date().getUTCHours() - 12, TZ = `Etc/GMT${past < 0 ? '-' : '+'}${Math.abs(past)}`;
+const theBridge = shared({ heard: 'we have run out of milk, sort it', env: { TZ } });
+const lists = (w, on) => w.post('pc/assistant-may', { id: 'own:lists', on }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } });
+/** The one bridge of these checks, with the lists on; its model answers as said. */
+const answering = async (answer) => { const w = await theBridge(); w.model.answer = answer; assert.equal((await lists(w, true)).status, 200); return w; };
 const lastAsked = (w) => w.model.asked.at(-1).messages.at(-1).content;
 const NOT_DONE = /^(?:I did not do that\.|这件事我没有做。)/u;
 
@@ -26,11 +32,9 @@ const OFFERED = [
   ['八点别忘了让我浇花', '[order] 八点提醒我浇花。', '八点提醒我浇花', { kind: 'timer', label: '浇花' }],
 ];
 
-test('an order said another way: offered as one question, nothing changed, and the tap does it', async (t) => {
+test('an order said another way: offered as one question, nothing changed, and the tap does it', async () => {
   let line = '';
-  // around noon where this one runs: late in the evening "at eight" is rightly asked back
-  const past = new Date().getUTCHours() - 12, TZ = `Etc/GMT${past < 0 ? '-' : '+'}${Math.abs(past)}`;
-  const w = await watched(t, { answer: () => line, env: { TZ } });
+  const w = await answering(() => line);
   for (const [text, wrote, say, deed] of OFFERED) {
     line = wrote;
     const before = w.model.asked.length;
@@ -77,9 +81,9 @@ const REFUSED = [
   ['家里牛奶用完了，记着要买', '[order] 取消鸡蛋计时器'],
 ];
 
-test('a model that invents a time, a thing, a name or a deletion gets nothing offered, and nothing is promised', async (t) => {
+test('a model that invents a time, a thing, a name or a deletion gets nothing offered, and nothing is promised', async () => {
   let line = '';
-  const w = await watched(t, { answer: () => line });
+  const w = await answering(() => line);
   for (const [text, wrote] of REFUSED) {
     line = wrote;
     const got = (await w.post('ask-text', { text }, page())).json;
@@ -92,9 +96,9 @@ test('a model that invents a time, a thing, a name or a deletion gets nothing of
   }
 });
 
-test('switched off stays off: no list is offered with the lists off', async (t) => {
-  const w = await watched(t, { answer: (q) => (q.includes('[order]') ? '[order] add milk to my shopping list' : '[order] Fine words.') });
-  assert.equal((await w.post('pc/assistant-may', { id: 'own:lists', on: false }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } })).status, 200);
+test('switched off stays off: no list is offered with the lists off', async () => {
+  const w = await answering((q) => (q.includes('[order]') ? '[order] add milk to my shopping list' : '[order] Fine words.'));
+  assert.equal((await lists(w, false)).status, 200);
   const got = (await w.post('ask-text', { text: 'we have run out of milk, sort it' }, page())).json;
   assert.equal(lastAsked(w), 'we have run out of milk, sort it', 'no forms for what is switched off');
   assert.doesNotMatch(got.reply, /add milk/);
@@ -105,9 +109,9 @@ test('switched off stays off: no list is offered with the lists off', async (t) 
 const TALK = ['we had eggs for breakfast', 'I forgot to buy bread yesterday', 'I love shopping at the market', 'it is four hours until my train', 'we spent hours in the queue for milk', 'my brother keeps buying milk we already have',
   'the pasta was lovely', 'how long do eggs take to boil', 'why does milk go off', 'can you explain how timers work?', 'write a note about the milk we need', 'put simply, bread is just flour', 'she told me to set the table', 'I set off to buy milk', "stop me if you've heard this one", '我昨天买了很多东西', '鸡蛋很好吃', '鸡蛋要煮几分钟？'];
 
-test('talk and questions get no forms and no offer, and their answers are untouched', async (t) => {
+test('talk and questions get no forms and no offer, and their answers are untouched', async () => {
   for (const text of TALK) assert.deepEqual(await formsOf(text, { running: 1, listed: true }), [], text);
-  const w = await watched(t, { answer: '[question] Fine words.' });
+  const w = await answering('[question] Fine words.');
   for (const text of ['we had eggs for breakfast', 'how long do eggs take to boil']) {
     const got = (await w.post('ask-text', { text }, page())).json;
     assert.equal(got.reply, 'Fine words.');
@@ -119,9 +123,9 @@ test('talk and questions get no forms and no offer, and their answers are untouc
   assert.equal(got.reply, 'Fine words.');
 });
 
-test('the line is never streamed, spoken or kept, with a tag or without', async (t) => {
+test('the line is never streamed, spoken or kept, with a tag or without', async () => {
   let line = '[order] add milk to my shopping list';
-  const w = await watched(t, { answer: () => line, heard: 'we have run out of milk, sort it' });
+  const w = await answering(() => line);
   for (const wrote of [line, 'add milk to my shopping list', '[order] add cream to my shopping list']) {
     line = wrote;
     for (const r of [await w.post('ask-text?stream=1', { text: 'we have run out of milk, sort it' }, page()), await w.post('ask-audio?stream=1', Buffer.alloc(32000, 40), page())]) {

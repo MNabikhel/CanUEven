@@ -198,7 +198,6 @@ function moreScreen(g) {
 function sumScreen(g) {
   const all = m.ended - m.start, parts = [], much = (t) => { const n = Math.round(t / MIN); return n > 59 ? list(n) : `${t < 30000 ? w.short : n} ${w.min}`; };
   let t = m.from - m.start > 2 * MIN && m.points.length ? m.from : m.start;
-  const before = t - m.start;
   m.ticks.forEach((x, i) => { parts.push({ name: m.points[i], from: t, time: x - t }); t = x; });
   if (m.ticks.length < m.points.length) { parts.push({ name: m.points[m.ticks.length], from: t, time: m.ended - t }); for (const name of m.points.slice(m.ticks.length + 1)) parts.push({ name, from: 0, time: 0, none: true }); }
   else if (m.points.length && m.ended - t > MIN) parts.push({ name: w.rest, from: t, time: m.ended - t });

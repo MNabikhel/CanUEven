@@ -169,7 +169,6 @@ export function enOrdinal(text) {
 
 // ---- Chinese (simplified characters) ----------------------------------------------------
 const HAN = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-export const ZH_NUM = '(?:[-负]?[\\d.,零〇一二两三四五六七八九十百千万亿点]+)';
 function zhGroup(s) {                                                    // below ten thousand
   let total = 0, limit = 10000, i = 0, zero = false, any = false, lastUnit = 0;
   while (i < s.length) {

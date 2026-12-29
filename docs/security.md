@@ -280,7 +280,7 @@ cloud services, Microsoft's program and connected services.
   key that the service accepts. The same screen comes before a cloud service is chosen for building
   apps, and once for one that the settings file chose at the start. From LM Studio it first offers to
   delete what is kept here (nothing is ticked beforehand, and a deletion that fails leaves LM Studio in
-  place); Esc or "Stay with LM Studio" (from one cloud service to another: "Stay with ChatGPT", say) changes nothing. (For Claude, a sign-in this computer already has, from `ant auth login` or
+  place); Esc or "Stay with LM Studio" (from one cloud service to another: "Stay with ChatGPT", say; where there is no LM Studio: "Change nothing") changes nothing. (For Claude, a sign-in this computer already has, from `ant auth login` or
   `ANTHROPIC_AUTH_TOKEN`, counts as the key.) The key can be pasted in Settings, or on Home while nothing answers questions yet.
   On Home, how the key begins says which company it is for, and the button and that screen name it. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
@@ -402,7 +402,10 @@ temporary file for a speech program of your own (see above).
 
 - **These two listen longer than 30 seconds, and only after your tap.** A double tap, another app
   in front or a locked phone switches them off. Going on takes another tap. They hear the
-  people near you too: tell them.
+  people near you too: tell them. A timer or a reminder that comes due neither ends them nor keeps
+  the microphone on for longer: it is told beside "MIC ON", and a double tap while you read back what was
+  said in captions switches the microphone off too, but leaves that text on the display, for five
+  minutes at most or until a second double tap.
 - **A talk** is sent to your speech-to-text in pieces of a few seconds. The words are compared
   with your talk on the phone and forgotten. No model gets them.
 - **Captions** send the parts with speech to your speech-to-text. The phone holds the text of the
@@ -549,7 +552,8 @@ An app is code that a model wrote, so CanUEven does not trust it. There are two 
 ### Apps on the glasses
 
 They run on your computer, in a locked box: a small engine of its own, cut off from everything
-else. The box is made so that:
+else. Each box has its own memory; all boxes share only the engine's own program, prepared once,
+which no app can change. The box is made so that:
 
 | An app can | An app cannot |
 | --- | --- |
@@ -942,4 +946,4 @@ made-up data only, and say only that you found a way around a guarantee, not how
 
 These rules were checked with automated tests and stand-ins, and by reading the code. Nobody has
 tried them by hand with real glasses, a paid AI service, LM Studio's own window, a real Microsoft
-sign-in, a real connected account, or on Windows or a Mac.
+sign-in, a real connected account, or on a Mac. One person has used CanUEven on Windows, but did not go through these rules.

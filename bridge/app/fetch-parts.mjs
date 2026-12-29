@@ -177,7 +177,7 @@ export function endAll(child, platform = process.platform, run = spawnSync) {
 }
 // npm tries again only so often and so soon: enough for a line that drops, and a refusal ends in seconds
 const patient = (retries) => [`--fetch-retries=${retries}`, '--fetch-retry-mintimeout=1000', '--fetch-retry-maxtimeout=8000', '--no-update-notifier'];
-/** More connections than there are parts (86 in the list, at most 60 fetched on one computer; a check
+/** More connections than there are parts (58 in the list; a check
  *  counts them). With fewer, npm (seen with 10.9) never ends when a proxy refuses: the downloads that
  *  wait for a connection are tried without end, thousands a second. */
 export const AT_ONCE = '--maxsockets=100';
@@ -323,6 +323,9 @@ async function fetchParts(base, window, meanwhile = () => false) {
     if (!whole(fresh)) return '?';
     if (!window) for (const scope of ['@electron', '@electron-internal']) try { fs.rmdirSync(path.join(fresh, scope)); } catch { /* npm leaves these two behind, empty */ }
     if (meanwhile()) return '';
+    // The speech part comes with its programs for all three systems, in one download: only this one's are ever loaded.
+    const speech = path.join(fresh, 'onnxruntime-node', 'bin');
+    for (const set of names(speech)) for (const system of ['darwin', 'linux', 'win32']) if (system !== process.platform) await remove(path.join(speech, set, system));
     fs.writeFileSync(path.join(fresh, NOTE), noteFor(base, window));
     await swap(fresh, modules, path.join(local, 'parts-before'));
     return '';

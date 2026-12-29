@@ -10,7 +10,9 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv, stopped, lookAgain } from './helpers.mjs';
-import captions, { captionsRequest, worthHolding, looped, lastAsked, readMissed, madeUpNumber } from '../features/captions.mjs';
+import captions, { captionsRequest, worthHolding, looped, lastAsked, readMissed, madeUpNumber, soundsLike } from '../features/captions.mjs';
+import { interpreterRequest } from '../features/interpreter.mjs';
+import { LANGUAGES } from '../features/languages.mjs';
 import { makePhrases, BYTES_A_SECOND, MOST_WAITING } from '../glasses/phrases.js';
 import { LONGEST_ON, QUIET_OFF } from '../glasses/captions.js';
 import { makeTools } from '../glasses/index.js';
@@ -120,6 +122,21 @@ test('sound becomes text with what to hold; silence phrases, loops and wrong bod
   for (const body of [{ text: 'x' }, null, Buffer.alloc(0), Buffer.alloc(BYTES_A_SECOND * 31)]) await assert.rejects(post('captions-hear', ctx, body), { status: 400 });
   await assert.rejects(post('captions-hear', ctxWith({ hear: async () => { throw new Error('no'); } }), Buffer.alloc(32)), { question: true });   // the log does not print it
 });
+test('a language nobody set is named only when it is clear, and only when it is asked for', async () => {
+  const usual = ['en', 'zh'];
+  assert.equal(soundsLike({ en: 10, zh: 4, es: 16, pt: 13 }, usual), 'es');
+  assert.equal(soundsLike({ en: 14, zh: 4, es: 16, pt: 9 }, usual), '', 'English with an accent');
+  assert.equal(soundsLike({ en: 5, zh: 4, ru: 16, uk: 15 }, usual), '', 'Russian or Ukrainian');
+  assert.equal(soundsLike({ en: 5, zh: 4, yue: 16, ja: 9 }, usual), '', 'the interpreter cannot do Cantonese');
+  assert.equal(soundsLike({ en: 5, zh: 16, es: 6 }, ['en']), 'zh'); assert.equal(soundsLike({ en: 5, zh: 16, es: 6 }, usual), '', 'one that is set');
+  for (const [scores, set] of [[undefined, usual], [{}, usual], [{ es: 9 }, []], [{ en: 3 }, ['en']]]) assert.equal(soundsLike(scores, set), '');
+  let how; const heard = (scores, text = 'Two years after the war.') => ({ script: (t) => t, hear: async (b, l, h) => { how = h; return { text, language: 'en', scores }; } }), es = { en: 5, zh: 4, es: 16, pt: 9 }, sound = Buffer.alloc(32);
+  assert.deepEqual((await post('captions-hear', ctxWith(heard(es)), sound, 'look=1')).like, { code: 'es', en: 'Spanish', zh: '西班牙语' }); assert.equal(how.scores, true); assert.equal(how.others, true);
+  assert.equal((await post('captions-hear', ctxWith(heard(es)), sound)).like, undefined); assert.equal(how.scores, undefined, 'no extra work when nobody asks');
+  assert.equal((await post('captions-hear', ctxWith(heard(es, 'Thank you.')), sound, 'look=1')).like, undefined, 'nothing was heard');
+  assert.equal((await post('captions-hear', ctxWith(heard(undefined)), sound, 'look=1')).like, undefined, '"Hears better" gives no scores');
+  await post('captions-hear', ctxWith({ ...heard(es), cfg: { ...LOCAL, languages: [] } }), sound, 'look=1'); assert.equal(how.scores, undefined, 'any language is heard already');
+});
 test('what others say never goes to a service on the internet: not the sound, not the text', async () => {
   const cloud = { ...LOCAL, provider: { cloud: true } }, far = { ...LOCAL, llmUrl: 'https://llm.example.com/v1' }, farSpeech = { ...LOCAL, sttUrl: 'https://speech.example.com/v1' };
   for (const cfg of [cloud, far]) for (const name of ['captions-missed', 'captions-asked']) {
@@ -210,11 +227,11 @@ test('a voice is told from a steady noise that is always there', () => {
 // ---- the tool on the glasses ---------------------------------------------------------------
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 /** The tools with a clock, a microphone and a computer of their own. */
-function setUp({ mic = true, answer = {}, free = () => true } = {}) {
+function setUp({ mic = true, answer = {} } = {}) {
   const g = { t: 1_000_000, drawn: [], aloud: [], signals: [], posts: [], gets: 0, micOn: false, starts: 0, home: 0, words: 'Hello everybody.', down: false, slow: 0, gate: null };
   let onSound = null;
   g.tools = makeTools({
-    draw: (s) => g.drawn.push(s), say: (s) => g.aloud.push(s), home: () => { g.home++; g.drawn.push('HOME'); }, current: () => g.drawn.at(-1) ?? '', now: () => g.t, free,
+    draw: (s) => g.drawn.push(s), say: (s) => g.aloud.push(s), home: () => { g.home++; g.drawn.push('HOME'); }, current: () => g.drawn.at(-1) ?? '', now: () => g.t, free: () => !onSound,   // as in app.html: nothing takes the display by itself while the microphone is on
     hear: async (fn) => { g.starts++; onSound = fn; if (g.gate) await g.gate; const on = typeof mic === 'function' ? mic() : mic; if (!on || onSound !== fn) return false; g.micOn = true; return true; },
     deaf: () => { onSound = null; g.micOn = false; },
     get: async (name) => { if (name === 'reminders-due') return { due: g.due ?? [] }; g.gets++; if (g.down) throw new Error(typeof g.down === 'string' ? g.down : "Can't reach the computer."); return { ok: true }; },
@@ -224,7 +241,7 @@ function setUp({ mic = true, answer = {}, free = () => true } = {}) {
       if (g.hold) await g.hold;
       g.t += g.slow;
       if (g.down || g.fail > 0 || g.posts.length > (g.failFrom ?? Infinity)) { g.fail--; throw new Error(typeof g.down === 'string' ? g.down : "Can't reach the computer."); }
-      if (name.startsWith('captions-hear')) { const text = g.answerHear ? await g.answerHear() : g.words; return { text, lang: 'en', held: worthHolding(text) }; }
+      if (name.startsWith('captions-hear')) { const text = g.answerHear ? await g.answerHear() : g.words; return { text, lang: 'en', held: worthHolding(text), ...(g.like && name.includes('look=1') ? { like: g.like } : {}) }; }
       const known = answer[name]; return (typeof known === 'function' ? await known(body) : known) ?? { lines: [], here: true, words: '', after: '' };
     },
   });
@@ -256,19 +273,57 @@ test('what is said appears phrase by phrase with the numbers on the top line, an
   await g.hear(4000, ROOM); await g.say('Any questions?'); assert.match(g.screen, /\nAny questions\?/, 'a long pause starts a new line');
   assert.ok(g.posts.every((p) => !p.name.includes('missed')), 'the model is not asked by itself');
 });
-test('a reminder that falls due while captions run is said on the top line for a moment, and comes as a whole after them', async () => {
-  for (const lang of ['en', 'zh', 'zh-Hant']) {
-    const g = setUp({ free: () => !g.micOn }), first = () => g.screen.split('\n')[0], due = (id, label) => ({ id, at: new Date(2026, 11, 29, 9, 5).getTime(), label, lang });
-    await g.begin(false, lang); await g.say('We meet in room 214.'); assert.match(first(), /room 214/);
+test('a reminder that falls due while captions run stays on the top line until it was seen, and comes as a whole after them', async () => {
+  for (const [lang, ok] of [['en', /Down: OK/], ['zh', /下滑：知道了/], ['zh-Hant', /下滑：知道了/]]) {
+    const g = setUp(), first = () => g.screen.split('\n')[0], due = (id, label) => ({ id, at: new Date(2026, 11, 29, 9, 5).getTime(), label, lang });
+    await g.begin(false, lang); await g.say('We meet in room 214.'); assert.match(first(), /room 214/); assert.doesNotMatch(g.screen, ok);
     g.due = [due('a', 'Call Ann')]; await g.hear(12000, ROOM); assert.match(first(), /9:05.* Call Ann$/); assert.match(g.screen, /We meet in room 214/); assert.ok(g.micOn, 'the captions run on');
-    await g.hear(20000, ROOM); assert.match(first(), /room 214/, 'the top line is free again');
-    g.due.push(due('b', 'Take the very long parcel down to the post office before it closes')); await g.hear(12000, ROOM); assert.match(first(), /9:05.* Take/); assert.ok(first().includes('...') && widthOf(first()) <= LINE_WIDTH, first());
-    await g.hear(20000, ROOM); assert.match(first(), /room 214/);
+    await g.hear(120000, ROOM); assert.match(first(), /9:05.* Call Ann$/, 'it stays'); assert.match(g.screen.split('\n').at(-1), ok);
+    g.due.push(due('b', 'Take the very long parcel down to the post office before it closes')); await g.hear(12000, ROOM); assert.match(first(), /9:05.* Take.*\.\.\. {3}(?:1 more|还有1个|還有1個)$/); assert.ok(widthOf(first()) <= LINE_WIDTH, first());
+    g.tools.down(); assert.match(first(), /9:05.* Call Ann$/, 'the one before it'); g.tools.down(); assert.match(first(), /room 214/, 'the top line is free again'); assert.doesNotMatch(g.screen, ok); assert.ok(g.micOn);
     g.tools.close(); await g.pass(1000); assert.match(g.screen, /Call Ann[\s\S]*Take/);
   }
   // the last minute says when the microphone goes off, whatever is due
-  const g = setUp({ free: () => !g.micOn }); await g.begin(); for (let i = 0; i < 7; i++) { await g.hear(240000, ROOM); await g.say('Yes.'); }
-  while (!/ends in/.test(g.screen)) await g.hear(1000, ROOM); g.due = [{ id: 'a', at: 1, label: 'Call Ann', lang: 'en' }]; await g.hear(12000, ROOM); assert.match(g.screen, /ends in/);
+  const g = setUp(); await g.begin(); for (let i = 0; i < 7; i++) { await g.hear(240000, ROOM); await g.say('Yes.'); }
+  while (!/ends in/.test(g.screen)) await g.hear(1000, ROOM); g.due = [{ id: 'a', at: 1, label: 'Call Ann', lang: 'en' }]; await g.hear(12000, ROOM); assert.match(g.screen, /^● MIC ON {3}ends in 0:\d\d {3}.*Call Ann\n/);
+});
+const LIKE = { code: 'es', en: 'Spanish', zh: '西班牙语' }, HINT = /This sounds like Spanish\. To translate it: end this, then say "Interpret Spanish"\./;
+const flatly = (g) => g.text.replace(/\s+/g, ' '), hints = (g) => flatly(g).split('This sounds like').length - 1;
+test('a language nobody set: after the second phrase a line says so, once, and nothing else happens', async () => {
+  const g = setUp(); await g.begin();
+  g.like = LIKE; await g.say('Two years after the war.', 3000); assert.equal(hints(g), 0, 'one phrase is not enough');
+  g.like = null; await g.say('I see.', 3000); g.like = LIKE; await g.say('The war was over.', 3000);
+  assert.match(flatly(g), HINT); assert.match(g.screen, /\n\(This sounds like Spanish/, 'on a line of its own'); assert.match(g.screen, ON); assert.ok(g.micOn);
+  await g.say('Now the enemy was there.', 3000); assert.match(g.screen, /\nNow the enemy was there\./); await g.say('And it started.', 3000); assert.equal(hints(g), 1, 'not again');
+  assert.deepEqual([...new Set(g.posts.map((p) => p.name.split('?')[0]))], ['captions-hear'], 'nothing else is asked or started');
+  g.tools.tap(); await settle(); const sent = g.posts.at(-1); assert.equal(sent.name, 'captions-missed'); assert.doesNotMatch(sent.body.text, /sounds like/, "the app's own words are not taken for theirs");
+  assert.match(flatly(g), /The last things said/); assert.equal(hints(g), 0); g.tools.tap();
+  g.tools.rest(); assert.match(g.screen, /^Microphone off/); g.tools.tap(); await settle(); await g.hear(500, ROOM); await g.say('One more.', 3000); await g.say('And another.', 3000); assert.match(flatly(g), /This sounds like Spanish.*One more\. And another\.$/); assert.equal(hints(g), 1, 'the same talk goes on: not again');
+});
+test('no hint from short phrases, from two that are far apart, from two languages, or for the language of the display', async () => {
+  const short = setUp(); await short.begin(); short.like = LIKE; for (let i = 0; i < 4; i++) await short.say('Yes.', 1000); assert.equal(hints(short), 0);
+  assert.ok(short.posts.every((p) => !p.name.includes('look=1')), 'it is not even asked');
+  const far = setUp(); await far.begin(); far.like = LIKE; await far.say('Two years after.', 3000); far.like = null; for (let i = 0; i < 26; i++) await far.say('Yes, of course.', 4000); far.like = LIKE; await far.say('Two years after.', 3000); assert.equal(hints(far), 0);
+  const two = setUp(); await two.begin(); two.like = LIKE; await two.say('Two years after.', 3000); two.like = { code: 'pt', en: 'Portuguese', zh: '葡萄牙语' }; await two.say('The war was over.', 3000); assert.equal(hints(two), 0);
+  const own = setUp(); await own.begin(false, 'zh'); own.like = { code: 'zh', en: 'Mandarin', zh: '中文' }; await own.say('A.', 3000); await own.say('B.', 3000); assert.doesNotMatch(own.screen, /听起来像/);
+  const zh = setUp(); await zh.begin(false, 'zh'); zh.like = LIKE; await zh.say('A.', 3000); await zh.say('B.', 3000); assert.match(zh.text.replace(/\s+/g, ''), /听起来像西班牙语。要翻译就先结束，再说“西班牙语翻译”。/);
+});
+test('the hint names words that start the interpreter, for every language it can do, and they stand together on a line', async () => {
+  const other = { 'zh-Hant': (t) => t.replace(/语/g, '語') };
+  for (const l of LANGUAGES) {
+    for (const lang of ['en', 'zh', 'zh-Hant']) if (!lang.startsWith(l.code)) {
+      const g = setUp(); await g.begin(false, lang); g.like = { code: l.code, en: l.en, zh: (other[lang] ?? String)(l.zh) }; await g.say('A.', 3000); await g.say('B.', 3000);
+      const at = g.screen.split('\n').slice(2, 5).filter(Boolean); assert.equal(at.length, 2, g.screen);
+      assert.match(at[1], { en: /say "Interpret [A-Z][a-z]+"\.\)$/, zh: /再说“.+翻译”。）$/, 'zh-Hant': /再說「.+翻譯」。）$/ }[lang]);
+    }
+    if (l.code !== 'en') assert.deepEqual(interpreterRequest(`Interpret ${l.en}.`)?.to, l.code, l.en);
+    if (l.code !== 'zh') assert.deepEqual(interpreterRequest(`${l.zh}翻译。`)?.to, l.code, l.zh);
+  }
+});
+test('orders that others say are only shown: no timer, no question, no app, nothing sent but the sound', async () => {
+  const g = setUp(); await g.begin();
+  for (const x of ['Set a timer for five minutes.', 'Delete my list.', 'Forget everything.', 'Interpret Spanish.', 'Stop captions.']) { await g.say(x); assert.match(flatly(g), new RegExp(x)); assert.match(g.screen, ON); assert.equal(g.tools.open, 'captions'); }
+  assert.deepEqual([...new Set(g.posts.map((p) => p.name.split('?')[0]))], ['captions-hear']);
 });
 test('text that comes early is marked as unfinished and replaced, never shown twice', async () => {
   const g = setUp(); await g.begin();
@@ -289,6 +344,31 @@ test('a tap in captions says what was missed, the microphone stays on and says s
   await g.say('The review moved to Thursday.'); g.tools.tap(); assert.match(g.screen, /Looking for/); await settle();
   assert.match(g.screen, /^● MIC ON {3}What you missed\n- The review moved to Thursday\n\(AI, can be wrong\)/); assert.equal(g.posts.at(-1).body.text, 'The review moved to Thursday.');
   await g.say('And bring cake.'); assert.match(g.screen, /What you missed/, 'the answer stays while they talk on'); g.tools.tap(); assert.match(g.text, /And bring cake\./);
+});
+test('a double tap while the wearer reads switches the microphone off and leaves the text for five minutes; a second one forgets it', async () => {
+  const answer = { 'captions-missed': { lines: ['The bus is late'], here: true } }, talk = async (g) => { await g.begin(); for (let i = 0; i < 12; i++) { await g.say(`Sentence number ${i} is long enough for a line.`); await g.hear(3000, ROOM); } };
+  for (const [what, read] of [['what was missed', async (g) => { g.tools.tap(); await settle(); assert.match(g.screen, /The bus is late/); }], ['still being worked out', async (g) => { g.hold = new Promise(() => {}); g.tools.tap(); }], ['read back', async (g) => g.tools.up()]]) {
+    const g = setUp({ answer }); await talk(g); await read(g); assert.match(g.screen, /^● MIC ON[\s\S]*Double tap: microphone off$/, what);
+    g.tools.close(); assert.ok(!g.micOn, `${what}: the microphone is off`); assert.equal(g.tools.open, 'captions'); assert.match(g.screen, /^Microphone off\nYou switched it off[\s\S]*Tap: start again {3}Double tap: close {3}(?:Up: more|Swipe: move)$/, what); for (let i = 0; i < 9; i++) g.tools.down(); assert.match(g.screen, /number 11/, what);
+    g.t += 200; g.tools.tap(); await settle(); assert.equal(g.starts, 1, 'a third tap that slipped in does not switch it on again');
+    const n = g.posts.length; await g.pass(4 * 60000); assert.match(g.screen, /number 11/); assert.equal(g.posts.length, n); await g.pass(70000); assert.doesNotMatch(g.screen, /number/, 'forgotten after five minutes'); assert.ok(!g.micOn); assert.equal(g.starts, 1);
+    const twice = setUp({ answer }); await talk(twice); await read(twice); twice.tools.close(); await twice.pass(2000); twice.tools.close(); assert.equal(twice.screen, 'HOME'); assert.ok(!twice.micOn);
+    twice.hold = null; await twice.begin(); assert.doesNotMatch(twice.screen, /number/); assert.doesNotMatch(twice.aloud.join(), /number/);
+  }
+  // on the captions as they run, with nothing to read, and listening along, a double tap ends it at once
+  const g = setUp({ answer }); await talk(g); assert.match(g.screen, /Double tap: end$/); g.tools.close(); assert.equal(g.screen, 'HOME'); assert.ok(!g.micOn);
+  const none = setUp(); await none.begin(); none.tools.tap(); assert.match(none.screen, /Nothing has been said yet[\s\S]*Tap: back$/); none.tools.close(); assert.equal(none.screen, 'HOME'); assert.ok(!none.micOn);
+  const along = setUp(); await along.begin(true); await along.say('Is it five?'); along.tools.tap(); await settle(); along.tools.close(); assert.equal(along.screen, 'HOME'); assert.ok(!along.micOn);
+});
+test('with the microphone off, what was said is read back by swiping for as long as it is held, from where the wearer was reading', async () => {
+  const talk = async (o) => { const g = setUp(o); await g.begin(); for (let i = 0; i < 20; i++) { await g.say(`Sentence number ${i} is long enough for a line.`); await g.hear(3000, ROOM); } return g; }, first = (g) => Number(/Sentence number (\d+)/.exec(g.screen)[1]);
+  const g = await talk(); g.tools.up(); g.tools.up(); const reading = first(g); assert.ok(reading < 10); g.tools.close(); assert.ok(!g.micOn); assert.equal(first(g), reading, 'what was at the top still is'); assert.match(g.screen, /Swipe: move$/, 'there is more, below too');
+  for (let i = 0; i < 20; i++) g.tools.up(); assert.equal(first(g), 0); assert.match(g.screen, /Swipe: move$/); assert.equal(g.screen.split('\n').length, 9);
+  for (let i = 0; i < 20; i++) g.tools.down(); assert.match(g.screen, /number 19[\s\S]*Up: more$/); g.tools.up(); assert.doesNotMatch(g.screen, /number 19/); assert.ok(!g.micOn); assert.equal(g.starts, 1);
+  await g.pass(5 * 60000 + 2000); assert.doesNotMatch(g.screen, /number|Closing forgets|Up: more|Swipe/, 'held no longer than before, and nothing says that there is still something to forget'); g.tools.up(); assert.doesNotMatch(g.screen, /number/); assert.match(g.screen, /^Microphone off\n[\s\S]*Tap: start again/); assert.equal(g.aloud.at(-1), 'Microphone off');
+  // one that went off by itself, too
+  const lost = await talk(); lost.down = true; await lost.hear(18000, VOICE); assert.match(lost.screen, /^Microphone off\nCan't reach[\s\S]*number 19[\s\S]*Up: more$/); lost.tools.up(); lost.tools.up(); assert.ok(first(lost) < 15); assert.doesNotMatch(lost.screen, /number 19/);
+  lost.down = false; lost.tools.tap(); await settle(); assert.match(lost.screen, /number 19/, 'started again, the newest stands there'); assert.ok(lost.micOn);
 });
 test('without a model the last words are shown instead of a summary, with the reason', async () => {
   const g = setUp({ answer: { 'captions-missed': { lines: [], here: false } } }); await g.begin(); await g.say('The bus is late.');
@@ -334,6 +414,15 @@ test('a connection that is gone for some seconds ends nothing: the display says 
   // only an unfinished sentence was on its way: a quiet room is asked soon whether the computer is back
   const quiet = setUp(); await quiet.begin(); quiet.fail = 1; await quiet.hear(1700, VOICE); assert.match(quiet.screen, /not answering/); quiet.words = ''; await quiet.hear(5000, ROOM); assert.doesNotMatch(quiet.screen, /not answering/);
 });
+test('what was said while the computer was away for good is marked as missing when the captions are started again, and only then', async () => {
+  for (const [lang, mark] of [['en', '(some words left out)'], ['zh', '（漏了几句）'], ['zh-Hant', '（漏了幾句）']]) {
+    const g = setUp(), away = async (words) => { g.down = true; g.words = words; await g.hear(500, ROOM); await g.hear(2000, VOICE); await g.hear(16000, ROOM); assert.ok(!g.micOn); g.down = false; g.tools.tap(); await settle(); };
+    await g.begin(false, lang); await g.say('We meet at the office.'); await away('The train leaves at nine.'); await away('Or at ten.');
+    await g.hear(500, ROOM); await g.say('And bring cake.'); assert.equal(g.text, `We meet at the office. ${mark} And bring cake.`, 'once, however often it was away'); assert.ok(g.screen.includes(`office.\n${mark}\nAnd bring cake.`));
+    g.tools.tap(); await settle(); assert.equal(g.posts.at(-1).body.text, 'We meet at the office.\nAnd bring cake.', 'the model gets what was said, not our note');
+  }
+  const g = setUp(); await g.begin(); await g.say('We meet at the office.'); await g.hear(5000, ROOM); g.tools.rest(); g.tools.tap(); await settle(); await g.hear(500, ROOM); await g.say('And bring cake.'); assert.match(g.screen, /office\.\nAnd bring cake/, 'nothing was waiting: no mark');
+});
 test('a computer that stays away, or answers with a no, still ends captions soon', async () => {
   const away = setUp(); await away.begin(); await away.say('Hi.'); away.down = true; await away.hear(18000, VOICE); assert.ok(!away.micOn); assert.match(away.screen, /^Microphone off\nCan't reach/);
   const no = setUp(); await no.begin(); await no.say('Hi.'); no.down = 'Speech is set to be turned into text by a service on the internet.'; await no.hear(7000, VOICE); assert.ok(!no.micOn, 'no waiting for what will not change'); assert.match(no.screen, /^Microphone off\nSpeech is set/);
@@ -348,10 +437,21 @@ test('an answer that comes after closing changes nothing, and closing forgets ev
   const g = setUp(); await g.begin(); await g.say('Secret one.'); let open; g.hold = new Promise((r) => { open = r; }); await g.hear(2000, VOICE); g.tools.close(); open(); await settle(); assert.equal(g.screen, 'HOME');
   g.hold = null; await g.begin(); assert.doesNotMatch(g.drawn.slice(-2).join(), /Secret/); g.tools.tap(); await settle(); assert.match(g.screen, /Nothing has been said/);
 });
-test('a timer that rings takes the display: the microphone goes off, and captions say so when they come back', async () => {
-  const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: '', lang: 'en' }); await g.begin();
-  await g.hear(11000, ROOM); assert.match(g.screen, /Time's up/); assert.ok(!g.micOn);
-  await g.pass(700); g.tools.tap(); assert.match(g.screen, /^Microphone off\nA timer rang/); await g.pass(700); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
+test('a timer that is up ends neither captions nor listening along: it is told by name beside MIC ON, on every screen of theirs, and rings after them', async () => {
+  for (const listen of [false, true]) {
+    const g = setUp({ answer: { 'captions-missed': { lines: ['The bus is late'], here: true }, 'captions-asked': { words: 'Is it five?', after: '' } } }), first = () => g.screen.split('\n')[0];
+    g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: 'pasta', lang: 'en' }); await g.begin(listen); await g.say('Is it five?');
+    await g.hear(11000, ROOM); assert.ok(g.micOn, 'the microphone stays on'); assert.equal(first(), '● MIC ON   Time is up: Pasta'); assert.match(g.aloud.at(-1), /^● MIC ON\nTime is up: Pasta\n/);
+    await g.hear(40000, ROOM); assert.equal(first(), '● MIC ON   Time is up: Pasta', 'it stays');
+    g.tools.tap(); await settle(); assert.match(g.screen, listen ? /Is it five/ : /The bus is late/); assert.equal(first(), '● MIC ON   Time is up: Pasta', 'also over what a tap brought up'); g.tools.tap();
+    assert.match(g.screen, /Down: OK/); if (listen) { g.tools.down(); assert.equal(first(), '● MIC ON   Listen along'); }
+    assert.equal(g.starts, 1); assert.doesNotMatch(g.drawn.join(), /Time's up/); g.tools.close(); assert.ok(!g.micOn); await g.pass(1000); assert.match(g.screen, /Time's up[\s\S]*Pasta/);
+  }
+  // the microphone went off by itself: the timer rings, and after it the text is still there to read
+  const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: '', lang: 'en' }); await g.begin(); await g.say('The bus is late.'); await g.hear(11000, ROOM); await g.pass(7000);
+  assert.ok(!g.micOn); assert.match(g.screen, /Time's up/); await g.pass(1000); g.tools.tap(); assert.match(g.screen, /^Microphone off\nThe glasses stopped[\s\S]*The bus is late/); assert.equal(g.starts, 1);
+  // a timer keeps nothing on: five minutes without speech are over all the same
+  const quiet = setUp(); quiet.tools.take({ kind: 'timer', do: 'start', seconds: 240, label: '', lang: 'en' }); await quiet.begin(); await quiet.hear(QUIET_OFF + 2000, ROOM); assert.ok(!quiet.micOn);
 });
 test('a slow computer gets fewer early looks and still every phrase', async () => {
   const g = setUp(); g.slow = 6000; await g.begin(); await g.say('One.'); const n = g.hears; await g.hear(5000, VOICE); assert.equal(g.hears, n, 'no early looks'); await g.hear(1500, ROOM); assert.equal(g.hears, n + 1);
@@ -595,6 +695,8 @@ test('the bridge: "start captions" opens the tool, sound comes back as text, and
   assert.deepEqual(calls().map((c) => c.call), ['read', 'model', 'asr'], 'the sound is read once, and the language is told first');
   await go('do/captions-hear?lang=en', sound(1000, VOICE), 'application/octet-stream');
   assert.deepEqual(calls().slice(3).map((c) => c.call), ['read', 'asr'], 'not again when it is known');
+  assert.equal((await go('do/captions-hear?lang=en&look=1', sound(1000, VOICE), 'application/octet-stream')).body.like, undefined, 'it is English');
+  assert.deepEqual(calls().slice(5).map((c) => c.call), ['read', 'model', 'asr'], 'the sound is still read once');
   assert.equal((await go('do/captions-hear', new Uint8Array(BYTES_A_SECOND * 31), 'application/octet-stream')).status, 400);
   const missed = await go('do/captions-missed', JSON.stringify({ text: 'Somebody said banana.' }));
   assert.deepEqual(missed.body.lines, ['The banana is here']); assert.equal(asked.length, 1);

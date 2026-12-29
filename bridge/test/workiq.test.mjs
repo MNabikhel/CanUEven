@@ -407,8 +407,11 @@ test('with Traditional characters chosen, the mark is written in them, and a mad
   assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '台北是首都。\n（未使用 Work IQ）');
 });
 
+// the next two only look, or build an app: one bridge
+let justOn = null;
+const withWorkIq = () => (justOn ??= startBridge({ WORK_IQ: '1' }));
 test('with Work IQ on and no encrypted address, Home has no code to offer and says why', async () => {
-  const b = await startBridge({ WORK_IQ: '1' });
+  const b = await withWorkIq();
   const pc = (await request(b.port, 'GET', 'pc')).json;
   assert.equal(pc.encryptedOnly, true);
   assert.equal(pc.targets.filter((t) => t.kind === 'wifi').length, 0);
@@ -417,7 +420,7 @@ test('with Work IQ on and no encrypted address, Home has no code to offer and sa
 
 test('apps the AI builds never use Work IQ', async () => {
   reset();
-  const b = await startBridge({ WORK_IQ: '1' });
+  const b = await withWorkIq();
   const made = await request(b.port, 'POST', 'apps', { headers: json, body: JSON.stringify({ request: 'a tip sheet' }) });
   assert.equal(made.status, 200);
   for (let i = 0; i < 50 && !(await request(b.port, 'GET', 'apps')).json.apps.some((a) => a.state === 'ready'); i++) await sleep(100);

@@ -18,8 +18,10 @@ import { makeTools } from '../glasses/index.js';
 import { LINES, pixelsOf } from '../glasses/text.js';
 import { talks } from '../panel/stage.js';
 import { fakePage } from './fixtures/dom.mjs';
-import { cleanEnv, stopped, held, fullDisk, utf16 } from './helpers.mjs';
+import { cleanEnv, stopped, held, fullDisk, utf16, endLongTimers } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+
+endLongTimers(after);
 
 // ---- what is said ----------------------------------------------------------------------
 test('a request for a talk is recognised, with its name', () => {

@@ -215,7 +215,6 @@ function clauses(said) {
   }
   return out;
 }
-const own = (said, c) => said.cut(c.a, c.b);
 /** Every pattern of need is in t, and what is left is all made of the words of may. */
 function bag(t, need, may) {
   for (const n of need) { if (!n.test(t)) return false; t = t.replace(n, '\0'); }

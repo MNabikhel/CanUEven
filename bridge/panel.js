@@ -1,7 +1,7 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, faultSaid, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
+import { homeState, faultSaid, homeFacts, codeStood, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
@@ -12,7 +12,6 @@ import { mirror } from './glasses/blocks.js';
 import { privacyOf } from './glasses/privacy.js';
 import { pageLanguage } from './glasses/language.js';
 
-const openedAt = Date.now();
 const $ = (id) => document.getElementById(id);
 $('late').hidden = true;                                       // the page came whole
 // The menu, Home and Try it in the language chosen in the menu (panel/screens.js). Their words are written here in
@@ -141,7 +140,7 @@ for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('clic
 // ---- the glasses wait for something to be connected (features/connect.mjs) ----------
 let wantSeen = '';
 const wantLine = document.createElement('p'), wantGo = document.createElement('button');
-wantLine.className = 'care'; wantLine.id = 'wanted-top'; wantLine.hidden = true; wantLine.setAttribute('role', 'status');
+wantLine.className = 'care small'; wantLine.id = 'wanted-top'; wantLine.hidden = true; wantLine.setAttribute('role', 'status');
 const wantText = document.createElement('span'); wantGo.type = 'button'; wantGo.className = 'btn';
 wantLine.append(wantText, ' ', wantGo); document.querySelector('main').prepend(wantLine);
 const goToWanted = async (wanted) => { wantLine.hidden = true; if ($('connectors').hidden) go('connectors'); await whenConnect.show(wanted); };
@@ -181,9 +180,6 @@ function progress(d) {
 }
 const fetching = () => lm?.download?.state === 'downloading' || lm?.download?.state === 'paused';
 
-const LANGUAGES = { en: 'English', zh: 'Mandarin' };
-const spoken = (codes) => (!codes?.length ? 'any language' : codes.map((c) => LANGUAGES[c] || c).join(' or '));
-
 // The help under the download button; a problem written there is also read out, once.
 function modelHelp(text, bad) {
   const el = $('get-model-help');
@@ -198,6 +194,7 @@ function speechGoes(h) {
     : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
+const stood = codeStood(); let codeFor = 0;                    // how long the code has stood on Home
 let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, codeWaits = false;       // codeWaits: the code was opened before the glasses came
 // Home while no AI is chosen: the choice of one is a press away, or open where LM Studio waits to be opened. needsAi: something asked for one.
 let aiOpen = null, needsAi = false;
@@ -215,7 +212,6 @@ function drawStopped() {
 }
 const using = (part) => part.contains(document.activeElement) && document.activeElement.matches('input, select, textarea');
 function drawStatus() {
-  sayNoWindow();
   if (!askedHealth) return;
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
@@ -224,7 +220,7 @@ function drawStatus() {
   const getting = (noModel || tooBig) && fetching() ? `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}` : '';
   if (setup?.asked === 'answered' && !before) { before = true; try { localStorage.setItem('canueven-asked', '1'); } catch { /* it holds until the page is closed */ } }
   if (!came && evenAppCame(setup)) { came = true; try { localStorage.setItem('canueven-came', '1'); } catch { /* it holds until the page is closed */ } }
-  const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, openFor: Date.now() - openedAt }), { state } = now;
+  const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, codeFor }), { state } = now;
   if (!h) now.lead = howToStart();
   if (silent) { now.title = 'CanUEven is not answering'; now.lead = FROZEN; }
   // the title is a live region: it is written only when its words change
@@ -251,6 +247,7 @@ function drawStatus() {
   $('where-from').hidden = !aiShown() && (Boolean(h?.llm.ok) || !using($('where-from')));
   const shut = state === 'try first' && codeOpen ? noWayIn(pc) : null;      // no code to show: why, and what can be done
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }
+  codeFor = stood(!$('home').hidden && !$('connect').hidden);
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
   tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses, scan: scanAgain });
@@ -267,7 +264,8 @@ function drawStatus() {
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
-  $('start-lm-help').hidden = /Developer/.test(now.lead) && /Developer/.test($('start-lm-help').textContent);      // the reason above has said it already
+  $('start-lm').hidden = Boolean(lm?.refused);                    // pressing it again would be refused again: what to do stands above
+  $('start-lm-help').hidden = Boolean(lm?.refused) || (/Developer/.test(now.lead) && /Developer/.test($('start-lm-help').textContent));      // the reason above has said it already
   $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
   const creditAt = h && !h.llm.ok && h.llm.code === 'no credit' ? CREDIT_AT[h.llm.provider] : '', notLoaded = Boolean(h && !h.llm.ok && h.llm.code === 'not loaded'), first = Boolean(creditAt || notLoaded || loadingAgain);      // the blue button is what helps; Settings steps back
   $('add-credit').hidden = !creditAt; if (creditAt) { $('add-credit').href = creditAt; news($('add-credit'), `Add credit at ${h.llm.provider}`); }
@@ -484,7 +482,9 @@ $('use-cloud').onclick = async () => {
 async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
   return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
-    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more });
+    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more,
+    ...(health?.llm?.none && !SERVICES[more.from] ? { from: '' } : {}),      // no LM Studio here, or never opened: there is none to stay with
+    ...(more.check ? { check: () => more.check().catch((e) => { throw new Error(inScreen(e.message)); }) } : {}) });      // that screen is not put into Chinese by itself
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
 async function toldAlready() {
@@ -532,7 +532,7 @@ async function refreshHealth() {
 
 /** CanUEven was away and is back: what was written about that is no longer so, and the open screen is read again. */
 function backAgain() {
-  away = false;
+  away = false; betterTrouble = '';
   for (const el of document.querySelectorAll('main p, main span, main div, main pre')) {
     if (el.children.length || !/^CanUEven (has stopped\.|已经?停止)/.test(el.textContent)) continue;
     wrote.delete(el);
@@ -560,7 +560,6 @@ function drawLm() {
   if (!settings) return;
   const viaLm = $('workiq').checked && form.elements.workiqVia.value === 'lmstudio' && !SERVICES[chosen()];
   $('lm-token-part').hidden = !(settings.keys?.lmstudio || viaLm || ['needed', 'refused', 'accepted'].includes(lm?.token));
-  $('lm-window').hidden = !(lm?.inUse && lm.startedByUs);
   if (!lm?.inUse) {                                            // a cloud service is in use: nothing is known about LM Studio until it is chosen and saved
     $('lm-checks').hidden = $('lm-fine').hidden = true;
     return;
@@ -570,7 +569,7 @@ function drawLm() {
   check('lm-server', lm.server ? 'ok' : lmDoing === 'start' || lm.starting ? 'busy' : 'bad', lm.server ? 'Running.'
     : lm.get?.can === false ? CANNOT[lm.get.why] : lmDoing === 'start' ? 'Asking LM Studio to start it...' : lmError || lm.startWhy || (lm.missing ? 'LM Studio is not on this computer. Get it from lmstudio.ai and open it once, or choose ChatGPT or Claude above.' : 'Not running. Press the button, or open LM Studio.'));
   $('lm-server').hidden = lm.server;
-  $('lm-server-fix').hidden = lm.server || lm.missing || lm.unopened;
+  $('lm-server-fix').hidden = lm.server || lm.missing || lm.unopened || lm.refused;
   $('lm-start').disabled = busy;
   // the token: only when LM Studio asks for one, or Work IQ needs one
   $('lm-key').hidden = !lm.server || lm.token === 'accepted' || (lm.token === 'none' && !viaLm);
@@ -605,12 +604,6 @@ function drawLm() {
   if (rows) $('model-help').hidden = true;                     // the row says why the list is empty, and what to do
 }
 
-const NO_WINDOW = {                                             // lms, which CanUEven starts it with, opens none
-  win32: 'CanUEven starts LM Studio without its window. To see it, end LM Studio in Task Manager (it can also be called llmster), then open LM Studio the usual way.',
-  darwin: 'CanUEven starts LM Studio without its window. To see it, end LM Studio in Activity Monitor (it can also be called llmster), then open LM Studio the usual way.',
-  linux: 'CanUEven starts LM Studio without its window. To see it, end LM Studio (it can also be called llmster), then open it the usual way.',
-};
-function sayNoWindow() { news($('lm-window-how'), NO_WINDOW[pc?.platform] ?? NO_WINDOW.linux); }      // the kind of computer can be known later than LM Studio
 let lmErrorFor = '';
 async function lmStep(what, route, forRow, data) {
   if (lmDoing) return;
@@ -733,10 +726,12 @@ async function tryThis(wish) {
   chat?.rest?.();
   if ((busy || looks) && trying()) { if (after.at(-1) !== wish) after.push(wish); return; }      // in the order they were pressed
   // without an AI a wish is made at once: the same wish again opens the app it made, and builds no second one
+  const mine = wipes, here = inSight();
   looks = true;
   const text = (health?.llm.none && await ownApps?.madeFrom(wish).catch(() => '')) || wish;
   looks = false;
-  if (!inSight()) go('try', true);                         // a sentence on Try it itself is answered in place: nothing moves
+  if (mine !== wipes) { const next = after.shift(); return next && tryThis(next); }      // the conversation was forgotten during that look: this sentence too, not one pressed since
+  if (!here) go('try', true);                              // a sentence on Try it itself is answered in place: nothing moves; whoever has gone on during that look is not fetched back
   if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
   if (busy && trying()) after.unshift(wish);                    // something was typed during that look: this one is next
@@ -1328,6 +1323,7 @@ function drawSettings() {
   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
   $('api-key').value = ''; $('workiq-ok').checked = false;
+  $('lm-window').checked = settings.lmWindow;
   drawProviderPart();
   drawLanguage();
   $('chinese').value = settings.chinese;
@@ -1366,7 +1362,7 @@ function filledIn() {
     language: $('language').value, chinese: $('chinese').value, betterHearing: $('better-hearing').checked, sendAfterPause: pauseWanted,
     showThinking: thinks === 'shown', think: thinks !== 'off', ownWindow: $('own-window').checked, remoteUrl: $('remote').value.trim(),
     ...(cloud ? { apiKey: $('api-key').value.trim(), workIq: false }
-      : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
+      : { lmToken: $('lm-token').value.trim(), lmWindow: $('lm-window').checked, workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
           ...($('workiq').checked ? { workIqVia: form.elements.workiqVia.value, workIqServer: $('workiq-server').value.trim() || 'workiq' } : {}) }),
   };
 }
@@ -1416,23 +1412,46 @@ function drawChinesePart() {
 // ticked, and what was chosen there comes back with it.
 let pauseWanted = false;
 const BETTER_HEARS = ['en', 'zh', 'yue', 'ja', 'ko'];                 // as in speech.mjs
+let betterDoing = false, betterTrouble = '';                       // the button was pressed; why that could not be saved
 function drawHearing() {
-  const own = settings.ownSpeech, language = $('language').value.split(','), box = $('better-hearing'), note = $('better-note');
-  const other = !language.every((code) => BETTER_HEARS.includes(code));
-  box.disabled = Boolean(own);
+  const own = settings.ownSpeech, box = $('better-hearing'), note = $('better-note'), stt = health?.stt;
+  const hears = (language) => language.split(',').every((code) => BETTER_HEARS.includes(code)), other = !hears($('language').value);
+  // not on this computer yet: one button does it all. The box is there for the rest: to switch it off, or on again
+  const offer = !own && !settings.betterHearing && settings.better?.here === false && !other && hears(settings.language);
+  if (offer) box.checked = false;
+  box.hidden = offer; box.disabled = Boolean(own) || offer;
   $('after-pause').disabled = Boolean(own) || other || !box.checked;
   $('after-pause').checked = pauseWanted && !$('after-pause').disabled;
-  const stt = health?.stt, saved = settings.betterHearing && box.checked;
-  $('better-part').hidden = Boolean(own);
+  $('better-part').hidden = $('pause-part').hidden = Boolean(own);        // else "Send by itself" asks for a box that is not there
+  $('better-own').hidden = !own;
   $('after-pause-note').hidden = !$('after-pause').disabled;
-  $('licence').hidden = !box.checked || settings.betterHearing;                // what to know before saying yes
-  const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'   // else "Send by itself" asks for a box that is not there
+  $('licence').hidden = !offer && (!box.checked || settings.betterHearing);    // what to know before saying yes
+  const button = $('better-set-up'); button.hidden = !offer;
+  button.textContent = betterDoing ? 'Setting it up...' : 'Set it up for me (243 MB)';
+  const saved = settings.betterHearing && box.checked, inUse = stt?.ok && stt.model === settings.better?.name;
+  const text = betterTrouble ? betterTrouble
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
-      : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
+      : !saved || !stt ? '' : betterDoing ? 'Setting it up...' : stt.note || (inUse ? 'In use.' : stt.error || 'Setting it up...');
+  $('better-again').hidden = !(saved && !other && stt?.failed) || betterDoing;
   const figures = (s) => s?.replace(/[\d.,]+/g, '0'), was = wrote.get(note);      // a download moves on: its percentage is not read out each time
   if (was !== undefined && was !== text) note.setAttribute('aria-live', figures(was) === figures(text) ? 'off' : 'polite');
   news(note, text);                                                       // a screen reader says it only when it changes
   note.hidden = !text;
+}
+/** "Set it up for me" and "Try again": switched on, saved and fetched with one press. What else was changed on this page stays, unsaved. */
+async function setUpHearing() {
+  if (betterDoing) return;
+  const had = [$('better-set-up'), $('better-again')].includes(document.activeElement);
+  betterDoing = true; betterTrouble = ''; drawHearing();
+  try {
+    settings = await post('settings', { setUpHearing: true, ...(dirty ? { mark: settings.mark } : {}) });      // an open change: not over what another window saved
+    $('better-hearing').checked = true;
+    if (dirty) { if (asSaved) asSaved = JSON.stringify({ ...JSON.parse(asSaved), betterHearing: true }); changed(); } else drawSettings();
+    drawHearing(); chat?.rest();                                          // the chat may still say to press it
+    if (had) $('better-hearing').focus({ preventScroll: true });          // the button that had the keyboard is gone
+    await refreshHealth();
+  } catch (e) { betterTrouble = e.message; }
+  betterDoing = false; drawHearing();
 }
 
 let windowSaved = '';                                          // said once, after the choice was changed and saved
@@ -1510,6 +1529,7 @@ $('undo').addEventListener('click', (e) => {
 });
 $('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);
+for (const id of ['home-key', 'api-key', 'build-key']) $(id).addEventListener('paste', () => $(id).select());      // a pasted key takes the place of the one that was refused, which nobody can see behind the dots
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
 $('api-key').addEventListener('input', () => {                           // another key may see other models
   delete cloudLists[chosen()];
@@ -1545,7 +1565,8 @@ $('workiq').addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
 for (const radio of form.elements.workiqVia) radio.addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
 for (const id of ['own-window', 'own-window-off']) $(id).addEventListener('change', () => { windowSaved = ''; drawWindow(); });
 $('language').addEventListener('change', () => { drawChinesePart(); drawHearing(); });
-$('better-hearing').addEventListener('change', drawHearing);
+$('better-hearing').addEventListener('change', () => { betterTrouble = ''; drawHearing(); });
+for (const id of ['better-set-up', 'better-again']) $(id).addEventListener('click', setUpHearing);
 $('after-pause').addEventListener('change', () => { pauseWanted = $('after-pause').checked; });
 
 form.addEventListener('submit', async (e) => {

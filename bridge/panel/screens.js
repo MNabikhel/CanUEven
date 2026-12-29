@@ -16,7 +16,7 @@ export const ZH = {
   Menu: '菜单', new: '有新内容', 'Private, on this computer': '私密，只在这台电脑上', 'Work IQ is on. Its answers pass through the Even app.': 'Work IQ 已打开，它的回答会经过 Even 应用。',
   // Try it (its sentences are in glasses/sayings.js)
   'Ask in your own words, or press a sentence.': '用自己的话提问，或者点一句话。', 'The answer appears here.': '回答会显示在这里。', Thinking: '正在思考', 'What the glasses show': '眼镜上显示的内容',
-  'Type a question': '输入问题', Question: '问题', Ask: '提问', 'Type what you would say': '输入你想说的话', 'Say it': '发送', 'The app is listening. Type what you would say, then press Say it.': '应用正在听。输入你想说的话，再按“发送”。', 'Open Home': '打开“主页”',
+  'Type a question': '输入问题', Question: '问题', Ask: '提问', 'Type what you would say': '输入你想说的话', 'Say it': '发送', 'Open Home': '打开“主页”',
   'The touchpad': '触控板', Tap: '轻点', Swipe: '滑动', 'Swipe up': '上滑', 'Swipe down': '下滑', 'Double tap': '点两下', 'Talk, then send': '说话，再点一次发送', 'Move in a list or a quiz': '在清单或测验里移动', 'Close what is open, or leave CanUEven': '关闭打开的内容，或离开 CanUEven',
   'More to say': '还可以说', 'Timers, lists, steps, a quiz': '计时、清单、步骤、测验', 'Try it by voice': '用语音试试', "With Even's simulator": '用 Even 的模拟器', 'Open the simulator': '打开模拟器',
   Press: '按 ', Click: 'Click', ", ask out loud into this computer's microphone, and press": '，对着这台电脑的麦克风提问，再按一次 ', 'again.': '。',
@@ -25,7 +25,7 @@ export const ZH = {
   'The simulator is not installed for this kind of computer.': '这种电脑没有安装模拟器。', 'The simulator is already open. Look for its window.': '模拟器已经打开，请找一下它的窗口。', 'The simulator is opening in its own window.': '模拟器正在单独的窗口里打开。',
   // Home: the title and the sentence under it, state by state
   'Starting...': '正在启动……', 'starting': '正在开始', 'paused in LM Studio': '在 LM Studio 里暂停了', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'Checking the phone and the glasses.': '正在检查手机和眼镜。', 'Looking for LM Studio...': '正在寻找 LM Studio……',
-  'CanUEven has stopped': 'CanUEven 已停止', 'This screen comes back by itself.': '这个页面会自动恢复。', 'This screen goes on by itself.': '这个页面会自动继续。',
+  'CanUEven has stopped': 'CanUEven 已停止', 'This screen comes back by itself.': '这个页面会自动恢复。',
   'CanUEven is running again. If something did not work, try it once more.': 'CanUEven 又在运行了。如果刚才有什么没做成，请再做一次。', 'CanUEven is not answering': 'CanUEven 没有回应', 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.': '请看看它的启动窗口。如果里面有选中的文字，在那个窗口里按回车键。如果还是没有变化，请关掉那个窗口，再次双击启动文件。',
   'To start it again, double-click windows-start.bat in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 windows-start.bat，并让它的窗口开着。', 'To start it again, double-click CanUEven on the desktop and leave its window open.': '要重新启动，请双击桌面上的 CanUEven，并让它的窗口开着。',
   'To start it again, double-click mac-start.command in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 mac-start.command，并让它的窗口开着。', 'To start it again, open CanUEven from Applications in your home folder and leave its window open.': '要重新启动，请从个人文件夹里的“应用程序”打开 CanUEven，并让它的窗口开着。',
@@ -59,10 +59,6 @@ export const ZH = {
   'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。', 'Still here a few minutes after opening it? In LM Studio, go to the Developer tab and switch the server on.': '打开几分钟后还显示这一步？请在 LM Studio 的 Developer 页里打开服务器。',
   'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.': 'LM Studio 不能在 Intel 芯片的 Mac 上运行。请用你自己的密钥使用 Claude 或 ChatGPT。', 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.': 'LM Studio 需要 macOS 14 或更新的版本。请用你自己的密钥使用 Claude 或 ChatGPT。',
   'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.': 'CanUEven 认不出这个密钥。请检查是否复制完整，或者在“设置”里选择服务。',
-  "LM Studio's window does not open?": 'LM Studio 的窗口打不开？', 'If the glasses then get no answers, open Home and press': '如果之后眼镜得不到回答，请打开主页，按',
-  'CanUEven starts LM Studio without its window. To see it, end LM Studio in Task Manager (it can also be called llmster), then open LM Studio the usual way.': 'CanUEven 启动 LM Studio 时不会打开它的窗口。想看到窗口，请在任务管理器里结束 LM Studio（它也可能叫 llmster），再像平时一样打开 LM Studio。',
-  'CanUEven starts LM Studio without its window. To see it, end LM Studio in Activity Monitor (it can also be called llmster), then open LM Studio the usual way.': 'CanUEven 启动 LM Studio 时不会打开它的窗口。想看到窗口，请在活动监视器里结束 LM Studio（它也可能叫 llmster），再像平时一样打开 LM Studio。',
-  'CanUEven starts LM Studio without its window. To see it, end LM Studio (it can also be called llmster), then open it the usual way.': 'CanUEven 启动 LM Studio 时不会打开它的窗口。想看到窗口，请先结束 LM Studio（它也可能叫 llmster），再像平时一样打开它。',
   "Start LM Studio's server": '启动 LM Studio 的服务器', 'Use Claude or ChatGPT instead': '改用 Claude 或 ChatGPT', 'Or open LM Studio and switch the server on in its Developer tab.': '也可以打开 LM Studio，在 Developer 页里打开服务器。', 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   // Home: all is well
   'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码',
@@ -115,7 +111,7 @@ export const FORMS = {
   'With this choice, questions for the AI and its answers go to {c} over the internet, and {d} charges your account for each one.': '选择这一项后，给 AI 的问题和它的回答会通过互联网发送给 {c}，每个问题都由 {d} 从你的账户收费。',
   'Tick the box to confirm that questions may be sent to {c}.': '请勾选方框，确认可以把问题发送给 {c}。', '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。',
   'This computer did not let CanUEven save in its folder ({f}). Move the CanUEven folder into your own user folder (not Documents or Desktop).': '这台电脑不允许 CanUEven 在它的文件夹（{f}）里保存。请把 CanUEven 文件夹移到你自己的用户文件夹里（不要放在“文档”或“桌面”）。',
-  'I understand. Send questions to {c}.': '我明白。把问题发送给 {c}。', 'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a}, to be turned into text.': '语音会通过互联网发送到 {a}，在那里转成文字。',
+  'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a}, to be turned into text.': '语音会通过互联网发送到 {a}，在那里转成文字。',
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
   'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}',
   'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动加载。', 'LM Studio is downloading {m}: {p}': 'LM Studio 正在下载 {m}：{p}', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
@@ -133,7 +129,6 @@ export const FORMS = {
   'On. Questions about your work are looked up in Microsoft 365, through {p}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".': '已打开。关于工作的问题会通过 {p} 在 Microsoft 365 里查找。每个回答的结尾都会注明是否来自 Work IQ。',
   'Something went wrong (code {n}). Close this page and use the one the start file opens.': '出错了（代码 {n}）。请关闭这个页面，用启动文件打开的那个页面。',
 };
-export const HEARD = { English: '英语', Mandarin: '普通话', 'English or Mandarin': '英语和普通话', 'any language': '任何语言' };
 
 // The way from the phone's camera to the Even app, and the connections of this computer
 Object.assign(ZH, {
@@ -184,7 +179,7 @@ export function makeScreens({ $, win = globalThis }) {
   let lang = 'en', t = wordsIn('en', ZH, FORMS), menu = t;
   const put = (part, inMenu) => inPlace(part, inMenu ? menu : t, skip);
   function draw() {
-    lang = pageLanguage(); t = wordsIn(lang, { ...ZH, ...HEARD }, FORMS); menu = wordsIn(lang, { ...ZH, ...MENU }, FORMS);
+    lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS); menu = wordsIn(lang, { ...ZH, ...MENU }, FORMS);
     for (const [part, inMenu] of parts()) { part.lang = lang === 'zh' ? 'zh-Hans' : lang; put(part, inMenu); }
     $('menu-en').hidden = lang === 'en'; $('menu-zh').hidden = lang !== 'en';             // the other language, as one word
   }

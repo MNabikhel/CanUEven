@@ -1,7 +1,7 @@
 // Gets everything running. The app's window runs this; "npm run browser" runs it in a
 // terminal and shows the same screen in the web browser.
 //
-//   1. If LM Studio's server isn't running, ask LM Studio to start it. That can take a minute
+//   1. If LM Studio's server isn't running, open LM Studio and have it start that. That can take a minute
 //      or more, so the bridge and the screen do not wait for it.
 //   2. Start the bridge.
 //   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow: as soon as
@@ -9,7 +9,8 @@
 //   4. Show the app's screen (and, where no browser opens, the QR code for the phone in the terminal).
 // With a cloud service chosen in the settings, steps 1 and 3 are skipped.
 //
-// Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, OPEN_BROWSER=0 skips the browser.
+// Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, LM_STUDIO_WINDOW=0
+// starts LM Studio without its window, OPEN_BROWSER=0 skips the browser.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { dataPaths, loadSettings, serviceOf, withoutSecrets } = await import('./settings.mjs');
 loadSettings(dataPaths(here).settings);
 const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
-const { serverAnswers, startLmStudio, lmStudioState, onThisComputer, notLoaded } = await import('./lmstudio.mjs');
+const { serverAnswers, startLmStudio, lmStudioState, onThisComputer, lookForWindow, notLoaded } = await import('./lmstudio.mjs');
 const { printApart, firstStartNote } = await import('./app/print.mjs');
 const { say } = await import('./app/say.mjs');
 
@@ -61,6 +62,7 @@ const firstNote = firstStartNote({ platform: process.platform, localOnly: isLoca
 if (firstNote) console.log(firstNote);
 const { ready, loadModel, loadAtOnce, noteLmStart, showScreenWith } = await import('./server.mjs');
 if (!inAppWindow) showScreenWith((url) => openInBrowser(url, env));
+if (usesLmStudio && !lmStarting && onThisComputer(LLM_URL)) lookForWindow().catch(() => {});       // not awaited: lms can be slow
 if (usesLmStudio && !lmStarting) loadAtOnce();                             // LM Studio is there: its model comes beside the speech model
 const { health, startPage, targets, opened, firstLoad } = await ready;
 

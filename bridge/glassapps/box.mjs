@@ -1,6 +1,7 @@
 // The locked box as the rest of CanUEven sees it: open one for an app, send it touches, hear what
 // it wants to show and ask. Each box is a thread of its own (box-worker.mjs). When it does not
 // answer in time it is ended from here, whatever it is doing.
+import fs from 'node:fs';
 import v8 from 'node:v8';
 import { Worker } from 'node:worker_threads';
 import { hintFor, tidyCode } from './hints.mjs';
@@ -10,6 +11,17 @@ import { hintFor, tidyCode } from './hints.mjs';
 // CanUEven hangs. Without this kind of speeding up, as in Node.js 22, it does not happen (a check in test/glassapps.test.mjs).
 v8.setFlagsFromString('--no-maglev');
 v8.setFlagsFromString('--no-concurrent-sparkplug');
+
+// Every box still reads and starts the engine for itself (box-worker.mjs). Node.js recognises the same bytes as long as somebody
+// holds them compiled, and does not work them out again. So they are held here from the first box on: a sentence for an app
+// takes about a third less time. It is the engine's program only, the same for everyone: a box is given nothing of it, and what an
+// app does or keeps in memory is in its own box, as before.
+let held;
+function holdEngine() {
+  if (held !== undefined) return;
+  held = null;                             // not there or not readable: the box says so itself, as before
+  try { held = new WebAssembly.Module(fs.readFileSync(new URL(import.meta.resolve('@jitl/quickjs-wasmfile-release-sync/wasm')))); } catch { /* then without */ }
+}
 
 export const LIMITS = {
   code: 100 * 1024,                        // bytes
@@ -31,6 +43,7 @@ export const LIMITS = {
 export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, said = false, limits = {}, on = {} }) {
   const L = { ...LIMITS, ...limits };
   code = tidyCode(code);
+  holdEngine();
   const worker = new Worker(new URL('./box-worker.mjs', import.meta.url), {
     workerData: { code, lang, hour12, kept, trial, said, limits: { ...L, atOnce: { ...L.atOnce } } },
     env: {}, argv: [], execArgv: [], stdin: false, stdout: true, stderr: true,

@@ -3,7 +3,7 @@
 // four pieces, of which only those that changed are sent. The words of the picture lie under it as ordinary
 // text, so that a new page says something before its pictures are there. Where nothing can be painted
 // (canPaint in pick.js) a tool shows its words instead.
-import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, MARK, SIGN, RING } from './lens.js';
+import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, SIGN, RING } from './lens.js';
 import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
 import { picture, region, linesOfBold, wideOf, clockShapes } from './pick.js';
@@ -80,7 +80,8 @@ export function clockScene({ title, clock = '', time, lines = [], foot, words })
   return scene({ title, clock, words, foot, page: 'clock', under: [L.left, 168, lines.map((l) => cutDots(l.text ?? l))], shapes: [...clockShapes(time), ...lines.map((l, i) => (l.lit ? T : quiet)(l.text ?? l, L.left, y + i * step, Z.text, { room: L.wide }))] });
 }
 
-/** The list: the chosen line large between the one before it and those after it. A line has a ring to tick (done), or a lead before
+/** The list: the chosen line large between the one before it and those after it; where fewer than three follow, more of those
+ *  before it, so that nothing of a short one is out of sight. before: all that stand above, the nearest last. A line has a ring to tick (done), or a lead before
  *  it: what a timer still has. more(n): "and 2 more". note: words that have to be there. */
 export function listScene({ title, count, clock, before, chosen, after, more, note, keys, words }) {
   const x = chosen.lead ? L.sign : L.mark, room = L.right - x, lead = (i, y, more) => (i.lead ? (more.lit ? T : quiet)(i.lead, L.left, y, Z.text, { bold: Boolean(more.lit), room: 104 }) : spot(y, { done: i.done, ...more }));
@@ -88,10 +89,11 @@ export function listScene({ title, count, clock, before, chosen, after, more, no
   // a long line has the rows it needs: fewer of the next ones then stand under it
   const extra = Math.max(0, now.rows - 2) * lineOf(now.size), places = Math.max(0, 3 - Math.ceil(extra / 36));
   const rest = after.length <= places ? after : places ? [...after.slice(0, places - 1), { more: more(after.length - places + 1) }] : [];
-  const cut = (i) => cutDots(i.text ?? i.more, room - 16), row = (i, y) => [...(i.more ? [] : [lead(i, y, {})]), quiet(i.text ?? i.more, x, y, Z.text, { room })];
+  const up = extra ? 1 : 1 + places - rest.length, above = before.length <= up ? before : up > 1 ? [{ more: more(before.length - up + 1) }, ...before.slice(1 - up)] : before.slice(-1);
+  const y = 106 + Math.max(0, above.length - 1) * 36, cut = (i) => cutDots(i.text ?? i.more, room - 16), row = (i, y) => [...(i.more ? [] : [lead(i, y, {})]), quiet(i.text ?? i.more, x, y, Z.text, { room })];
   return scene({
-    title, count: [count, note].filter(Boolean).join('   '), clock, words, foot: [keys], under: [x, 44, [before ? cut(before) : ' ', ...wrapDots(chosen.text, room - 16, 6), ...rest.map(cut)]],
-    shapes: [...(before ? row(before, 58) : []), lead(chosen, 106, { lit: true }), T(chosen.text, x, 106, now.size, { bold: true, room, lines: now.lines }), ...rest.flatMap((i, n) => row(i, 154 + extra + n * 36))],
+    title, count: [count, note].filter(Boolean).join('   '), clock, words, foot: [keys], under: [x, 44, [...(above.length ? above.map(cut) : [' ']), ...wrapDots(chosen.text, room - 16, 6), ...rest.map(cut)]],
+    shapes: [...above.flatMap((i, n) => row(i, 58 + n * 36)), lead(chosen, y, { lit: true }), T(chosen.text, x, y, now.size, { bold: true, room, lines: now.lines }), ...rest.flatMap((i, n) => row(i, y + 48 + extra + n * 36))],
   });
 }
 
@@ -187,23 +189,6 @@ export function yesScene({ icon, title, head, note = '', fields = [], all, foot,
     y += v.rows * lineOf(Z.small);
   }
   return y - lineOf(Z.small) / 2 - 2 > bottom ? null : scene({ title, words, page, foot, under: [L.left, 36, all], shapes });
-}
-
-const ROW = 48;                       // four rows fit under the top of the display and end above the lowest thing that is painted
-/** The picture of what became of several orders (the `did` card of the assistant): a row for each, at most four,
- *  { icon, words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. at: the row that is chosen, -1 for none.
- *  Before a row a tick (done), a cross (not done) or a ring (the rest), then its sign; the words beside them are text. */
-export function severalScene({ rows, at = -1, keys, words }) {
-  const mid = (i) => i * ROW + ROW / 2;
-  return {
-    words,
-    texts: [...rows.map((r, i) => text(L.sign, BODY + mid(i) - 14, 440, [cutDots(r.words, 432)], { dim: at >= 0 && i !== at })), text(L.left, L.foot, WIDE, [keys])],
-    pictures: [region(0, BODY, 96, rows.length * ROW, rows.flatMap((r, i) => {
-      const y = BODY + mid(i), lit = at < 0 || i === at, light = lit && r.state !== 'back' && r.state !== 'not' ? L.on : L.quiet;
-      return [r.state === 'not' ? { icon: 'cross', at: [MARK, y], size: L.icon.mark, width: L.line, light } : spot(y, { done: r.state === 'done', full: i === at, lit }),
-        ...(r.icon ? [{ icon: r.icon, at: [SIGN.x, y], size: L.icon.mark, width: L.line, light }] : [])];
-    }))],
-  };
 }
 
 // ---- askedScene and what only it uses, from here to the end of the file ----------------------

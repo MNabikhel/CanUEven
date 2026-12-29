@@ -31,7 +31,7 @@ const NPM_NEEDS = /^(?:npm_config_.*|NPM_TOKEN|NODE_AUTH_TOKEN)$/i;
 const OURS = /^ORT_RUNNING_UNIT_TESTS$/i;
 
 /** A copy of the environment without keys and passwords, for the programs CanUEven starts
- *  (the Work IQ program, the simulator, a speech command, LM Studio's lms). */
+ *  (the Work IQ program, the simulator, a speech command, LM Studio and its lms). */
 export function withoutSecrets(env = process.env) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => (!SECRET.test(name) || NPM_NEEDS.test(name)) && !OURS.test(name)));
 }
@@ -127,6 +127,7 @@ export function settingsView(env) {
   return {
     provider: serviceOf(env), model: env.LLM_MODEL || '', copilotModel: env.COPILOT_LAST_MODEL || '', language, chinese: chineseOf(env),
     showThinking: env.SHOW_THINKING === '1', think: env.THINK === '1', sendAfterPause: env.SEND_AFTER_PAUSE === '1', betterHearing: env.BETTER_HEARING === '1',
+    lmWindow: env.LM_STUDIO_WINDOW !== '0',
     ownSpeech: ['STT_CMD', 'STT_URL', 'STT_MODEL'].find((name) => env[name]) ?? '', remoteUrl: env.REMOTE_URL || '',
     workIq: { on: env.WORK_IQ === '1', via: env.WORK_IQ_VIA === 'program' ? 'program' : 'lmstudio', server: env.WORK_IQ_SERVER || 'workiq' },
     keys: { openai: saved('OPENAI_API_KEY'), anthropic: saved('ANTHROPIC_API_KEY'), copilot: saved('COPILOT_REQUESTS_KEY'), lmstudio: saved('LLM_API_KEY') },
@@ -157,6 +158,10 @@ export function keyToTry(input, env) {
   if (which === 'copilot' && keyProblem(key)) fail(keyProblem(key));
   return { which, service, key };
 }
+
+/** Why a key was refused, for the screen it was pasted on just now. The glasses and the phone say later on: check it in the settings.
+ *  Not when the service knows the key and does not allow this (e.known: a permission, a country): copying it again changes nothing. */
+export const refusedKey = (e, typed) => (String(typed ?? '').trim() && !e.known ? e.message.replace(/(did not accept the API key\.) Check it in the settings\.$/, '$1 Copy the whole key again and paste it.') : e.message);
 
 /** "Remove this key": the change for the settings file. Not while the key is in use: something else is chosen first,
  *  so that the glasses never end up without a model by this button. saved: what the settings file holds. builds: whose model builds the apps, or ''. */
@@ -202,6 +207,7 @@ export function settingsChanges(input, env) {
     if (oddKey(token)) fail(oddKeyWords('token'));                         // see lib.mjs
     if (token) changes.LLM_API_KEY = token;
   }
+  if (!service.cloud && input.lmWindow !== undefined) changes.LM_STUDIO_WINDOW = input.lmWindow === false ? '0' : '';
 
   // Work IQ: company information. Only with the local model, and switched on in so many words.
   const workIqWas = env.WORK_IQ === '1';
@@ -232,6 +238,7 @@ export function settingsChanges(input, env) {
     changes.STT_CHINESE = input.chinese === 'traditional' ? 'traditional' : '';
   }
   if (input.betterHearing !== undefined) changes.BETTER_HEARING = input.betterHearing === true ? '1' : '';
+  if (input.setUpHearing === true) changes.BETTER_HEARING = '1';          // the button "Set it up for me", or "Try again" (server.mjs)
   if (input.sendAfterPause !== undefined) changes.SEND_AFTER_PAUSE = input.sendAfterPause === true ? '1' : '';
   if (input.showThinking !== undefined) changes.SHOW_THINKING = input.showThinking === true ? '1' : '';
   if (input.think !== undefined) changes.THINK = input.think === true ? '1' : '';

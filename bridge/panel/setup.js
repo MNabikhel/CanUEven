@@ -4,11 +4,12 @@
 // glasses, how did the last spoken question go; never what was asked).
 const HERE_MS = 75000;                                      // the phone's page gives a sign of life every 30 seconds
 const BROWSER_MS = [2 * 60000, 30 * 60000];                 // how long after the phone's browser the Even app is missed, and until when
-const LONG_MS = 90000;                                      // nothing after this long: say what usually stops it
+const LONG_MS = 4 * 60000;                                  // the code has stood this long and no phone came: say what usually stops it. Signing in at Even's site and finding Scan QR takes minutes
+const LOOK_MS = 10000;                                      // Home is drawn every few seconds: a longer gap is a computer that slept, or a page nobody saw
 
 /** The steps: [{ title, state: 'ok' | 'bad' | 'busy' | '', detail }]. Only the first one that is not
  *  done has a detail; those after it wait. */
-export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, now = Date.now() }) {
+export function setupSteps({ health, pc, setup, nowhere = false, codeFor = 0, now = Date.now() }) {
   const seenAt = pc?.phoneSeenAt || 0, here = seenAt > 0 && now - seenAt < HERE_MS;
   const recent = (at) => at > seenAt && now - at < 2 * 60000;
   const glasses = setup?.glasses || '', asked = setup?.asked || '', steps = [];
@@ -27,7 +28,7 @@ export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, no
   else if (!here && recent(pc?.phoneOldCodeAt || 0)) step('The phone opened CanUEven', false, 'bad', 'A phone came with an old code. Scan the code on this screen.');
   else if (onlyBrowser) step('The phone opened CanUEven', false, 'bad', pc.targets?.[0]?.kind !== 'wifi' ? "Your phone's browser reached this computer, so the connection works. In the Even app, open Even Hub and scan the code there." : "Your phone's browser reached this computer, so the Wi-Fi and the firewall let it through. In the Even app, open Even Hub and scan the code there. On an iPhone, also check Settings, Privacy & Security, Local Network: the Even app must be allowed.");
   else if (!here && seenAt) step('The phone opened CanUEven', false, '', 'It was connected before and is not now. The page stops when the phone locks: scan the code again.');
-  else step('The phone opened CanUEven', here, openFor > LONG_MS ? 'bad' : '', openFor > LONG_MS
+  else step('The phone opened CanUEven', here, codeFor > LONG_MS ? 'bad' : '', codeFor > LONG_MS
     ? `No phone has reached this computer yet. ${wifi ? "Check that the phone is on this computer's Wi-Fi (not a guest network, and not on mobile data). If it is, this computer's firewall is the usual reason: open \"It does not connect\"." : 'Check which way in is chosen under the steps, and that it is switched on at the phone too.'}`
     : 'Scan the code on this screen with the Even app.');
 
@@ -45,6 +46,12 @@ export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, no
 
   const stuck = steps.findIndex((s) => s.state !== 'ok');
   return steps.map((s, i) => (stuck >= 0 && i > stuck ? { title: s.title, state: '', detail: '' } : s));
+}
+
+/** How long the code has stood on Home, in ms: told at every drawing whether it stands there now. Hidden, it waits and then counts on. */
+export function codeStood() {
+  let sum = 0, last = null;
+  return (stands, at = performance.now()) => { if (last !== null) sum += Math.min(at - last, LOOK_MS); last = stands ? at : null; return sum; };
 }
 
 /** Does a phone that is here have the glasses? */
@@ -73,14 +80,15 @@ export const faultSaid = (llm) => (llm.code === 'not loaded' ? 'LM Studio could 
  *  scan: a phone that is connected can be read along until it has scanned the code again (#scan-again). Not where the code stands anyway, nor over what stops everything.
  *  code: the code for the phone stands there too, because the phone can come before the AI does.
  *  health: null when CanUEven no longer answers. lm: what LM Studio is doing. getting: how far a download is, in words.
+ *  codeFor: how long the code has stood there (codeStood).
  *  before: a question on the glasses was answered on an earlier day, so a morning does not begin with the first one again. */
-export function homeState({ health: h, pc, setup, lm = null, getting = '', platform = pc?.platform, shortcut = false, before = false, openFor = 0, now = Date.now() }) {
+export function homeState({ health: h, pc, setup, lm = null, getting = '', platform = pc?.platform, shortcut = false, before = false, codeFor = 0, now = Date.now() }) {
   const is = (state, title, lead = '', stuck = false) => ({ state, title, lead, stuck, scan: pc?.phoneWay === 'open' && ['glasses', 'question', 'daily', 'try first'].includes(state) });
   if (!h) return is('stopped', 'CanUEven has stopped', startAgain(platform, shortcut));
   const { llm, stt } = h, own = !llm.cloud, tooBig = Boolean(llm.ok && own && llm.loaded === false && !llm.loading && lm?.model?.tooBig && lm.suggestion), none = !llm.ok && llm.code === 'no model' && Boolean(lm?.inUse);
   // what the phone needs, or can do, while the AI or the hearing is not there. fault: what is wrong is said alone
   const meanwhile = (what, fault = false) => {
-    const next = pc ? homeState({ health: { llm: { ok: true }, stt: { ok: true } }, pc, setup, before, openFor, now }) : {};
+    const next = pc ? homeState({ health: { llm: { ok: true }, stt: { ok: true } }, pc, setup, before, codeFor, now }) : {};
     const code = ['first', 'away'].includes(next.state) || (next.state === 'glasses' && !setup?.glasses);      // a page that has just opened says within seconds whether it has the glasses
     if (fault) return { ...what, code };
     if (next.stuck && next.state !== 'question') return { ...what, lead: next.lead, stuck: true, code };      // its camera opened the page, or the glasses did not take it
@@ -108,7 +116,7 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
     : { ...is('fault', 'The hearing is not ready', stt.error), code: Boolean(pc?.targets?.length && !pc.phoneSeenAt && !before) };   // typed questions work: the phone can still come
   if (!pc) return is('starting', 'Starting...', 'Checking the phone and the glasses.');
 
-  const [, phone, glasses, asked] = setupSteps({ health: { ok: true }, pc, setup, openFor, now });
+  const [, phone, glasses, asked] = setupSteps({ health: { ok: true }, pc, setup, codeFor, now });
   if (phone.state !== 'ok') {
     if (noWayIn(pc)) return is(...noWayIn(pc));
     if (pc.phoneSeenAt || before) return is('away', 'Ready for the glasses', phone.state === 'bad' && pc.phoneSeenAt ? phone.detail : 'The page stops when the phone locks. Scan the code again.', phone.state === 'bad' && Boolean(pc.phoneSeenAt));

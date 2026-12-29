@@ -4,7 +4,6 @@
 //   npm run qr -- 2    the same for the second way of reaching this PC (see "npm run url")
 //   npm run url        list the addresses the phone can use
 //   npm run sim        open the Even Hub simulator (virtual glasses on this PC, using the PC microphone)
-import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';

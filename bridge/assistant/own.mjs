@@ -167,7 +167,7 @@ export async function byRule(part, ctx, may, { whole = false, it = '' } = {}) {
       if (!may(of.id)) return { off: true };
       // without a screen that opens tools there is only the text; an app that is opened is also what the next part is about
       const opens = of.kind === 'app' || (ctx.tools !== false && (whole || Boolean(typeof rule.opens === 'function' ? rule.opens(asked, text, c) : rule.opens)));
-      return { of, looks: Boolean(rule.looks), opens, about: rule.about?.(asked, ctx) ?? '', shownOnly: of === NOTES, go: () => answer(rule, asked, part, c, opens) };
+      return { of, looks: Boolean(rule.looks), opens, about: rule.about?.(asked, ctx) ?? '', go: () => answer(rule, asked, part, c, opens) };
     }
     return null;
   };
@@ -177,8 +177,7 @@ export async function byRule(part, ctx, may, { whole = false, it = '' } = {}) {
 /** A part that an app also listens for and did not take, when it is a timer's, a list's or a reminder's as people talk. go() does it. */
 export async function bySaid(part, ctx, may) {
   const got = await saidAsTalk(part, ctx), of = got?.kind === 'list' ? LISTS : TIMERS;
-  return got && may(of.id) ? { of, looks: false, opens: false, about: '', shownOnly: false, go: () => answer({ run: got.run }, got.asked, part, got.c, false) } : null;
+  return got && may(of.id) ? { of, looks: false, opens: false, about: '', go: () => answer({ run: got.run }, got.asked, part, got.c, false) } : null;
 }
 /** What of our own stands on the menu for the model: phrases that take() turns into a step. */
 export const deeds = () => PHRASES.filter((p) => p.menu).flatMap((p) => ['en', 'zh'].flatMap((lang) => p[lang].map(([say]) => ({ of: p.of, say, lang, looks: Boolean(p.looks) }))));
-export const theApps = (ctx) => glassApps(ctx);

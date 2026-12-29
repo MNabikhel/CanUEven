@@ -104,6 +104,7 @@ test('an app\'s reminder does not cut off what is being said to an app', async (
   await q.wait(6000); await q.wait(1000);
   assert.doesNotMatch(q.text, /stand up/);
   assert.equal(off, 0, 'the microphone stayed on');
+  q.tools.close();                                          // else its half a minute of listening keeps this file open
 });
 
 test('reminders are still asked for after the phone clock is set back', async () => {

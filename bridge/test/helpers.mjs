@@ -1,7 +1,7 @@
 // Small helpers shared by the check files.
 //
-// A note on time: the 180-second limit in the "test" script of package.json (--test-timeout)
-// holds for each check file as a whole as well as for each check in it. A file that comes
+// A note on time: the limit in all.mjs, the program behind "npm test", holds for each check
+// file as a whole as well as for each check in it (on Node.js 24 a file gets twice as long). A file that comes
 // close to it fails on a slower or busier computer although nothing is wrong, and then the
 // whole file is reported as cancelled. Keep every file far below it: pages or programs that
 // do not depend on each other can be started together, and a long wait belongs only in the
@@ -27,7 +27,7 @@ export function stillRunning(pid) {
 export const SETTING_NAMES = [
   'ALLOWED_HOSTS', 'ALLOW_REMOTE', 'ANSWER_MOST_MS', 'ANSWER_MS', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'APP_WINDOW',
   'BETTER_HEARING', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED', 'COPILOT_LAST_MODEL', 'COPILOT_REQUESTS_KEY', 'COPILOT_REST_MS', 'COPILOT_TEST_URL', 'DATA_DIR', 'FORGET_AFTER_MIN', 'G2_NO_CONFIRM', 'HOST', 'LLM_API_KEY',
-  'LLM_CONTEXT', 'LLM_MODEL', 'BUILD_PROVIDER', 'BUILD_MODEL', 'LLM_URL', 'LM_FETCH_EVERY_MS', 'LOG_TEXT', 'MAX_TOKENS', 'OPENAI_API_KEY',
+  'LLM_CONTEXT', 'LLM_MODEL', 'BUILD_PROVIDER', 'BUILD_MODEL', 'LLM_URL', 'LM_FETCH_EVERY_MS', 'LM_STUDIO_PROGRAM', 'LM_STUDIO_WINDOW', 'LOG_TEXT', 'MAX_TOKENS', 'OPENAI_API_KEY',
   'OPENAI_BASE_URL', 'OPEN_BROWSER', 'OWN_WINDOW', 'PORT', 'PROVIDER', 'REMOTE_URL', 'SDK_PATH', 'SEND_AFTER_PAUSE', 'SETTINGS_FILE',
   'SHOW_THINKING', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'START_LM_STUDIO', 'STT_API_KEY', 'STT_CHINESE', 'STT_CMD', 'STT_LANGUAGE',
   'STT_MODEL', 'STT_URL', 'SYSTEM', 'THINK', 'UPDATE_TEST_SOURCE', 'WORK_IQ', 'WORK_IQ_CMD', 'WORK_IQ_SERVER',
@@ -83,4 +83,13 @@ export function lookAgain(read) {
   for (let again = 50; ; again--) {
     try { return read(); } catch (e) { if (e.code !== 'ENOENT' || !again) throw e; }
   }
+}
+
+/** The glasses' part sets some limits that it never takes back, such as the eight seconds a microphone may take to start.
+ *  On a phone they come and go unseen; here they would keep a file open long after its last check. So the long ones that
+ *  are still running then are ended. While the checks run, every timer runs as ever. after: the one of node:test. */
+export function endLongTimers(after) {
+  const real = globalThis.setTimeout, long = new Set();
+  globalThis.setTimeout = Object.defineProperties((f, ms, ...args) => { const t = real(f, ms, ...args); if (ms >= 5000) long.add(t); return t; }, Object.getOwnPropertyDescriptors(real));
+  after(() => { for (const t of long) clearTimeout(t); });
 }

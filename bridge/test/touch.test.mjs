@@ -407,7 +407,7 @@ test('Home: the steps tick themselves off, and the one that is stuck says why', 
   const at = (facts) => { const s = setupSteps({ health: ok, pc: wifi, setup: { glasses: '', asked: '' }, now, ...facts }); const n = s.findIndex((x) => x.state !== 'ok'); assert.ok(s.slice(n + 1).every((x) => n < 0 || (!x.detail && !x.state)), 'only one step at a time'); return n < 0 ? 'done' : `${n + 1} ${s[n].state} ${s[n].detail}`; };
   const here = { ...wifi, phoneSeenAt: now - 5000 };
   assert.match(at({ health: null }), /^1 bad/); assert.match(at({ health: { ok: false, llm: { starting: true } } }), /^1 busy/);
-  assert.match(at({}), /^2 +Scan the code/); assert.match(at({ openFor: 100000 }), /^2 bad .*firewall/);
+  assert.match(at({}), /^2 +Scan the code/); assert.match(at({ codeFor: 235000 }), /^2 +Scan the code/, 'signing in at Even takes minutes'); assert.match(at({ codeFor: 245000 }), /^2 bad .*firewall/);
   assert.match(at({ pc: { ...wifi, phoneOldCodeAt: now - 9000 } }), /^2 bad .*old code/); assert.match(at({ pc: { ...here, phoneOldCodeAt: now - 9000 } }), /^3/, 'the right code came after it');
   assert.match(at({ pc: { ...wifi, encryptedOnly: true, phoneRefusedAt: now - 9000 } }), /^2 bad .*Work IQ/); assert.match(at({ pc: { targets: [], localOnly: true } }), /^2 bad .*only to this computer/);
   assert.match(at({ pc: { ...wifi, phoneSeenAt: now - 200000 }, setup: { glasses: 'glasses', asked: 'answered' } }), /^2 +It was connected before/);
@@ -418,7 +418,7 @@ test('Home: the steps tick themselves off, and the one that is stuck says why', 
 
 test("Home: the phone's browser got through and no Even app followed", () => {
   const now = 1e9, min = 60000, wifi = { targets: [{ kind: 'wifi' }], phoneSeenAt: now - 5 * min };
-  const second = (setup, pc = {}) => setupSteps({ health: { ok: true }, pc: { ...wifi, ...pc }, setup: { glasses: 'browser', asked: '', ...setup }, openFor: 1e6, now })[1];
+  const second = (setup, pc = {}) => setupSteps({ health: { ok: true }, pc: { ...wifi, ...pc }, setup: { glasses: 'browser', asked: '', ...setup }, codeFor: 1e6, now })[1];
   const through = /^Your phone's browser reached this computer/;
   assert.match(second({ browserAt: now - 5 * min }).detail, through); assert.equal(second({ browserAt: now - 5 * min }).state, 'bad');
   assert.doesNotMatch(second({ browserAt: now - 1.5 * min }).detail, through, 'not before two minutes'); assert.doesNotMatch(second({ browserAt: now - 31 * min }).detail, through, 'nor after half an hour');

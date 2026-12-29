@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { traditional } from '../glasses/traditional.js';
 import { calendarRequest } from '../features/connect.mjs';
+import { Converter } from 'opencc-js';
+import { convert } from '../features/taiwan.mjs';
 
 test('the screens say it as Traditional readers write it', () => {
   for (const [from, to] of [
@@ -45,4 +47,11 @@ test('looking first whether a word is there changes no result, for any character
     .flatMap((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').split('\n'))]) { same(text); lines++; }
   assert.ok(lines > 4000, `only ${lines} texts were compared`);
   assert.deepEqual(different, []);
+});
+
+// Making the converter takes a quarter of a second, so the answers, the chat and our own sentences share one (features/taiwan.mjs).
+test('the converter that is shared writes what one of its own would', async () => {
+  const own = Converter({ from: 'cn', to: 'tw' }), { simplifiedTexts } = await import('./make-traditional.mjs'), texts = [...await simplifiedTexts(), '', 'Only English.', '头发发出，后面的皇后', '台湾的软件里面'];
+  assert.ok(texts.length > 1000);
+  assert.deepEqual(texts.filter((text) => convert(text) !== own(text)), []);
 });

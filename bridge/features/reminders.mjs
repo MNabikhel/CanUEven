@@ -221,7 +221,6 @@ function secondOne(after) {
 const FORMS = new Map('週周 禮礼 號号 後后 設设 個个 點点 兩两 幾几 記记 刪删 顯显 開开 麼么 嗎吗 誰谁 沒没 為为'.split(' ').map((p) => [...p]));
 const plainZh = (s) => [...simplified(s)].map((c) => FORMS.get(c) ?? c).join('');
 const ZN = '[\\d一二两三四五六七八九十]{1,3}';
-const ZPART = '(?<part>早上|早晨|上午|中午|下午|傍晚|晚上|夜里|凌晨)?';
 const partOf = (p = '') => (/早|上午|凌晨/.test(p) ? 'morning' : /下午|中午/.test(p) ? 'afternoon' : /傍晚/.test(p) ? 'evening' : /晚|夜/.test(p) ? 'night' : '');
 const DAY_ZH = [
   [`大后天`, () => ({ plus: 3 })], [`后天`, () => ({ plus: 2 })], [`明天|明日`, () => ({ plus: 1 })],

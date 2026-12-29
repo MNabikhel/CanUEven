@@ -1,5 +1,5 @@
 // The one screen before the AI changes to a company's: what that means, and, from LM Studio, whether to
-// delete something here first. Nothing is changed until a button is pressed; Esc stays with the AI there is.
+// delete something here first. Nothing is changed until a button is pressed; Esc changes nothing.
 // It answers true only when "Use ..." was pressed and everything that was ticked is gone.
 import { make } from './rows.js';
 import { traditional } from '../glasses/traditional.js';
@@ -89,7 +89,7 @@ export function holdings({ get, post }) {
 }
 
 /** to: 'openai' | 'anthropic' | 'copilot'. local: the AI is LM Studio now (else: from one company to another, the warning only).
- *  from: the one in use now, 'lmstudio' or a company as in to; the button that changes nothing names it.
+ *  from: the one in use now, 'lmstudio' or a company as in to; the button that changes nothing names it. '': none is.
  *  builds: only the model that builds apps changes. info: it is already so (chosen in the settings file).
  *  check(): tried before anything is deleted, such as the key. Answers true, false (stay), or in info mode 'back' | 'keep'. */
 const showing = new WeakSet();               // the page on which the screen is being made or is open

@@ -82,8 +82,13 @@ async function startBridge(env, load = hook) {
 }
 after(() => { for (const c of started) c.kill(); fake.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
+// for the checks that need no setting of their own, and leave none behind; and for the two with English as the one language set
+let plain = null, english = null;
+const plainBridge = () => (plain ??= startBridge({}));
+const englishBridge = () => (english ??= startBridge({ STT_LANGUAGE: 'en', FAKE_ASR_LANG: 'zh' }));   // the stand-in would hear Chinese, if it were asked
+
 test('built-in speech: the model on disk is used without the internet, and the status says speech is ready', async () => {
-  const b = await startBridge({});
+  const b = await plainBridge();
   const h = (await request(b.port, 'GET', k('health'))).json;
   assert.equal(h.stt.mode, 'built-in');
   assert.equal(h.stt.ok, true, h.stt.error);
@@ -297,10 +302,10 @@ test('a speech model named in STT_MODEL is never deleted, and no message names i
 
 test('built-in speech: the language heard is passed on, so Chinese is not read as English', async () => {
   for (const lang of ['zh', 'en']) {
-    const b = await startBridge({ FAKE_ASR_LANG: lang });
+    const b = await (lang === 'en' ? plainBridge() : startBridge({ FAKE_ASR_LANG: lang })), before = b.calls().length;
     const r = await request(b.port, 'POST', k('ask-audio'), { body: tone });
     assert.deepEqual(r.json, { heard: 'hello', reply: 'Hi.' }, b.log);
-    const calls = b.calls();
+    const calls = b.calls().slice(before);
     assert.ok(calls.some((c) => c.call === 'model'), 'the model was asked which language it is');
     const heard = calls.filter((c) => c.call === 'asr').at(-1);
     assert.equal(heard.samples, 32000);
@@ -343,9 +348,9 @@ test('built-in speech: the standard model does no work twice; a model of the per
 });
 
 test('built-in speech: with one language set, the question is read once too', async () => {
-  const b = await startBridge({ STT_LANGUAGE: 'en' });
+  const b = await englishBridge(), before = asked(b).length;
   await request(b.port, 'POST', k('ask-audio'), { body: tone });
-  assert.deepEqual(asked(b).map((c) => c.call), ['read', 'asr'], b.log);
+  assert.deepEqual(asked(b).slice(before).map((c) => c.call), ['read', 'asr'], b.log);
 });
 
 test('built-in speech: more sound than Whisper takes at once, and a model that is not Whisper, go the library\'s own way', async () => {
@@ -353,21 +358,30 @@ test('built-in speech: more sound than Whisper takes at once, and a model that i
   tone.copy(long);
   const cases = [[{}, long, ['read', 'model', 'asr']], [{ STT_MODEL: 'someone/other-speech' }, tone, ['read', 'model', 'asr']]];
   for (const [env, body, calls] of cases) {
-    const b = await startBridge(env);
+    const b = await (env.STT_MODEL ? startBridge(env) : plainBridge()), before = asked(b).length;
     const r = await request(b.port, 'POST', k('ask-audio'), { body });
     assert.equal(r.json.heard, 'hello', b.log);
-    const made = asked(b);
+    const made = asked(b).slice(before);
     assert.deepEqual(made.map((c) => c.call), calls);
     assert.equal(made.at(-1).samples, body.length / 2);
     assert.deepEqual(made.at(-1).options, { chunk_length_s: 30, language: 'en' });
   }
 });
 
+test('built-in speech: captions are told of a language that is not set in Settings, and of no other', async () => {
+  const pcm = Buffer.concat([tone, tone]), like = async (b, route) => { const r = await request(b.port, 'POST', k(route), { body: pcm, headers: { 'Content-Type': 'application/octet-stream' } }); assert.equal(r.json?.text, 'hello', b.log); return r.json.like?.en; };
+  const german = await startBridge({ FAKE_ASR_LANG: 'de' });
+  assert.equal(await like(german, 'do/captions-hear?look=1'), 'German'); assert.equal(await like(german, 'do/captions-hear?lang=en&look=1'), 'German', 'also when the phrase is taken for English');
+  assert.equal(await like(german, 'do/captions-hear'), undefined, 'nobody asked');
+  const one = await startBridge({ STT_LANGUAGE: 'en', FAKE_ASR_LANG: 'zh' }); assert.equal(await like(one, 'do/captions-hear?look=1'), 'Mandarin');
+  const set = await startBridge({ FAKE_ASR_LANG: 'zh' }); assert.equal(await like(set, 'do/captions-hear?look=1'), undefined);
+});
+
 test('built-in speech: with one language set, it is used without asking the model', async () => {
-  const b = await startBridge({ STT_LANGUAGE: 'en', FAKE_ASR_LANG: 'zh' });
+  const b = await englishBridge();
   const r = await request(b.port, 'POST', k('ask-audio'), { body: tone });
   assert.equal(r.json.heard, 'hello', b.log);
-  const calls = b.calls();
+  const calls = b.calls();                                                 // all since the start: the model was never asked
   assert.equal(calls.filter((c) => c.call === 'model').length, 0);
   assert.equal(calls.filter((c) => c.call === 'asr').at(-1).options.language, 'en');
 });

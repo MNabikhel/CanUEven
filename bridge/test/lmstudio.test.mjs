@@ -477,6 +477,8 @@ test('the window of its own is a choice in Settings, and asking again clears the
 
 // ---- the "Start LM Studio's server" button, with stand-ins for lms ---------------------------
 // Never a real lms: every run gets an empty home folder and a PATH of its own.
+// LM_STUDIO_WINDOW=0 here and below: these checks are about lms alone, and a real LM Studio on this computer stays
+// closed. How LM Studio is opened with its window is in lm-window.test.mjs.
 
 /** A stand-in lms at `file` that writes down what it was asked into `argsFile`, says `said`
  *  and ends with `code`. */
@@ -491,7 +493,7 @@ function lmsStandIn(file, argsFile, { said = '', code = 0 } = {}) {
 function startInChild(url, home, pathDirs, waitMs) {
   const child = spawn(process.execPath, ['--input-type=module', '-e',
     `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = JSON.stringify(await startLmStudio(process.argv[1]${waitMs ? `, { waitMs: ${waitMs} }` : ''})); process.stdout.write(r + '\\n', () => process.exit(0));`, url], {
-    env: { HOME: home, PATH: pathDirs.join(path.delimiter) },
+    env: { HOME: home, PATH: pathDirs.join(path.delimiter), LM_STUDIO_WINDOW: '0' },
   });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
@@ -627,7 +629,7 @@ test('two requests to start LM Studio at the same time run lms once', { skip: pr
   const url = `http://127.0.0.1:${await freePort()}/v1`;
   const child = spawn(process.execPath, ['--input-type=module', '-e',
     `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); startLmStudio(process.argv[1]); startLmStudio(process.argv[1]);`, url], {
-    env: { HOME: home, USERPROFILE: home, PATH: process.env.PATH }, detached: true, stdio: 'ignore',
+    env: { HOME: home, USERPROFILE: home, PATH: process.env.PATH, LM_STUDIO_WINDOW: '0' }, detached: true, stdio: 'ignore',
   });
   try {
     for (const t0 = Date.now(); !fs.existsSync(starts); await sleep(20)) assert.ok(Date.now() - t0 < 5000, 'lms was not run');
@@ -648,7 +650,7 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], {
     env: cleanEnv({
       HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'),
-      PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '',
+      PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '', LM_STUDIO_WINDOW: '0',
       PROVIDER: '', LLM_MODEL: '', LLM_API_KEY: undefined, OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
       OWN_WINDOW: undefined, APP_WINDOW: undefined, WORK_IQ: '', REMOTE_URL: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '',
       LLM_URL: `http://127.0.0.1:${closed}/v1`, STT_URL: '', STT_CMD: 'x',
@@ -845,7 +847,7 @@ test("lms is started without CanUEven's keys or the bridge key", { skip: process
     const closed = await freePort();                                         // nothing answers there, so lms is tried
     const child = spawn(process.execPath, ['--input-type=module', '-e',
       `const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); console.log(JSON.stringify(await startLmStudio('http://127.0.0.1:${closed}/v1')));`], {
-      env: { ...process.env, HOME: home, BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', LMS_TEST_NOTE: 'kept' },
+      env: { ...process.env, HOME: home, BRIDGE_TOKEN: 'made-up-bridge-key', LLM_API_KEY: 'made-up-1', OPENAI_API_KEY: 'made-up-2', ANTHROPIC_API_KEY: 'made-up-3', STT_API_KEY: 'made-up-4', LMS_TEST_NOTE: 'kept', LM_STUDIO_WINDOW: '0' },
     });
     let said = '';
     child.stdout.on('data', (d) => { said += d; });
@@ -881,7 +883,7 @@ function smallLm(models = []) {
 async function ownBridge(extra = {}, pretend = null) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-first-')), at = await freePort(), out = { home, log: '' };
   const child = spawn(process.execPath, [...(pretend ? ['--import', pathToFileURL(path.join(here, 'fixtures', 'pretend-computer.mjs')).href] : []), serverFile], { env: cleanEnv({
-    HOME: home, USERPROFILE: home, PATH: home, Path: undefined, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(at), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, STT_CMD: 'x', LM_FETCH_EVERY_MS: '60', PRETEND: JSON.stringify(pretend ?? {}), ...extra }) });
+    HOME: home, USERPROFILE: home, PATH: home, Path: undefined, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(at), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, STT_CMD: 'x', LM_STUDIO_WINDOW: '0', LM_FETCH_EVERY_MS: '60', PRETEND: JSON.stringify(pretend ?? {}), ...extra }) });
   child.stdout.on('data', (d) => { out.log += d; }); child.stderr.on('data', (d) => { out.log += d; });
   out.ask = (method, route, body) => new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port: at, method, path: `/k/${KEY}/${route}`, headers: { Host: `localhost:${at}`, ...json } }, (res) => { let said = ''; res.on('data', (d) => { said += d; }); res.on('end', () => { let data = null; try { data = JSON.parse(said); } catch { /* not JSON */ } resolve({ status: res.statusCode, json: data }); }); });
@@ -911,12 +913,12 @@ test('LM Studio is installed, then opened, while Home is open: its server starts
     fs.mkdirSync(path.join(b.home, '.lmstudio'));                            // installed, not opened
     v = await b.view(); assert.equal(v.missing, false); assert.equal(v.unopened, true); assert.equal(v.startWhy, NOT_OPENED);
     assert.deepEqual((await b.ask('POST', 'start-lm-studio')).json, { running: false, why: NOT_OPENED, missing: true }, 'nobody is sent back to install it');
-    const starts = openLmStudio(b.home); assert.equal(v.startedByUs, false);
+    const starts = openLmStudio(b.home);
     v = await b.view(); assert.equal(v.unopened, false); assert.equal(v.get, null);
     await until('lms being asked, without a press', () => starts().length);
     await l.on(closed);
     await until('the model being loaded', async () => { await b.view(); return l.models[0].loaded_instances.length; }, 15000);
-    v = await b.view(); assert.equal(v.server, true); assert.equal(v.startedByUs, true, 'then Settings says how to see its window');
+    v = await b.view(); assert.equal(v.server, true);
     await l.off();                                                           // the person switches it off
     for (let i = 0; i < 4; i++) { v = await b.view(); assert.equal(v.server, false); assert.equal(v.starting, false); await sleep(50); }
     assert.deepEqual(starts(), [`server start --port ${closed}`], 'once, and never after it was switched off');
@@ -955,7 +957,7 @@ test('lms that cannot be run yet, because LM Studio is still putting it in place
       let runs = 0; cp.spawn = () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); const first = ++runs === 1;
         setImmediate(() => { if (first) c.emit('error', Object.assign(new Error('x'), { code: ${JSON.stringify(code)} })); else { c.stdout.emit('data', 'Error: not yet'); c.emit('close', 1, null); } }); return c; };
       syncBuiltinESMExports();
-      const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = await startLmStudio(${JSON.stringify(url)}); process.stdout.write(JSON.stringify({ ...r, runs }), () => process.exit(0));`], { env: cleanEnv({ HOME: home, USERPROFILE: home }) });
+      const { startLmStudio } = await import(${JSON.stringify(pathToFileURL(path.join(here, '..', 'lmstudio.mjs')).href)}); const r = await startLmStudio(${JSON.stringify(url)}); process.stdout.write(JSON.stringify({ ...r, runs }), () => process.exit(0));`], { env: cleanEnv({ HOME: home, USERPROFILE: home, LM_STUDIO_WINDOW: '0' }) });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     child.on('close', () => { try { resolve(JSON.parse(out)); } catch { reject(new Error(out)); } });
   });

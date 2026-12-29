@@ -199,7 +199,6 @@ const followUp = (text) => { const s = String(text).trim().replace(/[.!?。！�
 const CHANGE = new RegExp(String.raw`^(?:${ORDERS}|add|create|put|make|write|save|note|new|remind|schedule|book|tick|check off|open|play|pause|send|reply|forward|comment|invite)\b|^(?:please )?i(?:'ve| have) (?:done|finished)\b|^(?:把.*)?(?:加|添加|新建|创建|写|记|提醒|标记|完成|删|取消|移|改|更新|设|打开|开|关|锁|发|回复|播放|暂停)|^把`, 'iu');
 /** Opened by a machine, not read: blinds, a garage. */
 const OPENS = /^open (?:the |my |all )?.*\b(?:blinds?|curtains?|doors?|garage|gate|windows?|shutters?|covers?|locks?)$/i;
-const LOOK = /^(?:find|search|show|look|list|read|get|check|tell|what|which|when|who|where|how|is|are|do|does|did|have|has|any|查|找|搜|看|列|有|什么)/iu;
 const squash = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** A sentence that names something connected: { id, want, changes }, or null. names: [{ id, name }]. */

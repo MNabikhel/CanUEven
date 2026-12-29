@@ -21,7 +21,7 @@ own licence there. `bridge/package-lock.json` names every one of them with its e
 | --- | --- | --- |
 | `@evenrealities/even_hub_sdk`, `@evenrealities/evenhub-simulator` | Talking to the Even app; the virtual glasses | MIT |
 | `quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync` | The locked box for apps | MIT |
-| `@huggingface/transformers`, with `onnxruntime-node` and `sharp` | Turning speech into text | Apache-2.0; `onnxruntime-node` MIT; `sharp` Apache-2.0, with a library (libvips) under LGPL-3.0-or-later |
+| `@huggingface/transformers`, with `onnxruntime-node` | Turning speech into text | Apache-2.0; `onnxruntime-node` MIT |
 | `@anthropic-ai/sdk` | Claude, if you choose it | Apache-2.0 |
 | `libsodium-wrappers`, with `libsodium` (Copyright (c) 2015-2026 Ahmad Ben Mrad, Frank Denis, Ryan Lester) | Hiding what phone and computer say on the same Wi-Fi. Also sent to the phone's page | ISC |
 | `opencc-js` | Simplified and Traditional characters | MIT and Apache-2.0 |

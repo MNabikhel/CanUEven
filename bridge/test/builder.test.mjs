@@ -92,21 +92,30 @@ test('faults are found: broken code, an endless loop, a missing value, a dead to
 });
 
 // ---- the maker ----
-function workshop(replies, { connected = [], looksUp, cloud = true, check } = {}, now = Date.now, log = () => {}) {
+/** The trial of builder/check.mjs, as the maker runs it. Most checks below let the same few apps be written again and again:
+ *  each is really run once, and the same app with the same name, words and connectors after that has the same outcome. */
+const tried = new Map();
+async function trial(what) {
+  const key = JSON.stringify(what);
+  if (!tried.has(key)) tried.set(key, checkApp(what));
+  return structuredClone(await tried.get(key));
+}
+// check: null leaves the maker its own
+function workshop(replies, { connected = [], looksUp, cloud = true, check = trial } = {}, now = Date.now, log = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-builder-')), store = makeGlassStore(dir, { included: path.join(dir, 'none') });
   const asked = [], dropped = [], faults = new Map(), left = [...replies];
   const provider = { cloud, ask: async (q) => { asked.push(structuredClone(q.history)); const r = left.shift(); if (r instanceof Error) throw r; return { model: 'made-up', usage: { in: 1e4, out: 5e3 }, message: { content: r }, ...(r === 'REFUSED' ? { refused: true } : {}) }; } };
   const runner = { open: async () => {}, close() {}, openNow: () => [], drop: (id, { keep = false } = {}) => dropped.push(keep ? [id, true] : id), fault: (id) => faults.get(id) ?? null };
   let queue = Promise.resolve();
   const w = { builder: () => ({ provider, service: 'anthropic' }) };
-  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, looksUp, check, inTurn: (fn) => (queue = queue.then(fn)) });
+  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, looksUp, ...(check && { check }), inTurn: (fn) => (queue = queue.then(fn)) });
   // these checks press for their builds; the one below on a sentence alone does not
   const begin = maker.begin; maker.begin = (request, how = {}) => begin(request, { tapped: true, ...how }); w.unpressed = begin;
   const settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; });
   return Object.assign(w, { dir, store, maker, asked, dropped, faults, settled, runner, provider });
 }
 test('a wish becomes a saved app; a fault goes back to the model and is corrected', async () => {
-  const w = workshop([reply('Water Count', COUNTER.replace("'Glasses: ' + this.n", "'Glasses: ' + this.count")), reply()]);
+  const w = workshop([reply('Water Count', COUNTER.replace("'Glasses: ' + this.n", "'Glasses: ' + this.count")), reply()], { check: null });               // with the trial the maker brings itself
   const { id } = w.maker.begin('count my water');
   assert.equal((await w.settled(id)).state, 'ready');
   assert.equal(w.asked.length, 2); assert.match(w.asked[1].at(-1).content, /undefined/);

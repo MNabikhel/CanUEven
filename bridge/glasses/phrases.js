@@ -126,6 +126,8 @@ export function makePhrases({ pause = PAUSE, apart = false } = {}) {
     finish() { if (open) close(); },
     /** Were phrases given up because the computer was too slow? Asking resets it. */
     get lost() { const was = lost; lost = false; return was; },
+    /** Is there speech that was not handed out as complete yet, other than the phrase being said when that is this one? */
+    waits: (but) => waiting.length > 0 || Boolean(open && open.id !== but && open.voiced * MS >= LEAST_VOICE),
     /** Milliseconds of sound since somebody last spoke. */
     get quietFor() { return time - spokeAt; },
   };

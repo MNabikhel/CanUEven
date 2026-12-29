@@ -1,13 +1,13 @@
 // An update that was cut off part-way, and something else gone wrong by the next start.
 // Made-up copies in a temporary folder; nothing is downloaded.
-import test, { after } from 'node:test';
+import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { applyStaged } from '../update.mjs';
 import { cleanEnv } from './helpers.mjs';
@@ -78,6 +78,25 @@ test('put back after a damaged download: the record of the cut-off install is cl
   assert.equal(JSON.parse(copy.read('bridge/.local/previous/previous.json')).finished, true);   // or a later start takes it for half done
 });
 
+/** The real launcher in the copy, with stand-ins for what it loads afterwards. */
+function withLauncher(copy) {
+  for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'lib.mjs', 'settings.mjs', 'copilot-models.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));
+  copy.write('bridge/app/window.mjs', "export const NOTE_NAME = 'n', OLD_NODE = ''; export const programPath = () => '', programOnDisk = () => false, partsHere = () => false, windowChoice = () => 'off', windowPlan = () => 'browser', windowNodeProblem = () => '', fetchProgram = () => {}, rememberNoWindow = () => {}, noted = () => false;");
+  copy.write('bridge/start.mjs', "import './server.mjs';");
+  fs.symlinkSync(path.join(bridgeDir, 'node_modules'), path.join(copy.dir, 'bridge', 'node_modules'), 'junction');
+}
+/** Another program holds CanUEven's port while its launcher runs. */
+async function launchWithPortTaken(copy) {
+  const port = await freePort();
+  const other = net.createServer();
+  await new Promise((r) => other.listen(port, '127.0.0.1', r));
+  try {
+    return await new Promise((r) => { execFile(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], { encoding: 'utf8', timeout: 60000, env: cleanEnv({ PORT: String(port), HOST: '127.0.0.1', DATA_DIR: undefined }) }, (e, stdout, stderr) => r({ status: e ? e.code : 0, stdout, stderr })); });
+  } finally { await new Promise((r) => other.close(r)); }
+}
+
+// Each waits for a launcher that asks the taken port a few times: side by side.
+describe('another program holds the port', { concurrency: 2 }, () => {
 test('cut off, damaged, and a kept file is gone too: not started, and the window says how to get out without losing anything', async () => {
   const copy = cutOff();
   withLauncher(copy);
@@ -92,23 +111,6 @@ test('cut off, damaged, and a kept file is gone too: not started, and the window
   for (const own of ['.env', '.bridge-token', '.bridge-seal', 'kept', 'apps']) assert.ok(there.includes(own), `the page it names lists ${own}`);
 });
 
-/** The real launcher in the copy, with stand-ins for what it loads afterwards. */
-function withLauncher(copy) {
-  for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'lib.mjs', 'settings.mjs', 'copilot-models.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));
-  copy.write('bridge/app/window.mjs', "export const NOTE_NAME = 'n', OLD_NODE = ''; export const programPath = () => '', programOnDisk = () => false, partsHere = () => false, windowChoice = () => 'off', windowPlan = () => 'browser', windowNodeProblem = () => '', fetchProgram = () => {}, rememberNoWindow = () => {}, noted = () => false;");
-  copy.write('bridge/start.mjs', "import './server.mjs';");
-  fs.symlinkSync(path.join(bridgeDir, 'node_modules'), path.join(copy.dir, 'bridge', 'node_modules'), 'junction');
-}
-/** Another program holds CanUEven's port while its launcher runs. */
-async function launchWithPortTaken(copy) {
-  const port = await freePort();
-  const other = net.createServer();
-  await new Promise((r) => other.listen(port, '127.0.0.1', r));
-  try {
-    return spawnSync(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], { encoding: 'utf8', timeout: 60000, env: cleanEnv({ PORT: String(port), HOST: '127.0.0.1', DATA_DIR: undefined }) });
-  } finally { await new Promise((r) => other.close(r)); }
-}
-
 test('cut off, and another program holds the port: a half-installed copy is not started', async () => {
   const copy = cutOff();
   withLauncher(copy);
@@ -116,6 +118,7 @@ test('cut off, and another program holds the port: a half-installed copy is not 
   assert.match(r.stdout, /version 2\.0\.0 is installed/, r.stdout + r.stderr);
   assert.match(r.stdout, /THE APP OF 2\.0\.0 STARTED/, r.stderr);
   assert.doesNotMatch(r.stdout, /THE APP OF 1\.0\.0/);
+});
 });
 
 test('put back after a cut: no half-written copy of a new file is left behind', (t) => {

@@ -244,15 +244,50 @@ const plain = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').nor
 const CJK = '\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7a3\\uff00-\\uffef\\u3000-\\u303f';
 const noGaps = new RegExp(`(?<=[${CJK}]) (?=[${CJK}])`, 'g');
 
+/** The likeliest text, as the pieces it is written with: { id, from, to, text }, from and to being the
+ *  moments a piece was heard. The model can write one word in several ways ("off", or "O" and "ff") and
+ *  shares its belief among them. Taking the likeliest piece at each moment mixed them up: "O." for "off",
+ *  "downown" for "down". So the chances of every way to write the same text are added up, and a word in
+ *  Latin letters that is not one of the 7,000 the model has a piece of its own for counts half. */
+const WAYS = 8, HARDLY = Math.log(0.001), SURE = Math.log(0.999), ENDS_WORD = /^(?:▁|[^\p{Script=Latin}'’])/u;
+function likeliestText({ scores, best, size }, vocab) {
+  const odd = (text) => {
+    const word = text.match(/[\p{Script=Latin}'’]+$/u)?.[0];
+    return !word || /^(?:a|i|i['’]m)$/.test(word) || (word.length > 1 && vocab.bySpelling.has(`▁${word}`)) ? 1 : 0.5;
+  };
+  // a way: the text so far and the piece that is sounding now (PAUSE: none); chance: of all the paths to it
+  // together; one: the likeliest of these paths alone, and the pieces it took
+  let ways = [{ text: '', last: PAUSE, chance: 1, one: 1, pieces: null }];
+  const byText = (each, much) => { const all = new Map(); for (const w of each) all.set(w.text, (all.get(w.text) ?? 0) + much(w)); return all; };
+  for (let t = TAGS; t < best.length; t++) {
+    const row = t * size, next = new Map(), likely = [best[t]];
+    if (scores[row + best[t]] < SURE) for (let id = 0; id < size; id++) if (scores[row + id] > HARDLY && id !== best[t]) likely.push(id);
+    for (const way of ways) for (const id of likely) {
+      const goesOn = id === way.last || id === PAUSE;
+      const p = Math.exp(scores[row + id]) * (!goesOn && ENDS_WORD.test(vocab.pieces[id]) ? odd(way.text) : 1);
+      const text = goesOn ? way.text : (way.text + vocab.pieces[id].toLowerCase()).replace(/^▁/, ''), key = `${id} ${text}`;   // "Down" and "down" are one text
+      let to = next.get(key);
+      if (!to) next.set(key, to = { text, last: id, chance: 0, one: 0, pieces: null });
+      to.chance += way.chance * p;
+      if (way.one * p <= to.one) continue;
+      to.one = way.one * p;
+      to.pieces = id === PAUSE ? way.pieces : goesOn ? { ...way.pieces, to: t } : { id, from: t, to: t, before: way.pieces };
+    }
+    const all = byText(next.values(), (w) => w.chance), most = Math.max(...all.values());
+    const kept = new Set([...all].sort((a, b) => b[1] - a[1]).slice(0, WAYS).map(([text]) => text));
+    ways = [...next.values()].filter((w) => kept.has(w.text)).map((w) => ({ ...w, chance: w.chance / most, one: w.one / most }));
+  }
+  const [text] = [...byText(ways, (w) => w.chance * odd(w.text))].reduce((a, b) => (b[1] > a[1] ? b : a));
+  const heard = [];
+  for (let p = ways.filter((w) => w.text === text).reduce((a, b) => (b.one > a.one ? b : a)).pieces; p; p = p.before) heard.unshift({ id: p.id, from: p.from, to: p.to, text: vocab.pieces[p.id] });
+  return heard;
+}
+
 /** out: { scores, best, size } for one recording; words: [{ word, says }], the person's own.
  *  Answers { text, until }. */
 export function readScores({ scores, best, size }, vocab, words = []) {
   if (['nospeech', 'BGM'].includes(vocab.tag(best[2])) && !best.slice(TAGS).some((id) => id !== PAUSE && !/^\W*$/u.test(vocab.pieces[id].replace(/\p{L}/gu, 'x')))) return { text: '', until: 0 };
-  const heard = [];                                                       // { id, from, to }: a piece and the moments it was heard
-  for (let t = TAGS; t < best.length; t++) {
-    if (best[t] === PAUSE) continue;
-    if (best[t] === best[t - 1] && heard.length) heard.at(-1).to = t; else heard.push({ id: best[t], from: t, to: t, text: vocab.pieces[best[t]] });
-  }
+  const heard = likeliestText({ scores, best, size }, vocab);
   const spoken = heard.filter((h) => !vocab.tag(h.id) && /[\p{L}\p{N}]/u.test(h.text));
   const until = spoken.length ? (spoken.at(-1).to + 1 - TAGS) * SECONDS_EACH : 0;
   const kept = words.length ? withWords(heard, { scores, best, size }, vocab, words) : heard;
