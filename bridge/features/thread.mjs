@@ -169,7 +169,7 @@ export function follow(text, ctx) {
     const less = /short|短/u.test(s), one = spoken();
     asked = { at: Date.now(), take: (r, now) => {
       const much = (HOW_MUCH.exec(r) ?? ZH_HOW_MUCH.exec(r))?.[1], all = now.about?.timers ?? now.timers ?? [], han = /\p{Script=Han}/u.test(much ?? '');
-      const it = all.find((x) => x.label === (one ?? t).label && Boolean(x.at || x.remind) === Boolean(one?.at || one?.remind));
+      const it = all.find((x) => x.label === (one ?? t).label && Boolean(x.at || x.remind) === Boolean(one?.at || one?.remind) && (!one || x.seconds === one.seconds));   // two without a name: by their length
       if (!much || !it) return null;                                       // it has ended since
       // "the timer" is never a reminder (talk/timer.mjs says so)
       const name = /timer/.test(s) && (it.at || it.remind) ? 'the timer' : one ? ref(it, all, han) : han ? '计时器' : 'the timer';

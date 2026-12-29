@@ -149,3 +149,12 @@ test('the answer to "When?" may begin with "at": the reminder is set and nothing
     const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
   }
 });
+test('today\'s reminder is listed with the minute it was set for, a second more or less', async () => {
+  await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
+  const due = Math.ceil(Date.now() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
+  for (const off of [-2000, -900, 0, 900]) {
+    const tools = { has: ['timer'], hour12: true, about: { kind: 'timer', timers: [{ label: 'pills', seconds: 5400, left: (due + off - Date.now()) / 1000, at: true }] } };
+    const got = await g.call('ask-text?zone=UTC', { text: 'what are my reminders' }, { 'X-Tools': Buffer.from(JSON.stringify(tools)).toString('base64') });
+    assert.ok(got.reply.replace(/\s/g, ' ').includes(`${want} pills`), `${off}: ${want} in ${got.reply}`);
+  }
+});

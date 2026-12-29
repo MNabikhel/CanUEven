@@ -270,3 +270,9 @@ test('"By how much?" is answered by a bare length: for the timer that was asked 
     [['pasta 900', 'water the plants 600'], PLANTS, PASTA, 'make the timer longer', 'five minutes'],
   ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
 });
+
+test('"By how much?" with two timers that have no name: the answer is for the one last spoken of', async () => {
+  const two = ['set a timer for five minutes', 'set a timer for ten minutes'];
+  assert.deepEqual((await session(...two, 'make the timer longer', 'two minutes')).timers, ['- 300', '- 720']);
+  assert.deepEqual((await session(...two, 'make the timer shorter', 'two minutes')).timers, ['- 300', '- 480']);
+});
