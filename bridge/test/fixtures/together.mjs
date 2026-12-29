@@ -34,8 +34,10 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
     if (/models/.test(req.url)) return send(req.url.startsWith('/api') ? { models: [{ type: 'llm', key: 'local-model', loaded_instances: [{ id: 'local-model', config: { context_length: 32768 } }], max_context_length: 32768 }] } : { data: [{ id: who === 'local' ? 'local-model' : 'gpt-6.3-astra', created: 1 }] });
     if (!body) { res.statusCode = 404; return send({}); }
     const text = building ? await (answers.shift() ?? reply()) : 'An ordinary answer.';       // a promise: held until the check says
+    if (text.refused) { res.statusCode = 400; return send({ error: { message: text.refused } }); }      // { refused }: no reply at all, only these words
     if (!body.stream) return send({ choices: [{ message: { content: text }, finish_reason: 'stop' }] });
     res.setHeader('Content-Type', 'text/event-stream');
+    if (text.half) { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text.half } }] })}\n\n`); setTimeout(() => res.destroy(), 50); return; }      // { half }: LM Studio stops while it writes
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);
     res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`);
     res.end('data: [DONE]\n\n');

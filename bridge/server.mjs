@@ -57,7 +57,7 @@ import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED, stoppedByWorkIq } from './builder/maker.mjs';
 import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
-import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, companyFor, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
+import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, companyFor, nameOf, nobodyFor, notBuilt, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { together, shapes } from './builder/together.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
@@ -300,7 +300,7 @@ function markWiped() {
   // not written: after a restart the screens see the mark of before, or none, and clear themselves
   try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(wipedFile, wiped, { mode: 0o600 }); } catch { /* as said */ }
 }
-function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); unkept = false; forgetAsked(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
+function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); unkept = false; forgetAsked(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); if (why === 'everything') for (const [id, j] of jobs) if (j.state === 'failed') jobs.delete(id); helper.forget(why); }   // chat: helper
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -932,7 +932,7 @@ const helper = makeChat({
     return { ...rest, keys: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, Boolean(v)])), away: Boolean(remoteUrl), builds: { ...rest.builds, chosen: chosenBuilder(env), model: chosenBuildModel(env) } };
   },
   health, lm: { view: lmStudioView, start: startLm, reload: reloadLm }, update, updateView: () => updateView(), phone: pcView, simulator: openSimulator,
-  pages: { list: appList, build: (wish) => startBuild(wish, '', { tapped: true }), undo: undoPage },       // a press in the chat
+  pages: { list: appList, build: (wish) => startBuild(wish, '', { tapped: true }), unbuilt: (job) => pageUnbuilt(job, isChinese(job.request)), undo: undoPage },       // a press in the chat
   feature: chatFeature, rules: chatRules, ask: chatAsk,
   namesApp,                                                             // then no model sorts the sentence
   sight: async (input) => sendSight(input),                             // the two buttons under "Send what your app holds?"
@@ -992,6 +992,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, looked = 
   }
   const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, looked, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
   whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
+  for (const [other, j] of jobs) if (j.unchosen && !j.change && j.request === want) jobs.delete(other);      // wished again: it is not there twice
   jobs.set(job.id, job);
   buildInTurn(async () => {
     let provider = job.here ?? cfg.builder.provider;
@@ -1042,7 +1043,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, looked = 
       if (jobs.get(job.id) === job) jobs.delete(job.id);
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, job.stays ? '' : `| "${want}"`);
     } catch (e) {
-      job.state = 'failed';
+      job.state = 'failed'; job.unchosen = Boolean(e.none);
       if (job.stays) stayed.add(mark(want));
       job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
         : /context|token/i.test(e.message) && !provider.cloud
@@ -1051,6 +1052,12 @@ function startBuild(request, id = '', { stays = false, tapped = false, looked = 
     }
   });
   return job;
+}
+
+/** As for an app of the glasses (builder/maker.mjs, unbuilt): is nobody there to build this page? It fails by itself, and waits on the screen Apps. */
+async function pageUnbuilt(job, chinese) {
+  const e = await nobodyFor(job.here ?? cfg.builder.provider);
+  return e && { none: Boolean(e.none), text: notBuilt(e, !chinese ? 'en' : cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh') };
 }
 
 /** How far a build is: waiting for its turn, thinking, or writing; and since when it has been worked on. */
@@ -1066,7 +1073,7 @@ function appList() {
     };
   });
   const fresh = [...jobs.values()].filter((j) => !j.change)
-    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, stays: j.stays, written: j.written, created: j.startedAt,
+    .map((j) => ({ id: j.id, name: j.request, request: j.request, state: j.state, error: j.error, ...(j.unchosen ? { unchosen: true } : {}), stays: j.stays, written: j.written, created: j.startedAt,
       ...(j.state === 'building' ? progressOf(j) : {}), ...(j.fixing && j.state === 'building' ? { fixing: true } : {}) }));
   return [...fresh.reverse(), ...saved];
 }
@@ -2485,7 +2492,7 @@ async function api(req, res, route, query) {
     // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
     const answers = !desk && maker.answering() && answerKind(text) !== 'other', wish = answers || desk ? null : wishFor(text), want = desk || answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
-      let reply;
+      let reply, tool = null;
       aside = true;
       try {
         // a sentence alone starts no build at a cloud service: that takes a press where its name and the words stand
@@ -2494,15 +2501,16 @@ async function api(req, res, route, query) {
           ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company.replace(' and ', ' 和 ')}。`, cfg.chinese)
           : `Nothing is built yet. On the computer, open Apps and press Build: only then are your words sent to ${company}.`;
         else {
-          startBuild(want, '', { then: cameWith.builder });
-          reply = isChinese(text)
+          const job = startBuild(want, '', { then: cameWith.builder }), not = await pageUnbuilt(job, isChinese(text));
+          tool = not && { kind: 'builder', do: 'unbuilt', id: job.id, none: not.none, text: not.text, lang: !isChinese(text) ? 'en' : cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh' };
+          reply = not ? not.text : isChinese(text)
             ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
             : `Building it now. In a few minutes it will be under Apps in CanUEven on the computer.`;
         }
       } catch (e) { reply = e.message; }
       idleFromNow();
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`, cameWith);
-      return finish({ heard: text, reply });
+      return finish({ heard: text, reply, ...(tool ? { tool } : {}) });
     }
     const from = { ...tools, encrypted, sealed: Boolean(req.sealed), here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before: cameIn === forgotten ? before : null, last: cameBefore };
     const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });

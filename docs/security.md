@@ -382,6 +382,8 @@ shortcut is, or that you did not want one; it holds nothing you said.
   everything"** clears the conversation, the picture, the timers, lists and steps, and the
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
+  A wish that could not be built waits on the screen Apps, in memory only, until you remove it, say
+  "forget everything" or close CanUEven. It is sent to nobody before you press there.
   Your reminders for another day are deleted too, and their file with them. What you took along goes as well, and so does the copy of the timers and lists. It deletes no other file
   of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.

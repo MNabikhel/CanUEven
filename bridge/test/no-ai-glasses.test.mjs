@@ -7,7 +7,9 @@ import { watched } from './fixtures/watch.mjs';
 import { runPage, mic, drawn } from './page.mjs';
 import { dayPicture, firstPicture, homePicture } from '../glasses/voice.js';
 import { makeFirst } from '../glasses/touch.js';
-import { pixelsOf, widthOf, LINE_WIDTH } from '../glasses/text.js';
+import { pixelsOf, widthOf, wrap, LINE_WIDTH, LINES } from '../glasses/text.js';
+import { together } from './fixtures/together.mjs';
+import { nobodyFor, notBuilt } from '../builder/model.mjs';
 
 const tools = () => ({ headers: { 'x-tools': Buffer.from(JSON.stringify({ about: null, has: ['app'], timers: [] })).toString('base64') } });
 const NONE = { env: { LLM_URL: 'http://127.0.0.1:1/v1' } };
@@ -303,4 +305,69 @@ test('Home is not told of a failure when only an AI was missing, and is told whe
   // one that really failed is told; the one after it, which only wanted an AI, is the last question
   await noAnswerYet(async ({ page, reports }) => { await page.wait(250); if (!reports().includes('failed')) throw new Error('not told'); if (reports().at(-1) !== '') throw new Error(JSON.stringify(reports())); },
     { before: [[[{ heard: 'why', turn: 't0', lang: 'en' }], [{ error: 'Made up.' }]]], first: 'Made up' });
+});
+
+// ---- a wish for an app that a model has to build, with nobody there to build it ----
+const FIT = (text) => wrap(text, LINE_WIDTH, 99).length <= LINES - 4;
+test('with no AI chosen, a wish for an app is told at once that nothing is built, wherever it is made; it waits under Apps, once', async () => {
+  const g = await together({ env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
+  const waiting = async () => (await g.call('pc/own-apps')).jobs.map((j) => [j.request, j.state, j.kind, j.unchosen]);
+  try {
+    for (const [text, is, wish] of [
+      ['make me an app that reads bird songs', /^Nothing is built yet: that needs an AI, and none is chosen\. Choose one on Home[^]*Your wish waits under Apps until CanUEven is closed\.$/, 'app that reads bird songs'],
+      ['please make me an app that reads bird songs', /^Nothing is built yet/, 'app that reads bird songs'],
+      ['给我做一个听鸟叫的应用', /^还没有制作：这需要 AI，还没有选好。[^]*“主页”[^]*你的要求留在“应用”页面/, '听鸟叫的应用'],
+      ['create a ping pong game', /^Nothing is built yet: that needs an AI, and none is chosen\./, ''], ['create a ping pong game', /^Nothing is built yet/, ''], ['做一个乒乓球游戏', /^还没有制作：这需要 AI，还没有选好。/, ''],
+    ]) {
+      const r = await g.say(text);
+      assert.match(r.reply, is, text); assert.ok(FIT(r.reply), text);
+      assert.equal(r.tool.do, 'unbuilt'); assert.ok(r.screen.replace(/\s/g, '').startsWith(r.reply.replace(/\s/g, '')), r.screen);
+      await g.pass(6); assert.equal(g.screen(), r.screen, 'and nothing else comes after it');
+      if (wish) assert.deepEqual((await waiting()).filter(([w]) => w === wish), [[wish, 'failed', 'noModel', true]]);
+    }
+    const pages = (await g.call('apps')).apps;
+    assert.deepEqual(pages.map((a) => [a.request, a.state, a.unchosen]).sort(), [['ping pong game', 'failed', true], ['乒乓球游戏', 'failed', true]].sort());
+    // after the tap on "Build this as an app?", and after a yes
+    assert.match((await g.say('make me something that logs whale songs')).screen, /^Build this as an app\?/);
+    await g.pass(2); assert.match(await g.tap(), /^Nothing is built yet: that needs an AI/);
+    // "try again" is that wish; what is said about something else is no new wish
+    assert.match((await g.say('try again')).screen, /^Build this as an app\?[^]*whale songs/);
+    assert.match((await g.say('yes')).reply, /^Nothing is built yet: that needs an AI/);
+    assert.notEqual((await g.say("don't build an app")).tool?.do, 'offer');
+    assert.equal((await waiting()).filter(([w]) => /whale/.test(w)).length, 1);
+    // no words yet: asked first, and the answer is told the same
+    assert.equal((await g.say('make me an app')).reply, 'What should the app do?');
+    const told = await g.say('it names the birds it hears'); assert.match(told.reply, /^Nothing is built yet/);
+    await g.pass(6); assert.match(g.screen(), /^Nothing is built yet/);
+    // one of the ready designs needs no AI; a change to it that needs one is told so, and the app is as it was
+    assert.equal((await g.say('make me an app that counts push-ups')).reply, '"Push-Ups" is ready.');
+    const change = await g.say('make it play a song when I reach ten and show a dancing bear');
+    assert.match(change.reply, /^Nothing is changed yet: that needs an AI, and none is chosen\./); assert.ok(FIT(change.reply));
+    // the chat on the computer: there, with the button that chooses one, and no second line about it
+    const chat = async (text) => { const r = await fetch(`${g.base}/k/${g.key}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: g.base }, body: JSON.stringify({ text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en', zone: 'UTC', at: { screen: 'home', trying: true } }) }); return (await r.text()).trim().split('\n').map((l) => JSON.parse(l)).findLast((l) => l.line).line; };
+    for (const [text, is] of [['make me an app that reads frog songs', /^Nothing is built yet: that needs an AI, and none is chosen\. Choose one on Home\./], ['create a tennis game', /^Nothing is built yet: that needs an AI/], ['给我做一个听蛙叫的应用', /^还没有制作：这需要 AI/]]) {
+      const line = await chat(text);
+      assert.match(line.text, is, text); assert.equal(line.needsAi, true, text); assert.equal(line.choose.length, 1); assert.equal(line.work, undefined);
+    }
+    assert.match((await chat('make me an app')).text, /What should the app do\?/);
+    assert.match((await chat('it names the frogs it hears')).text, /^Nothing is built yet/);
+    const lines = (await g.call('chat')).lines ?? [];
+    assert.ok(!lines.some((l) => /was not made/.test(l.text)), JSON.stringify(lines.at(-1)));
+    assert.equal(g.builds(), 0);
+    // "forget everything" takes every wish that waits, also one for this computer
+    await g.call('holding/forget', {}, { Origin: g.base });
+    assert.deepEqual([await waiting(), (await g.call('apps')).apps], [[], []]);
+  } finally { await g.close(); }
+});
+
+test('nobody there to build it: a server that is off, a model that is still coming, one that takes its time, and a company', async () => {
+  const off = Object.assign(new Error('x'), { code: 'unreachable' }), none = Object.assign(new Error('x'), { code: 'unreachable', none: { en: 'x' } });
+  assert.equal(await nobodyFor({ cloud: true, model: () => Promise.reject(none) }), null, 'a company is not asked beforehand');
+  assert.equal(await nobodyFor({ model: async () => ({ id: 'm' }) }), null);
+  assert.equal(await nobodyFor({ model: () => new Promise(() => {}) }, 30), null);
+  assert.equal(await nobodyFor({ model: () => Promise.reject(new Error('it is starting')) }), null);
+  for (const code of ['unreachable', 'no model', 'token', 'model gone']) assert.equal((await nobodyFor({ model: () => Promise.reject(Object.assign(new Error('x'), { code })) })).code, code);
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (const e of [off, none]) for (const change of [false, true]) assert.ok(FIT(notBuilt(e, lang, change)), notBuilt(e, lang, change));
+  assert.match(notBuilt(off, 'en'), /the AI, and it is not ready\. Home in CanUEven on the computer says what to do\./);
+  assert.match(notBuilt(none, 'zh-Hant', true), /^還沒有修改：這需要 AI，還沒有選好。/);
 });

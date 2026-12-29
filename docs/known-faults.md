@@ -29,8 +29,6 @@ back, say or type the change again.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
 - With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
   sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
-- With no AI chosen, a wish for an app that fits none of the ready designs is answered "Building it now" or "Building your
-  app". Nothing is built: the screen **Apps** says so. Choose an AI first.
 - "Change Promises: show the days in red" typed on Settings does not change the app. Say "change my Promises app: ...".
 - With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
 
