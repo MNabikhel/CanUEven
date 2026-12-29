@@ -363,6 +363,11 @@ test('rough and misspelt questions find their passage too, or are taken by a rul
   assert.ok(sure >= n * 0.7, `only ${sure} of ${n} sure`);
 });
 
+test('"how do I add a calendar" in Chinese is sure too: an account without credit gets the steps, not only the word about credit', () => {
+  for (const asked of ['怎么添加日历', '怎么加日历', '怎麼新增行事曆', '请问怎么添加日历？', 'how do I add a calendar']) { const [first] = find(help, asked, state); assert.deepEqual([first?.id, first?.sure], ['connect-calendar', true], asked); }
+  for (const other of ['怎么添加日历事件', '怎么在日历里加一个会议', '怎么加好友', '怎么添加打印机']) assert.ok(!find(help, other, state).some((f) => f.sure && f.id === 'connect-calendar'), other);
+});
+
 test('what the help does not know is never called sure', () => {
   const others = `what is the capital of France | why is the sky blue | how do i make pancakes | who won the world cup | translate hello into spanish | what time is it in Tokyo
 tell me a joke | what is 15 percent of 80 | how do i fix my printer | how do i connect my printer to wifi | can you wash my car | what is the best restaurant | how long is a flight to Tokyo

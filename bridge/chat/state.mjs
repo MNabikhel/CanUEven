@@ -55,6 +55,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     answers, ai: modelReady && where !== 'none' ? answers : 'none',
     modelSays: modelReady ? '' : health.llm?.error ?? '',
     noCredit: health.llm?.code === 'no credit',
+    coming: health.llm?.code === 'no model' ? await quiet(() => hands.coming?.(language), '') : '',      // said for a question while the model is downloaded: nobody has to press anything
     lm: lmOf(answers, view), modelReady, modelTooBig: Boolean(view.model?.tooBig), workIq: Boolean(settings.workIq?.on),
     step: 'daily', trouble: '',
     hearing: health.stt?.ok ? 'ready' : health.stt?.loading ? 'downloading' : 'trouble',

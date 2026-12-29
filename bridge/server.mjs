@@ -901,6 +901,7 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   aside = true;
   const got = await chat(text, { joined, whole, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn, sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
+    else if (e.code === 'no model' && chatComing(language)) e = Object.assign(new Error(chatComing(language)), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code, none: e.none });
     throw Object.assign(e, { said: true, question: true });
   });
@@ -909,6 +910,8 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.bare ?? got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
 const chatWhere = () => (cfg.provider.cloud ? ({ anthropic: 'claude', copilot: 'copilot' }[serviceOf(env)] ?? 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
+/** What the chat says for a question while LM Studio downloads the model, as the glasses do; '' at any other time. */
+const chatComing = (language) => (!cfg.provider.cloud && lmComing() ? needsAi({ code: 'no model' }, '', Math.max(0, ['en', 'zh', 'zh-Hant'].indexOf(language))) : '');
 const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
@@ -924,7 +927,7 @@ const helper = makeChat({
   namesApp,                                                             // then no model sorts the sentence
   sight: async (input) => sendSight(input),                             // the two buttons under "Send what your app holds?"
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
-  where: chatWhere, mark: chatMark,
+  where: chatWhere, mark: chatMark, coming: chatComing,
   wish: (text) => { const w = wishFor(text), want = w ? (w.where === 'computer' && !w.unclear ? w.wish : '') : appRequest(text); return want && whereFor(want) === 'computer' ? want : ''; },
   log: (line) => log(line),
   forgetAll: (why) => { forgetAll(why); if (why === 'new') listening.clear(); },
@@ -2633,9 +2636,8 @@ async function notForUs(text, wanted, ctx) {
 }
 /** A feature may give back a value or a promise, or throw: the caller takes all three alike. */
 const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.run(wanted.asked, ctx)); });
-/** A question from the glasses that needs the AI that is not there: what to do, and two things that work without it. */
-function needsAi(e, text) {
-  const script = isChinese(text) ? (cfg.chinese === 'traditional' ? 2 : 1) : 0;
+/** A question that needs the AI that is not there: what to do, and two things that work without it. script: 0 English, 1 simplified, 2 traditional. */
+function needsAi(e, text, script = isChinese(text) ? (cfg.chinese === 'traditional' ? 2 : 1) : 0) {
   const part = lmFetch?.total > 100e6 ? Math.floor(100 * lmFetch.got / lmFetch.total) : 0;      // before that LM Studio still looks up what to fetch
   if (e.code === 'no model') return [`That needs the AI, and the computer is still downloading it${part ? ` (${part}% done)` : ''}.\nTimers, lists and counters work now: “set a timer for 5 minutes”.`,
     `这个问题要用 AI，电脑还在下载它${part ? `（已完成 ${part}%）` : ''}。\n计时、清单和计数器现在就能用：“定一个5分钟的计时器”。`, `這個問題要用 AI，電腦還在下載它${part ? `（已完成 ${part}%）` : ''}。\n計時、清單和計數器現在就能用：「定一個5分鐘的計時器」。`][script];

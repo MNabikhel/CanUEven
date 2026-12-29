@@ -540,6 +540,12 @@ test('a question from the glasses while the AI is downloaded: how far it is, and
   }
   for (const works of ['set a timer for 5 minutes', 'add milk to my shopping list', 'make me a counter', '定一个5分钟的计时器', '把牛奶加到购物清单', '给我做一个计数器']) { const got = await ask(works); assert.ok(got.tool && !got.error, `${works}: ${JSON.stringify(got)}`); }
   assert.match((await w.ask('why is the sky blue?')).error, /Home offers to download one/, 'typed and not from the glasses: as before');
+  // typed in the chat on Home: the same words, in the language of the page, not "press the button on Home"
+  const typed = async (text, language) => JSON.parse((await w.post('chat/say', { text, language, zone: 'UTC', at: { screen: 'home' } }, pc)).text.trim().split('\n').at(-1));
+  for (const [asked, lang, says] of [['why is the sky blue?', 'en', /^That needs the AI, and the computer is still downloading it \(33% done\)\.\nTimers, lists/], ['天空为什么是蓝色的？', 'zh', /^这个问题要用 AI，电脑还在下载它（已完成 33%）。\n计时、清单/], ['天空為什麼是藍色的？', 'zh-Hant', /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單/],
+    ['why does it not work?', 'en', /^That needs the AI, and the computer is still downloading it/], ['为什么不能用？', 'zh-Hant', /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單和計數器現在就能用：「/], ['which AI is this?', 'en', /^That needs the AI, and the computer is still downloading it/], ['set a timer for 5 minutes, and why is the sky blue?', 'en', /the computer is still downloading it/]]) {
+    const got = await typed(asked, lang); assert.match(got.error ?? got.line?.text ?? JSON.stringify(got), says, asked);
+  }
   await w.post('settings', { chinese: 'traditional' }, pc);
   assert.match((await ask('天空為什麼是藍色的？')).error, /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單和計數器/);
   ears.closeAllConnections(); ears.close();

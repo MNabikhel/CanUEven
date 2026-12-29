@@ -32,7 +32,6 @@ back, say or type the change again.
   sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
 - With no AI chosen, a wish for an app that fits none of the ready designs is answered "Building it now" or "Building your
   app". Nothing is built: the screen **Apps** says so. Choose an AI first.
-- With Traditional Chinese chosen, a timer that rings on the computer's page can say so in Simplified characters.
 
 ## Dead ends
 
@@ -87,13 +86,11 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - A timer that was paused before stays paused when you say only "resume" or "continue". "Resume the timer"
   works.
 
-## When your ChatGPT account has no credit left (computer's page, not tried again)
+## When your ChatGPT account has no credit left (computer's page)
 
-- 怎么添加日历 and 怎么加日历 ("how do I add a calendar"): you get only the message about credit. The same
-  question in English is answered.
 - "How do I connect my phone", when a phone cannot reach the computer: the answer says "Home says why", but
   Home shows the credit problem instead.
-- "How do I add credit?": you get only the credit message, with none of the steps.
+- "How do I add credit?" and 怎么充值: you get only the credit message ("Add credit at OpenAI"), with none of the steps.
 - "Can you help me write a sick note": the built-in help offers things that have nothing to do with it
   ("where are my notes", "an app for shopping").
 
@@ -102,8 +99,6 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
 - When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
 - At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
-- While a model is being downloaded, a question typed on Home that needs the AI tells you to press the button on
-  Home, though the download is already running.
 - When a timer rings over the message "That needs an AI", the line with the touches is missing afterwards. The touches work.
 
 ## The apps that come along

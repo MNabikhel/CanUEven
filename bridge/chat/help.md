@@ -460,7 +460,7 @@ place: window.shortcut
 
 ## connect-calendar
 ask: how do i connect my calendar; add my google calendar; show my meetings; outlook calendar; apple calendar
-问: 怎么连接日历; 连接我的日历; 怎么看我的会议; 苹果日历
+问: 怎么连接日历; 怎么添加日历; 怎么加日历; 连接我的日历; 怎么看我的会议; 苹果日历
 en: On Connectors, copy your calendar's private address from Google, Outlook.com or iCloud and paste it in its field there, never here. CanUEven only reads it.
 zh: 在“连接”页里，从 Google、Outlook.com 或 iCloud 复制日历的私密地址，粘贴到那里的输入框，不要粘贴在这里。CanUEven 只读取。
 place: connect.calendar

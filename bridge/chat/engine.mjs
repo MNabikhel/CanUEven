@@ -217,7 +217,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   // ---- the written help -------------------------------------------------------------------
-  const words = (id, state, language) => help.words(help.book, id, state, language);
+  // a model that is on its way: how far it is, not "press the button to get one"
+  const words = (id, state, language) => (id === 'lm-model' && state.coming ? { en: state.coming, zh: state.coming, place: 'home.model' } : help.words(help.book, id, state, language));
   const found = (text, state, n) => help.find(help.book, text, state, n) ?? [];
   /** A button under an answer that shows one passage of the help. */
   function helpButton(id, language) {
@@ -427,6 +428,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       && !OF_THE_PAGE.test(text.trim()) && !found(text, state, 3).some((f) => f.sure);
     const small = free ? smallTalk(text) : '';
     if (small) return keep(newLine({ said: text, text: pick(language, FIXED[small]) }));
+    // the model is on its way: that, and not that none was chosen. Of a sentence about this program, the nearest controls too
+    const coming = () => { const near = mine ? nearest(text).filter(Boolean).slice(0, 3) : []; const not = script(language, nothingDone(text)); return keep(newLine({ said: text, text: not ? `${not}\n\n${state.coming}` : state.coming, ...(near.length ? { choose: near.map((e) => placeButton(e, language)), offer: true, also: true } : {}) })); };
     // an account with no credit: only a question shows that it has some again, so a question is still sent
     const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim()) && !topic && !found(text, state, 3).some((f) => f.sure && f.id !== 'no-ai');   // no credit is not "no AI yet"
     if (topic && (mine || (state.ai === 'none' && !retry))) {
@@ -434,6 +437,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const line = free ? null : helpLine(text, id, state, language);
       if (line) {
         const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && !state.noCredit && asks(text);
+        if (no && state.coming) return coming();
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
       }
     }
@@ -441,10 +445,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (state.ai === 'none' && !retry) {
       if (OFF_A_LIST_RE.test(text.trim())) return keep(newLine({ said: text, text: pick(language, FIXED.listThere) }));
       const sure = found(text, state, 3).find((f) => f.sure);
-      if (free) return keep(needAi(text, language));
+      if (free && !state.coming) return keep(needAi(text, language));
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
-      if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(mine || why ? line : unsure(line, sure.id, text, state, language))); }
+      if (sure && !(state.coming && sure.id === 'lm-model')) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(mine || why ? line : unsure(line, sure.id, text, state, language))); }
+      if (state.coming) return coming();
       // the controls whose everyday words are nearest, each a button that opens it
       const close = why ? [] : [...new Set([entryAt(to?.place), ...nearest(text)].filter(Boolean))].slice(0, 3);
       if (close.length) {
