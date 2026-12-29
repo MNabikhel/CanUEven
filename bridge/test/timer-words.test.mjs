@@ -281,3 +281,16 @@ test('an English word and a space in a Chinese order: it stops, pauses or resume
     [['- 300', '- 600'], TEN, '再设一个五分钟的 timer'], [['- 600'], '帮我 set 一个十分钟的 timer'], [['- 600'], '帮我 start 十分钟的 timer'],
   ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
 });
+
+test('"By how much?": "cancel" calls the question off, "five" and "a couple of minutes" are lengths; and a timer called by its name is asked about too', async () => {
+  const RICE = 'set a rice timer for twenty minutes', PLANTS = 'remind me in ten minutes to water the plants', TEN = '定一个十分钟的计时器';
+  for (const [want, ...said] of [
+    ...['cancel', 'cancel it', 'no', 'never mind', 'forget it'].map((no) => [['pasta 600'], PASTA, 'make it longer', no]), [['- 600'], TEN, '长一点', '取消'], [['- 600'], TEN, '长一点', '不用了'],
+    [[], PASTA, 'make it longer', 'cancel the timer'], [[], PASTA, 'make it longer', 'stop'], [['- 300', 'pasta 600'], PASTA, 'make it longer', 'cancel', 'five minutes'],
+    [['pasta 900'], PASTA, 'make it longer', 'five'], [['pasta 480'], PASTA, 'make it shorter', 'two'], [['pasta 720'], PASTA, 'make it longer', 'a couple of minutes'],
+    [['pasta 900', 'rice 1200'], PASTA, RICE, 'make the pasta timer longer', 'five minutes'], [['pasta 900', 'rice 1200'], PASTA, RICE, 'extend my pasta timer', 'five minutes'],
+    [['pasta 900'], PASTA, 'extend the timer', 'five minutes'], [['pasta 480'], PASTA, 'shorten the timer', 'two minutes'], [['pasta 900'], PASTA, 'what is the capital of France', 'make the timer longer', 'five minutes'],
+    [['- 900'], TEN, '把计时器延长', '五分钟'], [['- 480'], TEN, '把计时器缩短一下', '两分钟'], [['煮面 900'], '定一个煮面的计时器，十分钟', '把煮面的计时器延长', '五分钟'], [['- 900'], TEN, '把計時器延長', '五分鐘'],
+    [['pasta 600'], PASTA, 'make the egg timer longer'], [['pasta 600'], PASTA, 'extend the deadline'], [['water the plants 600'], PLANTS, 'extend the timer'], [['pasta 900', 'water the plants 600'], PLANTS, PASTA, 'extend the timer', 'five minutes'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
+});
