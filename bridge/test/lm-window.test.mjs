@@ -75,6 +75,7 @@ test('where LM Studio puts its program, on Windows, a Mac and Linux, and the lin
 
 test('how the program is started, on every system: with its window, on its own, in its own folder', async (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven lm how ')), program = path.join(home, 'LM Studio.exe'); fs.writeFileSync(program, '');
+  fs.mkdirSync(path.join(home, '.lmstudio', 'bin'), { recursive: true }); for (const f of ['lms', 'lms.exe']) fs.writeFileSync(path.join(home, '.lmstudio', 'bin', f), '');
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const child = spawn(process.execPath, ['--input-type=module', '-e', `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; import { EventEmitter } from 'node:events';
     const ran = []; cp.spawn = (file, args, options) => { ran.push({ file, args, options }); const c = new EventEmitter(); c.unref = () => { ran.at(-1).left = true; }; setImmediate(() => c.emit('error', Object.assign(new Error('x'), { code: 'ENOENT' }))); return c; };
@@ -116,14 +117,26 @@ test('an LM Studio that is open already is not opened again; one the person open
   assert.equal(a.said.trim() + b.said.trim(), '', 'nothing was opened, so nothing is said');
 });
 
-test('a program that is not there, may not run or fails: lms is asked as before; only a refusal is said', scripts, async (t) => {
-  const gone = computer(t), refused = computer(t, { mode: 0o644 }), fails = computer(t, { body: 'exit 3' });
-  fs.rmSync(gone.program);
-  const [a, b, c] = await Promise.all([gone, refused, fails].map(async (pc) => start(t, pc, await freePort())));
-  for (const [pc, r] of [[gone, a], [refused, b], [fails, c]]) { assert.equal(pc.noStatus().filter((l) => l.startsWith('lms server start')).length, 1, pc.log().join('\n')); assert.match(r.why, /it said: Error: started hidden/); }
-  assert.equal(a.said.trim(), '');
-  assert.equal(b.said.trim(), "This computer did not let CanUEven open LM Studio's window. A security setting may block it.");
-  assert.doesNotMatch(b.said + b.why, /EACCES|My Programs/);
+test('a program that is not there or fails: lms is asked as before', scripts, async (t) => {
+  const gone = computer(t), fails = computer(t, { body: 'exit 3' }); fs.rmSync(gone.program);
+  const got = await Promise.all([gone, fails].map(async (pc) => start(t, pc, await freePort())));
+  got.forEach((r, i) => { const pc = [gone, fails][i]; assert.equal(pc.noStatus().filter((l) => l.startsWith('lms server start')).length, 1, pc.log().join('\n')); assert.match(r.why, /it said: Error: started hidden/); });
+  assert.equal(got[0].said.trim(), '');
+});
+
+test('a program this computer refuses is said, and LM Studio is not started another way, hidden', scripts, async (t) => {
+  const pc = computer(t, { mode: 0o644 }), r = await start(t, pc, await freePort());
+  assert.deepEqual(pc.noStatus(), []); assert.equal(r.running, false);
+  assert.match(r.why, /^This computer did not let CanUEven open LM Studio\. A security setting may block it\. Open LM Studio yourself/);
+  assert.doesNotMatch(r.said + r.why, /EACCES|My Programs/);
+  // what Windows says of a policy that forbids it is no EACCES: Node.js calls it UNKNOWN
+  const policy = computer(t), code = `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; const real = cp.spawn; cp.spawn = (file, ...rest) => { if (file === process.env.LM_STUDIO_PROGRAM) throw Object.assign(new Error('spawn UNKNOWN'), { code: 'UNKNOWN' }); return real(file, ...rest); }; syncBuiltinESMExports();`;
+  const u = await start(t, policy, await freePort(), { code }); assert.deepEqual(policy.noStatus(), []); assert.match(u.why, /did not let CanUEven open LM Studio/);
+});
+
+test('an LM Studio that was never opened is not opened: the first time is the person\'s, as Home says', scripts, async (t) => {
+  const pc = computer(t); fs.rmSync(path.join(pc.home, '.lmstudio'), { recursive: true });
+  const r = await start(t, pc, await freePort()); assert.deepEqual(pc.log(), []); assert.equal(r.running, false); assert.doesNotMatch(r.said, /Opening LM Studio/);
 });
 
 test('an LM Studio that does not come up, or was closed meanwhile: no hidden one is started beside it', scripts, async (t) => {

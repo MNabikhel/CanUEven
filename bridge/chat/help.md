@@ -54,6 +54,7 @@ zh: 请打开 LM Studio，进入 Developer 页，把服务器打开。公司电�
 place: home.model
 
 ## lm-no-window
+when: lm!=none, lm!=unopened
 ask: i cant open lm studio; lm studio does not open; lm studio wont open; lm studio has no window; where is the lm studio window; lm studio is in task manager but there is no window
 问: lm studio 打不开; 打不开 lm studio; lm studio 没有窗口; lm studio 的窗口在哪里
 en: It may be running without its window. Restart the computer, and open LM Studio before CanUEven.
