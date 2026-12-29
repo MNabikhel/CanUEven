@@ -203,7 +203,7 @@ test('Settings, Undo: the keyboard goes back to what was changed, not to the top
 test('a game for this computer: the keyboard is in the field, not lost with the button that is switched off', async () => {
   for (const id of ['app-build', 'app-build-glasses']) {
     const { page, $ } = screenOf();
-    const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+    const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, ownApps: null, watching: '', watchTurn: 0, refreshApps: async () => {} });
     $(id).focus(); await build('pong'); assert.equal(page.activeElement, $('app-want'), id);
   }
 });
@@ -396,7 +396,7 @@ test('Settings, Undo and Build with a click or a tap: the page does not jump and
   assert.equal(page.activeElement, top, 'nothing but the drawing moved the focus');
 
   const s = screenOf();
-  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $: s.$, document: s.page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $: s.$, document: s.page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, ownApps: null, watching: '', watchTurn: 0, refreshApps: async () => {} });
   s.$('app-build').matches = () => false;                      // tapped: no focus ring
   s.$('app-build').focus(); await build('pong'); assert.notEqual(s.page.activeElement, s.$('app-want'));
 });
@@ -435,6 +435,6 @@ test('a game for this computer that was wished before an AI was chosen: what bui
   assert.equal(status('there', COST)(job), `There is an AI now, so this can be built. ${COST}`);
   assert.equal(status('there', COST)({ state: 'failed', error: 'It broke.' }), `Could not be built. It broke. ${COST}`);
   const page = fakePage(), made = {}, sent = [], $ = (id) => (made[id] ??= page.createElement('button'));
-  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async (r) => { sent.push(r); return { id: 'g' }; }, note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async (r) => { sent.push(r); return { id: 'g' }; }, note() {}, t: (x) => x, ownApps: null, watching: '', watchTurn: 0, refreshApps: async () => {} });
   await Promise.all([build('ping pong', 'old'), build('ping pong', 'old')]); assert.deepEqual(sent, ['apps/old/delete', 'apps']);
 });
