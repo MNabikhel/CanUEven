@@ -303,3 +303,17 @@ test('"When?" is answered with "at half past eight tonight", and also when the r
   // a question is no reminder that waits for its time
   for (const asked of ['remind me what a haiku is', 'remind me why the sky is blue', 'remind me how many people came']) assert.deepEqual((await session(asked, 'at three')).timers, [], asked);
 });
+
+test('"the ten minute timer" is no reminder either, nor is "timer" in a Chinese sentence', async () => {
+  const PLANTS = 'remind me in ten minutes to water the plants', TEN = 'set a ten minute timer', FIVE = 'set a five minute timer', ZH = '十分钟后提醒我浇花', ZH_TEN = '定一个十分钟的计时器', kept = 'water the plants 600';
+  for (const [want, ...said] of [
+    ...['cancel the ten minute timer', 'stop my 10-minute timer', 'pause the ten minute timer', 'add five minutes to the ten minute timer', 'make the ten minute timer five minutes'].flatMap((order) => [[[kept], PLANTS, order], [[kept], PLANTS, order, order], [['- 300', kept], PLANTS, FIVE, order]]),
+    [['water the plants 1800'], 'remind me in half an hour to water the plants', 'cancel the half hour timer'],
+    ...['取消十分钟的计时器', '帮我 cancel 十分钟的 timer', '帮我 cancel 那个 timer', '取消 timer'].flatMap((order) => [[['浇花 600'], ZH, order], [['浇花 600'], ZH, ZH_TEN, order]]),
+    [['浇花 600 paused'], ZH, '暂停十分钟的提醒'], [['浇花 600'], ZH, '暂停十分钟的计时器'],
+    // the timer of that length beside it is meant, and none is asked about
+    [[kept], PLANTS, TEN, 'cancel the ten minute timer'], [['- 600 paused', kept], PLANTS, TEN, 'pause the ten minute timer'], [['- 900', kept], PLANTS, TEN, 'add five minutes to the ten minute timer'],
+    // the reminder can still be named by its length, and a start starts
+    [[], PLANTS, 'cancel the ten minute reminder'], [[], ZH, '取消十分钟的提醒'], [['- 600', '浇花 600'], ZH, '设一个十分钟的 timer'], [[], TEN, 'cancel the ten minute timer'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
+});

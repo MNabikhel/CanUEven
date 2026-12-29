@@ -222,15 +222,16 @@ function strangeName(said, timers) {
 // "The timer" is never a reminder, whatever is to be done with it and however the reminder was set: the glasses are told that it
 // was said (timer: true), and they know what runs and what has just rung (glasses/timer.js). "Stop", "cancel it" and "the
 // reminder" can still mean one.
-const THE_TIMER = /\b(?:the|my|that|this|our) (?:timer|countdown)\b|^(?:\w+ ){1,2}timer$|^timer off\b|计时|定时器|倒数/u, OF_REMINDERS = /\b(?:alarms?|clock|remind\w*|all|both|timers)\b|闹钟|闹铃|提醒|所有|全部|都/u;
+const THE_TIMER = /\b(?:the|my|that|this|our) (?:(?:[\w-]+[ -]){1,3}(?:minute|hour|second)s? )?(?:timer|countdown)\b|\p{Script=Han}.*\btimer\b|^(?:\w+ ){1,2}timer$|^timer off\b|计时|定时器|倒数/u, OF_REMINDERS = /\b(?:alarms?|clock|remind\w*|all|both|timers)\b|闹钟|闹铃|提醒|所有|全部|都/u;
 const DONE_TO_ONE = new Set(['stop', 'pause', 'resume', 'restart', 'add', 'set', 'show']);
 function noReminder(got, heard, now) {
   const timers = now.about?.timers ?? now.timers ?? [], last = now.about?.last, said = now.unplain ? { ...loosen(now.unplain), raw: now.unplain } : heard;
   const s = [...said.s.trim()].map((c) => HAN.get(c) ?? c).join('').replace(/[.!。！\s]+$/u, '');
   if (!timers.some(reminds) || !THE_TIMER.test(s) || OF_REMINDERS.test(s) || [said, heard].some((it) => namesIn(it.s, timers).named.length)) return got;
-  // "stop the timer" right after a reminder was set takes no reminder back
-  const asked = got?.tool && got.tool.do !== 'undo' ? got.tool : got && !got.say && !got.tool ? null : timerRequest(got?.say ?? heard.raw);
-  if (!asked || !DONE_TO_ONE.has(asked.do) || ['name', 'length', 'order', 'clock', 'all', 'reminder'].some((k) => asked[k])) return got;
+  // "stop the timer" right after a reminder was set takes no reminder back; and "cancel the ten minute timer" starts none
+  const guess = got?.say ? timerRequest(got.say) : null;
+  const asked = got?.tool && got.tool.do !== 'undo' ? got.tool : got && !got.say && !got.tool ? null : guess && guess.do !== 'start' ? guess : timerRequest(heard.raw);
+  if (!asked || !DONE_TO_ONE.has(asked.do) || ['name', 'order', 'clock', 'all', 'reminder'].some((k) => asked[k])) return got;
   // "set a timer for 5 pm for the pasta" is kept as a reminder is: just after it, "the timer" is that one
   if (timers.every(reminds) && last?.did === 'start' && last.label === timers[0].label && /\btimer\b/i.test(now.last?.text ?? '') && timerRequest(now.last.text)?.do === 'clock') return got;
   const sole = timers.filter((t) => !reminds(t)).length === 1;

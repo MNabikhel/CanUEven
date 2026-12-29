@@ -203,7 +203,7 @@ export default {
       const own = among.filter((t) => !t.at && !t.remind);
       if (times) return among.filter((t) => t.at && times.includes(clockOf(t)));
       if (order) return (reminder ? among.filter((t) => t.at || t.remind) : own.length ? own : among).slice(order - 1, order);
-      if (length) return among.filter((t) => t.seconds === length);
+      if (length) return (timer && own.length ? own : among).filter((t) => t.seconds === length);
       const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), wanted = plain(name ?? '');
       if (!wanted) return timer && own.length ? own : among;
       const exact = among.filter((t) => plain(t.label) === wanted);
