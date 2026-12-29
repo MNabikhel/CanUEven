@@ -277,7 +277,12 @@ test('the page: a slow second click where the accepting button has come is said 
   click(yes, 304, 398); assert.deepEqual(p.sent, []); assert.match(p.says(), /That press did not count/);
   await sleep(750); click(yes, 304, 398); await sleep(20); assert.deepEqual(p.sent, ['workiq/terms']); p.now = { step: 'signin', doing: '' }; p.part.stop();
   const q = await page(); await q.part.look(); q.button('I set this up before: go to the check').onclick(); await sleep(750); click(q.button('Back'), 300, 400); await sleep(750);
-  click(q.button("I accept Microsoft's terms"), 200, 400); await sleep(20); assert.deepEqual(q.sent, ['workiq/terms'], 'moved there on purpose'); q.now = { step: 'signin', doing: '' }; q.part.stop();
+  click(q.button("I accept Microsoft's terms"), 200, 400); await sleep(20); assert.deepEqual(q.sent, ['workiq/terms'], 'moved there on purpose');
+  // the yes failed, for want of internet: the same button comes back to the same place, and the press there is meant
+  q.now = { step: 'terms', doing: '', why: 'x' }; await sleep(1900); click(q.button("I accept Microsoft's terms"), 200, 400); await sleep(20); assert.deepEqual(q.sent, ['workiq/terms', 'workiq/terms']);
+  // but not one that was meant for Stop
+  await sleep(750); q.now = { step: 'terms', doing: 'terms', why: '' }; document.down({ clientX: 200, clientY: 400 }); q.now = { step: 'terms', doing: '', why: 'x' }; await sleep(1900); click(q.button("I accept Microsoft's terms"), 200, 400); await sleep(20); assert.equal(q.sent.length, 2);
+  q.now = { step: 'signin', doing: '' }; q.part.stop();
 });
 
 test('a save that finds the terms missing brings their button back', async () => {

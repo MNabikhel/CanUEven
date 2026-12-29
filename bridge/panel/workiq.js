@@ -69,7 +69,8 @@ export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
   }
   /** The yes to the terms is never a second click for something else, however slow: that one is said not to count. The next one does. */
   const meant = (e) => { if (!e?.detail || !spot || Math.hypot(e.clientX - spot.x, e.clientY - spot.y) > NEAR) return true; spot = null; twice = true; came = Date.now(); draw(); return false; };
-  go.onclick = (e) => { if (early() || sending || now?.doing) return; const at = step(); if (at === 'terms' && !meant(e)) return; const what = at === 'answered' ? 'check' : at; ask(`workiq/${what}`, { company: allowed(), ...(what === 'terms' ? { accept: true } : {}) }); };
+  go.onclick = (e) => { if (early() || sending || now?.doing) return; const at = step(); if (at === 'terms') { if (!meant(e)) return; pressed = null; }      // a yes that failed may be given again on the same place
+    const what = at === 'answered' ? 'check' : at; ask(`workiq/${what}`, { company: allowed(), ...(what === 'terms' ? { accept: true } : {}) }); };
   again.onclick = () => { if (!early() && !sending && !now?.doing) ask('workiq/signin', { company: allowed() }); };
   stop.onclick = () => { if (!early()) ask('workiq/stop', {}); };      // Enter held down, or pressed twice, is no Stop
   skip.onclick = () => { before = true; toTerms = false; draw(); words(); };
