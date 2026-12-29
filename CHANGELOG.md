@@ -7,7 +7,8 @@ see [Updating CanUEven](README.md#updating-canueven).
 ## 0.7.1
 
 A small version with repairs. It is still a beta: nobody has used it on real glasses yet. If you have 0.7.0, you need
-not scan the code again. Coming from an older one, read first what stands under 0.7.0.
+not scan the code again. Coming from an older one, read first what stands under 0.7.0. Finish timers and lists on the phone
+before you update, or leave its page open for two minutes afterwards.
 
 - **"Hears better" is set up with one press.** In **Settings**, under **Hearing**, read the lines about its licence and press
   **Set it up for me (243 MB)**. CanUEven switches it on, saves that and downloads it. How far it is stands in the same
@@ -29,7 +30,7 @@ not scan the code again. Coming from an older one, read first what stands under 
   questions before, look through its list for times that are not true.
 - **LM Studio opens with its window.** When CanUEven starts it, you now see it, and it stays open when CanUEven closes. Before, it
   ran hidden and could not always be opened. Minimise its window rather than close it: closing it can stop the answers.
-  A tick in **Settings** brings back the start without a window. If LM Studio still runs hidden from before,
+  If you want it to start without a window, take the tick away from **Open LM Studio's window** in **Settings**. If LM Studio still runs hidden from before,
   CanUEven leaves it alone and says how to get its window back: on Windows press Ctrl+Shift+Esc, choose LM Studio, press
   "End task", and open it again. This was tried with the real LM Studio on Linux only.
 

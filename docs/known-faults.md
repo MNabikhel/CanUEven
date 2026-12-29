@@ -26,6 +26,8 @@ back, say or type the change again.
 
 ## The screen says something that is not so
 
+- The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
+  chose ChatGPT or Claude. What you ask in that time goes to that company.
 - After you set a timer, "That is not what I said" takes the timer away but does not say so.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
 - With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
@@ -126,6 +128,9 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   says "Not noted yet", although it is there. The same with "I took my medicine" and "when did I last take my pills", and
   with 给宝宝喂奶了 and 上次喂宝宝是什么时候. Ask with the same words, or open the app and look at its list. **Do not go by "Not
   noted yet" alone before you give a medicine again.**
+- **Last Time:** its screen "Did you do it now?" is open, you ask it a question, and the answer goes away after about 4
+  seconds. A tap in that moment notes the entry on the screen as done now.
+- **Last Time,** asked while it is closed: the answer is right, but a tap then opens the list on the newest entry.
 - Ready Together: "the potatoes are in" said twice, then a swipe up: it says "Taken back", but they stay started.
 - Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it.
 
@@ -146,6 +151,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 ## Timers and lists
 
+- A timer runs and the phone's page is loaded again: a question about it in the first seconds can get "No timer on this
+  page". The timer still runs; "show my timers" shows it.
 - A double tap on a paused timer takes it away (the screen says "Double tap: remove"). A tap on the next
   screen brings it back, but saying "undo" does not.
 - A timer you try on the computer's first page, before an AI is ready: if the AI becomes ready while it runs, that
@@ -163,14 +170,7 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the
   glasses for up to 30 seconds (not tried again).
 
-- **Last Time:** its screen "Did you do it now?" is open, you ask it a question, and the answer goes away after about 4
-  seconds. A tap in that moment notes the entry on the screen as done now.
-- **Last Time,** asked while it is closed: the answer is right, but a tap then opens the list on the newest entry.
-
 ## Privacy and smaller things (not tried again)
-
-- The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
-  chose ChatGPT or Claude. What you ask in that time goes to that company.
 
 - A wish for an app with something private in it is noticed only by a list of words. "I have diabetes", said
   in answer to the app maker's question, goes to the company you chose.
