@@ -94,6 +94,7 @@ export const ZH = {
   'It is waiting for your answer to a question. Answer that first, under Apps on the computer.': '它在等你回答一个问题。请先在电脑上的“应用”里回答。',
   'The model ran out of room before the app was finished. Ask for something simpler, or choose another model to build apps.': '应用还没写完，模型就没有空间了。请要求简单一点，或者选择别的模型来制作。', 'The model declined to build this. Say it in other words, or choose another model to build apps.': '模型不愿意做这个。请换个说法，或者选择别的模型来制作。', 'The model could not get this app to work. Say it in other words, or ask for something simpler.': '模型没能让这个应用运行起来。请换个说法，或者要求简单一点。',
   'That question is not open any more.': '这个问题已经结束了。', 'That app is not here any more.': '这个应用已经不在了。', 'The model took too long to answer.': '模型太久没有回答。',
+  "LM Studio's server is off. Start it, or use another AI.": 'LM Studio 的服务器没有开。请启动它，或者改用别的 AI。',
   [LM_OFF]: '电脑上的 LM Studio 服务器没有回应。请启动它的服务器：可以在 CanUEven 里按启动按钮，也可以打开 LM Studio，在 Developer 页里打开服务器。',
   "LM Studio is not on this computer yet. Home shows how to get it, or how to use ChatGPT or Claude with your own key.": '这台电脑上还没有 LM Studio。“主页”上写着怎样安装它，或者怎样用你自己的密钥使用 ChatGPT 或 Claude。',
   'Paste your Anthropic API key first.': '请先粘贴你的 Anthropic API 密钥。', 'Paste your OpenAI API key first.': '请先粘贴你的 OpenAI API 密钥。',

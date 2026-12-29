@@ -76,6 +76,11 @@ export const HOME_PARTS = {
 };
 /** What is wrong with the model that answers, in this page's words. */
 export const faultSaid = (llm) => (llm.code === 'not loaded' ? 'LM Studio could not load the model. If it fails again, choose another model in Settings.' : llm.error);
+/** The same on Apps, right above the button that starts LM Studio's server: { why, canStart }. No button where pressing it would be refused again. */
+export function faultOnApps(llm, lm) {
+  const off = !llm.cloud && llm.code === 'unreachable' && !lm?.missing && !lm?.unopened, canStart = off && !lm?.refused;
+  return { canStart, why: off && !canStart ? lm.startWhy || llm.error : canStart && (llm.at ?? 'here') === 'here' ? "LM Studio's server is off. Start it, or use another AI." : faultSaid(llm) };
+}
 /** What Home shows now: { state, title, lead, stuck, scan }. stuck: the lead says what needs putting right. Answers in English.
  *  scan: a phone that is connected can be read along until it has scanned the code again (#scan-again). Not where the code stands anyway, nor over what stops everything.
  *  code: the code for the phone stands there too, because the phone can come before the AI does.
