@@ -358,7 +358,7 @@ const same = (a, b) => a.at === b.at && a.label === b.label;
 // ---- "move the call mum reminder to ten" -------------------------------------------------------
 // One reminder named by what it is for, today's or a saved one, and another time or day. Only an order that begins
 // the sentence; of two that fit, none is moved.
-const MOVE = /^(?:(?:ok|okay|hey|please|oh|actually|no|and|can you|could you|would you|will you)\b[,.]? *)*(?:move|change|push|put|shift|set|switch|reschedule|bring) (?:the|my|that) (?:(?!reminder\b)([\w' -]{2,40}?) )??reminder\b(.*)$/i;
+const MOVE = /^(?:(?:ok|okay|hey|please|oh|actually|no|and|can you|could you|would you|will you)\b[,.]? *)*(?:move|change|push|put|shift|set|switch|reschedule|bring) (?:the|my|that) (?:(?!reminder\b)([\w\u3400-\u9fff' -]{2,40}?) )??reminder\b(.*)$/i;
 const ZH_MOVE = /^(?:请|帮我|麻烦你?)?(?:把)?(.{0,20}?)的?提醒(?:的时间|时间)?(?:改|挪|调|移|换|推迟|延)(?:到|成|为|至)(.+?)(?:吧)?$/u;
 /** { day, part, time } when the words say a time or a day and nothing else. */
 function newTime(words) {
