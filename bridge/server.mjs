@@ -39,7 +39,7 @@ import { makeProvider } from './providers.mjs';
 import { stopCopilot } from './copilot.mjs';
 import { firstOf, makerOf } from './copilot-models.mjs';
 import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
-import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
+import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
@@ -2101,7 +2101,7 @@ async function pcView() {
     addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
     phoneWay: phoneWayNow(), codeAt: seal.changedAt(),                       // codeAt: the code was used, so another one is shown now
     targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
-    encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
+    settingsShut: settingsUnseen(paths.settings), encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
     wishesTo: cfg.builder?.provider.cloud ? companyFor(cfg.builder) : '',      // wishes for apps leave this computer for this company
   };

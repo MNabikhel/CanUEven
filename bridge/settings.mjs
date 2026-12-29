@@ -40,6 +40,8 @@ export function withoutSecrets(env = process.env) {
  *  One that is there and holds nothing that can be read is said once, never with what is in it. */
 const told = new Set();
 const unseen = new Set();                  // files that never opened: what the screen shows is not what is in them
+/** Did it never open since the start? Home says so. */
+export const settingsUnseen = (file) => unseen.has(file);
 export function loadSettings(file) {
   const tell = (what) => { if (!told.has(file)) console.log(`${what}, so CanUEven uses its usual settings now: ${file}`); told.add(file); };
   let text;

@@ -10,7 +10,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, settingsUnseen, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
 import { KEYS_AT } from '../panel/keys.js';
 import { cleanEnv, SETTING_NAMES, held, fullDisk, utf16 } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
@@ -576,11 +576,11 @@ test('the settings file: held for some seconds at the start it is still read, an
   try {
     const long = held(t, f, { times: 20, code: 'EBUSY' }); loadSettings(f); long(); assert.equal(process.env[name], 'from-file', 'two seconds');
     delete process.env[name];
-    const never = held(t, f); loadSettings(f); never(); assert.equal(process.env[name], undefined);
+    const never = held(t, f); loadSettings(f); never(); assert.equal(process.env[name], undefined); assert.equal(settingsUnseen(f), true, 'for Home');
     // it can be opened again now, but the screen shows the usual settings: saving them would put them over the real ones
     assert.throws(() => saveSettings(f, { REMOTE_URL: '' }), (e) => e.status === 500 && /could not be opened when CanUEven started.*nothing was changed.*start it again/s.test(e.message));
     assert.equal(fs.readFileSync(f, 'utf8'), before);
-    loadSettings(f); saveSettings(f, { REMOTE_URL: '' }); assert.equal(fs.readFileSync(f, 'utf8'), `${name}=from-file\n`, 'read after all');
+    loadSettings(f); assert.equal(settingsUnseen(f), false); saveSettings(f, { REMOTE_URL: '' }); assert.equal(fs.readFileSync(f, 'utf8'), `${name}=from-file\n`, 'read after all');
   } finally { log.mock.restore(); delete process.env[name]; delete process.env.REMOTE_URL; fs.rmSync(f, { force: true }); }
 });
 

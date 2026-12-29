@@ -334,7 +334,7 @@ cloud services, Microsoft's program and connected services.
   lines included, and the next page of the same phone takes it back. The copy is in no file and no log, and no model reads
   it. It goes with "forget everything", when Work IQ is switched on or off, when CanUEven closes, and at the latest about a day
   after that phone was last heard. A phone is known by a random mark that it keeps; another phone does not get the copy. With two pages open on one
-  phone, the one opened last counts.
+  phone, the one opened last counts. "Forget everything" gives the phone a new mark; the mark goes to no model and into no log.
   A page that comes with an old code on the same Wi-Fi, in the open, leaves no copy and gets none. While Work IQ is on, only an
   encrypted connection carries it, like every answer.
 - **What you ask it to keep stays on your computer.** The table shows every file with something of

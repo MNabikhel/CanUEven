@@ -69,7 +69,8 @@ export default {
       loading = true;
       let was = null;
       try { was = JSON.parse(await carry.load()); } catch { /* nothing there yet */ }
-      own = /^[0-9a-f]{32}$/.test(was?.mark ?? '') ? was : { mark: newMark(), n: 0, has: 0 };
+      // everything was forgotten while no page was open: a new mark then, too
+      own = /^[0-9a-f]{32}$/.test(was?.mark ?? '') && (was.wiped === undefined || !carry.ready() || was.wiped === carry.wiped()) ? was : { mark: newMark(), n: 0, has: 0 };
       if (own !== was) keep();
       loading = false;
     }
@@ -145,7 +146,11 @@ export default {
       covered(by) { if (seen && by !== 'timer') over(); },
       away() { if (seen) over(); },
       empty: () => !missed.length && !note,
-      forget() { turn++; over(); },
+      /** The mark goes too: nothing from now on is known by the one from before. */
+      forget() {
+        turn++; missed = []; note = ''; seen = false;
+        if (own) { own = { mark: newMark(), n: 0, has: 0 }; there = noted = 'null'; theirs = behind = false; keep(); }
+      },
       /** Work IQ went off: what was up is still said, and goes nowhere any more. */
       shelve() { turn++; for (const m of missed) m.held = true; },
       stepped() {},

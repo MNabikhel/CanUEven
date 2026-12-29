@@ -189,6 +189,12 @@ test('the real server over the network address: back after a new connection, for
   assert.deepEqual(await post(again, 'carried', { mark, n: 2, kept, wiped: '', work: 0 }), { later: true }, 'a page that has not heard of it yet leaves nothing');
 });
 
+test('"forget everything" gives the phone a new mark, also when no page was open', async () => {
+  const phone = aPhone(), one = await open(phone), mark = () => JSON.parse(phone.store).mark; one.tools.take(minutes(50, 'tea')); await one.pass();
+  const first = mark(); wiped = 'once'; dropCarried(); one.page.seen = wiped; one.tools.forgetAll(); await one.pass(); const second = mark(); assert.notEqual(second, first);
+  one.tools.take(minutes(40, 'rice')); await one.pass(); assert.equal(mark(), second);
+  wiped = 'twice'; dropCarried(); const two = await open(phone); assert.notEqual(mark(), second); assert.deepEqual([two.names(), two.drawn], [[], []], 'and nothing is said to be gone: it was meant so');
+});
 test('two pages of one phone: the older one never puts its state over the newer one, and counts again once that is closed', async (t) => {
   t.mock.method(Date, 'now', () => clock);                                          // the computer's clock is the same one here
   const phone = aPhone(), one = await open(phone);
