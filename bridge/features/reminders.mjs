@@ -327,6 +327,8 @@ function named(items, name) {
 }
 
 // ---- "no, make that ten", right after a reminder was offered or set ----------------------------
+/** Did this sentence bring a reminder's card, tapped or not? (talk/timer.mjs) */
+export const reminderCard = (turn) => Boolean(turn && latest?.item && latest.turn === turn);
 let latest = null;                         // { turn, asked, item, id, before: the ones it takes the place of }, or item: null
 const BACK = /^(?:(?:no|wait|actually|oh|sorry)[,.]? )*(?:(?:cancel|delete|remove|undo|forget|scratch) (?:that|it|this|the reminder|that reminder|that one)|undo)(?: please)?$/i;
 const ZH_BACK = /^(?:(?:不对|不|算了)[，, ]*)*(?:取消|删掉|删除|撤销)(?:掉)?(?:它|这个|那个)?(?:提醒)?(?:吧)?$/u;

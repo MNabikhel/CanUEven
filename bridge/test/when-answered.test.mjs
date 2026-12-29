@@ -114,3 +114,52 @@ test('a correction after a reminder that was not set is about that reminder, and
   await last(BREAD, PILLS, 'make the bread timer nine minutes'); assert.deepEqual(running, ['bread 540']);
   assert.equal(await last('remind me at 5 pm to call Anna', 'at six'), 'MODEL'); assert.equal(running.length, 1);
 });
+
+/** Typed on the computer, where a reminder for today is saved too. '<yes>' presses the button of its card. The last answer. */
+async function typed(...said) {
+  await w.post('reset', {}); let got;
+  for (const text of said) {
+    if (text === '<yes>') await w.post('do/reminders-yes', { id: got.tool.id }, { from: 'computer', headers: { 'Content-Type': 'application/json' } });
+    else got = await w.ask(text, { from: 'computer', query: `zone=${encodeURIComponent(HERE)}` });
+  }
+  return got;
+}
+test('a reminder that stands on its card, or was saved, is moved: there are never two', async () => {
+  for (const [first, ...rest] of [['remind me at three pm to call Anna', 'no, at four', 'make it four'], ['下午三点提醒我给安娜打电话', '不对，四点']]) for (const said of rest) for (const yes of [['<yes>'], []]) {
+    const got = await typed(first, ...yes, said), what = `${first} ${yes} ${said}: ${JSON.stringify(got)}`;
+    assert.equal(got.tool?.kind, 'reminders', what); assert.match(got.tool.text, /16:00/, what);
+    if (yes.length) assert.match(got.tool.text, /(?:Instead of|代替|取代|替换|换掉)[^\n]*15:00/, what);
+    if (yes.length) await w.post('do/reminders-yes', { id: got.tool.id }, { from: 'computer', headers: { 'Content-Type': 'application/json' } });
+    const all = JSON.stringify(await typed('what reminders do I have'));
+    assert.ok(!all.includes('15:00'), all);
+    const gone = await typed('cancel all my reminders'); if (gone.tool) await w.post('do/reminders-yes', { id: gone.tool.id }, { from: 'computer', headers: { 'Content-Type': 'application/json' } });
+  }
+});
+
+test('a day alone keeps the hour that was said', async () => {
+  const TEN = 'remind me at ten to call Anna', at = (time) => last(`${ANNA} ${time}`);
+  for (const [said, whole] of [['tomorrow', 'tomorrow at ten am'], ['friday', 'on friday at ten am'], ['tomorrow morning', 'tomorrow at ten am'], ['in two days', 'in two days at ten am'], ['on friday evening', 'on friday at ten pm'], ['no, tomorrow at nine', 'tomorrow at nine'], ['tonight', 'at ten pm'], ['in two hours', 'in two hours']]) assert.equal(await last(TEN, said), await at(whole), said);
+  assert.equal(await last('remind me at ten am to call Anna', 'tomorrow'), await at('tomorrow at ten am'));
+  for (const [said, whole] of [['明天', '明天上午十点'], ['周五', '周五上午十点'], ['后天', '后天上午十点'], ['明天早上', '明天上午十点']]) assert.equal(await last('十点提醒我给安娜打电话', said), await last(`${whole}${ZH}`), said);
+});
+
+test('"no, Friday" after an answered "When?" puts the reminder right, and one of next week stays in next week', async () => {
+  assert.equal(await last(ANNA, 'on thursday at nine', 'no, Friday'), await last(`${ANNA} on friday at nine`));
+  assert.equal(await last(ANNA, 'in ten minutes', 'no, twenty'), 'timer call Anna 1200'); assert.deepEqual(running, ['call Anna 1200']);
+  const RENT = 'remind me next week to pay the rent';
+  assert.equal(await last(RENT, 'friday at nine', 'no, thursday'), await last(RENT, 'thursday at nine'));
+});
+
+test('an English reminder with a Chinese name in it is answered in English, or in Chinese', async () => {
+  const MUM = 'remind me to call 妈妈';
+  for (const time of ['tomorrow at nine', 'at 3pm', 'in ten minutes']) { const whole = await last(`${MUM} ${time}`); assert.match(whole, /妈妈/, time); assert.equal(await last(MUM, time), whole, time); }
+  assert.equal(await last(MUM, '下午三点'), 'timer call 妈妈 at 15:00');
+});
+
+test('"cancel it" after "When?" is about the reminder, and a timer that runs is left alone', async () => {
+  const BREAD = 'set a 20 minute bread timer';
+  for (const said of [[ANNA, 'cancel it'], ['remind me at ten to call Anna', 'cancel it'], [ANNA, 'forget it']]) { assert.match(await last(BREAD, ...said), /No reminder was set|^OK/, said.join(' > ')); assert.deepEqual(running, ['bread 1200'], said.join(' > ')); }
+  assert.match(await last(BREAD, ZH, '取消它'), /没有设置提醒/); assert.deepEqual(running, ['bread 1200']);
+  await last(BREAD, ANNA, 'cancel the bread timer'); assert.deepEqual(running, []);
+  await last(BREAD, 'cancel it'); assert.deepEqual(running, []);
+});
