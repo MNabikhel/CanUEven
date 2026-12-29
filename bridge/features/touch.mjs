@@ -19,11 +19,11 @@ const POLITE = /^(?:(?:hey|ok|okay|please|now|so|can you|could you|would you|i w
 const APP = '(?:this|this app|this thing|the app|the glasses|these glasses|can you even|canueven)';
 const THESE = `(?:it|these|${APP})`;
 const TALK = '(?:the |this |our |my )?(?:whole )?(?:conversation|chat|history)';
-const DROP = '(?:forget|delete|erase|clear|wipe)', MINE = '(?:questions|answers|voice|words|data|conversations?|recordings|chats?)';
+const DROP = '(?:forget|delete|erase|clear|wipe)', MINE = '(?:questions|answers|voice|words|data|conversations?|recordings|chats?|notes)';
 const EN = [
   ['help', /^(?:help|help me|i need help|(?:show|open)(?: me)?(?: the)? help|what (?:else )?can you do(?: for me)?|what (?:else )?can you help(?: me)? with|what are you able to do|what (?:else )?can i (?:say|ask)(?: to)? you|what (?:else )?can (?:these|the|my) glasses do|show me what you can do|show me around)$/i],
   ['guide', /^(?:(?:show|start|repeat|open)(?: me)? )?(?:the )?(?:first steps?|tour|tutorial|introduction)(?: again)?$/i],
-  ['hold', new RegExp(`^(?:what (?:do|did|have) you (?:hold|held|fold|keep|kept|store|stored|save|saved|remember|remembered|record|recorded)(?: (?:about|on|of) me)?|what do you (?:know about|have on) me|do you (?:keep|store|save|record|remember) (?:me|this|anything|everything|my ${MINE}|what i (?:say|said|ask))|are you (?:recording|listening)(?: to)?(?: me)?(?: now| right now)?|is (?:the |your )?(?:microphone|mic) on(?: now| right now)?|where do my ${MINE} go|who can (?:see|hear|read) (?:my ${MINE}|what i (?:say|ask))|${LEAVES})$`, 'i')],
+  ['hold', new RegExp(`^(?:what (?:do|did|have) you (?:hold|held|fold|keep|kept|store|stored|save|saved|remember|remembered|record|recorded)(?: (?:about|on|of) me)?|what do you (?:know about|have on) me|do you (?:keep|store|save|record|remember) (?:me|this|anything|everything|my ${MINE}|what i (?:say|said|ask))|are you (?:recording|listening)(?: to)?(?: me)?(?: now| right now)?|is (?:the |your )?(?:microphone|mic) on(?: now| right now)?|where (?:do my ${MINE} go|are my ${MINE} (?:kept|saved|stored))|who can (?:see|hear|read) (?:my ${MINE}|what i (?:say|ask))|${LEAVES})$`, 'i')],
   ['forget', new RegExp(`^(?:${DROP} (?:everything|it all|all of it|all of this|everything (?:(?:that )?you (?:know|have|hold|keep|kept|saved|stored|remember) )?(?:about|on|of|from) me|(?:everything|all) (?:i|we)(?: have|'ve)?(?: just)? (?:said|asked|talked about)|(?:everything|all)(?: that)? i(?: have|'ve)? told you|(?:all )?(?:of )?my data|your memory)|forget all)(?: now)?$`, 'i')],
   ['new', new RegExp(`^(?:(?:${DROP}|end|reset) (?:${TALK}|what we(?: have|'ve)?(?: just)? (?:said|talked about))|(?:(?:start|begin)(?: a)? )?(?:new|fresh) (?:conversation|chat|topic)|start (?:over|again from the beginning)|change (?:the )?(?:topic|subject))$`, 'i')],
   ['model', /^(?:which|what) (?:ai |language )?model (?:is this|are you|do you use|are you using|is (?:this|it) using|am i (?:using|talking to))$/i],
@@ -50,7 +50,7 @@ const ZH_DROP = '(?:忘掉|忘记|忘了|删掉|删除|删了|清除|清空)', Z
 const ZH = [
   ['help', /^(?:帮助|帮帮我|打开帮助|显示帮助|你(?:还)?(?:能|会|可以)(?:帮我)?(?:做|干)?(?:什么|些什么|哪些事)|你(?:还)?有(?:什么|哪些)功能|我(?:还)?(?:能|可以)问(?:你)?(?:什么|些什么)|我(?:还)?(?:能|可以)对你说(?:什么|些什么))$/u],
   ['guide', /^(?:再)?(?:看|看看|显示|打开)?(?:一下|一遍)?(?:新手)?(?:教程|入门|第一步)$/u],
-  ['hold', /^(?:你(?:都)?(?:保存|存|记住|记录|留)了?(?:我的?)?(?:什么|些什么|哪些东西)|你(?:知道|了解)我(?:的)?什么|你(?:在|会|有没有|没有)(?:录音|听|听我说话)|麦克风(?:现在)?(?:是)?开着的?|我的问题(?:会)?(?:发|送|传)到哪里?|谁能(?:看到|听到)(?:我的问题|我说的话))$/u],
+  ['hold', /^(?:你(?:都)?(?:保存|存|记住|记录|留)了?(?:我的?)?(?:什么|些什么|哪些东西)|你(?:知道|了解)我(?:的)?什么|你(?:在|会|有没有|没有)(?:录音|听|听我说话)|麦克风(?:现在)?(?:是)?开着的?|我的问题(?:会)?(?:发|送|传)到哪里?|谁能(?:看到|听到)(?:我的问题|我说的话)|[谁誰]能看到我的(?:[笔筆][记記]|[记記]事)|我的(?:[笔筆][记記]|[记記]事)都?(?:保存|存|放)在哪[里裡裏]?|你[会會]?(?:保存|存)我的(?:[笔筆][记記]|[记記]事)[吗嗎]?)$/u],
   ['hold', new RegExp(`^(?:${ZH_LEAVES})$`, 'iu')],
   ['forget', new RegExp(`^(?:${ZH_DROP}${ZH_ALL}|把?${ZH_ALL}(?:都|全)?${ZH_DROP})$`, 'u')],
   ['forget', new RegExp(`^${ZH_DROP}我(?:告诉|跟)(?:过)?你(?:说)?(?:过)?的?(?:一切|所有|全部)(?:的)?(?:东西|内容|事情?|话)?$`, 'u')],
