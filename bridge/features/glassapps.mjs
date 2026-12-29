@@ -4,14 +4,16 @@
 import crypto from 'node:crypto';
 import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
-import { dropHeard } from './hears.mjs';
+import hears, { dropHeard } from './hears.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { together } from '../builder/together.mjs';
 import { howTo } from '../builder/howto.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
+import { meantLine } from '../assistant/meant.mjs';
 import { zoneLine } from './connect.mjs';
 import { apart, digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
 
+const MOST_OFFERED = 5;                    // lines to choose from on one screen (glasses/meant.js)
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
 
 let store = null, runner = null, connectors = null;
@@ -67,16 +69,18 @@ export function named(apps, said, { heard = false, sure = false } = {}) {
 const byEar = (apps, said, most) => apps.filter((a) => [a.name, a.zh?.name].some((n) => n && soundsApart(n, said) <= most));
 // words that say which app without naming one: "the last app", "the new app", 这个应用
 const NO_NAME = /^(?:first|last|next|new|old|other|another|same|right|wrong|best|good|main|little|small|more|whole|only|this|that|web|phone|mobile|free|daily|store|game|all|any|one|two|fun|own|its|our|the)$|^(?:一|这|這|那|新|旧|舊|其他|别|別|手机|手機|网页|網頁|所有|什么|什麼)/iu;
-/** "the push-up app" for Push-Up Counter. holds: the apps with these words, whole and in a row, somewhere in a longer name
- *  (of Chinese, these characters); begins: those whose name starts with them. Only for what is said with the word "app". */
+/** "push-up" and "Push-Ups" are one; "news" is not the word "new". */
+const single = (sound) => { const one = sound.replace(/(?<=[a-z]{2}[^s\W\d])s$/, ''); return NO_NAME.test(one) ? sound : one; };
+/** "the push-up app" for Push-Up Counter and for Push-Ups. holds: the apps with these words, whole and in a row, somewhere in a longer
+ *  name (of Chinese, these characters); begins: those whose name starts with them. Only for what is said with the word "app". */
 function partly(apps, said) {
-  const part = said.replace(/^(?:(?:the|my|our) |我的)/i, '').trim(), want = soundOf(part), han = /\p{Script=Han}/u.test(part);
+  const part = said.replace(/^(?:(?:the|my|our) |我的)/i, '').trim(), want = single(soundOf(part)), han = /\p{Script=Han}/u.test(part);
   if (NO_NAME.test(part) || want.length < (han ? 2 : 3)) return { begins: [], holds: [] };
   // where in the name they stand: 0 at its start, above 0 further on, -1 nowhere
   const at = (name) => {
     if (han) return /\p{Script=Han}/u.test(name) && soundOf(name) !== want ? soundOf(name).indexOf(want) : -1;
     const words = name.split(/\s+/);
-    for (let from = 0; from < words.length; from++) for (let to = from + 1; to <= words.length; to++) if (to - from < words.length && soundOf(words.slice(from, to).join(' ')) === want) return from;
+    for (let from = 0; from < words.length; from++) for (let to = from + 1; to <= words.length; to++) if (single(soundOf(words.slice(from, to).join(' '))) === want) return from;
     return -1;
   };
   const where = apps.map((app) => ({ app, at: [app.name, app.zh?.name].filter(Boolean).map(at).filter((n) => n >= 0) })).filter((x) => x.at.length);
@@ -102,14 +106,19 @@ export function appWish(text, apps, { heard = false } = {}) {
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
       // "open store", "open dead board": a name heard with one letter or one sound wrong is offered, not opened
       if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s) && !/^(?:(?:my|our) |我的)/i.test(said)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
+      // 删掉俯卧撑, without the word for an app: three characters or more that begin the name of one app of one's own. Offered, not done
+      const own = !inner && what !== 'close' && /^\p{Script=Han}{3,}$/u.test(said) ? partly(apps, said) : null;
+      if (own?.begins.length === 1 && own.holds.length === 1 && !own.begins[0].included) return { do: 'several', what: what === 'open' ? 'near' : 'part', apps: own.begins };
       if (!inner) continue;
-      const app = named(apps, inner, how);
+      // "the note app" is Notes, also beside Tea Notes
+      const alone = apps.filter((a) => sounds(a).some((n) => single(n) === single(soundOf(inner)))), app = named(apps, inner, how) ?? (alone.length === 1 ? alone[0] : null);
       if (app) return found(app);
       // the first words of one app's name, and of no other's: that one (a deletion still asks, with the whole name). Of several,
-      // opening asks which; deleting takes none
+      // or further on in a name ("the counter app"): offered to choose from
       const { begins, holds } = partly(apps, inner);
       if (begins.length === 1 && holds.length === 1) return found(begins[0]);
-      if (begins.length && what === 'open') return { do: 'several', what: 'near', apps: holds };
+      if (holds.length && what === 'open') return { do: 'several', what: 'near', apps: holds };
+      if (holds.length && holds.length <= MOST_OFFERED && what === 'delete') return { do: 'several', what: 'part', apps: holds };
       // "open the Promise app": nearly the name, and the word "app"
       const bareName = inner.replace(/^(?:the|my) /i, ''), like = what === 'open' && how.sure ? namesIn(bareName.toLowerCase(), apps).filter((m) => m.to - m.from === bareName.length) : [];
       if (like.length === 1) return found(like[0].app);
@@ -157,7 +166,11 @@ const glassapps = {
   async match(text, ctx) {
     if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|关|關|退出|显示|顯示/i.test(text)) return null;
     const { store: apps } = glassApps(ctx);
-    if (!/\p{Script=Han}/u.test(text)) return appWish(text, apps.list(), { heard: !ctx.typed });
+    if (!/\p{Script=Han}/u.test(text)) {
+      const wish = appWish(text, apps.list(), { heard: !ctx.typed });
+      // "stop the focus tree": an app that listens for that ends what it runs, after a tap (hears.mjs). "Close" leaves it running
+      return wish?.do === 'close' && /\bstop\b/i.test(text) && (await hears.match(text, ctx))?.waits ? null : wish;
+    }
     // both in the same Chinese script: 喝水记录 is the app 喝水記錄
     const all = apps.list(), script = async (t) => (await ctx.script?.(t.replace(/計畫/g, '計劃'))) ?? t;
     const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });
@@ -192,6 +205,12 @@ const glassapps = {
       if (together.of(asked.app.id)) together.end();           // said, not a new version: it ends at once
       if (run.runsOn(asked.app.id)) return { reply: zh ? `“${asked.app.name}”已关闭，但它的提醒还会来。要停止，请打开这个应用。` : `${asked.app.name} is closed, but its reminder still comes. To stop that, open the app.` };
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
+    }
+    if (asked.do === 'several' && asked.what === 'part') {                  // a tap in the list of apps opens: what to delete is chosen on a card, and then asked about
+      const offers = await Promise.all((await listed(asked.apps, ctx)).map(async ({ name }) => ({ say: zh ? `删除应用${name}` : `Delete the app ${name}`, label: await ctx.script(zh ? `删除应用“${name}”` : `Delete "${name}"`) })));
+      const which = offers.length > 1, lines = offers.map((o) => `“${o.say}”`);
+      const reply = !which ? meantLine(zh ? '删' : '', offers) : zh ? `要哪一个？现在还什么都没做。请说${lines.join('，或')}。` : `Which one? Nothing is done yet. Say ${lines.join(', or ')}.`;
+      return { reply: await ctx.script(reply), tool: { kind: 'meant', do: 'show', ...(which ? { which } : {}), lang: ctx.lang, offers } };
     }
     if (asked.do === 'several') {
       const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的“应用”里删除。' : 'Two have that name. Delete under Apps.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
@@ -280,6 +299,8 @@ export const byName = {
   name: 'app',
   async match(text, ctx) {
     const asked = await glassapps.match(text, { ...ctx, typed: true });      // typed: to the letter, no near names
+    // "delete the app Tea Timer" is the app too, not the timer called tea: the word "app" says so
+    if (asked?.do === 'delete' && /\bapp\b|应用|應用|小程/i.test(text)) return asked;
     if (asked?.do !== 'open' && !(asked?.do === 'several' && asked.what === 'open')) return null;
     const { name } = asked.app ?? asked.apps[0], one = !/\p{Script=Han}/u.test(name) && !/[\s-]/.test(name.trim());
     return one && !/\b(?:open|launch|app)\b/i.test(text) ? null : asked;

@@ -134,6 +134,8 @@ function changing(hands, id, before) {
     note: now,                                                              // the engine looks when the app is ready, so a later change is noticed
   };
 }
+/** Nobody is there to build it (builder/maker.mjs, unbuilt): that, and no build is waited for. */
+const notBuilt = ({ none, text }) => ({ ...say(text, text), place: '', needsAi: none });
 const BEING_BUILT = say('It is being built. That takes a few minutes.', '正在制作，需要几分钟。');
 
 // ---- what is wrong --------------------------------------------------------------------
@@ -454,9 +456,11 @@ export const ACTIONS = {
     async run(hands, { wish }) {
       const got = await call(hands, 'POST', 'own-apps-build', { request: wish });
       if (got.computer) {
-        const job = hands.pages.build(wish);
+        const job = hands.pages.build(wish), not = await hands.pages.unbuilt?.(job);
+        if (not) return notBuilt(not);
         return { ...BEING_BUILT, work: { id: job.id }, job: { id: job.id, page: true } };
       }
+      if (got.unbuilt) return notBuilt(got.unbuilt);
       return { ...BEING_BUILT, work: { id: got.id }, job: { id: got.id } };
     },
   },
@@ -466,7 +470,8 @@ export const ACTIONS = {
     done: done('It is being changed.', '正在修改。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.change', values, async (app) => {
       const before = await stamp(hands, app.id);
-      const { id, same } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      const { id, same, unbuilt } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      if (unbuilt) return notBuilt(unbuilt);
       if (same) return say('It is already like that.', '已经是这样了。');
       return { ...BEING_BUILT, work: { id }, job: { id, change: true }, change: id === app.id ? changing(hands, id, before) : undefined };
     }),
@@ -477,7 +482,8 @@ export const ACTIONS = {
     done: done('It is being repaired.', '正在修复。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.repair', values, async (app) => {
       const before = await stamp(hands, app.id);
-      const { id } = await call(hands, 'POST', 'own-apps-repair', { id: app.id });
+      const { id, unbuilt } = await call(hands, 'POST', 'own-apps-repair', { id: app.id });
+      if (unbuilt) return notBuilt(unbuilt);
       return { ...BEING_BUILT, work: { id }, job: { id, change: true }, change: id === app.id ? changing(hands, id, before) : undefined };
     }),
   },

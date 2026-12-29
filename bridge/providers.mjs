@@ -275,9 +275,11 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     // a company's account codes and error pages mean nothing on the glasses
     if (r.status === 429 && cloud && /request too large/i.test(detail)) return `That is too much for this ${name} account to take at once. Ask something shorter.`;   // waiting does not help
     if (r.status === 429 && cloud) return `${name} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at ${name}.`;
-    if (cloud && r.status >= 500 && /^\s*</.test(text)) return `${name} had a problem answering (error ${r.status}). Try again in a minute.`;
+    if (cloud && r.status >= 500 && !TOO_LONG.test(detail)) return `${name} had a problem answering (error ${r.status}). Try again in a minute.`;
     if (!cloud && r.status === 503) return notThereYet().message;
     if (!cloud && inPlainWords(detail)) return inPlainWords(detail);
+    // only words that say nothing: "Failed to load ..." and the like are kept
+    if (!cloud && r.status >= 500 && /^\W*(?:internal (?:server )?error)?\W*$/i.test(detail)) return `The model server had a problem answering (error ${r.status}). Try again. If it goes on, restart the model server.`;
     if (r.status === 429) return `${name} says: too many requests, or the account is out of credit. ${detail}`.slice(0, 300);
     return `${cloud ? name : 'The model server'} answered ${r.status}: ${detail}`.slice(0, 300);
   }

@@ -335,7 +335,8 @@ computer, keep the setting your company chose.
 The code uses Even's developer mode, so the app on the glasses stops when the phone
 locks or the Even app goes to the background. Scan the code again to bring it back. A
 question you were still speaking then is not answered. Nothing rings while the app is stopped. After the scan, timers,
-today's reminders and lists come back if CanUEven kept running, and you are told what ran out meanwhile.
+today's reminders and lists come back, and you are told what ran out meanwhile. If CanUEven on the computer was
+closed while the app was stopped, they are gone, and the glasses say so.
 
 ## When the phone is not on the same Wi-Fi
 

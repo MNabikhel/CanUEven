@@ -495,6 +495,18 @@ test('a question that nobody answered comes back, and an app lost with a restart
   const l = glasses([{ id: 'a', state: 'building', step: 'writing' }, { id: 'a', state: 'gone' }]);
   l.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await l.pass(1); l.tools.close(); await l.pass(8); assert.match(l.on(), /not being built any more/);
 });
+test('CanUEven was closed during a build or a change: what can be touched is said, and an app that was being changed is as it was and opens', async () => {
+  const lost = async (lang, change) => {
+    const g = glasses([{ id: 'a', name: 'Laps', state: 'building', step: 'writing', change }, { id: 'a', state: 'gone' }]);
+    g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang, change }); await g.pass(12); return g;
+  };
+  for (const [lang, build, change] of [['en', 'The app is not being built any more.\nAsk for it again.\n\nTap: say it again   Double tap: close', 'The app is not being changed any more.\nThe app is as it was.\n\nTap: open   Double tap: close'],
+    ['zh', '这个应用已经不在制作了。\n请再说一次。\n\n轻点：再说一次   点两下：关闭', '这个应用已经不在修改了。\n应用还是原来的样子。\n\n轻点：打开   点两下：关闭'],
+    ['zh-Hant', '這個應用已經不在製作了。\n請再說一次。\n\n輕點：再說一次   點兩下：關閉', '這個應用已經不在修改了。\n應用還是原來的樣子。\n\n輕點：打開   點兩下：關閉']]) {
+    assert.equal((await lost(lang, false)).on(), build); assert.equal((await lost(lang, true)).on(), change);
+  }
+  const g = await lost('en', true); g.tools.tap(); await g.pass(1); assert.equal(g.posts.find(([n]) => n === 'app-open')?.[1].id, 'a');
+});
 test('LM Studio on another network does not build either, unless it was allowed', () => {
   assert.throws(() => makeBuilder({ BUILD_PROVIDER: 'lmstudio', PROVIDER: 'openai', LLM_URL: 'https://models.example.com/v1' }, { cloud: true }), /not on this PC/);
   assert.equal(makeBuilder({ BUILD_PROVIDER: 'lmstudio', PROVIDER: 'openai', LLM_URL: 'https://models.example.com/v1', ALLOW_REMOTE: '1' }, { cloud: true }).own, true);

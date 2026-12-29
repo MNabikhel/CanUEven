@@ -28,6 +28,11 @@ test('"帮我记着…" is offered as a note, as "帮我记住…" is; what is n
   for (const text of ['帮我记着点时间', '记着单词的方法有哪些', '他还记着那件事', '记着别人名字的方法是什么', '记着', '帮我记着了吗', '你还记着我的生日吗', '记着带伞有用吗', '记着，下次别这样', '记着别迟到', '帮我记着明天三点开会']) assert.notEqual((await said(text))?.name, 'kept', text);
 });
 
+test('"好，记下来" does not offer the word 好 as a note', async () => {
+  for (const text of ['好，记下来', '好的，记下来吧', '好的，記下來', '好，记住', '是的，记下来', '對，記一下', '行，记下来']) assert.notEqual((await said(text))?.tool?.do, 'keep', text);
+  for (const text of ['牛奶在门口，记下来', '好，记住钥匙在抽屉里']) assert.equal((await said(text))?.tool?.do, 'keep', text);
+});
+
 test('an answer that claims to have noted something is not left standing; one that only talks about notes is', () => {
   for (const reply of ['我已经记住了：钥匙在抽屉里。', '已记住', '已为你记录：钥匙在抽屉里。', '我已经记住了。', '已经记住了，钥匙在抽屉里。', '我已经帮你记下了，钥匙在抽屉里。', '我已經記住了：鑰匙在抽屜裡。', '已為你記錄：鑰匙在抽屜裡。']) assert.equal(claimsDeed('帮我记着钥匙在抽屉里', reply), true, reply);
   for (const [text, reply] of [['钥匙放在哪里好？', '放在固定的地方，你就记住了。'], ['讲讲图灵', '历史已经记住了他的名字。'], ['讲讲图灵', '他的成就已被记录在书中。'], ['介绍一下日记', '很多人已经记录了自己的生活。'], ['我记不住单词怎么办', '等你已经记住了，再学新的。']]) assert.equal(claimsDeed(text, reply), false, reply);

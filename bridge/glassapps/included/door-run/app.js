@@ -351,6 +351,7 @@ app({
   },
   said(g, words, found) {
     w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; drawn = ''; hop = gone = null;
+    if (/stop|停止/.test(found.say)) { if (!state.run) return false; stop(g); draw(g); return w.stopped; }
     if (!found.ask) {
       const t = readTime(found.text ?? ''), leave = t && moment(t, ms(g));
       if (!leave) return false; // not a time of day: not mine

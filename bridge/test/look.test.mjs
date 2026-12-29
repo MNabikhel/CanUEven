@@ -241,6 +241,22 @@ test('text that is mostly Chinese is told apart from English and Japanese', () =
   for (const text of ['Set a timer', '', 'The word 茶 means tea', '東京の天気は晴れです']) assert.ok(!mostlyChinese(text), text);
 });
 
+test('the computer\'s page in Traditional characters: a timer set there rings in them too, also one that another sentence brought with it', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const names = ['document', 'MutationObserver', 'navigator'], before = names.map((n) => Object.getOwnPropertyDescriptor(globalThis, n));
+  t.after(() => names.forEach((n, i) => (before[i] ? Object.defineProperty(globalThis, n, before[i]) : delete globalThis[n])));
+  const set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  set('document', { body: {}, activeElement: null }); set('MutationObserver', class { observe() {} });
+  const timer = { kind: 'timer', do: 'start', seconds: 20, label: '', lang: 'zh' };                     // as the computer sends it while Settings has Simplified for the glasses
+  for (const [lang, sent, rings] of [['zh-Hant', { tool: timer }, /時間到[^]*輕點：停止/], ['zh-Hant', { also: [{ tool: timer }] }, /時間到[^]*輕點：停止/], ['zh', { tool: timer }, /时间到[^]*轻点：停止/], ['zh-Hant', { tool: { ...timer, lang: 'en' } }, /Time's up/]]) {
+    set('navigator', { languages: [{ zh: 'zh-CN', 'zh-Hant': 'zh-TW' }[lang]] });
+    const els = {}, $ = (id) => (els[id] ??= { textContent: '', hidden: false, setAttribute() {}, removeAttribute() {}, contains: () => false, focus() {} });
+    const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, call() {}, post: async () => ({}), tryIt() {}, build() {} });
+    look.answer(sent); t.mock.timers.tick(21_000);
+    assert.match($('lens').textContent, rings, lang);
+  }
+});
+
 test('Try it on the computer: a closed timer shows when it is up, and one that rings on another screen is marked in the menu', (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
   const before = [globalThis.document, globalThis.MutationObserver];

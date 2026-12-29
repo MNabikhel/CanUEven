@@ -57,7 +57,7 @@ const aboutTimer = (a, ctx) => (a.do === 'start' ? a.label || a.timers?.map((t) 
 /** [{ of, looks, opens, about(asked, ctx), match(text, ctx) -> asked | null, run(asked, ctx) }]: asked in this order; the first that takes a
  *  part has it. match has no lasting effect. opens (true, or asked by what was asked): it comes on the display after the result. */
 export const RULES = [
-  { of: (asked) => ({ id: `app:${(asked.app ?? asked.apps?.[0])?.id}`, kind: 'app', name: asked.app?.name ?? '', zh: asked.app?.zh?.name ?? '' }), opens: true, match: async (t, ctx) => await byName.match(t, ctx) ?? openOf(t, ctx), run: (a, ctx) => byName.run(a, ctx) },
+  { of: (asked) => ({ id: `app:${(asked.app ?? asked.apps?.[0])?.id}`, kind: 'app', name: asked.app?.name ?? '', zh: asked.app?.zh?.name ?? '' }), opens: true, match: async (t, ctx) => { const a = await byName.match(t, ctx); return (a?.do === 'delete' ? null : a) ?? openOf(t, ctx); }, run: (a, ctx) => byName.run(a, ctx) },   // to delete one stays an order of its own
   { of: () => APPS, opens: true, match: async (t, ctx) => { const a = await glassapps.match(t, ctx); return a?.do === 'list' ? a : null; }, run: (a, ctx) => glassapps.run(a, ctx) },
   // a focus session and a breathing exercise count time: the switch of the timers is theirs too
   { of: (a) => (a.kind === 'steps' ? STEPS : TIMERS), opens: (a) => ['start', 'make', 'show'].includes(a.do), match: async (t, ctx) => { const a = await stepsFeature.match(t, ctx); return a?.do === 'go' ? null : a; }, run: (a, ctx) => stepsFeature.run(a, ctx) },

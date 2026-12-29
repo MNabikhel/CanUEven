@@ -9,7 +9,7 @@
 import { phonePage } from '../lib.mjs';
 import { glassApps } from './glassapps.mjs';
 import kept, { noteKept, withdrawNote } from './kept.mjs';
-import { reminderDone, withdrawReminder } from './reminders.mjs';
+import { putBackRemoved, reminderDone, removedJustNow, reminderWaits, switches, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { noteThing } from './thread.mjs';
@@ -84,6 +84,14 @@ export function noteOrder(done, ctx) {
 
 // the orders that only a tap makes real: every word that calls something off drops these
 const offer = (t) => t.kind === 'reminders' || t.kind === 'kept';
+const ASKED_MS = 10 * 60000;               // a question for a tap is good for ten minutes, as in kept.mjs and reminders.mjs
+/** The card of the sentence just before, "Keep this?" or "Set this reminder?", to be shown once more (closes-card.mjs), or null. Only when that
+ *  sentence brought one card alone. What is on the disk ("Forget this?") comes only where it may be shown. */
+export function cardAgain(ctx) {
+  const { just } = mine(), t = just?.tools.length === 1 && Date.now() - just.at <= ASKED_MS ? just.tools[0] : null, { on, encryptedOnly } = switches(ctx.folder);
+  if (!t || (['forget', 'cancel'].includes(t.do) && encryptedOnly && !ctx.encrypted)) return null;
+  return (t.kind === 'reminders' ? reminderWaits(t.id) : t.kind === 'kept' && on && ['keep', 'forget'].includes(t.do)) ? t : null;
+}
 const reversible = (t) => MINE.includes(t.kind) || t.kind === 'reminders' || (t.kind === 'kept' && t.do === 'keep');
 
 const SAY = {
@@ -169,6 +177,13 @@ function match(text, ctx) {
   // a result card takes itself back (assistant.mjs), also with a list or a timer changed before that sentence
   const last = wantsBack(said) && wants;
   if (last && ctx.about?.kind === 'did') return null;
+  // reminders a tap has just removed come back, and today's, which that tap stopped on the glasses, with them. A touch that
+  // changed a timer or a list since is what "undo" is about instead
+  const gone = last && !['app', 'builder'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang' && just?.tools.find((t) => t.kind === 'reminders' && t.do === 'cancel' && removedJustNow(t.id));
+  if (gone) {
+    const did = ctx.about?.last, touched = did && did.at !== just.before, today = Boolean(gone.today && touched && did.kind === 'timer' && did.did === 'stop');
+    if (!touched || today) return { phrase: said, undo: true, restore: gone.id, today };
+  }
   // an app was just made, changed or offered (builder.mjs): "undo" is about that, unless a touch changed a list or a timer since
   if (last && ctx.about?.last?.did !== 'rang') {
     const since = ctx.about?.last?.at !== just?.before, now_ = just && Date.now() - just.at <= JUST_NOW_MS && !since ? just : null;
@@ -242,6 +257,12 @@ export default {
   async run(asked, ctx) {
     const said = (say) => say[ctx.zh ? 1 : 0], { just } = mine();
     const done = () => keep({ just: { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] } });
+    if (asked.restore) {
+      const not = await putBackRemoved(asked.restore, ctx);
+      if (not) return { reply: not };                                      // today's stay away too: what is said holds for all of them
+      done();
+      return { reply: said(SAY.back), ...(asked.today ? { tool: { kind: 'timer', do: 'undo' } } : {}) };
+    }
     if (asked.builder) return ctx.features.find((f) => f.name === 'builder').run(asked.builder, ctx);
     if (asked.heard) {
       // "never mind" and the like keep what the app has done: only what still waits for its tap is dropped

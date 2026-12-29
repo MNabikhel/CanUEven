@@ -7,7 +7,7 @@
 // changes there were, how many of them the computer has, and which timers and lines (by number, never their words) are
 // gone since. So a timer that was stopped without a connection stays stopped.
 //
-// It works only on a page that gives it `carry`: { load(), save(text), ready(), wiped(), work(), lang(), look() }.
+// It works only on a page that gives it `carry`: { load(), save(text), ready(), wiped(), work(), run(), lang(), look() }.
 import { dayOf } from './kept.js';
 import { keys } from './menu.js';
 import { cut, wrap, page as paged, inLanguage, timeText, LINE_WIDTH, LINES } from './text.js';
@@ -61,7 +61,7 @@ export default {
   create({ now, post, other, takeOver, open, leave, isOpen, carry }) {
     if (!carry) return { take: () => false, screen: () => '' };
     let own = null, loading = false;       // { mark, opened, n, has, gone, more, holds, wiped }: what this phone's storage holds
-    let taken = false, busy = false, notBefore = -Infinity, sentAt = -Infinity, sentWork = 0, turn = 0;   // turn: another one after "forget everything"
+    let taken = false, busy = false, notBefore = -Infinity, sentAt = -Infinity, sentWork = 0, sentRun, turn = 0;   // turn: another one after "forget everything"
     let there = 'null', noted = 'null';    // what the computer has, and what was last noted in the storage
     // What the computer may have by now: the timers and lists of every copy sent since the last one that surely arrived. An answer
     // can be on its way, or lost, while the page is loaded again
@@ -127,8 +127,12 @@ export default {
     }
     async function leaveCopy(kept, text, again) {
       const mine = turn, n = own.n;
-      sends(kept ?? EMPTY); busy = true; sentAt = now(); sentWork = carry.work();
+      sends(kept ?? EMPTY); busy = true; sentAt = now(); sentWork = carry.work(); sentRun = carry.run?.();
       try {
+        // after a new start the computer cannot tell which page counts, but the storage of this phone can: a page that was opened later wrote there
+        const stored = again ? await Promise.resolve(carry.load()).then(JSON.parse).catch(() => null) : null;
+        if (mine !== turn) return undefined;
+        if (stored?.mark === own.mark && stored.opened > own.opened) { theirs = true; return undefined; }
         const r = await send('carried', { n, kept, ...(again ? { again } : {}) });
         if (r?.no) return later(REFUSED_MS);
         if (r?.other) { theirs = true; return later(REFUSED_MS); }
@@ -139,7 +143,7 @@ export default {
         sent = { timers: new Set(), lists: new Set() }; sends(kept ?? EMPTY);
         own.opened = Math.max(own.opened, r?.opened ?? 0);                     // an older page that counts again: there were more since
         if (own.has !== n) { own.has = n; count(JSON.parse(noted) ?? EMPTY); keep(); }
-      } catch { later(RETRY_MS); } finally { busy = false; }
+      } catch { later(RETRY_MS); sentAt = -Infinity; } finally { busy = false; }
       return undefined;
     }
     const over = () => { if (note === 'gone' && own) { own.holds = Boolean(held()); keep(); } missed = []; note = ''; seen = false; };   // read: not said again
@@ -156,7 +160,8 @@ export default {
         }
         if (busy || now() < notBefore || !carry.ready()) return;
         if (text !== there || behind) leaveCopy(kept, text, false);
-        else if (own.n && !theirs && (now() - sentAt > AGAIN_MS || now() < sentAt || (kept && carry.work() !== sentWork))) leaveCopy(kept, text, true);
+        // run: CanUEven was started again, and its memory is empty. Not only after a minute: the wearer scans the code by then
+        else if (own.n && !theirs && (now() - sentAt > AGAIN_MS || now() < sentAt || carry.run?.() !== sentRun || (kept && carry.work() !== sentWork))) leaveCopy(kept, text, true);
         return;
       }
       // loaded again before that answer, the next page says at least that something is missing
