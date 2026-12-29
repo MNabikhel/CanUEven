@@ -52,8 +52,10 @@ export default {
       }).catch(() => {
         // The computer cannot be reached. The page holds the next reminders for its first screen (held: only those that may be shown
         // over this connection): one whose time has come since the last answer rings all the same (or just before: two clocks differ a little).
-        for (const p of held()) if (p.id && p.start <= now() && p.start > heard - LATE_MS && !seen.has(p.id) && !due.some((d) => d.id === p.id)) {
-          due.push({ id: p.id, at: p.start, label: p.title, lang: p.lang, hidden: false }); missed.set(p.id, now() - p.start > LATE_MS);
+        for (const p of held()) {
+          const at = p.rings ?? p.start;
+          if (!p.id || at > now() || at <= heard - LATE_MS || seen.has(p.id) || due.some((d) => d.id === p.id)) continue;
+          due.push({ id: p.id, at: p.start, label: p.title, lang: p.lang, hidden: false }); missed.set(p.id, now() - at > LATE_MS);
         }
       }).then(() => { asking = false; });
     }

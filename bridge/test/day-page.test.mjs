@@ -58,15 +58,15 @@ test('a reminder set or removed on the computer is there, or gone, at the next l
   }, { do: { day: SAM(from), 'reminders-due': { due: [], mark: from } }, then: { day: SAM(to), 'reminders-due': { due: [], mark: to } }, there: to !== 'none' })));
 });
 
-test('a saved reminder rings on time without the computer, from what the page holds; one that was changed meanwhile does not', async () => {
-  // the glasses' own part looks every ten seconds, by the real clock
-  await Promise.all(['1.5', '2.5'].map((mark) => run(async (page) => {
-    await page.until('the reminder', () => /Call Sam/.test(page.last())); await page.until('a first look', () => page.sent('do/reminders-due') === 1); await page.wait(300);
-    page.opts.health = [{ down: true }]; delete page.opts.do['reminders-due']; delete page.opts.do.day; await page.until('lost', () => /No connection to the computer/.test(page.last()));
-    const rings = () => /^Reminder\n[^]*Call Sam\n+Tap: OK/.test(page.last());
-    await page.wait(9000); await page.until('the next look', () => page.sent('do/reminders-due') === 2); await page.wait(1300);
-    if (rings() !== page.opts.there) throw new Error(page.last());
-  }, { do: { day: { pieces: [{ kind: 'reminder', title: 'Call Sam', start: Date.now() + 6000, from: 'reminders', id: 'a', lang: 'en' }], calendars: [], now: Date.now(), missing: [], mark: '1.5' }, 'reminders-due': { due: [], mark } }, there: mark === '1.5' })));
+test('a saved reminder rings on time without the computer, from what the page holds, also when the two clocks differ; one that was changed meanwhile does not', async () => {
+  const kept = (ago) => { const now = Date.now() - ago; return { pieces: [{ kind: 'reminder', title: 'Call Sam', start: now + MIN, from: 'reminders', id: 'a', lang: 'en' }], calendars: [], now, missing: [], mark: '1.5' }; };
+  // [the computer's mark, how far its clock is behind the phone's, does it ring]. The page looks every ten seconds: its clock is moved on instead of waited for
+  await Promise.all([['1.5', 0, true], ['2.5', 0, false], ['1.5', 5 * MIN, true], ['1.5', -5 * MIN, true]].map(([mark, ago, there]) => run(async (page) => {
+    const rings = () => /^Reminder\n[^]*Call Sam\n+Tap: OK/.test(page.last()), looks = (n) => page.until(`look ${n}`, () => page.sent('do/reminders-due') === n);
+    await looks(1); await page.until('the day', () => page.sent('do/day') > 0); await page.wait(300); page.opts.health = [{ down: true }]; page.opts.do = 'down';
+    page.later(45000); await looks(2); await page.wait(1200); if (rings()) throw new Error('too early');
+    page.later(62000); await looks(3); await page.wait(1200); if (rings() !== page.opts.there) throw new Error(page.last());
+  }, { clock: true, do: { day: kept(ago), 'reminders-due': { due: [], mark } }, there })));
 });
 
 test('CanUEven was started again: the page hears it at the next look for what is due, and leaves its copy of the timers again, once', async () => {
