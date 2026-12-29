@@ -2,7 +2,7 @@ import { ALL_TIMERS } from '../features/basics.mjs';
 // What people say about timers: "pasta, eight minutes please", "no, make that twenty", "how are we doing on time?".
 // features/timers.mjs knows the plain sentences and glasses/timer.js the timers. A new one is said again in
 // plain words; what is about a timer that runs goes to the page, for "that" is settled there (it: true).
-import { namesClock } from '../features/timers.mjs';
+import { namesClock, timerRequest } from '../features/timers.mjs';
 import { loosen } from './words.mjs';
 import { REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
@@ -183,7 +183,7 @@ function meantBy(name, timers) {
   const within = (a, b) => (/\p{Script=Han}/u.test(a) ? a.includes(b) : ` ${a.replace(/(?<=..)s\b/g, '')} `.includes(` ${b.replace(/(?<=..)s\b/g, '')} `));
   return exact.length ? exact : timers.filter((t) => t.label && (within(plain(t.label), own) || within(own, plain(t.label))));
 }
-function otherLength(said, timers, here) {
+function otherLength(said, timers, here, rang = false) {
   const { zh } = said, nothing = { sure: true, whole: true, reply: zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (zh && /^(?:请)?(?:不要|别)(?:再)?(?:改|动|碰|调)[^，,。]{0,8}(?:计时器|定时器|倒计时)了?$/u.test(said.s.trim())) return nothing;      // 不要改煮面计时器 stops nothing either
   const read = measured(said), one = read.times.length === 1 && read.m.match(zh ? ZH_ONE_TIMER : ONE_TIMER);
@@ -194,12 +194,14 @@ function otherLength(said, timers, here) {
   if (!less && !to && !way.more.test(c) && !(!zh && TWO_MORE.test(c) && SAYS_MORE.test(said.s))) return null;
   if (not) return nothing;
   const { seconds } = read.times[0], name = read.text.slice(...one.indices[1]).trim(), t = zh ? inWords(seconds, true) : inWords(seconds).replace(/^1 minutes/, '1 minute');
-  const mine = meantBy(name, timers), sole = mine.length === 1, opens = zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';
+  const mine = meantBy(name, timers), sole = mine.length === 1 && !(rang && !name), opens = zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';
+  if (to && !mine.length && c.startsWith('make ')) return null;        // "make the tea timer five minutes", with none: it is started
   if (to && seconds > LONGEST) return start(seconds, '', zh);
   // a time of day is not made into a length: its time would be gone. And "buy pasta" at five is not the pasta timer
-  if (mine.some((it) => it.at) && (to || (name && !namesIn(said.s, mine).named.length))) return { sure: true, whole: true, reply: zh ? '什么都没改。请把提醒连同日期和时间再完整说一遍。' : 'Nothing was changed. Say the whole reminder again, with its day and time.' };
+  if (!(rang && !name) && mine.some((it) => it.at) && (to || (name && !namesIn(said.s, mine).named.length))) return { sure: true, whole: true, reply: zh ? '什么都没改。请把提醒连同日期和时间再完整说一遍。' : 'Nothing was changed. Say the whole reminder again, with its day and time.' };
+  // ("the timer" that has just rung is the one that is meant, and the glasses know it: nothing more is said to them)
   // "the timer", with a reminder beside it: the one that counts down, by its name or its length. Several: in Chinese it is asked which
-  const which = name ? { name } : sole && timers.length > 1 ? (mine[0].label ? { name: mine[0].label } : { length: mine[0].seconds }) : here && !zh ? { it: true } : {};
+  const which = name ? { name } : !rang && sole && timers.length > 1 ? (mine[0].label ? { name: mine[0].label } : { length: mine[0].seconds }) : here && !zh ? { it: true } : {};
   if (to) return { sure: true, tool: { kind: 'timer', do: 'set', seconds, ...which }, reply: !sole ? opens : zh ? `已改成${t}。` : `Changed to ${t}.` };
   if (name) return { sure: true, say: zh ? `给${name}计时器${less ? '减' : '加'}${t}` : `${less ? 'Take' : 'Add'} ${t} ${less ? 'off' : 'to'} the ${name} timer` };
   return { sure: true, tool: { kind: 'timer', do: 'add', seconds: less ? -seconds : seconds, ...which }, reply: !sole ? opens : zh ? `${less ? '减' : '加'}${t}。` : `${t} ${less ? 'less' : 'more'}.` };
@@ -207,20 +209,21 @@ function otherLength(said, timers, here) {
 // "Turn the ten minute timer off" is "stop the ten minute timer", and so for "the first" and "the kitchen": it takes no other one away
 const TURN_OFF = /^(?:please )?(?:turn|switch|shut) (?:the|my|that) ((?:[\w'-]+ ){1,3})timer off(?: please)?$/;
 // "Turn the egg timer off", 米饭计时器停掉, with only the pasta running: the name that is said and that no timer has. It is
-// kept in the order, so that the glasses say that there is none, and the pasta goes on.
-const NOT_ITS_NAME = /^(?:stop|cancel|end|finish|kill|quit|bin|scrap|drop|ditch|dismiss|silence|forget|close|clear|delete|remove|pause|hold|freeze|halt|resume|continue|restart|reset|start|turn|switch|shut|put|off|kitchen|cooking|other|current|running|whole|old|new|first|second|third|damn|stupid|bloody|~)\b/;
+// kept in the order, so that the glasses say that there is none, and the pasta goes on. A timer without a name can be any.
+const NOT_ITS_NAME = /\b(?:stop|cancel|end|finish|kill|quit|bin|scrap|drop|ditch|dismiss|silence|forget|close|clear|delete|remove|pause|hold|freeze|halt|resume|continue|restart|reset|start|turn|switch|shut|put|off)\b|^(?:kitchen|cooking|other|current|running|active|main|only|last|whole|little|old|new|first|second|third|thanks|quick|annoying|damn|stupid|bloody|~)\b|取消|结束|谢|还是|马上|立刻|赶紧/u;
 const ANY_NAME = rx(`(?:^(?=.*(?:timer|countdown) )|\\b(?:the|my|that|your|no|more|with) )${NAME} (?:timer|countdown)\\b`);
 const ZH_ANY_NAME = rx('^(?:请|帮我|给我|把|将|先|取消|停止|停掉|关掉|关闭|删掉|删除|暂停|继续|恢复|重新开始|结束|不要|不用|不需要)*((?:(?![停关删不别这那我你刚第所全几两一个现都先就请帮给把再了新旧上下前暂继恢重开定设好算撤用想厨])[\\u3400-\\u9fff]){1,6}?)的?(?:计时器|定时器|倒计时)', 'du');
 function strangeName(said, timers) {
   const got = said.s.match(said.zh ? ZH_ANY_NAME : ANY_NAME);
-  if (!got || NOT_ITS_NAME.test(got[1]) || namesIn(said.s, timers).named.length || namesIn(said.s, timers).out.length) return '';
+  if (!got || !timers.some((t) => t.label) || NOT_ITS_NAME.test(got[1]) || namesIn(said.s, timers).named.length || namesIn(said.s, timers).out.length) return '';
   return said.zh && said.text.length === said.s.length ? said.text.slice(...got.indices[1]) : got[1];
 }
 
 // "Stop the timer" with nothing there but "call Mom at six": that is a reminder, and it stays. "Stop", "cancel it" and "the
 // reminder" still mean it, and so does everything said while it rings. Not in Chinese: 取消闹钟 comes here as 停止计时器.
 const OWN_TIMER = /\b(?:the|my|that|this) (?:timer|countdown)\b|^(?:\w+ ){1,2}timer$/, ALSO_ITS = /\b(?:alarms?|clock|remind\w*|all|timers)\b/;
-function onlyReminders(said, timers, last) {
+function onlyReminders(said, timers, last, before = '') {
+  if (last?.did === 'start' && last.label === timers[0]?.label && /\b(?:set|start|put)\b.*\btimer\b/i.test(before)) return null;      // "set a timer for 5 pm for the pasta": that one
   if (said.zh || !timers.length || !timers.every((t) => t.at && t.label) || last?.did === 'rang' || !OWN_TIMER.test(said.s) || ALSO_ITS.test(said.s) || strangeName(said, timers) || namesIn(said.s, timers).named.length) return null;
   const { m } = measured(said), order = ['stop', 'pause', 'resume', 'restart'].some((what) => parts(m).some((c) => SAYS[what].far.some((r) => r.test(c))));
   if (!order && !otherLength(said, timers, false) && !/^(?:add|put|give|take|knock)\b[^~]*~[^~]*\btimer$|^give the timer (?:another )?~$/.test(m)) return null;
@@ -747,7 +750,10 @@ export function means(heard, now) {
   if (said.zh && ZH_WHICH.test(said.s.trim())) return { sure: true, tool: { kind: 'timer', do: 'show' }, reply: '（在眼镜上打开）' };
   const those = now.about?.timers ?? now.timers ?? [], off = !said.zh && now.about?.last?.did !== 'rang' && said.s.match(TURN_OFF);
   if (off && (those.length > 1 || (those.length && measured(said).times.length))) return { sure: true, say: `Stop the ${off[1]}timer` };
+  // "stop the first reminder": counted among the reminders, as "the first timer" is among the timers (glasses/timer.js)
+  const nth = /\b(?:first|second|third|fourth) reminder\b/.test(said.s) && those.length ? timerRequest(said.raw) : null;
+  if (nth?.order) return { sure: true, tool: { kind: 'timer', ...nth, reminder: true }, reply: '(Opens on the glasses.)' };
   // "remove pasta" with the list on the display and pasta on it is about the list, also while a pasta timer runs
-  const line = now.about?.kind === 'list' && /^(?:remove|delete|删掉|删除|去掉)/u.test(said.s) && !TIMER_WORD.test(said.s) && now.about.items?.some((it) => namesIn(said.s, [{ label: it.text }]).named.length);
-  return onlyReminders(said, those, now.about?.last) ?? (line ? null : byItsName(said, now) ?? calledOff(said, those, now.about?.last)) ?? byName(said, those) ?? otherLength(said, those, Boolean(here)) ?? (runs ? still(said, those.length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && those.every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
+  const taken = now.about?.kind === 'list' && !TIMER_WORD.test(said.s) && said.s.match(/^(?:(?:remove|delete) (?:the |my )?|删掉|删除|去掉)(.+?)[.。!！]*$/u), line = taken && now.about.items?.some((it) => loosen(it.text).s === taken[1]);
+  return onlyReminders(said, those, now.about?.last, now.last?.text) ?? (line ? null : byItsName(said, now) ?? calledOff(said, those, now.about?.last)) ?? byName(said, those) ?? otherLength(said, those, Boolean(here), now.about?.last?.did === 'rang') ?? (runs ? still(said, those.length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && those.every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
 }

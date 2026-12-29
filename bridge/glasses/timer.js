@@ -198,9 +198,10 @@ export default {
     /** The time of day a reminder is up, in minutes after midnight on this phone. */
     const clockOf = (t) => { const d = new Date(t.end); return d.getHours() * 60 + d.getMinutes(); };
     /** The timers a request means: by name, by length, by the time of day, or all of them. */
-    function meant({ name, length, order, clock: times }, among = timers) {
+    function meant({ name, length, order, clock: times, reminder }, among = timers) {
       if (times) return among.filter((t) => t.at && times.includes(clockOf(t)));
-      if (order) return among.slice(order - 1, order);
+      // "the first timer" is none of the reminders for a time of day, while there is a timer
+      if (order) { const those = among.filter((t) => (reminder ? t.at || t.remind : !t.at)); return (those.length || reminder ? those : among).slice(order - 1, order); }
       if (length) return among.filter((t) => t.seconds === length);
       const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), wanted = plain(name ?? '');
       if (!wanted) return among;
@@ -331,10 +332,10 @@ export default {
         // it: the one that is looked at, or was just started or changed
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
         // reminder: said to a reminder ("cancel that reminder"): a kitchen timer is never meant
-        let found = tool.reminder ? timers.filter(reminder) : same ? [same] : meant(tool);
+        let found = tool.reminder && !tool.order ? timers.filter(reminder) : same ? [same] : meant(tool);
         if (goneNow(tool.name, found)) found = [];
         if (!found.length) {
-          if (tool.reminder) return no(t.noReminders);
+          if (tool.reminder && !timers.some(reminder)) return no(t.noReminders);
           const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? (tool.clock ? tool.clock.map((c) => timeText(new Date(2000, 0, 1, 0, c), { lang })).join(' / ') : `#${tool.order}`) })}"` });
           tool.refused = head.split(/[.。]/)[0];
           return showAll({ head });
@@ -382,7 +383,7 @@ export default {
       /** For the result card: stop, pause, resume, restart or add without opening. Answers { names, undo }, or null when it
        *  is not clear which timer is meant. undo() puts these back as they were. */
       quietly(tool) {
-        const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : tool.reminder ? timers.filter((x) => x.at || x.remind) : timers.length ? meant(tool) : [];
+        const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : tool.reminder && !tool.order ? timers.filter((x) => x.at || x.remind) : timers.length ? meant(tool) : [];
         if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all) || (!tool.all && unsure(tool, found))) return null;
         const was = found.map((t) => [t, { ...t }]), names = found.map(lasts);
         for (const t of found) QUIET[tool.do](t, tool.seconds);
