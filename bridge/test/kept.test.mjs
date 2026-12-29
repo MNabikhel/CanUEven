@@ -340,6 +340,20 @@ test('what someone wrote in the file by hand is not lost', async () => {
   assert.equal((await say('What do I know about hand')).tool.items.length, 1);
 });
 
+test('"keep it" said to "Keep this?" shows the same note again: the tap keeps it, not the sentence', async () => {
+  for (const [first, again] of [['Remember that the shed is green', 'Keep it'], ['Remember that the shed is blue', 'yes, save that please'], ['记住棚子是绿色的', '记下来']]) {
+    const items = () => JSON.parse(onDisk()).items, before = items().length, a = await say(first), b = await say(again);
+    assert.deepEqual([b.tool?.do, b.tool?.id, b.tool?.text], ['keep', a.tool.id, a.tool.text], again); assert.equal(items().length, before, 'not kept yet');
+    assert.equal((await say(again)).tool?.id, a.tool.id, 'said twice'); assert.deepEqual(await press('kept-yes', { id: a.tool.id }), { ok: true });
+    assert.match((await say(again)).reply, /kept already|已经/);
+  }
+  const no = await say('Remember that the shed is red'); await press('kept-no', { id: no.tool.id }); assert.notEqual((await say('Keep it')).tool?.text, no.tool.text, 'after a no it is not offered again');
+  // what one phone was asked is shown on no other phone, and not on the computer's own page
+  const on = async (page, text) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(page ? { 'X-Page': page } : {}) }, body: JSON.stringify({ text }) })).json();
+  for (const other of ['bbbb2222', '']) { await on('aaaa1111', 'Remember that the shed is pink'); assert.doesNotMatch(JSON.stringify(await on(other, 'Keep it')), /pink/, `page "${other}"`); }
+  await on('aaaa1111', 'Remember that the shed is pink'); assert.match((await on('aaaa1111', 'Keep it')).tool.text, /pink/);
+});
+
 test('an offer is gone when the conversation is forgotten, and "forget that" when a tool came between', async () => {
   const r = await say('Remember that the door is red'); await request('POST', 'reset', {}); assert.equal((await press('kept-yes', { id: r.tool.id })).ok, false);
   await say('Where did I park?'); await say('Set a timer for five minutes'); assert.equal((await say('Forget that.')).tool, undefined);

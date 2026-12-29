@@ -156,6 +156,9 @@ const LOOKUPS = [
 
 /** A bare yes: nothing is ever done by it. */
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;
+/** "Keep it", typed under "Keep this?": as a yes there, it says where the button is. */
+const KEEP_IT = /^(?:(?:yes|yeah|yep|ok|okay|sure|please)[\s,.]+)*(?:keep|save|(?:keep|save|remember|note) (?:it|that|this))(?:,? please)?[\s.!]*$|^(?:(?:好的?|好啊|是的?|对|對|请|請|帮我|幫我)[\s，,。]*)*(?:保存|储存|儲存|记下|記下|记住|記住)(?:下来|下來|来|來|它|这个|這個)?(?:吧)?[\s。！!]*$/i;
+const toKeep = (line) => Boolean(line?.next?.some((t) => t.kind === 'kept' && t.do === 'keep') || line?.choose?.some((c) => c.do?.action === 'note.keep'));
 /** The value a button would set, in words: "Do you mean this?" has to say it. */
 const VALUE = { yes: say('on', '开'), no: say('off', '关'), 'en,zh': say('English and Chinese', '中文和英文'), en: say('English', '英文'), zh: say('Chinese', '中文'), simplified: say('simplified', '简体'), traditional: say('traditional', '繁体') };
 
@@ -303,7 +306,17 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
   }
 
+  /** A yes to the last line does nothing itself. The buttons move to this line, so that the words are true where they stand and nothing has its button twice. */
+  function pressThere(text, language, at) {
+    const last = lines.at(-1), next = last?.next, choose = last?.offer ? undefined : last?.choose, asked = choose && (last.asked ?? last.text);
+    if (!choose && !last?.press && !next?.length) return add({ said: text, text: pick(language, at.around?.asks === true ? FIXED.tapIt : FIXED.noYes) });
+    delete last.next; if (choose) delete last.choose;
+    const words = pick(language, next?.some((t) => t.kind === 'kept' && t.do === 'keep') ? FIXED.pressKeep : FIXED.pressIt);
+    return add({ said: text, text: choose ? `${words}${language === 'en' ? ' ' : ''}${asked}` : words, asked, choose, next, press: last.press, show: last.press ? last.show : undefined });
+  }
+
   async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
+    if (KEEP_IT.test(text) && toKeep(lines.at(-1))) return pressThere(text, language, at);
     const state = await look(hands, { language, now: now() });
     const context = { said: text, state, language, at };
     // a timer or a list "on my glasses": they keep their own, and nothing is sent to them from here
@@ -384,14 +397,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (!at.app && LETTERS.test(text)) return add({ said: text, text: pick(language, FIXED.letters) });
     // "undo" or "yes" with nothing waiting for it: said here, and no model claims to have done something
     if (BACK.test(text)) return add({ said: text, text: pick(language, lines.some((l) => l.did) ? FIXED.notBack : FIXED.noBack) });
-    if (YES.test(text)) {
-      // the buttons move to this line, so that the words are true where they stand and nothing has its button twice
-      const last = lines.at(-1), next = last?.next, choose = last?.offer ? undefined : last?.choose, asked = choose && (last.asked ?? last.text);
-      if (!choose && !last?.press && !next?.length) return add({ said: text, text: pick(language, at.around?.asks === true ? FIXED.tapIt : FIXED.noYes) });
-      delete last.next; if (choose) delete last.choose;
-      const words = pick(language, next?.some((t) => t.kind === 'kept' && t.do === 'keep') ? FIXED.pressKeep : FIXED.pressIt);
-      return add({ said: text, text: choose ? `${words}${language === 'en' ? ' ' : ''}${asked}` : words, asked, choose, next, press: last.press, show: last.press ? last.show : undefined });
-    }
+    if (YES.test(text)) return pressThere(text, language, at);
     // a game, or anything else that needs a screen: the glasses' rules leave it, and it is built for this computer
     const wished = hands.wish?.(text);
     if (wished) {

@@ -582,6 +582,7 @@ export default {
     if (asked.do === 'empty') return { ...asked, on: kept.on };
     if (asked.do === 'deleteAll') return asked;
     if (!kept.on && asked.do === 'keepLast' && /^(?:save|store|write)\b(?!.* down\b)/i.test(text.replace(POLITE, ''))) return null;
+    if (asked.do === 'keepLast' && note?.page === phonePage() && fresh(offers.get(note.id))) return { ...asked, on: kept.on, open: note };       // "keep it", said to "Keep this?": where that stands, and on no other phone or screen
     if (asked.do === 'keep' || asked.do === 'keepLast') return { ...asked, on: kept.on, already: Boolean(before) && kept.items.some((i) => i.id === before.id) };
     if (!kept.on) return null;
     const hidden = kept.encryptedOnly && !ctx.encrypted;
@@ -618,6 +619,7 @@ export default {
       const still = asked.do === 'keepLast';                               // "keep that" again, once it is switched on, means the same answer
       // typed at the computer, the switch is one press away: the chat asks for both at once (chat/assistant.mjs)
       if (!asked.on) return { reply: say.off, still, ...(ctx.desk && !still && [...asked.text].length <= LONGEST ? { tool: { kind: 'kept', do: 'off', text: asked.text } } : {}) };
+      if (asked.open) { fixable = asked.open; return { still, reply: say.offer(asked.open.text), tool: { kind: 'kept', do: 'keep', id: asked.open.id, text: asked.open.text, ...(asked.open.task ? { task: true } : {}) } }; }      // only the tap keeps it: shown again
       let what = { kind: 'said', text: asked.text };
       if (still) {
         if (asked.already) return { reply: say.already, still };
@@ -629,7 +631,7 @@ export default {
       }
       if ([...what.text].length > LONGEST) return { reply: say.long, still };
       const id = offer({ ...what, replaces: asked.replaces });
-      if (what.kind === 'said') fixable = { id, text: what.text, replaces: asked.replaces ?? [], until: until(), page: phonePage() };
+      if (what.kind === 'said') fixable = { id, text: what.text, replaces: asked.replaces ?? [], until: until(), page: phonePage(), task: asked.task };
       return { still, reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id, text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
     }
     if (asked.hidden) return { reply: say.hidden };

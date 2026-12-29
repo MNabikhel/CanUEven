@@ -69,7 +69,7 @@ import { shownApp } from './features/builder.mjs';
 import { countingTakes } from './features/counting.mjs';
 import { alongHeld } from './features/along.mjs';
 import { carriedHeld, dropCarried } from './features/carried.mjs';
-import { deskBefore, deskAgain, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
+import { deskBefore, deskAgain, deskSaw, deskLeaves, answersHeld, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
@@ -238,6 +238,8 @@ const answerOf = (turn) => (turn ? history.find((m) => m.turn === turn && m.role
 const forModel = (talk) => talk.map(({ role, content }) => ({ role, content }));
 /** Takes a question that was misheard, and its answer, out of the conversation. */
 const dropTurn = (turn) => inTurn(() => { for (let i = history.length - 1; i >= 0; i--) if (history[i].turn === turn) history.splice(i, 1); });
+/** Out of the conversation, to keep it short. With Work IQ on no answer goes to the computer, so none is held for that. */
+const dropOldest = (talk) => { const m = talk.shift(); if (!cfg.workIq) deskLeaves(m, talk); };
 const inTurn = oneAtATime();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
 // the conversation leaves memory when the idle time after the last answer runs out
@@ -372,7 +374,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   talk.push(mine);
   let sofar = '';                                                         // the answer as far as it has come
   const until = untilWorkIqChanges(workIq, cancel);
-  while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
+  while (talk.length > 10 || talk[0].role !== 'user') dropOldest(talk);       // keep it short; always start with a question
   try {
     const asBefore = forModel(talk);
     const note = nowNote(text, Date.now(), zone, chinese) + (nameLanguage ? languageNote(text, chinese) : '');     // for the model only: not shown, not kept
@@ -674,7 +676,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       inTurn(async () => {
         if (cameIn !== forgotten) return;
         history.push({ role: 'user', content: q, turn }, answered);
-        while (history.length > 10) history.shift();
+        while (history.length > 10) dropOldest(history);
         usedNow(); idleFrom(now.forgetAfterMs);
       });
       return (a2) => { answered.content = a2; };                            // the rest of an answer that is still being written
@@ -2179,7 +2181,7 @@ async function pcOnly(req, res, route, query, version) {
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     // everything "forget everything" takes, counted, so that the line which offers it can name it all
-    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), along: alongHeld(), carried: carriedHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length + answersHeld(), texts: textsHeld(), along: alongHeld(), carried: carriedHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'copilot') return json(res, 200, partView(paths.local));

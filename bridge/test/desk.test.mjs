@@ -386,6 +386,27 @@ test('said on the glasses "that" is what the glasses were answered; typed on the
   await say('Forget everything');
 });
 
+test('with no answer on its own side the computer\'s page tells how one from the glasses comes there, the same whether there is one or not', async () => {
+  await say('Forget everything'); const none = (await typed(PUT)).text;
+  assert.match(none, /no answer here/); assert.match(none, /say "Put that on my computer" to the glasses/);
+  model = `Bananas are ${SECRET}.`; await say('Which color are bananas?');
+  assert.equal((await typed(PUT)).text, none, 'that the glasses were answered is not told'); assert.deepEqual(await list(), []);
+  assert.match((await typed('放到我的电脑上')).text, /对眼镜说“放到我的电脑上”/);
+  await say('Forget everything'); assert.doesNotMatch((await say(PUT)).reply, /to the glasses/, 'on the glasses it is not said');
+});
+
+test('the last answer of the glasses is still "that" after many questions on the computer, and goes with the conversation', async () => {
+  const many = async () => { model = 'Rome.'; for (let i = 0; i < 6; i++) await typed(`What is the capital of country ${i}?`); };
+  const bananas = async () => { model = `Bananas are ${SECRET}.`; await say('Which color are bananas?'); await many(); };
+  const holds = async () => (await request('GET', 'holding')).json.questions;
+  await say('Forget everything'); await bananas(); assert.equal(await holds(), 6, 'and it is counted with what is held');
+  assert.match((await typed('What do you know about me?')).text, /last 6 questions/);
+  await bananas(); await say(PUT); assert.equal(await newest(), `Bananas are ${SECRET}.`);
+  for (const gone of ['New conversation', 'Forget everything']) { await bananas(); await say(gone); assert.match((await say(PUT)).reply, /no answer/, gone); assert.equal(await holds(), 0, gone); }
+  await bananas(); await say('What color is the sea?'); await many(); await say(PUT); assert.equal(await newest(), 'Rome.', 'a newer one took its place');
+  await say('Forget everything');
+});
+
 test('"shorter" on the glasses, a draft, five texts and a new conversation: each side keeps to its own', async () => {
   model = 'Bananas are yellow and grow in warm places.'; await say('What about bananas?');
   model = 'Rome.'; await typed('What is the capital of Italy?');

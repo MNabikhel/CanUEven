@@ -40,10 +40,6 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
-- After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
-  again on the glasses first.
-- "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
-  the words to reach it.
 - A text from the glasses that arrives while you look at another browser tab puts its dot on the tab only when you come
   back. The end of a focus round is shown on Try it only.
 

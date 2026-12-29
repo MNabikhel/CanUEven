@@ -33,6 +33,10 @@ export const STYLE = `
 .chat-words > span { display: block; }
 .chat-words > span + span { margin-top: 8px; }
 .chat-next-one { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 8px; }
+/* there the button stays in sight beside the words, however long they are */
+.chat-short .chat-next-one { flex-wrap: nowrap; }
+.chat .chat-short .chat-next-one > .chat-words { min-width: 0; }
+.chat .chat-short .chat-next-one > .chat-btn { position: sticky; bottom: 0; align-self: flex-end; }
 .chat-actions:has(> .chat-inapp) { justify-content: flex-start; align-items: center; gap: 4px 16px; }
 .chat-inapp { align-self: center; color: var(--c-soft); font-size: .85em; }
 .chat .chat-also { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-size: .85em; }
