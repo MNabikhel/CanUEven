@@ -98,8 +98,8 @@ test('glasses: another language on the phone page changes the first screen, and 
 });
 
 test('glasses: what went wrong is said in the language of the glasses, with what a tap does said once', async () => {
-  for (const [ask, want] of [['drop', '和电脑的连接断开了。\n轻点再试一次。'], ['refuse', '没有连接。\n轻点再试一次。']]) assert.equal(drawn(await runPage({ healthAfterStarting: HEALTH, ask, phoneLang: 'zh-CN', steps: `async (page) => { ${chinesePhone} await page.until('ready', () => page.drawn().length > 0 && /AI/.test(page.last())); dispatchEvent(new CustomEvent('page-language'));
-    await page.until('in Chinese', () => /已就绪/.test(page.last())); page.tap(); await page.until('listening', () => /正在听/.test(page.last())); page.audio([1, 2]); page.tap(); await page.until('the message', () => /再试一次/.test(page.last())); }` })).at(-1), want);
+  for (const [ask, want] of [['drop', '连不上电脑。可能已经做了：再说一次之前先看一看。\n轻点说话。'], ['refuse', '没有连接。\n轻点再试一次。']]) assert.equal(drawn(await runPage({ healthAfterStarting: HEALTH, ask, phoneLang: 'zh-CN', steps: `async (page) => { ${chinesePhone} await page.until('ready', () => page.drawn().length > 0 && /AI/.test(page.last())); dispatchEvent(new CustomEvent('page-language'));
+    await page.until('in Chinese', () => /已就绪/.test(page.last())); page.tap(); await page.until('listening', () => /正在听/.test(page.last())); page.audio([1, 2]); page.tap(); await page.until('the message', () => /再试一次|先看一看/.test(page.last())); }` })).at(-1), want);
 });
 
 // ---- one listening screen ----

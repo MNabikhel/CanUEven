@@ -43,6 +43,8 @@ A reminder that you set or remove on the computer is there, or gone, within abou
 then; a timer does. **While no AI is chosen,** the first screen is the ordinary one, with "No AI yet" at the top. A tap
 listens, and a swipe down opens the first line there, or your apps: timers, lists, apps and the other things that need no
 AI work as always. What it suggests to say needs none either. Once an AI is chosen on the computer, the screen changes by itself.
+**While LM Studio's server is off** on the computer, it is the same, with "Start LM Studio's server on the computer" at the
+top, until this page has seen the AI working once. If the AI goes away after that, the screen says "Not ready" and why.
 
 **While the microphone is on, the display shows a microphone and "Listening"**, the same in a
 question, a practice, a decision and the interpreter.

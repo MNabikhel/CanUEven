@@ -95,6 +95,10 @@ test('a long title of a chart is one line, and the sign that is off can be seen'
   }
   for (const icon of ['cross', 'micOff']) assert.deepEqual(sign(icon, false).map((s) => s.line ?? s.light), [L.quiet, L.quiet]);
 });
+test('once the computer is back the microphone is not crossed out any more: a tap talks', () => {
+  const icon = (which) => shortPicture({ lang: 'en', which, words: '' }).shapes.find((s) => s.icon).icon;
+  assert.deepEqual(['nothing', 'noConnection', 'connected'].map(icon), ['micOff', 'micOff', 'mic']);
+});
 test('a bottom line that is too long keeps the mark and the remark; what a tap does gives way, then the page count', () => {
   const long = { en: ['(not from Work IQ)', 'The model could not say it in Mandarin.', /Down: tell me more$/], zh: ['（未使用 Work IQ）', '模型没能用中文说，请换个说法再问一次试试看。', /下滑：说得更多$/] };
   for (const [lang, [mark, note, hint]] of Object.entries(long)) {
