@@ -411,7 +411,7 @@ question is in. The answer comes back in the language of the question.
 
 CanUEven can ask OpenAI's models (ChatGPT) or Anthropic's Claude instead of LM Studio,
 with your own API key. (To use one only for building apps, choose it on the screen **Apps**:
-see [above](apps.md).)
+see [Apps](apps.md).)
 
 > **This is a cloud option.** Every question asked on the glasses, and every answer, is
 > sent to that company over the internet. Do not use it for company or confidential
@@ -923,17 +923,23 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 28 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
+| `bridge/talk/` | What people say in everyday words about timers, lists, steps, apps, the calendar and an answer, put into the plain words that `bridge/features/` knows |
+| `bridge/assistant/` | One order that needs several apps, tools or services (`api.md`) |
+| `bridge/chat/` | The line at the foot of the computer's screens; `help.md` is its written help |
 | `bridge/papers/` | Reads PDF and Word files and finds the sentence that answers |
 | `bridge/speech.mjs`, `bridge/listening.mjs`, `bridge/answers.mjs` | The model behind **Hears better**, listening while you speak, and changing an answer |
 | `bridge/apps.mjs` | Pages the AI builds for the computer: the instruction to the model, the saved pages, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
 | `bridge/copilot.mjs`, `bridge/copilot-part.mjs`, `bridge/copilot-models.mjs` | GitHub Copilot: asking it, fetching GitHub's program, and which models may be used. `bridge/app/copilot/` pins the program. `node test/real-copilot.mjs` fetches the real program and runs the checks with it |
 | `bridge/workiq.mjs`, `bridge/mcp.mjs` | Work IQ: its rules, and starting Microsoft's Work IQ program and talking to it |
+| `bridge/sealed.mjs` | Hides what the phone and the computer say to each other from listeners on the same Wi-Fi (the computer's side) |
+| `bridge/pages.mjs` | Sends the pages and their scripts |
+| `bridge/proxy.mjs` | The computer's proxy: what goes through it, and how it is found |
 | `bridge/tools.mjs` | The terminal helpers behind `npm run qr`, `npm run url` and `npm run sim` |
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio and the model offered for it, helpers |
 | `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |
 | `CHANGELOG.md` | What changed in each version |
-| `docs/` | The guides: `guide.md`, `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `tested.md`, `known-faults.md`, `licences.md`, and the pictures |
+| `docs/` | The guides: `guide.md`, `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `other-services.md`, `product.md`, `design.md`, `tested.md`, `known-faults.md`, `licences.md`, and the pictures |
 | `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs`. `real-shortcut.mjs` does the same for the shortcut |
 | `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on each of them: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
