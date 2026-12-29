@@ -15,6 +15,7 @@ import { stepsRequest, duringSteps, readSteps, timeIn, aboutStep, STEPS_RULES } 
 import { lengthOfTime } from '../features/said.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { DEFAULT_SYSTEM } from '../settings.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits, hill, mirror } from '../glasses/blocks.js';
 import { clock, LINES, LINE_WIDTH, pixelsOf } from '../glasses/text.js';
@@ -551,6 +552,8 @@ test('a question about a step goes to the model with that step, and nothing of i
   const got = await ask('How hot should the pan be?', about);
   assert.deepEqual(got.tool, { kind: 'steps', do: 'answer', ask: 'How hot should the pan be?', answer: 'Medium heat.', mark: '', lang: 'en', since: about.since });
   const sent = lm.requests.at(-1).messages;
+  const only = DEFAULT_SYSTEM.match(/You can only answer: never say that you set[^.]*\./)[0];
+  assert.ok(sent[0].content.includes(only), 'at a step, too, the model is told not to say that it set a timer: it cannot');
   assert.match(sent[0].content, /The task: Pancakes[\s\S]*2\. Cook it\. {3}<- they are on this step/); assert.deepEqual(sent.slice(1, 3).map((m) => m.content), ['why', 'because']);
   assert.deepEqual((await ask('next', about)).tool, { kind: 'steps', do: 'go', by: 1, lang: 'en', since: about.since });
   await ask('why is the sky blue'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /Pancakes|pan be/);

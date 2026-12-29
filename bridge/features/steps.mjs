@@ -337,7 +337,7 @@ export default {
 
 // ---- a question about the step on the display ---------------------------------------------
 export const ABOUT_RULES = 'A person is in the middle of a task and asks a question. Their hands are busy and the display is very small. Answer in one to three short, plain sentences, the answer first. '
-  + 'The question is about the step they are on unless it clearly is not. No lists, no headings. If something could hurt them, say so. If you are not sure, say so. Use the language of the question.';
+  + 'The question is about the step they are on unless it clearly is not. No lists, no headings. You can only answer: never say that you set, sent, saved, ordered or changed anything. If something could hurt them, say so. If you are not sure, say so. Use the language of the question.';
 
 /** What a sentence means while a step is on the display: a move, the timer, or a question ('ask'). */
 export function duringSteps(text) {
