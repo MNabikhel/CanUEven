@@ -126,3 +126,16 @@ test('typed on the computer: a yes to what the display asks says what to press a
   const asks = await say('remind me tomorrow at 3 pm to water the plants'); assert.match(asks.text, /Set this reminder/, JSON.stringify(asks).slice(0, 300));
   assert.match((await say('yes')).text, /^Press its button/);
 });
+test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and goes to no AI', async () => {
+  for (const [ask, yes, says] of [['remind me on December 24 at nine to call the dentist', 'yes', /^Not done yet: only a tap/], ['remind me on December 24 at nine to call the dentist', 'OK', /^Not done yet/], ['12月24日上午九点提醒我给牙医打电话', '好的', /只有轻触/]]) {
+    await g.say(ask); assert.equal(g.tools.open, 'reminders', ask);
+    const got = await g.say(yes); assert.match(got.reply, says, `${yes}: ${got.reply}`); assert.equal(got.tool, undefined);
+  }
+  assert.match((await g.say('what are my reminders')).reply, /no reminders/i);
+});
+test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
+  await g.say('remind me in two hours to take my pills');
+  await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
+  const got = await g.say('what are my reminders');
+  assert.match(got.reply, /pills[\s\S]*dentist/i, got.reply); assert.match(got.reply, /show my timers/);
+});
