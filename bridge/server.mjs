@@ -67,6 +67,7 @@ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { countingTakes } from './features/counting.mjs';
 import { alongHeld } from './features/along.mjs';
+import { carriedHeld, dropCarried } from './features/carried.mjs';
 import { deskBefore, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
@@ -657,7 +658,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     talk: () => forModel(history),
     kept: () => kept,
     forget: forgetAll,
-    wiped: () => wiped,
+    wiped: () => wiped, workIqAt: () => workIqLeftAt,
     apps: () => appList().length + maker.names().filter((a) => !a.included).length,
     maker, builderView: () => builderView(env, now.builder), cameBuilder: cameWith.builder,   // a wish goes where it went when it was said
     model: async () => (await now.provider.model()).id,
@@ -1908,7 +1909,7 @@ async function applySettingsNow(input, overtaken) {
   }
   else if (cfg.sttMode === 'built-in') builtInAsr(MODEL.name).catch(() => {});   // chosen: the download starts now, not at the first question
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
-  if (otherWorkIq) forgetAll('settings');                                           // answers from Work IQ are not carried over, either way
+  if (otherWorkIq) { dropCarried(); forgetAll('settings'); }                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
     forgetAll('settings');                                                // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
@@ -2149,7 +2150,7 @@ async function pcOnly(req, res, route, query, version) {
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     // everything "forget everything" takes, counted, so that the line which offers it can name it all
-    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), along: alongHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), along: alongHeld(), carried: carriedHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'copilot') return json(res, 200, partView(paths.local));

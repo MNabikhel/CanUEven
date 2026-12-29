@@ -357,6 +357,20 @@ export default {
       start(seconds, label, language, detail, at = 0, hour = 0) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail, at && onThisClock(at, hour)).id : 0; },
       /** For the result card: the timers of a misheard sentence go; and these are the ones of the last request now. */
       misheard, requested(ids) { asked = timers.filter((t) => ids.includes(t.id)); },
+      /** For the copy that the next page takes back (carried.js). One that rings and was not stopped is still in it. */
+      carries: () => timers.filter((t) => !t.held).map(({ id, label, detail, remind, seconds, from, at, end, pausedAt }) => ({ id, label, detail, remind, seconds, from, at, end, pausedAt })),
+      /** They are back, and run on. Answers those that were up meanwhile, with their names: they are said, and do not ring. */
+      carried(back) {
+        const up = [];
+        for (const t of back) {
+          if (![t?.id, t?.seconds, t?.from, t?.end].every(Number.isFinite)) continue;
+          const id = timers.some((each) => each.id === t.id) ? nextId : t.id;
+          nextId = Math.max(nextId, id + 1);
+          const it = { ...t, id, label: String(t.label ?? ''), detail: String(t.detail ?? ''), pausedAt: Number(t.pausedAt) || 0, rang: 0 };
+          if (!it.pausedAt && left(it) <= 0) { ranOut.add(id); up.push({ ...it, name: lasts(it) }); } else timers.push(it);
+        }
+        return up.sort((a, b) => a.end - b.end);
+      },
       /** No timer at all, running or paused. */
       idle: () => !timers.length,
       /** For the result card: stop, pause, resume, restart or add without opening. Answers { names, undo }, or null when it

@@ -1,4 +1,4 @@
-// A checklist: swipe to move, tap to tick. It is kept until the page closes.
+// A checklist: swipe to move, tap to tick. It is kept until the page closes; the next page takes it back (carried.js).
 import { listScene, titleFits } from './scenes.js';
 import { canPaint } from './pick.js';
 import { cut, wrap, widthOf, inLanguage, timeText, LINE_WIDTH, LINES } from './text.js';
@@ -238,6 +238,18 @@ export default {
       /** Work IQ went off: the lists stay here, and nothing on them goes with a question from now on. */
       older: () => Boolean(list?.held),
       shelve() { for (const l of [list, ...older, before?.list]) if (l) l.held = true; asking = left = null; done = null; },
+      /** For the copy that the next page takes back (carried.js): the list, then those that made room for it, newest first. */
+      carries: () => [list, ...older.filter((o) => o.id !== list?.id).reverse()].filter((l) => l && !l.held).map(({ id, title, mark, lang, items }) => ({ id, title, mark, lang, items: items.map(({ text, done }) => ({ text, done })) })),
+      /** They are back. A list that was made on this page meanwhile stays the one in use. */
+      carried(back) {
+        const were = back.filter((l) => l && Array.isArray(l.items)).map((l) => {
+          const items = l.items.map((i) => ({ text: String(i?.text ?? ''), done: Boolean(i?.done) })), id = [list, ...older].some((o) => o?.id === l.id) || !Number.isFinite(l.id) ? lists + 1 : l.id;
+          lists = Math.max(lists, id);
+          return { id, title: String(l.title ?? ''), mark: l.mark, lang: l.lang, items, at: Math.max(0, items.findIndex((i) => !i.done)) };
+        });
+        if (!list && were.length) list = were.shift();
+        older = [...were.reverse(), ...older].slice(-OLD_LISTS);
+      },
       up() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, list.at - 1); },
       down() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, Math.min(list.items.length - 1, list.at + 1)); },
     };

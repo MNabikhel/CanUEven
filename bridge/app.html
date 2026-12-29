@@ -810,8 +810,22 @@ const toolButtons = () => { $('tool-row').hidden = !tools.open; $('tool-row').se
 let askedOver = false;                     // the question that is being asked was asked while the last answer was on the display
 let notice = null;                         // the menu's "can't change this screen" is over a tool: { over: the tool, rings: did it ring then }
 let started = false;                       // the start-up text has been decided: before that no tool may take the display
+// The timers and the lists outlast this page: glasses/carried.js. Its mark and its numbers are kept as the first steps are.
+const CARRY_KEY = 'canueven-carried';
+const carry = {
+  async load() {
+    let kept = '';
+    try { kept = localStorage.getItem(CARRY_KEY); } catch { /* the Even app's own, then */ }
+    try { kept ||= await Promise.race([bridge.getLocalStorage(CARRY_KEY), sleep(2000).then(() => '')]); } catch { /* not in the Even app */ }
+    return kept;
+  },
+  save(text) { try { localStorage.setItem(CARRY_KEY, text); } catch {} Promise.resolve().then(() => bridge.setLocalStorage(CARRY_KEY, text)).catch(() => {}); },
+  // not in the open: with an old code anybody on the same Wi-Fi can read what is sent
+  ready: () => started && Boolean(health) && !health.open && !health.workIq?.needsEncryption && wipedSeen !== null,
+  wiped: () => wipedSeen ?? '', work: () => health?.workIqAt ?? 0, lang: () => menuLang, look: () => checkHealth(),
+};
 const tools = makeTools({
-  draw: (text, full, picture, drawn, voice, told) => {
+  carry, draw: (text, full, picture, drawn, voice, told) => {
     // the message about the menu can be read first; the tool is drawn anew after it. Not when a timer goes off, or another screen comes
     if (notice && tools.open === notice.over && tools.rings === notice.rings) return;
     notice = null; drawTool(text, full, picture ?? null, drawn ?? null, false, voice ?? null, told ?? false);

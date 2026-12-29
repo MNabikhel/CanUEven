@@ -1,7 +1,7 @@
 // The tools on the glasses. The computer recognises what was asked for and sends { kind, ... }
 // (features/); the tool of that kind, a file of its own in this folder with a line in TOOLS,
 // decides what is drawn and what taps and swipes do. Everything is held in the page's memory:
-// closing the app forgets it.
+// closing the app forgets it, but for the timers and the lists, which a new page takes back (carried.js).
 //
 // A tool is { kind, create(page) }; create answers an object with
 //   take(tool)        what the computer sent. Ends with open() (draw me) or tell(text) (only say
@@ -88,6 +88,7 @@
 //   sure()            true when a tap was surely not the first half of Even's menu; otherwise a promise of
 //                     true or, when it was, false: the tool then takes the tap back itself if untap() was not called. What cannot be taken back (words sent, a note deleted) waits for it.
 //   keeps() forget()                     what all the tools hold; have all of them forget it
+//   carry             only on the phone's page: what carried.js needs to give the next page the timers and the lists
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
@@ -124,12 +125,13 @@ import face from './clock.js';
 import stopwatch from './stopwatch.js';
 import counter from './counter.js';
 import zones from './zones.js';
+import carried from './carried.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'along', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, along, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, along, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant, sight, carried];
 export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
