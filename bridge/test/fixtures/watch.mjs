@@ -120,8 +120,9 @@ export async function watched(t, { marks = [], env = {}, answer, forms, heard = 
   }) });
   both.push(child);
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; });
+  // agent: false gives each request a connection of its own: one kept from before may just have been closed by the bridge, after a pause
   const send = (method, route, body, { from = 'phone', headers = {} } = {}) => new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: `${from === 'phone' ? '192.168.1.20' : 'localhost'}:${port}`, ...headers } }, (res) => {
+    const r = http.request({ agent: false, host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: `${from === 'phone' ? '192.168.1.20' : 'localhost'}:${port}`, ...headers } }, (res) => {
       const parts = [];
       res.on('data', (c) => parts.push(c)).on('end', () => { const text = Buffer.concat(parts).toString(); let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ } resolve({ status: res.statusCode, headers: res.headers, text, json }); });
     });
@@ -165,11 +166,14 @@ export async function watched(t, { marks = [], env = {}, answer, forms, heard = 
   }
   return w;
 }
-/** One bridge for several checks of a file: see above. Gives the function that hands it out; the first check that asks starts it. */
+/** One bridge for several checks of a file: see above. Gives the function that hands it out; the first check that asks starts it.
+ *  Call it above the first check, and let no await stand between the checks of the file: Node.js takes the file for done as soon as no
+ *  check it knows of is left, ends what is shared, and a bridge started after that would run on for ever. */
 export function shared(how = {}) {
-  const ends = []; let one = null;
-  after(async () => { for (const end of ends) await end(); });
+  const ends = []; let one = null, over = false;
+  after(async () => { over = true; for (const end of ends) await end(); });
   return async () => {
+    assert.ok(!over, 'The checks of this file were taken for done: an await stands between them. Put it above the first check.');
     const w = await (one ??= watched({ after: (end) => ends.push(end) }, how));
     assert.equal((await w.post('reset')).status, 200, 'a new conversation');
     w.model.asked.length = 0; w.model.refused.length = 0; w.model.answer = how.answer ?? 'Four.'; w.model.forms = how.forms ?? null;

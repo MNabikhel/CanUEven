@@ -10,6 +10,8 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { reminderRequest } from '../features/reminders.mjs';
 import { timerRequest, withColon } from '../features/timers.mjs';
 
+const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
+const theBridge = shared({ answer: 'MODEL' });                          // one for all of these checks; the timers and lists are on the phone
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'six-repairs-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
 const WAYS = ['ask', 'chat'];
@@ -57,8 +59,6 @@ test('帮我加一个任务预算30分钟 is left to the AI, and a clear thing t
   }
 });
 
-const theBridge = shared({ answer: 'MODEL' });                          // one for all of these checks; the timers and lists are on the phone
-const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
 /** The bridge and a page whose clock is turned by hand. 'WAIT 4' lets four minutes pass, 'TAP' is a tap on the glasses. */
 async function phone() {
   const w = await theBridge();
