@@ -667,11 +667,13 @@ export default {
       if (was) change(ctx.folder, (kept) => { if (kept.items.some((i) => i.id === id)) kept.items = [...kept.items.filter((i) => i.id !== id), ...was.again]; });
       return { ok: true };
     },
-    'POST kept-forget': (ctx, { body }) => {
+    'POST kept-forget': async (ctx, { body }) => {
       const off = ownOff(ctx, 'own:notes');
       if (off) return tapOff(ctx, off);
-      const id = String(body?.id ?? '');
-      if (readKept(ctx.folder).items.some((i) => i.id === id)) change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== id); });
+      const id = String(body?.id ?? ''), item = readKept(ctx.folder).items.find((i) => i.id === id);
+      // text: what the computer's chat showed at its button. Other words since then: they were not seen
+      if (item && typeof body?.text === 'string' && body.text !== item.text) return { ok: false, en: 'This note was changed since then, so it stays. It is under My things.', zh: await ctx.script('这条记事后来改过，所以还留着。它在“我的内容”里。') };
+      if (item) change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== id); });
       meant('');
       return { ok: true };
     },

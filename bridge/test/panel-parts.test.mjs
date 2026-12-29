@@ -405,8 +405,8 @@ test('a note kept or forgotten by its button beside the display: the question le
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
   const { $ } = tryIt(t), posts = [], settled = [];
   const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, tryIt() {}, build() {}, call: async () => new Promise(() => {}), post: async (name) => { posts.push(name); return { ok: true }; }, settled: (id) => settled.push(id) });
-  const item = { id: 'k', at: 1, text: 'my locker is 112' }, keep = { kind: 'kept', do: 'keep', id: 'k', text: item.text, lang: 'en' };
-  for (const [tool, entry, asks] of [[keep, keep, /Keep this/]]) {
+  const item = { id: 'k', at: 1, text: 'my locker is 112' }, keep = { kind: 'kept', do: 'keep', id: 'k', text: item.text, lang: 'en' }, forget = { kind: 'kept', do: 'forget', items: [item], lang: 'en' };
+  for (const [tool, entry, asks] of [[keep, keep, /Keep this/], [forget, { kind: 'kept', do: 'forget', id: 'k' }, /Forget this/]]) {
     look.open(tool); assert.match($('lens').textContent, asks);
     look.confirmed({ ...entry, id: 'another' }); assert.match($('lens').textContent, asks, 'another note was answered');
     look.confirmed(entry); await settle(); assert.doesNotMatch($('lens').textContent, /locker|Keep|Forget|kept/); assert.deepEqual(posts, []);

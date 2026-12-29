@@ -319,6 +319,7 @@ test('a double tap keeps nothing, and words that were not offered cannot be writ
 test('"forget that" forgets the thing just shown, after a tap; later it is an ordinary sentence', async () => {
   await keep('my locker is number 112B'); const r = await say('Forget that.');
   assert.deepEqual([r.tool.do, r.tool.items.map((i) => i.text)], ['forget', ['My locker is number 112B']]); assert.match(onDisk(), /112B/, 'not before the tap');
+  const changed = await press('kept-forget', { id: r.tool.items[0].id, text: 'other words than these' }); assert.equal(changed.ok, false); assert.match(changed.en, /was changed since then, so it stays/); assert.match(changed.zh, /^这条记事后来改过/); assert.match(onDisk(), /112B/, 'only the words that were shown');
   await press('kept-forget', { id: r.tool.items[0].id }); assert.doesNotMatch(onDisk(), /112B/);
   await say('Where did I park?'); await say('What is two plus two?'); assert.equal((await say('Forget that.')).tool, undefined);
   await keep('Priya likes tea'); await keep('Priya is from Leeds'); await say('What do I know about Priya?');

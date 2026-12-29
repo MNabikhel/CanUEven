@@ -94,7 +94,8 @@ export function markPlaces(doc = document) {
 /** What "Do this" under a line does. done(entry): the computer did it; the page puts its own glasses right. */
 export const makeConfirm = ({ post, language, done = async () => {} }) => async (entry) => {
   const connect = entry.kind === 'connect', lang = language();
-  const r = await post(`do/${connect ? 'connect-yes' : entry.kind === 'reminders' ? 'reminders-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });
+  const forget = entry.kind === 'kept' && entry.do === 'forget';                         // with the words that were shown: only those are forgotten
+  const r = await post(`do/${connect ? 'connect-yes' : entry.kind === 'reminders' ? 'reminders-yes' : forget ? 'kept-forget' : 'kept-yes'}`, { id: entry.id, ...(forget ? { text: entry.text } : {}), ...(connect && lang.startsWith('zh') ? { lang } : {}) });
   if (r.again) return { again: r.again };
   if (r.ok !== false && ['reminders', 'kept'].includes(entry.kind)) await done(entry);                  // "Done." only when it is
   // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done

@@ -50,7 +50,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   let poll = null, forgetting = null, drawn = '';
   let opening = false;                  // the chat itself is changing the screen: that is not the person going on
   const known = new Set(), measured = new Set(), away = new Set();
-  const settled = new Set();            // what waited for a yes and was answered, here or on the display, by id
+  const settled = new Set();            // what waited for a yes and was answered, here or on the display, by keyOf
   const screened = new Map();           // line id -> what the screen's tool said it did with that line
 
   // ---- the parts that stay: the field is never made anew, so what is being typed stays ----
@@ -292,7 +292,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     const now = checked(line);
     if (!(move && line.tool && shows(now.text))) announce(spoken(now));
   }
-  const doing = (e) => t(e.kind === 'kept' ? 'keepIt' : 'doIt');
+  const doing = (e) => t(e.kind !== 'kept' ? 'doIt' : e.do === 'forget' ? 'forgetIt' : 'keepIt');
   /** What a screen reader hears of a line: its words, and what there is to say yes to. */
   const spoken = (line) => [line.text, ...(line.parts ?? []).map((p) => (p.from ? `${p.from}: ${p.text}` : p.text)).filter((x) => !String(line.text).split('\n').includes(x)),
     ...(line.next ?? []).flatMap((e) => [...offered(e), doing(e)]), ...(line.send && !line.answered ? [t('sendIt'), t('dont')] : []), ...(line.choose ?? []).slice(0, 3).map((c) => c.label)].join('\n');
@@ -441,10 +441,11 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     look();
   }
   /** What waited for a yes was answered: it is asked nowhere here any more. */
+  const keyOf = (e) => (e.kind === 'kept' && e.do === 'forget' ? `forget ${e.id}` : e.id);          // a note is forgotten by the id it was kept with
   function settle(done) {
     if (!done) return;
     settled.add(done);
-    for (const line of lines) if (line.next?.some((e) => e.id === done)) Object.assign(line, { next: line.next.filter((e) => e.id !== done), answered: true });
+    for (const line of lines) if (line.next?.some((e) => keyOf(e) === done)) Object.assign(line, { next: line.next.filter((e) => keyOf(e) !== done), answered: true });
   }
   async function yes(id, entry) {
     const line = find(id);
@@ -455,10 +456,10 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     let ok = false;
     try { ok = await confirm(entry); } catch { ok = false; }
     version += 1;
-    if (ok !== false) settle(entry.id);                   // no answer at all: a typed yes may offer it once more
+    if (ok !== false) settle(keyOf(entry));                   // no answer at all: a typed yes may offer it once more
     // it changed under the question: asked again, with how it is now
     const again = ok?.again;
-    current = local({ said: offered(entry)[0], text: ok?.why !== undefined ? refused(ok) : t(ok === true ? (entry.kind === 'kept' ? 'kept' : 'done') : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}), ...(ok === true && entry.kind === 'kept' ? { open: { place: 'things.notes' } } : {}) }).id;
+    current = local({ said: offered(entry)[0], text: ok?.why !== undefined ? refused(ok) : t(ok === true ? (entry.kind !== 'kept' ? 'done' : entry.do === 'forget' ? 'forgotten' : 'kept') : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}), ...(ok === true && entry.kind === 'kept' && entry.do !== 'forget' ? { open: { place: 'things.notes' } } : {}) }).id;
     draw();
     announce(find(current).text);
     changed();

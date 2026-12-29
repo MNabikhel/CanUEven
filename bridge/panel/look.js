@@ -210,7 +210,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     get: (name) => call(`do/${name}`),
     // this page is no pair of glasses: what was sent may be shown here, but is not reported as shown
     post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : Promise.resolve(post(`do/${name}`, body)).then((r) => {
-      if (/^(?:kept|reminders)-(?:yes|no)$/.test(name) && r?.ok !== false) settled(body?.id);      // answered here: the chat does not ask it any more
+      if (/^(?:kept|reminders)-(?:yes|no|forget)$/.test(name) && r?.ok !== false) settled(name === 'kept-forget' ? `forget ${body?.id}` : body?.id);      // answered here: the chat does not ask it any more
       return r;
     })),
     ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen

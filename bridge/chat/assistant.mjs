@@ -1,5 +1,6 @@
 // The adapter to the rules the glasses have, which the assistant takes part in (design 4.7 and 7.5).
 // The chat has no rules of its own for timers, notes, calendar and apps.
+import { dayOf } from '../glasses/kept.js';
 import { SERVICES } from '../connectors/catalog.mjs';
 import { calendarOf } from './understand.mjs';
 
@@ -10,6 +11,10 @@ const HAN = /\p{Script=Han}/u;
 const NONE_KEPT = /^(?:You have no reminders\.|你[没沒]有提醒。)$/;
 // a kept reminder or note has its button under the line here: what is said of the glasses' tap would send the person away
 const BY_TAP = /\n*[(（](?:Only a tap on the glasses (?:sets|removes|keeps|forgets) it\.|在眼[镜鏡]上[轻輕][点點]才[会會](?:设置|設置|取消|记下|記下|删除|刪除)。)[^)）\n]*[)）]/;
+const NOTES_NAMED = 5;                     // so many notes of "Forget this?" are said in words (features/kept.mjs): each has its button
+/** What waits for a press: a note to keep as it is; of notes to forget one each, whole and with its day, as it is kept. */
+const waiting = (tool) => (tool?.kind !== 'kept' || tool.do !== 'forget' ? [tool]
+  : tool.items.slice(0, NOTES_NAMED).map(({ id, at, text }) => ({ kind: 'kept', do: 'forget', id, text, title: `${dayOf(at, Date.now(), tool.lang)}${tool.lang?.startsWith('zh') ? '：' : ': '}${text}` })));
 /** "Connect Linear", "sync my Outlook calendar": the screen where it is done, with what was named. */
 function toConnect(text) {
   const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), service = SERVICES.find((x) => flat(text).includes(flat(x.name)))?.id;
@@ -32,7 +37,7 @@ export function makeAssistant(hands) {
       if (!wanted) return null;
       if (wanted.off) return { off: wanted.off };
       if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: ['answer', 'confirm'].includes(wanted.does) ? 'answer' : true, app: wanted.app };
-      if (wanted.name === 'connect' && wanted.does === 'link') return { go: toConnect(text) };
+      if (wanted.name === 'connect' && wanted.does === 'link') return { connect: toConnect(text) };
       const got = await wanted.run();
       if (!got) return null;
       const { reply = '', ask } = got, tool = got.tool ?? got.also?.[0]?.tool;
@@ -42,8 +47,8 @@ export function makeAssistant(hands) {
         if (tool?.kind === 'reminders') Object.assign(part, { text: reply.replace(BY_TAP, '').replace(`\n${tool.text}`, () => ''), next: [tool] });
         if (tool?.kind === 'kept' && tool.do === 'off') return { turnOn: tool.text };
         if (tool?.kind === 'kept' && tool.do === 'keep') Object.assign(part, { text: reply.replace(BY_TAP, '').replace(/\n["“「][\s\S]*$/, ''), next: [tool] });
-        // a note is deleted under My things, where its own words stand: this chat shows none and deletes none
-        if (tool?.kind === 'kept' && tool.do === 'forget') return { go: { id: 'notes.delete', values: {} } };
+        // the notes themselves stand at their buttons
+        if (tool?.kind === 'kept' && tool.do === 'forget') { const all = reply.replace(BY_TAP, '').split('\n\n'); Object.assign(part, { text: [all[0], ...(tool.items.length > NOTES_NAMED ? [all.at(-1)] : [])].join('\n'), next: waiting(tool) }); }
         // not connected yet: the button opens the place where it is done. Nothing is connected by it
         if (tool?.kind === 'plug') part.open = { place: tool.what === 'calendar' ? 'connect.calendar' : 'connect.add' };
         if (tool) Object.assign(part, { tool }, tool.kind === 'timer' ? { text: oneLine(reply) } : {});
@@ -63,7 +68,7 @@ export function makeAssistant(hands) {
       // is shown. The questions stay here: a card that had them too would answer no to them when it is closed.
       const open = cannot ? null : tool.open ?? null;
       return {
-        ...part, ...(tool.also?.length || open ? { tool: { ...tool, next: [], open } } : {}), parts, next: tool.next, back: Boolean(tool.undo), undoId: tool.id,
+        ...part, ...(tool.also?.length || open ? { tool: { ...tool, next: [], open } } : {}), parts, next: tool.next?.flatMap(waiting), back: Boolean(tool.undo), undoId: tool.id,
       };
     },
     async undo(id) {

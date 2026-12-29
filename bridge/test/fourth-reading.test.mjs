@@ -141,11 +141,11 @@ test('"cancel that reminder" with a question behind it prints no empty name', as
   }
 });
 
-test('typed at the computer, every question has its button under it: a note is kept by a press, and deleted only under My things, a calendar or a list opens its place', async () => {
+test('typed at the computer, every question has its button under it: a note is kept and forgotten by a press, a calendar or a list opens its place', async () => {
   const notes = async () => (await g.call('pc/kept')).items.map((i) => i.text);
-  for (const [lang, say, note, yes, turnOn, keepIt, forget, open, asks] of [
-    ['en', 'Remember that the car is on level three', 'The car is on level three', 'yes', 'Turn on and keep', 'Keep it', 'Forget that', 'Open', [['What is next in my calendar', 'connect.calendar'], ['what are my tasks today', 'connect.add']]],
-    ['zh', '记住车在三楼', '车在三楼', '好的', '打开并保存', '保存', '忘掉这个', '打开', [['我今天有什么安排', 'connect.calendar'], ['我今天有哪些待办', 'connect.add']]],
+  for (const [lang, say, note, yes, turnOn, keepIt, forget, forgetIt, open, asks] of [
+    ['en', 'Remember that the car is on level three', 'The car is on level three', 'yes', 'Turn on and keep', 'Keep it', 'Forget that', 'Forget it', 'Open', [['What is next in my calendar', 'connect.calendar'], ['what are my tasks today', 'connect.add']]],
+    ['zh', '记住车在三楼', '车在三楼', '好的', '打开并保存', '保存', '忘掉这个', '忘掉', '打开', [['我今天有什么安排', 'connect.calendar'], ['我今天有哪些待办', 'connect.add']]],
   ]) {
     await g.call('reset', {}); await g.call('pc/kept-switch', { on: false });
     for (const id of (await g.call('pc/kept')).items.map((i) => i.id)) await g.call('pc/kept-delete', { id });
@@ -156,11 +156,8 @@ test('typed at the computer, every question has its button under it: a note is k
       for (const id of (await g.call('pc/kept')).items.map((i) => i.id)) await g.call('pc/kept-delete', { id });
       assert.doesNotMatch(await w.say(say), /tap|My things|轻点|我的内容/i); await w.say(yes); assert.deepEqual(await notes(), []);
       await w.press(keepIt); assert.deepEqual(await notes(), [note]);
-      // the note's own words are not shown here, and nothing here deletes it: the line opens My things
-      for (const text of [forget, yes]) {
-        assert.doesNotMatch(await w.say(text), /level three|三楼|Only a tap|轻点/i, text); const line = await last();
-        assert.doesNotMatch(JSON.stringify(line), /level three|三楼/, text); assert.equal(line.show?.place ?? line.open?.place, 'things.notes', text); assert.deepEqual(await notes(), [note], 'a typed yes deletes nothing');
-      }
+      assert.doesNotMatch(await w.say(forget), /tap|My things|轻点|我的内容/i); await w.say(yes); assert.deepEqual(await notes(), [note], 'a typed yes deletes nothing');
+      await w.press(forgetIt); assert.deepEqual(await notes(), []);
       for (const [text, place] of asks) { await w.say(text); assert.deepEqual((await last()).open, { place }, text); await w.press(open); }
     } finally { w.chat.close(); tools.away(); }
   }

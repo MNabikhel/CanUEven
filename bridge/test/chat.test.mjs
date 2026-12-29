@@ -734,7 +734,7 @@ test('"yes" does nothing itself: the buttons of what waits move under it, until 
   // a note to forget: each with its own button and its own words
   s.world.rule = { name: 'kept', run: async () => ({ reply: 'Forget this?\n\ntoday 9:00:\nmy locker is 112\n\n(Only a tap on the glasses forgets it. On this computer, use My things.)', tool: { kind: 'kept', do: 'forget', lang: 'en', items: [{ id: 'k1', at: Date.now(), text: 'my locker is 112' }] } }) };
   const gone = await s.engine.say({ text: 'forget my locker', at: { settled: ['k1'] } }, {}); s.world.rule = null;
-  assert.deepEqual([gone.press.place, gone.next, gone.tool], ['things.notes', undefined, undefined]); assert.match(gone.text, /Press "Delete" under a note/); assert.doesNotMatch(JSON.stringify(gone), /112/, 'the words of the note stay where they are kept');
+  assert.deepEqual([gone.text, gone.next.map((n) => [n.do, n.id, n.text])], ['Forget this?', [['forget', 'k1', 'my locker is 112']]]); assert.match(gone.next[0].title, /^today .*: my locker is 112$/);
   const { next } = gone; assert.deepEqual((await s.engine.say({ text: 'yes' }, {})).next, next);
   // a choice of the chat's own: what was asked stands there again, once, and its button is not in two places
   const asked = await s.engine.say({ text: 'add to my notes: buy ink' }, {});

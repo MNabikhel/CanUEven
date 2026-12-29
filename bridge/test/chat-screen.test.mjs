@@ -247,15 +247,19 @@ test('what waits for a yes is shown whole and runs only on its own press', async
   await s.say('timer'); await until(() => s.tools.length); assert.deepEqual(s.tools, [{ kind: 'timer', seconds: 60 }]);
 });
 
-test('a note to keep has its own button; answered there or on the display, it is asked nowhere any more', async (t) => {
+test('a note to keep or to forget has its own button; answered there or on the display, it is asked nowhere any more', async (t) => {
   const s = await screen(t, { places: ['things.notes', 'connect.calendar'] }); await s.start();
-  const keep = { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' };
+  const keep = { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' }, gone = (id, text) => ({ kind: 'kept', do: 'forget', id, text, title: `today 9:00: ${text}` });
   const at = () => s.said().filter(([a]) => a === 'POST chat/say').at(-1)[1].at.settled;
   computer.says.one = { line: { id: 'a', text: 'Keep this?', next: [keep] } }; computer.says.yes = { line: { id: 'b', text: 'Press the button below to keep it.', next: [keep] } };
   await s.say('one'); await until(() => s.button('Keep it')); await s.say('yes'); await until(() => /button below/.test(s.big()) && s.button('Keep it')); assert.equal(at(), undefined);
   s.button('Keep it').press(); await until(() => s.big() === 'Kept. It is in My things.'); assert.deepEqual(s.confirmed, [keep]);
   s.button('Open').press(); await until(() => s.marks['things.notes'].className.includes('chat-here'));
   s.button('Earlier').press(); assert.equal(s.button('Keep it'), undefined, 'the same offer in an older line'); s.button('Close').press();
+  // the note that was kept is forgotten under the same id: that is another question. Of two, the other one stays
+  computer.says.two = { line: { id: 'c', text: 'Forget this?', next: [gone('k1', 'my locker is 112'), gone('k2', 'the locker is red')] } };
+  await s.say('two'); await until(() => s.button('Forget it')); assert.deepEqual(at(), ['k1']);
+  s.chat.settled('forget k1'); assert.doesNotMatch(s.big(), /112/); s.button('Forget it').press(); await until(() => s.big() === 'Forgotten.'); assert.equal(s.confirmed.at(-1).id, 'k2');
   // too late: the reason alone
   computer.says.late = { line: { id: 'd', text: 'Keep this?', next: [{ ...keep, id: 'k3' }] } }; s.yes = { why: 'Not kept: that was too long ago. Say it once more.' };
   await s.say('late'); await until(() => s.button('Keep it')); s.button('Keep it').press(); await until(() => s.big() === 'Not kept: that was too long ago. Say it once more.');

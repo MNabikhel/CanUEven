@@ -337,7 +337,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     };
     const looked = LOOKUPS.map(([re, to]) => [re.exec(text.trim()), to]).find(([m]) => m);
     const part = await assistant.order(looked ? looked[1](looked[0]) : text, { ...at, zone, signal, language, answer, cloudBuilder: state.builder === 'cloud' });
-    if (part?.go) { const c = checked(part.go.id, part.go.values); if (c) return perform(c, context); }
+    if (part?.connect) { const c = checked(part.connect.id, part.connect.values); if (c) return perform(c, context); }
     if (part?.turnOn) return noteCard(text, part.turnOn, state, language);
     if (part?.off) return keep(newLine({ said: text, text: pick(language, offSaid(part.off.en, part.off.zh)), open: { place: 'assistant.may' } }));
     // an answer to the builder's own question is typed where the question stands, and makes no new app
@@ -555,8 +555,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       }
       const around = at?.around && typeof at.around === 'object' && JSON.stringify(at.around).length < 20000 ? at.around : null;
       const where = { screen: String(at?.screen ?? ''), ...(at?.trying === true ? { trying: true } : NO_APP_HERE.includes(at?.screen) ? { away: true } : {}), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
-      // what waited for a press and was answered on the page waits no more
-      if (Array.isArray(at?.settled)) for (const l of lines) if (l.next) { l.next = l.next.filter((t) => !at.settled.includes(t.id)); if (!l.next.length) delete l.next; }
+      // what waited for a press and was answered on the page (keyOf in panel/chat.js) waits no more
+      if (Array.isArray(at?.settled)) for (const l of lines) if (l.next) { l.next = l.next.filter((t) => !at.settled.includes(t.do === 'forget' ? `forget ${t.id}` : t.id)); if (!l.next.length) delete l.next; }
       // the display on the page asks "Delete this app?": a typed no is for that, and closes it before a tap can say yes
       if (around?.asks === true && saysNo(said)) return add({ said, text: pick(language, FIXED.notDone), tool: { kind: 'page', do: 'no' } });
       if (BACK.test(said)) {
