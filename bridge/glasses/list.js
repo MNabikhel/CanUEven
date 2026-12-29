@@ -127,10 +127,10 @@ export default {
           else if (waits(was)) then = () => tellTop('replaced', was.title || words.list); }
         else if (tool.do === 'add') {
           // "add bananas to my shopping list" with the packing list up: not on that one
-          const got = bring(tool.name, false), was = copy();
+          const got = bring(tool.name, false), was = copy(), last = done;
           if (got === 'none') { setAside(was); list = null; }
           then = change({ add: tool.items }, TITLES[tool.name] ? titleOf(tool.name, tool.lang) : '');      // a new list has the name that was said
-          if (got === 'none') done.was = was;                                 // "undo": the list before it, not an empty new one
+          if (got === 'none' && done !== last) done.was = was;             // "undo": the list before it, not an empty new one
           if (got !== 'same') { const say = then, to = list.title || words.list; then = () => { say(); tellTop('addedTo', to); }; }
         }
         else if (tool.do === 'undo') {

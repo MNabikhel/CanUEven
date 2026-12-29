@@ -194,6 +194,9 @@ test('"undo" takes a whole new list away: there is none again, or the one before
   assert.deepEqual([list.about().title, list.about().items.map((i) => i.text)], ['Shopping list', ['milk']]);
   undo();
   assert.deepEqual([list.about().title, list.about().items.map((i) => i.text)], ['To-do list', ['call Sam']]);
+  // lists kept from before, with no deed to take back, and an order that named nothing ("add um to my packing list")
+  list.shelve(); list.take({ kind: 'list', do: 'add', title: '', name: 'packing', items: [], lang: 'en' });
+  assert.equal(list.didLast(), null);
 });
 
 test('"is milk on the list?" opens the list, as "on my list" does; another list is left to the AI', async () => {
