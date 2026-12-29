@@ -118,11 +118,17 @@ test('an LM Studio that is open already is not opened again; one the person open
   assert.equal(b.said.trim(), '', 'Home looks by itself every now and then, and says nothing');
 });
 
-test('a program that is not there or fails: lms is asked as before', scripts, async (t) => {
+// the behaviour differs by system, so each is named here, whichever computer runs the check
+const as = (platform) => `Object.defineProperty(process, 'platform', { value: '${platform}' });`;
+test('a program that is not there, or fails on Linux: lms is asked as before', scripts, async (t) => {
   const gone = computer(t), fails = computer(t, { body: 'exit 3' }); fs.rmSync(gone.program);
-  const got = await Promise.all([gone, fails].map(async (pc) => start(t, pc, await freePort())));
+  const got = await Promise.all([gone, fails].map(async (pc) => start(t, pc, await freePort(), { code: as('linux') })));
   got.forEach((r, i) => { const pc = [gone, fails][i]; assert.equal(pc.noStatus().filter((l) => l.startsWith('lms server start')).length, 1, pc.log().join('\n')); assert.match(r.why, /it said: Error: started hidden/); });
   assert.equal(got[0].said.trim(), 'LM Studio is not in its usual folder, so it starts without its window. To see its window, open LM Studio yourself before CanUEven.'); assert.equal(got[1].said.includes('usual folder'), false);
+});
+test('a program that ends with a fault on a Mac: no hidden one is started behind the person\'s back', scripts, async (t) => {
+  const pc = computer(t, { body: 'exit 3' }), r = await start(t, pc, await freePort(), { code: as('darwin'), options: { waitMs: 5000 } });
+  assert.deepEqual(pc.noStatus(), []); assert.equal(r.running, false); assert.ok(r.why); assert.match(r.said, /Opening LM Studio/);
 });
 
 test('a program this computer refuses is said, and LM Studio is not started another way, hidden', scripts, async (t) => {
