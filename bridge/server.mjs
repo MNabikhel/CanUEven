@@ -1348,7 +1348,7 @@ async function whisper(name, force, started) {
   hearFileErrors();
   tf.env.cacheDir = paths.models;
   tf.env.fetch = speechGet;
-  const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
+  const load = () => (name === WHISPER ? openQuick(tf, name) : tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' }));   // any other model is theirs: opened as it always was
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
   let asr, fetched = false;
@@ -1424,6 +1424,16 @@ async function whisper(name, force, started) {
       return { text, until: 0, language, ahead };
     },
   };
+}
+/** Opens the standard model so that it does nothing twice; what it writes stays the same (test/measure/hearing-same.mjs).
+ *  Its table of words is stored packed, and was unpacked again for every piece of a word it wrote (20 ms each time): the
+ *  option has that done once, while it is opened, for about 0.15 GB of memory. And its first half handed out six more
+ *  tables at each question that nobody reads: it is asked for the one that is used. */
+async function openQuick(tf, name) {
+  const asr = await tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8', session_options: { extra: { session: { disable_quant_qdq: '1' } } } });
+  const first = asr.model.sessions?.model, needed = 'last_hidden_state';
+  if (first?.outputNames?.includes(needed)) { const run = first.run.bind(first); first.run = (sound) => run(sound, [needed]); }   // another version of the library may look different inside: then it reads as before
+  return asr;
 }
 /** Whisper's first half, which turns the sound into what the words are written from. It takes more than half of
  *  the time, however short the question is, so it is done once: for the language and for the words. */
