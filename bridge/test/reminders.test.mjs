@@ -385,3 +385,56 @@ test('a reminder or timer called off in Chinese by its words or length, and none
   for (const words of ['把洗衣服的取消掉', '不用提醒我喂猫了']) { const r = await say(words); assert.equal(r.tool, undefined, words); assert.match(r.reply, /没有这样|沒有這樣/, words); }
   assert.equal(items().length, 1, 'nothing before a tap');
 });
+
+/** The page alone, with a computer that answers what the check says. */
+function alone(answers) {
+  const got = { screen: '', sent: [] }; let at = 1e12;
+  got.tools = makeTools({
+    draw: (s) => { got.screen = s; }, home: () => { got.screen = ''; }, now: () => at,
+    get: (name, ms) => (name === 'reminders-due' ? answers.due(ms) : new Promise(() => {})),
+    post: async (name, body) => { got.sent.push([name, body]); return answers[name] ? answers[name](body) : { ok: true }; },
+  });
+  got.pass = async (seconds) => { for (let i = 0; i < seconds; i++) { at += 1000; got.tools.tick(); await new Promise((r) => setImmediate(r)); } };
+  got.tap = async () => { at += 1000; got.tools.tap(); await new Promise((r) => setImmediate(r)); };
+  return got;
+}
+const DUE = { id: 'due', at: 1e12, label: 'Call Sam', lang: 'en', hidden: false, missed: false };
+const OFFER = { kind: 'reminders', do: 'set', id: 'new', text: 'Monday, 9:00\nCall the bank', lang: 'en' };
+
+test('a reminder that is due comes also while "Reminder set." is still on the display', async () => {
+  let due = []; const p = alone({ due: async () => ({ due }) });
+  p.tools.take(OFFER); await p.tap(); assert.match(p.screen, /^Reminder set\./);
+  due = [DUE]; await p.pass(5); assert.match(p.screen, /^Reminder set\./, 'it can be read first');
+  await p.pass(30); assert.match(p.screen, /^Reminder\n[\s\S]*Call Sam/);
+  await p.tap(); assert.equal(p.screen, ''); assert.deepEqual(p.sent.at(-1), ['reminders-seen', { ids: ['due'], hidden: [] }]);
+});
+test('an unanswered "Set this reminder?" gives way to a reminder that is due, and comes back after it', async () => {
+  let due = []; const p = alone({ due: async () => ({ due }) });
+  p.tools.take(OFFER); due = [DUE]; await p.pass(40); assert.match(p.screen, /^Reminder\n[\s\S]*Call Sam/);
+  await p.tap(); assert.match(p.screen, /^Set this reminder\?[\s\S]*Call the bank/);
+  await p.tap(); assert.match(p.screen, /^Reminder set\.[\s\S]*Call the bank/); assert.deepEqual(p.sent.map(([n]) => n), ['reminders-seen', 'reminders-yes']);
+});
+test('while a reminder is being set, nothing takes its place', async () => {
+  let done; const p = alone({ due: async () => ({ due: [DUE] }), 'reminders-yes': () => new Promise((r) => { done = r; }) });
+  p.tools.take(OFFER); await p.tap(); await p.pass(60); assert.match(p.screen, /Call the bank[\s\S]*One moment/);
+  done({ ok: true }); await p.pass(1); assert.match(p.screen, /^Reminder set\./);
+});
+test('one question about what is due that is never answered does not keep the next ones back', async () => {
+  const waits = []; const p = alone({ due: (ms) => { waits.push(ms); return new Promise(() => {}); } });
+  await p.pass(2); assert.ok(waits[0] <= 30000, `it waits ${waits[0]} ms`);
+});
+test('the notes file held for a moment: the reminder waits for its words, and is never deleted unread', async () => {
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+  const notes = path.join(dataDir, 'kept', 'remembered.json'), aside = `${notes}.aside`;
+  fs.rmSync(file, { force: true }); setClock(NOW); const p = page(); await set(p, 'Remind me on Friday at nine to call Zebedee'); p.tools.forgetAll();
+  const due = async () => (await request('GET', 'do/reminders-due?zone=UTC')).json.due;
+  fs.renameSync(notes, aside); fs.mkdirSync(notes);                        // there, and cannot be read
+  try {
+    setClock(Date.parse('2026-12-25T09:00:05Z')); assert.deepEqual(await due(), [], 'not without its words at once');
+    setClock(Date.parse('2026-12-25T09:02:00Z')); const [d] = await due(); assert.deepEqual([d.label, d.hidden], ['', true], 'it does ring when the file stays shut');
+    fs.rmdirSync(notes); fs.renameSync(aside, notes);
+    await request('POST', 'do/reminders-seen', { ids: [d.id], hidden: [d.id] });
+    assert.deepEqual((await due()).map((i) => i.label), ['Call Zebedee'], 'shown without its words: it was not read');
+    await request('POST', 'do/reminders-seen', { ids: [d.id], hidden: [] }); assert.deepEqual(await due(), []);
+  } finally { if (fs.existsSync(aside)) { fs.rmSync(notes, { recursive: true, force: true }); fs.renameSync(aside, notes); } setClock(NOW); fs.rmSync(file, { force: true }); }
+});
