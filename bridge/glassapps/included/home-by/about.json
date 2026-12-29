@@ -12,7 +12,8 @@
   ],
   "hears": {
     "en": [
-      { "say": "(when can I go home|when can I leave|can I go home yet|when am I done|am I done today|when do I finish)", "ask": true },
+      { "say": "when (can I go home|can I leave|can I stop working|am I done|will I be done|will I finish|do I finish) [work] [today]", "ask": true },
+      { "say": "(can I go home yet|can I go home now|am I done today)", "ask": true },
       "I need {number} (minutes|hours) for {text}",
       "[I|I'm|I am|I'll|I will] (leave|leaving|off) at {text}",
       "something came up for {number} minutes",

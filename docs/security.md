@@ -593,13 +593,16 @@ names. The other apps keep what you told them too; eight of them have [a table o
 | Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
 | Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |
 | Day Board | Of your to-do list only numbers: one for each to-do, where it lies (Now, Later or Not today), and how many you finished, with the date. None of its words. Cards you said yourself, with their words | The numbers until the app next looks at your list. A card of your own until you finish or delete it; a finished one goes when you next open the app on another day. How many you finished: for the last 7 to 14 days you used the board, however long ago that was |
-| Next Meeting | The lines you said about a meeting, two at most for each name. The name itself only as a number. The start times of up to 40 coming meetings, with a number for each name and no titles. A line you said for your next meeting | Lines: until you say "delete it", or 60 newer names have come. Start times: until the app next looks at your calendar. A line for your next meeting: until the app sees that meeting |
+| Next Meeting | The lines you said about a meeting, two at most for each name. The name itself only as a number. The start times of up to 40 coming meetings, with a number for each name and no titles, and beside a line the start of the meeting it is for. A line you said for your next meeting | Lines: until you say "delete it", or 60 newer names have come. Start times: until the app next looks at your calendar. A line for your next meeting: until the app sees that meeting |
 | Meeting Pilot | Points you said for a meeting. For the meeting you started: its times and when you ticked each point. Its name only as a number | Points said beforehand: until you next start a meeting, and used only if that is within 12 hours. The meeting: until the next one takes its place |
 | My Week | Nothing. It looks in your calendar each time | |
 
 An app deletes what is too old when you next open it. A meeting you did not finish is deleted then too,
 if it is more than two hours old. To delete everything at once, press **Delete what it kept** on the
 screen Apps.
+
+Next Meeting shows a line you said for a coming meeting as a reminder, two or three minutes before it starts:
+your own words, never the name of the meeting. Promises reminds you of what you promised in the same way.
 
 My Habits and Last Time keep your words too, and do not delete them because of their age:
 

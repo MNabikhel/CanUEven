@@ -106,10 +106,10 @@ export default {
       Promise.resolve().then(() => post('app-close', { s })).then((r) => { if (r && from === since) { homeOf(app, r); remindersOf(r); } }).catch(() => {});
     }
     const newRun = (app, lang) => ({ mode: 'run', app, lang, view: null, shownAt: now(), looking: false, sending: Promise.resolve(), fails: 0, retryAt: 0, over: false, hearing: null });
-    /** after: what the computer has to have answered before it is asked to open the app. */
-    function begin(app, lang, view = null, after = null) {
+    /** after: what the computer has to have answered before it is asked to open the app. asked: the question it opens on. */
+    function begin(app, lang, view = null, after = null, asked = '') {
       drop(session()); under = null; passing = false;
-      it = { ...newRun(app, lang), after };
+      it = { ...newRun(app, lang), after, question: asked };
       const run = it;
       if (view) arrived(run, view); else openThere(run);
     }
@@ -118,7 +118,7 @@ export default {
     /** Ask the computer to open it: from the list, or once more when the computer has forgotten it (it was started again). */
     function openThere(run) {
       run.view = null; run.fails = 0; run.opening = true;
-      Promise.resolve(run.after).then(() => (run.over ? {} : post('app-open', { id: run.app.id, lang: run.lang, hour12: twelve(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }))).then((r) => { run.opening = false; arrived(run, r.view); }, (e) => { run.opening = false; failed(run, e.message); });
+      Promise.resolve(run.after).then(() => (run.over ? {} : post('app-open', { id: run.app.id, lang: run.lang, hour12: twelve(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(run.question ? { asked: run.question } : {}) }))).then((r) => { run.opening = false; run.question = ''; arrived(run, r.view); }, (e) => { run.opening = false; failed(run, e.message); });
     }
     function failed(run, why = '') {
       if (run.over) return;
@@ -167,13 +167,13 @@ export default {
     }
     /** Closed on the computer: a new one takes its place, which is opened when it is on the display again. */
     function anew(run) { run.over = 'there'; return newRun(run.app, run.lang); }
-    function visit({ app, view, ticket = '', lang = 'en', asks = false, changed = false }) {
+    function visit({ app, view, ticket = '', lang = 'en', asks = false, changed = false, asked: question = '' }) {
       const run = behind([app.id]);
       under = run && run.app.id === app.id && ((ticket && !asks) || changed || run.shut) ? anew(run) : run;
       if (under) under.drawn = '';
       if (!passing) passingAt = now();
       passing = true;
-      it = { mode: 'visit', lang, app, view, ticket, asks, seenAt: 0, stays: asks ? ASK_MS : VISIT_MS, busy: false, undoing: null };
+      it = { mode: 'visit', lang, app, view, ticket, asks, question, seenAt: 0, stays: asks ? ASK_MS : VISIT_MS, busy: false, undoing: null };
       homeOf(app.id, view); remindersOf(view);
     }
     const early = () => !it.seenAt || now() - it.seenAt < EARLY_MS;        // meant for what was there before
@@ -314,6 +314,11 @@ export default {
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') {
+          // a touch that was said ("pause"): the app that is open shows what came of it, and goes on
+          if (tool.view?.id && session()?.view?.id === tool.view.id && !session().over) {
+            it = session(); under = null; passing = false; it.asked = it.behind = false; it.shut = 0;
+            arrived(it, tool.view, true); return open();
+          }
           begin(tool.app, lang, tool.view); // the wearer's words first, then the one idea; without one, how it is changed
           if (tool.said && it) it.said = { text: tool.said, until: now() + SAID_MS, then: tool.idea ? { text: tool.idea, ms: SAID_MS } : it.said?.hint ? { text: it.said.text, ms: HINT_MS, hint: true } : null };
           // closed before it got here (too many apps at once): the page's own screen takes its place
@@ -383,7 +388,7 @@ export default {
           if (early() || (v.asks && v.busy)) return undefined;
           // a yes to a question waits, as everywhere, until no hold can follow the tap
           if (v.asks) { Promise.resolve(sure()).then((ok) => { if (ok && it === v) choose(v, v); else if (it === v) redraw(); }); return undefined; }
-          begin(v.app, v.lang, null, v.undoing); open();
+          begin(v.app, v.lang, null, v.undoing, v.question); open();
           return undefined;
         }
         if (now() - it.shownAt < EARLY_MS && it.mode !== 'list') return undefined;
@@ -452,10 +457,14 @@ export default {
       /** After a visit the display goes back to what the question was asked over (index.js). */
       passes: () => passing && now() - passingAt < PASS_MS,
       empty: () => !it || passing,
-      /** The app a question is asked over. On a visit no app is open. */
-      about: () => (it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name } : null),
+      /** The app a question is asked over. On a visit no app is open. run: only while the app itself is what the wearer looks at,
+       *  not an answer, a list or a reminder over it. */
+      about(answered = true) {
+        if (it?.mode === 'run' && it.asked && answered) it.behind = true;
+        return it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name, run: it?.mode === 'run' && !it.behind ? session().view?.id : undefined } : null;
+      },
       comesUp() { if (it?.mode !== 'visit' && it?.mode !== 'list') passing = false; if (!it && lineNow()) begin({ id: line.app, name: line.name }, line.lang); else if (it?.mode === 'run') {
-        it.asked = false; it.retryAt = 0;
+        it.asked = it.behind = false; it.retryAt = 0;
         if (it.shut) it = anew(it);
         if (!it.view && !it.opening) openThere(it);
       } },

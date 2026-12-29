@@ -18,7 +18,7 @@
         "ask": true
       },
       {
-        "say": "did I [already] {text} today",
+        "say": "(did|have) I [already] {text} [today]",
         "ask": true
       },
       {
@@ -34,7 +34,7 @@
         "ask": true
       },
       {
-        "say": "我今天{text}了(吗|没有|没)",
+        "say": "我[今天]{text}了(吗|没有|没)",
         "ask": true
       },
       {

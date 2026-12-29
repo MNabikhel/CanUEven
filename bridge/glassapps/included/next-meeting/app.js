@@ -5,22 +5,23 @@ const WORDS = {
   en: {
     title: 'Next Meeting', head: 'Next meeting', wait: 'Looking at your calendar...', missing: ['No calendar connected yet', 'On the computer, open Connectors in CanUEven and add your calendar.'], stillMissing: 'Still no calendar',
     in: 'In {t}', soon: 'Starting now', left: 'NOW   {t} left', wrap: '{t} left: who does what, by when?', over: 'It is over.', min: '{n} min', day: '{n} days', after: 'Straight after: {e}', free: 'Then free for {t}', same: 'At the same time: {e}', read: 'Calendar last read at {t}', last: 'LAST TIME: "{s}"', noted: 'FOR NEXT TIME: "{s}"',
-    keys: 'Tap: add a note', keysAfter: 'Tap: note on {e}', keysMove: '   Swipe: next', hint: 'A note to see next time, like:\n"bring the new numbers"', hintGone: '\nor "delete it"', about: '{e}, for next time', keysKeep: 'Tap: keep   Swipe: say it again', delete: '{e}: delete this note?', keysDelete: 'Tap: delete   Swipe: leave it', noNote: 'There is no note on this meeting yet.', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', none: 'No meetings in the next 7 days.', keysAgain: 'Tap: look again', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), tomorrow: 'tomorrow', allDay: 'All day, {d}: {e}', today: 'today',
+    keys: 'Tap: add a note', keysAfter: 'Tap: note on {e}', keysMove: '   Swipe: next', hint: 'A note to see next time, like:\n"bring the new numbers"', hintNow: 'A note for this meeting, like:\n"bring the new numbers"', hintGone: '\nor "delete it"', about: '{e}, for next time', keysKeep: 'Tap: keep   Swipe: say it again', delete: '{e}: delete this note?', keysDelete: 'Tap: delete   Swipe: leave it', noNote: 'There is no note on this meeting yet.', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', none: 'No meetings in the next 7 days.', keysAgain: 'Tap: look again', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), tomorrow: 'tomorrow', allDay: 'All day, {d}: {e}', today: 'today',
     minutes: 'min to go', hours: 'to go', days: 'days', daysLeft: 'days left', until: 'until {t}', minLeft: 'min left', hoursLeft: 'left', long: '{h} h', both: '{h} h {m}', comma: ', ', headLast: 'Last time: {s}', headNext: 'Next time: {s}',
-    mine: 'YOUR NOTE: "{s}"', headMine: 'Your note: {s}', headAhead: 'NEXT MEETING', kept: 'Noted for your next meeting', where: 'It waits in Next Meeting.', yours: 'For your next meeting', noneYet: 'No note for your next meeting', unread: 'Open Next Meeting for that: it has to look at your calendar.', full: 'No more room in this note',
+    mine: 'YOUR NOTE: "{s}"', headMine: 'Your note: {s}', headAhead: 'NEXT MEETING', kept: 'Noted for your next meeting', where: 'It waits in Next Meeting.', seen: 'You see it just before {t}.', yours: 'For your next meeting', noneYet: 'No note for your next meeting', unread: 'Open Next Meeting for that: it has to look at your calendar.', full: 'No more room in this note',
   },
   zh: {
     title: '下个会议', head: '下个会议', wait: '正在看你的日历……', missing: ['还没有连接日历', '请在电脑上打开 CanUEven 的“连接”，添加你的日历。'], stillMissing: '还是没有日历',
     in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '【上次】“{s}”', noted: '【留给下次】“{s}”',
-    keys: '轻点：记一句', keysAfter: '轻点：给“{e}”记一句', keysMove: '   滑动：下一个', hint: '下次想看到的话，比如：\n“带上新数字”', hintGone: '\n或者“删掉”', about: '{e}，留给下次', keysKeep: '轻点：保存   滑动：重说', delete: '{e}：删掉这一句？', keysDelete: '轻点：删掉   滑动：留着', noNote: '这个会议还没有记录。', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', none: '未来7天没有会议。', keysAgain: '轻点：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
+    keys: '轻点：记一句', keysAfter: '轻点：给“{e}”记一句', keysMove: '   滑动：下一个', hint: '下次想看到的话，比如：\n“带上新数字”', hintNow: '给这个会议记一句，比如：\n“带上新数字”', hintGone: '\n或者“删掉”', about: '{e}，留给下次', keysKeep: '轻点：保存   滑动：重说', delete: '{e}：删掉这一句？', keysDelete: '轻点：删掉   滑动：留着', noNote: '这个会议还没有记录。', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', none: '未来7天没有会议。', keysAgain: '轻点：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
     minutes: '分钟后', hours: '后开始', days: '天后', daysLeft: '天剩余', until: '到{t}', minLeft: '分钟剩余', hoursLeft: '剩余', long: '{h}小时', both: '{h}小时{m}分', comma: '，', headLast: '上次：{s}', headNext: '留给下次：{s}',
-    mine: '【你记的】“{s}”', headMine: '你记的：{s}', headAhead: '下个会议', kept: '给下个会议记下了', where: '打开“下个会议”就能看到。', yours: '下个会议', noneYet: '下个会议还没有记过话', unread: '请打开“下个会议”：要先看你的日历。', full: '这一句放不下更多了',
+    mine: '【你记的】“{s}”', headMine: '你记的：{s}', headAhead: '下个会议', kept: '给下个会议记下了', where: '打开“下个会议”就能看到。', seen: '{t}开始前会显示给你。', yours: '下个会议', noneYet: '下个会议还没有记过话', unread: '请打开“下个会议”：要先看你的日历。', full: '这一句放不下更多了',
   },
 };
-const MIN = 60000, AFTER = 10 * MIN, SHOWN = 5000;
-let w, events = [], days = [], missing = '', trouble = '', chosen = null, asked = 0, busy = false, notes = {}, loaded = false, read = 0, deaf = '', pending = null, back = 0, looked = '';
+const MIN = 60000, AFTER = 10 * MIN, SHOWN = 5000, BEFORE = 2 * MIN;
+let w, events = [], days = [], missing = '', trouble = '', chosen = null, asked = 0, busy = false, notes = {}, loaded = false, read = 0, deaf = '', pending = null, back = 0, looked = '', waits = null;
 // missing: there is no calendar, and what to say about it; chosen: the meeting swiped to; looked: the present one, once the wearer has swiped back to it: the tap is for it then;
-// pending: { e, text, gone } heard, and not yet kept (gone: to be deleted); back: when to go from the meeting with the new note to the present one
+// pending: { e, text, gone } heard, and not yet kept (gone: to be deleted); back: when to go from the meeting with the new note to the present one;
+// waits: the reminders that are set
 const ms = (g) => g.now().getTime();
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 let clock = String;                        // g.time: the way the phone writes it
@@ -52,11 +53,31 @@ function leave(g) {
   const [first, ...then] = lines; if (first) g.home(first.text, first.until, then); else g.home(null);
 }
 const since = (from, now) => { const d = new Date(from), two = (n) => String(n).padStart(2, '0'); return { from: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`, days: d.getDate() === new Date(now).getDate() ? 7 : 8, most: 40 }; };
+/** The meeting a line was said ahead for has begun, and is not among those that go on: the line stays with that name, and is for no other. */
+function past(g, now, live = []) {
+  const ahead = g.load('ahead', null), [start, name] = (ahead && g.load('soon', []).find(([t]) => t > ahead.on)) || [];
+  if (!start || start > now || live.some((x) => x.start === start)) return;
+  notes = { ...notes, [name]: [{ text: ahead.text, on: ahead.on }, ...(Object.hasOwn(notes, name) ? [notes[name]].flat() : [])].slice(0, 2) }; g.save('notes', notes); g.save('ahead', null);
+}
 /** A line said ahead, with the app closed, belongs to the first meeting after that moment. Of what is to come only the starts and the numbers of the names are kept. */
 function arrive(g) {
-  const now = ms(g), ahead = g.load('ahead', null), e = ahead && events.find((x) => x.start > ahead.on && x.end > now);
-  if (e) { notes = { ...notes, [nameKey(e.title)]: [{ text: ahead.text, on: ahead.on, for: mark(id(e)) }, ...notesOf(e)].slice(0, 2) }; g.save('notes', notes); g.save('ahead', null); }
-  g.save('soon', events.filter((x) => x.start > now).slice(0, 40).map((x) => [x.start, nameKey(x.title)]));
+  const now = ms(g); past(g, now, events.filter((x) => x.end > now));
+  const ahead = g.load('ahead', null), e = ahead && events.find((x) => x.start > ahead.on && x.end > now);
+  if (e) { notes = { ...notes, [nameKey(e.title)]: [{ text: ahead.text, on: ahead.on, for: mark(id(e)), at: e.start }, ...notesOf(e)].slice(0, 2) }; g.save('notes', notes); g.save('ahead', null); }
+  // a meeting that was moved is still that one: its line goes along to where it lies now. Another of that name, which was there
+  // before the move, is not it: then the line stays with the name
+  const known = g.load('soon', []), stood = (x) => known.some(([start, name]) => start === x.start && name === nameKey(x.title));
+  const there = new Set(events.map((x) => mark(id(x)))), moved = (name, n) => { const to = n?.for && n.at > now && !there.has(n.for) && events.filter((x) => x.start > now && nameKey(x.title) === name && !stood(x)).sort((a, b) => Math.abs(a.start - n.at) - Math.abs(b.start - n.at))[0]; return to ? { ...n, for: mark(id(to)), at: to.start } : n; };
+  const was = JSON.stringify(notes); notes = Object.fromEntries(Object.entries(notes).map(([name, list]) => [name, [list].flat().map((n) => moved(name, n))])); if (JSON.stringify(notes) !== was) g.save('notes', notes);
+  g.save('soon', events.filter((x) => x.start > now).slice(0, 40).map((x) => [x.start, nameKey(x.title)])); remind(g);
+}
+/** What was said for a meeting comes up by itself just before it: only the wearer's own words, never the name of the meeting. */
+function remind(g) {
+  const all = new Map(), now = ms(g);
+  for (const e of events) { const mine = notesOf(e).filter((n) => n.for === mark(id(e))).map((n) => n.text), at = e.start - BEFORE; if (mine.length && at > now) all.set(at, [...(all.get(at) ?? []), ...mine]); }
+  const list = [...all].slice(0, 10).map(([at, texts]) => [at, short(texts.join('; '), 118)]);
+  if (JSON.stringify(list) === waits) return;
+  try { g.remind(null); for (const [at, text] of list) g.remind(at, text); waits = JSON.stringify(list); } catch { /* it still stands beside the meeting */ }
 }
 /** Reads the calendar, from ten minutes ago: a line can still be said about what has just ended. */
 async function look(g) {
@@ -138,7 +159,7 @@ function draw(g) {
   if (trouble) return put(g, { top, body: trouble, bottom: w.keysAgain }, [...D.top(w.head, clock(now)), ...D.sign('calendar', trouble)]);
   if (missing) return put(g, { top: missing, body: w.missing[1], bottom: w.keysAgain }, [...D.top(w.head), ...D.sign('calendar', missing, w.missing[1])]);
   if (pending) {
-    const { e, text, gone } = pending, head = say(gone ? w.delete : w.about, { e: fitting(e.title, 30) }), said = D.fit(`"${text}"`, 544, [[36, 4], [24, 6], [20, 7]]);
+    const { e, text, gone } = pending, head = say(gone ? w.delete : e.start > now ? '{e}' : w.about, { e: fitting(e.title, 30) }), said = D.fit(`"${text}"`, 544, [[36, 4], [24, 6], [20, 7]]);
     return put(g, { top: head, body: `"${short(text, 250)}"`, bottom: gone ? w.keysDelete : w.keysKeep }, [...D.top(head), D.T(`"${text}"`, 16, 62 + (said.rows * said.size * 1.22) / 2, said.size, { bold: true, room: 544, lines: said.lines })]);
   }
   events = events.filter((e) => e.end > now - AFTER);
@@ -192,7 +213,7 @@ function move(g, by) {
 async function hear(g, e) {
   const [last] = notesOf(e); let text = '', failed = null;
   busy = true;
-  try { text = String(await g.listen(w.hint + (last ? w.hintGone : '')) ?? '').trim().replace(/[.。]$/, '').slice(0, 160); } catch (error) { failed = error; } finally { busy = false; }
+  try { text = String(await g.listen((e.start > ms(g) ? w.hintNow : w.hint) + (last ? w.hintGone : '')) ?? '').trim().replace(/[.。]$/, '').slice(0, 160); } catch (error) { failed = error; } finally { busy = false; }
   if (failed && !pending) throw failed;
   if (!text) deaf = pending ? '' : w.deaf;                                 // what was heard before is still there
   else if (/^((forget|delete|remove|erase)( (it|that|(this|the|that) note))?|(把(它|这一?句|這一?句))?(忘掉|删掉|刪掉|删除|刪除)(它|这一?句|這一?句)?)[!！]?$/i.test(text)) { pending = last ? { e, text: last.text, gone: true } : null; deaf = last ? '' : w.noNote; } else { pending = { e, text }; deaf = ''; }
@@ -202,29 +223,32 @@ async function hear(g, e) {
 function again(g) { if (!pending.gone) return hear(g, pending.e); pending = null; return draw(g); }
 /** The tap on what was heard: at most two for each name, and the sixty newest names. */
 function settle(g) {
-  const { e, text, gone } = pending, now = ms(g), had = notesOf(e), list = gone ? had.slice(1) : [{ text, on: now, about: mark(id(e)) }, ...had].slice(0, 2);
+  const { e, text, gone } = pending, now = ms(g), had = notesOf(e), list = gone ? had.slice(1) : [{ text, on: now, [e.start > now ? 'for' : 'about']: mark(id(e)), ...(e.start > now ? { at: e.start } : {}) }, ...had].slice(0, 2);
   pending = null; notes = { ...notes, [nameKey(e.title)]: list };
-  notes = Object.fromEntries(Object.entries(notes).filter(([, n]) => [n].flat().length).sort((a, b) => [b[1]].flat()[0].on - [a[1]].flat()[0].on).slice(0, 60)); g.save('notes', notes);
+  notes = Object.fromEntries(Object.entries(notes).filter(([, n]) => [n].flat().length).sort((a, b) => [b[1]].flat()[0].on - [a[1]].flat()[0].on).slice(0, 60)); g.save('notes', notes); remind(g);
   if (events.some((x) => id(x) === id(e)) && id(e) !== id(current(now))) { chosen = id(e); back = now + SHOWN; }      // where it lies now is seen for a moment
   return draw(g);
 }
 
 /** Said while the app is closed: the calendar cannot be asked then. */
 function answer(g, found) {
-  const now = ms(g), ahead = g.load('ahead', null), zh = w.comma === '，', end = zh ? '' : '.', q = (s) => (zh ? `“${s}”` : `"${s}"`);
+  const now = ms(g); past(g, now);
+  const ahead = g.load('ahead', null), zh = w.comma === '，', end = zh ? '' : '.', q = (s) => (zh ? `“${s}”` : `"${s}"`);
   const tell = (head, text, small = '') => {
     const said = D.fit(text, 544, [[36, 3], [24, 5], [20, 6]]);
     g.draw({ shapes: [...D.top(head), D.T(text, 16, Math.round(56 + (said.rows * said.size * 1.22) / 2), said.size, { bold: true, room: 544, lines: said.lines }), ...(small ? [D.quiet(small, 16, 236, 20, { room: 544 })] : [])], words: [head, text, small].filter(Boolean).join('\n') });
     return `${head}${zh ? '：' : ': '}${text}`;
   };
+  const next = g.load('soon', []).find(([start]) => start > now), day = next && new Date(next[0]).toDateString() !== new Date(now).toDateString() ? `${w.week[new Date(next[0]).getDay()]} ` : '';
   const only = (text) => { g.draw({ shapes: [...D.top(w.head), ...D.sign('speech', text)], words: text }); return text; };
   if (!found.ask) {
     const text = [ahead?.text, found.text.trim()].filter(Boolean).join('; ');
     if ([...text].length > 160) return only(w.full);
-    g.save('ahead', { text, on: now }); return tell(w.kept, q(text), w.where);
+    // a minute before the reminder of a line that was said in the app: two within a minute would take each other's place
+    const at = (next?.[0] ?? 0) - BEFORE - MIN, seen = at > now; if (seen) g.remind(at, short(text, 118));
+    g.save('ahead', { text, on: now }); return tell(w.kept, q(text), seen ? say(w.seen, { t: `${day}${clock(next[0])}` }) : w.where);
   }
   if (ahead) return tell(w.yours, q(ahead.text), w.where);
-  const next = g.load('soon', []).find(([start]) => start > now), day = next && new Date(next[0]).toDateString() !== new Date(now).toDateString() ? `${w.week[new Date(next[0]).getDay()]} ` : '';
   const [note] = next && Object.hasOwn(notes, next[1]) ? [notes[next[1]]].flat() : [];
   if (note) return tell(`${w.yours}${w.comma}${day}${clock(next[0])}`, q(note.text));
   return only(next || !Object.keys(notes).length ? w.noneYet + end : w.unread);

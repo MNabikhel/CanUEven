@@ -8,7 +8,7 @@ const EN = {
   keysAsk: 'Tap: talk', keysAskAgain: 'Tap: talk   Up: last plan again', keysStart: 'Tap: start   Swipe: change', keysGoOn: 'Tap: go on   Swipe: change', keysNow: 'Tap: do this now', keysFirst: 'Tap: do this first', keysMove: '   Swipe: move', keysAnew: 'Tap: start over',
   thenOnly: 'then {b}', lastOnly: 'the last block',
   keysRun: 'Tap: done   Up: 5 min more   Down: plan', keysNew: 'Tap: done   Up: back   Down: plan', keysSoon: 'Up: back   Down: plan', keysDone: 'Tap: new plan   Up: back', keysOver: 'Up: back',
-  home: '{b} until {t}', remind: 'Now: {b}, {t}', remindDone: 'Time is up: that was your last block', min: '{m} min', hour: '{h} h', both: '{h} h {m}', comma: ', ', gone: '{b} is off',
+  home: '{b} until {t}', remind: 'Now: {b}, {t}', remindDone: 'Time is up: that was your last block', min: '{m} min', hour: '{h} h', both: '{h} h {m}', comma: ', ', gone: '{b} is off', gap: 'Free', missed: 'Not at its time: {b}',
 };
 const ZH = {
   plan: '计划', unit: '分钟', thenOnly: '然后{b}', ask: '接下来两小时\n想做什么？', like: '比如：“回邮件20分钟，然后散步，再写报告”', ended: '上一个计划在{t}结束了。', older: '上一个计划不是今天的。', waited: '上一个计划还没有开始。',
@@ -18,9 +18,9 @@ const ZH = {
   keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysNow: '轻点：现在做这个', keysFirst: '轻点：先做这个', keysMove: '   滑动：移动', keysAnew: '轻点：重来',
   lastOnly: '最后一段',
   keysRun: '轻点：做完   上滑：加5分钟   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
-  home: '{b}，到{t}', remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，', gone: '{b}去掉了',
+  home: '{b}，到{t}', remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，', gone: '{b}去掉了', gap: '空闲', missed: '时间对不上：{b}',
 };
-const PLAIN = '来两时么“邮钟后写报”个计划结还没开说听轻点试余进继续现着间这话动', FULL = '來兩時麼「郵鐘後寫報」個計畫結還沒開說聽輕點試餘進繼續現著間這話動', HANT = Object.fromEntries(Object.entries(ZH).map(([k, s]) => [k, s.replace(/./gu, (c) => FULL[PLAIN.indexOf(c)] ?? c)]));
+const PLAIN = '来两时么“邮钟后写报”个计划结还没开说听轻点试余进继续现着间这话动对闲', FULL = '來兩時麼「郵鐘後寫報」個計畫結還沒開說聽輕點試餘進繼續現著間這話動對閒', HANT = Object.fromEntries(Object.entries(ZH).map(([k, s]) => [k, s.replace(/./gu, (c) => FULL[PLAIN.indexOf(c)] ?? c)]));
 const MIN = 60000, SPAN = 120, MOST = 8, LEAST = 5, OLD = 30 * MIN; // OLD: then a plan that is over or never began is put aside
 const fill = (s, o = {}) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const han = (s) => /[\u3400-\u9fff]/.test(s), list = (words) => new Set(words.split(' '));
@@ -36,6 +36,7 @@ function value(s) {
   for (const c of s) { if (c === '百') { sum += (digit || 1) * 100; digit = 0; } else if (c === '十') { sum += (digit || 1) * 10; digit = 0; } else digit = '零一二三四五六七八九'.indexOf(c.replace(/[两兩]/, '二')); }
   return sum + digit;
 }
+const SLIP = new RegExp(`<\\d+>(?:[\\s,，.。;…-]*(?:\\b(?:no|sorry|i mean|make (?:that|it)|actually|wait(?=\\s*[,.]))\\b|不[对對是]?|[说說]?[错錯]了|[应應][该該]是))+[\\s,，.。…-]*(?:(?=<)|${NUM}(?=\\s*(?:[,.]|$|then\\b)))`, 'gi');
 const mark = (n) => ` <${Math.max(1, Math.min(720, Math.round(n)))}> `;
 function markTimes(text) {
   const to = (s, pattern, f) => s.replace(new RegExp(pattern, 'gi'), (_, ...m) => mark(f(...m))), A = NUM.replace('(', '(an?\\b|'), B = `\\b${A}${HOUR}`, parts = (h, p) => value(h) * 60 + (/half/i.test(p) ? 30 : /three/i.test(p) ? 45 : 15), both = (h, m) => value(h) * 60 + value(m);
@@ -57,7 +58,8 @@ function markTimes(text) {
   s = to(s, `${ZNUM}[个個]?${HOURS}(半)?`, (h, half) => value(h) * 60 + (half ? 30 : 0));
   s = to(s, `半[个個]?${HOURS}`, () => 30);
   s = to(s, `${ZNUM}刻[钟鐘]`, (n) => value(n) * 15);
-  return to(s, `${ZNUM}分(?:[钟鐘]|(?=$|[\\s,，。、]))`, value);
+  s = to(s, `${ZNUM}分(?:[钟鐘]|(?=$|[\\s,，。、]))`, value);
+  return s.replace(SLIP, (_, n) => (n ? mark(value(n)) : '')); // the last one said counts
 }
 
 // what a thing to do begins with; those of the second can be things ("the call"): more has to follow
@@ -71,6 +73,13 @@ const begins = (s) => { const [a, b] = wordsOf(s); return DOES.has(a) || (MAYBE.
 const event = (s) => { const x = wordsOf(s).filter((v) => !/^(?:an?|some|my|the|short|quick|long|little)$/.test(v)); return x.length > 0 && x.length < 3 && (EVENTS.has(x[0]) || EVENTS.has(x.at(-1))) ? (FOOD.has(x.at(-1)) ? 2 : 1) : 0; };
 const ZDO = /^(?:[去给給写寫回打买買做看读讀跑洗吃喝练練发發订訂取寄付遛喂餵睡浇澆修画畫弹彈]|散步|整理|准备|準備|开会|開會|休息|学习|學習|复习|複習|收拾|锻炼|鍛鍊|健身|冥想|拖地|扫地|掃地|完成|检查|檢查)/;
 
+// a time of day in a name: "the call with Tom at ten" begins then, "the report until ten" ends then
+const BY = '\\b(?:at|from|until|till|by)', HR = `(?:\\d\\d?|${ONES.slice(1, 13).join('|')})\\b`, SURE = `(?:(?:half|quarter|\\d+|five|ten|twenty(?:[ -]five)?) past ${HR}|quarter to ${HR}|\\d{1,2}:\\d\\d|${HR} ?(?:[ap]\\.?m\\b|o'?clock)|noon|midday)`, ZT = '(?:今天)?(?:[上下中]午|[早晚]上)?(?:\\d{1,2}:\\d\\d|(?!一[点點](?![半一三钟鐘整]))(?:\\d{1,2}|[一二两兩三四五六七八九十]{1,3})[点點](?:半|[一三]刻|[钟鐘整]|[零〇]?[二三四五]?十?[一二三四五六七八九]?))';
+const CLOCK = new RegExp(`(?<!\\b(?:look|one) )${BY} (?:about |around )?(?:${SURE}|${HR}(?=$|,| (?:to|until|till|about|with|for|and|on|in)\\b))|^${BY} ${HR}|\\b${SURE}|^${ZT}(?![要意总總建])|[从從到至在]${ZT}|${ZT}$`, 'i');
+const ENDS = new RegExp(`\\b(?:until|till|by) |(?<!等)[到至]${ZT}|${ZT}[之以]?前`, 'i'), ONLY = new RegExp(`^\\s*(?:${BY} (?:${SURE}|${HR})|${SURE}|[在到]?${ZT}[之以]?前?)\\s*$`, 'i'), LATE = new RegExp(`(?<![从從到至在])${ZT}[之以]?前?\\s*$`);
+/** "at nine thirty" and 十点二十分 with a colon: no minutes in it. */
+const clocks = (t) => t.replace(new RegExp(`(${BY}) (${HR}) (\\d\\d|ten|fifteen|(?:twenty|thirty|forty|fifty)(?:[ -]five)?)\\b(?![ -]?(?:min|h))`, 'gi'), (_, by, h, m) => `${by} ${value(h)}:${value(m)}`).replace(/ minutes? past\b/gi, ' past')
+  .replace(new RegExp(`${ZNUM}[点點]([零〇]?)${ZNUM}分(?![钟鐘])`, 'g'), (_, h, o, m) => `${value(h)}:${String(value(m)).padStart(2, '0')}`);
 function clean(part) {
   let t = part.replace(/(?:\b(?:for|about|around|maybe|roughly|spend|spending|takes?|needs?|(?<!\b(?:log|sign|check) )in|within|to|only|just)\s+)*(?:花|用|只要?|大概|大约|大約|差不多|各|每[个個])*\s*<\d+>\s*(?:each\b|左右|的)?/gi, ' ').replace(/[<>"“”「」]|[:：](?!\d)/g, ' ').replace(/\s+/g, ' ').trim(), before;
   do {
@@ -86,14 +95,17 @@ function apart(left, right) {
   if (/>\s*$/.test(left) || /^\s*(?:(?:for|about|then|spend)\s+)*</.test(right)) return true;
   const a = clean(left), b = clean(right), first = wordsOf(a)[0], one = wordsOf(a).filter((x) => !/^(?:up|out|down)$/.test(x)).length < 2;
   if (!a || !b) return false;
+  if (CLOCK.test(a) && CLOCK.test(b)) return true;
   if (/^(?:ask|tell|say)\b|^\S+ (?:it|them|him|her|that)\b|\b(?:it|them|him)$/i.test(b)) return false;
   if (one && !ALONE.has(first) && !event(a) && (DOES.has(first) || MAYBE.has(first))) return false; // "read and answer mails"
   if (event(b)) return !(/^(?:make|cook|prepare|organi[sz]e|plan|order|buy|get)\b/i.test(a) || (event(a) === 2 && event(b) === 2));
   return begins(b) || (!begins(a) && wordsOf(a).length < 3 && wordsOf(b).length < 3 && !han(a));
 }
+/** 写报告十点给小李打电话: the time goes with what comes after it. */
+const hang = (all) => { all.forEach((x, i) => { const t = i < all.length - 1 && x.match(LATE); if (t) { all[i] = x.slice(0, t.index); all[i + 1] = t[0] + all[i + 1]; } }); return all; };
 /** No pause: "write the report answer mails call Sam". */
 function runOn(s) {
-  if (han(s)) return /[和跟陪带帶帮幫]|^\s*(?:不|把|将|將|去掉|取消|删|刪)/.test(s) ? [s] : s.split(/(?<=[^\s去想要再先来來我一会會在出能给給]{2})(?=回(?:邮件|郵件|信|消息)|[给給][^给給]{1,6}打(?:电话|電話)|散步|休息|[买買写寫洗]|遛狗|跑步|做[饭飯])/);
+  if (han(s)) return hang(/[和跟陪带帶帮幫]|^\s*(?:不|把|将|將|去掉|取消|删|刪)/.test(s) ? [s] : s.split(/(?<=[^\s去想要再先来來我一会會在出能给給]{2})(?=回(?:邮件|郵件|信|消息)|[给給][^给給]{1,6}打(?:电话|電話)|散步|休息|[买買写寫洗]|遛狗|跑步|做[饭飯])/));
   const w = s.trim().split(/\s+/), out = [[]];
   if (/^(?:help|let|ask|remind|tell|watch|see|have|make)$/i.test(wordsOf(clean(s))[0])) return [s];
   w.forEach((x, i) => {
@@ -107,6 +119,8 @@ function runOn(s) {
 }
 /** "email <20> a walk <30>" or "<20> email <30> a walk". */
 function byTimes(s) {
+  // 写一个小时报告 is 写报告一个小时
+  s = s.replace(/^(\s*(?:今天|现在|現在|我|想|要|先|再|得|去)*(?:[写寫看读讀开開回做改练練打听聽学學画畫洗上背弹彈吃喝]|跑(?=.*步)|睡(?=.*[觉覺])|整理|准备|準備|处理|處理|检查|檢查|修改|复习|複習|学习|學習|练习|練習|收拾))\s*(<\d+>)\s*的?\s*([^\s<>]{1,8})\s*$/, (all, does, time, what) => (runOn(what).length > 1 || (ZDO.test(what) && !/[写寫看读讀改]$/.test(does)) ? all : `${does}${what} ${time}`));
   const ahead = !clean(s.split('<')[0].replace(/[花用]\s*$/, ''));
   return s.split(ahead ? /(?=[花用]\s*<)|(?<![花用]\s*)(?=<)/ : /(?<=>)(?!\s*(?:on|of|with|about|each|for|to|左右)(?:\s|$))/);
 }
@@ -125,9 +139,9 @@ const saysMore = (before, s) => /^\s*(?:the|that|this) (?:.+ )?ones?\b|^\s*[^\s]
 function understand(text) {
   let parts = [];
   const cuts = /[;!?\n。；！？]+|\.(?!\d)|\b(?:and )?(?:then|after that|afterwards|followed by|finally|lastly|plus|also|as well as|next(?! (?:week|month|year|time|steps?|\w+day)))\b|[然之][后後]|接[着著]|最[后後](?!一)|[还還]有|以及|再(?![见見次加])|(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])(?!和)/i;
-  for (const whole of markTimes(text).split(cuts)) whole.split(/[,，、]+/).forEach((s, i, all) => {
+  for (const whole of markTimes(clocks(text)).split(cuts)) whole.split(/[,，、]+/).forEach((s, i, all) => {
     // a number alone is minutes too: "email 20 and walk 30", but not "chapter 20"
-    s = s.replace(new RegExp(`(\\S+) ${NUM}(?=\\s+and\\b|\\s*$)`, 'gi'), (all, before, n) => (value(n) < 5 || value(n) > 240 || />$|^(?:chapters?|pages?|room|part|number|exercises?|unit|lesson|task|questions?|step|version|from|between|to|at|by|before|after|till|until|and|level|bus|line|(?:jan|febr|march|april|may|june|july|aug|sept|oct|nov|dec)\w*|.*\d)$/i.test(before) ? all : before + mark(value(n))))
+    s = s.replace(new RegExp(`(\\S+) ${NUM}(?=\\s+and\\b|\\s*$)`, 'gi'), (all, before, n) => (value(n) < 5 || value(n) > 240 || />$|^(?:chapters?|pages?|room|part|number|exercises?|unit|lesson|task|questions?|step|version|from|between|to|at|by|before|after|past|till|until|and|level|bus|line|(?:jan|febr|march|april|may|june|july|aug|sept|oct|nov|dec)\w*|.*\d)$/i.test(before) ? all : before + mark(value(n))))
       .replace(new RegExp(`([\\u3400-\\u9fff])(?<![第到至点點和期零一二两兩三四五六七八九十百])${ZNUM}(?=\\s*$|\\s+[\\u3400-\\u9fff]|和)`, 'g'), (all, before, n) => (value(n) < (/\d/.test(n) ? 5 : 10) || value(n) > 240 ? all : before + mark(value(n))));
     const before = parts.at(-1);
     if (i && clean(s) && before && !/</.test(before) && (saysMore(before, s) || bought(before, all.slice(i)))) parts[parts.length - 1] += `${han(s) ? '，' : ', '}${s.trim()}`;
@@ -136,8 +150,10 @@ function understand(text) {
   parts = parts.flatMap((s) => s.split(/(?:^|\s+)(?:and|&)\s+|(?<=[\u3400-\u9fff>]\s*)和(?=[\u3400-\u9fff<\s])/i).reduce((all, x) => { if (all.length && !apart(all.at(-1), x)) all[all.length - 1] += `${han(x) ? '和' : ' and '}${x.trim()}`; else all.push(x); return all; }, []))
     .flatMap(byTimes).flatMap(runOn);
   const items = [];
-  let waiting = 0, each = 0;
-  for (const s of parts) {
+  let waiting = 0, each = 0, when = '';
+  for (let s of parts) {
+    if (ONLY.test(s)) { when = s.trim() + (han(s) ? '' : ' '); continue; } // "at ten, call Tom"
+    s = when + s; if (clean(s)) when = '';
     const said = Math.min(720, [...s.matchAll(/<(\d+)>/g)].reduce((sum, m) => sum + Number(m[1]), 0)), title = clean(s);
     if (/>\s*each\b|\beach\b.*<|(?:各|每[个個]).*</i.test(s)) each = said;
     if (title) { items.push({ title, said: said || waiting }); waiting = 0; } else if (said && items.length && !items.at(-1).said) items.at(-1).said = said; else if (said && !each) waiting = said;
@@ -153,14 +169,30 @@ let w, plan, view = 'main', pick = 'go', seen = 0, note = '', busy = false, touc
 const ms = (g) => g.now().getTime(), minute = (g) => Math.floor(ms(g) / MIN) * MIN;
 const end = (b) => b.from + b.min * MIN;
 const nowAt = (g) => Math.max(0, plan.blocks.findLastIndex((b) => b.from <= ms(g)));
-/** Lays the blocks from number k on, from a moment. */
-function lay(k, from) {
-  const rest = plan.blocks.slice(k), said = rest.reduce((sum, b) => sum + b.said, 0);
-  let open = rest.filter((b) => !b.said).length, room = Math.max(open * LEAST, Math.round((plan.until - from) / MIN) - said);
+function share(rest, from, until) {
+  let open = rest.filter((b) => !b.said).length, room = Math.max(open * LEAST, Math.round((until - from) / MIN) - rest.reduce((sum, b) => sum + b.said, 0));
   for (const b of rest) {
     b.min = b.said || (open === 1 ? room : Math.min(room - (open - 1) * LEAST, Math.max(LEAST, Math.ceil(room / open / 5) * 5)));
     if (!b.said) { room -= b.min; open -= 1; }
     b.from = from; from = end(b);
+  }
+  plan.blocks.push(...rest);
+  return from;
+}
+let times;
+/** The times in the name of a block: [when, 1 for its end or 0 for its start]. */
+const pins = ({ title }) => { const [a, z] = CLOCK.test(title) ? times(title).map(Number) : []; return z ? [[a, 0], [z, 1]] : a ? [[a, +ENDS.test(title)]] : []; };
+/** Lays the blocks from number k on, from a moment. One with a time of day begins or ends then if there is room, after free time (gap). free: not the next one. */
+function lay(k, from, free = false) {
+  const rest = plan.blocks.splice(k).filter((b) => !b.gap), need = (n) => rest.slice(0, n).reduce((sum, b) => sum + (b.said || LEAST), 0) * MIN, at = new Map(rest.map((b, i) => [b, pins(b).filter(([, ends]) => (ends ? !b.said : !free || i))]));
+  for (;;) {
+    let hit;
+    const i = rest.findIndex((b, n) => (hit = at.get(b).find(([t, ends]) => t > from && t <= plan.until && t - from >= need(n + ends))));
+    if (i < 0) return void share(rest, from, plan.until);
+    const [t, ends] = hit, own = at.get(rest[i]); own.splice(0, own.indexOf(hit) + 1);
+    from = share(rest.splice(0, i + ends), from, t);
+    const min = Math.round((t - from) / MIN);
+    if (min >= LEAST && plan.blocks.length + rest.length < MOST) { plan.blocks.push({ title: w.gap, said: min, from, min, gap: true }); from = t; }
   }
 }
 /** The kept plan: what is sound stays. Nothing is saved here. */
@@ -192,7 +224,7 @@ function phase(g) {
   return now < over ? 'run' : 'done';
 }
 function putAside(g, ended, waited = false) {
-  plan = empty({ items: plan.blocks.filter((b) => !b.part).map(({ title, said, whole }) => ({ title, said: whole ?? said })), ended, waited });
+  plan = empty({ items: plan.blocks.filter((b) => !b.part && !b.gap).map(({ title, said, whole }) => ({ title, said: whole ?? said })), ended, waited });
   view = 'main'; pick = 'go'; g.save('plan', plan); remind(g);
 }
 function changed(g) { plan.at = ms(g); g.save('plan', plan); remind(g); }
@@ -297,7 +329,7 @@ function listScreen(g, running) {
   all.filter((r) => r.is !== 'block').forEach(({ is }, i) => { const chosen = on.is === is, x = 16 + i * 188, name = is === 'go' ? (running ? w.goOn : w.start) : w[is]; shapes.push(dot(chosen, x + 12, 58), (chosen ? D.T : D.quiet)(name, x + 32, 58, 24, { bold: chosen, room: 148 })); });
   blocks.forEach((r, k) => {
     const b = plan.blocks[r.i], x = 16 + (k > 3 ? 280 : 0), y = 98 + (k % 4) * 27, chosen = r === on, make = chosen ? D.T : D.quiet;
-    shapes.push(dot(chosen, x + 12, y), make(b.title, x + 32, y, 20, { bold: chosen, room: roomFor(b) }), make(much(b), x + wide, y, 20, { bold: chosen, align: 'right' }));
+    shapes.push(...(b.gap ? [] : [dot(chosen, x + 12, y)]), make(b.title, x + 32, y, 20, { bold: chosen, room: roomFor(b) }), make(much(b), x + wide, y, 20, { bold: chosen, align: 'right' }));
   });
   shapes.push(...bar(g, it ? on.i : running ? nowAt(g) : -1, running));
   const go = on.is === 'go' || (running && it === now), bottom = go ? (running ? w.keysGoOn : w.keysStart) : ((it ? (running ? w.keysNow : on.i ? w.keysFirst : '') : on.is === 'more' ? w.keysAsk : w.keysAnew) + w.keysMove).trim();
@@ -370,7 +402,7 @@ function read(there, piece, last, by = '', over = []) {
 /** A correction: { fixes, rest, added }; null: all of it is new. */
 function correction(there, words, over) {
   const s = words.replace(/ more (min(?:ute)?s?)\b/i, ' $1 more').replace(/\btake (?!off)(.+) off(?=[.!]?$)/i, 'remove $1').replace(/[把将將]?([^,，。]+?)(?:[去删刪]掉|取消|不要了)(?=$|[,，。])/, '去掉$1');
-  const bits = markTimes(s).split(/([,;!?\n，；。！？、]+|\.(?!\d)|\s+(?:and|then)\s+|和|然[后後])/i), fixes = [];
+  const bits = markTimes(clocks(s)).split(/([,;!?\n，；。！？、]+|\.(?!\d)|\s+(?:and|then)\s+|和|然[后後])/i), fixes = [];
   let last = null, rest = '', added = '', plain = false;
   for (let i = 0, j; i < bits.length; i = j + 2) {
     const by = bits[i - 1]; // "skip the walk, write the report" takes off one, 去掉散步和写报告 both
@@ -395,7 +427,7 @@ async function speak(g) {
   draw(g);
 }
 /** The blocks that words can change. */
-const open = (g) => (['draft', 'run'].includes(phase(g)) ? plan.blocks.slice(plan.begin && nowAt(g)) : []);
+const open = (g) => (['draft', 'run'].includes(phase(g)) ? plan.blocks.slice(plan.begin && nowAt(g)).filter((b) => !b.gap) : []);
 function add(g, words) {
   const there = open(g), running = phase(g) === 'run', now = running ? nowAt(g) : -1, off = new Set();
   const minutes = (b, n) => { b.said = Math.max(1, Math.min(720, n)); if (running && b === plan.blocks[now]) b.min = Math.max(b.said, Math.floor((ms(g) - b.from) / MIN) + 1); };
@@ -409,10 +441,12 @@ function add(g, words) {
   });
   if (!fixes.length && !count && !fresh.length) { note = w.what; return; }
   if (!there.length) { if (!fresh.length) return; plan = empty(plan.last, ms(g)); }
-  const room = MOST - there.length + off.size;
+  const room = MOST - there.length + off.size - (plan.blocks[now]?.gap ? 1 : 0);
   if (fresh.length > room) note = fill(w.full, { n: MOST });
   plan.blocks.push(...fresh.slice(0, room));
   if (running) lay(now + 1, end(plan.blocks[now])); else phase(g);
+  const late = plan.blocks.slice(now + 1).find((b) => !off.has(b) && pins(b).some(([t, ends]) => t - ms(g) < 360 * MIN && (ends ? end(b) - t : Math.abs(b.from - t)) >= LEAST * MIN));
+  if (late) note ||= fill(w.missed, { b: late.title });
   pick = 'go'; changed(g);
   for (const b of off) if (plan.blocks.includes(b)) takeOff(g, plan.blocks.indexOf(b));
 }
@@ -429,11 +463,13 @@ function doNow(g, i) {
   let from = m;
   if (before?.part && before.title === it.title) { plan.blocks.splice(at - 1, 1); it.said = it.min += before.min; from = before.from; }
   for (const b of plan.blocks.slice(plan.blocks.indexOf(it))) { b.from = from; from = end(b); }
+  const next = plan.blocks.indexOf(it) + 1;
+  if (plan.blocks.slice(next).some((b) => b.gap || pins(b).length)) lay(next, end(it));
   changed(g);
 }
 function takeOff(g, i) {
   const running = plan.begin > 0, now = running ? nowAt(g) : -1;
-  if (plan.blocks.length === 1) { putAside(g, 0); return; }
+  if (plan.blocks.filter((b) => !b.gap).length === 1) { putAside(g, 0); return; }
   plan.blocks.splice(i, 1);
   if (running && i === now && i === plan.blocks.length) plan.blocks[i - 1].was = end(plan.blocks[i - 1]); // it was the last one: all done
   else if (running && i !== now) lay(now + 1, end(plan.blocks[now])); else lay(Math.max(0, now), minute(g));
@@ -457,7 +493,7 @@ async function use(g, what, at) {
     plan = { ...plan, blocks: plan.last.items.map((b) => ({ ...b, from: 0, min: 0 })), at: ms(g) }; pick = 'go'; phase(g); changed(g);
   } else if (at === 'done') { if (what === 'up') back(g, plan.blocks.length - 1); }
   else if (at === 'draft' || view === 'list') {
-    const all = rows(g, at === 'run'), on = framed(all);
+    const all = rows(g, at === 'run').filter((r) => !plan.blocks[r.i]?.gap), on = framed(all);
     if (what !== 'tap') { frame(all[(all.indexOf(on) + (what === 'down' ? 1 : all.length - 1)) % all.length]); plan.at = Math.max(plan.at, at === 'draft' ? ms(g) : 0); }
     else if (on.is === 'more') return speak(g);
     else if (on.is === 'block' && at === 'draft') { if (on.i) { frame(on); plan.blocks.unshift(...plan.blocks.splice(on.i, 1)); lay(0, minute(g)); changed(g); } }
@@ -469,7 +505,7 @@ async function use(g, what, at) {
     if (what === 'down') { view = 'list'; pick = 'go'; }
     else if (what === 'up' && isNew(g)) back(g, i - 1);
     else if (what === 'up') { b.min += 5; b.seen = true; lay(i + 1, end(b)); changed(g); }
-    else { b.was = end(b); b.min = Math.max(0, Math.round((minute(g) - b.from) / MIN)); lay(i + 1, minute(g)); changed(g); }
+    else { b.was = end(b); b.min = Math.max(0, Math.round((minute(g) - b.from) / MIN)); lay(i + 1, minute(g), b.gap); changed(g); }
   }
   draw(g);
 }
@@ -501,7 +537,7 @@ async function answer(g, { ask, say, text: t, number: n }) {
 }
 const touch = (what) => async (g) => { if (!busy) await use(g, what, phase(g)); };
 function load(g) {
-  clock = (t) => g.time(t);
+  clock = (t) => g.time(t); times = (t) => g.parts(t).times;
   w = g.lang === 'zh' ? ZH : g.lang === 'zh-Hant' ? HANT : EN;
   plan = keptPlan(g);
 }

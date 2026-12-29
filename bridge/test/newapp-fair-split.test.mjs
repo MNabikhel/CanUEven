@@ -29,7 +29,7 @@ test('a cost is shown with its new name, shared with me, and can be taken back',
 test('the fewest payments: paid, taken back, and all square at the end', async () => {
   const kept = { table: { people: ['Sam', 'Ben', 'Mia'], costs: [{ p: '*', a: 1500 }, { p: 'Sam', a: 3000 }, { p: 'Mia', a: 1500 }] } };
   const a = open('fair-split', { kept }); await a.start(); await settled(a);
-  assert.match(a.text, /Ben pays 15 to Sam\n1 payment/);
+  assert.match(a.text, /1 payment\nSay a cost/); await a.down(); assert.match(a.text, /Ben pays 15 to Sam\n1 payment/);
   await a.tap(); assert.match(a.text, /All square/); assert.equal(a.kept.table.costs.length, 0); assert.equal(a.kept.table.people.length, 3);
   await a.down(); assert.equal(a.kept.table.costs.length, 3); await a.tap(); assert.match(a.text, /All square/);
 });
@@ -101,12 +101,12 @@ test('several people added at once are each shown, none cut', async () => {
 test('a cost is shared by those at the table when it was paid, not by those who come later', async () => {
   const a = open('fair-split'); await a.start(); await talk(a, 'Sam paid 30 for pizza'); await a.tap();
   const next = async (text) => { while (!/Say a cost/.test(a.text)) await a.down(); await talk(a, text); await a.tap(); };
-  await next('add Priya'); assert.match(a.text, /You pay 15 to Sam\n1 payment/);
+  await next('add Priya'); await a.down(); assert.match(a.text, /You pay 15 to Sam\n1 payment/);
   await next('Priya paid 30 for wine'); assert.deepEqual(plain(a.kept.table.costs.map((c) => c.w)), [['*', 'Sam'], ['*', 'Sam', 'Priya']]);
   // pizza: me to Sam 15; wine: me and Sam 10 each to Priya
-  assert.match(a.text, /You pay 20 to Priya/); assert.match(a.text, /2 payments/); await a.down(); assert.match(a.text, /Priya|Sam/);
+  await a.down(); assert.match(a.text, /You pay 20 to Priya/); assert.match(a.text, /2 payments/); await a.down(); assert.match(a.text, /Priya|Sam/);
   // kept from before there was a list of sharers: those at the table then
-  const old = open('fair-split', { kept: { table: { people: ['Sam'], costs: [{ p: 'Sam', a: 3000 }] } } }); await old.start(); await settled(old); await old.down(); await talk(old, 'add Priya'); assert.match(old.text, /New here: Priya/); await old.tap(); assert.match(old.text, /You pay 15 to Sam\n1 payment/);
+  const old = open('fair-split', { kept: { table: { people: ['Sam'], costs: [{ p: 'Sam', a: 3000 }] } } }); await old.start(); await settled(old); await talk(old, 'add Priya'); assert.match(old.text, /New here: Priya/); await old.tap(); await old.down(); assert.match(old.text, /You pay 15 to Sam\n1 payment/);
 });
 
 test('my cost with nobody to share it asks for someone, and keeps nothing', async () => {
@@ -154,7 +154,7 @@ test('a currency sign before the amount is heard', () => {
 
 test('after settling up, the next cost only adds: the kept way back never gets shorter', async () => {
   const a = open('fair-split', { kept: { table: { people: ['Leo'], costs: [{ p: 'Leo', a: 3000 }] } } }); await a.start(); await settled(a);
-  await a.tap(); assert.match(a.text, /All square/);
+  await a.down(); await a.tap(); assert.match(a.text, /All square/);
   const before = structuredClone(plain(a.kept));
   const kept = structuredClone(before); heard(kept).said('Leo paid 8 for tea');
   // what CanUEven takes for "less than before": a list shorter, a part gone or of another kind
