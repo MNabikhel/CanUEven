@@ -78,6 +78,8 @@ test('an English reminder with a Chinese word in it keeps its time and its words
     ['remind me at five to call 媽媽', 'basics:clock', { h: 5, label: 'call 媽媽' }], ['remind me tonight at eight to call 妈妈', 'basics:clock', { h: 8, half: 'pm', label: 'call 妈妈' }],
     ['remind me tomorrow at 3pm to call 妈妈', 'reminders:set', { day: { plus: 1 }, label: 'call 妈妈' }], ['remind me on Thursday at nine to call 妈妈', 'reminders:set', { label: 'call 妈妈' }],
     ['remind me that 妈妈 likes tea', 'kept:keep', {}], ['remind me to buy 牛奶', 'basics:when', {}],
+    // asked politely in Chinese first
+    ['请 remind me at 3pm to call 妈妈', 'basics:clock', { h: 3, half: 'pm', label: 'call 妈妈' }], ['麻煩 remind me tomorrow at 3pm to call 媽媽', 'reminders:set', { day: { plus: 1 }, label: 'call 媽媽' }], ['帮我 remind me in ten minutes to call mum', 'basics:start', { seconds: 600, label: 'call mum' }],
     // the time said in Chinese goes on being read
     ['remind me 三点 to call mum', 'basics:clock', { h: 3 }], ['remind me 下午三点 to call mum', 'basics:clock', { h: 3, half: 'pm' }],
   ]) {
@@ -91,5 +93,7 @@ test('a reminder with a Chinese name is moved by it in an English sentence', asy
   const about = { kind: 'timer', timers: [{ seconds: 600, label: 'call 妈妈', left: 599, at: true, clock: 900 }] };
   const { who, asked } = await inEnglish('move the 妈妈 reminder to four', { about });
   assert.deepEqual([who, asked.name, asked.found?.length, asked.when?.time?.h], ['reminders:move', '妈妈', 1, 4]);
+  // written the other way than it was set
+  assert.equal((await inEnglish('move the 媽媽 reminder to four', { about })).asked.found?.length, 1);
   for (const s of ['do not move the 妈妈 reminder to four', 'did you move the 妈妈 reminder to four?']) assert.notEqual((await inEnglish(s, { about })).who, 'reminders:move', s);
 });

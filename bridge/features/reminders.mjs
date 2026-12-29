@@ -389,7 +389,7 @@ function moveSaid(text) {
   return null;
 }
 /** Is the name said in this reminder's words? Whole words; Chinese has no spaces. */
-const holdsName = (label, name) => (/\p{Script=Han}/u.test(name) ? plainZh(String(label)).includes(name)
+const holdsName = (label, name) => (/\p{Script=Han}/u.test(name) ? plainZh(simplifiedNow(label)).includes(plainZh(simplifiedNow(name)))
   : new RegExp(`(?<![a-z0-9'])${name.toLowerCase().replace(/^(?:the|my) /, '').replace(/[^a-z0-9' ]/g, '')}(?![a-z0-9'])`).test(String(label).toLowerCase()));
 function movesOne(text, ctx) {
   if (!ctx.tools || ctx.about?.kind === 'list' || ctx.about?.last?.did === 'rang') return null;
