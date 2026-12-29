@@ -57,7 +57,7 @@ const LONGER = [
   new RegExp(`^(?:再|多)?(?:给它|給它|把它)?(?:再|多)?(?:加|延长|延長)(?:上)?${ZN}${ZU}$`, 'u'), new RegExp(`^再(?:来|來)?${ZN}${ZU}$`, 'u'),
 ];
 const SHORTER = [new RegExp(`^(?:make (?:it|that) )?${N} ${U} (?:shorter|less)$`), new RegExp(`^take ${N} ${U} off(?: (?:it|that))?$`), new RegExp(`^(?:给它|給它|把它)?(?:减|減|少|缩短|縮短)(?:掉|去)?${ZN}${ZU}$`, 'u')];
-const VAGUE = /^(?:(?:make it |a (?:bit|little) )*(?:longer|shorter)|make (?:it|that) (?:a (?:bit|little) )?(?:longer|shorter)|再?(?:长|長|短|久)一?[点點些](?:儿|兒)?|(?:加|延)长一?[点點下])$/u;
+const VAGUE = /^(?:(?:make it |a (?:bit|little) )*(?:longer|shorter)|(?:(?:can|could) you )?make (?:it|that|(?:the|my) timer) (?:a (?:bit|little) )?(?:longer|shorter)|再?(?:长|長|短|久)一?[点點些](?:儿|兒)?|(?:加|延)长一?[点點下])$/u;
 const DONE = /^(?:is (?:it|that)(?: one)? (?:done|ready|up|finished)(?: yet)?|how (?:long|much)(?: (?:time|longer))?(?: (?:is )?(?:left|to go))?(?: (?:on|for) (?:it|that))?(?: now)?|how(?:'s| is) it (?:going|doing)|(?:好了|到了|完了|熟了)(?:没有?|沒有?|吗|嗎|么)|(?:好|到)了(?:没|沒)|还?(?:要|有|剩)(?:下)?多(?:久|长时间|長時間)(?:啊|呀|了)?|還?(?:要|有|剩)多(?:久|長時間)(?:啊|呀|了)?)$/u;
 const STOP = /^(?:(stop|cancel|end|kill) (?:it|that|that one|this one)|(pause|hold) (?:it|that)|(resume|continue|unpause|restart) (?:it|that)|(?:把它)?(停了?|停掉|取消掉?|关掉|關掉|暂停|暫停|继续|繼續)(?:它)?(?:吧)?)$/u;
 const OTHER = /^(?:(?:and |what about |how about )?the other (?:one|timer)(?: then)?|(stop|cancel|pause) the other(?: one)?|(?:那)?另(?:外)?(?:一)?(?:个|個)(?:呢)?|(停|取消|停掉)(?:另(?:外)?(?:一)?(?:个|個)))$/u;
