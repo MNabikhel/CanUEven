@@ -2785,7 +2785,7 @@ export const ready = new Promise((resolve) => {
     const state = stateText({ ...cfg, opened, lmComing, health: h });
     if (state) console.log(state);
     lookUpFor(workIq)?.offered().catch(() => {});                         // start the Work IQ program now, not at the first question
-    resolve({ port: PORT, health: h, startPage, appPage, targets: ways, opened });
+    resolve({ port: PORT, health: h, startPage, targets: ways, opened });
     warmUp().catch(() => {});            // a sentence that cannot be tried now is tried with the first question, as before
   });
 });
