@@ -1203,7 +1203,7 @@ const speechModels = new Map();            // model name -> promise of { hear, l
 // A failed download is not tried again for a while: the screens check the status every few
 // seconds, and a blocked download on a company network can be recorded each time. Memory only.
 // A network that said no is not asked again at all, not for a spoken question either: only after the
-// next start, or when "Hears better" is chosen anew.
+// next start, or when "Hears better" is chosen anew or "Try again" is pressed.
 const speechRetry = retryLater({ waitMs: 5 * 60 * 1000 });
 const heldBack = (name, force) => { const e = speechRetry.blocked(name); return e && (!force || e.refused) ? e : null; };
 const downloadStarts = new Map();          // model name -> promise that resolves if its download begins
@@ -1253,7 +1253,7 @@ async function fetchSpeech(name, force, started, get) {
     // the library's own words ("fetch failed") say nothing to a person: they go to this window only
     if (!e?.notOpened) console.log(`The speech model download failed: ${withoutPaths(e?.message ?? e)}`);
     const why = [e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), proxyKind = e?.proxyKind ?? e?.cause?.proxyKind ?? proxyMet;
-    const plain = e?.notOpened ? e : Object.assign(new Error(speechModelProblem(why, name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind })), { refused: isRefusal(why, proxyKind) });
+    const plain = e?.notOpened ? e : Object.assign(new Error(speechModelProblem(why, name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind, button: name === MODEL.name })), { refused: isRefusal(why, proxyKind) });
     speechRetry.failed(name, plain);
     console.log(`Speech-to-text: NOT READY. ${plain.message}`);
     throw plain;
@@ -1810,6 +1810,7 @@ async function health(quick = false) {
     out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   finally { clearTimeout(timer); }
+  if (sttMode === 'built-in' && sttModel === MODEL.name && speechRetry.last(sttModel) && !downloading.has(sttModel)) out.stt.failed = true;   // Settings has "Try again"
   out.ok = out.llm.ok && out.stt.ok;
   return out;
 }
@@ -1953,7 +1954,10 @@ async function applySettingsNow(input, overtaken) {
     if (!downloading.has(MODEL.name)) speechModels.delete(MODEL.name);    // a download stops by itself (betterSpeech); there is never a second one next to it
     speechRetry.clear(MODEL.name);
   }
-  else if (cfg.sttMode === 'built-in') builtInAsr(MODEL.name).catch(() => {});   // chosen: the download starts now, not at the first question
+  else if (cfg.sttMode === 'built-in') {
+    if (input.setUpHearing === true) speechRetry.clear(MODEL.name);       // pressed for: also a network that said no is asked once more
+    builtInAsr(MODEL.name).catch(() => {});                               // chosen: the download starts now, not at the first question
+  }
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
   if (otherWorkIq) { dropCarried(); forgetAll('settings'); }                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
@@ -1975,7 +1979,7 @@ const settingsNow = async (quick = false) => {
     clearTimeout(soon);
   } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), better: { name: MODEL.name, here: modelHere(path.join(paths.models, MODEL.folder), MODEL) }, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is

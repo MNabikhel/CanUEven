@@ -398,7 +398,7 @@ question is in. The answer comes back in the language of the question.
 - If only one language is ever spoken, choose it in Settings; recognition is a little
   more reliable.
 - **Mandarin is often misheard with the standard speech model.** **Hears better** in Settings
-  downloads a second one (about 243 MB, once). In our test with recordings of people, 5 of 100
+  is a second one: press **Set it up for me** there, and CanUEven downloads it (about 243 MB, once). In our test with recordings of people, 5 of 100
   Mandarin characters came out wrong instead of 16. It also shows your words while you speak: for
   that, your voice goes to your computer as you speak, not only when you send. Its licence
   says "for reference and learning purposes only"; on 24 December 2026 its maker added that "commercial use is
@@ -910,7 +910,7 @@ Outside the folder, and not under CanUEven's control:
 | Phone: `Can't reach the computer...` | Start CanUEven on the computer and keep it awake. Put the phone on the same Wi-Fi. Scan the code again. |
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |
 | Glasses: `I heard nothing` | Speak after `Listening` appears, then tap. The microphone stops by itself after 30 seconds. |
-| Names or Mandarin are misheard | Tick **Hears better** in Settings, and add names under **Names** on My things. |
+| Names or Mandarin are misheard | In Settings, under **Hears better**, press **Set it up for me**, and add names under **Names** on My things. |
 | Glasses: `The computer took too long to answer` | It may still be loading the model, or the model is slow on this computer. Ask again in a moment. If it keeps happening, see **Answers are slow** below. |
 | Glasses: an answer ends with `...` | It was longer than the model may write. Swipe down on the last page for more, or ask for a shorter answer. |
 | The answer says the model used all its room for thinking | Do what it says: it names **Thinking** in Settings only when switching it off would help. Otherwise choose a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |

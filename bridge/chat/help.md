@@ -293,14 +293,14 @@ zh: 录到的是静音。轻点一下，在它听的时候说话，再点一下�
 when: hearing=trouble
 ask: huggingface blocked; speech model failed; getting the speech model; speech is not ready; typing works but talking does not; speech model download failed; huggingface is blocked
 问: 语音模型下载失败; 语音还没准备好; 打字可以说话不行
-en: The speech model is not there yet or did not load. CanUEven tries again by itself; typing works meanwhile. If the network refuses it, ask IT to allow huggingface.co.
-zh: 语音模型还没下载好或没有载入。CanUEven 会自己再试，打字提问照常可用。如果被网络拒绝，请让 IT 允许 huggingface.co。
+en: The speech model is not there yet or did not load. CanUEven tries again by itself; typing works meanwhile. If the network refused it, ask IT to allow huggingface.co, then start CanUEven again.
+zh: 语音模型还没下载好或没有载入。CanUEven 会自己再试，打字提问照常可用。如果被网络拒绝，请让 IT 允许 huggingface.co，再重新启动 CanUEven。
 
 ## misheard
 ask: it mishears me; wrong words; it writes nonsense; it never gets my name right; it hears chinese when i speak english; improve the hearing; it does not understand me
 问: 总是听错; 听错字; 名字总听错; 我说英语它听成中文; 听得不准
-en: Choose only the language you speak, add names under Names on My things, or switch on Hears better in Settings: 243 MB, once, with a licence of its own.
-zh: 只选你说的那种语言；在“我的内容”的“让它听对人名”里添加名字；或在设置里打开“听得更准”：下载一次 243 MB，它有自己的许可。
+en: Choose only the language you speak, add names under Names on My things, or set up Hears better in Settings with one press: 243 MB, once, with a licence of its own.
+zh: 只选你说的那种语言；在“我的内容”的“让它听对人名”里添加名字；或在设置里一键设置“听得更准”：下载一次 243 MB，它有自己的许可。
 place: hearing.better
 
 ## speak-chinese
