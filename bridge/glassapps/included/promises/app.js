@@ -219,6 +219,13 @@ function heard(g, words, found) {
     if (!list.length && !/^(?!I\b)\p{Lu}|^\p{Script=Han}{1,4}$/u.test(name)) return false;
     return drawAnswer(g, list, say(t.noneFor, { n: name }));
   }
+  if (found.say === 'done') {                                               // to its reminder: the one that names it, and no other
+    [one] = items.filter((i) => [WORDS.en, WORDS.zh].some((x) => found.text.endsWith(say(x.remind, { t: cut(i.text, 80) }))));
+    if (!one) return false;
+    if (found.ask) return drawOne(g, one);
+    items = items.filter((i) => i !== one); drawDone(g);
+    return keep(g);
+  }
   const made = promiseIn(words, g.now()), there = made && items.find((i) => i.text === made.text && i.due === made.due);
   if (!made) return false;
   if (found.ask) return drawAnswer(g, there ? [there] : items, t.none);     // after an undo

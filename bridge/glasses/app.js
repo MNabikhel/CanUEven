@@ -167,7 +167,8 @@ export default {
     }
     /** Closed on the computer: a new one takes its place, which is opened when it is on the display again. */
     function anew(run) { run.over = 'there'; return newRun(run.app, run.lang); }
-    function visit({ app, view, ticket = '', lang = 'en', asks = false, changed = false, asked: question = '' }) {
+    function visit({ app, view, ticket = '', lang = 'en', asks = false, changed = false, asked: question = '', due = '' }) {
+      if (due && !asks) reminders = reminders.filter((r) => r.text?.text !== due);      // what it reminds of is done: it does not come again
       const run = behind([app.id]);
       under = run && run.app.id === app.id && ((ticket && !asks) || changed || run.shut) ? anew(run) : run;
       if (under) under.drawn = '';
@@ -448,6 +449,8 @@ export default {
         if (it) { it.asked = true; stopHearing(it, false, true); it.drawn = ''; }
       },
       reminds: () => (it?.mode === 'remind' ? it.shownAt : 0),
+      /** The reminder on the display, for "done": { app, text }. */
+      reminded: () => (it?.mode === 'remind' && it.reminder.app ? { app: it.reminder.app, text: it.reminder.text } : undefined),
       comesBack: () => Boolean(session() && !session().over),
       /** After a visit the display goes back to what the question was asked over (index.js). */
       passes: () => passing && now() - passingAt < PASS_MS,

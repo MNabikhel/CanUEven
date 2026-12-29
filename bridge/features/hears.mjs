@@ -32,14 +32,31 @@ export function dropHeard(app) { for (const [t, h] of held) if (h.app === app) d
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 const SAY = {
-  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', slow: '{app} took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
-  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', slow: '“{app}”花的时间太长，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
+  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', still: 'Nothing was changed in {app}. To do that, say: open {app}.', slow: '{app} took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
+  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', still: '“{app}”里什么都没有改。要改，请说：打开{app}。', slow: '“{app}”花的时间太长，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
 };
+
+// "Done", said to the reminder of an app: a bare "OK." would sound as if it were ticked off
+const DONE = /^(?:(?:ok(?:ay)?|yes|yeah|yep|oh|great|right|all right)[, ]+)*(?:(?:(?:it|that|this)(?:'s| is| was)? |i(?:'m| am) )?(?:(?:all|already|just) )*(?:done|finished|completed?|sorted|dealt with|taken care of)(?: with (?:it|that|this))?|(?:i(?:'ve| have)? )?(?:(?:just|already) )*(?:(?:did|done|finished|completed|sorted|sent|kept) (?:it|that|this)|did)|(?:mark|tick|check|cross) (?:it|that|this) (?:off|(?:as )?done))(?: (?:already|now|today))?(?:[, ]+(?:thanks|thank you))?$/i;
+const ZH_DONE = /^(?:(?:好的?|嗯+|哦|是的?)[，, ]*)*我?(?:这个|這個|这件事|這件事|它)?(?:已经|已經|都|刚刚?|剛剛?|已)*(?:(?:完成|做完|搞定|弄好|弄完|做好|做到|办好|辦好|办完|辦完)[了啦]?|好了|(?:帮我|幫我)?把?(?:它|这个|這個)?(?:勾|划|劃)掉)(?:[，, ]*(?:谢谢|謝謝))?$/u;
+/** Is the whole sentence that it is done? */
+export function saysDone(text) {
+  const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[\s.!。！]+$/u, '');
+  return DONE.test(s) || ZH_DONE.test(s);
+}
+/** Promises takes the one its reminder names off its list, after a tap; the other apps are not told. */
+async function doneWith({ app: id, text: due }, text, ctx) {
+  const { store, runner } = glassApps(ctx), app = store.list().find((a) => a.id === id && !a.broken);
+  if (!app) return null;
+  if (appOff(ctx, app)) return { off: app };
+  const again = async () => (id === 'promises' ? runner.say(id, text, { ask: false, say: 'done', text: due }, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) }).catch(() => null) : null), it = await again();
+  return it?.less ? { waits: [{ it, app: id, about: app, again, due }] } : { still: app };
+}
 
 /** Shows what would be, and does it at the tap. That tap covers only what was shown. */
 async function ask(waits, it, ctx) {
   const ticket = hold({ it, app: it.app.id, again: waits.again, order: waits.order, shown: { ...waits, it } }, WAIT_MS);
-  return { reply: await ctx.script(SAY[ctx.lang === 'en' ? 'en' : 'zh'].ask.replace('{app}', it.app.name)), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view: it.view, ticket, asks: true } };
+  return { reply: await ctx.script(SAY[ctx.lang === 'en' ? 'en' : 'zh'].ask.replace('{app}', it.app.name)), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view: it.view, ticket, asks: true, ...(waits.due ? { due: waits.due } : {}) } };
 }
 
 /** For "take that back" (takeback.mjs), said after a sentence an app was given: what "Up: undo" does.
@@ -79,7 +96,7 @@ async function visit(waits, ctx, yes = false) {
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
   if (waits.order) waits.order.ticket = ticket;
   const took = waits.chosen ? await ctx.script(zh ? `交给了“${it.app.name}”。` : `${it.app.name} took it.`) : '';
-  return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket, ...(it.asked && !it.sealed ? { asked: it.asked } : {}) } };
+  return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket, ...(it.asked && !it.sealed ? { asked: it.asked } : {}), ...(waits.due ? { due: waits.due } : {}) } };
 }
 
 export default {
@@ -91,6 +108,7 @@ export default {
   ] : []),
   async match(text, ctx) {
     if (!text || text.length > 200) return null;
+    if (ctx.due && saysDone(text)) return doneWith(ctx.due, text, ctx);
     const { store, runner } = glassApps(ctx), fits = [];
     const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
     // "could you stop the focus tree app" is "stop Focus Tree"
@@ -132,8 +150,9 @@ export default {
     // "put the kettle on a five minute timer" fits a line of the app that was too slow, and is a timer's: talk.mjs has it next
     return slow && !await saidAsTalk(text, ctx) ? { slow } : null;
   },
-  async run({ waits, off, two, slow }, ctx) {
+  async run({ waits, off, two, slow, still }, ctx) {
     latest = {};
+    if (still) return { reply: await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].still.replaceAll('{app}', ctx.zh ? still.zh?.name ?? still.name : still.name)) };
     if (two) return two;
     if (slow) return { reply: await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].slow.replace('{app}', ctx.zh ? slow.zh?.name ?? slow.name : slow.name)) };
     if (off) return offSaid(ctx, { en: off.name, zh: off.zh?.name ?? off.name });
