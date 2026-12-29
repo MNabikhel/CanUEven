@@ -1344,6 +1344,8 @@ async function whisper(name, force, started) {
   const before = force ? null : speechRetry.blocked(name);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
   const cannot = (e) => { const plain = notOpened(e); speechRetry.failed(name, plain); return plain; };
+  // Its picture library (sharp) is left out: "overrides" in package.json puts a tiny part in its place, one that
+  // exports something, or the library refuses to load. CanUEven gives it sound only.
   let tf;
   try { tf = await import('@huggingface/transformers'); } catch (e) { throw await noSpeechPart(e); }
   hearFileErrors();

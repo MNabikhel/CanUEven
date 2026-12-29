@@ -177,7 +177,7 @@ export function endAll(child, platform = process.platform, run = spawnSync) {
 }
 // npm tries again only so often and so soon: enough for a line that drops, and a refusal ends in seconds
 const patient = (retries) => [`--fetch-retries=${retries}`, '--fetch-retry-mintimeout=1000', '--fetch-retry-maxtimeout=8000', '--no-update-notifier'];
-/** More connections than there are parts (86 in the list, at most 60 fetched on one computer; a check
+/** More connections than there are parts (58 in the list; a check
  *  counts them). With fewer, npm (seen with 10.9) never ends when a proxy refuses: the downloads that
  *  wait for a connection are tried without end, thousands a second. */
 export const AT_ONCE = '--maxsockets=100';
