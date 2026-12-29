@@ -326,6 +326,8 @@ function named(items, name) {
 }
 
 // ---- "no, make that ten", right after a reminder was offered or set ----------------------------
+/** Did this sentence bring a reminder's card, tapped or not? (talk/timer.mjs) */
+export const reminderCard = (turn) => Boolean(turn && latest?.item && latest.turn === turn);
 let latest = null;                         // { turn, asked, item, id, before: the ones it takes the place of }, or item: null
 const BACK = /^(?:(?:no|wait|actually|oh|sorry)[,.]? )*(?:(?:cancel|delete|remove|undo|forget|scratch) (?:that|it|this|the reminder|that reminder|that one)|undo)(?: please)?$/i;
 const ZH_BACK = /^(?:(?:不对|不|算了)[，, ]*)*(?:取消|删掉|删除|撤销)(?:掉)?(?:它|这个|那个)?(?:提醒)?(?:吧)?$/u;
@@ -530,7 +532,8 @@ export async function typedHere(got, asked, ctx, now = Date.now()) {
     if (!at) return got;
   }
   const kept = switches(ctx.folder);
-  if (at && !tool?.timers && kept.on && !kept.unread) {
+  // "no, four" after one that runs in the page takes its place there: a card beside it would make two
+  if (at && !tool?.timers && kept.on && !kept.unread && !(started && ctx.corrected && ctx.last?.timers?.length)) {
     const read = wallClock(ctx.zone), c = read(at), n = read(now), day = (x) => Date.UTC(x.year, x.month - 1, x.day);
     return reminders.run({ do: 'set', day: { plus: (day(c) - day(n)) / 864e5 }, part: '', time: { h: c.hour, m: c.minute, half: 'exact' }, label: tool?.label ?? asked.label ?? '' }, ctx);
   }
@@ -557,12 +560,14 @@ export const reminderDone = (id) => Boolean(offers.get(id)?.done);   // already 
 /** For "undo" (takeback.mjs) soon after the tap that removed them: can they still come back? They are held in memory only. */
 const BACK_MS = 3 * 60000;
 export const removedJustNow = (id) => { const o = offers.get(id); return Boolean(o?.gone && Date.now() - o.doneAt <= BACK_MS); };
+/** How many of the saved ones that are. */
+export const heldRemoved = (id) => offers.get(id)?.gone?.length ?? 0;
 /** Puts them back in the file. Answers '' when that is done, or what to say. */
 export async function putBackRemoved(id, ctx) {
   const { on, unread } = switches(ctx.folder), say = ctx.zh ? SAY.zh : SAY.en, not = unread ? say[unread](path.join(ctx.folder, KEPT_FILE)) : on ? '' : say.off;
   if (not) return ctx.zh ? ctx.script(not) : not;
   const what = offers.get(id), items = readReminders(ctx.folder, 5);
-  write(ctx.folder, [...items, ...what.gone.filter((i) => !items.some((o) => o.id === i.id))]);
+  write(ctx.folder, [...items, ...what.gone.filter((i) => !items.some((o) => o.id === i.id || same(o, i)))]);
   delete what.gone;
   return '';
 }

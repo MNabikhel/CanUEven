@@ -226,7 +226,7 @@ test('a sentence that takes something away is written only after a tap, and aske
   store.keep(id, { list: ['bread', 'jam'] });
   const said = () => feature.match('I ate bread', ctx).then((m) => feature.run(m, ctx)), pick = feature.phone['POST app-said'];
   const { tool, reply } = await said();
-  assert.equal(tool.do, 'visit'); assert.equal(tool.asks, true); assert.match(tool.view.lines.at(-1), /^Tap: do it {3}Double tap: don't$/); assert.match(reply, /nothing is changed yet/); assert.deepEqual(store.kept(id), { list: ['bread', 'jam'] });
+  assert.equal(tool.do, 'visit'); assert.equal(tool.asks, true); assert.match(tool.view.lines.at(-1), /^Tap: do it {3}Double tap: don't$/); assert.deepEqual(tool.view.lines.filter(Boolean).slice(1, -1), ['Do this?', '"I ate bread"', 'After a tap: Left: jam'], 'a question, not what reads as done'); assert.match(reply, /nothing is changed yet/); assert.deepEqual(store.kept(id), { list: ['bread', 'jam'] });
   assert.deepEqual(await feature.phone['POST app-undo'](ctx, { body: { ticket: tool.ticket } }), { ok: false });
   const [a, b] = await Promise.all([1, 2].map(() => pick(ctx, { body: { ticket: tool.ticket } })));
   assert.equal(a, b); assert.equal(a.tool.asks, undefined); assert.match(a.tool.view.lines.at(-1), /^Tap: open {3}Up: undo$/); assert.deepEqual(store.kept(id), { list: ['jam'] });

@@ -15,6 +15,8 @@ import { wishFor, changeFor } from '../builder/wish.mjs';
 import { makeMaker } from '../builder/maker.mjs';
 import { appRequest } from '../apps.mjs';
 import { convert } from './make-traditional.mjs';
+import { L } from '../glasses/lens.js';
+import { LINES, LINE_WIDTH, pixelsOf, widthOf } from '../glasses/text.js';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-all-')), appsFolder = path.join(folder, 'apps'), HOUR = 3600000, DAY = 24 * HOUR;
 let maker = null;
@@ -725,6 +727,27 @@ test('none of the ordinary questions of fixtures/talk.jsonl gets to an app', { s
   assert.deepEqual({ wrong, held }, { wrong: [], held: 0 });
 });
 
+test('a sentence that takes something away: the largest words on the card are a question until the tap, and after "undo" nothing on it says that it is done', async () => {
+  const ORDERS = [['door-run', 'Stop door run', /stopped/], ['door-run', '停止出门赛跑', /停下/], ['focus-tree', 'Stop the focus tree', /all right|Seed kept/], ['focus-tree', '停止专注树', /没关系|收好/],
+    ['big-climb', 'New climb 40 essays', /\b40\b/], ['big-climb', 'I have to grade 30 essays by Friday', /\b30\b/], ['paper-kites', 'Anna sent me the slides', /Arrived/], ['fridge-shelf', 'I ate the yogurt from the fridge', /TAKEN OUT/], ['coffee-round', '小明爱喝绿茶', /绿茶/], ['two-hour-plan', 'Skip email', /is off/], ['two-hour-plan', '跳过邮件', /去掉了/]];
+  fill();
+  try {
+    for (const [id, said, done] of ORDERS) for (const traditional of /\p{Script=Han}/u.test(said) ? [false, true] : [false]) {
+      store.keep(id, traditional ? JSON.parse(await convert(JSON.stringify(KEPT[id]()))) : KEPT[id]());
+      const ctx = ctxFor(said, traditional ? { lang: 'zh-Hant', script: async (t) => convert(t) } : {}), fits = await whatFits(said, store.get(id), ctx), it = await runner.say(id, fits.words, fits.found, { lang: ctx.lang, ctx, sentence: said }), kept = JSON.stringify(store.kept(id));
+      assert.equal(it?.less, true, `${said}: ${ctx.lang}`);
+      const texts = it.view.picture.shapes.filter((x) => x.text), most = Math.max(...texts.map((x) => x.size)), large = texts.filter((x) => x.size === most);
+      assert.deepEqual(large.map((x) => x.text), [ctx.zh ? (traditional ? '要這樣做嗎？' : '要这样做吗？') : 'Do this?'], said);
+      const body = texts.filter((x) => x.size < most).map((x) => x.text).join(ctx.zh ? '' : ' '), before = body.split(ctx.zh ? /轻点之后|輕點之後/ : 'After a tap')[0];
+      assert.ok(body.length > before.length && before.includes(traditional ? await convert(said) : said), `the sentence itself, and what a tap does: ${body}`);
+      assert.ok(texts.every((x) => pixelsOf(x.text) * x.size / 17.4 <= L.wide && x.at[1] <= L.last), said);
+      assert.ok(it.view.lines.length <= LINES && it.view.lines.every((l) => widthOf(l) <= LINE_WIDTH + 1), it.view.lines.join('\n')); assert.match(it.view.lines[2], /^(?:Do this\?|要[这這][样樣]做[吗嗎]？)$/);
+      const after = await it.commit(); assert.equal(after.ok, true); assert.doesNotMatch(after.view.picture.words, /Do this|要[这這][样樣]做/);
+      if (!traditional) assert.match(after.view.picture.words, done, said);
+      const back = await it.undo(); assert.equal(back.ok, true); assert.equal(JSON.stringify(store.kept(id)), kept); if (!traditional) assert.doesNotMatch(back.view.picture.words, done, `undone: ${said}`);
+    }
+  } finally { empty(); }
+});
 test('a sentence that two apps know is asked about, never guessed', async () => {
   fill();
   store.keep('last-time', { things: [{ name: 'Put milk in the fridge', times: [Date.now() - DAY] }] });

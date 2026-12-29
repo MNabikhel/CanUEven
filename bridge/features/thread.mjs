@@ -9,6 +9,7 @@
 // said again in full words is offered to features only.
 import { thing } from '../talk/things.mjs';
 import { things } from '../talk/on-list.mjs';
+import { forgetWish } from '../talk/timer.mjs';
 import { reminderRequest } from './reminders.mjs';
 import { toolOff, offSaid } from './off.mjs';
 import { glassApps } from './glassapps.mjs';
@@ -18,7 +19,7 @@ let top = null, prior = null;              // { kind, at, ... }: what was last s
 let asked = null;                          // a question of ours that the next sentence may answer: { at, take(s) }
 
 const fresh = (t) => (t && Date.now() - t.at <= HOLDS_MS ? t : null);
-export function forgetThread() { top = prior = asked = null; }
+export function forgetThread() { top = prior = asked = null; forgetWish(); }
 
 /** After every sentence (takeback.mjs, which server.mjs tells). done: { feature, tools } of an order, or null for an answer. */
 export function noteThing(done, ctx) {
@@ -58,7 +59,10 @@ const LONGER = [
 ];
 const SHORTER = [new RegExp(`^(?:make (?:it|that) )?${N} ${U} (?:shorter|less)$`), new RegExp(`^take ${N} ${U} off(?: (?:it|that))?$`), new RegExp(`^(?:给它|給它|把它)?(?:减|減|少|缩短|縮短)(?:掉|去)?${ZN}${ZU}$`, 'u')];
 // the answer to "By how much?": a length and nothing else
-const HOW_MUCH = new RegExp(`^(?:by )?((?:(?:\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|half|and)[ -])+${U})$`);
+const HOW_MUCH = new RegExp(`^(?:by )?((?:(?:\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|half|and|couple|of)[ -])+${U})$`);
+const MINUTES = new RegExp(`^(?:by )?(?!an?$)${N}$`), NOT_AT_ALL = /^(?:(?:no|oh)[, ]+)?(?:cancel(?: (?:it|that))?|never ?mind|forget (?:it|that)|no|取消|算了|不用了?|不了)$/u;
+// "make the pasta timer longer", "extend the timer": which one is said with it
+const LONGER_ONE = /^(?:make (?:the|my) (?:([\p{L}\d' -]{2,30}) )?timer (?:a (?:bit|little) )?(?:longer|shorter)|(?:extend|shorten) (?:the|my) (?:([\p{L}\d' -]{2,30}) )?timer|[把将將]?(?:([^把将將的]{1,12})的?)?(?:计时器|計時器|定时器|定時器)(?:延长|延長|缩短|縮短|(?:弄|调|調)?[长長短]一?[点點])(?:一下)?)$/u;
 const ZH_HOW_MUCH = /^((?:\d{1,3}|[一二两兩三四五六七八九十]{1,4})个?半?(?:分钟|分鐘|秒钟|秒鐘|秒|小时|小時)|半个?(?:小时|小時))$/u;
 const VAGUE = /^(?:(?:make it |a (?:bit|little) )*(?:longer|shorter)|(?:(?:can|could) you )?make (?:it|that|(?:the|my) timer) (?:a (?:bit|little) )?(?:longer|shorter)|再?(?:长|長|短|久)一?[点點些](?:儿|兒)?|(?:加|延)长一?[点點下])$/u;
 const DONE = /^(?:is (?:it|that)(?: one)? (?:done|ready|up|finished)(?: yet)?|how (?:long|much)(?: (?:time|longer))?(?: (?:is )?(?:left|to go))?(?: (?:on|for) (?:it|that))?(?: now)?|how(?:'s| is) it (?:going|doing)|(?:好了|到了|完了|熟了)(?:没有?|沒有?|吗|嗎|么)|(?:好|到)了(?:没|沒)|还?(?:要|有|剩)(?:下)?多(?:久|长时间|長時間)(?:啊|呀|了)?|還?(?:要|有|剩)多(?:久|長時間)(?:啊|呀|了)?)$/u;
@@ -130,9 +134,25 @@ export function follow(text, ctx) {
   if (!s || s.length > 80 || BUSY.includes(about) || ctx.maker?.answering?.() || ctx.about?.last?.did === 'rang') return null;
   const here = { ...ctx, zh }, waiting = fresh(asked);
   if (waiting) { const got = waiting.take(s, here); if (got) return got; }
-  const t = fresh(top);
+  const t = fresh(top), running = ctx.about?.timers ?? ctx.timers ?? [], was = fresh(prior);
+  // "By how much?": a bare length said next is for the timer that was asked about, and starts no other
+  const byHowMuch = (one) => {
+    const less = /short|短/u.test(s), label = (one ?? t).label;
+    asked = { at: Date.now(), take: (r, now) => {
+      if (NOT_AT_ALL.test(r)) { asked = null; return { ask: zh ? '好。什么都没有改。' : 'OK. Nothing was changed.' }; }
+      const much = (HOW_MUCH.exec(r) ?? ZH_HOW_MUCH.exec(r))?.[1] ?? (MINUTES.test(r) ? `${MINUTES.exec(r)[1]} minutes` : ''), all = now.about?.timers ?? now.timers ?? [], han = /\p{Script=Han}/u.test(much);
+      const it = all.find((x) => x.label === label && Boolean(x.at || x.remind) === Boolean(one?.at || one?.remind) && (!one || x.seconds === one.seconds));   // two without a name: by their length
+      if (!much || !it) return null;                                       // it has ended since
+      // "the timer" is never a reminder (talk/timer.mjs says so)
+      const name = /timer|计时|計時|定时|定時/u.test(s) && (it.at || it.remind) ? (han ? '计时器' : 'the timer') : one ? ref(it, all, han) : han ? '计时器' : 'the timer';
+      return { say: han ? `给${name}${less ? '减' : '加'}${much}` : less ? `take ${much} off ${name}` : `add ${much} to ${name}` };
+    } };
+    return { ask: zh ? `要${less ? '减' : '加'}多久？例如“${less ? '减' : '再加'}两分钟”。` : `By how much? Say, for example, "two ${less ? 'minutes less' : 'more minutes'}".` };
+  };
+  const its = LONGER_ONE.exec(s), own = running.filter((x) => !x.at && !x.remind), itsName = its?.slice(1).find(Boolean);
+  const meantOne = its && (itsName ? own.find((x) => x.label.toLowerCase() === itsName) : own.length === 1 && own[0]);
+  if (meantOne) return byHowMuch(meantOne);
   if (!t) return null;
-  const running = ctx.about?.timers ?? ctx.timers ?? [], was = fresh(prior);
   // something else is on the display, opened by a tap: "stop it" is said to that
   if (about && !['timer', 'list'].includes(about) && about !== ({ reminder: 'reminders', note: 'kept' }[t.kind] ?? t.kind)) return null;
   // the timer spoken of: the one with that name, or the only one
@@ -164,19 +184,6 @@ export function follow(text, ctx) {
     } };
     return { ask: zh ? `${label}要计时多久？` : `How long${label ? ` for the ${label}` : ''}?` };
   };
-  // "By how much?": a bare length said next is for the timer that was asked about, and starts no other
-  const byHowMuch = () => {
-    const less = /short|短/u.test(s), one = spoken();
-    asked = { at: Date.now(), take: (r, now) => {
-      const much = (HOW_MUCH.exec(r) ?? ZH_HOW_MUCH.exec(r))?.[1], all = now.about?.timers ?? now.timers ?? [], han = /\p{Script=Han}/u.test(much ?? '');
-      const it = all.find((x) => x.label === (one ?? t).label && Boolean(x.at || x.remind) === Boolean(one?.at || one?.remind) && (!one || x.seconds === one.seconds));   // two without a name: by their length
-      if (!much || !it) return null;                                       // it has ended since
-      // "the timer" is never a reminder (talk/timer.mjs says so)
-      const name = /timer/.test(s) && (it.at || it.remind) ? 'the timer' : one ? ref(it, all, han) : han ? '计时器' : 'the timer';
-      return { say: han ? `给${name}${less ? '减' : '加'}${much}` : less ? `take ${much} off ${name}` : `add ${much} to ${name}` };
-    } };
-    return { ask: zh ? `要${less ? '减' : '加'}多久？例如“${less ? '减' : '再加'}两分钟”。` : `By how much? Say, for example, "two ${less ? 'minutes less' : 'more minutes'}".` };
-  };
   let got;
   if ((got = first(LONGER, s))) {
     const [n, u] = got;
@@ -186,7 +193,7 @@ export function follow(text, ctx) {
     const [n, u] = got;
     return onTimer((it) => (zh ? `把${it}减${n}${u}` : `take ${n} ${u} off ${it}`));
   }
-  if (VAGUE.test(s)) return t.kind === 'timer' ? byHowMuch() : t.kind === 'answer' ? null : notThis('timer', (it) => (zh ? `${ref(it, running, zh)}还有多久` : `how long is left on ${ref(it, running, zh)}`));
+  if (VAGUE.test(s)) return t.kind === 'timer' ? byHowMuch(spoken()) : t.kind === 'answer' ? null : notThis('timer', (it) => (zh ? `${ref(it, running, zh)}还有多久` : `how long is left on ${ref(it, running, zh)}`));
   if (DONE.test(s)) return onTimer((it) => (zh ? `${it}还有多久` : `how long is left on ${it}`));
   if ((got = STOP.exec(s))) {
     const word = got[1] ?? got[2] ?? got[3] ?? got[4] ?? '';

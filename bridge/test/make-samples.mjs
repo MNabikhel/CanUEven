@@ -55,7 +55,7 @@ for (const id of asked.length ? asked : fs.readdirSync(INCLUDED).filter((id) => 
   const at = path.join(INCLUDED, id), how = HOW[id] ?? { steps: [], pick: -1 }, sample = {};
   for (const lang of ['en', 'zh']) {
     const steps = how.steps.flatMap((s) => (typeof s === 'function' ? s(lang) : [s]));
-    const t = await tryApp({ code: fs.readFileSync(path.join(at, 'app.js'), 'utf8'), about: JSON.parse(fs.readFileSync(path.join(at, 'about.json'), 'utf8')), lang, steps, kept: how.kept?.(lang) ?? {}, answers: { use: madeUp(lang, id) } });
+    const t = await tryApp({ code: fs.readFileSync(path.join(at, 'app.js'), 'utf8'), about: JSON.parse(fs.readFileSync(path.join(at, 'about.json'), 'utf8')), lang, ...(lang === 'zh' ? { hour12: false } : {}), steps, kept: how.kept?.(lang) ?? {}, answers: { use: madeUp(lang, id) } });
     const drawn = t.screens.filter((s) => s.shapes), one = how.pick instanceof RegExp ? drawn.findLast((s) => how.pick.test(JSON.stringify(s.shapes))) : drawn.at(how.pick ?? -1);
     if (!one) throw new Error(`${id} drew nothing in ${lang}: ${t.error}`);
     if (t.error) console.log(`${id} (${lang}): ${t.error}`);

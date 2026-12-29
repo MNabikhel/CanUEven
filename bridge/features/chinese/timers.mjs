@@ -150,15 +150,15 @@ function starting(said, list) {
 // ---- the ones that run ------------------------------------------------------------------
 const DET = '(?:(?:我那个|这个|那个|我的|刚(?:刚|才)?(?:设的|定的|开的|那个|的)?|那|我)(?:那个)?的?)?';
 const NAME = '(?:(~)的|((?:煮|蒸|泡|炖|烤|煎|焖|熬|炸|敷)[^~]{0,3}?|泡面|面膜|鸡蛋|面|蛋|汤|饭)(?:的)?)?';
-const REF = `(?:(所有|全部)(?:的)?|${DET})${NAME}${TW}`;                       // groups: all, length, name
+const REF = `(?:(所有|全部)(?:的)?|${DET})${NAME}\\s*${TW}`;                       // groups: all, length, name
 const which = (said, p, got) => (got[1] ? '所有' : got[2] ? `${plain(p.times[0].seconds)}的` : got[3] ? `${named(said, p, got, 3)}的` : '');
 
 const STOP = '(?:停止|取消|关掉|关闭|停掉|结束|删掉|删除|去掉|按掉|cancel掉?|stop掉?|off掉?|关)+';
 const PAUSE = '(?:暂停|pause|停住|卡住|停一下|停一停|hold住?)';
 const GO = '(?:继续|接着|接下去|恢复|resume)';
-const shapes = (before, after) => [re(`^(?:把)?${before}(?:掉|了)?\\s*${REF}(?:一下|了)?$`), re(`^(?:把)?${REF}\\s*(?:给我|帮我|都)?${after}$`)];
+const shapes = (before, after) => [re(`^(?:把)?${before}\\s*(?:掉|了)?\\s*${REF}(?:一下|了)?$`), re(`^(?:把)?\\s*${REF}\\s*(?:给我|帮我|都)?\\s*${after}$`)];
 const DOES = [
-  ['停止', [...shapes(STOP, `(?:${STOP}|关了|停了|不要了|不用了|可以停了)(?:掉|了)?`),
+  ['停止', [...shapes(STOP, `(?:${STOP}|关了|停了|不要了|不用了|可以停了)\\s*(?:掉|了)?`),
     re(`^(?:不用|不要|别)(?:再)?${REF}(?:了)$`)], re('^别(?:再)?响了$')],
   ['暂停', shapes(`(?:先)?${PAUSE}(?:一下|一会儿?)?`, `(?:先)?${PAUSE}(?:一下|一会儿?)?(?:先)?`), null],
   ['继续', shapes(`(?:可以)?${GO}(?:走|跑|数)?`, `(?:可以)?${GO}(?:走|跑|计时|数|倒数)?(?:了)?`), null],
