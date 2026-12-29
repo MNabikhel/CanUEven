@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import { isChinese, plainSaveError, readText, othersWait, phonePage } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, bare, bareZh, simplified, tidy, short } from './said.mjs';
-import { T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
+import { T, ZH_HOUR, ZH_EARLIER, ZH_AHEAD, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
 import { TIME, OTHER_DAY, ZH_TIME, ZH_DAY } from '../talk/redo.mjs';
 import { zoneName } from './sure/times.mjs';
 import { simplifiedNow } from './chinese.mjs';
@@ -277,11 +277,12 @@ function zhSet(text) {
   let from = head.index + head[0].length;
   const after = zhWhen(s.slice(from));
   from += after.used;
+  const notThen = (after.used && ZH_EARLIER.test(s.slice(from))) || ZH_AHEAD.test(s.slice(from));      // "提醒我明天三点前交报告": before it, so it is asked
   let label = asSaid.slice(from);
   if (!/提醒我/u.test(head[0])) label = label.replace(/^(?:的)?提醒(?:我)?/u, '');
   const day = before.day ?? after.day;
   if (!day) return null;
-  return { do: 'set', day, part: before.part || after.part, time: after.time ?? before.time, label: tidy(label.replace(/^[，,:：\s]+/u, '')) };
+  return { do: 'set', day, part: before.part || after.part, time: after.time ?? before.time, label: tidy(label.replace(/^[，,:：\s]+/u, '')), ...(notThen ? { unread: true } : {}) };
 }
 
 // ---- seeing and cancelling --------------------------------------------------------------
