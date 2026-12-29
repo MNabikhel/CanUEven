@@ -157,6 +157,14 @@ test('a spoken yes to "Set this reminder?" sets nothing and goes to no AI: the c
   await spoken('cancel the dentist reminder'); assert.match((await spoken('yes')).screen, /^Not removed yet\. Tap to remove it\./); assert.match(await none(), /dentist/i, 'a yes removes nothing');
   await spoken('cancel the dentist reminder'); await spoken('yes'); assert.match(await g.tap(), /^Removed\./); assert.match(await none(), /no reminders/i);
 });
+test('"not that one" over a reminder to set is a no, and never one o\'clock', async () => {
+  await g.call('pc/kept-switch', { on: true });
+  for (const no of ['not that one', 'No, not that one.', 'not this one']) {
+    await spoken(REMIND); const got = await spoken(no); assert.match(got.reply, /^Not set/, `${no}: ${got.reply}`); assert.equal(got.tool, undefined, no);
+    await spoken('remind me at nine pm to call Tom'); const late = await spoken(no); assert.doesNotMatch(`${late.reply} ${JSON.stringify(late.tool ?? {})}`, /1:00|13:00/, no); await spoken('cancel all reminders');
+  }
+  await spoken(REMIND); assert.match((await spoken('no, at one')).screen, /13:00|1:00 PM/i, 'one o\'clock still puts it right'); await spoken('no'); g.tools.close();
+});
 test('after a yes, "no" still closes the card, and a yes with no card there, or with more in it, sets nothing', async () => {
   await spoken(REMIND); await spoken('yes'); const no = await spoken('no'); assert.match(no.reply, /^Not set/); assert.equal(no.tool, undefined); assert.equal(g.tools.open, '');
   assert.equal((await spoken('yes')).tool, undefined, 'the card is gone: it does not come back'); assert.match(await none(), /no reminders/i);
