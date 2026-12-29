@@ -98,7 +98,7 @@ export const WORDS = {
     voice: { listening: 'Listening', thinking: 'Thinking', translating: 'Translating', ...TOUCH.en, still: 'still working, {s} s', starting: 'Starting...',
       ready: ['Local AI ready.', 'Cloud AI ready.', 'Local AI with Work IQ ready.'], hear: 'Listening...', tapSend: 'Tap to send.', pauseSend: 'Pause to send, or tap.', goSend: 'Let go to send.',
       stopped: 'Recording stopped.\nTap to talk.', nothing: 'I heard nothing', short: 'Hold, speak, then let go', noAnswer: 'No answer yet',
-      noConnection: 'No connection', connected: 'Connected again', unanswered: 'Your question was not answered. If it was an order, it may be done: look first.' },
+      noConnection: 'No connection', connected: 'Connected again', aiReady: 'The AI is ready', unanswered: 'Your question was not answered. If it was an order, it may be done: look first.' },
     thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', source: '(source not known yet)',
     again: 'Say it again.\nTap to send.', fresh: 'New conversation.\nTap to talk.', problem: 'Up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
     talk: 'Tap to talk.', ask: 'Tap to ask.', retry: 'Tap to try again.', gone: 'That conversation is forgotten. Ask again.',
@@ -110,7 +110,7 @@ export const WORDS = {
     voice: { listening: '正在听', thinking: '正在想', translating: '正在翻译', ...TOUCH.zh, still: '还在想，{s} 秒', starting: '正在启动……',
       ready: ['本地 AI 已就绪。', '云端 AI 已就绪。', '本地 AI 和 Work IQ 已就绪。'], hear: '正在听……', tapSend: '轻点发送。', pauseSend: '停顿就发送，也可以轻点。', goSend: '松开就发送。',
       stopped: '录音已停止。\n轻点说话。', nothing: '没有听到声音', short: '按住，说话，再松开', noAnswer: '还没有回答',
-      noConnection: '没有连接', connected: '重新连上了', unanswered: '刚才的问题没有得到回答。如果是让它做事，可能已经做了：先看一看。' },
+      noConnection: '没有连接', connected: '重新连上了', aiReady: 'AI 已就绪', unanswered: '刚才的问题没有得到回答。如果是让它做事，可能已经做了：先看一看。' },
     thinking: '正在想……', stopped: '已停止', cut: '没有说完', source: '（来源还不清楚）',
     again: '请再说一遍。\n轻点发送。', fresh: '新对话。\n轻点说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n轻点说话。',
     talk: '轻点说话。', ask: '轻点提问。', retry: '轻点再试一次。', gone: '这段对话已清除，请再问一次。',
@@ -122,7 +122,7 @@ export const WORDS = {
     voice: { listening: '正在聽', thinking: '正在想', translating: '正在翻譯', ...TOUCH['zh-Hant'], still: '還在想，{s} 秒', starting: '正在啟動……',
       ready: ['本地 AI 已就緒。', '雲端 AI 已就緒。', '本地 AI 和 Work IQ 已就緒。'], hear: '正在聽……', tapSend: '輕點傳送。', pauseSend: '停頓就傳送，也可以輕點。', goSend: '放開就傳送。',
       stopped: '錄音已停止。\n輕點說話。', nothing: '沒有聽到聲音', short: '按住，說話，再放開', noAnswer: '還沒有回答',
-      noConnection: '沒有連線', connected: '重新連上了', unanswered: '剛才的問題沒有得到回答。如果是讓它做事，可能已經做了：先看一看。' },
+      noConnection: '沒有連線', connected: '重新連上了', aiReady: 'AI 已就緒', unanswered: '剛才的問題沒有得到回答。如果是讓它做事，可能已經做了：先看一看。' },
     thinking: '正在想……', stopped: '已停止', cut: '沒有說完', source: '（來源還不清楚）',
     again: '請再說一遍。\n輕點傳送。', fresh: '新對話。\n輕點說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n輕點說話。',
     talk: '輕點說話。', ask: '輕點提問。', retry: '輕點再試一次。', gone: '這段對話已清除，請再問一次。',
@@ -132,10 +132,10 @@ export const WORDS = {
   },
 };
 /** The short messages where nothing is painted: "I heard nothing." and what a tap does. which: 'nothing', 'short', 'noAnswer',
- *  'noConnection' or 'connected'. asked: false when it was no question that met no connection ("Shorter", say): a tap does not
+ *  'noConnection', 'connected' or 'aiReady'. asked: false when it was no question that met no connection ("Shorter", say): a tap does not
  *  try that again, and no question is waiting. */
 export function shortText(lang, which, asked = true) {
-  const w = wordsFor(lang), said = w.voice[which], does = which === 'noAnswer' ? w.talk : which === 'connected' ? w.ask : which === 'noConnection' && !asked ? '' : w.retry;
+  const w = wordsFor(lang), said = w.voice[which], does = which === 'noAnswer' ? w.talk : ['connected', 'aiReady'].includes(which) ? w.ask : which === 'noConnection' && !asked ? '' : w.retry;
   return [`${said}${/[a-z]$/.test(said) ? '.' : '。'}`, which === 'connected' && asked ? w.voice.unanswered : '', does].filter(Boolean).join('\n');
 }
 export const wordsFor = (lang) => WORDS[lang] ?? WORDS.en;

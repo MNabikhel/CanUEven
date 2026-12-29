@@ -219,3 +219,75 @@ test('every sentence the first screen names while no AI is chosen is done withou
     }
   }
 });
+
+// ---- an AI is there now: "none is chosen yet" goes by itself ----
+const NOT_THERE = {
+  en: ["That needs an AI, and none is chosen yet: choose one on CanUEven's Home screen on the computer.\nThese work now: “set a timer for 5 minutes”, “what time is it”.",
+    "That needs the AI, and it is not answering: on CanUEven's Home screen on the computer, press Start LM Studio's server.\nThese work now: “set a timer for 5 minutes”, “what time is it”.",
+    'That needs the AI, and it is not answering: check that it is running on its computer.\nThese work now: “set a timer for 5 minutes”, “what time is it”.'],
+  zh: ['这个问题要用 AI，还没有选好：请在电脑上打开 CanUEven 的“主页”选一个。\n现在可以说：“定一个5分钟的计时器”“现在几点”。'],
+  'zh-Hant': ['這個問題要用 AI，還沒有選好：請在電腦上打開 CanUEven 的「主頁」選一個。\n現在可以說：「定一個5分鐘的計時器」「現在幾點」。'],
+};
+const THERE = { en: 'The AI is ready.\nTap to ask.', zh: 'AI 已就绪。\n轻点提问。', 'zh-Hant': 'AI 已就緒。\n輕點提問。' }, TOUCHES = { en: 'Tap: talk   Double tap: close', zh: '轻点：说话   点两下：关闭', 'zh-Hant': '輕點：說話   點兩下：關閉' };
+/** A question asked aloud that gets the message no; then the steps, with ask() for another one and health(...) for what the computer says from now on. */
+const noAnswerYet = (steps, { lang = 'en', no = NOT_THERE[lang][0], asks = [], stt = { ok: true }, before = [], ...more } = {}) => {
+  const failed = [[{ heard: 'why is the sky blue', turn: 't1', lang }], [{ error: no, noAi: true }]], has = { ...JSON.parse(HAS).say, stt };
+  return runPage({ ...quick, readMs: 300, health: [{ say: { ...NO_AI, stt } }], asks: [...before, failed, ...asks], no, there: THERE[lang], has, none: { ...NO_AI, stt }, ...more, steps: `async (page) => {
+    const { no, there, has, none } = page.opts, lens = () => document.getElementById('lens').textContent, health = (say) => { page.opts.health = [{ say }]; };
+    const is = (what, want) => { if (lens() !== want) throw new Error(what + ': ' + JSON.stringify(lens())); }, bottom = () => page.screen().bottom;
+    const ask = async () => { const n = page.asked().length; page.tap(); await page.until('listening', () => /^(?:Listening|正在[听聽])/.test(lens())); page.audio([1, 2, 3]); page.tap(); await page.until('sent', () => page.asked().length > n); };
+    const reports = () => page.reports().map((r) => r.asked), chosen = async () => { health(has); await page.until('the AI is ready', () => lens() === there); };
+    page.reports = () => globalThis.seenReports ?? [];
+    const real = globalThis.fetch; globalThis.fetch = (route, init) => { if (String(route) === 'do/seen') (globalThis.seenReports ??= []).push(JSON.parse(init.body)); return real(route, init); };
+    await page.until('started', () => lens().length > 20); ${before.length ? "await ask(); await page.until('the first one', () => page.opts.first ? new RegExp(page.opts.first).test(lens()) : true); if (/tea/i.test(lens())) { page.doubleTap(); await page.until('home', () => /up at/.test(lens())); }" : ''}
+    await ask(); await page.until('the message', () => lens() === no); await (${steps})({ page, lens, health, is, bottom, ask, reports, chosen, no, there, has, none }); }` });
+};
+
+test('glasses: once an AI is there, "none is chosen yet" gives way by itself to "The AI is ready", in every form and language', async () => {
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (const no of NOT_THERE[lang]) for (const paints of [false, true]) {
+    const stt = { ok: true, languages: [lang === 'en' ? 'en' : 'zh'], chinese: lang === 'zh-Hant' ? 'traditional' : 'simplified' };
+    const r = await noAnswerYet(async ({ page, health, is, bottom, ask, lens, no, there, has }) => {
+      await page.until('the touches: ' + bottom(), () => bottom() === page.opts.touches); await page.wait(500); is('it stays while there is none', no);
+      const sent = page.asked().length; health(has); await page.until('the AI is ready', () => lens() === there); await page.wait(400); is('and stays', there);
+      if (page.asked().length !== sent) throw new Error('nothing is sent again by itself'); if (document.getElementById('st').textContent !== 'Ready.') throw new Error(document.getElementById('st').textContent);
+      page.swipeDown(); await page.wait(150); is('a swipe down', there); await ask(); await page.until('the answer', () => /Four\./.test(lens()));
+    }, { lang, no, stt, paints, touches: TOUCHES[lang], phoneLang: { en: 'en-US', zh: 'zh-CN', 'zh-Hant': 'zh-TW' }[lang], asks: [[[{ heard: 'why', turn: 't2', lang }], [{ done: true, heard: 'why', reply: 'Four.', turn: 't2', lang }]]] });
+    assert.equal(r.failed, null, `${lang} ${no}`);
+  }
+});
+
+test('glasses: "none is chosen yet" can be read first, and what else is in the way or open is not hidden', async () => {
+  await noAnswerYet(async ({ page, health, is, lens, no, there, has }) => { health(has); await page.wait(600); is('not gone at once', no); await page.until('ready', () => lens() === there); }, { readMs: 1500 });
+  // a model that is still loading says so, and then that it is ready; no hearing, and Work IQ over an open line, are said
+  await noAnswerYet(async ({ page, health, lens, has }) => { health({ ...has, llm: { ...has.llm, loading: true } }); await page.until('loading', () => /^The model is loading/.test(lens())); health(has); await page.until('ready', () => /^Local AI ready/.test(lens())); });
+  await noAnswerYet(async ({ page, health, lens, has }) => { health({ ...has, ok: false, stt: { ok: false, error: 'Made up.' } }); await page.until('the hearing', () => lens() === 'Not ready: Made up.'); });
+  await noAnswerYet(async ({ page, health, lens, has }) => { health({ ...has, workIq: { on: true, needsEncryption: true } }); await page.until('Work IQ', () => /^Work IQ is on, and this connection is not encrypted/.test(lens())); });
+  // no connection, or an AI that was chosen and does not answer: the message stays
+  await noAnswerYet(async ({ page, is, no }) => { page.opts.health = [{ down: true }]; await page.wait(700); is('no connection', no); page.opts.health = [{ notRunning: true }]; await page.wait(700); is('not running', no); });
+  // the AI goes away again: "Tap to ask" does not stay
+  await noAnswerYet(async ({ page, health, chosen, lens, none }) => { await chosen(); health(none); await page.until('the first screen', () => /^No AI yet\./.test(lens())); });
+  await noAnswerYet(async ({ page, chosen, lens }) => { await chosen(); page.opts.health = [{ notRunning: true }]; await page.until('why', () => lens() === 'Not ready: LM Studio is not running.'); });
+  // the microphone is on
+  await noAnswerYet(async ({ page, health, lens, has }) => { page.tap(); await page.until('listening', () => /^Listening/.test(lens())); health(has); await page.wait(700); if (!/^Listening/.test(lens())) throw new Error(lens()); });
+});
+
+test('glasses: a timer that rings over "none is chosen yet" is not covered, and the last answer is still there afterwards', async () => {
+  const tea = [[{ done: true, heard: 'tea', reply: 'Tea.', tool: { kind: 'timer', do: 'start', seconds: 4, label: 'tea', lang: 'en' } }]], four = [[{ heard: 'why', turn: 't0', lang: 'en' }], [{ done: true, heard: 'why', reply: 'Four.', turn: 't0', lang: 'en' }]];
+  await noAnswerYet(async ({ page, health, lens, no, there, has }) => {
+    await page.wait(2000); await page.until('it rings', () => lens() !== no && /tea/i.test(lens())); await page.wait(200); health(has); await page.wait(700); if (!/tea/i.test(lens())) throw new Error(lens());
+    page.tap(); await page.until('the AI is ready', () => lens() === there);
+  }, { before: [tea], first: '[Tt]ea' });
+  await noAnswerYet(async ({ page, bottom, chosen, lens, health, no, none }) => {
+    if (!/Up: last answer/.test(bottom())) throw new Error(bottom()); await chosen(); await page.until('the line', () => /Up: last answer/.test(bottom()));
+    page.swipeUp(); await page.until('the answer', () => /Four\./.test(lens())); await page.wait(400); if (!/Four\./.test(lens())) throw new Error(lens());
+    // "Shorter" from the menu, with the AI gone again: the same
+    health(none); page.menu(1); await page.until('the message', () => lens() === no); if (!/Up: back to the answer/.test(bottom())) throw new Error(bottom()); await chosen();
+  }, { before: [four], first: 'Four', asks: [[[{ error: NOT_THERE.en[0], noAi: true }]]] });
+});
+
+test('Home is not told of a failure when only an AI was missing, and is told when a question really failed', async () => {
+  await noAnswerYet(async ({ page, reports, chosen }) => { await chosen(); await page.wait(200); if (reports().some(Boolean)) throw new Error(JSON.stringify(reports())); });
+  // one that really failed is told; the one after it, which only wanted an AI, is the last question
+  await noAnswerYet(async ({ page, reports }) => { await page.wait(250); if (!reports().includes('failed')) throw new Error('not told'); if (reports().at(-1) !== '') throw new Error(JSON.stringify(reports())); },
+    { before: [[[{ heard: 'why', turn: 't0', lang: 'en' }], [{ error: 'Made up.' }]]], first: 'Made up' });
+});

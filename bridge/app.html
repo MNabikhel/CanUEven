@@ -1049,12 +1049,13 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     const stopped = e.message === STOPPED;
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;
     if (!closed && !e.shown && !back) {
+      const passes = (shown) => (e.noAi ? standsFor(shown, { noAi: true }) : shown);      // no AI is there: that goes by itself once one is (upToDate)
       if (e.message === CANT_REACH) await showAway({ asked: !(card && again) });
-      else if (card && again) { if (stopped) await showCard(); else await show(inOwn(e.message), { bottom: wordsFor(card.lang).problem }); }
-      else await show(stopped ? wordsFor(menuLang).stoppedAll : retry && !e.noAi ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped || e.noAi ? oneLine(e.asked ?? '') : '' });
+      else if (card && again) { if (stopped) await showCard(); else await passes(show(inOwn(e.message), { bottom: wordsFor(card.lang).problem })); }
+      else await passes(show(stopped ? wordsFor(menuLang).stoppedAll : retry && !e.noAi ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped || e.noAi ? oneLine(e.asked ?? '') : '', told: e.noAi }));
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
-    if (spoken && !stopped && ![CANT_REACH, MAY_BE_DONE, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
+    if (spoken && !stopped && ![CANT_REACH, MAY_BE_DONE, KEY_WRONG].includes(e.message)) report({ asked: e.noAi ? '' : 'failed' });   // only an AI is missing: Home says that itself
     if (!stopped) checkHealth().then(upToDate);    // what went wrong may last (no credit, no model): a double tap must not say "ready"
     if (!closed) say(e.message);
     st(e.message, stopped ? 'stopped' : errorNote(e.message));
@@ -1082,15 +1083,15 @@ function showShort(which, { hint = '', by, words = `${shortText(menuLang, which)
  *  Once it is back, "Connected again" takes its place (upToDate). asked: false when it was no question ("Shorter", a new
  *  conversation), which a tap does not try again. */
 const READ_MS = 4000;                      // so long it stays at least, also when only one request was lost
-let away = { words: null, back: null };    // words, back: the two messages as they stood on the display; check: the last check asked before it
-async function showAway({ asked = true } = {}) {
-  const shown = showShort('noConnection', { words: shortText(menuLang, 'noConnection', asked), by: [asked && 'again', card && 'answer', 'close'], rest: true, talks: asked });
-  const mine = away = { words: $('lens').textContent, back: null, asked, check: healthAsked, at: performance.now() };
+let away = { words: null, back: null };    // words, back: the two messages as they stood on the display; check: the last check asked before it; noAi: it was not the computer that was missing but an AI
+async function standsFor(shown, more) {
+  const mine = away = { words: $('lens').textContent, back: null, ...more, check: healthAsked, at: performance.now() };
   await shown; mine.at = performance.now();
 }
+const showAway = ({ asked = true } = {}) => standsFor(showShort('noConnection', { words: shortText(menuLang, 'noConnection', asked), by: [asked && 'again', card && 'answer', 'close'], rest: true, talks: asked }), { asked });
 /** Nothing is sent again by itself, and nobody knows whether an order had arrived: it says that no answer came, and to look before an order is said again. */
 function showBack() {
-  const words = shortText(menuLang, 'connected', away.asked), shown = showShort('connected', { words, hint: away.asked ? voiceWords(menuLang).unanswered : '', by: ['ask', card && 'answer', 'close'], rest: true });
+  const which = away.noAi ? 'aiReady' : 'connected', words = shortText(menuLang, which, away.asked), shown = showShort(which, { words, hint: away.asked ? voiceWords(menuLang).unanswered : '', by: ['ask', card && 'answer', 'close'], rest: true });
   away.back = $('lens').textContent; say(away.back);
   return shown;                            // a tap on its way still means the same: it asks (no arrived())
 }
@@ -1698,15 +1699,16 @@ async function upToDate() {
   const was = $('lens').textContent;
   // the first screen without the computer stays as long as it has something to show; the clock on it goes on by itself
   if (OFF.some((words) => was.includes(words))) { if (!lost() && !micWanted()) goHome(); return; }
-  // "No connection" goes once a check that was asked after it got through, and "Connected again" when a tap cannot ask any more:
+  // "No connection" goes once a check that was asked after it got through ("none is chosen yet": once one finds an AI), and "Connected again" when a tap cannot ask any more:
   // with something else in the way that is said, as below
   const wasAway = was === away.words, told = wasAway || was === away.back;
   if (wasAway) {
-    if (healthSeen <= away.check || (!health && noAnswer === AWAY)) return;
+    if (healthSeen <= away.check || (away.noAi ? !health?.llm.ok : !health && noAnswer === AWAY)) return;
     const left = READ_MS - (performance.now() - away.at);
     if (left > 0) { setTimeout(upToDate, left); return; }
   }
-  if (told && !inTheWay()) {
+  // "The AI is ready" is not said of one that is still loading, and does not stay when there is none any more
+  if (told && !(away.noAi ? notReady() && (wasAway || notReady() !== LOADING) : inTheWay())) {
     if (wasAway) { const why = notReady().replace(/^Not ready: /, ''); st(why || 'Ready.', why ? `not ready: ${why}` : 'ready'); await showBack(); }
     return;
   }

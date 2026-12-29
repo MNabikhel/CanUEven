@@ -92,11 +92,11 @@ export const pairPicture = ({ lang, names, large, lines, words }) => {
     quiet(lines[0], L.left, y + two * 22 + 20, Z.text, { room: L.wide }), ...(lines[1] ? [quiet(lines[1], L.left, 212, Z.small, { room: L.wide, lines: 3 })] : []),
   ] };
 };
-/** Nothing was heard, there is nothing yet, or the computer is away or back: one large line beside a microphone that is off,
- *  or, once the computer is back, the one of the first screen: a tap talks again. which: 'nothing', 'short', 'noAnswer', 'noConnection' or 'connected' (card.js); hint: small text under it; by: what a touch
- *  does, where that is not to try again. */
+/** Nothing was heard, there is nothing yet, or the computer is away: one large line beside a microphone that is off. Or the computer
+ *  is back, or an AI is there now: beside the one of the first screen, since a tap talks. which: 'nothing', 'short', 'noAnswer',
+ *  'noConnection', 'connected' or 'aiReady' (card.js); hint: small text under it; by: what a touch does, where that is not to try again. */
 export function shortPicture({ lang, which, hint = '', words, by = [which === 'noAnswer' ? 'talk' : 'again', 'close'] }) {
   const text = voiceWords(lang)[which], two = Math.min(2, linesOfBold(text, Z.title, ROOM));
-  return { words, home: true, bottom: keys(lang, ...by), shapes: [...(which === 'connected' ? sign('mic') : sign('micOff', false)), T(text, L.sign, L.row + (two - 1) * 22, Z.title, { room: ROOM, lines: 2 }),
+  return { words, home: true, bottom: keys(lang, ...by), shapes: [...(['connected', 'aiReady'].includes(which) ? sign('mic') : sign('micOff', false)), T(text, L.sign, L.row + (two - 1) * 22, Z.title, { room: ROOM, lines: 2 }),
     ...(hint ? [quiet(hint, L.sign, two > 1 ? 188 : 166, Z.text, { room: ROOM, lines: 3 })] : [])] };
 }
