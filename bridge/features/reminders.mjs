@@ -24,6 +24,7 @@ import { toolOff, offSaid } from './off.mjs';
 
 export const FILE = 'reminders.json';
 const MOST = 200, LONGEST_LABEL = 120;
+const RUN = crypto.randomBytes(8).toString('hex');   // another one at each start, in memory only: by it an open page hears that this program's memory is empty (glasses/carried.js)
 const WAITS_MS = 10 * 60000;               // how long "Set this reminder?" stays good
 const HELD_MS = 60000;                     // so long a reminder waits for its words when the notes file cannot be opened
 const LATE_MS = 90000;                     // due longer ago than this when the page first asks: missed
@@ -835,11 +836,11 @@ const reminders = {
     /** What is due now. The page asks every few seconds while it is open, and by the mark it hears that its first screen is out of date. */
     'GET reminders-due': (ctx) => {
       const kept = switches(ctx.folder), now = Date.now();
-      if (!kept.on) return { due: [], mark: markOf(ctx) };
+      if (!kept.on) return { due: [], mark: markOf(ctx), run: RUN };
       const hidden = kept.encryptedOnly && !ctx.encrypted;
       // another program holds the notes file: a moment later it can be read, and the reminder rings with its words
       const wait = hidden && kept.unread === 'shut' ? HELD_MS : 0;
-      return { due: readReminders(ctx.folder).filter((i) => i.at <= now - wait).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx) };
+      return { due: readReminders(ctx.folder).filter((i) => i.at <= now - wait).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx), run: RUN };
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();
