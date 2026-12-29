@@ -941,7 +941,7 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 | `npm start` | What the start files run: the app in the web browser, or in its own window if that is switched on |
 | `npm run browser` | The same screens in the web browser, with the bridge in the terminal |
 | `npm run bridge` | Only the bridge |
-| `npm test` | The automated checks |
+| `npm test` | The automated checks: every `*.test.mjs` in `bridge/test`. `npm test -- lib tools` runs only `lib.test.mjs` and `tools.test.mjs` |
 | `npm run qr`, `npm run url`, `npm run sim` | The phone's code in the terminal, its address, Even's simulator |
 
 `test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux),
