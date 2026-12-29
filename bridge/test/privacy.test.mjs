@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { watched, fakeModel } from './fixtures/watch.mjs';
+import { watched, shared, fakeModel } from './fixtures/watch.mjs';
 
 const KEY = 'sk-made-up-key';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,8 +75,10 @@ test('with LOG_TEXT=1, an error that repeats what a tool was given is not printe
   assert.doesNotMatch(b.printed(), /Quastelhof/);
 });
 
-test('a page of another website is not listened to, even with the key; the pages of CanUEven are', async (t) => {
-  const w = await watched(t, { env: { REMOTE_URL: 'https://my-mac.example.net' } });
+// both only ask, and change nothing: one bridge with an address for use away from home
+const reachable = shared({ env: { REMOTE_URL: 'https://my-mac.example.net' } });
+test('a page of another website is not listened to, even with the key; the pages of CanUEven are', async () => {
+  const w = await reachable();
   const send = (route, headers) => w.post(route, { text: 'What is one and one?' }, { headers: { 'Content-Type': 'text/plain', ...headers } });
   for (const Origin of ['https://evil.example', `http://localhost:${w.port + 1}`, 'https://my-mac.example.net:8443', `http://my-mac.example.net:${w.port + 1}`, 'null']) {
     assert.equal((await send('ask-text', { Origin })).status, 403, Origin);
@@ -89,8 +91,15 @@ test('a page of another website is not listened to, even with the key; the pages
   }
 });
 
-test('a page of another website cannot read either, also with the key; opening CanUEven still works', async (t) => {
-  const w = await watched(t, { env: { REMOTE_URL: 'https://my-mac.example.net' } });
+test('a name under ALLOWED_HOSTS is its own at the usual port only: at another port it is another website', async (t) => {
+  const w = await watched(t, { env: { ALLOWED_HOSTS: 'my-mac.example.net' } });
+  const send = async (Origin) => (await w.post('ask-text', { text: 'What is one and one?' }, { headers: { 'Content-Type': 'text/plain', Origin } })).status;
+  assert.equal(await send('https://my-mac.example.net'), 200);
+  for (const other of ['https://my-mac.example.net:8443', `http://my-mac.example.net:${w.port + 1}`, 'https://other.example.net']) assert.equal(await send(other), 403, other);
+});
+
+test('a page of another website cannot read either, also with the key; opening CanUEven still works', async () => {
+  const w = await reachable();
   const own = `http://192.168.1.20:${w.port}`;                       // what the stand-in phone calls it
   const read = async (route, headers) => (await w.get(route, { headers })).status;
   for (const headers of [

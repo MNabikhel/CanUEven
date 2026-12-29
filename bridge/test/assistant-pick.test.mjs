@@ -34,6 +34,10 @@ test('nor with what the apps that come with CanUEven listen for today', async ()
   for (const q of ORDINARY) { const m = await says(q, live); if (m.length) taken.push(`${q} -> ${m[0]}`); }
   assert.deepEqual(taken, []);
 });
+test('"can I get ..." is an order, and no question for advice', async () => {
+  const parking = [{ of: { id: 'app:parking', kind: 'app', name: 'Parking' }, say: 'get my parking time', lang: 'en' }];
+  assert.deepEqual(await says('can I get my parking time', parking), ['get my parking time']);
+});
 test('orders in free words reach it, with the right deed on the menu', async () => {
   assert.ok(ORDERS.length >= 80);
   const missed = [];

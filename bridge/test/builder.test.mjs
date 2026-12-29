@@ -92,7 +92,15 @@ test('faults are found: broken code, an endless loop, a missing value, a dead to
 });
 
 // ---- the maker ----
-function workshop(replies, { connected = [], looksUp, cloud = true, check } = {}, now = Date.now, log = () => {}) {
+/** The trial of builder/check.mjs, as the maker runs it. Most checks below let the same few apps be written again and again:
+ *  each is really run once, and the same app with the same name, words and connectors after that has the same outcome. */
+const tried = new Map();
+async function trial(what) {
+  const key = JSON.stringify(what);
+  if (!tried.has(key)) tried.set(key, checkApp(what));
+  return structuredClone(await tried.get(key));
+}
+function workshop(replies, { connected = [], looksUp, cloud = true, check = trial } = {}, now = Date.now, log = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-builder-')), store = makeGlassStore(dir, { included: path.join(dir, 'none') });
   const asked = [], dropped = [], faults = new Map(), left = [...replies];
   const provider = { cloud, ask: async (q) => { asked.push(structuredClone(q.history)); const r = left.shift(); if (r instanceof Error) throw r; return { model: 'made-up', usage: { in: 1e4, out: 5e3 }, message: { content: r }, ...(r === 'REFUSED' ? { refused: true } : {}) }; } };

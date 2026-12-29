@@ -138,7 +138,7 @@ test('whatever goes wrong, a question is sent once, and the reason is said in pl
 
 test('nothing comes back, or the program does not start: Stop and the time limit hold, and the next question asks anew', async (t) => {
   const silent = () => {};
-  for (const ways of [{ user: silent }, { meta: silent }]) {
+  await Promise.all([{ user: silent }, { meta: silent }].map(async (ways) => {                 // side by side: they mostly wait
     const s = await set(t, ways), at = (more) => s.also(copilot({ wanted: 'gpt-6.2-sol', key: KEY, local: s.local, test: s.hub.url, answerMs: 20000, mostMs: 30000, ...more }));
     const p = at({ listMs: 1500 }), q = { system: 'x', history: [{ role: 'user', content: 'A?' }] }, stop = new AbortController(), began = Date.now();
     setTimeout(() => stop.abort(), 300);
@@ -150,7 +150,7 @@ test('nothing comes back, or the program does not start: Stop and the time limit
     s.hub.now.user = s.hub.now.meta = null;
     assert.equal((await p.ask(q)).message.content, 'Hello there.');
     assert.ok(await until(() => s.runs().length === 1), 'the programs that waited are gone');
-  }
+  }));
   if (REAL) return;
   const s = await set(t), hangs = path.join(s.local, 'stand-in-hangs');
   fs.writeFileSync(hangs, '');

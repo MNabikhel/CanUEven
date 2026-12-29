@@ -1,10 +1,10 @@
 // What a second reader got out of the apps switch. All words and apps here are made up.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { watched, fakeModel, cloud } from './fixtures/watch.mjs';
+import { watched, shared, fakeModel, cloud } from './fixtures/watch.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { appsNamed, newest, askFirst, setSight } from '../assistant/sight.mjs';
 
@@ -12,15 +12,17 @@ const CODE = "app({ start(g) { g.show('x'); }, said(g, words, found) { g.save('l
 const JSONED = { 'Content-Type': 'application/json' };
 const TOOLS = { headers: { 'X-Tools': Buffer.from('{}').toString('base64') } };
 const make = (dir) => { const s = makeGlassStore(path.join(dir, 'apps')); s.keep(s.save('', { name: 'Garden Log', stays: false }, CODE), { a: 'Quastelhof' }); };
-async function on(t, env = {}) {
-  const far = await fakeModel('Four.'); t.after(() => far.close());
-  const w = await watched(t, { env: { ...cloud(far), ...env }, before: make });
-  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
-  return { far, w, ours: { from: 'computer', headers: { ...JSONED, Origin: `http://localhost:${w.port}` } } };
+const far = await fakeModel('Four.'), theBridge = shared({ env: cloud(far), before: make });
+after(() => far.close());
+/** The one bridge of these checks, with the switch on. What has left is never emptied: what the app holds must not be in it at any time. */
+async function on() {
+  const w = await theBridge();
+  assert.equal((await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED })).json.appsSeen, true);
+  return { w, ours: { from: 'computer', headers: { ...JSONED, Origin: `http://localhost:${w.port}` } } };
 }
 
-test('an order and a question in one sentence that names an app: the question half is not sent either', async (t) => {
-  const { far, w, ours } = await on(t);
+test('an order and a question in one sentence that names an app: the question half is not sent either', async () => {
+  const { w, ours } = await on();
   for (const q of ['Open my Garden Log app and what should I water?', 'Remind me at 5pm to open my Garden Log app and what is two and two?', 'Set a timer for five minutes for my Garden Log app and what is two and two?']) {
     for (const [how, say] of [['phone', async () => JSON.stringify(await w.ask(q, TOOLS))], ['chat', async () => (await w.post('chat/say', { text: q, language: 'en' }, ours)).text]]) {
       await w.post('reset');
@@ -31,8 +33,8 @@ test('an order and a question in one sentence that names an app: the question ha
   }
 });
 
-test('words to be written up or translated on a screen are your own: they run, and nothing of the app goes with them', async (t) => {
-  const { far, w } = await on(t);
+test('words to be written up or translated on a screen are your own: they run, and nothing of the app goes with them', async () => {
+  const { w } = await on();
   const asked = await w.ask('Write a reply to Priya', TOOLS);
   assert.equal(asked.tool?.do, 'ask', JSON.stringify(asked));
   let at = far.asked.length;
@@ -68,7 +70,7 @@ test('the line about an empty app stands under an ordinary answer only', async (
 
 // one data folder for both: the apps of a process are opened once
 const d = fs.mkdtempSync(path.join(os.tmpdir(), 'second-'));
-test.after(() => fs.rmSync(d, { recursive: true, force: true }));
+after(() => fs.rmSync(d, { recursive: true, force: true }));
 const ctxOf = (d) => ({ folder: path.join(d, 'kept'), appsFolder: path.join(d, 'apps'), cfg: { provider: { cloud: true, name: 'OpenAI', identity: 'a' } } });
 
 test('apostrophes in a name do not matter', () => {
@@ -111,16 +113,16 @@ test('what is nested too deep to read is not "nothing saved"', () => {
   assert.deepEqual(askFirst('What is in my Deep Box app?', ctx), { nothing: true, name: 'Deep Box', long: false });
 });
 
-test('an order about an app that cannot use the AI says why, not "that did not work"', async (t) => {
-  const { far, w } = await on(t);
+test('an order about an app that cannot use the AI says why, not "that did not work"', async () => {
+  const { w } = await on();
   const got = await w.ask('Open my Garden Log app and how do I boil an egg step by step', TOOLS), said = JSON.stringify(got);
   assert.doesNotMatch(said, /that did not work/i, said);
   assert.match(said, /sentence of its own/, said);
   assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
 });
 
-test('an order in the same sentence as a question about an app is not dropped in silence', async (t) => {
-  const { far, w, ours } = await on(t);
+test('an order in the same sentence as a question about an app is not dropped in silence', async () => {
+  const { w, ours } = await on();
   for (const q of ['Add milk to the shopping list and quiz me about my Garden Log app', 'Set a timer for five minutes and what is in my Garden Log app?']) {
     await w.post('reset');
     const at = far.asked.length, got = await w.ask(q), line = (await w.post('chat/say', { text: q, language: 'en' }, ours)).text;
@@ -132,15 +134,15 @@ test('an order in the same sentence as a question about an app is not dropped in
   assert.match(got.reply ?? '', /Nothing was changed or sent\. Say one thing at a time\./, JSON.stringify(got));
 });
 
-test('after an order about an app, the line speaks of the question, which named none', async (t) => {
-  const { far, w } = await on(t);
+test('after an order about an app, the line speaks of the question, which named none', async () => {
+  const { w } = await on();
   const at = far.asked.length, got = JSON.stringify(await w.ask('Open my Garden Log app and what goes with fish?', TOOLS));
   assert.equal(far.asked.length, at, got);
   assert.match(got, /Your question was not sent: ask it in a sentence of its own\./, got);
 });
 
-test('a single order that names an app is one thing: it is asked about, not told to say one thing at a time', async (t) => {
-  const { far, w } = await on(t);
+test('a single order that names an app is one thing: it is asked about, not told to say one thing at a time', async () => {
+  const { w } = await on();
   for (const q of ['Add milk to my Garden Log app', 'Add milk and eggs to my Garden Log app']) {
     await w.post('reset');
     const got = await w.ask(q);

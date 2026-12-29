@@ -1,7 +1,7 @@
 // A next start puts right what stopped the one before: parts (node_modules) that are damaged
 // (app/parts.mjs), and a port that another program holds (app/launch.mjs). npm is played by a
 // function or left out; test/real-start.mjs repairs a real copy.
-import test, { after } from 'node:test';
+import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -266,11 +266,11 @@ test('a slow disk: only the files that matter most are looked at', async () => {
 });
 
 // ---- the real launcher -------------------------------------------------------------------------
+let ports = Promise.resolve();                                           // one copy after the other takes its four, so that they stand in a row
 /** A copy with the real launcher, whose usual port is one that is free here. whole: with the
  *  real app too, else a stand-in that says which port it would use. */
 async function launcher({ whole = false, tries = 20, settings = '', asks = 1 } = {}) {
-  const usual = await freePort();
-  for (let i = 0; i < 3; i++) await freePort();                            // the next ones are for this copy to move to
+  const usual = await (ports = ports.then(async () => { const first = await freePort(); for (let i = 0; i < 3; i++) await freePort(); return first; }));   // the next ones are for this copy to move to
   const base = path.join(fs.mkdtempSync(path.join(tmp, 'launch-')), 'bridge'), file = path.join(base, '.env');
   fs.mkdirSync(base);
   const names = whole ? fs.readdirSync(bridgeDir).filter((n) => !['node_modules', 'test', '.local', '.env', '.bridge-token', '.bridge-seal', 'models', 'apps', 'kept', 'window-not-available.txt'].includes(n))
@@ -325,6 +325,8 @@ test('a damaged part is repaired by the real launcher, before that part is loade
   assert.equal(fs.statSync(path.join(part, main)).size, size);
 });
 
+// Each has copies and ports of its own and mostly waits, for a program to start or to answer: side by side.
+describe('the port', { concurrency: 4 }, () => {
 test('another program holds the port: CanUEven takes the next free one, says so, and stays there', async () => {
   const l = await launcher({ settings: 'LLM_MODEL=mine\n' }), next = l.usual + 2;
   const [a, b] = [await holds(l.usual), await holds(l.usual + 1, http)];
@@ -385,4 +387,5 @@ test('CanUEven itself holds the port: its screen comes back, and the port stays'
   assert.equal(l.saved(), '');
   first.child.kill();
   await first.done;
+});
 });

@@ -714,10 +714,12 @@ async function tryThis(wish) {
   chat?.rest?.();
   if ((busy || looks) && trying()) { if (after.at(-1) !== wish) after.push(wish); return; }      // in the order they were pressed
   // without an AI a wish is made at once: the same wish again opens the app it made, and builds no second one
+  const mine = wipes, here = inSight();
   looks = true;
   const text = (health?.llm.none && await ownApps?.madeFrom(wish).catch(() => '')) || wish;
   looks = false;
-  if (!inSight()) go('try', true);                         // a sentence on Try it itself is answered in place: nothing moves
+  if (mine !== wipes) { const next = after.shift(); return next && tryThis(next); }      // the conversation was forgotten during that look: this sentence too, not one pressed since
+  if (!here) go('try', true);                              // a sentence on Try it itself is answered in place: nothing moves; whoever has gone on during that look is not fetched back
   if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
   if (busy && trying()) after.unshift(wish);                    // something was typed during that look: this one is next

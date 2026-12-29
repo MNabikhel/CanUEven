@@ -544,7 +544,8 @@ An app is code that a model wrote, so CanUEven does not trust it. There are two 
 ### Apps on the glasses
 
 They run on your computer, in a locked box: a small engine of its own, cut off from everything
-else. The box is made so that:
+else. Each box has its own memory; all boxes share only the engine's own program, prepared once,
+which no app can change. The box is made so that:
 
 | An app can | An app cannot |
 | --- | --- |

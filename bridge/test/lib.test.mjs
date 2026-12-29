@@ -19,11 +19,10 @@ import {
 import { readToolStream } from '../workiq.mjs';
 import { held, utf16 } from './helpers.mjs';
 
-// test/all.mjs finds the check files itself (all.test.mjs tries it). Nothing else may stand in the "test" script: an "|| exit 0" at its
-// end would make every failed check count as passed.
-test('npm test is test/all.mjs and nothing else', () => {
-  const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(bridge, 'package.json'), 'utf8')).scripts.test, 'node test/all.mjs');
+// all.mjs finds the check files itself, so none can be left out; all.test.mjs tries it. Nothing else may stand in the line:
+// an "|| exit 0" at its end would make every failed check count as passed.
+test('"npm test" is the program that runs every check file, and nothing else', () => {
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.test, 'node test/all.mjs');
 });
 
 test('parseCommand keeps quoted paths with spaces together', () => {

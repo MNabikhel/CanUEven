@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { watched, cloud, fakeModel } from './fixtures/watch.mjs';
+import { watched, shared, cloud, fakeModel } from './fixtures/watch.mjs';
 
 // a time zone in which it is now about ten in the morning, so that "at 2" and "at 3pm" are later today
 let k = new Date().getUTCHours() - 10; if (k > 12) k -= 24;
@@ -16,11 +16,16 @@ const page = (timers = []) => ({ headers: { 'x-tools': Buffer.from(JSON.stringif
 const NOT_DONE = /^(?:I did not do that\.|这件事我没有做。|這件事我沒有做。)/u;
 
 const NOTES = (dir) => { mkdirSync(join(dir, 'kept'), { recursive: true }); writeFileSync(join(dir, 'kept', 'remembered.json'), JSON.stringify({ on: true, items: [] })); };
-async function bridge(t, options = {}) {
-  let line = '';
-  const w = await watched(t, { answer: () => line, before: NOTES, ...options, env: { TZ, ...options.env } });
-  w.send = async (text, wrote = '', timers = []) => { line = wrote; return (await w.post('ask-text', { text }, page(timers))).json; };
-  return w;
+let line = '';                                                           // what the model writes next
+const HOW = { answer: () => line, before: NOTES, env: { TZ } }, theBridge = shared(HOW);
+const may = (w, id, on) => w.post('pc/assistant-may', { id, on }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } });
+const sends = (w) => Object.assign(w, { send: async (text, wrote = '', timers = []) => { line = wrote; return (await w.post('ask-text', { text }, page(timers))).json; } });
+/** The one bridge of these checks, with the timers on; with settings of its own, one of its own. */
+async function bridge(t, env) {
+  if (env) return sends(await watched(t, { ...HOW, env: { TZ, ...env } }));
+  const w = await theBridge();
+  assert.equal((await may(w, 'own:timers', true)).status, 200);
+  return sends(w);
 }
 /** Each row: [sentence, what the model writes, the timers, what the tap on the offer does]. */
 async function offered(t, rows) {
@@ -148,11 +153,11 @@ test('"two points", "a bit later" and "the fifth point" are no time of day: a no
 
 test('with the model not running, or on another computer, what is to be kept in mind is a note', async (t) => {
   const texts = ['下午三点要开会，记着', '8点要吃药，帮我记着', '三点我得去接孩子，记着'];
-  const gone = await bridge(t); gone.model.close();
+  const gone = await bridge(t, {}); gone.model.close();
   for (const text of texts) { const got = await gone.send(text); assert.equal(got.tool?.kind, 'kept', `${text}: ${got.reply}`); }
   if (process.platform === 'win32') return;                                // no address there stands for another computer
   const other = await fakeModel('[order] 下午三点提醒我开会'); t.after(() => other.close());
-  const far = await bridge(t, { env: { LLM_URL: other.url.replace('127.0.0.1', '0.0.0.0'), ALLOW_REMOTE: '1' } });
+  const far = await bridge(t, { LLM_URL: other.url.replace('127.0.0.1', '0.0.0.0'), ALLOW_REMOTE: '1' });
   for (const text of texts) { const got = await far.send(text); assert.equal(got.tool?.kind, 'kept', `${text}: ${got.reply}`); }
   assert.equal(other.asked.length, 0);
 });
@@ -166,10 +171,10 @@ test('what only asks to be kept is still kept, and with a cloud service or the t
     assert.equal(w.model.asked.length, before, text);
   }
   const sentence = '下午三点该给花浇水了，帮我记着';
-  assert.equal((await w.post('pc/assistant-may', { id: 'own:timers', on: false }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } })).status, 200);
+  assert.equal((await may(w, 'own:timers', false)).status, 200);
   assert.equal((await w.send(sentence)).tool?.kind, 'kept');
   const service = await fakeModel('[order] 下午三点提醒我给花浇水'); t.after(() => service.close());
-  const c = await bridge(t, { env: cloud(service) });
+  const c = await bridge(t, cloud(service));
   assert.equal((await c.send(sentence)).tool?.kind, 'kept');
   assert.equal(service.asked.length, 0);
 });
@@ -215,7 +220,7 @@ test('no move and no swap with a time, a name or a thing that was not said, or t
 
 test('off means off: no move is offered with the timers off', async (t) => {
   const w = await bridge(t);
-  assert.equal((await w.post('pc/assistant-may', { id: 'own:timers', on: false }, { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } })).status, 200);
+  assert.equal((await may(w, 'own:timers', false)).status, 200);
   const text = "the dentist can't see me till half four, push that one back", got = await w.send(text, '[order] move the dentist reminder to 4:30', DENTIST);
   assert.doesNotMatch(w.model.asked.at(-1).messages.at(-1).content, /\[order\]|reminder/, 'no forms for what is switched off');
   assert.ok(!got.tool?.offers?.length, JSON.stringify(got.tool));

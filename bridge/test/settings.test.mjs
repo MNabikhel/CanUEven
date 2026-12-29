@@ -73,16 +73,17 @@ const fakeOpenAi = http.createServer((req, res) => {
 });
 
 // ---- stand-in for a speech-to-text server ---------------------------------------------
-const stt = { bodies: [] };
+const stt = { bodies: [], way: '' };                                       // way: 'denied', 'page' or 'moved', as under those addresses, for the bridge that asks at /v1
 const fakeStt = http.createServer((req, res) => {
   const body = [];
   req.on('data', (c) => body.push(c));
   req.on('end', () => {
     // under /denied it refuses the key; under /page it answers with a web page, as a wrong address can
-    if (req.url.startsWith('/denied/')) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"error":"bad key"}'); }
-    if (req.url.startsWith('/page/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Router</title>'); }
+    const way = (name) => req.url.startsWith(`/${name}/`) || (stt.way === name && /^\/v1(?:\/|$)/.test(req.url));
+    if (way('denied')) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"error":"bad key"}'); }
+    if (way('page')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Router</title>'); }
     // under /moved it sends everything on to another address, as a misbehaving server could
-    if (req.url.startsWith('/moved/')) { res.writeHead(307, { Location: `http://127.0.0.1:${elsewherePort}/v1/audio/transcriptions` }); return res.end(); }
+    if (way('moved')) { res.writeHead(307, { Location: `http://127.0.0.1:${elsewherePort}/v1/audio/transcriptions` }); return res.end(); }
     // under /big its pages are large, as a speech server with a web page of its own can be
     if (req.url.startsWith('/big/')) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('x'.repeat(200000)); }
     stt.bodies.push(Buffer.concat(body).toString('latin1')); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: '月亮離地球有多遠' }));
@@ -419,11 +420,14 @@ test("ticking the window box removes the earlier APP_WINDOW=0 line, which would 
   }
 });
 
+// one bridge with a speech server and no key for it, while the stand-in behaves one way or another
+let withServer = null;
+const heardBy = (way = '') => { stt.way = way; return (withServer ??= startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/v1`, STT_CMD: '', STT_API_KEY: '' })); };
 test('a speech server is told the language only when one is set, and Chinese comes back in the chosen characters', async () => {
   const tone = Buffer.alloc(64000);
   for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
   const speak = (p) => request(p, 'POST', 'ask-audio', { body: tone });
-  const both = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/v1`, STT_CMD: '' });
+  const both = await heardBy();
   assert.equal((await speak(both)).json.heard, '月亮离地球有多远', 'Simplified unless Traditional is chosen');
   assert.doesNotMatch(stt.bodies.at(-1), /name="language"/);
   const zh = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/v1`, STT_CMD: '', STT_LANGUAGE: 'zh', STT_CHINESE: 'traditional' });
@@ -447,17 +451,16 @@ test('a speech server that refuses the key or answers with a web page is told in
   const speak = (p) => request(p, 'POST', 'ask-audio', { body: tone });
   const denied = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/denied/v1`, STT_CMD: '', STT_API_KEY: 'made-up' });
   assert.equal((await speak(denied)).json.error, 'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.');
-  const noKey = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/denied/v1`, STT_CMD: '', STT_API_KEY: '' });
+  const noKey = await heardBy('denied');
   assert.equal((await speak(noKey)).json.error, 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.');
-  const page = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: `http://127.0.0.1:${sttPort}/page/v1`, STT_CMD: '' });
+  const page = await heardBy('page');
   assert.equal((await speak(page)).json.error, 'The speech-to-text server sent something that is not a transcript. Check STT_URL.');
 });
 
 test('a speech server that sends the recording on to another address does not get it there, and still shows as ready', async () => {
   const tone = Buffer.alloc(64000);
   for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
-  const sttUrl = `http://127.0.0.1:${sttPort}/moved/v1`;
-  const moved = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.none`, STT_URL: sttUrl, STT_CMD: '' });
+  const sttUrl = `http://127.0.0.1:${sttPort}/v1`, moved = await heardBy('moved');
   const r = await request(moved, 'POST', 'ask-audio', { body: tone });
   assert.equal(r.json.error, `The speech-to-text server at ${sttUrl} tried to pass the recording on to another address, so it was not sent. Set STT_URL to the speech server's own address.`);
   assert.equal(elsewhere.bytes, 0, 'nothing of the recording reached the other address');
