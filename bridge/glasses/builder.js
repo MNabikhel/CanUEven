@@ -12,7 +12,7 @@ const WORDS = {
   en: {
     making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Trying again', buildKeys: 'Tap: stop   Double tap: hide', stopBuild: 'Stop building this app?', stopChange: 'Stop changing this app?', stopKeys: 'Tap: yes   Swipe: go on', stopped: 'Stopped. No app is built.', finished: 'It was already finished.', takeBack: 'To take it back, say “undo that”.', takeAway: 'To drop it, say “delete this app”.', kept: 'Stopped. The app is as it was.', sent: 'The wish goes to {c}',
     ready: '"{n}" is ready.', changed: '"{n}" is changed.', keptName: '"{n}" kept its old name.', openKeys: 'Tap: open   Double tap: later', question: 'About your app:', askKeys: 'Tap: answer   Double tap: you decide', openAskKeys: 'Tap: answer   Double tap: never mind',
-    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', small: 'Too much for the model on your computer.', waits: 'Your wish is kept under Apps on the computer.', simplerKeys: 'Tap: say it more simply   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', forgets: 'What it had saved is not shown. Say “undo that”.', lost: 'The app is not being built any more.\nAsk for it again.',
+    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', small: 'Too much for the model on your computer.', waits: 'Your wish is kept under Apps on the computer.', simplerKeys: 'Tap: say it more simply   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', forgets: 'What it had saved is not shown. Say “undo that”.', lost: 'The app is not being built any more.\nAsk for it again.', lostChange: 'The app is not being changed any more.',
     sketch: 'Sketch', sentTo: 'Sent to {c}', then: 'Then: {t}', hintKeys: 'Tap: open   To change it, just say how', thenKeys: 'Tap: open   Down: make that change',
     offer: 'Build this as an app?', offerTo: 'Send to {c} and build?', offerKeys: 'Tap: build it   Double tap: just answer', moreKeys: 'Tap: the rest   Double tap: just answer', more: '… ({n} more words)', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
     forName: 'For your app {n}?', forNameTo: 'Send to {c} for {n}?', yesKeys: 'Tap: yes   Double tap: just answer',
@@ -22,7 +22,7 @@ const WORDS = {
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在再试一次', buildKeys: '轻点：停止   点两下：隐藏', stopBuild: '停止制作这个应用吗？', stopChange: '停止修改这个应用吗？', stopKeys: '轻点：是   滑动：继续', stopped: '已停止，没有制作应用。', finished: '已经做好了。', takeBack: '要改回去，说“撤销”。', takeAway: '不要的话，说“删除这个应用”。', kept: '已停止，应用没有改动。', sent: '你的要求会发送给 {c}',
     ready: '“{n}”做好了。', changed: '“{n}”改好了。', keptName: '“{n}”还是原来的名字。', openKeys: '轻点：打开   点两下：稍后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：让它决定', openAskKeys: '轻点：回答   点两下：算了',
-    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', small: '对你电脑上的模型来说太难了。', waits: '你的要求留在电脑的“应用”页面。', simplerKeys: '轻点：说简单一点   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', forgets: '之前保存的内容没有显示。可以说“撤销”。', lost: '这个应用已经不在制作了。\n请再说一次。',
+    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', small: '对你电脑上的模型来说太难了。', waits: '你的要求留在电脑的“应用”页面。', simplerKeys: '轻点：说简单一点   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', forgets: '之前保存的内容没有显示。可以说“撤销”。', lost: '这个应用已经不在制作了。\n请再说一次。', lostChange: '这个应用已经不在修改了。',
     sketch: '草图', sentTo: '已发送给 {c}', then: '然后：{t}', hintKeys: '轻点：打开   想改的话，直接说', thenKeys: '轻点：打开   下滑：做这个修改',
     offer: '要做成应用吗？', offerTo: '发给 {c} 制作？', offerKeys: '轻点：开始制作   点两下：直接回答', moreKeys: '轻点：看下面   点两下：直接回答', more: '……（还有 {n} 个字）', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
     forName: '用在“{n}”上？', forNameTo: '发给 {c} 改“{n}”？', yesKeys: '轻点：是   点两下：直接回答',
@@ -32,7 +32,7 @@ const WORDS = {
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在再試一次', buildKeys: '輕點：停止   點兩下：隱藏', stopBuild: '停止製作這個應用嗎？', stopChange: '停止修改這個應用嗎？', stopKeys: '輕點：是   滑動：繼續', stopped: '已停止，沒有製作應用。', finished: '已經做好了。', takeBack: '要改回去，說「撤銷」。', takeAway: '不要的話，說「刪除這個應用」。', kept: '已停止，應用沒有改動。', sent: '你的要求會發送給 {c}',
     ready: '「{n}」做好了。', changed: '「{n}」改好了。', keptName: '「{n}」還是原來的名字。', openKeys: '輕點：打開   點兩下：稍後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：讓它決定', openAskKeys: '輕點：回答   點兩下：算了',
-    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', small: '對你電腦上的模型來說太難了。', waits: '你的要求留在電腦的「應用」頁面。', simplerKeys: '輕點：說簡單一點   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', forgets: '之前儲存的內容沒有顯示。可以說「撤銷」。', lost: '這個應用已經不在製作了。\n請再說一次。',
+    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', small: '對你電腦上的模型來說太難了。', waits: '你的要求留在電腦的「應用」頁面。', simplerKeys: '輕點：說簡單一點   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', forgets: '之前儲存的內容沒有顯示。可以說「撤銷」。', lost: '這個應用已經不在製作了。\n請再說一次。', lostChange: '這個應用已經不在修改了。',
     sketch: '草圖', sentTo: '已發送給 {c}', then: '然後：{t}', hintKeys: '輕點：打開   想改的話，直接說', thenKeys: '輕點：打開   下滑：做這個修改',
     offer: '要做成應用嗎？', offerTo: '發給 {c} 製作？', offerKeys: '輕點：開始製作   點兩下：直接回答', moreKeys: '輕點：看下面   點兩下：直接回答', more: '……（還有 {n} 個字）', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
     forName: '用在「{n}」上？', forNameTo: '發給 {c} 改「{n}」？', yesKeys: '輕點：是   點兩下：直接回答',
@@ -262,6 +262,7 @@ export default {
       if (!mine) return;
       const s = { ...news, id, lang: mine.lang, since: mine.since };
       if (s.state === 'ready' && s.say) s.state = 'said';                  // no new version: words about the app
+      if (s.state === 'gone' || s.state === 'stopped') { const was = mine.last ?? (shown?.id === id ? shown : null); s.change = Boolean(was?.change); s.name = was?.name; }      // that news does not say what it was
       mine.last = s;
       if (news.drawn) mine.sketch = news.drawn; else if (!news.sketch) mine.sketch = null;       // the shapes come only when they are new
       if (news.then && news.then !== mine.then) { mine.then = news.then; mine.thenAt = now(); }
@@ -336,7 +337,7 @@ export default {
       },
       screen() {
         const s = shown, t = w();
-        if (!s || s.state === 'gone' || s.state === 'stopped') return t.lost;
+        if (!s || s.state === 'gone' || s.state === 'stopped') return s?.change ? [t.lostChange, t.asItWas, '', t.backKeys] : [t.lost, '', t.failKeys];
         const room = LINES - 4;
         if (s.state === 'offer') return [titleOf(s, t), '', ...(long(s) ? wishPage(s, t) : [...wrap(s.wish, LINE_WIDTH, s.covers || s.name ? 3 : room), ...(s.covers ? ['', ...wrap(t.covers, LINE_WIDTH, 2)] : [])]), '', s.step === 'busy' ? t.starting : unseen(s) ? t.moreKeys : keysOf(s, t)];
         if (asks()) return [s.change ? t.stopChange : t.stopBuild, '', t.stopKeys];
@@ -380,7 +381,7 @@ export default {
       },
       tap() {
         const s = shown;
-        if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
+        if (!s || (!s.change && (s.state === 'gone' || s.state === 'stopped'))) return PASS;
         if (s.state === 'offer') {
           if (s.step === 'ask' && now() - s.at >= EARLY_MS) { if (unseen(s)) { turn(s, 1); s.at = now(); redraw(); } else start(); }
           return undefined;
@@ -391,7 +392,7 @@ export default {
           else if (now() - stopping.at >= EARLY_MS && !stopping.busy) stop();
           return undefined;
         }
-        if (s.state === 'ready' || (s.state === 'failed' && s.change)) { unsaid(s); shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: s.id, name: s.name }, lang: s.lang }); return undefined; }      // by its id: a name nobody has any more would become a question
+        if (s.state === 'ready' || (s.change && ['failed', 'gone', 'stopped'].includes(s.state))) { unsaid(s); shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: s.id, name: s.name }, lang: s.lang }); return undefined; }      // by its id: a name nobody has any more would become a question
         return PASS;                                                       // the microphone: the answer, or the wish once more
       },
       /** On the ready screen of an app for which a change was said meanwhile: make it now. Never by itself: it costs time, and money with a cloud service. */
