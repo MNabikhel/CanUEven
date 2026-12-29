@@ -98,7 +98,12 @@ function namesIn(said) {
 const clip = (s) => { let n = 0; return [...s].filter((c) => (n += c > '\u2e7f' ? 2 : 1) <= 24).join('').trim(); };
 const tidy = (names) => names.filter((n, i) => names.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i).slice(0, MOST);
 
-const OFF = /^(?:(?:please|no|but|and) )*(?:without|remove|delete|erase|drop|not|leave out|take (?:off|out|away))\s+(.+)$|^(?:please )?(?:take|leave|cross) (.+?) (?:off|out|away)(?: the wheel| the list)?$|^[请請]?(?:去掉|拿掉|删掉|刪掉|删除|刪除|不要|除了|[没沒]有)(?:了)?(.+)$|^[请請]?把(.+?)(?:去掉|拿掉|删掉|刪掉|删除|刪除)了?$/i;
+/** Without "please" and "thanks" at the end and 加上 at the beginning: with them a name was lost, or they became part of one. 加文 is a name, so 加 alone goes only before 小, 阿 and the like. */
+function plainly(said) {
+  const s = said.replace(/(?:[\s,，.。!！]*(?:\b(?:please|thanks|thank you)\b|[谢謝]{2}[你您]?|吧))+[\s.。!！?？]*$/i, '').replace(/^[\s,，]*[请請]?(?:再?加上|再加|再?添加|加(?=[小阿老大][\u4e00-\u9fff]))(?:一[个個])?/, '');
+  return /^[\s,，]*(?:yes|yeah|no|ok|okay|sure|是|好|对|對|不)?$/i.test(s) ? said : s;
+}
+const OFF = /^(?:(?:please|no|but|and) )*(?:without|remove|delete|erase|drop|not|leave out|take (?:off|out|away))\s+(.+)$|^(?:please )?(?:take|leave|cross) (.+?) (?:off|out|away)(?: the wheel| the list)?$|^[请請]?(?:去掉|拿掉|删掉|刪掉|删除|刪除|不要|除了|[没沒]有)(?:了)?(.+)$|^[请請]?把(.+?)(?:去掉|拿掉|删掉|刪掉|删除|刪除|删了|刪了)了?$/i;
 /** "without Rhubarb", "take Ben off", 去掉小红: the names that go; null when it was not that. */
 function offIn(said, on) {
   const m = OFF.exec(said.replace(/["“”「」]/g, '').replace(/[\s.。!！?？]+$/, '').replace(/^[\s,，]+/, '').trim()); if (!m) return null;
@@ -252,10 +257,11 @@ app({
     const hint = this.names.length > 1 ? say(w.hintOff, { t: short(this.names.at(-1), this.names) }) : w.hint;
     this.about(g, 'listen', this.names, w.listen, w.noneLine, hint);
     let said = ''; try { said = await g.listen(hint); } catch { /* the same as nothing said */ } finally { this.busy = false; }
-    const off = this.names.length ? offIn(said ?? '', this.names) : null;
+    said = plainly(String(said ?? ''));
+    const off = this.names.length ? offIn(said, this.names) : null;
     if (off?.found.length) return this.put(g, this.names.filter((n) => !off.found.includes(n)), say(w.off, { t: this.list(off.found.slice(0, 2)) }));
     if (off) return this.about(g, 'none', this.names, say(w.notOn, { t: clip(off.said) }), this.list(this.names), w.retry);
-    const heard = namesIn(said ?? '');
+    const heard = namesIn(said);
     if (!heard.length) return this.about(g, 'none', [], w.none, w.noneLine, w.retry);
     this.heard = heard;
     if (this.names.length < 2) return this.put(g, tidy([...this.names, ...heard]));

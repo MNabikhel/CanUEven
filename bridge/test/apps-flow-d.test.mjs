@@ -195,3 +195,9 @@ test('Score: hours later a match that was won is over, and one that was not is a
   const count = { sport: 'count', match: { sport: 'count', first: 0, points: '0'.repeat(33), at: +PARTY } }, c = open('score', { at: later, kept: count }); await c.start(); assert.match(c.text, /Go on with this match\?/);
   const soon = open('score', { at: new Date(+PARTY + 600000), kept: won(PARTY) }); await soon.start(); assert.match(soon.text, /We won!/);
 });
+
+test('Spin It: a polite word takes no name away and makes none', async () => {
+  const wheel = async (lang, names, text) => { const a = open('spin-it', { lang, kept: names.length ? { names, page: 'names' } : {} }); await a.start(); await a[names.length > 1 ? 'down' : 'up'](); await a.say(text); if (/add them|加上去/.test(a.text)) await a.tap(); return a.kept.names; };
+  for (const [lang, names, text, want] of [['en', [], 'Leo, Priya and Jo please', ['Leo', 'Priya', 'Jo']], ['en', ['Leo', 'Ben'], 'add Ann please', ['Leo', 'Ben', 'Ann']], ['en', ['Leo', 'Ben', 'Ann'], 'take Ben off the wheel please', ['Leo', 'Ann']], ['en', ['Leo', 'Ben'], 'yes please', ['Leo', 'Ben']], ['en', ['Leo', 'Ben'], 'no thanks', ['Leo', 'Ben']],
+    ['zh', ['小明', '小红'], '加上小美', ['小明', '小红', '小美']], ['zh', ['小明', '小红'], '再加小美和小丽，谢谢', ['小明', '小红', '小美', '小丽']], ['zh', ['小明', '小红'], '加文', ['小明', '小红', '加文']], ['zh', ['小明', '小红', '小美'], '把小明去掉吧', ['小红', '小美']], ['zh', ['小明', '小红', '小美'], '把小明删了', ['小红', '小美']]]) assert.deepEqual(await wheel(lang, names, text), want, text);
+});
