@@ -945,6 +945,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     const onEvent = (ev) => {
       if (ev.heard) {
         replacing = '';
+        if (ev.wrong) tools.take({ kind: 'timer', do: 'stop', instead: ev.wrong });   // "That's not what I said": what the misheard sentence started
         if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
         if (ev.again && !again) { how = ev.again; card = before?.turn && before.turn === ev.turn ? beginAgain(how) : newCard(ev.heard); }   // "shorter", said out loud
         else if (!again) begin(ev.heard);
@@ -1390,6 +1391,7 @@ function openTool(r) {
   if (r.tool) aboutApp(r.tool);
   for (const { tool } of r.also ?? []) tools.behind(tool);                 // an order that came with a question: it runs on behind the answer
   const done = Boolean(r.tool) && tools.take(r.tool);
+  if (r.tool?.gone) r.reply = `${r.reply}\n${r.tool.gone}`;                 // "That is not what I said": the timer it had started
   if (done && r.under) tools.under(r.under);
   toolButtons();
   return done;

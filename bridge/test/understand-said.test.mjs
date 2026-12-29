@@ -137,7 +137,24 @@ test('"the push-up app" is Push-Up Counter, when no other app has those words', 
   }
 });
 
-test('an unclear part of a name opens no app and deletes none', () => {
+// "Make me an app that counts my push-ups", the first example of the README, makes the app Push-Ups
+test('"the push-up app" is Push-Ups too: one or many of a thing is the same name', () => {
+  const apps = ['Push-Ups', 'My Habits', 'New Recipes', 'Chess Clock'].map((name, i) => ({ id: `${i}`, name })), says = (said) => { const got = appWish(said, apps); return got && `${got.do} ${got.app?.name ?? ''}`.trim(); };
+  for (const [said, want] of [['open my push-up app', 'open Push-Ups'], ['Delete the push-up app', 'delete Push-Ups'], ['please delete my pushup app', 'delete Push-Ups'], ['open the push-ups app', 'open Push-Ups'], ['open the habit app', 'open My Habits'], ['open the chess app', 'open Chess Clock'], ['open the push up app', 'open Push-Ups'],
+    ['open the news app', 'none'], ['delete the news app', 'none'], ['do not delete the push-up app', null], ['did I delete the push-up app?', null], ['how do I delete the push-up app?', null], ['my push-up app broke yesterday', null]]) assert.equal(says(said), want, said);
+});
+
+test('"the note app" is Notes, also beside an app that has the word in a longer name', () => {
+  const apps = ['Tea Notes', 'Notes', 'Work', 'Work Time'].map((name, i) => ({ id: `${i}`, name }));
+  for (const [said, want] of [['open the note app', 'open Notes'], ['delete the note app', 'delete Notes'], ['open the works app', 'open Work'], ['delete the tea app', 'delete Tea Notes']]) { const got = appWish(said, apps); assert.equal(`${got?.do} ${got?.app?.name}`, want, said); }
+});
+
+test('an unclear part of a name opens no app and deletes none: what fits is offered', () => {
+  for (const [said, want] of [['delete the tea app', 'part Tea Timer / Tea Notes'], ['删除喝水应用', 'part 喝水记录 / 喝水提醒'], ['delete the counter app', 'part Push-Up Counter'], ['open the counter app', 'near Push-Up Counter'], ['delete the garden app', 'part Green Garden Log'],
+    ['删掉俯卧撑', 'part 俯卧撑计数器'], ['打开俯卧撑', 'near 俯卧撑计数器']]) { const got = appWish(said, APPS); assert.equal(got?.do === 'several' && `${got.what} ${got.apps.map((a) => a.name).join(' / ')}`, want, said); }
+  // common words stay what they are, and so does a word with no "app" that begins an app that came along
+  for (const said of ['delete the timer', 'open the list', 'open my day', '删掉喝水', '不要删掉俯卧撑']) assert.equal(appWish(said, APPS), null, said);
+  assert.equal(appWish('删掉两小时', [{ id: 'two-hour-plan', name: 'Time Plan', zh: { name: '两小时计划' }, included: true }]), null);
   // two begin so: opening asks which, deleting takes neither
   assert.equal(wish('open the tea app'), 'several Tea Timer / Tea Notes');
   assert.equal(wish('打开喝水应用'), 'several 喝水记录 / 喝水提醒');

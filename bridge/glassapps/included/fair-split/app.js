@@ -454,8 +454,8 @@ app({
       return fewest(data).map((x) => `${pays(x)} ${money(x.a)} ${gets(x)}`).join(zh ? '，' : '. ').slice(0, 190) || w.square;
     }
     const said = understand(words);
-    // "I paid 40 for dinner" is only for the table when there is someone to share it with
-    if (!said || said.drop || (said.p === ME && !data.people.length) || !act(said)) return false;
+    // "I paid 40 for dinner" is only for the table when there is someone to share it with, and "I spent 8 on lunch" is one's own money
+    if (!said || said.drop || (said.p === ME && (!data.people.length || /\bspent\b|花了/i.test(words))) || !act(said)) return false;
     keep(g); draw(g);
     const fresh = note.fresh.map((x) => name(x)).join(zh ? '、' : ', ');
     return `${said.add ? '' : `${said.p === ME ? w.youPaid : w.paidBy(name(said.p))} ${money(said.a)}${said.f ? (zh ? `（${said.f}）` : ` for ${said.f}`) : ''}${said.w ? `${zh ? '，' : ', '}${only(said.w)}` : ''}. `}${fresh ? `${w.fresh}: ${fresh}` : ''}`.trim().slice(0, 190);

@@ -2472,7 +2472,8 @@ async function api(req, res, route, query) {
       if (changed.gone) return finish({ heard: '', gone: true, reply: 'That conversation has been forgotten. Ask the question again.' });
       return finish({ heard: q, again, reply: changed.reply, ...(changed.nothing ? { nothing: true } : {}), ...(changed.usedWorkIq ? { workIq: true } : {}), ...about(q) });
     }
-    live?.write({ heard: text, ...about(text), ...open() });
+    // wrong: the timers of the misheard sentence go, also when this one starts none (app.html)
+    live?.write({ heard: text, ...about(text), ...open(), ...(misheard && instead ? { wrong: instead } : {}) });
     // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
     const answers = !desk && maker.answering() && answerKind(text) !== 'other', wish = answers || desk ? null : wishFor(text), want = desk || answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
@@ -2498,6 +2499,7 @@ async function api(req, res, route, query) {
     const from = { ...tools, encrypted, sealed: Boolean(req.sealed), here: local, cancel: gone.signal, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before: cameIn === forgotten ? before : null, last: cameBefore };
     const ctx = featureContext({ ...from, text, typed: route === 'ask-text', progress });
     ctx.lastDeed = lastDeed;
+    ctx.corrected = corrected;                                            // "no, Friday": the sentence before this one, said again with that in it (features/reminders.mjs)
     // what may be offered for an order: what the rules make of a line, with no model to ask and nothing changed
     const offerTo = {
       // not with notes off, and not where their words may not be shown (features/kept.mjs): an offer says them
