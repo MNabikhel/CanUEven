@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { watched } from './fixtures/watch.mjs';
+import { shared } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { reminderRequest } from '../features/reminders.mjs';
@@ -57,10 +57,11 @@ test('帮我加一个任务预算30分钟 is left to the AI, and a clear thing t
   }
 });
 
+const theBridge = shared({ answer: 'MODEL' });                          // one for all of these checks; the timers and lists are on the phone
 const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
 /** The bridge and a page whose clock is turned by hand. 'WAIT 4' lets four minutes pass, 'TAP' is a tap on the glasses. */
-async function phone(t) {
-  const w = await watched(t, { answer: 'MODEL' });
+async function phone() {
+  const w = await theBridge();
   return () => {
     let time = Date.now();
     const tools = makeTools({ draw() {}, kinds, now: () => time, post: async () => ({}) });
@@ -79,8 +80,8 @@ async function phone(t) {
 }
 const last = async (page, said) => { const a = page(); let got; for (const s of said) got = (await a.say(s)) ?? got; return { got, a }; };
 
-test('a list cleared by its yes-question can be brought back for ten minutes, and its words go along for three only', async (t) => {
-  const page = await phone(t);
+test('a list cleared by its yes-question can be brought back for ten minutes, and its words go along for three only', async () => {
+  const page = await phone();
   for (const [clear, yes, undo] of [['clear the list', 'TAP', 'undo'], ['clear the list', 'yes', 'undo'], ['清空清单', 'TAP', '撤销']]) {
     for (const wait of [1, 4, 9]) {
       const { got, a } = await last(page, ['add milk and eggs to my list', clear, yes, `WAIT ${wait}`, undo]);
@@ -97,8 +98,8 @@ test('a list cleared by its yes-question can be brought back for ten minutes, an
   assert.equal(got.tool, undefined, got.reply);
 });
 
-test('"undo" after a snooze says what happens now, and the timer runs on', async (t) => {
-  const page = await phone(t);
+test('"undo" after a snooze says what happens now, and the timer runs on', async () => {
+  const page = await phone();
   for (const [undo, reply] of [['undo', /snooze cannot be taken back.*say: stop the timer/i], ['take that back', /snooze cannot be taken back/i], ['撤销', /小睡.*停止计时器/]]) {
     const { got, a } = await last(page, ['set a timer for 10 minutes', 'WAIT 11', 'snooze', undo]);
     assert.match(got.reply, reply, undo);
@@ -121,8 +122,8 @@ test('one thing, one app, one point and one word are not said in the plural', as
   }
 });
 
-test('"cancel the potato timer" stops "potato salad" only when it is the one timer; otherwise it asks', async (t) => {
-  const page = await phone(t);
+test('"cancel the potato timer" stops "potato salad" only when it is the one timer; otherwise it asks', async () => {
+  const page = await phone();
   const set = (name, n) => `set a timer for ${n} minutes for ${name}`;
   const run = async (names, said) => { const { got, a } = await last(page, [...names.map((n, i) => set(n, 10 + i)), said]); return { got, left: a.tools.timers.map((x) => x.label).sort(), a }; };
   for (const said of ['cancel the potato timer', 'stop the potato timer', 'turn off the potato timer please']) assert.deepEqual((await run(['potato salad'], said)).left, [], said);

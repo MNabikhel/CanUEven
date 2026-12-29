@@ -112,9 +112,17 @@ for (const via of ['lmstudio', 'program']) {
   });
 }
 
+let one;
+/** One bridge for the three that only write something, each in a new conversation. */
+async function writing() {
+  const port = await (one ??= startBridge({ WORK_IQ_VIA: 'lmstudio' }));
+  assert.equal((await request(port, 'POST', 'reset')).status, 200);
+  assert.equal((await request(port, 'GET', 'health')).json.workIq?.on, true, 'Work IQ is on');
+  return port;
+}
 for (const [what, said, kind] of [['a list', 'make a packing list for a weekend', 'list'], ['a quiz', 'quiz me on the planets', 'quiz']]) {
   test(`${what} the model writes while Work IQ is on says so in the text too`, async () => {
-    const port = await startBridge({ WORK_IQ_VIA: 'lmstudio' });
+    const port = await writing();
     const got = await request(port, 'POST', 'ask-text', { text: said }, { 'X-Tools': '1' });
     assert.equal(got.json.tool?.kind, kind, got.text);
     assert.match(got.json.reply, /\(not from Work IQ\)$/);
@@ -122,7 +130,7 @@ for (const [what, said, kind] of [['a list', 'make a packing list for a weekend'
 }
 
 test('flash cards made while Work IQ is on say that they are not from Work IQ, also in the text', async () => {
-  const port = await startBridge({ WORK_IQ_VIA: 'lmstudio' });
+  const port = await writing();
   const got = await request(port, 'POST', 'ask-text', { text: 'make 5 flash cards about planets' }, { 'X-Tools': '1' });
   assert.equal(got.status, 200, got.text);
   assert.equal(got.json.tool?.kind, 'cards', got.text);
