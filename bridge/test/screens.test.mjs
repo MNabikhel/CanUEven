@@ -569,7 +569,7 @@ test('a company that does not answer, for want of credit: Apps says why, and not
   pc.model = { ok: false, none: false, why }; await own.refresh();
   assert.deepEqual([$('build-none').hidden, $('build-none-why').textContent], [false, why]);
   pc.model = { ok: false, none: false, why: '' }; await own.refresh(); assert.match($('build-none-why').textContent, /^There is no model to build apps with yet/, 'LM Studio is not there: as before');
-  assert.match(read('panel.js'), /why: \(health\?\.llm\.cloud && health\.llm\.error\) \|\| ''/); assert.match(inWords('zh')(why), /^OpenAI 账户的余额用完了/);
+  assert.match(read('panel.js'), /\bwhy: !health \|\| health\.llm\.ok \|\| [^\n]*? \? '' : faultSaid\(health\.llm\)/); assert.match(inWords('zh')(why), /^OpenAI 账户的余额用完了/);
 }));
 
 for (const [provider, key, model] of [['anthropic', 'ANTHROPIC_API_KEY', 'claude-opus-5-6'], ['openai', 'OPENAI_API_KEY', 'gpt-5'], ['copilot', 'COPILOT_REQUESTS_KEY', 'gpt-5']]) {
