@@ -140,7 +140,7 @@ const ZH = [
   [new RegExp(`^我(${ZH_WHEN})有什么事$`, 'u'), 'day'],
   [/^我接下来有什么事$/u, 'next'],
   [/^(?:我的?)(.{1,12}?)(预约|会议?|课)?(?:是|在)?(?:什么时候|几点)$/u, 'find'],
-  [/^(?:我)?(?:什么时候|几点)(?:要|该)?(?:去)?看?(牙医|医生|兽医)$/u, 'find'], [/^(?:去)?看?(牙医|医生|兽医)(?:是|在)?(?:什么时候|几点)$/u, 'find'],
+  [/^(?:我)?(?:什么时候|几点)(?:要|该)?(?:去)?看?(牙医|医生|兽医|理发|剪头发)$/u, 'find'], [/^(?:去)?看?(牙医|医生|兽医|理发|剪头发)(?:是|在)?(?:什么时候|几点)$/u, 'find'],
 ];
 // "Am I free at three?" says an hour; clockOf reads it
 const FREE = new RegExp(`^(?:(?:am i|will i be) (?:free|busy|available)|do i have (?:any )?time)(?: (?<before>${WHEN}))? (?:at|by|around|from|between) ${T}(?: (?:to|and|until|till) (?<end>.+?))?(?: (?<after>${WHEN}))?(?: for .+)?$`, 'i'), FREE_NOW = /^am i (?:free|busy|available)(?:(?: right)? now)?$/i;
@@ -152,7 +152,7 @@ const ZH_LINK = new RegExp(`^(?:怎么|如何)?(?:连接|连上|绑定|接入|�
 /** To change the calendar itself: it can only be looked at, and an order must not be answered with a list as if it was done. */
 const ALTER = new RegExp(`^(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write) .*\\b(?:to|in|into|on|onto|from|out of) my ${CAL}\\b|^(?:in|on|from) my ${CAL} (?:please )?(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write)\\b`, 'i');
 const ZH_ALTER = /(?:加到|加进|添加到|放到|写进|写到|记到|记在|存到).*日历|日历(?:里|上|中)?(?:添加|加上|加|新建|删除|删掉|取消|记下|改)|^(?:从|把).*日历.*(?:删|取消|改|移)/u;
-export const plainZh = (s) => [...s].map((c) => ({ 曆: '历', 醫: '医', 獸: '兽', 會: '会', 議: '议', 麼: '么', 時: '时', 幾: '几', 點: '点', 個: '个', 這: '这', 後: '后', 週: '周', 禮: '礼', 們: '们', 開: '开', 顯: '显', 場: '场', 動: '动', 約: '约', 裡: '里', 樣: '样', 嗎: '吗', 請: '请', 問: '问', 辦: '办', 單: '单', 還: '还', 歷: '历', 號: '号', 閒: '闲', 幫: '帮', 給: '给', 訴: '诉', 務: '务', 買: '买', 進: '进', 寫: '写', 加: '加', 檢: '检', 沒: '没', 課: '课', 預: '预', 來: '来', 間: '间', 鐘: '钟', 連: '连', 綁: '绑', 關: '关', 聯: '联', 裏: '里' }[c] ?? c)).join('').replace(/行事历/g, '日历'); // Taiwan's word for a calendar is 行事曆
+export const plainZh = (s) => [...s].map((c) => ({ 髮: '发', 頭: '头', 曆: '历', 醫: '医', 獸: '兽', 會: '会', 議: '议', 麼: '么', 時: '时', 幾: '几', 點: '点', 個: '个', 這: '这', 後: '后', 週: '周', 禮: '礼', 們: '们', 開: '开', 顯: '显', 場: '场', 動: '动', 約: '约', 裡: '里', 樣: '样', 嗎: '吗', 請: '请', 問: '问', 辦: '办', 單: '单', 還: '还', 歷: '历', 號: '号', 閒: '闲', 幫: '帮', 給: '给', 訴: '诉', 務: '务', 買: '买', 進: '进', 寫: '写', 加: '加', 檢: '检', 沒: '没', 課: '课', 預: '预', 來: '来', 間: '间', 鐘: '钟', 連: '连', 綁: '绑', 關: '关', 聯: '联', 裏: '里' }[c] ?? c)).join('').replace(/行事历/g, '日历'); // Taiwan's word for a calendar is 行事曆
 
 /** The same characters as they were said: an entry called 看牙醫 is not found by 看牙医. */
 const asWritten = (part, said) => { const raw = said.replace(/\s+/g, ''), plain = plainZh(raw), at = plain.length === raw.length ? plain.indexOf(part) : -1; return at < 0 ? part : raw.slice(at, at + part.length); };

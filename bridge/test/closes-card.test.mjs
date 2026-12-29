@@ -237,7 +237,8 @@ test('"stop the focus tree" and "stop door run" really stop it, after a tap: no 
   const back = await g.say('take that back'); assert.match(back.reply, /^Taken back/); assert.match(back.screen, /25 minutes left/); assert.doesNotMatch(back.screen, /Seed kept/); assert.deepEqual(await left(), ['Focus Tree', 1]);
   assert.match((await g.say('stop door run')).reply, /^Door Run is closed\.$/, 'nothing of it runs');
 });
-test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
+test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async (t) => {
+  const g = await inDecember(t);                                             // in the evening it asks "AM or PM?" first, rightly
   for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
     const first = await g.say('Remind me to water the plants'); assert.match(first.reply, /When/i, first.reply);
     const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
