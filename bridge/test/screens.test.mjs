@@ -806,6 +806,13 @@ test('“No Scan QR button?” keeps its own Chinese beside the button that says
   assert.equal(t('No'), '不用');
 });
 
+test("the sign-in at Even's site is Home's first step until an Even app has opened the code, whatever its glasses did", () => {
+  for (const [was, ended] of [[null, false], [{ met: false, glasses: '' }, false], [{ met: false, glasses: 'browser' }, false], [{ met: false, glasses: 'refused' }, true], [{ met: false, glasses: 'lost' }, true], [{ met: true, glasses: '' }, true]]) assert.equal(setup.evenAppCame(was), ended, JSON.stringify(was));
+  const steps = /<ol class="numbers big">([\s\S]*?)<\/ol>/.exec(screen('home'))[1].split('<li').slice(1), t = wordsIn('zh', screens.ZH, screens.FORMS);
+  assert.equal(steps.length, 3); assert.match(steps[0], /^ id="sign-in" hidden>/, 'not shown before it is known');
+  assert.deepEqual(seenIn(steps[0]).map((x) => t(x)), ['只需一次：请登录 ', 'hub.evenrealities.com', '，用你的 Even 账号。然后完全关闭 Even 应用，再重新打开。']);
+});
+
 test('hearing that does not work hides no way to the phone: the code is there as long as no phone has come', () => {
   const health = { llm: { ok: true }, stt: { ok: false, error: 'No speech-to-text here.' } }, pc = { targets: [{}] };
   assert.equal(setup.homeState({ health, pc }).code, true);

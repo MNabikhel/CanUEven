@@ -589,12 +589,12 @@ let lastAsked = { q: '', turn: '' }, mayBeWrong = false;   // mayBeWrong: someth
  *  to get the last answer back. */
 function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture, drawn = null, voice = null, talks = false, stays = true, told = false } = {}) {
   cardShown = false;
-  if (!glasses) content = content.replace(/\n(?:Tap to talk\.|轻点说话。|輕點說話。)$/, '');   // nothing to tap here
+  if (!glasses) content = content.replace(/\n(?:Tap to (?:talk|ask|try again)\.|(?:轻点|輕點)(?:说话|說話|提问|提問|再试一次|再試一次)。)$/, '');   // nothing to tap here
   const idle = rest || (!busy && !listening && !starting && !closed);
   if (talks) promised = content;
   const answer = Boolean(card && idle), home = !full && idle && content === homeText() && !first.guides;
   // the first screen in words says itself that a tap talks: below stands what the swipes do
-  const back = bottom || (home ? keys(menuLang, lost() && health && 'talk', runsOn()[0]?.opens ? 'first' : !lost() && 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
+  const back = bottom || (home ? keys(menuLang, lost() && health && 'talk', runsOn()[0]?.opens ? 'first' : (!lost() || offNow() === 'ai') && 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
   upIsAnswer = Boolean(card && back) && !full && (!picture || picture.home);
   // a screen of one text takes its lowest line off the end of that text (draw), the others have a place for it
   const low = back ? '' : touchLine(content, told), one = full === true && low;
@@ -748,18 +748,19 @@ const dayIsOver = () => Math.abs(Date.now() - dayAsked) >= dayWait || new Date(d
 /** The picture of the day with its words, or null when nothing is known of it, or more runs on than it has room for. */
 const theDay = () => (first.guides ? null : dayPicture({ now: Date.now(), ...known, pieces: [...known.pieces, ...tools.ends], notes: tools.notes, lang: menuLang, hour12: twelve(), kind: readyKind(), off: offNow(), answer: Boolean(card) }));
 /** What the first screen can do without: the computer (true), or only an AI, which nobody has chosen yet ('ai'). Else false. */
-const offNow = () => !health || (!health.ok && health.stt.ok && Boolean(health.llm.none) && 'ai');
-/** The computer cannot be reached, or no AI is chosen yet, and there is something of its own on this page that is worth more than the news of that: the
+const offNow = () => !health || (!health.ok && health.stt.ok && Boolean(health.llm.none) && !health.workIq?.needsEncryption && 'ai');
+/** The first screen is the ordinary one all the same, with a word about what is missing: always when only an AI is, for a tap listens, and timers,
+ *  lists and apps work; without the computer when there is something of its own on this page that is worth more than the news of that: the
  *  day as it was last heard, a timer that runs, a list. Every other reason not to be ready is shown as it is. */
-const lost = () => started && Boolean(offNow()) && !first.guides && Boolean(tools.note || theDay());
+const lost = () => offNow() === 'ai' || (started && Boolean(offNow()) && !first.guides && Boolean(tools.note || theDay()));
 /** What runs on, as the first screen shows it: with the day there is room for one line. */
 const runsOn = (day = theDay()) => day?.notes ?? tools.notes;
-const homeText = () => { const day = theDay(); return [day?.words, runsOn(day).map((n) => n.text).join('\n'), lost() ? offWords(menuLang, offNow()) : readyScreen()].filter(Boolean).join('\n\n'); };
+const homeText = () => { const day = theDay(); return [day?.words, runsOn(day).map((n) => n.text).join('\n'), lost() ? (first.guides ? first.ready(offWords(menuLang, 'ai'), menuLang, false) : offWords(menuLang, offNow())) : readyScreen()].filter(Boolean).join('\n\n'); };
 /** The first screen as a picture, or null where nothing can be painted: then it is shown in words. */
 const homeDrawn = () => {
   if (!paints() || (!health?.ok && !lost())) return null;
   const lang = menuLang, kind = readyKind(), words = homeText();
-  if (first.guides) return { home: true, ...firstPicture({ lang, kind, words }) };
+  if (first.guides) return { home: true, ...firstPicture({ lang, kind, off: offNow(), words }) };
   const day = theDay();
   if (day) return { home: true, shapes: day.shapes, bottom: day.bottom, words };
   return { home: true, ...homePicture({ lang, kind, off: offNow(), time: timeText(new Date(), { lang }), notes: tools.notes, nth: Math.floor(Date.now() / 600000), answer: Boolean(card), words }) };
@@ -784,10 +785,11 @@ const NOTHING_RECORDED = { en: 'Nothing was recorded.', zh: '没有录音。', '
 const cannotAnswer = () => Boolean(!health || (!health.ok && !health.llm.starting && !(health.stt.ok && (heardStaysHere() || ['not loaded', 'no credit'].includes(health.llm.code)))) || health.workIq?.needsEncryption);
 /** The AI is this computer's own, or none is chosen: what was heard goes nowhere else when it does not work. */
 const heardStaysHere = () => !health.llm.cloud && (health.llm.at ?? 'here') === 'here';
-/** Not ready, and not only because a model is loading: then the swipe down does not open the apps. */
+/** Not ready, and not only because a model is loading or no AI is chosen yet: then the swipe down does not open the apps. */
 /** Why the last check got no answer, in short: the code has ended, this phone cannot seal, or the computer is away. */
-let noAnswer = "Can't reach the computer.";
-const inTheWay = () => notReady() !== '' && notReady() !== LOADING;
+const AWAY = "Can't reach the computer.";
+let noAnswer = AWAY;
+const inTheWay = () => notReady() !== '' && notReady() !== LOADING && offNow() !== 'ai';
 const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? (health.llm.loading ? wordsIn(lang, ZH, FORMS)(LOADING) : '') : health?.ok ? wordsIn(lang, ZH, FORMS)('Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.')
   : lang !== 'en' && health?.llm.none?.[lang] ? health.llm.none[lang]
     : wordsIn(lang, ZH, FORMS)(`Not ready: ${!health ? noAnswer : !health.llm.ok ? health.llm.error : health.stt.error}`));
@@ -1040,7 +1042,8 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     const stopped = e.message === STOPPED;
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;
     if (!closed && !e.shown && !back) {
-      if (card && again) { if (stopped) await showCard(); else await show(inOwn(e.message), { bottom: wordsFor(card.lang).problem }); }
+      if (e.message === CANT_REACH) await showAway({ asked: !(card && again) });
+      else if (card && again) { if (stopped) await showCard(); else await show(inOwn(e.message), { bottom: wordsFor(card.lang).problem }); }
       else await show(stopped ? wordsFor(menuLang).stoppedAll : retry && !e.noAi ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped || e.noAi ? oneLine(e.asked ?? '') : '' });
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
@@ -1065,9 +1068,24 @@ function cancel() {
   say(why); st(why, 'recording stopped');
 }
 /** A short message with a sign: which is 'nothing', 'short' or 'noAnswer' (card.js). In words where nothing can be painted. */
-function showShort(which, { hint = '', ...options } = {}) {
-  const words = `${shortText(menuLang, which)}${hint ? `\n\n${hint}` : ''}`;
-  return show(words, { talks: true, ...(paints() ? { picture: shortPicture({ lang: menuLang, which, hint, words }) } : {}), ...options });
+function showShort(which, { hint = '', by, words = `${shortText(menuLang, which)}${hint ? `\n\n${hint}` : ''}`, ...options } = {}) {
+  return show(words, { talks: true, ...(paints() ? { picture: shortPicture({ lang: menuLang, which, hint, words, by }) } : {}), ...options });
+}
+/** "No connection": the computer could not be reached. Why that can be stands on the phone, where there is room for it.
+ *  Once it is back, "Connected again" takes its place (upToDate). asked: false when it was no question ("Shorter", a new
+ *  conversation), which a tap does not try again. */
+const READ_MS = 4000;                      // so long it stays at least, also when only one request was lost
+let away = { words: null, back: null };    // words, back: the two messages as they stood on the display; check: the last check asked before it
+async function showAway({ asked = true } = {}) {
+  const shown = showShort('noConnection', { words: shortText(menuLang, 'noConnection', asked), by: [asked && 'again', card && 'answer', 'close'], rest: true, talks: asked });
+  const mine = away = { words: $('lens').textContent, back: null, asked, check: healthAsked, at: performance.now() };
+  await shown; mine.at = performance.now();
+}
+/** Nothing is sent again by itself, and nobody knows whether an order had arrived: it says that no answer came, and to look before an order is said again. */
+function showBack() {
+  const words = shortText(menuLang, 'connected', away.asked), shown = showShort('connected', { words, hint: away.asked ? voiceWords(menuLang).unanswered : '', by: ['ask', card && 'answer', 'close'], rest: true });
+  away.back = $('lens').textContent; say(away.back);
+  return shown;                            // a tap on its way still means the same: it asks (no arrived())
 }
 // how long an answer has taken, said when it is long; and the steps of the ring on "Thinking"
 const LONG_S = 8, SAID_S = 4, BEAT_S = 2;
@@ -1113,7 +1131,7 @@ let auto = null;
 // While the touchpad is held, letting go sends, never a pause.
 const sends = () => auto ?? health?.stt?.sendAfterPause;
 const hearing = (line) => `${voiceWords(menuLang).hear}\n${line}`;
-const listenText = () => (finishing && !held && !sends() ? hearing(voiceWords(menuLang).tapSend) : held ? first.listening(held, menuLang) : replacing && !sends() ? hearing(wordsFor(menuLang).again) : sends() ? hearing(voiceWords(menuLang).pauseSend) : words ? hearing(voiceWords(menuLang).tapSend) : first.listening(0, menuLang));
+const listenText = () => (finishing && !held && !sends() ? hearing(voiceWords(menuLang).tapSend) : held ? first.listening(held, menuLang) : replacing && !sends() ? hearing(wordsFor(menuLang).again) : sends() ? hearing(voiceWords(menuLang).pauseSend) : words ? hearing(voiceWords(menuLang).tapSend) : first.listening(0, menuLang, !offNow()));
 /** The same with the sign: the words heard so far under it, or what to say. */
 const listenVoice = () => {
   if (!paints()) return null;
@@ -1314,7 +1332,7 @@ async function toggle() {
       // the computer may have lost the pieces it had: then the whole recording goes, once more
       else await turn(`ask-audio${instead}${query ? `${instead ? '&' : '?'}${query}` : ''}`, sound(rest), { spoken: true, whole: { route: `ask-audio${instead}`, init: sound(whole) } });
     } finally { await off; }
-  } catch (e) { if (!closed) { await show(problemText(e.message), { talks: true }); arrived(LATE_LONG_MS); say(e.message); } st(e.message, errorNote(e.message)); }
+  } catch (e) { if (!closed) { await (e.message === CANT_REACH ? showAway() : show(problemText(e.message), { talks: true })); arrived(LATE_LONG_MS); say(e.message); } st(e.message, errorNote(e.message)); }
   finally { if (sentItself) arrived(LATE_LONG_MS, coming); sentItself = false; working(false); }              // never left greyed out, whatever went wrong
 }
 
@@ -1469,7 +1487,7 @@ async function menu(does) {
     endTool();
     working(true);
     try { await call('reset', { method: 'POST' }, 15000); card = null; lastAsked = { q: '', turn: '' }; mayBeWrong = false; await show(wordsFor(menuLang).fresh, { rest: true, talks: true }); say(wordsFor(menuLang).fresh); st('New conversation.', 'new conversation'); }
-    catch (e) { await show(e.message); say(e.message); st(e.message, errorNote(e.message)); }
+    catch (e) { await (e.message === CANT_REACH ? showAway({ asked: false }) : show(e.message)); say(e.message); st(e.message, errorNote(e.message)); }
     finally { working(false); }
     return;
   }
@@ -1643,7 +1661,7 @@ async function checkHealth() {
     if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
     else $('c-clock').className = 'ok';       // not shown; "Everything works" asks every line of the list
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
-  } catch (e) { health = null; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : "Can't reach the computer."; check('c-llm', false, e.message); check('c-stt', true, ''); }
+  } catch (e) { health = null; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : AWAY; check('c-llm', false, e.message); check('c-stt', true, ''); }
   wayOn();
   return health;
 }
@@ -1673,14 +1691,27 @@ async function upToDate() {
   const was = $('lens').textContent;
   // the first screen without the computer stays as long as it has something to show; the clock on it goes on by itself
   if (OFF.some((words) => was.includes(words))) { if (!lost() && !micWanted()) goHome(); return; }
+  // "No connection" goes once a check that was asked after it got through, and "Connected again" when a tap cannot ask any more:
+  // with something else in the way that is said, as below
+  const wasAway = was === away.words, told = wasAway || was === away.back;
+  if (wasAway) {
+    if (healthSeen <= away.check || (!health && noAnswer === AWAY)) return;
+    const left = READ_MS - (performance.now() - away.at);
+    if (left > 0) { setTimeout(upToDate, left); return; }
+  }
+  if (told && !inTheWay()) {
+    if (wasAway) { const why = notReady().replace(/^Not ready: /, ''); st(why || 'Ready.', why ? `not ready: ${why}` : 'ready'); await showBack(); }
+    return;
+  }
   // a question asked while LM Studio was starting got that as its answer: once LM Studio is no
   // longer starting, "ready" takes its place, or why it is not ready (the start can fail, and
   // "Ask again in a moment" would then be the wrong thing to say)
   const askedTooSoon = /^LM Studio (?:is starting its server|正在电脑上启动服务器|正在電腦上啟動伺服器)/.test(was) && !health?.llm?.starting;
-  if (!/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, |Work IQ 开着|Work IQ 開著|The model is loading|模型正在载入|模型正在載入)/.test(was) && !askedTooSoon) {
+  if (!/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, |Work IQ 开着|Work IQ 開著|The model is loading|模型正在载入|模型正在載入)/.test(was) && !askedTooSoon && !told) {
     if (notReady() && isHome() && !micWanted()) goHome();
     return;
   }
+  if (offNow() === 'ai') { if (!micWanted()) goHome(); return; }      // it was another reason, and now only an AI is missing
   const ready = !notReady(), loadingOnly = health?.ok && !health.workIq?.needsEncryption && health.llm.loading;
   const why = ready ? '' : !health ? noAnswer : loadingOnly ? LOADING : health.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
     : !health.llm.ok ? health.llm.error : health.stt.error;
@@ -1749,7 +1780,7 @@ if (glasses) {
     else if (type === OsEventTypeList.CLICK_EVENT) { tappedAt = performance.now(); tools.clicked(); if (closed) openAgain(); else if (!tapTooLate() && !toolDoes('tap')) toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (cased) uncased(); left++; if (busy || micWanted()) cancel(); else if (toolDoes('close')) { /* back to what it covered */ } else if (closed || !started || isHome()) exitApp(); else goHome(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) { if (!tools.open && micWanted()) return; if (answerHas() || (!tools.open && upIsAnswer) || !toolDoes('up')) swipe(-1); }
-    else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) { if (isHome() && lost() && !micWanted()) { toolDoes('down'); return; } if (!tools.open && (micWanted() || (isHome() && inTheWay()))) return; if (answerHas() || !toolDoes('down')) { if (offersApps()) menu('apps'); else swipe(1); } }
+    else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) { if (isHome() && lost() && offNow() !== 'ai' && !micWanted()) { toolDoes('down'); return; } if (!tools.open && (micWanted() || (isHome() && inTheWay()))) return; if (answerHas() || !toolDoes('down')) { if (offersApps()) menu('apps'); else swipe(1); } }
     else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { left++; inFront = false; held = 0; const on = onSound; endTool(); if (on) drawTool(homeText(), true, homeDrawn(), null, true); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
@@ -1825,7 +1856,7 @@ if (h?.ok && h.workIq?.needsEncryption) {
 else if (h?.ok) { if (!quiet) { await showHome(); say(readyText()); } st('Ready.', 'ready'); }
 else {
   const why = !h ? noAnswer : !h.llm.ok ? h.llm.error : h.stt.error;
-  if (!quiet) { await show(notReady(menuLang)); say(why); }
+  if (!quiet) { await (lost() ? showHome() : show(notReady(menuLang))); say(why); }
   st(why, 'not ready: ' + why);
 }
 
@@ -1834,11 +1865,11 @@ if (health) askDay();
 
 // Until the computer is ready (LM Studio can still be starting its server when the code is
 // scanned), ask again sooner than the sign of life does (upToDate). Nothing is asked while a
-// question is on its way.
+// question is on its way. The same while "No connection" stands there: a check may have got through that could not be shown.
 const RECHECK_MS = 9000;
 let rechecking = false;
 setInterval(async () => {
-  if ((health?.ok && !health.llm.loading) || busy || rechecking) return;
+  if ((health?.ok && !health.llm.loading && $('lens').textContent !== away.words) || busy || rechecking) return;
   rechecking = true;
   await checkHealth().finally(() => { rechecking = false; });
   if (!notReady() && !listening && !starting && !busy && !closed && !tools.open) st('Ready.', 'ready');

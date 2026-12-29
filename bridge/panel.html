@@ -586,11 +586,12 @@
         <button type="button" class="text show-code" id="works-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button>
       </div>
     </div>
-    <!-- the code for the phone, and the three steps to it -->
+    <!-- the code for the phone, and the steps to it; the first of them until an Even app has opened the code (panel.js) -->
     <div class="gap" id="connect" hidden>
       <div class="setup">
         <div>
           <ol class="numbers big">
+            <li id="sign-in" hidden><span>Once: sign in at <a class="text" href="https://hub.evenrealities.com" target="_blank" rel="noopener">hub.evenrealities.com</a> with your Even account, then close the Even app fully and open it again.</span></li>
             <li><span id="step1">Put the phone on the same Wi-Fi as this computer.</span></li>
             <li><span>In the Even app, open <b>Even Hub</b>, tap <b>Scan QR</b> and scan this code.</span></li>
           </ol>
