@@ -51,8 +51,8 @@ const zhNum = (s) => { if (/^\d/.test(s)) return Number(s); const d = (c) => '�
 const ENDS = "(?:(?:that|which|it|they)(?:'ll)? )?(?:will )?(?:expir(?:es?|ing|y)|go(?:es)? (?:off|bad)|off|best before|use(?: up| by)?|lasts?)", ZH_ENDS = '(?:过期|過期|到期|坏掉?|壞掉?|吃完|喝完|用完)';
 const DAYS_EN = new RegExp(`(?:\\b(?:(?:(?:it )?(?:keeps?|is good|good)|${ENDS}) )?(?:for |about |in |within |only )*)\\b(\\d+|an?|${WORDS.slice(1).join('|')}) (?:more )?(day|week)s?\\b(?: left)?`, 'i');
 const DAYS_ZH = new RegExp(`(?:大概|大约)?(?:[还還]?能放|可以放|放|(?:保[质質]期|有效期)(?:[还還]有|是)?)?\\s*(\\d+|[二两兩三]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])\\s*[个個]?(天|周|週|星期|礼拜)(?:(?:[之以]?[后後内內])?(?:就|要|会|會|快)*${ZH_ENDS}了?)?`);
-const NEAR_EN = new RegExp(`\\b(${ENDS}) (?:on )?(today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\b`, 'i'), NEAR_ZH = new RegExp(`(?:今天|明天|大?[后後]天|下?(?:周|週|星期|[礼禮]拜)[日天一二三四五六])(?=(?:就|要|会|會|快)*${ZH_ENDS})`);
-/** The days until such a word. On a Friday, "Friday" is today: with food the sooner one is the safe one. */
+const NEAR_EN = new RegExp(`\\b(${ENDS}) (?:on )?(today|tomorrow|(?<!\\blast )(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\b`, 'i'), NEAR_ZH = new RegExp(`(?:今天|明天|大?[后後]天)(?=(?:就|要|会|會|快)*${ZH_ENDS})|(?<!上[个個]?)[这這本下]?[个個]?(?:周|週|星期|[礼禮]拜)[日天一二三四五六](?=(?:就|要|会|會|快)+${ZH_ENDS}|${ZH_ENDS}(?!了))`);
+/** The days until such a word. On a Friday, "Friday" is today: with food the sooner one is the safe one. A Friday that is over ("last Friday", 上周五, 周五过期了) is none of them. */
 function daysTo(word, now) {
   const near = { today: 0, tomorrow: 1, 今天: 0, 明天: 1 }[word.toLowerCase()], zh = '日一二三四五六'.indexOf(word.at(-1).replace('天', '日')), en = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(word.slice(0, 3).toLowerCase());
   if (near !== undefined || /[后後]天$/.test(word)) return near ?? word.length;
