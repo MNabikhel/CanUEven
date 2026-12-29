@@ -679,7 +679,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return { state: String(said.status || 'failed'), got: Number(said.downloaded_bytes) || 0, total: Number(said.total_size_bytes) || 0, perSecond: Number(said.bytes_per_second) || 0 };
   }
 
-  return { name, cloud, model, ask, load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? { identity: identityOf(url, apiKey) } : {}), ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit, cloudModel.forget) : {}) };
+  // a cloud service has nothing to load: "Hi" would be a message nobody wrote, and may cost something
+  return { name, cloud, model, ask, load: cloud ? async () => (await model()).id : load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? { identity: identityOf(url, apiKey) } : {}), ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit, cloudModel.forget) : {}) };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------

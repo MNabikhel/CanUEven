@@ -113,6 +113,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 ## The apps that come along
 
+- When a connected calendar's address no longer works, **Home By** shows "a sample day" that is not yours, and
+  **Next Meeting** and **My Week** say that no calendar is connected. **Connectors** says what is wrong.
 - "What are my reminders" names only your own reminders, not those an app has set (Promises, Door Run, Paper Kites).
   They still come while CanUEven runs. After it was closed, open Promises or Door Run once so
   that it sets them again. Paper Kites does so only when you note or change something in it.
@@ -152,7 +154,6 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
 - Timers and lists come back after a reload as long as CanUEven on the computer keeps running. With two pages open at
   once, or right after "forget everything", look once whether they are there.
-- "By how much?" about a timer, answered with "five minutes" alone, starts a second timer. Say "five more minutes".
 - English and Mandarin in one sentence, as 帮我 cancel 十分钟的 timer, can start a second timer instead of ending the first.
 - A timer cannot be renamed by voice.
 - A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
