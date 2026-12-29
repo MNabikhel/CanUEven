@@ -685,16 +685,6 @@ async function refreshPc() {
   news($('phone-way'), phoneWay(pc));
 }
 
-$('load-again').onclick = async () => {
-  const b = $('load-again');
-  if (loadingAgain || lmDoing) return;
-  loadingAgain = true; note('load-again-note', '');
-  b.setAttribute('aria-disabled', 'true'); b.replaceChildren(el('span', 'spin'), 'Loading the model...'); $('say').textContent = 'Loading the model...';
-  await lmStep('load', 'lmstudio/reload', 'model');
-  loadingAgain = false; b.setAttribute('aria-disabled', 'false'); b.textContent = 'Try again';
-  drawStatus();
-  if (health?.llm.code === 'not loaded') { note('load-again-note', 'It did not load this time either. Choose another model in Settings.', 'bad'); if (document.activeElement === document.body && !$('home').hidden) b.focus(); }
-};
 $('start-lm').onclick = async () => {
   const b = $('start-lm');
   if (b.getAttribute('aria-disabled') === 'true') return;
@@ -707,6 +697,16 @@ $('start-lm').onclick = async () => {
   } catch (e) { news($('start-lm-help'), e.message); $('say').textContent = e.message; }
   b.setAttribute('aria-disabled', 'false'); b.textContent = "Start LM Studio's server";
   if (b.closest('[hidden]') && document.activeElement === document.body) $('headline').focus({ preventScroll: true });   // it worked, and the button is gone
+};
+$('load-again').onclick = async () => {
+  const b = $('load-again');
+  if (loadingAgain || lmDoing) return;
+  loadingAgain = true; note('load-again-note', '');
+  b.setAttribute('aria-disabled', 'true'); b.replaceChildren(el('span', 'spin'), 'Loading the model...'); $('say').textContent = 'Loading the model...';
+  await lmStep('load', 'lmstudio/reload', 'model');
+  loadingAgain = false; b.setAttribute('aria-disabled', 'false'); b.textContent = 'Try again';
+  drawStatus();
+  if (health?.llm.code === 'not loaded') { note('load-again-note', 'It did not load this time either. Choose another model in Settings.', 'bad'); if (document.activeElement === document.body && !$('home').hidden) b.focus(); }
 };
 
 // ---- Try it -------------------------------------------------------------------------
