@@ -415,7 +415,7 @@ function zhTimer(text) {
     // "给我加一分" is a point in a game: a minute is said with 钟, or with the timer
     const point = /分(?![钟鐘])/u.test(s) && !new RegExp(ZH_TIMER, 'u').test(s);
     if (add && !point && (/^[再多]?$/u.test(add[1]) || new RegExp(ZH_TIMER, 'u').test(m))) return { kind: 'timer', do: 'add', seconds: times[0], ...zhWhich(cut(add, 1).replace(/^[再多]$/u, '')) };
-    const SET = '(?:再)?(?:设定|设置?|开始|定|来|启动|开|做|加)?(?:一)?(?:个)?\\s*';     // "再来一个蒸蛋的计时器": one more
+    const VERB = '(?:设定|设置?|开始|定|来|启动|开|做|加)?', SET = `(?:再(?:[给給]我|[帮幫]我)?${VERB}一?个|${VERB}(?:一)?(?:个)?)\\s*`;     // "再来一个蒸蛋的计时器": one more; "再加两分钟煎鱼计时器" is more time
     for (const shape of [`^${SET}~\\s*的?([^~，,。]{0,10}?)的?${ZH_TIMER}$`, `^${SET}([^~，,。]{0,10}?)的?${ZH_TIMER}\\s*[，,:：]?\\s*~$`]) {
       const got = m.match(new RegExp(shape, 'du'));
       if (got && !/[?？吗能会是几什怎]/u.test(got[1])) return start([one(times[0], tidy(cut(got, 1)).replace(/^钟$/u, ''))]);

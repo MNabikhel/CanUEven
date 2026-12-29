@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { watched } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
+import reminders from '../features/reminders.mjs';
 
 // Whatever the hour of the run, phone and computer stand where it is now about noon.
 const east = 12 - new Date().getUTCHours();
@@ -91,6 +92,10 @@ test('a reminder called by its time is moved, and of two it is asked which', asy
     const a = await open([first]), was = await a.stored(), got = await a.say(said);
     assert.match(got.tool?.text ?? '', words, `${said}: ${got.reply}`); assert.deepEqual(await a.stored(), was, said);
   }
+  // from three in the night to "four" is four in the night, not in the afternoon
+  for (const [said, words] of [['move my 3 am reminder to 4', /\b4:00\nFeed the baby/], ['move the feed the baby reminder to four', /\b4:00\nFeed the baby/], ['把凌晨三点的提醒改到四点', /\s4:00\nFeed the baby/]]) {
+    const a = await open(['remind me tomorrow at 3 am to feed the baby']), got = await a.say(said); assert.match(got.tool?.text ?? '', words, `${said}: ${got.reply}`);
+  }
   // two at that time: neither is moved, and the answer names both
   for (const [first, said, words] of [[['remind me at 3 pm to call Sam', 'remind me tomorrow at 3 pm to pay rent'], "move my three o'clock reminder to four", /^More than one reminder is like that\. Say more of its words\.\n.*15:00: Call Sam\n.*15:00: Pay rent$/],
     [['提醒我三点回电话', '提醒我明天下午三点交报告'], '把三点的提醒改到四点', /^不止一个提醒符合。请多说几个字。\n.*15:00: 回电话\n.*15:00: 交报告$/u]]) {
@@ -99,6 +104,16 @@ test('a reminder called by its time is moved, and of two it is asked which', asy
   }
   const b = await open(['提醒我三点回电话', '提醒我明天下午三点交报告']); await b.say('把明天三点的提醒改到四点'); assert.deepEqual(clocks(b), ['900'], 'the day that was said is the other one');
   await nothing(open, ['remind me at 3 pm to call Sam'], ["move my five o'clock reminder to six", 'move the 3 am reminder to 4 am', "don't move my three o'clock reminder to four", "did you move my three o'clock reminder to four?", 'move my next reminder to four', 'move the reminder at three to four', '把五点的提醒改到六点', '把上午三点的提醒改到四点', '不要把三点的提醒改到四点', '把明天三点的提醒改到四点']);
+});
+
+test('late in the evening a reminder is moved to an hour after midnight, which has not passed', async () => {
+  const off = ((new Date().getUTCHours() - 22 + 36) % 24) - 12, zone = off ? `Etc/GMT${off > 0 ? '+' : ''}${off}` : 'UTC';         // there it is after ten in the evening
+  const now = new Date(), left = ((5 * 60 - now.getUTCMinutes()) * 60) - now.getUTCSeconds();                                      // until three
+  const ctx = { tools: true, zone, folder: '', encrypted: true, cfg: {}, lang: 'en', timers: [{ label: 'feed the baby', seconds: left, left, at: true, clock: 180 }] };
+  for (const [said, clock] of [['move my 3 am reminder to 4 am', 240], ['move the feed the baby reminder to four', 240]]) {
+    const asked = reminders.match(said, ctx), got = asked && await reminders.run(asked, ctx); assert.equal(got?.tool?.clock, clock, `${said}: ${got?.reply}`);
+  }
+  const passed = await reminders.run(reminders.match('move my 3 am reminder to 8 pm', ctx), ctx); assert.match(passed.reply, /already passed/);
 });
 
 test('what only speaks of moving a reminder moves none', async (t) => {

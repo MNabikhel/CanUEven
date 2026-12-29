@@ -426,15 +426,17 @@ function movesOne(text, ctx) {
 function halfNear(time, part, clock) {
   if (time.half) return time.half;
   if (part) return part === 'morning' ? 'am' : part === 'night' && time.h % 12 < 5 ? 'am' : 'pm';
-  if (time.h >= 1 && time.h <= 6) return 'pm';                             // as for a new one: "three" is not in the night
-  const am = (time.h % 12) * 60 + time.m, away = (c) => Math.min(Math.abs(c - clock), 1440 - Math.abs(c - clock));
+  const am = (time.h % 12) * 60 + time.m;
+  // as for a new one: "three" is not in the night, but for one that stands about there: from 3 AM to "four"
+  if (time.h >= 1 && time.h <= 6) return Math.abs(am - clock) < 180 ? 'am' : 'pm';
+  const away = (c) => Math.min(Math.abs(c - clock), 1440 - Math.abs(c - clock));
   return away(am) === away(am + 720) ? '' : away(am) < away(am + 720) ? 'am' : 'pm';
 }
 async function move({ found, when, byTime }, ctx) {
   const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now(), kept = switches(ctx.folder);
   if (!found.length) return { reply: say.noMove };
-  // named by its time alone: the words of a saved one were not said, so they are shown only where they may be
-  if (byTime && kept.encryptedOnly && !ctx.encrypted && found.some((i) => i.item)) return { reply: say.hidden };
+  // the words of a saved one are shown only where they may be
+  if (kept.encryptedOnly && !ctx.encrypted && found.some((i) => i.item)) return { reply: say.hidden };
   if (found.length > 1) return { reply: [say.which, ...(byTime ? found.slice(0, 5).map((i) => `${i.at ? `${whenText(i.at, ctx, now)}: ` : ''}${i.label ? i.label[0].toUpperCase() + i.label.slice(1) : say.nothing}`) : [])].join('\n') };
   const [{ timer, item }] = found, read = wallClock(ctx.zone);
   const was = read(item ? item.at : now + (timer.left ?? 0) * 1000), clock = timer?.at ? timer.clock : was.hour * 60 + was.minute;
@@ -452,7 +454,8 @@ async function move({ found, when, byTime }, ctx) {
   if (!when.time || (when.day && when.day.plus !== 0)) return { reply: say.cannot };
   const off = toolOff(ctx, { kind: 'timer', do: 'move' });
   if (off) return offSaid(ctx, off);
-  const { at } = nextTime({ ...when.time, half, day: 'today' }, { zone: ctx.zone, now });
+  // late in the evening, 4 AM is the one that comes
+  const next = (day) => nextTime({ ...when.time, half, day }, { zone: ctx.zone, now }).at, at = next('today') || (!when.day && next(''));
   if (!at) return { reply: say.passedMove };
   const c = read(at), label = timer.label;
   const reply = [timeIn(at, ctx), label && label[0].toUpperCase() + label.slice(1), ctx.zh ? await ctx.script('（在眼镜上打开）') : '(Opens on the glasses.)'].filter(Boolean).join('\n');
