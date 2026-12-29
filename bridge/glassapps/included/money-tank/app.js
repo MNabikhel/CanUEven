@@ -7,7 +7,7 @@ const WORDS = {
     above: '{n} ahead of plan', below: '{n} behind plan', on: 'right on plan', of: 'of {n}', spent: 'Spent {n}', spentOn: '{n} on {w}',
     setBudget: 'Say your budget:', sayBudget: '"four hundred a month"', hintBudget: 'Your budget, like:\n"four hundred a month"', hint: 'What did you spend? Like:\n"spent eight on lunch"',
     set: 'Budget: {n}', takenBack: 'Taken back: {n}', budgetBack: 'Budget as before', back: 'Put back: {n}',
-    deaf: 'I heard nothing', lost: 'I did not get an amount', first: 'Your budget first', nothing: 'Nothing to take back', tryAgain: 'Tap and say:', egSpend: '"spent eight on lunch"',
+    deaf: 'I heard nothing', lost: 'I did not get an amount', first: 'Your budget first', comes: 'I only count what you spend', nothing: 'Nothing to take back', tryAgain: 'Tap and say:', egSpend: '"spent eight on lunch"',
     keys: 'Tap: spend   Up: week   Down: take back', keysFirst: 'Tap: talk   Swipe: a week', keysUndone: 'Tap: spend   Up: put back   Down: more', keysWeek: 'Tap: the tank', keysAgain: 'Tap: try again   Swipe: the tank',
     week: 'Last 7 days: {n}', even: 'Plan line: {n} a day', names: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), now: 'Today', mixed: 'This tank counts in {c}',
   },
@@ -17,7 +17,7 @@ const WORDS = {
     above: '比计划多剩{n}', below: '比计划少剩{n}', on: '正好按计划', of: '预算{n}', spent: '花了{n}', spentOn: '{w} {n}',
     setBudget: '先说预算：', sayBudget: '“每月四百”', hintBudget: '说预算，比如：\n“每月四百”', hint: '花了多少？比如：\n“午饭花了八块”',
     set: '预算：{n}', takenBack: '已撤回：{n}', budgetBack: '预算改回来了', back: '放回去了：{n}',
-    deaf: '什么也没听到', lost: '没有听出金额', first: '先说预算', nothing: '没有可撤回的', tryAgain: '轻点后说：', egSpend: '“午饭花了八块”',
+    deaf: '什么也没听到', lost: '没有听出金额', first: '先说预算', comes: '这里只记花出去的钱', nothing: '没有可撤回的', tryAgain: '轻点后说：', egSpend: '“午饭花了八块”',
     keys: '轻点：记支出   上滑：近7天   下滑：撤回', keysFirst: '轻点：说话   滑动：看一周', keysUndone: '轻点：记支出   上滑：放回   下滑：再撤', keysWeek: '轻点：看水缸', keysAgain: '轻点：再说一次   滑动：看水缸',
     week: '近7天：{n}', even: '计划线：每天{n}', names: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], now: '今天', mixed: '这缸记的是{c}',
   },
@@ -91,11 +91,15 @@ function chinese(s) {
 }
 const ZN = '[零〇一二两兩三四五六七八九十百千万萬\\d]+(?:[点點.][零〇一二三四五六七八九\\d]+)?';
 const tidy = (s) => { const out = [...String(s ?? '').replace(/[{}"“”]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 24).join('').replace(/^[\s,.!?，。！？、]+|[\s,.!?，。！？、]+$/g, ''); return out; };
+/** Money that comes back or in, "I got 50 back" or 退了50块: taken for a spend, the water would go the wrong way. */
+const SUM = `(?:about |another )?(?:[$€£¥]|\\d|a hundred|(?:${[...ONES, ...TENS].join('|')})\\b)`;
+const IN = new RegExp(`\\brefund|\\bgot (?:(?!way\\b)\\S+ ){1,6}back\\b(?! (?:rub|massage))|\\b(?:gave|sent|paid|gives|sends|pays) (?:me|us) (?:back\\b|${SUM})|(?:退了|退款|退回|退还|退還|还了我|還了我|还给我|還給我|转给我|轉給我|转了我|轉了我|给了我|給了我)|(?<!我|刚|剛|要)[还還]我(?![妈媽爸哥姐弟妹])|收到\\s*[零一二两兩三四五六七八九十百千\\d]`, 'i');
+const comesIn = (t) => IN.test(t) && !/\b(?:spent|spend|cost)\b|花了|用了/i.test(t);
 /** What was said: { n, cur, per } for a budget, { n, cur, what } for a spend, or null. No amount is ever made up.
  * hasBudget: the budget itself where it is known, to tell 12.50 from 1250. */
 function understand(text, hasBudget) {
   const t = String(text).replace(/[’]/g, "'").trim();
-  if (!t || /\b(?:not|didn't|don't|never)\b|没花|沒花|不是/i.test(t)) return null;
+  if (!t || /\b(?:not|didn't|don't|never)\b|没花|沒花|不是/i.test(t) || comesIn(t)) return null;
   const zh = /[\u4e00-\u9fff]/.test(t), clock = /(?<!\bat )\b(\d{1,2}):([0-5]\d)\b/g, period = /week|周|週|星期|礼拜|禮拜/i.test(t) ? 'week' : 'month';
   const budgetish = /\b(?:a|per|each|every|this) (?:week|month)\b|\b(?:weekly|monthly|budget)\b|每|预算|預算|[一个個本这這][月周週]/i.test(t);
   let n, cur = '', what = '', budget = false;
@@ -306,7 +310,7 @@ app({
     const got = heard ? understand(heard, this.tank.budget) : null;
     if (got && this.tank.budget && this.other(got)) { this.view = 'message'; this.note = say(w.mixed, { c: this.tank.cur }); this.undone = []; }
     else if (got && (got.budget || this.tank.budget)) this.take(g, got);
-    else { this.view = 'message'; this.note = !heard ? w.deaf : got ? w.first : w.lost; this.undone = []; }
+    else { this.view = 'message'; this.note = !heard ? w.deaf : got ? w.first : comesIn(heard) ? w.comes : w.lost; this.undone = []; }
     return this.draw(g);
   },
   up(g) {
@@ -356,7 +360,7 @@ app({
       // the app's own reading has to agree: "fifty cents" is not 50, and "8块50" is not 8. 1250 for lunch is 12.50
       const read = understand(words, this.tank.budget || true), n = read?.n;
       if (!(n > 0) || (heard !== null && n !== heard && !(heard >= 105 && n === heard / 100))) return false;
-      const got = budget ? { budget, n, cur, per: /week|周|週/i.test(words) ? 'week' : 'month' } : { n, cur, plain: read.plain, what: tidy(String(found.text ?? '').replace(/\b(?:today|just now)\b/gi, '')) };
+      const got = budget ? { budget, n, cur, per: /week|周|週/i.test(words) ? 'week' : 'month' } : { n, cur, plain: read.plain, what: tidy(String(found.text ?? (/午饭/.test(found.say) ? read.what : '')).replace(/\b(?:today|just now)\b/gi, '')) };
       if (this.tank.budget && this.other(got)) {
         this.view = 'message'; this.note = say(this.w.mixed, { c: this.tank.cur }); this.draw(g);
         return this.note;

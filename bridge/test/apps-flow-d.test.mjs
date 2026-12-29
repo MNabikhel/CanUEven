@@ -66,3 +66,25 @@ test('Fair Split: a corrected amount, or people who are not at the table, are as
   const closed = async (text) => hears('fair-split', text, { kept: table(['Cat', 'Ben']) });
   assert.equal((await closed('Cat paid 18 for the taxi, no wait, 16')).mine, false); assert.deepEqual((await closed('Cat paid 16 for the taxi for me and Cat')).kept.table.costs[0].w, ['*', 'Cat']);
 });
+
+// ---- Money Tank
+const water = () => ({ tank: { budget: 400, per: 'month', cur: '', spends: [] } });
+
+test('Money Tank: money that comes back is not taken out of the tank, and it says why', async () => {
+  for (const [lang, want, texts] of [['en', /I only count what you spend/, ['I got 50 back', 'I got a refund of 20', 'Ben gave me 15 for the pizza', 'Ben paid me back fifteen']], ['zh', /这里只记花出去的钱/, ['退了50块', '小明还我20块', '小明给了我15块']]]) for (const text of texts) {
+    const a = open('money-tank', { lang, kept: water() }); await a.start(); await a.say(text); assert.match(a.text, want, text); assert.equal(a.kept.tank.spends.length, 0, text);
+    await a.up(); assert.match(a.text, /\n400 /, text);
+  }
+  for (const [text, n] of [['gave mum 20', 20], ['I paid Ben back 15', 15], ['got coffee on the way back for three', 3], ['我还给小明20块', 20], ['我给了小明20块', 20], ['退房花了50块', 50]]) {
+    const a = open('money-tank', { kept: water() }); await a.start(); await a.say(text); assert.deepEqual(a.kept.tank.spends.map((s) => s.n), [n], text);
+  }
+});
+
+test('Money Tank: the sentence its own screen teaches is heard with the app closed too', async () => {
+  for (const [text, n, what] of [['午饭花了8块', 8, '午饭'], ['今天打车花了三十五块', 35, '打车'], ['午飯花了8塊', 8, '午飯']]) {
+    const h = await hears('money-tank', text, { kept: water() }); assert.deepEqual(h?.kept.tank.spends.map((s) => [s.n, s.what]), [[n, what]], text);
+  }
+  // somebody else's money, and questions
+  for (const text of ['小明花了8块', '午饭花了8块贵吗', '午饭花了多少钱', '午饭花了很多钱', '还有多少', '还剩多少时间']) assert.equal(await hears('money-tank', text, { kept: water() }), null, text);
+  for (const text of ['我还剩多少钱', '还有多少预算', '预算还剩多少', '预算还有多少钱']) assert.ok((await hears('money-tank', text, { kept: water() }))?.found.ask, text);
+});
