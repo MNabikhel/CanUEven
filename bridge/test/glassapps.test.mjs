@@ -1006,6 +1006,33 @@ test('on the phone: an app\'s reminder whose words got lost on the way is asked 
   for (let i = 0; i < 30; i++) { clock += 1000; t.mock.timers.tick(1000); tools.tick(); await new Promise((r) => { setImmediate(r); }); }
   assert.match(on, /Drink a glass/);
 });
+test('on the phone: when the line an app left is over, the one of an app that still runs is back, and it is asked for once', async () => {
+  const work = { app: 'work-bars', name: 'Work Time', text: 'Mail since 9:00', lang: 'en', until: null }, run = (id, n, home) => ({ kind: 'app', do: 'run', lang: 'en', app: { id, name: id }, view: { id: `s-${id}`, n, lines: [id], home, reminders: [] } });
+  const setUp = () => {
+    const g = { clock: 1e12, home: null, asked: 0, closed: null };
+    g.tools = makeTools({ draw() {}, now: () => g.clock, get: async (name) => { if (name !== 'app-reminders') return new Promise(() => {}); g.asked++; return { reminders: [], home: g.home }; }, post: async () => ({ home: g.closed, reminders: [] }) });
+    g.pass = async (s) => { for (let i = 0; i < s; i++) { g.clock += 1000; g.tools.tick(); await new Promise((r) => { setImmediate(r); }); } };
+    return g;
+  };
+  // Work Time runs; the tree is stopped, or its time is up, or it is closed and says only then that it left nothing
+  for (const over of ['stopped', 'time', 'closing']) {
+    const g = setUp(); g.tools.take(run('work-bars', 1, work)); g.closed = work; g.tools.close(); await g.pass(3); assert.equal(g.tools.note, 'Work Time: Mail since 9:00', over); assert.equal(g.asked, 1);
+    const tree = { app: 'focus-tree', name: 'Focus Tree', text: 'until 9:25', lang: 'en', until: over === 'time' ? g.clock + 20000 : null };
+    g.tools.take(run('focus-tree', 1, tree)); g.closed = over === 'closing' ? null : tree; g.home = over === 'closing' ? work : tree; g.tools.close(); await g.pass(3);
+    if (over !== 'closing') assert.equal(g.tools.note, 'Focus Tree: until 9:25', 'the newest one while both run');
+    g.home = work;                                                         // what the computer still knows
+    if (over === 'stopped') { g.closed = null; g.tools.take(run('focus-tree', 2, null)); g.tools.close(); }
+    await g.pass(over === 'time' ? 20 : 3); assert.equal(g.tools.note, 'Work Time: Mail since 9:00', over); assert.equal(g.asked, 2, over);
+  }
+  // nothing is left there: asked once, and then once a minute as ever. A line that is over by this clock is no line, and starts no loop
+  for (const left of [null, { ...work, until: 1e12 - 5000 }]) {
+    const g = setUp(); g.home = left; g.tools.take(run('work-bars', 1, work)); g.closed = null; g.tools.close(); await g.pass(50); assert.equal(g.tools.note, ''); assert.ok(g.asked <= 2, `asked ${g.asked} times`);
+    if (left) { g.home = work; await g.pass(20); assert.equal(g.tools.note, 'Work Time: Mail since 9:00', 'the clock of the computer was behind: a minute later'); }
+  }
+  // an answer that was on its way when the line went says what was there before: it does not bring that one back
+  const g = setUp(); g.tools.take(run('focus-tree', 1, { ...work, app: 'focus-tree' })); g.closed = { ...work, app: 'focus-tree' }; g.tools.close(); await g.pass(1); g.home = { ...work, app: 'focus-tree' }; g.clock += 60000; g.tools.tick();
+  g.home = null; g.tools.take(run('focus-tree', 2, null)); await g.pass(3); g.closed = null; g.tools.close(); await g.pass(3); assert.equal(g.tools.note, '');
+});
 test('on the phone: the list, a reminder over an app, and deleting', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.show('hi'); } });`);
   const p = phone(runner, ctx);
