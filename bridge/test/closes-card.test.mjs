@@ -260,7 +260,7 @@ test('"done" to a reminder of Promises ticks it off with a tap, and is never onl
   const rings = async () => { await d.pass(8); assert.ok(await d.shows(/Tap: OK|轻点：知道了/), d.screen()); assert.equal(d.tools.open, 'app'); };
   const open = async (re, why) => assert.match((await d.say('what are my promises')).screen, re, why);
   await promise('Priya'); await rings();
-  for (const said of ['done', "It's done.", 'I did it', 'tick it off', '搞定了', '已經做完了']) {
+  for (const said of ['done', 'Done?', "It's done.", 'I did it', 'tick it off', '搞定了', '已經做完了']) {
     const got = await d.say(said);
     assert.equal(got.tool?.asks, true, `${said}: ${got.reply}`); assert.match(d.screen(), /budget[^]*(?:Double tap: don't|点两下：不要)/, said);
     await d.doubleTap(); await open(/budget/, `${said}: nothing before the tap`); await d.doubleTap(); await rings();

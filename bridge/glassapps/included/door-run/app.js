@@ -293,12 +293,12 @@ async function listen(g) {
   busy = false;
   if (!said) { note = w.nothing; return draw(g); }
   if (state.run && /^(?:stop|cancel|停|停止|取消|不走了)[.。!！]?$/i.test(said)) return stop(g) ?? draw(g);
-  const set = named(said), t = readTime(said.replace(/^(?:(?:we|i)(?: have to| need to| must)? leave|we're leaving|leaving|leave)?(?: for (?:the )?(?:work|office|school|airport))?\s*(?:at\s+)?|[.!。！]+$/gi, '').replace(/(?:出门|出門|出发|出發)/g, '')), leave = t && moment(t, ms(g));
+  const set = named(said), t = readTime(said.replace(/^(?:(?:we|i)(?: have to| need to| must)? leave|(?:we're|i'm) leaving|leaving|leave)?(?: for (?:the )?(?:work|office|school|airport))?\s*(?:at\s+)?|[.!。！]+$/gi, '').replace(/(?:出门|出門|出发|出發)/g, '')), leave = t && moment(t, ms(g));
   if (set >= 0) state.set = set;
   else if (state.run) state.set = view === 'change' ? pick : state.run.set;
   if (leave) { begin(g, leave); return draw(g); }
-  // a set named alone changes the steps; with a time beside it that was not understood, that is said
-  if (set >= 0) { if (state.run && state.run.set !== set) { state.run.set = set; state.run.taps = []; } pick = set; note = /\d|half|quarter|noon|[点點]/.test(digits(said.toLowerCase())) ? w.what : ''; g.save('state', state); if (state.run) tell(g); return draw(g); }
+  // a set named alone changes the steps; with a time beside it that was not understood, that is said, and a run stays as it is
+  if (set >= 0) { note = /\d|half|quarter|noon|[点點]/.test(digits(said.toLowerCase())) ? w.what : ''; pick = set; if (state.run && note) state.set = state.run.set; else if (state.run && state.run.set !== set) { state.run.set = set; state.run.taps = []; } g.save('state', state); if (state.run) tell(g); return draw(g); }
   note = w.what; draw(g);
 }
 function choose(g, by) {

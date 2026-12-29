@@ -47,8 +47,8 @@ test('each thing has its own days, and they can be changed later', async () => {
 });
 
 test('"expires in three days" is how long it keeps, not a second food', async () => {
-  for (const [said, want] of [['milk, expires in three days', { Milk: 3 }], ['milk that expires in two days', { Milk: 2 }], ["cream, it'll go off in five days", { Cream: 5 }], ['milk, best before in a week, and rice', { Milk: 7, Rice: 3 }], ['milk, expires tomorrow', { Milk: 1 }], ['milk, only four days left', { Milk: 4 }],
-    ['牛奶，三天后过期', { 牛奶: 3 }], ['牛奶还有两天就过期了', { 牛奶: 2 }], ['牛奶，保质期五天', { 牛奶: 5 }], ['牛奶，兩天後過期，還有米飯', { 牛奶: 2, 米飯: 3 }], ['牛奶，明天到期', { 牛奶: 1 }], ['米饭两天', { 米饭: 2 }],
+  for (const [said, want] of [['milk, expires in three days', { Milk: 3 }], ['milk that expires in two days', { Milk: 2 }], ["cream, it'll go off in five days", { Cream: 5 }], ['milk, best before in a week, and rice', { Milk: 7, Rice: 3 }], ['milk, expires tomorrow', { Milk: 1 }], ['milk, expires today', { Milk: 0 }], ['milk, only four days left', { Milk: 4 }],
+    ['牛奶，三天后过期', { 牛奶: 3 }], ['牛奶还有两天就过期了', { 牛奶: 2 }], ['牛奶，保质期五天', { 牛奶: 5 }], ['牛奶，兩天後過期，還有米飯', { 牛奶: 2, 米飯: 3 }], ['牛奶，明天到期', { 牛奶: 1 }], ['牛奶，今天过期', { 牛奶: 0 }], ['牛奶，大后天过期', { 牛奶: 3 }], ['米饭两天', { 米饭: 2 }],
     ['expired milk', { 'Expired milk': 3 }], ['过期的牛奶', { 过期的牛奶: 3 }], ['rice, 2 days', { Rice: 2 }], ['two day old rice', { Rice: 3 }]]) {
     const a = open('fridge-shelf', { says: [said], lang: /[一-鿿]/.test(said) ? 'zh' : 'en' }); await a.start(); await a.tap(); assert.deepEqual(Object.fromEntries(a.kept.items.map((x) => [x.n, x.by - 20809])), want, said);
   }

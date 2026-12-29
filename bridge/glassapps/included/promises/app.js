@@ -220,8 +220,9 @@ function heard(g, words, found) {
     return drawAnswer(g, list, say(t.noneFor, { n: name }));
   }
   if (found.say === 'done') {                                               // to its reminder: the one that names it, and no other
-    [one] = items.filter((i) => [WORDS.en, WORDS.zh].some((x) => found.text.endsWith(say(x.remind, { t: cut(i.text, 80) }))));
-    if (!one) return false;
+    const named = items.filter((i) => [WORDS.en, WORDS.zh].some((x) => found.text.endsWith(say(x.remind, { t: cut(i.text, 80) }))));
+    if (named.length !== 1) return false;                                  // two with the same words: not guessed
+    [one] = named;
     if (found.ask) return drawOne(g, one);
     items = items.filter((i) => i !== one); drawDone(g);
     return keep(g);

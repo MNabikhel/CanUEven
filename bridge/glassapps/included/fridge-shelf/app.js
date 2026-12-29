@@ -51,18 +51,18 @@ const zhNum = (s) => { if (/^\d/.test(s)) return Number(s); const d = (c) => '�
 const ENDS = "(?:(?:that|which|it|they)(?:'ll)? )?(?:will )?(?:expir(?:es?|ing|y)|go(?:es)? (?:off|bad)|off|best before|use(?: up| by)?|lasts?)", ZH_ENDS = '(?:过期|過期|到期|坏掉?|壞掉?|吃完|喝完|用完)';
 const DAYS_EN = new RegExp(`(?:\\b(?:(?:(?:it )?(?:keeps?|is good|good)|${ENDS}) )?(?:for |about |in |within |only )*)\\b(\\d+|an?|${WORDS.slice(1).join('|')}) (?:more )?(day|week)s?\\b(?: left)?`, 'i');
 const DAYS_ZH = new RegExp(`(?:大概|大约)?(?:[还還]?能放|可以放|放|(?:保[质質]期|有效期)(?:[还還]有|是)?)?\\s*(\\d+|[二两兩三]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])\\s*[个個]?(天|周|週|星期|礼拜)(?:(?:[之以]?[后後内內])?(?:就|要|会|會|快)*${ZH_ENDS}了?)?`);
-const TOMORROW_EN = new RegExp(`\\b(${ENDS}) tomorrow\\b`, 'i'), TOMORROW_ZH = new RegExp(`(?:明天|[后後]天)(?=(?:就|要|会|會|快)*${ZH_ENDS})`);
+const NEAR_EN = new RegExp(`\\b(${ENDS}) (today|tomorrow)\\b`, 'i'), NEAR_ZH = new RegExp(`(?:今天|明天|大?[后後]天)(?=(?:就|要|会|會|快)*${ZH_ENDS})`);
 /** How old a thing is, which is not how long it still has: "two day old", "three days ago", "放了三天了". */
 const AGE = new RegExp(`\\b(?:\\d+|an?|${WORDS.slice(1).join('|')})[ -](?:day|week)s?[ -](?:old|ago)\\b|(?:放了|已经)\\s*[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)了?|[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)(?:之)?前的?`, 'gi');
 /** Words that answer the question but name no food. */
 const NO_FOOD = /^(?:nothing|it|that|this|these|those|them|one|something|stuff|things?|东西|什么|它们?|这个?|那个?|这些|那些)(?: (?:back|all|away|there))?$|^that(?:'s| is) (?:it|all)$|^(?:never ?mind|cancel|stop|no|yes|okay|ok|thanks|thank you|no thanks|forget it|算|算了|取消|好|好的|谢谢)?$/i;
 /** One part of a sentence: the food's name (maybe none) and the days that were said (maybe none). */
 function part(text) {
-  let t = ` ${String(text).replace(AGE, ' ').replace(/\byesterday\b|昨天/gi, ' ').replace(TOMORROW_EN, '$1 1 day').replace(TOMORROW_ZH, (d) => (d === '明天' ? '1天' : '2天'))} `, days = null;
+  let t = ` ${String(text).replace(AGE, ' ').replace(/\byesterday\b|昨天/gi, ' ').replace(NEAR_EN, (_, ends, d) => `${ends} ${/^today/i.test(d) ? 0 : 1} days`).replace(NEAR_ZH, (d) => `${{ 今天: 0, 明天: 1 }[d] ?? d.length}天`)} `, days = null;
   const en = DAYS_EN.exec(t), zh = DAYS_ZH.exec(t), m = en ?? zh;
   if (m) {
     const n = en ? (/^an?$/i.test(m[1]) ? 1 : /^\d/.test(m[1]) ? Number(m[1]) : WORDS.indexOf(m[1].toLowerCase())) : zhNum(m[1]);
-    days = Math.max(1, Math.min(14, n * (/week|周|週|星期|礼拜/i.test(m[2]) ? 7 : 1)));
+    days = Math.max(0, Math.min(14, n * (/week|周|週|星期|礼拜/i.test(m[2]) ? 7 : 1)));
     t = `${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`;
   }
   t = t.replace(/\b(?:in|into|to|inside) (?:the |my |our )?(?:fridge|refrigerator)\b|\b(?:the )?(?:fridge|refrigerator)\b/gi, ' ').replace(/(?:放进|放進|放到|放在|放入|放)了?冰箱(?:里面|裡面|里|裡)?了?|冰箱(?:里面|裡面|里|裡)?(?:有|放了)?/g, ' ').replace(/\s+/g, ' ').trim();
@@ -82,7 +82,7 @@ function foods(text) {
   const out = [];
   for (const piece of String(text).replace(ONE, (m) => m.replace(/ /g, '\u00a0')).split(BETWEEN)) {
     const p = part(piece);
-    if (NO_FOOD.test(p.name)) { if (p.days && out.length) out.at(-1).days = p.days; } else out.push(p);
+    if (NO_FOOD.test(p.name)) { if (p.days !== null && out.length) out.at(-1).days = p.days; } else out.push(p);
   }
   return out;
 }
@@ -294,7 +294,7 @@ app({
     if (!list.length || (this.items?.length ?? 0) + list.length > MOST || list.some((f) => /\blist\b|清单|清單/i.test(f.name))) return false;
     this.fresh = this.put(g, list); this.view = 'new'; this.draw(g);
     const days = this.fresh[0].days, same = this.fresh.every((f) => f.days === days);
-    const said = fill(!same ? this.w.insideMixed : days === 1 ? this.w.insideOne : this.w.inside, { x: cut(this.fresh.map((f) => f.n).join(g.lang === 'en' ? ', ' : '、'), 120), n: days });
+    const said = fill(!same || !days ? this.w.insideMixed : days === 1 ? this.w.insideOne : this.w.inside, { x: cut(this.fresh.map((f) => f.n).join(g.lang === 'en' ? ', ' : '、'), 120), n: days });
     return this.fresh.some((f) => f.days <= 1) ? said + this.w.careful : said;
   },
 });

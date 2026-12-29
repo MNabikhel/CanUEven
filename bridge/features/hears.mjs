@@ -41,7 +41,7 @@ const DONE = /^(?:(?:ok(?:ay)?|yes|yeah|yep|oh|great|right|all right)[, ]+)*(?:(
 const ZH_DONE = /^(?:(?:好的?|嗯+|哦|是的?)[，, ]*)*我?(?:这个|這個|这件事|這件事|它)?(?:已经|已經|都|刚刚?|剛剛?|已)*(?:(?:完成|做完|搞定|弄好|弄完|做好|做到|办好|辦好|办完|辦完)[了啦]?|好了|(?:帮我|幫我)?把?(?:它|这个|這個)?(?:勾|划|劃)掉)(?:[，, ]*(?:谢谢|謝謝))?$/u;
 /** Is the whole sentence that it is done? */
 export function saysDone(text) {
-  const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[\s.!。！]+$/u, '');
+  const s = String(text ?? '').replace(/[’‘]/g, "'").trim().replace(/[\s.!?。！？]+$/u, '');
   return DONE.test(s) || ZH_DONE.test(s);
 }
 /** Promises takes the one its reminder names off its list, after a tap; the other apps are not told. */
