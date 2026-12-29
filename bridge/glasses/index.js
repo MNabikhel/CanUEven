@@ -150,6 +150,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
   let ticked = now();                      // the time at the last tick
+  let drawnTexts = '';                     // what a drawn screen writes beside its picture: the time of day is in none of its words
   let shownText = '';                      // its words alone, without the shapes that the key holds
   let there = '';                          // what the page has said is really on the display (confirms)
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
@@ -174,7 +175,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     held = rings;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
     const text = shownText = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
-    if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
+    // a new time of day alone (once a minute) is drawn, but it is no new screen: nothing is read out, and a question that was seen stays seen
+    const texts = drawn ? drawn.texts.filter((t) => !t.under).map((t) => t.text).join('\n') : '', same = key === last;
+    if (!same || texts !== drawnTexts) { last = key; drawnTexts = texts; if (!same) there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
     else if (there === key) tools[open].shown?.();
   };
   let said = '';
