@@ -2425,6 +2425,13 @@ test('glasses: "not ready" is taken away also when the 30-second sign of life is
   assert.equal(drawn(r).filter((s) => s.startsWith('Not ready')).length, 1, 'drawn once, not with every check');
 });
 
+test('after a look at the computer that failed, a question still names the AI the page shows', async () => {
+  const r = await runPage({ beatMs: 60000, recheckMs: 50, health: [{ notRunning: true }, { down: true }], steps: async (page) => {
+    await page.until('a look that failed', () => page.sent('health') > 2); await window.askText('hello');
+  } });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-text')).map((f) => f.shown), ['here']);
+});
+
 test('glasses: a code that has ended is called old there too: when the page opens, after a tap, and on a page nobody touches', async () => {
   const OLD = "Not ready: This code is old. Scan the one on CanUEven's Home screen.";
   const opened = await runPage({ health: [{ oldCode: true }], recheckMs: 60000, steps: async (page) => {
