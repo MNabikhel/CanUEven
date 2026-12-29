@@ -242,7 +242,7 @@ Object.assign(FORMS, {
 
 // ---- My things ----------------------------------------------------------------------------------------------------
 Object.assign(ZH, {
-  Open: '打开', 'Switch on': '开启', 'What is kept here stays on this computer.': '保存在这里的内容只留在这台电脑上。', Name: '名称', Text: '文字', 'Keep them': '保留', 'Delete it': '删除', Delete: '删除', Save: '保存', 'Saved.': '已保存。',
+  Open: '打开', 'Switch on': '开启', Name: '名称', Text: '文字', 'Keep them': '保留', 'Delete it': '删除', Delete: '删除', Save: '保存', 'Saved.': '已保存。',
   // sending a text
   'Send to glasses': '发到眼镜', Send: '发送', 'Opens on the glasses at once. It is not saved.': '马上在眼镜上打开。不会保存。',
   'Sent. Waiting for the glasses...': '已发送。正在等待眼镜……', 'It is on the glasses now.': '现在已显示在眼镜上。', 'It is open on the phone page, but no glasses are connected there. It opens on the glasses if they connect within ten minutes.': '已在手机页面上打开，但那里没有连接眼镜。如果眼镜在十分钟内连上，就会在眼镜上打开。',
@@ -252,7 +252,7 @@ Object.assign(ZH, {
   Papers: '文件', 'Ask about a lease or a manual': '询问合同或说明书', 'Add one, then ask the glasses: “In my papers, how long is the notice period?”': '添加一份，然后问眼镜：“在我的文件里，通知期是多久？”',
   'Add files': '添加文件', 'Paste text': '粘贴文字', 'PDF, Word (.docx), Markdown or plain text. You can also drop files here.': 'PDF、Word（.docx）、Markdown 或纯文本。也可以把文件拖到这里。', 'Pasted text': '粘贴的文字', 'Damaged: cannot be searched': '已损坏：无法查找',
   'It could not be opened. If it is a folder, add the files in it.': '无法打开。如果它是文件夹，请添加里面的文件。', 'That file is empty. Check that you picked the right one.': '这个文件是空的。请检查是否选对了文件。', 'CanUEven has stopped. Start it again with the start file.': 'CanUEven 已停止。请用启动文件重新启动。',
-  'Another paper had that name, so it got a number.': '已有同名的文件，所以它的名称加了编号。', 'If this one replaces it, delete the old one.': '如果是用来替换旧的，请删除旧的那份。', 'Another paper had that name, so it got a number. If this one replaces it, delete the old one.': '已有同名的文件，所以它的名称加了编号。如果是用来替换旧的，请删除旧的那份。',
+  'Another paper had that name, so it got a number. If this one replaces it, delete the old one.': '已有同名的文件，所以它的名称加了编号。如果是用来替换旧的，请删除旧的那份。',
   'Wi-Fi and alarm': 'Wi-Fi 和警报器', 'Add this text': '添加这段文字', 'Paste or type the text first.': '请先粘贴或输入文字。', 'That is longer than about 800 pages. Add the part you need.': '超过了大约 800 页。请只添加你需要的部分。',
   'Try a question': '试问一个问题', 'How long is the notice period?': '通知期是多久？', 'Find it': '查找', 'A question about your papers': '关于你的文件的问题', 'Looking...': '正在查找……', 'Not found with these words. The AI is trying others, which can take 15 seconds...': '用这些词没有找到。AI 正在换别的词试，可能要 15 秒……',
   'Nothing about that in your papers. Try other words for it.': '你的文件里没有相关内容。请换别的说法试试。', 'The closest I found:': '最接近的内容：', 'The AI is writing a line in plain words...': 'AI 正在用简单的话写一句说明……', 'In plain words, by the AI:': 'AI 用简单的话说：', 'The AI thinks this may not answer the question.': 'AI 认为这可能没有回答问题。',
@@ -284,16 +284,15 @@ Object.assign(ZH, {
   // flash cards
   'Only the text is kept, on this computer. Your papers are never sent to a cloud service. What the glasses show travels to your phone like any other answer.': '只保存文字，放在这台电脑上。你的文件绝不会发送给云端服务。眼镜显示的内容和其他回答一样，会传到你的手机。',
   'Say "practise my cards" to the glasses. Cards you miss come back sooner.': '对眼镜说“练习我的卡片”。答错的卡片会更早再出现。', 'Say "teach me ten Spanish words" to the glasses and choose "Keep these cards" at the end.': '对眼镜说“教我十个西班牙语单词”，最后选“保留这些卡片”。',
-  'Flash cards': '卡片', 'Practise what you want to know': '练习想记住的内容', 'Say "practise my cards" to the glasses: each card comes back on the day it is due, sooner if you missed it.': '对眼镜说“练习我的卡片”：每张卡片会在到期那天再出现，答错的会更早出现。', 'Spanish words': '西班牙语单词', 'gato = cat perro = dog': 'gato = 猫\nperro = 狗', 'Save cards': '保存卡片', 'Cards, one on each line, as: word = meaning': '卡片，每行一张，写成：词 = 意思', 'Write new cards': '写新的卡片',
-  'Left out: 1 line without "word = meaning", or there twice.': '跳过了 1 行：不是“词 = 意思”的写法，或者重复了。', 'Really delete?': '真的删除？', 'Really delete all?': '真的全部删除？', '1 card': '1 张卡片', 'none due today': '今天没有到期的', '(due today)': '（今天到期）', 'Say "teach me ten Spanish words" to the glasses and choose "Keep these cards" at the end, or write some here.': '对眼镜说“教我十个西班牙语单词”，最后选“保存这些卡片”；也可以在这里写。', 'Delete all cards': '删除所有卡片', 'All cards are deleted.': '所有卡片都已删除。',
+  'Flash cards': '卡片', 'Practise what you want to know': '练习想记住的内容', 'Spanish words': '西班牙语单词', 'gato = cat perro = dog': 'gato = 猫\nperro = 狗', 'Save cards': '保存卡片', 'Cards, one on each line, as: word = meaning': '卡片，每行一张，写成：词 = 意思', 'Write new cards': '写新的卡片',
+  'Left out: 1 line without "word = meaning", or there twice.': '跳过了 1 行：不是“词 = 意思”的写法，或者重复了。', '1 card': '1 张卡片', 'Delete all cards': '删除所有卡片', 'All cards are deleted.': '所有卡片都已删除。',
   'Those cards are not here any more.': '这些卡片已经不在了。', 'Write at least one card, as: word = meaning': '请至少写一张卡片，写成：词 = 意思',
   // names
   Names: '名字', 'Names it should hear right': '让它听对人名', Add: '添加', Remove: '移除', 'Remove all': '全部移除', 'A name or word, spelled your way': '名字或词语，按你想要的写法', 'What the glasses showed instead (optional)': '眼镜显示成了什么（可不填）',
-  'For example: Siobhan, shown as "shivawn". Put a comma between two or more.': '例如：Siobhan 显示成了“shivawn”。两个或更多之间用逗号隔开。', 'Also when it hears:': '听到这些时也算：', 'Press again to remove all of them': '再按一次就全部移除', 'All words were removed.': '所有词语都已移除。',
+  'For example: Siobhan, shown as "shivawn". Put a comma between two or more.': '例如：Siobhan 显示成了“shivawn”。两个或更多之间用逗号隔开。', 'Also when it hears:': '听到这些时也算：', 'All words were removed.': '所有词语都已移除。',
   'Type a name or a word first.': '请先输入名字或词语。', 'A word cannot start with #.': '词语不能以 # 开头。', 'There is room for five wrong spellings of one word. To start over with this word, remove it first.': '一个词最多可以有五种错误写法。要重新设置这个词，请先移除它。',
 });
 Object.assign(FORMS, {
-  'Open: {n}': '打开：{n}', 'Switch on: {n}': '开启：{n}',
   'Something went wrong (code {n}).': '出错了（代码 {n}）。',   'This part did not open: {e}': '这一部分没有打开：{e}', '{n}, switched off': '{n}，已关闭',
   'Reading {n}...': '正在读取 {n}……', '({i} of {n})': '（第 {i} 个，共 {n} 个）', 'It is bigger than {n} MB. Add the part you need as a file of its own.': '它超过了 {n} MB。请把你需要的部分单独存成一个文件再添加。', '{n} papers are added.': '已添加 {n} 份文件。', '{f}: the same text is here already, as “{n}”.': '{f}：相同的文字已经在这里了，名称是“{n}”。', '“{n}” is here already.': '“{n}”已经在这里了。', '“{n}” is added.': '已添加“{n}”。', '“{n}” is deleted.': '已删除“{n}”。', 'It is called “{n}” now.': '现在它叫“{n}”。',
   '{k}, {s}, added {d}': '{k}，{s}，{d} 添加', 'about {n} pages': '约 {n} 页', '{n} pages': '{n} 页', 'page {n}': '第 {n} 页', 'New name: {n}': '新名称：{n}', 'Hide the text: {n}': '隐藏文字：{n}', 'Show the text: {n}': '显示文字：{n}', 'The text: {n}': '文字：{n}', 'Rename: {n}': '改名：{n}', 'Delete: {n}': '删除：{n}', 'Remove: {n}': '移除：{n}', 'Delete for good: {n}': '永久删除：{n}', 'Keep it: {n}': '保留：{n}', 'Open on the glasses: {n}': '在眼镜上打开：{n}',
@@ -302,7 +301,7 @@ Object.assign(FORMS, {
   'From the AI, kept {d}.': '来自 AI，{d} 记下。', 'Kept {d}.': '{d} 记下。', 'Changed {d}.': '{d} 更改。', 'Delete {n} things for good?': '要永久删除这 {n} 条吗？', 'The file with what you kept cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开保存记事的文件：{f}。请关闭正在使用它的其他程序，然后再试。', 'The file with what you kept is damaged: {f}. Nothing was changed in it. Move it somewhere else to start again with an empty one.': '保存记事的文件已损坏：{f}。里面什么都没有改动。把它移到别处，就会从空的重新开始。',
   '{n} things are kept already. Delete some under My things on the computer first.': '已经记下了 {n} 条。请先在电脑上的“我的内容”里删除一些。', 'That is too long. {n} characters is the most.': '太长了。最多 {n} 个字符。',
   '{n} characters:': '{n} 个字：', '{n} words:': '{n} 个单词：', 'about {n} minutes at a calm pace.': '平稳地讲大约 {n} 分钟。', '{n} points.': '{n} 个要点。', '{n} points': '{n} 个要点', 'Script, {n} words': '讲稿，{n} 个词', '{n} min': '{n} 分钟', '"{n}" is saved.': '已保存“{n}”。', '"{n}" is deleted.': '已删除“{n}”。', 'That text is too long. At most {n} characters fit.': '文字太长了。最多 {n} 个字符。', 'Minutes can be 0 to {n}. Leave it empty to count up.': '分钟可以是 0 到 {n}。留空则从零开始计时。', 'There are {n} talks already. Delete one first.': '已经有 {n} 个演讲了。请先删除一个。',
-  'Change "{n}"': '更改“{n}”', 'Left out: {n} lines without "word = meaning", or there twice.': '跳过了 {n} 行：不是“词 = 意思”的写法，或者重复了。', '{n} cards, {d}': '{n} 张卡片，{d}', '1 card, {d}': '1 张卡片，{d}', 'Write cards': '写卡片', '{n} cards': '{n} 张卡片', '{n}, {d} due today': '{n}，今天到期 {d}', '{n} due today': '今天到期 {n} 张', '(comes back {d})': '（{d} 再出现）', '{n} sets of cards are kept already. Delete one first.': '已经保留了 {n} 组卡片。请先删除一组。',
+  'Change "{n}"': '更改“{n}”', 'Left out: {n} lines without "word = meaning", or there twice.': '跳过了 {n} 行：不是“词 = 意思”的写法，或者重复了。', '{n} cards, {d}': '{n} 张卡片，{d}', '1 card, {d}': '1 张卡片，{d}', 'Write cards': '写卡片', '{n} cards': '{n} 张卡片', '(comes back {d})': '（{d} 再出现）', '{n} sets of cards are kept already. Delete one first.': '已经保留了 {n} 组卡片。请先删除一组。',
   '{n} to practise today': '今天要练 {n} 张',
   '{n} was removed.': '已移除 {n}。', '{n} is on the list. Try it: ask something with it on the glasses.': '{n} 已在列表里。试一试：在眼镜上问一个含有它的问题。', 'Keep it under {n} characters: a name or a word, not a sentence.': '请少于 {n} 个字符：写名字或词语，不要写句子。', 'There is room for {n} words. Remove one you no longer need first.': '最多可以有 {n} 个词。请先移除一个不再需要的。',
 });

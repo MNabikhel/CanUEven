@@ -21,7 +21,7 @@ export const ZH = {
   'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app, open Even Hub, tap Scan QR and scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。',
   // the buttons
   'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文说', 'In English': '用英文说', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
-  'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
+  'The answer': '答案', 'The tool on the glasses': '眼镜上的工具',
   'Swipe up': '上滑', Tap: '轻点', 'Swipe down': '下滑', 'Double tap': '点两下', Send: '发送', "Don't": '不发',
   Talk: '说话', 'Tap to send': '轻点发送', Stop: '停止', Type: '输入', 'Talk instead': '改用说话', 'Ask something else': '问别的', 'Back to the touches': '回到触控按钮',
   'Type what you would say': '输入你想说的话', 'Say it': '发送', 'Pictures work only with LM Studio on your computer.': '只有用你电脑上的 LM Studio 时才能看图片。',

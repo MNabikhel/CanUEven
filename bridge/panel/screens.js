@@ -16,7 +16,7 @@ export const ZH = {
   Menu: '菜单', new: '有新内容', 'Private, on this computer': '私密，只在这台电脑上', 'Work IQ is on. Its answers pass through the Even app.': 'Work IQ 已打开，它的回答会经过 Even 应用。',
   // Try it (its sentences are in glasses/sayings.js)
   'Ask in your own words, or press a sentence.': '用自己的话提问，或者点一句话。', 'The answer appears here.': '回答会显示在这里。', Thinking: '正在思考', 'What the glasses show': '眼镜上显示的内容',
-  'Type a question': '输入问题', Question: '问题', Ask: '提问', 'Type what you would say': '输入你想说的话', 'Say it': '发送', 'The app is listening. Type what you would say, then press Say it.': '应用正在听。输入你想说的话，再按“发送”。', 'Open Home': '打开“主页”',
+  'Type a question': '输入问题', Question: '问题', Ask: '提问', 'Type what you would say': '输入你想说的话', 'Say it': '发送', 'Open Home': '打开“主页”',
   'The touchpad': '触控板', Tap: '轻点', Swipe: '滑动', 'Swipe up': '上滑', 'Swipe down': '下滑', 'Double tap': '点两下', 'Talk, then send': '说话，再点一次发送', 'Move in a list or a quiz': '在清单或测验里移动', 'Close what is open, or leave CanUEven': '关闭打开的内容，或离开 CanUEven',
   'More to say': '还可以说', 'Timers, lists, steps, a quiz': '计时、清单、步骤、测验', 'Try it by voice': '用语音试试', "With Even's simulator": '用 Even 的模拟器', 'Open the simulator': '打开模拟器',
   Press: '按 ', Click: 'Click', ", ask out loud into this computer's microphone, and press": '，对着这台电脑的麦克风提问，再按一次 ', 'again.': '。',
@@ -25,7 +25,7 @@ export const ZH = {
   'The simulator is not installed for this kind of computer.': '这种电脑没有安装模拟器。', 'The simulator is already open. Look for its window.': '模拟器已经打开，请找一下它的窗口。', 'The simulator is opening in its own window.': '模拟器正在单独的窗口里打开。',
   // Home: the title and the sentence under it, state by state
   'Starting...': '正在启动……', 'starting': '正在开始', 'paused in LM Studio': '在 LM Studio 里暂停了', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'Checking the phone and the glasses.': '正在检查手机和眼镜。', 'Looking for LM Studio...': '正在寻找 LM Studio……',
-  'CanUEven has stopped': 'CanUEven 已停止', 'This screen comes back by itself.': '这个页面会自动恢复。', 'This screen goes on by itself.': '这个页面会自动继续。',
+  'CanUEven has stopped': 'CanUEven 已停止', 'This screen comes back by itself.': '这个页面会自动恢复。',
   'CanUEven is running again. If something did not work, try it once more.': 'CanUEven 又在运行了。如果刚才有什么没做成，请再做一次。', 'CanUEven is not answering': 'CanUEven 没有回应', 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.': '请看看它的启动窗口。如果里面有选中的文字，在那个窗口里按回车键。如果还是没有变化，请关掉那个窗口，再次双击启动文件。',
   'To start it again, double-click windows-start.bat in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 windows-start.bat，并让它的窗口开着。', 'To start it again, double-click CanUEven on the desktop and leave its window open.': '要重新启动，请双击桌面上的 CanUEven，并让它的窗口开着。',
   'To start it again, double-click mac-start.command in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 mac-start.command，并让它的窗口开着。', 'To start it again, open CanUEven from Applications in your home folder and leave its window open.': '要重新启动，请从个人文件夹里的“应用程序”打开 CanUEven，并让它的窗口开着。',
@@ -103,7 +103,7 @@ export const FORMS = {
   'With this choice, questions for the AI and its answers go to {c} over the internet, and {d} charges your account for each one.': '选择这一项后，给 AI 的问题和它的回答会通过互联网发送给 {c}，每个问题都由 {d} 从你的账户收费。',
   'Tick the box to confirm that questions may be sent to {c}.': '请勾选方框，确认可以把问题发送给 {c}。', '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。',
   'This computer did not let CanUEven save in its folder ({f}). Move the CanUEven folder into your own user folder (not Documents or Desktop).': '这台电脑不允许 CanUEven 在它的文件夹（{f}）里保存。请把 CanUEven 文件夹移到你自己的用户文件夹里（不要放在“文档”或“桌面”）。',
-  'I understand. Send questions to {c}.': '我明白。把问题发送给 {c}。', 'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a}, to be turned into text.': '语音会通过互联网发送到 {a}，在那里转成文字。',
+  'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a}, to be turned into text.': '语音会通过互联网发送到 {a}，在那里转成文字。',
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
   'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}',
   'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动加载。', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
