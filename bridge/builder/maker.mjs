@@ -41,13 +41,10 @@ export const DECLINED = 'The model declined to build this. Say it in other words
 const FORGETS = 'The new version does not show what the old code saves. Go on reading and writing the same keys with g.load and g.save, in the same form, so that the wearer keeps their count or their list.';
 const NOT_RUNNING = { en: 'The model could not get this app to work. Say it in other words, or ask for something simpler.', zh: '模型没能让这个应用运行起来。请换个说法，或者要一个简单一点的。', 'zh-Hant': '模型沒能讓這個應用運作起來。請換個說法，或者要一個簡單一點的。' };
 const TOO_SMALL = { en: 'The model on your computer is too small for this app. On the computer, open Apps and choose a stronger model.', zh: '你电脑上的模型太小，做不出这个应用。请在电脑上打开“应用”，选一个更强的模型。', 'zh-Hant': '你電腦上的模型太小，做不出這個應用。請在電腦上打開「應用」，選一個更強的模型。' };
-// Finished, and its file could not be written that second: why, while it is tried again. Short: the picture has two lines for it
-const NOT_YET = {
-  held: { en: 'Not saved yet: another program may be using its file.', zh: '还没保存：可能有别的程序正在用它的文件。', 'zh-Hant': '還沒儲存：可能有別的程式正在用它的檔案。' },
-  full: { en: 'Not saved yet: the disk is full. Free some space.', zh: '还没保存：电脑没有空间了，请腾出一些。', 'zh-Hant': '還沒儲存：電腦沒有空間了，請騰出一些。' },
-};
-/** Which of the two an error of the store is (it says it in plain words, with status 500), or '': one that waiting does not change. */
-const notYet = (e) => (['ENOSPC', 'EDQUOT'].some((code) => e.code === code || e.message === plainSaveError({ code })) ? 'full' : e.status === 500 || e.code === 'held' || ['EBUSY', 'EACCES', 'EPERM'].includes(e.code) ? 'held' : '');
+// Finished, and its file was held that second: said while it is tried again. Short: the picture has two lines for it
+const NOT_YET = { en: 'Not saved yet: another program may be using its file.', zh: '还没保存：可能有别的程序正在用它的文件。', 'zh-Hant': '還沒儲存：可能有別的程式正在用它的檔案。' };
+/** Is it an error of the store that can be over in a few seconds? (It says it in plain words, with status 500.) A full disk is not: somebody has to make room first. */
+const notYet = (e) => !['ENOSPC', 'EDQUOT'].some((code) => e.code === code || e.message === plainSaveError({ code })) && (e.status === 500 || e.code === 'held' || ['EBUSY', 'EACCES', 'EPERM'].includes(e.code));
 const OPEN_QUESTION = { en: 'What should the app do?', zh: '这个应用要做什么？', 'zh-Hant': '這個應用要做什麼？' };
 
 // Off means off: what is shown where a build was under way when its switch was pressed
@@ -354,16 +351,15 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     }
   }
 
-  /** Saves what is finished. A file that is held, or a full disk, is often free again seconds later: the app waits in memory
+  /** Saves what is finished. A file that is held is often free again seconds later: the app waits in memory
    *  meanwhile, for a minute, and nothing is asked of the model again. "Stop" and "forget everything" end the wait. */
   async function saved(job, save) {
     const t0 = performance.now(), off = job.stop.signal;
     for (;;) {
       try { save(); job.saving = ''; return; } catch (e) {
-        const why = notYet(e);
-        if (!why || performance.now() - t0 >= mostMs) { job.saving = ''; throw e; }
-        if (!job.saving) log(`a finished app could not be saved yet (${why === 'full' ? 'no room' : 'its file is held'}); it is tried again for a minute`);
-        job.saving = NOT_YET[why][job.lang] ?? NOT_YET[why].en;
+        if (!notYet(e) || performance.now() - t0 >= mostMs) { job.saving = ''; throw e; }
+        if (!job.saving) log(`a finished app could not be saved yet (its file is held); it is tried again for a minute`);
+        job.saving = NOT_YET[job.lang] ?? NOT_YET.en;
       }
       await new Promise((done) => { const go = () => { clearTimeout(timer); off.removeEventListener('abort', go); done(); }, timer = setTimeout(go, againMs); off.addEventListener('abort', go); });
       if (off.aborted) return;

@@ -130,7 +130,7 @@ test('the file with the code is held at the start: it is waited for, and never r
   try {
     makeSeal({ file, token, wasThere: false }).keep(); const before = fs.readFileSync(file, 'utf8'), code = savedCode(file, token);
     const short = held(t, file, { times: 20, code: 'EBUSY' }); makeSeal({ file, token, wasThere: true }).keep(); short(); assert.equal(savedCode(file, token), code, 'two seconds');
-    const never = held(t, file); assert.throws(() => makeSeal({ file, token, wasThere: true }), /cannot be opened: .*\.bridge-seal.*start CanUEven again/s); never();
+    const never = held(t, file); assert.throws(() => makeSeal({ file, token, wasThere: true }), /cannot be opened: .*\.bridge-seal.*start CanUEven again.*delete that file and also \.bridge-token/s); never();
     assert.equal(fs.readFileSync(file, 'utf8'), before);
   } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
 });

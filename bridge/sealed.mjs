@@ -34,8 +34,8 @@ export function savedCode(file, token) { const { o } = reading(file); return goo
  *  what belongs to the key in the file is then left alone. log: what the window is told. */
 export function makeSeal({ file, token, wasThere, given = false, log = () => {}, now = () => Date.now() }) {
   const { there, o, shut: closed } = reading(file, AT_START), mine = good(o, token);
-  // a new code in its place would end the code of every phone
-  if (closed) throw new Error(`The file with the code for the phone cannot be opened: ${file}. Close other programs that use it, then start CanUEven again. If that does not help, delete that file and scan the new code on Home with every phone.`);
+  // a new code in its place would end the code of every phone. Without this file alone, old codes that others can read on the Wi-Fi would work again
+  if (closed) throw new Error(`The file with the code for the phone cannot be opened: ${file}. Close other programs that use it, then start CanUEven again. If that does not help, delete that file and also .bridge-token beside it, always both, and then scan the new code on Home with every phone.`);
   const state = mine ? o : fresh(token, !wasThere || (there && !good(o, null)));   // a damaged file: an old code stays closed
   let keeps = mine || !(there && given), saved = mine;
   const lines = new Map();                                     // connections, by their id: only in memory, so a restart ends them all

@@ -1154,8 +1154,10 @@ test('glasses: a plain reply that stops coming in time is reported as slow', asy
 
 const LOST_TEXT = "Can't reach the computer. It may have been done: look before you say it again.";
 test('glasses: a connection that breaks while the answer comes in is reported as lost, and nobody is told to say it again unseen', async () => {
-  const r = await runPage({ ask: 'drop', steps: voiceQuestion });
+  const r = await runPage({ ask: 'drop-order', steps: voiceQuestion });
   assert.equal(drawn(r).at(-1), `${LOST_TEXT}\nTap to talk.`);
+  // nothing is done for a plain question, so that one may be asked again
+  assert.equal(drawn(await runPage({ ask: 'drop', steps: voiceQuestion })).at(-1), 'The connection to the computer was lost.\nTap to try again.');
 });
 
 test('a computer that cannot be reached at all is still reported as that', async () => {
@@ -1381,7 +1383,7 @@ test('with an app in use, an answer that breaks off after it arrived says that i
   const r = await runPage({ tool: { kind: 'app', do: 'run', app: { id: 'a', name: 'Score' }, lang: 'en', view }, steps: async (page) => {
     window.askText('open score');
     await page.until('the board', () => page.drawn().at(-1).includes('Score 1 : 0'));
-    page.opts.ask = 'drop';
+    page.opts.ask = 'drop-order';
     window.askText('our point');
     await page.until('the doubt', () => document.getElementById('st').textContent.includes('It may have been done'));
   } });
