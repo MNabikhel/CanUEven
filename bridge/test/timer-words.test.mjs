@@ -317,3 +317,9 @@ test('"the ten minute timer" is no reminder either, nor is "timer" in a Chinese 
     [[], PLANTS, 'cancel the ten minute reminder'], [[], ZH, '取消十分钟的提醒'], [['- 600', '浇花 600'], ZH, '设一个十分钟的 timer'], [[], TEN, 'cancel the ten minute timer'],
   ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
 });
+
+test('"By how much?" with two timers that have no name: the answer is for the one last spoken of', async () => {
+  const two = ['set a timer for five minutes', 'set a timer for ten minutes'];
+  assert.deepEqual((await session(...two, 'make the timer longer', 'two minutes')).timers, ['- 300', '- 720']);
+  assert.deepEqual((await session(...two, 'make the timer shorter', 'two minutes')).timers, ['- 300', '- 480']);
+});

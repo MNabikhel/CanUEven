@@ -140,7 +140,7 @@ export function follow(text, ctx) {
     asked = { at: Date.now(), take: (r, now) => {
       if (NOT_AT_ALL.test(r)) { asked = null; return { ask: zh ? '好。什么都没有改。' : 'OK. Nothing was changed.' }; }
       const much = (HOW_MUCH.exec(r) ?? ZH_HOW_MUCH.exec(r))?.[1] ?? (MINUTES.test(r) ? `${MINUTES.exec(r)[1]} minutes` : ''), all = now.about?.timers ?? now.timers ?? [], han = /\p{Script=Han}/u.test(much);
-      const it = all.find((x) => x.label === label && Boolean(x.at || x.remind) === Boolean(one?.at || one?.remind));
+      const it = all.find((x) => x.label === label && Boolean(x.at || x.remind) === Boolean(one?.at || one?.remind) && (!one || x.seconds === one.seconds));   // two without a name: by their length
       if (!much || !it) return null;                                       // it has ended since
       // "the timer" is never a reminder (talk/timer.mjs says so)
       const name = /timer|计时|計時|定时|定時/u.test(s) && (it.at || it.remind) ? (han ? '计时器' : 'the timer') : one ? ref(it, all, han) : han ? '计时器' : 'the timer';
