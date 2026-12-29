@@ -129,6 +129,10 @@ test('on Apps the field is there without an AI: a simple app is made, and anothe
 /** Is it on the screen, above the line at the foot? */
 const seen = (page, selector) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(), foot = document.querySelector('#chat').getBoundingClientRect().top; return r.height > 0 && r.top >= 0 && r.bottom <= foot + 1; }, selector);
 const type = async (page, text) => { const line = page.locator('#chat').locator('textarea, input').first(); await line.fill(text); await line.press('Enter'); };
+/** Sums on the line at the foot, each once the one before is answered: an Enter meanwhile would stop that one. */
+const sums = async (page, ...these) => { for (const [a, b] of these) { await type(page, `${a} times ${b}`); await until(`${a} times ${b}`, async () => `${await words(page)} ${await page.locator('#chat').textContent()}`.includes(String(a * b)) && !(await page.locator('#chat').getByText('Stop', { exact: true }).count())); } };
+/** Holds back what is asked from now on. on: it was sent and waits; go: let it through. */
+const holds = async (page) => { let go, on = false; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { on = true; await held; await r.continue(); }); return { go: () => go(), on: () => on }; };
 const open_ = (page) => page.evaluate(() => document.querySelector('.screen:not([hidden])').id);
 
 test('a free question on the line at the foot stays on Home and brings the choice of an AI; a sum stands on the display', { skip: why }, async (t) => {
@@ -211,9 +215,9 @@ test('pressed quickly, all three sentences are done; whoever goes to Settings me
   await page.evaluate(() => { for (const b of document.querySelectorAll('#home-sentences button')) b.click(); });
   for (const [what, want] of [['the timer', /^Timer\s+(?:10:00|9:5\d)/], ['the list', /milk[\s\S]*eggs/], ['the app', /Push-Ups\s+0 today/]]) await until(what, async () => (await page.evaluate(() => window.seenOnLens)).some((s) => want.test(s)));
   assert.deepEqual((await w.get('pc/own-apps', { from: 'computer' })).json.apps.filter((a) => !a.included).map((a) => a.name), ['Push-Ups']);
-  let go; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { await held; await r.continue(); });
+  const late = await holds(page);
   await page.evaluate(() => { const all = document.querySelectorAll('#home-sentences button'); all[0].click(); all[2].click(); });
-  await page.locator('#menu [data-go="settings"]').click(); go(); await page.waitForTimeout(1500); assert.equal(await open_(page), 'settings');
+  await until('on its way', late.on); await page.locator('#menu [data-go="settings"]').click(); late.go(); await page.waitForTimeout(1500); assert.equal(await open_(page), 'settings');
 });
 
 test('three sentences pressed quickly are done in that order, also when the first look at the apps comes back late', { skip: why }, async (t) => {
@@ -228,16 +232,16 @@ test('three sentences pressed quickly are done in that order, also when the firs
 
 test('forgetting the conversation: a late answer is thrown away, and a timer or an app that is open stays', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
-  const forget = async () => { for (const sum of ['12 times 12', '12 times 13']) { await type(page, sum); await page.waitForTimeout(400); } await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
-  await forget(); let go; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { await held; await r.continue(); });
-  await page.evaluate(() => document.querySelectorAll('#home-sentences button')[2].click());                       // on its way
+  const forget = async () => { await sums(page, [12, 12], [12, 13]); await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
+  await forget(); const late = await holds(page);
+  await page.evaluate(() => document.querySelectorAll('#home-sentences button')[2].click()); await until('on its way', late.on);
   await page.locator('#chat').getByText('Forget it now', { exact: true }).click(); await until('empty', async () => !/156/.test(await words(page)));
   await type(page, 'set a timer for nine minutes'); await until('the timer', async () => /Timer\s+(?:9:00|8:5\d)/.test(await words(page)));
-  go(); await page.waitForTimeout(1500); assert.match(await words(page), /Timer\s+(?:9:00|8:5\d)/, 'the old answer changes nothing');
+  late.go(); await page.waitForTimeout(1500); assert.match(await words(page), /Timer\s+(?:9:00|8:5\d)/, 'the old answer changes nothing');
   await page.unroute('**/ask-text*'); await page.locator('#home-sentences button').nth(1).click(); await until('the app', async () => /0 today/.test(await words(page)));
   const id = (await w.get('pc/own-apps', { from: 'computer' })).json.apps.find((a) => a.name === 'Push-Ups').id;
   await page.goto(`${page.url().split('#')[0]}#app-${id}`); await page.reload(); await until('its own screen', async () => /0 today/.test(await words(page)));
-  for (const sum of ['12 times 14', '12 times 15']) { await type(page, sum); await page.waitForTimeout(500); } const at = page.url();
+  await sums(page, [12, 14], [12, 15]); const at = page.url();
   await page.evaluate(() => { const b = [...document.querySelectorAll('#chat button')].find((x) => x.textContent === 'Earlier'); b?.click(); }); await page.waitForTimeout(300);
   const had = await page.evaluate(() => { const b = [...document.querySelectorAll('#chat button')].find((x) => x.textContent === 'Forget it now'); b?.click(); return Boolean(b); });
   await page.waitForTimeout(700); assert.ok(had, 'it was forgotten'); assert.equal(page.url(), at, 'the app stays on its screen');
