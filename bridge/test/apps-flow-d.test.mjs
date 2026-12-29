@@ -88,3 +88,30 @@ test('Money Tank: the sentence its own screen teaches is heard with the app clos
   for (const text of ['小明花了8块', '午饭花了8块贵吗', '午饭花了多少钱', '午饭花了很多钱', '还有多少', '还剩多少时间']) assert.equal(await hears('money-tank', text, { kept: water() }), null, text);
   for (const text of ['我还剩多少钱', '还有多少预算', '预算还剩多少', '预算还有多少钱']) assert.ok((await hears('money-tank', text, { kept: water() }))?.found.ask, text);
 });
+
+// ---- Friend Sky
+const NIGHT = new Date(2026, 11, 22, 20, 0), LONG_AGO = +new Date(2026, 11, 2, 12);
+const friends = (...names) => ({ people: names.map((name, i) => ({ name, circle: '', last: LONG_AGO, x: 100 + 70 * i, y: 100, note: '' })) });
+const daysSince = (h, name) => 22 - new Date(h.kept.people.find((p) => p.name === name).last).getDate();
+
+test('Friend Sky: the ordinary ways to say that you talked are heard with the app closed', async () => {
+  const kept = friends('妈妈', '李雷', '王芳', 'Mum', 'Li Lei', 'Anna');
+  for (const [text, who, days] of [['跟妈妈视频了', '妈妈', 0], ['昨晚跟妈妈视频了', '妈妈', 1], ['刚跟妈妈打了电话', '妈妈', 0], ['跟妈妈打电话了', '妈妈', 0], ['给妈妈打过电话了', '妈妈', 0], ['昨晚给妈妈打了电话', '妈妈', 1], ['今天见到王芳了', '王芳', 0], ['我刚跟李雷聊过', '李雷', 0], ['跟媽媽視訊了', '妈妈', 0],
+    ['I video called Mum', 'Mum', 0], ['just got off the phone with Mum', 'Mum', 0], ['I just got off the phone with Mum', 'Mum', 0], ['I FaceTimed Li Lei', 'Li Lei', 0], ['I met with Anna', 'Anna', 0], ['I chatted with Anna', 'Anna', 0]]) {
+    const h = await hears('friend-sky', text, { kept, at: NIGHT }); assert.equal(h?.mine, true, text); assert.equal(daysSince(h, who), days, text);
+  }
+  // nobody of the sky, or a question
+  for (const text of ['跟老板打了电话', '跟客户视频了', '见到彩虹了', '给妈妈打过电话了吗', '昨晚跟妈妈视频了吗', '跟妈妈聊过离婚的事', 'I video called the bank', 'I got off the phone with the bank']) assert.notEqual((await hears('friend-sky', text, { kept, at: NIGHT }))?.mine, true, text);
+});
+
+test('Friend Sky: 把李雷删掉 takes 李雷 out, and no sentence about a name becomes a star', async () => {
+  for (const text of ['把李雷删掉', '把李雷删了', '请把李雷去掉吧', '把李雷刪掉']) {
+    const a = open('friend-sky', { lang: 'zh', at: NIGHT, kept: friends('李雷', '王芳') }); await a.start(); await a.say(text); assert.deepEqual(a.kept.people.map((p) => p.name), ['王芳'], text);
+    await a.up(); assert.equal(a.kept.people.length, 2, 'a swipe brings the star back');
+  }
+  for (const text of ['李雷改成李磊', '把小赵删掉', '把李雷的提醒删掉']) {
+    const a = open('friend-sky', { lang: 'zh', at: NIGHT, kept: friends('李雷', '王芳') }); await a.start(); await a.say(text); assert.deepEqual((a.kept.people).map((p) => p.name), ['李雷', '王芳'], text);
+  }
+  // a star that got such a name before can still be taken out
+  const a = open('friend-sky', { lang: 'zh', at: NIGHT, kept: friends('李雷', '把李雷删掉') }); await a.start(); await a.say('删掉把李雷删掉'); assert.deepEqual(a.kept.people.map((p) => p.name), ['李雷']);
+});
