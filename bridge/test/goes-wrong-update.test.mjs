@@ -1,13 +1,13 @@
 // An update that was cut off part-way, and something else gone wrong by the next start.
 // Made-up copies in a temporary folder; nothing is downloaded.
-import test, { after } from 'node:test';
+import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { applyStaged } from '../update.mjs';
 import { cleanEnv } from './helpers.mjs';
@@ -78,17 +78,6 @@ test('put back after a damaged download: the record of the cut-off install is cl
   assert.equal(JSON.parse(copy.read('bridge/.local/previous/previous.json')).finished, true);   // or a later start takes it for half done
 });
 
-test('cut off, damaged, and a kept file is gone too: not started, and the window says how to get out without losing anything', async () => {
-  const copy = cutOff();
-  withLauncher(copy);
-  fs.rmSync(path.join(copy.local, 'update', 'staged', 'bridge', 'server.mjs'));
-  fs.rmSync(path.join(copy.local, 'previous', 'files', 'bridge', 'a.mjs'));
-  const r = await launchWithPortTaken(copy);
-  assert.equal(r.status, 1);
-  assert.match(r.stdout, /only partly installed/);
-  assert.match(r.stdout, /ZIP[\s\S]*next to this folder[\s\S]*Keep this folder/);
-});
-
 /** The real launcher in the copy, with stand-ins for what it loads afterwards. */
 function withLauncher(copy) {
   for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'lib.mjs', 'settings.mjs', 'copilot-models.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));
@@ -102,9 +91,22 @@ async function launchWithPortTaken(copy) {
   const other = net.createServer();
   await new Promise((r) => other.listen(port, '127.0.0.1', r));
   try {
-    return spawnSync(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], { encoding: 'utf8', timeout: 60000, env: cleanEnv({ PORT: String(port), HOST: '127.0.0.1', DATA_DIR: undefined }) });
+    return await new Promise((r) => { execFile(process.execPath, [path.join(copy.dir, 'bridge', 'app', 'launch.mjs')], { encoding: 'utf8', timeout: 60000, env: cleanEnv({ PORT: String(port), HOST: '127.0.0.1', DATA_DIR: undefined }) }, (e, stdout, stderr) => r({ status: e ? e.code : 0, stdout, stderr })); });
   } finally { await new Promise((r) => other.close(r)); }
 }
+
+// Each waits for a launcher that asks the taken port a few times: side by side.
+describe('another program holds the port', { concurrency: 2 }, () => {
+test('cut off, damaged, and a kept file is gone too: not started, and the window says how to get out without losing anything', async () => {
+  const copy = cutOff();
+  withLauncher(copy);
+  fs.rmSync(path.join(copy.local, 'update', 'staged', 'bridge', 'server.mjs'));
+  fs.rmSync(path.join(copy.local, 'previous', 'files', 'bridge', 'a.mjs'));
+  const r = await launchWithPortTaken(copy);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /only partly installed/);
+  assert.match(r.stdout, /ZIP[\s\S]*next to this folder[\s\S]*Keep this folder/);
+});
 
 test('cut off, and another program holds the port: a half-installed copy is not started', async () => {
   const copy = cutOff();
@@ -113,6 +115,7 @@ test('cut off, and another program holds the port: a half-installed copy is not 
   assert.match(r.stdout, /version 2\.0\.0 is installed/, r.stdout + r.stderr);
   assert.match(r.stdout, /THE APP OF 2\.0\.0 STARTED/, r.stderr);
   assert.doesNotMatch(r.stdout, /THE APP OF 1\.0\.0/);
+});
 });
 
 test('put back after a cut: no half-written copy of a new file is left behind', (t) => {
