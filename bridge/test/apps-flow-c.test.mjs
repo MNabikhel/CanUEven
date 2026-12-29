@@ -110,3 +110,13 @@ test('Ready Together: "the chicken is in" starts the dish as the tap does, and o
   for (const said of ['the light is on', 'the results are in', 'the fish is in', '衣服放进去了']) assert.ok(!(await hears('ready-together', said, { at, kept: dinner() }))?.mine, said);
   const planned = dinner(); planned.plan.going = false; assert.ok(!(await hears('ready-together', 'the chicken is in', { at, kept: planned }))?.mine, 'not started yet'); assert.ok(!(await hears('ready-together', 'the chicken is in', { at }))?.mine);
 });
+
+// ---- found when the whole change was read once more
+test('Last Time: a question notes no dose, whether it is said with a rising voice or about somebody else', async () => {
+  const kept = list(['Took the pill', 26]);
+  for (const said of ['Took the pill?', 'I took the pill?', 'gave the baby her medicine?', 'locked the door?', '吃了药？', '锁门了？', 'did Tom take the pill', 'did you take the pill', 'did the baby take her medicine']) {
+    for (const before of [undefined, kept]) { const a = open('last-time', { at, says: [said], lang: /\p{Script=Han}/u.test(said) ? 'zh' : 'en', kept: structuredClone(before) }); await a.start(); if (before) await a.down(); await a.tap(); assert.deepEqual(a.kept.things ?? [], before?.things ?? [], `${said}\n${a.text}`); }
+    assert.ok(!(await hears('last-time', said, { at, kept: {} }))?.mine, `closed: ${said}`);
+  }
+  for (const said of ['did the dishes', 'did the laundry', 'I took the pill']) { const a = open('last-time', { at, says: [said] }); await a.start(); await a.tap(); assert.equal(a.kept.things?.length, 1, said); }
+});

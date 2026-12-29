@@ -193,8 +193,10 @@ function meant({ name, anyone }) {
 /** The name in a Chinese question: 花浇了 is 浇花, 喂的宝宝 is 喂宝宝. */
 const turned = (s) => s.replace(/^把/, '').replace(/^([^给給浇澆喂餵換换洗遛吃].*?)(?:今天|刚才|剛才|已经|已經)?([浇澆喂餵换換洗倒遛吃锁鎖关關拖擦剪量])了$/, '$2$1').replace(/^((?:[给給].+?)?[浇澆喂餵换換洗倒遛吃])的/, '$1');
 function understand(text, now) {
-  const asks = /^(?:when|how long|(?:did|have) (?:i|we)|what time)\b|什么时候|甚麼時候|什麼時候|几点|幾點|哪天|多久|[吗嗎][？?。]?$/i.test(text.trim());
+  const asks = /^(?:when|how long|(?:did|have) (?:i|we)|what time)\b|什么时候|甚麼時候|什麼時候|几点|幾點|哪天|多久|[吗嗎][？?。]?$|[?？]$/i.test(text.trim());
   if (asks) { const name = tidy(text.replace(/^(?:when (?:did|was the last time|have) (?:i|we)(?: last)?|when was the last time (?:that )?(?:i|we)|how long (?:ago (?:did|have) (?:i|we)|since i|is it since i)|what time did i|(?:did|have) (?:i|we))\s*(?:last|already)?/i, '').replace(/上次|上一次|(?:是)?(?:什么|甚麼|什麼)[时時]候|几点|幾點|哪天|多久(?:[没沒]有?)?|[吗嗎]|是/g, '')), t = turned(name); return { asks, name: t, anyone: /了$/.test(name) && t !== name && !/^我/.test(text) }; }      // 药吃了吗 does not say whose
+  // "did Tom take the pill" asks about Tom: nothing is noted, and nobody here can tell
+  if (/^(?:did|has|does)\s+(?:\S+\s+){1,3}?(?:take|taken|have|had|give|given|feed|fed|get|got|gotten|use|used|eat|eaten)\b/i.test(text)) return { not: true };
   if (/\b(?:didn't|did not|haven't|have not|hasn't|don't|never|forgot|not)\b|[没沒]|忘/i.test(text.replace(/’/g, "'"))) return { not: true };
   const [rest, time] = timeIn(text, now);
   return { name: tidy(rest).replace(/^把(.+?)(打[扫掃]|清理|清洗|[^了])了$/, '$2了$1'), time };       // "把垃圾倒了" is "倒了垃圾"
