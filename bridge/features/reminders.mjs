@@ -556,9 +556,9 @@ function offer(o) {
 
 /** For "never mind" (takeback.mjs): what waits for its tap is dropped. 'done' when the tap came first. */
 export const reminderDone = (id) => Boolean(offers.get(id)?.done);   // already tapped: "cancel that" is then for this file, which asks first
-/** For "undo" (takeback.mjs) soon after the tap that removed them: can they still come back? They are held in memory only. */
+/** For "undo" (takeback.mjs) soon after the tap that removed them: when that was, while they can still come back; else 0. They are held in memory only. */
 const BACK_MS = 3 * 60000;
-export const removedJustNow = (id) => { const o = offers.get(id); return Boolean(o?.gone && Date.now() - o.doneAt <= BACK_MS); };
+export const removedJustNow = (id) => { const o = offers.get(id); return o?.gone && Date.now() - o.doneAt <= BACK_MS ? o.doneAt : 0; };
 /** How many of the saved ones that are. */
 export const heldRemoved = (id) => offers.get(id)?.gone?.length ?? 0;
 /** Puts them back in the file. Answers '' when that is done, or what to say. */
