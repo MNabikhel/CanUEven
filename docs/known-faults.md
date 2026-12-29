@@ -40,10 +40,6 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - When no speech model is on the computer yet and the network refuses the download, the glasses go on saying "Getting the
   speech model ready". **Settings** says the real reason.
-- After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
-  again on the glasses first.
-- "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
-  the words to reach it.
 - A text from the glasses that arrives while you look at another browser tab puts its dot on the tab only when you come
   back. The end of a focus round is shown on Try it only.
 

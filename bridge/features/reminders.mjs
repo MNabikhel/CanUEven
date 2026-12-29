@@ -563,6 +563,8 @@ export async function putBackRemoved(id, ctx) {
 }
 /** All that waits goes, and what was removed with it: the clock that ends its three minutes still knows it. */
 function dropOffers() { for (const o of offers.values()) delete o.gone; offers.clear(); }
+/** Does its question still wait for a tap (closes-card.mjs)? */
+export const reminderWaits = (id) => { const o = offers.get(id); return Boolean(o && !o.done && o.until > Date.now()); };
 export function withdrawReminder(id) {
   if (offers.get(id)?.done) return 'done';
   offers.delete(id);

@@ -6,6 +6,7 @@ import { hostOnInternet, lanInterfaces, hasSpeech } from '../lib.mjs';
 import { isHere } from './said.mjs';
 import { heardWords } from './interpreter.mjs';
 import { GROUPS, SAYINGS } from '../glasses/sayings.js';
+import { answersHeld } from './desk.mjs';
 import { askedBefore, pictureHeld } from './photo.mjs';
 import { inTaiwan } from './taiwan.mjs';
 
@@ -144,7 +145,7 @@ function inShort(disk, apps, zh) {
   const few = [...disk.filter((h) => h.few).map((h) => h.few), ...(apps ? [{ en: many(apps, 'app'), zh: `${apps} 个应用`, at: 'Apps' }] : [])], at = [...new Set(few.map((f) => (zh ? SCREENS[f.at] : f.at)))];
   return { what: few.map((f) => (zh ? f.zh : f.en)).join(zh ? '、' : ', '), at: at.length < 2 ? at.join('') : `${at.slice(0, -1).join(zh ? '、' : ', ')}${zh ? '和' : ' and '}${at.at(-1)}`, rest: disk.filter((h) => !h.few).map((h) => (zh ? h.zh : h.en)) };
 }
-const questions = (ctx) => ctx.talk().filter((m) => m.role === 'user').length;
+const questions = (ctx) => ctx.talk().filter((m) => m.role === 'user').length + answersHeld();
 
 /** The idle time after which the conversation is forgotten, as said. The timer can't be set for longer than 24 days. */
 function span(ms, zh) {
