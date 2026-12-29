@@ -79,7 +79,7 @@ export default {
     const nameOf = (t) => (t.label ? big(t.label) : t.at ? w().reminder : fill(w().named, { t: clock(t.seconds) }));
     /** How long until a time of day, in whole minutes: the display changes once a minute. */
     const until = (t) => { const all = Math.ceil(left(t) / 60), h = Math.floor(all / 60), m = all % 60; return left(t) < 60 ? w().soon : fill(!h ? w().inMinutes : m ? w().inBoth : w().inHours, { h, m }); };
-    /** On the first screen a time of day follows: "20:00 timer" would read as another one. */
+    /** "20 min timer", for where its time does not run beside it: "20:00 timer: stopped" reads like eight in the evening. */
     const lasts = (t) => { const m = Math.floor(t.seconds / 60), s = t.seconds % 60, words = !s ? w().minutes : m ? w().both : w().seconds; return t.label || t.at || !words ? nameOf(t) : fill(words, { m, s }); };
     const sorted = () => [...timers].sort((a, b) => left(a) - left(b));
     const ringing = () => timers.find((t) => t.rang);
@@ -123,7 +123,7 @@ export default {
       return t;
     }
     const DO = {
-      stop(t) { const name = nameOf(t); remove(t); return tell(fill(w().timerOff, { n: name })); },
+      stop(t) { const name = lasts(t); remove(t); return tell(fill(w().timerOff, { n: name })); },
       pause(t) { t.pausedAt ||= now(); return show(t); },
       resume(t) { goOn(t); return show(t); },
       restart(t) { ranOut.delete(t.id); t.at = false; t.from = now(); t.end = t.from + t.seconds * 1000; t.pausedAt = 0; return show(t); },
@@ -165,7 +165,7 @@ export default {
       if (late && !ringing()) ring(late);
       if (!timers.length || !back.length) return tell(it.did === 'start' && lang !== 'en' ? '已撤回。' : w().asWas);     // a new one is taken back, not restored
       if (back.length > 1) return showAll({ head: w().asWas });
-      view = { at: back[0].id, one: true, said: fill(w().back, { n: nameOf(back[0]) }), until: now() + SAID_MS };
+      view = { at: back[0].id, one: true, said: fill(w().back, { n: lasts(back[0]) }), until: now() + SAID_MS };
       return open();
     }
     /** "No, the other one": the last change is taken back and done to the other timer; with more of them the list asks which. */
@@ -249,7 +249,7 @@ export default {
         if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.clock && !tool.instead) {
           const up = tool.reminder && ringing() && !reminder(ringing()) ? null : ringing();
           const it = up ?? (late && (!tool.reminder || reminder(late)) ? late : null);
-          if (it) { over(it); silenced = null; return tell(fill(t.timerOff, { n: nameOf(it) })); }      // stopped: nothing brings it back
+          if (it) { over(it); silenced = null; return tell(fill(t.timerOff, { n: lasts(it) })); }      // stopped: nothing brings it back
         }
         // too much was taken off and it rang at once: "undo" brings the time back
         if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
@@ -277,7 +277,7 @@ export default {
         const hushed = silenced && now() - silenced.when < 60000 && !tool.all && ['stop', 'add', 'restart'].includes(tool.do) ? silenced.t : null;
         silenced = null;
         if (hushed && (!tool.reminder || reminder(hushed)) && meant(tool, [hushed]).length) {
-          if (tool.do === 'stop') { over(hushed); return tell(fill(t.timerOff, { n: nameOf(hushed) })); }
+          if (tool.do === 'stop') { over(hushed); return tell(fill(t.timerOff, { n: lasts(hushed) })); }
           if (tool.do === 'add') hushed.end = now();
           hushed.rang = 0;
           if (!timers.includes(hushed)) timers.push(hushed);
@@ -286,7 +286,7 @@ export default {
         if (tool.do === 'undo') return undo();
         if (tool.do === 'other') return other();
         // "stop" said over the one that rang, which holding to talk has taken off the display: not for another that runs
-        if (late && tool.do === 'stop' && !tool.all && (!tool.reminder || reminder(late)) && meant(tool, [late]).length) { over(late); return tell(fill(t.timerOff, { n: nameOf(late) })); }
+        if (late && tool.do === 'stop' && !tool.all && (!tool.reminder || reminder(late)) && meant(tool, [late]).length) { over(late); return tell(fill(t.timerOff, { n: lasts(late) })); }
         if (late && ['add', 'restart', 'set'].includes(tool.do)) {         // "two more minutes" to the one that has just rung
           const there = timers.includes(late);
           if (!there) timers.push(late);
@@ -382,7 +382,7 @@ export default {
       quietly(tool) {
         const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : tool.reminder ? timers.filter((x) => x.at || x.remind) : timers.length ? meant(tool) : [];
         if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all) || (!tool.all && unsure(tool, found))) return null;
-        const was = found.map((t) => [t, { ...t }]), names = found.map(nameOf);
+        const was = found.map((t) => [t, { ...t }]), names = found.map(lasts);
         for (const t of found) QUIET[tool.do](t, tool.seconds);
         return { names, undo() { for (const [t, before] of was) if (tool.do === 'stop') { if (!timers.includes(t)) timers.push(t); } else Object.assign(t, { from: before.from, end: before.end, pausedAt: before.pausedAt, at: before.at }); } };
       },
@@ -484,7 +484,7 @@ export default {
         const it = view.one && !view.gone && !waiting() ? at() : null;
         if (!it?.pausedAt) return undefined;
         changes('stop', [it]); remove(it);
-        view = { gone: nameOf(it), until: now() + GONE_MS };          // the taking back that "undo" does, a tap away
+        view = { gone: lasts(it), until: now() + GONE_MS };          // the taking back that "undo" does, a tap away
         return STAY;
       },
       /** A question or a hold took the display. Who has seen it ring knows; one that stood there for a moment only rings again when the display is free. */

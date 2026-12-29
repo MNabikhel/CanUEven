@@ -366,6 +366,17 @@ test('a timer that is up while a slow answer is worked out has one short line fo
   const kept = setUp({ free: () => false, get: async (n) => (n === 'reminders-due' ? { due: [{ id: 'r', at: 1, label: 'Call Ann', lang: 'en' }] } : {}), post: async () => ({}) }); kept.pass(2); await new Promise((r) => { setTimeout(r, 5); }); kept.pass(1); assert.equal(kept.tools.dueNow, '');
 });
 
+test('a timer without a name is told by its length in minutes when it is stopped, taken off or brought back: "10:00 timer" reads like ten o\'clock', () => {
+  for (const [lang, name] of [['en', '10 min timer'], ['zh', '10分钟计时'], ['zh-Hant', '10分鐘計時']]) {
+    const g = setUp(), start = { kind: 'timer', do: 'start', seconds: 600, label: '', lang }, has = () => { assert.ok(g.screen.includes(name), g.screen); assert.doesNotMatch(g.screen, /10:00 /); };
+    g.tools.take(start); g.pass(5); g.tools.take({ kind: 'timer', do: 'stop', lang }); has();
+    g.tools.take({ kind: 'timer', do: 'undo', lang }); has();
+    g.pass(10); g.tools.tap(); g.tools.close(); has();                                                 // paused, then taken off by hand
+    const rung = setUp(); rung.tools.take({ ...start, seconds: 600 }); rung.pass(601); assert.ok(rung.tools.rings); rung.tools.take({ kind: 'timer', do: 'stop', lang }); assert.ok(rung.screen.includes(name), rung.screen);
+  }
+  const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'pasta', lang: 'en' }); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); assert.match(g.screen, /^Pasta: stopped\./);
+});
+
 test('a timer that lost the display to a late answer rings again, and the ones after it ring too', async () => {
   const soon = () => new Promise((r) => { setTimeout(r, 5); }), two = { kind: 'timer', do: 'start', lang: 'en', timers: [{ seconds: 5, label: 'pasta' }, { seconds: 30, label: 'eggs' }] };
   // "Send what your app holds?" was answered with a tap, and the answer comes while the timer rings: it waits behind it
