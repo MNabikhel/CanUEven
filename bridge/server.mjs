@@ -341,7 +341,18 @@ const sameService = (a, b) => a.provider.name === b.provider.name && (b.provider
  *  stays nearer: never to a service on the internet that was chosen since, while it waited its
  *  turn or while its speech was turned into text. */
 function notElsewhere(then, zh) {
+  if (then.unseen && cfg.provider.cloud) {
+    const who = decliner(cfg.provider);
+    throw Object.assign(new Error(!zh ? `Your AI is ${who} now. Ask again to send this there.` : cfg.chinese === 'traditional' ? `現在回答的是 ${who}。請再問一次，才會傳過去。` : `现在回答的是 ${who}。请再问一次，才会发过去。`), { status: 409 });
+  }
   if (far(cfg) && !sameService(then, cfg)) throw new Error(zh ? '设置刚刚改了，请再问一次。' : 'The settings were just changed. Ask again.');
+}
+
+/** The settings a request comes in with. unseen: its page still names another AI than the company that answers now, so
+ *  what is said there was not meant for that company, and no model gets it. The page looks again, and the next one goes. */
+function cameInWith(req) {
+  const shown = req.headers['x-canueven-shown'];
+  return cfg.provider.cloud && shown && shown !== cfg.provider.name ? { ...cfg, unseen: true } : cfg;
 }
 
 function chat(text, options = {}) {
@@ -685,7 +696,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     sendSight: (body) => sendSight(body, { cancel }),
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
-    later: (more = {}) => featureContext({ text, typed, encrypted, sealed, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
+    later: (more = {}) => featureContext({ text, typed, encrypted, sealed, here, hour12, cameWith, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null, exact = false, free = null }) => {
       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
@@ -765,7 +776,7 @@ const newWindow = (body) => { if (cfg.builder?.provider.cloud && body?.since ===
 async function featureAnswer(where, req, res, name, query) {
   const fn = featureRoute(where, req.method, name);
   if (!fn) return notFound(res);
-  const cameWith = cfg;
+  const cameWith = cameInWith(req);
   let body = null;
   if (req.method === 'POST') {
     const raw = await readBody(req, fn.most ?? MAX_BODY, 'That is too big to send.');
@@ -2281,7 +2292,7 @@ async function api(req, res, route, query) {
   const [, version, named] = (req.method === 'GET' && route.match(/^v\/([0-9a-f]{16})\/(.+\.js)$/)) || [];
   route = named ?? route;
   if ((req.method === 'GET' || req.method === 'HEAD' ? readFromAnotherSite(req) : fromAnotherSite(req))) return send(res, 403, 'text/plain', 'not from this app');
-  const t0 = Date.now(), cameWith = cfg;                                  // the settings as they are when it comes in
+  const t0 = Date.now(), cameWith = cameInWith(req);                       // the settings as they are when it comes in
   req.cameWith = cameWith;
   const local = onThisPc(req);
   const encrypted = local || arrivedEncrypted(req);
@@ -2390,7 +2401,7 @@ async function api(req, res, route, query) {
       if (workIqLeftAt > t0 - seconds * 1000) return finish({ heard: '', reply: WORK_IQ_STOPPED, ...(page ? { forget: true } : {}) });
     }
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
-    notElsewhere(cameWith, isChinese(text));
+    if (!cameWith.unseen) notElsewhere(cameWith, isChinese(text));       // unseen: a timer needs no AI and is set; answer() and ctx.write refuse the rest
     const tools = fromTools(req.headers['x-tools']);
     // "yes" to "Did you mean ...?": the line on the display, as if it had been tapped. Of several, which one is asked, and nothing is done
     const yes = route !== 'ask-again' && tools.offered?.length && !maker.answering() && saysYes(text) ? tools.offered : [];
