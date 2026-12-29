@@ -1275,12 +1275,14 @@ async function betterSpeech(name, force, started) {
   const fetched = !modelHere(folder, MODEL);
   if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, get: speechGet, signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
   let speech;
-  try { speech = await openModel(folder, ort); } catch (e) {
+  try {
+    speech = await openModel(folder, ort);
+    if (!(await speech.works())) { await speech.close(); throw new Error('the model answers nothing on this processor'); }
+  } catch (e) {
     const plain = notOpened(e);
-    if (!fetched && await removeDamaged(folder)) return betterSpeech(name, force, started);   // its files were damaged: once more from the start
+    if (!fetched && await removeDamaged(folder, MODEL)) return betterSpeech(name, force, started);   // its files were damaged, or the older ones that not every processor can use: once more from the start
     throw plain;
   }
-  await speech.hear(new Float32Array(16000));                             // warm up so the first question is not slow
   speechRetry.clear(name);
   if (fetched) sayHeard();
   return { hear: speech.hear, live: true };

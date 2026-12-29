@@ -12,13 +12,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-// One fixed version of the model: a file that is not exactly this one is never opened.
+// One fixed version of the model: a file that is not exactly this one is never downloaded. The version before it
+// (c5b11673...) has the same size and wrote nothing at all on processors without VNNI, as many older laptops are.
+// Where it works it stays; where it does not, "works" says so and server.mjs has this one fetched.
 export const MODEL = {
   name: 'SenseVoice Small', folder: 'sensevoice-small', mb: 243, languages: ['zh', 'en', 'yue', 'ja', 'ko'],
-  from: 'https://huggingface.co/istupakov/sensevoice-small-onnx/resolve/a337999258bda4ed94b108ef9d71c063afe10e98/',
+  from: 'https://huggingface.co/istupakov/sensevoice-small-onnx/resolve/8c681e60a8db3775512a35ae84c2b84266ab826e/',
   files: [
     { name: 'vocab.txt', bytes: 315894, sha256: '55941f4d8b6cc97ff3381bf995f26b1710b242ac6f941ef211f744dad225c8d4' },
-    { name: 'model.int8.onnx', bytes: 242918783, sha256: 'c5b11673ad57425a38778bd532c634a949270d0b5383cbccc92dc29cc62a903a' },
+    { name: 'model.int8.onnx', bytes: 242918783, sha256: '4d3ff33a575e6a36af06fcd9746a68039d11022c18162ee51a9c83afb64aa2e5' },
   ],
 };
 /** Can the standard model hear these languages? An empty list means any language: it cannot. */
@@ -139,6 +141,10 @@ export async function openModel(folder, ort) {
     return { ...text, language, ahead: languages.length > 1 ? firstScore(language) - Math.max(...languages.filter((l) => l !== language).map(firstScore)) : Infinity };
   }
   return {
+    /** Does the model answer on this processor? It says a language for any sound, also for silence: one that
+     *  says none hears nothing. The first run is slow, so this also makes the first question quick. */
+    async works() { return Boolean((await part(new Float32Array(RATE), { languages: [], words: [] })).language); },
+    close: () => session.release?.(),
     async hear(audio, { languages = [], words = [], parts = [] } = {}) {
       for (;;) {
         const start = parts.at(-1)?.end ?? 0, cut = whereToCut(audio, start);
