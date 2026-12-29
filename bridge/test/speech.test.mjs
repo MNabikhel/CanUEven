@@ -363,6 +363,15 @@ test('built-in speech: more sound than Whisper takes at once, and a model that i
   }
 });
 
+test('built-in speech: captions are told of a language that is not set in Settings, and of no other', async () => {
+  const pcm = Buffer.concat([tone, tone]), like = async (b, route) => { const r = await request(b.port, 'POST', k(route), { body: pcm, headers: { 'Content-Type': 'application/octet-stream' } }); assert.equal(r.json?.text, 'hello', b.log); return r.json.like?.en; };
+  const german = await startBridge({ FAKE_ASR_LANG: 'de' });
+  assert.equal(await like(german, 'do/captions-hear?look=1'), 'German'); assert.equal(await like(german, 'do/captions-hear?lang=en&look=1'), 'German', 'also when the phrase is taken for English');
+  assert.equal(await like(german, 'do/captions-hear'), undefined, 'nobody asked');
+  const one = await startBridge({ STT_LANGUAGE: 'en', FAKE_ASR_LANG: 'zh' }); assert.equal(await like(one, 'do/captions-hear?look=1'), 'Mandarin');
+  const set = await startBridge({ FAKE_ASR_LANG: 'zh' }); assert.equal(await like(set, 'do/captions-hear?look=1'), undefined);
+});
+
 test('built-in speech: with one language set, it is used without asking the model', async () => {
   const b = await startBridge({ STT_LANGUAGE: 'en', FAKE_ASR_LANG: 'zh' });
   const r = await request(b.port, 'POST', k('ask-audio'), { body: tone });

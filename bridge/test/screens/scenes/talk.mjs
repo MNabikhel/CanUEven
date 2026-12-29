@@ -72,6 +72,11 @@ async function captions(lang, zh, L, snap) {
   g = await on(1); snap('cap-one', g, 'one phrase');
   g = await on(3); snap('cap-held', g, 'numbers held on the top line');
   g = await on(8); snap('cap-long', g, 'the display full');
+  const LIKE = { code: 'es', en: 'Spanish', zh: L('Spanish', '西班牙语') };
+  let foreign = 0; const WRONG = L(['Two years after the war, the enemy was there.', 'The party started in the first street at 10:30 in the morning.', 'And the people went to the water.'], ['两年以后战争结束了。', '聚会早上十点半在第一条街开始。', '人们去了水边。']);
+  const spanish = (name) => (name.startsWith('captions-hear') ? { text: WRONG[foreign++ % WRONG.length], lang, held: [], like: LIKE } : null);
+  g = await on(3, { reply: spanish }); snap('cap-like', g, 'a language that is not set in Settings');
+  await g.say(2); snap('cap-like-later', g, 'the talk goes on, the hint does not come again'); g.tools.rest(); snap('cap-like-end', g, 'ended: what to say is still there');
   g.tools.up(); snap('cap-back', g, 'swiped up to read back');
   g = await on(0, { reply: (name) => (name.startsWith('captions-hear') ? { text: L('and then I think we should', '然后我觉得我们应该'), lang, held: [] } : null) });
   g.onSound(voice(2500)); await settle(); g.tools.tick(); snap('cap-unfinished', g, 'a phrase still being said');
