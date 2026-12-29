@@ -1,11 +1,11 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
+import { homeState, faultSaid, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
-import { KEYS_AT } from './panel/keys.js';
+import { KEYS_AT, CREDIT_AT } from './panel/keys.js';
 import { copilotPart, leftOut } from './panel/copilot.js';
 import { TRAINS } from './glasses/copilot-words.js';
 import { mirror } from './glasses/blocks.js';
@@ -267,6 +267,9 @@ function drawStatus() {
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
   $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
+  const creditAt = h && !h.llm.ok && h.llm.code === 'no credit' ? CREDIT_AT[h.llm.provider] : '', first = Boolean(creditAt);      // the blue button is what helps; Settings steps back
+  $('add-credit').hidden = !creditAt; if (creditAt) { $('add-credit').href = creditAt; news($('add-credit'), `Add credit at ${h.llm.provider}`); }
+  $('fix-first').hidden = !first; $('fix-open').className = first ? 'text' : 'btn next';
   // LM Studio has no chat model: one that suits this computer is a button away
   const offer = (noModel || tooBig) && !fetching() ? lm.suggestion : null;
   $('fix-model').hidden = !offer;
@@ -1053,7 +1056,7 @@ import('./panel/builder.js').then((m) => {
   ownApps = m.makeOwnApps({ $, call: post, look: (route) => call(route), leave: askToLeave, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
     say(text) { $('say').textContent = text; }, go: (name) => go(name, true),
     show: (id) => go(`app-${id}`, true), back: leaveApp, play: playOnScreen, stop: stopPlaying,
-    model: () => ({ ok: !health || health.llm.ok, none: Boolean(health?.llm.none), missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
+    model: () => ({ ok: !health || health.llm.ok, none: Boolean(health?.llm.none), missing: Boolean(lm?.missing || lm?.unopened), why: !health || health.llm.ok || health.llm.code === 'no model' || lm?.missing || lm?.unopened ? '' : faultSaid(health.llm), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
     known: async () => { if (!health) await refreshHealth(); },      // is there an AI: asked first, when somebody is faster than that answer
     chooseAi() { aiOpen = true; codeOpen = false; needsAi = false; go('home', true); drawStatus(); chat?.screen(); $('where-from').scrollIntoView({ block: 'nearest' }); },
     async startModel() { const r = await post('start-lm-studio').catch((e) => ({ why: e.message })); await refreshHealth(); return r.running ? '' : r.why; },

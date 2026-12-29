@@ -662,3 +662,25 @@ test('a list made on the computer says where it is, typed or pressed, and the fi
   await page.locator('#said-first').getByRole('button', { name: /What time is it in Tokyo/ }).click(); await page.locator('#try-note').waitFor({ state: 'hidden' });
   assert.deepEqual(page.faults, []);
 });
+
+/** The page as it is while the model in use has this fault. */
+const faulty = async (page, llm) => {
+  await page.route('**/health*', async (r) => { const got = await r.fetch(), said = await got.json(); await r.fulfill({ response: got, json: { ...said, ok: false, llm: { ...said.llm, none: undefined, ...llm() } } }); });
+  await page.reload(); await until('the fault', async () => (await page.locator('#home').getAttribute('data-state')) === 'fault');
+};
+const spent = (company) => () => ({ ok: false, cloud: true, provider: company, code: 'no credit', error: `The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask your question again.` });
+
+test('out of credit: the blue button leads to where that company takes it, Settings steps back, and Apps says the real fault', { skip: why }, async (t) => {
+  const w = await watched(t, {});
+  for (const [company, at, zh] of [['OpenAI', 'https://platform.openai.com/account/billing'], ['Anthropic', 'https://platform.claude.com/spending/billing', '到 Anthropic 充值']]) {
+    const page = await opened(t, w, zh ? { locale: 'zh-CN' } : {}); await faulty(page, spent(company));
+    const add = page.locator('#add-credit'); await add.waitFor();
+    const says = zh ?? `Add credit at ${company}`; await until(says, async () => await add.textContent() === says);
+    assert.deepEqual([await add.getAttribute('href'), await add.getAttribute('class'), await page.locator('#fix-open').getAttribute('class')], [at, 'btn next', 'text']);
+    await page.locator('#menu [data-go="apps"]').click(); await page.locator('#build-none').waitFor();
+    await until('the real fault', async () => (zh ? /^Anthropic 账户的余额用完了/ : /^The OpenAI account is out of credit\./).test(await page.locator('#build-none-why').textContent()));
+    await page.context().close();
+  }
+  const page = await opened(t, w); await faulty(page, spent('GitHub'));
+  assert.equal(await page.locator('#add-credit').isVisible(), false, 'no address is guessed'); assert.equal(await page.locator('#fix-open').getAttribute('class'), 'btn next');
+});

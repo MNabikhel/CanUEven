@@ -161,7 +161,7 @@ export const ZH = {
   'Built by the model that answers your questions.': '由回答你提问的模型制作。',
  
   'Your key from {c}': '你的 {c} 密钥',
-  'A key is a password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的密码。ChatGPT 或 Claude 的订阅不是密钥。',
+  'A key is a password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.': '密钥是给程序用的密码。ChatGPT 或 Claude 的订阅不是密钥。新账户可能要先充一点钱。',
   'It is saved on this computer only and never shown again. Make one:': '它只保存在这台电脑上，以后不会再显示。在这里创建：',
   'Sent to {c}:': '发送给 {c}：',
   'Use {n} instead: a key is saved': '改用 {n}：已保存密钥',

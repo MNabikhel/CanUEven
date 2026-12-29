@@ -5,7 +5,7 @@
 import { paintOn } from './picture.js';
 import { dimmed } from '../glasses/builder.js';
 import { inWords, SHORT } from './words.js';
-import { KEYS_AT } from './keys.js';
+import { KEYS_AT, KEY_FOR } from './keys.js';
 import { copilotPart, leftOut } from './copilot.js';
 import { pageLanguage, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
@@ -450,6 +450,9 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     const lead = t(none && now.none ? 'Say what you want, and it is made for your glasses.' : 'Say what you want. The AI builds it for your glasses.');
     if ($('apps-lead').dataset.says !== lead) { $('apps-lead').dataset.says = lead; $('apps-lead').textContent = lead; }
     $('build-none').hidden = !none || Boolean(now.none); $('build-by').hidden = none; $('build-simple').hidden = !(none && now.none);
+    // a model was chosen and does not answer: what is wrong with it, not that there is none
+    const why = t(now.why || 'There is no model to build apps with yet. Choose one:');
+    if ($('build-none-why').textContent !== why) $('build-none-why').textContent = why;
     $('build-start').hidden = !now.canStart; $('build-get').hidden = now.canStart || !now.missing;
   }
   $('build-start').onclick = async () => {
@@ -494,8 +497,8 @@ export function makeOwnApps({ $, get, post, call, look = async () => ({}), leave
     if (formFor !== `${pick} ${service}`) {
       formFor = `${pick} ${service}`;
       $('build-key-name').textContent = t('Your key from {c}', { c }); $('build-key').placeholder = saved() ? t('A key is saved. Leave empty to keep it.') : '';
-      $('build-key-help').replaceChildren(t('A key is a password for programs. A ChatGPT or Claude subscription is not a key.'), ' ', t('It is saved on this computer only and never shown again. Make one:'), ' ',
-        ...['anthropic', 'openai'].flatMap((x, i) => [...(i ? [' · '] : []), make('a', { className: 'text', href: KEYS_AT[x], target: '_blank', rel: 'noopener', textContent: KEYS_AT[x].replace(/^https:\/\/|\/.*$/g, (m) => (m === 'https://' ? '' : '')) })]));
+      $('build-key-help').replaceChildren(t('A key is a password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.'), ' ', t('It is saved on this computer only and never shown again. Make one:'), ' ',
+        ...['anthropic', 'openai'].flatMap((x, i) => [...(i ? [' · '] : []), make('a', { className: 'text', href: KEYS_AT[x], target: '_blank', rel: 'noopener', textContent: KEY_FOR[x], translate: false })]));
       $('build-costs').textContent = t(b.advice.costs); $('build-sends').textContent = t('Sent to {c}:', { c }); $('build-leaves').textContent = t(b.advice.leaves);
       const isCopilot = service === 'copilot', others = Object.keys(COMPANY).filter((x) => x !== service && (b.services[x].key || x === 'copilot' || isCopilot));
       $('build-other-row').replaceChildren(...others.flatMap((x, i) => { const go = make('button', { type: 'button', className: 'text', textContent: b.services[x].key ? t('Use {n} instead: a key is saved', { n: SHOWN[x] }) : t('Use {n} instead', { n: SHOWN[x] }) }); go.onclick = () => { service = x; $('build-key').value = ''; note2(''); drawForm(); if (x === 'copilot') copilot.look().then(() => { if (service === x && !lacksProgram()) $('build-key').focus(); else copilot.focus(); }); else $('build-key').focus(); }; return i ? [' ', go] : [go]; }));

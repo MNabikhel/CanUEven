@@ -67,6 +67,8 @@ export const HOME_PARTS = {
   starting: [], 'try first': ['home-try'], loading: ['home-wait'], first: ['connect'], away: ['connect'], glasses: ['home-glass'], question: ['home-glass'], daily: ['home-build', 'works'],
   blocked: ['cannot'], 'no network': ['cannot'], 'no safe way': ['cannot'], fault: ['fix', 'works'], 'no model': ['fix', 'works'], stopped: ['home-wait'],
 };
+/** What is wrong with the model that answers, in this page's words. */
+export const faultSaid = (llm) => llm.error;
 /** What Home shows now: { state, title, lead, stuck, scan }. stuck: the lead says what needs putting right. Answers in English.
  *  scan: a phone that is connected can be read along until it has scanned the code again (#scan-again). Not where the code stands anyway, nor over what stops everything.
  *  code: the code for the phone stands there too, because the phone can come before the AI does.
