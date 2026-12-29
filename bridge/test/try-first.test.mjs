@@ -642,9 +642,9 @@ test('a long note is read by scrolling, and its button stays in sight at every w
   for (const [width, height] of [[1200, 800], [770, 800], [390, 800]]) {
     const page = await opened(t, w, { width, height }), field = page.locator('#chat').getByRole('textbox'), keep = page.locator('#chat').getByRole('button', { name: /^Keep it/ });
     await field.fill(long); await field.press('Enter'); await keep.waitFor();
-    const at = () => keep.evaluate((e) => { const r = e.getBoundingClientRect(), box = e.closest('.chat-short'); return { hit: e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), more: box.scrollHeight - box.clientHeight }; });
-    const before = await at(); assert.ok(before.more > 50, `${width}: it does scroll`); assert.equal(before.hit, true, `${width}: the button is in sight`);
-    await page.locator('#chat .chat-short').evaluate((e) => { e.scrollTop = e.scrollHeight; }); assert.equal((await at()).hit, true, `${width}: also at the end`); assert.deepEqual(page.faults, []);
+    // the chat may draw the line anew just after the answer: what is measured then is gone already, so it is measured again
+    const at = (end) => page.locator('#chat .chat-short').evaluate((box, down) => { if (down) box.scrollTop = box.scrollHeight; const e = [...box.querySelectorAll('button')].find((b) => /^Keep it/.test(b.textContent)), r = e.getBoundingClientRect(); return box.scrollHeight - box.clientHeight > 50 && (!down || box.scrollTop > 50) && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }, end);
+    await until(`${width}: it scrolls, and the button is in sight`, () => at(false)); await until(`${width}: also at the end`, () => at(true)); assert.deepEqual(page.faults, []);
   }
 });
 
