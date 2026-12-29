@@ -374,6 +374,32 @@ test("Home begins with the one-time sign-in at Even's site until an Even app has
   assert.deepEqual(page.faults, []);
 });
 
+test('no AI yet, and the code is scanned: Home says that the glasses are connected and closes the code once, not the one opened for a second phone', { skip: why }, async (t) => {
+  for (const [width, height] of [[1200, 800], [390, 800]]) {
+    const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height });
+    const title = page.locator('#headline'), lead = page.locator('#lead'), code = page.locator('#connect'), button = page.locator('#home-code');
+    const even = await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY)), seen = (glasses) => even.json('do/seen', { page: 'evenapp1', glasses, asked: '' });
+    const inSight = (what) => what.evaluate((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; });
+    await page.locator('#home-sentences button').first().click();
+    await until('the timer', async () => /Timer/.test(await words(page))); assert.equal(await button.textContent(), 'I have the glasses: connect them');
+    await button.click(); await code.waitFor(); await page.locator('#qr').scrollIntoViewIfNeeded();
+    // the phone's camera opened it: the code is still needed, and Home says where to scan it
+    await seen('browser'); await until('the camera', async () => /tap Scan QR there/.test(await lead.textContent())); assert.ok(await code.isVisible());
+
+    await seen('glasses'); await until('Home notices', async () => await title.textContent() === 'Your glasses are connected');
+    assert.equal(await lead.textContent(), 'Timers and lists work already. For questions, choose an AI.');
+    assert.equal(await code.isVisible(), false, 'it was scanned'); await until(`${width} wide: the title is in sight`, () => inSight(title));
+    assert.equal(await button.textContent(), 'Show the code for the phone', 'nobody has to connect them again'); assert.equal(await button.getAttribute('aria-expanded'), 'false');
+    assert.match(await words(page), /Timer/, 'the display to try stays'); assert.ok(await page.locator('#home-ai').isVisible());
+
+    // for a second phone: it stays, also when the first one reports again or loses its glasses for a moment
+    await button.click(); await code.waitFor();
+    const asked = () => page.waitForResponse((r) => r.url().endsWith('/pc/setup'));
+    for (const glasses of ['glasses', 'lost', 'glasses']) { await seen(glasses); await asked(); await asked(); assert.ok(await code.isVisible(), glasses); }
+    assert.deepEqual(page.faults, []);
+  }
+});
+
 /** A made-up LM Studio with no model, which downloads one when it is asked to. */
 async function emptyLm(t) {
   const lm = { models: [], job: null }, server = http.createServer(async (req, res) => {

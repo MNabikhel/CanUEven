@@ -47,6 +47,9 @@ export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, no
   return steps.map((s, i) => (stuck >= 0 && i > stuck ? { title: s.title, state: '', detail: '' } : s));
 }
 
+/** Does a phone that is here have the glasses? */
+export const glassesHere = (pc, setup, now = Date.now()) => setupSteps({ health: { ok: true }, pc, setup, now })[2].state === 'ok';
+
 /** Has an Even app opened the code here, whatever its glasses did with it? Then it has its Scan QR button: its owner signed in at Even's site. */
 export const evenAppCame = (setup) => Boolean(setup?.met || ['refused', 'lost'].includes(setup?.glasses));
 
@@ -85,7 +88,12 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   };
   if (!llm.ok && own && llm.code === 'no model' && !lm) return is('starting', 'Looking for LM Studio...', 'Checking the model and the hearing.');      // whether one is on its way is known only from it
   if (getting) return meanwhile(is('loading', 'Getting a model', 'It is used as soon as it is here.'));
-  if (!llm.ok && own && (llm.none || lm?.missing || lm?.unopened)) return is('try first', 'Try it now', 'This is what the glasses show. No glasses and no AI needed.');
+  if (!llm.ok && own && (llm.none || lm?.missing || lm?.unopened)) {
+    const [, phone, glasses] = setupSteps({ health: { ok: true }, pc, setup, now });
+    if (glasses.state === 'ok') return is('try first', 'Your glasses are connected', `${stt.ok ? 'Timers and lists work already. ' : ''}For questions, choose an AI.`);
+    if (phone.state === 'ok' && glasses.state === 'bad') return is('try first', setup.glasses === 'browser' ? 'Connect your glasses' : 'Put your glasses on', glasses.detail, true);
+    return is('try first', 'Try it now', 'This is what the glasses show. No glasses and no AI needed.');
+  }
   if ((none || tooBig) && lm.download?.error) return meanwhile(is('no model', 'The download did not work', lm.download.error, true), true);
   if (tooBig) return meanwhile(is('no model', 'This model is too large', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`), true);
   if (llm.loading || (none && lm.model)) return meanwhile(is('loading', 'Almost ready', 'The model is loading.'));      // just downloaded: the health answer does not know it yet

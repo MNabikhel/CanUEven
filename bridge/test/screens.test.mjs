@@ -854,6 +854,20 @@ test('while the AI is on its way Home already shows the code, or says what the p
   }
 });
 
+test('while no AI is chosen Home notices the glasses, and says what they can do and what questions need', () => {
+  const today = ['Try it now', 'This is what the glasses show. No glasses and no AI needed.', false], on = { glasses: 'glasses' };
+  const at = (more) => { const is = setup.homeState({ health: down('unreachable'), lm: { missing: true }, pc: here, setup: on, now, ...more }); assert.equal(is.state, 'try first'); assert.ok(!is.code); return [is.title, is.lead, is.stuck]; };
+  for (const asked of ['', 'answered', 'failed']) assert.deepEqual(at({ setup: { ...on, asked } }), ['Your glasses are connected', 'Timers and lists work already. For questions, choose an AI.', false]);
+  assert.deepEqual(at({ health: { ...down('unreachable'), stt: { ok: false, loading: true, error: 'On its way.' } } }), ['Your glasses are connected', 'For questions, choose an AI.', false], 'nothing is heard yet');
+  // nobody there, gone again, not known yet, or a phone whose glasses are not known yet: as without glasses
+  for (const more of [{ pc: null }, { pc: pc() }, { pc: pc({ phoneSeenAt: now - 80000 }) }, { setup: null }, { setup: { glasses: '' } }]) assert.deepEqual(at(more), today);
+  // the page is open on the phone, and not on the glasses: what to do about it
+  for (const [glasses, title, says] of [['browser', 'Connect your glasses', /tap Scan QR there/], ['refused', 'Put your glasses on', /did not take it/], ['lost', 'Put your glasses on', /lost the glasses/]]) {
+    const is = at({ setup: { glasses } }); assert.equal(is[0], title); assert.match(is[1], says); assert.equal(is[2], true); assert.deepEqual(at({ setup: { glasses }, pc: pc() }), today);
+  }
+  for (const text of ['Your glasses are connected', 'Timers and lists work already. For questions, choose an AI.', 'For questions, choose an AI.']) assert.ok(chinese(inZh(text)), text);
+});
+
 test('a computer too small for any model: Home says so and offers the settings, instead of asking for a model', () => {
   const error = 'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.';
   const health = { llm: { ok: false, code: 'no model', error }, stt: { ok: true } };
