@@ -153,6 +153,7 @@ test('typed at the computer, every question has its button under it: a note is k
     try {
       await w.say(say); await w.say(yes); assert.deepEqual(await notes(), [], 'a typed yes keeps nothing');
       await w.press(turnOn); assert.deepEqual(await notes(), [note]);
+      await w.say(forget); assert.equal((await last()).show?.place, 'things.notes', 'the note that was just kept'); assert.deepEqual(await notes(), [note]);
       for (const id of (await g.call('pc/kept')).items.map((i) => i.id)) await g.call('pc/kept-delete', { id });
       assert.doesNotMatch(await w.say(say), /tap|My things|轻点|我的内容/i); await w.say(yes); assert.deepEqual(await notes(), []);
       await w.press(keepIt); assert.deepEqual(await notes(), [note]);

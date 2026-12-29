@@ -433,3 +433,12 @@ test('a list that does not take everything says so: more than twenty lines spoke
   tools.take({ kind: 'list', do: 'start', title: 'Long', items: ['a', 'b'], cut: true, lang: 'en' });
   assert.match(shown, /Only the first 2 lines/, shown);
 });
+
+test('"cancel all reminders" says how many go, and that there are more than fit', async () => {
+  for (const [lang, head] of [['en', /^Remove all 4 reminders\?/], ['zh', /^要取消全部 4 个提醒吗？/], ['zh-Hant', /^要取消全部 4 個提醒嗎？/]]) {
+    const p = page({ 'reminders-yes': () => ({ ok: true }) });
+    p.tools.take({ kind: 'reminders', do: 'cancel', id: 'r', count: 4, today: true, text: 'Today 8:00 PM\npills\nToday 9:00 PM\nbins\nToday 10:00 PM\nlights\nTomorrow 9:00 AM\ncall Sam', lang });
+    assert.match(p.text, head); assert.match(p.text, /bins\n\.\.\./);
+  }
+  const one = page({}); one.tools.take({ kind: 'reminders', do: 'cancel', id: 'r', count: 1, text: 'Friday 9:00\ncall Sam', lang: 'en' }); assert.match(one.text, /^Remove this reminder\?/);
+});

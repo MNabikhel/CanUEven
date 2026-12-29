@@ -795,7 +795,7 @@ test('"add to notes" shows the words on a card, and only its button keeps them',
   assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), []);
   assert.equal(card.choose[0].label, FIXED.turnAndKeep.en);
   await s.engine.act(card.choose[0].do);
-  assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), [['POST kept-switch', { on: true }], ['POST kept-save', { text: 'bed 4 dressing not done' }]]);
+  assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), [['POST kept-switch', { on: true }], ['POST kept-save', { text: 'bed 4 dressing not done', talk: true }]]);
 });
 
 test('a look-up is answered by the glasses\' own rules, never by the model', async () => {

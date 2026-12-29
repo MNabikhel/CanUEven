@@ -539,3 +539,11 @@ test('a model that could not be loaded "for a context length" is not said to be 
     await assert.rejects(provider().ask({ system: 's', history, needs: 1 }), (e) => Boolean(e.tooLong) === tooLong, message);
   }
 });
+
+test('a cloud service that is chosen is only asked whether its model is there: no "Hi" goes to it', async (t) => {
+  const seen = [], s = http.createServer((req, res) => { seen.push(`${req.method} ${req.url}`); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ id: 'gpt-made-up', data: [{ id: 'gpt-made-up' }] })); });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r)); t.after(() => s.close());
+  const cloud = openAiCompatible({ name: 'OpenAI', cloud: true, url: `http://127.0.0.1:${s.address().port}/v1`, apiKey: 'made-up', wanted: 'gpt-made-up' });
+  assert.equal(await cloud.load(), 'gpt-made-up');
+  assert.ok(seen.length && seen.every((x) => x.startsWith('GET ')), seen.join(', '));
+});
