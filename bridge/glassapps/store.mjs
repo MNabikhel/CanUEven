@@ -184,7 +184,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       if (!own) write(note, JSON.stringify([...new Set([...others, id])]));
       // what it kept goes before the folder: if something cannot be deleted, the app is still listed and can be deleted again
       try {
-        for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
+        for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'reminders.json', 'allowed.json']) away(path.join(folder(id), kept));
         away(folder(id));
       } catch (e) { if (!own) try { write(note, JSON.stringify(others)); } catch { /* it stays put away */ } throw e; }
       setAside.delete(id);
@@ -206,6 +206,9 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       setAside.add(id);
       return {};
     },
+    /** The reminders an app that comes with CanUEven has set and that are still to come: they outlast a restart. Damaged: none, the app sets them anew. */
+    ringing: () => names(dir, COMES_WITH).flatMap((id) => { try { const l = parsed(readKept(path.join(dir, id, 'reminders.json'))); return Array.isArray(l) && !hidden().includes(id) ? l.filter(isObject).map((r) => ({ ...r, app: id })) : []; } catch { return []; } }),
+    keepRinging(id, list) { const f = path.join(folder(id), 'reminders.json'); if (list.length) write(f, JSON.stringify(list)); else if (fs.existsSync(f)) away(f); },
     /** Is a damaged file of what it kept put aside? */
     keptAside: (id) => ['data.damaged.json', 'data.damaged.2.json'].some((f) => fs.existsSync(path.join(folder(id), f))),
     /** true once after what it kept was put aside as damaged. */
@@ -215,7 +218,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     keepNothing(id) { away(path.join(folder(id), 'data.json')); },
     /** Of everything it kept, also what was set aside as damaged: that is kept too. */
     keptSize(id) { return ['data.json', 'data.damaged.json', 'data.damaged.2.json'].reduce((n, f) => { try { return n + fs.statSync(path.join(folder(id), f)).size; } catch { return n; } }, 0); },
-    forgetKept(id) { setAside.delete(id); for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
+    forgetKept(id) { setAside.delete(id); for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'reminders.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
       if (!isObject(a)) return { looked: text !== null, damaged: text !== null, yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays

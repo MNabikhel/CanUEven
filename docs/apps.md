@@ -273,8 +273,8 @@ usually produce something broken. Without a graphics chip a build can take ten m
   next lines too, each for its own time: Time Plan shows the next step by itself. A line goes at its
   time, or when you say "forget everything".
 - **It can remind you** when it is closed, as long as CanUEven runs on the computer and is open on the
-  phone. When CanUEven closes, the reminders are gone; open an
-  included app again and it sets its own anew.
+  phone. The reminders of an included app are still there after CanUEven was closed: it keeps them, with their
+  words, in the app's own folder until they have come. Those of an app of your own are gone when CanUEven closes.
 - **It can keep things**, 64 KB at most, in a plain file on your computer. An app that may look at your
   calendar can keep what it saw there. The screen Apps shows how much each has kept and deletes it.
 - **If it hangs or fails, it is stopped**, and the glasses say so. **Have it repaired** gives the mistake

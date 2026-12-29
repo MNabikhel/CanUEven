@@ -345,7 +345,7 @@ cloud services, Microsoft's program and connected services.
 | `kept/assistant.json` | What you switched off under What the assistant may use | You change a switch there | Switch it back on; the file: by hand |
 | `kept/apps-seen.json`, `.apps-seen-mark` | Your yes to the [apps switch](#the-apps-switch-an-app-after-a-tap): the company, a fingerprint of its address and your key (not the key), and the random mark that belongs to it | You press the switch | Switch it off |
 | `kept/forgot-at` | When you last said "forget everything": the time, nothing else | You say it | By hand |
-| `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar, and what each app may look at, with the name you gave that connection | You ask for an app, or use one | Apps |
+| `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar, the reminders an included app has set (their words and time, until they have come), and what each app may look at, with the name you gave that connection | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one, and a new `.bridge-seal` |
 | `.bridge-seal` | The secrets in the code for the phone, and fingerprints of the ones given to phones | The first start | With `.bridge-token`, not alone: a code from before the update would work again |
@@ -370,7 +370,7 @@ shortcut is, or that you did not want one; it holds nothing you said.
   everything"** clears the conversation, the picture, the timers, lists and steps, and the
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
-  Your reminders for another day are deleted too, and their file with them. What you took along goes as well. It deletes no other file
+  Your reminders for another day and those of the apps are deleted too, and their files with them. What you took along goes as well. It deletes no other file
   of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 

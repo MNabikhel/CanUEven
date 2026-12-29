@@ -37,7 +37,7 @@ export const TAPPED = { ms: 5000 };
 const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
 const HEAR_MS = 60000, TYPE_MS = 10 * 60000, ASK_MS = 2 * 60000;
-const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
+const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, RINGS_LATE = 12 * 3600000, MOST_ANSWER = 200000;
 
 const WORDS = {
   en: {
@@ -85,6 +85,24 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   const sessions = new Map(), faults = new Map(), datas = new Map();
   const leaving = new Set();                 // closed, and the box still at the last touch
   let reminders = [];
+  // ---- the reminders of the apps that come with CanUEven outlast a restart: each app's in its own folder, gone when they rang
+  const ringsOf = new Map();                 // app -> what its file holds, as text
+  let writes = null;
+  const isShipped = (app) => { try { return store.get(app).included; } catch { return false; } };
+  function writeRings() {
+    clearTimeout(writes); writes = null;
+    for (const app of new Set([...ringsOf.keys(), ...reminders.map((r) => r.app)])) {
+      const list = reminders.filter((r) => r.app === app && !r.given).map(({ id, name, at, text, lang }) => ({ id, name, at, text, lang })), next = list.length ? JSON.stringify(list) : '';
+      if (next === (ringsOf.get(app) ?? '') || (next && !isShipped(app))) continue;
+      try { store.keepRinging(app, list); if (next) ringsOf.set(app, next); else ringsOf.delete(app); } catch (e) { log(`the reminders of an app could not be saved: ${e.message}`); }
+    }
+  }
+  function remindersAre(next) { reminders = next; if (!writes) { writes = setTimeout(writeRings, 200); writes.unref?.(); } }
+  for (const r of store.ringing?.() ?? []) {
+    ringsOf.set(r.app, 'as it was');
+    if (typeof r.id !== 'string' || !Number.isFinite(r.at) || typeof r.text !== 'string' || typeof r.name !== 'string' || r.at < now() - RINGS_LATE || reminders.filter((x) => x.app === r.app).length >= REMINDERS) continue;
+    reminders.push({ id: r.id, app: r.app, name: oneLine(r.name, 60), at: r.at, text: oneLine(r.text, 120), lang: ['zh', 'zh-Hant'].includes(r.lang) ? r.lang : 'en' });
+  }
   const homes = new Map();                   // the line an app left for the first screen: app -> { app, name, text, lang, until, then }; then: the lines after it
   const homeOf = (app) => { const h = nextLine(homes.get(app) ?? null, now()); if (h) homes.set(app, h); else homes.delete(app); return h; };
 
@@ -109,7 +127,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       d.told = true; d.timer = setTimeout(() => writeData(id), 15000); d.timer.unref?.();       // a full disk, a file held by another program: tried again
     }
   }
-  const flush = () => { for (const id of datas.keys()) writeData(id); };
+  const flush = () => { for (const id of datas.keys()) writeData(id); if (writes) writeRings(); };
 
   const tapped = new Map(), madeAt = (app) => { try { return store.get(app).updated; } catch { return null; } };
   /** When a touch last changed what the app keeps (0: a sentence did, or the app itself was changed since). */
@@ -561,13 +579,13 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (leaving.has(s)) gone(s);
   }
 
-  // ---- reminders: held here, shown by the page, gone when CanUEven closes ------------------------------------------------
+  // ---- reminders: held here, shown by the page. Those of an app of one's own are gone when CanUEven closes -----------------
   function remind(s, { at, text, none }) {
-    if (none) { reminders = reminders.filter((r) => r.app !== s.app); draw(s); return; }
+    if (none) { remindersAre(reminders.filter((r) => r.app !== s.app)); draw(s); return; }
     at = Math.max(at, now() + 5000);
     reminders = reminders.filter((r) => r.app !== s.app || Math.abs(r.at - at) >= REMIND_APART);
     const mine = [...reminders.filter((r) => r.app === s.app && !r.given), { id: newId(), app: s.app, name: s.about.name, at, text: oneLine(text, 120), lang: s.lang }].sort((a, b) => a.at - b.at).slice(0, REMINDERS);
-    reminders = [...reminders.filter((r) => r.app !== s.app), ...mine];
+    remindersAre([...reminders.filter((r) => r.app !== s.app), ...mine]);
     s.lines && s.n++;                                                            // the page gets to know of it with the next answer
     wake(s);
   }
@@ -638,7 +656,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (keep) { faults.delete(app); return; }
     homes.delete(app);
     const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
-    reminders = reminders.filter((r) => r.app !== app); faults.delete(app);
+    remindersAre(reminders.filter((r) => r.app !== app)); writeRings(); faults.delete(app);
   }
 
   const there = (id) => sessions.get(String(id)) ?? null;
@@ -745,7 +763,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         if (!(await done)?.ok || !changes || now() > until || !sameAs(after)) return { ok: false };
         endOpen(app);
         if (out.saves.size) put(before.data, before.any);
-        reminders = [...reminders.filter((r) => r.app !== app), ...before.reminders];
+        remindersAre([...reminders.filter((r) => r.app !== app), ...before.reminders]);
         if (before.home) homes.set(app, before.home); else homes.delete(app);
         // the picture from before is the app's own: the same words again, only looking
         const was = await hidden(app, over.encrypted) ? null : await hearOut(s, words, { ...found, ask: true }).catch(() => null);
@@ -836,7 +854,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     async due(id, ctx) {
       const r = reminders.find((x) => x.id === id);
       // It stays for a while, in case the answer gets lost on the way and the page asks again.
-      if (r && !r.given) { r.given = true; setTimeout(() => { reminders = reminders.filter((x) => x !== r); }, 10 * 60000).unref?.(); }
+      if (r && !r.given) { r.given = true; remindersAre(reminders); setTimeout(() => { reminders = reminders.filter((x) => x !== r); }, 10 * 60000).unref?.(); }
       if (!r) return {};
       const own = r.lang === 'en' ? WORDS.en : WORDS.zh, text = !await hidden(r.app, ctx?.encrypted) ? r.text : r.lang === 'zh-Hant' && ctx?.script ? await ctx.script(own.sealedNote) : own.sealedNote;
       // The computer or the phone was asleep or away when it was due: it comes now, and says when it was meant.
@@ -854,7 +872,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     },
     /** Of one app, or all of them. */
     reminderCount: () => reminders.length,
-    forgetReminders(app) { for (const x of [...leaving]) if (app === undefined || x.app === app) gone(x); if (app === undefined) homes.clear(); else homes.delete(app); reminders = app === undefined ? [] : reminders.filter((r) => r.app !== app); },
+    forgetReminders(app) { for (const x of [...leaving]) if (app === undefined || x.app === app) gone(x); if (app === undefined) homes.clear(); else homes.delete(app); remindersAre(app === undefined ? [] : reminders.filter((r) => r.app !== app)); writeRings(); },
+    /** Which apps will remind, the next one of each first: { app, name, at }. No word of what about. */
+    ringing: () => { const next = new Map(); for (const r of [...reminders].sort((a, b) => a.at - b.at)) if (!r.given && !next.has(r.app)) next.set(r.app, { app: r.app, name: r.name, at: r.at }); return [...next.values()]; },
     /** What went wrong last in an app: { message, line, what, at }, or null. For whoever builds it. */
     fault: (app) => faults.get(app) ?? null,
     /** Has it looked at something connected, that this connection may not show? */

@@ -281,6 +281,8 @@ const glassapps = {
 
 /** How many reminders apps have set: "forget everything" takes them. */
 export const appReminderCount = () => runner?.reminderCount() ?? 0;
+/** Which apps will remind, and when the next one of each comes: { name, at }. at is null when this connection may not show it. */
+export const appsRinging = async (ctx) => Promise.all((runner?.ringing() ?? []).map(async ({ app, name, at }) => ({ name, at: await runner.hidden(app, ctx.encrypted) ? null : at })));
 
 export default glassapps;
 

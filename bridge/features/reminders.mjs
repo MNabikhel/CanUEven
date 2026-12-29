@@ -21,6 +21,7 @@ import { simplifiedNow } from './chinese.mjs';
 import { thatOneNotWanted } from './calledoff.mjs';
 import { readKept, find, FILE as KEPT_FILE } from './kept.mjs';
 import { toolOff, offSaid } from './off.mjs';
+import { appsRinging } from './glassapps.mjs';
 
 export const FILE = 'reminders.json';
 const MOST = 200, LONGEST_LABEL = 120;
@@ -461,7 +462,7 @@ const SAY = {
     vague: 'Which day? Say, for example: remind me on Friday at nine to call Sam.',
     bad: 'There is no such date. Say, for example: remind me on the 3rd of January at two to call Sam.',
     passed: 'That time has already passed.', far: 'A reminder can be at most five years ahead.', full: `There are ${MOST} reminders already. Cancel some first.`,
-    late: 'Not done: that was too long ago. Say it once more.', unknown: 'Not done. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
+    late: 'Not done: that was too long ago. Say it once more.', unknown: 'Not done. Say it once more.', empty: 'You have no reminders.', emptyOwn: 'You have set no reminders yourself.', noneOwn: 'There is no reminder of your own. Nothing was changed.', rings: (name, when) => `${name} will remind you: ${when}`, ringsToo: (name) => `${name} will remind you too.`, inApp: 'To change that, open the app.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
     stay: 'Reminders saved for another day stay. To remove them, say: cancel all reminders.',
     noMove: 'There is no reminder like that. Nothing was changed.', ampm: 'AM or PM? Nothing was changed. Say it again with one of the two.', passedMove: 'That time has already passed. Nothing was changed.',
     cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
@@ -484,7 +485,7 @@ const SAY = {
     bad: '没有这个日期。例如：1月3日两点提醒我给小李打电话。',
     passed: '这个时间已经过了。', far: '提醒最多可以设在五年以内。', full: `已经有 ${MOST} 个提醒了。请先取消一些。`,
     late: '没有完成：时间太久了，请再说一次。', unknown: '没有完成，请再说一次。',
-    empty: '你没有提醒。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
+    empty: '你没有提醒。', emptyOwn: '你自己没有设提醒。', noneOwn: '你自己没有设提醒，什么都没有改。', rings: (name, when) => `“${name}”会提醒你：${when}`, ringsToo: (name) => `“${name}”也会提醒你。`, inApp: '要修改，请打开那个应用。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
     stay: '其他日子的提醒还在。要删除，请说“取消所有提醒”。',
     noMove: '没有这样的提醒，什么都没有改。', ampm: '上午还是下午？什么都没有改。请带上再说一遍。', passedMove: '这个时间已经过了。什么都没有改。',
     cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
@@ -711,6 +712,9 @@ const reminders = {
     // a file that cannot be read may well hold one: never "there is none"
     const unreadable = async () => ({ reply: ctx.zh ? await ctx.script(SAY.zh.unreadable(path.join(ctx.folder, FILE))) : SAY.en.unreadable(path.join(ctx.folder, FILE)) });
     if (asked.do === 'unreadable') return unreadable();
+    // an app's own (Promises, Door Run) are not in this list, and never "there is none" while one is still to come
+    const byApps = async (words) => { const all = await appsRinging(ctx); return all.length ? [...all.slice(0, 5).map((r) => (r.at ? words.rings(r.name, whenText(r.at, ctx)) : words.ringsToo(r.name))), words.inApp] : []; };
+    if (asked.do === 'none') { const words = ctx.zh ? SAY.zh : SAY.en, theirs = await byApps(words); if (theirs.length) return { reply: ctx.zh ? await ctx.script([words.noneOwn, ...theirs].join('\n')) : [words.noneOwn, ...theirs].join('\n') }; }
     if (asked.do === 'none') return { reply: ctx.zh ? await ctx.script(asked.timers ? '没有提醒。计时器没有动。' : '没有提醒，什么都没有改。') : 'There is no reminder. Nothing was changed.' };
     // those that run on the glasses: only one of them is stopped, of several it is asked there (glasses/timer.js)
     if (asked.do === 'today') {
@@ -761,12 +765,13 @@ const reminders = {
       latest = { turn: ctx.turn, asked: { day: asked.day, part: asked.part, time: asked.time, label: asked.label }, item, id, before, until: now + WAITS_MS };
       return { reply: [say.set, words, say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };
     }
-    if (asked.do === 'list' && !kept.unread && !readReminders(ctx.folder).length) return { reply: say.empty };
-    if (!kept.on) return { reply: say.offList };
+    const theirs = asked.do === 'list' ? await byApps(say) : [];
+    if (asked.do === 'list' && !kept.unread && !readReminders(ctx.folder).length) return { reply: theirs.length ? [say.emptyOwn, ...theirs].join('\n') : say.empty };
+    if (!kept.on) return { reply: [say.offList, ...theirs].join('\n') };
     const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
-    if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some(items), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
+    if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some(items), say.listOpen] : []), ...theirs, ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };
     if (!asked.all && found.length > 1) return { reply: [say.which, ...some(found)].join('\n') };
