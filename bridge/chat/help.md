@@ -346,8 +346,8 @@ zh: CanUEven 和 LM Studio 不收费。Claude 或 ChatGPT 每个提问、每个�
 place: answers.from
 
 ## use-cloud
-ask: can i use chatgpt; can i use claude; i have chatgpt plus; i have a claude subscription; how do i get an api key; i want a smarter ai; how do i use my own key
-问: 可以用 chatgpt 吗; 可以用 claude 吗; 我有 chatgpt 会员; 怎么获取 api 密钥; 我想用更聪明的 ai
+ask: can i use chatgpt; can i use claude; how do i use claude instead; how do i switch to chatgpt; i have chatgpt plus; i have a claude subscription; how do i get an api key; i want a smarter ai; how do i use my own key
+问: 可以用 chatgpt 吗; 可以用 claude 吗; 怎么改用 claude; 怎么换成 chatgpt; 我有 chatgpt 会员; 怎么获取 api 密钥; 我想用更聪明的 ai
 en: With your own API key from OpenAI or Anthropic; a ChatGPT or Claude subscription is not one. Your questions then go to that company, and it charges for each.
 zh: 需要 OpenAI 或 Anthropic 的 API 密钥，ChatGPT 或 Claude 会员不算。之后问题会发给那家公司，按次收费。
 place: answers.cloud

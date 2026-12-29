@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { rulesFor, pickPrompt, pickFrom } from '../chat/understand.mjs';
 import { load, find, words } from '../chat/help.mjs';
+import { nearest } from '../chat/map.mjs';
 import { ACTIONS } from '../chat/actions.mjs';
 import { recipeFor } from '../builder/recipes.mjs';
 import { SERVICES } from '../connectors/catalog.mjs';
@@ -366,6 +367,12 @@ test('rough and misspelt questions find their passage too, or are taken by a rul
 test('"how do I add a calendar" in Chinese is sure too: an account without credit gets the steps, not only the word about credit', () => {
   for (const asked of ['怎么添加日历', '怎么加日历', '怎麼新增行事曆', '请问怎么添加日历？', 'how do I add a calendar']) { const [first] = find(help, asked, state); assert.deepEqual([first?.id, first?.sure], ['connect-calendar', true], asked); }
   for (const other of ['怎么添加日历事件', '怎么在日历里加一个会议', '怎么加好友', '怎么添加打印机']) assert.ok(!find(help, other, state).some((f) => f.sure && f.id === 'connect-calendar'), other);
+});
+
+test('"use Claude instead" is about who answers: no button that only changes who builds apps', () => {
+  for (const asked of ['How do I use Claude instead?', 'how do I switch to Claude', 'how can I have claude answer me', '怎么改用 Claude？']) assert.ok(!nearest(asked).some((e) => e.place === 'apps.build-cloud'), asked);
+  for (const asked of ['can chatgpt make games for me', '让 Claude 做应用']) assert.ok(nearest(asked).some((e) => e.place === 'apps.build-cloud'), asked);
+  for (const asked of ['How do I use Claude instead?', '怎么改用 Claude？']) { const [first] = find(help, asked, state); assert.deepEqual([first?.id, first?.sure], ['use-cloud', true], asked); }
 });
 
 test('what the help does not know is never called sure', () => {
