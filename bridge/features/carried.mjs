@@ -49,7 +49,7 @@ export default {
       const opened = Number(body.opened) || 0;
       if (!copy) put(markOf(body), { page: ctx.page, opened, n: 0, text: 'null', at: Date.now() });
       else if (opened >= (copy.opened ?? 0)) Object.assign(copy, { at: Date.now(), page: ctx.page, opened });      // else: the request of a page that is closed by now came late
-      return { n: copy?.n ?? 0, kept: copy ? JSON.parse(copy.text) : null };
+      return { opened: copy?.opened ?? opened, n: copy?.n ?? 0, kept: copy ? JSON.parse(copy.text) : null };
     },
     /** { mark, n, kept, wiped, work, again }: how it stands on this phone now; kept null: nothing there, which is held too,
      *  so that an older page of this phone does not bring back what was stopped. again: nothing changed since the last time.

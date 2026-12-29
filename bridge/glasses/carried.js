@@ -48,6 +48,13 @@ export function withoutGone(copy, gone) {
   };
 }
 
+/** Which of the two storages holds what was written last: this address's own, or the Even app's, which is one for all. The page
+ *  opened last wrote last, and of one page the text with more changes. The same on both: this address's own, which is written at once. */
+export function newerOf(own, app) {
+  const of = (t) => { try { const { opened, n } = JSON.parse(t); return [Number(opened) || 0, Number(n) || 0]; } catch { return [-1, -1]; } }, [a, b] = [of(own), of(app)];
+  return b[0] > a[0] || (b[0] === a[0] && b[1] > a[1]) ? app : own;
+}
+
 export default {
   kind: 'carried',
   create({ now, post, other, takeOver, open, leave, isOpen, carry }) {
@@ -69,6 +76,7 @@ export default {
       const timers = [...other('timer').carries(), ...missed.filter((t) => !t.held).map(({ name, held: no, rang, ...t }) => t)], lists = other('list').carries();
       return timers.length || lists.length ? { timers, lists } : null;
     }
+    const number = () => { for (const kind of ['timer', 'list']) other(kind).numbers(own.opened * 1000); };
     const keep = () => carry.save(JSON.stringify(own));
     const sends = (copy) => { for (const kind of ['timers', 'lists']) for (const x of copy[kind]) sent[kind].add(x.id); };
     /** What is gone or ticked, counted against what the computer has. Timers and lists have numbers of their own, which hold for every copy; a line's holds for that one alone. */
@@ -83,16 +91,20 @@ export default {
       try { was = JSON.parse(await carry.load()); } catch { /* nothing there yet */ }
       own = /^[0-9a-f]{32}$/.test(was?.mark ?? '') ? was : { mark: newMark(), n: 0, has: 0 };
       own.opened = (Number(own.opened) || 0) + 1; keep();                       // which page is the newest one: requests can overtake each other
-      for (const kind of ['timer', 'list']) other(kind).numbers(own.opened * 1000);
+      number();
       loading = false;
     }
     async function takeBack() {
       const mine = turn;
       let r;
       // everything was forgotten while no page was open: a new mark then, too
-      if (own.wiped !== undefined && own.wiped !== carry.wiped()) { own = { mark: newMark(), opened: own.opened, n: 0, has: 0, wiped: carry.wiped() }; keep(); }
+      if (own.wiped !== undefined && own.wiped !== carry.wiped()) { own = { mark: newMark(), opened: own.opened + 1, n: 0, has: 0, wiped: carry.wiped() }; keep(); }
       busy = true;
-      try { r = await send('carried-take'); } catch { return later(RETRY_MS); } finally { busy = false; }
+      try {
+        r = await send('carried-take');
+        // there were more pages than the storage of this address knows: this one is the newest all the same
+        if (r?.opened > own.opened && mine === turn) { own.opened = r.opened + 1; keep(); number(); r = await send('carried-take'); }
+      } catch { return later(RETRY_MS); } finally { busy = false; }
       if (r?.no) return later(REFUSED_MS);
       if (r?.later || !r) { carry.look(); return later(RETRY_MS); }
       taken = true;
@@ -170,7 +182,7 @@ export default {
        *  already and given it a new one: then that one is used here too, or what is set there would be lost with it. */
       forget() {
         turn++; missed = []; note = ''; seen = false;
-        if (own) { const was = own.mark, mine = turn; own = { mark: newMark(), opened: own.opened, n: 0, has: 0, wiped: carry.wiped() }; there = noted = 'null'; sent = { timers: new Set(), lists: new Set() }; theirs = behind = false; loading = true;
+        if (own) { const was = own.mark, mine = turn; own = { mark: newMark(), opened: own.opened + 1, n: 0, has: 0, wiped: carry.wiped() }; there = noted = 'null'; sent = { timers: new Set(), lists: new Set() }; theirs = behind = false; loading = true;
           carry.load().then(JSON.parse).catch(() => null).then((stored) => {
             if (mine !== turn) return;
             loading = false;

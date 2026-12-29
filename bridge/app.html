@@ -224,7 +224,7 @@
 <script type="module" async src="glasses/phone.js"></script>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, ImageRawDataUpdateResult, DeviceConnectType, pickLoose } from './sdk.js';
-import { makeTools, makeFirst, makeSheet, finished, inTheBox } from './glasses/index.js';
+import { makeTools, makeFirst, makeSheet, newerOf, finished, inTheBox } from './glasses/index.js';
 import { makePictures, mirrorDrawn } from './glasses/display.js';
 import { makeLive } from './glasses/live.js';
 import { linesOf, ROOM_LINES, isChinese, waitingLang, wordsFor, menuFor, menuDoes, menuLabel, splitMark, newCard, cardPages, cardText, cardScreen, oneLine, shortText, TIP_LINES } from './glasses/card.js';
@@ -817,8 +817,7 @@ const carry = {
     let kept = '', app = '';
     try { kept = localStorage.getItem(CARRY_KEY); } catch { /* the Even app's own, then */ }
     try { app = await Promise.race([bridge.getLocalStorage(CARRY_KEY), sleep(kept ? 700 : 2000).then(() => '')]); } catch { /* not in the Even app */ }
-    const n = (t) => { try { return JSON.parse(t).n; } catch { return -1; } };
-    return n(app) > n(kept) ? app : kept;                                // each address has a storage of its own (home, from anywhere), the Even app one for all
+    return newerOf(kept, app);                                           // each address has a storage of its own (home, from anywhere), the Even app one for all
   },
   save(text) { try { localStorage.setItem(CARRY_KEY, text); } catch {} Promise.resolve().then(() => bridge.setLocalStorage(CARRY_KEY, text)).catch(() => {}); },
   // not in the open: with an old code anybody on the same Wi-Fi can read what is sent
