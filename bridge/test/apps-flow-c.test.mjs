@@ -2,3 +2,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, hears } from './fixtures/glassapp.mjs';
+
+const at = new Date(2026, 11, 22, 17, 0), ago = (hours) => +at - hours * 3600000;
+const list = (...things) => ({ things: things.map(([name, ...hours]) => ({ name, times: hours.map(ago) })) });
+
+// ---- Last Time
+const asks = async (question, kept, more = {}) => { const r = await hears('last-time', question, { at, kept, ...more }); assert.ok(r?.mine && r.found.ask, question); assert.deepEqual(r.kept, kept, 'a question notes nothing'); return r.text; };
+test('Last Time: a medicine that was noted in slightly other words is not "Not noted yet"', async () => {
+  for (const [noted, question] of [['I just gave the baby her medicine', 'did I give the baby the medicine'], ['I just gave the baby the medicine', 'did I give the baby her medicine'], ['I gave the medicine to Tom', 'did I give Tom his medicine'], ['I took the trash out', 'did I take out the trash'], ['我刚给宝宝换了尿布', '我上次换宝宝的尿布是什么时候']]) {
+    const said = await hears('last-time', noted, { at }), name = said.kept.things[0].name;
+    assert.ok((await asks(question, said.kept)).startsWith(`${name}\n${/[a-z]/i.test(noted) ? 'just now' : '刚刚'}`), question);
+  }
+});
+test('Last Time: what is only close is shown under its own name, and the screen says that it is not the same', async () => {
+  for (const [name, question, not] of [['Took my vitamin D pill', 'did I take my pill', 'Take my pill'], ['Took the pill', 'did I take my tablet', 'Take my tablet'], ['Gave the baby her medicine', 'did I give the medicine', 'Give the medicine'], ['Gave the baby her medicine', 'did I give her the medicine', 'Give her the medicine'], ['Gave the medicine', 'did I give Tom the medicine', 'Give Tom the medicine'], ['Changed the sheets', 'did I change the bed sheets', 'Change the bed sheets'],
+    ['Fed the cat and the dog', 'did I feed the cat', 'Feed the cat'], ['Watered the plants in the kitchen', 'did I water the plants', 'Water the plants']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`Not noted: ${not}. Close to it:\n${name}\n2 h ago, today 15:00`), `${question} / ${name}`);
+  for (const [name, question, not] of [['换了尿布', '我上次给宝宝换尿布是什么时候', '给宝宝换尿布'], ['吃了降压药', '我吃药了吗', '吃药'], ['喂了药', '我上次给宝宝喂药是什么时候', '给宝宝喂药']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`没有记录：${not}。相近的有：\n${name}\n2小时前`), `${question} / ${name}`);
+  const hant = await asks('我上次給寶寶換尿布是什麼時候', list(['換了尿布', 2]), { lang: 'zh-Hant' }); assert.match(hant, /換了尿布\n2小时前/);
+});
+test('Last Time: nobody else\'s medicine, and no other medicine, answers for the one that was asked about', async () => {
+  for (const [name, question] of [['Gave the baby her medicine', 'did I give Tom the medicine'], ['Gave the baby her medicine', 'did I give him the medicine'], ['Gave the medicine to Mum', 'did I give Tom the medicine'], ['Gave Tom the medicine', 'did I give the baby her medicine'], ['Gave the baby her vitamin', 'did I give the baby her antibiotic'], ['Took my vitamin C', 'did I take my vitamin D'], ['Took the morning pill', 'did I take the evening pill'],
+    ['Took his medicine', 'did I take my medicine'], ['Took my blood pressure', 'did I take my blood pressure tablet'], ['Turned the oven off', 'did I turn off the stove'], ['Fed the dog', 'did I feed the cat']]) assert.match(await asks(question, list([name, 2])), /^.+\nNot noted yet/, `${question} / ${name}`);
+  for (const [name, question] of [['给小明喂了药', '我上次给宝宝喂药是什么时候'], ['喂了小明吃药', '我上次给宝宝喂药是什么时候'], ['给宝宝吃了药', '我吃药了吗'], ['给宝宝喂了药', '我吃药了吗'], ['吃了感冒药', '我吃降压药了吗']]) assert.match(await asks(question, list([name, 2])), /^.+\n还没有记录/, `${question} / ${name}`);
+  assert.equal(await hears('last-time', 'did I take the wrong pill', { at, kept: list(['Took the pill', 2]) }).then((r) => r?.mine), false, 'a question for the AI');
+});
+test('Last Time: the newest one counts when the same thing is noted twice in other words, and a newer one that is close is named', async () => {
+  assert.match(await asks('did I give the baby the medicine', list(['Gave the baby the medicine', 26], ['Gave the baby her medicine', 1])), /^Gave the baby her medicine\n1 h ago/);
+  assert.match(await asks('did I take the pill', list(['Took the pill', 26, 50], ['Took my vitamin D pill', 1])), /^Took the pill\n.*yesterday 15:00\nAlso: Took my vitamin D pill, 1 h ago$/m);
+  assert.doesNotMatch(await asks('did I take the pill', list(['Took the pill', 1], ['Took my vitamin D pill', 26])), /Also/);
+});
+test('Last Time: the same question inside the app finds it too, and noting never puts two things into one', async () => {
+  const kept = list(['Gave the baby her medicine', 2]), a = open('last-time', { at, kept, says: ['did I give the baby the medicine', 'did I give the medicine'] });
+  await a.start(); await a.down(); await a.tap(); assert.match(a.text, /^Gave the baby her medicine\n2 h ago/); await a.down(); await a.down(); await a.tap();
+  assert.match(a.text, /^Not noted: Give the medicine. Close to it:\nGave the baby her medicine\n[^]*Tap: my list$/); await a.tap(); assert.match(a.text, /> Gave the baby her medicine/); assert.equal(a.kept.things[0].times.length, 1);
+  const r = await hears('last-time', 'I gave the baby the medicine', { at, kept: list(['Gave the baby her medicine', 2]) }); assert.deepEqual(r.kept.things.map((t) => [t.name, t.times.length]), [['Gave the baby her medicine', 1], ['Gave the baby the medicine', 1]]);
+});

@@ -7,7 +7,7 @@ const WORDS = {
     cut: 'Last noted: {t}', keysCut: 'Tap: no   Up: only that time   Down: all',
     never: 'Not noted yet', now: 'just now', ago: '{t} ago', today: 'today', yesterday: 'yesterday', before: 'Before that:', about: 'Most often {t} apart',
     ask: 'Did you do it now?', askEarlier: 'Did you do it {t}?', keysAsk: 'Tap: yes   Up: earlier   Down: back', noted: 'Noted: {t}', keysNoted: 'Tap: my list   Down: undo', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '),
-    full: '20 things fit. Remove one first.', not: ['Nothing was noted.', 'Say what you did, not what you did not.'], vague: ['When was that? Say it with the time:', '"took the pill at eight" or', '"took the pill two hours ago"'], unknown: 'Nothing noted for:', keysBack: 'Tap: my list',
+    full: '20 things fit. Remove one first.', not: ['Nothing was noted.', 'Say what you did, not what you did not.'], vague: ['When was that? Say it with the time:', '"took the pill at eight" or', '"took the pill two hours ago"'], unknown: 'Nothing noted for:', near: 'Not noted: {n}. Close to it:', also: 'Also: {n}, {t}', keysBack: 'Tap: my list',
   },
   zh: {
     title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“一小时前浇了花”'], helloKeys: '轻点：说话', hint: '你做了什么？比如：\n“一小时前浇了花”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回',
@@ -15,13 +15,13 @@ const WORDS = {
     cut: '最近一次：{t}', keysCut: '轻点：不删   上滑：只删这次   下滑：全删',
     never: '还没有记录', now: '刚刚', ago: '{t}前', today: '今天', yesterday: '昨天', before: '更早：', about: '通常隔{t}',
     ask: '是现在做的吗？', askEarlier: '是{t}做的吗？', keysAsk: '轻点：是   上滑：更早   下滑：返回', noted: '已记下：{t}', keysNoted: '轻点：列表   下滑：撤回', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
-    full: '最多20项，请先删除一项。', not: ['什么都没有记。', '请说做了什么，不要说没做什么。'], vague: ['是什么时候？请带上时间说：', '“八点吃了药”或', '“两小时前吃了药”'], unknown: '没有记录：', keysBack: '轻点：列表',
+    full: '最多20项，请先删除一项。', not: ['什么都没有记。', '请说做了什么，不要说没做什么。'], vague: ['是什么时候？请带上时间说：', '“八点吃了药”或', '“两小时前吃了药”'], unknown: '没有记录：', near: '没有记录：{n}。相近的有：', also: '还有：{n}，{t}', keysBack: '轻点：列表',
   },
 };
 const ms = (g) => g.now().getTime();
 const MIN = 60000, HOUR = 60 * MIN;
 // view: list, remove (choose one), cut (what to take away), one (did you do it?), noted, message
-let w, zh, things = [], at = 0, view = 'list', open = null, when = 0, busy = false, since = 0, note = 0, before = [], message = [], deaf = false;
+let w, zh, things = [], at = 0, view = 'list', open = null, when = 0, busy = false, since = 0, note = 0, before = [], message = [], deaf = false, asked = null;
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 let clock = String;                        // g.time: the way the phone writes it
 const daysAgo = (t, now) => { const a = new Date(t), b = new Date(now); return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / (24 * HOUR)); };
@@ -162,6 +162,34 @@ const simple = (s) => s.replace(/[\u4e00-\u9fff]/g, (c) => SIMPLE[c] ?? c);
 const meaning = (s) => simple(s.toLowerCase()).replace(HAN_GAP, '').replace(/[’']s\b/g, '').replace(/[^a-z0-9\u4e00-\u9fff ]+/g, ' ').replace(/\b(?:the|my|our|an|some|have|has|had)\b/g, ' ').replace(/\ba (?=\w)/g, ' ').replace(/[了的过過完]/g, '')
   .split(/\s+/).filter(Boolean).map((x) => (FORMS[x] ?? x).replace(/ie[sd]$/, 'y').replace(/(?<=[a-z]{2}(?:sh|ch|x|ss))es$/, '').replace(/(?<=[a-z]{2}[^s])s$/, '').replace(/(?<=[a-z]{2})ed$/, '').replace(/(?<=[aeiou])([bgmnpt])\1$/, '$1').replace(/(?<=[a-z]{3})e$/, '')).join(' ');
 const known = (name) => things.find((t) => meaning(t.name) === meaning(name));
+const BY = /^(?:his|her|their|its)$/, LINK = /^(?:at|in|on|for|with|before|after|from|to|and|by|off|out)$/;
+/** Words that people swap: "did I take my tablet" after "took the pill". What is found so is only near. */
+const SWAP = { pill: 'medicin', tablet: 'medicin', capsule: 'medicin', med: 'medicin', medication: 'medicin', nappy: 'diaper' };
+/** How near two names are that are not the same: 2, only his, her or the order differs ("give the baby her medicine"); 1, one of them says more ("take my vitamin D pill"); 0, two things. Never for noting: only a question looks for these. */
+function nearness(asked, other) {
+  if (/[\u4e00-\u9fff]/.test(asked + other)) return nearnessZh(meaning(asked).replace(/^给[他她]([吃服])?/, (_, eats) => (eats ? '喂' : '')), meaning(other));
+  const holds = (x, y) => y.every((z) => x.includes(z)), names = [asked, other].map((n) => { const x = meaning(n).split(' ').filter((y, i) => i < 2 || !BY.test(y)); return x[0] === 'giv' ? x.filter((y) => y !== 'to') : x; });
+  if (names[0][0] !== names[1][0]) return 0;
+  if (holds(...names) && holds(names[1], names[0])) return 2;
+  const whom = names[0][0] === 'giv' && /^(?:him|her|them)$/.test(names[0][1]) && names[0][1];      // "did I give her the medicine" may mean the baby: its name says whose it was
+  if (whom && meaning(other).split(' ').some((x) => ({ him: ['her'], her: ['him', 'his'] })[whom]?.includes(x))) return 0;
+  if (whom && names[1][1] !== whom) names[0].splice(1, 1);
+  const [short, long] = names.map((n) => n.map((x) => SWAP[x] ?? x)).sort((a, b) => a.length - b.length);
+  if (short.length < 2 || !holds(long, short) || (short[0] === 'tak' && long.some((x) => /^(?:him|them)$/.test(x) || BY.test(x)))) return 0;      // "took his pill" is not mine
+  return short.at(-1) === long.at(-1) || (short.every((x, i) => x === long[i]) && (!long[short.length] || LINK.test(long[short.length]))) ? 1 : 0;      // "vitamin" is not "vitamin D"
+}
+function nearnessZh(one, other) {
+  const [a, b] = [one, other].map((s) => new RegExp(`^(?:给(.{1,8}?))?(${VERBS_ZH})(.+)$`).exec(s.replace(/药[片丸]$/, '药').replace(/尿片|尿不湿|纸尿裤/, '尿布'))), ends = (x, y) => x.endsWith(y) || y.endsWith(x), does = (m) => (/[吃服]/.test(m[2]) ? (m[1] ? '喂' : '吃') : m[2]);      // 吃了药 is mine, 给宝宝吃了药 is not
+  if (!a || !b || does(a) !== does(b)) return 0;
+  const [who, whom] = [a[1] ?? '', b[1] ?? ''], all = who + a[3], whole = whom + b[3];
+  return (who === whom && ends(a[3], b[3])) || (!who !== !whom && ends(all, whole)) ? (all === whole && a[2] === b[2] ? 2 : 1) : 0;
+}
+/** What a question means: { thing, near, also }. near: nothing has this name, and it is shown under its own. also: one that is close to it and newer. */
+function meant(name) {
+  const same = known(name), close = things.filter((t) => t !== same).map((t) => ({ t, k: nearness(name, t.name) })).filter((x) => x.k).sort((a, b) => b.k - a.k || b.t.times[0] - a.t.times[0]);
+  const [thing] = [...(same ? [same] : []), ...close.filter((x) => x.k === 2).map((x) => x.t)].sort((a, b) => b.times[0] - a.times[0]), newest = close.filter((x) => x.k === 1).map((x) => x.t)[0];
+  return thing ? { thing, also: newest?.times[0] > thing.times[0] ? newest : null } : { thing: newest, near: Boolean(newest) };
+}
 function understand(text, now) {
   const asks = /^(?:when|how long|(?:did|have) (?:i|we)|what time)\b|什么时候|甚麼時候|什麼時候|几点|幾點|哪天|多久|[吗嗎][？?。]?$/i.test(text.trim());
   if (asks) return { asks, name: tidy(text.replace(/^(?:when (?:did|was the last time|have) (?:i|we)(?: last)?|when was the last time (?:that )?(?:i|we)|how long (?:ago (?:did|have) (?:i|we)|since i|is it since i)|what time did i|(?:did|have) (?:i|we))\s*(?:last|already)?/i, '').replace(/上次|上一次|(?:是)?(?:什么|甚麼|什麼)[时時]候|几点|幾點|哪天|多久(?:[没沒]有?)?|[吗嗎]|是/g, '')) };
@@ -189,7 +217,7 @@ const MEDICINE = all('pill|tablet|capsule|medicine|medication|med|vitamin|vitami
 const GIVEN = all('bath|bottle|milk|formula|food|water|breakfast|lunch|dinner|brush|feed'), THEM = all('him|her|them|his|their|its'), WHO = all(`${HOME}|${ANIMALS}|${FAMILY}`), SOFT = new Set([...all('all|both|front|back|left|right|big|small|little|old|new|clean|dirty|upstairs|downstairs|guest|spare|winter|summer|indoor|outdoor|outside|inside|first|second|one|two|other'), ...THEM, ...WHO, ...CARE.flatMap(([, things]) => [...things]).flatMap((t) => t.split(' ')).filter((x) => !['out', 'off', 'on', 'in', 'for'].includes(x))]);
 const TAIL = new RegExp(` (?:in|on|at|from) (?:${[...all(ROOMS)].join('|')})$`);
 // "I took all my pills", "the wrong pill", "ten of them": nobody wants that noted with a tick
-const NOT_PLAIN = /\b(?:wrong|too|many|much|few|several|half|another|others?|someone|somebody|everyone|extra|more|double|twice|whole|entire|dozens?|handful|of|your|if|because|but|no|not|never|almost|nearly|instead|without|expired|fake|virtual)\b/i, MANY = /\b(?:all|some|both|[3-9]|\d\d+|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|\w+ty|hundred|his|hers?|their)\b/i;
+const NOT_PLAIN = /\b(?:wrong|too|many|much|few|several|half|another|others?|someone|somebody|everyone|extra|more|double|twice|whole|entire|dozens?|handful|of|your|if|because|but|no|not|never|almost|nearly|instead|without|expired|fake|virtual)\b|错|多|所有|过期|別|别|假|毒/i, MANY = /\b(?:all|some|both|[3-9]|\d\d+|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|\w+ty|hundred|his|hers?|their)\b/i;
 /** A time that is no moment yet: the app asks for one instead of noting it. */
 const UNCLEAR = /\b(?:yesterday|last (?:night|week)|(?:earlier )?this (?:morning|afternoon)|earlier(?: today)?|(?:\w+|a few|a couple of) (?:minutes?|hours?|days?|weeks?) ago|a while ago|the other day)\b|昨[天晚]|前天|今?早上|今早|上午/gi;
 const NAMED = all('feed|bathe|groom');
@@ -215,8 +243,9 @@ const PLACES_ZH = '房间|厨房|卫生间|厕所|浴室|客厅|卧室|阳台|�
   换: '尿布|尿片|尿不湿|纸尿裤|床单|被套|枕套|四件套|滤芯|滤网|过滤器|猫砂|水|电池|牙刷|牙刷头|毛巾|机油|轮胎|灯泡|隐形眼镜|药|纱布|创可贴|刀片|鱼缸水', 洗: '头|头发|车|碗|碗筷|衣服|床单|被套|被子|毛巾|窗帘|地毯|鞋|鞋子|锅|空调|狗|猫|澡|奶瓶|杯子|窗户|洗衣机|鱼缸',
   擦: '窗|窗户|玻璃|地|地板|桌子|灶台|镜子', 拖: '地|地板', 扫: '地|院子', 倒: '垃圾|猫砂', 剪: '指甲|脚趾甲|头发|草|毛', 打扫: PLACES_ZH, 清理: `猫砂|猫砂盆|鱼缸|冰箱|垃圾|下水道|${PLACES_ZH}`, 清洗: '空调|洗衣机|滤网|鱼缸|冰箱|油烟机|咖啡机|水壶', 锁: '门|大门|车', 关: '煤气|火|炉子|燃气', 量: '血压|血糖|体温', 刷: '牙|鞋|毛', 涂: '药|药膏|防晒|防晒霜', 滴: '眼药水|药水', 打: '针|胰岛素|疫苗', 梳: '毛|头',
   吃: '', 服: '' }).map(([v, o]) => [v, new RegExp(`^(?:${o || '(?:[一两12]?[片粒颗次])?(?:[\\u4e00-\\u9fff]{0,4}药|维生素[A-Za-z]?\\d{0,2}|维他命[A-Za-z]?|钙片|铁剂|叶酸|鱼油|益生菌|阿司匹林|布洛芬|胰岛素)'})$`)]);
+const VERBS_ZH = CARE_ZH.map(([v]) => v).sort((a, b) => b.length - a.length).join('|');
 function choreZh(s) {
-  const m = new RegExp(`^(?:给([^我你]{1,8}?))?(${CARE_ZH.map(([v]) => v).sort((a, b) => b.length - a.length).join('|')})(?:完了?|过|了|的)?(.+?)了?$`).exec(s);
+  const m = new RegExp(`^(?:给([^我你]{1,8}?))?(${VERBS_ZH})(?:完了?|过|了|的)?(.+?)了?$`).exec(s);
   if (!m || (/[吃服打]/.test(m[2]) && /错|多|全|所有|过期|别|他|她|不|假|毒|农|火|炸|[三四五六七八九十百]/.test(m[3])) || (m[3] === '澡' && !m[1])) return false;
   return CARE_ZH.some(([v, o]) => v === m[2] && o.test(m[3]));
 }
@@ -252,12 +281,17 @@ function draw(g) {
     const body = [last ? both(last, now) : w.never];
     if (older.length) body.push(`${w.before} ${older.slice(0, 2).map((t) => day(t, now)).join(', ')}`);
     if (gaps.length >= 3) body.push(say(w.about, { t: span(gaps[Math.floor(gaps.length / 2)]) }));
-    const question = view === 'noted' ? say(w.noted, { t: day(note, now) }) : when ? say(w.askEarlier, { t: day(when, now) }) : w.ask, facts = [...(older.length ? [`${w.before} ${day(older[0], now)}`] : []), ...body.slice(older.length ? 2 : 1)];
+    const also = asked?.also && say(w.also, { n: cut(asked.also.name, 36), t: ms(g) - asked.also.times[0] < MIN ? w.now : say(w.ago, { t: span(now - asked.also.times[0]) }) });      // the same may stand on the list twice, in other words
+    if (also) body.splice(1, 9, also);
+    const question = view === 'noted' ? say(w.noted, { t: day(note, now) }) : when ? say(w.askEarlier, { t: day(when, now) }) : w.ask, facts = also ? [also] : [...(older.length ? [`${w.before} ${day(older[0], now)}`] : []), ...body.slice(older.length ? 2 : 1)], two = also ? { lines: 2 } : {}, y = also ? 12 : 0;
     const since = !last ? w.never : now - last < MIN ? w.now : say(w.ago, { t: span(now - last) });
-    if (view === 'look') return put(g, { top: cut(open.name, 44), body }, [...pond(open.times, now), T(open.name, 268, 38, wide(open.name) > 28 ? 20 : 24, { light: 4, room: 300, lines: 2 }), T(since, 268, 108, wide(since) > 10 ? 36 : 48, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 152, 24, { light: 15, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 194 + n * 28, 20, { light: 4, room: 300 }))]);
+    // nothing has the name that was asked for: that comes first, then what is close to it, and neither is larger than the other
+    const head = asked?.near && say(w.near, { n: cut(asked.name.replace(/(?<=[\u4e00-\u9fff])了$/, ''), 60) });
+    if (view === 'look' && head) return put(g, { top: head, body: [open.name, ...body.slice(0, 1)], bottom: asked.keys }, [...pond(open.times, now), T(head, 268, 46, 20, { light: 6, room: 300, lines: 3 }), T(open.name, 268, 128, 24, { bold: true, room: 300, lines: 2 }), T(since, 268, 182, 24, { light: 15, room: 300 }), T(day(last, now), 268, 212, 20, { light: 6, room: 300 })]);
+    if (view === 'look') return put(g, { top: cut(open.name, 44), body }, [...pond(open.times, now), T(open.name, 268, 38, wide(open.name) > 28 ? 20 : 24, { light: 4, room: 300, lines: 2 }), T(since, 268, 108, wide(since) > 10 ? 36 : 48, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 152, 24, { light: 15, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 194 + y + n * 28, 20, { light: also ? 8 : 4, room: 300, ...two }))]);
     body.push('', question);
     return put(g, { top: cut(open.name, 44), body, bottom: view === 'noted' ? w.keysNoted : w.keysAsk }, [...pond(when && view === 'one' ? [when, ...open.times].sort((a, b) => b - a) : open.times, now), T(cut(open.name, 32), 268, 22, wide(open.name) > 28 ? 18 : 22, { light: 4, room: 300 }),
-      T(last ? hero(last, now) : w.never, 268, 64, last ? 42 : 30, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 101, 20, { light: 4, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 138 + n * 24, 20, { light: 4, room: 300 })),
+      T(last ? hero(last, now) : w.never, 268, 64, last ? 42 : 30, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 101, 20, { light: 4, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 138 + y + n * 24, 20, { light: also ? 8 : 4, room: 300, ...two })),
       { box: [262, 192, 308, 58], round: 16, line: 14, width: 2, fill: view === 'noted' ? 14 : 1 }, ...(view === 'noted' ? [{ icon: 'check', at: [290, 221], size: 30, light: 0, width: 4 }] : []), T(question, view === 'noted' ? 314 : 416, 221, 20, { align: view === 'noted' ? 'left' : 'center', bold: true, light: view === 'noted' ? 0 : 15, room: view === 'noted' ? 246 : 290, lines: 2 })]);
   }
   if (!things.length) return put(g, { top: w.title, body: w.hello, bottom: w.helloKeys }, [...pond([2.2, 7, 26, 80, 200].map((h) => Math.floor(now / MIN) * MIN - h * HOUR), now), T(w.hello[0], 268, 66, 24, { bold: true, room: 300, lines: 2 }), T(w.hello.slice(2).join(zh ? '' : ' '), 268, 176, 20, { light: 4, room: 300, lines: 5 })]);
@@ -275,8 +309,10 @@ function draw(g) {
 }
 const tell = (lines) => { message = lines; deaf = lines[0] === w.deaf; view = 'message'; };
 /** Opens one thing. A new one joins the list only with its first "yes". */
-const see = (thing, time = 0) => { open = thing; when = time; view = 'one'; };
-const back = () => { at = Math.max(0, things.indexOf(open)); view = 'list'; open = null; when = 0; };
+const see = (thing, time = 0) => { open = thing; when = time; view = 'one'; asked = null; };
+/** Shows what a question found, or that there is nothing. */
+const look = (name, keys) => { const m = meant(name); open = m.thing ?? { name, times: [] }; asked = { ...m, name, keys }; view = 'look'; };
+const back = () => { at = Math.max(0, things.indexOf(open)); view = 'list'; open = null; when = 0; asked = null; };
 /** Writes down that the open thing was done, now or at the time that was said. A new thing joins the list. */
 function noteIt(g) {
   before = open.times; note = when || ms(g);
@@ -298,7 +334,7 @@ async function speak(g) {
   if (!text) tell([w.deaf, w.hello.at(-1)]);
   else if (said.not) tell(w.not);
   else if (said.name) {
-    if (said.asks) { if (found) see(found); else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1 && !whole) tell(w.vague);
+    if (said.asks) { const m = meant(said.name); if (m.near) look(said.name, w.keysBack); else if (m.thing) { see(m.thing); asked = m; } else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1 && !whole) tell(w.vague);
     else if (!found && things.length >= 20) tell([w.full]);
     else see(found ?? { name: said.name, times: [] }, Math.max(0, said.time));
   }
@@ -314,9 +350,9 @@ app({
   /** "I just watered the plants", "when did I last feed the cat", with the app not open. */
   said(g, words, found) {
     ready(g);
-    const chinese = /[\u4e00-\u9fff]/.test(words), said = understand(found.ask ? words.replace(/[没沒]有?$/, '吗') : words, ms(g)), name = said.time === -1 ? tidy(said.name.replace(UNCLEAR, ' ')) : said.name, mine = name && known(name);
+    const chinese = /[\u4e00-\u9fff]/.test(words), said = understand(found.ask ? words.replace(/[没沒]有?$/, '吗') : words, ms(g)), name = said.time === -1 ? tidy(said.name.replace(UNCLEAR, ' ')) : said.name, mine = name && (known(name) ?? (said.asks && !NOT_PLAIN.test(name) ? meant(name).thing : undefined));
     if (!name || (said.asks && !found.ask) || (!mine && !chore(name))) return false;
-    if (found.ask) { open = mine ?? { name, times: [] }; view = 'look'; }
+    if (found.ask) { if (said.asks) look(name); else { open = mine ?? { name, times: [] }; view = 'look'; } }      // after an undo it is the sentence that noted it, and only that thing counts
     else if (chinese && !/[了过過完]/.test(words)) return false;            // "吃药" alone does not say that it is done
     else if (said.time === -1) tell([w.not[0], ...w.vague]);
     else if (!mine && things.length >= 20) tell([w.not[0], w.full]);
@@ -327,7 +363,7 @@ app({
   tap(g) {
     if (busy) return undefined;
     since = ms(g);
-    if (view === 'noted') back();
+    if (view === 'noted' || view === 'look') back();
     else if (view === 'message' && deaf) return speak(g);
     else if (view === 'message' || view === 'cut') { view = 'list'; at = 0; open = null; } else if (view === 'one') noteIt(g);
     else if (!things.length) return speak(g);
