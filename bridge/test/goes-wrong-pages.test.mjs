@@ -119,7 +119,7 @@ test('the computer\'s screens: a CanUEven that is busy (a long load of the speec
 });
 
 // ---- the network is cut for some seconds while a question is asked ----
-const LONG = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
+const LONG = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.";
 const AWAY = 'No connection.\nTap to try again.', BACK = 'Connected again.\nYour question was not answered. If it was an order, it may be done: look first.\nTap to ask.';
 const ok = { ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } };
 /** The page with a question asked aloud, and helpers for the steps: cut() and back() are the network, ask() a question. */

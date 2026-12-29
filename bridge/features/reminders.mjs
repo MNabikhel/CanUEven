@@ -851,7 +851,7 @@ const reminders = {
       const hidden = kept.encryptedOnly && !ctx.encrypted;
       // another program holds the notes file: a moment later it can be read, and the reminder rings with its words
       const wait = hidden && kept.unread === 'shut' ? HELD_MS : 0;
-      return { due: readReminders(ctx.folder).filter((i) => i.at <= now - wait).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx), run: RUN };
+      return { due: readReminders(ctx.folder).filter((i) => i.at <= now - wait).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), ...(wait ? { waits: true } : {}), mark: markOf(ctx), run: RUN };      // waits: one that is due may be left out just now
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();

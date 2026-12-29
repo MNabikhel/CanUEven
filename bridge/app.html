@@ -269,7 +269,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---- talking to the bridge on the computer ------------------------------------------------
 // Every request goes through glasses/line.js: sealed with a new code, in plain with an old one or on the computer itself.
 // The page lives at /k/<key>/ on the computer, so relative addresses carry what is in the code.
-const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
+const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.";
 const KEY_WRONG = "This code is old. Scan the one on CanUEven's Home screen.";
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
@@ -619,13 +619,14 @@ function touchLine(content, told) {
 // The last message that said "Tap to talk" (or to try again): while it is on the display, a tap does that,
 // whatever waits behind it. A message that a timer has covered comes back with the same promise.
 let promised = null, upIsAnswer = false;   // upIsAnswer: the bottom line says that a swipe up brings the last answer
-function showCard(options) {
+function showCard({ top = '', ...options } = {}) {
   // put back by a tap or after a tool: the same question is asked, and the answer goes if Work IQ has
   if (!cardShown && card.workIq && !card.writing) checkHealth().then(upToDate);
   cardShown = true;
   const text = cardText(card), all = [...card.parts, card.fresh].filter(Boolean), whole = all.join('\n\n');
   $('lens').setAttribute('data-from', String(all.length > 1 ? text.indexOf(whole) + whole.length - all.at(-1).length : 0));   // where the newest part begins: the phone goes there
   const screen = cardScreen(card.writing && cardPages(card).length ? { ...card, note: card.note || upNow() } : card, { back: !tools.open && tools.waiting, wait: waited(), up: Boolean(upNow()) }), word = voiceWords(card.lang).thinking;
+  if (top) screen.top = top;                                               // a remark in place of the question, until the next touch
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
   const drawn = letters.big && !card.writing && cardPages(card).length && paints() ? bigScreen(screen) : null;      // bigger letters
@@ -1439,9 +1440,10 @@ function openTool(r) {
 
 /** Bigger or normal letters. "I can't read that" over an answer that changes with it: the answer again. Else the sentence, which says where the setting is. */
 function letterSize({ tool, reply, lang }) {
-  const changed = setLetters(bridge, tool.big);
-  say(reply);
-  if (changed && tool.again && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
+  const changed = setLetters(bridge, tool.big), most = !changed && tool.most;
+  say(most || reply);
+  if (most && askedOver && card) showCard({ top: most });                    // they are big already: the answer stays, with that above it
+  else if (changed && tool.again && askedOver && card) { card.at = 0; showCard(); } else show(`${most || reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
   return true;
 }
 

@@ -254,6 +254,15 @@ test('a card with made-up people says "Example" to a screen reader too, on Apps 
   assert.equal($('home-apps').querySelector('button').attrs['aria-label'], 'Try Next Meeting on this computer, Example');
 });
 
+test('every app that comes along and shows something made up says "Example", on the card or in its picture; the timer, the games and the sky have nothing to say it of', async (t) => {
+  const dir = new URL('../glassapps/included/', import.meta.url), ids = fs.readdirSync(dir), marked = ids.filter((id) => /"EXAMPLE"/.test(fs.readFileSync(new URL(`${id}/sample.json`, dir), 'utf8')));
+  const s = await appsScreen(t, () => ({ apps: ids.map((id) => ({ id, name: id, about: 'x', included: true, uses: [], allowed: [] })) }));
+  s.$('came-all').onclick();
+  const cards = [...s.$('came-list').querySelectorAll('button'), ...(s.$('fun-list')?.querySelectorAll('button') ?? [])], without = cards.map((b) => b.attrs['aria-label'] ?? '').filter((l) => / on this computer$/.test(l)).map((l) => l.slice(4, -17));
+  assert.deepEqual([marked.sort(), cards.length], [['far-windows', 'ready-together'], ids.length]);
+  assert.deepEqual(without.filter((id) => !marked.includes(id)).sort(), ['draw-this', 'focus-tree', 'look-up', 'mind-reader', 'score', 'spin-it', 'three-cards']);
+});
+
 const press = (s, label) => s.box.querySelectorAll('button').find((b) => b.attrs['aria-label'] === label || b.textContent === label).press();
 /** The question is a group that is heard with its buttons; Escape keeps, and the keyboard is back on what asked. */
 function asked(s, words) {
@@ -502,4 +511,20 @@ test('a game for this computer that was wished before an AI was chosen: what bui
   const page = fakePage(), made = {}, sent = [], $ = (id) => (made[id] ??= page.createElement('button'));
   const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async (r) => { sent.push(r); return { id: 'g' }; }, note() {}, t: (x) => x, ownApps: null, watching: '', watchTurn: 0, refreshApps: async () => {} });
   await Promise.all([build('ping pong', 'old'), build('ping pong', 'old')]); assert.deepEqual(sent, ['apps/old/delete', 'apps']);
+});
+
+test('an app on its own screen that a new version takes the place of runs on there, however late the page hears that the change is done; one that ends leaves', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const { $ } = tryIt(t), looks = [], opened = []; let left = 0;
+  const screen = (id, line) => ({ id, n: 1, lines: ['Push-Ups', line], home: null, reminders: [] });
+  const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, tryIt() {}, build() {},
+    call: (route) => new Promise((r) => { if (route.startsWith('do/app-look')) looks.push(r); }),
+    post: async (name) => { if (name !== 'do/app-open') return {}; opened.push(name); return { view: screen(`s${opened.length}`, `goal ${opened.length}`) }; } });
+  look.play({ id: 'push', name: 'Push-Ups' }, 'en', () => { left++; }); await settle();
+  assert.match($('lens').textContent, /goal 1/);
+  // the screen hears of the change first, and seconds go by before anything else does
+  looks.shift()({ id: 's1', closed: true, anew: true, home: null, reminders: [] }); await settle(); t.mock.timers.tick(3000); await settle();
+  assert.equal(left, 0, 'the page goes back to the list, away from "Changed" and "Undo"'); assert.match($('lens').textContent, /goal 2/);
+  looks.pop()({ id: 's2', closed: true, home: null, reminders: [] }); await settle(); t.mock.timers.tick(3000); await settle();
+  assert.equal(left, 1);
 });

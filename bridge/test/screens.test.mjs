@@ -564,6 +564,14 @@ test('a wish from before an AI was chosen waits: first the button that chooses o
   assert.match(words($('app-part')), /There is an AI now, so this can be changed\.[^]*Change it/);
 }));
 
+test('a company that does not answer, for want of credit: Apps says why, and not that there is no model yet', () => ownScreen(async ({ own, pc, $ }) => {
+  const why = 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask your question again.';
+  pc.model = { ok: false, none: false, why }; await own.refresh();
+  assert.deepEqual([$('build-none').hidden, $('build-none-why').textContent], [false, why]);
+  pc.model = { ok: false, none: false, why: '' }; await own.refresh(); assert.match($('build-none-why').textContent, /^There is no model to build apps with yet/, 'LM Studio is not there: as before');
+  assert.match(read('panel.js'), /why: \(health\?\.llm\.cloud && health\.llm\.error\) \|\| ''/); assert.match(inWords('zh')(why), /^OpenAI 账户的余额用完了/);
+}));
+
 for (const [provider, key, model] of [['anthropic', 'ANTHROPIC_API_KEY', 'claude-opus-5-6'], ['openai', 'OPENAI_API_KEY', 'gpt-5'], ['copilot', 'COPILOT_REQUESTS_KEY', 'gpt-5']]) {
   test(`while "On this computer" is marked and not saved, nothing goes to the service from before: ${provider}`, () => ownScreen(async ({ own, pc, $, words, act }) => {
     pc.env = { BUILD_PROVIDER: provider, BUILD_MODEL: model, [key]: 'made-up' };
@@ -620,6 +628,14 @@ test('a change that took a while is called Changed on the app\'s screen, with Un
   await own.refresh();                                  // the screen has seen the job at work
   pc.jobs = []; pc.apps = [app, { ...app, id: 'push-2', included: false, updated: 2 }]; await own.refresh();
   assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
+}));
+
+test('a change that was made at once, without an AI, is called Changed too, and not stopped', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  pc.apps = [{ id: 'push', name: 'Push-ups', about: 'Counts', uses: [], allowed: [], updated: 1 }]; await own.refresh(); own.show('push');
+  act('app-end', 'change').onclick(); const box = act('app-part', 'change-text'); box.value = 'goal 30'; box.oninput();
+  const press = act('app-part', 'change-go').onclick; pc.apps = [{ ...pc.apps[0], updated: 2 }]; press();      // it is saved when the answer comes
+  for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); });
+  assert.match(words($('app-part')), /Changed: goal 30[\s\S]*Undo/); assert.doesNotMatch(words($('app-one-note')), /stopped/);
 }));
 
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {

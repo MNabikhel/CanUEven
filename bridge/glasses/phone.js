@@ -9,7 +9,7 @@ import { sayingsFor, GROUPS } from './sayings.js';
 import { ZH as PRIVACY } from './privacy.js';
 import { COPILOT_ZH, COPILOT_FORMS } from './copilot-words.js';
 
-const NO_COMPUTER = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
+const NO_COMPUTER = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.";
 const withNames = ([en]) => en.includes('{'), goes = Object.entries(PRIVACY);
 export const ZH = {
   ...COPILOT_ZH,
@@ -51,7 +51,7 @@ export const ZH = {
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
   "Can't reach the computer. It may have been done: look before you say it again.": '连不上电脑。可能已经做了：再说一次之前先看一看。',
-  [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', "This code is old. Scan the one on CanUEven's Home screen.": '这个二维码已失效。请扫描电脑上 CanUEven“主页”里的二维码。',
+  [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？都没问题的话，请重新扫码。', "Can't reach the computer.": '连不上电脑。', "This code is old. Scan the one on CanUEven's Home screen.": '这个二维码已失效。请扫描电脑上 CanUEven“主页”里的二维码。',
   'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在加载模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
   'This connection is not encrypted: others on this Wi-Fi may be able to read along. In CanUEven on the computer, open Home and scan the code again.': '这个连接没有加密：这个 Wi-Fi 上的其他人可能看得到内容。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',

@@ -37,8 +37,8 @@ const LIST = /^(?:(?:show|list|open|see|give)(?: me)? (?:all )?(?:my|the) (?:own
 const LIST_ZH = /^(?:请|請)?(?:(?:打开|打開|显示|顯示|看看|列出)(?:一下)?我的(?:所有)?(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)(?:列表)?|我(?:都)?有(?:哪些|什么|什麼)(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)|我的(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式))$/u;
 const OPEN = /^(?:open|launch|start|run|show|play|go to|bring up)(?: me| up)?,? (.{1,60})$/i;
 const OPEN_ZH = /^(?:请|請|帮我|幫我|麻烦|麻煩|我们|我們|我想|我要)*(?:打开|打開|启动|啟動|开启|開啟|运行|運行|显示|顯示)(?:一下)?(.{1,30})$/u;
-const DELETE = /^(?:delete|remove|uninstall|get rid of) (.{1,60})$/i;
-const DELETE_ZH = /^(?:请|請|帮我|幫我|麻烦|麻煩)*(?:(?:删除|刪除|删掉|刪掉|卸载|卸載)(.{1,30})|把(.{1,30}?)(?:删除|刪除|删掉|刪掉|卸载|卸載)(?:了|吧)?)$/u;
+const DELETE = /^(?:(?:delete|remove|uninstall|get rid of|put away) (.{1,60})|put (.{1,60}) away)$/i;
+const DELETE_ZH = /^(?:请|請|帮我|幫我|麻烦|麻煩)*(?:(?:删除|刪除|删掉|刪掉|卸载|卸載|收起来|收起來|收起)(.{1,30})|把(.{1,30}?)(?:删除|刪除|删掉|刪掉|卸载|卸載|收起来|收起來|收起)(?:了|吧)?)$/u;
 const CLOSE = /^(?:close|quit|exit|stop) (.{1,60})$/i;
 const CLOSE_ZH = /^(?:请|請|帮我|幫我)*(?:关闭|關閉|关掉|關掉|退出)(.{1,30})$/u;
 // "the Next Up app", "the app Next Up", "Next Up应用": the word "app" says that an app is meant
@@ -164,16 +164,18 @@ const glassapps = {
     ] : [];
   },
   async match(text, ctx) {
-    if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|关|關|退出|显示|顯示/i.test(text)) return null;
+    if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|away|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|收起|关|關|退出|显示|顯示/i.test(text)) return null;
     const { store: apps } = glassApps(ctx);
+    // "put the score away" with it on the display: it is closed, as by "put this away" (talk/apps.mjs), and what it kept stays
+    const shut = (wish) => (wish?.do === 'delete' && ctx.about?.kind === 'app' && ctx.about.id === wish.app.id && /\baway\b|收起/i.test(text) ? { do: 'close', app: wish.app } : wish);
     if (!/\p{Script=Han}/u.test(text)) {
-      const wish = appWish(text, apps.list(), { heard: !ctx.typed });
+      const wish = shut(appWish(text, apps.list(), { heard: !ctx.typed }));
       // "stop the focus tree": an app that listens for that ends what it runs, after a tap (hears.mjs). "Close" leaves it running
       return wish?.do === 'close' && /\bstop\b/i.test(text) && (await hears.match(text, ctx))?.waits ? null : wish;
     }
     // both in the same Chinese script: 喝水记录 is the app 喝水記錄
     const all = apps.list(), script = async (t) => (await ctx.script?.(t.replace(/計畫/g, '計劃'))) ?? t;
-    const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });
+    const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = shut(appWish(await script(text), same, { heard: !ctx.typed }));
     const own = (a) => all.find((x) => x.id === a.id);
     return wish && { ...wish, ...(wish.app ? { app: own(wish.app) } : {}), ...(wish.apps ? { apps: wish.apps.map(own) } : {}) };
   },
@@ -198,7 +200,7 @@ const glassapps = {
       const ticket = crypto.randomBytes(9).toString('base64url');
       for (const [t, v] of deletions) if (v.until < Date.now()) deletions.delete(t);
       deletions.set(ticket, { id: asked.app.id, until: Date.now() + 5 * 60000 });
-      return { reply: zh ? `要删除“${asked.app.name}”吗？请在眼镜上轻点。` : `Delete "${asked.app.name}"? Tap on the glasses to do it.`, tool: { kind: 'app', do: 'delete', ticket, name: asked.app.name, included: asked.app.included } };
+      return { reply: zh ? `要${asked.app.included ? `把“${asked.app.name}”收起来` : `删除“${asked.app.name}”`}吗？请在眼镜上轻点。` : `${asked.app.included ? `Put "${asked.app.name}" away` : `Delete "${asked.app.name}"`}? Tap on the glasses to do it.`, tool: { kind: 'app', do: 'delete', ticket, name: asked.app.name, included: asked.app.included } };
     }
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
@@ -278,10 +280,10 @@ const glassapps = {
       };
     },
     'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.remove(id); run.drop(id); dropHeard(id); return {}; },
-    'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); dropHeard(id); apps.forgetKept(id); return {}; },
+    'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id, { anew: true }); dropHeard(id); apps.forgetKept(id); return {}; },
     'POST glassapp-deny': async (ctx, { body }) => {
       const { store: apps, runner: run } = glassApps(ctx), { id, connector } = need(body), a = apps.allowed(id);
-      apps.get(id); run.drop(id); dropHeard(id); apps.allow(id, { ...a, from: [...(a.from ?? []), ...a.yes], yes: a.yes.filter((y) => y.connector !== connector) });   // a yes from before `from` was written counts too
+      apps.get(id); run.drop(id, { anew: true }); dropHeard(id); apps.allow(id, { ...a, from: [...(a.from ?? []), ...a.yes], yes: a.yes.filter((y) => y.connector !== connector) });   // a yes from before `from` was written counts too
       return {};
     },
     'POST glassapps-back': async (ctx) => { glassApps(ctx).store.bringBack(); return {}; },

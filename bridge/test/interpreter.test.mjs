@@ -319,7 +319,7 @@ test('every screen fits on the display, in each language, however long the sente
     const them = { ...spanish, dark, note: long.slice(0, 120) };
     g.tools.take({ ...start, lang, them, online: 'A cloud service with a long name', mark: '(not from Work IQ)' }); g.tools.tap(); await g.speak(); await settle();
     for (let i = 0; i < 40; i++) g.tools.down();
-    const bad = new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?"), f = setUp({ 'interpret-hear': { heard: text, side }, 'interpret-say': bad }); f.tools.take({ ...start, lang, them }); await f.speak(); assert.match(f.screen.split('\n').at(-1), /^(?:Tap: talk {3}Up: send again|轻点：说话 {3}上滑：再发一次|輕點：說話 {3}上滑：再傳一次)$/); g.drawn.push(...f.drawn);
+    const bad = new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again."), f = setUp({ 'interpret-hear': { heard: text, side }, 'interpret-say': bad }); f.tools.take({ ...start, lang, them }); await f.speak(); assert.match(f.screen.split('\n').at(-1), /^(?:Tap: talk {3}Up: send again|轻点：说话 {3}上滑：再发一次|輕點：說話 {3}上滑：再傳一次)$/); g.drawn.push(...f.drawn);
     g.tools.take({ kind: 'interpreter', do: 'choose', mine: 'en', languages: Array(29).fill(them), lang }); for (let i = 0; i < 29; i++) g.tools.down();
     for (const s of g.drawn) {
       const lines = s.split('\n');
