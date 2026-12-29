@@ -281,6 +281,7 @@ let asking = null;                         // stops the question that is on its 
 
 // a name for this page, made once: what waits for a tap and "take that back" are this phone's alone (phonePage in lib.mjs)
 const PAGE = Math.random().toString(36).slice(2, 12).padEnd(4, '0');
+let shownAi = '', newsLook = null;         // which AI this page says is answering: 'here', or a company's name; the look at news about it
 async function send(route, init, timeoutMs, read, stop = null) {
   const ctl = new AbortController(), halt = () => ctl.abort();
   if (stop?.aborted) throw new Error(STOPPED);
@@ -290,8 +291,8 @@ async function send(route, init, timeoutMs, read, stop = null) {
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let r;
-    // which AI this page says is answering: compared before words go to a company (server.mjs)
-    const headers = { ...init?.headers, 'X-Page': PAGE, ...(health?.llm ? { 'X-CanUEven-Shown': health.llm.cloud ? health.llm.provider : 'here' } : {}) };
+    // compared before words go to a company (server.mjs), also when the last look at the computer failed
+    const headers = { ...init?.headers, 'X-Page': PAGE, ...(shownAi ? { 'X-CanUEven-Shown': shownAi } : {}) };
     try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch (e) { throw ctl.signal.aborted ? over() : new Error(e.arrived ? LOST : CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
@@ -854,8 +855,9 @@ const tools = makeTools({
   talks: () => promised !== null && $('lens').textContent === promised,
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
-  // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here
-  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+  // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here; so are other settings (another AI).
+  // Not while the microphone is on: what is being said was meant for the AI this page names, and the computer refuses to send it elsewhere
+  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); if (r?.settings && !micWanted()) newsLook ??= checkHealth().then(upToDate).finally(() => { newsLook = null; }); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); if (/^(?:reminders|day|did)-/.test(name)) askDay(); return r; }),
   ask: (text) => askText(text), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,
@@ -1660,6 +1662,7 @@ async function checkHealth() {
     $('cloud').hidden = !goes.length;
     $('cloud').className = far || work ? '' : 'calm';
     $('photo-take').hidden = Boolean(far); $('photo-off').hidden = !far;     // a picture is looked at only by a model of one's own
+    if (!micWanted() || !shownAi) shownAi = cloud || 'here';               // what is being said now was begun under the name before
     $('title').textContent = document.title = cloud ? 'CanUEven (cloud AI)' : work ? 'CanUEven (local AI with Work IQ)' : 'CanUEven (local AI)';
     if (goes.join() !== goesTo) $('cloud').replaceChildren(...goes.map((s) => `${s} `));   // a sentence each: that is how phone.js finds their Chinese
     goesTo = goes.join();

@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { watched, fakeModel } from './fixtures/watch.mjs';
+import path from 'node:path';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { watched, fakeModel, sound } from './fixtures/watch.mjs';
 
 const KEY = 'sk-made-up-key';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,6 +39,47 @@ test('nor when the service is switched while its speech is being turned into tex
   const r = await asked;
   assert.ok(!far.got('Quastelhof'), 'it was said while LM Studio was chosen');
   assert.match(r.text, /settings were just changed/);
+});
+
+test('from a page that still names another AI, nothing goes to the company chosen since: typed, spoken, for a list, by an app', async (t) => {
+  const far = await service(t); let app;
+  const w = await watched(t, { env: { OPENAI_BASE_URL: far.url }, heard: 'Who built Quastelhof?', before: (dir) => {
+    app = makeGlassStore(path.join(dir, 'apps')).save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) { g.show('open'); }, async tap(g) { try { g.show(await g.ask('about Quastelhof')); } catch (e) { g.show(e.message); } } });");
+  } });
+  const from = (shown) => ({ headers: { 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{}').toString('base64'), ...(shown ? { 'X-CanUEven-Shown': shown } : {}) } });
+  const { view } = (await w.post('do/app-open', { id: app, lang: 'en' }, from('here'))).json; let n = view.n;
+  await choose(w, { provider: 'openai', apiKey: KEY });
+  for (const shown of ['here', 'Anthropic']) {
+    const page = from(shown), says = /Your AI is OpenAI now\. Ask again to send this there\./;
+    for (const [what, r] of [['typed', await w.post('ask-text', { text: 'Who built Quastelhof?' }, page)], ['spoken', await w.post('ask-audio', sound(), page)], ['a list', await w.post('ask-text', { text: 'Make a packing list for a trip to Quastelhof' }, page)]]) { assert.match(r.text, says, what); assert.equal(r.status, 409, `${what}: then the page looks again`); }
+    assert.match((await w.post('ask-text', { text: '谁建了 Quastelhof 这座塔？' }, page)).text, /现在回答的是 OpenAI。请再问一次，才会发过去。/);
+    await w.post('do/app-touch', { s: view.id, n, what: 'tap', seen: 5000 }, page); let seen;
+    await until('the app says so', async () => { seen = (await w.get(`do/app-look?s=${view.id}&n=-1`, page)).json; n = (seen.view ?? seen).n; return says.test(JSON.stringify(seen).replaceAll('\\n', ' ').replaceAll('","', ' ')); });
+    assert.match((await w.post('ask-text', { text: 'Set a timer for 5 minutes' }, page)).text, /"kind":"timer"/, 'what no AI is needed for is done');
+  }
+  assert.equal(far.asked.length, 0, 'the company was asked nothing');
+  for (const [i, shown] of ['OpenAI', ''].entries()) { assert.match((await w.post('ask-text', { text: 'Who built Quastelhof?' }, from(shown))).text, /Four/); assert.equal(far.asked.length, i + 1); }
+});
+
+test('a page that is open hears at once that another AI was chosen, with the question it keeps open', async (t) => {
+  const far = await service(t), w = await watched(t, { env: { OPENAI_BASE_URL: far.url } });
+  for (const to of [{ provider: 'openai', apiKey: KEY }, { provider: 'lmstudio' }]) {
+    let came = null; const open = w.get('do/stage-wait').then((r) => { came = r.json; });
+    await wait(300); assert.equal(came, null, 'nothing is new');
+    const at = Date.now(); await choose(w, to); await open;
+    assert.deepEqual(came, { settings: true }); assert.ok(Date.now() - at < 5000);
+  }
+});
+
+test('a page that missed the change hears of it when it asks next, and reads the true reason whatever it wants', async (t) => {
+  const far = await service(t), w = await watched(t, { env: { OPENAI_BASE_URL: far.url } }), page = (shown) => ({ headers: { 'Content-Type': 'application/json', 'X-CanUEven-Shown': shown } });
+  const before = await w.post('ask-text?turn=turn00001', { text: 'Who built Quastelhof?' }, page('here')); assert.match(before.text, /Four/);
+  await choose(w, { provider: 'openai', apiKey: KEY });
+  assert.deepEqual((await w.get('do/stage-wait', page('here'))).json, { settings: true });
+  let more = null; const open = w.get('do/stage-wait', page('OpenAI')).then((r) => { more = r.json; }); await wait(300); assert.equal(more, null, 'a page that knows is told nothing');
+  for (const [say, reads] of [['Write a message to Anna that I am late', /Your AI is OpenAI now\. Ask again to send this there\./], ['给安娜写一条信息，说我会晚到', /现在回答的是 OpenAI。请再问一次，才会发过去。/]]) assert.match((await w.post('ask-text', { text: say }, page('here'))).text, reads);
+  assert.match((await w.post('ask-again', { how: 'shorter', turn: 'turn00001' }, page('here'))).text, /forgotten/, 'an answer that is gone cannot be sent by asking again');
+  assert.equal(far.asked.length, 0); w.close?.(); await Promise.race([open, wait(10)]);
 });
 
 test('a wish for an app that waits for another one is not sent to a company chosen meanwhile', async (t) => {

@@ -178,7 +178,7 @@ const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-
 globalThis.fetch = async (route, init = {}) => {
   route = String(route);
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
-  record.fetches.push({ route, method: init.method || 'GET', body });
+  record.fetches.push({ route, method: init.method || 'GET', body, shown: init.headers?.['X-CanUEven-Shown'] });
   if (route === 'health') {
     // (health: what becomes of each check in order, the last one stays: { after } ms, then { down }, { oldCode }, { notRunning } or ready)
     if (opts.health) {
