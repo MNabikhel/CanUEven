@@ -23,8 +23,8 @@ test('help, what is held and forgetting are recognised as people say them, in En
   for (const [want, said] of Object.entries({
     help: ['Help.', 'help', 'Help me!', 'What can you do?', 'What can you help me with?', '你能帮我做什么', 'what else can you do', 'Can you show me the help?', 'Okay, what can you do for me?', '帮助', '幫助。', '你能做什么？', '你會什麼', '请问你有什么功能'.slice(2)],
     guide: ['show me the first steps', 'Start the tour.', 'show the tutorial again', '再看一遍教程'],
-    hold: ['What do you hold?', 'what do you know about me', 'Do you save my questions?', 'Are you recording?', 'Are you listening to me now?', 'What have you stored about me?', 'Is the microphone on?', 'Do you save my conversations?', '你在听吗', '你有没有录音', 'Where do my questions go?', 'What do you send to Anthropic?', 'what data do you send to Open AI', 'Do you send my questions to ChatGPT?', 'does anything go to the cloud', 'What gets sent to Microsoft?', 'Are my questions sent to GitHub Copilot?', 'Does anything leave this computer?', 'Please, what leaves my computer?', 'Could you tell me what you send to Anthropic?',
-      '你会把什么发给 Anthropic？', '你發什麼給 OpenAI', '我的问题会发给 OpenAI 吗？', '你會把我的問題發送給微軟嗎', '有内容会离开这台电脑吗？', '有內容會離開這台電腦嗎', '你保存了什么？', '你知道我什么', '你在录音吗？', '你在錄音嗎', '你在录音吗'],
+    hold: ['What do you hold?', 'what do you know about me', 'Do you save my questions?', 'Are you recording?', 'Are you listening to me now?', 'What have you stored about me?', 'Is the microphone on?', 'Do you save my conversations?', '你在听吗', '你有没有录音', 'Where do my questions go?', 'What do you send to Anthropic?', 'what data do you send to Open AI', 'Do you send my questions to ChatGPT?', 'Are my questions sent to GitHub Copilot?', 'Does anything leave this computer?', 'Please, what leaves my computer?', 'does anything leave my laptop', 'What are you sending to Anthropic?', 'Are you sending my questions to OpenAI?', 'Can Claude see my questions?', 'do you send my data to Google', 'Could you tell me what you send to Anthropic?',
+      '你会把什么发给 Anthropic？', '你發什麼給 OpenAI', '请问你会把什么发给 Anthropic？', '你给 Anthropic 发什么', '我的数据会离开这台电脑吗', 'OpenAI 能看到我的问题吗', '我的问题会发给 OpenAI 吗？', '你會把我的問題發送給微軟嗎', '有内容会离开这台电脑吗？', '有內容會離開這台電腦嗎', '你保存了什么？', '你知道我什么', '你在录音吗？', '你在錄音嗎', '你在录音吗'],
     forget: ['Forget everything.', 'Please forget everything', 'delete everything', 'erase it all', 'Forget everything you know about me', 'Forget everything about me', 'Delete everything you have on me', 'Delete my data', 'Clear your memory', 'Forget all', 'forget everything I said', '忘了一切', '把一切都删了', '忘掉所有的事', '忘掉一切', '全部删除', '把所有东西都忘掉', '忘掉所有'],
     new: ['New conversation.', 'Start a new conversation', 'forget this conversation', 'Forget what we talked about.', 'clear the chat', 'start over', 'New topic', 'change the subject', '换个话题', '換個話題', '新话题', '新对话', '開始新的對話', '忘掉刚才说的话', '清除对话', '清空对话', '忘掉所有对话', '忘掉剛才說的話'],
     model: ['Which model is this?', 'what model are you using', '你是什么模型', '你用的是什么模型？'],
@@ -35,6 +35,12 @@ test('help, what is held and forgetting are recognised as people say them, in En
 test('what speech-to-text makes of "help" counts when it was spoken, not when it was typed', () => {
   assert.equal(touchRequest('Hell.', true, true)?.do, 'help'); assert.equal(touchRequest('hell', true, false), null); assert.equal(touchRequest('What the hell is that?', true, true), null);
   assert.equal(touchRequest('What do you fold?', true, true)?.do, 'hold'); assert.equal(touchRequest('Show me the first step.')?.do, 'guide');
+});
+
+test('what is sent to Microsoft or the cloud, with no word of who sends it, may be about another program once something was asked before', () => {
+  for (const said of ['What is sent to Microsoft?', 'does anything go to the cloud', 'is my data sent to microsoft', 'What gets sent to the cloud?', 'does anything go to the internet', '什么数据会发给微软', '我的数据会发到云端吗']) { assert.equal(touchRequest(said, false)?.do, 'hold', said); assert.equal(touchRequest(said, true), null, said); }
+  for (const said of ['What do you send to Microsoft?', 'What is sent to Anthropic?', 'Are my questions sent to the cloud?', '什么会发给 Anthropic', '你会把什么发给微软']) assert.equal(touchRequest(said, true)?.do, 'hold', said);
+  for (const said of ['what does the app send to github', 'Does Microsoft see my data', 'can google read my recordings', 'What is sent to Microsoft by Windows?', '微软能看到我的数据吗']) assert.equal(touchRequest(said, false), null, said);
 });
 
 test('an ordinary question that only sounds like one of these stays a question', () => {
@@ -129,7 +135,10 @@ test('a model server on the internet is named: nothing says that questions stay 
     for (const s of all) { assert.match(s, /models\.example\.com/); assert.doesNotMatch(s, /own network|自己的网络|你网络里/); }
     for (const s of all.slice(0, 3)) assert.match(s, /internet|互联网/);
   }
-  const speech = (await heldLines(context('hold', { sttMode: 'server', sttUrl: 'https://speech.example.com/v1' }))).join('\n'); assert.match(speech, /only to the model on your computer/); assert.doesNotMatch(speech, /Questions go[^\n]*speech\.example/);
+  const speech = (await heldLines(context('hold', { sttMode: 'server', sttUrl: 'https://speech.example.com/v1' }))).join('\n'); assert.match(speech, /to the model on your computer/); assert.doesNotMatch(speech, /only to|Questions go[^\n]*speech\.example/);
+  // the voice that goes elsewhere stands with where the questions go, not a screen later
+  for (const [more, en, zh] of [[{ sttMode: 'server', sttUrl: 'https://speech.example.com/v1' }, /voice goes over the internet to the speech server you set up, speech\.example\.com/, /互联网发到你设置的语音服务器 speech\.example\.com/], [{ sttMode: 'server', sttUrl: 'http://192.168.1.5:9000/v1' }, /on the speech server you set up/, /你设置的语音服务器/], [{ sttMode: 'command' }, /by the command you set up\. CanUEven does not keep it, and cannot know where the command sends it/, /你设置的命令.*无法知道/]])
+    for (const [text, is] of [['x', en], ['你保存了什么', zh]]) { const { lines } = await heldPages(context(text, more), []); assert.match(lines.join('\n'), is); assert.doesNotMatch(lines.join('\n'), /only to|只交给/); }
 });
 
 test('"what do you hold?" says what is true, and nothing that is not', async () => {
@@ -183,7 +192,7 @@ test('where questions go names all that goes elsewhere: services, app wishes, an
     put([todoist]);
     for (const more of [{}, { llmUrl: 'http://192.168.1.9:1234/v1' }, CLOUD]) { assert.match(await lines(more), /words from your question can go to Todoist\./); assert.doesNotMatch(await lines(more), /only to|allowed it/); }
     assert.match(await lines({ chinese: 'traditional' }, true), /Todoist/); assert.doesNotMatch(await lines({}, true), /只交给/);
-    assert.doesNotMatch(await lines({ workIq: {} }), /Todoist|only to/, 'with Work IQ on, no service is asked'); assert.match(await lines({ workIq: {} }), /Microsoft 365/);
+    assert.match(await lines({ workIq: {} }), /can go to Todoist\.\n.*Microsoft 365/, 'a service that is named is asked with Work IQ on too'); assert.doesNotMatch(await lines({ workIq: {} }), /only to/);
     put([todoist], { cloudOk: 'OpenAI' }); assert.match(await lines(CLOUD), /can go there too: you allowed it/);
     fs.writeFileSync(path.join(folder, 'connectors.json'), '{'); assert.match(await lines(), /to the model on your computer/);
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }

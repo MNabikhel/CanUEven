@@ -74,7 +74,7 @@ export function evenedEnglish(text) {
   return s;
 }
 
-const ZH_BEFORE = /^(?:(?:请|麻烦你|麻烦|劳驾|帮我|帮忙|帮|给我|你能不能|能不能|可不可以|你可以|可以|能否|你能|我要|我想要|我想|现在|马上|直接|快点|快|喂|嗨|那就|那|就)\s*)+/u;
+const ZH_BEFORE = /^(?:(?:请问?|麻烦你|麻烦|劳驾|帮我|帮忙|帮|给我|你能不能|能不能|可不可以|你可以|可以|能否|你能|我要|我想要|我想|现在|马上|直接|快点|快|喂|嗨|那就|那|就)\s*)+/u;
 const ZH_AFTER = /(?:[,，\s]*(?:吧|一下|一下子|好吗|好不好|可以吗|行吗|行不行|谢谢你|谢谢|啦|呗|啊|呀|哦|了|嘛))+$/u;
 /** A Chinese sentence as the rules read it: simplified, no spaces or marks, no politeness. */
 export function evenedChinese(text) {

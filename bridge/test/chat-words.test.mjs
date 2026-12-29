@@ -93,7 +93,7 @@ const ORDERS = {
   'look.hearing-trouble': "It doesn't understand me | it cant hear me | why cant you hear me | the microphone is not working | 它听不清我说的话 | 麦克风没反应",
   'look.phone-trouble': "my phone does not connect | i can't connect my phone | 手机连接不上 | My phone can't open the page | my phone wont connect | nothing happens after i scan | phone not connecting | 手机打不开页面 | 扫描后没有反应 | 手机连不上",
   'look.glasses-trouble': 'my glasses are blank | why are my glasses not working | the glasses dont respond | 眼镜不亮 | 眼镜没反应 | The glasses stay dark | my glasses show nothing | why do my glasses not answer | glasses dont work | 眼镜没有显示 | 为什么眼镜不回答 | 眼鏡黑屏了',
-  'look.privacy': 'Where do my questions go? | who can see my questions | 我的提问会发送到哪里？ | 谁能看到我的问题 | What do you send to Anthropic? | what do u send to chat gpt | do you share my answers with github copilot | what is sent to microsoft | Does anything leave this computer? | what leaves my computer | can you tell me what you send to anthropic | 你会把什么发给 Anthropic？ | 我的问题会发给 OpenAI 吗 | 有内容会离开这台电脑吗？',
+  'look.privacy': 'Where do my questions go? | who can see my questions | 我的提问会发送到哪里？ | 谁能看到我的问题 | What do you send to Anthropic? | what do u send to chat gpt | do you share my answers with github copilot | what are you sending to claude | does openai see my questions | Does anything leave this computer? | what leaves my computer | can you tell me what you send to anthropic | 你会把什么发给 Anthropic？ | 请问你会把什么发给 Anthropic | 我的问题会发给 OpenAI 吗 | 有内容会离开这台电脑吗？',
   'look.kept': 'What do you hold about me? | what do you know about me | 你保存了我的哪些内容？',
   'look.sayings': 'What can I say? | what can i say to the glasses | 我可以说什么？ | 我能說什麼',
   'look.go {"to":"settings"}': 'Open Settings | go to settings | show me the settings page | settings | 打开设置 | 进入设置页面',
@@ -111,7 +111,7 @@ const ORDERS = {
 };
 
 // What must never be an order: questions, things of the glasses, half sentences, other people's wishes
-const NOT_ORDERS = `what is lm studio | how do i start the server | should i use claude | do you use claude | why would anyone use chatgpt | is claude better than chatgpt | who makes claude | what does anthropic do | send my questions to openai | send an email to anna | what do i send to microsoft to get a refund | 发邮件给安娜 | 把我的问题发给 openai
+const NOT_ORDERS = `what is lm studio | how do i start the server | should i use claude | do you use claude | why would anyone use chatgpt | is claude better than chatgpt | who makes claude | what does anthropic do | send my questions to openai | send an email to anna | what do i send to microsoft to get a refund | what is sent to microsoft | what does the app send to github | 什么数据会发给微软 | 发邮件给安娜 | 把我的问题发给 openai
 can you tell me about claude | what does thinking mean | i was thinking about dinner | think about it | stop | stop that | back | next | yes | no | ok | thanks | hello
 what is the capital of France | how do you say update in chinese | what is a traditional chinese wedding | tell me about traditional characters | i speak to my mother on sundays
 listen to this song | set a timer for ten minutes | make a shopping list | add milk to the list | remember that i parked on level 3 | where did i park | open Work Time | work time

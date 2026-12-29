@@ -118,7 +118,7 @@ test('what goes where is answered on this computer, on the glasses and in the ch
     [{ PROVIDER: 'anthropic', LLM_MODEL: 'made-up', ...claude }, [], /Anthropic/, /only to the model|answered on this computer/i],
     [{ PROVIDER: 'copilot', COPILOT_REQUESTS_KEY: 'github_pat_made_up', COPILOT_TEST_URL: far.url.replace('/v1', '') }, [], /GitHub/, /only to the model|answered on this computer/i],
     [{ BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'made-up', ...claude }, [], /(?:App wishes go to|应用的要求会发送给) Anthropic/, /OpenAI/],
-    [iq, [web], /Microsoft 365/, /Todoist|answered on this computer/i],
+    [iq, [web], /Todoist[^]*Microsoft 365|Microsoft 365[^]*Todoist/, /only to the model|answered on this computer/i],
   ]) {
     const w = await watched(t, { env, before: (dir) => { fs.mkdirSync(path.join(dir, 'kept'), { recursive: true }); fs.writeFileSync(path.join(dir, 'kept', 'connectors.json'), JSON.stringify({ list })); } });
     const pc = { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } }, posts = () => far.got.filter((r) => r.method === 'POST').length + w.model.asked.length + w.model.refused.length, before = posts();
