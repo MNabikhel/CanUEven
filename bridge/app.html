@@ -269,7 +269,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---- talking to the bridge on the computer ------------------------------------------------
 // Every request goes through glasses/line.js: sealed with a new code, in plain with an old one or on the computer itself.
 // The page lives at /k/<key>/ on the computer, so relative addresses carry what is in the code.
-const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
+const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.";
 const KEY_WRONG = "This code is old. Scan the one on CanUEven's Home screen.";
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';

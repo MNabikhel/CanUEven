@@ -335,7 +335,7 @@ test('glasses: questions and answers are not written to the console on the phone
     await page.until('the error', () => !document.getElementById('s').disabled && document.getElementById('st').textContent !== 'Asking the model...');
   };
   for (const [opts, message, looks] of [
-    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?", 2],
+    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.", 2],
     [{ askError: '' }, 'Something went wrong on the computer (500). Try again.', 2],
   ]) {
     const own = await runPage({ ...opts, steps: typed });
@@ -1123,7 +1123,7 @@ test('phone: an answer mostly in Chinese is marked as Chinese, so a screen reade
 });
 
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
-const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
+const CANT_REACH = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.";
 const voiceQuestion = async (page) => {
   page.tap();
   await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
