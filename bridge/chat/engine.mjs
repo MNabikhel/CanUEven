@@ -672,7 +672,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const state = await see(language);
       if (action === 'note.keep') {                                        // the press on the card: the person's own
         if ((await hands.feature('GET', 'kept'))?.on !== true) await hands.feature('POST', 'kept-switch', { on: true });
-        await hands.feature('POST', 'kept-save', { text: String(values?.text ?? '') });
+        await hands.feature('POST', 'kept-save', { text: String(values?.text ?? ''), talk: true });
         const line = newLine({ said: '', text: pick(language, FIXED.noteKept), show: { place: 'things.notes' } });
         line.did = true;
         return keep(line);

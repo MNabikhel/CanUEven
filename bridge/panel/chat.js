@@ -92,6 +92,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   // A key typed by hand is caught at its first letters: the ones that follow are taken out too.
   let restOfKey = 0;
   input.addEventListener('input', (e) => {
+    cameAt = 0;
     const byHand = e.inputType === 'insertText' && e.data?.length === 1;
     if (byHand && Date.now() < restOfKey && /^[\w\-.:+=/]*$/.test(input.value)) { input.value = ''; restOfKey = Date.now() + 3000; typed(); return; }
     restOfKey = 0;
@@ -101,6 +102,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   input.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;          // Enter that ends a Chinese word
     e.preventDefault();
+    if (e.repeat || Date.now() - cameAt < 500) return;                            // a held or second Enter was for the button before, not for what stands half-written here
     submit();
   });
 
@@ -111,7 +113,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     mark(send, 'chat-next', words && !busy);
     send.setAttribute('aria-disabled', String(!words && !busy));
   }
-  const toField = () => input.focus({ preventScroll: true });
+  let cameAt = 0;                                                    // when the keyboard was brought here from a button; 0 again with the first letter
+  const toField = () => { if (document.activeElement !== input) cameAt = Date.now(); input.focus({ preventScroll: true }); };
   const guard = pressGuard();
   const announce = (text) => { read.textContent = ''; read.textContent = text; };
 
@@ -593,7 +596,10 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       ends.replaceChildren();
     }
     ends.hidden = !whole;
-    if (inside) (([...top.querySelectorAll('button'), ...ends.querySelectorAll('button')].find((b) => name(b) === name(had))) ?? input).focus({ preventScroll: true });
+    if (inside) {
+      const again = [...top.querySelectorAll('button'), ...ends.querySelectorAll('button')].find((b) => name(b) === name(had));
+      if (again) again.focus({ preventScroll: true }); else toField();
+    }
     if (!whole && !busy) tooLong();
   }
   /** More than four lines at this width: the conversation opens by itself, once for each answer. Not for one that the display on the

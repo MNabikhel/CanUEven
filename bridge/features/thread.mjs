@@ -57,7 +57,10 @@ const LONGER = [
   new RegExp(`^(?:再|多)?(?:给它|給它|把它)?(?:再|多)?(?:加|延长|延長)(?:上)?${ZN}${ZU}$`, 'u'), new RegExp(`^再(?:来|來)?${ZN}${ZU}$`, 'u'),
 ];
 const SHORTER = [new RegExp(`^(?:make (?:it|that) )?${N} ${U} (?:shorter|less)$`), new RegExp(`^take ${N} ${U} off(?: (?:it|that))?$`), new RegExp(`^(?:给它|給它|把它)?(?:减|減|少|缩短|縮短)(?:掉|去)?${ZN}${ZU}$`, 'u')];
-const VAGUE = /^(?:(?:make it |a (?:bit|little) )*(?:longer|shorter)|make (?:it|that) (?:a (?:bit|little) )?(?:longer|shorter)|再?(?:长|長|短|久)一?[点點些](?:儿|兒)?|(?:加|延)长一?[点點下])$/u;
+// the answer to "By how much?": a length and nothing else
+const HOW_MUCH = new RegExp(`^(?:by )?((?:(?:\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|half|and)[ -])+${U})$`);
+const ZH_HOW_MUCH = /^((?:\d{1,3}|[一二两兩三四五六七八九十]{1,4})个?半?(?:分钟|分鐘|秒钟|秒鐘|秒|小时|小時)|半个?(?:小时|小時))$/u;
+const VAGUE = /^(?:(?:make it |a (?:bit|little) )*(?:longer|shorter)|(?:(?:can|could) you )?make (?:it|that|(?:the|my) timer) (?:a (?:bit|little) )?(?:longer|shorter)|再?(?:长|長|短|久)一?[点點些](?:儿|兒)?|(?:加|延)长一?[点點下])$/u;
 const DONE = /^(?:is (?:it|that)(?: one)? (?:done|ready|up|finished)(?: yet)?|how (?:long|much)(?: (?:time|longer))?(?: (?:is )?(?:left|to go))?(?: (?:on|for) (?:it|that))?(?: now)?|how(?:'s| is) it (?:going|doing)|(?:好了|到了|完了|熟了)(?:没有?|沒有?|吗|嗎|么)|(?:好|到)了(?:没|沒)|还?(?:要|有|剩)(?:下)?多(?:久|长时间|長時間)(?:啊|呀|了)?|還?(?:要|有|剩)多(?:久|長時間)(?:啊|呀|了)?)$/u;
 const STOP = /^(?:(stop|cancel|end|kill) (?:it|that|that one|this one)|(pause|hold) (?:it|that)|(resume|continue|unpause|restart) (?:it|that)|(?:把它)?(停了?|停掉|取消掉?|关掉|關掉|暂停|暫停|继续|繼續)(?:它)?(?:吧)?)$/u;
 const OTHER = /^(?:(?:and |what about |how about )?the other (?:one|timer)(?: then)?|(stop|cancel|pause) the other(?: one)?|(?:那)?另(?:外)?(?:一)?(?:个|個)(?:呢)?|(停|取消|停掉)(?:另(?:外)?(?:一)?(?:个|個)))$/u;
@@ -161,6 +164,19 @@ export function follow(text, ctx) {
     } };
     return { ask: zh ? `${label}要计时多久？` : `How long${label ? ` for the ${label}` : ''}?` };
   };
+  // "By how much?": a bare length said next is for the timer that was asked about, and starts no other
+  const byHowMuch = () => {
+    const less = /short|短/u.test(s), one = spoken();
+    asked = { at: Date.now(), take: (r, now) => {
+      const much = (HOW_MUCH.exec(r) ?? ZH_HOW_MUCH.exec(r))?.[1], all = now.about?.timers ?? now.timers ?? [], han = /\p{Script=Han}/u.test(much ?? '');
+      const it = all.find((x) => x.label === (one ?? t).label && Boolean(x.at || x.remind) === Boolean(one?.at || one?.remind));
+      if (!much || !it) return null;                                       // it has ended since
+      // "the timer" is never a reminder (talk/timer.mjs says so)
+      const name = /timer/.test(s) && (it.at || it.remind) ? 'the timer' : one ? ref(it, all, han) : han ? '计时器' : 'the timer';
+      return { say: han ? `给${name}${less ? '减' : '加'}${much}` : less ? `take ${much} off ${name}` : `add ${much} to ${name}` };
+    } };
+    return { ask: zh ? `要${less ? '减' : '加'}多久？例如“${less ? '减' : '再加'}两分钟”。` : `By how much? Say, for example, "two ${less ? 'minutes less' : 'more minutes'}".` };
+  };
   let got;
   if ((got = first(LONGER, s))) {
     const [n, u] = got;
@@ -170,7 +186,7 @@ export function follow(text, ctx) {
     const [n, u] = got;
     return onTimer((it) => (zh ? `把${it}减${n}${u}` : `take ${n} ${u} off ${it}`));
   }
-  if (VAGUE.test(s)) return t.kind === 'timer' ? { ask: zh ? '要加或减多久？例如“再加两分钟”。' : 'By how much? Say, for example, "two more minutes".' } : t.kind === 'answer' ? null : notThis('timer', (it) => (zh ? `${ref(it, running, zh)}还有多久` : `how long is left on ${ref(it, running, zh)}`));
+  if (VAGUE.test(s)) return t.kind === 'timer' ? byHowMuch() : t.kind === 'answer' ? null : notThis('timer', (it) => (zh ? `${ref(it, running, zh)}还有多久` : `how long is left on ${ref(it, running, zh)}`));
   if (DONE.test(s)) return onTimer((it) => (zh ? `${it}还有多久` : `how long is left on ${it}`));
   if ((got = STOP.exec(s))) {
     const word = got[1] ?? got[2] ?? got[3] ?? got[4] ?? '';

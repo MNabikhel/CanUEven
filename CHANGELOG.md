@@ -49,7 +49,8 @@ Reminders for another day stay, if you had saved them under **My things**.
   Say "connect my Outlook calendar" and Outlook's steps open. Say "forget my locker" and My things opens, where you
   delete it yourself. Typing "yes" never keeps or deletes anything: that takes a press.
 - **You see what rings on every screen of the computer's page.** A timer, a reminder or a text you sent from the glasses
-  stands in one line above that field, with a button. The browser tab gets a dot, never the words.
+  stands in one line above that field, with a button; in a very low window scroll down for it. The browser tab gets a
+  dot, never the words.
 - **"Put that on my computer" means the answer on your glasses,** also when you asked something else on the computer
   meanwhile.
 - **"Undo" in the chat line** on the computer takes back the timer or list change you just made there.
@@ -64,6 +65,9 @@ Reminders for another day stay, if you had saved them under **My things**.
 - **Better answers from the apps that come along.** Next Meeting shows your note just before the meeting, Door Run says
   when to begin, Fair Split shares a cost for some between those only, and Time Plan puts a call at half past nine at half
   past nine. Last Time no longer notes a dose when you only ask "did Tom take the pill".
+- **"Hears better" works on older computers too.** On many of them it heard nothing at all, although CanUEven said it was
+  ready. If yours is one of them, the speech model is downloaded once more by itself (243 MB).
+- **"Ask again" works on the computer** when the AI did not fit into its memory before.
 - **"Hears better"** also answers sooner, and its licence is quoted with the note its maker added on 24 December.
 - **Repaired: reminders could wait or get lost.** One that was due could wait for hours behind an open message, and a double
   tap meant for the screen before could put it away. Two in the same minute now take turns until you tap.
