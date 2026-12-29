@@ -2432,6 +2432,26 @@ test('after a look at the computer that failed, a question still names the AI th
   assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-text')).map((f) => f.shown), ['here']);
 });
 
+test('the page says who answers as soon as the computer has news', async () => {
+  const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+  const r = await runPage({ beatMs: 60000, recheckMs: 60000, health: [{}, cloud], sent: { settings: true }, steps: async (page) => {
+    await page.until('the cloud is named', () => document.title === 'CanUEven (cloud AI)');
+    await window.askText('hello');
+  } });
+  assert.match(r.elements.cloud.textContent, /go to OpenAI/);
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-text')).map((f) => f.shown), ['OpenAI']);
+});
+
+test('glasses: another AI chosen while somebody speaks: the words go out as said to the one the page named', async () => {
+  const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+  const r = await runPage({ beatMs: 60000, recheckMs: 60000, health: [{}, cloud], sent: {}, steps: async (page) => {
+    await page.until('ready', () => /ready/.test(page.last())); page.tap(); await page.until('listening', () => /Listening/.test(page.last()));
+    page.opts.sent = { settings: true }; await page.wait(1500); page.audio([1, 2, 3]); page.tap();
+    await page.until('sent', () => page.asked().length); await page.until('the cloud is named after it', () => document.title === 'CanUEven (cloud AI)');
+  } });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.shown), ['here']);
+});
+
 test('glasses: a code that has ended is called old there too: when the page opens, after a tap, and on a page nobody touches', async () => {
   const OLD = "Not ready: This code is old. Scan the one on CanUEven's Home screen.";
   const opened = await runPage({ health: [{ oldCode: true }], recheckMs: 60000, steps: async (page) => {

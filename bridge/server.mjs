@@ -68,6 +68,7 @@ import { onStep } from './features/steps.mjs';
 import { shownApp } from './features/builder.mjs';
 import { countingTakes } from './features/counting.mjs';
 import { alongHeld } from './features/along.mjs';
+import { bringBesides, wakeWaiting } from './features/stage.mjs';
 import { carriedHeld, dropCarried } from './features/carried.mjs';
 import { deskBefore, deskAgain, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
@@ -354,6 +355,8 @@ function cameInWith(req) {
   const shown = req.headers['x-canueven-shown'];
   return cfg.provider.cloud && shown && shown !== cfg.provider.name ? { ...cfg, unseen: true } : cfg;
 }
+// Other settings are heard of at once by an open page, with the question it keeps open here: it looks what they are.
+bringBesides((ctx) => () => (ctx.cfg === cfg ? null : { settings: true }));
 
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
@@ -1956,6 +1959,7 @@ async function applySettingsNow(input, overtaken) {
     forgetAll('settings');                                                // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
   }
+  wakeWaiting();                                                          // the pages that are open (bringBesides)
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
