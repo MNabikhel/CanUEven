@@ -233,14 +233,15 @@ globalThis.fetch = async (route, init = {}) => {
     if (opts.ask === 'refuse') throw new TypeError('Failed to fetch');
     // the computer takes the question and does not answer in time: only the page's own limit ends it
     if (opts.ask === 'hang') return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(aborted())));
-    // "show thinking": a line arrives, then nothing more ('stall'), or the connection breaks ('drop');
+    // "show thinking": a line arrives, then nothing more ('stall'), or the connection breaks: after the line that says it was a
+    // plain question ('drop'), as the server sends it, or without that line ('drop-order'), as for anything it may have done;
     // without it, one plain reply starts and then stops coming ('stall-plain')
     const plain = opts.ask === 'stall-plain';
     const body = new ReadableStream({
       start(c) {
-        c.enqueue(new TextEncoder().encode(plain ? '{"heard":' : JSON.stringify({ heard: 'what is two plus two' }) + '\n'));
+        c.enqueue(new TextEncoder().encode(plain ? '{"heard":' : JSON.stringify({ heard: 'what is two plus two' }) + '\n' + (opts.ask === 'drop' ? '{"question":true}\n' : '')));
         init.signal.addEventListener('abort', () => c.error(aborted()));   // as a real fetch does
-        if (opts.ask === 'drop') nativeSetTimeout(() => c.error(new TypeError('network error')), 50);
+        if (['drop', 'drop-order'].includes(opts.ask)) nativeSetTimeout(() => c.error(new TypeError('network error')), 50);
       },
     });
     return new Response(body, { headers: { 'content-type': plain ? 'application/json' : 'application/x-ndjson' } });
