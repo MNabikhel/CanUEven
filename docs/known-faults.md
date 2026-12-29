@@ -21,11 +21,16 @@ back, say or type the change again.
 - "Add apples, I changed my mind": the apples are added. "Add apples, never mind" adds nothing. And "set a five
   minute timer, I changed my mind" starts a timer with that name. "Undo" right after takes either back.
 - 加苹果，改主意了，加香蕉 ("add apples, changed my mind, add bananas") adds both.
+- With two phones connected, "put that on my computer" takes the last answer either phone was given, also when it was
+  the other one's.
 
 ## The screen says something that is not so
 
 - After you set a timer, "That is not what I said" takes the timer away but does not say so.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
+- With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
+  sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
+- With Traditional Chinese chosen, a timer that rings on the computer's page can say so in Simplified characters.
 
 ## Dead ends
 
@@ -33,6 +38,12 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
+- After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
+  again on the glasses first.
+- "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
+  the words to reach it.
+- A text from the glasses that arrives while you look at another browser tab puts its dot on the tab only when you come
+  back. The end of a focus round is shown on Try it only.
 
 ## Everyday sentences it does not understand
 

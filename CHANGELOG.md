@@ -44,6 +44,13 @@ Reminders for another day stay, if you had saved them under **My things**.
   AI, unless you [switch that off at GitHub](docs/guide.md#use-github-copilot-instead-cloud).
 - **Try it first.** Until you choose an AI, Home shows what the glasses show, with three sentences to
   press. They need no glasses, no account and no AI.
+- **The line at the bottom of the computer's page leads on.** Ask it to remember something and "Keep it" is right there.
+  Say "connect my Outlook calendar" and Outlook's steps open. Say "forget my locker" and My things opens, where you
+  delete it yourself. Typing "yes" never keeps or deletes anything: that takes a press.
+- **You see what rings on every screen of the computer's page.** A timer, a reminder or a text you sent from the glasses
+  stands in one line above that field, with a button. The browser tab gets a dot, never the words.
+- **"Put that on my computer" means the answer on your glasses,** also when you asked something else on the computer
+  meanwhile.
 - **"Undo" in the chat line** on the computer takes back the timer or list change you just made there.
 - **The first steps are clearer.** Home shows the one-time sign-in at Even as the first step, and the phone's code while
   the AI is still being downloaded. Without an AI, the glasses show what works already, such as timers and lists, and
