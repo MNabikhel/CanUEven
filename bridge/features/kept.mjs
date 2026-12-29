@@ -25,7 +25,6 @@ export const FILE = 'remembered.json';
 export const LONGEST = 1500;               // characters in one thing kept
 const MOST = 5000;                         // things kept
 const MOST_SHOWN = 20;                     // found things sent to the glasses at once
-const LEFT_MS = 2 * 60000;                 // and once its card has left the display: time for one sentence to be said and heard
 const WAITS_MS = 10 * 60000;               // how long "Keep this?" and "forget that" stay good for
 
 // ---- the file --------------------------------------------------------------------------
@@ -96,32 +95,24 @@ function sweep() {
   for (const [id, u] of undo) if (!fresh(u)) undo.delete(id);
   last = fresh(last); fixable = fresh(fixable);
   clearTimeout(sweeping); sweeping = null;
-  if (offers.size || undo.size || last) { sweeping = setTimeout(sweep, WAITS_MS / 10); sweeping.unref?.(); }
+  if (offers.size || undo.size || last || fixable) { sweeping = setTimeout(sweep, WAITS_MS / 10); sweeping.unref?.(); }
 }
 const until = () => Date.now() + WAITS_MS;
-/** Does "Keep this?" about it still wait for its tap (closes-card.mjs)? */
-export const noteWaits = (id) => Boolean(fresh(offers.get(id)));
-/** Its card left the display without a no, as it does when a sentence begins: held for that sentence only, and never past its ten minutes. */
-function leftNote(id) {
-  const o = fresh(offers.get(id));
-  if (!o || o.ends) return;
-  o.ends = o.until; o.until = Math.min(o.until, Date.now() + LEFT_MS);
-  if (fixable?.id === id) fixable.until = o.until;
-  setTimeout(sweep, LEFT_MS + 50).unref?.();
-}
-/** That sentence has come (takeback.mjs). again: its card is shown once more; otherwise the note is dropped, if its card had left. */
-export function leftFor(id, again) {
-  const o = offers.get(id);
-  if (!o?.ends) return;
-  if (again) { o.until = o.ends; delete o.ends; } else { offers.delete(id); if (fixable?.id === id) fixable = null; }
+const withdrawn = (id) => { offers.delete(id); if (fixable?.id === id) fixable = null; };
+/** "Keep this?" once more, after a spoken yes (closes-card.mjs). The note was dropped when its card left the display for that sentence, and
+ *  is offered anew from the words the last sentence is still known by (takeback.mjs): under another id, so that a kept-no that comes late drops nothing. */
+export function offerAgain({ id: was, text, question, replaces, ...tool }) {
+  withdrawn(was);
+  const id = offer({ kind: question ? 'answer' : 'said', text, ...(question ? { question } : {}), replaces });
+  if (!question) fixable = { id, text, replaces: replaces ?? [], until: until(), page: phonePage() };
+  return { ...tool, id, text, ...(question ? { question } : {}), ...(replaces ? { replaces } : {}) };
 }
 /** For "never mind" (takeback.mjs): was that note kept by now, after its tap? */
 export const noteKept = (ctx, id) => { try { return readKept(ctx.folder).items.some((i) => i.id === id); } catch { return false; } };
 /** The note just offered is not wanted: 'gone', or 'kept' when the tap came first. */
 export function withdrawNote(ctx, id) {
   if (noteKept(ctx, id)) return 'kept';
-  offers.delete(id);
-  if (fixable?.id === id) fixable = null;
+  withdrawn(id);
   return 'gone';
 }
 // With a cloud service chosen, a sentence that asks to keep something and that no feature took is not sent: it is
@@ -647,7 +638,7 @@ export default {
       if ([...what.text].length > LONGEST) return { reply: say.long, still };
       const id = offer({ ...what, replaces: asked.replaces });
       if (what.kind === 'said') fixable = { id, text: what.text, replaces: asked.replaces ?? [], until: until(), page: phonePage() };
-      return { still, reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id, text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
+      return { still, reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id, text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}), ...(asked.replaces ? { replaces: asked.replaces } : {}) } };
     }
     if (asked.hidden) return { reply: say.hidden };
     if (!asked.items.length && asked.ask) return { reply: say.none, tool: { kind: 'kept', do: 'show', items: [], ask: asked.ask } };
@@ -673,12 +664,10 @@ export default {
       meant(id);
       return { ok: true };
     },
-    /** A double tap on "Keep this?", also when the tap before it had just been sent. */
+    /** A double tap on "Keep this?", also when the tap before it had just been sent. left: its card only made room for a sentence, and "no, make it ..." is still about it. */
     'POST kept-no': async (ctx, { body }) => {
       const id = String(body?.id ?? '');
-      if (body?.left) { leftNote(id); return { ok: true }; }
-      offers.delete(id);
-      if (fixable?.id === id) fixable = null;
+      if (body?.left) offers.delete(id); else withdrawn(id);
       const was = fresh(undo.get(id));                                    // only what was kept just now, not any id
       undo.delete(id);
       if (!was && readKept(ctx.folder).items.some((i) => i.id === id)) return { ok: false, en: 'It is still kept: that was too long ago. Say "forget that", or delete it under My things.', zh: await ctx.script('还留着：时间太久了。请说“忘掉这个”，或在“我的内容”里删除。') };

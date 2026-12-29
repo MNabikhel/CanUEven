@@ -194,8 +194,7 @@ export default {
         it = null;
         return undefined;
       },
-      // a yes under way stays a yes. Left for a sentence: the computer drops the note unless that sentence is about it ("yes", "keep it")
-      away() { if (it?.mode === 'keep' && it.step === 'ask') quietly('kept-no', { id: it.id, left: true }); it = null; },
+      away() { if (it?.mode === 'keep' && it.step === 'ask') quietly('kept-no', { id: it.id, left: true }); it = null; },   // a yes under way stays a yes
       tick() { if (it && !isOpen()) it.hidden = true; },
     };
   },

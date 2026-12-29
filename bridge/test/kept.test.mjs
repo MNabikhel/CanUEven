@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import kept, { keptRequest, leftFor, noteWaits, find, readKept, FILE, LONGEST } from '../features/kept.mjs';
+import kept, { keptRequest, find, readKept, FILE, LONGEST } from '../features/kept.mjs';
 import { featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { dayOf, pagesOf } from '../glasses/kept.js';
@@ -250,16 +250,16 @@ const fake = http.createServer((req, res) => {
   });
 });
 let bridge, port, log = '';
-function request(method, route, body, phone = false) {
+function request(method, route, body, phone = false, more = {}) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}) } }, (res) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...more } }, (res) => {
       const parts = []; res.on('data', (c) => parts.push(c));
       res.on('end', () => { const text = Buffer.concat(parts).toString(); let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ } resolve({ status: res.statusCode, text, json }); });
     });
     r.on('error', reject); r.end(body && JSON.stringify(body));
   });
 }
-const say = async (text) => (await request('POST', 'ask-text', { text }, true)).json;
+const say = async (text, more) => (await request('POST', 'ask-text', { text }, true, more)).json;
 const press = async (name, body) => (await request('POST', `do/${name}`, body, true)).json;
 const onDisk = () => fs.readFileSync(file, 'utf8');
 const keep = async (text) => { const r = await say(`Remember that ${text}`); assert.deepEqual(await press('kept-yes', { id: r.tool.id }), { ok: true }); return r.tool.id; };
@@ -345,18 +345,6 @@ test('a yes was said to "Forget this?": the first line says that a tap forgets i
   assert.match(card('My locker is 112'), /^Still kept\. Tap to forget it\./); assert.match(card('The plumber comes on Friday at nine. '.repeat(20)), /^Forget this\?/);
 });
 
-test('a note whose card left the display is held for one sentence: two minutes, and never past its ten', async (t) => {
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kept-left-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const ctx = { folder: dir, cfg: {}, script: (s) => s }, minutes = (n) => t.mock.timers.tick(n * 60000), left = (id) => kept.phone['POST kept-no'](ctx, { body: { id, left: true } });
-  const offered = async () => (await kept.run({ do: 'keep', text: 'the ladder is red', on: true }, ctx)).tool.id;
-  const a = await offered(); minutes(9); assert.equal(noteWaits(a), true, 'its card is still there'); minutes(1.1); assert.equal(noteWaits(a), false);
-  const b = await offered(); await left(b); minutes(1.9); assert.equal(noteWaits(b), true, 'a sentence may still be on its way'); minutes(0.2); assert.equal(noteWaits(b), false, 'nothing was said');
-  const c = await offered(); await left(c); leftFor(c, true); minutes(5); assert.equal(noteWaits(c), true, 'its card is there again'); await left(c); leftFor(c, true); minutes(5.1); assert.equal(noteWaits(c), false, 'a yes makes its ten minutes no longer');
-  const d = await offered(); await left(d); leftFor(d, false); assert.equal(noteWaits(d), false, 'another sentence');
-  assert.deepEqual(fs.readdirSync(dir), [], 'nothing was written');
-});
-
 test('an offer is gone when the conversation is forgotten, and "forget that" when a tool came between', async () => {
   const r = await say('Remember that the door is red'); await request('POST', 'reset', {}); assert.equal((await press('kept-yes', { id: r.tool.id })).ok, false);
   await say('Where did I park?'); await say('Set a timer for five minutes'); assert.equal((await say('Forget that.')).tool, undefined);
@@ -366,6 +354,10 @@ test('only over an encrypted connection, when that is ticked', async () => {
   await request('POST', 'pc/kept-switch', { encryptedOnly: true });
   for (const said of ['Where did I park?', 'What do you remember?', 'Forget where I parked']) { const r = await say(said); assert.match(r.reply, /only over an encrypted/, said); assert.equal(r.tool, undefined); }
   assert.ok((await request('POST', 'ask-text', { text: 'Where did I park?' })).json.tool, 'on this computer it is shown');
+  // ticked while "Forget this?" is on the display: a spoken yes does not bring its words back
+  const card = { 'X-Tools': Buffer.from(JSON.stringify({ card: 'offer' })).toString('base64') };
+  await request('POST', 'pc/kept-switch', { encryptedOnly: false }); assert.equal((await say('Forget where I parked')).tool?.do, 'forget'); assert.equal((await say('yes', card)).tool?.do, 'forget');
+  await request('POST', 'pc/kept-switch', { encryptedOnly: true }); assert.equal((await say('yes', card)).tool, undefined);
   await request('POST', 'pc/kept-switch', { encryptedOnly: false }); assert.equal((await request('GET', 'pc/kept')).json.on, true); assert.ok((await say('Where did I park?')).tool);
 });
 

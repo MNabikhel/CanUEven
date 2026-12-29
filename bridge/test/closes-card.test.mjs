@@ -163,13 +163,25 @@ test('a spoken yes or "keep it" to "Keep this?" leaves the note there for the ta
   await spoken('remember that the spare key is with Ann'); await spoken('yes'); await g.tap(); g.tools.close(); const kept = await notes();
   await spoken('forget where the spare key is'); assert.equal(g.tools.open, 'kept'); assert.match((await spoken('yes')).screen, /^Still kept\. Tap to forget it\./); assert.deepEqual(await notes(), kept, 'a yes forgets nothing');
 });
+test('a yes to a note put right keeps the new words in place of the old, and a late "not kept" from the card before drops nothing', async () => {
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false }); const boats = async () => (await g.call('pc/kept')).items.map((i) => i.text).filter((t) => /boat/i.test(t));
+  await spoken('remember that the boat is at pier 12'); await g.tap(); assert.deepEqual(await boats(), ['The boat is at pier 12']);
+  const { tool } = await spoken('no, make it 13'); assert.equal(tool?.do, 'keep'); await spoken('yes'); await g.call('do/kept-no', { id: tool.id });
+  assert.match(await g.tap(), /^Kept\./); assert.deepEqual(await boats(), ['The boat is at pier 13']);
+  const again = (await spoken('no, make it 14')).tool; await spoken('yes'); assert.equal((await spoken('no, make it 15')).tool?.text, 'The boat is at pier 15'); assert.ok(again); await g.doubleTap();
+});
+test('a sentence that brought two cards: a yes never shows the other one', async () => {
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  await spoken('remember that the oven is new and remind me on March 24 at nine to call the dentist'); await g.tap(); await g.tap(); await g.tap(); assert.equal(g.tools.open, 'reminders', g.screen());
+  const got = await spoken('yes'); assert.match(got.reply, /Say it once more/); assert.equal(got.tool, undefined);
+});
 test('a note not kept is dropped by a no, a double tap or the next sentence', async () => {
   await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
   const offered = async (what) => { const got = await spoken(`remember that the ladder is ${what}`); assert.equal(got.tool?.do, 'keep', got.reply); return got.tool.id; };
   const gone = async (id, how) => { const r = await g.call('do/kept-yes', { id }); assert.equal(r.ok, false, `${how}: the computer still had it`); };
   for (const [what, next] of [['red', 'no'], ['blue', 'why is the sky blue'], ['green', 'set a tea timer for ten minutes'], ['white', 'remember that the tent is wet'], ['pink', 'yes, but at ten']]) { const id = await offered(what); await spoken(next); await gone(id, next); }
   { const id = await offered('grey'); await g.doubleTap(); await g.pass(); await gone(id, 'a double tap'); }
-  { const id = await offered('brown'); await spoken('yes'); await spoken('why is the sky blue'); await gone(id, 'a yes, then a question'); }
+  { const first = await offered('brown'), { id } = (await spoken('yes')).tool; assert.notEqual(id, first); await gone(first, 'the card before'); await spoken('why is the sky blue'); await gone(id, 'a yes, then a question'); }
 });
 test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
   await g.say('remind me in two hours to take my pills');
