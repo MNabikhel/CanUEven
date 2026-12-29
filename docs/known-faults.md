@@ -26,30 +26,20 @@ back, say or type the change again.
 
 ## The screen says something that is not so
 
-- After you set a timer, "That is not what I said" takes the timer away but does not say so.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
 - With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
   sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
 - With no AI chosen, a wish for an app that fits none of the ready designs is answered "Building it now" or "Building your
   app". Nothing is built: the screen **Apps** says so. Choose an AI first.
 - "Change Promises: show the days in red" typed on Settings does not change the app. Say "change my Promises app: ...".
-- With LM Studio's server off, a question typed on **Home** is answered "No AI is chosen". Your choice is still there:
-  the headline above says what is really wrong, and what to start.
 - With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
-- With Traditional Chinese chosen, a timer that rings on the computer's page can say so in Simplified characters.
 
 ## Dead ends
 
 - "Set two timers ten minutes rice twenty minutes pasta", heard without a comma: both run, but without their
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
-- "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
-  is no app "push-up". Use the app's full name.
 - When no speech model is on the computer yet and the network refuses the download, the glasses go on saying "Getting the
   speech model ready". **Settings** says the real reason.
-- After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
-  again on the glasses first.
-- "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
-  the words to reach it.
 - A text from the glasses that arrives while you look at another browser tab puts its dot on the tab only when you come
   back. The end of a focus round is shown on Try it only.
 
@@ -93,25 +83,22 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - A timer that was paused before stays paused when you say only "resume" or "continue". "Resume the timer"
   works.
 
-## When your ChatGPT account has no credit left (computer's page, not tried again)
+## When your ChatGPT account has no credit left (computer's page)
 
-- 怎么添加日历 and 怎么加日历 ("how do I add a calendar"): you get only the message about credit. The same
-  question in English is answered.
 - "How do I connect my phone", when a phone cannot reach the computer: the answer says "Home says why", but
   Home shows the credit problem instead.
-- "How do I add credit?": you get only the credit message, with none of the steps.
+- "How do I add credit?" and 怎么充值: you get only the credit message ("Add credit at OpenAI"), with none of the steps.
 - "Can you help me write a sick note": the built-in help offers things that have nothing to do with it
   ("where are my notes", "an app for shopping").
 
 ## The first steps and the connection
 
-- After CanUEven was closed and opened again, timers and lists that are still on the glasses are lost if you scan the
-  code at once. Leave the page on the phone open and wait two minutes before you scan. The glasses say so if they are gone.
+- After CanUEven was closed and opened again, leave the page on the phone open for half a minute before you scan the code.
+  If you scan sooner, or if that page was closed or the phone was locked meanwhile, the timers and lists that were on
+  the glasses are lost. The glasses say so then.
 - After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
 - When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
 - At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
-- While a model is being downloaded, a question typed on Home that needs the AI tells you to press the button on
-  Home, though the download is already running.
 - When a timer rings over the message "That needs an AI", the line with the touches is missing afterwards. The touches work.
 
 ## The apps that come along
@@ -154,9 +141,11 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   page changes and you do not see there that the time is up (not tried again).
 - With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
   second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
+- After a timer that was set by mistake, "No, I said what is the capital of Peru" answers the question, and the timer runs
+  on. Say "that is not what I said" by itself first, or "stop the timer".
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
-- Timers and lists come back after a reload as long as CanUEven on the computer keeps running. With two pages open at
-  once, or right after "forget everything", look once whether they are there.
+- Timers and lists come back after a reload. With two pages open at once, or right after "forget everything", look
+  once whether they are there.
 - English and Mandarin in one sentence, as 帮我 cancel 十分钟的 timer, can start a second timer instead of ending the first.
 - A timer cannot be renamed by voice.
 - A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
