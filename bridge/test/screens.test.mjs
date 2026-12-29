@@ -619,6 +619,14 @@ test('a change that took a while is called Changed on the app\'s screen, with Un
   assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
 }));
 
+test('a change that was made at once, without an AI, is called Changed too, and not stopped', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  pc.apps = [{ id: 'push', name: 'Push-ups', about: 'Counts', uses: [], allowed: [], updated: 1 }]; await own.refresh(); own.show('push');
+  act('app-end', 'change').onclick(); const box = act('app-part', 'change-text'); box.value = 'goal 30'; box.oninput();
+  const press = act('app-part', 'change-go').onclick; pc.apps = [{ ...pc.apps[0], updated: 2 }]; press();      // it is saved when the answer comes
+  for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); });
+  assert.match(words($('app-part')), /Changed: goal 30[\s\S]*Undo/); assert.doesNotMatch(words($('app-one-note')), /stopped/);
+}));
+
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
   pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];
   await own.refresh(); own.show('push'); act('app-end', 'delete').onclick();

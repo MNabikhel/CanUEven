@@ -340,10 +340,10 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     else if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
-    const id = one, r = await act('own-apps-change', { id, request: text, stays: draftStays });
+    const id = one, was = here()?.updated, r = await act('own-apps-change', { id, request: text, stays: draftStays });       // was: a change made at once is done when the answer comes
     if (!r) return;
     if (r.same) { part = draft = ''; draw(); note(t('It is already like that.')); say(t('It is already like that.')); find('app-end', one, 'change')?.focus(); return; }
-    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated: here()?.updated }; wish = text; part = draft = '';
+    from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated: was }; wish = text; part = draft = '';
     await refresh(); find('app-part', r.id, 'drop')?.focus();
   }
   /** Back to what it was before the change: the version before it, or for a version of one's own the app it was made of. */

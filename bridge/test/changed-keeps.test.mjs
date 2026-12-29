@@ -66,3 +66,19 @@ test('"put the name on top" leaves the computer under an open yes for that app, 
     }
   } finally { await g.close(); }
 });
+
+test('an app that is open on the glasses and is changed, undone or emptied on the computer stays open there, as the new version', { timeout: 180000 }, async () => {
+  const g = await together();
+  try {
+    const { id } = await g.call('pc/own-apps-build', { request: 'count my push-ups, goal 20', where: '', stays: false, since: Date.now() + 1 });
+    await g.say('open push-ups'); assert.ok(await g.shows(/of 20/), g.screen());
+    assert.equal((await g.call('pc/own-apps-change', { id, request: 'goal 30', stays: false, since: Date.now() + 1 })).made, true);
+    assert.ok(await g.shows(/of 30/, 6000), g.screen()); assert.equal(g.tools.open, 'app');
+    await g.pass(3); await g.tap(); assert.ok(await g.shows(/1 of 30/), 'and its touches count');
+    await g.call('pc/own-apps-undo', { id }); assert.ok(await g.shows(/1 of 20/, 6000), g.screen()); assert.equal(g.tools.open, 'app');
+    await g.call('pc/glassapp-forget', { id }); assert.ok(await g.shows(/0 of 20/, 6000), g.screen()); assert.equal(g.tools.open, 'app');
+    // deleted: there is nothing to open again
+    await g.call('pc/own-apps-delete', { id }); for (let i = 0; i < 100 && g.tools.open; i++) await g.pass(1);
+    assert.equal(g.tools.open, '');
+  } finally { await g.close(); }
+});
