@@ -296,7 +296,8 @@ test('what an app kept goes when its source is disconnected, also while CanUEven
     const connectors = standInConnectors(), { page, runner, store, id } = await opened(code, { connectors, uses });
     const untouched = store.save('', { name: 'Other' }, 'x'); store.keep(untouched, { a: 1 });
     if (live) await runner.watchSources();
-    await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/read/); runner.flush(); assert.equal(runner.reminders().length, 1);
+    await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/read/);
+    await until(() => runner.reminders().length === 1); runner.flush();      // the box sends the screen first, then what is kept, then the reminder
     assert.deepEqual(store.kept(id), { k: 'Coffee with Priya' });
     connectors.remove('example');
     if (!live) await runner.watchSources();
