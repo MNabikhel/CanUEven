@@ -314,8 +314,10 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
       this.typed(words);
     },
     answer({ tool, also, under } = {}) {
-      for (const one of also ?? []) tools.behind(one.tool);
-      const done = Boolean(tool) && this.open(tool);
+      // on a page in traditional characters a timer rings in them too, whatever Settings says for the glasses
+      const own = (one) => (one?.lang === 'zh' && pageLanguage() === 'zh-Hant' ? { ...one, lang: 'zh-Hant' } : one);
+      for (const one of also ?? []) tools.behind(own(one.tool));
+      const done = Boolean(tool) && this.open(own(tool));
       if (done && under) tools.under(under);
       buttons();
       return done;

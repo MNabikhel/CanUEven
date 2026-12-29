@@ -155,7 +155,7 @@ test('a model that crashed or was put away is not a server that takes no form', 
 test("an error page from the model server is reported in words, without its markup", async () => {
   reset({ fail: 2 });
   await assert.rejects(provider().ask(question), (e) => {
-    assert.equal(e.message, 'The model server answered 500: Internal Server Error');
+    assert.equal(e.message, 'The model server had a problem answering (error 500). Try again. If it goes on, restart the model server.');
     return true;
   });
   assert.equal(sent('/v1/chat/completions').length, 2, 'tried twice, not more');
