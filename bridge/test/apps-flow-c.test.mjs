@@ -1,7 +1,13 @@
 // The apps that come with CanUEven as people met them in an ordinary week, part c: what went wrong for them, step by step.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { open, hears } from './fixtures/glassapp.mjs';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { makeRunner } from '../glassapps/runner.mjs';
+import { whatFits } from '../glassapps/hears.mjs';
 
 const at = new Date(2026, 11, 22, 17, 0), ago = (hours) => +at - hours * 3600000;
 const list = (...things) => ({ things: things.map(([name, ...hours]) => ({ name, times: hours.map(ago) })) });
@@ -104,6 +110,16 @@ test('Ready Together: "the chicken is in" starts the dish as the tap does, and o
   assert.ok((await hears('ready-together', '米饭下锅了', { at, kept: dinner() })).kept.plan.dishes[2].on); assert.ok((await hears('ready-together', 'the potatoes are on', { at, kept: dinner() })).kept.plan.dishes[1].on);
   for (const said of ['the light is on', 'the results are in', 'the fish is in', '衣服放进去了']) assert.ok(!(await hears('ready-together', said, { at, kept: dinner() }))?.mine, said);
   const planned = dinner(); planned.plan.going = false; assert.ok(!(await hears('ready-together', 'the chicken is in', { at, kept: planned }))?.mine, 'not started yet'); assert.ok(!(await hears('ready-together', 'the chicken is in', { at }))?.mine);
+});
+
+test('Ready Together: "the potatoes are in" said twice changes nothing the second time, and "undo" takes the first one back', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'said-twice-')), store = makeGlassStore(dir), now = Date.now(), runner = makeRunner({ store, now: () => now }), ctx = { cfg: {}, encrypted: true, mark: '', script: async (x) => x };
+  t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.keep('ready-together', { plan: { eat: now + 90 * 60000, going: true, dishes: [{ name: 'Potatoes', min: 40 }, { name: 'Rice', min: 20 }] } });
+  const say = async (words) => { const f = await whatFits(words, store.get('ready-together')), v = await runner.say('ready-together', f.words, f.found, { ctx }); assert.equal((await v.commit()).ok, true); return v; }, on = () => Boolean(store.kept('ready-together').plan.dishes[0].on);
+  const first = await say('the potatoes are in'); assert.equal(first.changes, true); assert.match(first.view.lines.at(-1), /undo/); assert.ok(on());
+  const second = await say('the potatoes are in'); assert.equal(second.changes, false); assert.doesNotMatch(second.view.lines.at(-1), /undo/, 'nothing to take back: no way back is shown'); assert.ok(on());
+  assert.equal((await first.undo()).ok, true); assert.ok(!on(), 'taken back, and really so');
 });
 
 // ---- found when the whole change was read once more

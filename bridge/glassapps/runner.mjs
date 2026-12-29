@@ -591,8 +591,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
 
   /** The line an app leaves for the first screen, or none. */
-  function leaveLine(s, { lines = [] }) {                                              // a made-up meeting says so there too
-    const [first, ...then] = lines.map((l) => ({ text: oneLine(s.sample ? `${s.words.sample}: ${l.text}` : l.text, 40), until: l.until || 0 }));
+  const linesFor = (s, { lines = [] }) => lines.map((l) => ({ text: oneLine(s.sample ? `${s.words.sample}: ${l.text}` : l.text, 40), until: l.until || 0 }));      // a made-up meeting says so there too
+  function leaveLine(s, x) {
+    const [first, ...then] = linesFor(s, x);
     if (!first) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, lang: s.lang, at: now(), ...first, ...(then.length ? { then } : {}) });
   }
 
@@ -643,6 +644,16 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (typeof now !== 'object' || Array.isArray(was) !== Array.isArray(now)) return true;
     if (Array.isArray(was)) return now.length < was.length || was.some((v, i) => typeof v === 'object' && isLess(v, now[i]));
     return Object.keys(was).some((k) => isLess(was[k], now[k]));
+  }
+  /** Is all as it was, after what an app wanted for a sentence? "The potatoes are in", said twice, changes nothing the second time, though the app writes the same
+   *  reminders and the same line for the first screen once more. There is nothing to take back then. */
+  function sameAgain(s, out, before) {
+    if ([...out.saves].some(([k, v]) => JSON.stringify(before.data[k]) !== JSON.stringify(JSON.parse(v)))) return false;
+    const list = (all) => JSON.stringify(all.map((r) => [r.at, r.text]).sort()), home = out.asked.filter(([what]) => what === 'home').at(-1)?.[1];
+    let mine = before.reminders.filter((r) => !r.given).map(({ at, text }) => ({ at, text })); const was = list(mine);
+    for (const [what, x] of out.asked) if (what === 'remind') mine = x.none ? [] : [...mine.filter((r) => Math.abs(r.at - x.at) >= REMIND_APART), { at: x.at, text: oneLine(x.text, 120) }];
+    const h = before.home, line = h ? [{ text: h.text, until: h.until || 0 }, ...(h.then ?? []).map((l) => ({ text: l.text, until: l.until || 0 }))] : [];
+    return list(mine) === was && (!home || JSON.stringify(linesFor(s, home)) === JSON.stringify(line));
   }
   /** What the app keeps now, to see whether it is still the same. */
   const keptNow = (app) => JSON.stringify([...dataOf(app).map].sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -734,7 +745,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       if (!out) return null;
       // an app made without a model begins a new day empty: what that day leaves behind is nothing the sentence takes away
       const newDay = (was, is) => Boolean(info.recipe && typeof was?.day === 'string' && typeof is?.day === 'string' && is.day > was.day);
-      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && ([...out.saves].some(([k, v]) => !newDay(before.data[k], JSON.parse(v)) && isLess(before.data[k], JSON.parse(v), !store.get(app).included))
+      const changes = !looks && Boolean(out.saves.size || out.asked.length) && !sameAgain(s, out, before), less = !looks && ([...out.saves].some(([k, v]) => !newDay(before.data[k], JSON.parse(v)) && isLess(before.data[k], JSON.parse(v), !store.get(app).included))
         // an app a model wrote takes back what it was going to remind of: that waits for a tap too
         || (!store.get(app).included && out.asked.some(([what, x]) => what === 'remind' && x.none) && before.reminders.some((r) => !r.given))), view = visitView(s, out.screen, less ? w.visitAsk : changes ? w.visit : w.visitLook);
       const noted = less ? visitView(s, out.screen, w.visit) : view;   // after the tap the question is gone
