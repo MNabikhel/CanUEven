@@ -124,6 +124,23 @@ export function sameBuilder(then, who) {
   return who;
 }
 
+/** Nothing is wrong with the wish: no model is there to build it. */
+export const NO_MODEL = new Set(['unreachable', 'token', 'no model', 'model gone']);
+/** Why nobody is there to build, known before anything is asked: the error of a model of one's own (none: no AI is chosen), or null.
+ *  A company is not asked beforehand, and a server that takes its time counts as there. */
+export function nobodyFor(provider, ms = 2000) {
+  if (provider?.cloud || !provider?.model) return Promise.resolve(null);
+  let timer;
+  return Promise.race([provider.model().then(() => null, (e) => (NO_MODEL.has(e.code) ? e : null)), new Promise((r) => { timer = setTimeout(r, ms, null); })]).finally(() => clearTimeout(timer));
+}
+const NOT_BUILT = {
+  en: (none, change) => `Nothing is ${change ? 'changed' : 'built'} yet: that needs ${none ? 'an AI, and none is chosen. Choose one on Home in CanUEven on the computer' : 'the AI, and it is not ready. Home in CanUEven on the computer says what to do'}. Your wish waits there under Apps until CanUEven is closed.`,
+  zh: (none, change) => `还没有${change ? '修改' : '制作'}：这需要 AI，${none ? '还没有选好。请在电脑上打开 CanUEven 的“主页”选一个' : '它现在还不能用。请看电脑上 CanUEven 的“主页”'}。你的要求留在“应用”页面，关闭 CanUEven 后就没有了。`,
+  'zh-Hant': (none, change) => `還沒有${change ? '修改' : '製作'}：這需要 AI，${none ? '還沒有選好。請在電腦上打開 CanUEven 的「主頁」選一個' : '它現在還不能用。請看電腦上 CanUEven 的「主頁」'}。你的要求留在「應用」頁面，關閉 CanUEven 後就沒有了。`,
+};
+/** Said at once in place of "Building it now". e: from nobodyFor. */
+export const notBuilt = (e, lang, change = false) => (NOT_BUILT[lang] ?? NOT_BUILT.en)(Boolean(e.none), change);
+
 /** The company a wish goes to with this builder: "OpenAI", or "GitHub and OpenAI". Only for a cloud service. */
 export const companyFor = (who) => (who.service === 'copilot' ? who.provider.name : SERVICES[who.service]?.company ?? 'a cloud service');
 

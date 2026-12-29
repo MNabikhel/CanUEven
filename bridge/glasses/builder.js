@@ -203,6 +203,8 @@ export default {
     const settled = (s) => s.state !== 'building';
     let turns = 0;                                 // counts what took the display from here: what was asked before is old
     const keys = (s) => w(s.lang).buildKeys;
+    /** Nobody is there to build it: why, in the computer's words, and nothing is waited for. */
+    const unbuilt = ({ id, lang, text }) => ({ id, lang, state: 'failed', late: true, why: text });
     /** Building can cost money, so it waits until the tap was surely one, and not the start of Even's menu. */
     async function start() {
       const was = shown;
@@ -211,6 +213,7 @@ export default {
       let got;
       try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: failure(was.lang, e.message) }; }
       if (got.again) { if (shown === was) { shown = { ...got.again, state: 'offer', step: 'ask', at: now() }; redraw(); } return; }      // another company now: asked again
+      if (got.unbuilt) { if (shown === was) { shown = unbuilt(got.unbuilt); redraw(); } return; }
       if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: was.wish }); return; }   // it needed no model
       if (got.id) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
       if (got.made) { heard(got.id, { state: 'ready', name: got.name, change: false }); return; }
@@ -309,6 +312,7 @@ export default {
     const unsaid = (s) => { if (s.then) post('builder-then', { id: s.id, off: true }).catch(() => {}); };
     return {
       take(tool) {
+        if (tool.do === 'unbuilt') { watched.delete(tool.id); shown = unbuilt(tool); return open(); }
         if (tool.do === 'said') { shown = { ...tool, state: 'said' }; return open(); }     // words about the app: no new version
         if (tool.do === 'changed') { shown = { id: tool.id, lang: tool.lang, state: 'ready', name: tool.name, change: true, text: tool.text }; return open(); }
         if (tool.do === 'offer') {
@@ -348,7 +352,7 @@ export default {
           const rows = [...wrap(s.text ?? titled(s, t), LINE_WIDTH, s.forgets || s.then ? 2 : s.idea ? 3 : 4), ...(s.forgets ? ['', ...wrap(t.forgets, LINE_WIDTH, 2)] : []), ...(s.then ? ['', ...wrap(noted(s), LINE_WIDTH, 3)] : s.idea ? ['', cut(ideaLine(s, t))] : s.hint && !s.first?.shapes ? ['', t.change] : []), '', readyKeys(s, t)];
           return rows.length > LINES ? rows.filter(Boolean) : rows;
         }
-        if (s.late) return [...wrap(s.why, LINE_WIDTH, room), '', t.failKeys];
+        if (s.late) return [...wrap(s.why, LINE_WIDTH, room), '', s.id ? t.closeKeys : t.failKeys];      // with an id it waits on the computer: nothing has to be said again
         if (s.kind === 'small' && !s.change) return [...wrap(t.small, LINE_WIDTH, 2), '', ...wrap(t.waits, LINE_WIDTH, 2), '', t.simplerKeys];
         return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
       },

@@ -10,7 +10,7 @@ import { renames } from './together.mjs';
 import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
-import { companyFor, costOf, nameOf, sameBuilder } from './model.mjs';
+import { companyFor, costOf, nameOf, sameBuilder, NO_MODEL, nobodyFor, notBuilt } from './model.mjs';
 import { whoBuilds, sendToBuild } from './stays.mjs';
 import { needsInternet, notForBuilder } from './wish.mjs';
 import { sketchReader } from './sketch.mjs';
@@ -29,8 +29,6 @@ const ANSWER_WITHIN = 90000;               // the glasses say every half minute 
 /** The same complaints as before, whatever numbers are in them, and none fewer. */
 const heads = (problems) => problems.map((p) => p.replace(/ Touches before it:.*$/s, '').replace(/\d+/g, ''));
 const same = (now, before) => Boolean(before) && now.length > 0 && now.length >= before.length && heads(now).every((h) => heads(before).includes(h));
-/** Nothing is wrong with the wish: no model is there to build it. */
-const NO_MODEL = new Set(['unreachable', 'token', 'no model', 'model gone']);
 const flat = (s) => String(s).replace(/\s+/g, ' ');
 // "call it Morning Reps": only then does a change give an app another name (a model likes to, also into another language)
 const newId = () => crypto.randomBytes(6).toString('hex');
@@ -182,8 +180,20 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
-    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
+    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
+  }
+
+  /** Right after a wish was taken: is nobody there to build it? Then that is known now, and the wish waits on the screen Apps as one that
+   *  was not built: { none: no AI is chosen, text: that in words }. null: it is being built. */
+  async function unbuilt(id) {
+    const job = jobs.get(id);
+    if (job?.state !== 'building') return null;
+    const e = await nobodyFor(job.here ?? builder().provider);
+    if (!e || jobs.get(id) !== job) return null;
+    if (job.state === 'building') { failed(job, e); job.stop.abort(); }
+    for (const [other, j] of jobs) if (j !== job && j.noModel && j.state === 'failed' && j.wish === job.wish && j.base === job.base) jobs.delete(other);      // said again: it waits there once
+    return { none: Boolean(e.none), text: notBuilt(e, job.lang, job.change || Boolean(job.base)) };
   }
 
   /** The glasses show this app's question: the next thing said on that page is its answer. */
@@ -446,11 +456,11 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** The change that waits for this ready app, or null. */
   const changeOf = (d) => { if (d?.then && now() - d.at > WAITS) d.then = null; return d?.then ?? null; };
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'cannot' or 'broken'
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, unchosen: job.unchosen === true, kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'cannot' or 'broken'
     sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {
-    begin, atOnce, recipeChange, answer, expect, answering, look, drop, stop, halt, forget, current: currentApp,
+    begin, unbuilt, atOnce, recipeChange, answer, expect, answering, look, drop, stop, halt, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
     passed() { put(looks, { id: '', at: 0, under: openHere().at(-1) ?? '' }); },
     openHere,
