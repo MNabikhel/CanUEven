@@ -214,6 +214,13 @@ test('the time of day is written one way: large digits, and AM/PM or 上午/下�
     }
   } finally { Intl.DateTimeFormat = real; }
 });
+test('a list stays one page while its lines are ticked and chosen: a new page is an empty display first', () => {
+  for (const words of [['milk', 'eggs', 'bread', 'rice', 'tea', 'oats', 'salt'], ['milk', LONG.slice(0, 90), 'bread', ZH, 'tea', 'oats', 'salt']]) for (let n = 2; n <= words.length; n++) {
+    const g = worn(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: words.slice(0, n), lang: 'en' });
+    const page = () => JSON.stringify([g.scene.page ?? '', g.scene.texts.map((t) => [t.x, t.y, t.w, t.h, Boolean(t.dim)]), g.scene.pictures.flatMap(pieces)]), was = page();
+    for (const does of [...Array(n).fill('down'), ...Array(n).fill('up'), ...Array(n).fill('tap')]) { g.tools[does](); fits(g.scene, `${n} ${does}`); assert.equal(page(), was, `${n} lines, after ${does}`); }
+  }
+});
 test('cards: a letter, a sentence and Chinese are drawn whole; a very long answer is shown in words', () => {
   const g = worn(), deck = (cards, lang = 'en') => g.tools.take({ kind: 'cards', lang, title: 'Words', cards, keep: true });
   for (const [front, back] of [['a', 'b'], ['gatto', 'cat'], ['谢谢', 'xièxie'], ['Why does the sky look blue during the day?', 'Because the air scatters the blue part of the light more than the red part']]) for (const lang of LANGS) {
