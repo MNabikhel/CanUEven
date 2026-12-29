@@ -211,3 +211,17 @@ test('"add the ingredients" puts no line called "ingredients" on a list: it asks
   // what names a thing goes on
   for (const [words, item] of [['add baking ingredients to my shopping list', 'baking ingredients'], ['把材料加到行李清单', '材料']]) assert.deepEqual((await say(words))?.tool?.items, [item], words);
 });
+
+test('a second shopping list says how to see the first one, also with another list between them', async () => {
+  for (const [first, between, second, top, show, on] of [
+    ['shopping list with rice, soap, butter', 'packing list with socks, tent', 'shopping list with flour and sugar', 'Old one: "show my old shopping list"', 'show my old shopping list', ['rice', 'soap', 'butter']],
+    ['to-do list: call Sam, pay rent', 'shopping list with rice, soap', 'to-do list: feed the cat, email Bob', 'Old one: "show my old to-do list"', 'show my old to-do list', ['call Sam', 'pay rent']],
+    ['购物清单：米，肥皂', '行李清单：袜子，帐篷', '购物清单：面粉，糖', '旧的：说“显示旧购物清单”', '显示旧购物清单', ['米', '肥皂']],
+    ['購物清單：米，肥皂', '行李清單：襪子，帳篷', '購物清單：麵粉，糖', '旧的：说“显示旧购物清单”', '顯示舊購物清單', ['米', '肥皂']]]) {
+    assert.ok((await walk(first, between, second)).top.startsWith(top), second);
+    assert.deepEqual((await walk(first, between, second, show)).on, on, show);
+  }
+  // right after it, and with nothing of the kind before, as it was
+  assert.match((await walk('shopping list with rice, soap', 'shopping list with flour and sugar')).top, /^Old one: "show my old list"/);
+  assert.match((await walk('shopping list with rice, soap', 'packing list with socks, tent')).top, /^Say "undo" for Shopping list/);
+});
