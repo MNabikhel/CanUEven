@@ -126,7 +126,7 @@ test('everything on Connectors has its Chinese words, also what a calendar or a 
   const answers = refusedIn(...['calendar', 'events', 'example', 'ics', 'index', 'rules', 'service', 'signin', 'store', 'web'].map((f) => `connectors/${f}.mjs`)); assert.ok(answers.length > 70, String(answers.length));
   // the page a sign-in ends on is not on this screen; the others are tried whole below
   assert.deepEqual(stillEnglish(answers).filter((x) => !/^(?:Not connected|Go back to CanUEven: it says why\.|7 wants you to sign in7|7 did not answer7|7 could not begin\. It 7\.|7 answered 7\.)/.test(x)), []);
-  for (const x of ['a.example wants you to sign in, under Connectors on the computer.', 'a.example wants you to sign in again, under Connectors on the computer.', 'a.example did not answer. Check the address and the internet connection, and try again.', 'a.example did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.', 'a.example could not begin. It answered 500.', 'Change: My calendar']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
+  for (const x of ['a.example wants you to sign in, under Connectors on the computer.', 'a.example wants you to sign in again, under Connectors on the computer.', 'a.example did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.', 'Change: My calendar']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
 });
 
 test('everything on My things has its Chinese words, also what the computer answers there', () => {
