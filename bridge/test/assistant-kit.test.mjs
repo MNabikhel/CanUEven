@@ -121,6 +121,15 @@ test('Focus Tree: starts one for any time, leaves one that grows alone, and coun
   assert.match((await say(id, 'how many trees did I plant this week')).said, /^2 trees\. This week/);
   assert.match((await say(id, '种一棵二十五分钟的树', { lang: 'zh' })).view.picture.words, /25/);
 });
+test('Focus Tree: one that is stopped half grown leaves a stump, is not counted as a tree, and grows on after "undo"', async () => {
+  const { store, say, runner } = place(), id = 'focus-tree', start = Date.now() - 10 * 60000, trees = async () => (await say(id, 'how many trees did I grow today')).said;
+  assert.equal(await say(id, 'stop the focus tree'), null, 'none grows');
+  store.keep(id, { run: { start, minutes: 25, seed: 6 } });
+  const it = await say(id, 'stop the focus tree'); assert.equal(it.less, true); assert.match(it.view.picture.words, /A little stump stays/); assert.equal(store.kept(id).run.start, start, 'nothing before the tap');
+  assert.ok((await it.commit()).ok); assert.equal(store.kept(id).run ?? null, null); assert.equal(runner.reminders().length, 0);
+  assert.deepEqual(store.kept(id).forest.list.map((t) => [t.m, t.stump]), [[10, true]]); assert.match(await trees(), /^No tree yet today/); assert.equal(await say(id, 'stop the focus tree'), null);
+  assert.ok((await it.undo()).ok); const { run, forest } = store.kept(id); assert.deepEqual([run.start, run.paused ?? null, forest?.list?.length ?? 0], [start, null, 0]);
+});
 test('Ready Together: about the dinner that is planned, and not its business without one', async () => {
   const { store, say, runner } = place(), id = 'ready-together', eat = Date.now() + 90 * 60000;
   assert.equal(await say(id, 'when do we eat?'), null); assert.equal(await say(id, 'dinner 10 minutes later'), null);

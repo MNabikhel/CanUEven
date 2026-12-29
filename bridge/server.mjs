@@ -901,6 +901,8 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   aside = true;
   const got = await chat(text, { joined, whole, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn, sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
+    else if (e.code === 'no model' && !cfg.provider.cloud && lmComing()) e = Object.assign(new Error(chatNotNow(language, { code: e.code })), { code: e.code });
+    else if (e.noLoad && !e.code && !e.slow) { loadFailed = true; autoLoadFailedAt = Date.now(); e = new Error(NOT_LOADED); }        // as for the glasses (fromQuestion)
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code, none: e.none });
     throw Object.assign(e, { said: true, question: true });
   });
@@ -909,6 +911,15 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.bare ?? got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
 const chatWhere = () => (cfg.provider.cloud ? ({ anthropic: 'claude', copilot: 'copilot' }[serviceOf(env)] ?? 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
+/** What the chat says for a question while the AI that was chosen is not there (llm: of the health answer), as the glasses do. '': it is there, or none was ever chosen. */
+function chatNotNow(language, llm) {
+  if (llm.ok || llm.none) return '';
+  if (cfg.provider.cloud || !llm.code) return llm.error ?? '';
+  if (llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) return LM_STARTING;
+  if (llm.code !== 'unreachable' && !(llm.code === 'no model' && lmComing())) return llm.error;
+  const said = needsAi(llm, '', Math.max(0, ['en', 'zh', 'zh-Hant'].indexOf(language)));
+  return llm.code === 'unreachable' && onThisComputer(cfg.llmUrl) ? said.split('\n')[0] : said;       // the chat has the button under it: with more lines the conversation would open over Home, where that button is
+}
 const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
@@ -924,7 +935,7 @@ const helper = makeChat({
   namesApp,                                                             // then no model sorts the sentence
   sight: async (input) => sendSight(input),                             // the two buttons under "Send what your app holds?"
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
-  where: chatWhere, mark: chatMark,
+  where: chatWhere, mark: chatMark, notNow: chatNotNow,
   wish: (text) => { const w = wishFor(text), want = w ? (w.where === 'computer' && !w.unclear ? w.wish : '') : appRequest(text); return want && whereFor(want) === 'computer' ? want : ''; },
   log: (line) => log(line),
   forgetAll: (why) => { forgetAll(why); if (why === 'new') listening.clear(); },
@@ -2467,7 +2478,8 @@ async function api(req, res, route, query) {
       if (changed.gone) return finish({ heard: '', gone: true, reply: 'That conversation has been forgotten. Ask the question again.' });
       return finish({ heard: q, again, reply: changed.reply, ...(changed.nothing ? { nothing: true } : {}), ...(changed.usedWorkIq ? { workIq: true } : {}), ...about(q) });
     }
-    live?.write({ heard: text, ...about(text), ...open() });
+    // wrong: the timers of the misheard sentence go, also when this one starts none (app.html)
+    live?.write({ heard: text, ...about(text), ...open(), ...(misheard && instead ? { wrong: instead } : {}) });
     // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
     const answers = !desk && maker.answering() && answerKind(text) !== 'other', wish = answers || desk ? null : wishFor(text), want = desk || answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
@@ -2636,10 +2648,11 @@ async function notForUs(text, wanted, ctx) {
 }
 /** A feature may give back a value or a promise, or throw: the caller takes all three alike. */
 const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.run(wanted.asked, ctx)); });
-/** A question from the glasses that needs the AI that is not there: what to do, and two things that work without it. */
-function needsAi(e, text) {
-  const script = isChinese(text) ? (cfg.chinese === 'traditional' ? 2 : 1) : 0;
+/** A question that needs the AI that is not there: what to do, and two things that work without it. script: 0 English, 1 simplified, 2 traditional. */
+function needsAi(e, text, script = isChinese(text) ? (cfg.chinese === 'traditional' ? 2 : 1) : 0) {
   const part = lmFetch?.total > 100e6 ? Math.floor(100 * lmFetch.got / lmFetch.total) : 0;      // before that LM Studio still looks up what to fetch
+  if (e.code === 'no model' && lmFetch?.state === 'paused') return ['That needs the AI, and its download is paused in LM Studio: go on with it there.\nTimers, lists and counters work now: “set a timer for 5 minutes”.',
+    '这个问题要用 AI，但它的下载在 LM Studio 里暂停了：请在那里继续。\n计时、清单和计数器现在就能用：“定一个5分钟的计时器”。', '這個問題要用 AI，但它的下載在 LM Studio 裡暫停了：請在那裡繼續。\n計時、清單和計數器現在就能用：「定一個5分鐘的計時器」。'][script];
   if (e.code === 'no model') return [`That needs the AI, and the computer is still downloading it${part ? ` (${part}% done)` : ''}.\nTimers, lists and counters work now: “set a timer for 5 minutes”.`,
     `这个问题要用 AI，电脑还在下载它${part ? `（已完成 ${part}%）` : ''}。\n计时、清单和计数器现在就能用：“定一个5分钟的计时器”。`, `這個問題要用 AI，電腦還在下載它${part ? `（已完成 ${part}%）` : ''}。\n計時、清單和計數器現在就能用：「定一個5分鐘的計時器」。`][script];
   const elsewhere = !e.none && !onThisComputer(cfg.llmUrl);     // nothing on Home starts a server on another computer
