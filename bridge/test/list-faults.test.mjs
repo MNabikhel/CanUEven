@@ -202,3 +202,12 @@ test('"is milk on the list?" opens the list, as "on my list" does; another list 
   for (const words of ['is Sam on the guest list', 'is Sam on the guest list?', 'is aspirin on the list the doctor gave me?', 'is Pluto on the list of planets?', 'why is milk on the list?', '小王在客人清单上吗']) assert.ok(!await shown(words), words);
   assert.ok(!await shown('is milk on the list?', { behind: false }), 'there is no list');
 });
+
+test('"add the ingredients" puts no line called "ingredients" on a list: it asks for their names', async () => {
+  for (const way of WAYS) for (const words of ['add the ingredients to my shopping list', 'add ingredients to my list', 'put all of the ingredients on the shopping list', '把食材加到购物清单', '把所有的配料加到購物清單']) {
+    for (const lines of [null, ['milk']]) { const got = await say(words, { way, lines }); assert.ok(!got.tool && /Name what to add|请说出要加什么/.test(got.reply), `${way}, ${lines}: ${words}: ${JSON.stringify(got)}`); }
+  }
+  for (const words of ['add the ingredients', 'add these ingredients', 'put flour and the ingredients on my shopping list please']) assert.match((await say(words, { lines: ['milk'] }))?.reply ?? '', /Name what to add/, words);
+  // what names a thing goes on
+  for (const [words, item] of [['add baking ingredients to my shopping list', 'baking ingredients'], ['把材料加到行李清单', '材料']]) assert.deepEqual((await say(words))?.tool?.items, [item], words);
+});

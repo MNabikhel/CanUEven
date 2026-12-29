@@ -191,6 +191,8 @@ function listed(said, now) {
     const how = !lone.groups.add ? '' : zh ? `要新建一个，可以说“把${wanted.map(back).join('和')}加到购物清单”。` : ` To start one, say: add ${wanted.map(back).join(' and ')} to my shopping list.`;
     return { reply: `${zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.'}${how}`, none: true };
   }
+  // "add the ingredients", of a recipe: which they are is not known here. Said as "add these to my list" is, not left to the AI
+  if (about && !zh && /^(?:please )?(?:add|put) (?:[^,.]{1,40}? and )?(?:(?:all|of|the|these|those) )*ingredients(?: (?:to|on) (?:it|(?:the|my) .*list))?(?: (?:too|as well|please))*$/.test(loose)) return { say: 'add these to my list' };
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   if (zh && ZH_SEE_IT.test(said.s.trim())) return has || unseen ? { ...show, sure: true } : { sure: true, reply: '还没有清单，什么都没有改。', none: true };
   const done = about && doneLine(loose, zh, lines);
