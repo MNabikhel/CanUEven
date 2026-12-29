@@ -102,7 +102,7 @@ function choose(g) {
 const picked = (now) => (at === picks.length ? { length: LENGTHS[length] } : picks[at].start - now <= EARLY ? picks[at] : null);
 function begin(g, e) {
   const now = ms(g), early = !e.length && e.start > now + MIN;
-  const start = e.length || early ? now : e.start, end = e.length ? now + e.length * MIN : early ? now + e.end - e.start : e.end;
+  const start = e.length || early ? now : e.start, end = e.length ? now + e.length * MIN : e.end;           // begun early, it still ends when the calendar says
   const ahead = g.load('ahead', null), points = ahead && now - ahead.on < 4 * 24 * 60 * MIN ? ahead.points : [];      // said before it, with the app closed
   if (ahead) g.save('ahead', null);
   m = { start, end, plan: end, from: now, points, ticks: [], key: e.key ?? '', title: e.title ?? w.meeting, ended: 0, steps: [] };

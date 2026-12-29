@@ -39,3 +39,15 @@ test('Promises: the hour behind the day does not hide the day', async () => {
 test('Promises: a promise just made says it is noted, kept is what you have done', async () => {
   const a = open('promises', { at: day(14) }); await a.start(); await a.say('call Anna'); await a.tap(); assert.match(a.text, /NOTED/); assert.doesNotMatch(a.text, /KEPT/);
 });
+
+// ---- a calendar as a real one: it leaves out what is over
+const meet = (title, start, end) => ({ title, start: +start, end: +end, allDay: false, where: '' }), calendar = (...events) => async (tool, args, now) => ({ events: events.filter((e) => e.end > now) });
+
+// ---- Meeting Pilot
+test('Meeting Pilot: started a few minutes early, a meeting still ends when the calendar says', async () => {
+  for (const [lang, until] of [['en', /1 h 08 left, until 11:00/], ['zh', /到11:00/]]) {
+    const a = open('meeting-pilot', { lang, at: day(9, 52), use: calendar(meet('Budget', day(10), day(11))) }); await a.start(); await a.tap(); await a.say(lang === 'en' ? 'status next risks' : '进度下一个风险');
+    assert.match(a.text, until); assert.deepEqual(waiting(a), ['10:55']);
+    await a.wait(61); assert.doesNotMatch(a.text, /Time is up|时间到/, 'at 10:53 there are minutes left');
+  }
+});
