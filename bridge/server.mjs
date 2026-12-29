@@ -65,6 +65,7 @@ import { readReminders, switches } from './features/reminders.mjs';
 import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
+import { shownApp } from './features/builder.mjs';
 import { countingTakes } from './features/counting.mjs';
 import { alongHeld } from './features/along.mjs';
 import { carriedHeld, dropCarried } from './features/carried.mjs';
@@ -802,6 +803,7 @@ const glass = glassApps({ appsFolder: paths.apps, folder: paths.kept });
 sightOn(paths.kept, cfg);                                                 // chosen by hand while it was off: a yes for another service goes
 const maker = makeMaker({
   store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: (provider) => roomForBuilding(provider), log: (...said) => log(...said), builder: () => cfg.builder,
+  here: (page) => pageHere(page),
   // looked at before a new version: a save that fails halfway leaves a second copy of the old one, and "undo" would go back to that
   writable: (id) => { for (const f of ['app.js', 'about.json']) { const file = path.join(paths.apps, id, f); writeText(file, fs.readFileSync(file, 'utf8')); } },
   told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
@@ -2249,7 +2251,12 @@ function readFromAnotherSite(req) {
   return Boolean(from) && fromAnotherSite({ headers: { ...req.headers, origin: from } });
 }
 
+// An open page is heard from every half minute (BEAT_MS in app.html). One that is not was closed, or loaded again under a new name
+const heardFrom = new Map(), PAGE_GONE_MS = 45000;
+function heard(page) { if (!page) return; heardFrom.delete(page); heardFrom.set(page, performance.now()); if (heardFrom.size > 50) heardFrom.delete(heardFrom.keys().next().value); }
+const pageHere = (page) => performance.now() - (heardFrom.get(page) ?? -Infinity) < PAGE_GONE_MS;
 async function api(req, res, route, query) {
+  heard(phonePage());
   // v/<version>/<script>: who may have it is decided below, by the script, as without a version
   const [, version, named] = (req.method === 'GET' && route.match(/^v\/([0-9a-f]{16})\/(.+\.js)$/)) || [];
   route = named ?? route;
@@ -2379,7 +2386,8 @@ async function api(req, res, route, query) {
     // "say it more simply" with the app that is talked about on the display means the app, not an older answer
     const onApp = ['app', 'builder'].includes(tools.about?.kind) && together.id() && String(tools.about.id) === together.id() && shapes(text);
     const goOn = tools.about?.stops === true && /keep (?:going|on)|go on|carry on|continue|继续|繼續/i.test(text);   // said to "Stop building this app?"
-    const forApp = !desk && route !== 'ask-again' && (onApp || goOn || (maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
+    const onIt = maker.current(shownApp(tools.about));
+    const forApp = !desk && route !== 'ask-again' && (onApp || goOn || (maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: onIt.id, open: onIt.open })));
     const before = deskBefore();                                          // what "put that on my computer" means (features/desk.mjs)
     const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
     const cameBefore = last && { turn: last.turn, text: last.text, timers: last.timers, ordered: last.ordered, answered: Boolean(answerOf(last.turn)) };
