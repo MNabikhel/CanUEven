@@ -534,6 +534,9 @@ test('what is asked after the first step is answered beside the rest of the step
   assert.deepEqual(await quick('What is the capital of Peru?', about), ['Lima.', true]);
   Object.assign(lm, { lines: ['1. Mix.\n2. Bake.\n'], pause: 0 });
   const gone = lm.stopped; await ask('Walk me through baking bread', null, 'another22'); assert.equal((await fetchMore(quiet.tool.id)).done, false);
+  // a wish for other steps that comes to nothing takes nothing away: only new steps come in the place of these
+  lm.lines = ['Sorry.\n']; const none = await ask('Walk me through making tea', null, 'onephone1'); assert.ok(!none.tool, JSON.stringify(none));
+  assert.deepEqual([(await fetchMore(quiet.tool.id)).done, lm.stopped], [false, gone]); lm.lines = ['1. Mix.\n2. Bake.\n'];
   await ask('Walk me through baking bread', null, 'onephone1'); assert.deepEqual([(await fetchMore(quiet.tool.id)).broken, lm.stopped], [true, gone + 1]);
   // "forget everything" ends a quiet one at the model too, at once
   Object.assign(lm, { lines: ['1. Park.\n2. Lift.\n', '3. Turn.\n'], pause: 30000 });
