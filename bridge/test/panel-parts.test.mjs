@@ -434,3 +434,15 @@ test('Send to glasses: a text that was shown leaves the box, one written meanwhi
   state = 'gone'; assert.equal(await sends('Three'), 'Three');
   assert.deepEqual(s.posts.map(([, body]) => body.text), ['The code is 1234', 'One', 'Three']);
 });
+
+test('a game for this computer that was wished before an AI was chosen: what builds it and who gets the wish stands before the press, and a double press builds once', async () => {
+  const COST = 'Built by GPT-6.3 Astra, 21 to 84 cents each. The wish is sent to OpenAI.', job = { state: 'failed', unchosen: true, error: 'No AI is chosen yet.' };
+  const status = (ai, to) => runs(`${piece('panel.js', 'const canNow =', ';\n')}${piece('panel.js', 'function appStatus(a)', '\n}')}\nreturn appStatus;`, { ownApps: { ai: () => ai, sentTo: (stays) => (stays ? '' : to) }, t: (x) => x, pageLanguage: () => 'en', minutesSoFar: () => '', count: String });
+  assert.equal(status('none', '')(job), 'Could not be built. No AI is chosen yet.');
+  assert.equal(status('there', '')(job), 'There is an AI now, so this can be built.');
+  assert.equal(status('there', COST)(job), `There is an AI now, so this can be built. ${COST}`);
+  assert.equal(status('there', COST)({ state: 'failed', error: 'It broke.' }), `Could not be built. It broke. ${COST}`);
+  const page = fakePage(), made = {}, sent = [], $ = (id) => (made[id] ??= page.createElement('button'));
+  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async (r) => { sent.push(r); return { id: 'g' }; }, note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+  await Promise.all([build('ping pong', 'old'), build('ping pong', 'old')]); assert.deepEqual(sent, ['apps/old/delete', 'apps']);
+});

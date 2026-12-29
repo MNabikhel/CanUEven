@@ -66,6 +66,8 @@ go now; with a speech program of your own it says "Heard by a program you set up
 Anthropic over an encrypted connection, with your API key. They get:
 
 - the question, the last few questions and answers, and the instruction to answer briefly;
+- a question typed into the chat on the computer, often twice: once to see whether it is an order to CanUEven,
+  once for the answer;
 - with a sentence about a timer, a reminder or a list that CanUEven did not understand, also one
   that only tells of something, a few fixed words under it, asking for it to be said again in a
   plain form. A time or a length of time in the sentence can be enough for that. Which words are
@@ -333,7 +335,8 @@ cloud services, Microsoft's program and connected services.
   So that a reload or a new scan does not lose them, the page leaves a copy with CanUEven on your computer, names and
   lines included, and the next page of the same phone takes it back. The copy is in no file and no log, and no model reads
   it. It goes with "forget everything", when Work IQ is switched on or off, when CanUEven closes, and at the latest about a day
-  after that phone was last heard. A phone is known by a random mark that it keeps; another phone does not get the copy. With two pages open on one
+  after that phone was last heard. When CanUEven is opened again, a page that is still open on the phone leaves a new copy.
+  A phone is known by a random mark that it keeps; another phone does not get the copy. With two pages open on one
   phone, the one opened last counts. "Forget everything" gives the phone a new mark; the mark goes to no model and into no log.
   A page that comes with an old code on the same Wi-Fi, in the open, leaves no copy and gets none. While Work IQ is on, only an
   encrypted connection carries it, like every answer.
@@ -379,6 +382,8 @@ shortcut is, or that you did not want one; it holds nothing you said.
   everything"** clears the conversation, the picture, the timers, lists and steps, and the
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
+  A wish that could not be built waits on the screen Apps, in memory only, until you remove it, say
+  "forget everything" or close CanUEven. It is sent to nobody before you press there.
   Your reminders for another day are deleted too, and their file with them. What you took along goes as well, and so does the copy of the timers and lists. It deletes no other file
   of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.

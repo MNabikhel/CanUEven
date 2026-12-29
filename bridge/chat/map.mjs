@@ -142,7 +142,10 @@ export function nearest(text, n = 3, least = 4) {
 }
 // what takes something away is offered only when the sentence asks to take away, and names that thing
 const TAKES_AWAY = /\b(?:remove|delete|erase|wipe|forget|take (?:out|away)|get rid)\b|删|移除|清除|抹掉|去掉|忘掉/i;
-export const mayOffer = (place, text) => place !== 'answers.key-remove' || (TAKES_AWAY.test(text) && /\bkey\b|\bpassword\b|密钥|密匙|密码/i.test(text));
+export const mayOffer = (place, text) => (place === 'answers.key-remove' ? TAKES_AWAY.test(text) && /\bkey\b|\bpassword\b|密钥|密匙|密码/i.test(text)
+  : place !== 'apps.build-cloud' || BUILDS.test(text));
+// "use Claude instead" is about who answers; that button only changes who builds apps
+const BUILDS = /\b(?:build\w*|makes?|made|making|apps?|games?|creat\w*)\b|做|应用|應用|游戏|遊戲|制作|製作/i;
 function near(text, n, least) {
   const said = parts(text);
   const scored = KNOWN.map((k) => {

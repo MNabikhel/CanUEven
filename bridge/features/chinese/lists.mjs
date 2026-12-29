@@ -159,8 +159,8 @@ function ask(said) {
   return m && !/忘|想不起/u.test(m.g.about) ? `关于${m.own('about')}我记过什么` : null;
 }
 
-// said to a person, or no thing to keep: "下次别这样", "我只讲一次", "点时间", "不用记"
-const NOT_TO_KEEP = /下次别|^(?:不|别)(?:用|要)?记|只[讲说]一|^点(?!心)|^(?:宝贝|亲爱的)$/u;
+// said to a person, or no thing to keep: "下次别这样", "我只讲一次", "点时间", "不用记", the "好" of "好，记下来"
+const NOT_TO_KEEP = /下次别|^(?:不|别)(?:用|要)?记|只[讲说]一|^点(?!心)|^(?:宝贝|亲爱的|好的?|好啊|好吧|是的?|对|行|可以|ok)$/u;
 function keep(said) {
   const lead = '(?:你)?(?:帮我)?';
   // after these words something must stand between, or "记住别人名字的方法" would be kept
