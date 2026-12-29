@@ -369,6 +369,18 @@ test('the same while no AI is chosen: Home asks for the scan, with one button fo
   }
 });
 
+test('a computer that lets nobody run LM Studio\'s command-line tool: Home and the chat say what to do, without a button that can only fail', { skip: why || (process.platform === 'win32' && 'NOT CHECKED: Windows has no file that may not be run') }, async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' }, before: (dir) => { const bin = path.join(dir, '..', 'home', '.lmstudio', 'bin'); fs.mkdirSync(bin, { recursive: true }); fs.writeFileSync(path.join(bin, 'lms'), '#!/bin/sh\nexit 0\n', { mode: 0o644 }); } });
+  const page = await opened(t, w), start = page.locator('#start-lm'), other = page.locator('#fix-instead');
+  await start.click(); await until('it was refused', async () => /did not let CanUEven run LM Studio's command-line tool/.test(await page.locator('#lead').textContent()));
+  await until('the button is gone', async () => !(await start.isVisible())); assert.equal(await page.locator('#start-lm-help').isVisible(), false); assert.ok(await other.isVisible());
+  const chat = async (text, language) => (await w.post('chat/say', { text, language }, { from: 'pc', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}`, 'Sec-Fetch-Site': 'same-origin' } })).text;
+  for (const [text, language, says, button] of [['who built the Eiffel Tower?', 'en', /did not let CanUEven run/, /answers come from/i], ['how do i start the server', 'en', /Developer tab/, /answers come from/i], ['怎么启动服务器', 'zh', /Developer/, /回答/]]) {
+    const got = await chat(text, language); assert.match(got, says, text); for (const once of ['did not let CanUEven run', '不允许 CanUEven 运行']) assert.ok(got.trim().split('\n').every((l) => (JSON.parse(l).line?.text ?? '').split(once).length < 3), `${text}: said twice`); assert.doesNotMatch(got, /Start LM Studio's server|I can start it|启动 LM Studio (?:的)?服务器|我可以启动/, `${text}: ${got}`); assert.match(got, button, `${text}: ${got}`);
+  }
+  assert.deepEqual(page.faults, []);
+});
+
 test('LM Studio is off or cannot be started: Home also leads to where Claude or ChatGPT is chosen', { skip: why }, async (t) => {
   const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
   for (const [width, height, locale, words] of [[1200, 800, 'en-GB', 'Use Claude or ChatGPT instead'], [390, 800, 'zh-TW', '改用 Claude 或 ChatGPT']]) {

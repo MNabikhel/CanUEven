@@ -18,6 +18,7 @@ export const ZH = {
   'Build it': '开始制作',
   'Simple apps, such as a counter or a countdown to a day, are made at once, without an AI. Others need one.': '简单的应用，比如计数或倒数日，不需要 AI，马上就能做好。别的应用需要 AI。', 'Choose an AI': '选择 AI',
   'There is no model to build apps with yet. Choose one:': '还没有可以制作应用的模型。请选一种：',
+  "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on.": '这台电脑不允许 CanUEven 运行 LM Studio 的命令行工具，可能是安全设置挡住了。请自己打开 LM Studio，在 Developer 页里打开服务器。',
   "Start LM Studio's server": '启动 LM Studio 的服务器', 'Starting...': '正在启动……',
   'Use Claude or ChatGPT': '使用 Claude 或 ChatGPT',
   'Ideas to start from': '可以从这些想法开始',

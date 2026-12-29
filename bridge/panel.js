@@ -266,6 +266,7 @@ function drawStatus() {
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
+  $('start-lm').hidden = $('start-lm-help').hidden = Boolean(lm?.refused);      // pressing it again would be refused again: what to do stands above
   $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
   // LM Studio has no chat model: one that suits this computer is a button away
   const offer = (noModel || tooBig) && !fetching() ? lm.suggestion : null;
@@ -565,7 +566,7 @@ function drawLm() {
   check('lm-server', lm.server ? 'ok' : lmDoing === 'start' || lm.starting ? 'busy' : 'bad', lm.server ? 'Running.'
     : lm.get?.can === false ? CANNOT[lm.get.why] : lmDoing === 'start' ? 'Asking LM Studio to start it...' : lmError || lm.startWhy || (lm.missing ? 'LM Studio is not on this computer. Get it from lmstudio.ai and open it once, or choose ChatGPT or Claude above.' : 'Not running. Press the button, or open LM Studio.'));
   $('lm-server').hidden = lm.server;
-  $('lm-server-fix').hidden = lm.server || lm.missing || lm.unopened;
+  $('lm-server-fix').hidden = lm.server || lm.missing || lm.unopened || lm.refused;
   $('lm-start').disabled = busy;
   // the token: only when LM Studio asks for one, or Work IQ needs one
   $('lm-key').hidden = !lm.server || lm.token === 'accepted' || (lm.token === 'none' && !viaLm);

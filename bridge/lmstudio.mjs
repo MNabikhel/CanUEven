@@ -207,6 +207,8 @@ async function openFirst(llmUrl, until, settleMs) {
   return { timedOut: true };
 }
 
+/** Asking again changes nothing: the screens then offer no button for it (server.mjs, refused). */
+export const LMS_REFUSED = "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on.";
 async function startOnce(llmUrl, waitMs, settleMs) {
   if (await serverAnswers(llmUrl)) return { running: true };
   const u = new URL(llmUrl);
@@ -224,7 +226,7 @@ async function startOnce(llmUrl, waitMs, settleMs) {
   if (result.missing) return { running: false, why: 'LM Studio is not on this computer yet. Home shows how to get it, or how to use ChatGPT or Claude with your own key.', missing: true };
   // lms launches LM Studio on its own, so LM Studio can still be starting after lms was stopped
   if (result.timedOut) return { running: false, why: 'LM Studio is taking a long time to start its server, and may still be starting. Wait a minute. If it does not start, open LM Studio, go to the Developer tab and switch the server on.' };
-  if (result.blocked) return { running: false, why: "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on." };
+  if (result.blocked) return { running: false, why: LMS_REFUSED };
   if (result.spawnFailed) return { running: false, why: "CanUEven could not run LM Studio's command-line tool. Open LM Studio yourself, go to the Developer tab and switch the server on." };
   const said = String(result.out || '').trim().split('\n').pop().slice(0, 200).replace(/\.$/, '');   // no "found.)."
   return { running: false, why: `LM Studio didn't start its server${said ? ` (it said: ${said})` : ''}. ${how}` };
