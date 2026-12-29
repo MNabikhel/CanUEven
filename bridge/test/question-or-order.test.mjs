@@ -2,10 +2,13 @@
 // question or an order is made plain to the model. The stand-in here writes the line.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { watched, cloud, fakeModel } from './fixtures/watch.mjs';
+import { watched, shared, cloud, fakeModel } from './fixtures/watch.mjs';
 import { formsOf } from '../assistant/reword.mjs';
 
 const page = (says = { has: ['timer', 'list'], timers: [] }) => ({ headers: { 'x-tools': Buffer.from(JSON.stringify(says)).toString('base64') } });
+const theBridge = shared();
+/** The one bridge of these checks; its model answers as said. */
+const answering = async (answer) => { const w = await theBridge(); w.model.answer = answer; return w; };
 const lastAsked = (w) => w.model.asked.at(-1).messages.at(-1).content;
 
 // [the sentence, what the model writes, what is offered]
@@ -16,9 +19,9 @@ const ONLY_TOLD = [
   ['洗发水只剩一点点了', '[order] 把洗发水加到购物清单', '把洗发水加到购物清单'],
 ];
 
-test('something told that is to be done: the forms stand under it, and the line is offered', async (t) => {
+test('something told that is to be done: the forms stand under it, and the line is offered', async () => {
   let line = '';
-  const w = await watched(t, { answer: () => line });
+  const w = await answering(() => line);
   for (const [text, wrote, say] of ONLY_TOLD) {
     line = wrote;
     const got = (await w.post('ask-text', { text }, page())).json;
@@ -27,8 +30,8 @@ test('something told that is to be done: the forms stand under it, and the line 
   }
 });
 
-test('a thing on a list that is dealt with: ticking it is offered', async (t) => {
-  const w = await watched(t, { answer: '[order] tick off batteries on my shopping list' });
+test('a thing on a list that is dealt with: ticking it is offered', async () => {
+  const w = await answering('[order] tick off batteries on my shopping list');
   const got = (await w.post('ask-text', { text: 'the batteries are in my bag now' }, page({ has: ['list'], timers: [] }))).json;
   assert.deepEqual(got.tool?.offers?.map((o) => o.say), ['tick off batteries on my shopping list'], got.reply);
 });
@@ -58,17 +61,17 @@ test('and an order beside such words still gets them', async () => {
 const TOLD = 'the dough has to prove for 45 minutes', LINE = 'set a timer for 45 minutes for dough';
 const FIRST = /probably something for you to do|多半是要你做事/u;
 
-test('on this computer it is asked first whether it is an order: the line is offered, and no second request', async (t) => {
-  const w = await watched(t, { answer: (q) => (FIRST.test(q) ? `[order] ${LINE}` : '[question] Fine words.') });
+test('on this computer it is asked first whether it is an order: the line is offered, and no second request', async () => {
+  const w = await answering((q) => (FIRST.test(q) ? `[order] ${LINE}` : '[question] Fine words.'));
   const got = (await w.post('ask-text', { text: TOLD }, page())).json;
   assert.deepEqual(got.tool?.offers?.map((o) => o.say), [LINE], got.reply);
   assert.equal(got.tool.kind, 'meant', 'nothing is started without the tap');
   assert.equal(w.model.asked.length, 1);
 });
 
-test('no line that may be offered: the sentence is asked as before, one more request, and its answer is whole', async (t) => {
+test('no line that may be offered: the sentence is asked as before, one more request, and its answer is whole', async () => {
   let first = '';
-  const w = await watched(t, { answer: (q) => (FIRST.test(q) ? first : '[question] Fine words.') });
+  const w = await answering((q) => (FIRST.test(q) ? first : '[question] Fine words.'));
   for (const said of ['[question] Fine words.', '[order] set a timer for 10 minutes for dough', '[order] I will set it.', '[order] none']) {
     first = said;
     const before = w.model.asked.length;
@@ -81,8 +84,8 @@ test('no line that may be offered: the sentence is asked as before, one more req
   }
 });
 
-test('a sentence that gets no forms is asked once', async (t) => {
-  const w = await watched(t, { answer: '[question] Fine words.' });
+test('a sentence that gets no forms is asked once', async () => {
+  const w = await answering('[question] Fine words.');
   await w.post('ask-text', { text: 'why does dough rise?' }, page());
   assert.equal(w.model.asked.length, 1);
 });

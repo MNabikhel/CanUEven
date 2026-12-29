@@ -1,6 +1,6 @@
 // "Let OpenAI see what is in your apps, when you tap Send" (assistant/sight.mjs), watched from outside: a stand-in company
 // writes down every request. All words and apps here are made up.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -467,26 +467,32 @@ test('a name with line breaks in the saved data is one line, so the number asked
 });
 
 const COMPANIES = [['OpenAI', (base) => cloud({ url: `${base}/v1` })], ['Anthropic', (base) => ({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up-0123456789', ANTHROPIC_BASE_URL: base, LLM_MODEL: 'claude-made-up' })]];
-/** A company whose reply to the request with the app in it is [status, type, body]. */
-async function replying(t, company, env, reply) {
-  const had = [];
-  const server = http.createServer(async (req, res) => {
-    let body = ''; for await (const c of req) body += c;
-    if (req.method === 'POST' && body.includes(MARK.garden)) { had.push(body); res.writeHead(reply[0], { 'Content-Type': reply[1] }); res.end(reply[2]); return; }
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ data: [{ id: 'made-up/model', object: 'model' }], has_more: false, id: 'claude-made-up', type: 'model' }));
-  });
-  await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
-  t.after(() => { server.closeAllConnections(); server.close(); });
-  const w = await watched(t, { env: env(`http://127.0.0.1:${server.address().port}`), before: things({}) });
-  await press(w, true, company);
-  return { w, had };
+/** A company whose reply to the request with the app in it is [status, type, body]: one bridge for each company, a new conversation for each reply. */
+const replies = {}, ends = [];
+after(async () => { for (const end of ends) await end(); });
+async function replying(company, env, reply) {
+  const r = (replies[company] ??= {});
+  if (!r.w) {
+    const server = http.createServer(async (req, res) => {
+      let body = ''; for await (const c of req) body += c;
+      if (req.method === 'POST' && body.includes(MARK.garden)) { r.had.push(body); res.writeHead(r.reply[0], { 'Content-Type': r.reply[1] }); res.end(r.reply[2]); return; }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ id: 'made-up/model', object: 'model' }], has_more: false, id: 'claude-made-up', type: 'model' }));
+    });
+    await new Promise((up) => { server.listen(0, '127.0.0.1', up); });
+    ends.push(() => { server.closeAllConnections(); server.close(); });
+    r.w = await watched({ after: (end) => ends.push(end) }, { env: env(`http://127.0.0.1:${server.address().port}`), before: things({}) });
+    await press(r.w, true, company);
+  }
+  r.reply = reply; r.had = [];
+  assert.equal((await r.w.post('reset')).status, 200);
+  return { w: r.w, had: r.had };
 }
 
-test('"Sent to" only for the company\'s own answer: not for a page or a proxy that answered in its place', async (t) => {
+test('"Sent to" only for the company\'s own answer: not for a page or a proxy that answered in its place', async () => {
   for (const [company, env] of COMPANIES) {
     for (const reply of [[502, 'text/html', '<html><body>Bad gateway</body></html>'], [503, 'text/html', '<html>Service unavailable</html>'], [200, 'text/html', '<html>Sign in to the network</html>'], [403, 'text/html', '<html>Blocked</html>'], [502, 'text/plain', 'upstream connect error'], [302, 'text/html', 'moved'], [307, 'application/json', '{}'], [401, 'text/html', '<html>Sign in</html>']]) {
-      const { w } = await replying(t, company, env, reply);
+      const { w } = await replying(company, env, reply);
       const got = await w.ask(Q), r = (await tap(w, got)).json;
       const why = `${company} ${reply[0]} ${reply[1]}: ${r.reply}`;
       assert.equal(r.ok, false, why);
@@ -494,30 +500,27 @@ test('"Sent to" only for the company\'s own answer: not for a page or a proxy th
       assert.match(r.reply, new RegExp(`^No answer came from ${company}\\. .*${reply[0]}.* Whether it arrived is not known\\.$`), why);
       // an old card says the same thing again
       assert.equal((await tap(w, got)).json.reply, `No answer came from ${company}. Whether it arrived is not known.`, why);
-      await w.stop();
     }
   }
 });
 
-test('an answer that breaks off says only that: not also that the company was not reached', async (t) => {
+test('an answer that breaks off says only that: not also that the company was not reached', async () => {
   for (const [company, env] of COMPANIES) {
     for (const cut of ['{"id":"x","content":[{"type":"text","text":"Water the', '{"id":"x", nothing']) {
-      const { w } = await replying(t, company, env, [200, 'application/json', cut]);
+      const { w } = await replying(company, env, [200, 'application/json', cut]);
       const r = (await tap(w, await w.ask(Q))).json;
       assert.equal(r.reply, `The answer from ${company} did not arrive whole.\n(Sent to ${company}: Garden Log)`, `${company} ${cut}`);
-      await w.stop();
     }
   }
 });
 
-test('one tap is one request: no second try after a refusal, and the company\'s own refusal says "Sent to"', async (t) => {
+test('one tap is one request: no second try after a refusal, and the company\'s own refusal says "Sent to"', async () => {
   for (const [company, env] of COMPANIES) {
     for (const status of [400, 429, 500, 529]) {
-      const { w, had } = await replying(t, company, env, [status, 'application/json', JSON.stringify({ type: 'error', error: { type: status === 400 ? 'invalid_request_error' : 'api_error', message: 'no' } })]);
+      const { w, had } = await replying(company, env, [status, 'application/json', JSON.stringify({ type: 'error', error: { type: status === 400 ? 'invalid_request_error' : 'api_error', message: 'no' } })]);
       const got = await w.ask(Q), r = (await tap(w, got)).json;
       assert.equal(had.length, 1, `${company} ${status}: the app went ${had.length} times`);
       assert.match(r.reply, new RegExp(`\\(Sent to ${company}: Garden Log\\)$`), `${company} ${status}: ${r.reply}`);
-      await w.stop();
     }
   }
 });
