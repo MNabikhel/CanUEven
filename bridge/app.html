@@ -630,7 +630,8 @@ function showCard(options) {
 // An answer that changes while the model works. Only its newest state is drawn, never two
 // display updates at once, and with a pause between them so the glasses keep up.
 const LIVE_GAP_MS = 500, HEARD_MS = 30;    // HEARD_MS: a tool that is known at once comes right behind the words that were heard
-let liveNew = null, liveLoop = null, hurry = false, endGap = () => {};
+const FIRST_GAP_MS = 100;                  // after the first word of an answer, which stands there alone: the sentence follows as soon as the computer sends it
+let liveNew = null, liveLoop = null, hurry = false, nextGap = LIVE_GAP_MS, endGap = () => {};
 const gap = (ms) => new Promise((r) => { endGap = r; setTimeout(r, ms); });
 /** The first words of an answer, or its end: they wait neither for the pause after "Thinking" nor for its sign. */
 const overtake = () => { newestDraw++; hurry = true; endGap(); };
@@ -640,11 +641,11 @@ function cardChanged(draw = () => { thinkNow = null; return showCard({ same: fal
   liveNew = draw;
   liveLoop ??= (async () => {
     if (wait) await gap(wait);
-    while (liveNew) { const now = liveNew; liveNew = null; hurry = false; if (!closed) await now(); if (!hurry) await gap(LIVE_GAP_MS); }
+    while (liveNew) { const now = liveNew; liveNew = null; hurry = false; if (!closed) await now(); if (!hurry) { const ms = nextGap; nextGap = LIVE_GAP_MS; await gap(ms); } }
     liveLoop = null;
   })();
 }
-async function endLive() { liveNew = null; overtake(); await drawing; }
+async function endLive() { liveNew = null; nextGap = LIVE_GAP_MS; overtake(); await drawing; }
 
 // The newest part of the thinking that fits on the display under the "Thinking..." line.
 // A Chinese, Japanese or Korean character takes the room of two Latin letters.
@@ -931,7 +932,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
         known();
         // the thinking is wiped as soon as the answer starts
         if (!card.fresh && card.parts.length) card.at = cardPages(card).length;
-        if (!card.fresh) overtake();
+        if (!card.fresh) { overtake(); nextGap = FIRST_GAP_MS; }
         card.thinking = ''; card.note = ''; card.fresh = ev.answer;
       } else return;
       if (next && card !== before) card.note = menuLabel(card.lang, next);
