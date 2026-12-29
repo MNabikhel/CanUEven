@@ -738,6 +738,27 @@ test('without LM Studio the start window says so at once, and never to wait for 
   }
 });
 
+test('LM Studio loads its model while the speech model is being opened, not after it', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-beside-')), l = smallLm([{ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] }]), at = await l.on(), bridgePort = await freePort();
+  let said = '';
+  // the speech model takes three seconds: whoever waits for it is seen
+  const child = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.mjs')).href, path.join(here, '..', 'start.mjs')], { env: cleanEnv({
+    HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0',
+    LLM_URL: `http://127.0.0.1:${at}/v1`, STT_URL: '', STT_CMD: '', FAKE_ASR_DELAY_MS: '3000' }) });
+  child.stdout.on('data', (d) => { said += d; }); child.stderr.on('data', (d) => { said += d; });
+  try {
+    await until('the model being loaded', () => l.models[0].loaded_instances.length, 20000);
+    assert.doesNotMatch(said, /Speech-to-text:/, 'the speech model is still being opened');
+    await until('the window saying how it is', () => /Speech-to-text: .*OK/.test(said), 20000);
+    await sleep(200);
+    assert.equal(l.loads, 1, 'and it is asked for once');
+    assert.doesNotMatch(said, /That didn't work/);
+  } finally {
+    const ended = new Promise((r) => child.once('exit', r)); child.kill(); await ended; await l.off();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test("with START_LM_STUDIO=0 the window still says the model server is not ready", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-off-'));
   const starts = path.join(home, 'starts');
@@ -801,7 +822,7 @@ function smallLm(models = []) {
       if (req.url === '/api/v1/models') return answer({ models: out.models });
       if (req.url === '/api/v1/models/download') { out.asked.push(asked.model); return answer({ job_id: 'j', status: 'downloading' }); }
       if (req.url.startsWith('/api/v1/models/download/status/')) return answer({ job_id: 'j', status: 'downloading', downloaded_bytes: 1, total_size_bytes: 2 });
-      if (req.url === '/api/v1/chat') { const m = out.models.find((x) => x.key === asked.model); if (m && !out.noRoom) { m.loaded_instances = [{ id: m.key, config: { context_length: 16384 } }]; return answer({ model_instance_id: m.key, output: [] }); } return answer({ error: { type: 'model_load_failed', message: 'insufficient memory' } }, 500); }
+      if (req.url === '/api/v1/chat') { out.loads = (out.loads ?? 0) + 1; const m = out.models.find((x) => x.key === asked.model); if (m && !out.noRoom) { m.loaded_instances = [{ id: m.key, config: { context_length: 16384 } }]; return answer({ model_instance_id: m.key, output: [] }); } return answer({ error: { type: 'model_load_failed', message: 'insufficient memory' } }, 500); }
       if (req.url === '/v1/chat/completions') { out.chats++; return answer({ choices: [{ message: { role: 'assistant', content: 'Paris.' } }] }); }
       answer({}, 404);
     });

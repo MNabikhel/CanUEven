@@ -2770,6 +2770,10 @@ function answerSecondStart() {
 /** start.mjs says how the screen is shown in the web browser: what the window prints depends on whether that was tried. */
 let openScreen = null;
 export const showScreenWith = (open) => { openScreen = open; };
+/** start.mjs asks for this where LM Studio answers: its model is loaded while the speech model is being opened, not after
+ *  it. Not before the port is ours: a second start of CanUEven asks LM Studio for nothing. */
+let atOnce = null, firstLoad = null;
+export const loadAtOnce = () => { atOnce = () => { firstLoad = loadModel(); firstLoad.catch(() => {}); }; };
 
 /** Resolves once the bridge is listening and has checked the model and speech-to-text. */
 export const ready = new Promise((resolve) => {
@@ -2789,13 +2793,14 @@ export const ready = new Promise((resolve) => {
       && !(cfg.sttModel === MODEL.name && modelHere(path.join(paths.models, MODEL.folder), MODEL)) ? megabytes(cfg.sttModel) : 0;
     stillComing = coming > 0;
     console.log(runningText({ opened, screen: startPage, ways, localOnly: LOCAL_ONLY, workIq, coming }));
+    atOnce?.();
     const h = await health();
     // LM Studio being asked to start its server just now (by start.mjs) is not something to press a button for
     const lmComing = !provider.cloud && h.llm.code === 'unreachable' && lmStudioStarting(llmUrl);
     const state = stateText({ ...cfg, opened, lmComing, health: h });
     if (state) console.log(state);
     lookUpFor(workIq)?.offered().catch(() => {});                         // start the Work IQ program now, not at the first question
-    resolve({ port: PORT, health: h, startPage, appPage, targets: ways, opened });
+    resolve({ port: PORT, health: h, startPage, appPage, targets: ways, opened, firstLoad });
     warmUp().catch(() => {});            // a sentence that cannot be tried now is tried with the first question, as before
   });
 });
