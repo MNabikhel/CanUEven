@@ -165,7 +165,7 @@ const lastChanged = (name) => [`What you said last changed nothing. To take back
 const SLIP = /^(?:(?:oh|no|wait|oops|sorry)[,.! ]+)*(?:that was (?:a mistake|an accident|wrong)|i (?:did not|didn['’]t) (?:mean|want) (?:that|to do that))[.! ]*$/i;
 function match(text, ctx) {
   if (!ctx.tools) return null;
-  const { just, lastAsked } = mine();
+  const { just, lastAsked, removed } = mine();
   let said = String(text ?? '').trim();
   said = plainUndo(said);
   // "no thanks" to "Keep this?" or "Set this reminder?" is about that card, never about the timer behind it
@@ -175,8 +175,8 @@ function match(text, ctx) {
   if (SLIP.test(said) && (just?.feature === 'builder' || (['start', 'add', 'undo'].includes(ctx.about?.last?.did) && ctx.about.last.at === (just ? just.before : lastAsked) && !just?.tools.some((t) => MINE.includes(t.kind))))) said = 'undo';
   const phrase = said.match(PHRASE)?.[1] ?? (letGo(said) ? '算了' : undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
-  // the last change of the open app was a tap: nothing older is taken for it, neither a list line nor a change to the app
-  if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > (just?.at ?? 0)) return { phrase: said, undo: true, cannot: 'tap' };
+  // the last change of the open app was a tap (after the one that removed reminders): nothing older is taken for it, neither a list line nor a change to the app
+  if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > Math.max(just?.at ?? 0, removed ? removedJustNow(removed.id) : 0)) return { phrase: said, undo: true, cannot: 'tap' };
   // a step has its own way back
   if (wants && ctx.about?.kind === 'steps' && !(just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind !== 'steps' && t.kind !== 'kept'))) return { phrase: said, undo: true, cannot: 'step' };
   // something done at a service (a task added, a light switched), or cards taken along that are gone, is not taken back by words: said, and nothing older is taken for it
@@ -186,7 +186,7 @@ function match(text, ctx) {
   if (last && ctx.about?.kind === 'did') return null;
   // reminders a tap has just removed come back, and today's, which that tap stopped on the glasses, with them: also when something
   // was only asked since, and when it is asked politely ("can you put them back"). An order, or a touch that changed a timer or a list since, is what "undo" is about instead
-  const { removed } = mine(), gone = (last || (wantsBack(bare(said)) && !ctx.maker?.answering?.())) && ctx.about?.kind !== 'builder' && ctx.about?.last?.did !== 'rang' && removed && !removed.past && !('after' in removed && AWAY.test(said)) && removedJustNow(removed.id) ? removed : null;
+  const gone = (last || (wantsBack(bare(said)) && !ctx.maker?.answering?.())) && ctx.about?.kind !== 'builder' && ctx.about?.last?.did !== 'rang' && removed && !removed.past && !('after' in removed && AWAY.test(said)) && removedJustNow(removed.id) ? removed : null;
   if (gone) {
     const did = ctx.about?.last, touched = did && did.at !== gone.before, since = 'after' in gone && did?.at !== gone.after, today = Boolean(gone.today && touched && did.kind === 'timer' && did.did === 'stop');
     if (!since && (!touched || today)) return { phrase: said, undo: true, restore: gone.id, today };

@@ -18,6 +18,16 @@ test('undo after a question, with an app open: the reminders are back', async (t
     assert.match((await g.say(zh ? '我的提醒' : 'my reminders')).reply, KEPT);
   }
 });
+test('a tap in the open app before the reminders went is older than that; one after it is what undo is about', async (t) => {
+  const g = await together(); t.after(() => g.close()); await g.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  await g.say('Make me an app that counts my push-ups, goal twenty.');
+  for (const after of [false, true]) {
+    await g.say('remind me tomorrow at nine to call the bank'); await g.tap(); await g.doubleTap(); await g.say('open push-ups'); await g.tap();
+    await g.say('cancel all reminders'); await g.tap(); if (after) { await g.say('open push-ups'); await g.tap(); }
+    await g.say('what is the capital of France'); assert.match((await g.say('undo')).reply, after ? /^A tap in an app cannot be taken back/ : /^Back as it was\./);
+    assert[after ? 'doesNotMatch' : 'match']((await g.say('my reminders')).reply, KEPT);
+  }
+});
 test('what was said to an app since is what undo is about', async (t) => {
   const g = await gone(t); assert.match((await g.say('I just fed the cat')).reply, /Fed the cat/);
   assert.match((await g.say('undo')).reply, /^Taken back/); assert.match((await g.say('when did I last feed the cat?')).reply, /Not noted yet|nothing/i);
