@@ -93,7 +93,7 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 - After CanUEven was closed and opened again, leave the page on the phone open for half a minute before you scan the code.
   If you scan sooner, or if that page was closed or the phone was locked meanwhile, the timers and lists that were on
-  the glasses are lost. The glasses say so then.
+  the glasses are lost. The same happens when the page was closed or the phone was locked for more than a day. The glasses say so then.
 - After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
 - When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
 - At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.

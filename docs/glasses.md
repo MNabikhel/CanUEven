@@ -197,6 +197,7 @@ for anything that matters.
 page on your computer. Timers, today's reminders and lists on the phone are back after you reload the page
 or scan the code again; what ran out meanwhile is said, with its time. When CanUEven on the computer was closed and
 opened again, leave the page on the phone open for half a minute before you do that, or they are gone.
+They are gone too when the page on the phone was closed, or the phone locked, for more than a day.
 Those on your computer's own page are gone when you close or reload it.
 Only a reminder for another day (or one typed on the computer) is kept, with keeping switched on.
 
