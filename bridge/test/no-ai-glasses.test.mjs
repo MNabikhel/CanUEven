@@ -422,3 +422,16 @@ test('nobody there to build it: a server that is off, a model that is still comi
   assert.match(notBuilt(off, 'en'), /the AI, and it is not ready\. Home in CanUEven on the computer says what to do\./);
   assert.match(notBuilt(none, 'zh-Hant', true), /^還沒有修改：這需要 AI，還沒有選好。/);
 });
+
+test('Home is not told of a failure when LM Studio was still starting or the hearing was still being fetched, and the glasses say what they said', async () => {
+  const told = async (last) => {
+    const r = await runPage({ ...quick, startingUntilAsked: true, asks: [[[last]]], steps: async (page) => {
+      await page.until('not ready', () => page.drawn().length === 1); page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2, 3]); page.tap();
+      await page.until('the message', () => page.drawn().some((t) => t.endsWith('Tap to try again.'))); await page.wait(150);
+    } });
+    assert.equal(r.failed, null); assert.ok(drawn(r).includes(`${last.error}\nTap to try again.`), JSON.stringify(drawn(r)));
+    return r.fetches.filter((f) => f.route === 'do/seen').map((f) => JSON.parse(f.body).asked).at(-1);
+  };
+  for (const error of ['LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.', 'Getting the speech model ready (a one-time download of about 243 MB, 40% done). Typed questions already work.']) assert.equal(await told({ error, soon: true }), '', error);
+  assert.equal(await told({ error: 'Made up.' }), 'failed', 'one that really failed');
+});

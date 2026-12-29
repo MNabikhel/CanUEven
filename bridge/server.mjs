@@ -1531,7 +1531,7 @@ async function readyAtOnce(name) {
   await Promise.race([ready.catch(() => {}), downloadStarts.get(name)]);
   for (let i = 0; failed && i < ARRIVES_MS / 50 && downloading.has(name) && downloading.get(name) === null; i++) await Promise.race([ready.catch(() => {}), new Promise((r) => { setTimeout(r, 50); })]);
   if (failed && downloading.has(name) && downloading.get(name) === null) { ready.catch(() => {}); throw failed; }
-  if (downloading.has(name)) { ready.catch(() => {}); throw new Error(gettingReady(name)); }
+  if (downloading.has(name)) { ready.catch(() => {}); throw Object.assign(new Error(gettingReady(name)), { soon: true }); }
   return ready;
 }
 async function speechNow(name) {
@@ -2632,7 +2632,7 @@ async function api(req, res, route, query) {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
-      if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
+      if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code, soon: true });
       else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code, none: e.none });
       return fromQuestion(e);
     });
@@ -2793,8 +2793,8 @@ async function answered(req, res, work) {
     if (res.destroyed) log('a question was stopped before the answer was finished');
     else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, e.unlogged ? '' : `| ${e.message}`, req.cameWith);
     else log(`error: ${e.message}`);
-    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}), ...(e.noAi ? { noAi: true } : {}) });
-    else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message, ...(e.noAi ? { noAi: true } : {}) }) + '\n');   // a live reply that failed part-way
+    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}), ...(e.noAi ? { noAi: true } : {}), ...(e.soon ? { soon: true } : {}) });      // soon: what it needs is on its way
+    else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message, ...(e.noAi ? { noAi: true } : {}), ...(e.soon ? { soon: true } : {}) }) + '\n');   // a live reply that failed part-way
   }
 }
 
