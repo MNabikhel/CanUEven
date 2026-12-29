@@ -47,7 +47,8 @@ Reminders for another day stay, if you had saved them under **My things**.
 - **"Undo" in the chat line** on the computer takes back the timer or list change you just made there.
 - **The first steps are clearer.** Home shows the one-time sign-in at Even as the first step, and the phone's code while
   the AI is still being downloaded. Without an AI, the glasses show what works already, such as timers and lists, and
-  say so when an AI is ready. With LM Studio's server off, they say what to start.
+  say so when an AI is ready; Home says when they are connected. With LM Studio's server off, they say what to start. With no
+  model in LM Studio, Home asks for one and uses it as soon as it is there.
 - **"No connection" goes away by itself** when the computer is back. When a line broke, the glasses say whether
   something may have been done already, so that you look before you say it again.
 - **Repaired: "make the pasta timer two minutes shorter" started a second timer.** Now it changes the first one. "The

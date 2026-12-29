@@ -84,6 +84,15 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - "Can you help me write a sick note": the built-in help offers things that have nothing to do with it
   ("where are my notes", "an app for shopping").
 
+## The first steps and the connection
+
+- After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
+- When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
+- At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
+- While a model is being downloaded, a question typed on Home that needs the AI tells you to press the button on
+  Home, though the download is already running.
+- When a timer rings over the message "That needs an AI", the line with the touches is missing afterwards. The touches work.
+
 ## The apps that come along
 
 - "What are my reminders" names only your own reminders, not those an app has set (Promises, Door Run, Paper Kites).

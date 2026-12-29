@@ -19,7 +19,7 @@ before the finished version was put together. The automated checks were run on t
 | Words and answers that come sooner | Timed with a robot voice on Linux with 4, 2 and 1 processor cores, old and new in turns: 2.6 seconds of speech took about 0.7 / 2.3 / 3.8 seconds. The same words were heard in 139 recordings | Real glasses, a real LM Studio, human voices, a really slow computer |
 | Lists, the time of day and step by step on the glasses | Even's simulator, in English and in Chinese (typed) | Real glasses |
 | Orders to "the timer" and to a named one | 31 orders in English and Chinese with a timer, a reminder, both, two of each and one that has just rung, and about 7,300 practice sentences, old against new; with a stand-in for the AI | A real voice, a real AI |
-| The first steps on Home, "No connection" and "Connected again" | A browser and the glasses' real page, with a stand-in for LM Studio | A real phone and Wi-Fi, LM Studio's own window |
+| The first steps on Home, "No connection" and "Connected again" | A browser and the glasses' real page, with stand-ins for LM Studio, its download and the phone; parts of it in Even's simulator | Real glasses, a real phone and Wi-Fi, a real LM Studio and a real download, Windows, a Mac |
 | What is new in the apps that come along | Written sentences and a made-up calendar | Real glasses, a real calendar |
 | [GitHub Copilot](#lm-studio-cloud-services-and-work-iq) | GitHub's real program against a stand-in for GitHub | A real key |
 
