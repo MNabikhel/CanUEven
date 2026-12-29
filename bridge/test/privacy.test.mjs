@@ -61,6 +61,16 @@ test('from a page that still names another AI, nothing goes to the company chose
   for (const [i, shown] of ['OpenAI', ''].entries()) { assert.match((await w.post('ask-text', { text: 'Who built Quastelhof?' }, from(shown))).text, /Four/); assert.equal(far.asked.length, i + 1); }
 });
 
+test('a page that is open hears at once that another AI was chosen, with the question it keeps open', async (t) => {
+  const far = await service(t), w = await watched(t, { env: { OPENAI_BASE_URL: far.url } });
+  for (const to of [{ provider: 'openai', apiKey: KEY }, { provider: 'lmstudio' }]) {
+    let came = null; const open = w.get('do/stage-wait').then((r) => { came = r.json; });
+    await wait(300); assert.equal(came, null, 'nothing is new');
+    const at = Date.now(); await choose(w, to); await open;
+    assert.deepEqual(came, { settings: true }); assert.ok(Date.now() - at < 5000);
+  }
+});
+
 test('a wish for an app that waits for another one is not sent to a company chosen meanwhile', async (t) => {
   const far = await service(t), h = held();
   const w = await watched(t, { marks: ['Quastelhof'], env: { OPENAI_BASE_URL: far.url }, answer: h.answer });
