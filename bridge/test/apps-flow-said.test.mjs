@@ -87,3 +87,16 @@ test('what deletes, ends, pays, begins anew or says yes stays a touch', () => {
   assert.equal(touchSaid('leave it', 'Tap: delete   Swipe: leave it'), 'down', 'the way out can be said');
   assert.equal(touchSaid('对方', '上滑：我们   下滑：对方'), 'down');
 });
+
+test('an answer that is tapped opens the app on what was asked, and keeps nothing of it', async (t) => {
+  const g = await together();
+  t.after(() => g.close());
+  const early = () => new Promise((r) => setTimeout(r, 30));
+  let r = await g.say('现在能给成都打电话吗');
+  assert.equal(r.tool?.do, 'visit', r.reply); assert.match(g.screen(), /成都/);
+  await g.pass(2); await early(); await g.tap(); await g.pass(4);
+  assert.match(g.screen(), /成都/, 'opened on Chengdu, not on the example');
+  await g.doubleTap(); await g.pass(2);
+  await g.say('open Far Windows'); await g.pass(3);
+  assert.doesNotMatch(g.screen(), /成都|Chengdu/, `the next time it is what it was: ${g.screen()}`);
+});

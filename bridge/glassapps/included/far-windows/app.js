@@ -302,7 +302,12 @@ function slide(g, by) {
   draw(g);
 }
 app({
-  start(g) { load(g); draw(g); },
+  start(g) {
+    load(g);
+    const c = find(g.load('asked') ?? '');                  // "can I call Chengdu now", and then opened: that window, and the kept one stays kept
+    if (c) { there = c; example = false; }
+    draw(g);
+  },
   up(g) { slide(g, 1); },
   down(g) { slide(g, -1); },
   async tap(g) {

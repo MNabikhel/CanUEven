@@ -444,7 +444,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     const mine = (fn) => (...a) => { if (s.box === box && !s.closed) fn(...a); };  // a box that was ended says nothing any more
     const lasts = (fn) => (...a) => { if (s.box === box) fn(...a); };             // what stays after a close: kept, reminders, the line
     box = s.box = openBox({
-      code, lang: s.lang, hour12: s.hour12, kept: Object.fromEntries(dataOf(s.app).map), limits,
+      code, lang: s.lang, hour12: s.hour12, kept: { ...Object.fromEntries(dataOf(s.app).map), ...(s.asked ? { asked: s.asked } : {}) }, limits,
       on: {
         show: mine((screen) => inScript(s, screen, mine((x) => { s.screen = x; s.heardLast = false; if (s.fresh) { s.page = 0; s.fresh = false; } draw(s); }))),
         save: lasts((changed) => {
@@ -481,6 +481,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       },
     });
     const ready = await box.ready;
+    if (s.box === box) s.asked = '';                                             // only the first screen is about it
     if (s.box !== box || s.problem) return;
     if (!ready.has.includes('start')) { trouble(s, { own: true, text: w.bug, message: 'The code never calls app({ start(g) { ... } }).', what: 'code' }); return; }
     s.has = ready.has;
@@ -699,7 +700,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       try { info = store.get(app); } catch { return null; }
       if (!mayHear(info, { named }) || !may(`app:${app}`)) return null;      // switched off for the assistant: no sentence reaches it
       const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, sample: samples(app), lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
-      const looks = found?.ask === true, it = { app: { id: app, name: s.about.name, about: s.about.about }, looks };
+      const looks = found?.ask === true, it = { app: { id: app, name: s.about.name, about: s.about.about }, looks, ...(looks && info.included ? { asked: String(words).slice(0, 200) } : {}) };
       if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, less: false, said: '', sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
       const before = { kept: keptNow(app), data: Object.fromEntries(dataOf(app).map), any: store.keptSize(app) > 0 || dataOf(app).map.size > 0, reminders: reminders.filter((r) => r.app === app), home: homes.get(app) };
       // Out of time: nothing has been written yet, so it is asked once more. A tap has waited long enough already.
@@ -753,13 +754,15 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       return { ...it, changes, less, said: out.said, sealed: false, view, // one that could not be written can be tried again, when there is room on the disk
         commit: (over) => (done ??= commit(over).catch((e) => { done = null; throw e; })), undo: (over) => (done ? undone ??= undo(over).catch((e) => { undone = null; throw e; }) : Promise.resolve({ ok: false })) };
     },
-    /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
-    async open(app, { lang = 'en', hour12, ctx }) {
+    /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request.
+     *  asked: the question it has just answered while it was closed, when that answer is tapped. An app that comes with CanUEven
+     *  finds it once, with g.load('asked'), so that it opens on what was asked. It is not kept. */
+    async open(app, { lang = 'en', hour12, asked = '', ctx }) {
       const { about, words, zoneLine } = await wordsFor(app, lang, ctx);
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
         id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, zoneLine, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
-        touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
+        asked: typeof asked === 'string' && store.get(app).included ? asked.slice(0, 200) : '', touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
       if (ctx.cfg?.workIq) store.heardWork(app);                              // only used while Work IQ is on: no cloud service later either

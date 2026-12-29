@@ -223,11 +223,11 @@ const glassapps = {
 
   phone: {
     'POST app-open': async (ctx, { body }) => {
-      const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
+      const { runner: run } = glassApps(ctx), { id, lang, hour12, zone, asked } = need(body), l = langOf(lang);
       used(String(id));
       subject(ctx, String(id));
       together.opened(String(id)); together.back(String(id));
-      const got = await run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
+      const got = await run.open(String(id), { lang: l, hour12, asked, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
       const hint = got?.view && !got.view.closed ? howTo(glassApps(ctx).store, String(id), l) : '';
       return hint ? { ...got, view: { ...got.view, hint } } : got;
     },
