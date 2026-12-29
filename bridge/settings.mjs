@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { keyProblem, whoGets } from './copilot-models.mjs';
-import { isLocalHost, speechLanguages, readLines, writeText, oddKey, oddKeyWords } from './lib.mjs';
+import { isLocalHost, speechLanguages, readLines, writeText, oddKey, oddKeyWords, shut, AT_START } from './lib.mjs';
 
 /** Where this computer's own files are kept. Everything the app saves or downloads stays
  *  inside the project folder: the settings, the bridge key, the speech model, apps the AI
@@ -39,10 +39,14 @@ export function withoutSecrets(env = process.env) {
 /** Load the settings file into the environment, without replacing what is already set there.
  *  One that is there and holds nothing that can be read is said once, never with what is in it. */
 const told = new Set();
+const unseen = new Set();                  // files that never opened: what the screen shows is not what is in them
+/** Did it never open since the start? Home says so. */
+export const settingsUnseen = (file) => unseen.has(file);
 export function loadSettings(file) {
   const tell = (what) => { if (!told.has(file)) console.log(`${what}, so CanUEven uses its usual settings now: ${file}`); told.add(file); };
   let text;
-  try { text = readLines(file); } catch (e) {
+  try { text = readLines(file, told.has(file) ? undefined : AT_START); unseen.delete(file); } catch (e) {
+    if (shut(e)) unseen.add(file);
     if (e.code !== 'ENOENT') tell(e.code === 'DAMAGED' ? 'The settings file is damaged' : 'The settings file cannot be opened');
     return;                                                                // ENOENT: no settings saved yet
   }
@@ -73,6 +77,8 @@ const line = (name, value) => {
  *  changes: { NAME: 'value' }; an empty value removes the line. Only this user may read the file. */
 export function saveSettings(file, changes) {
   let lines = [];
+  // the Settings screen sends all it shows, and that would be the usual settings over the real ones
+  if (unseen.has(file)) throw Object.assign(new Error('The settings file could not be opened when CanUEven started, so this screen shows the usual settings and nothing was changed. Close CanUEven and start it again: your own settings are then back.'), { status: 500 });
   try { lines = readLines(file).split(/\r?\n/); } catch (e) {
     // Only a missing file is a first save: writing over a file that is there but could not be
     // read would throw away every key and setting in it.

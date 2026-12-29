@@ -60,6 +60,7 @@ export const ZH = {
   // Home: all is well
   'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码',
   'Everything works': '一切正常', 'Everything else works': '其他一切正常', 'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', Glasses: '眼镜', Connected: '已连接', 'Connected, with an old code': '已连接，用的是旧二维码',
+  'CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.': 'CanUEven 启动时无法打开设置文件，可能有别的程序正在使用它。现在先用默认设置，你的文件没有改动。请关闭 CanUEven 再重新启动。',
   'Scan the code again with your phone. Until then, people on your Wi-Fi can read along.': '请用手机再扫一次二维码。在那之前，同一个 Wi-Fi 上的人能看到你的问题和回答。',
   'Connected on the same Wi-Fi, with an old code. Not encrypted: others on this network may be able to read along. Scan the code on Home again.': '已通过同一个 Wi-Fi 连接，用的是旧二维码。没有加密：这个网络上的其他人可能看得到内容。请重新扫描主页上的二维码。',
   'Connected on the same Wi-Fi. Hidden from people who only listen, not from someone who tampers with the network.': '已通过同一个 Wi-Fi 连接。只是监听的人看不到内容，但篡改网络的人仍然可以。',
@@ -67,7 +68,7 @@ export const ZH = {
   'Connected over an encrypted connection.': '已通过加密连接连上。', 'No phone is connected now.': '现在没有手机连接。', 'Connected.': '已连接。', 'Showing CanUEven': '正在显示 CanUEven', 'Not ready': '还没有就绪',
   'Ready, on this computer': '就绪，在这台电脑上', 'Ready, by a program you set up': '就绪，由你设置的程序识别', 'by a program you set up': '由你设置的程序识别', 'Ready, on another computer in your network': '就绪，在你网络里的另一台电脑上', 'on this computer': '在这台电脑上', 'on another computer in your network': '在你网络里的另一台电脑上', "Microsoft's Work IQ program": 'Microsoft 的 Work IQ 程序',
   // Home: the code
-  'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连接同一个 Wi-Fi。', 'In the Even app, open': '在 Even 应用里打开 ', 'Even Hub': 'Even Hub', ', tap': '，点 ', '.': '。', 'and scan this code.': '，扫描这个二维码。', 'Scan QR': 'Scan QR',
+  'Once: sign in at': '只需一次：请登录 ', 'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连接同一个 Wi-Fi。', 'In the Even app, open': '在 Even 应用里打开 ', 'Even Hub': 'Even Hub', ', tap': '，点 ', '.': '。', 'and scan this code.': '，扫描这个二维码。', 'Scan QR': 'Scan QR',
   'Give the phone an internet connection (and switch on the VPN, if this address needs one).': '让手机连上互联网（如果这个地址需要 VPN，也请打开）。', 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.': '在手机上打开 VPN（例如 Tailscale）。用任何网络都可以。',
   "QR code with this computer's address, for the Even app to scan": '这台电脑地址的二维码，用 Even 应用扫描', 'How the phone reaches this computer': '手机怎样连上这台电脑', 'Keep this code to yourself. Whoever scans it can ask questions here.': '不要把二维码给别人看：扫描它的人都能在这里提问。',
   'It does not connect': '连不上？', 'Is there no': '在 Even 应用里找不到 ', 'button? Sign in once at': ' 按钮？请先在这里登录一次：', 'with your Even account, then close the Even app fully and open it again.': '，用你的 Even 账号。然后完全关闭 Even 应用，再重新打开。',

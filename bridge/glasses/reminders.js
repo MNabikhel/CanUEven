@@ -5,7 +5,8 @@ import { wrap, inLanguage, timeText, LINE_WIDTH } from './text.js';
 import { dayOf } from './kept.js';
 
 const STAY = 'stay';                       // as in index.js, which imports this file
-const EVERY_MS = 10000, EARLY_MS = 600, MOST_SHOWN = 2;
+const EVERY_MS = 10000, ANSWER_MS = 20000, EARLY_MS = 600, MOST_SHOWN = 2;
+const OFFER_MS = 20000;                    // a question or its answer has the display this long before a reminder that is due may take it
 
 const WORDS = {
   en: {
@@ -27,8 +28,9 @@ const WORDS = {
 
 export default {
   kind: 'reminders',
-  create({ now, open, leave, redraw, isOpen, takeOver, get, post, other }) {
+  create({ now, open, leave, redraw, isOpen, takeOver, turn = () => true, get, post, other }) {
     let view = null;                       // { mode: 'offer', ... } or { mode: 'ring', items }
+    let waiting = null;                    // the question a reminder that rings has taken the place of: it comes back
     let due = [], asked = -Infinity, asking = false;
     const missed = new Map();              // id -> was it missed when first heard of
     const seen = new Set();
@@ -37,30 +39,34 @@ export default {
     function look() {
       if (asking || Math.abs(now() - asked) < EVERY_MS) return;
       asking = true; asked = now();
-      Promise.resolve().then(() => get('reminders-due')).then((r) => {
+      Promise.resolve().then(() => get('reminders-due', ANSWER_MS)).then((r) => {
         due = (r?.due ?? []).filter((d) => !seen.has(d.id));
         for (const d of due) if (!missed.has(d.id)) missed.set(d.id, d.missed);
       }).catch(() => {}).then(() => { asking = false; });
     }
     function ring() {
-      const ids = new Set(view?.mode === 'ring' ? view.items.map((i) => i.id) : []);
-      if (!due.length || (isOpen() && (view?.mode !== 'ring' || due.slice(0, MOST_SHOWN).every((d) => ids.has(d.id))))) return;
-      takeOver(() => { view = { mode: 'ring', items: due.slice(0, MOST_SHOWN), lang: due[0].lang ?? 'en', at: now() }; });
+      if (!due.length || !turn()) return;
+      if (isOpen() && view?.mode === 'ring') { const ids = new Set(view.items.map((i) => i.id)); if (due.slice(0, MOST_SHOWN).every((d) => ids.has(d.id))) return; }
+      else if (isOpen() && view && (view.step === 'busy' || now() - view.at < OFFER_MS)) return;
+      takeOver(() => { if (['ask', 'failed'].includes(view?.step)) waiting = view; view = { mode: 'ring', items: due.slice(0, MOST_SHOWN), lang: due[0].lang ?? 'en', at: now() }; });
     }
     function seenAll() {
       const ids = view.items.map((i) => i.id);
       for (const id of ids) seen.add(id);
       due = due.filter((d) => !seen.has(d.id));
       // not told: it is due again at the next start, which is better than lost
-      Promise.resolve().then(() => post('reminders-seen', { ids })).catch(() => {});
-      view = null;
+      const hidden = view.items.filter((i) => i.hidden).map((i) => i.id);      // these were not read, and stay on the computer
+      Promise.resolve().then(() => post('reminders-seen', { ids, hidden })).catch(() => {});
+      view = waiting; waiting = null;
+      if (view) view.at = now();
+      return Boolean(view);
     }
     function yes() {
       const was = view; was.step = 'busy';
       const show = () => { if (view === was && isOpen()) redraw(); };
       Promise.resolve().then(() => post('reminders-yes', { id: was.id })).then((r) => {
         if (r.ok) { was.step = 'done'; if (was.today) other('timer')?.dropReminders?.(); } else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; }
-      }, (e) => { was.step = 'failed'; was.why = e.message; }).then(show);
+      }, (e) => { was.step = 'failed'; was.why = e.message; }).then(() => { was.at = now(); show(); });
     }
     return {
       take(tool) {
@@ -85,7 +91,7 @@ export default {
       tap() {
         if (!view) return leave();
         if (now() - view.at < EARLY_MS) return undefined;
-        if (view.mode === 'ring') { seenAll(); leave(); return undefined; }
+        if (view.mode === 'ring') { if (!seenAll()) leave(); return undefined; }
         if (view.step === 'failed') { view.step = 'ask'; view.at = now(); }           // the words again, before anything is done
         else if (view.step === 'ask') yes();
         else if (view.step !== 'busy') { view = null; leave(); }
@@ -96,17 +102,18 @@ export default {
       /** What waits while a talk keeps the display (stage.js): one short line each. */
       due: () => due.map((d) => { const lang = d.lang ?? 'en', t = inLanguage(WORDS, lang); return { id: `reminder ${d.id}`, text: `${timeText(d.at, { lang })} ${(d.hidden ? t.due : d.label || t.noWords).replace(/\s+/g, ' ')}` }; }),
       close() {
-        if (view?.mode === 'ring') { seenAll(); return undefined; }
+        if (view?.mode === 'ring') return seenAll() ? STAY : undefined;
         if (view?.step === 'ask') { const { id } = view; view.step = 'not'; Promise.resolve().then(() => post('reminders-no', { id })).catch(() => {}); return STAY; }
         view = null;
         return undefined;
       },
       /** It was done from the computer's screen: the question about it goes. */
-      answered(id) { if (view?.mode === 'offer' && view.id === id) { view = null; leave(); } },
-      away() { view = null; },             // what was not tapped comes again (due), an offer does not
+      answered(id) { if (waiting?.id === id) waiting = null; if (view?.mode === 'offer' && view.id === id) { view = null; if (isOpen()) leave(); } },
+      away() { view = waiting = null; },             // what was not tapped comes again (due), an offer does not
       empty: () => !view,
+      reminds: () => (view?.mode === 'ring' ? view.at : 0),
       tick() { look(); ring(); },
-      forget() { view = null; due = []; },
+      forget() { view = waiting = null; due = []; },
     };
   },
 };

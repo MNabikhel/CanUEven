@@ -69,7 +69,7 @@ export default {
         if (!canPaint()) return words;
         return timerScene({
           title: t.title, clock: timeText(now(), { lang }), time: still ? exact(ms) : time, share: (Math.floor(ms / 1000) % 60) / 60, dim: !running(),
-          name: lastLap() || state(), up: lastLap() ? state() : it.started && running() ? fill(t.since, { t: timeText(it.started) }) : '', foot: [keys], words,
+          name: lastLap() || state(), up: lastLap() ? state() : it.started && running() ? fill(t.since, { t: timeText(it.started, { lang }) }) : '', foot: [keys], words,
         });
       },
       words() { const ms = elapsed(); return [`${w().title}: ${running() ? whole(ms) : exact(ms)}, ${state()}`, lastLap()].filter(Boolean).join('\n'); },

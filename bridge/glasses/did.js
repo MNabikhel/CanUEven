@@ -125,7 +125,7 @@ export default {
         const said = (tool.timers ?? [tool]).map(({ seconds, label = '', at, clock: hour }) => {
           const id = other('timer').start(seconds, label, lang, '', at, hour);
           if (id) made.push(id);
-          const values = { t: at ? timeText(at) : clock(seconds), n: label };
+          const values = { t: at ? timeText(at, { lang }) : clock(seconds), n: label };
           return id ? { text: fill(at ? (label ? t.at : t.bare) : label ? t.timer : t.plain, values) } : { text: fill(t.many, values).replace(/ (?=[:：])/, ''), no: true };
         });
         return { rows: said, made, undo: made.length ? () => made.forEach((id) => other('timer').drop(id)) : null };

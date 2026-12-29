@@ -168,7 +168,7 @@ test('the safety notices on Settings say everything they said, in both languages
   const facts = [
     [warning, [/go to OpenAI over the internet/, /charges your account for each one/, /papers never do/, /calendar and to-dos do not, unless you allow it/, /company or confidential information/, /no audio is sent/], [/通过互联网发送给 OpenAI/, /从你的账户收费/, /文件绝不会发送/, /日历和待办也不会，除非/, /公司信息或机密信息/, /不会发送声音/]],
     [work, [/can hold company information/, /your company allows it/, /only over an encrypted connection/, /through the Even app/, /bills Work IQ use to your company, in Copilot Credits/, /log files on this computer keep the questions/, /My company allows this/], [/可能有公司信息/, /确认公司允许/, /只通过加密连接/, /经过 Even 应用/, /向你的公司收取 Work IQ 的费用，以 Copilot Credits 计/, /日志文件会保留问题/, /我的公司允许/]],
-    [better, [/sound goes to this computer as you speak/, /243 MB/, /for reference and learning purposes only/, /read it before using it for work/, /FunAudioLLM \(Alibaba Group\)/], [/边说边传到这台电脑/, /243 MB/, /仅供参考和学习/, /用于工作前请先阅读/, /FunAudioLLM（阿里巴巴集团）/]]];
+    [better, [/sound goes to this computer as you speak/, /243 MB/, /for reference and learning purposes only/, /Commercial use is permitted/, /Read it before using it for work/, /FunAudioLLM \(Alibaba Group\)/], [/边说边传到这台电脑/, /243 MB/, /仅作为参考和学习使用/, /允许商用/, /用于工作前请先阅读/, /FunAudioLLM（阿里巴巴集团）/]]];
   for (const [said, en, zh] of facts) { for (const f of en) assert.match(said.join('\n'), f); for (const f of zh) assert.match(said.map((x) => t(x)).join('\n'), f); }
 });
 
@@ -804,6 +804,13 @@ test('“No Scan QR button?” keeps its own Chinese beside the button that says
   const t = wordsIn('zh', screens.ZH, screens.FORMS), line = seenIn(/<p>[^<]*<b>Scan QR<\/b> button\?[\s\S]*?<\/p>/.exec(read('panel.html'))[0]);
   assert.match(t(line[0].trim()), /找不到/, line[0]);
   assert.equal(t('No'), '不用');
+});
+
+test("the sign-in at Even's site is Home's first step until an Even app has opened the code, whatever its glasses did", () => {
+  for (const [was, ended] of [[null, false], [{ met: false, glasses: '' }, false], [{ met: false, glasses: 'browser' }, false], [{ met: false, glasses: 'refused' }, true], [{ met: false, glasses: 'lost' }, true], [{ met: true, glasses: '' }, true]]) assert.equal(setup.evenAppCame(was), ended, JSON.stringify(was));
+  const steps = /<ol class="numbers big">([\s\S]*?)<\/ol>/.exec(screen('home'))[1].split('<li').slice(1), t = wordsIn('zh', screens.ZH, screens.FORMS);
+  assert.equal(steps.length, 3); assert.match(steps[0], /^ id="sign-in" hidden>/, 'not shown before it is known');
+  assert.deepEqual(seenIn(steps[0]).map((x) => t(x)), ['只需一次：请登录 ', 'hub.evenrealities.com', '，用你的 Even 账号。然后完全关闭 Even 应用，再重新打开。']);
 });
 
 test('hearing that does not work hides no way to the phone: the code is there as long as no phone has come', () => {

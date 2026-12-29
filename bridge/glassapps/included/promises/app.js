@@ -5,13 +5,13 @@ const WORDS = {
     title: 'Promises', hello: ['What did you say you would do?', '', '"send Priya the budget by Friday"', '"call the school tomorrow"'], keysHello: 'Tap: talk', hint: 'What will you do, and by when? Like:\n"send Priya the budget by Friday"', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', noAdd: 'Nothing was added.', make: 'Make a promise',
     keysNew: 'Tap: talk   Swipe: your promises', keysDue: 'Tap: talk   Down: open it', keysItem: 'Tap: done or change   Swipe: move', lateBy: '{n} days late', lateOne: '1 day late', moreToday: '+{n} today', moreLate: '+{n} late', and: ', ', noDay: 'no day', by: 'by {d}', today: 'today', tomorrow: 'tomorrow', inDays: '{d}, in {n} days', late: '{d}, {n} days late', yesterday: 'yesterday',
     check: 'Is this right?', keysCheck: 'Tap: keep it   Swipe: another day', menu: { done: 'Done', day: 'Another day', list: 'Into my to-do list', drop: 'Delete it', back: 'Back' }, keysMore: 'Tap: choose   Swipe: move', gone: 'Deleted', keysGone: 'Tap: my list   Down: bring it back', done: 'Done. Well kept!', keysDone: 'Tap: my list   Down: not done yet', sending: 'One moment...', inList: 'in your to-dos', keysBack: 'Tap: my list',
-    full: 'That is 40 promises. Finish one first.', remind: 'Today: {t}', others: ' and {n} more', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), stampKept: 'KEPT', stampSent: 'ADDED', stampDone: 'DONE',
+    full: 'That is 40 promises. Finish one first.', remind: 'Today: {t}', soon: 'today, I remind you at {t}', others: ' and {n} more', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), stampKept: 'NOTED', stampSent: 'ADDED', stampDone: 'DONE',
   },
   zh: {
     title: '承诺', hello: ['你答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '轻点：说话', hint: '要做什么？什么时候之前？比如：\n“周五前把预算发给小李”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', noAdd: '没有添加任何内容。', make: '许个承诺',
     keysNew: '轻点：说话   滑动：看承诺', keysDue: '轻点：说话   下滑：打开', keysItem: '轻点：完成或更改   滑动：移动', lateBy: '晚了{n}天', lateOne: '晚了1天', moreToday: '今天还有{n}个', moreLate: '还有{n}个晚了', and: '，', noDay: '没有日期', by: '期限：{d}', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
     check: '对吗？', keysCheck: '轻点：记下   滑动：换日期', menu: { done: '完成', day: '改天', list: '加到待办清单', drop: '删掉', back: '返回' }, keysMore: '轻点：选择   滑动：移动', gone: '已删除', keysGone: '轻点：我的清单   下滑：恢复', done: '做完了，说到做到！', keysDone: '轻点：列表   下滑：还没做完', sending: '请稍等……', inList: '已在待办里', keysBack: '轻点：列表',
-    full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampSent: '已加入', stampDone: '做到了',
+    full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', soon: '今天，{t}提醒你', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampSent: '已加入', stampDone: '做到了',
   },
 };
 let w, zh, items = [], at = 0, view = 'list', one = null, pick = 0, moving = false, message = '', busy = false, ended = 0, connected = false, flash = null;      // connected: there is a to-do list. flash: { one, text }, the stamp on a card for two seconds
@@ -70,9 +70,14 @@ function ofMonth(now, d, m, yearly, year) {
   if (between(now, x) < 0) x = new Date(now.getFullYear(), now.getMonth() + 1, d);
   return x.getDate() === d ? x : null;
 }
+/** An hour as it is said: "at 4", "by half past two", "before eleven fifty". */
+const AT = `(?:at|by|before) (?:(?:half|quarter|five|ten|twenty|twenty[ -]five) (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?|${UNITS.slice(1, 13).join('|')}|noon)(?:[ -](?:oh )?(?:five|ten|fifteen|twenty|thirty|forty|fifty)(?:[ -]five)?)?(?: ?[ap]\\.?m\\b\\.?| o'?clock)?`;
+/** "call Anna today at 4": the day before the hour at the end. */
+const LAST = new RegExp(`(?<!\\b(?:by|before|until|till|due|for) )\\b(today|tonight|this (?:morning|afternoon|evening)|(?:tomorrow|(?:(?:on|next|this) )?(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?: (?:morning|afternoon|evening|night))?),? (${AT})(?=[\\s.!]*$)`, 'i');
 /** Takes the day out of what was said: [the rest, the day or '', the part of the day]. A day with "by" or "on"
  *  before it is meant as the day; without, only at the beginning or the end ("send the March 15 report" is no day). */
 function dayIn(text, now) {
+  text = text.replace(LAST, (_, day, hour) => `${hour} ${day}`);
   const NOT = "(?!['’]|\\w| (?:report|meeting|notes|figures|numbers|edition|issue|class|lunch|dinner|party|shift|newsletter|menu|paper)s?\\b)", without = (m) => `${text.slice(0, m.index)} ${text.slice(m.index + m[0].length)}`;
   const later = LATER.exec(text), of = later?.[2].toLowerCase(), weeks = later ? (/^a$/i.test(later[1]) ? 1 : WEEKS.indexOf(later[1].toLowerCase()) > 0 ? WEEKS.indexOf(later[1].toLowerCase()) : Number(later[1])) : 0;
   if (later) return [without(later), key(plus(of === 'today' ? now : of === 'tomorrow' ? plus(now, 1) : ahead(now, at3(D, of)), 7 * weeks)), ''];
@@ -81,7 +86,7 @@ function dayIn(text, now) {
     for (const [say1, day] of DAYS) {
       const m = new RegExp(make(`(?:${say1})`), 'i').exec(text), x = m && day(now, m.slice(2).filter((g) => g !== undefined));
       if (!x) continue;
-      const part = / (morning|afternoon|evening|night)$/i.exec(m[0].trim())?.[1] ?? '';
+      const part = /tonight$/i.test(m[0].trim()) ? 'evening' : / (morning|afternoon|evening|night)$/i.exec(m[0].trim())?.[1] ?? '';
       return [without(m), key(/^before/i.test(m[1]) && between(now, x) > 0 ? plus(x, -1) : x), part.toLowerCase()];
     }
     if (make === tries[0]) { const m = new RegExp(`\\b(?:in|within) ${NUM} (day|week|month|year)s?\\b(?:['’]? time\\b)?`, 'i').exec(text); if (m) { const n = count(m[1]); return [without(m), key(/month|year/i.test(m[2]) ? monthsOn(now, /year/i.test(m[2]) ? n * 12 : n) : plus(now, /week/i.test(m[2]) ? n * 7 : n)), '']; } }
@@ -105,9 +110,19 @@ function zhDayIn(text, now) {
   const NOT = '(?![的楼樓线線床桌店院馆館程门門车車房室台臺]|会议|會議|电池|電池|电梯|電梯)';
   for (const make of [(d) => `${d}(?:之前|以前|前)`, (d) => `${d}${NOT}`]) for (const [say1, day] of ZH_DAYS) {
     const m = new RegExp(`(?:最晚|最迟|最遲|在)?(?:${make(`(?:${say1})`)})`).exec(text), x = m && day(now, m.slice(1));
-    if (x) return [`${text.slice(0, m.index)}${text.slice(m.index + m[0].length)}`, key(x), /早上|上午|中午|下午|晚上|晚/.exec(m[0].replace(/最晚/, ''))?.[0] ?? ''];
+    if (x) return [`${text.slice(0, m.index)}${text.slice(m.index + m[0].length)}`, key(x), /早上|上午|中午|下午|晚/.exec(m[0].replace(/最晚/, ''))?.[0].replace('晚', '晚上') ?? ''];
   }
   return [text, '', ''];
+}
+/** "by Friday, no, by Wednesday": the day that was taken back goes, with the word that took it back. Only when nothing but a day comes after it. */
+const MEND = /^(.+?)[\s,，.。]*(?:\b(?:no|sorry|wait(?! (?:for|until|till))|i mean(?:t)?)\b[\s,.]+(?:(?:sorry|wait|i mean(?:t)?)\b[\s,.]+)?|(?:不对|不對|说错了|說錯了|不,|不，|不是,|不是，)[\s,，。]*)(.+)$/i;
+function mended(text, now) {
+  const m = MEND.exec(text); if (!m) return text;
+  const next = mended(m[2], now).replace(/^(?:应该|應該)?是/, ''), look = /[\u4e00-\u9fff]/.test(text) ? zhDayIn : dayIn, [head, had] = look(m[1], now), [left, day] = look(next, now);
+  // the hour that was taken back goes in the same way
+  const at = /[\u4e00-\u9fff]/.test(text) ? ZH_AT : AT, hour = new RegExp(`^(${at})([\\s\\S]*)$`, 'i').exec(next), was = new RegExp(`^(.*?)(?<![a-z])${at}([^\\d]*)$`, 'i').exec(m[1]);
+  if (hour && was) { const [, , more] = hour, [, before, after] = was; if (!more.replace(/[\s,，.。!！]|please/gi, '')) return `${before}${hour[1]}${after}`; if (!after.trim() && /[\u4e00-\u9fff]/.test(text)) return `${before}${next}`; }
+  return had && day && !left.replace(/[\s,，.。!！]|please/gi, '') ? `${head.trim()} ${next}` : text;
 }
 const tidy = (s) => {
   let t = s.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim(), was;
@@ -133,15 +148,15 @@ function promisedTo(text) {
   return text;
 }
 function understand(text, now) {
-  text = figures(text);
   const chinese = /[\u4e00-\u9fff]/.test(text), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  text = mended(figures(text), today);
   const [rest, due, part] = (chinese ? zhDayIn : dayIn)(text.trim(), today), name = tidy(promisedTo(rest.replace(/\s+/g, ' ').trim()));
   return { text: name && part ? (chinese ? `${name}（${part}）` : `${name} (${part})`) : name, due };
 }
 
 // ---- a sentence with the app not open: "I promised Anna the report by Friday", "what did I promise Anna"
 const HEARD = {
-  en: { kept: 'Kept.', none: 'No promises left to keep.', noneFor: 'No promise with "{n}" in it.', yours: 'Your promises', more: 'and {n} more', full: 'Not noted: there are 40 promises already. Finish one first.' },
+  en: { kept: 'Noted.', none: 'No promises left to keep.', noneFor: 'No promise with "{n}" in it.', yours: 'Your promises', more: 'and {n} more', full: 'Not noted: there are 40 promises already. Finish one first.' },
   zh: { kept: '记下了。', none: '没有还没做到的承诺。', noneFor: '没有提到“{n}”的承诺。', yours: '你的承诺', more: '还有{n}件', full: '没有记下：已有40个承诺，请先完成一个。' },
 };
 /** Whom it was promised to, when that says nothing in a list. */
@@ -152,14 +167,16 @@ const GIVES = /^I promised (him|her|them|myself|(?:my|our|the|a|an) [\p{L}'-]+(?
 const DOES = /^I promised (?:((?!to\b|that\b|i\b)[\p{L}\d'-]+(?: (?!to\b|that\b|i\b)[\p{L}\d'-]+){0,2}) )?(?:that )?(?:i'll|i'd|i will|i would|to) (\p{L}{2}.*)$/iu;
 /** What a Chinese promise begins with. */
 const ZH_DO = '(?:给|給|帮|幫|替|陪|跟|和|为|為|把|去|还(?!有)|還(?!有)|买|買|做|送|写|寫|寄|交|修|接|带|帶|借|打|发|發|教(?![授练練])|参加|參加|完成|准备|準備|整理|提交|告诉|告訴|联系|聯繫|安排)';
-const ZH_DOES = new RegExp(`^我答应了(?:我?(?:会|會|要)?(?=${ZH_DO})|((?!${ZH_DO}|会|會|要|在|明|后|後|下|周|今)(?:[\\u4e00-\\u9fff]{1,5}?|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?))\\s?(?:我|一起)?(?:会|會|要)?)((?:${ZH_DO}|一[份顿頓个個本次张張束杯件]).+)$`, 'i');
+/** "四点给安娜打电话": an hour before it is nobody's name. */
+const ZH_AT = '(?:[\\d一二两兩三四五六七八九十]+[点點](?:半|[一三]刻|[钟鐘整]|[\\d一二三四五六七八九十]+分?)?(?:之前|以前|前)?)';
+const ZH_DOES = new RegExp(`^我答应了(?:我?(?:会|會|要)?(?=${ZH_AT}?${ZH_DO})|((?!${ZH_DO}|${ZH_AT}|会|會|要|在|明|后|後|下|周|今)(?:[\\u4e00-\\u9fff]{1,5}?|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?))\\s?(?:我|一起)?(?:会|會|要)?)((?:${ZH_AT}?${ZH_DO}|一[份顿頓个個本次张張束杯件]).+)$`, 'i');
 /** No promise to keep, or already another matter: "I promised Anna but I forgot". */
 const NO_PROMISE = /\b(?:you|your|not|never|nothing|too much|yesterday|ago|last (?:week|month|year|night)|but|because|although|though|forgot|broke|already|regret|and now|and i|how (?:do|can|should|would)|what|why|should i|can i|help me)\b|n't\b|[你您咱]|不|没|沒|什么|什麼|怎么|怎麼|但|可是|忘|后悔|後悔|昨天|上周|上週|的(?:邀请|邀請|要求|请求|請求|求婚|条件|條件|建议|建議|提议|提議|申请|申請)/i;
 /** The promise in a whole sentence, { text, due } as the list keeps it, or null when it does not say what was promised. */
 function promiseIn(words, now) {
-  const text = words.replace(/’/g, "'").replace(/^I(?:'ve| have)?(?: just)? promised /i, 'I promised ').replace(/^我(?:刚刚|剛剛|刚才|剛才|刚|剛)?(?:答应|答應)[了过過]?/, '我答应了').replace(/(?<=[\u4e00-\u9fff])了$/, '');
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), text = mended(words, today).replace(/’/g, "'").replace(/^I(?:'ve| have)?(?: just)? promised /i, 'I promised ').replace(/^我(?:刚刚|剛剛|刚才|剛才|刚|剛)?(?:答应|答應)[了过過]?/, '我答应了').replace(/(?<=[\u4e00-\u9fff])了$/, '');
   if (NO_PROMISE.test(text)) return null;
-  const chinese = /[\u4e00-\u9fff]/.test(text), [left, due, part] = (chinese ? zhDayIn : dayIn)(figures(text), new Date(now.getFullYear(), now.getMonth(), now.getDate())), rest = left.replace(/\s+/g, ' ').replace(/[\s.!]+$/, '');
+  const chinese = /[\u4e00-\u9fff]/.test(text), [left, due, part] = (chinese ? zhDayIn : dayIn)(figures(text), today), rest = left.replace(/\s+/g, ' ').replace(/[\s.!]+$/, '');
   const does = (chinese ? ZH_DOES : DOES).exec(rest), [, who = '', what] = does ?? GIVES.exec(rest) ?? [];
   // a good intention without a day would only lie in the list
   if (!what || (/^(?:myself|自己|我自己)$/i.test(who) && !due)) return null;
@@ -176,8 +193,26 @@ function withName(name) {
   const plain = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), there = /[\u4e00-\u9fff]/.test(name) ? new RegExp(plain) : new RegExp(`(?<!\\p{L})${plain}(?!\\p{L})`, 'iu');
   return items.filter((i) => there.test(i.text));
 }
+const DID = { sent: 'send', gave: 'give', brought: 'bring', returned: 'return', finished: 'finish', paid: 'pay', called: 'call', wrote: 'write', bought: 'buy', made: 'make', fixed: 'fix', booked: 'book' };
+const DONE = new RegExp(`^(?:I(?:'ve| have)? )?(?:(?:just|already) )?(${Object.keys(DID).join('|')}) (.+?)(?: (?:just now|today|yesterday|this (?:morning|afternoon|evening)))?[\\s.!]*$`, 'i'), ZH_DONE = /^我?(?:已经|已經|刚刚|剛剛|刚才|剛才|刚|剛)?把(.+)了[\s。！!.]*$/;
+/** The words of a promise that count, in one order and without its hour: "send the budget to Priya" and "send the budget (Priya)" are "send Priya the budget". */
+function bare(text) {
+  const t = text.toLowerCase().replace(/’/g, "'").replace(/ ?[(（](?:morning|afternoon|evening|night|早上|上午|中午|下午|晚上?)[)）]$/, '');
+  if (/[\u4e00-\u9fff]/.test(t)) return t.replace(new RegExp(`^${ZH_AT}`), '').replace(/^把|[\s，,。]/g, '');
+  const [, who = '', name] = /^(.*) \(([^()]+)\)$/.exec(t) ?? [], s = (name ? who : t).replace(new RegExp(` ${AT}$`), ''), [, verb = '', rest] = new RegExp(`^(?:(${Object.values(DID).join('|')}) )?(.+)$`).exec(s) ?? [];
+  const to = /^(.+) to (.+)$/.exec(rest ?? ''), all = name ? [verb, name, rest] : verb && to ? [verb, to[2], to[1]] : [s];
+  return (all.join(' ').match(/[\p{L}\d'-]+/gu) ?? []).filter((x) => !/^(?:the|an?|to|my)$/.test(x)).join(' ');
+}
+/** The open promise that "I sent Priya the budget" says is done: only the one with the very same words. A near miss, or two that fit, ends nothing. */
+function fulfilled(words) {
+  const said = words.trim().replace(/’/g, "'"), en = DONE.exec(said), cn = ZH_DONE.exec(said); if (!en && !cn) return undefined;
+  const verb = en && DID[en[1].toLowerCase()], ways = cn ? [bare(cn[1])] : [bare(`${verb} ${en[2]}`), ...(/^(?:send|give|bring)$/.test(verb) ? [bare(en[2])] : [])];      // "the report (Anna)" has no verb
+  const list = items.filter((i) => ways.includes(bare(i.text))); return list.length === 1 ? list[0] : undefined;
+}
+/** It is done: off the list, with the way back while the app is open. */
+const drawDone = (g, bottom) => put(g, { top: w.done, body: [cut(one.text, 160)], bottom }, [...paper(one, 162, 180, g.now()).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 38, 15, 0.85), ...[[532, 30, 26], [556, 62, 18], [310, 32, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
 /** One promise as its card, with the stamp when it was just kept. */
-const drawOne = (g, i, kept) => put(g, { top: kept ? HEARD[zh ? 'zh' : 'en'].kept : w.title, body: [cut(i.text, 160), '', dueText(i.due, g.now())] }, kept ? [...paper(i, 162, 180, g.now()), stamp(w.stampKept, 456, 38, 15, 0.85)] : paper(i, 128, 190, g.now()));
+const drawOne = (g, i, kept) => put(g, { top: kept ? HEARD[zh ? 'zh' : 'en'].kept : w.title, body: [cut(i.text, 160), '', kept ? dueSoon(g, i) : dueText(i.due, g.now())] }, kept ? [...paper(i, 162, 180, g.now(), '', dueSoon(g, i)), stamp(w.stampKept, 456, 38, 15, 0.85)] : paper(i, 128, 190, g.now()));
 const drawNote = (g, text) => put(g, { top: w.title, body: text }, [{ icon: 'speech', at: [288, 66], size: 84, light: 13 }, T(text, 288, 176, 28, { align: 'center', bold: true, room: 550, lines: 4 })]);
 /** What was asked for: one promise as its card, several as rows, the next one first. */
 function drawAnswer(g, list, none) {
@@ -200,12 +235,17 @@ function heard(g, words, found) {
     if (!list.length && !/^(?!I\b)\p{Lu}|^\p{Script=Han}{1,4}$/u.test(name)) return false;
     return drawAnswer(g, list, say(t.noneFor, { n: name }));
   }
+  if (/sent|把/.test(found.say)) {                                     // "I sent Priya the budget"
+    if (found.ask) return items.length ? drawAnswer(g, items, t.none) : false;
+    one = fulfilled(words); if (!one) return false;
+    items = items.filter((i) => i !== one); drawDone(g); return keep(g);
+  }
   const made = promiseIn(words, g.now()), there = made && items.find((i) => i.text === made.text && i.due === made.due);
   if (!made) return false;
   if (found.ask) return drawAnswer(g, there ? [there] : items, t.none);     // after an undo
   if (there) return drawOne(g, there, true);
   if (items.length >= 40) return drawNote(g, t.full);
-  items.push(made); drawOne(g, made, true);
+  setHour(g, made); items.push(made); drawOne(g, made, true);
   return keep(g);
 }
 
@@ -220,16 +260,41 @@ function dueText(due, now) {
 }
 /** What was kept, as far as it can be read: a promise without words is left out, and a day that is none is no day. */
 const isDay = (k) => typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && key(dayOf(k)) === k;
-const sound = (list) => (Array.isArray(list) ? list : []).filter((i) => typeof i?.text === 'string' && i.text.trim()).map((i) => ({ ...i, due: isDay(i.due) ? i.due : '' }));
+const sound = (list) => (Array.isArray(list) ? list : []).filter((i) => typeof i?.text === 'string' && i.text.trim()).map(({ hour, ...i }) => ({ ...i, due: isDay(i.due) ? i.due : '', ...(/^([01]\d|2[0-3]):[0-5]\d$/.test(hour) ? { hour } : {}) }));
 const order = () => items.sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
 const cut = (s, n = 38) => { let out = '', wide = 0; for (const c of s) { wide += c > '\u2e7f' ? 2 : 1; if (wide > n) return `${out.slice(0, -2).trim()}...`; out += c; } return out; };
 let line = Promise.resolve(), asked = 0;
 /** One change after the other; of several that wait, only the newest is made. */
 function remind(g) { const mine = asked += 1; line = line.then(() => (mine === asked ? setReminders(g) : undefined)); return line; }
-/** One reminder at nine on each day something is due (only as far ahead as reminders go). */
+const SAYS_WHEN = /\b[ap]\.?m\b|\b(?:morning|afternoon|evening|tonight|night|noon)\b|\b(?:0\d|1[3-9]|2[0-3])[:.]\d\d|早|上午|中午|下午|晚|凌晨|(?:1[3-9]|2[0-3]|十[三四五六七八九]|二十[一二三]?)[点點]/i;
+/** The hour in the words, today. "At 8", said at half past seven in the morning, is not eight in the evening an hour later: the
+ *  hour that was meant is kept with the promise. One without it: the first such hour from seven in the morning on. */
+function hourOf(g, i) {
+  const now = g.now(), at = (h, m) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+  if (i.hour) return at(...i.hour.split(':').map(Number));
+  const [next] = g.parts(i.text.replace('（晚）', '（晚上）')).times; if (!next) return null;
+  const h = next.getHours() % 12; return SAYS_WHEN.test(i.text) ? next : at(h < 7 ? h + 12 : h, next.getMinutes());
+}
+/** Said or moved just now: the next such hour is meant, if that is still today. */
+function setHour(g, i) {
+  delete i.hour; const [next] = i.due === key(g.now()) ? g.parts(i.text.replace('（晚）', '（晚上）')).times : [];
+  if (next && !between(g.now(), next)) i.hour = `${String(next.getHours()).padStart(2, '0')}:${String(next.getMinutes()).padStart(2, '0')}`;
+}
+/** When to remind of what is due today: at the hour that was said ("by 5" half an hour before), else in the part of the day
+ *  that was said, else late in the afternoon. Fixed times only: this is worked out again whenever the app opens. */
+function laterToday(g, i) {
+  const now = g.now(), ahead = (t) => t > now && !between(now, t);
+  if (i.due !== key(now)) return null;
+  const hour = hourOf(g, i), part = /[(（](?:(morning|早上|上午)|(afternoon|下午)|(?:evening|night|晚上?))[)）]$/.exec(i.text);
+  if (hour) return [...(/\b(?:by|before|until|till)\b|[点點半刻分钟鐘](?:之|以)?前/i.test(i.text) ? [new Date(hour - 1800000)] : []), hour].find(ahead) ?? null;
+  return (!part ? [9, 17, 20] : part[1] ? [9, 11] : part[2] ? [15, 17] : [19, 21]).map((h) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h)).find(ahead) ?? null;
+}
+/** The day on a card that was just made; for today with the time of the reminder. */
+const dueSoon = (g, i) => { const t = laterToday(g, i); return t ? say(w.soon, { t: g.time(t) }) : dueText(i.due, g.now()); };
+/** One reminder at nine on each day something is due (only as far ahead as reminders go), and one later today for what is due today. */
 async function setReminders(g) {
-  const days = new Map(), now = g.now();
-  for (const i of items) if (i.due && between(now, dayOf(i.due)) < 29) { const nine = dayOf(i.due); nine.setHours(9); if (nine > now) days.set(nine.getTime(), [...(days.get(nine.getTime()) ?? []), i.text]); }
+  const days = new Map(), now = g.now(), put = (t, text) => days.set(+t, [...(days.get(+t) ?? []), text]);
+  for (const i of items) if (i.due && between(now, dayOf(i.due)) < 29) { const nine = dayOf(i.due); nine.setHours(9); const later = laterToday(g, i); if (nine > now) put(nine, i.text); if (later && +later !== +nine) put(later, i.text); }
   try {
     await g.remind(null);
     for (const [when, texts] of [...days].sort((a, b) => a[0] - b[0]).slice(0, 10)) await g.remind(when, say(w.remind, { t: `${cut(texts[0], 80)}${texts.length > 1 ? say(w.others, { n: texts.length - 1 }) : ''}` }));
@@ -256,17 +321,17 @@ function leaf(due, x, y, l = 15) {
   return { group: [box, { area: [-43, -26, 43, -26, 43, -46, 38, -51, -38, -51, -43, -46], fill: Math.max(3, l - 5) }, T(zh ? `${d.getMonth() + 1}月` : w.months[d.getMonth()], 0, -38, 20, { align: 'center', light: 0, bold: true }), T(d.getDate(), 0, 3, 36, { align: 'center', bold: true, light: l }), T(w.week[d.getDay()], 0, 37, 20, { align: 'center', light: Math.max(4, l - 5) })], at: [x, y] };
 }
 /** The promise as a card with its calendar leaf. */
-const paper = (i, y, high, now, when = '') => { const wide = [...i.text].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0), [size, lines] = wide <= 44 ? [32, 2] : wide <= 84 ? [24, 3] : [20, high < 150 ? 3 : 5]; return [{ box: [10, y - high / 2, 556, high], round: 18, line: 12, width: 2, fill: 0 }, leaf(i.due, 72, y), T(i.text, 138, y - 18, size, { bold: true, room: 416, lines }), T(when || dueText(i.due, now), 138, y + (lines > 2 ? high / 2 - 18 : Math.min(50, high / 2 - 24)) - (when ? 5 : 0), when ? 26 : 22, { light: when ? 15 : 4, room: 412 })]; };
+const paper = (i, y, high, now, when = '', due = dueText(i.due, now)) => { const wide = [...i.text].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0), [size, lines] = wide <= 44 ? [32, 2] : wide <= 84 ? [24, 3] : [20, high < 150 ? 3 : 5]; return [{ box: [10, y - high / 2, 556, high], round: 18, line: 12, width: 2, fill: 0 }, leaf(i.due, 72, y), T(i.text, 138, y - 18, size, { bold: true, room: 416, lines }), T(when || due, 138, y + (lines > 2 ? high / 2 - 18 : Math.min(50, high / 2 - 24)) - (when ? 5 : 0), when ? 26 : 22, { light: when ? 15 : 4, room: 412 })]; };
 const stamp = (text, x, y, l = 15, scale = 1) => ({ group: [{ box: [-88, -30, 176, 60], round: 10, line: l, width: 4, fill: 0 }, { box: [-81, -23, 162, 46], round: 6, line: l, width: 1 }, T(text, 0, 1, 36, { align: 'center', bold: true, light: l, room: 150 })], at: [x, y], turn: -9, scale });
 function draw(g) {
   const now = g.now();
-  if (view === 'check') return put(g, { top: w.check, body: [cut(one.text, 160), '', one.due ? say(w.by, { d: dueText(one.due, now) }) : w.noDay], bottom: w.keysCheck }, [T(w.check, 288, 26, 24, { align: 'center', light: 4 }), ...paper(one, 146, 190, now), { icon: 'up', at: [72, 74], size: 26, light: 8 }, { icon: 'down', at: [72, 218], size: 26, light: 8 }]);
+  if (view === 'check') return put(g, { top: w.check, body: [cut(one.text, 160), '', one.due ? say(w.by, { d: dueSoon(g, one) }) : w.noDay], bottom: w.keysCheck }, [T(w.check, 288, 26, 24, { align: 'center', light: 4 }), ...paper(one, 146, 190, now, '', dueSoon(g, one)), { icon: 'up', at: [72, 74], size: 26, light: 8 }, { icon: 'down', at: [72, 218], size: 26, light: 8 }]);
   if (view === 'more') {
     const all = choices(), icons = { done: 'check', day: 'calendar', list: 'plus', drop: 'cross', back: 'left' };
     return put(g, { top: cut(one.text), body: all.map((n, i) => `${i === pick ? '> ' : '   '}${w.menu[n]}`), bottom: w.keysMore }, [T(one.text, 288, 22, 20, { align: 'center', light: 4, room: 540 }), ...all.flatMap((n, i) => { const y = 62 + i * 43, on = i === pick; return [{ box: [60, y - 19, 456, 38], round: 13, line: on ? 15 : 4, width: 2, fill: on ? 1 : 0 }, { icon: icons[n], at: [92, y], size: 24, light: on ? 15 : 6 }, T(w.menu[n], 126, y, 24, { bold: on, light: on ? 15 : 4, room: 380 })]; })]);
   }
   if (view === 'gone') return put(g, { top: w.gone, body: [cut(one.text, 160)], bottom: w.keysGone }, [T(w.gone, 288, 36, 36, { align: 'center', bold: true }), ...paper(one, 154, 160, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s))]);
-  if (view === 'done') return put(g, { top: w.done, body: [cut(one.text, 160)], bottom: w.keysDone }, [...paper(one, 162, 180, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 38, 15, 0.85), ...[[532, 30, 26], [556, 62, 18], [310, 32, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
+  if (view === 'done') return drawDone(g, w.keysDone);
   if (view === 'message') return put(g, { top: w.title, body: message === w.deaf ? [message, '', w.hello[2]] : message, bottom: message === w.deaf ? w.keysDeaf : w.keysBack }, [{ icon: message === w.deaf ? 'mic' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, message === w.deaf ? 158 : 176, 24, { align: 'center', bold: true, room: 550, lines: 4 }), ...(message === w.deaf ? [T(w.hello[2], 288, 224, 20, { align: 'center', light: 4, room: 550 })] : [])]);
   if (!items.length) return put(g, { top: w.title, body: w.hello, bottom: w.keysHello }, [{ group: [{ box: [-128, -60, 256, 120], round: 16, line: 5, width: 2 }], at: [430, 96], turn: 5 }, { group: [{ box: [-128, -60, 256, 120], round: 16, line: 14, width: 2, fill: 0 }, ...[-24, 0].map((y, i) => ({ path: [-40, y, 100 - i * 30, y], line: 6, width: 4 })), { box: [-108, -34, 50, 60], round: 6, line: 10, width: 2 }], at: [420, 98], turn: -3 }, stamp(w.stampKept, 470, 148), T(w.hello[0], 20, 90, 36, { bold: true, room: 235, lines: 4 }), T(w.hello[2], 288, 226, 20, { align: 'center', light: 4, room: 540 })]);
   const due = at ? [] : pressing(now);
@@ -317,22 +382,24 @@ app({
     let text = '';
     try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
     if (!text) { message = w.deaf; view = 'message'; return draw(g); }
+    const did = fulfilled(text);
+    if (did) { one = did; items = items.filter((i) => i !== one); view = 'done'; ended = +g.now(); draw(g); return keep(g); }
     const made = understand(text, g.now());
-    if (made.text) { one = made; view = 'check'; }
+    if (made.text) { one = made; setHour(g, one); view = 'check'; }
     return draw(g);
   },
   said(g, words, found) { return heard(g, words, found); },
   up(g) {
     if (busy) return undefined;
     if (view === 'more') { pick = (pick || choices().length) - 1; return draw(g); }
-    if (view === 'check') one.due = one.due ? key(plus(dayOf(one.due), 1)) : key(g.now());
+    if (view === 'check') { one.due = one.due ? key(plus(dayOf(one.due), 1)) : key(g.now()); setHour(g, one); }
     else if (view === 'list') at = Math.max(0, at - 1);
     return draw(g);
   },
   down(g) {
     if (busy) return undefined;
     if (view === 'more') { pick = (pick + 1) % choices().length; return draw(g); }
-    if (view === 'check') one.due = !one.due ? key(g.now()) : between(g.now(), dayOf(one.due)) > 0 ? key(plus(dayOf(one.due), -1)) : '';
+    if (view === 'check') { one.due = !one.due ? key(g.now()) : between(g.now(), dayOf(one.due)) > 0 ? key(plus(dayOf(one.due), -1)) : ''; setHour(g, one); }
     else if (view === 'done' || view === 'gone') { items.push(one); order(); toRows(); draw(g); return keep(g); } else if (view === 'list') at = Math.min(items.length, at + 1); else toRows();
     return draw(g);
   },

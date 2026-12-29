@@ -738,6 +738,65 @@ test('without LM Studio the start window says so at once, and never to wait for 
   }
 });
 
+test('LM Studio loads its model while the speech model is being opened, not after it', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-beside-')), l = smallLm([{ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] }]), at = await l.on(), bridgePort = await freePort();
+  let said = '';
+  // the speech model takes three seconds: whoever waits for it is seen
+  const child = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.mjs')).href, path.join(here, '..', 'start.mjs')], { env: cleanEnv({
+    HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0',
+    LLM_URL: `http://127.0.0.1:${at}/v1`, STT_URL: '', STT_CMD: '', FAKE_ASR_DELAY_MS: '3000' }) });
+  child.stdout.on('data', (d) => { said += d; }); child.stderr.on('data', (d) => { said += d; });
+  try {
+    await until('the model being loaded', () => l.models[0].loaded_instances.length, 20000);
+    assert.doesNotMatch(said, /Speech-to-text:/, 'the speech model is still being opened');
+    await until('the window saying how it is', () => /Speech-to-text: .*OK/.test(said), 20000);
+    await sleep(200);
+    assert.equal(l.loads, 1, 'and it is asked for once');
+    assert.doesNotMatch(said, /That didn't work/);
+  } finally {
+    const ended = new Promise((r) => child.once('exit', r)); child.kill(); await ended; await l.off();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('a second start while the first one loads the model asks LM Studio for nothing', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-twice-')), l = smallLm([{ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] }]), at = await l.on(), bridgePort = await freePort();
+  let loadIt; l.held = new Promise((r) => { loadIt = r; });
+  const start = () => spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { stdio: 'ignore', env: cleanEnv({
+    HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0',
+    LLM_URL: `http://127.0.0.1:${at}/v1`, STT_URL: '', STT_CMD: 'x' }) });
+  const first = start(), ended = new Promise((r) => { first.once('exit', r); });
+  try {
+    await until('the first start asking for its model', () => l.loads === 1, 20000);
+    const second = start(), code = await new Promise((r) => { second.once('exit', r); });
+    assert.equal(code, 0, 'the second start sees the first one and ends');
+    await sleep(200);
+    assert.equal(l.loads, 1, 'only the first one asked');
+  } finally {
+    loadIt(); first.kill(); await ended; await l.off();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('LM Studio without a model at the start is asked for none, and a model put there later is not called broken', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-none-yet-')), l = smallLm(), at = await l.on(), bridgePort = await freePort();
+  let said = '';
+  const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: cleanEnv({
+    HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0',
+    LLM_URL: `http://127.0.0.1:${at}/v1`, STT_URL: '', STT_CMD: 'x' }) });
+  child.stdout.on('data', (d) => { said += d; }); child.stderr.on('data', (d) => { said += d; });
+  const llm = () => new Promise((resolve) => { http.get({ host: '127.0.0.1', port: bridgePort, path: `/k/${KEY}/health`, headers: { Host: `localhost:${bridgePort}` } }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve(JSON.parse(t).llm)); }).on('error', () => resolve({})); });
+  try {
+    await until('the window saying how it is', () => /Speech-to-text:/.test(said), 20000);
+    assert.equal((await llm()).ok, false); assert.equal(l.loads ?? 0, 0);
+    l.models.push({ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] });
+    await until('the model being seen', async () => { const now = await llm(); assert.notEqual(now.code, 'not loaded', now.error); return now.ok; });
+  } finally {
+    const ended = new Promise((r) => child.once('exit', r)); child.kill(); await ended; await l.off();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test("with START_LM_STUDIO=0 the window still says the model server is not ready", { skip: process.platform === 'win32' && 'the stand-in for lms is a shell script' }, async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-lms-off-'));
   const starts = path.join(home, 'starts');
@@ -796,12 +855,12 @@ test("lms is started without CanUEven's keys or the bridge key", { skip: process
 function smallLm(models = []) {
   const out = { models, asked: [], chats: 0 }, server = http.createServer((req, res) => {
     let text = ''; req.on('data', (c) => { text += c; });
-    req.on('end', () => {
+    req.on('end', async () => {
       const answer = (o, status = 200) => { res.writeHead(status, json); res.end(JSON.stringify(o)); }, asked = text ? JSON.parse(text) : {};
       if (req.url === '/api/v1/models') return answer({ models: out.models });
       if (req.url === '/api/v1/models/download') { out.asked.push(asked.model); return answer({ job_id: 'j', status: 'downloading' }); }
       if (req.url.startsWith('/api/v1/models/download/status/')) return answer({ job_id: 'j', status: 'downloading', downloaded_bytes: 1, total_size_bytes: 2 });
-      if (req.url === '/api/v1/chat') { const m = out.models.find((x) => x.key === asked.model); if (m && !out.noRoom) { m.loaded_instances = [{ id: m.key, config: { context_length: 16384 } }]; return answer({ model_instance_id: m.key, output: [] }); } return answer({ error: { type: 'model_load_failed', message: 'insufficient memory' } }, 500); }
+      if (req.url === '/api/v1/chat') { out.loads = (out.loads ?? 0) + 1; await out.held; const m = out.models.find((x) => x.key === asked.model); if (m && !out.noRoom) { m.loaded_instances = [{ id: m.key, config: { context_length: 16384 } }]; return answer({ model_instance_id: m.key, output: [] }); } return answer({ error: { type: 'model_load_failed', message: 'insufficient memory' } }, 500); }
       if (req.url === '/v1/chat/completions') { out.chats++; return answer({ choices: [{ message: { role: 'assistant', content: 'Paris.' } }] }); }
       answer({}, 404);
     });
@@ -853,6 +912,30 @@ test('LM Studio is installed, then opened, while Home is open: its server starts
     await l.off();                                                           // the person switches it off
     for (let i = 0; i < 4; i++) { v = await b.view(); assert.equal(v.server, false); assert.equal(v.starting, false); await sleep(50); }
     assert.deepEqual(starts(), [`server start --port ${closed}`], 'once, and never after it was switched off');
+  } finally { await l.off().catch(() => {}); await b.stop(); }
+});
+
+test('LM Studio is opened for the first time, with no model in it: Home asks for one, and one that is put there later is used', noLms, async () => {
+  const closed = await freePort(), l = smallLm(), b = await ownBridge({ LLM_URL: `http://127.0.0.1:${closed}/v1` });
+  const llm = async () => { await b.view(); return (await b.ask('GET', 'health')).json.llm; };
+  try {
+    await b.view(); const starts = openLmStudio(b.home);
+    await until('lms being asked, without a press', async () => { await b.view(); return starts().length; });
+    await l.on(closed);
+    await until('LM Studio being seen with no model', async () => (await llm()).code === 'no model', 15000);
+    await sleep(1500);                                                       // the start is over, and with it the first look for a model to load
+    assert.equal((await llm()).code, 'no model'); assert.equal(l.loads ?? 0, 0);
+    l.models.push({ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] });
+    const now = await llm();
+    assert.equal(now.ok, true, `nobody tried to load it: ${now.error}`);
+    // chosen in Settings, deleted in LM Studio, and there again: no load was tried either
+    assert.equal((await b.ask('POST', 'settings', { model: 'small' })).status, 200);
+    await until('the chosen model being loaded', async () => l.models[0]?.loaded_instances.length);
+    const [kept] = l.models.splice(0, 1);
+    assert.equal((await llm()).code, 'model gone');
+    assert.equal((await b.ask('POST', 'lmstudio/reload')).status, 400);
+    l.models.push({ ...kept, loaded_instances: [] });
+    const back = await llm(); assert.equal(back.ok, true, back.error);
   } finally { await l.off().catch(() => {}); await b.stop(); }
 });
 

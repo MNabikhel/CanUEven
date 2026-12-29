@@ -86,13 +86,7 @@ export async function pipeline(task, name, opts) {
   };
   // Whisper in its two halves. 'read' is the first half, which turns the sound into what the words are written from:
   // it is written down each time it runs, so a test can count it. The stand-in's numbers hold the length of the sound.
-  const read = (features) => {
-    const samples = features.data[0];
-    record({ call: 'read', samples });
-    return { samples };
-  };
-  // as in the library: generate() passes on only what forward_params names, and reads the sound itself without it
-  const written = (features, encoded) => encoded ?? read(features);
+  // As in the library, it stands in sessions.model and hands out more than is used, unless it is told what is wanted.
   asr.model = async (inputs) => {
     // Asked for the first word, the model scores every token; the language marks are among them.
     written(inputs.input_features, inputs.encoder_outputs);
@@ -101,6 +95,15 @@ export async function pipeline(task, name, opts) {
     scores[LANGS[`<|${process.env.FAKE_ASR_LANG || 'en'}|>`] ?? 0] = 5;
     return { logits: { data: scores } };
   };
+  const half = { outputNames: ['last_hidden_state', 'encoder_attentions.0', 'encoder_attentions.1'], run: (features, outputs = half.outputNames) => {
+    const samples = features.data[0];
+    record({ call: 'read', samples, outputs });
+    return { samples };
+  } };
+  asr.model.sessions = { model: half };
+  const read = (features) => half.run(features);
+  // as in the library: generate() passes on only what forward_params names, and reads the sound itself without it
+  const written = (features, encoded) => encoded ?? read(features);
   asr.model.config = { model_type: /whisper/i.test(name) ? 'whisper' : 'other' };
   asr.model.forward_params = ['input_features', 'decoder_input_ids'];
   asr.model.generation_config = { is_multilingual: true, lang_to_id: LANGS };

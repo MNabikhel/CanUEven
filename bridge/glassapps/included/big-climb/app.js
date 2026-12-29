@@ -37,8 +37,8 @@ function zhNumber(s) {
   }
   return all + one;
 }
-/** A clock time, a stretch of time and the number of a year or chapter are not how many there are. */
-const NOT_A_COUNT = /\b\d{1,2}(?:[:.]\d\d)? ?(?:a\.?m\b\.?|p\.?m\b\.?|o'? ?clock\b)|\b\d{1,2}:\d\d\b|\bat \d{1,2}\b|\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten) (?:more )?(?:day|week|hour|minute|month|year)s?\b|\b(?:year|chapter|class|room|page number) \d+\b/g;
+/** A clock time, a stretch of time, a class (7b) and the number of a year or chapter are not how many there are. */
+const NOT_A_COUNT = /\b\d{1,2}(?:[:.]\d\d)? ?(?:a\.?m\b\.?|p\.?m\b\.?|o'? ?clock\b)|\b\d{1,2}:\d\d\b|\bat \d{1,2}\b|\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten) (?:more )?(?:day|week|hour|minute|month|year)s?\b|\b(?:year|chapter|class|room|page number) \d+\b|\b\d{1,2}(?:[a-j]| [b-h])\b/g;
 /** Words and figures that leave the count open: better none than a made-up one. */
 const VAGUE = /\d\.\d|\b(?:few|several|couple|some|many|half)\b[a-z ]{0,8}\b(?:hundred|thousand|dozen|million)|\b(?:million|billion)\b|\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:or|to) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/;
 /** The first number in an English sentence, in digits or words: [value, where it ends], or null. */

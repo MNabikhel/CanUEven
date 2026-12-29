@@ -155,7 +155,7 @@
      How much that is hangs on how many squares the code has: codeFits in panel.js; until then, for one of 45 */
   #qr { display: block; width: 117.78%; max-width: none; margin: -8.89%; background: #fff; } .bad, .note.bad { color: var(--stop); }
   #shortcut-home .note { font-size: .875rem; }
-  #wanted-top, .wanted-line.now { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; font-size: .875rem; }
+  #wanted-top, .wanted-line.now { background: var(--fill); border-radius: 12px; padding: 14px 16px; font-size: .875rem; } #wanted-top { margin-bottom: 24px; }
   @media (prefers-color-scheme: dark) { .code { padding: 24px; border-radius: 12px; overflow: hidden; } }
   /* a thing to know before saying yes */
   .care { background: var(--fill); border-radius: 12px; padding: 16px 20px 12px; }
@@ -505,6 +505,8 @@
   <section class="screen" id="home">
     <h1 id="headline" tabindex="-1" aria-live="polite">Starting...</h1>
     <p class="lead" id="lead">Checking the model and the hearing.</p>
+    <!-- the settings file was held when CanUEven started (settings.mjs): what stands below are the usual settings -->
+    <div class="near" id="settings-held" role="status" hidden><p>CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.</p></div>
     <!-- a phone still uses a code from before 0.7.0: the code opens right under this, and it goes once the new one was scanned -->
     <div class="near" id="scan-again" hidden><p>Scan the code again with your phone. Until then, people on your Wi-Fi can read along.</p><p style="margin-top:16px"><button type="button" class="btn next show-code" id="scan-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div>
     <div class="gap buttons soft" id="home-wait" hidden><span class="spin"></span><span id="home-wait-text"></span></div>
@@ -584,11 +586,12 @@
         <button type="button" class="text show-code" id="works-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button>
       </div>
     </div>
-    <!-- the code for the phone, and the three steps to it -->
+    <!-- the code for the phone, and the steps to it; the first of them until an Even app has opened the code (panel.js) -->
     <div class="gap" id="connect" hidden>
       <div class="setup">
         <div>
           <ol class="numbers big">
+            <li id="sign-in" hidden><span>Once: sign in at <a class="text" href="https://hub.evenrealities.com" target="_blank" rel="noopener">hub.evenrealities.com</a> with your Even account, then close the Even app fully and open it again.</span></li>
             <li><span id="step1">Put the phone on the same Wi-Fi as this computer.</span></li>
             <li><span>In the Even app, open <b>Even Hub</b>, tap <b>Scan QR</b> and scan this code.</span></li>
           </ol>
@@ -820,11 +823,11 @@
           <option value="traditional">Traditional (繁體)</option>
         </select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></div>
         <div id="better-part">
-          <label class="option"><input type="checkbox" id="better-hearing"><span>Hears better<small>Fewer mistakes, above all in Mandarin and noise.</small></span></label>
+          <label class="option"><input type="checkbox" id="better-hearing"><span>Hears better<small>Fewer mistakes, above all in Mandarin and noise. It also answers sooner, most of all on a slower computer.</small></span></label>
           <div class="care arrive" id="licence" hidden>
             <p>It also shows your words while you speak: for that, the sound goes to this computer as you speak.</p>
-            <p>Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.
-              <a class="text" href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">Read the licence</a></p>
+            <p>Downloads 243 MB once. Its licence says “for reference and learning purposes only”. On 24 December 2026 its maker added: “Commercial use is permitted.” Read it before using it for work.
+              <a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall/blob/main/MODEL_LICENSE.md" target="_blank" rel="noopener">Read the licence</a></p>
             <p class="small"><a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a></p>
           </div>
           <label class="option"><input type="checkbox" id="after-pause"><span>Send by itself<small>After two seconds of quiet. It can cut you off if you pause to think.</small><small id="after-pause-note">Needs "Hears better".</small></span></label>

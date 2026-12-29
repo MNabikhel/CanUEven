@@ -22,6 +22,7 @@ const FOR_THE_PHONE = `POST quiz-more
 GET brief-more GET builder-news POST builder-start POST builder-idea POST builder-then POST builder-stop POST builder-ask POST builder-asked POST builder-decide
 GET captions POST captions-hear POST captions-missed POST captions-asked
 POST cards-keep POST cards-mark POST connect-yes
+POST carried POST carried-take
 POST did-seen
 POST did-undo POST connect-no
 POST app-said POST app-undo POST app-open GET app-look POST app-touch POST app-sound POST app-close GET app-reminders POST app-due POST app-forget POST app-delete

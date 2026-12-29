@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import sodium from 'libsodium-wrappers';
-import { readText, writeText, tokenOk } from './lib.mjs';
+import { readText, writeText, tokenOk, shut, AT_START } from './lib.mjs';
 import { HELLO, HEAD, headIn, keysOf, sealer, opener, joined, bytesOf, objectOf } from './glasses/seal.js';
 
 await sodium.ready;
@@ -23,7 +23,7 @@ const fresh = (token, plainOff) => {
 /** Is this what fresh() made, and for this key? (null: for any) */
 const good = (o, token) => o?.form === 1 && (token === null || o.of === hash(token)) && [o.public, o.private].every((k) => /^[\w-]{43}$/.test(k)) && /^[\w-]{22}$/.test(o.access)
   && /^[\w-]{10}$/.test(o.id) && /^[\w-]{16}$/.test(o.word) && typeof o.plainOff === 'boolean' && Array.isArray(o.claims) && o.claims.every((c) => c?.word && c.access && Number.isFinite(c.at));
-const reading = (file) => { try { return { there: true, o: JSON.parse(readText(file)) }; } catch (e) { return { there: e.code !== 'ENOENT' && e.code !== 'ENOTDIR', o: null }; } };
+const reading = (file, tries) => { try { return { there: true, o: JSON.parse(readText(file, tries)) }; } catch (e) { return { there: e.code !== 'ENOENT' && e.code !== 'ENOTDIR', o: null, shut: shut(e) }; } };
 
 /** The part of an address that a phone scans, from what the file holds; '' when there is no file for this key yet. */
 const codeOf = (o) => `/k/${o.id}${o.word}/#${b64(joined(s.from_base64(o.public), s.from_base64(o.access)))}`;
@@ -33,7 +33,9 @@ export function savedCode(file, token) { const { o } = reading(file); return goo
  *  code. wasThere: the key is an old one, which phones may know from an old code. given: the key was handed in from outside:
  *  what belongs to the key in the file is then left alone. log: what the window is told. */
 export function makeSeal({ file, token, wasThere, given = false, log = () => {}, now = () => Date.now() }) {
-  const { there, o } = reading(file), mine = good(o, token);
+  const { there, o, shut: closed } = reading(file, AT_START), mine = good(o, token);
+  // a new code in its place would end the code of every phone. Without this file alone, old codes that others can read on the Wi-Fi would work again
+  if (closed) throw new Error(`The file with the code for the phone cannot be opened: ${file}. Close other programs that use it, then start CanUEven again. If that does not help, delete that file and also .bridge-token beside it, always both, and then scan the new code on Home with every phone.`);
   const state = mine ? o : fresh(token, !wasThere || (there && !good(o, null)));   // a damaged file: an old code stays closed
   let keeps = mine || !(there && given), saved = mine;
   const lines = new Map();                                     // connections, by their id: only in memory, so a restart ends them all
