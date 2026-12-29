@@ -21,7 +21,7 @@
 // misheard request. A start takes their place; a stop only takes them away, and the page shows the reply.
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
-import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, minutesIn, whichHalf, passedToday, halfPast } from './hours.mjs';
+import { HOUR, T, ZH_HOUR, ZH_EARLIER, ZH_AHEAD, clockOf, zhClockOf, nextTime, timeIn, minutesIn, whichHalf, passedToday, halfPast } from './hours.mjs';
 import connect from './connect.mjs';
 import { tableInTaiwan } from './taiwan.mjs';
 import { severalRequest } from './several.mjs';
@@ -353,8 +353,11 @@ function zhClock(s, said) {
   if (/^(?:.{0,14}?)(?:叫醒我|叫我(?:起床|起来|醒))/u.test(s) && (/^(?:叫醒我|叫我)/u.test(s) || ZH_CLOCKS.some((r) => r.test(s)) || new RegExp(`^${ZH_LATER}`, 'u').test(s))) return { kind: 'timer', do: 'wake' };
   const later = s.match(new RegExp(`^${ZH_LATER}(?:早上|上午|中午|下午|晚上)?(?:提醒)我(?:一下)?(?<label>.*)$`, 'du')) ?? s.match(new RegExp(`^(?:提醒)我(?:在)?${ZH_LATER}(?:早上|上午|中午|下午|晚上)?(?!.*点)(?<label>.*)$`, 'du'));
   if (later) return { kind: 'timer', do: 'far', label: short(from(later), LONGEST_NAME) };
+  // "提醒我三点前回电话", not 三点提醒我以前的同事生日: what stands right behind the time, and not behind 提醒我
+  const isBefore = (got) => { const at = got.indices.groups.label?.[0]; return at !== undefined && ((ZH_EARLIER.test(s.slice(at)) && !/我(?:一下)?$/u.test(s.slice(0, at))) || ZH_AHEAD.test(s.slice(at))); };
   // "at noon" without a number, and "set a reminder for three"
   const noon = s.match(new RegExp(`^(?:在)?(?<day>今天|今日)?(?<named>中午|正午|午夜)(?:的时候)?[，, ]*提醒我(?:一下)?(?<label>.*)$`, 'du')) ?? s.match(/^提醒我(?:在)?(?<day>今天|今日)?(?<named>中午|正午|午夜)(?!.*点)(?<label>.*)$/du);
+  if (noon && isBefore(noon)) return { kind: 'timer', do: 'event' };
   if (noon) return { kind: 'timer', do: 'clock', h: noon.groups.named === '午夜' ? 0 : 12, m: 0, half: 'exact', day: noon.groups.day ? 'today' : '', label: short(from(noon), LONGEST_NAME) };
   if (/^(?:设定|设置?|定|开|来)(?:一)?(?:个)?闹钟$/u.test(s)) return { kind: 'timer', do: 'alarm' };
   const set = s.match(new RegExp(`^${ZH_SET}(?:在)?${ZH_T}的?提醒$`, 'du')) ?? s.match(new RegExp(`^${ZH_SET}提醒[，, ]*(?:在)?${ZH_T}(?<label>.*)$`, 'du'));
@@ -362,6 +365,7 @@ function zhClock(s, said) {
   if (/闹钟/u.test(s)) return { kind: 'timer', do: 'alarm' };
   const got = set ?? s.match(new RegExp(`^(?:在)?${ZH_T}(?:的时候)?[，, ]*(?:提醒|叫)我(?:一下)?(?<label>.*)$`, 'du')) ?? s.match(new RegExp(`^(?:提醒|叫)我(?:在)?${ZH_T}(?<label>.*)$`, 'du'));
   if (!got) return null;
+  if (isBefore(got)) return { kind: 'timer', do: 'event' };
   const { day = '', later: other } = got.groups, label = short(from(got), LONGEST_NAME);
   if (/^(?:起床|起来|起來)$/u.test(label)) return { kind: 'timer', do: 'wake' };
   if (other) return { kind: 'timer', do: 'far', label };
@@ -438,7 +442,7 @@ const SAY = {
     passed: (t) => `${t} has already passed today. For tomorrow, say it with “tomorrow”.`, tomorrow: (t) => `${t} tomorrow`, night: (at) => `Lost if CanUEven closes. For tonight, say: remind me at ${at}.` },
   zh: { wake: '眼镜没有声音，叫不醒你。请用手机闹钟。', alarm: '眼镜没有声音，闹钟请用手机。眼镜可以显示提醒，例如：三点提醒我打电话回家。',
     repeat: '提醒不能重复。一次设一个，例如：一小时后提醒我喝水。', before: '不能从刚才说的时间往前推。请直接说时间，例如：两点四十提醒我。',
-    event: '没有设置：只能按时间提醒，不能按某件事的前后。请说时间，例如：两点五十提醒我开会。',
+    event: '没有设置：只能按说定的时间提醒，不能按“之前”或“之后”。请说出准确的时间，把整句再说一遍。',
     when: '什么时候？例如：三点提醒我打电话回家。', far: '超过 12 小时的提醒这里设不了：CanUEven 一关闭，提醒就没了。', soon: '如果是今天晚些时候，请说上“今天”或“今晚”。', todo: (l) => `可以说：把${l}加到待办清单。`,
     which: (t) => `没有设置。是上午${t}还是下午${t}？请带上“上午”或“下午”再说一遍。`,
     passed: (t) => `今天的${t}已经过了。如果是明天，请说上“明天”。`, tomorrow: (t) => `明天${t}`, night: (at) => `CanUEven 关闭后提醒就没了。如果是今晚，可以说：凌晨${at}提醒我。` },
@@ -491,6 +495,9 @@ function lengthless(text) {
   if (!got || lengthOfTime(s) || MORE_ORDERS.test(s.slice(got[0].length))) return null;
   return new RegExp(`^${NUMBER}\\b`, 'i').test(got[1] ?? '') ? null : got[1] ?? '';          // "a timer for five" has its number
 }
+// "三点前提醒我回电话", "周五前记得提醒我交报告", "设个三点前的提醒"; "老板三点前提醒我…" only tells of it
+const ZH_BY = `(?:在|赶在|最晚|最迟|大概|你|今[天日晚]|${ZH_LATER}){0,3}(?:${ZH_HOUR.replace(/\?<\w+>/g, '?:')}|中午|今天|今晚|${ZH_LATER})(?:之前|以前|前)`;
+const ZH_BY_TIME = new RegExp(`^${ZH_BY}(?:[\\d一二两三四五六七八九十半]+个?(?:分钟|小时|刻钟))?[，,]?(?:一定)?(?:[记記]得|要)?提醒我(?![们了过過的])|^${ZH_SET}${ZH_BY}的?提醒`, 'u');
 /** Asked after all that could know better: whoever says "remind me" waits for it, so the AI must not answer as if it was done. */
 export const lostReminder = {
   name: 'basics',
@@ -498,6 +505,7 @@ export const lostReminder = {
     const noLength = lengthless(String(text ?? ''));
     if (noLength !== null) return { kind: 'timer', do: 'howLong', label: noLength };
     const zh = isChinese(String(text ?? ''));
+    if (zh && ZH_BY_TIME.test(zhOrder(bareZh(text)).s) && !/(?<![好行以])[吗嗎][？?。\s]*$/u.test(text)) return { kind: 'timer', do: 'event' };
     if (zh) { const { s } = zhOrder(bareZh(text)); return new RegExp(`^(?:(?:到时候?|请|早上|上午|中午|下午|傍晚|晚上|半夜|夜里|今晚|睡前|.{1,6}(?:之前|之后|以后|的时候))[，, ]*)?提醒我(?!们)|^${ZH_SET}提醒`, 'u').test(s) && !ZH_ASKS.test(s) && !/[为為]什|什[么麼]|怎[么麼]|如何|多少|哪|[谁誰]|[几幾][点點号號个個]|[吗嗎]$/u.test(s) ? { kind: 'timer', do: 'when' } : null; }
     const s = order(bare(text)), rest = (s.match(/^(?:(?:in the (?:morning|afternoon|evening)|later|(?:after|before|when|once|as soon as) .{2,40}?),? (?<!\b(?:would|could|did|said|to) )(?=remind me (?:to|about)\b))?remind me\b[\s,]*(.*)$/i) ?? s.match(new RegExp(`^${VERB}${A}reminder\\b(?! app)[\\s,]*(.*)$`, 'i')))?.[1];
     return rest === undefined || TELLS.test(rest) ? null : { kind: 'timer', do: 'when' };

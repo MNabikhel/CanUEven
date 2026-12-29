@@ -1,4 +1,4 @@
-import { withColon } from './timers.mjs';
+import { clockAnswer, withColon } from './timers.mjs';
 // "Remind me on Friday at nine to call Sam." A reminder for another day. Times within today stay
 // timers (timers.mjs); what names another day comes here. One typed on this computer for a time of
 // day comes here for today too (typedHere): a page's timer would be lost with the page.
@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import { isChinese, plainSaveError, readText, othersWait, phonePage } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, bare, bareZh, simplified, tidy, short } from './said.mjs';
-import { T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
+import { T, ZH_HOUR, ZH_EARLIER, ZH_AHEAD, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
 import { TIME, OTHER_DAY, ZH_TIME, ZH_DAY } from '../talk/redo.mjs';
 import { zoneName } from './sure/times.mjs';
 import { simplifiedNow } from './chinese.mjs';
@@ -277,11 +277,12 @@ function zhSet(text) {
   let from = head.index + head[0].length;
   const after = zhWhen(s.slice(from));
   from += after.used;
+  const notThen = (after.used && ZH_EARLIER.test(s.slice(from))) || ZH_AHEAD.test(s.slice(from));      // "提醒我明天三点前交报告": before it, so it is asked
   let label = asSaid.slice(from);
   if (!/提醒我/u.test(head[0])) label = label.replace(/^(?:的)?提醒(?:我)?/u, '');
   const day = before.day ?? after.day;
   if (!day) return null;
-  return { do: 'set', day, part: before.part || after.part, time: after.time ?? before.time, label: tidy(label.replace(/^[，,:：\s]+/u, '')) };
+  return { do: 'set', day, part: before.part || after.part, time: after.time ?? before.time, label: tidy(label.replace(/^[，,:：\s]+/u, '')), ...(notThen ? { early: true } : {}) };
 }
 
 // ---- seeing and cancelling --------------------------------------------------------------
@@ -772,6 +773,7 @@ const reminders = {
       if (asked.day.vague) return none(say.vague);
       if (kept.unread) return none(say[kept.unread](path.join(ctx.folder, KEPT_FILE)));
       if (!kept.on) return none(say.off);
+      if (asked.early) return none(clockAnswer({ do: 'event' }, ctx).reply);
       if (asked.unread) return none(say.what);
       const { at, bad } = momentFor(asked, { zone: ctx.zone, now });
       if (bad) return none(say.bad);
