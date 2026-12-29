@@ -768,12 +768,15 @@ const reminders = {
     const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
-    if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some(items), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
+    // today's run on the glasses: they are named first, or one of them would seem to be gone. A time of day is a whole
+    // minute: what is left of it comes in seconds, and one too few would say 9:59 for 10:00
+    const todays = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at }; }).sort((a, b) => a.at - b.at);
+    if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some([...todays, ...items]), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };
     if (!asked.all && found.length > 1) return { reply: [say.which, ...some(found)].join('\n') };
     // "all reminders" are today's too: they run on the glasses, and go on the same tap
-    const running = asked.all ? (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => ({ label: t.label, at: now + (t.left ?? t.seconds) * 1000 })) : [];
+    const running = asked.all ? todays : [];
     const all = [...running, ...found], head = all.length > 1 ? say.cancelAll(all.length) : say.cancel, words = some(all).join('\n');
     const today = asked.all && !running.length && ctx.has?.includes('timer') ? [say.stopToday] : [];
     const id = offer({ ids: found.map((i) => i.id) });

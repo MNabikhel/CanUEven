@@ -126,3 +126,35 @@ test('typed on the computer: a yes to what the display asks says what to press a
   const asks = await say('remind me tomorrow at 3 pm to water the plants'); assert.match(asks.text, /Set this reminder/, JSON.stringify(asks).slice(0, 300));
   assert.match((await say('yes')).text, /^Press its button/);
 });
+test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and goes to no AI', async () => {
+  for (const [ask, yes, says] of [['remind me on December 24 at nine to call the dentist', 'yes', /^Not done yet: only a tap/], ['remind me on December 24 at nine to call the dentist', 'OK', /^Not done yet/], ['12月24日上午九点提醒我给牙医打电话', '好的', /只有轻触/]]) {
+    await g.say(ask); assert.equal(g.tools.open, 'reminders', ask);
+    const got = await g.say(yes); assert.match(got.reply, says, `${yes}: ${got.reply}`); assert.equal(got.tool, undefined);
+  }
+  assert.match((await g.say('what are my reminders')).reply, /no reminders/i);
+});
+test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
+  await g.say('remind me in two hours to take my pills');
+  await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
+  const got = await g.say('what are my reminders');
+  assert.match(got.reply, /pills[\s\S]*dentist/i, got.reply); assert.match(got.reply, /show my timers/);
+});
+test('"stop the focus tree" says that its reminder still comes, and does not claim that it ended', async () => {
+  await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
+  assert.match((await g.say('stop the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
+});
+test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
+  for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
+    const first = await g.say('Remind me to water the plants'); assert.match(first.reply, /When/i, first.reply);
+    const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
+  }
+});
+test('today\'s reminder is listed with the minute it was set for, a second more or less', async () => {
+  await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
+  const due = Math.ceil(Date.now() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
+  for (const off of [-2000, -900, 0, 900]) {
+    const tools = { has: ['timer'], hour12: true, about: { kind: 'timer', timers: [{ label: 'pills', seconds: 5400, left: (due + off - Date.now()) / 1000, at: true }] } };
+    const got = await g.call('ask-text?zone=UTC', { text: 'what are my reminders' }, { 'X-Tools': Buffer.from(JSON.stringify(tools)).toString('base64') });
+    assert.ok(got.reply.replace(/\s/g, ' ').includes(`${want} pills`), `${off}: ${want} in ${got.reply}`);
+  }
+});
