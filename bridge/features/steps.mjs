@@ -45,7 +45,7 @@ const numbered = (word) => { const t = lengthOfTime(`${word} seconds`); return t
 const ORDER = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, last: 'last' };
 
 /** "How do I make that", 这个怎么做: what it is stands in the answer before, which only the ordinary way sends along: false, no steps. */
-const POINTS = /^(?:[a-z]+ (?:(?:up|out|off|on) )?)?(?:it|this|that|them|these|those)$/i;
+const POINTS = /^(?:[a-z]+ (?:(?:up|out|off|on) )?)?(?:it|this|that|them|these|those)(?: (?:up|out|off|on|again|please))*$/i;
 const ZH_POINTS = /^(?:[这那這](?:个|個|道菜)?|它|牠)?[，,\s]*(?:怎么|怎麼|怎样|怎樣|如何)?[做弄修用]?[，,\s]*(?:[这那這](?:个|個|道菜)?|它|牠)?$/u;
 
 function enRequest(whole) {
