@@ -167,9 +167,10 @@ function openProgram(file) {
     } catch (e) { failed(e); }
   });
 }
+let saidOpen = false;
 /** One that runs already is left alone, and nobody can see from here whether it is hidden (one that an older CanUEven started is): said, with the way out. */
-const sayAlreadyOpen = () => console.log(say(process.platform === 'win32' ? 'LM Studio was already running, so CanUEven did not open it. If you do not see its window: press Ctrl+Shift+Esc, choose LM Studio, press "End task", then open LM Studio again.'
-  : 'LM Studio was already running, so CanUEven did not open it. If you do not see its window: quit LM Studio, then open it again.'));
+const sayAlreadyOpen = () => { if (!saidOpen) console.log(say(process.platform === 'win32' ? `LM Studio was already running, so CanUEven did not open it. If you do not see its window: press Ctrl+Shift+Esc, choose LM Studio, press "End task", then press "Start LM Studio's server" on CanUEven's Home screen.`
+  : `LM Studio was already running, so CanUEven did not open it. If you do not see its window: quit LM Studio, then press "Start LM Studio's server" on CanUEven's Home screen.`)); saidOpen = true; };
 /** For a start at which the server answers already: the same words, if it is LM Studio and its window is wanted. */
 export async function lookForWindow() {
   if (process.env.LM_STUDIO_WINDOW !== '0' && process.env.START_LM_STUDIO !== '0' && lmStudioState() === 'ready' && await lmStudioRuns() === 'open') sayAlreadyOpen();

@@ -114,7 +114,7 @@ test('an LM Studio that is open already is not opened again; one the person open
   const [a, b] = await Promise.all([start(t, open, ports[0]), start(t, soon, ports[1], { options: { settleMs: 20000 } })]);
   assert.equal(a.running, true, a.why); assert.deepEqual(open.noStatus(), ['opened', `lms server start --port ${ports[0]}`]);
   assert.equal(b.running, true, b.why); assert.deepEqual(soon.noStatus(), ['opened', `lms server start --port ${ports[1]}`]);
-  assert.match(a.said.trim(), /^LM Studio was already running, so CanUEven did not open it\. If you do not see its window: [^\n]*open (?:it|LM Studio) again\.$/, 'it could be hidden: the way out is said, once');
+  assert.match(a.said.trim(), /^LM Studio was already running, so CanUEven did not open it\. If you do not see its window: [^\n]*, then press "Start LM Studio's server" on CanUEven's Home screen\.$/, 'it could be hidden: the way out is said, once');
   assert.equal(b.said.trim(), '', 'Home looks by itself every now and then, and says nothing');
 });
 

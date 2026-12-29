@@ -32,7 +32,7 @@ before you update, or leave its page open for two minutes afterwards.
   ran hidden and could not always be opened. Minimise its window rather than close it: closing it can stop the answers.
   If you want it to start without a window, take the tick away from **Open LM Studio's window** in **Settings**. If LM Studio still runs hidden from before,
   CanUEven leaves it alone and says how to get its window back: on Windows press Ctrl+Shift+Esc, choose LM Studio, press
-  "End task", and open it again. This was tried with the real LM Studio on Linux only.
+  "End task", then press **Start LM Studio's server** on Home. This was tried with the real LM Studio on Linux only.
 
 ## 0.7.0
 
