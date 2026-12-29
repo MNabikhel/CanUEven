@@ -570,6 +570,20 @@ test('the settings file: UTF-16 is read and written back clean, zero bytes are s
   } finally { log.mock.restore(); for (const n of [name]) delete process.env[n]; delete process.env.OPENAI_API_KEY; fs.rmSync(f, { force: true }); }
 });
 
+test('the settings file: held for some seconds at the start it is still read, and one that never opened is not written over', (t) => {
+  const f = path.join(os.tmpdir(), `g2-settings-held-${process.pid}.env`), name = `CANUEVEN_TEST_HELD_${process.pid}`, log = t.mock.method(console, 'log', () => {});
+  fs.writeFileSync(f, `${name}=from-file\nREMOTE_URL=https://example.test\n`); const before = fs.readFileSync(f, 'utf8');
+  try {
+    const long = held(t, f, { times: 20, code: 'EBUSY' }); loadSettings(f); long(); assert.equal(process.env[name], 'from-file', 'two seconds');
+    delete process.env[name];
+    const never = held(t, f); loadSettings(f); never(); assert.equal(process.env[name], undefined);
+    // it can be opened again now, but the screen shows the usual settings: saving them would put them over the real ones
+    assert.throws(() => saveSettings(f, { REMOTE_URL: '' }), (e) => e.status === 500 && /could not be opened when CanUEven started.*nothing was changed.*start it again/s.test(e.message));
+    assert.equal(fs.readFileSync(f, 'utf8'), before);
+    loadSettings(f); saveSettings(f, { REMOTE_URL: '' }); assert.equal(fs.readFileSync(f, 'utf8'), `${name}=from-file\n`, 'read after all');
+  } finally { log.mock.restore(); delete process.env[name]; delete process.env.REMOTE_URL; fs.rmSync(f, { force: true }); }
+});
+
 test('the settings file: a save that does not work leaves the key in no file, and one that is busy for a moment works', (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-settings-busy-')), f = path.join(folder, '.env'), rename = fs.renameSync, key = { OPENAI_API_KEY: 'made-up-key-1234567890' };
   let times = Infinity; fs.writeFileSync(f, 'THINK=1\n');

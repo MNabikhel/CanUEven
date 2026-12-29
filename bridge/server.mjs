@@ -32,7 +32,7 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, whisperFeatures, phonePage, phonePages } from './lib.mjs';
+  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
@@ -199,9 +199,10 @@ try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e
 
 // ---- bridge key ---------------------------------------------------------------------
 let oldKey;
-try { oldKey = env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
+try { oldKey = env.BRIDGE_TOKEN || savedKey(paths.token, AT_START); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 const TOKEN = oldKey || newToken();
-const seal = makeSeal({ file: paths.seal, token: TOKEN, wasThere: Boolean(oldKey), given: Boolean(env.BRIDGE_TOKEN), log: (line) => log(line) });   // the code for the phone
+let seal;
+try { seal = makeSeal({ file: paths.seal, token: TOKEN, wasThere: Boolean(oldKey), given: Boolean(env.BRIDGE_TOKEN), log: (line) => log(line) }); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }   // the code for the phone
 /** A folder that cannot be written (or a full disk) is said in plain words, with the
  *  "Refusing to start" the start windows look for, rather than as a program error. */
 function orRefuse(save) {

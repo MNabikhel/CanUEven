@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { register } from 'node:module';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sodium from 'libsodium-wrappers';
@@ -13,6 +14,7 @@ import { FEATURES } from '../features/index.mjs';
 import { HELLO, ASK, headOf } from '../glasses/seal.js';
 import { savedCode, makeSeal } from '../sealed.mjs';
 import { watched, sound, KEY } from './fixtures/watch.mjs';
+import { held } from './helpers.mjs';
 import { phone, fetchAs } from './fixtures/listener.mjs';
 
 const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,6 +114,15 @@ test('an old key goes on in the open until the first sealed connection, and a ru
   assert.equal(next.plainOff(), true); assert.equal(codeOf(w), ''); assert.notEqual(next.code(), codeOf(w, KEY));
 });
 
+test('the file with the code is held at the start: it is waited for, and never replaced by a new code', (t) => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-seal-held-')), '.bridge-seal'), token = 'made-up-check-key-0123456789';
+  try {
+    makeSeal({ file, token, wasThere: false }).keep(); const before = fs.readFileSync(file, 'utf8'), code = savedCode(file, token);
+    const short = held(t, file, { times: 20, code: 'EBUSY' }); makeSeal({ file, token, wasThere: true }).keep(); short(); assert.equal(savedCode(file, token), code, 'two seconds');
+    const never = held(t, file); assert.throws(() => makeSeal({ file, token, wasThere: true }), /cannot be opened: .*\.bridge-seal.*start CanUEven again/s); never();
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+  } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
+});
 test('a phone that comes from anywhere with a code from before is told that it will stop working, and so is the computer', async (t) => {
   const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } }), away = fetchAs(w.port, 'pc.example.test'), near = fetchAs(w.port);
   const health = async (f) => (await f(`/k/${KEY}/health`)).json(), way = async () => (await w.get('pc', { from: 'computer' })).json.phoneWay;
