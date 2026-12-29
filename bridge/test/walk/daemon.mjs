@@ -113,7 +113,7 @@ const does = {
   async pick(id) { const from = await perf(); await page.evaluate((x) => window.walk.pick(Number.isNaN(Number(x)) ? x : Number(x)), id); await still(); return report(from, `menu ${id}`); },
   async type(text) { const from = await perf(); await page.evaluate((t) => { document.getElementById('q').value = t; document.getElementById('s').click(); }, text); await sleep(200); await still(900, 25000); return report(from, `typed on the phone: ${text}`); },
   async wait(s) { const from = await perf(); await sleep(Number(s) * 1000); return report(from, `${s} s went by`); },
-  async clock(to) { const from = await perf(), m = to.match(/^\+(\d+)([smh])$/); let by; if (m) by = Number(m[1]) * { s: 1000, m: 60000, h: 3600000 }[m[2]]; else { const [h, mi] = to.split(':').map(Number), d = new Date(now()); d.setHours(h, mi, 0, 0); by = d.getTime() - now(); if (by < 0) by += 86400000; }
+  async clock(to) { const from = await perf(), m = to.match(/^\+(\d+)([smhd])$/); let by; if (m) by = Number(m[1]) * { s: 1000, m: 60000, h: 3600000, d: 86400000 }[m[2]]; else { const [h, mi] = to.split(':').map(Number), d = new Date(now()); d.setHours(h, mi, 0, 0); by = d.getTime() - now(); if (by < 0) by += 86400000; }
     ahead += by; setClock(); await page.evaluate((a) => { window.ahead = a; }, ahead); await sleep(2500); await still(700, 6000); return report(from, `the clock moved to ${hhmm()}`); },
   async fasttap() { const from = await perf(); await page.evaluate(() => window.walk.tap()); await still(); return report(from, 'a quick tap'); },
   async see() { return report(await perf(), 'look'); }, shot: async (n) => `${await shot(n)}\n`,
@@ -121,7 +121,7 @@ const does = {
   async events(json) { events = JSON.parse(json); ics(); return `calendar changed on the service: ${events.join('; ')}\n`; },
   async net(on) { await ctx.setOffline(on === 'off'); const from = await perf(); await sleep(1500); return report(from, `Wi-Fi ${on}`); },
   async restart() { const gone = new Promise((r) => { bridge.once('exit', r); }); bridge.kill(); await gone; run(); await up(); const from = await perf(); await sleep(3000); return report(from, 'the computer program was closed and started again'); },
-  async reload() { await page.reload(); await sleep(3000); return report(0, 'the page on the phone was closed and opened again'); },
+  async reload() { await page.addInitScript((a) => { window.ahead = a; }, ahead); await page.reload(); await sleep(3000); return report(0, 'the page on the phone was closed and opened again'); },
   async phone() { const file = f(`${two(++shots)}-phone.png`); await page.screenshot({ path: file }); return `${file}\n`; },
   async pc(what = 'shot', arg = '') { const p = await computer(); if (what === 'click') await p.getByRole('button', { name: arg }).first().click({ timeout: 3000 }).catch((e) => { throw new Error(e.message.split('\n')[0]); }); if (what === 'link') await p.getByRole('link', { name: arg }).first().click({ timeout: 3000 }); if (what === 'press') await p.keyboard.press(arg); if (what === 'typed') await p.keyboard.type(arg); await sleep(900); const file = f(`${two(++shots)}-computer.png`); await p.screenshot({ path: file }); return `${file}\n${(await p.evaluate(() => document.body.innerText)).slice(0, 2500)}\n`; },
   async paper(file) { return `${await post('pc/papers-paste', { name: path.basename(file).replace(/\.\w+$/, ''), text: fs.readFileSync(file, 'utf8') })}\n`; },
