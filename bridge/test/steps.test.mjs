@@ -319,8 +319,9 @@ test('pictures of blocks: digits, and a hill of always the same height', () => {
 test('every screen of the new tools fits on the display, in each language', () => {
   const long = 'a very long line that goes on and on until it has been cut off somewhere here and there', zh = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
   // a line of blocks is measured as the simulator draws it: 20 dots a block, 5 a space, 560 in all
-  const widthOf = (s) => (/^[▁-█\u3000 ]+$/.test(s) ? ([...s].reduce((n, ch) => n + (ch === ' ' ? 5 : 20), 0) / 560) * LINE_WIDTH
+  const measure = (s) => (/^[▁-█\u3000 ]+$/.test(s) ? ([...s].reduce((n, ch) => n + (ch === ' ' ? 5 : 20), 0) / 560) * LINE_WIDTH
     : (pixelsOf(s) / 560) * LINE_WIDTH);
+  const widths = new Map(), widthOf = (s) => { if (!widths.has(s)) widths.set(s, measure(s)); return widths.get(s); };      // the same line stands on thousands of these screens
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const text of [long, zh]) {
     const g = setUp(), mark = '(not from Work IQ)';
     g.tools.take({ kind: 'steps', do: 'start', title: text, urgent: true, need: [text, `${text}2`, `${text}3`, `${text}4`], steps: [{ text: `${text} ${text}`, seconds: 120 }, { text: text.repeat(3), seconds: 0 }], mark, lang });
