@@ -376,6 +376,24 @@ test('what rings or arrives is seen on every screen, once: a timer and a text fr
   assert.deepEqual(page.faults, []);
 });
 
+test('the end of a focus round and of its rest is told on every screen, and the next round begins only on Try it', { skip: why }, async (t) => {
+  const w = await watched(t, {});
+  for (const [locale, start, rested, ready] of [['en-GB', 'start a focus session', /^Round 1 is done\. Time to rest\.\s*OK$/, /^The rest is over\.\s*Show it$/], ['zh-CN', '开始专注', /^第 1 轮完成，休息一下。\s*知道了$/, /^休息结束。/]]) {
+    const page = await opened(t, w, { locale }), line = page.locator('.chat-news'), field = page.locator('#chat').getByRole('textbox'), go = (name) => page.locator(`#menu [data-go="${name}"]`).click(), title = await page.title();
+    await page.evaluate(() => { const real = Date.now.bind(Date); window.later = 0; Date.now = () => real() + window.later; });
+    const later = (minutes) => page.evaluate((m) => { window.later += m * 60000; }, minutes);
+    await field.fill(start); await field.press('Enter'); await until('it runs', async () => /25/.test(await words(page)));
+    await go('settings'); await page.waitForTimeout(1200); assert.equal(await line.isVisible(), false, 'a round that runs is no news');
+    await later(25); await line.waitFor(); assert.match(await line.textContent(), rested); assert.equal(await page.title(), `● ${title}`);
+    await page.waitForTimeout(1500);                                                   // a touch in the first moment is meant for the screen before
+    await line.getByRole('button').click(); await line.waitFor({ state: 'hidden' }); assert.equal(await page.title(), title);
+    await page.waitForTimeout(600); await later(5); await line.waitFor(); assert.match(await line.textContent(), ready);      // not the second half of a double click
+    await line.getByRole('button').click(); await line.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.querySelector('.screen:not([hidden])').id), 'try'); assert.match(await words(page), /start round 2|开始第 2 轮/, 'it has not begun by itself');
+    assert.deepEqual(page.faults, []);
+  }
+});
+
 test("Home begins with the one-time sign-in at Even's site until an Even app has opened the code, also after a restart; the phone's camera does not end it", { skip: why }, async (t) => {
   const env = { REMOTE_URL: 'https://pc.example.test' };                                                  // an address, so that there is a code to show
   const w = await watched(t, { env }), page = await opened(t, w), steps = page.locator('#connect ol.numbers > li:visible');

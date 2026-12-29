@@ -721,7 +721,7 @@ async function tryThis(wish) {
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
   tryIt: tryThis, go: (name) => go(name, true), settled: (id) => chat?.settled?.(id),
-  rings: (rings, seen) => chat?.news({ rings, seen }),
+  rings: (rings, seen, starts) => chat?.news({ rings, seen, starts }),
   type: () => { const line = $('chat')?.querySelector('textarea, input'); if (line && !$('q').getClientRects().length) line.focus({ preventScroll: true }); else $('q').focus(); },
   build(text, examples) {                                       // what the person was writing there is not overwritten
     const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);

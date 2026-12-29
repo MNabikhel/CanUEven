@@ -128,20 +128,20 @@ export function mountChat({ $, go, openTool, inSight = () => false, trying = () 
   });
   // What rings, or a text that came, while its place is not in sight: one line above the field, what rings first. The tab's
   // title gets a dot meanwhile, and never the words: titles are kept in the browser's history.
-  const title = document.title, came = { rings: '', seen: true, texts: 0 };
+  const title = document.title, came = { rings: '', seen: true, starts: false, texts: 0 };     // starts: its tap would start something, so it is only shown
   let said = '';
   // the page is scrolled past the chat's height: measured first, or the height of the open conversation still counts
   const fit = () => document.documentElement.style.setProperty('--chat-h', `${host.offsetHeight}px`);
   const showText = () => { go('home'); fit(); const card = $('desk').querySelector('h2'); card?.focus(); };
   const news = (more) => {
     Object.assign(came, more);
-    const { rings, seen, texts } = came, line = rings && !seen ? rings : texts ? `${texts}` : '';
+    const { rings, seen, starts, texts } = came, line = rings && !seen ? rings : texts ? `${texts}` : '';
     const dot = line || (rings && document.hidden) ? `● ${title}` : title;
     if (document.title !== dot) document.title = dot;
     if (line === said) return;
     said = line;
     chat.news(!line ? null : line === rings
-      ? { words: (t) => [rings, t('ok')], press: quiet }
+      ? starts ? { words: (t) => [rings, t('showIt')], press: () => go('try'), leaves: true } : { words: (t) => [rings, t('ok')], press: quiet }
       : { words: (t) => [texts > 1 ? t('textsCame').replace('{n}', texts) : t('textCame'), t('showIt')], press: showText, leaves: true });
   };
   document.body.classList.add('has-chat');
