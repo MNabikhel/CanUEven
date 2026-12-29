@@ -30,9 +30,9 @@ export const ZH = {
   'To start it again, double-click windows-start.bat in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 windows-start.bat，并让它的窗口开着。', 'To start it again, double-click CanUEven on the desktop and leave its window open.': '要重新启动，请双击桌面上的 CanUEven，并让它的窗口开着。',
   'To start it again, double-click mac-start.command in the CanUEven folder and leave its window open.': '要重新启动，请双击 CanUEven 文件夹里的 mac-start.command，并让它的窗口开着。', 'To start it again, open CanUEven from Applications in your home folder and leave its window open.': '要重新启动，请从个人文件夹里的“应用程序”打开 CanUEven，并让它的窗口开着。',
   'To start it again, run linux-start.sh in the CanUEven folder and leave its window open.': '要重新启动，请运行 CanUEven 文件夹里的 linux-start.sh，并让它的窗口开着。', 'To start it again, open CanUEven from the app menu and leave its window open.': '要重新启动，请从应用菜单打开 CanUEven，并让它的窗口开着。',
-  'Getting a model': '正在下载模型', 'Nothing else needs doing: it is used as soon as it is here.': '不需要做别的：下载好就会用上。',
-  'Almost ready': '马上就好', 'The model is loading. That takes a minute and needs nothing from you.': '模型正在加载，大约一分钟，你不用做什么。', 'LM Studio is starting. That takes a minute and needs nothing from you.': 'LM Studio 正在启动，大约一分钟，你不用做什么。',
-  'One thing is missing: a model': '还缺一个模型', 'A model is missing': '缺一个模型', 'LM Studio is running.': 'LM Studio 已经在运行。', 'This model is too large': '这个模型太大了', 'The download did not work': '下载没有成功',
+  'Getting a model': '正在下载模型', 'It is used as soon as it is here.': '下载好就会用上。',
+  'Almost ready': '马上就好', 'The model is loading.': '模型正在加载。', 'LM Studio is starting.': 'LM Studio 正在启动。',
+  'One thing is missing: a model': '还缺一个模型', 'A model is missing': '缺一个模型', 'Download one here.': '在这里下载一个。', 'This model is too large': '这个模型太大了', 'The download did not work': '下载没有成功',
   'LM Studio is not answering': 'LM Studio 没有回应', 'Its server is off. The glasses wait until it is back.': '它的服务器没有开。恢复之前，眼镜会等待。', 'LM Studio asks for a token': 'LM Studio 需要令牌', 'The AI is not answering': 'AI 没有回应', 'The hearing is not ready': '语音识别还没有就绪',
   'Connect your glasses': '连接你的眼镜', 'This computer is ready.': '这台电脑已经准备好。', 'Ready for the glasses': '等待连接眼镜', 'The page stops when the phone locks. Scan the code again.': '手机锁屏后页面会停止。请再扫描一次二维码。',
   'Put your glasses on': '戴上眼镜', 'The phone is connected. Your glasses light up when CanUEven is open on it.': '手机已连接。在手机上打开 CanUEven 后，眼镜会亮起来。', 'Ask your first question': '问第一个问题', 'Tap the touchpad, ask “Why is the sky blue?”, and tap again.': '轻点触控板，问“天空为什么是蓝色的？”，再轻点一次。', 'The last question did not work': '上一个问题没有成功',
@@ -77,8 +77,8 @@ export const ZH = {
   'CanUEven listens only to this computer, so the phone cannot reach it.': 'CanUEven 只接受这台电脑的连接，所以手机连不上。', 'It came over plain Wi-Fi. While Work IQ is on it needs an encrypted connection. Choose that way under the steps, then scan the code again.': '它用的是普通 Wi-Fi。Work IQ 开着时需要加密连接，请在步骤下面选择那种方式，再重新扫描二维码。',
   'The address has changed. Scan the code again on your phone.': '地址变了。请用手机重新扫描二维码。',
   'A phone came with an old code. Scan the code on this screen.': '有手机用了旧的二维码。请扫描这个页面上的二维码。', 'It was connected before and is not now. The page stops when the phone locks: scan the code again.': '之前连接过，现在断开了。手机锁屏后页面会停止，请重新扫描二维码。',
-  "Nothing has reached this computer yet. Check that the phone is on this computer's Wi-Fi (not a guest network, and not on mobile data). If it is, this computer's firewall is the usual reason: open \"It does not connect\".": '还没有手机连上这台电脑。请确认手机连的是这台电脑的 Wi-Fi（不是访客网络，也不是移动数据）。如果没错，通常是这台电脑的防火墙挡住了，请打开“连不上？”。',
-  'Nothing has reached this computer yet. Check which way in is chosen under the steps, and that it is switched on at the phone too.': '还没有手机连上这台电脑。请看一下步骤下面选的是哪种连接方式，手机上也要打开它。', 'Scan the code on this screen with the Even app.': '用 Even 应用扫描这个页面上的二维码。',
+  "No phone has reached this computer yet. Check that the phone is on this computer's Wi-Fi (not a guest network, and not on mobile data). If it is, this computer's firewall is the usual reason: open \"It does not connect\".": '还没有手机连上这台电脑。请确认手机连的是这台电脑的 Wi-Fi（不是访客网络，也不是移动数据）。如果没错，通常是这台电脑的防火墙挡住了，请打开“连不上？”。',
+  'No phone has reached this computer yet. Check which way in is chosen under the steps, and that it is switched on at the phone too.': '还没有手机连上这台电脑。请看一下步骤下面选的是哪种连接方式，手机上也要打开它。', 'Scan the code on this screen with the Even app.': '用 Even 应用扫描这个页面上的二维码。',
   "The page is open in an ordinary browser, not in the Even app. The phone's camera does that. In the Even app, open Even Hub and tap Scan QR there.": '页面是在普通浏览器里打开的，不是在 Even 应用里。用手机相机扫描就会这样。请在 Even 应用里打开 Even Hub，在那里轻点 Scan QR。', 'The Even app has the page, but the glasses did not take it. Put the glasses on, check in the Even app that they are connected, then scan the code again.': 'Even 应用打开了页面，但眼镜没有显示。请戴上眼镜，在 Even 应用里确认已连接，再重新扫描二维码。',
   'The Even app lost the glasses. Take them out of the case and keep them near the phone. If they do not come back, scan the code again.': 'Even 应用和眼镜断开了。请把眼镜从盒子里拿出来，放在手机附近。如果没有恢复，请重新扫描二维码。', 'Put the glasses on. They light up when the page is open.': '戴上眼镜。页面打开后，眼镜会亮起来。',
   "The microphone did not start. Allow the microphone for the Even app in the phone's settings, then tap the touchpad again.": '麦克风没有打开。请在手机设置里允许 Even 应用使用麦克风，再轻点触控板。', 'The microphone worked, but heard nothing. Wait until the display says "Listening...", then speak at your normal volume.': '麦克风打开了，但什么也没听到。等画面显示“正在听”，再用平常的音量说话。',
@@ -91,6 +91,8 @@ export const ZH = {
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
+  // Home while the AI is on its way: what is going on, then what the phone can do
+  '{a} Meanwhile, connect your glasses.': '{a}你可以先连接眼镜。', '{a} Your phone is connected: timers and lists work already.': '{a}手机已连接，计时和清单已经可以用。', '{a} Your phone is connected.': '{a}手机已连接。',
   // first: a form further down ("..., on {y}-{m}-{d}") takes "Ready, on ... speech-to-text ..." for a date
   'Ready, {w}. The last recording was not turned into text. {r}': '就绪，{w}。上一段录音没有转成文字。{r}', 'The last recording was not turned into text. {r}': '上一段录音没有转成文字。{r}',
   ...MORE_FORMS, ...SHARED_FORMS,
@@ -107,11 +109,11 @@ export const FORMS = {
   'I understand. Send questions to {c}.': '我明白。把问题发送给 {c}。', 'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a}, to be turned into text.': '语音会通过互联网发送到 {a}，在那里转成文字。',
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
   'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}',
-  'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动加载。', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
-  // how far it is ({p} above): the longer ones first
+  'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动加载。', 'LM Studio is downloading {m}: {p}': 'LM Studio 正在下载 {m}：{p}', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
+  // how far it is ({p} above, which has to stay above): the longer ones first
   '{g} of {t} GB, about {n} minutes left': '已下载 {g}，共 {t} GB，大约还要 {n} 分钟', '{g} of {t} GB, about a minute left': '已下载 {g}，共 {t} GB，大约还要 1 分钟', '{g} of {t} GB': '已下载 {g}，共 {t} GB',
   "A good fit for this computer's {n} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. Any other chat model works too: download it in LM Studio's Discover tab.": '适合这台电脑的 {n} GB 内存。LM Studio 会从自己的目录下载，下载好后 CanUEven 会加载它。也可以在 LM Studio 的 Discover 页下载别的聊天模型。',
-  'CanUEven is not answering. {h}': 'CanUEven 没有回应。{h}', 'LM Studio is downloading {m}: {p}': 'LM Studio 正在下载 {m}：{p}', "A good fit for this computer's {n} GB of memory. LM Studio downloads it, and CanUEven loads it by itself.": '适合这台电脑的 {n} GB 内存。由 LM Studio 下载，CanUEven 会自动载入。',
+  'CanUEven is not answering. {h}': 'CanUEven 没有回应。{h}', "A good fit for this computer's {n} GB of memory. LM Studio downloads it, and CanUEven loads it by itself.": '适合这台电脑的 {n} GB 内存。由 LM Studio 下载，CanUEven 会自动载入。',
   // 'Ready, ...' of the model and of the hearing, with what comes after it
   'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.': '语音转文字服务器不接受 STT_API_KEY。请在 bridge/.env 里检查。', 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.': '语音转文字服务器需要密钥。请把它写在 bridge/.env 的 STT_API_KEY 里。',
   'The speech-to-text server could not turn the recording into text (it answered {n}).': '语音转文字服务器没能把录音转成文字（它回应了 {n}）。', 'The speech-to-text server sent something that is not a transcript. Check STT_URL.': '语音转文字服务器发来的不是转写的文字。请检查 STT_URL。',

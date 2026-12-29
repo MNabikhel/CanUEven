@@ -27,6 +27,7 @@ const NOT_READY = {
   'server-off': "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.",
   'server-starting': 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.',
   'no-model': 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.',
+  'model-coming': 'The computer is still downloading the AI. Timers, lists and counters work now.',
   'low-memory': 'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.',
   'model-gone': 'LM Studio no longer has the model chosen in Settings (qwen2.5-vl-7b-instruct@q4_k_m). Choose another one in Settings.',
   'load-failed': 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.',
