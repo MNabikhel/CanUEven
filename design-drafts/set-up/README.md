@@ -33,5 +33,8 @@ Six designs, made separately; six test people who pressed through all of them; t
 | b. Four calm steps | 150 | 5.3 | 2 |
 
 The winner joins c and a. The six tried it once: 7.7 of 10, nobody gave up, nobody held a wrong belief about where the words go; five were unsure whether
-sent words can be called back. It was repaired after that, and nobody has tried the repaired version.
+sent words can be called back. It was repaired after that, and two of the six tried the repaired version:
+the one with a ChatGPT key gave 7, as before; the one who reads Chinese gave 8, as before. Nobody gave up, nobody held a wrong belief. The Chinese reader never saw that sent words
+stay sent, because that line stands with ChatGPT and Claude only. The one with the key nearly pressed "Stay with LM Studio" in today's warning, without ever having had LM Studio:
+that is the fourth question to the owner. After this second try, five Chinese sentences were made clearer and the licence link shows from the start; nobody has tried those last changes.
 Not tried: a real person, glasses, a phone, a real download, a real key, a screen reader. No native reader has read the Chinese.

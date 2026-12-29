@@ -1005,12 +1005,12 @@ if (old) { S.who = AI[kit.ask.who] ? kit.ask.who : 'lmstudio'; if (S.who !== 'lm
 const goesTo = (id, zh) => (id === 'copilot' ? (zh ? 'GitHub 和制作模型的公司' : 'GitHub and the company that made the model') : AI[id].firm);
 
 /* ---- sentences that stand in more than one place ---- */
-const EVEN = ['Your voice and the answers pass through the Even app on your phone. Even does not say what it sends on.', '你的语音和回答都会经过手机上的 Even 应用。Even 没有说明会把哪些内容再发给别人。'];
+const EVEN = ['Your voice and the answers pass through the Even app on your phone. Even does not say what it sends on.', '你的语音和回答都会经过手机上的 Even 应用。Even 没有说明它会传出什么。'];
 const WITHOUT = ['Timers, lists and the clock work without an AI. Questions are not answered.', '计时、清单和时钟不需要 AI，但还不能回答问题。'];
 const TYPE = ['Or type: what time is it?', '或者输入：现在几点？'];
 const SKY = ['Why is the sky blue?', '天空为什么是蓝色的？'];
 const gets = (id) => [`${goesTo(id).replace(/^./, (c) => c.toUpperCase())} ${id === 'copilot' ? 'get' : 'gets'} text, not your voice, with the last few questions and answers. What was sent stays sent.`, `${goesTo(id, 1)}${id === 'copilot' ? '' : ' '}收到的是文字，不是你的声音，还有最近几次问答。已发送的内容无法收回。`];
-const LOGS = ['LM Studio keeps log files with your questions here.', 'LM Studio 会把你的问题记在这里的日志文件中。'];
+const LOGS = ['LM Studio keeps log files with your questions here.', 'LM Studio 会把你的问题记在这台电脑的日志文件里。'];
 const costs = (id) => (id === 'copilot' ? ['It uses up your Copilot plan.', '它会用掉你的 Copilot 额度。'] : [`${AI[id].firm} charges you for each question.`, `每问一次，${AI[id].firm} 都会收费。`]);
 const pays = (id) => (id === 'copilot' ? ['What you ask or say goes to GitHub and the company that made the model. It uses up your Copilot plan.', '你问的、说的都会发送给 GitHub 和制作模型的公司，并会用掉你的 Copilot 额度。'] : [`What you ask or say goes to ${AI[id].firm}. It charges you for each question.`, `你问的、说的都会发送给 ${AI[id].firm}，每问一次都会收费。`]);
 
@@ -1045,7 +1045,7 @@ function choose() {
   const cloud = (id) => one(id, [AI[id].name, AI[id].name], [`What you ask or say goes to ${AI[id].firm} as text. You need a key and pay for each question.`, `你问的、说的都会以文字发送给 ${AI[id].firm}。需要密钥，每问一次都要付费。`]);
   main.innerHTML = `<section class="screen">${h1('Who answers you?', '谁来回答你？')}
     <div class="who${again ? ' four' : ''}" role="radiogroup" data-label-en="Who answers you?" data-label-zh="谁来回答你？">
-    ${one('lmstudio', ['This computer', '这台电脑'], ['Free. No AI company gets your questions.', '免费。没有 AI 公司会收到你的问题。'])}${cloud('openai')}${cloud('anthropic')}${again ? one('copilot', ['GitHub Copilot', 'GitHub Copilot'], ['What you ask or say goes to GitHub and the company that made the model. You need a key and a program of about 110 MB.', '你问的、说的都会发送给 GitHub 和制作模型的公司。需要密钥和一个约 110 MB 的程序。']) : ''}</div>
+    ${one('lmstudio', ['This computer', '这台电脑'], ['Free. No AI company gets your questions.', '免费。你的问题不会发给任何 AI 公司。'])}${cloud('openai')}${cloud('anthropic')}${again ? one('copilot', ['GitHub Copilot', 'GitHub Copilot'], ['What you ask or say goes to GitHub and the company that made the model. You need a key and a program of about 110 MB.', '你问的、说的都会发送给 GitHub 和制作模型的公司。需要密钥和一个约 110 MB 的程序。']) : ''}</div>
     <div class="picture"></div>
     <form class="more" novalidate><p id="note" role="status" hidden></p>
       <div id="key-part"><label class="sr-only" for="key" id="key-label"></label><div class="field plain"><input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="help key-note" data-en="" data-zh="" placeholder=""></div><p class="small soft" id="help"></p><p class="small" id="key-note" role="alert"></p></div>
@@ -1072,7 +1072,7 @@ function draw(words) {
     if (S.note) $('#help').hidden = true;
   }
   put($('#need'), keep ? [`${a.name} answers now.`, `现在由 ${a.name} 回答。`] : busy ? null
-    : get ? ['First you install LM Studio, about 700 MB. Then the AI downloads by itself, 6.3 GB. ' + (S.who ? `Until it is here, ${AI[S.who].name} still answers.` : 'Only then are questions answered.'), '先安装 LM Studio，约 700 MB。然后 AI 会自动下载，6.3 GB。' + (S.who ? `在这之前，仍由 ${AI[S.who].name} 回答。` : '在这之前还不能回答问题。')]
+    : get ? ['First you install LM Studio, about 700 MB. Then the AI downloads by itself, 6.3 GB. ' + (S.who ? `Until it is here, ${AI[S.who].name} still answers.` : 'Only then are questions answered.'), '先安装 LM Studio，约 700 MB。然后 AI 会自动下载，6.3 GB。' + (S.who ? `在这之前，仍由 ${AI[S.who].name} 回答。` : 'AI 下载完成之前还不能回答问题。')]
       : a.firm ? null : ['LM Studio is here, with an AI. Nothing to download.', 'LM Studio 和 AI 都已经在这台电脑上，不用下载。']);
   put($('#work'), keep || busy ? null : get ? ['On a work computer, ask IT first: may you install it? Timers and lists work without it.', '如果是公司的电脑，请先问 IT 部门能不能安装 LM Studio。计时和清单不需要它。']
     : a.firm ? [`On a work computer, ask IT first: may your words go to ${a.firm}?`, `如果是公司的电脑，请先问 IT 部门，你的话能不能发送给 ${a.firm}。`] : null);
@@ -1081,7 +1081,7 @@ function draw(words) {
   const other = keep && a.firm ? 'newkey' : keep ? '' : S.who ? 'keep' : S.want || a.firm ? '' : 'try';
   $('#other').dataset.is = other; put($('#other'), { newkey: ['Use another key', '换一个密钥'], keep: ['Back, change nothing', '返回，什么都不改'], try: ['Only timers and lists', '只用计时和清单'] }[other]);
 }
-const told = () => { const f = AI[S.pick].firm; f ? say(...pays(S.pick)) : say('This computer. No AI company gets your questions.', '这台电脑。没有 AI 公司会收到你的问题。'); };
+const told = () => { const f = AI[S.pick].firm; f ? say(...pays(S.pick)) : say('This computer. No AI company gets your questions.', '这台电脑。你的问题不会发给任何 AI 公司。'); };
 const wrong = (w) => { put($('#key-note'), w ?? ['', '']); $('.field').classList.toggle('wrong', Boolean(w)); w ? $('#key').setAttribute('aria-invalid', 'true') : $('#key').removeAttribute('aria-invalid'); if (w) $('#key').focus(); };
 const keep = () => { S.said = ['Nothing was changed.', '没有做任何更改。']; show('settings'); };
 async function go() {
@@ -1189,7 +1189,7 @@ const SCREENS = {
   connect() {
     main.innerHTML = `<section class="screen">${h1('Connect your glasses', '连接你的眼镜')}${P('', '', 'lead')}
       <div class="setup near phone-code"><div><ol class="numbers">
-      <li>${T('Once, in any browser: sign in at <b>hub.evenrealities.com</b> with your Even account. This adds <b>Scan QR</b> to the Even app. Close the app fully and reopen it.', '只需一次，用任何浏览器：用 Even 账号登录 <b>hub.evenrealities.com</b>，Even 应用里就会多出 <b>Scan QR</b>（扫描二维码）。然后完全关闭 Even 应用，再重新打开。')}</li>
+      <li>${T('Once, in any browser: sign in at <b>hub.evenrealities.com</b> with your Even account. This adds <b>Scan QR</b> to the Even app. Close the app fully and reopen it.', '只需做一次：在任意浏览器中打开 <b>hub.evenrealities.com</b>，用 Even 账号登录，Even 应用里就会多出 <b>Scan QR</b>（扫描二维码）。然后完全关闭 Even 应用，再重新打开。')}</li>
       <li>${T('Put the phone on this computer’s Wi-Fi.', '让手机和这台电脑连接同一个 Wi-Fi。')}</li>
       <li>${T('In the Even app, open <b>Even Hub</b>, tap <b>Scan QR</b> and scan this code.', '在 Even 应用里打开 <b>Even Hub</b>，点 <b>Scan QR</b>，扫描这个二维码。')}</li></ol>
       </div><div class="scan">${code()}${P(...KEEP, 'small')}</div><div class="even">${P(...EVEN, 'small soft')}${P('At work, ask IT before you connect.', '如果是公司的电脑，连接前请先问 IT 部门。', 'small')}</div></div><p class="buttons near row"></p></section>`;
@@ -1207,7 +1207,7 @@ const SCREENS = {
       return own();
     }
     if (!S.who && S.want) return SCREENS.wait();
-    main.innerHTML = `<section class="screen">${S.who ? h1(`${n} answers`, `由 ${n} 回答`) + P(...(firm ? pays(S.who) : ['On this computer. No AI company gets your questions.', '在这台电脑上，没有 AI 公司会收到你的问题。']), 'lead did') : h1('This works without an AI', '这些不用 AI') + P('This is what your glasses show. Questions are not answered yet.', '眼镜上显示的就是这样。现在还不能回答问题。', 'lead')}
+    main.innerHTML = `<section class="screen">${S.who ? h1(`${n} answers`, `由 ${n} 回答`) + P(...(firm ? pays(S.who) : ['On this computer. No AI company gets your questions.', '在这台电脑上，你的问题不会发给任何 AI 公司。']), 'lead did') : h1('This works without an AI', '这些不用 AI') + P('This is what your glasses show. Questions are not answered yet.', '眼镜上显示的就是这样。现在还不能回答问题。', 'lead')}
       ${S.said ? P(...S.said, 'near') : ''}${display()}<div class="says">${btn('timer', 'Set a timer for ten minutes', '设一个十分钟的计时')}${btn('list', 'Shopping list with milk and eggs', '购物清单：牛奶和鸡蛋')}</div>${field(S.who ? ['Or ask a question', '或者提一个问题'] : TYPE)}
       <p class="buttons near row">${old || S.code ? btn('connect', 'Show the code for the phone', '显示手机用的二维码') : btn('connect', 'Connect your glasses', '连接你的眼镜')}${S.who ? '' : link('choose', 'Choose who answers', '选择由谁回答')}</p></section>`;
     S.said = null; S.who ? rest() : timer(10); own();
@@ -1221,11 +1221,11 @@ const SCREENS = {
     const opt = (group, value, on, name, line) => `<label class="option"><input type="radio" name="${group}" value="${value}"${on ? ' checked' : ''}><span>${T(...name)}${line ? T(...line, 'small', `id="${group}-${value}"`) : ''}</span></label>`;
     const who = !a ? P(...(S.want ? ['LM Studio, once it is here', 'LM Studio，准备好之后'] : ['Nobody yet', '还没有'])) + P(...WITHOUT, 'small soft')
       : a.firm ? P(a.name, a.name) + P(...pays(S.who), 'small soft') + P('The last few questions and answers go along. What was sent stays sent.', '最近几次问答会一起发送。已发送的内容无法收回。', 'small soft') + (S.want ? P(`LM Studio is on its way. Until it is here, ${a.name} still answers.`, `LM Studio 正在准备。在这之前，仍由 ${a.name} 回答。`, 'small') : '')
-        : P('LM Studio, on this computer', 'LM Studio，在这台电脑上') + P('No AI company gets your questions. LM Studio keeps them in its own log files until you delete those, in the folder .lmstudio, server-logs.', '没有 AI 公司会收到你的问题。LM Studio 会把问题记在自己的日志文件里，直到你删除它们：在 .lmstudio 文件夹的 server-logs 里。', 'small soft');
+        : P('LM Studio, on this computer', 'LM Studio，在这台电脑上') + P('No AI company gets your questions. LM Studio keeps them in its own log files until you delete those, in the folder .lmstudio, server-logs.', '你的问题不会发给任何 AI 公司。LM Studio 会把问题记在自己的日志文件里，直到你删除它们：在 .lmstudio 文件夹的 server-logs 里。', 'small soft');
     main.innerHTML = `<section class="screen">${h1('Settings', '设置')}${S.said ? `<p class="lead ink" role="status" data-en="${esc(S.said[0])}" data-zh="${esc(S.said[1])}">${now(...S.said)}</p>` : ''}<div class="parts">
-      ${part(['Who answers', '谁来回答'], who + btn('again', 'Run the set-up again', '重新设置一遍') + P('It asks only who answers, and starts from what you have now.', '只问由谁回答，从你现在的选择开始。', 'small soft under'))}
+      ${part(['Who answers', '谁来回答'], who + btn('again', 'Run the set-up again', '重新设置一遍') + P('It asks only who answers, and starts from what you have now.', '只会重新问你由谁来回答，并从你现在的选择开始。', 'small soft under'))}
       ${part(['Hearing', '语音识别'], `<div role="radiogroup" data-label-en="Hearing" data-label-zh="语音识别">${opt('hear', 'std', S.better === 'no', ['Standard', '标准'], ['Your voice becomes text on this computer.', '语音在这台电脑上转成文字。'])}
-        ${opt('hear', 'better', S.better !== 'no', ['Hears better', '听得更准'], ['Fewer mistakes, above all in Mandarin and noise. Downloads 243 MB once, then runs on this computer. Its licence says “for reference and learning purposes only”: read it before using it for work.', '错误更少，尤其是普通话和嘈杂的地方。只下载一次，243 MB，之后在这台电脑上运行。它的许可写明“仅供参考和学习”：用于工作之前请先阅读。'])}</div><div id="hear-more" role="status"></div>`)}
+        ${opt('hear', 'better', S.better !== 'no', ['Hears better', '听得更准'], ['Fewer mistakes, above all in Mandarin and noise. Downloads 243 MB once, then runs on this computer. Its licence says “for reference and learning purposes only”. On 24 December 2026 its maker added: “Commercial use is permitted.” Read it before using it for work.', '错误更少，尤其是普通话和嘈杂的地方。只下载一次，243 MB，之后在这台电脑上运行。许可写明“仅作为参考和学习使用”。2026 年 12 月 24 日，模型作者补充说明：“允许商用”。用于工作前请先阅读。'])}</div><p class="small" style="margin:4px 0 0 32px">${T('Read the licence', '阅读许可', 'a', 'class="text" target="_blank" rel="noopener" href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE"')}</p><div id="hear-more" role="status"></div>`)}
       ${part(['Notes and reminders', '笔记和提醒'], `<div role="radiogroup" data-label-en="Notes, and reminders for other days" data-label-zh="笔记和其他日子的提醒">${opt('notes', 'off', !S.notes, ['Do not keep', '不保存'], ['New notes, and reminders for other days, are not kept.', '不保存新的笔记和其他日子的提醒。'])}${opt('notes', 'on', S.notes, ['Keep', '保存'], ['Kept in a file on this computer until you delete them.', '保存在这台电脑的一个文件里，直到你删除。'])}</div>`)}
       ${part(['Phone', '手机'], P(...(S.scan ? ['Needs the new code. Scan it once.', '需要新的二维码，扫描一次即可。'] : old ? ['Your phone came with the new code.', '手机已经用上新的二维码。'] : ['Connect a phone with the code.', '用二维码连接手机。'])) + btn('connect', 'Show the code', '显示二维码'))}
       ${part(['Updates', '更新'], P('CanUEven looks for updates only when you ask.', '只有你要求时，CanUEven 才会检查更新。') + btn('look', 'Look for an update', '检查更新') + '<p id="looked" class="small soft" role="status" hidden></p>')}</div></section>`;
@@ -1235,7 +1235,7 @@ const SCREENS = {
     hear(S.better !== 'no');
   },
 };
-function hear(want) { const el = $('#hear-more'); if (!el) return; el.innerHTML = !want ? '' : S.better === 'no' ? `<p class="buttons" style="gap:4px 20px">${btn('better', 'Download it, 243 MB', '下载，243 MB')}${T('Read the licence', '阅读许可', 'a', 'class="text" target="_blank" rel="noopener" href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE"')}</p>` : S.better === 'coming' ? P('Downloading, 243 MB. Until it is here, the standard hearing works.', '正在下载，243 MB。在这之前使用标准识别。', 'small') : P('In use now.', '已在使用。', 'small'); }
+function hear(want) { const el = $('#hear-more'); if (!el) return; el.innerHTML = !want ? '' : S.better === 'no' ? `<p class="buttons" style="gap:4px 20px">${btn('better', 'Download it, 243 MB', '下载，243 MB')}</p>` : S.better === 'coming' ? P('Downloading, 243 MB. Until it is here, the standard hearing works.', '正在下载，243 MB。在这之前使用标准识别。', 'small') : P('In use now.', '已在使用。', 'small'); }
 // how the AI stands, written where a person is while it comes. Nobody is taken away from the code or a timer
 function waiting() {
   const wait = $('.going'), row = $('.row'), still = S.who ? AI[S.who].name : '';
