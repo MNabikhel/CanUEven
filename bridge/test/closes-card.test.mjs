@@ -1,12 +1,22 @@
 // "No thanks" over a card (an offer to tap, or what was taken along) closes that card. What runs behind it stays as it is.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { together } from './fixtures/together.mjs';
 import { saysNo, saysYes } from '../features/closes-card.mjs';
 
 let g;
 before(async () => { g = await together(); });
 after(async () => { await g?.close(); });
+/** A CanUEven whose clock says noon, at every hour of the day. */
+async function atNoon(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-closes-')), file = path.join(dir, 'ahead'); fs.writeFileSync(file, String(new Date().setHours(12, 0, 0, 0) - Date.now()));
+  const d = await together({ nodeArgs: ['--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href], env: { TEST_CLOCK_FILE: file } });
+  t.after(async () => { await d.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  return d;
+}
 const OFFER = 'My wife wants me to set a timer for twenty minutes', NO = ['no thanks', 'No, thank you.', 'cancel', 'cancel that', 'stop', 'not now', 'forget it', 'never mind', '不要', '不用了，谢谢', '取消', '别', '算了'];
 const running = () => g.tools.timers.map((t) => t.label);
 
@@ -143,7 +153,8 @@ test('"stop the focus tree" says that its reminder still comes, and does not cla
   await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
   assert.match((await g.say('stop the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
 });
-test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
+test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async (t) => {
+  const g = await atNoon(t);                                                 // in the evening it asks "AM or PM?" first, rightly
   for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
     const first = await g.say('Remind me to water the plants'); assert.match(first.reply, /When/i, first.reply);
     const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
