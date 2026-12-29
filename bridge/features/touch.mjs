@@ -3,7 +3,11 @@
 // not ready too. How far the phone got is kept here as well, for the steps on Home.
 import { sent } from '../providers.mjs';
 import { hostOnInternet, lanInterfaces, hasSpeech } from '../lib.mjs';
-import { isHere } from './said.mjs';
+import { isHere, LEAVES, ZH_LEAVES } from './said.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
+import { companyFor } from '../builder/model.mjs';
+import { ZH as PRIVACY_ZH, goesToo } from '../glasses/privacy.js';
+import { wordsIn } from '../glasses/language.js';
 import { heardWords } from './interpreter.mjs';
 import { GROUPS, SAYINGS } from '../glasses/sayings.js';
 import { askedBefore, pictureHeld } from './photo.mjs';
@@ -18,7 +22,7 @@ const DROP = '(?:forget|delete|erase|clear|wipe)', MINE = '(?:questions|answers|
 const EN = [
   ['help', /^(?:help|help me|i need help|(?:show|open)(?: me)?(?: the)? help|what (?:else )?can you do(?: for me)?|what (?:else )?can you help(?: me)? with|what are you able to do|what (?:else )?can i (?:say|ask)(?: to)? you|what (?:else )?can (?:these|the|my) glasses do|show me what you can do|show me around)$/i],
   ['guide', /^(?:(?:show|start|repeat|open)(?: me)? )?(?:the )?(?:first steps?|tour|tutorial|introduction)(?: again)?$/i],
-  ['hold', new RegExp(`^(?:what (?:do|did|have) you (?:hold|held|fold|keep|kept|store|stored|save|saved|remember|remembered|record|recorded)(?: (?:about|on|of) me)?|what do you (?:know about|have on) me|do you (?:keep|store|save|record|remember) (?:me|this|anything|everything|my ${MINE}|what i (?:say|said|ask))|are you (?:recording|listening)(?: to)?(?: me)?(?: now| right now)?|is (?:the |your )?(?:microphone|mic) on(?: now| right now)?|where do my ${MINE} go|who can (?:see|hear|read) (?:my ${MINE}|what i (?:say|ask)))$`, 'i')],
+  ['hold', new RegExp(`^(?:what (?:do|did|have) you (?:hold|held|fold|keep|kept|store|stored|save|saved|remember|remembered|record|recorded)(?: (?:about|on|of) me)?|what do you (?:know about|have on) me|do you (?:keep|store|save|record|remember) (?:me|this|anything|everything|my ${MINE}|what i (?:say|said|ask))|are you (?:recording|listening)(?: to)?(?: me)?(?: now| right now)?|is (?:the |your )?(?:microphone|mic) on(?: now| right now)?|where do my ${MINE} go|who can (?:see|hear|read) (?:my ${MINE}|what i (?:say|ask))|${LEAVES})$`, 'i')],
   ['forget', new RegExp(`^(?:${DROP} (?:everything|it all|all of it|all of this|everything (?:(?:that )?you (?:know|have|hold|keep|kept|saved|stored|remember) )?(?:about|on|of|from) me|(?:everything|all) (?:i|we)(?: have|'ve)?(?: just)? (?:said|asked|talked about)|(?:everything|all)(?: that)? i(?: have|'ve)? told you|(?:all )?(?:of )?my data|your memory)|forget all)(?: now)?$`, 'i')],
   ['new', new RegExp(`^(?:(?:${DROP}|end|reset) (?:${TALK}|what we(?: have|'ve)?(?: just)? (?:said|talked about))|(?:(?:start|begin)(?: a)? )?(?:new|fresh) (?:conversation|chat|topic)|start (?:over|again from the beginning)|change (?:the )?(?:topic|subject))$`, 'i')],
   ['model', /^(?:which|what) (?:ai |language )?model (?:is this|are you|do you use|are you using|is (?:this|it) using|am i (?:using|talking to))$/i],
@@ -46,6 +50,7 @@ const ZH = [
   ['help', /^(?:帮助|帮帮我|打开帮助|显示帮助|你(?:还)?(?:能|会|可以)(?:帮我)?(?:做|干)?(?:什么|些什么|哪些事)|你(?:还)?有(?:什么|哪些)功能|我(?:还)?(?:能|可以)问(?:你)?(?:什么|些什么)|我(?:还)?(?:能|可以)对你说(?:什么|些什么))$/u],
   ['guide', /^(?:再)?(?:看|看看|显示|打开)?(?:一下|一遍)?(?:新手)?(?:教程|入门|第一步)$/u],
   ['hold', /^(?:你(?:都)?(?:保存|存|记住|记录|留)了?(?:我的?)?(?:什么|些什么|哪些东西)|你(?:知道|了解)我(?:的)?什么|你(?:在|会|有没有|没有)(?:录音|听|听我说话)|麦克风(?:现在)?(?:是)?开着的?|我的问题(?:会)?(?:发|送|传)到哪里?|谁能(?:看到|听到)(?:我的问题|我说的话))$/u],
+  ['hold', new RegExp(`^(?:${ZH_LEAVES})$`, 'iu')],
   ['forget', new RegExp(`^(?:${ZH_DROP}${ZH_ALL}|把?${ZH_ALL}(?:都|全)?${ZH_DROP})$`, 'u')],
   ['forget', new RegExp(`^${ZH_DROP}我(?:告诉|跟)(?:过)?你(?:说)?(?:过)?的?(?:一切|所有|全部)(?:的)?(?:东西|内容|事情?|话)?$`, 'u')],
   ['new', new RegExp(`^(?:(?:${ZH_DROP}|结束|重置)(?:这个|这次|刚才的|我们的|所有)?${ZH_TALK}|(?:忘掉|忘记|忘了)(?:我)?刚才说的(?:话)?|(?:开始|来)?(?:一?个)?新的?(?:对话|聊天|话[题題])|[换換]个话[题題]|重新开始)$`, 'u')],
@@ -54,7 +59,7 @@ const ZH = [
 ];
 const ZH_FIRST = [['help', /^(?:(?:这个|这|眼镜)?(?:要)?怎么(?:用|使用)|使用说明|我(?:还)?(?:能|可以|该|应该)说(?:些)?什么)$/u], ['hold', /^(?:谁能(?:看到|听到)(?:这个)?|这(?:个)?(?:是)?(?:私密|保密)的)$/u]];
 // Traditional characters in the words above, so that one spelling of each pattern is enough
-const PLAIN = Object.fromEntries('嗎吗 剛刚 幫帮 請请 煩烦 給给 顯显 開开 還还 會会 個个 麼么 問问 說说 話话 記记 錄录 刪删 關关 這这 誰谁 聽听 對对 談谈 結结 傳传 發发 鏡镜 東东 們们 裡里 裏里 麥麦 風风 應应 該该 數数 據据 條条'.split(' ').map((p) => [...p]));
+const PLAIN = Object.fromEntries('嗎吗 剛刚 幫帮 請请 煩烦 給给 顯显 開开 還还 會会 個个 麼么 問问 說说 話话 記记 錄录 刪删 關关 這这 誰谁 聽听 對对 談谈 結结 傳传 發发 鏡镜 東东 們们 裡里 裏里 麥麦 風风 應应 該该 數数 據据 條条 離离 內内 電电 腦脑 雲云 聯联 網网 軟软 聲声 題题'.split(' ').map((p) => [...p]));
 const first = (list, s) => { const found = list.find(([, is]) => is.test(s)); return found ? { do: found[0] } : null; };
 const plain = (s) => [...s].map((ch) => PLAIN[ch] ?? ch).join('');
 
@@ -152,12 +157,22 @@ function span(ms, zh) {
   return minutes < 1 ? (zh ? '不到一分钟' : 'less than a minute') : zh ? `${Math.round(n * 10) / 10} ${chinese}` : many(Math.round(n * 10) / 10, one);
 }
 
+/** What goes elsewhere beside the questions for the AI, in the words of the other screens (glasses/privacy.js). While
+ *  Work IQ is on, no question is looked up at a service. */
+function elsewhere({ cfg, folder }, zh) {
+  let services = { outside: [], told: false };
+  if (folder) try { const c = connectorsFor(folder); services = { outside: cfg.workIq ? [] : c.outside(), told: c.mayTell(cfg) }; } catch { /* a damaged file: the screen Connectors says so */ }
+  return { looks: services.outside.length > 0 || Boolean(cfg.workIq),
+    too: goesToo({ llm: { cloud: cfg.provider.cloud, provider: cfg.provider.name }, services }, cfg.builder?.provider.cloud ? companyFor(cfg.builder) : '', zh ? wordsIn('zh', PRIVACY_ZH) : undefined) };
+}
+
 /** What CanUEven holds, in sentences: { lines, more }. lines: what is saved, what is remembered, where questions go. more: what
  *  starts a new screen. The page adds what it holds itself (a timer, a list) after the second line. */
 export async function heldPages(ctx, features = ctx.features ?? []) {
   const zh = inChinese(ctx), { cfg } = ctx, { provider } = cfg, apps = ctx.apps?.() ?? 0, far = farAway(cfg), say = (en, chinese) => (!zh ? en : cfg.chinese === 'traditional' ? inTaiwan(chinese) : chinese);
   const { lines: kept, disk, questions: more } = await heldBy(ctx, features), n = questions(ctx) + more, short = inShort(disk, apps, zh), time = span(cfg.forgetAfterMs, zh);
   const onServer = cfg.sttMode === 'server' && !isHere(cfg.sttUrl), byCommand = cfg.sttMode === 'command', open = ctx.encrypted === false && !ctx.here;
+  const { looks, too } = elsewhere(ctx, zh), only = looks ? ['', ''] : ['only ', '只'];
   // what has no short form for the first line stands there itself, when it is all there is
   const alone = short.what ? [] : short.rest;
   return {
@@ -166,7 +181,8 @@ export async function heldPages(ctx, features = ctx.features ?? []) {
       n ? say(`Your last ${n === 1 ? 'question and its answer' : `${n} questions and answers`} are remembered for ${time}.`, `最近的 ${n} 组问答会保留 ${time}。`) : say('No questions are remembered.', '没有记住任何问题。'),
       provider.cloud ? say(`Questions go to ${provider.name} over the internet. Its terms say what it keeps.`, `问题会通过互联网发给 ${provider.name}，由它的条款决定保存什么。`)
         : far ? say(`Questions go over the internet to the model server you set up, ${far}.`, `问题会通过互联网发给你设置的模型服务器 ${far}。`)
-          : isHere(cfg.llmUrl) ? say('Questions go only to the model on your computer.', '问题只交给你电脑上的模型。') : say('Questions go only to the model on your own network.', '问题只交给你局域网里的模型。'),
+          : isHere(cfg.llmUrl) ? say(`Questions go ${only[0]}to the model on your computer.`, `问题${only[1]}交给你电脑上的模型。`) : say(`Questions go ${only[0]}to the model on your own network.`, `问题${only[1]}交给你局域网里的模型。`),
+      ...too.map((line) => say(line, line)),
       ...(cfg.workIq ? [say('Work questions are also looked up in Microsoft 365, through Work IQ.', '工作问题还会通过 Work IQ 在 Microsoft 365 里查找。')] : []),
       ...(open && ctx.sealed ? [say('On this Wi-Fi your words are hidden from people who only listen, not from someone who tampers with the network.', '在这个 Wi-Fi 上，只是监听的人看不到你的话，但篡改网络的人仍然可以。')]
         : open ? [say('The connection between this phone and the computer is not encrypted.', '手机和电脑之间的连接没有加密。')] : []),

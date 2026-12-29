@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { watched, fakeModel } from './fixtures/watch.mjs';
 
 const KEY = 'sk-made-up-Schluesselbart';
@@ -101,6 +102,34 @@ test('the date and time go along only with a question about them; of a long talk
   await w.ask('What is worth seeing in the sky tonight?'); assert.match(last(), date);
   for (const n of ['one', 'two', 'three', 'four', 'five']) await w.ask(`Tell me a story about number ${n}`);
   assert.match(last(), /number four/); assert.doesNotMatch(last(), /Wintergarten/);
+});
+
+// "What do you send to Anthropic?" was itself sent to Anthropic
+test('what goes where is answered on this computer, on the glasses and in the chat, whoever answers', async (t) => {
+  const far = await service(t), web = { id: 'todoist', name: 'Todoist', kind: 'web', made: 1, secret: { address: 'https://todoist.example/mcp' } };
+  const ASKED = ['What do you send to Anthropic?', 'Do you send my questions to OpenAI?', 'Does anything leave this computer?', '你会把什么发给 Anthropic？', '有内容会离开这台电脑吗？'];
+  const openai = { PROVIDER: 'openai', OPENAI_API_KEY: KEY, OPENAI_BASE_URL: far.url, LLM_MODEL: 'made-up/model' }, claude = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: far.url.replace('/v1', '') };
+  const iq = { WORK_IQ: '1', WORK_IQ_VIA: 'program', WORK_IQ_CMD: `"${process.execPath}" "${fileURLToPath(new URL('./fixtures/fake-workiq.mjs', import.meta.url))}"` };
+  // [settings, connected services, what both have to say, what neither may]
+  for (const [env, list, says, never] of [
+    [{}, [], /on your computer|on this computer|电脑/, /go to (?:OpenAI|Anthropic)|Todoist|Microsoft/],
+    [{ LLM_URL: far.url.replace('127.0.0.1', '192.168.254.254') }, [], /your (?:own )?network|网/, /only to the model on your computer|answered on this computer/i],
+    [openai, [web], /OpenAI[^]*Todoist/, /only to the model|answered on this computer/i],
+    [{ PROVIDER: 'anthropic', LLM_MODEL: 'made-up', ...claude }, [], /Anthropic/, /only to the model|answered on this computer/i],
+    [{ PROVIDER: 'copilot', COPILOT_REQUESTS_KEY: 'github_pat_made_up', COPILOT_TEST_URL: far.url.replace('/v1', '') }, [], /GitHub/, /only to the model|answered on this computer/i],
+    [{ BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'made-up', ...claude }, [], /(?:App wishes go to|应用的要求会发送给) Anthropic/, /OpenAI/],
+    [iq, [web], /Microsoft 365/, /Todoist|answered on this computer/i],
+  ]) {
+    const w = await watched(t, { env, before: (dir) => { fs.mkdirSync(path.join(dir, 'kept'), { recursive: true }); fs.writeFileSync(path.join(dir, 'kept', 'connectors.json'), JSON.stringify({ list })); } });
+    const pc = { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } }, posts = () => far.got.filter((r) => r.method === 'POST').length + w.model.asked.length + w.model.refused.length, before = posts();
+    for (const text of ASKED) {
+      const { reply } = await w.ask(text, pc), chat = await w.post('chat/say', { text, language: /[\u3400-\u9fff]/.test(text) ? 'zh' : 'en', at: { screen: 'home' } }, pc), { line } = JSON.parse(chat.text.trim().split('\n').at(-1));
+      for (const said of [reply, line.text]) { assert.match(said, says, text); assert.doesNotMatch(said, never, text); }
+    }
+    assert.equal(posts(), before, 'no question went to any model');
+  }
+  // a question about such a company is an ordinary one
+  const w = await watched(t, { env: openai }), n = far.asked.length; assert.equal((await w.ask('What does Anthropic do?')).reply, 'Four.'); assert.equal(far.asked.length, n + 1);
 });
 
 // A BREACH, found with this check: answer() in server.mjs takes the settings when a question's turn comes, not when it

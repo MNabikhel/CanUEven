@@ -12,6 +12,14 @@ export const settingsChanged = (ctx, since, zh = ctx.zh) => (since === ctx.since
 export const isHere = (url) => { try { const h = new URL(url).hostname; return h === 'localhost' || isLoopbackAddress(h.replace(/^\[|\]$/g, '')); } catch { return false; } };
 export const whereIs = (url) => (isHere(url) ? 'here' : isLocalUrl(url) ? 'network' : hostOnInternet(url) || 'network');
 
+// "What do you send to Anthropic?", "Does anything leave this computer?": whole sentences only, for the glasses (touch.mjs) and
+// the chat (chat/understand.mjs). They are answered here, and are not sent to the company they ask about.
+const AI = '(?:anthropic|claude|open ?ai|chat ?gpt|(?:github )?copilot|github|microsoft|(?:the )?(?:internet|cloud))', IT = '(?:you|canueven|this app|the app)';
+const MINE = '(?:anything|something|my (?:questions?|answers?|voice|words|data|conversations?|recordings)|what i (?:say|ask))';
+export const LEAVES = `what (?:(?:data|information) )?(?:do|does) ${IT} (?:send to|share with) ${AI}|tell me what you (?:send to|share with) ${AI}|(?:do|does) ${IT} (?:send ${MINE} to|share ${MINE} with) ${AI}|what (?:is|gets) sent to ${AI}|(?:is|are) ${MINE} sent to ${AI}|(?:do|does) ${MINE} (?:go to ${AI}|leave (?:this|my|the) computer)|what leaves (?:this|my|the) computer`;
+const ZH_AI = '(?:anthropic|claude|openai|chatgpt|(?:github)?copilot|github|microsoft|微软|互联网|云端)', ZH_SENDS = `(?:发送|传送|发|传)(?:给|到)${ZH_AI}`, ZH_MINE = '我(?:的(?:问题|提问|话|声音|数据)|说的话)', ZH_WHAT = '(?:什么|哪些)(?:内容|东西|数据)?';
+export const ZH_LEAVES = `你会?把${ZH_WHAT}${ZH_SENDS}|你会?(?:发送|传送|发|传)${ZH_WHAT}(?:给|到)${ZH_AI}|${ZH_WHAT}会?(?:被)?${ZH_SENDS}|你?(?:会不会|会)把${ZH_MINE}${ZH_SENDS}|${ZH_MINE}(?:会不会|会)?(?:被)?${ZH_SENDS}|(?:有(?:没有)?)?(?:什么|哪些)?(?:内容|东西|数据)会?离开(?:这台|我的)电脑|有?什么会离开(?:这台|我的)电脑`;
+
 const LONGEST_ITEM = 80;                   // characters in one line
 
 // ---- numbers and times as people say them ---------------------------------------------

@@ -206,8 +206,9 @@ export const ACTIONS = {
   'look.privacy': {
     kind: 'chat', place: '', about: 'Where questions and answers go', label: say('Where do questions go?', '提问会发到哪里？'),
     async run(hands) {
-      const [health, pc] = [await hands.health(), await hands.phone()];
-      return say(privacyOf(health, pc.wishesTo).text, privacyOf(health, pc.wishesTo, wordsIn('zh', PRIVACY_ZH)).text);
+      const [health, pc] = [await hands.health(), await hands.phone()], goes = privacyOf(health, pc.wishesTo);
+      // nothing goes anywhere: the written help says that, and how the answer gets to the glasses
+      return goes.title === 'Private' ? { help: 'what-leaves' } : say(goes.text, privacyOf(health, pc.wishesTo, wordsIn('zh', PRIVACY_ZH)).text);
     },
   },
   'look.kept': {
