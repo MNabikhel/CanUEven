@@ -203,3 +203,10 @@ test('over a slow connection the opener never comes back over the app that was m
     } finally { await g.close(); }
   }
 });
+
+test('a point that was counted while the answer to the touch got lost: the glasses do not make anybody touch again', async (t) => {
+  const g = await together(); t.after(g.close);
+  await g.say('open score'); for (let i = 0; i < 3; i++) await g.down(); await g.tap(); const before = g.screen();
+  g.loses = 'app-touch'; g.tools.up(); const seen = []; for (let i = 0; i < 80; i++) { await g.pass(1); if (g.screen() !== seen.at(-1)) seen.push(g.screen()); await new Promise((r) => setTimeout(r, 25)); }
+  assert.notEqual(g.screen(), before, 'the point is there'); assert.ok(seen.every((s) => !/arrive/.test(s)), seen.join('\n--\n'));
+});

@@ -919,6 +919,14 @@ test('adding a to-do is asked in one sentence, with the words and the day', asyn
   await page.shows(/here/); await page.touch('tap'); await page.shows(/wants to use/); await page.touch('tap');
   await page.shows(/add this to your to-do list \([^]*\)\?\n+Buy tea\n+Due: Friday,? 25 December 2099/); await page.touch('no'); await page.shows(/over/);
 });
+test('on the phone: a touch whose result is on the display is not said to be lost, though its own answer was', async () => {
+  let at = 1e12, n = 1, lose, held = []; let screen = ''; const view = () => ({ id: 's', n, lines: ['Counter', '', `${n} today`, '', 'Tap: one more'] }), soon = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+  const tools = makeTools({ draw: (t) => { screen = t; }, now: () => at, get: (name) => (!name.startsWith('app-look') ? Promise.resolve({}) : Number(new URL(`http://x/${name}`).searchParams.get('n')) === n ? new Promise((r) => held.push(r)) : Promise.resolve(view())),
+    post: (name) => { if (name !== 'app-touch') return Promise.resolve({}); n++; for (const r of held.splice(0)) r(view()); return new Promise((_, no) => { lose = () => no(new Error('lost')); }); } });
+  const pass = async (s) => { for (let i = 0; i < s; i++) { at += 1000; tools.tick(); await soon(); } };
+  tools.take({ kind: 'app', do: 'run', app: { id: 'c', name: 'Counter' }, lang: 'en', view: view() }); await pass(2);
+  tools.tap(); await soon(); assert.match(screen, /2 today/); lose(); await soon(); await pass(1); assert.match(screen, /2 today/); assert.match(screen, /Tap: one more$/, 'nor asked about');
+});
 test('how to leave a drawn app is said until the wearer has done it twice', () => {
   let known = false, picture; const done = [], view = { id: 's', n: 1, lines: ['x'], picture: { shapes: [], bottom: 'Tap: more', words: 'x' } };
   const tools = makeTools({ draw: (t, full, p) => { picture = p; }, get: async () => ({}), post: async () => ({}), closing: { known: () => known, done: () => { done.push(1); } } });
@@ -982,8 +990,8 @@ test('on the phone: after a gap the open app is back within seconds, without a t
   const g = counting(); await g.pass(1); await g.tap(); assert.match(g.on, /2 today/);
   g.cut(); await g.pass(5); assert.match(g.on, /does not answer|reach the computer/); g.away = false; await g.pass(5); assert.match(g.on, /2 today/);
 });
-test('on the phone: a touch that did not arrive is said for a moment, and is not sent again by itself', async () => {
-  for (const [lang, says] of [['en', /^That touch did not arrive\.$/], ['zh', /^刚才的触碰没有传到电脑。$/], ['zh-Hant', /^剛才的觸碰沒有傳到電腦。$/]]) for (const picture of [false, true]) {
+test('on the phone: a touch whose answer did not come is asked about for a moment, and is not sent again by itself', async () => {
+  for (const [lang, says] of [['en', /^Did that arrive\? Look first\.$/], ['zh', /^刚才的触碰收到了吗？先看一下。$/], ['zh-Hant', /^剛才的觸碰收到了嗎？先看一下。$/]]) for (const picture of [false, true]) {
     const g = counting({ lang, picture }); await g.pass(1);
     g.noTouch = true; await g.tap(); assert.match(g.on, /1 today/, 'the screen stays'); assert.match(g.bottom, says); assert.ok(widthOf(g.bottom) <= LINE_WIDTH);
     g.noTouch = false; await g.pass(5); assert.equal(g.bottom, 'Tap: one more'); assert.equal(g.touches, 0);

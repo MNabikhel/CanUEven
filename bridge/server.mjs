@@ -686,13 +686,13 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
     later: (more = {}) => featureContext({ text, typed, encrypted, sealed, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null, exact = false }) => {
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null, exact = false, free = null }) => {
       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
       if (namesApp(text)) {
         held = true;
         return Promise.reject(Object.assign(new Error(zh ? '没有发送任何内容。你提到了一个应用：请单独用一句话问它。' : 'Nothing was sent. You named one of your apps: ask about it in a sentence of its own.'), { held: true }));
       }
-      return inTurn(async () => {
+      const work = async () => {
         // the settings can have changed while it waited: nothing goes to a service on the internet that is no longer chosen.
         // The model of now takes over when it is nearer; what was asked of a near one never moves to the internet.
         notElsewhere(cameWith, zh);
@@ -707,6 +707,8 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         let sofar = '', content, stopped = '';
         await loadScripts();
         startAnswer();
+        let over = () => { over = () => {}; endAnswer(); };                 // once: when it is written, or when the next one may begin (free)
+        free?.then(() => over());
         try {
           let message, refused;
           ({ message, refused } = await use.provider.ask({
@@ -721,14 +723,18 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
           const cut = show && sofar && !off.aborted && (e.tooLong || e.slow);   // as in answer(): what is being read stays
           if (!cut && (!stop.signal.aborted || off.aborted)) throw e;   // stopped here on purpose: everything needed has arrived
           content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
-        } finally { endAnswer(); }
+        } finally { over(); }
         if (stopped === 'length') ranOut?.();                              // the longest length allowed: the end is missing
         // the line it was in the middle of is no card, row, item or step
         if (stopped === 'length' && !show && !asIs && content.includes('\n')) content = content.slice(0, content.lastIndexOf('\n') + 1);
         if (whole && stopped === 'length') return '';
         const { answer: said } = splitReply(content, '', { tidy: false });
         return asIs ? said : inChosenScript(said, chinese);
-      });
+      };
+      if (!free) return inTurn(work);
+      // free: from then on it is written beside what is asked next, as an app is built beside it. It holds nothing of the conversation
+      let written;
+      return inTurn(() => { written = work(); return Promise.race([written, free]); }).then(() => written);
     },
   };
 }
@@ -2534,6 +2540,7 @@ async function api(req, res, route, query) {
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
     noteOrder(null, ctx);
+    live?.write({ question: true });                                      // nothing is done for it: a lost answer may be asked for again
     const { reply, model, usedWorkIq, order, offered, looked, refused: refusedLater, unsent, sight, meant } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true, offerTo }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
