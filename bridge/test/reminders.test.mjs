@@ -535,10 +535,10 @@ test('a reminder or timer called off in Chinese by its words or length, and none
 });
 
 /** The page alone, with a computer that answers what the check says. */
-function alone(answers, held) {
+function alone(answers) {
   const got = { screen: '', sent: [] }; let at = 1e12;
   got.tools = makeTools({
-    draw: (s) => { got.screen = s; }, home: () => { got.screen = ''; }, now: () => at, held,
+    draw: (s) => { got.screen = s; }, home: () => { got.screen = ''; }, now: () => at,
     get: (name, ms) => (name === 'reminders-due' ? answers.due(ms) : name === 'app-reminders' && answers.apps ? answers.apps() : new Promise(() => {})),
     post: async (name, body) => { got.sent.push([name, body]); return answers[name] ? answers[name](body) : { ok: true }; },
   });
@@ -627,18 +627,6 @@ test('an OK given elsewhere brings back what the reminder had covered, and leave
   r = { due: [], waits: true }; await p.pass(12); assert.match(p.screen, /Call Sam/); r = {}; await p.pass(12); assert.match(p.screen, /Call Sam/, 'an answer that says nothing of it');
   r = { due: [] }; await p.pass(12); assert.match(p.screen, /^Set this reminder\?[\s\S]*Call the bank/); assert.deepEqual(p.sent, []);
   await p.tap(); r = { due: [DUE] }; await p.pass(40); assert.match(p.screen, /Call Sam/, 'due again: it rings again');
-});
-test('the computer cannot be reached: a saved reminder the page already holds rings on time, once, and its OK is told when the computer is back', async () => {
-  let r = { due: [] }, down = false, held = [{ kind: 'reminder', from: 'reminders', id: 'h', title: 'Call Sam', start: 1e12 + 60000, lang: 'en' }];
-  const p = alone({ due: async () => { if (down) throw new Error("Can't reach the computer."); return r; }, 'reminders-seen': () => { if (down) throw new Error("Can't reach the computer."); return { ok: true }; } }, () => held);
-  await p.pass(40); down = true; assert.equal(p.screen, ''); await p.pass(15); assert.equal(p.screen, '', 'not before its time');
-  await p.pass(20); assert.match(p.screen, /^Reminder\n[\s\S]*Call Sam\n\nTap: OK$/);
-  await p.tap(); await p.pass(40); assert.equal(p.screen, '', 'its OK holds'); down = false; r = { due: [{ ...DUE, id: 'h', missed: true }] }; await p.pass(12);
-  assert.equal(p.screen, '', 'not once more as missed'); assert.deepEqual(p.sent.filter(([n]) => n === 'reminders-seen').at(-1), ['reminders-seen', { ids: ['h'], hidden: [] }]);
-  const told = p.sent.length; r = { due: [] }; await p.pass(30); assert.equal(p.sent.length, told, 'told once');
-  // one whose time had come before the computer last answered was dealt with there; and after "forget everything" nothing held rings
-  held = [{ ...held[0], id: 'old', start: 1e12 }]; down = true; await p.pass(30); assert.equal(p.screen, '');
-  down = false; await p.pass(12); held = [{ ...held[0], id: 'next', title: 'Next', start: 1e12 + 260000 }]; p.tools.forgetAll(); down = true; await p.pass(120); assert.equal(p.screen, '');
 });
 test('the notes file held for a moment: the reminder waits for its words, and is never deleted unread', async () => {
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);

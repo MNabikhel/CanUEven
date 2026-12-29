@@ -728,7 +728,6 @@ function endTool() { askedOver = cardShown; notice = null; tools.away(); toolBut
 // when the computer cannot be reached; day.js marks what is old and drops it.
 const DAY_MS = 5 * 60000, DAY_SOON_MS = 20000, DAY_TRIES = 3, DAY_HELD_MS = 54 * 60000;
 const NO_DAY = { pieces: [], calendars: {}, calendar: false, readAt: 0, partly: false };
-let dueMark;                               // which reminders the computer has now, as it said with what is due (features/reminders.mjs)
 let known = NO_DAY, dayAsked = -Infinity, dayAsks = 0, dayWait = DAY_MS, dayTries = 0;
 async function askDay() {
   if (!glasses) return;                    // the page alone shows no picture of the day
@@ -741,7 +740,7 @@ async function askDay() {
   // what did not answer this time keeps what it said within the hour; what is not named any more was taken away, and goes
   for (const id of silent) if (here - known.calendars[id] < DAY_HELD_MS) calendars[id] = known.calendars[id];
   const kept = known.pieces.filter((p) => late.includes(p.from) && (p.from === 'reminders' || p.from in calendars)), times = Object.values(calendars);
-  known = { mark: got.mark, ahead: (here - got.now) || 0, pieces: [...got.pieces, ...kept], calendars, calendar: times.length > 0, readAt: times.length ? Math.min(...times) : 0, partly: silent.some((id) => !(id in calendars)) };
+  known = { mark: got.mark, pieces: [...got.pieces, ...kept], calendars, calendar: times.length > 0, readAt: times.length ? Math.min(...times) : 0, partly: silent.some((id) => !(id in calendars)) };
   dayTries = silent.length ? dayTries + 1 : 0;
   dayWait = dayTries && dayTries <= DAY_TRIES ? DAY_SOON_MS : DAY_MS;      // a slow one is often there a moment later
 }
@@ -857,10 +856,7 @@ const tools = makeTools({
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
   // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here
-  // after a change that the page has not read yet (one was removed, or their words may no longer be shown here) it holds none
-  // rings: its time by this phone's clock, which can differ from the computer's: it rings here at the moment it would there
-  held: () => (dueMark === known.mark ? known.pieces.filter((p) => p.from === 'reminders').map((p) => ({ ...p, rings: p.start + known.ahead })) : []),
-  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due') { run = r?.run ?? run; dueMark = r?.mark; } if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due') run = r?.run ?? run; if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); if (/^(?:reminders|day|did)-/.test(name)) askDay(); return r; }),
   ask: (text) => askText(text), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,
