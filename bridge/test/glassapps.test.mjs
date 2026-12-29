@@ -1320,14 +1320,18 @@ test('a change that cannot be saved costs no earlier version, however often it i
   const store = makeGlassStore(dir), about = { name: 'Count', about: 'Counts.' }, code = (n) => `export default (app) => { app.show(['${n}']); };`;
   const id = store.save('', about, code(1)); for (let n = 2; n <= 12; n++) store.save(id, about, code(n));
   const before = path.join(dir, id, 'before'), all = () => fs.readdirSync(before).sort().map((n) => [n, ...['app.js', 'about.json'].map((f) => fs.readFileSync(path.join(before, n, f), 'utf8'))]), was = all(), now = store.code(id); assert.equal(was.length, 10);
+  // A file that is held is tried again after a moment. Here it stays held, so that moment is counted and not waited for; for one that is really held it is.
+  let held = false, waits = 0; const really = Atomics.wait;
+  t.mock.method(Atomics, 'wait', (...a) => { if (!held) return really.apply(Atomics, a); held = false; waits++; return 'timed-out'; });
   for (const [error, which] of [['EBUSY', 'app.js'], ['ENOSPC', 'app.js'], ['EPERM', 'about.json'], ['ENOSPC', 'before']]) {
-    const rename = fs.renameSync, stop = t.mock.method(fs, 'renameSync', (from, to) => { const rel = path.relative(path.join(dir, id), String(to)); if (rel === which || (which === 'before' && /^before.*about\.json$/.test(rel))) throw Object.assign(new Error(error), { code: error }); return rename(from, to); });
-    for (let i = 0; i < 12; i++) assert.throws(() => store.save(id, about, code(99)));
+    const rename = fs.renameSync, stop = t.mock.method(fs, 'renameSync', (from, to) => { const rel = path.relative(path.join(dir, id), String(to)); if (rel === which || (which === 'before' && /^before.*about\.json$/.test(rel))) { held = true; throw Object.assign(new Error(error), { code: error }); } held = false; return rename(from, to); });
+    waits = 0; for (let i = 0; i < 12; i++) { assert.throws(() => store.save(id, about, code(99))); held = false; }
+    assert.equal(waits, error === 'ENOSPC' ? 0 : 12 * 5, `${error} at ${which}: a held file is tried five times more, a full disk is not`);
     stop.mock.restore(); assert.deepEqual(all(), was, `${error} at ${which}`); assert.equal(store.code(id), now);
   }
   // the new code is in, its other file is held, and the old code cannot be put back: the copy is all there is of it, and stays
-  { let n = 0; const rename = fs.renameSync, stop = t.mock.method(fs, 'renameSync', (from, to) => { const rel = path.relative(path.join(dir, id), String(to)); if (rel === 'about.json' || (rel === 'app.js' && n++)) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return rename(from, to); });
-    assert.throws(() => store.save(id, about, code(99))); stop.mock.restore(); assert.deepEqual(all().slice(0, -1), was); assert.equal(all().at(-1)[1], now); store.undo(id); assert.equal(store.code(id), now); assert.deepEqual(all(), was); }
+  { let n = 0; const rename = fs.renameSync, stop = t.mock.method(fs, 'renameSync', (from, to) => { const rel = path.relative(path.join(dir, id), String(to)); if (rel === 'about.json' || (rel === 'app.js' && n++)) { held = true; throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); } held = false; return rename(from, to); });
+    assert.throws(() => store.save(id, about, code(99))); held = false; stop.mock.restore(); assert.deepEqual(all().slice(0, -1), was); assert.equal(all().at(-1)[1], now); store.undo(id); assert.equal(store.code(id), now); assert.deepEqual(all(), was); }
   store.save(id, about, code(13)); assert.deepEqual(all().slice(0, -1), was.slice(1), 'one change leaves one earlier version'); assert.equal(all().at(-1)[1], now);
   store.undo(id); assert.equal(store.code(id), now);
 });
