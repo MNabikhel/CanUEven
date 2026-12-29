@@ -6,7 +6,7 @@ const WORDS = {
     fresh: 'Something new', remove: 'Take back or remove', which: 'Which one?', keysList: 'Tap: open   Swipe: move', keysRemove: 'Tap: choose   Swipe: move', stop: 'Leave all as it is',
     cut: 'Last noted: {t}', keysCut: 'Tap: no   Up: only that time   Down: all',
     never: 'Not noted yet', now: 'just now', ago: '{t} ago', today: 'today', yesterday: 'yesterday', before: 'Before that:', about: 'Most often {t} apart',
-    ask: 'Did you do it now?', askEarlier: 'Did you do it {t}?', keysAsk: 'Tap: yes   Up: earlier   Down: back', noted: 'Noted: {t}', keysNoted: 'Tap: my list   Down: undo', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '),
+    ask: 'Did you do it now?', askEarlier: 'Did you do it {t}?', keysAsk: 'Tap: yes   Up: earlier   Down: back', noted: 'Noted: {t}', keysNoted: 'Tap: my list   Swipe: undo', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '),
     full: '20 things fit. Remove one first.', not: ['Nothing was noted.', 'Say what you did, not what you did not.'], vague: ['When was that? Say it with the time:', '"took the pill at eight" or', '"took the pill two hours ago"'], unknown: 'Nothing noted for:', near: 'Not noted: {n}. Close to it:', also: 'Also: {n}, {t}', keysBack: 'Tap: my list',
   },
   zh: {
@@ -14,13 +14,13 @@ const WORDS = {
     fresh: '添加新的', remove: '撤回或删除', which: '哪一项？', keysList: '轻点：打开   滑动：移动', keysRemove: '轻点：选择   滑动：移动', stop: '都不改',
     cut: '最近一次：{t}', keysCut: '轻点：不删   上滑：只删这次   下滑：全删',
     never: '还没有记录', now: '刚刚', ago: '{t}前', today: '今天', yesterday: '昨天', before: '更早：', about: '通常隔{t}',
-    ask: '是现在做的吗？', askEarlier: '是{t}做的吗？', keysAsk: '轻点：是   上滑：更早   下滑：返回', noted: '已记下：{t}', keysNoted: '轻点：列表   下滑：撤回', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+    ask: '是现在做的吗？', askEarlier: '是{t}做的吗？', keysAsk: '轻点：是   上滑：更早   下滑：返回', noted: '已记下：{t}', keysNoted: '轻点：列表   滑动：撤回', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
     full: '最多20项，请先删除一项。', not: ['什么都没有记。', '请说做了什么，不要说没做什么。'], vague: ['是什么时候？请带上时间说：', '“八点吃了药”或', '“两小时前吃了药”'], unknown: '没有记录：', near: '没有记录：{n}。相近的有：', also: '还有：{n}，{t}', keysBack: '轻点：列表',
   },
 };
 const ms = (g) => g.now().getTime();
 const MIN = 60000, HOUR = 60 * MIN;
-// view: list, remove (choose one), cut (what to take away), one (did you do it?), noted, message
+// view: list, remove (choose one), cut (what to take away), one (did you do it?), noted, look (what a question found), message
 let w, zh, things = [], at = 0, view = 'list', open = null, when = 0, busy = false, since = 0, note = 0, before = [], message = [], deaf = false, asked = null;
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 let clock = String;                        // g.time: the way the phone writes it
@@ -322,6 +322,14 @@ function noteIt(g) {
   if (!things.includes(open)) things.push(open);
   view = 'noted'; keep(g);
 }
+/** Takes back what was just noted, and asks again whether it was done. */
+function undo(g) {
+  open.times = before; note = 0; when = 0; view = 'one';
+  if (!before.length) things = things.filter((t) => t !== open);
+  keep(g);
+}
+/** Do the words say that it is done? "Took the pill" does, "take the pill" does not. */
+const isDone = (name) => (/[\u4e00-\u9fff]/.test(name) ? /[了过過完]/.test(name) : /^(?!\S*eed\b)\S+ed\b/i.test(name) || (Object.hasOwn(FORMS, name.split(' ')[0].toLowerCase()) && !/^taking\b/i.test(name)));
 function ready(g) {
   clock = (t) => g.time(t);
   zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
@@ -338,7 +346,10 @@ async function speak(g) {
   else if (said.name) {
     if (said.asks) { const m = meant(said); if (m.near) look(said, w.keysBack); else if (m.thing) { see(m.thing); asked = m; } else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1 && !whole) tell(w.vague);
     else if (!found && things.length >= 20) tell([w.full]);
-    else see(found ?? { name: said.name, times: [] }, Math.max(0, said.time));
+    else {
+      see(found ?? { name: said.name, times: [] }, Math.max(0, said.time));
+      if (said.time !== -1 && isDone(said.name) && (found || chore(said.name))) noteIt(g);      // at once, as when it is said with the app closed
+    }
   }
   draw(g);
 }
@@ -377,7 +388,7 @@ app({
   up(g) {
     if (busy) return;
     since = ms(g);
-    if (view === 'one') { const ago = (ms(g) - (when || ms(g))) / MIN; when = (when || ms(g)) - (ago < 30 ? 5 : ago < 120 ? 15 : 60) * MIN; } else if (view === 'cut') {
+    if (view === 'noted') undo(g); else if (view === 'one') { const ago = (ms(g) - (when || ms(g))) / MIN; when = (when || ms(g)) - (ago < 30 ? 5 : ago < 120 ? 15 : 60) * MIN; } else if (view === 'cut') {
       open.times.shift();
       if (!open.times.length) things = things.filter((t) => t !== open);
       keep(g); back();
@@ -387,11 +398,7 @@ app({
   down(g) {
     if (busy) return;
     since = ms(g);
-    if (view === 'noted') {
-      open.times = before; note = 0; when = 0; view = 'one';
-      if (!before.length) things = things.filter((t) => t !== open);
-      keep(g);
-    } else if (view === 'one') back();
+    if (view === 'noted') undo(g); else if (view === 'one') back();
     else if (view === 'cut') { things = things.filter((t) => t !== open); keep(g); back(); } else if (view !== 'message' && things.length) at = Math.min(rows().length - 1, at + 1);
     draw(g);
   },

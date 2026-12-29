@@ -47,3 +47,18 @@ test('Last Time: "when did I feed the baby" and 花浇了吗 are heard, without 
   for (const q of ['when did I start school', 'when did we land on the moon', '什么时候浇花', '我们什么时候浇花最好', '什么时候换的工作', '你吃了吗', '饭吃了吗']) assert.ok(!(await hears('last-time', q, { at, kept }))?.mine, `for the AI: ${q}`);
   for (const [said, name] of [['我两小时前给猫喂了药', '给猫喂了药'], ['我八点给奶奶量了血压', '给奶奶量了血压']]) assert.equal((await hears('last-time', said, { at })).kept.things[0].name, name);
 });
+test('Last Time: what is said to the open app is noted at once, as with the app closed, and a swipe either way takes it back', async () => {
+  for (const back of ['up', 'down']) {
+    const a = open('last-time', { at, says: ['watered the plants an hour ago', 'I fed the cat'] });
+    await a.start(); await a.tap(); assert.match(a.text, /^Watered the plants\n1 h ago, today 16:00\n[^]*Noted: today 16:00\nTap: my list {3}Swipe: undo$/);
+    const again = open('last-time', { at, kept: structuredClone(a.kept) }); await again.start(); assert.match(again.text, /> Watered the plants/, 'closed right after it: it is kept');
+    await a[back](); assert.match(a.text, /^Watered the plants\nNot noted yet/); assert.deepEqual(a.kept.things, []);
+  }
+  const zh = open('last-time', { at, lang: 'zh', says: ['一小时前浇了花'] }); await zh.start(); await zh.tap(); assert.match(zh.text, /已记下：今天 16:00\n轻点：列表 {3}滑动：撤回$/); assert.equal(zh.kept.things[0].name, '浇了花');
+});
+test('Last Time: it still asks when the words do not say that it is done, or name no everyday chore', async () => {
+  for (const [lang, said] of [['en', 'take the pill'], ['en', 'feed the baby'], ['en', 'the pill'], ['en', 'went to the dentist'], ['en', 'took too many pills'], ['zh', '吃药'], ['zh', '去了牙医那里']]) {
+    const a = open('last-time', { at, lang, says: [said] }); await a.start(); await a.tap(); assert.match(a.text, /Did you do it now\?|是现在做的吗？/, said); assert.equal(a.kept.things, undefined, said);
+  }
+  const old = open('last-time', { at, kept: list(['Took the pill', 9]), says: ['take the pill'] }); await old.start(); await old.down(); await old.tap(); assert.match(old.text, /^Took the pill\n9 h ago[^]*Did you do it now\?/); assert.equal(old.kept.things[0].times.length, 1);
+});
