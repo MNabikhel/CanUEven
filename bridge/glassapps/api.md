@@ -225,6 +225,7 @@ there before is back. about.json says which sentences, and the part `said` in th
 | answers anything else | done. It must have called `g.draw` or `g.show`; the last one counts. |
 
 - `said` runs **instead of** `start`, in an app that has just been read: `this` is empty, so load with `g.load` what it needs.
+- `found.known` true: a note the wearer kept fits the question too. Last Time and Meeting Pilot answer `false` then unless they have the answer; no other app is asked so.
 - With `found.ask` true it only looks: draw how things stand. What it saves is thrown away. After an undo it is called once more with the same
   words and `ask` true, for the picture from before. `false` is fine there.
 - It may use `g.load`, `g.save`, `g.draw`, `g.show`, `g.remind`, `g.home`, `g.now`, `g.time` and `g.lang`. `g.ask`, `g.use`, `g.listen` and `g.close`

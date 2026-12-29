@@ -20,6 +20,7 @@ import { correction } from '../answers.mjs';
 import { ownOff, offSaid, OFF } from './off.mjs';
 import { glassApps } from './glassapps.mjs';
 import { mayHear, whatFits } from '../glassapps/hears.mjs';
+import { appKnows } from './hears.mjs';
 
 export const FILE = 'remembered.json';
 export const LONGEST = 1500;               // characters in one thing kept
@@ -606,6 +607,7 @@ export default {
     const items = ctx.zh ? await Promise.all(kept.items.map(async (i) => ({ ...i, text: await ctx.script(i.text), question: i.question && await ctx.script(i.question), was: i }))) : kept.items;
     const found = find(items, asked.about, { part: Boolean(asked.sure), others: Boolean(asked.others), parking: Boolean(asked.parking) }).map((i) => i.was ?? i);
     if (!found.length && !asked.sure) return null;
+    if (asked.do === 'show' && !asked.sure && await appKnows(text, found.map((i) => i.text), ctx)) return null;      // "what did I note about the plants?" is sure, and still finds it
     const toAi = asked.do === 'show' && (pictureHeld() || asked.others || (asked.own ? !asked.sure && !asked.plain : !found.length) || (asked.own && ctx.cfg.workIq));
     // not said in as many words: a tap sends the question on to the AI. The same while Work IQ is on, which may know more, and
     // while a picture is held, which may be what was meant.

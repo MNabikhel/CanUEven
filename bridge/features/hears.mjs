@@ -74,6 +74,18 @@ export async function takeHeard(ctx, onlyWaiting = false) {
   return r?.ok ? { ok: true, app: h.it.app, view: r.view } : { ok: false };
 }
 
+/** "When did I last water the plants?" with a note that the plants need water: does an app have the answer? Asked are only the two that
+ *  say no when they have none (found.known, api.md); then the note is still the better answer (kept.mjs). So is one that tells of the
+ *  thing itself, "I took my pill at nine": it may be newer than what the app has. */
+export async function appKnows(text, notes, ctx) {
+  const { store, runner } = glassApps(ctx);
+  for (const app of store.list().filter((a) => ['last-time', 'meeting-pilot'].includes(a.id) && mayHear(a) && !appOff(ctx, a))) {
+    const f = await whatFits(text, app, { script: ctx.script }), it = f?.found.ask && await runner.say(app.id, f.words, { ...f.found, known: true }, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) }).catch(() => null);
+    if (it && !it.sealed && !(await Promise.all(notes.map((n) => whatFits(n, app, { script: ctx.script })))).some((n) => n && !n.found.ask)) return true;
+  }
+  return false;
+}
+
 /** "I'm leaving at seven" is Home By's when it has a day from today, and Door Run's otherwise. */
 function oneOfTheLeavers(mine, runner) {
   if (!['home-by', 'door-run'].every((id) => mine.some((w) => w.app === id))) return mine;
