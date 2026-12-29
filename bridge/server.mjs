@@ -1264,7 +1264,7 @@ function sayHeard() {
  *  download would not help. e: the library's own error, for this window only. */
 function notOpened(e) {
   console.log(`The speech model could not be opened: ${withoutPaths(e?.message ?? e, 'the reason given names a folder of this computer, so it is left out here')}`);
-  return Object.assign(new Error('The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.'), { notOpened: true });
+  return Object.assign(new Error('The speech model could not be opened on this computer. Close CanUEven (its start window too) and start it again; if that does not help, restart the computer.'), { notOpened: true });
 }
 let translated = null;                                                     // asked once: the screens look every few seconds
 const noSpeechPart = async (e) => new Error(speechPartMessage(e, process.platform, process.arch, await (translated ??= isTranslated())));

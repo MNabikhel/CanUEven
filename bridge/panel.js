@@ -1555,7 +1555,7 @@ form.addEventListener('submit', async (e) => {
     windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
       ? settings.window.problem
         ? `Saved, but the window cannot be fetched yet: ${settings.window.problem}. Until then CanUEven opens in the web browser.`
-        : settings.window.here ? 'Saved. It opens in its own window from the next start: close CanUEven, then start it again.' : 'Saved. It opens in its own window from the next start: close CanUEven, then start it again. The first time, the window is downloaded.'
+        : settings.window.here ? 'Saved. It opens in its own window from the next start: close CanUEven (its start window too, not only this page), then start it again.' : 'Saved. It opens in its own window from the next start: close CanUEven (its start window too, not only this page), then start it again. The first time, the window is downloaded.'
       : 'Saved. It opens in the web browser from the next start.';
     if (edits === sent) {
       drawSettings();
@@ -1596,7 +1596,7 @@ function drawUpdate() {
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
   else if (newer) text = upd.checkout ? `Version ${newer} is available. This copy is a Git checkout, so the app leaves its files alone: update it with "git pull".` : `Version ${newer} is available.`;
-  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. Close CanUEven and start it again to install it.`; kind = 'good'; }
+  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. Close CanUEven (its start window too, not only this page) and start it again to install it.`; kind = 'good'; }
   else if (upd.failed) { text = `Version ${upd.failed.version} was not installed at the last start: ${upd.failed.why}. Nothing was changed. You can download it again.`; kind = 'bad'; }
   else if (found) { text = 'This is the newest version.'; kind = 'good'; }
   note('update-note', text, kind);

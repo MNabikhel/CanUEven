@@ -334,7 +334,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77,
 // part that never arrived. Ordinary files that are damaged are repaired by a start (app/parts.mjs).
 const FETCH_AGAIN = 'close CanUEven, delete the folder node_modules inside the bridge folder, and start CanUEven again '
   + 'while connected to the internet (this takes a few minutes).';
-const START_AGAIN = 'close CanUEven and start it again while connected to the internet (this can take a few minutes).';
+const START_AGAIN = 'close CanUEven (its start window too) and start it again while connected to the internet (this can take a few minutes).';
 
 /** Is this error one that the next start repairs: a file of a part that is here, but cut short or gone? */
 function nextStartRepairs(error) {

@@ -78,7 +78,7 @@ const line = (name, value) => {
 export function saveSettings(file, changes) {
   let lines = [];
   // the Settings screen sends all it shows, and that would be the usual settings over the real ones
-  if (unseen.has(file)) throw Object.assign(new Error('The settings file could not be opened when CanUEven started, so this screen shows the usual settings and nothing was changed. Close CanUEven and start it again: your own settings are then back.'), { status: 500 });
+  if (unseen.has(file)) throw Object.assign(new Error('The settings file could not be opened when CanUEven started, so this screen shows the usual settings and nothing was changed. Close CanUEven (its start window too, not only this page) and start it again: your own settings are then back.'), { status: 500 });
   try { lines = readLines(file).split(/\r?\n/); } catch (e) {
     // Only a missing file is a first save: writing over a file that is there but could not be
     // read would throw away every key and setting in it.
