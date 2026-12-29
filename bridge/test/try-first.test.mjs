@@ -232,6 +232,17 @@ test('three sentences pressed quickly are done in that order, also when the firs
   await until('the list, last', async () => /milk[\s\S]*eggs/.test(await words(page)));
 });
 
+test('a sentence was pressed, and before it is even asked one goes to Settings or forgets the conversation: one stays there, and nothing comes back', { skip: why }, async (t) => {
+  const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
+  const slow = async () => { let looked = 0; await page.route('**/pc/own-apps*', async (r) => { looked++; await new Promise((ok) => { setTimeout(ok, 700); }); await r.continue(); }); return () => looked > 0; };
+  await sums(page, [12, 12], [12, 13]); await page.locator('#chat').getByText('Earlier', { exact: true }).click();
+  let looking = await slow(); await page.evaluate(() => document.querySelectorAll('#home-sentences button')[2].click()); await until('it is looked up', looking);
+  await page.locator('#chat').getByText('Forget it now', { exact: true }).click(); await page.waitForTimeout(2000); assert.doesNotMatch(await words(page), /milk/, 'forgotten');
+  await page.unroute('**/pc/own-apps*'); looking = await slow(); await page.evaluate(() => document.querySelectorAll('#home-sentences button')[0].click()); await until('it is looked up', looking);
+  await page.locator('#menu [data-go="settings"]').click(); await page.waitForTimeout(2000); assert.equal(await open_(page), 'settings');
+  assert.deepEqual(page.faults, []);
+});
+
 test('forgetting the conversation: a late answer is thrown away, and a timer or an app that is open stays', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
   const forget = async () => { await sums(page, [12, 12], [12, 13]); await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
