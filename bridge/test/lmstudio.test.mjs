@@ -759,6 +759,25 @@ test('LM Studio loads its model while the speech model is being opened, not afte
   }
 });
 
+test('a second start while the first one loads the model asks LM Studio for nothing', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-twice-')), l = smallLm([{ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] }]), at = await l.on(), bridgePort = await freePort();
+  let loadIt; l.held = new Promise((r) => { loadIt = r; });
+  const start = () => spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { stdio: 'ignore', env: cleanEnv({
+    HOME: home, USERPROFILE: home, DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(bridgePort), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0',
+    LLM_URL: `http://127.0.0.1:${at}/v1`, STT_URL: '', STT_CMD: 'x' }) });
+  const first = start(), ended = new Promise((r) => { first.once('exit', r); });
+  try {
+    await until('the first start asking for its model', () => l.loads === 1, 20000);
+    const second = start(), code = await new Promise((r) => { second.once('exit', r); });
+    assert.equal(code, 0, 'the second start sees the first one and ends');
+    await sleep(200);
+    assert.equal(l.loads, 1, 'only the first one asked');
+  } finally {
+    loadIt(); first.kill(); await ended; await l.off();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('LM Studio without a model at the start is asked for none, and a model put there later is not called broken', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-none-yet-')), l = smallLm(), at = await l.on(), bridgePort = await freePort();
   let said = '';
@@ -836,12 +855,12 @@ test("lms is started without CanUEven's keys or the bridge key", { skip: process
 function smallLm(models = []) {
   const out = { models, asked: [], chats: 0 }, server = http.createServer((req, res) => {
     let text = ''; req.on('data', (c) => { text += c; });
-    req.on('end', () => {
+    req.on('end', async () => {
       const answer = (o, status = 200) => { res.writeHead(status, json); res.end(JSON.stringify(o)); }, asked = text ? JSON.parse(text) : {};
       if (req.url === '/api/v1/models') return answer({ models: out.models });
       if (req.url === '/api/v1/models/download') { out.asked.push(asked.model); return answer({ job_id: 'j', status: 'downloading' }); }
       if (req.url.startsWith('/api/v1/models/download/status/')) return answer({ job_id: 'j', status: 'downloading', downloaded_bytes: 1, total_size_bytes: 2 });
-      if (req.url === '/api/v1/chat') { out.loads = (out.loads ?? 0) + 1; const m = out.models.find((x) => x.key === asked.model); if (m && !out.noRoom) { m.loaded_instances = [{ id: m.key, config: { context_length: 16384 } }]; return answer({ model_instance_id: m.key, output: [] }); } return answer({ error: { type: 'model_load_failed', message: 'insufficient memory' } }, 500); }
+      if (req.url === '/api/v1/chat') { out.loads = (out.loads ?? 0) + 1; await out.held; const m = out.models.find((x) => x.key === asked.model); if (m && !out.noRoom) { m.loaded_instances = [{ id: m.key, config: { context_length: 16384 } }]; return answer({ model_instance_id: m.key, output: [] }); } return answer({ error: { type: 'model_load_failed', message: 'insufficient memory' } }, 500); }
       if (req.url === '/v1/chat/completions') { out.chats++; return answer({ choices: [{ message: { role: 'assistant', content: 'Paris.' } }] }); }
       answer({}, 404);
     });
