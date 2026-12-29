@@ -465,7 +465,7 @@ const SAY = {
     late: 'Not done: that was too long ago. Say it once more.', unknown: 'Not done. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
     stay: 'Reminders saved for another day stay. To remove them, say: cancel all reminders.',
     noMove: 'There is no reminder like that. Nothing was changed.', ampm: 'AM or PM? Nothing was changed. Say it again with one of the two.', passedMove: 'That time has already passed. Nothing was changed.',
-    cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
+    cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:', insteadHidden: 'Instead of the one before.',
     second: (p) => `Nothing set. "${p}" sounds like a second reminder. Say each one by itself.`,
     unreadable: (file) => `The file with your reminders cannot be read: ${file}. Nothing was changed.`,
     head: 'Your reminders:', none: 'There is no reminder like that.', which: 'More than one reminder is like that. Say more of its words.', nothing: 'Reminder', missed: ' (missed)',
@@ -488,7 +488,7 @@ const SAY = {
     empty: '你没有提醒。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
     stay: '其他日子的提醒还在。要删除，请说“取消所有提醒”。',
     noMove: '没有这样的提醒，什么都没有改。', ampm: '上午还是下午？什么都没有改。请带上再说一遍。', passedMove: '这个时间已经过了。什么都没有改。',
-    cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
+    cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：', insteadHidden: '替换前一个提醒。',
     second: (p) => `一个也没设。“${p}”像是第二个提醒。请一个一个地说。`,
     unreadable: (file) => `提醒的文件无法读取：${file}。什么都没有改。`,
     head: '你的提醒：', none: '没有这样的提醒。', which: '不止一个提醒符合。请多说几个字。', nothing: '提醒', missed: '（错过了）',
@@ -770,8 +770,11 @@ const reminders = {
       const again = asked.again || (ctx.corrected && latest && ctx.last?.turn === latest.turn);
       const before = again && latest?.item ? [latest.item, ...(latest.before ?? [])] : [];
       if (again) offers.delete(latest?.id);
-      const saved = before.length && (!kept.encryptedOnly || ctx.encrypted) ? readReminders(ctx.folder).find((i) => before.some((o) => same(i, o))) : null;
-      const words = [whenText(at, ctx, now), label || say.nothing, ...(saved ? [`${say.instead} ${whenText(saved.at, ctx, now)}`] : [])].join('\n');
+      const saved = before.length ? readReminders(ctx.folder).find((i) => before.some((o) => same(i, o))) : null;
+      // what goes on the tap is always said: its words too when they are other ones, and without either where they may not be shown
+      const other = saved && flat(simplifiedNow(saved.label)) !== flat(simplifiedNow(label)) ? ` ${short(saved.label || say.nothing, 40)}` : '';
+      const goes = !saved ? '' : kept.encryptedOnly && !ctx.encrypted ? say.insteadHidden : `${say.instead} ${whenText(saved.at, ctx, now)}${other}`;
+      const words = [whenText(at, ctx, now), label || say.nothing, ...(goes ? [ctx.zh ? await ctx.script(goes) : goes] : [])].join('\n');
       const id = offer({ item, before });
       latest = { turn: ctx.turn, asked: { day: asked.day, part: asked.part, time: asked.time, label: asked.label }, item, id, before, until: now + WAITS_MS };
       return { reply: [say.set, words, say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };

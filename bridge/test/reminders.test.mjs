@@ -275,6 +275,32 @@ test('"undo" after "cancel all reminders" and its tap brings back every one of t
   setClock(NOW); fs.rmSync(file, { force: true });
 });
 
+test('the card says before the tap which reminder goes: its words when they are other ones, and that one goes also where none may be shown', async () => {
+  for (const [first, said, line] of [
+    ['remind me friday at nine to call Sam', 'no, call Tom', 'Instead of: Friday 25 December, 9:00 Call Sam'], ['remind me friday at nine to call Sam', 'no monday', 'Instead of: Friday 25 December, 9:00'],
+    ['remind me friday at nine to call Sam', 'no, I said set a reminder for monday to water the plants', 'Instead of: Friday 25 December, 9:00 Call Sam'],
+    ['周五九点提醒我给小李打电话', '不是小李，是小王', '替换： 12月25日星期五 9:00 给小李打电话'], ['週五九點提醒我給小李打電話', '不是週五，是週六', '替换： 12月25日星期五 9:00'],
+  ]) {
+    fs.rmSync(file, { force: true });
+    const p = page(); await set(p, first);
+    const { tool } = await say(said);
+    assert.equal(tool.text.split('\n').at(-1), line, said);
+    p.tools.take(tool); p.fits(); assert.ok(p.screen.replace(/\s+/g, ' ').includes(line), p.screen);
+  }
+  for (const [first, said, line] of [['remind me friday at nine to call Sam', 'no monday', 'Instead of the one before.'], ['remind me friday at nine to call Sam', 'make it monday', 'Instead of the one before.'], ['周五九点提醒我看牙医', '不是周五，是周六', '替换前一个提醒。']]) {
+    fs.rmSync(file, { force: true });
+    const p = page(); await set(p, first);
+    await request('POST', 'pc/kept-switch', { encryptedOnly: true }, false);
+    const { tool } = await say(said);
+    await request('POST', 'pc/kept-switch', { encryptedOnly: false }, false);
+    assert.equal(tool.text.split('\n').at(-1), line, said);
+    p.tools.take(tool); await p.tap(); assert.equal(items().length, 1, said);
+  }
+  // nothing was set before: nothing goes
+  fs.rmSync(file, { force: true });
+  await say('remind me friday at nine to call Sam'); assert.equal((await say('no monday')).tool.text, 'Monday 28 December, 9:00\nCall Sam');
+});
+
 test('"no, make that ten" after a reminder for another day is about that reminder, and no timer is touched', async () => {
   fs.rmSync(file, { force: true });
   const p = page();
