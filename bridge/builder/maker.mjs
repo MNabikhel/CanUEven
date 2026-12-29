@@ -479,6 +479,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     passed() { put(looks, { id: '', at: 0, under: openHere().at(-1) ?? '' }); },
     openHere,
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
+    /** The app that was finished last since CanUEven was started and is still there: { id, name, change, at }, or null. */
+    lastDone: () => { const d = [...done].reverse().find(([id]) => !jobs.has(id) && store.list().some((a) => a.id === id)); return d ? { id: d[0], name: store.get(d[0]).name, change: d[1].change, at: d[1].at } : null; },
     jobs: () => [...jobs.values()].map(view),
     /** Its words stay out of the log and away from cloud services. */
     marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch (e) { return e.status !== 404; } },      // cannot be read: rather too careful

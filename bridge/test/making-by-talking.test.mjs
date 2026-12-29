@@ -87,3 +87,18 @@ test('with a cloud service, a wish for the computer said on the glasses waits un
   const there = async () => (await g.call('apps')).apps.map((a) => [a.request, a.state, a.wished]);
   assert.deepEqual((await there()).sort(), [['ping pong game', 'failed', true], ['乒乓球游戏', 'failed', true]].sort()); assert.equal(g.sent.length, 0);
 });
+
+test('"is my app ready yet?" is answered from what is so: being made, ready, not made, or nothing is being made', async (t) => {
+  const g = await together(); t.after(() => g.close());
+  const asks = ['is my app ready yet?', '我的应用好了吗？', '我的應用做好了嗎'];
+  for (const [i, none] of [/^No app is being built right now\. To see yours, say "show my apps"\.$/, /^现在没有在制作应用。/, /^现在没有在制作应用。/].entries()) assert.match((await g.say(asks[i])).reply, none);
+  let go; g.answers.push(new Promise((r) => { go = r; })); await g.say('make me an app that shows my bin days'); await g.doubleTap();
+  assert.match((await g.say(asks[0])).reply, /^Still being built, \d+:\d\d so far\./); assert.match((await g.say(asks[1])).reply, /^还在制作/);
+  go(reply('Bin Day', 'bins')); await until(async () => !(await g.call('pc/own-apps')).jobs.length); await g.pass(3); await g.doubleTap();
+  const r = await g.say('is the app done?'); assert.equal(r.reply, '"Bin Day" is ready. To open it, say "open Bin Day".'); assert.match(await g.tap(), /bins: 0/, 'and a tap opens it');
+  assert.equal((await g.say(asks[1])).reply, '“Bin Day”做好了。要打开它，请说“打开Bin Day”。');
+  g.answers.push({ refused: 'made up trouble' }); await g.say('make me an app that shows my shifts'); await until(async () => (await g.call('pc/own-apps')).jobs.some((j) => j.state === 'failed'));
+  assert.match((await g.say(asks[0])).reply, /^It could not be built\. .*made up trouble/);
+  // about something else it stays a question for the AI
+  for (const other of ['is dinner ready yet?', 'is my app ready for the app store?']) assert.equal((await g.say(other)).reply, 'An ordinary answer.', other);
+});
