@@ -236,6 +236,45 @@ test('a day or a time put right after the tap takes the place of the reminder ju
   setClock(NOW); fs.rmSync(file, { force: true });
 });
 
+test('"undo" after "cancel all reminders" and its tap brings back every one of them, today\'s and the saved ones', async () => {
+  const labels = () => items().map((i) => i.label).sort(), runs = (p) => p.tools.timers.map((t) => t.label || t.seconds).sort();
+  /** A sentence with all that the page says of its tools, as app.html does it. */
+  const on = async (p, text) => {
+    setClock(time + 2000); p.tools.away();
+    const { json } = await request('POST', 'ask-text?zone=UTC', { text }, true, { 'X-Tools': Buffer.from(JSON.stringify({ about: p.tools.about, has: p.tools.has, timers: p.tools.timers, hour12: false })).toString('base64') });
+    if (json.tool) p.tools.take(json.tool);
+    await p.wait(); return json;
+  };
+  const start = async (cancel = 'cancel all reminders', today = true) => {
+    setClock(NOW); fs.rmSync(file, { force: true }); await request('POST', 'reset', {});
+    const p = page(); await on(p, 'set a pasta timer for nine minutes');
+    if (today) for (const s of ['remind me at 8 pm to eat', 'remind me at 9 pm to run']) await on(p, s);
+    for (const s of ['remind me tomorrow at nine to call Zebedee', 'remind me on Friday at two to pay rent']) { await on(p, s); await p.tap(); }
+    assert.deepEqual([runs(p), labels()], [today ? ['eat', 'pasta', 'run'] : ['pasta'], ['Call Zebedee', 'Pay rent']]);
+    if (cancel) { await on(p, cancel); await p.tap(); }
+    return p;
+  };
+  for (const [cancel, back, today] of [['cancel all reminders', 'undo'], ['cancel all reminders', 'put it back'], ['cancel all reminders', 'undo that'], ['取消所有提醒', '撤销'], ['取消所有提醒', '撤銷'], ['cancel all reminders', 'undo', false]]) {
+    const p = await start(cancel, today); assert.deepEqual([runs(p), labels()], [['pasta'], []], cancel);
+    const r = await on(p, back);
+    assert.match(r.reply, /^(?:Back as it was\.|已恢复。)$/, `${back}: ${r.reply}`);
+    assert.deepEqual([runs(p), labels()], [today === false ? ['pasta'] : ['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']], back);
+  }
+  // one of them
+  let p = await start('cancel the rent reminder'); assert.deepEqual(labels(), ['Call Zebedee']);
+  await on(p, 'undo'); assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']]);
+  // before the tap nothing went; "never mind" takes nothing back; and an order or a question since is what "undo" is about
+  p = await start(''); await on(p, 'cancel all reminders'); await on(p, 'undo'); assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']]);
+  for (const said of [['never mind'], ['set a tea timer for five minutes', 'undo'], ['forget everything', 'undo']]) { p = await start(); for (const s of said) await on(p, s); assert.deepEqual(labels(), [], said.join()); }
+  // four minutes later they are gone for good, and with notes switched off since it is said that none came back
+  p = await start(); setClock(time + 4 * 60000); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await request('POST', 'pc/kept-switch', { on: false }, false);
+  const r = await on(p, 'undo'); assert.match(r.reply, /notes are switched off/); assert.deepEqual([runs(p), labels()], [['pasta'], []]);
+  await request('POST', 'pc/kept-switch', { on: true }, false);
+  assert.doesNotMatch(log, /Zebedee/);
+  setClock(NOW); fs.rmSync(file, { force: true });
+});
+
 test('"no, make that ten" after a reminder for another day is about that reminder, and no timer is touched', async () => {
   fs.rmSync(file, { force: true });
   const p = page();

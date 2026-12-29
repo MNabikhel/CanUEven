@@ -547,6 +547,18 @@ function offer(o) {
 
 /** For "never mind" (takeback.mjs): what waits for its tap is dropped. 'done' when the tap came first. */
 export const reminderDone = (id) => Boolean(offers.get(id)?.done);   // already tapped: "cancel that" is then for this file, which asks first
+/** For "undo" (takeback.mjs) soon after the tap that removed them: can they still come back? They are held in memory only. */
+const BACK_MS = 3 * 60000;
+export const removedJustNow = (id) => { const o = offers.get(id); return Boolean(o?.gone && Date.now() - o.doneAt <= BACK_MS); };
+/** Puts them back in the file. Answers '' when that is done, or what to say. */
+export async function putBackRemoved(id, ctx) {
+  const { on, unread } = switches(ctx.folder), say = ctx.zh ? SAY.zh : SAY.en, not = unread ? say[unread](path.join(ctx.folder, KEPT_FILE)) : on ? '' : say.off;
+  if (not) return ctx.zh ? ctx.script(not) : not;
+  const what = offers.get(id), items = readReminders(ctx.folder, 5);
+  write(ctx.folder, [...items, ...what.gone.filter((i) => !items.some((o) => o.id === i.id))]);
+  delete what.gone;
+  return '';
+}
 export function withdrawReminder(id) {
   if (offers.get(id)?.done) return 'done';
   offers.delete(id);
@@ -800,7 +812,7 @@ const reminders = {
       zh: `磁盘上：${n} 个其他日子的提醒。说“忘掉一切”就会清除。`,
     } : null;
   },
-  forget(why) { latest = null; if (why !== 'idle') for (const [id, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(id); },
+  forget(why) { latest = null; for (const o of offers.values()) if (!othersWait(o) || why === 'everything') delete o.gone; if (why !== 'idle') for (const [id, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(id); },
 
   /** For the screen before a company is chosen (panel/leaving.js): counted and removed, never read out. */
   pc: {
@@ -843,7 +855,11 @@ const reminders = {
       }
       if (what.until < Date.now()) return no('late');
       const items = readReminders(ctx.folder, 5);
-      if (what.ids) write(ctx.folder, items.filter((i) => !what.ids.includes(i.id)));
+      if (what.ids) {
+        write(ctx.folder, items.filter((i) => !what.ids.includes(i.id)));
+        what.gone = items.filter((i) => what.ids.includes(i.id)); what.doneAt = Date.now();
+        setTimeout(() => { delete what.gone; }, BACK_MS).unref();
+      }
       else {
         const { on, unread } = switches(ctx.folder);
         if (unread || !on) return no(unread ?? 'off');
