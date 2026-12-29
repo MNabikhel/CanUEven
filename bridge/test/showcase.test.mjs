@@ -99,6 +99,7 @@ test('the apps for work are drawn with one set of numbers: the same lines in eac
 
 test('three spaces that keep two things of a line apart arrive on the glasses; any other gap is one space', () => {
   assert.deepEqual(checkShapes([{ text: 'Plan   1/3\n\n of  all', at: [16, 18] }]).shapes.map((s) => s.text), ['Plan   1/3 of all']);
+  for (const id of fs.readdirSync(INCLUDED)) assert.doesNotMatch(JSON.stringify(JSON.parse(readFileSync(new URL(`${id}/sample.json`, INCLUDED), 'utf8')).zh), /\b[AP]M\b/, `${id}: a Chinese picture says AM or PM`);
   const { en } = JSON.parse(readFileSync(new URL('two-hour-plan/sample.json', INCLUDED), 'utf8')); assert.ok(en.shapes.some((s) => s.text === 'Plan   1/3'));
 });
 

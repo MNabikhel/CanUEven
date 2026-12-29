@@ -5,6 +5,7 @@
 import { loosen } from './words.mjs';
 import { apart, plain, thing } from './things.mjs';
 import { findLine } from '../glasses/list.js';
+import { ONLY_POINTS } from '../features/basics.mjs';
 
 export const TYPE = '(?:shopping|grocery|groceries|packing|check|to-?\\s?do|task)';
 export const ZH = /[\u3400-\u9fff]/u;
@@ -29,7 +30,7 @@ export const clean = (x) => String(x).trim()
 /** The things in "rice and the toilet paper", or null when it is something else. */
 export function things(x) {
   const zh = ZH.test(x), parts = String(x).split(zh ? /[、&]|还有|以及|[和跟与及]|\band\b/u : /[&]|\band then\b|\band\b|\bplus\b/).flatMap((p) => apart(clean(p))).map(clean).filter(Boolean);
-  const good = parts.every((p) => thing(p) >= 0 || (/\p{L}/u.test(p) && !NO_THING.test(p.replace(/\bto ?do\b/, '')) && !/^(?:one|two|three|four|five|six|seven|eight|nine|ten|(?:\w+teen|\w+ty)(?:[ -]\w+)?)$/.test(p) && (ZH.test(p) ? !ZH_NO_THING.test(p) && [...p].length <= (/[a-z]/i.test(p) ? 24 : 12) : words(p) <= 5)));
+  const good = parts.every((p) => thing(p) >= 0 || (!ONLY_POINTS.test(p) && /\p{L}/u.test(p) && !NO_THING.test(p.replace(/\bto ?do\b/, '')) && !/^(?:one|two|three|four|five|six|seven|eight|nine|ten|(?:\w+teen|\w+ty)(?:[ -]\w+)?)$/.test(p) && (ZH.test(p) ? !ZH_NO_THING.test(p) && [...p].length <= (/[a-z]/i.test(p) ? 24 : 12) : words(p) <= 5)));
   return parts.length && good ? parts : null;
 }
 

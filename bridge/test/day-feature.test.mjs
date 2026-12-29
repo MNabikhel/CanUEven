@@ -124,6 +124,20 @@ test('in the chat on the computer "what\'s next?" after an answer of the AI is a
   await type('How do I bake bread?'); assert.equal(await type("What's next?"), 'An ordinary answer.');
 });
 
+test('"how about the day after?" is the day after the one that was shown, with a calendar and without', async (t) => {
+  const g = await together(); t.after(() => g.close());
+  await g.call('pc/kept-switch', { on: true, encryptedOnly: false }); await g.say('remind me in two days at nine to call Sam'); await g.tap(); await g.pass(1);
+  const days = [1, 2, 3].map((n) => { const d = new Date(); d.setDate(d.getDate() + n); return new RegExp(`${d.getDate()} ${d.toLocaleString('en', { month: 'long' })}`); });
+  for (const own of [true, false]) {
+    if (!own) await g.call('pc/connect-example', {});
+    assert.match((await g.say('what do I have tomorrow?')).reply, days[0]);
+    const next = (await g.say('how about the day after?')).reply; assert.match(next, days[1]); assert.match(next, /9:00 {2}Call Sam/);
+    assert.match((await g.say('and the day after that?')).reply, days[2]);
+    await g.say('Who wrote Hamlet?'); assert.equal((await g.say('and the day after?')).reply, 'An ordinary answer.', 'something else was asked in between');
+  }
+  assert.match((await g.say('我明天有什么事？')).reply, /明天/); assert.match((await g.say('那后一天呢？')).reply, /Call Sam/);
+});
+
 test('on the glasses, from the sentence to the display, and no model hears of a reminder', async (t) => {
   const g = await together({ cloud: true }); t.after(() => g.close());
   assert.match((await g.say('What is next?')).screen, /^No reminder or timer is set/);

@@ -64,8 +64,8 @@ With **Home By** closed, "I need 30 minutes for the budget" first asks which you
 | Tap | Opens the app |
 | Swipe down or double tap | Closes the picture. What was noted stays |
 
-If noting it would also remove something the app has kept, nothing changes yet: tap to do it, or double tap to leave
-it. After 20 seconds without an answer, nothing is done.
+If noting it would also remove something the app has kept, nothing changes yet. The glasses ask "Do this?" and show
+your words and what a tap does: tap to do it, or double tap to leave it. After 20 seconds without an answer, nothing is done.
 
 A question changes nothing. When two apps fit, the glasses ask "Which one?" and wait for your tap. If they say "Not
 taken back", open the app and look. The app gets that one sentence and no other, and no AI is asked.

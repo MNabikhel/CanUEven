@@ -12,8 +12,9 @@ back, say or type the change again.
 
 ## The wrong thing is done, or something is replaced
 
-- "Clear my shopping list" (or 清空购物清单) when you also have to-dos: they are one list, and a yes empties
-  both. It asks first and says how many things there are.
+- "Add milk to my list", and then "put call the plumber on my to-do list": the first list has no name, so both are on
+  it, and "clear my shopping list" (or 清空购物清单) empties both. It asks first and says how many things there are. Say
+  "add milk to my shopping list", and each has a list of its own.
 - 新建一个旅行清单 ("make a new travel list") with a list open: the AI's new list takes its place on the
   screen. 撤销 ("undo") brings the old one back.
 - It offers a line ("Did you mean ...?") and you say "yes, but make it thirty": a timer that is already running is

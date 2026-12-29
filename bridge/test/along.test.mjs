@@ -13,6 +13,7 @@ import stage from '../features/stage.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { MOST_CARDS, LONGEST } from '../glasses/along-kind.js';
+import { cardOf, shapesOf } from '../glasses/along-shapes.js';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { watched } from './fixtures/watch.mjs';
@@ -119,6 +120,18 @@ test('swipes go through the pages of a card and then to the next one; taps tick 
   g.tools.up(); const at = Number(/Page (\d+)\/(\d+)/.exec(g.screen)[1]); assert.ok(at > 1); for (let i = 1; i < at; i++) g.tools.up(); assert.match(g.screen, /1\/4 {3}Page 1\//); g.tools.down(); g.tools.close(); g.tools.down(); assert.match(g.screen, /1\/4 {3}Page 2\//, 'opened again where it was left'); g.tools.up(); g.tools.up(); assert.match(g.screen, /1\/4 {3}Page 1\//);
 });
 
+test('ticking on in a list goes to the next line that is still open, and the screen says what a tap would do', async () => {
+  const g = glasses(); await g.pass(); await g.send({ along: setOf('- milk\n- eggs\n- bread\n- salt') }); g.t += 1000;
+  g.tools.down(); g.tools.tap(); g.tools.up(); g.tools.up(); assert.match(g.screen, /Line 1\/4 {3}1 done[^]*> ○ milk[^]*\nTap: tick /); g.tools.tap();
+  assert.match(g.screen, /Line 3\/4 {3}2 done[^]*> ○ bread[^]*\nTap: tick /, 'not on the eggs, which are ticked'); g.tools.untap(); assert.match(g.screen, /Line 1\/4 {3}1 done[^]*> ○ milk/); g.tools.tap();
+  // the last ones ticked, the third left out: it stays there, says how many are done, and that the next tap takes the tick off
+  g.tools.down(); g.tools.tap(); assert.match(g.screen, /Line 4\/4 {3}3 done[^]*> √ salt[^]*\nTap: untick /); g.tools.tap(); assert.match(g.screen, /Line 4\/4 {3}2 done[^]*> ○ salt[^]*\nTap: tick /);
+  g.tools.up(); g.tools.tap(); g.tools.up(); g.tools.tap(); g.tools.tap(); assert.match(g.screen, /Line 4\/4 {3}3 done[^]*> ○ salt/, 'also one whose tick was taken off and set again');
+  for (const [lang, right, low] of [['zh', '第 2/2 行   完成 1 行', '轻点：取消打勾   滑动：移动   点两下：返回'], ['zh-Hant', '第 2/2 行   完成 1 行', '輕點：取消打勾   滑動：移動   點兩下：返回']]) {
+    const { words } = shapesOf(cardOf('- 牛奶\n- 面包'), { lang, screen: 1, ticked: [1] }); assert.ok(words[0].endsWith(right), words[0]); assert.equal(words.at(-1), low);
+  }
+});
+
 test('with the connection cut every card can still be swiped, and after a reload the set is there again without opening by itself', async () => {
   const g = glasses(), set = setOf('B2.14', '4711', '12 Garden Road\nSpringfield'); await g.pass(); await g.send({ along: set }); g.cut = true; g.answer?.({}); await g.pass(40);
   g.tools.up(); assert.match(g.screen, /4711/); g.tools.up(); assert.match(g.screen, /B2\.14/); g.tools.close(); g.tools.down(); assert.match(g.screen, /B2\.14/);
@@ -198,7 +211,7 @@ test('two quick taps in a running talk both count, on a page that waits until a 
 
 test('lines that are ticked in the text come ticked; a clock set back holds no tap; a set that was read hours late does not count', async () => {
   const g = glasses(); await g.pass(); await g.send({ along: setOf('- [ ] Milk\n- [x] Eggs\n- [ ] Tea') }); assert.match(g.screen, /○ Milk[\s\S]*√ Eggs[\s\S]*○ Tea/);
-  await g.pass(5); g.t -= 50 * 60000; g.tools.tick(); g.tools.tap(); assert.match(g.screen, /Line 2\/3/);
+  await g.pass(5); g.t -= 50 * 60000; g.tools.tick(); g.tools.tap(); assert.match(g.screen, /Line 3\/3 {3}2 done/, "past the second line, which came ticked");
   const h = glasses(); await h.pass(); h.t += 8 * 3_600_000; await h.send({ along: { ...setOf('Room A1'), left: 600_000 } }); assert.equal(h.tools.open, ''); assert.equal(h.asked.length, 2, 'it asks once more'); await h.send({ along: setOf('Room B2') }); assert.match(h.screen, /B2/);
 });
 

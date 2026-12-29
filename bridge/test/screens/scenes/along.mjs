@@ -7,7 +7,7 @@ const EN = { headed: 'To bring:\n- Photo ID\n- Contract\n- Bank details', table:
 const CN = { code: '门禁码 0917#', phone: '电话：138 0000 0000', price: '¥12,800', figures: '收入：120万元\n成本：98万元\n利润：22万元', list: '• 预订会议室\n• 打印名牌\n• 准备咖啡\n• 测试麦克风', agenda: '09:00 欢迎\n09:15 上季度数据\n10:00 休息', address: '示例市样例区\n测试路 12 号 3 楼', long: ZH };
 export default function make({ add }) {
   for (const [lang, all] of [['en', EN], ['zh', CN], ['zh-Hant', { figures: '收入：120萬元\n利潤：22萬元' }]]) for (const [name, text] of Object.entries(all)) {
-    const card = cardOf(text), steps = name === 'figures' ? [0, 2] : name === 'list' ? [0, 2] : name === 'long' ? [0, card.screens - 1] : [0];
+    const card = cardOf(text), steps = name === 'figures' ? [0, 2] : name === 'list' ? [0, 1, 2] : name === 'long' ? [0, card.screens - 1] : [0];
     for (const screen of steps) { const { shapes, bottom, words } = shapesOf(card, { lang, screen, at: 0, of: 3, ticked: name === 'list' && screen ? [0, 1] : [] }); add(`along-${name}-${screen}`, lang, { text: words.join('\n'), picture: { shapes, bottom } }, card.kind); }
   }
 }

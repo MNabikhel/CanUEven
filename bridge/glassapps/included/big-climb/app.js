@@ -303,7 +303,7 @@ app({
     const shapes = [...mountain({ share: c.done / c.total, ghost: goal === null ? null : goal / c.total, ghostWord: late ? w.ghostLate : w.ghost, you: w.you, steps: c.total }),
       T(left, 66, 96, { bold: true, room: 250 }), T(say(w.toGo, { u: unit }), 126, 24, { room: 236 }), T(by, 156, 20, { light: 8, room: 232 }), T(status, 192, 20, { bold: true, room: 216 }),
       ...(this.instead || fresh ? [T(this.instead || w.fresh, 220, 20, { light: 8, room: 232 })] : [])];
-    put(shapes, fresh ? (this.old ? w.keysFreshOld : w.keysFresh) : w.keys, `${say(w.words, { n: left, u: unit, d: by, s: status })}${this.instead ? `\n${this.instead}` : ''}`);
+    put(shapes, fresh ? (this.old ? w.keysFreshOld : w.keysFresh) : w.keys, `${say(w.words, { n: left, u: unit, d: by, s: status }).trim()}${this.instead ? `${status && (w === WORDS.zh ? '。' : '.')}\n${this.instead}` : ''}`);
   },
   /** A new pile. The one it replaces is kept to go back to; a finished one never pushes out an unfinished one. */
   begin(g, heard, replaced = null) {

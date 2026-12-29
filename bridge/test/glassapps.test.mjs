@@ -95,9 +95,10 @@ test('memory has an end, and so have depth and size', async () => {
 });
 
 test('an app cannot flood the rest of CanUEven: screens, saves, calls and timers', async () => {
-  const shows = await box(`app({ start(g) { for (let i = 0; i < 2000; i++) { g.show('n' + i); g.save('n', i); } } });`);
+  const room = { limits: { turnMs: 3000 } };                                // on a busy computer so many can take longer than the half second of a turn
+  const shows = await box(`app({ start(g) { for (let i = 0; i < 2000; i++) { g.show('n' + i); g.save('n', i); } } });`, room);
   assert.deepEqual([shows.show.length, shows.body, shows.save.length], [1, 'n1999', 1]);
-  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 497) g.show(String(no)); }))); } });`);
+  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 497) g.show(String(no)); }))); } });`, room);
   assert.deepEqual([calls.call.length, calls.body], [3, '497']);
   const often = await box(`app({ async start(g) { let said = ''; for (let i = 0; i < 3; i++) await g.ask('x').catch((e) => { said = e.code; }); g.show(said); } });`, { limits: { often: { ...LIMITS.often, ask: 0 } } });
   assert.deepEqual([often.call.length, often.body], [0, 'limit']);
@@ -1015,6 +1016,33 @@ test('on the phone: an app\'s reminder whose words got lost on the way is asked 
   for (let i = 0; i < 30; i++) { clock += 1000; t.mock.timers.tick(1000); tools.tick(); await new Promise((r) => { setImmediate(r); }); }
   assert.match(on, /Drink a glass/);
 });
+test('on the phone: when the line an app left is over, the one of an app that still runs is back, and it is asked for once', async () => {
+  const work = { app: 'work-bars', name: 'Work Time', text: 'Mail since 9:00', lang: 'en', until: null }, run = (id, n, home) => ({ kind: 'app', do: 'run', lang: 'en', app: { id, name: id }, view: { id: `s-${id}`, n, lines: [id], home, reminders: [] } });
+  const setUp = () => {
+    const g = { clock: 1e12, home: null, asked: 0, closed: null };
+    g.tools = makeTools({ draw() {}, now: () => g.clock, get: async (name) => { if (name !== 'app-reminders') return new Promise(() => {}); g.asked++; return { reminders: [], home: g.home }; }, post: async () => ({ home: g.closed, reminders: [] }) });
+    g.pass = async (s) => { for (let i = 0; i < s; i++) { g.clock += 1000; g.tools.tick(); await new Promise((r) => { setImmediate(r); }); } };
+    return g;
+  };
+  // Work Time runs; the tree is stopped, or its time is up, or it is closed and says only then that it left nothing
+  for (const over of ['stopped', 'time', 'closing']) {
+    const g = setUp(); g.tools.take(run('work-bars', 1, work)); g.closed = work; g.tools.close(); await g.pass(3); assert.equal(g.tools.note, 'Work Time: Mail since 9:00', over); assert.equal(g.asked, 1);
+    const tree = { app: 'focus-tree', name: 'Focus Tree', text: 'until 9:25', lang: 'en', until: over === 'time' ? g.clock + 20000 : null };
+    g.tools.take(run('focus-tree', 1, tree)); g.closed = over === 'closing' ? null : tree; g.home = over === 'closing' ? work : tree; g.tools.close(); await g.pass(3);
+    if (over !== 'closing') assert.equal(g.tools.note, 'Focus Tree: until 9:25', 'the newest one while both run');
+    g.home = work;                                                         // what the computer still knows
+    if (over === 'stopped') { g.closed = null; g.tools.take(run('focus-tree', 2, null)); g.tools.close(); }
+    await g.pass(over === 'time' ? 20 : 3); assert.equal(g.tools.note, 'Work Time: Mail since 9:00', over); assert.equal(g.asked, 2, over);
+  }
+  // nothing is left there: asked once, and then once a minute as ever. A line that is over by this clock is no line, and starts no loop
+  for (const left of [null, { ...work, until: 1e12 - 5000 }]) {
+    const g = setUp(); g.home = left; g.tools.take(run('work-bars', 1, work)); g.closed = null; g.tools.close(); await g.pass(50); assert.equal(g.tools.note, ''); assert.ok(g.asked <= 2, `asked ${g.asked} times`);
+    if (left) { g.home = work; await g.pass(20); assert.equal(g.tools.note, 'Work Time: Mail since 9:00', 'the clock of the computer was behind: a minute later'); }
+  }
+  // an answer that was on its way when the line went says what was there before: it does not bring that one back
+  const g = setUp(); g.tools.take(run('focus-tree', 1, { ...work, app: 'focus-tree' })); g.closed = { ...work, app: 'focus-tree' }; g.tools.close(); await g.pass(1); g.home = { ...work, app: 'focus-tree' }; g.clock += 60000; g.tools.tick();
+  g.home = null; g.tools.take(run('focus-tree', 2, null)); await g.pass(3); g.closed = null; g.tools.close(); await g.pass(3); assert.equal(g.tools.note, '');
+});
 test('on the phone: the list, a reminder over an app, and deleting', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.show('hi'); } });`);
   const p = phone(runner, ctx);
@@ -1107,6 +1135,10 @@ test('the list on the glasses: nineteen apps in two steps, at most six touches t
   list({}, mine); assert.match(p.shown, /^Your apps {3}1\/6\n> App 13\n {4}App 2\n {4}Yours\n {4}Work\n {4}Your day\n {4}Friends and fun\n/);
   p.tools.down(); p.tools.down(); p.tools.tap(); assert.match(p.shown, /> Mine\n {4}Mine too/);
   for (const [lang, says] of [['zh', /> 工作[^]*日常[^]*朋友和娱乐[^]*点两下：关闭/], ['zh-Hant', /> 工作[^]*日常[^]*朋友和娛樂[^]*點兩下：關閉/]]) { list({ lang }); assert.match(p.shown, says); }
+  // a group whose only app stands in front already is left out: a second "Mine" looks like a copy. Not used lately, or not alone in it, it is there
+  list({}, [{ ...mine[0], used: 1 }, ...apps]); assert.match(p.shown, /^Your apps {3}1\/4\n> Mine\n {4}Work\n {4}Your day\n {4}Friends and fun\n/); p.tools.up(); p.tools.up(); p.tools.up(); assert.equal(chosen(), 'Work'); p.tools.tap(); assert.match(p.shown, /^Your apps: Work/);
+  list({}, [mine[0], ...apps]); assert.match(p.shown, /^Your apps\n> Mine\n {4}Work\n {4}Your day/); list({}, [{ ...mine[0], used: 1 }, ...mine.slice(1, 2), ...apps]); assert.match(p.shown, /> Mine\n {4}Yours\n/);
+  list({}, [{ ...mine[0], used: 1 }, ...apps.slice(6, 14).map((a) => ({ ...a, fun: false }))]); assert.match(p.shown, /^Your apps {3}1\/2\n> Mine\n {4}Your day\n/, 'also with one group left');
   // one app, two, and sixty of which most are the person's own: the chosen one is always in sight, and nine lines are the most
   list({}, apps.slice(0, 1)); assert.equal(p.shown, 'Your apps\n> App 1\nabout 1\nTap: open   Double tap: close');
   list({}, apps.slice(0, 2)); assert.match(p.shown, /> App 1\n {4}App 2\nabout 1\nTap: open {3}Swipe: move/);

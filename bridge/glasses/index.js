@@ -162,6 +162,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
   let card = '';                           // the card it is said over: 'meant' (an offer) or 'along' (what was taken along)
+  let due;                                // the reminder of an app the question asked now is said over
   let offered = [];                       // what that card offered, while it was on the display
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
   // One rule for every screen, so that a new one cannot be forgotten: when it is back after something covered it
@@ -350,6 +351,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get about() { return about; },
     /** The card the question asked now is said over: "no thanks" closes that one, and nothing behind it (features/closes-card.mjs). */
     get card() { return card || undefined; },
+    /** The reminder of an app the question asked now is said over: "done" is about that (features/hears.mjs). */
+    get due() { return due; },
     /** The lines that card offered, for a spoken yes. */
     get offered() { return card === 'meant' && offered.length ? offered : undefined; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
@@ -362,6 +365,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (from && tools[from].comesBack?.()) under = from;
       if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
       about = (from && tools[from].about?.()) || null;
+      due = open === 'app' ? tools.app.reminded() : undefined;
       card = ['meant', 'along'].includes(from) ? from : open === 'app' && tools.app.asks() ? 'delete' : ['kept', 'reminders'].includes(open) && tools[open].offers?.() ? 'offer' : '';
       // 'delete': "Delete this app?", which a no closes and only a tap answers with yes. 'offer': "Keep this?", "Set this reminder?": a no is "never mind" (features/takeback.mjs)
       // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display

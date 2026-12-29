@@ -21,7 +21,7 @@
 // misheard request. A start takes their place; a stop only takes them away, and the page shows the reply.
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
-import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, minutesIn, whichHalf, halfPast } from './hours.mjs';
+import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, minutesIn, whichHalf, passedToday, halfPast } from './hours.mjs';
 import connect from './connect.mjs';
 import { tableInTaiwan } from './taiwan.mjs';
 import { severalRequest } from './several.mjs';
@@ -301,8 +301,8 @@ function enTimer(text) {
       ?? m.match(/^in ~\s*,?\s*(?:please )?(?:remind me|tell me(?= to\b))\s*(?:to|about|that)?\s*(.*)$/i);
     if (remind) return start([one(times[0], remind[1] ?? remind[2])]);
     if (/^(?:wake me(?: up)? in ~|in ~\s*,?\s*(?:please )?wake me(?: up)?)$/i.test(m)) return start([one(times[0], 'Wake up')]);
-    // "pasta timer, eight minutes"; not "reduce the timer five minutes"
-    const bareName = m.match(new RegExp(`^(?!(?:${NO_NAME})\\b)([\\w'&-]+(?: (?!(?:is|was|for|the|a|an|my|your|this|that)\\b)[\\w'&-]+)?) timer\\s*,?\\s*(?:for |of |at )?~$`, 'i'));
+    // "pasta timer, eight minutes"; not "reduce the timer five minutes", and the "and" of "and timer for six minutes" is no name
+    const bareName = m.match(new RegExp(`^(?:(?:and|then|also|plus)[\\s,]+)*(?!(?:${NO_NAME}|and|then|also|plus|(?:another|new|second) timer)\\b)([\\w'&-]+(?: (?!(?:is|was|for|the|a|an|my|your|this|that)\\b)[\\w'&-]+)?) timer\\s*,?\\s*(?:for |of |at )?~$`, 'i'));
     if (bareName && enOne(m) === null) return start([one(times[0], bareName[1])]);
     if (/^count down(?: from)? ~$/i.test(m)) return start([one(times[0])]);
     const add = m.match(new RegExp(`^(?:add|put) (?:another |an extra )?~(?: more)?(?: (?:to|on) ${THE})?$`, 'i')) ?? m.match(new RegExp(`^(?:give|extend|increase|lengthen|prolong) ${THE} (?:by |another )?~(?: more)?$`, 'i'));
@@ -435,13 +435,13 @@ const SAY = {
     event: 'Nothing set. I can only remind you at a time, not before or after something. Say the time, for example: remind me at 2:50 to get ready.',
     when: 'When? Say, for example: remind me at three to call home.', far: 'That is too far ahead for a reminder here: it is lost when CanUEven closes.', soon: 'For later today, say it with “today” or “tonight”.', todo: (l) => `Say: add ${l} to my to-do list.`,
     which: (t) => `Nothing set. ${t} AM or ${t} PM? Say it all again with am or pm.`,
-    passed: (t) => `${t} has already passed today.`, tomorrow: (t) => `${t} tomorrow`, night: (at) => `Lost if CanUEven closes. For tonight, say: remind me at ${at}.` },
+    passed: (t) => `${t} has already passed today. For tomorrow, say it with “tomorrow”.`, tomorrow: (t) => `${t} tomorrow`, night: (at) => `Lost if CanUEven closes. For tonight, say: remind me at ${at}.` },
   zh: { wake: '眼镜没有声音，叫不醒你。请用手机闹钟。', alarm: '眼镜没有声音，闹钟请用手机。眼镜可以显示提醒，例如：三点提醒我打电话回家。',
     repeat: '提醒不能重复。一次设一个，例如：一小时后提醒我喝水。', before: '不能从刚才说的时间往前推。请直接说时间，例如：两点四十提醒我。',
     event: '没有设置：只能按时间提醒，不能按某件事的前后。请说时间，例如：两点五十提醒我开会。',
     when: '什么时候？例如：三点提醒我打电话回家。', far: '超过 12 小时的提醒这里设不了：CanUEven 一关闭，提醒就没了。', soon: '如果是今天晚些时候，请说上“今天”或“今晚”。', todo: (l) => `可以说：把${l}加到待办清单。`,
     which: (t) => `没有设置。是上午${t}还是下午${t}？请带上“上午”或“下午”再说一遍。`,
-    passed: (t) => `今天的${t}已经过了。`, tomorrow: (t) => `明天${t}`, night: (at) => `CanUEven 关闭后提醒就没了。如果是今晚，可以说：凌晨${at}提醒我。` },
+    passed: (t) => `今天的${t}已经过了。如果是明天，请说上“明天”。`, tomorrow: (t) => `明天${t}`, night: (at) => `CanUEven 关闭后提醒就没了。如果是今晚，可以说：凌晨${at}提醒我。` },
 };
 const NONE = {
   en: { unclear: (p) => `Nothing set. I did not understand "${p}". Say all of them again.`, not: (why, p) => `Nothing set. "${p}": ${why}`, set: (n) => `${n} reminders:` },
@@ -471,7 +471,7 @@ export function clockAnswer(asked, ctx, now = Date.now()) {
   if (asked.do !== 'clock') return ['wake', 'alarm', 'when', 'repeat', 'before', 'event'].includes(asked.do) ? { reply: say[asked.do] } : null;
   const { at, passed, night } = nextTime(asked, { zone: ctx.zone, now });
   const two = (n) => String(n).padStart(2, '0'), pm = asked.half === 'pm' ? (asked.h % 12) + 12 : asked.half === 'am' ? asked.h % 12 : asked.h;
-  if (passed) return { reply: say.passed(ctx.hour12 ? `${ctx.zh && asked.half ? (pm < 12 ? '上午' : '下午') : ''}${pm % 12 || 12}:${two(asked.m)}${!ctx.zh && asked.half ? (pm < 12 ? ' AM' : ' PM') : ''}` : `${pm}:${two(asked.m)}`) };
+  if (passed || (!at && passedToday(asked, { zone: ctx.zone, now }))) return { reply: say.passed(ctx.hour12 ? `${ctx.zh && asked.half ? (pm < 12 ? '上午' : '下午') : ''}${pm % 12 || 12}:${two(asked.m)}${!ctx.zh && asked.half ? (pm < 12 ? ' AM' : ' PM') : ''}` : `${pm}:${two(asked.m)}`) };
   if (!at) return far(asked.day ? '' : say.soon);
   // a bare hour that lands on another day, or late at night, is not guessed: which one is asked
   if (whichHalf(asked, at, { zone: ctx.zone, now })) return { reply: say.which(`${asked.h}${asked.m ? `:${two(asked.m)}` : ''}`) };
