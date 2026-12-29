@@ -953,7 +953,7 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 | `npm start` | What the start files run: the app in the web browser, or in its own window if that is switched on |
 | `npm run browser` | The same screens in the web browser, with the bridge in the terminal |
 | `npm run bridge` | Only the bridge |
-| `npm test` | The automated checks |
+| `npm test` | The automated checks: it prints what failed and a last line with the count. `npm test -- orders` runs one file of them (`test/orders.test.mjs`), `npm test -- --near` only those that fit what you changed, which does not replace the full run |
 | `npm run qr`, `npm run url`, `npm run sim` | The phone's code in the terminal, its address, Even's simulator |
 
 `test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux),
