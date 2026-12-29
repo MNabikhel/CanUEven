@@ -1,13 +1,13 @@
 // With no AI (none chosen, or LM Studio closed) the glasses still hear: what needs no AI is done, and what needs one gets
-// one plain line with what to do and two things that work now. Where none is chosen yet, the first screen is the ordinary one, with
-// a word about the AI: not a fault message.
+// one plain line with what to do and two things that work now. Where none is chosen yet, or LM Studio's server was not on since the
+// page was opened, the first screen is the ordinary one, with a word about what is missing: not a fault message.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { watched } from './fixtures/watch.mjs';
 import { runPage, mic, drawn } from './page.mjs';
-import { firstPicture, homePicture } from '../glasses/voice.js';
+import { dayPicture, firstPicture, homePicture } from '../glasses/voice.js';
 import { makeFirst } from '../glasses/touch.js';
-import { widthOf, LINE_WIDTH } from '../glasses/text.js';
+import { pixelsOf, widthOf, LINE_WIDTH } from '../glasses/text.js';
 
 const tools = () => ({ headers: { 'x-tools': Buffer.from(JSON.stringify({ about: null, has: ['app'], timers: [] })).toString('base64') } });
 const NONE = { env: { LLM_URL: 'http://127.0.0.1:1/v1' } };
@@ -134,6 +134,74 @@ test('glasses: with no AI chosen, what cannot be heard or may not be sent is sti
     } });
     assert.ok(!mic(r).includes(true)); assert.doesNotMatch(drawn(r).join('\n'), /No AI yet/); assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask')), []);
   }
+});
+
+// ---- LM Studio is here, and its server is off: the first screen ----
+const PRESS = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.";
+const STARTS = 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.';
+const lmOff = (llm = {}, more = {}) => ({ say: { ok: false, llm: { ok: false, cloud: false, at: 'here', code: 'unreachable', error: PRESS, ...llm }, stt: { ok: true }, workIq: { on: false }, ...more } });
+const START_IT = ["Start LM Studio's server on the computer", '请在电脑上启动 LM Studio 的服务器', '請在電腦上啟動 LM Studio 的伺服器'];
+
+test("glasses: with LM Studio's server off the first screen is the ordinary one and says what to start; from there to starting to ready nothing wrong is shown", async () => {
+  const r = await runPage({ ...quick, health: [lmOff()], steps: `async (page) => {
+    const is = (words) => () => page.last().startsWith(words), home = ${JSON.stringify(START_IT[0])}, bottom = (want) => { if (page.screen().bottom !== want) throw new Error(page.screen().bottom); };
+    await page.until('the first screen', is(home)); bottom('Tap: talk   Down: apps');
+    const count = page.drawn().length; await page.wait(1300); if (page.drawn().length !== count) throw new Error('drawn again: ' + page.last());
+    page.tap(); await page.until('listening', is('Listening')); page.doubleTap(); await page.until('home', is(home));
+    page.opts.health = [${JSON.stringify(lmOff({ starting: true, error: STARTS }))}]; await page.until('starting', is('Not ready: LM Studio is starting'));
+    page.opts.health = [${JSON.stringify(lmOff())}]; await page.until('the start failed', is(home));
+    page.opts.health = [${JSON.stringify(lmOff({ starting: true, error: STARTS }))}]; await page.until('starting again', is('Not ready: LM Studio is starting'));
+    page.opts.health = [${HAS}]; await page.until('ready', () => page.last() === 'Local AI ready.\\nTap to talk.');
+    page.opts.health = [${JSON.stringify(lmOff())}]; await page.until('it was there and went away', is("Not ready: LM Studio's server isn't answering")); }` });
+  const seen = drawn(r).map((text) => text.split('\n')[0]), at = `${START_IT[0]}.`, wait = `Not ready: ${STARTS}`;
+  assert.deepEqual(seen.filter((text) => !/^(?:Starting|Listening)/.test(text)), [at, at, wait, at, wait, 'Local AI ready.', `Not ready: ${PRESS}`]);
+  assert.ok(mic(r).includes(true));
+});
+
+test("glasses: with LM Studio's server off a swipe down asks for the apps, and someone new is told a first thing to say that works, in their language", async () => {
+  const r = await runPage({ ...quick, health: [lmOff()], steps: async (page) => { await page.until('the first screen', () => /^Start LM/.test(page.last())); page.swipeDown(); await page.until('asked for the apps', () => page.fetched('ask-text')); } });
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask')).map((f) => JSON.parse(f.body).text), ['show my apps']);
+  for (const [i, stt, say] of [[0, {}, 'Say: Set a timer for five minutes'], [1, { languages: ['zh'] }, '说：定一个五分钟的计时器'], [2, { languages: ['zh'], chinese: 'traditional' }, '說：定一個五分鐘的計時器']]) for (const paints of [false, true]) {
+    const one = await runPage({ ...quick, health: [lmOff({}, { stt: { ok: true, ...stt } })], store: '', paints, steps: `async (page) => {
+      const lens = () => document.getElementById('lens').textContent;
+      await page.until('the first screen', () => lens().includes(${JSON.stringify(say)})); if (!lens().startsWith(${JSON.stringify(START_IT[i])})) throw new Error(lens());
+      page.tap(); await page.until('listening', () => /^(?:Listening|正在听|正在聽)/.test(lens())); if (!lens().includes(${JSON.stringify(say.replace(/^.*?[:：] ?/, ''))})) throw new Error(lens()); }` });
+    assert.doesNotMatch(drawn(one).join('\n'), /Not ready|还没有就绪|還沒有就緒|No AI yet/);
+  }
+});
+
+test("phone page: its status line says the same as the first screen when what is missing changes, whichever check hears of it", async () => {
+  const day = { pieces: [{ from: 'c', kind: 'meeting', title: 'Talk', start: Date.now() + 40 * 60000, end: Date.now() + 70 * 60000 }], calendars: [{ id: 'c', readAt: Date.now() }], now: Date.now(), missing: [] };
+  const off = JSON.stringify(lmOff());
+  await runPage({ ...quick, do: { day }, steps: `async (page) => {
+    const both = (what, top, line) => page.until(what, () => page.last().includes(top) && document.getElementById('st').textContent.includes(line) && document.getElementById('say').textContent.includes(top));
+    await page.until('the day', () => /Talk/.test(page.last()) && /No AI yet/.test(page.last()));
+    page.opts.health = [${off}]; await both('LM Studio was installed', ${JSON.stringify(START_IT[0])}, 'Press Start LM Studio');
+    page.opts.health = [{ down: true }]; await both('the computer went away', 'No connection to the computer', "Can't reach the computer"); }` });
+  // the glasses are put on again: that check comes between two of the others
+  await runPage({ ...quick, recheckMs: 60000, beatMs: 60000, steps: `async (page) => {
+    const both = (what, top, line) => page.until(what, () => page.last().includes(top) && document.getElementById('st').textContent.includes(line));
+    await page.until('the first screen', () => /^No AI yet/.test(page.last()));
+    page.opts.health = [${off}]; page.foregroundEnter(); await both('LM Studio was installed', ${JSON.stringify(START_IT[0])}, 'Press Start LM Studio');
+    page.opts.health = [${HAS}]; page.foregroundEnter(); await both('its server is on', 'Local AI ready.', 'Ready.'); }` });
+});
+
+test("glasses: every other reason is said as before: starting, no model, a token, a cloud service, another computer, hearing, Work IQ", async () => {
+  for (const h of [lmOff({ starting: true, error: STARTS }), lmOff({ code: 'no model', error: 'Made up.' }), lmOff({ code: 'token', error: 'Made up.' }), lmOff({ code: undefined, error: 'Made up.' }), lmOff({ cloud: true, at: undefined, error: 'Made up.' }),
+    lmOff({ at: 'network', error: 'Made up.' }), lmOff({ at: 'example.com', error: 'Made up.' }), lmOff({}, { stt: { ok: false, error: 'Made up.' } }), lmOff({}, { workIq: { on: true, needsEncryption: true } })]) {
+    const r = await runPage({ ...quick, health: [h], steps: async (page) => { await page.until('not ready', () => page.last().startsWith('Not ready: ')); await page.wait(1200); } });
+    assert.deepEqual(drawn(r), [`Not ready: ${h.say.llm.error}`], JSON.stringify(h.say));
+  }
+});
+
+test("the line about LM Studio's server fits, on the first picture and over the clock", () => {
+  for (const [i, lang] of ['en', 'zh', 'zh-Hant'].entries()) for (const picture of [firstPicture({ lang, off: 'lm', words: '' }), homePicture({ lang, time: '10:59', off: 'lm', words: '' })]) {
+    const line = picture.shapes.find((s) => s.text === START_IT[i]); assert.ok(line, lang);
+    assert.ok((pixelsOf(line.text) * line.size) / 18 <= 400, `${lang}: ${(pixelsOf(line.text) * line.size) / 18}`);     // 400: the room it has over the day (day.js)
+  }
+  // over the day it stands alone, or gives way to the word that a calendar did not answer: there is no room for both
+  const now = new Date(2026, 11, 29, 10, 0).getTime(), top = (more) => dayPicture({ now, pieces: [{ kind: 'reminder', title: 'Call', start: now + 9e6 }], calendar: true, readAt: now, off: 'lm', ...more }).shapes[0].text;
+  assert.equal(top({}), START_IT[0]); assert.equal(top({ partly: true }), 'A calendar did not answer');
 });
 
 test('every sentence the first screen names while no AI is chosen is done without one, and fits', async (t) => {
