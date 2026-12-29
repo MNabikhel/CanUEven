@@ -12,6 +12,7 @@ import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { ideasFor } from '../builder/ideas.mjs';
+import { recipeFor } from '../builder/recipes.mjs';
 import { together, ENDS, DISLIKES, CLOSES, HOW_LONG, shapes, mightShape, clearly, plainlyNot, FEEDBACK, IN_THE_ROOM, signOfApp, setsIt, adds, joined } from '../builder/together.mjs';
 import { isChinese, othersWait, phonePage } from '../lib.mjs';
 
@@ -80,15 +81,16 @@ const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
 const chosenIn = (ctx) => ctx.cameBuilder ?? ctx.cfg?.builder;
 const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.workIq ? companyFor(chosenIn(ctx)) : '');
 /** "Build this as an app?" with the company's name, if the words would leave: nothing is sent before the tap. id: the
- *  app that is changed. covers: this tap also covers what is said about that app until it is closed. */
-function offered(ctx, wish, id, stays, ask) {
+ *  app that is changed. covers: this tap also covers what is said about that app until it is closed.
+ *  free: a new app that needs no AI (builder/recipes.mjs): nothing is sent for it, so the card names no company. */
+function offered(ctx, wish, id, stays, ask, mayBeFree = true) {
   stays = stays || Boolean(id && ctx.maker?.marked?.(id));                  // such an app never leaves: no company is named
   for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
-  const ticket = crypto.randomBytes(9).toString('base64url'), to = stays ? '' : companyOf(ctx), key = chosenIn(ctx)?.provider;
+  const ticket = crypto.randomBytes(9).toString('base64url'), free = mayBeFree && !id && !stays && Boolean(companyOf(ctx) && recipeFor(wish, ctx.lang)), to = stays || free ? '' : companyOf(ctx), key = chosenIn(ctx)?.provider;
   const name = id ? ctx.maker?.names?.().find((a) => a.id === id)?.name ?? '' : '';
   const covers = Boolean(to) && !stays && ctx.tools !== false && !(id && together.allowed(id, to, key));
   const w = words(ctx), who = ctx.zh ? inChinese(to) : to, asks = name ? (to ? w.sendFor(who, name) : w.forApp(name)) : (to ? w.offerTo(who) : w.offer);
-  offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS, page: phonePage() });
+  offers.set(ticket, { wish, id, to, free, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();             // the wish does not stay when nobody taps
   const tool = { kind: 'builder', do: 'offer', ticket, wish, to, name, covers, ask, lang: ctx.lang, ...(id ? { of: id } : {}) };
   offers.get(ticket).tool = tool;
@@ -425,9 +427,10 @@ export default {
     // made: it needed no model and is there already
     'POST own-apps-build': async (ctx, { body }) => {
       const asked = wishFor(String(body?.request ?? ''));
-      if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
+      if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return body?.free === true ? {} : { computer: true };   // Enter in the field: where such an app belongs
       const made = asked?.unclear ? null : await ctx.maker.atOnce(body?.request, { lang: languageOf(body?.request, ctx), stays: body?.stays === true });
       if (made) return { id: made.id, name: made.name, made: true, ...(made.had ? { had: true } : {}) };
+      if (body?.free === true) return {};                                   // the chat asks for what needs no AI: a build would send the wish, and waits for the press
       const id = ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true, looked: lookFirst(body, body?.request) }).id;      // pressed on the screen
       return { id, ...await not(ctx, id) };
     },
@@ -436,6 +439,7 @@ export default {
       const how = { id: String(body?.id), lang: languageOf(body?.request, ctx), stays: body?.stays === true }, made = await ctx.maker.atOnce(body?.request, how);
       if (made?.same) return { id: made.id, name: made.name, same: true };      // "goal 20" when it is 20: nothing was built
       if (made) return { id: made.id, made: true };
+      if (body?.free === true) return {};
       const id = ctx.maker.begin(body?.request, { ...how, tapped: true, looked: lookFirst(body, body?.request) }).id;      // pressed on the screen
       return { id, ...await not(ctx, id) };
     },
@@ -470,8 +474,8 @@ export default {
       offers.delete(ticket);
       if (!o || o.until < Date.now()) return { late: true };
       // another service was chosen since: the tap was for the name that stood there, so the new one is asked about first
-      const to = o.stays ? '' : companyOf(ctx), key = chosenIn(ctx)?.provider;
-      if (to && to !== o.to) return { again: offered({ ...ctx, lang: o.lang }, o.wish, o.id, o.stays, o.ask).tool };
+      const to = o.stays || o.free ? '' : companyOf(ctx), key = chosenIn(ctx)?.provider;
+      if (to && to !== o.to) return { again: offered({ ...ctx, lang: o.lang }, o.wish, o.id, o.stays, o.ask, false).tool };
       // it was switched off for the assistant since the card came up
       const app = o.id ? ctx.maker.names().find((a) => a.id === o.id) : null;
       if (app && appOff(ctx, app)) return { why: (await offSaid(ctx, appOff(ctx, app))).reply };
@@ -484,6 +488,7 @@ export default {
       // the app that is there already can have been switched off for the assistant
       if (made?.had && appOff(ctx, made)) return { why: (await offSaid(ctx, appOff(ctx, made))).reply };
       if (made) { mine(made.id, made.had); return { id: made.id, name: made.name, made: true, ...(made.had ? { had: true, said: words({ lang: o.lang }).hadShort } : {}) }; }
+      if (o.free) return { again: offered({ ...ctx, lang: o.lang }, o.wish, '', false, o.ask, false).tool };      // it needs an AI after all: asked again, with the company's name
       try { const { id } = ctx.maker.begin(o.wish, { ...how, from: 'glasses', tapped: true, then: chosenIn(ctx), ...(earlier.length ? { earlier } : {}) }), none = await unbuilt(ctx, id, o.lang); if (none) return { unbuilt: none.tool }; mine(id); return { id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
     },
     /** Two taps on the building screen: the same as "stop", for somebody who does not speak. */

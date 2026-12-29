@@ -122,7 +122,7 @@ describe('the chat, a model on this computer', () => {
   test('what was started in Chinese is reported in Chinese', async () => {
     say = 'no app here';
     const had = new Set((await s.lines()).lines.map((l) => l.id));
-    assert.equal((await s.post('chat/do', { action: 'apps.build', values: { wish: '数俯卧撑' }, language: 'zh' })).status, 200);
+    assert.equal((await s.post('chat/do', { action: 'apps.build', values: { wish: '每天早上显示一个谜语' }, language: 'zh' })).status, 200);
     let news = null;
     for (const end = Date.now() + 30000; !news && Date.now() < end; await new Promise((r) => { setTimeout(r, 100); })) news = (await s.lines()).lines.find((l) => !had.has(l.id) && l.said === '' && l.open);
     say = '{"none":true}';
@@ -164,13 +164,28 @@ describe('the chat, a cloud model', () => {
 
   test('a wish that costs money needs the press, and nothing is sent before it', async () => {
     const before = far.asked.length;
-    for (const [text, at] of [['make me an app that counts push-ups', {}], [`change ${APP} so that it shows bigger numbers`, {}], ['make the text bigger', { app: APP_ID }]]) {
+    const wish = 'make me an app that shows a new riddle each morning';
+    for (const [text, at] of [[wish, {}], [`change ${APP} so that it shows bigger numbers`, {}], ['make the text bigger', { app: APP_ID }]]) {
       const line = await s.say(text, 'en', { screen: 'apps', ...at });
       assert.equal(line.press?.place, 'apps.build', text);
       // a change stays a change: the press must not build a second app out of it
-      if (text !== 'make me an app that counts push-ups') assert.equal(line.show.values.app, APP_ID, text);
+      if (text !== wish) assert.equal(line.show.values.app, APP_ID, text);
     }
     assert.equal(far.asked.length, before);
+  });
+
+  test('a wish or a change that needs no AI is made at once: no press, no word of a cost, and not one request goes out', async () => {
+    const before = far.asked.length, apps = async () => (await w.get('pc/own-apps', { from: 'computer' })).json;
+    const line = await s.say('make me an app that counts push-ups'); assert.equal(line.press, undefined, line.text);
+    assert.equal(line.text, '"Push-Ups" is ready. It cost nothing, and nothing was sent. On the glasses, say: open Push-Ups.');
+    const goal = await s.say('change Push-Ups so that the goal is 50'); assert.equal(goal.press, undefined, goal.text); assert.match(goal.text, /^"Push-Ups" is changed\. It cost nothing/);
+    const mine = (await apps()).apps.filter((a) => a.name.startsWith('Push-Ups')); assert.equal(mine.length, 1); assert.equal(mine[0].atOnce, true);
+    assert.match((await s.say('给我做一个记深蹲的应用', 'zh')).text, /^“深蹲”做好了。没有收费，也没有发送任何内容。/);
+    assert.equal((await apps()).jobs.length, 0);
+    assert.equal(far.asked.length, before);
+    // a wish with one thing more than such an app has does send something: it keeps its question
+    const more = await s.say('make me an app that counts push-ups and shows a graph by month'); assert.equal(more.press?.place, 'apps.build', more.text);
+    assert.equal((await apps()).jobs.length, 0); assert.equal(far.asked.length, before);
   });
 
   test('taking a change to an app back costs nothing, and is not offered as a purchase', async () => {

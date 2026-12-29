@@ -863,7 +863,7 @@ async function chatRules(text, at = {}) {
   return {
     name: wanted.feature.name,
     spends: wanted.feature.name === 'builder' && ['build', 'change', 'answer', 'confirm', 'offer', 'might', 'yes'].includes(wanted.asked.do) && !wanted.asked.undo && !wanted.asked.redo,
-    does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
+    does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined, what: wanted.asked.change ?? wanted.asked.wish,
     async run() {
       aside = true;                                                       // as in ask-text
       ctx.before = deskBefore(history, ctx.turn);

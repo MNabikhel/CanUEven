@@ -117,7 +117,8 @@ test('with a cloud service building, a typed wish is a press and nothing is buil
   s.world.settings.builds.cloud = true;
   const line = await s.engine.say({ text: 'make me an app that counts my steps' }, {});
   assert.deepEqual(line.press, { place: 'apps.build', notice: 'N2' });
-  assert.ok(!s.did.featured.some(([r]) => r === 'POST own-apps-build'));
+  // the one thing asked: is it one that needs no AI? Nothing is sent for that (the check in chat-promises has the real one)
+  assert.deepEqual(s.did.featured.filter(([r]) => r === 'POST own-apps-build').map(([, body]) => body), [{ request: 'count my steps', free: true }]);
   let ran = false;
   const t = standIn({ rule: { name: 'builder', spends: true, run: async () => { ran = true; return { reply: '' }; } } });
   t.world.settings.builds.cloud = true;

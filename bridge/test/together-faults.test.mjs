@@ -13,6 +13,15 @@ const START = 'Make me an app that counts my push-ups, goal twenty.';
 const idle = (g) => until(async () => !(await g.call('pc/own-apps')).jobs?.some((j) => j.state === 'building'));
 const cloudSent = (g) => g.sent.filter((s) => s.who === 'cloud' && s.building);
 
+test('an app that needs no AI: with a cloud service chosen the card names no company, and no request goes out', async (t) => {
+  const g = await together({ cloud: true }); t.after(() => g.close());
+  // one that does send something names the company, as before
+  assert.match((await g.say('make me a dream tracker')).screen, /^Send to OpenAI and build\?/); assert.equal(g.sent.length, 0);
+  await g.doubleTap(); assert.equal(g.builds(), 0); g.sent.length = 0;
+  const card = await g.say('make me a push-up counter'); assert.match(card.screen, /^Build this as an app\?/); assert.doesNotMatch(card.screen, /Send|OpenAI/);
+  const app = await g.tap(); assert.match(app, /Push-Ups/); assert.match(app, /0 today/); assert.equal(g.sent.length, 0);
+});
+
 test('a spoken yes on a long card turns the page: nothing is sent before all of it was shown', async () => {
   const g = await together({ cloud: true });
   try {

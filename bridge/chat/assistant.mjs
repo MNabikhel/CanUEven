@@ -26,12 +26,13 @@ const NEEDS_GLASSES = { captions: { en: 'Not done: captions. Say it on the glass
 
 export function makeAssistant(hands) {
   return {
-    /** null: no rule wants the sentence. { spends, app }: a builder wish with a cloud builder, which is not run. */
+    /** null: no rule wants the sentence. { spends, app, what }: a builder wish with a cloud builder, which is not run; what: the wish or the
+     *  change in it, without the words around it. */
     async order(text, at = {}) {
       const wanted = await hands.rules(text, at);
       if (!wanted) return null;
       if (wanted.off) return { off: wanted.off };
-      if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: ['answer', 'confirm'].includes(wanted.does) ? 'answer' : true, app: wanted.app };
+      if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: ['answer', 'confirm'].includes(wanted.does) ? 'answer' : true, app: wanted.app, what: wanted.what };
       if (wanted.name === 'connect' && wanted.does === 'link') return { go: toConnect(text) };
       const got = await wanted.run();
       if (!got) return null;
