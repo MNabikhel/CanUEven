@@ -304,6 +304,8 @@ seconds; after two answers that came too late, timers start at once for half an 
   no Even app follows): made-up lists of connections for Windows, Mac and Linux, and Chromium at phone and
   computer size, in English and Chinese. The steps on the card were not tried in the real Even app, nor was
   the iPhone's switch for the local network.
+- **Sentences pressed quickly on Home:** Chromium on Linux, with the page's answers held back on purpose so that they
+  came in the wrong order.
 - **The pictures in these guides** were made on December 22, 2026. The app pictures are painted from the
   apps' own drawing code, with made-up names, dates and meetings. The screens are from Chromium with a
   stand-in model, and the simulator picture is the simulator on Linux. None shows real glasses.
@@ -335,6 +337,10 @@ seconds; after two answers that came too late, timers start at once for half an 
   (`bridge/test/real-shortcut.mjs`). **Not tried on Windows or a Mac:** there the checks use stand-ins, and on
   GitHub's machines Windows writes the shortcut and the Mac reads the app. No real Linux desktop's app menu
   has shown it.
+- **The speech part keeps only this computer's own programs, and comes without its picture library:** for real on
+  Linux: a first start, a repair, an update from 0.6.0, and a recording turned into the right words. A program that is
+  in use while it should go, and a folder copied from another computer, were tried with made-up files. Not yet tried
+  on a Mac or Windows PC, nor with a virus scanner.
 - **A start window that stands still:** tried on Linux only. The click that holds a real Windows console,
   and a Mac's Terminal, were not.
 - **The first model, from Home:** stand-ins for LM Studio, its command `lms` and both cloud companies, with

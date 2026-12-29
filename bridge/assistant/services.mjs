@@ -3,7 +3,7 @@
 // read; go() then calls exactly that, once. A change is never made here: it comes back as "Do this?" for a tap.
 // tells(): may the model that answers be shown what this one finds? What it may not be told is shown by code.
 import { connectorsFor } from '../connectors/index.mjs';
-import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, offer, easyTodo, squash, onlyOn, lentTo, dayIn, listOff } from '../features/connect.mjs';
+import { calendarRequest, namedCalendar, namedRequest, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, offer, easyTodo, squash, onlyOn, lentTo, dayIn, listOff } from '../features/connect.mjs';
 import { choose, flat, serviceAnswer } from '../features/connect-service.mjs';
 import { fits, plain, HAN } from './phrases.mjs';
 import { mayUse } from './allowed.mjs';

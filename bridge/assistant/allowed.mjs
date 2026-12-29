@@ -4,7 +4,6 @@
 // Nothing here lets a cloud service see what apps hold. The one switch that does is in sight.mjs, with a file of its
 // own, and needs a tap each time; a tick an older version wrote into this file counts for nothing.
 // (The tick of connectors.json, cloudOk, is about connected services only.)
-import fs from 'node:fs';
 import path from 'node:path';
 import { plainSaveError, isLocalUrl, readText, writeText } from '../lib.mjs';
 import { connectorsFor } from '../connectors/index.mjs';

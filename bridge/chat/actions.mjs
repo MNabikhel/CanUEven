@@ -20,7 +20,6 @@ import { wordsIn } from '../glasses/language.js';
 import { caught } from '../panel/caught.js';
 import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { CLOUD_AI, isCloud, look as lookNow } from './state.mjs';
-import { OFF } from '../features/off.mjs';
 import { papersMeant } from './papers.mjs';
 
 /** With a cloud service that builds apps, these spend money: a press (design 4.4). */

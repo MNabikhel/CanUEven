@@ -17,7 +17,7 @@ import { readApart } from '../papers/read.mjs';
 import { withoutStepwise } from './said.mjs';
 import { ownOff, offSaid } from './off.mjs';
 import { numbersAgree } from '../papers/numbers.mjs';
-import { answersKind, near, titleOf, takeApart, find, around, keyOf, lookFor, sentences, wordsOf } from '../papers/find.mjs';
+import { answersKind, near, titleOf, takeApart, find, around, keyOf, sentences, wordsOf } from '../papers/find.mjs';
 
 const MOST_FILE = 30 * 1024 * 1024;        // bytes of a file that is added
 const MOST_PAPERS = 200;

@@ -4,7 +4,7 @@ const WORDS = {
   en: {
     turn: 'Turn to make', order: 'How they like it', example: 'EXAMPLE', sayWho: 'Say who drinks what:', sample: ['"Sam, tea with milk', 'and two sugars"'],
     hint: 'Name and drink, like:\n"Sam, tea with milk and two sugars"', deaf: 'I did not hear anything.', again: 'Tap to try again.', heard: 'I heard:', unsure: 'Say the name, then the drink.',
-    add: 'Add someone', addHint: 'or change an order', full: 'The table is full', fullHint: '8 seats. Say "remove Sam".', who: 'Who is here?', whoHint: 'Leave someone out today', here: 'Here', away: 'Away today', done: 'Done', nobody: 'Nobody is here', nobodyHint: 'Mark who is back.',
+    add: 'Add someone', addHint: 'or change an order', full: 'The table is full', fullHint: '8 seats. Say "remove Sam".', who: 'Who is here?', whoHint: 'Leave someone out today', here: 'Here', away: 'Away today', done: 'Done', nobody: 'Nobody is here',
     got: 'Got it', left: 'Left the table', made: 'Round made!', thanks: (n) => `Thank you, ${n}`, next: 'Next up', rounds: (n) => (n === 1 ? '1 round made' : `${n} rounds made`), count: (a, b) => `${a} of ${b} here`,
     drinks: { tea: 'Tea', green: 'Green tea', herbal: 'Herbal tea', coffee: 'Coffee', espresso: 'Espresso', latte: 'Latte', cappuccino: 'Cappuccino', flatwhite: 'Flat white', americano: 'Americano', chocolate: 'Hot chocolate', water: 'Water', juice: 'Juice' },
     milks: { milk: 'with milk', oat: 'with oat milk', soy: 'with soy milk', almond: 'with almond milk', no: 'no milk' }, sugar: (n) => (!n ? 'no sugar' : n === 1 ? '1 sugar' : `${n} sugars`),
@@ -15,7 +15,7 @@ const WORDS = {
   zh: {
     turn: '这一轮谁来泡', order: '口味', example: '示例', sayWho: '说出谁喝什么：', sample: ['“小李，茶，', '加奶，两块糖”'],
     hint: '名字和饮料，比如：\n“小李，茶，加奶，两块糖”', deaf: '什么也没听到。', again: '轻点再试一次。', heard: '我听到：', unsure: '先说名字，再说喝什么。',
-    add: '加一个人', addHint: '或改口味', full: '桌子坐满了', fullHint: '最多8人。可以说“删掉小李”。', who: '今天谁在？', whoHint: '不在的人先跳过', here: '在', away: '今天不在', done: '完成', nobody: '今天没人在', nobodyHint: '标出回来的人。',
+    add: '加一个人', addHint: '或改口味', full: '桌子坐满了', fullHint: '最多8人。可以说“删掉小李”。', who: '今天谁在？', whoHint: '不在的人先跳过', here: '在', away: '今天不在', done: '完成', nobody: '今天没人在',
     got: '记下了', left: '已离开桌子', made: '泡好啦！', thanks: (n) => `谢谢你，${n}`, next: '下一位', rounds: (n) => `泡过${n}次`, count: (a, b) => `${b}人中${a}人在`,
     drinks: { tea: '茶', green: '绿茶', herbal: '花草茶', coffee: '咖啡', espresso: '浓缩咖啡', latte: '拿铁', cappuccino: '卡布奇诺', flatwhite: '澳白', americano: '美式', chocolate: '热巧克力', water: '水', juice: '果汁' },
     milks: { milk: '加牛奶', oat: '加燕麦奶', soy: '加豆奶', almond: '加杏仁奶', no: '不加奶' }, sugar: (n) => (n ? `${n}块糖` : '不加糖'),

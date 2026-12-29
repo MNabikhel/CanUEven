@@ -77,36 +77,33 @@ const unreachable = (host, e) => {
 
 /** One request, no redirect followed. allowed: from guard().
  *  Resolves to { status, headers, url, text }, or with onText the pieces are handed over as they
- *  come, and onText answering true ends it. Times out after quietMs without a sign of life and after timeoutMs in all. */
-export function ask(address, { allowed = guard(), method = 'GET', headers = {}, body = null, signal = null, timeoutMs = 30000, quietMs = timeoutMs, most = 1024 * 1024, onHead = null, onText = null } = {}) {
+ *  come, and onText answering true ends it. Times out after timeoutMs. */
+export function ask(address, { allowed = guard(), method = 'GET', headers = {}, body = null, signal = null, timeoutMs = 30000, most = 1024 * 1024, onHead = null, onText = null } = {}) {
   return new Promise((resolve, reject) => {
     const { url, own } = allowed(address), host = url.host;
     if (signal?.aborted) return reject(plain('Stopped.', 'stopped'));
-    let settled = false, res = null, sent = false;
+    let settled = false, sent = false;
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
-      clearTimeout(hard); clearTimeout(quiet); signal?.removeEventListener('abort', gone);
+      clearTimeout(hard); signal?.removeEventListener('abort', gone);
       if (error) reject(Object.assign(error, { sent })); else resolve(value);
       req.destroy();
     };
     const late = () => finish(plain(`${host} took too long to answer. Try again in a few minutes.`, 'slow', 504)), gone = () => finish(plain('Stopped.', 'stopped'));
     const hard = setTimeout(late, timeoutMs);
-    let quiet = setTimeout(late, quietMs);
-    const alive = () => { clearTimeout(quiet); if (!settled) quiet = setTimeout(late, quietMs); };
     signal?.addEventListener('abort', gone, { once: true });
     const req = (url.protocol === 'https:' ? https : http).request(url, {
       method, agent: false, ...(own ? {} : { lookup: lookupPublic }),
       headers: { 'User-Agent': 'CanUEven', 'Accept-Encoding': 'identity', ...headers, ...(body === null ? {} : { 'Content-Length': Buffer.byteLength(body) }) },
     }, (r) => {
-      res = r; alive();
       const head = { status: r.statusCode, headers: r.headers, url: url.href };
       const pieces = onHead ? onHead(head) : onText;
       const decoder = new TextDecoder();
       let text = '', size = 0;
       r.on('data', (chunk) => {
         if (settled) return;
-        alive(); size += chunk.length;
+        size += chunk.length;
         if (size > most) return finish(plain(`${host} sent far more than was asked for, so it was stopped. Check that the address is the right one.`, 'too-big', 502));
         const t = decoder.decode(chunk, { stream: true });
         if (!pieces) text += t;

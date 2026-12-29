@@ -78,6 +78,7 @@ import { noteDeed, noteOrder, stillThere, takeDeed } from './features/takeback.m
 import { saysYes } from './features/closes-card.mjs';
 import { ofAThing } from './features/thread.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
+import { convert } from './features/taiwan.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
@@ -88,7 +89,7 @@ import { nothingDone } from './assistant/nothing.mjs';
 import { wishes } from './talk/two.mjs';
 import { things } from './talk/on-list.mjs';
 import { thing } from './talk/things.mjs';
-import { SORT, untag, untagPartial, untagMessage, isOrder, offers, offersBut, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
+import { SORT, untag, untagPartial, untagMessage, offers, offersBut, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
 import { formsOf, noteFor, firstNoteFor, offerOf, lineOf, isAsked, mayBeNone } from './assistant/reword.mjs';
 import { framed, chatty, timerLine, whoFor, saidWho, WHO_MOST } from './assistant/frame.mjs';
 import { timerCard } from './features/stated-time.mjs';
@@ -1374,11 +1375,15 @@ async function whisper(name, force, started) {
   const before = heldBack(name, force);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
   const cannot = (e) => { const plain = notOpened(e); speechRetry.failed(name, plain); return plain; };
+  // Its picture library (sharp) is left out: "overrides" in package.json puts a tiny part in its place, one that
+  // exports something, or the library refuses to load. CanUEven gives it sound only.
   let tf;
   try { tf = await import('@huggingface/transformers'); } catch (e) { throw await noSpeechPart(e); }
   hearFileErrors();
   tf.env.cacheDir = paths.models;
   tf.env.fetch = speechGet(name);
+  // Tried and taken back: without the encoder's memory arena it needs about 0.7 GB less, but a short question takes about
+  // 0.3 s longer (16% of the hearing, 4 cores).
   const load = () => (name === WHISPER ? openQuick(tf, name) : tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' }));   // any other model is theirs: opened as it always was
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
@@ -1531,9 +1536,7 @@ let scripts = null;
 const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
-    scripts ??= await import('opencc-js').then((o) => ({
-      simplified: o.Converter({ from: 'tw', to: 'cn' }), traditional: o.Converter({ from: 'cn', to: 'tw' }),
-    }));
+    scripts ??= { simplified: (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' }), traditional: convert };
   } catch {}                                                              // the converter is missing: text stays as it is
 }
 // the converter is loaded once, so a streamed answer can be converted piece by piece without waiting
@@ -1554,6 +1557,7 @@ async function inChosenScript(text, chinese) {
 async function warmUp() {
   await speechModels.get(cfg.sttModel)?.catch(() => {});
   await loadScripts();
+  scriptNow('设', cfg.chinese);                                             // Traditional chosen: its large table now. Chosen later, the first such sentence waits about 0.1 s for it
   for (const text of ['What is the capital of France?', '法国的首都是什么？']) {
     for (let twice = 0; twice < 2; twice++) for (const feature of FEATURES) {     // twice: a rule is made fast the second time it is used
       await new Promise(setImmediate);
@@ -2859,7 +2863,7 @@ export const ready = new Promise((resolve) => {
     const state = stateText({ ...cfg, opened, lmComing, health: h });
     if (state) console.log(state);
     lookUpFor(workIq)?.offered().catch(() => {});                         // start the Work IQ program now, not at the first question
-    resolve({ port: PORT, health: h, startPage, appPage, targets: ways, opened, firstLoad });
+    resolve({ port: PORT, health: h, startPage, targets: ways, opened, firstLoad });
     warmUp().catch(() => {});            // a sentence that cannot be tried now is tried with the first question, as before
   });
 });

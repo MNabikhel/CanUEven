@@ -49,7 +49,7 @@ are for the person who owns the glasses.
 
 ### Step 1. Download CanUEven (once)
 
-**[Download CanUEven (ZIP, about 7 MB)](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)**, then
+**[Download CanUEven (ZIP, about 5 MB)](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)**, then
 unpack it where you want to keep it, best your own user folder: the folder with your name, not Documents or
 Desktop (those are often copied to the internet by OneDrive or iCloud, and your keys would go along):
 
@@ -90,8 +90,6 @@ fetches what is still missing, and nothing half-done is used.
 | The speech model | Looks in `bridge/models` | Downloads it once (about 77 MB) |
 | LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
 | A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
-
-![Home on the computer: three steps and the code the phone scans, blurred here](readme/computer-light.png)
 
 While no AI is chosen yet, Home says **Try it now**: the black picture is what the glasses
 show, and the three sentences under it work without glasses and without an AI. Press
@@ -415,7 +413,7 @@ question is in. The answer comes back in the language of the question.
 
 CanUEven can ask OpenAI's models (ChatGPT) or Anthropic's Claude instead of LM Studio,
 with your own API key. (To use one only for building apps, choose it on the screen **Apps**:
-see [above](apps.md).)
+see [Apps](apps.md).)
 
 > **This is a cloud option.** Every question asked on the glasses, and every answer, is
 > sent to that company over the internet. Do not use it for company or confidential
@@ -505,79 +503,26 @@ What never goes to a cloud service holds here too. The switch for what one app h
 Work IQ is Microsoft's service that answers from a person's own work in Microsoft 365:
 mail, calendar, meetings, files and chats. With it switched on, "When is my next
 meeting?" asked on the glasses can be looked up there. It is **off** unless you switch
-it on, and it needs your company's go-ahead first.
+it on.
 
 > **Built, but no real work question has been answered through it yet.** That needs a
 > company's Microsoft 365 and a sign-in. It was tested against Microsoft's real Work IQ
-> program up to the sign-in, and against stand-ins beyond that. The full steps are in
-> [work-iq.md](work-iq.md).
+> program up to the sign-in, and against stand-ins beyond that.
 
-There are two ways to reach it, chosen in Settings. In both, the model runs on your
-computer and CanUEven never holds a Microsoft password or token.
+**[Work IQ](work-iq.md) has the steps** for both ways to reach it, everything CanUEven enforces
+while it is on, and what was tested. If you have never typed a command, ask IT. Know this first:
 
-**The quick way: Microsoft's Work IQ program.** This is the program Microsoft publishes
-for GitHub Copilot and other AI apps. If Work IQ already answers you in GitHub Copilot,
-your company has it switched on, and this will most likely work without anyone setting
-anything up. The second line below tells you within a minute:
-
-First get your company's yes: Microsoft bills your company for its use. If you have never typed a command, ask IT.
-
-1. In Terminal (Mac) or Command Prompt (Windows), run these two lines. The first accepts Microsoft's
-   licence terms for the program: read them first at https://github.com/microsoft/work-iq;
-   accepting them is your decision, or your company's, and CanUEven never does it for
-   you. The second signs you in the first time and prints an answer.
-
-   ```
-   npx -y @microsoft/workiq accept-eula
-   npx -y @microsoft/workiq ask -q "When is my next meeting?"
-   ```
-
-   If it does
-   not know `npx`, the computer has no Node.js of its own (the copy CanUEven fetched
-   works only inside its start window): install the LTS version from nodejs.org. On a
-   company computer that may be IT's to do.
-
-2. In CanUEven's **Settings**, tick **Let questions use Work IQ**, confirm, leave
-   **Microsoft's Work IQ program on this computer** chosen, and save. CanUEven starts
-   the program and says what is missing if it cannot be used.
-3. In the line at the foot of the screen, ask "When is my next meeting?". This check stays on the computer:
-   no phone or glasses are needed.
-4. For the glasses, set up the encrypted connection ([From anywhere](#from-anywhere))
-   and scan the code on Home again.
-
-![The Work IQ box in Settings, with what switching it on means](app-workiq.png)
-
-**The other way: through LM Studio.** Work IQ is added to LM Studio's `mcp.json` and you
-sign in to Microsoft there. It needs an app registration from IT, two switches in LM
-Studio's Server Settings and an LM Studio API token:
-[docs/work-iq.md](work-iq.md#the-other-way-through-lm-studio).
-
-What CanUEven enforces while it is on:
-
-- **Only with the model on your computer.** Never together with ChatGPT or Claude:
-  choosing one switches Work IQ off. Also never together with a speech server on the internet
-  (`STT_URL`): CanUEven then does not start, and says why.
-- **Read-only.** The model gets one tool, for asking. The tools that send mail or change
-  files cannot be offered. With Microsoft's program, only the question is passed on, at
-  most two look-ups are made for one question, and the program's licence terms are never
-  accepted for you.
-- **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
-  saying why. Home, `npm run qr` and `npm run url` offer only the encrypted ways in, and
-  Home says so when a phone came in over plain Wi-Fi.
-- **No drafts.** While Work IQ is on, CanUEven writes no message drafts ("Write a reply to
-  Priya") and puts no answer on your computer; your own words ("Put on my computer: ...") still go.
-  Switch Work IQ off in **Settings** and both are back.
-- **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
-  looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
-  writes that line.
-- **Not kept by CanUEven**, and never printed in its output. Apps never use it, and an app
-  made while it is on is never sent to a cloud service, also not later.
-
-What it cannot control: LM Studio writes the requests it receives to its own log files
-on the computer. In testing, both the questions and what the look-up returned were found
-there in plain text. Answers still pass through the Even app on the phone. Microsoft's
-program is Microsoft's software and keeps its own sign-in. And a model can misreport
-what Work IQ returned: check anything that matters in Outlook or Teams.
+- **Get your company's yes first.** It brings company information into the answers, and Microsoft
+  bills your company for its use.
+- **Only with the model on your computer**, never with ChatGPT, Claude or GitHub Copilot: choosing one
+  switches Work IQ off.
+- **It only reads.** It cannot send mail or change files.
+- **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, so the glasses need an
+  encrypted connection ([From anywhere](#from-anywhere)). Answers still pass through the Even app on
+  the phone.
+- **LM Studio keeps its own log files** on the computer. In testing, both the questions and what was
+  looked up were found there in plain text.
+- **A model can misreport** what Work IQ returned: check anything that matters in Outlook or Teams.
 
 ## Updating CanUEven
 
@@ -985,17 +930,23 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 28 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
+| `bridge/talk/` | What people say in everyday words about timers, lists, steps, apps, the calendar and an answer, put into the plain words that `bridge/features/` knows |
+| `bridge/assistant/` | One order that needs several apps, tools or services (`api.md`) |
+| `bridge/chat/` | The line at the foot of the computer's screens; `help.md` is its written help |
 | `bridge/papers/` | Reads PDF and Word files and finds the sentence that answers |
 | `bridge/speech.mjs`, `bridge/listening.mjs`, `bridge/answers.mjs` | The model behind **Hears better**, listening while you speak, and changing an answer |
 | `bridge/apps.mjs` | Pages the AI builds for the computer: the instruction to the model, the saved pages, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
 | `bridge/copilot.mjs`, `bridge/copilot-part.mjs`, `bridge/copilot-models.mjs` | GitHub Copilot: asking it, fetching GitHub's program, and which models may be used. `bridge/app/copilot/` pins the program. `node test/real-copilot.mjs` fetches the real program and runs the checks with it |
 | `bridge/workiq.mjs`, `bridge/mcp.mjs` | Work IQ: its rules, and starting Microsoft's Work IQ program and talking to it |
+| `bridge/sealed.mjs` | Hides what the phone and the computer say to each other from listeners on the same Wi-Fi (the computer's side) |
+| `bridge/pages.mjs` | Sends the pages and their scripts |
+| `bridge/proxy.mjs` | The computer's proxy: what goes through it, and how it is found |
 | `bridge/tools.mjs` | The terminal helpers behind `npm run qr`, `npm run url` and `npm run sim` |
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio and the model offered for it, helpers |
 | `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |
 | `CHANGELOG.md` | What changed in each version |
-| `docs/` | The guides: `guide.md`, `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `tested.md`, `known-faults.md`, `licences.md`, and the pictures |
+| `docs/` | The guides: `guide.md`, `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `other-services.md`, `product.md`, `design.md`, `tested.md`, `known-faults.md`, `licences.md`, and the pictures |
 | `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs`. `real-shortcut.mjs` does the same for the shortcut |
 | `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on each of them: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 

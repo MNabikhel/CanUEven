@@ -10,7 +10,6 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
-import { pages as pagesForAll } from '../glasses/pages.js';
 import { spokenAgain, correction, straight, askAgain, nothingNew, onlyNew, rightLanguage , summarizesOwn as bringsNewWords } from '../answers.mjs';
 import { TOUCH } from '../glasses/menu.js';
 import { pagesOf, linesOf, widthOf, oneLine, PAGE_WIDTH, PAGE_LINES, WORDS, menuFor, menuDoes, newCard, cardScreen, splitMark } from '../glasses/card.js';
@@ -30,7 +29,6 @@ test('pages hold the whole text, each fits, and full pages do not change while m
     for (let n = 50; n < text.length; n += 97) { const now = pagesOf(text.slice(0, n)); assert.deepEqual(now.slice(0, -1).map(bare), pages.slice(0, now.length - 1).map(bare)); }
   }
   assert.deepEqual(pagesOf(''), ['']);
-  assert.deepEqual(pagesForAll(EN), pagesOf(EN), 'what other tools for the glasses use');
 });
 test('the question is one line, whatever its length or language', () => {
   assert.equal(oneLine('what is\n the moon'), 'what is the moon');

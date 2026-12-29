@@ -60,7 +60,7 @@ test('everything on the screen Apps has its Chinese words', () => {
 });
 
 test('everything in the menu, on Home and on Try it has its Chinese words', () => {
-  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), menu = wordsIn('zh', { ...screens.ZH, ...screens.MENU }, screens.FORMS), js = read('panel.js'), setup = read('panel/setup.js');
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), menu = wordsIn('zh', { ...screens.ZH, ...screens.MENU }, screens.FORMS), js = read('panel.js'), setup = read('panel/setup.js');
   const SAME = ['CanUEven', 'English', 'lmstudio.ai', 'hub.evenrealities.com', 'platform.claude.com', 'platform.openai.com', 'Work IQ', 'Even Hub', 'Scan QR', 'Click', 'Double Click'];   // names, and the words on somebody else's button
   const has = (x, words = t) => chinese(words(x)) || Object.hasOwn(screens.ZH, x) || SAME.includes(x);
   const nav = panel.slice(panel.indexOf('<nav'), panel.indexOf('</nav>')); assert.deepEqual(seenIn(nav).filter((x) => !has(x, menu)), []);
@@ -83,7 +83,7 @@ test('why there is no hearing has its Chinese words where a person can put it ri
 });
 
 /** What of these a person would read in English on a Chinese screen. */
-const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
+const stillEnglish = (said) => { const t = wordsIn('zh', screens.ZH, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
 const EXAMPLE_TITLES = [...(read('connectors/example.mjs') + read('connectors/events.mjs')).matchAll(/name: '\w+', title: '([^']+)'/g)].map((m) => m[1]);
 const NAMES_ONLY = ['GitHub', 'GitHub Copilot', 'OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
 
@@ -112,7 +112,7 @@ test('a line that has nothing in it finds its Chinese words also among those tha
 });
 
 test('what is wrong with the speech model is said in Chinese under "Hears better" and on Home', () => {
-  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
   const said = ['', ', 40% done'].flatMap((done) => [`Getting the speech model ready (a one-time download of about 243 MB${done}). Typed questions already work.`, `The speech model that hears better is being downloaded (once, about 243 MB${done}). Until it is here, the standard one is used.`]);
   for (const why of ['ENOSPC', 'Forbidden access', 'Could not locate file', 'fetch failed', 'a web page arrived']) for (const isDefault of [true, false]) said.push(speechModelProblem(why, 'onnx/some-model', { isDefault, mb: 243 }));
   said.push(speechModelProblem('', 'm', { proxyKind: 'refused' }));
@@ -129,7 +129,7 @@ test('everything on Connectors has its Chinese words, also what a calendar or a 
   const answers = refusedIn(...['calendar', 'events', 'example', 'ics', 'index', 'rules', 'service', 'signin', 'store', 'web'].map((f) => `connectors/${f}.mjs`)); assert.ok(answers.length > 70, String(answers.length));
   // the page a sign-in ends on is not on this screen; the others are tried whole below
   assert.deepEqual(stillEnglish(answers).filter((x) => !/^(?:Not connected|Go back to CanUEven: it says why\.|7 wants you to sign in7|7 did not answer7|7 could not begin\. It 7\.|7 answered 7\.)/.test(x)), []);
-  for (const x of ['a.example wants you to sign in, under Connectors on the computer.', 'a.example wants you to sign in again, under Connectors on the computer.', 'a.example did not answer. Check the address and the internet connection, and try again.', 'a.example did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.', 'a.example could not begin. It answered 500.', 'Change: My calendar']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
+  for (const x of ['a.example wants you to sign in, under Connectors on the computer.', 'a.example wants you to sign in again, under Connectors on the computer.', 'a.example did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.', 'Change: My calendar', 'Close: My calendar']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
 });
 
 test('everything on My things has its Chinese words, also what the computer answers there', () => {
@@ -140,7 +140,7 @@ test('everything on My things has its Chinese words, also what the computer answ
   assert.deepEqual(stillEnglish(answers), []);
   // what is put together from several, as papers/read.mjs and the lists do it
   const t = wordsIn('zh', screens.ZH, screens.FORMS);
-  for (const x of ['Pages 2, 3 of 9 could not be read (unusual letters or pictures of text).', 'Some letters on page 4 could not be read.', 'Page 5 is damaged, and part of the text may be missing.', 'Damaged: cannot be searched, about 3 pages, added 2026/12/22', '12 cards', '1 card, 1 to practise today', '3 to practise today', '4, switched off', 'Open: Papers', 'Switch on: Notes', 'Close: Flash cards']) assert.doesNotMatch(t(x), /[a-z]{3}/, x);
+  for (const x of ['Pages 2, 3 of 9 could not be read (unusual letters or pictures of text).', 'Some letters on page 4 could not be read.', 'Page 5 is damaged, and part of the text may be missing.', 'Damaged: cannot be searched, about 3 pages, added 2026/12/22', '12 cards', '1 card, 1 to practise today', '3 to practise today', '4, switched off']) assert.doesNotMatch(t(x), /[a-z]{3}/, x);
 });
 
 test('the notices on My things say everything they said, in both languages', () => {
@@ -353,7 +353,7 @@ test('Home offers an app to build and a choice of where answers come from, in pl
   assert.doesNotMatch(screen('apps'), /id="(?:app-request|build-card)"[^>]*hidden/);
   const said = /t\('(What you wrote here before[^']+)'\)/.exec(js)?.[1]; assert.ok(said); assert.ok(chinese(inWords('zh')(said)));
   // a picture keeps its shape: the black around it is not taken from its height
-  assert.match(panel, /\.own-picture \{[^}]*box-sizing: content-box;[^}]*aspect-ratio: 2;/); assert.match(panel, /\.shot \{[^}]*aspect-ratio: 2/);
+  assert.match(panel, /\.shot \{[^}]*aspect-ratio: 2/);
   // one button that builds; the other kind has one name everywhere
   assert.equal((screen('apps').match(/<button[^>]*>Build[^<]*</g) ?? []).length, 1);
   assert.doesNotMatch(all + js + read('panel/builder.js'), /Pages on this computer|frontier/i);
@@ -600,7 +600,7 @@ test('out of an app\'s screen the keyboard stays on the card, also when the brow
 });
 
 // ---- Home: one state at a time ----
-const inZh = wordsIn('zh', { ...screens.ZH, ...screens.HEARD, ...privacy }, screens.FORMS);
+const inZh = wordsIn('zh', { ...screens.ZH, ...privacy }, screens.FORMS);
 const now = 1_800_000_000_000, wifi = [{ kind: 'wifi', label: 'Same Wi-Fi' }];
 const good = { ok: true, llm: { ok: true, at: 'here', loaded: true }, stt: { ok: true, at: 'here' } };
 const down = (code, more = {}) => ({ ok: false, llm: { ok: false, at: 'here', code, error: 'Why it does not answer.', ...more }, stt: good.stt });

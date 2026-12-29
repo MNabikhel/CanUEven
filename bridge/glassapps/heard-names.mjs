@@ -24,7 +24,7 @@ function sounded(text) {
 const run = (words) => words.join('').replace(/[aeiouyw]+/g, 'a').replace(/(.{1,3})\1+/g, '$1');      // "readerer" is a stutter of the recognition
 /** "fo tree", "me pilot": every word begins like the one in the name, and one is there in full. */
 const swallowed = (name, said) => name.length > 1 && name.length === said.length && said.every((w, i) => w.length > 1 && name[i].startsWith(w)) && said.some((w, i) => w.length > 2 && w === name[i]);
-function apart(a, b) {
+export function apart(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const next = [i];

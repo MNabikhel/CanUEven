@@ -1,14 +1,12 @@
 // Which of GitHub Copilot's models CanUEven offers, and which company is behind each. Imports nothing.
 //
-// Of OpenAI, Google and xAI that page speaks as companies, so a new model of theirs is offered too; of Anthropic it names
-// models that are outside, so there each one is written down.
-//
 // GitHub passes a question on to the company that made the model. Its page
 // https://docs.github.com/en/copilot/reference/ai-models/model-hosting (read on 2026-12-26) says with which of them
 // it has agreed that they keep nothing. The list of models that the service sends does not say it, so it is written
 // down here, and what is not known here is not offered.
-export const READ_ON = '2026-12-26';
-export const HOSTING_PAGE = 'https://docs.github.com/en/copilot/reference/ai-models/model-hosting';
+//
+// Of OpenAI, Google and xAI that page speaks as companies, so a new model of theirs is offered too; of Anthropic it names
+// models that are outside, so there each one is written down.
 
 /** One way to write a name: the service, its pages and a person write "Claude Opus 5.5", "claude-opus-5.5" and "claude-opus-5-5". */
 const plain = (id) => String(id ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

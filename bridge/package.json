@@ -37,6 +37,7 @@
     "jsqr": "1.4.0"
   },
   "overrides": {
-    "onnxruntime-web": "npm:onnxruntime-common@1.30.0"
+    "onnxruntime-web": "npm:onnxruntime-common@1.30.0",
+    "sharp": "npm:object-keys@1.1.1"
   }
 }

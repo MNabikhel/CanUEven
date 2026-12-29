@@ -29,7 +29,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   let all = null, busy = false, asking = '', renaming = '', opened = '', waiting = null, which = 'google', fresh = null, drawnServices = '';
   let tools = null;                                                       // what the open one can do
   const page = Math.random().toString(36).slice(2);                       // which open page the glasses' wish was given to
-  const glasses = make('li', { className: 'wanted-line' }, make('span', { textContent: 'Your glasses are waiting for this.' }));
+  const glasses = make('li', { className: 'wanted-line care small' }, make('span', { textContent: 'Your glasses are waiting for this.' }));
   const wanted = async () => { try { return await get(`connect-wanted?page=${page}`); } catch { return {}; } };
 
   const note = make('p', { className: 'note', id: 'connect-note', hidden: true });
@@ -322,7 +322,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     if (kind === 'calendar') {
       if (calendar.contains(oneMore)) oneMore.open = true;
       at = [...calendarIn.querySelectorAll('button')].find((b) => b.textContent === 'Connect');
-      line = make('p', { className: 'wanted-line now' }, glasses.firstChild.cloneNode(true));
+      line = make('p', { className: 'wanted-line care small' }, glasses.firstChild.cloneNode(true));
       calendarIn.querySelector('.wanted-line')?.remove(); calendarIn.prepend(line);
     } else {
       // without a name: the group's first rows are the to-do services
@@ -333,7 +333,6 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
       at = row.inside ? [...row.inside.querySelectorAll('button')].find((b) => b.textContent === 'Connect') : row.button;
     }
     if (!at) return;
-    at.classList.remove('plain'); at.classList.add('act');
     line.scrollIntoView({ block: 'start' }); at.scrollIntoView({ block: 'nearest' }); at.focus({ preventScroll: true });
   }
 

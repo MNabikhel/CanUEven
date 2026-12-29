@@ -18,7 +18,7 @@
 //   - black hides the text behind it. A new arrangement of texts and pictures redraws the whole
 //     page, with a flicker: keep the places the same from one screen to the next.
 import { makePicture, DIM, HALF, BRIGHT } from './raster.js';
-import { cut, cutDots, glued, keepCompany, seen } from './text.js';
+import { cutDots, glued, keepCompany, seen } from './text.js';
 
 export const LINE = 27;                    // from one line of text to the next, in pixels
 const LEFT = 16, WIDE = 552;
@@ -29,7 +29,6 @@ export function around(top, pictures, bottom, { y = 6, under = 288 - 6 - bottom.
   return { texts: [...block(top, y, false), ...block(bottom, under, true)], pictures };
 }
 
-export const MOST_BARS = 7;
 /** Bars, longest first or in the order given: rows [{ name, value, text }], text is the value as it is shown. */
 export function bars(rows, { top = [], bottom = [], words }) {
   const h = rows.length * LINE, w = 240, y = 6 + top.length * LINE + 3;

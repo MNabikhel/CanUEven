@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   parseCommand, isLocalHost, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk,
-  wavFromPcm, pcmStats, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
+  wavFromPcm, hasSpeech, cleanTranscript, pickModel, cleanReply, noAnswer, splitReply, readChatStream,
   languageNote, isChinese, qrSvg, qrTerminal, sortWays, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
@@ -822,12 +822,9 @@ test('hasSpeech tells speech from silence and steady noise', () => {
   assert.equal(hasSpeech(make(30, () => noise() * 0.03)).speech, false, 'half a minute of hiss');
 });
 
-test('pcmStats and wavFromPcm', () => {
-  const silent = Buffer.alloc(32000);
-  assert.deepEqual(pcmStats(silent), { seconds: 1, rms: 0 });
+test('wavFromPcm', () => {
   const loud = Buffer.alloc(32000);
   for (let i = 0; i < 16000; i++) loud.writeInt16LE(Math.round(Math.sin(i / 5) * 8000), i * 2);
-  assert.ok(pcmStats(loud).rms > 0.1);
   const wav = wavFromPcm(loud);
   assert.equal(wav.length, 32044);
   assert.equal(wav.toString('ascii', 0, 4), 'RIFF');

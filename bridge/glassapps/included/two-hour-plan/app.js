@@ -289,7 +289,6 @@ const D = (() => {
 // ----
 let clock = String;                                                         // g.time, the way the phone writes it
 const long = (m) => fill(m < 60 ? w.min : m % 60 ? w.both : w.hour, { h: Math.floor(m / 60), m: w === EN && m > 59 ? String(m % 60).padStart(2, '0') : m % 60 });
-const width = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0);
 const short = (s, most) => { let n = 0; const kept = [...s].filter((c) => (n += c > '\u2e7f' ? 1 : 0.56) <= most).join(''); return kept === s ? s : `${kept.trim()}...`; };
 const head_ = (g, count = '') => D.top(`${w.plan}${count ? `   ${count}` : ''}`, clock(ms(g)));
 /** The two hours as a bar in parts, longer when more was said: the chosen part is bright, what is over is hardly seen. */
