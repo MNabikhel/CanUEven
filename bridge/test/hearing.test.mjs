@@ -594,6 +594,20 @@ test('bridge: a model that opens but hears nothing on this processor is fetched 
   assert.ok(b.looks().length > looks, 'the better one hears');
 });
 
+test('bridge: the model of the version before stays when it cannot be opened this once, and nothing is downloaded', async () => {
+  files.asked = []; files.way = 'refused';
+  const b = await bridge({ FAKE_SPEECH_MUTE: '1', FAKE_SPEECH_NO_ROOM: '1' }), file = path.join(b.dir, 'models', 'sensevoice-small', FILES[1].name);
+  for (let i = 0; i < 200 && !/could not be opened/.test(b.log); i++) await sleep(50);
+  assert.match(b.log, /could not be opened/);
+  await sleep(300); files.way = '';
+  assert.equal(fs.readFileSync(file, 'utf8'), 'a made-up mute!');
+  assert.deepEqual(files.asked, []);
+  // only when it was silent is it taken away; a damaged file always is
+  assert.equal(await removeDamaged(path.dirname(file), tiny), false);
+  assert.equal(await removeDamaged(path.dirname(file), tiny, { silent: true }), true);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), [FILES[0].name]);
+});
+
 test('bridge: the model is downloaded once; meanwhile the status says so, or the standard model does the work', async () => {
   files.way = 'held';
   const [fresh, older] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true })]);
