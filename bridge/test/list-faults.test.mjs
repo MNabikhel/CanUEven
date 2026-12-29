@@ -148,3 +148,27 @@ test('a sentence that begins with cancel or stop never starts a timer', async ()
     assert.equal((await say('cancel timer 930', { way, more: { timers } }))?.reply, 'Nothing is set for 9:30.');
   }
 });
+
+/** Sentences said one after another, as the glasses hold the lists: the last answer, the list tool, and its first row. */
+async function walk(...sentences) {
+  const list = listTool.create({ open: () => true, tell: () => false }); let got = null;
+  for (const text of sentences) {
+    const about = list.about() && { ...list.about(), last: list.didLast() };
+    got = await say(text, { more: { about, has: about ? ['list'] : [] } });
+    if (got?.tool?.kind === 'list') list.take({ ...got.tool, lang: /[\u3400-\u9fff]/u.test(text) ? 'zh' : 'en' });
+  }
+  return { got, list, top: list.about() ? list.screen()[0] : '', on: list.about()?.items.map((i) => i.text) ?? [] };
+}
+
+test('"to-do list: call the dentist, pay rent, buy stamps" keeps all three', async () => {
+  for (const [words, on] of [['To-do list: call the dentist, pay rent, buy stamps', ['call the dentist', 'pay rent', 'buy stamps']],
+    ['my to-do list: water the plants, email Bob and post the letter', ['water the plants', 'email Bob', 'post the letter']],
+    ['待办清单：给牙医打电话，付房租，买邮票', ['给牙医打电话', '付房租', '买邮票']], ['待辦清單：打電話給牙醫，付房租，買郵票', ['打電話給牙醫', '付房租', '買郵票']]]) {
+    assert.deepEqual((await walk(words)).on, on, words);
+  }
+  // an order of its own beside the list is still one, or is said as not done
+  const timer = await say('To-do list: call the dentist, pay rent, set a timer for five minutes');
+  assert.match(timer.reply, /pay rent[^]*Timer 5:00/);
+  assert.match((await say('To-do list: call the dentist and send it to Bob')).reply, /Not done: send it to Bob/);
+  assert.match((await say('To-do list: call the dentist, pay rent, set a timer')).reply, /How long for the timer\?/);
+});
