@@ -1745,9 +1745,9 @@ function ownFilesOnly(...files) {
 
 // ---- status -------------------------------------------------------------------------
 /** Which connected services get words from a question (names only), and may a cloud model be told what the services answer?
- *  While Work IQ is on, no question is looked up at a service (features/connect.mjs). */
+ *  While Work IQ is on, that is a service named in the question (features/connect.mjs). */
 function servicesNow() {
-  try { const c = connectorsFor(paths.kept); return { outside: cfg.workIq ? [] : c.outside(), told: c.mayTell(cfg) }; } catch { return { outside: [], told: false }; }   // a damaged file: its screen says so
+  try { const c = connectorsFor(paths.kept); return { outside: c.outside(), told: c.mayTell(cfg) }; } catch { return { outside: [], told: false }; }   // a damaged file: its screen says so
 }
 // quick: for the first look of this computer's screen, which is not kept waiting for a slow or silent LM Studio,
 // nor for a speech model still being opened. What the settings alone say is in the answer; llm.checking,
