@@ -34,7 +34,7 @@ seconds, then what was on the display before is back.
 | --- | --- | --- | --- |
 | **Home By** | "I need 30 minutes for the budget", "When can I go home?" | 几点能下班 | No |
 | **Last Time** | "I just watered the plants", "When did I water the plants?" | 我刚浇了花，花浇了吗 | No, for everyday chores |
-| **My Habits** | "I did my reading", "Which habits are still open?" | 我读了十页书 | The habit |
+| **My Habits** | "I did my reading", "Did I take my vitamins?", "Which habits are still open?" | 我读了十页书 | The habit |
 | **Friend Sky** | "I just called Anna", "When did I last see Anna?" | 我刚见了小明 | The person |
 | **Promises** | "I promised Anna the report by Friday", "What did I promise Anna?" | 我答应了安娜什么 | No |
 | **Work Time** | "Start working on the report", "I stopped working", "What am I working on?" | 收工 | The project |
@@ -48,7 +48,7 @@ seconds, then what was on the display before is back.
 | **Time Plan** | "Plan email 20 minutes, then a walk", "What's next in my plan?" | 计划一下邮件20分钟然后散步 | No, to make a plan |
 | **Day Board** | "What is on my day board?", "Move the report to later" | 今日卡片有什么 | A card on the board, to move it |
 | **Focus Tree** | "Start a focus tree for 25 minutes", "How is my tree doing?" | 种一棵专注树 | No |
-| **Ready Together** | "When do we eat?", "Dinner 10 minutes later" | 什么时候开饭 | A meal that you planned |
+| **Ready Together** | "The chicken is in", "When do we eat?", "Dinner 10 minutes later" | 什么时候开饭，土豆下锅了 | A meal that you planned |
 | **Speaking Time** | "Who talked most?" | 谁说得最多 | A meeting you timed with it |
 | **Next Meeting** | "Make a note for my next meeting to ask about dates" | 给下个会议记一下问日期 | No |
 | **Meeting Pilot** | "How much time is left in my meeting?", "My meeting points are budget and dates" | 会议还剩多久 | A meeting that is running, for the time left |

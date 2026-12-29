@@ -13,6 +13,7 @@
       "(move|make) (dinner|lunch) {number} minutes later",
       "(dinner|lunch) (is|will be) {number} minutes (late|later)",
       "we eat {number} minutes later",
+      "{text} (is|are) (in the oven|on the stove|in|on) [now]",
       { "say": "when do we eat", "ask": true },
       { "say": "when is (dinner|lunch) ready", "ask": true },
       { "say": "what do I [have to] (start|cook) next", "ask": true }
@@ -20,6 +21,7 @@
     "zh": [
       "(晚饭|午饭|吃饭|开饭)(推迟|晚){number}分钟",
       "把(晚饭|午饭)推迟{number}分钟",
+      "{text}(放进去|放进烤箱|下锅|煮上|烤上)了",
       { "say": "我们什么时候吃饭", "ask": true },
       { "say": "什么时候开饭", "ask": true },
       { "say": "下一道菜什么时候(开始|做)", "ask": true },

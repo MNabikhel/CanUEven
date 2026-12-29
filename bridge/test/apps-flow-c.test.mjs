@@ -95,3 +95,16 @@ test('My Habits: "did I take my vitamins" is answered by the habit too, without 
   for (const [said, want] of [['did I take my vitamins', /^Take my vitamins. Done today/], ['Have I taken my vitamins?', /^Take my vitamins. Done today/], ['did I read ten pages', /^Read ten pages. Today is open/], ['我吃维生素了吗', /^吃维生素. 今天完成了/]]) { const r = await hears('habits', said, { at, kept }); assert.ok(r?.mine && r.found.ask, said); assert.match(r.text, want); assert.deepEqual(r.kept, kept); }
   for (const said of ['did I take the right train', 'did I read that right', 'did I miss anything', 'did I take my vitamins yesterday', '我看错了吗']) assert.ok(!(await hears('habits', said, { at, kept }))?.mine, said);
 });
+
+// ---- Ready Together
+test('Ready Together: "the chicken is in" starts the dish as the tap does, and only a dish of this dinner', async () => {
+  const eat = +at + 90 * 60000, dinner = () => ({ plan: { eat, going: true, dishes: [{ name: 'Roast chicken', min: 75 }, { name: 'Potatoes', min: 40 }, { name: '米饭', min: 20 }] } }), min = 60000;
+  for (const said of ['The chicken is in', 'the roast chicken is in the oven now']) {
+    const r = await hears('ready-together', said, { at: new Date(+at + 15 * min), kept: dinner() }); assert.ok(r?.mine, said); assert.match(r.text, /Eat at 18:30[^]*Next: potatoes in 35 min/); assert.equal(r.kept.plan.dishes[0].on, +at + 15 * min); assert.deepEqual(r.reminders.map((x) => (x.when - +at) / min), [50, 70]);
+    const tapped = open('ready-together', { at: new Date(+at + 15 * min), kept: dinner() }); await tapped.start(); await tapped.tap(); assert.deepEqual(r.kept, JSON.parse(JSON.stringify(tapped.kept)), 'the same as the tap');
+  }
+  const late = await hears('ready-together', 'the chicken is in', { at: new Date(+at + 25 * min), kept: dinner() }); assert.equal(late.kept.plan.eat, eat + 10 * min, 'said late it counts from then: the chicken needs its time');
+  assert.ok((await hears('ready-together', '米饭下锅了', { at, kept: dinner() })).kept.plan.dishes[2].on); assert.ok((await hears('ready-together', 'the potatoes are on', { at, kept: dinner() })).kept.plan.dishes[1].on);
+  for (const said of ['the light is on', 'the results are in', 'the fish is in', '衣服放进去了']) assert.ok(!(await hears('ready-together', said, { at, kept: dinner() }))?.mine, said);
+  const planned = dinner(); planned.plan.going = false; assert.ok(!(await hears('ready-together', 'the chicken is in', { at, kept: planned }))?.mine, 'not started yet'); assert.ok(!(await hears('ready-together', 'the chicken is in', { at }))?.mine);
+});

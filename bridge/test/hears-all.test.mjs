@@ -73,7 +73,7 @@ const KEPT = {
   'two-hour-plan': () => ({ plan: { blocks: ['Email', 'The report', '邮件'].map((title, i) => ({ title, said: 10, from: Date.now() + i * 600000, min: 10 })), begin: Date.now(), until: Date.now() + 2 * HOUR, at: Date.now(), last: null } }),
   'fair-talk': () => ({ meeting: { people: ['Anna', '小明', 'You'].map((name, i) => ({ name, no: i + 1, ms: (3 - i) * 60000, then: [] })), order: [0, 1, 2], who: 0, on: false, since: Date.now() - HOUR, seen: Date.now() - 60000, sure: [0, 0, 0] } }),
   'meeting-pilot': () => ({ meeting: { start: Date.now() - 600000, end: Date.now() + 1200000, plan: Date.now() + 1200000, from: Date.now() - 600000, points: ['Budget', 'Dates'], ticks: [], key: '', ended: 0, steps: [] } }),
-  'ready-together': () => ({ plan: { eat: Date.now() + 90 * 60000, going: true, dishes: [{ name: 'Rice', min: 20 }] } }),
+  'ready-together': () => ({ plan: { eat: Date.now() + 90 * 60000, going: true, dishes: [{ name: 'Rice', min: 20 }, { name: '土豆', min: 15 }] } }),
   'look-up': () => ({ city: 'London' }),
 };
 const fill = () => { for (const [id, data] of Object.entries(KEPT)) store.keep(id, data()); };
@@ -385,6 +385,10 @@ How is my tree doing
 我这周种了几棵树
 我的专注树怎么样了`,
   'ready-together': `Dinner 10 minutes later
+The rice is on
+The rice is in the oven now
+土豆下锅了
+土豆已经放进去了
 Move dinner 10 minutes later
 Dinner will be 10 minutes late
 We eat 10 minutes later
@@ -642,6 +646,11 @@ I threw a party
 I finished the report
 my patience is gone
 the battery is empty
+the light is on
+the heating is on now
+the party is on
+the results are in
+the key is in
 the meeting is finished
 all my money is gone
 I took the splinter out of my finger
@@ -670,6 +679,7 @@ I promised Anna something and now I regret it
 我赢了
 我输了
 我丢了钱包
+衣服放进去了
 手机没了
 时间没了
 电用完了
