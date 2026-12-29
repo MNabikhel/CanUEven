@@ -103,6 +103,14 @@ for (const [name, tool, opens] of [['a long answer opens the conversation', unde
   assert.equal(/This conversation/.test(s.text()), opens, s.text());
 });
 
+for (const [name, top, moves] of [['a long answer that opens the conversation is read from its beginning', -900, [['li', 'start']]], ['one that fits into the window stands at the foot', 300, []]]) test(name, async (t) => {
+  const s = await screen(t), was = globalThis.getComputedStyle, make = s.page.createElement, went = [];
+  t.after(() => { globalThis.getComputedStyle = was; }); globalThis.getComputedStyle = () => ({ lineHeight: '20px' });
+  s.page.createElement = (tag) => Object.assign(Object.defineProperty(make(tag), 'offsetHeight', { configurable: true, get: () => 200 }), { getBoundingClientRect: () => ({ top }), scrollIntoView: (how) => went.push([tag, how.block]) });
+  await s.start(); computer.says.story = { line: { id: 'l1', text: 'A long story.' } };
+  await s.say('story'); await until(() => /This conversation/.test(s.text())); await rest(); assert.deepEqual(went, moves);
+});
+
 test('one field and one button: grey while empty, blue with words, and three sentences on Home only', async (t) => {
   const s = await screen(t); await s.start();
   assert.equal(s.field.placeholder, 'What do you need?'); assert.equal(s.send.textContent, 'Send'); assert.equal(s.send.className.includes('chat-next'), false);

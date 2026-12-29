@@ -621,6 +621,9 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     top.querySelector('h1')?.focus({ preventScroll: true });
     // the newest is at the bottom (the field sticks there, so scrolling to it would not move)
     globalThis.scrollTo?.(0, document.documentElement?.scrollHeight ?? 0);
+    // one that is higher than the window is read from its beginning
+    const newest = [...top.querySelectorAll('li')].at(-1);
+    if (newest?.getBoundingClientRect?.().top < 0) newest.scrollIntoView?.({ block: 'start' });
   }
 
   // ---- the page around it ----
