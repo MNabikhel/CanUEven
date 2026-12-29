@@ -7,6 +7,7 @@
 // wanted: "不然又忘记"). Anything else is a story or a question: null.
 import { isChinese } from '../../lib.mjs';
 import { lengthOfTime, zhNumber } from '../said.mjs';
+import { ZH_EARLIER } from '../hours.mjs';
 
 // ---- times and days, in Simplified characters ------------------------------------------
 const NUM = '(?:\\d{1,2}|二十[一二三四]?|十[一二]?|[零一二两三四五六七八九])';
@@ -112,6 +113,9 @@ export function means(said) {
   const days = [];
   m = m.replace(DAY, (word, ...rest) => { days.push({ at: rest.at(-2), end: rest.at(-2) + word.length }); return '\u0002'.repeat(word.length); });
   m = m.replace(AROUND, (word) => '\u0002'.repeat(word.length));
+
+  // "提醒我三点前给客户回电话": in the plain words 前 would stand behind 提醒我. The sentence as it is goes on, and is asked about
+  if ([...m.matchAll(/[\u0001\u0002]+/gu)].some((got) => ZH_EARLIER.test(m.slice(got.index + got[0].length)))) return null;
 
   // "闹钟，定一个，快", "alarm帮我放一个可以吗": the alarm first, the rest in any order
   const bare = s.replace(/[，,](?:快+(?:点)?|开一下)(?=[，,]|$)|帮我|可(?:以|不可以)吗$|[，,\s]/gu, '');
