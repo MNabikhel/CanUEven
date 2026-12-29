@@ -610,6 +610,20 @@ test('a misheard timer: the right one takes its place, and "that is not what I s
   assert.deepEqual((await ask("That's not what I said", null)).tool.instead, [{ seconds: 1500, label: 'report' }], 'a timer that was one of several orders');
 });
 
+test('"that is not what I said" says what it took away, and nothing when nothing was there any more', () => {
+  const g = setUp(), T = (more) => ({ kind: 'timer', do: 'start', seconds: 300, label: '', lang: 'en', ...more }), wrong = (lang, ...instead) => { const tool = { kind: 'timer', do: 'stop', instead, lang }; assert.equal(g.tools.take(tool), false); return tool.gone; };
+  const one = { seconds: 300, label: '' }, two = [{ seconds: 300, label: 'eggs' }, { seconds: 600, label: 'pasta' }];
+  for (const [lang, single, both, reminder, all] of [['en', 'The timer is taken away.', 'The 2 timers are taken away.', 'The reminder is taken away.', 'What it started is taken away.'], ['zh', '计时已取消。', '这 2 个计时已取消。', '提醒已取消。', '刚才设的都已取消。'], ['zh-Hant', '計時已取消。', '這 2 個計時已取消。', '提醒已取消。', '剛才設的都已取消。']]) {
+    g.tools.take(T()); g.tools.take(T()); assert.equal(wrong(lang, one), single, 'only the newer of two alike'); assert.equal(g.tools.timers.length, 1);
+    assert.equal(wrong(lang, one), undefined, 'the one from before is not claimed, and stays'); assert.equal(g.tools.timers.length, 1);
+    g.tools.take(T({ timers: two })); assert.equal(wrong(lang, ...two), both);
+    g.tools.take(T({ timers: two })); g.tools.take({ kind: 'timer', do: 'stop', name: 'eggs', lang: 'en' }); assert.equal(wrong(lang, ...two), single, 'one of the two was stopped before');
+    g.tools.take(T({ label: 'call mum', remind: true })); assert.equal(wrong(lang, { seconds: 300, label: 'call mum' }), reminder);
+    g.tools.take(T({ timers: [two[0], { ...two[1], remind: true }] })); assert.equal(wrong(lang, ...two), all);
+    g.tools.take({ kind: 'timer', do: 'stop', all: true, lang: 'en' });
+  }
+});
+
 test('a misheard timer is taken away exactly, whatever else runs', () => {
   const g = setUp(), list = () => { g.tools.take({ kind: 'timer', do: 'show', lang: 'en' }); return g.said.at(-1); }, wrong = (...instead) => g.tools.take({ kind: 'timer', do: 'stop', instead, lang: 'en' });
   g.tools.take(timer(300, 'pasta')); g.tools.take(timer(300)); g.pass(5);

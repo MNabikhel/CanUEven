@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { rulesFor, pickPrompt, pickFrom } from '../chat/understand.mjs';
 import { load, find, words } from '../chat/help.mjs';
+import { nearest } from '../chat/map.mjs';
 import { ACTIONS } from '../chat/actions.mjs';
 import { recipeFor } from '../builder/recipes.mjs';
 import { SERVICES } from '../connectors/catalog.mjs';
@@ -92,7 +93,7 @@ const ORDERS = {
   'look.hearing-trouble': "It doesn't understand me | it cant hear me | why cant you hear me | the microphone is not working | 它听不清我说的话 | 麦克风没反应",
   'look.phone-trouble': "my phone does not connect | i can't connect my phone | 手机连接不上 | My phone can't open the page | my phone wont connect | nothing happens after i scan | phone not connecting | 手机打不开页面 | 扫描后没有反应 | 手机连不上",
   'look.glasses-trouble': 'my glasses are blank | why are my glasses not working | the glasses dont respond | 眼镜不亮 | 眼镜没反应 | The glasses stay dark | my glasses show nothing | why do my glasses not answer | glasses dont work | 眼镜没有显示 | 为什么眼镜不回答 | 眼鏡黑屏了',
-  'look.privacy': 'Where do my questions go? | who can see my questions | 我的提问会发送到哪里？ | 谁能看到我的问题',
+  'look.privacy': 'Where do my questions go? | who can see my questions | 我的提问会发送到哪里？ | 谁能看到我的问题 | What do you send to Anthropic? | what do u send to chat gpt | do you share my answers with github copilot | what are you sending to claude | does openai see my questions | Does anything leave this computer? | what leaves my computer | can you tell me what you send to anthropic | 你会把什么发给 Anthropic？ | 请问你会把什么发给 Anthropic | 我的问题会发给 OpenAI 吗 | 有内容会离开这台电脑吗？',
   'look.kept': 'What do you hold about me? | what do you know about me | 你保存了我的哪些内容？',
   'look.sayings': 'What can I say? | what can i say to the glasses | 我可以说什么？ | 我能說什麼',
   'look.go {"to":"settings"}': 'Open Settings | go to settings | show me the settings page | settings | 打开设置 | 进入设置页面',
@@ -110,7 +111,7 @@ const ORDERS = {
 };
 
 // What must never be an order: questions, things of the glasses, half sentences, other people's wishes
-const NOT_ORDERS = `what is lm studio | how do i start the server | should i use claude | do you use claude | why would anyone use chatgpt | is claude better than chatgpt | who makes claude
+const NOT_ORDERS = `what is lm studio | how do i start the server | should i use claude | do you use claude | why would anyone use chatgpt | is claude better than chatgpt | who makes claude | what does anthropic do | send my questions to openai | send an email to anna | what do i send to microsoft to get a refund | what is sent to microsoft | what does the app send to github | 什么数据会发给微软 | 发邮件给安娜 | 把我的问题发给 openai
 can you tell me about claude | what does thinking mean | i was thinking about dinner | think about it | stop | stop that | back | next | yes | no | ok | thanks | hello
 what is the capital of France | how do you say update in chinese | what is a traditional chinese wedding | tell me about traditional characters | i speak to my mother on sundays
 listen to this song | set a timer for ten minutes | make a shopping list | add milk to the list | remember that i parked on level 3 | where did i park | open Work Time | work time
@@ -361,6 +362,17 @@ test('rough and misspelt questions find their passage too, or are taken by a rul
   assert.deepEqual(wrong, []);
   assert.ok(missed.length <= n * 0.04, `${missed.length} of ${n} missed:\n${missed.join('\n')}`);
   assert.ok(sure >= n * 0.7, `only ${sure} of ${n} sure`);
+});
+
+test('"how do I add a calendar" in Chinese is sure too: an account without credit gets the steps, not only the word about credit', () => {
+  for (const asked of ['怎么添加日历', '怎么加日历', '怎麼新增行事曆', '请问怎么添加日历？', 'how do I add a calendar']) { const [first] = find(help, asked, state); assert.deepEqual([first?.id, first?.sure], ['connect-calendar', true], asked); }
+  for (const other of ['怎么添加日历事件', '怎么在日历里加一个会议', '怎么加好友', '怎么添加打印机']) assert.ok(!find(help, other, state).some((f) => f.sure && f.id === 'connect-calendar'), other);
+});
+
+test('"use Claude instead" is about who answers: no button that only changes who builds apps', () => {
+  for (const asked of ['How do I use Claude instead?', 'how do I switch to Claude', 'how can I have claude answer me', '怎么改用 Claude？']) assert.ok(!nearest(asked).some((e) => e.place === 'apps.build-cloud'), asked);
+  for (const asked of ['can chatgpt make games for me', '让 Claude 做应用']) assert.ok(nearest(asked).some((e) => e.place === 'apps.build-cloud'), asked);
+  for (const asked of ['How do I use Claude instead?', '怎么改用 Claude？']) { const [first] = find(help, asked, state); assert.deepEqual([first?.id, first?.sure], ['use-cloud', true], asked); }
 });
 
 test('what the help does not know is never called sure', () => {

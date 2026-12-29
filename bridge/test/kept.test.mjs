@@ -137,7 +137,7 @@ test('keep: a double tap or another question keeps nothing, and a tap that came 
   for (const leave of ['close', 'away']) {
     const g = setUp();
     g.tools.take(offer); g.tools.tap(); await g.later(0); assert.deepEqual(g.sent, [], 'the tap was for the screen before');
-    g.tools[leave](); await g.later(); assert.deepEqual(g.sent, [['kept-no', { id: 'a1' }]], leave);
+    g.tools[leave](); await g.later(); assert.deepEqual(g.sent, [['kept-no', leave === 'close' ? { id: 'a1' } : { id: 'a1', left: true }]], leave);
     if (leave === 'close') { assert.match(g.screen, /^Not kept\./); assert.match(g.said.at(-1), /^Not kept/); assert.equal(g.tools.tap(), false); g.tools.close(); }
     assert.equal(g.tools.open, ''); assert.equal(g.sent.length, 1);
   }
@@ -250,16 +250,16 @@ const fake = http.createServer((req, res) => {
   });
 });
 let bridge, port, log = '';
-function request(method, route, body, phone = false) {
+function request(method, route, body, phone = false, more = {}) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}) } }, (res) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...more } }, (res) => {
       const parts = []; res.on('data', (c) => parts.push(c));
       res.on('end', () => { const text = Buffer.concat(parts).toString(); let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ } resolve({ status: res.statusCode, text, json }); });
     });
     r.on('error', reject); r.end(body && JSON.stringify(body));
   });
 }
-const say = async (text) => (await request('POST', 'ask-text', { text }, true)).json;
+const say = async (text, more) => (await request('POST', 'ask-text', { text }, true, more)).json;
 const press = async (name, body) => (await request('POST', `do/${name}`, body, true)).json;
 const onDisk = () => fs.readFileSync(file, 'utf8');
 const keep = async (text) => { const r = await say(`Remember that ${text}`); assert.deepEqual(await press('kept-yes', { id: r.tool.id }), { ok: true }); return r.tool.id; };
@@ -280,8 +280,8 @@ test('off: what is not clearly a request to remember goes to the model as before
 
 test('off until it is switched on: nothing is written, the glasses say how, and questions go to the model as before', async () => {
   const r = await say('Remember that I parked on level 3, row F.');
-  assert.equal(r.reply, 'Not kept: notes are switched off. On the computer, open My things and switch them on.'); assert.equal(r.tool, undefined);
-  assert.equal((await say('请记住我把车停在三楼')).reply, '没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。');
+  assert.equal(r.reply, 'Not kept: notes are switched off. On the computer, open My things, then Notes, and switch them on. Then say it again.'); assert.equal(r.tool, undefined);
+  assert.equal((await say('请记住我把车停在三楼')).reply, '没有记下：记事功能没有打开。请在电脑上打开“我的内容”里的“记事”并开启，然后再说一遍。');
   for (const said of ['Make a note, buy eggs', 'Take a note', 'New note: buy ink', 'Note that the key is with Ann', 'Write down the gate code, 4471', 'Note that.', '记一下，买墨水', '记一下']) assert.match((await say(said)).reply, /^(?:Not kept|没有记下)/, said);
   assert.equal(asked.length, 0, 'the words did not go to the model');
   assert.equal((await say('Where did I park?')).reply, 'Bananas are rich in potassium.');
@@ -340,6 +340,11 @@ test('what someone wrote in the file by hand is not lost', async () => {
   assert.equal((await say('What do I know about hand')).tool.items.length, 1);
 });
 
+test('a yes was said to "Forget this?": the first line says that a tap forgets it, but not while a tap still turns the page', async () => {
+  const card = (text) => { const g = setUp(); g.tools.take({ kind: 'kept', do: 'forget', again: true, items: [{ id: 'x', at: 1, kind: 'said', text }] }); return g.screen; };
+  assert.match(card('My locker is 112'), /^Still kept\. Tap to forget it\./); assert.match(card('The plumber comes on Friday at nine. '.repeat(20)), /^Forget this\?/);
+});
+
 test('an offer is gone when the conversation is forgotten, and "forget that" when a tool came between', async () => {
   const r = await say('Remember that the door is red'); await request('POST', 'reset', {}); assert.equal((await press('kept-yes', { id: r.tool.id })).ok, false);
   await say('Where did I park?'); await say('Set a timer for five minutes'); assert.equal((await say('Forget that.')).tool, undefined);
@@ -349,6 +354,10 @@ test('only over an encrypted connection, when that is ticked', async () => {
   await request('POST', 'pc/kept-switch', { encryptedOnly: true });
   for (const said of ['Where did I park?', 'What do you remember?', 'Forget where I parked']) { const r = await say(said); assert.match(r.reply, /only over an encrypted/, said); assert.equal(r.tool, undefined); }
   assert.ok((await request('POST', 'ask-text', { text: 'Where did I park?' })).json.tool, 'on this computer it is shown');
+  // ticked while "Forget this?" is on the display: a spoken yes does not bring its words back
+  const card = { 'X-Tools': Buffer.from(JSON.stringify({ card: 'offer' })).toString('base64') };
+  await request('POST', 'pc/kept-switch', { encryptedOnly: false }); assert.equal((await say('Forget where I parked')).tool?.do, 'forget'); assert.equal((await say('yes', card)).tool?.do, 'forget');
+  await request('POST', 'pc/kept-switch', { encryptedOnly: true }); assert.equal((await say('yes', card)).tool, undefined);
   await request('POST', 'pc/kept-switch', { encryptedOnly: false }); assert.equal((await request('GET', 'pc/kept')).json.on, true); assert.ok((await say('Where did I park?')).tool);
 });
 

@@ -228,7 +228,7 @@ test('three sentences pressed quickly are done in that order, also when the firs
 
 test('forgetting the conversation: a late answer is thrown away, and a timer or an app that is open stays', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
-  const forget = async () => { for (const sum of ['12 times 12', '12 times 13']) { await type(page, sum); await page.waitForTimeout(400); } await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
+  const forget = async () => { for (const [sum, is] of [['12 times 12', /144/], ['12 times 13', /156/]]) { await type(page, sum); await until(sum, async () => is.test(await words(page))); } await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
   await forget(); let go; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { await held; await r.continue(); });
   await page.evaluate(() => document.querySelectorAll('#home-sentences button')[2].click());                       // on its way
   await page.locator('#chat').getByText('Forget it now', { exact: true }).click(); await until('empty', async () => !/156/.test(await words(page)));
@@ -595,6 +595,15 @@ test('a question from the glasses while the AI is downloaded: how far it is, and
   }
   for (const works of ['set a timer for 5 minutes', 'add milk to my shopping list', 'make me a counter', '定一个5分钟的计时器', '把牛奶加到购物清单', '给我做一个计数器']) { const got = await ask(works); assert.ok(got.tool && !got.error, `${works}: ${JSON.stringify(got)}`); }
   assert.match((await w.ask('why is the sky blue?')).error, /Home offers to download one/, 'typed and not from the glasses: as before');
+  // typed in the chat on Home: the same words, in the language of the page, not "press the button on Home"
+  const typed = async (text, language) => JSON.parse((await w.post('chat/say', { text, language, zone: 'UTC', at: { screen: 'home' } }, pc)).text.trim().split('\n').at(-1));
+  for (const [asked, lang, says] of [['why is the sky blue?', 'en', /^That needs the AI, and the computer is still downloading it \(33% done\)\.\nTimers, lists/], ['天空为什么是蓝色的？', 'zh', /^这个问题要用 AI，电脑还在下载它（已完成 33%）。\n计时、清单/], ['天空為什麼是藍色的？', 'zh-Hant', /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單/],
+    ['why does it not work?', 'en', /^That needs the AI, and the computer is still downloading it/], ['为什么不能用？', 'zh-Hant', /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單和計數器現在就能用：「/], ['which AI is this?', 'en', /^That needs the AI, and the computer is still downloading it/], ['set a timer for 5 minutes, and why is the sky blue?', 'en', /the computer is still downloading it/]]) {
+    const got = await typed(asked, lang); assert.match(got.error ?? got.line?.text ?? JSON.stringify(got), says, asked);
+  }
+  lm.job.status = 'paused'; await until('it is paused', async () => (await w.get('lmstudio', pc)).json.download.state === 'paused');
+  for (const [got, says] of [[(await typed('why is the sky blue?', 'en')).line.text, /^That needs the AI, and its download is paused in LM Studio: go on with it there\.\nTimers/], [(await typed('天空為什麼是藍色的？', 'zh-Hant')).line.text, /^這個問題要用 AI，但它的下載在 LM Studio 裡暫停了/], [(await ask('why is the sky blue?')).error, /download is paused in LM Studio/]]) assert.match(got, says, 'nobody waits for a download that stands still');
+  lm.job.status = 'downloading'; await until('it goes on', async () => (await w.get('lmstudio', pc)).json.download.state === 'downloading');
   await w.post('settings', { chinese: 'traditional' }, pc);
   assert.match((await ask('天空為什麼是藍色的？')).error, /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單和計數器/);
   ears.closeAllConnections(); ears.close();

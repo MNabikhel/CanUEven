@@ -492,8 +492,8 @@ async function ownScreen(run) {
   globalThis.document = { createElement: (tag) => Object.assign(el(), { tag }), getElementsByName: () => [], querySelector: () => null, activeElement: null, body: null };
   try {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
-    const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView(pc.env ?? {}, makeBuilder(pc.env ?? {}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
-    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {}, show: (id) => own.show(id),
+    const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: pc.builder ?? builderView(pc.env ?? {}, makeBuilder(pc.env ?? {}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
+    const own = makeOwnApps({ $, get, model: () => pc.model ?? { ok: true }, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {}, show: (id) => own.show(id),
       post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
   } finally { globalThis.document = was; globalThis.Option = option; }
@@ -540,6 +540,28 @@ test('a change that failed while its app was not open: the ways out lead to that
   own.show(''); pc.jobs = [{ ...failed[0], kind: 'noModel' }]; await own.refresh();
   const again = act('app-now', 'again').onclick; pc.jobs = []; again(); await settle();
   assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger', stays: false });
+}));
+
+test('a wish from before an AI was chosen waits: first the button that chooses one, then one press builds it, and a company is named before it', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const why = 'No AI is chosen yet. Open Home and choose where the answers come from.', wish = { id: 'w', name: 'bird songs', request: 'bird songs', state: 'failed', kind: 'noModel', noModel: true, unchosen: true, why };
+  pc.model = { ok: false, none: true }; pc.jobs = [wish]; await own.refresh();
+  assert.match(words($('app-now')), /This app needs an AI, so nothing was built\.[^]*bird songs[^]*Choose an AI/); assert.ok(!act('app-now', 'again'));
+  // LM Studio was chosen, and its server is off: nothing says any more that none is chosen
+  pc.model = { ok: false, none: false }; await own.refresh();
+  assert.doesNotMatch(words($('app-now')), /No AI is chosen|There is an AI now/); assert.match(words($('app-now')), /Try again/);
+  pc.model = { ok: true, none: false }; await own.refresh();
+  assert.match(words($('app-now')), /There is an AI now, so this can be built\.[^]*bird songs[^]*Build it/); assert.doesNotMatch(words($('app-now')), /No AI is chosen|sent to/);
+  // only a company that builds apps was chosen, none that answers
+  const env = { BUILD_PROVIDER: 'openai', OPENAI_API_KEY: 'made-up' };
+  pc.model = { ok: false, none: true }; pc.builder = builderView(env, makeBuilder(env, { cloud: false })); await own.refresh();
+  assert.match(words($('app-now')), /There is an AI now[^]*Built by GPT[^]* cents each\. The wish is sent to OpenAI\.[^]*Build it/);
+  assert.ok(!pc.sent.includes('own-apps-build'), 'nothing is built before the press');
+  const press = act('app-now', 'again').onclick; pc.jobs = []; press(); press(); for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); });
+  assert.deepEqual([pc.sent.filter((n) => n === 'own-apps-build').length, pc.bodies.at(-1).request], [1, 'bird songs']);
+  // a change to an app that is there, on the app's own screen
+  pc.builder = null; pc.model = { ok: false, none: true }; pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [] }]; pc.jobs = [{ ...wish, id: 'push', name: 'Laps', request: 'bigger', change: true }]; await own.refresh(); own.show('push');
+  assert.match(words($('app-part')), /Choose an AI/); pc.model = { ok: true }; await own.refresh();
+  assert.match(words($('app-part')), /There is an AI now, so this can be changed\.[^]*Change it/);
 }));
 
 for (const [provider, key, model] of [['anthropic', 'ANTHROPIC_API_KEY', 'claude-opus-5-6'], ['openai', 'OPENAI_API_KEY', 'gpt-5'], ['copilot', 'COPILOT_REQUESTS_KEY', 'gpt-5']]) {

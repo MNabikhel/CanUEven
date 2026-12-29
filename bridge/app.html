@@ -852,6 +852,7 @@ let notice = null;                         // the menu's "can't change this scre
 let started = false;                       // the start-up text has been decided: before that no tool may take the display
 // The timers and the lists outlast this page: glasses/carried.js. Its mark and its numbers are kept as the first steps are.
 const CARRY_KEY = 'canueven-carried';
+let run;                                   // which start of CanUEven answers (features/reminders.mjs)
 const carry = {
   async load() {
     let kept = '', app = '';
@@ -862,7 +863,7 @@ const carry = {
   save(text) { try { localStorage.setItem(CARRY_KEY, text); } catch {} Promise.resolve().then(() => bridge.setLocalStorage(CARRY_KEY, text)).catch(() => {}); },
   // not in the open: with an old code anybody on the same Wi-Fi can read what is sent
   ready: () => started && Boolean(health) && !health.open && !health.workIq?.needsEncryption && wipedSeen !== null,
-  wiped: () => wipedSeen ?? '', work: () => health?.workIqAt ?? 0, lang: () => menuLang, look: () => checkHealth(),
+  wiped: () => wipedSeen ?? '', work: () => health?.workIqAt ?? 0, run: () => run, lang: () => menuLang, look: () => checkHealth(),
 };
 const tools = makeTools({
   carry, draw: (text, full, picture, drawn, voice, told) => {
@@ -887,7 +888,7 @@ const tools = makeTools({
   free: () => started && !listening && !starting && !busy && !closed && !onSound,
   // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here; so are other settings (another AI).
   // Not while the microphone is on: what is being said was meant for the AI this page names, and the computer refuses to send it elsewhere
-  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); if (r?.settings && !micWanted()) newsLook ??= checkHealth().then(upToDate).finally(() => { newsLook = null; }); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due') run = r?.run ?? run; if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); if (r?.settings && !micWanted()) newsLook ??= checkHealth().then(upToDate).finally(() => { newsLook = null; }); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); if (/^(?:reminders|day|did)-/.test(name)) askDay(); return r; }),
   ask: (text) => askText(text), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,
@@ -977,6 +978,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     const onEvent = (ev) => {
       if (ev.heard) {
         replacing = '';
+        if (ev.wrong) tools.take({ kind: 'timer', do: 'stop', instead: ev.wrong });   // "That's not what I said": what the misheard sentence started
         if (!again && !ev.again) lastAsked = { q: ev.heard, turn: ev.turn ?? '' };
         if (ev.again && !again) { how = ev.again; card = before?.turn && before.turn === ev.turn ? beginAgain(how) : newCard(ev.heard); }   // "shorter", said out loud
         else if (!again) begin(ev.heard);
@@ -1426,6 +1428,7 @@ function openTool(r) {
   if (r.tool) aboutApp(r.tool);
   for (const { tool } of r.also ?? []) tools.behind(tool);                 // an order that came with a question: it runs on behind the answer
   const done = Boolean(r.tool) && tools.take(r.tool);
+  if (r.tool?.gone) r.reply = `${r.reply}\n${r.tool.gone}`;                 // "That is not what I said": the timer it had started
   if (done && r.under) tools.under(r.under);
   toolButtons();
   return done;

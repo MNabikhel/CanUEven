@@ -740,6 +740,19 @@ test('an AI on this computer is asked to pick nothing: one call, and its answer'
   assert.deepEqual([line.text, line.show, s.did.written], ['Four.', undefined, []]);
 });
 
+test('"keep it" under "Keep this?" says to press the button, as "yes" does, and asks no rule', async () => {
+  const keep = { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' }, reply = 'There is no answer to keep yet.';
+  const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?\n"my locker is 112"', tool: keep }) } });
+  await s.engine.say({ text: 'remember my locker is 112' }, {}); s.world.rule = { name: 'kept', run: async () => ({ reply }) }; const before = s.did.featured.length;
+  for (const [text, want] of [['Keep it', 'en'], ['yes, keep it please', 'en'], ['Save that.', 'en'], ['记下来', 'zh'], ['好，记下来吧', 'zh'], ['保存', 'zh'], ['記下來', 'zh-Hant'], ['儲存', 'zh-Hant']]) {
+    const line = await s.engine.say({ text, language: want }, {}); assert.deepEqual(line.next, [keep], text); if (want !== 'zh-Hant') assert.equal(line.text, FIXED.pressKeep[want], text);
+  }
+  assert.deepEqual(s.did.featured.slice(before).filter(([r]) => r.startsWith('POST')), [], 'nothing is kept by a sentence');
+  for (const text of ["don't keep it", 'should I keep it?', '不要记下来']) assert.notEqual((await s.engine.say({ text }, {})).text, FIXED.pressKeep.en, text);
+  await s.engine.say({ text: 'remember my locker is 112' }, {}); assert.equal((await s.engine.say({ text: 'keep it', at: { settled: ['k1'] } }, {})).text, reply, 'with nothing waiting it is about the last answer');
+  s.world.rule = null; await s.engine.say({ text: 'add to my notes: buy ink' }, {}); assert.equal((await s.engine.say({ text: 'keep it' }, {})).choose[0].do.action, 'note.keep');
+});
+
 test('"yes" does nothing itself: the buttons of what waits move under it, until it was answered', async () => {
   const keep = { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' };
   const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?\n"my locker is 112"\n(Only a tap on the glasses keeps it. On this computer, use My things.)', tool: keep }) } });
