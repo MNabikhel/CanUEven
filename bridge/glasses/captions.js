@@ -23,7 +23,7 @@ const FIRST_PIECE = 10, NEXT_PIECE = 24, APART = 10000;   // seconds of speech w
 const EARLY = 1500, TOO_SLOW = 5000;       // ms: how much new sound is worth an early look, and when the computer is too slow for any
 const NEW_LINE = 2000;                     // a pause of this many ms starts a new line
 const SHOWN = 2 * MINUTE;                  // what a tap brought up leaves the display by itself
-const DUE_SHOWN = 20000;                   // so long the top line says that a reminder is due: it comes as a whole after the captions
+const DUE_READ = 1000;                     // ms: a swipe down says "seen" to what is due only when it could be read by then
 const ASK_AGAIN = MINUTE;                  // off for longer than this: other people may be there, so the first screen comes again
 const TRIES = 3, TRY_AGAIN = 1500, SOUND_WAIT = 30000, WORDS_WAIT = 90000, PING_EVERY = 15000, PING_WAIT = 8000;
 const GONE = 12000;                        // ms: a connection that is away for less (another Wi-Fi point, a lift) ends nothing
@@ -47,6 +47,9 @@ const TEXT_LINES = LINES - 2;              // between the top line and the one t
 //   CAPTIONS                    tap                     swipe up                        swipe down
 //   what was missed             back (the captions)     -                               -
 //
+// A timer or a reminder that is due ends nothing: the top line says it beside "MIC ON" until the captions end, or until a
+// swipe down on the running captions (or on the almost empty display) says that it was seen. It comes as a whole afterwards.
+//
 // A double tap ends it everywhere. With the microphone off none of these are there any more: the end screen is.
 
 const WORDS = {
@@ -55,7 +58,7 @@ const WORDS = {
     ask: 'Ask the people around you first if this is all right.', what: 'What they say appears here as text. CanUEven saves nothing.',
     whatAlong: 'This display stays almost empty. Only the last minute is held.', begin: 'Tap: start   Double tap: close',
     starting: 'Starting the microphone...', on: '● MIC ON', waiting: 'Listening. Swipe up to read back.',
-    keys: 'Tap: what did I miss?   Double tap: end', older: 'Down: back to now', behind: 'some words left out', ends: 'ends in {t}', reaching: 'computer not answering',
+    keys: 'Tap: what did I miss?   Double tap: end', older: 'Down: back to now', behind: 'some words left out', seen: 'Down: OK', more: '{n} more', ends: 'ends in {t}', reaching: 'computer not answering',
     alongKeys: 'Tap: what was I asked?   Double tap: end', all: 'All words', writing: 'Writing out the last 30 seconds...', nothing: 'No speech was heard in the last minute.', move: 'Tap: back   Swipe: move', moveRetry: 'Tap: try again   Swipe: move',
     missed: 'What you missed', thinking: 'Looking for what mattered...', lastSaid: 'The last things said:', needsModel: '(Summing up needs a model on this computer.)', back: 'Tap: back', byAi: '(AI, can be wrong)',
     asked: 'What you were asked', noSummary: '(No summary this time.)', heard: 'heard: ', askedIt: 'Asked: ', noWords: 'Nothing has been said yet.',
@@ -64,13 +67,13 @@ const WORDS = {
     noAnswer: 'The computer did not answer.', retry: 'Tap: try again   Down: back', olderLost: '(What was said before this is missing.)',
     off: 'Microphone off', again: 'Tap: start again   Double tap: close',
     why: { time: 'It stops by itself after 30 minutes.', quiet: 'No speech was heard for 5 minutes.', sound: 'The glasses stopped sending sound.', lost: "Can't reach the computer. Is CanUEven running there?",
-      mic: 'The microphone did not start. It needs the glasses, and the microphone allowed in the Even app.', covered: 'Something else needed the display.', timer: 'A timer rang, so the microphone went off.', left: 'You left this screen.', worn: 'The glasses were taken off.', display: 'The glasses did not show that it was on.' },
+      mic: 'The microphone did not start. It needs the glasses, and the microphone allowed in the Even app.', covered: 'Something else needed the display.', left: 'You left this screen.', worn: 'The glasses were taken off.', display: 'The glasses did not show that it was on.' },
   },
   zh: {
     captions: '字幕', along: '旁听',
     ask: '请先问问身边的人是否同意。', what: '他们说的话会变成文字显示在这里。CanUEven 不会保存。', whatAlong: '屏幕几乎是空的，只保留最近一分钟。', begin: '轻点：开始   点两下：关闭',
     starting: '正在打开麦克风……', on: '● 麦克风已开', waiting: '正在听。上滑可以看前面说过的。',
-    keys: '轻点：我错过了什么？   点两下：结束', older: '下滑：回到现在', behind: '漏了几句', ends: '{t} 后结束', reaching: '电脑没有回应',
+    keys: '轻点：我错过了什么？   点两下：结束', older: '下滑：回到现在', behind: '漏了几句', seen: '下滑：知道了', more: '还有{n}个', ends: '{t} 后结束', reaching: '电脑没有回应',
     alongKeys: '轻点：问了我什么？   点两下：结束', all: '全部文字', writing: '正在写出最近 30 秒……', nothing: '最近一分钟没有听到有人说话。', move: '轻点：返回   滑动：移动', moveRetry: '轻点：再试一次   滑动：移动',
     missed: '刚才错过了什么', thinking: '正在找重点……', lastSaid: '刚才说的话：', needsModel: '（总结需要本机上的模型。）', back: '轻点：返回', byAi: '（AI 写的，可能有错）',
     asked: '别人问了你什么', noSummary: '（这次没有总结。）', heard: '听到：', askedIt: '有人问：', noWords: '还没有人说话。',
@@ -78,13 +81,13 @@ const WORDS = {
     downAsked: '下滑：看问题',
     noAnswer: '电脑没有回应。', retry: '轻点：再试一次   下滑：返回', olderLost: '（再前面的话没有写出来。）',
     off: '麦克风已关', again: '轻点：重新开始   点两下：关闭',
-    why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '收不到眼镜传来的声音了。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', timer: '计时器响了，所以麦克风关了。', left: '你离开了这个画面。', worn: '眼镜被摘下了。', display: '眼镜没能显示提示，麦克风已关。' },
+    why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '收不到眼镜传来的声音了。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', left: '你离开了这个画面。', worn: '眼镜被摘下了。', display: '眼镜没能显示提示，麦克风已关。' },
   },
   'zh-Hant': {
     captions: '字幕', along: '旁聽',
     ask: '請先問問身邊的人是否同意。', what: '他們說的話會變成文字顯示在這裡。CanUEven 不會儲存。', whatAlong: '螢幕幾乎是空的，只保留最近一分鐘。', begin: '輕點：開始   點兩下：關閉',
     starting: '正在打開麥克風……', on: '● 麥克風已開', waiting: '正在聽。上滑可以看前面說過的。',
-    keys: '輕點：我錯過了什麼？   點兩下：結束', older: '下滑：回到現在', behind: '漏了幾句', ends: '{t} 後結束', reaching: '電腦沒有回應',
+    keys: '輕點：我錯過了什麼？   點兩下：結束', older: '下滑：回到現在', behind: '漏了幾句', seen: '下滑：知道了', more: '還有{n}個', ends: '{t} 後結束', reaching: '電腦沒有回應',
     alongKeys: '輕點：問了我什麼？   點兩下：結束', all: '全部文字', writing: '正在寫出最近 30 秒……', nothing: '最近一分鐘沒有聽到有人說話。', move: '輕點：返回   滑動：移動', moveRetry: '輕點：再試一次   滑動：移動',
     missed: '剛才錯過了什麼', thinking: '正在找重點……', lastSaid: '剛才說的話：', needsModel: '（總結需要本機上的模型。）', back: '輕點：返回', byAi: '（AI 寫的，可能有錯）',
     asked: '別人問了你什麼', noSummary: '（這次沒有總結。）', heard: '聽到：', askedIt: '有人問：', noWords: '還沒有人說話。',
@@ -92,7 +95,7 @@ const WORDS = {
     downAsked: '下滑：看問題',
     noAnswer: '電腦沒有回應。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
     off: '麥克風已關', again: '輕點：重新開始   點兩下：關閉',
-    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '收不到眼鏡傳來的聲音了。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', timer: '計時器響了，所以麥克風關了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒能顯示提示，麥克風已關。' },
+    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '收不到眼鏡傳來的聲音了。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒能顯示提示，麥克風已關。' },
   },
 };
 
@@ -113,7 +116,7 @@ export default {
     const goOn = (all = false) => { const due = waits.filter((x) => all || now() >= x.at); waits = waits.filter((x) => !due.includes(x)); for (const x of due) x.go(); };
     const forget = () => { round++; s?.panel?.off?.abort(); s = null; goOn(true); };
     const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases({ apart: several }), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: -NEW_LINE,
-      sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '', dues: new Map() });
+      sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '', dues: new Map(), seen: new Set(), told: '' });
 
     async function start() {
       const mine = ++round, { lang, listen } = s;
@@ -221,20 +224,30 @@ export default {
     const count = ({ text }) => /^[\d.,]+(?: [a-z]+)?$/i.test(text) && !/[:]|\b[ap]m$/i.test(text);      // "25 copies" can wait for "room 214"
     const heldThatFit = (room) => [...s.held.filter((h) => !count(h)), ...s.held.filter(count)].reduce((line, { text: h }) => { const more = line ? `${line} | ${h}` : h; return widthOf(more) <= room ? more : line; }, '');
     const heldNow = (room) => { const some = heldThatFit(room - widthOf(w().heard)); return some && w().heard + some; };
-    /** A reminder that is due while the captions run, one after the other, each for a moment; else ''. */
-    function dueLine() {
-      for (const { id, text } of dues()) {
-        if (!s.dues.has(id)) s.dues.set(id, now());
-        if (now() - s.dues.get(id) < DUE_SHOWN) return text;
-      }
-      return '';
+    /** The timers and reminders that are due while the captions run and that nobody has said "seen" to, the newest one last. */
+    function unseen() {
+      const all = dues().filter((d) => !s.seen.has(d.id));
+      for (const { id } of all) if (!s.dues.has(id)) s.dues.set(id, now());
+      return all.sort((a, b) => s.dues.get(a.id) - s.dues.get(b.id));
+    }
+    /** The newest of them, and how many more there are; else ''. */
+    function dueLine(room = Infinity) {
+      const all = unseen(), more = all.length > 1 ? `   ${w().more.replace('{n}', all.length - 1)}` : '';
+      return all.length ? cut(all.at(-1).text, room - widthOf(more)) + more : '';
+    }
+    /** The top line: that the microphone is on, always first; what is wrong, or nearly over; and what is due, or else the rest. */
+    function topLine(first, rest) {
+      const on = [w().on, first].filter(Boolean).join('   '), room = LINE_WIDTH - widthOf(on) - 3;
+      return cut([on, dueLine(room) || (first ? '' : rest(room))].filter(Boolean).join('   '));
     }
     function top() {
-      const t = w(), left = LONGEST_ON - (now() - s.began), due = left > MINUTE && !s.tries ? dueLine() : '';
-      const more = s.tries ? t.reaching : due || (now() - s.left < 10000 ? t.behind : left <= MINUTE ? t.ends.replace('{t}', clock(Math.ceil(left / 10000) * 10)) : heldNow(LINE_WIDTH - widthOf(t.on) - 3) || (s.listen ? t.along : t.captions));
-      return cut(`${t.on}   ${more}`);
+      const t = w(), left = LONGEST_ON - (now() - s.began);
+      return topLine(s.tries ? t.reaching : now() - s.left < 10000 ? t.behind : left <= MINUTE ? t.ends.replace('{t}', clock(Math.ceil(left / 10000) * 10)) : '',
+        (room) => heldNow(room) || (s.listen ? t.along : t.captions));
     }
-    const titled = (what) => cut(`${w().on}   ${what}`);
+    const titled = (what) => topLine('', () => what);
+    /** The lowest line of the captions as they run: with something due, a swipe down says that it was seen. */
+    const liveKeys = (keys) => (unseen().length ? keys.replace('   ', `   ${w().seen}   `) : keys);
     function panelScreen() {
       const t = w(), p = s.panel;
       if (p.busy) return [titled(t.missed), ...filled(['', t.thinking]), t.back];
@@ -252,8 +265,10 @@ export default {
     // ---- the question
     function askedScreen() {
       const t = w(), q = s.panel.q;
-      if (q.screen) return q.screen;                                       // the lines are broken once, not every second
-      const title = titled(t.asked), keys = `${t.back}   ${t.upWords}`, all = wrap(q.words, LINE_WIDTH, Infinity), most = q.after ? 5 : TEXT_LINES;
+      const title = titled(t.asked);
+      if (q.screen && q.title === title) return q.screen;                  // the lines are broken once, not every second
+      q.title = title;
+      const keys = `${t.back}   ${t.upWords}`, all = wrap(q.words, LINE_WIDTH, Infinity), most = q.after ? 5 : TEXT_LINES;
       const over = all.length > most ? ['...', ...all.slice(1 - most)] : all, under = wrap(q.after, LINE_WIDTH, 2);
       const body = [...over, ...(under.length && over.length + under.length < TEXT_LINES ? [''] : []), ...under];
       const words = [title, ...filled(body), keys];
@@ -401,9 +416,9 @@ export default {
           return heardScreen();
         }
         if (s.view) return panelScreen();
-        if (s.listen) return [top(), ...filled([]), t.alongKeys];
+        if (s.listen) return [top(), ...filled([]), liveKeys(t.alongKeys)];
         const all = lines();
-        return [top(), ...filled(all.length ? part(all, s.up) : ['', ...wrap(t.waiting, LINE_WIDTH, 2)]), s.up ? t.older : t.keys];
+        return [top(), ...filled(all.length ? part(all, s.up) : ['', ...wrap(t.waiting, LINE_WIDTH, 2)]), s.up ? t.older : liveKeys(t.keys)];
       },
       tap() {
         if (s.stage === 'off' && now() - s.offAt > ASK_AGAIN) { s = { lang: s.lang, listen: s.listen, stage: 'ask' }; return; }
@@ -426,6 +441,7 @@ export default {
         const p = s.panel;
         if (s.stage !== 'on' || p?.busy) return;
         if (p?.failed) return backToLive();
+        if (!s.view && !s.up) { const due = unseen().at(-1); if (due && now() - s.dues.get(due.id) >= DUE_READ) s.seen.add(due.id); return; }
         if (!s.view) return swiped(2 - TEXT_LINES, lines());
         if (p.stop >= 0) return;
         if (s.view === 'heard' && s.up) return swiped(2 - TEXT_LINES, heardLines(), heardRoom());
@@ -439,14 +455,14 @@ export default {
         if (s?.stage !== 'on') return all.join('\n');
         const what = s.tries ? t.reaching : !s.view ? '' : p.busy ? (s.view === 'heard' ? t.writing : t.thinking) : p.stop >= 0 ? t.asked : p.failed || p.unasked ? t.noAnswer
           : p.empty ? t.noWords : s.view === 'heard' ? (heardLines().length ? t.all : t.nothing) : t.missed;
-        return [all[0].split('   ')[0], what, all.at(-1)].filter(Boolean).join('\n');
+        return [all[0].split('   ')[0], dueLine(), what, all.at(-1)].filter(Boolean).join('\n');
       },
       close: forget,
       away: forget,
       forget,
       /** The page has switched the microphone off, but this keeps the display. */
       rest(why = 'left') { if (s?.stage === 'on' || s?.stage === 'starting') stop(why); },
-      covered(by) { this.rest(by === 'timer' ? by : 'covered'); },
+      covered() { this.rest('covered'); },
       tick() {
         goOn();
         if (s) forgetOld();
@@ -457,6 +473,7 @@ export default {
         if (s.phrases.quietFor >= QUIET_OFF) return stop('quiet');
         if (!s.sending && !s.pinging && now() - s.contactAt > PING_EVERY) ping();
         if (!s.listen) send();
+        if (dueLine() !== s.told) { s.told = dueLine(); changed(); }          // something is due: a screen reader is told as well
       },
     };
   },

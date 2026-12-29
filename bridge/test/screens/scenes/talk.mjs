@@ -87,6 +87,16 @@ async function captions(lang, zh, L, snap) {
   g = await on(0, { listen: true }); snap('along-on', g, 'listening along: almost empty');
   g.onSound(voice(2000)); g.t += 30 * 60000 - 45000; g.onSound(hush(100)); g.tools.tick(); snap('along-ends', g);
 
+  // a timer is up, and a second one: told beside "the microphone is on", until a swipe down
+  const timer = (x, seconds, label) => x.tools.behind({ kind: 'timer', do: 'start', seconds, label, lang });
+  for (const listen of [false, true]) {
+    const name = listen ? 'along' : 'cap', x = rig(lang, { free: () => !x.onSound, reply: (what) => (what.startsWith('captions-hear') ? { text: SAID[1], lang, held: HELD[1] } : { lines: [SAID[1]], here: true, words: '', after: '' }) });
+    timer(x, 5, L('pasta', '意大利面')); timer(x, 20, L('take the bread out of the oven', '把面包从烤箱里拿出来'));
+    x.tools.take(start(listen)); x.tools.tap(); await settle(); x.onSound(hush(2400)); x.onSound(voice(2000)); x.onSound(hush(1100)); x.t += 6000; await settle(); x.tools.tick(); snap(`${name}-due`, x, 'a timer is up');
+    if (!listen) { x.tools.tap(); await settle(); snap('cap-due-missed', x, 'what was missed, with a timer that is up'); x.tools.tap(); }
+    x.t += 15000; x.onSound(hush(100)); x.tools.tick(); snap(`${name}-due-two`, x, 'a second one is up');
+  }
+
   // what a tap brings up: what was missed
   g = await on(5, { reply: (name) => (name === 'captions-missed' ? never() : null) }); g.tools.tap(); await settle(); snap('cap-missed-busy', g);
   const missed = async (id, r, note) => { const x = await on(6, { reply: (name) => (name === 'captions-missed' ? r : null) }); x.tools.tap(); await settle(); snap(id, x, note); };
@@ -122,9 +132,9 @@ async function captions(lang, zh, L, snap) {
   await asked('along-asked-noanswer', GONE());
 
   // the microphone off, and why
-  for (const why of ['timer', 'left', 'worn', 'covered', 'display']) { g = await on(2); g.tools.rest(why); snap(`cap-off-${why}`, g); }
+  for (const why of ['left', 'worn', 'covered', 'display']) { g = await on(2); g.tools.rest(why); snap(`cap-off-${why}`, g); }
   g = await on(0); g.tools.rest('left'); snap('cap-off-empty', g, 'nothing had been said');
-  g = await on(8); g.tools.rest('timer'); snap('cap-off-long', g, 'off with much to read');
+  g = await on(8); g.tools.rest('left'); snap('cap-off-long', g, 'off with much to read');
   g = await on(2); g.t += 30 * 60000; g.tools.tick(); snap('cap-off-time', g);
   g = await on(2); g.onSound(hush(301000)); g.tools.tick(); snap('cap-off-quiet', g);
   g = await on(2); g.pass(7); snap('cap-off-sound', g);

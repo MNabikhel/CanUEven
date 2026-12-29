@@ -397,7 +397,8 @@ temporary file for a speech program of your own (see above).
 
 - **These two listen longer than 30 seconds, and only after your tap.** A double tap, another app
   in front or a locked phone switches them off. Going on takes another tap. They hear the
-  people near you too: tell them.
+  people near you too: tell them. A timer or a reminder that comes due neither ends them nor keeps
+  the microphone on for longer: it is told beside "MIC ON".
 - **A talk** is sent to your speech-to-text in pieces of a few seconds. The words are compared
   with your talk on the phone and forgotten. No model gets them.
 - **Captions** send the parts with speech to your speech-to-text. The phone holds the text of the

@@ -210,11 +210,11 @@ test('a voice is told from a steady noise that is always there', () => {
 // ---- the tool on the glasses ---------------------------------------------------------------
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 /** The tools with a clock, a microphone and a computer of their own. */
-function setUp({ mic = true, answer = {}, free = () => true } = {}) {
+function setUp({ mic = true, answer = {} } = {}) {
   const g = { t: 1_000_000, drawn: [], aloud: [], signals: [], posts: [], gets: 0, micOn: false, starts: 0, home: 0, words: 'Hello everybody.', down: false, slow: 0, gate: null };
   let onSound = null;
   g.tools = makeTools({
-    draw: (s) => g.drawn.push(s), say: (s) => g.aloud.push(s), home: () => { g.home++; g.drawn.push('HOME'); }, current: () => g.drawn.at(-1) ?? '', now: () => g.t, free,
+    draw: (s) => g.drawn.push(s), say: (s) => g.aloud.push(s), home: () => { g.home++; g.drawn.push('HOME'); }, current: () => g.drawn.at(-1) ?? '', now: () => g.t, free: () => !onSound,   // as in app.html: nothing takes the display by itself while the microphone is on
     hear: async (fn) => { g.starts++; onSound = fn; if (g.gate) await g.gate; const on = typeof mic === 'function' ? mic() : mic; if (!on || onSound !== fn) return false; g.micOn = true; return true; },
     deaf: () => { onSound = null; g.micOn = false; },
     get: async (name) => { if (name === 'reminders-due') return { due: g.due ?? [] }; g.gets++; if (g.down) throw new Error(typeof g.down === 'string' ? g.down : "Can't reach the computer."); return { ok: true }; },
@@ -256,19 +256,19 @@ test('what is said appears phrase by phrase with the numbers on the top line, an
   await g.hear(4000, ROOM); await g.say('Any questions?'); assert.match(g.screen, /\nAny questions\?/, 'a long pause starts a new line');
   assert.ok(g.posts.every((p) => !p.name.includes('missed')), 'the model is not asked by itself');
 });
-test('a reminder that falls due while captions run is said on the top line for a moment, and comes as a whole after them', async () => {
-  for (const lang of ['en', 'zh', 'zh-Hant']) {
-    const g = setUp({ free: () => !g.micOn }), first = () => g.screen.split('\n')[0], due = (id, label) => ({ id, at: new Date(2026, 11, 29, 9, 5).getTime(), label, lang });
-    await g.begin(false, lang); await g.say('We meet in room 214.'); assert.match(first(), /room 214/);
+test('a reminder that falls due while captions run stays on the top line until it was seen, and comes as a whole after them', async () => {
+  for (const [lang, ok] of [['en', /Down: OK/], ['zh', /下滑：知道了/], ['zh-Hant', /下滑：知道了/]]) {
+    const g = setUp(), first = () => g.screen.split('\n')[0], due = (id, label) => ({ id, at: new Date(2026, 11, 29, 9, 5).getTime(), label, lang });
+    await g.begin(false, lang); await g.say('We meet in room 214.'); assert.match(first(), /room 214/); assert.doesNotMatch(g.screen, ok);
     g.due = [due('a', 'Call Ann')]; await g.hear(12000, ROOM); assert.match(first(), /9:05.* Call Ann$/); assert.match(g.screen, /We meet in room 214/); assert.ok(g.micOn, 'the captions run on');
-    await g.hear(20000, ROOM); assert.match(first(), /room 214/, 'the top line is free again');
-    g.due.push(due('b', 'Take the very long parcel down to the post office before it closes')); await g.hear(12000, ROOM); assert.match(first(), /9:05.* Take/); assert.ok(first().includes('...') && widthOf(first()) <= LINE_WIDTH, first());
-    await g.hear(20000, ROOM); assert.match(first(), /room 214/);
+    await g.hear(120000, ROOM); assert.match(first(), /9:05.* Call Ann$/, 'it stays'); assert.match(g.screen.split('\n').at(-1), ok);
+    g.due.push(due('b', 'Take the very long parcel down to the post office before it closes')); await g.hear(12000, ROOM); assert.match(first(), /9:05.* Take.*\.\.\. {3}(?:1 more|还有1个|還有1個)$/); assert.ok(widthOf(first()) <= LINE_WIDTH, first());
+    g.tools.down(); assert.match(first(), /9:05.* Call Ann$/, 'the one before it'); g.tools.down(); assert.match(first(), /room 214/, 'the top line is free again'); assert.doesNotMatch(g.screen, ok); assert.ok(g.micOn);
     g.tools.close(); await g.pass(1000); assert.match(g.screen, /Call Ann[\s\S]*Take/);
   }
   // the last minute says when the microphone goes off, whatever is due
-  const g = setUp({ free: () => !g.micOn }); await g.begin(); for (let i = 0; i < 7; i++) { await g.hear(240000, ROOM); await g.say('Yes.'); }
-  while (!/ends in/.test(g.screen)) await g.hear(1000, ROOM); g.due = [{ id: 'a', at: 1, label: 'Call Ann', lang: 'en' }]; await g.hear(12000, ROOM); assert.match(g.screen, /ends in/);
+  const g = setUp(); await g.begin(); for (let i = 0; i < 7; i++) { await g.hear(240000, ROOM); await g.say('Yes.'); }
+  while (!/ends in/.test(g.screen)) await g.hear(1000, ROOM); g.due = [{ id: 'a', at: 1, label: 'Call Ann', lang: 'en' }]; await g.hear(12000, ROOM); assert.match(g.screen, /^● MIC ON {3}ends in 0:\d\d {3}.*Call Ann\n/);
 });
 test('text that comes early is marked as unfinished and replaced, never shown twice', async () => {
   const g = setUp(); await g.begin();
@@ -348,10 +348,21 @@ test('an answer that comes after closing changes nothing, and closing forgets ev
   const g = setUp(); await g.begin(); await g.say('Secret one.'); let open; g.hold = new Promise((r) => { open = r; }); await g.hear(2000, VOICE); g.tools.close(); open(); await settle(); assert.equal(g.screen, 'HOME');
   g.hold = null; await g.begin(); assert.doesNotMatch(g.drawn.slice(-2).join(), /Secret/); g.tools.tap(); await settle(); assert.match(g.screen, /Nothing has been said/);
 });
-test('a timer that rings takes the display: the microphone goes off, and captions say so when they come back', async () => {
-  const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: '', lang: 'en' }); await g.begin();
-  await g.hear(11000, ROOM); assert.match(g.screen, /Time's up/); assert.ok(!g.micOn);
-  await g.pass(700); g.tools.tap(); assert.match(g.screen, /^Microphone off\nA timer rang/); await g.pass(700); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
+test('a timer that is up ends neither captions nor listening along: it is told by name beside MIC ON, on every screen of theirs, and rings after them', async () => {
+  for (const listen of [false, true]) {
+    const g = setUp({ answer: { 'captions-missed': { lines: ['The bus is late'], here: true }, 'captions-asked': { words: 'Is it five?', after: '' } } }), first = () => g.screen.split('\n')[0];
+    g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: 'pasta', lang: 'en' }); await g.begin(listen); await g.say('Is it five?');
+    await g.hear(11000, ROOM); assert.ok(g.micOn, 'the microphone stays on'); assert.equal(first(), '● MIC ON   Time is up: Pasta'); assert.match(g.aloud.at(-1), /^● MIC ON\nTime is up: Pasta\n/);
+    await g.hear(40000, ROOM); assert.equal(first(), '● MIC ON   Time is up: Pasta', 'it stays');
+    g.tools.tap(); await settle(); assert.match(g.screen, listen ? /Is it five/ : /The bus is late/); assert.equal(first(), '● MIC ON   Time is up: Pasta', 'also over what a tap brought up'); g.tools.tap();
+    assert.match(g.screen, /Down: OK/); if (listen) { g.tools.down(); assert.equal(first(), '● MIC ON   Listen along'); }
+    assert.equal(g.starts, 1); assert.doesNotMatch(g.drawn.join(), /Time's up/); g.tools.close(); assert.ok(!g.micOn); await g.pass(1000); assert.match(g.screen, /Time's up[\s\S]*Pasta/);
+  }
+  // the microphone went off by itself: the timer rings, and after it the text is still there to read
+  const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: '', lang: 'en' }); await g.begin(); await g.say('The bus is late.'); await g.hear(11000, ROOM); await g.pass(7000);
+  assert.ok(!g.micOn); assert.match(g.screen, /Time's up/); await g.pass(1000); g.tools.tap(); assert.match(g.screen, /^Microphone off\nThe glasses stopped[\s\S]*The bus is late/); assert.equal(g.starts, 1);
+  // a timer keeps nothing on: five minutes without speech are over all the same
+  const quiet = setUp(); quiet.tools.take({ kind: 'timer', do: 'start', seconds: 240, label: '', lang: 'en' }); await quiet.begin(); await quiet.hear(QUIET_OFF + 2000, ROOM); assert.ok(!quiet.micOn);
 });
 test('a slow computer gets fewer early looks and still every phrase', async () => {
   const g = setUp(); g.slow = 6000; await g.begin(); await g.say('One.'); const n = g.hears; await g.hear(5000, VOICE); assert.equal(g.hears, n, 'no early looks'); await g.hear(1500, ROOM); assert.equal(g.hears, n + 1);

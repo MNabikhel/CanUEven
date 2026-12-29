@@ -874,8 +874,8 @@ const tools = makeTools({
   },
   before: () => { if (!card || !askedOver || busy || micWanted() || closed) return false; notice = null; toolText = null; showCard(); return true; },   // after the visit of an app: the answer it was asked over (glasses/index.js)
   talks: () => promised !== null && $('lens').textContent === promised,
-  // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
-  free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
+  // never over the microphone or a question: captions, which can go on for half an hour, say beside "MIC ON" what is due (glasses/captions.js)
+  free: () => started && !listening && !starting && !busy && !closed && !onSound,
   // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here; so are other settings (another AI).
   // Not while the microphone is on: what is being said was meant for the AI this page names, and the computer refuses to send it elsewhere
   get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); if (r?.settings && !micWanted()) newsLook ??= checkHealth().then(upToDate).finally(() => { newsLook = null; }); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
