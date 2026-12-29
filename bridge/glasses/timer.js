@@ -7,11 +7,12 @@ import { timerScene, clockScene, listScene, ringScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { L } from './lens.js';
 
+// The lowest line of a timer that is counted has room for its swipes only as short as this: "Hold: talk" is put into it (menu.js, withHold).
 const WORDS = {
   en: {
     timer: 'Timer', timers: '{n} timers', named: '{t} timer', paused: 'paused', upAt: 'up at {t}', timeUp: "Time's up", mins: '{m} min', isUp: 'Time is up: {n}', ago: '{t} ago', andMore: 'and {n} more', oneMore: 'One more is up too', more: '{n} more are up too',
-    removed: 'Removed: {n}', removedKeys: 'Tap: bring back   Double tap: close', timerKeys: 'Tap: pause   Swipe: 1 min more or less   Double tap: close', pausedKeys: 'Tap: go on   Swipe: 1 min more or less   Double tap: remove', ringKeys: 'Tap: stop   Up: +1 min',
-    manyKeys: 'Tap: pause   Up: +1 min   Down: all {n}   Double tap: close', manyPaused: 'Tap: go on   Up: +1 min   Down: all {n}   Double tap: remove', atMany: 'Up: +1 min   Down: all {n}   Double tap: close', atOne: 'Up: +1 min   Double tap: close',
+    removed: 'Removed: {n}', removedKeys: 'Tap: bring back   Double tap: close', timerKeys: 'Tap: pause   Up: +1, down: -1 min   Double tap: close', pausedKeys: 'Tap: go on   Up: +1, down: -1 min   Double tap: remove', ringKeys: 'Tap: stop   Up: +1 min',
+    manyKeys: 'Tap: pause   Up: +1 min, down: all   Double tap: close', manyPaused: 'Tap: go on   Up: +1 min, down: all   Double tap: remove', atMany: 'Up: +1 min   Down: all {n}   Double tap: close', atOne: 'Up: +1 min   Double tap: close',
     listKeys: 'Tap: open   Swipe: move   Double tap: close', stepsKeys: 'Tap: open   Swipe: move   Double tap: back', backKeys: 'Tap: back to the steps   Up: +1 min   Down: pause', backPaused: 'Tap: back to the steps   Up: +1 min   Down: go on', backMany: 'Tap: back to the steps   Up: +1 min   Down: all {n}', backHere: 'Tap: back',
     stop: 'Which one should stop?', pause: 'Which one should pause?', resume: 'Which one should go on?', restart: 'Which one from the start?', add: 'Which one gets {t} more?', less: 'Which one gets {t} less?', set: 'Which one should be {t}?', back: 'Back: {n}', asWas: 'Back as it was.', nothing: 'There is nothing to take back.', pickKeys: 'Tap: choose   Swipe: move   Double tap: close',
     noTimer: 'No timer is running.\nSay "set a timer for five minutes".', noneHere: 'No timer on this page.\nFor one on your glasses, ask there.', noSuch: 'There is no {n}. These are running:', timerOff: '{n}: stopped.', goneTimer: 'The timer is taken away.', goneTimers: 'The {n} timers are taken away.', goneReminder: 'The reminder is taken away.', goneAll: 'What it started is taken away.', allOff: 'All timers stopped.', allOffKept: 'Your reminders stay.', remindersOff: 'All reminders removed.', noReminders: 'There are no reminders. Nothing was stopped.', itStays: 'No timer is running. Your reminder stays. To remove it, say: cancel the reminder.', theyStay: 'No timer is running. Your reminders stay.', itWaits: 'No timer is running. Your reminder is paused. Say: resume the reminder.',
@@ -21,7 +22,7 @@ const WORDS = {
   zh: {
     timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到点', timeUp: '时间到', mins: '{m}分钟', isUp: '时间到：{n}', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
     removed: '已删除：{n}', removedKeys: '轻点：找回   点两下：关闭', timerKeys: '轻点：暂停   上下滑：加减1分钟   点两下：关闭', pausedKeys: '轻点：继续   上下滑：加减1分钟   点两下：删除', ringKeys: '轻点：停止   上滑：加1分钟',
-    manyKeys: '轻点：暂停   上滑：加1分钟   下滑：全部{n}个   点两下：关闭', manyPaused: '轻点：继续   上滑：加1分钟   下滑：全部{n}个   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
+    manyKeys: '轻点：暂停   上下滑：加1分/全部   点两下：关闭', manyPaused: '轻点：继续   上下滑：加1分/全部   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
     listKeys: '轻点：打开   滑动：移动   点两下：关闭', stepsKeys: '轻点：打开   滑动：移动   点两下：返回', backKeys: '轻点：回到步骤   上滑：加1分钟   下滑：暂停', backPaused: '轻点：回到步骤   上滑：加1分钟   下滑：继续', backMany: '轻点：回到步骤   上滑：加1分钟   下滑：全部{n}个', backHere: '轻点：返回',
     stop: '停止哪一个？', pause: '暂停哪一个？', resume: '继续哪一个？', restart: '哪一个重新开始？', add: '哪一个加 {t}？', less: '哪一个减 {t}？', set: '哪一个改成 {t}？', back: '已恢复：{n}', asWas: '已恢复。', nothing: '没有可以撤销的。', pickKeys: '轻点：选择   滑动：移动   点两下：关闭',
     noTimer: '现在没有计时。\n可以说“五分钟计时”。', noneHere: '这个页面上没有计时。\n眼镜上的计时，请在眼镜上问。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', goneTimer: '计时已取消。', goneTimers: '这 {n} 个计时已取消。', goneReminder: '提醒已取消。', goneAll: '刚才设的都已取消。', allOff: '所有计时都已停止。', allOffKept: '提醒还在。', remindersOff: '提醒都取消了。', noReminders: '没有提醒。什么都没有停止。', itStays: '现在没有计时。提醒还在。要取消它，请说：取消提醒。', theyStay: '现在没有计时。提醒都还在。', itWaits: '现在没有计时。提醒已暂停。请说：继续提醒。',
@@ -31,7 +32,7 @@ const WORDS = {
   'zh-Hant': {
     timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到點', timeUp: '時間到', mins: '{m}分鐘', isUp: '時間到：{n}', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
     removed: '已刪除：{n}', removedKeys: '輕點：找回   點兩下：關閉', timerKeys: '輕點：暫停   上下滑：加減1分鐘   點兩下：關閉', pausedKeys: '輕點：繼續   上下滑：加減1分鐘   點兩下：刪除', ringKeys: '輕點：停止   上滑：加1分鐘',
-    manyKeys: '輕點：暫停   上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', manyPaused: '輕點：繼續   上滑：加1分鐘   下滑：全部{n}個   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
+    manyKeys: '輕點：暫停   上下滑：加1分/全部   點兩下：關閉', manyPaused: '輕點：繼續   上下滑：加1分/全部   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
     listKeys: '輕點：打開   滑動：移動   點兩下：關閉', stepsKeys: '輕點：打開   滑動：移動   點兩下：返回', backKeys: '輕點：回到步驟   上滑：加1分鐘   下滑：暫停', backPaused: '輕點：回到步驟   上滑：加1分鐘   下滑：繼續', backMany: '輕點：回到步驟   上滑：加1分鐘   下滑：全部{n}個', backHere: '輕點：返回',
     stop: '停止哪一個？', pause: '暫停哪一個？', resume: '繼續哪一個？', restart: '哪一個重新開始？', add: '哪一個加 {t}？', less: '哪一個減 {t}？', set: '哪一個改成 {t}？', back: '已恢復：{n}', asWas: '已恢復。', nothing: '沒有可以撤銷的。', pickKeys: '輕點：選擇   滑動：移動   點兩下：關閉',
     noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noneHere: '這個頁面上沒有計時。\n眼鏡上的計時，請在眼鏡上問。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', goneTimer: '計時已取消。', goneTimers: '這 {n} 個計時已取消。', goneReminder: '提醒已取消。', goneAll: '剛才設的都已取消。', allOff: '所有計時都已停止。', allOffKept: '提醒還在。', remindersOff: '提醒都取消了。', noReminders: '沒有提醒。什麼都沒有停止。', itStays: '現在沒有計時。提醒還在。要取消它，請說：取消提醒。', theyStay: '現在沒有計時。提醒都還在。', itWaits: '現在沒有計時。提醒已暫停。請說：繼續提醒。',

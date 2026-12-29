@@ -11,6 +11,7 @@ import { homePicture, firstPicture, shortPicture, pairPicture, listenShapes, thi
 import { dayPicture } from '../glasses/day.js';
 import { pieces } from '../glasses/display.js';
 import { makeTools } from '../glasses/index.js';
+import { withHold } from '../glasses/menu.js';
 import { parted, pixelsOf, widthOf, wrap, wrapDots, LINE_WIDTH } from '../glasses/text.js';
 
 const LONG = 'a very long line that goes on and on until it has been cut off somewhere, and then a little more of the same', ZH = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
@@ -191,9 +192,19 @@ test('timer: digits, bar and name fit in every language, short, over an hour and
   assert.notEqual(g.scene.pictures[0].key, was.pictures[0].key, 'the digits go on'); assert.equal(g.scene.pictures[1].key, was.pictures[1].key, 'the bar is not sent again for five seconds of ten hours');
 });
 test('timer: a swipe takes a minute off or puts one on, never the last one', () => {
-  const g = worn(), left = () => g.tools.note; g.tools.take({ ...TIMER, seconds: 150, label: 'tea' }); assert.match(g.bottom(), /Swipe: 1 min more or less/);
+  const g = worn(), left = () => g.tools.note; g.tools.take({ ...TIMER, seconds: 150, label: 'tea' }); assert.match(g.bottom(), /Up: \+1, down: -1 min/);
   assert.match(g.shapes(), /2:30/); g.tools.down(); assert.match(g.shapes(), /1:30/); g.tools.down(); assert.match(g.shapes(), /0:30/); g.tools.down(); assert.match(g.shapes(), /0:30/, 'less than a minute stays'); g.tools.up(); assert.match(g.shapes(), /1:30/); assert.ok(left() !== undefined);
   g.tools.take({ ...TIMER, seconds: 600, label: 'rice' }); g.tools.down(); assert.match(g.all(), /2 timers/, 'with several a swipe down shows them all'); fits(g.scene, 'the list'); assert.match(g.shapes(), /"text\\":\\"Rice/);
+});
+test('timer: with "Hold: talk" put in, the lowest line still names the swipes, for one timer and for several, running and paused', () => {
+  const says = { en: [/ {3}Up: \+1, down: -1 min {3}/, / {3}Up: \+1 min, down: all {3}/], zh: [/ {3}上下滑：加减1分钟 {3}/, / {3}上下滑：加1分\/全部 {3}/], 'zh-Hant': [/ {3}上下滑：加減1分鐘 {3}/, / {3}上下滑：加1分\/全部 {3}/] };
+  for (const lang of LANGS) {
+    const g = worn(), low = () => withHold(g.bottom()); g.tools.take({ ...TIMER, lang, seconds: 600, label: 'pasta' });
+    for (const swipes of says[lang]) {
+      for (const _ of ['running', 'paused']) { assert.match(low(), swipes, lang); assert.match(low(), /Hold: talk|按住：[说說][话話]/); assert.ok(pixelsOf(low()) <= 552, `${low()}: ${pixelsOf(low())}`); g.tools.tap(); }
+      g.tools.take({ ...TIMER, lang, seconds: 1800, label: 'cake' }); g.tools.tap();        // the list of both: a tap opens the one just set
+    }
+  }
 });
 test("time's up: the ring blinks as a whole, the name and the words stay, and a tap ends it", () => {
   for (const lang of LANGS) for (const label of ['pasta', '', LONG]) {
