@@ -277,7 +277,7 @@ export default {
       };
       if (due.text) { show(); return; }
       due.busy = true;
-      Promise.resolve().then(() => post('app-due', { id: due.id })).then((text) => {
+      Promise.resolve().then(() => post('app-due', { id: due.id }, soon(TOUCH_WAIT))).then((text) => {
         due.busy = false;
         if (!text.text) { reminders = reminders.filter((r) => r !== due); return; }     // called off meanwhile
         due.text = text; due.when = due.first ? due.was : due.at; show();

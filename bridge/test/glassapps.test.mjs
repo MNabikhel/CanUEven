@@ -965,6 +965,14 @@ test('on the phone: the computer goes away and comes back, and a forgotten app o
   const again = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', app: again.app, view: { ...again.view, id: 'unknown' } });
   p.tools.tap(); await p.shows(/fresh/);
 });
+test('on the phone: an app\'s reminder whose words got lost on the way is asked for again, and comes', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let clock = 1e12, on = '', asked = 0;
+  const tools = makeTools({ draw: (x) => { on = x; }, now: () => clock, get: async () => ({ reminders: [{ id: 'r', in: 3000 }] }),
+    post: (name, body, signal) => (name !== 'app-due' ? Promise.resolve({}) : asked++ ? Promise.resolve({ name: 'Water', text: 'Drink a glass', lang: 'en' }) : new Promise((_, no) => { signal?.addEventListener('abort', () => no(new Error('The computer took too long.'))); })) });
+  for (let i = 0; i < 30; i++) { clock += 1000; t.mock.timers.tick(1000); tools.tick(); await new Promise((r) => { setImmediate(r); }); }
+  assert.match(on, /Drink a glass/);
+});
 test('on the phone: the list, a reminder over an app, and deleting', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.show('hi'); } });`);
   const p = phone(runner, ctx);

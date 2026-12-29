@@ -5,6 +5,7 @@ import { cut, wrap, clock, inLanguage, pixelsOf, LINE_WIDTH, LINES, PASS, STAY }
 import { failure } from './phone.js';
 
 const ASK_EVERY = 3000, GIVE_UP = 3 * 3600000;   // three apps in a row, each corrected three times by a slow model
+const NEWS_MS = 15000;                     // how long the computer may take to say how far it is: a request that got lost keeps no other one from being made
 const EARLY_MS = 600;                      // a tap this soon was meant for what was on the display before
 const STILL_HERE = 30000, COMES_BACK = 75000, TIMES = 3;    // the question: how often the computer hears it is shown, when one nobody answered is shown again, and how often
 const WORDS = {
@@ -293,7 +294,7 @@ export default {
       for (const [id, mine] of [...watched]) {
         if (now() - mine.since > GIVE_UP) { watched.delete(id); continue; }
         try {
-          const before = turns, news = await get(`builder-news?id=${id}${mine.sketch ? `&sketch=${mine.sketch.n}` : ''}`);
+          const before = turns, news = await get(`builder-news?id=${id}${mine.sketch ? `&sketch=${mine.sketch.n}` : ''}`, NEWS_MS);
           // asked before the wearer said something else, answered after: it may be about a question that is answered by now
           if (turns === before) heard(id, news);
         } catch { /* no answer right now: ask again in a moment, and go on with the next one */ }
