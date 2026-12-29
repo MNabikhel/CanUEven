@@ -399,7 +399,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     }, 0, signal);
     let r = await send();
     // a server that knows no such form (or not this one) says so at once: the caller goes on without it. never: no use to try again
-    if (schema && !r.ok) { await r.arrayBuffer().catch(() => {}); throw Object.assign(new Error('The model server does not take a form for its reply.'), { noForm: true, never: r.status < 500 }); }
+    // a model that crashed or was put away can be refused with a 400 too: that says nothing about forms
+    if (schema && !r.ok) { const said = await r.text().catch(() => ''); throw Object.assign(new Error('The model server does not take a form for its reply.'), { noForm: true, never: r.status < 500 && r.status !== 429 && !inPlainWords(said) }); }
     if (!cloud && r.status >= 500) {
       await r.arrayBuffer().catch(() => {});
       await new Promise((done) => setTimeout(done, retryMs));

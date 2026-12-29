@@ -145,6 +145,13 @@ test('an error the model server sends as plain text is shown without brackets an
   await assert.rejects(provider().ask(question), /^Error: The model server answered 400: No models loaded\.$/);
 });
 
+test('a model that crashed or was put away is not a server that takes no form', async () => {
+  const schema = { name: 'deed', schema: { type: 'object' } }, never = async (body) => { reset({ refuse: body }); const e = await provider().ask({ ...question, schema }).catch((x) => x); return [e.noForm, e.never]; };
+  assert.deepEqual(await never({ error: 'The model has crashed without additional information.' }), [true, false]);
+  assert.deepEqual(await never({ error: { message: 'Model unloaded.' } }), [true, false]);
+  assert.deepEqual(await never({ error: "'response_format' is not supported" }), [true, true]);
+});
+
 test("an error page from the model server is reported in words, without its markup", async () => {
   reset({ fail: 2 });
   await assert.rejects(provider().ask(question), (e) => {
