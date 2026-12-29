@@ -231,3 +231,12 @@ test('"milk 和 coffee" and "鸡蛋 and 面包" are two lines each, whichever la
     // a name with "and" in it stays one in a Chinese sentence
     ['把mac and cheese和面包加到购物清单', ['mac and cheese', '面包']]]) assert.deepEqual((await say(words, { way }))?.tool?.items, items, `${way}: ${words}`);
 });
+
+test('a list that is named another way is that list too: the bread does not go on the to-dos', async () => {
+  for (const [task, words, title, on, show] of [['add a task: pay the rent', 'bread goes on my shopping list', 'Shopping list', 'bread', 'go to my shopping list'], ['add a task: pay the rent', 'socks should go on the packing list', 'Packing list', 'socks', 'go back to my packing list'],
+    ['加一个任务给老板回邮件', '把面包记在购物清单上', '购物清单', '面包', '去购物清单'], ['加一个任务给老板回邮件', '添加鸡蛋到购物清单', '购物清单', '鸡蛋', '回到我的购物清单']]) {
+    const got = await walk(task, words);
+    assert.deepEqual([got.list.about().title, got.on], [title, [on]], words);
+    assert.deepEqual((await walk(task, words, task, show)).on, [on], show);
+  }
+});

@@ -85,6 +85,8 @@ const spans = (all, phrases) => all.flatMap(([say, as]) => phrases.map((p) => p.
 // what time is given for. Any other word would make a timer of "给我五分钟的食谱"
 const ZH_WORK = ['做', '写', '看', '读', '准备', '整理', '处理', '复习', '练习', '学习', '休息', '收拾', '打扫', '煮', '洗', '背', '改', '回', '完成'];
 const NAMED = '[shopping|grocery|packing]', ZH_NAMED = '[购物|行李]';
+/** The same phrases for each list that has a name: # is its name, and it stays in the order, or the shopping goes on the to-dos. */
+const eachList = (names, phrases) => names.flatMap((n) => phrases.map((p) => p.map((x) => x.replace('#', n))));
 /** Going somewhere: "go back to my timer", "take me to my list". */
 const goTo = (what, as) => ['go [back] to', '(take|bring) me [back] to', 'back to', 'switch [back] to'].map((go) => [`${go} (my|the) ${what}`, as]);
 const zhGoTo = (what, as) => [[`(回到|去|切换到|回)[我的]${what}`, as], [`(看一下|看下)[我的]${what}`, as]];
@@ -109,6 +111,10 @@ export const PHRASES = [
     zh: [['(停止|停掉|取消|结束|关掉)(一切|所有|全部)', '停止所有计时器和提醒'], ['[把](所有|全部)[都](停止|停掉|取消|关掉)', '停止所有计时器和提醒'], ['都(停掉|停止)', '停止所有计时器和提醒'], ['暂停(一切|所有|全部)', '暂停所有计时']] },
   { of: TIMERS, near: /focus|专注|番茄/, menu: true, en: [['start (focusing|focussing)', 'start a focus session'], ['stop (focusing|focussing)', 'stop the focus session'], ['(help me|let me) focus', 'start a focus session'], ['focus', 'start a focus session'], ...goTo('(focus session|focus)', 'show my focus session')],
     zh: [['(我要|我想|让我|进入)专注[模式|时段]', '开始专注'], ...zhGoTo('(专注|番茄钟)', '显示专注')] },
+  // a list with a name comes first; the menu has them all in one line, below
+  { of: LISTS, near: /shopping|grocery|packing|check|购物|行李/,
+    en: eachList(['shopping', 'grocery', 'packing', 'check'], [['(put|add|write|note|jot|stick|throw) {text} [down] (on|onto|in|into|to) (my|the) # list', 'add {text} to my # list'], ['{text} (goes|belongs|should go) on (my|the) # list', 'add {text} to my # list'], ['(I need|I want|get) {text} on (my|the) # list', 'add {text} to my # list'], ...goTo('# list', 'show my # list')]),
+    zh: eachList(['购物', '行李'], [['(加|添加){text}(到|进)[我的]#清单[里面|里|上]', '把{text}加到#清单'], ['把{text}(放进|写到|写进|写在|记到|记在|记进|加进|加在|列入|列到)[我的]#清单[里面|里|上]', '把{text}加到#清单'], ['(在|往|给)[我的]#清单(里|上)(加上|加|添上|添|写上|写|放){text}', '把{text}加到#清单'], ['#清单[里|上](加上|再加|加){text}', '把{text}加到#清单'], ...zhGoTo('#清单', '显示#清单')]) },
   { of: LISTS, near: /list|grocer|shopping|清单/, menu: true,
     en: [['(put|add|write|note|jot|stick|throw) {text} [down] (on|onto|in|into|to) (my|the) [shopping|grocery|packing|check] list', 'add {text} to my list'], ['add {text} to (my|the) (groceries|shopping)', 'add {text} to my shopping list'],
       ['{text} (goes|belongs|should go) on (my|the) [shopping|grocery|packing] list', 'add {text} to my list'], ['(I need|I want|get) {text} on (my|the) [shopping|grocery|packing] list', 'add {text} to my list']],
