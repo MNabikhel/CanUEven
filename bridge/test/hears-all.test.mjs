@@ -212,7 +212,7 @@ When did I last call Anna?
 When was I last in touch with Tom?
 When was the last time I saw Anna?
 我刚见了小明
-今天见到小明了
+今天见到妈妈了
 昨晚跟妈妈视频了
 我刚给妈妈打了电话
 我和小明吃了饭
