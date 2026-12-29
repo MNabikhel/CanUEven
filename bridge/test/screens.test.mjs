@@ -656,6 +656,8 @@ test('Home is in one state at a time, and each says what is so or what to do, in
 test('a phone that can be read along: Home says so under the title in every state it is connected in, with one button for the code', () => {
   const scan = (more, way = 'open') => setup.homeState({ health: good, pc: { ...here, phoneWay: way }, now, ...more }).scan;
   const connected = [{}, { setup: { glasses: 'refused' } }, { setup: { glasses: 'glasses' } }, { setup: { glasses: 'glasses', asked: 'microphone' } }, { setup: { glasses: 'glasses', asked: 'answered' } }, { setup: { glasses: 'glasses' }, before: true }];
+  const none = { health: { ...down('unreachable'), llm: { ok: false, code: 'unreachable', none: { zh: 'x' } } }, lm: { inUse: true, missing: true } };      // no AI is chosen yet: a phone comes all the same
+  connected.push(none, { ...none, setup: { glasses: 'glasses' } });
   for (const more of connected) { assert.equal(scan(more), true, JSON.stringify(more)); for (const way of ['sealed', 'encrypted', 'old', '']) assert.equal(scan(more, way), false, `${way} ${JSON.stringify(more)}`); }
   // nobody was ever connected, something else comes first, or the code stands there anyway
   for (const more of [{ pc: pc() }, { health: null }, { health: down('unreachable'), lm: { inUse: true } }, { health: { ...good, stt: { ok: false, error: 'It is missing.' } } }, { setup: { glasses: 'browser' } }]) assert.equal(scan(more), false, JSON.stringify(more));

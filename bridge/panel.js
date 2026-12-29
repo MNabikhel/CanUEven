@@ -251,7 +251,7 @@ function drawStatus() {
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
-  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses });
+  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses, scan: scanAgain });
   placeDisplay();
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
   // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code

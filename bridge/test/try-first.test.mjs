@@ -354,6 +354,21 @@ test('after an update a phone with its old code: Home says so in sight, opens th
   }
 });
 
+test('the same while no AI is chosen: Home asks for the scan, with one button for the code and one blue button', { skip: why }, async (t) => {
+  for (const [width, height] of [[1200, 850], [390, 800]]) {
+    const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height }), line = page.locator('#scan-again'), code = page.locator('#connect');
+    const button = page.locator('#home-code, .show-code').locator('visible=true'), blue = page.locator('#home .btn.next').locator('visible=true');
+    await page.locator('#home-code').waitFor(); assert.equal(await line.isVisible(), false); assert.equal(await button.count(), 1);
+    await w.post('do/seen', { page: 'abcd1234', glasses: 'glasses', asked: '' }, { headers: { 'Content-Type': 'application/json' } });      // an old phone, in the open
+    await line.waitFor(); assert.equal(await page.locator('#home').getAttribute('data-state'), 'try first');
+    assert.equal(await button.count(), 1); assert.equal(await blue.count(), 1); assert.equal(await blue.getAttribute('id'), 'scan-code');
+    await page.locator('#scan-code').click(); await code.waitFor(); assert.equal(await line.evaluate((e) => e.nextElementSibling.id), 'connect', 'right under the line');
+    await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('health');
+    await line.waitFor({ state: 'hidden' }); assert.equal(await code.isVisible(), false, 'it was scanned'); await page.locator('#home-code').waitFor(); assert.equal(await button.count(), 1);
+    assert.deepEqual(page.faults, []);
+  }
+});
+
 test('what rings or arrives is seen on every screen, once: a timer and a text from the glasses', { skip: why }, async (t) => {
   const w = await watched(t, {}), text = (words) => w.ask(`put on my computer: ${words}`);
   await text('an old one');
