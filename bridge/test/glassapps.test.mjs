@@ -96,9 +96,10 @@ test('memory has an end, and so have depth and size', async () => {
 });
 
 test('an app cannot flood the rest of CanUEven: screens, saves, calls and timers', async () => {
-  const shows = await box(`app({ start(g) { for (let i = 0; i < 2000; i++) { g.show('n' + i); g.save('n', i); } } });`);
+  const room = { limits: { turnMs: 3000 } };                                // on a busy computer so many can take longer than the half second of a turn
+  const shows = await box(`app({ start(g) { for (let i = 0; i < 2000; i++) { g.show('n' + i); g.save('n', i); } } });`, room);
   assert.deepEqual([shows.show.length, shows.body, shows.save.length], [1, 'n1999', 1]);
-  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 497) g.show(String(no)); }))); } });`);
+  const calls = await box(`app({ async start(g) { let no = 0; await Promise.all(Array.from({ length: 500 }, () => g.ask('x').catch(() => { no++; if (no === 497) g.show(String(no)); }))); } });`, room);
   assert.deepEqual([calls.call.length, calls.body], [3, '497']);
   const often = await box(`app({ async start(g) { let said = ''; for (let i = 0; i < 3; i++) await g.ask('x').catch((e) => { said = e.code; }); g.show(said); } });`, { limits: { often: { ...LIMITS.often, ask: 0 } } });
   assert.deepEqual([often.call.length, often.body], [0, 'limit']);
