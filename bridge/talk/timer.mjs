@@ -154,24 +154,24 @@ const PART = / (?:today|tonight|this (?:morning|afternoon|evening))(?= to |$)/, 
 const ZH_N = '[\\d一二两三四五六七八九十]', ZH_DAY = /(?:下个?|这个?)?(?:周|星期|礼拜)([一二三四五六日天])/u;
 const ZH_TIME_WORDS = new RegExp(`今天|明天|大?后天|今晚|明晚|早上|上午|中午|下午|傍晚|晚上|${ZH_DAY.source}|[\\d一二两三四五六七八九十:：月日号天]|点钟?|半个?|分钟?|一?刻|个半?|小时|钟头|以后|之后|后`, 'gu');
 const ZH_NO_HOUR = /^(?:(今天|今晚|早上|上午|中午|下午|傍晚|晚上)|(?:吃?(?:午|晚|早)饭|下班|放学)(?:之?后|以后|之?前|以前)?|等一?下|晚点|待会儿?|一会儿?)$/u, ZH_PART = /^(?:今天|今晚|早上|上午|中午|下午|傍晚|晚上)/u;
-let wish = null;                           // { said, text, before, at, week }: the wish as it stands after the sentence said, for the next one only; at: an hour that waits for its day; week: the wish before its day of next week; in memory only
+let wish = null;                           // { said, turn, text, before, at, week }: the wish as it stands after the sentence said, for the next one only (turn: the same words said again later are another sentence); at: an hour that waits for its day; week: the wish before its day of next week; in memory only
 /** Reset (features/thread.mjs). */
 export function forgetWish() { wish = null; }
 /** "on Thursday at nine", said after "When?": the reminder with it, for "no, Friday" (server.mjs). One of next week keeps its short answer: whenSaid. */
-export const wholeWish = (text) => (wish && !wish.week && wish.said === String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '') ? wish.text : text);
+export const wholeWish = (text, turn) => (wish && !wish.week && wish.turn === turn && wish.said === String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '') ? wish.text : text);
 /** What a reminder still waits for: 'time', 'day' (of next week), or ''. */
 const lacks = (text) => { const day = reminderRequest(text)?.day; return day?.vague ? 'day' : !day && !timerRequest(text) && lostReminder.match(text)?.do === 'when' ? 'time' : ''; };
 function whenSaid(heard, now) {
   if (!now.last?.text || now.last.ordered || now.about?.kind === 'reminders' || now.about?.last?.did === 'rang' || /[?？]\s*$/u.test(heard.raw)) return null;      // "six?" is a question
   const tidy = (t) => t.trim().replace(/[.!?。！？\s]+$/u, ''), said = tidy(now.unplain ?? heard.raw);
-  const old = [wish, wish?.before].find((it) => it && it.said === tidy(now.last.text));      // before: asked twice about one sentence
+  const old = [wish, wish?.before].find((it) => it && it.turn === now.last.turn && it.said === tidy(now.last.text));      // before: asked twice about one sentence
   // "no, Thursday" after "Friday at nine" of next week is a day of next week too
   const text = (now.corrected && old?.week) || (old?.text ?? tidy(now.last.text)), ofNextWeek = (whole) => { const again = keep(whole); wish.week = text; return again; };
   // where still no time comes out ("a half"), the wish stays as it was and is asked about again
   const set = now.last.timers?.length || reminderCard(now.last.turn);      // a reminder that was set, or stands on its card, is moved by other rules
   // "cancel it" after our question is about the reminder that was asked about, and no timer that runs
   if (!set && /^(?:(?:no|ok|okay|actually)[, ]+)*(?:cancel|forget|delete|remove|drop|scrap) (?:it|that|the reminder)(?: please)?$|^(?:取消|删掉|删除|刪除|刪掉)(?:它|这个|這個|吧|提醒)*$/iu.test(said) && (lacks(text) || timerRequest(text)?.do === 'clock')) return { reply: heard.zh ? '好的，没有设置提醒。' : 'OK. No reminder was set.' };
-  const keep = (whole, more) => { const as = !more && lacks(whole) === 'time' ? text : whole; wish = { said, text: as, before: old && { ...old, before: null } }; return more ?? { say: as }; };
+  const keep = (whole, more) => { const as = !more && lacks(whole) === 'time' ? text : whole; wish = { said, turn: now.turn, text: as, before: old && { ...old, before: null } }; return more ?? { say: as }; };
   if (/\p{Script=Han}/u.test(said) !== isChinese(text)) return null;      // "remind me to call 妈妈" is English
   if (heard.zh) {
     const s = [...said].map((c) => ({ 點: '点', 兩: '两', 鐘: '钟', 後: '后', 個: '个', 週: '周', 這: '这', 禮: '礼', 飯: '饭', 會: '会', 兒: '儿', 號: '号' })[c] ?? HAN.get(c) ?? c).join('').replace(/^(?:(?:不对|不是|不|说?错了|我是说|改成|应该是|在|就|那就?)[，, ]*)+/u, '').replace(/吧$/u, '');
@@ -190,7 +190,7 @@ function whenSaid(heard, now) {
     const long = new RegExp(`(?:分钟?|小时|钟头|${ZH_N}天)$`, 'u').test(s) && !/点/u.test(s), own = long || /后$|天|周|星期|礼拜|[月日号]|今晚|明晚/u.test(s);
     return keep(text.replace(ZH_PART, (part) => (own ? '' : part)).replace(/^(?:今天|今晚|早上|上午|中午|下午|傍晚|晚上)?/u, (part) => `${part}${s}${long ? '后' : ''}`));
   }
-  const s = said.toLowerCase().replace(/^(?:(?:oh|um+|uh+|ok|okay|maybe|and|say|let's say|no|nah|nope|sorry|wait|actually|i meant?|make (?:it|that)|change (?:it|that) to)[, ]+)+/, '').replace(/[, ]+please$/, '').replace(/,/g, '');
+  const s = said.toLowerCase().replace(/^(?:(?:oh|um+|uh+|ok|okay|maybe|and|say|let's say|no|nah|nope|sorry|wait|actually|i meant?|make (?:it|that)|change (?:it|that) to)[, ]+)+/, '').replace(/[, ]+please$/, '').replace(/,/g, '').replace(/^((?:at|in) )?(?:around|about) /, '$1');
   // "11 AM or 11 PM?"
   const half = /^(?:(am|pm|a\.m\.?|p\.m\.?)|(?:in the|this) (morning|afternoon|evening)|at night|tonight)$/.exec(s), clock = half && !set && timerRequest(text);
   if (clock?.do === 'clock' && !clock.half && clock.label) return keep(`remind me to ${clock.label} at ${clock.h}:${String(clock.m).padStart(2, '0')} ${/^a\.?m|morning/.test(s) ? 'am' : 'pm'}`);
@@ -206,7 +206,8 @@ function whenSaid(heard, now) {
   const wished = OWN_DAY.test(s) ? text.replace(PART, '') : text;
   if (lack === 'time' && s === 'next week') return keep(`${wished} next week`);
   if (lack === 'time' && NO_HOUR.test(s)) { const [, part, its, night] = NO_HOUR.exec(s); return keep(`${wished}${part || its || night ? ` ${part ?? (its ? `this ${its}` : 'tonight')}` : ''}`, { reply: 'At what time? For example: at eight.' }); }
-  if (!spoken) return null;
+  // "at tree", "in too minutes": misheard. features/timers.mjs knows some of them; for the others it asks again, and the wish stays
+  if (!spoken) return lack === 'time' && /^(?:at|in) [a-z]+(?: (?:thirty|fifteen))?(?: (?:minutes?|mins?|hours?))?$/.test(s) ? keep(`${wished} ${s}`) : null;
   if (lack === 'time') return keep(`${wished} ${spoken}`);
   // "remind me next week to pay the rent", "Which day?": the one of next week, by its date
   const day = new RegExp(`\\b(?:(?:on|next) )*(${DAY_WORD})\\b`).exec(s), rest = day && (s.replace(day[0], '').trim() || old?.at?.replace(/^at /, ''));
@@ -542,8 +543,8 @@ function running(said, now, here) {
       const own = !zh && read.times.length > 1 && read.times.every((t) => t.seconds === sum) && !mine.some((c) => SAYS_IT.some((r) => r.test(c)));
       if (!own && !(zh && ZH_NOT_A_CHANGE.test(read.m)) && ((here && meansThis(read.m, timers) && (again || (zh && ZH_CHANGE.test(read.m) && read.m.length < 40 && !/再|另/u.test(read.m)))) || (named && (there || !/\bset\b/.test(one.m))))) {
         if (sum > LONGEST) return start(sum, '', zh);
-        // "no, at ten" is a time of day, and no length
-        if (/^(?:(?:no|nah|nope|sorry|wait|actually|oops|i meant?)[,. ]+)+at [\w:]+(?: o'?clock)?[.!]*$/i.test(said.raw.trim())) return { sure: true, whole: true, reply: 'Nothing was changed. Say how long, for example: ten minutes.' };
+        // "no, at ten" is a time of day, and no length. After a reminder's card features/reminders.mjs is asked first: only what is not sure goes there
+        if (/^(?:(?:no|nah|nope|sorry|wait|actually|oops|i meant?)[,. ]+)+at [\w:]+(?: o'?clock)?[.!]*$/i.test(said.raw.trim())) return { sure: !reminderCard(now.last?.turn), whole: true, reply: 'Nothing was changed. Say how long, for example: ten minutes.' };
         const whose = named?.[1] ? { name: named[1] } : its1, meant = whose ? timers.find((t) => t.label?.toLowerCase() === whose.name.toLowerCase()) : timers[0];
         // a reminder for half past eleven is not made into a timer of seventy minutes: its time would be gone
         // ("timer, twenty, no, thirty minutes" is a new one beside it)

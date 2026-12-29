@@ -533,7 +533,8 @@ export async function typedHere(got, asked, ctx, now = Date.now()) {
     if (!at) return got;
   }
   const kept = switches(ctx.folder);
-  if (at && !tool?.timers && kept.on && !kept.unread) {
+  // "no, four" after one that runs in the page takes its place there: a card beside it would make two
+  if (at && !tool?.timers && kept.on && !kept.unread && !(started && ctx.corrected && ctx.last?.timers?.length)) {
     const read = wallClock(ctx.zone), c = read(at), n = read(now), day = (x) => Date.UTC(x.year, x.month - 1, x.day);
     return reminders.run({ do: 'set', day: { plus: (day(c) - day(n)) / 864e5 }, part: '', time: { h: c.hour, m: c.minute, half: 'exact' }, label: tool?.label ?? asked.label ?? '' }, ctx);
   }

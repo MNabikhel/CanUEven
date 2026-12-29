@@ -136,6 +136,23 @@ test('a reminder that stands on its card, or was saved, is moved: there are neve
   }
 });
 
+test('"no, at four" moves a reminder also while a timer runs, a misheard time is not lost, and "around three" is a time', async () => {
+  const BREAD = 'set a 20 minute bread timer', four = await last('remind me tomorrow at four pm to call Anna');
+  for (const said of ['no, at four', 'sorry, at four', 'actually, at four']) {
+    assert.equal(await last(BREAD, 'remind me tomorrow at three pm to call Anna', said), four, said); assert.deepEqual(running, ['bread 1200'], said);
+  }
+  for (const said of ['at tree', 'at free', 'around three', 'at about three']) assert.equal(await last(ANNA, said), 'timer call Anna at 15:00', said);
+  assert.equal(await last(ANNA, 'in about ten minutes'), 'timer call Anna 600');
+  assert.match(await last(ANNA, 'at too'), /^When/); assert.equal(await last(ANNA, 'at too', 'at two'), 'timer call Anna at 14:00');
+  // typed on the computer: the one that runs in the page is moved there, with no second one beside it
+  for (const said of ['no, four', 'no, at four pm']) { const { tool } = await typed(ANNA, 'at three pm', said); assert.equal(tool?.kind, 'timer', said); assert.equal(tool.clock, 960, said); assert.equal(tool.instead?.[0]?.label, 'call Anna', said); }
+});
+
+test('the same words said later, after something else, are not about that reminder', async () => {
+  assert.equal(await last(ANNA, 'tonight', 'what is the capital of France', 'tonight', 'at eight'), 'MODEL'); assert.deepEqual(running, []);
+  await last(ANNA, 'ten minutes', 'what is the capital of France', 'ten minutes', 'no, twenty'); assert.deepEqual(running, ['call Anna 600', ' 1200']);
+});
+
 test('a day alone keeps the hour that was said', async () => {
   const TEN = 'remind me at ten to call Anna', at = (time) => last(`${ANNA} ${time}`);
   for (const [said, whole] of [['tomorrow', 'tomorrow at ten am'], ['friday', 'on friday at ten am'], ['tomorrow morning', 'tomorrow at ten am'], ['in two days', 'in two days at ten am'], ['on friday evening', 'on friday at ten pm'], ['no, tomorrow at nine', 'tomorrow at nine'], ['tonight', 'at ten pm'], ['in two hours', 'in two hours']]) assert.equal(await last(TEN, said), await at(whole), said);
