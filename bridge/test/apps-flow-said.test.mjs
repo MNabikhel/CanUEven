@@ -84,9 +84,32 @@ test('every word on the lowest lines of the 28 apps can be said as it stands the
 test('what deletes, ends, pays, begins anew or says yes stays a touch', () => {
   for (const [said, line] of [['delete', 'Tap: delete   Swipe: leave it'], ['yes', 'Tap: yes   Swipe: no'], ['yes', 'Tap: yes, a new one   Up: play on'], ['let it go', 'Tap: let it go   Up: keep'],
     ['stop', 'Tap: stop   Swipe: more'], ['end the meeting', 'Tap: end the meeting   Up: back'], ['paid', 'Tap: paid   Swipe: next'], ['new plan', 'Tap: new plan   Up: back'], ['start over', 'Tap: start over'],
-    ['删掉', '轻点：删掉   滑动：留着'], ['是', '轻点：是   滑动：不是'], ['对', '轻点：对   滑动：不对'], ['付清了', '轻点：付清了   滑动：下一笔'], ['全删', '轻点：全删   滑动：不删'], ['新计划', '轻点：新计划   上滑：返回']]) assert.equal(touchSaid(said, line), null, said);
+    ['删掉', '轻点：删掉   滑动：留着'], ['是', '轻点：是   滑动：不是'], ['对', '轻点：对   滑动：不对'], ['付清了', '轻点：付清了   滑动：下一笔'], ['全删', '轻点：全删   滑动：不删'], ['新计划', '轻点：新计划   上滑：返回'],
+    ['重新开始', '轻点：继续   滑动：重新开始'], ['choose', 'Tap: choose   Swipe: move'], ['选择', '轻点：选择   滑动：移动'], ['undo', 'Tap: undo   Swipe: back'], ['next meeting', 'Tap: next meeting   Swipe: go on'], ['next', 'Tap: next meeting   Swipe: go on'], ['another day', 'Tap: keep it   Swipe: another day'], ['换日期', '轻点：记下   滑动：换日期']]) assert.equal(touchSaid(said, line), null, said);
   assert.equal(touchSaid('leave it', 'Tap: delete   Swipe: leave it'), 'down', 'the way out can be said');
   assert.equal(touchSaid('对方', '上滑：我们   下滑：对方'), 'down');
+});
+
+test('a line that names both swipes: "now" is up and "later" is down', () => {
+  for (const [said, what] of [['now', 'up'], ['later', 'down'], ['not today', 'tap']]) assert.equal(touchSaid(said, 'Tap: not today   Swipe: now, later'), what, said);
+  for (const [said, what] of [['现在', 'up'], ['稍后', 'down'], ['今天不做', 'tap']]) assert.equal(touchSaid(said, '轻点：今天不做   滑动：现在、稍后'), what, said);
+});
+
+test('"undo" right after a touch that was said is about that touch: the way back the app shows, or a word that there is none, never an older timer or list', async (t) => {
+  const g = await together();
+  t.after(() => g.close());
+  const settled = () => new Promise((r) => setTimeout(r, 1100));          // the app takes no second touch in the same second
+  await g.say('add milk to my shopping list'); await g.say('set a timer for ten minutes'); await g.say('open Focus Tree'); await g.pass(3); await g.tap(); await g.pass(2); await settled();
+  for (const [said, undo, cannot] of [['pause', 'undo', /cannot be taken back/], ['go on', 'scrap that', /cannot be taken back/], ['暂停', '撤销', /不能|无法|没法|cannot/]]) {
+    await g.say(said); await g.pass(1); await settled();
+    const r = await g.say(undo); await g.pass(1); assert.match(r.reply ?? '', cannot, `${said}, ${undo}`); assert.ok(g.tools.goBack()); await g.pass(1); await settled();
+  }
+  await g.say('how much time is left on the timer'); await g.pass(1); assert.match(g.screen(), /^Timer(?!.*(?:paused|stopped))/, 'the timer runs on'); assert.equal(g.tools.timers.length, 1);
+  assert.match(JSON.stringify(await g.say('what is on my shopping list')), /milk/i);
+  await g.say('the points for my meeting are budget next hiring plan next dates'); await g.say('open Meeting Pilot'); await g.pass(3); await settled(); await g.tap(); await g.pass(2); await settled();
+  assert.match(g.screen(), /Tap: done/, g.screen()); const first = g.screen().split('\n').slice(0, 4).join();
+  await g.say('done'); await g.pass(1); await settled(); assert.match(g.screen(), /Up: undo/); assert.notEqual(g.screen().split('\n').slice(0, 4).join(), first);
+  await g.say('undo'); await g.pass(1); assert.match(g.screen(), /Budget/i, 'the point that was ticked off by mistake is back'); assert.equal(g.tools.timers.length, 1);
 });
 
 test('an answer that is tapped opens the app on what was asked, and keeps nothing of it', async (t) => {

@@ -60,13 +60,16 @@ function plain(words) {
 const TOUCH = { tap: ['tap'], up: ['up'], down: ['down'], swipe: ['down'], 轻点: ['tap'], 輕點: ['tap'], 上滑: ['up'], 下滑: ['down'], 滑动: ['down'], 滑動: ['down'] };
 const TALKS = /^(?:talk|say|speak|double)\b|^[请請]?[说說]|^(?:重新?|再)[说說]/iu;        // that opens the microphone: who speaks already has it
 // Words heard wrongly must cost nothing: what deletes, ends, pays, begins anew or says yes to a question stays a touch
-const TOUCH_ONLY = /^(?:yes|delete|remove|take (?:out|it off)|let it go|all|only that time|stop|end|finish|paid|spend|sort|do it|start over|again|a?\s?new)\b(?! here)|^(?:undo or)|^(?:是|对|對)(?![方])|^(?:删|刪|只删|只刪|全删|全刪|移除|放下|停止|结束|結束|付清|记支出|記支出|确定|確定|整理|重来|重來|再来|再來|新|撤回或)/iu;
+const TOUCH_ONLY = /^(?:yes|delete|remove|take (?:out|it off)|let it go|all|only that time|stop|end|finish|paid|spend|sort|do it|start over|again|a?\s?new|choose|pick|next meeting|another day)\b(?! here)|^(?:undo or)|^(?:是|对|對)(?![方])|^(?:删|刪|只删|只刪|全删|全刪|移除|放下|停止|结束|結束|付清|记支出|記支出|确定|確定|整理|重来|重來|再来|再來|重新|新|撤回或|选择|選擇|选定|選定|选这个|選這個|挑选|挑選|下一个会议|下一個會議|换日期|換日期)/iu;
 /** What each touch is called on an app's lowest line: [{ what, words }]. */
 export function touchesOf(line) {
   const found = [];
   for (const part of String(line ?? '').split(/ {2,}/)) {
     const [, by, words] = /^(tap|up|down|swipe|轻点|輕點|上滑|下滑|滑动|滑動) ?[:：] ?(.+)$/iu.exec(part.trim()) ?? [];
-    if (by && !TALKS.test(words) && !TOUCH_ONLY.test(words)) found.push({ what: TOUCH[by.toLowerCase()][0], words });
+    if (!by || TALKS.test(words) || TOUCH_ONLY.test(words)) continue;
+    const what = TOUCH[by.toLowerCase()][0], both = /^(?:swipe|滑)/i.test(by) ? words.split(/, |[,，、]/) : [];
+    if (what === 'tap' && /^(?:undo\b|撤)/i.test(words)) continue;            // a card that says "Take back?": what goes there is gone
+    if (both.length === 2) found.push({ what: 'up', words: both[0] }, { what: 'down', words: both[1] }); else found.push({ what, words });      // "Swipe: now, later": up is now
   }
   return found;
 }
@@ -108,8 +111,8 @@ export const onLine = {
     const app = glassApps(ctx).store.list().find((a) => a.id === asked.app);
     // an app of one's own is talked about to change it (builder/); one that is switched off for the assistant hears no sentence
     if (!app?.included || appOff(ctx, app)) return null;
-    // "undo" right after an order is about that order (takeback.mjs)
-    if (ctx.lastDeed && plain(text) === '=undo') return null;
+    // "undo" right after an order is about that order (takeback.mjs); right after something in the app, it is the app's own
+    if (ctx.lastDeed?.kinds?.some((k) => k !== 'app') && plain(text) === '=undo') return null;
     return { do: 'touch', ...asked };
   },
   onDisplay: (text, ctx) => Boolean(onLine.match(text, ctx)),
