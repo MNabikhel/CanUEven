@@ -1,12 +1,24 @@
 // "No thanks" over a card (an offer to tap, or what was taken along) closes that card. What runs behind it stays as it is.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { together } from './fixtures/together.mjs';
 import { saysNo, saysYes } from '../features/closes-card.mjs';
 
 let g;
 before(async () => { g = await together(); });
 after(async () => { await g?.close(); });
+/** For sentences that name December 24: a CanUEven whose clock says Tuesday, December 22, at noon, on every day of the year. */
+const NOON = new Date(2026, 11, 22, 12).getTime() - Date.now(), then = () => Date.now() + NOON;
+async function inDecember(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-closes-')), file = path.join(dir, 'ahead'); fs.writeFileSync(file, String(NOON));
+  const d = await together({ nodeArgs: ['--import', new URL('./fixtures/set-clock.mjs', import.meta.url).href], env: { TEST_CLOCK_FILE: file } });
+  t.after(async () => { await d.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  await d.call('pc/kept-switch', { on: true, encryptedOnly: false });
+  return d;
+}
 const OFFER = 'My wife wants me to set a timer for twenty minutes', NO = ['no thanks', 'No, thank you.', 'cancel', 'cancel that', 'stop', 'not now', 'forget it', 'never mind', '不要', '不用了，谢谢', '取消', '别', '算了'];
 const running = () => g.tools.timers.map((t) => t.label);
 
@@ -126,14 +138,16 @@ test('typed on the computer: a yes to what the display asks says what to press a
   const asks = await say('remind me tomorrow at 3 pm to water the plants'); assert.match(asks.text, /Set this reminder/, JSON.stringify(asks).slice(0, 300));
   assert.match((await say('yes')).text, /^Press its button/);
 });
-test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and goes to no AI', async () => {
+test('a spoken yes to "Set this reminder?" is told that only a tap sets it, and goes to no AI', async (t) => {
+  const g = await inDecember(t);
   for (const [ask, yes, says] of [['remind me on December 24 at nine to call the dentist', 'yes', /^Not done yet: only a tap/], ['remind me on December 24 at nine to call the dentist', 'OK', /^Not done yet/], ['12月24日上午九点提醒我给牙医打电话', '好的', /只有轻触/]]) {
     await g.say(ask); assert.equal(g.tools.open, 'reminders', ask);
     const got = await g.say(yes); assert.match(got.reply, says, `${yes}: ${got.reply}`); assert.equal(got.tool, undefined);
   }
   assert.match((await g.say('what are my reminders')).reply, /no reminders/i);
 });
-test('"what are my reminders" names the one that runs today, also when there is one for another day', async () => {
+test('"what are my reminders" names the one that runs today, also when there is one for another day', async (t) => {
+  const g = await inDecember(t);
   await g.say('remind me in two hours to take my pills');
   await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
   const got = await g.say('what are my reminders');
@@ -149,11 +163,12 @@ test('the answer to "When?" may begin with "at": the reminder is set and nothing
     const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
   }
 });
-test('today\'s reminder is listed with the minute it was set for, a second more or less', async () => {
+test('today\'s reminder is listed with the minute it was set for, a second more or less', async (t) => {
+  const g = await inDecember(t);
   await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
-  const due = Math.ceil(Date.now() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
+  const due = Math.ceil(then() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
   for (const off of [-2000, -900, 0, 900]) {
-    const tools = { has: ['timer'], hour12: true, about: { kind: 'timer', timers: [{ label: 'pills', seconds: 5400, left: (due + off - Date.now()) / 1000, at: true }] } };
+    const tools = { has: ['timer'], hour12: true, about: { kind: 'timer', timers: [{ label: 'pills', seconds: 5400, left: (due + off - then()) / 1000, at: true }] } };
     const got = await g.call('ask-text?zone=UTC', { text: 'what are my reminders' }, { 'X-Tools': Buffer.from(JSON.stringify(tools)).toString('base64') });
     assert.ok(got.reply.replace(/\s/g, ' ').includes(`${want} pills`), `${off}: ${want} in ${got.reply}`);
   }

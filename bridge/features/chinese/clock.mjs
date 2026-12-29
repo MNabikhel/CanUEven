@@ -5,6 +5,7 @@
 // asking but a time, a day and words such as "麻烦" or "到时候". Each other part, before or after, has to be a time
 // or a part of the day ("下午那个"), a correction, what the reminder is for, or a thing said on the way (why it is
 // wanted: "不然又忘记"). Anything else is a story or a question: null.
+import { isChinese } from '../../lib.mjs';
 import { lengthOfTime, zhNumber } from '../said.mjs';
 
 // ---- times and days, in Simplified characters ------------------------------------------
@@ -208,6 +209,9 @@ export function means(said) {
   }
   if (half) return null;
   if (kind === 'call' && (!new RegExp(REMINDING, 'u').test(ask.groups.before) || (what && !DOING.test(plain)))) return null;
+  // "remind me at 3pm to call 妈妈" is English with a Chinese word in it: its time stands there in English, for
+  // features/timers.mjs. Without what was said before it: "请 remind me at 3pm ..."
+  if (/^remind me$/iu.test(ask[0].trim()) && !/^\p{Script=Han}/u.test(plain) && !isChinese(said.raw)) return said.raw;
   if (length) what = '';
   return `提醒我${what}`;
 }

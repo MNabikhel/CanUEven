@@ -9,7 +9,7 @@
 import { phonePage } from '../lib.mjs';
 import { glassApps } from './glassapps.mjs';
 import kept, { noteKept, withdrawNote } from './kept.mjs';
-import { reminderDone, withdrawReminder } from './reminders.mjs';
+import { putBackRemoved, reminderDone, removedJustNow, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { noteThing } from './thread.mjs';
@@ -169,6 +169,13 @@ function match(text, ctx) {
   // a result card takes itself back (assistant.mjs), also with a list or a timer changed before that sentence
   const last = wantsBack(said) && wants;
   if (last && ctx.about?.kind === 'did') return null;
+  // reminders a tap has just removed come back, and today's, which that tap stopped on the glasses, with them. A touch that
+  // changed a timer or a list since is what "undo" is about instead
+  const gone = last && !['app', 'builder'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang' && just?.tools.find((t) => t.kind === 'reminders' && t.do === 'cancel' && removedJustNow(t.id));
+  if (gone) {
+    const did = ctx.about?.last, touched = did && did.at !== just.before, today = Boolean(gone.today && touched && did.kind === 'timer' && did.did === 'stop');
+    if (!touched || today) return { phrase: said, undo: true, restore: gone.id, today };
+  }
   // an app was just made, changed or offered (builder.mjs): "undo" is about that, unless a touch changed a list or a timer since
   if (last && ctx.about?.last?.did !== 'rang') {
     const since = ctx.about?.last?.at !== just?.before, now_ = just && Date.now() - just.at <= JUST_NOW_MS && !since ? just : null;
@@ -242,6 +249,12 @@ export default {
   async run(asked, ctx) {
     const said = (say) => say[ctx.zh ? 1 : 0], { just } = mine();
     const done = () => keep({ just: { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] } });
+    if (asked.restore) {
+      const not = await putBackRemoved(asked.restore, ctx);
+      if (not) return { reply: not };                                      // today's stay away too: what is said holds for all of them
+      done();
+      return { reply: said(SAY.back), ...(asked.today ? { tool: { kind: 'timer', do: 'undo' } } : {}) };
+    }
     if (asked.builder) return ctx.features.find((f) => f.name === 'builder').run(asked.builder, ctx);
     if (asked.heard) {
       // "never mind" and the like keep what the app has done: only what still waits for its tap is dropped
