@@ -145,7 +145,7 @@ const going = (done = 6, more = {}) => ({ climb: { total: 30, done, unit: 'essay
 test('an unfinished climb is replaced only after a tap, and is kept to go back to', async () => {
   for (const done of [6, 0]) for (const [words, found] of [['I to mark 12 essays by tomorrow', { say: mark, text: '12 essays by tomorrow' }], ['新的爬山四十封邮件周五之前', { say: '(开始爬山|爬大山|新的爬山){text}', text: '四十封邮件周五之前' }]]) {
     const first = hear(going(done), words, found);
-    assert.ok(first.asks, `${done}: ${words}`); assert.match(first.picture.words, new RegExp(`(In place of |换掉原来的)${30 - done}`));
+    assert.ok(first.asks, `${done}: ${words}`); assert.match(first.picture.words, new RegExp(`[^.。][.。]\\n(In place of |换掉原来的)${30 - done}`), 'two facts, with a stop between them: the card before the tap has them in one line');
     const a = app({ kept: first.after }); await a.start(); await a.down(); assert.match(a.text, new RegExp(`${30 - done} essays to go`));
     // and the one after that is asked about too
     assert.ok(hear(first.after, 'big climb 5 boxes', { say: start, text: '5 boxes' }).asks);

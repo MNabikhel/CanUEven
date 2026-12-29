@@ -27,7 +27,7 @@ const EMPTY = /\[object |\bundefined\b|\bNaN\b|\[Function|Invalid Date/;
 /** A text or icon that stands where the bottom line is, or ''. */
 const lowest = (shapes) => { const s = shapes.find((x) => (x.text || x.icon) && x.at?.[1] > 256); return s ? `"${s.text ?? s.icon}"` : ''; };
 const nameOf = (text) => text.match(/\[object[^\]]*\]?|\bundefined\b|\bNaN\b|\[Function|Invalid Date/)[0];
-async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS, answers = {}, kept = {}, tools = null }) {
+async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS, answers = {}, kept = {}, tools = null, hour12 }) {
   const out = { ok: false, error: '', line: 0, screens: [], touches: [], calls: [], log: [], warnings: [], kept: { ...kept } };
   let tidy;
   try { tidy = checkAbout(about); } catch (e) { out.error = e.message; return out; }
@@ -58,7 +58,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     } catch (e) { return box.refuse(id, e.message, e.code ?? 'failed'); }
   };
   const box = openBox({
-    code, lang, kept, trial: true,
+    code, lang, hour12, kept, trial: true,
     on: {
       show(screen) {
         if (screen.shapes) { drawn(screen); return; }

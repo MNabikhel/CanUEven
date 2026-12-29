@@ -614,13 +614,14 @@ function touchLine(content, told) {
 // The last message that said "Tap to talk" (or to try again): while it is on the display, a tap does that,
 // whatever waits behind it. A message that a timer has covered comes back with the same promise.
 let promised = null, upIsAnswer = false;   // upIsAnswer: the bottom line says that a swipe up brings the last answer
-function showCard(options) {
+function showCard({ top = '', ...options } = {}) {
   // put back by a tap or after a tool: the same question is asked, and the answer goes if Work IQ has
   if (!cardShown && card.workIq && !card.writing) checkHealth().then(upToDate);
   cardShown = true;
   const text = cardText(card), all = [...card.parts, card.fresh].filter(Boolean), whole = all.join('\n\n');
   $('lens').setAttribute('data-from', String(all.length > 1 ? text.indexOf(whole) + whole.length - all.at(-1).length : 0));   // where the newest part begins: the phone goes there
   const screen = cardScreen(card.writing && cardPages(card).length ? { ...card, note: card.note || upNow() } : card, { back: !tools.open && tools.waiting, wait: waited(), up: Boolean(upNow()) }), word = voiceWords(card.lang).thinking;
+  if (top) screen.top = top;                                               // a remark in place of the question, until the next touch
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
   const drawn = letters.big && !card.writing && cardPages(card).length && paints() ? bigScreen(screen) : null;      // bigger letters
@@ -941,7 +942,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again, asks = false;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
-  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, card: tools.card, offered: tools.offered, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, card: tools.card, due: tools.due, offered: tools.offered, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
       if (ev.heard) {
@@ -1400,9 +1401,10 @@ function openTool(r) {
 
 /** Bigger or normal letters. "I can't read that" over an answer that changes with it: the answer again. Else the sentence, which says where the setting is. */
 function letterSize({ tool, reply, lang }) {
-  const changed = setLetters(bridge, tool.big);
-  say(reply);
-  if (changed && tool.again && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
+  const changed = setLetters(bridge, tool.big), most = !changed && tool.most;
+  say(most || reply);
+  if (most && askedOver && card) showCard({ top: most });                    // they are big already: the answer stays, with that above it
+  else if (changed && tool.again && askedOver && card) { card.at = 0; showCard(); } else show(`${most || reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
   return true;
 }
 

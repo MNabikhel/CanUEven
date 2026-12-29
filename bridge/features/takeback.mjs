@@ -9,9 +9,10 @@
 import { phonePage } from '../lib.mjs';
 import { glassApps } from './glassapps.mjs';
 import kept, { noteKept, withdrawNote } from './kept.mjs';
-import { putBackRemoved, reminderDone, removedJustNow, reminderWaits, switches, withdrawReminder } from './reminders.mjs';
+import { heldRemoved, putBackRemoved, reminderDone, removedJustNow, reminderWaits, switches, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
+import { bare } from './said.mjs';
 import { noteThing } from './thread.mjs';
 import { cancelWord, undoWord, thatOneNotWanted, letGo } from './calledoff.mjs';
 import { UNDO, ZH_UNDO } from '../talk/timer.mjs';
@@ -28,6 +29,8 @@ const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 
 //   just: what its last sentence ordered: { at, feature, tools, before, has }, or null
 //   lastAsked: when its last sentence was a question: the tools' last change as it was then
 //   deed: what its last sentence really did (takeDeed, noteDeed)
+//   removed: the last "Remove ...?" of saved reminders, { id, today, before, after, past }. before, after: the tools' last
+//          change at that sentence, and at the next one; past: something else was ordered since. No words of a reminder: those are held in reminders.mjs, for three minutes
 const PHONES = 8, phones = new Map();
 const mine = () => phones.get(phonePage()) ?? { just: null };
 function keep(more) {
@@ -78,7 +81,10 @@ export function noteOrder(done, ctx) {
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
   // since: when the sentences to this feature began, with nothing else said between them ("what else could it do?" after a change)
   const { just: was } = mine(), at = Date.now(), since = was && was.feature === done?.feature ? was.since ?? was.at : at;
-  keep({ lastAsked: done ? undefined : ctx?.about?.last?.at,
+  const { removed: held } = mine(), off = done?.tools.find((t) => t.kind === 'reminders' && t.do === 'cancel');
+  const ordered = Boolean(done && (['hears', 'builder'].includes(done.feature) || done.tools.some((t) => !['show', 'undo'].includes(t.do))));
+  const removed = off ? { id: off.id, today: off.today, before: ctx?.about?.last?.at } : held && { ...held, past: held.past || ordered, ...(ctx && !('after' in held) ? { after: ctx.about?.last?.at } : {}) };
+  keep({ removed, lastAsked: done ? undefined : ctx?.about?.last?.at,
     just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at, since, before: ctx.about?.last?.at, has: ctx.has ?? [] } : null });
 }
 
@@ -153,6 +159,7 @@ function plainUndo(said) {
   const rest = s.replace(BEFORE_UNDO, '');
   return UNDO_TOO.test(rest) || (rest !== s && /^(?:please )?undo(?: (?:that|it))?$/i.test(rest)) ? 'undo' : said;
 }
+const AWAY = /\b(?:scrap|bin|remove|delete) (?:that|it)\b/i;            // after a question these are about what was asked for (a note, a list), and bring nothing back
 const lastChanged = (name) => [`What you said last changed nothing. To take back the app's last change, say "undo the change to ${name}".`, `上一句话什么都没有改。要撤销这个应用的上一次修改，请说“恢复${name}的上一个版本”。`];
 const tapBut = (name) => [`To take back the app's last change, say "undo the change to ${name}".`, `要撤销这个应用的上一次修改，请说“恢复${name}的上一个版本”。`];
 /** "undo that" once more, with the app that just went back on the display: it takes nothing older by itself, so what does is named. */
@@ -181,12 +188,12 @@ function match(text, ctx) {
   // a result card takes itself back (assistant.mjs), also with a list or a timer changed before that sentence
   const last = wantsBack(said) && wants;
   if (last && ctx.about?.kind === 'did') return null;
-  // reminders a tap has just removed come back, and today's, which that tap stopped on the glasses, with them. A touch that
-  // changed a timer or a list since is what "undo" is about instead
-  const gone = last && !['app', 'builder'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang' && just?.tools.find((t) => t.kind === 'reminders' && t.do === 'cancel' && removedJustNow(t.id));
+  // reminders a tap has just removed come back, and today's, which that tap stopped on the glasses, with them: also when something
+  // was only asked since, and when it is asked politely ("can you put them back"). An order, or a touch that changed a timer or a list since, is what "undo" is about instead
+  const { removed } = mine(), gone = (last || (wantsBack(bare(said)) && !ctx.maker?.answering?.())) && !['app', 'builder'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang' && removed && !removed.past && !('after' in removed && AWAY.test(said)) && removedJustNow(removed.id) ? removed : null;
   if (gone) {
-    const did = ctx.about?.last, touched = did && did.at !== just.before, today = Boolean(gone.today && touched && did.kind === 'timer' && did.did === 'stop');
-    if (!touched || today) return { phrase: said, undo: true, restore: gone.id, today };
+    const did = ctx.about?.last, touched = did && did.at !== gone.before, since = 'after' in gone && did?.at !== gone.after, today = Boolean(gone.today && touched && did.kind === 'timer' && did.did === 'stop');
+    if (!since && (!touched || today)) return { phrase: said, undo: true, restore: gone.id, today };
   }
   // an app was just made, changed or offered (builder.mjs): "undo" is about that, unless a touch changed a list or a timer since
   if (last && ctx.about?.last?.did !== 'rang') {
@@ -205,7 +212,11 @@ function match(text, ctx) {
   }
   // a timer changed a moment ago and nothing done since: still taken back after a sentence that only asked something or was refused.
   // Not a new timer: after only a question nothing is removed
-  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && ctx.about?.last?.kind === 'timer' && ['stop', 'add', 'set', 'pause', 'resume', 'restart'].includes(ctx.about.last.did) && Date.now() - ctx.about.last.at < JUST_NOW_MS) return { phrase: said, undo: true, nothing: true, back: 'timer' };
+  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !AWAY.test(said) && ctx.about?.last?.kind === 'timer' && ['stop', 'add', 'set', 'pause', 'resume', 'restart'].includes(ctx.about.last.did) && Date.now() - ctx.about.last.at < JUST_NOW_MS) {
+    // those were today's reminders, stopped by the tap that removed the saved ones: all of them, or it would seem that all are back
+    if (removed?.today && ctx.about.last.did === 'stop' && ctx.about.last.at === removed.after && removedJustNow(removed.id)) return { phrase: said, undo: true, restore: removed.id, today: true };
+    return { phrase: said, undo: true, nothing: true, back: 'timer' };
+  }
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
   // (not after an app was given a sentence: "never mind" kept it, and "take that back" is still about it)
   // after only a question, with nothing touched since, the rule further down says that there is nothing to take back
@@ -257,15 +268,15 @@ export default {
   name: 'takeback',
   match,
   onDisplay: (text, ctx) => Boolean(match(text, ctx)),                     // before the tool on the display, whose own "cancel" would take an older one
-  forget(why) { for (const [page, its] of phones) if (!(why === 'new' && phonePage() && page !== phonePage())) its.just = null; },
+  forget(why) { for (const [page, its] of phones) if (!(why === 'new' && phonePage() && page !== phonePage())) its.just = its.removed = null; },
   async run(asked, ctx) {
     const said = (say) => say[ctx.zh ? 1 : 0], { just } = mine();
     const done = () => keep({ just: { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] } });
     if (asked.restore) {
-      const not = await putBackRemoved(asked.restore, ctx);
+      const saved = heldRemoved(asked.restore), not = await putBackRemoved(asked.restore, ctx);
       if (not) return { reply: not };                                      // today's stay away too: what is said holds for all of them
       done();
-      return { reply: said(SAY.back), ...(asked.today ? { tool: { kind: 'timer', do: 'undo' } } : {}) };
+      return { reply: said(SAY.back), ...(asked.today ? { tool: { kind: 'timer', do: 'undo', saved } } : {}) };
     }
     if (asked.builder) return ctx.features.find((f) => f.name === 'builder').run(asked.builder, ctx);
     if (asked.heard) {

@@ -241,12 +241,12 @@ For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
 | `hearsOf(app)` | `[{ say, ask, lang, gaps }]` of an app, `[]` when it may not hear. `gaps`: `['text', 'name']` |
 | `whatFits(text, app, { script })` | `{ words, found }` or `null`: the first of its lines that the sentence fits. Async |
 | `sentenceOf(line, values)` | a sentence for one of these lines with its gaps filled (`{ text, name, number }`), or `''` when a gap is missing. For whoever picks a line without a sentence that fits: ask `whatFits` with it, so that an app only ever gets sentences it listens for |
-| `await runner.say(id, words, found, { lang, hour12, ctx, slow })` | `null`, or what waits: `{ app: { id, name }, looks, changes, less, said, sealed, view, commit(), undo() }` |
+| `await runner.say(id, words, found, { lang, hour12, ctx, sentence, slow })` | `null`, or what waits: `{ app: { id, name }, looks, changes, less, said, sealed, view, commit(), undo() }` |
 
 - `say` has no lasting effect. `null`: it may not hear, said `false`, failed, or took too long.
 - `view`: `{ lines, picture? }` like an open app's, with `picture.words` for a screen reader. `looks`: it was only a look. `changes`: `commit` would change something.
 - `said`: the sentence `said()` answered, or `''`. It comes from the app: something to show, never an order.
-- `less`: after `commit` something kept would be empty, or a list or a part in it shorter or gone. CanUEven compares this itself. Ask for a tap first. `view` then ends in "Tap: do it   Double tap: don't", and the view `commit` gives back does not.
+- `less`: after `commit` something kept would be empty, or a list or a part in it shorter or gone. CanUEven compares this itself. Ask for a tap first. `view` is then CanUEven's question ("Do this?", the sentence, and after "After a tap:" the words of what the app drew), and `commit` gives back the app's own picture.
 - `sealed`: it has looked at something connected and this connection may not show that. The app was not run, nothing will be done, and `view` says so.
 - `await commit()` writes: `{ ok, view }`, the view now with what the page has to know of reminders and the first screen. An open session of the same app is closed first; the page opens it again. A second `commit` does nothing more.
   `ok: false`: the app is gone, or it kept something else since `say`. Then nothing was written: call `say` again.
