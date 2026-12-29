@@ -882,7 +882,9 @@ async function chatRules(text, at = {}) {
   // of a list that is not there, the computer's own line says more: where to make one (chat/assistant.mjs)
   if (!wanted && open?.open) {                                              // on Try it this would have changed the open app: said with the answer
     const meant = changeFor(text, { names: maker.names(), current: open.id, open: true }) ?? (maker.recipeChange?.(open.id, text) ? {} : null);
-    return meant && !meant.undo && !meant.redo ? { unnamed: maker.names().find((a) => a.id === open.id)?.name } : null;
+    if (!meant || meant.undo || meant.redo) return null;
+    maker.look(open.id);                                                   // nothing was done with it: said a second time, it is answered the same
+    return { unnamed: maker.names().find((a) => a.id === open.id)?.name };
   }
   if (!wanted || (wanted.feature.name === 'size' && at.app) || wanted.asked?.none) return null;
   // What is switched off under "What the assistant may use" is left alone when typed here too.

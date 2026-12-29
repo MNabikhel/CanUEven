@@ -535,6 +535,9 @@ test('an app of one word is changed by its name from Settings too, and a wish th
   for (const [text, language, says, press] of [['make it red', 'en', /^Bottles was not changed\. This is only an answer:\n\n/, 'Change Bottles'], ['add a clock', 'en', /^Bottles was not changed/, 'Change Bottles'], ['把它变大', 'zh', /^“Bottles”没有改动/, '修改“Bottles”']]) {
     await open(); const line = await type(text, { screen: 'settings' }, language); assert.match(line.text, says, JSON.stringify(line)); assert.equal(line.work, undefined); assert.deepEqual(line.choose.map((c) => c.label), [press]); assert.deepEqual((await jobs()).length, 0, text);
   }
+  // tried once more, it is no more true than before; and one line says that nothing was done, not two
+  await open(); for (let i = 0; i < 3; i++) assert.match((await type('make it red', { screen: 'settings' })).text, /^Bottles was not changed/, `time ${i + 1}`);
+  await open(); { const { text } = await type('remove a wine stain from paper', { screen: 'settings' }); assert.match(text, /^Bottles was not changed\. This is only an answer:\n\n/); assert.doesNotMatch(text, /Nothing was done/); }
   for (const text of ['how do I make a bigger loaf?', 'why is the sky blue?', 'what is the capital of France', 'undo that']) { await open(); const line = await type(text, { screen: 'settings' }); assert.doesNotMatch(line.text, /Bottles/, text); assert.ok(!line.choose?.some((c) => /Bottles/.test(c.label)), text); }
   const pressed = async () => { await open(); const line = await type('make it red', { screen: 'home' }); return type(line.choose[0].say, { screen: 'home' }); };
   for (const go of [pressed, async () => { await open(); return type('change Bottles: show the days in red', { screen: 'settings' }); }]) { const line = await go(); assert.equal(line.work?.id, id, line.text); await over(); }

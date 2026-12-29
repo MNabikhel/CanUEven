@@ -558,7 +558,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (order) line = newLine({ said: text, text: script(language, meantLine(text, meant)), ...(taps.length ? { choose: taps } : {}) });
     else {
       const lined = /^(?:Nothing was done\.|什么都没有做。|什麼都沒有做。)/.test(got.text);     // the bridge may have put it there
-      const words_ = unnamed ? `${pick(language, FIXED.notInApp, { x: unnamed })}\n\n${got.text}` : kind && !lined ? `${script(language, lineAbove(text))}\n\n${got.text}` : got.text;
+      const words_ = unnamed ? `${pick(language, FIXED.notInApp, { x: unnamed })}\n\n${lined ? got.text.replace(/^[^\n]*\n+/, '') : got.text}` : kind && !lined ? `${script(language, lineAbove(text))}\n\n${got.text}` : got.text;
       // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
       const doubts = UNSURE.test(answered) && aboutUs(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim());
       const some = doubts && !under_.length ? buttonsTo(closest(4).map((e) => e.place), language) : under_;

@@ -30,17 +30,12 @@ back, say or type the change again.
 - The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
   chose ChatGPT or Claude. What you ask in that time goes to that company.
 - "Take the eggs off" twice, then "undo": it says "That cannot be taken back."
-- With an app open on Try it, "make it red" typed on Settings or Home changes nothing, and the page does not say so: the
-  sentence goes to the AI, which may claim that it did it. Name the app, or type it on Try it.
-- "Change Promises: show the days in red" typed on Settings does not change the app. Say "change my Promises app: ...".
 - With no AI chosen yet and Home scrolled down, the line that says what rings is not in sight.
 
 ## Dead ends
 
 - "Set two timers ten minutes rice twenty minutes pasta", heard without a comma: both run, but without their
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
-- A text from the glasses that arrives while you look at another browser tab puts its dot on the tab only when you come
-  back. The end of a focus round is shown on Try it only.
 
 ## Everyday sentences it does not understand
 
