@@ -382,6 +382,7 @@ test('no AI yet, and the code is scanned: Home says that the glasses are connect
     const inSight = (what) => what.evaluate((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; });
     await page.locator('#home-sentences button').first().click();
     await until('the timer', async () => /Timer/.test(await words(page))); assert.equal(await button.textContent(), 'I have the glasses: connect them');
+    await new Promise((r) => setTimeout(r, 400));                                                              // the page goes to the display by itself first: nobody presses faster
     await button.click(); await code.waitFor(); await page.locator('#qr').scrollIntoViewIfNeeded();
     // the phone's camera opened it: the code is still needed, and Home says where to scan it
     await seen('browser'); await until('the camera', async () => /tap Scan QR there/.test(await lead.textContent())); assert.ok(await code.isVisible());
@@ -398,6 +399,31 @@ test('no AI yet, and the code is scanned: Home says that the glasses are connect
     for (const glasses of ['glasses', 'lost', 'glasses']) { await seen(glasses); await asked(); await asked(); assert.ok(await code.isVisible(), glasses); }
     assert.deepEqual(page.faults, []);
   }
+});
+
+test('the code closes by itself also after a choice in its list or its help, and stays while Home still asks for the scan', { skip: why }, async (t) => {
+  const focus = (page) => page.evaluate(() => document.activeElement.id);
+  for (const last of ['#way', '#no-connect summary']) {
+    const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w), code = page.locator('#connect'), title = page.locator('#headline');
+    await page.route('**/pc', async (r) => { const got = await r.fetch(), pc = await got.json(); if (pc.targets?.length === 1) pc.targets.push({ ...pc.targets[0], label: 'Another way: 192.0.2.2' }); await r.fulfill({ response: got, json: pc }); });      // two ways in, on every computer
+    await page.locator('#home-code').click(); await code.waitFor();
+    if (last === '#way') { await page.locator(last).waitFor(); await page.locator(last).focus(); await page.locator(last).selectOption({ index: 1 }); assert.equal(await focus(page), 'way'); } else await page.locator(last).click();
+    await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('do/seen', { page: 'evenapp1', glasses: 'glasses', asked: '' });
+    await until('Home notices', async () => await title.textContent() === 'Your glasses are connected');
+    assert.equal(await code.isVisible(), false, `${last}: it was scanned`); assert.equal(await page.locator('#home-code').textContent(), 'Show the code for the phone');
+    assert.equal(await focus(page), 'headline', `${last}: the keyboard goes on from the title`);
+    await until(`${last}: the title is in sight`, () => title.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+    assert.deepEqual(page.faults, []);
+  }
+  // a phone with its old code: its glasses come back, and it still has to scan
+  const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } }), seen = (glasses) => w.post('do/seen', { page: 'abcd1234', glasses, asked: '' }, { headers: { 'Content-Type': 'application/json' } });
+  await seen('lost');
+  const page = await opened(t, w), code = page.locator('#connect');
+  await page.locator('#scan-code').click(); await code.waitFor();
+  await seen('glasses'); await page.locator('#home[data-state="question"]').waitFor();
+  assert.ok(await page.locator('#scan-again').isVisible()); assert.ok(await code.isVisible(), 'Home still asks for the scan');
+  await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('health');
+  await page.locator('#scan-again').waitFor({ state: 'hidden' }); assert.equal(await code.isVisible(), false, 'now it was scanned');
 });
 
 /** A made-up LM Studio with no model, which downloads one when it is asked to. */

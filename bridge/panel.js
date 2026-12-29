@@ -237,8 +237,9 @@ function drawStatus() {
   $('settings-held').hidden = !pc?.settingsShut;
   const glasses = glassesHere(pc, setup);
   if (!codeOpen) codeWaits = !glasses;
-  else if (codeWaits && glasses) {                              // they came: it closes once, not when it is opened for a second phone. Who was looking at it sees the title then
+  else if (codeWaits && glasses && !now.scan) {                 // they came: it closes once, not when it is opened for a second phone, nor while Home asks for the scan. Who was looking at it sees the title then
     codeOpen = codeWaits = false;
+    if ($('connect').contains(document.activeElement)) $('headline').focus({ preventScroll: true });       // also from the list of ways, which would keep it open
     const { top, bottom } = $('qr').getBoundingClientRect();
     if (bottom > 0 && top < innerHeight && !document.activeElement?.matches('input, select, textarea')) setTimeout(() => $('headline').scrollIntoView({ block: 'nearest' }), 60);
   }
