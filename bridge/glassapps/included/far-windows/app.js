@@ -301,6 +301,9 @@ function slide(g, by) {
   slid = Math.max(-24, Math.min(48, slid + by)); note = '';
   draw(g);
 }
+/** The words that were heard, as far as the line has room: a Chinese character is as wide as two letters. */
+const cut = (s, most) => ([...s].length > most ? `${[...s].slice(0, most - 2).join('')}...` : s);
+
 app({
   start(g) {
     load(g);
@@ -319,7 +322,7 @@ app({
     busy = false; shown = ''; // the question of the glasses stood over the picture
     const c = said ? find(said) : undefined;
     if (c) { there = c; example = false; g.save('city', c.en); }
-    else if (said) note = fill(w.unknown, { t: [...said].length > 18 ? `${[...said].slice(0, 16).join('')}...` : said });
+    else if (said) note = fill(w.unknown, { t: cut(said, /[\u4e00-\u9fff]/.test(said) ? 12 : 18) });
     draw(g);
   },
   tick(g) { if (!busy) draw(g); },

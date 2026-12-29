@@ -129,3 +129,6 @@ test('Money Tank: a taxi back is a ride that was paid for', async () => {
   const b = open('money-tank', { says: ['400 a month'] }); await b.start(); await b.tap();
   for (const [said, left] of [['got a taxi back for fifteen', 385], ['got a train back to London 30', 370], ['paid 20 for a refundable ticket', 380], ['I got 50 back', 0], ['got fifty euros back from Tom', 0], ['got my deposit back', 0], ['I got refunded 30', 0]]) { const a = open('money-tank', { kept: structuredClone(b.kept), says: [said] }); await a.start(); await a.tap(); if (left) assert.match(a.text, new RegExp(`${left} left`), said); else assert.match(a.text, /only count what you spend/, said); }
 });
+test('Far Windows: a long sentence without a city is answered on one line', async () => {
+  for (const [said, lang] of [['鸡75分钟，土豆40分钟，六点半吃', 'zh'], ['chicken 75 minutes, potatoes 40', 'en']]) { const a = open('far-windows', { lang, says: [said] }); await a.start(); await a.tap(); assert.match(a.text, /没找到城市|No city in/, said); }
+});
