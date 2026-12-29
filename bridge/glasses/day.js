@@ -10,7 +10,7 @@
 // Under it lies the day as one strip, always at one place: what is to come keeps its place on it, the mark of now moves
 // along, and what is over is gone. Everything is worked out from the whole minute, so the picture changes once a minute at most.
 import { L, T, quiet, bar, MARK } from './lens.js';
-import { wideOf, canPaint } from './pick.js';
+import { wideOf, canPaint, clockShapes } from './pick.js';
 import { keys } from './menu.js';
 import { pixelsOf, timeText } from './text.js';
 
@@ -29,10 +29,10 @@ export const whereWords = (lang, kind = 0, off = false) => { const w = WORDS[lan
 /** What the first screen says in words when the computer cannot be reached and something is worth keeping there all the same. */
 export const offWords = (lang, off = true) => { const w = WORDS[lang] ?? WORDS.en; return (off === 'ai' ? w.noAi : w.off)[1]; };
 /** What the touches do on the first screen. notes: as in homeShapes (voice.js); answer: is there a last answer to go back to; off: the
- *  computer cannot be reached, so nobody listens and there are no apps; 'ai': it listens, for all that needs no AI. */
+ *  computer cannot be reached, so nobody listens and there are no apps; 'ai': it listens, for all that needs no AI, and the apps open. */
 export function homeKeys(lang, { notes = [], answer = false, off = false } = {}) {
   // a picture in use says in its own line what a double tap does
-  return keys(lang, (!off || off === 'ai') && 'talk', notes[0]?.opens ? 'first' : !off && 'apps', answer ? 'answer' : notes.some((n) => n.ends) ? '' : 'leave');
+  return keys(lang, off !== true && 'talk', notes[0]?.opens ? 'first' : off !== true && 'apps', answer ? 'answer' : notes.some((n) => n.ends) ? '' : 'leave');
 }
 const fill = (s, v) => s.replace(/\{(\w)\}/g, (all, k) => v[k] ?? all);
 /** How long, in whole minutes: "25 min", "1 h 5 min". */
@@ -163,7 +163,7 @@ export function dayPicture({ now, pieces, calendar, readAt, partly = false, note
   const line = (text, more = {}) => { shapes.push(T(text, L.left, S.line, Z.text, more)); words.push(text); };
   // the one line that runs on is what is next itself: it is said once, with its arrow
   const same = Boolean(note && next?.line && next.line === note.text);
-  if (state === 'soon') { const text = fill(w.min, { m: minutes }); corner(); big(text); words.push(text); } else big(clock);
+  if (state === 'soon') { const text = fill(w.min, { m: minutes }); corner(); big(text); words.push(text); } else shapes.push(...clockShapes(clock));
   if (same) {
     const much = state === 'soon' ? '' : fill(w.in, { d: span(w, minutes) }), room = L.right - L.mark - (much ? wide(much, Z.small) + 16 : 0);
     shapes.push(...(note.opens ? [{ icon: 'down', at: [MARK, S.line], size: L.icon.mark, width: L.line, light: L.on }] : []), T(note.text, L.mark, S.line, Z.text, { room }));

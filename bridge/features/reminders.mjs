@@ -25,6 +25,7 @@ import { toolOff, offSaid } from './off.mjs';
 export const FILE = 'reminders.json';
 const MOST = 200, LONGEST_LABEL = 120;
 const WAITS_MS = 10 * 60000;               // how long "Set this reminder?" stays good
+const HELD_MS = 60000;                     // so long a reminder waits for its words when the notes file cannot be opened
 const LATE_MS = 90000;                     // due longer ago than this when the page first asks: missed
 
 const plain = (message, status = 500) => Object.assign(new Error(message), { status });
@@ -813,13 +814,16 @@ const reminders = {
       const kept = switches(ctx.folder), now = Date.now();
       if (!kept.on) return { due: [], mark: markOf(ctx) };
       const hidden = kept.encryptedOnly && !ctx.encrypted;
-      return { due: readReminders(ctx.folder).filter((i) => i.at <= now).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx) };
+      // another program holds the notes file: a moment later it can be read, and the reminder rings with its words
+      const wait = hidden && kept.unread === 'shut' ? HELD_MS : 0;
+      return { due: readReminders(ctx.folder).filter((i) => i.at <= now - wait).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx) };
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();
       // one that was shown without its words (no encryption) was not read: it waits
       const kept = switches(ctx.folder), unread = kept.encryptedOnly && !ctx.encrypted;
-      const left = unread ? items : items.filter((i) => !(ids.includes(i.id) && i.at <= now));
+      const hidden = Array.isArray(body?.hidden) ? body.hidden : [];
+      const left = unread ? items : items.filter((i) => !(ids.includes(i.id) && !hidden.includes(i.id) && i.at <= now));
       if (left.length !== items.length) write(ctx.folder, left);
       return { ok: true };
     },

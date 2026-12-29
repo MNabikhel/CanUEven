@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { rulesFor, pickPrompt, pickFrom } from '../chat/understand.mjs';
 import { load, find, words } from '../chat/help.mjs';
+import { ACTIONS } from '../chat/actions.mjs';
+import { recipeFor } from '../builder/recipes.mjs';
+import { SERVICES } from '../connectors/catalog.mjs';
 import { caught } from '../panel/caught.js';
 import { traditional } from '../glasses/traditional.js';
 
@@ -438,4 +441,18 @@ test('a key is caught, whosever it is, and ordinary sentences are not', () => {
   for (const s of ['', null, 'my key is not working', 'the key to happiness', 'use a risk-assessment-tool for the task', 'sk-', 'what is a task-list', 'supercalifragilisticexpialidocious',
     'some-maker/A-Long-Model-Name-3.1-8B-Instruct-GGUF', 'acme2.5-coder-32b-instruct-q4_k_m', 'port 8787 is in use', 'https://lmstudio.ai/download', '我的密钥能用吗',
     'the-quick-brown-fox-jumps-over-the-lazy-dog-again', 'Learn the name Priya, you hear prayer']) assert.equal(caught(s), '', String(s));
+});
+
+test('where the chat sends a person, and what it says about apps, services and the language, is so', () => {
+  const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const help = load(read('chat/help.md')), said = (id) => JSON.stringify(words(help, id, state));
+  const byHand = JSON.stringify(ACTIONS['never.hand-settings']);
+  for (const [, page, part] of [...byHand.matchAll(/(docs\/\w+\.md)[^"]*?(For developers)/g)]) assert.ok(read(`../${page}`).split(`## ${part}\n`)[1].includes('`LOG_TEXT`'), 'the page has the settings');
+  assert.match(byHand, /docs\/guide\.md/);
+  for (const wish of ['Make me a push-up counter', '帮我做一个俯卧撑计数器']) assert.ok(recipeFor(wish) && said('make-app').includes(wish), wish);
+  assert.match(said('make-app'), /at once[^]*马上/, 'that one needs no AI and no wait');
+  assert.ok(SERVICES.filter((s) => !said('which-services').includes(s.name)).length && /and more[^]*等，/.test(said('which-services')), 'it names some of them, and says there are more');
+  const menu = read('panel.html').match(/<nav[^]*?<\/nav>/)[0];
+  assert.ok(menu.indexOf('id="menu-zh"') > menu.lastIndexOf('data-go='), 'the languages stand below the screens');
+  assert.match(said('chinese-screen'), /at the bottom of the menu[^]*下方/);
 });

@@ -46,8 +46,8 @@ export const ZH = {
   // hearing
   'Questions are spoken in': '提问用的语言', 'English or Mandarin': '英语和普通话', 'English only': '只用英语', 'Mandarin only': '只用普通话', 'Any (settings file)': '任何语言（设置文件）',
   'Write Chinese in': '中文显示为', 'Simplified (简体)': '简体字', 'Traditional (繁體)': '繁体字', 'Hears better': '听得更准',
-  'Fewer mistakes, above all in Mandarin and noise.': '错误更少，尤其是普通话和嘈杂环境。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
-  'Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.': '只需下载一次，243 MB。许可写明“仅供参考和学习”：用于工作前请先阅读。',
+  'Fewer mistakes, above all in Mandarin and noise. It also answers sooner, most of all on a slower computer.': '错误更少，尤其是普通话和嘈杂环境。回答也来得更快，电脑越慢越明显。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
+  'Downloads 243 MB once. Its licence says “for reference and learning purposes only”. On 24 December 2026 its maker added: “Commercial use is permitted.” Read it before using it for work.': '只需下载一次，243 MB。许可写明“仅作为参考和学习使用”。2026 年 12 月 24 日，模型作者补充说明：“允许商用”。用于工作前请先阅读。',
   'Read the licence': '阅读许可', 'SenseVoice Small, made by FunAudioLLM (Alibaba Group)': 'SenseVoice Small，由 FunAudioLLM（阿里巴巴集团）制作',
   'Send by itself': '自动发送', 'After two seconds of quiet. It can cut you off if you pause to think.': '安静两秒后发送。停下来想的时候可能会被打断。', 'Needs "Hears better".': '需要先选“听得更准”。',
   'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.': '设置文件里设定了别的语音识别模型，所以这里不能选“听得更准”。', 'It does not hear every language chosen above, so the standard speech model goes on doing the work.': '它听不懂上面选的所有语言，所以仍然使用标准的语音识别模型。', 'In use.': '正在使用。',
@@ -86,6 +86,7 @@ export const ZH = {
   'Another window saved the settings, so this page was not saved. What you changed here is still on the page: look it over, then save again. To see the settings as they are, reload the page.': '另一个窗口保存了设置，所以这个页面没有保存。你在这里的更改还在页面上：请看一遍，然后再保存。要看现在的设置，请重新加载页面。',
   'Another window is saving the settings, so this change was not saved. The settings will be shown here as soon as that is done...': '另一个窗口正在保存设置，所以这个更改没有保存。等它完成，这里就会显示新的设置……',
   'The settings were saved from another window, so this change was not saved. This page now shows the settings as they are. If something is still missing, change it and save again.': '设置已从另一个窗口保存，所以这个更改没有保存。现在这个页面显示的是当前的设置。如果还缺什么，请更改后再保存。',
+  'The settings file could not be opened when CanUEven started, so this screen shows the usual settings and nothing was changed. Close CanUEven and start it again: your own settings are then back.': 'CanUEven 启动时无法打开设置文件，所以这里显示的是默认设置，什么都没有改动。请关闭 CanUEven 再重新启动，你自己的设置就会回来。',
   "That value has characters that can't be saved in the settings file. Check it and type or paste it again.": '里面有不能保存到设置文件里的字符。请检查一下，再输入或粘贴一次。', 'The settings file could not be read, so nothing was changed. Check that this computer user may open it, then try again.': '无法读取设置文件，所以什么都没有改动。请确认这个电脑用户可以打开它，然后再试。',
   'Nothing to save.': '没有要保存的内容。', 'Choose LM Studio, ChatGPT, Claude or GitHub Copilot.': '请选择 LM Studio、ChatGPT、Claude 或 GitHub Copilot。', 'An API token has no spaces in it. Paste it again.': 'API 令牌里没有空格。请重新粘贴。',
   'Work IQ only works with LM Studio on this computer. Company information is never sent to a cloud service.': 'Work IQ 只能和这台电脑上的 LM Studio 一起使用。公司信息绝不会发送给云端服务。', 'Work IQ only works with LM Studio on this computer.': 'Work IQ 只能和这台电脑上的 LM Studio 一起使用。',

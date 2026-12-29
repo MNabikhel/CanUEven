@@ -23,7 +23,7 @@ One file: `(cd bridge && env -u ORT_DISABLE_TELEMETRY node --test --test-timeout
 | README, guide, `checks.yml`, version | start-files (quoted words, Node.js version, the lines of `checks.yml`) | |
 
 Changed words on a screen: search `bridge/test` for the old words and run every file that has them.
-A new test file must be added to `scripts.test` in `bridge/package.json`, or nothing runs it.
+`npm test` (`bridge/test/all.mjs`) finds every `*.test.mjs` in `bridge/test` itself; `npm test -- NAME NAME` runs only those.
 
 ## 2. Every check
 `cd bridge && npm test` takes about 25 minutes in one go on a 4-core cloud computer. Faster, in two halves:

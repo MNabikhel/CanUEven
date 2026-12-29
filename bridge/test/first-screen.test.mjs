@@ -62,7 +62,7 @@ test('the painted first screen: the touches fit, the first line has the arrow, a
   for (const lang of LANGS) {
     const empty = homePicture({ lang, time: '10:47 PM', notes: [], nth: 0, words: '' }), full = homePicture({ lang, time: '10:47 PM', notes: two, answer: true, words: '' });
     assert.equal(empty.bottom, keys(lang, 'talk', 'apps', 'leave')); assert.equal(full.bottom, keys(lang, 'talk', 'first', 'answer'));
-    for (const s of [empty, full, firstPicture({ lang, words: '' }), ...['nothing', 'short', 'noAnswer'].map((which) => shortPicture({ lang, which, words: '' }))]) assert.ok(widthOf(s.bottom) <= LINE_WIDTH, s.bottom);
+    for (const s of [empty, full, firstPicture({ lang, words: '' }), ...['nothing', 'short', 'noAnswer'].map((which) => shortPicture({ lang, which, words: '' })), ...['again', 'ask'].map((does) => shortPicture({ lang, which: 'noConnection', by: [does, 'answer', 'close'], words: '' }))]) assert.ok(widthOf(s.bottom) <= LINE_WIDTH, s.bottom);
     assert.match(JSON.stringify(empty.shapes), /Say: |说：|說：/); assert.doesNotMatch(JSON.stringify(full.shapes), /Say: |说：|說：/);
     const [a, b] = two.map((n) => full.shapes.find((s) => s.text === n.text)); assert.ok((a.light ?? 15) > (b.light ?? 15), 'the first is the bright one');
     for (let nth = 0; nth < 30; nth++) assert.doesNotMatch(JSON.stringify(homePicture({ lang, time: '1', notes: [], nth, words: '' }).shapes), /Show my apps|显示应用|顯示應用/);
@@ -98,9 +98,8 @@ test('glasses: another language on the phone page changes the first screen, and 
 });
 
 test('glasses: what went wrong is said in the language of the glasses, with what a tap does said once', async () => {
-  const r = await runPage({ healthAfterStarting: HEALTH, ask: 'refuse', phoneLang: 'zh-CN', steps: `async (page) => { ${chinesePhone} await page.until('ready', () => page.drawn().length > 0 && /AI/.test(page.last())); dispatchEvent(new CustomEvent('page-language'));
-    await page.until('in Chinese', () => /已就绪/.test(page.last())); page.tap(); await page.until('listening', () => /正在听/.test(page.last())); page.audio([1, 2]); page.tap(); await page.until('the message', () => /再试一次/.test(page.last())); }` });
-  assert.match(drawn(r).at(-1), /^连不上电脑。[^A-Z]*CanUEven/); assert.match(drawn(r).at(-1), /\n轻点再试一次。$/); assert.doesNotMatch(drawn(r).at(-1), /Tap|reach/);
+  for (const [ask, want] of [['drop', '和电脑的连接断开了。\n轻点再试一次。'], ['refuse', '没有连接。\n轻点再试一次。']]) assert.equal(drawn(await runPage({ healthAfterStarting: HEALTH, ask, phoneLang: 'zh-CN', steps: `async (page) => { ${chinesePhone} await page.until('ready', () => page.drawn().length > 0 && /AI/.test(page.last())); dispatchEvent(new CustomEvent('page-language'));
+    await page.until('in Chinese', () => /已就绪/.test(page.last())); page.tap(); await page.until('listening', () => /正在听/.test(page.last())); page.audio([1, 2]); page.tap(); await page.until('the message', () => /再试一次/.test(page.last())); }` })).at(-1), want);
 });
 
 // ---- one listening screen ----

@@ -230,13 +230,13 @@ test('Look Up: by day it shows tonight, in the dark what is up now, and a town i
 });
 
 // ---- Last Time
-test('Last Time: two taps note it, a stray one is taken back, and it never gives advice', async () => {
+test('Last Time: a tap and a sentence note it, a stray one is taken back, and it never gives advice', async () => {
   const a = open('last-time', { says: ["I've just fed the baby.", 'took the pill', 'I fed the baby'] });
-  await a.start(); await a.tap(); assert.match(a.text, /^Fed the baby\nNot noted yet/); await a.tap(); assert.match(a.text, /Noted: today 17:00/);
+  await a.start(); await a.tap(); assert.match(a.text, /^Fed the baby\njust now\n[^]*Noted: today 17:00/);
   await a.tap(); await a.wait(130); assert.match(a.text, /> Fed the baby\n\s+2 h 10 min ago, today 17:00/);
   await a.tap(); await a.tap(); assert.match(a.text, /Noted: today 19:10/); await a.down(); assert.match(a.text, /2 h 10 min ago/, 'taken back');
   await a.up(); await a.up(); assert.match(a.text, /Did you do it today 19:00\?/); await a.tap(); assert.deepEqual(a.kept.things[0].times.map(clock), ['19:00', '17:00']);
-  await a.tap(); await a.down(); await a.tap(); assert.match(a.text, /^Took the pill/); await a.down(); assert.doesNotMatch(a.text, /pill/, 'never done, never kept');
+  await a.tap(); await a.down(); await a.tap(); assert.match(a.text, /^Took the pill/); await a.down(); assert.match(a.text, /^Took the pill\nNot noted yet/); await a.down(); assert.doesNotMatch(a.text, /pill/, 'taken back, not kept');
   await a.many('down', 1); await a.tap(); assert.match(a.text, /^Fed the baby/, 'the same thing said again is found');
 });
 
@@ -323,10 +323,10 @@ test('Last Time: a time that is not clear is asked about, and never taken as now
 ].map((said) => [said, '?']))]]));
 test('Last Time: what is on the list is found again, also when its name holds a time or an old gap', async () => {
   const times = Array.from({ length: 12 }, (_, i) => +moment(TUE) - (i + 1) * 86400000), kept = (...names) => ({ things: names.map((name) => ({ name, times: [...times] })) });
-  for (const [name, said, shown] of [['喂了宝宝', '二十分钟前喂了宝宝', /今天 16:40做的吗/], ['餵了寶寶', '八點二十分餵了寶寶', /今天 8:20做的吗/], ['给宝宝 喂了奶', '给宝宝八点二十喂了奶', /今天 8:20做的吗/], ['Fed the baby', 'fed the baby 2 hours and 10 minutes ago', /today 14:50\?/], ['Took the pill at night', 'took the pill at night', /do it now\?/], ['Took the pill at noon', 'I took the pill at noon', /today 12:00\?/]]) {
-    const a = open('last-time', { lang: /[a-z]/i.test(said) ? 'en' : 'zh', kept: kept(name), says: [said] }); await a.start(); await a.down(); await a.tap(); assert.match(a.text, shown, said); await a.tap(); assert.deepEqual(a.kept.things.map((t) => [t.name, t.times.length]), [[name, 13]], said);
+  for (const [name, said, shown] of [['喂了宝宝', '二十分钟前喂了宝宝', /已记下：今天 16:40/], ['餵了寶寶', '八點二十分餵了寶寶', /已记下：今天 8:20/], ['给宝宝 喂了奶', '给宝宝八点二十喂了奶', /已记下：今天 8:20/], ['Fed the baby', 'fed the baby 2 hours and 10 minutes ago', /Noted: today 14:50/], ['Took the pill at night', 'took the pill at night', /do it now\?/], ['Took the pill at noon', 'I took the pill at noon', /Noted: today 12:00/]]) {
+    const a = open('last-time', { lang: /[a-z]/i.test(said) ? 'en' : 'zh', kept: kept(name), says: [said] }); await a.start(); await a.down(); await a.tap(); assert.match(a.text, shown, said); if (/\?/.test(a.text)) await a.tap(); assert.deepEqual(a.kept.things.map((t) => [t.name, t.times.length]), [[name, 13]], said);
   }
-  const both = open('last-time', { kept: kept('Took the pill at noon', 'Took the pill'), says: ['took the pill at noon'] }); await both.start(); await both.many('down', 2); await both.tap(); await both.tap(); assert.deepEqual(both.kept.things.map((t) => t.times.length), [12, 13], 'the plain name first');
+  const both = open('last-time', { kept: kept('Took the pill at noon', 'Took the pill'), says: ['took the pill at noon'] }); await both.start(); await both.many('down', 2); await both.tap(); assert.deepEqual(both.kept.things.map((t) => t.times.length), [12, 13], 'the plain name first');
   const ask = open('last-time', { says: ['took the pill after eight'] }); await ask.start(); await ask.tap(); assert.match(ask.text, /When was that\?/); assert.equal(ask.kept.things, undefined);
 });
 test('Last Time and Promises where the clocks change', () => {
@@ -431,7 +431,7 @@ test('Next Meeting: of overlapping ones the last to end is asked about, and a lo
 });
 test('Next Meeting: a second note stays beside the first, a third lets the oldest go, "delete it" takes the newest after a yes, and a note of an earlier version still loads', async () => {
   const use = async () => ({ events: [event('Budget', T(17, 5), T(17, 30))] }), a = open('next-meeting', { use, says: ['one', 'two', 'three', 'Delete it.', 'delete it'] });
-  await a.start(); for (const n of ['one', 'two', 'three']) { await a.tap(); assert.match(a.text, new RegExp(`"${n}"`)); await a.tap(); } assert.deepEqual(said(a), [['three', 'two']]); assert.match(a.text, /FOR NEXT TIME: "three"\n"two"/);
+  await a.start(); for (const n of ['one', 'two', 'three']) { await a.tap(); assert.match(a.text, new RegExp(`"${n}"`)); await a.tap(); } assert.deepEqual(said(a), [['three', 'two']]); assert.match(a.text, /YOUR NOTE: "three"\n"two"/);
   await a.tap(); assert.match(a.hints.at(-1), /or "delete it"/); assert.match(a.text, /delete this note\?\n"three"\nTap: delete {3}Swipe: leave it/); await a.down(); assert.deepEqual(said(a), [['three', 'two']]); await a.tap(); await a.tap(); assert.deepEqual(said(a), [['two']]);
   const [key] = Object.keys(a.kept.notes), old = open('next-meeting', { use, kept: { notes: { [key]: { text: 'Tom waits', on: T(9), about: 'x' } } }, says: ['ask Tom'] }); await old.start(); assert.match(old.text, /LAST TIME: "Tom waits"/); await old.tap(); await old.tap(); assert.deepEqual(said(old), [['ask Tom', 'Tom waits']]);
   const none = open('next-meeting', { use, says: ['delete it'] }); await none.start(); await none.tap(); assert.match(none.text, /There is no note/); await none.down(); assert.match(none.text, /Budget/);
@@ -501,8 +501,8 @@ const theirs = (...list) => ({ items: list.map(([text, due = '']) => ({ text, du
 test('Promises: one tap keeps it and shows it in the list, and from its menu it goes into the to-do list with its day', async () => {
   const a = open('promises', { says: ['send Priya the budget by Friday'], use: async () => ({ added: {} }) });
   await a.start(); await a.tap(); assert.match(a.text, /Send Priya the budget\nby Fri 25 Dec, in 3 days/); assert.equal(a.kept.items, undefined); await a.up(); assert.match(a.text, /Sat 26 Dec/); await a.down();
-  await a.tap(); assert.equal(a.kept.items.length, 1); assert.match(a.text, /> Send Priya the budget\n.*in 3 days\nKEPT/); assert.deepEqual(a.reminders.map((r) => [clock(r.when), r.text]), [['9:00', 'Today: Send Priya the budget']]);
-  await a.wait(0.1); assert.doesNotMatch(a.text, /KEPT/, 'the stamp goes by itself');
+  await a.tap(); assert.equal(a.kept.items.length, 1); assert.match(a.text, /> Send Priya the budget\n.*in 3 days\nNOTED/); assert.deepEqual(a.reminders.map((r) => [clock(r.when), r.text]), [['9:00', 'Today: Send Priya the budget']]);
+  await a.wait(0.1); assert.doesNotMatch(a.text, /NOTED/, 'the stamp goes by itself');
   await a.tap(); assert.match(a.text, /^Send Priya the budget\n> Done\n   Another day\n   Into my to-do list\n   Delete it\n   Back/); await a.many('down', 2); await a.tap();
   assert.deepEqual(inBox(a.used), [{ connector: 'todos', tool: 'add_todo', args: { text: 'Send Priya the budget', due: '2026-12-25' } }]); assert.match(a.text, /ADDED/); await a.wait(0.1); assert.match(a.text, /in your to-dos/);
   await a.tap(); assert.doesNotMatch(a.text, /Into my/, 'not twice'); await a.tap(); assert.match(a.text, /Done\. Well kept/); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0); await a.down(); assert.equal(a.kept.items.length, 1); assert.match(a.text, /> Send Priya/);

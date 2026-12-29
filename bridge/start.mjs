@@ -4,8 +4,8 @@
 //   1. If LM Studio's server isn't running, ask LM Studio to start it. That can take a minute
 //      or more, so the bridge and the screen do not wait for it.
 //   2. Start the bridge.
-//   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow
-//      (when LM Studio had to be started, once it has started).
+//   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow: as soon as
+//      the bridge is up, beside the speech model (when LM Studio had to be started, once it has started).
 //   4. Show the app's screen (and, where no browser opens, the QR code for the phone in the terminal).
 // With a cloud service chosen in the settings, steps 1 and 3 are skipped.
 //
@@ -59,9 +59,10 @@ if (usesLmStudio && isLocalUrl(LLM_URL) && !(await serverAnswers(LLM_URL))) {
 console.log(say('Starting CanUEven...'));
 const firstNote = firstStartNote({ platform: process.platform, localOnly: isLocalOnlyHost(env.HOST || '0.0.0.0'), firstTime: !fs.existsSync(dataPaths(here).token) });
 if (firstNote) console.log(firstNote);
-const { ready, loadModel, noteLmStart, showScreenWith } = await import('./server.mjs');
+const { ready, loadModel, loadAtOnce, noteLmStart, showScreenWith } = await import('./server.mjs');
 if (!inAppWindow) showScreenWith((url) => openInBrowser(url, env));
-const { health, startPage, targets, opened } = await ready;
+if (usesLmStudio && !lmStarting) loadAtOnce();                             // LM Studio is there: its model comes beside the speech model
+const { health, startPage, targets, opened, firstLoad } = await ready;
 
 // ---- 4. the screen (before the model has loaded: the screen shows that it is loading) ----
 if (inAppWindow) process.parentPort?.postMessage({ type: 'ready', screen: startPage });
@@ -100,6 +101,6 @@ if (lmStarting) {
   }).catch(() => {});
 } else if (usesLmStudio && health.llm.ok && health.llm.loaded !== true) {
   console.log(`Getting LM Studio to load "${health.llm.model}". This can take a minute...`);
-  try { await loadModel(); console.log(`${say('The model is loaded.')}\n`); }
+  try { await (firstLoad ?? loadModel()); console.log(`${say('The model is loaded.')}\n`); }
   catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }
 }

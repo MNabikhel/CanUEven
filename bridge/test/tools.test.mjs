@@ -8,7 +8,7 @@ import basics, { toolRequest, lengthOfTime, readList, readQuiz, toolText } from 
 import { makeTools } from '../glasses/index.js';
 import { meaning } from '../features/talk.mjs';
 import { bigDigits } from '../glasses/blocks.js';
-import { wrap, cut, clock, LINES, pixelsOf } from '../glasses/text.js';
+import { wrap, cut, clock, LINES, LINE_WIDTH, pixelsOf, widthOf } from '../glasses/text.js';
 
 const seconds = (s) => lengthOfTime(s)?.seconds ?? null;
 test('lengths of time are understood as people say them, in English and Chinese', () => {
@@ -319,6 +319,91 @@ test('a tap or a double tap right as a screen comes by itself is not for that sc
   t += 50; assert.equal(tools.tap(), true); assert.ok(tools.rings, 'a tap 50 ms later does not stop it');
   tools.close(); assert.ok(tools.rings, 'nor does a double tap put it away');
   t += 1000; tools.tap(); assert.ok(!tools.rings, 'a tap a second later does');
+});
+
+test('a double tap that was meant for the screen before does not put away what came up by itself: a reminder, an app\'s reminder, the end of a rest', async () => {
+  const soon = () => new Promise((r) => { setImmediate(r); });
+  const setUpWith = (more) => { const g = setUp({ get: async () => ({}), post: async () => ({}), current: () => 'An answer.', ...more }); g.go = async (s) => { for (let i = 0; i < s; i++) { g.pass(1); await soon(); await soon(); } }; g.ms = (n) => { g.t += n; }; return g; };
+  /** Too early: nothing happens. Later: it is put away. */
+  const both = (g, there) => { g.ms(200); g.tools.close(); assert.match(g.screen, there); assert.notEqual(g.tools.open, '', 'still there'); g.ms(200); g.tools.tap(); assert.notEqual(g.tools.open, ''); g.ms(300); g.tools.close(); assert.equal(g.tools.open, '', 'a moment later it closes'); };
+  const sent = [], due = [{ id: 'r', at: 1_000_000, label: 'Call Ann', lang: 'en' }];
+  const kept = setUpWith({ get: async (n) => (n === 'reminders-due' ? { due } : {}), post: async (n) => { sent.push(n); return {}; } });
+  while (!/Call Ann/.test(kept.screen ?? '')) await kept.go(1); kept.ms(200); kept.tools.close(); await soon(); assert.deepEqual(sent, [], 'not yet counted as seen'); kept.ms(500); kept.tools.close(); await soon(); assert.deepEqual(sent, ['reminders-seen']);
+  // the same while the answer to another reminder is still on the display
+  const over = setUpWith({ get: async (n) => (n === 'reminders-due' ? { due } : {}), post: async (n) => { sent.push(n); return { ok: true }; } });
+  over.tools.take({ kind: 'reminders', do: 'set', id: 'n', text: 'Monday\nCall Bob', lang: 'en' }); over.ms(1000); over.tools.tap(); await soon(); await soon(); assert.match(over.screen, /Reminder set/); while (!/Call Ann/.test(over.screen)) await over.go(1); both(over, /Call Ann/);
+  let asked = 0; const app = setUpWith({ get: async (n) => (n === 'app-reminders' && !asked++ ? { reminders: [{ id: 'a', in: 2000 }] } : {}), post: async (n) => (n === 'app-due' ? { name: 'Water', text: 'Drink a glass', lang: 'en' } : {}) });
+  while (!/Drink/.test(app.screen ?? '')) await app.go(1); both(app, /Drink a glass/);
+  const focus = setUpWith(); focus.tools.take({ kind: 'focus', do: 'start', work: 1, rest: 1, lang: 'en' }); focus.tools.close(); while (!/time to rest/i.test(focus.screen)) await focus.go(1); both(focus, /time to rest/i);
+  while (!/The rest is over/.test(focus.screen)) await focus.go(1); focus.ms(200); focus.tools.close(); assert.equal(focus.tools.open, 'focus'); focus.tools.away(); assert.match(focus.tools.note, /The rest is over/, 'the session is still there');
+});
+
+test('a timer that rang only for a blink before a hold or a question covered it rings again; what is said right then is about it', () => {
+  const say = (more) => ({ kind: 'timer', lang: 'en', ...more });
+  /** The egg timer is up and covered 0.12 s later; the roast runs on. */
+  const blink = (wait = 120) => { const g = setUp({ free: () => g.free }); g.free = true; g.tools.take({ ...five, seconds: 2400, label: 'roast' }); g.tools.close(); g.tools.take({ ...five, seconds: 3, label: 'egg' }); while (!g.tools.rings) g.pass(1); g.t += wait; g.tools.away(); g.free = false; g.pass(5); assert.ok(!g.tools.rings); return g; };
+  let g = blink(); g.free = true; g.pass(1); assert.ok(g.tools.rings, 'free again: it rings'); assert.match(g.screen, /Egg/); g.pass(1); g.tools.tap(); g.pass(5); assert.ok(!g.tools.rings);
+  g.tools.take(say({ do: 'stop' })); assert.match(g.screen, /Roast: stopped/, 'stopped by hand, it is not meant any more');
+  g = blink(700); g.free = true; g.pass(5); assert.ok(!g.tools.rings, 'one that could be seen does not come back');
+  for (const which of [{}, { name: 'egg' }]) {
+    g = blink(); g.tools.take(say({ do: 'stop', ...which })); assert.match(g.screen, /Egg: stopped/); g.free = true; g.pass(5); assert.ok(!g.tools.rings, 'stopped is stopped'); assert.match(g.tools.note, /^Roast/);
+    g = blink(); g.tools.take(say({ do: 'add', seconds: 120, ...which })); assert.match(g.screen, /Egg/); assert.equal(g.time, '2:00'); assert.equal(g.tools.timers.length, 2, 'there once'); g.free = true; g.pass(119); assert.ok(!g.tools.rings); g.pass(2); assert.ok(g.tools.rings);
+    g = blink(); g.tools.take(say({ do: 'restart', ...which })); assert.match(g.screen, /Egg/); assert.equal(g.time, '0:03'); assert.equal(g.tools.timers.length, 2);
+  }
+  g = blink(); g.tools.take(say({ do: 'set', seconds: 60 })); assert.match(g.screen, /Egg/); assert.equal(g.tools.timers.length, 2);
+  g = blink(); g.tools.take(say({ do: 'add', seconds: 60, name: 'roast' })); assert.match(g.screen, /Roast/); g.free = true; g.pass(1); assert.match(g.screen, /Time's up[^]*Egg/, 'the other one was meant, and this one still rings');
+});
+
+test('a timer that is up while a slow answer is worked out has one short line for the page, until it rings', async () => {
+  const start = (lang, label, more) => ({ kind: 'timer', do: 'start', seconds: 3, label, lang, ...more });
+  for (const [lang, says] of [['en', /^Time is up: Pasta$/], ['zh', /^时间到：Pasta$/], ['zh-Hant', /^時間到：Pasta$/]]) {
+    let free = false; const g = setUp({ free: () => free }); assert.equal(g.tools.dueNow, '');
+    g.tools.take(start(lang, 'pasta')); g.tools.close(); g.pass(2); assert.equal(g.tools.dueNow, ''); g.pass(2); assert.match(g.tools.dueNow, says);
+    free = true; g.pass(1); assert.ok(g.tools.rings); assert.equal(g.tools.dueNow, '', 'it rings: nothing waits'); g.pass(1); g.tools.tap(); assert.equal(g.tools.dueNow, '');
+  }
+  const g = setUp({ free: () => false }); g.tools.take(start('en', 'the very large potato gratin with all of that cheese on it')); g.tools.close(); g.pass(4); assert.ok(g.tools.dueNow.endsWith('...') && widthOf(g.tools.dueNow) <= LINE_WIDTH);
+  // a saved reminder waits as well, and is not said here
+  const kept = setUp({ free: () => false, get: async (n) => (n === 'reminders-due' ? { due: [{ id: 'r', at: 1, label: 'Call Ann', lang: 'en' }] } : {}), post: async () => ({}) }); kept.pass(2); await new Promise((r) => { setTimeout(r, 5); }); kept.pass(1); assert.equal(kept.tools.dueNow, '');
+});
+
+test('a timer without a name is told by its length in minutes when it is stopped, taken off or brought back: "10:00 timer" reads like ten o\'clock', () => {
+  for (const [lang, name] of [['en', '10 min timer'], ['zh', '10分钟计时'], ['zh-Hant', '10分鐘計時']]) {
+    const g = setUp(), start = { kind: 'timer', do: 'start', seconds: 600, label: '', lang }, has = () => { assert.ok(g.screen.includes(name), g.screen); assert.doesNotMatch(g.screen, /10:00 /); };
+    g.tools.take(start); g.pass(5); g.tools.take({ kind: 'timer', do: 'stop', lang }); has();
+    g.tools.take({ kind: 'timer', do: 'undo', lang }); has();
+    g.pass(10); g.tools.tap(); g.tools.close(); has();                                                 // paused, then taken off by hand
+    const rung = setUp(); rung.tools.take({ ...start, seconds: 600 }); rung.pass(601); assert.ok(rung.tools.rings); rung.tools.take({ kind: 'timer', do: 'stop', lang }); assert.ok(rung.screen.includes(name), rung.screen);
+  }
+  const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'pasta', lang: 'en' }); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); assert.match(g.screen, /^Pasta: stopped\./);
+});
+
+test('the computer\'s page speaks for itself alone when it has no timer or no list: one may be on the glasses', () => {
+  for (const [lang, timer, list] of [['en', /^No timer on this page\.\nFor one on your glasses, ask there\.$/, /^No list on this page\.\nFor one on your glasses, ask there\.$/], ['zh', /^这个页面上没有计时。\n眼镜上的/, /^这个页面上没有清单。\n眼镜上的/], ['zh-Hant', /^這個頁面上沒有計時。\n眼鏡上的/, /^這個頁面上沒有清單。\n眼鏡上的/]]) for (const [kind, says] of [['timer', timer], ['list', list]]) {
+    const computer = setUp({ voice: () => false }), glasses = setUp({ voice: () => true });
+    for (const g of [computer, glasses]) g.tools.take({ kind, do: 'show', lang });
+    assert.match(computer.screen, says); for (const line of computer.screen.split('\n')) assert.ok(widthOf(line) <= LINE_WIDTH, line);
+    assert.match(glasses.screen, /No timer is running|There is no list yet|现在没有计时|还没有清单|現在沒有計時|還沒有清單/);
+  }
+  const g = setUp({ voice: () => false }); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); assert.match(g.screen, /^No timer on this page/);
+});
+
+test('a timer that lost the display to a late answer rings again, and the ones after it ring too', async () => {
+  const soon = () => new Promise((r) => { setTimeout(r, 5); }), two = { kind: 'timer', do: 'start', lang: 'en', timers: [{ seconds: 5, label: 'pasta' }, { seconds: 30, label: 'eggs' }] };
+  // "Send what your app holds?" was answered with a tap, and the answer comes while the timer rings: it waits behind it
+  let done; let g = setUp({ post: (n, b) => (n === 'sight-send' && b.send ? new Promise((r) => { done = r; }) : Promise.resolve({})) });
+  g.tools.take(two); g.tools.close(); g.tools.take({ kind: 'sight', ticket: 'x', ask: 'Send 3 lines?', lang: 'en' }); g.t += 1000; g.tools.tap(); await soon(); g.pass(6); assert.ok(g.tools.rings);
+  done({ reply: 'Three glasses.' }); await soon(); assert.match(g.screen, /Time's up[^]*Pasta/, 'the ring stays'); g.tools.tap(); assert.match(g.screen, /Three glasses/, 'and the answer is there after it'); g.pass(1); g.tools.close(); g.pass(25); assert.match(g.screen, /Time's up[^]*Eggs/);
+  // "Set this reminder?" was answered on the computer meanwhile
+  g = setUp({ post: async () => ({}) }); g.tools.take(two); g.tools.close(); g.tools.take({ kind: 'reminders', do: 'set', id: 'q', text: 'Monday\nCall Ann', lang: 'en' }); g.pass(6); assert.ok(g.tools.rings);
+  g.tools.answeredElsewhere({ kind: 'reminders', id: 'q' }); assert.ok(g.tools.rings, 'the ring stays'); g.pass(1); g.tools.tap(); assert.equal(g.tools.open, ''); g.pass(25); assert.match(g.screen, /Time's up[^]*Eggs/);
+  // whatever else comes over it without asking
+  g = setUp(); g.tools.take(two); g.tools.close(); g.pass(5); assert.ok(g.tools.rings); g.tools.take({ kind: 'list', do: 'start', title: 'List', items: ['a'], lang: 'en' }); assert.match(g.screen, /^List/);
+  g.pass(1); assert.match(g.screen, /Time's up[^]*Pasta/); g.pass(1); g.tools.tap(); assert.match(g.screen, /^List/); g.pass(30); assert.match(g.screen, /Time's up[^]*Eggs/);
+});
+
+test('a picture the person has just chosen closes at once', async () => {
+  const g = setUp({ get: () => new Promise(() => {}), post: async () => ({}) });
+  g.tools.take({ kind: 'photo', do: 'send', file: {} }); assert.equal(g.tools.open, 'photo'); g.t += 100; g.tools.close(); assert.equal(g.tools.open, '');
 });
 
 test('timer: a paused one removed with a double tap can be brought back with a tap, for five seconds', () => {

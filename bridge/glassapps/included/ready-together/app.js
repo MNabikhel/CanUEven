@@ -248,7 +248,14 @@ function read(g) {
 const blank = () => ({ eat: 0, dishes: [], going: false });
 const example = (g) => { plan = { ...blank(), example: true }; take(g, w.sample.map(([name, min]) => ({ name, min })), 0, true); };
 function later(g, min) { plan.eat = Math.max(plan.eat, waiting()[0] ? ms(g) + waiting()[0].min * MIN : 0) + min * MIN; keep(g); }
-function start(g, dish) { dish.was = plan.eat; dish.on = ms(g); settle(); keep(g); view = 'run'; remind(g); }
+function putOn(g, dish) { dish.was = plan.eat; dish.on = ms(g); settle(); keep(g); }
+function start(g, dish) { putOn(g, dish); view = 'run'; remind(g); }
+/** The one dish of the plan that is meant: by its name, or by the end of it ("chicken" for "Roast chicken"). */
+function dishNamed(text) {
+  const bare = (s) => s.toLowerCase().replace(/^(?:the|my|our) |^(?:我|我们|我們)?把?|(?:已经|已經|刚|剛|刚刚|剛剛)$/g, '').replace(/(?<=[a-z]{2})s$/, '').trim(), name = bare(text), all = plan.dishes.filter((d) => name && bare(d.name) === name);
+  const [one, ...more] = all.length ? all : plan.dishes.filter((d) => name && bare(d.name).endsWith(zhText(name) ? name : ` ${name}`));
+  return more.length ? null : one;
+}
 
 app({
   start(g) {
@@ -257,11 +264,15 @@ app({
     if (!plan.dishes.length || plan.eat < ms(g) - 3 * 60 * MIN) { plan = blank(); view = 'hello'; } else if (plan.going) { view = 'run'; remind(g); } else take(g, [], 0);
     draw(g);
   },
-  /** "Dinner ten minutes later", "when do we eat", with no app open: about the dinner that is planned, or not for this app. */
+  /** "Dinner ten minutes later", "the chicken is in", "when do we eat", with no app open: about the dinner that is planned, or not for this app. */
   said(g, words, found) {
     w = g.lang === 'en' ? WORDS.en : WORDS.zh; time = (t) => g.time(t); plan = g.load('plan') ?? blank();
     if (!plan.dishes.length || plan.eat <= ms(g)) return false;
-    if (!found.ask) {
+    if (!found.ask && found.text !== undefined) {                              // "the chicken is in": what the tap says, for greasy hands
+      const dish = plan.going && dishNamed(found.text);
+      if (!dish) return false;
+      if (!dish.on) { putOn(g, dish); setReminders(g); }
+    } else if (!found.ask) {
       if (!(found.number >= 1 && found.number <= 240)) return false;
       later(g, Math.round(found.number));
       if (plan.going) setReminders(g);

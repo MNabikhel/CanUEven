@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { watched, cloud, fakeModel } from './fixtures/watch.mjs';
-import { worthAsking, nowOf, schemaFor, linesOf, wantFor, saidWho, whoFor, chatty } from '../assistant/frame.mjs';
+import { framed, worthAsking, nowOf, schemaFor, linesOf, wantFor, saidWho, whoFor, chatty } from '../assistant/frame.mjs';
 import { toolRequest } from '../features/basics.mjs';
 
 // a time zone in which it is now about ten in the morning
@@ -77,6 +77,14 @@ test('a server that takes no forms: the way it was before, and after two refusal
   const w = await bridge(t, { forms: undefined, answer: '[order] set a timer for 45 minutes for dough' });
   for (let i = 0; i < 4; i++) assert.deepEqual(offersOf(await w.send('the dough has to prove for 45 minutes', null)), ['set a timer for 45 minutes for dough']);
   assert.equal(w.model.refused.length, 2);
+});
+
+test('after two replies that were no form the model is left alone for half an hour, not for the rest of the day', async (t) => {
+  let at = Date.now(), asked = 0; t.mock.method(Date, 'now', () => at);
+  const go = () => framed('The varnish stays wet for an hour, so say something after that', { model: 'rests', offerTo: { ctx: {} }, carried: async () => [], ask: async () => { asked++; return { message: { content: 'rubbish' } }; } });
+  for (let i = 0; i < 4; i++) await go(); assert.equal(asked, 2);
+  at += 29 * 60000; await go(); assert.equal(asked, 2);
+  at += 2 * 60000; await go(); assert.equal(asked, 3, 'one more try'); await go(); assert.equal(asked, 3, 'and no form again: left alone again');
 });
 
 test('a cloud service is asked for no form and no second question', async (t) => {

@@ -603,7 +603,7 @@ export const ACTIONS = {
   // ---- show: nothing to press from here ------------------------------------------------------
   'lm.open': show('home.choose', 'Open LM Studio', 'Open LM Studio once yourself, the way you open any program. CanUEven does the rest.', '请像打开别的程序一样打开一次 LM Studio，其余的由 CanUEven 完成。'),
   'connect.program': show('connect.add', 'Connect a program on this computer', 'A program is connected only on the Connectors screen, where you see its whole command. It can do everything you can.', '程序只能在“连接”页面接入，在那里能看到完整的命令。它能做你能做的一切。'),
-  'never.hand-settings': show('', 'Settings that are changed by hand in the settings file, such as logging questions', 'That cannot be changed from here. README.md says how to do it by hand.', '这个不能在这里改。README.md 里写了怎样手动修改。'),
+  'never.hand-settings': show('', 'Settings that are changed by hand in the settings file, such as logging questions', 'That cannot be changed from here. docs/guide.md says how to do it by hand, under "For developers".', '这个不能在这里改。docs/guide.md 的“For developers”一节写了怎样手动修改。'),
   'never.licence-signin': show('work.iq', 'Accept terms or sign in for the person', 'Accepting terms and signing in are yours to do. The commands are shown under Work IQ.', '接受条款和登录要你自己做。命令写在 Work IQ 下面。'),
   'never.lm-files': show('work.iq', "Change LM Studio's own files", "CanUEven does not write LM Studio's files. That file is yours to change.", 'CanUEven 不改 LM Studio 的文件。那个文件要你自己改。'),
   'never.around-block': show('home.trouble', 'Get around a block on a company computer', 'I do not get around a block. Ask your IT department, and say what was blocked.', '被拦住的地方我不会绕过去。请告诉你的 IT 部门是什么被拦住了。'),

@@ -47,6 +47,9 @@ export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, no
   return steps.map((s, i) => (stuck >= 0 && i > stuck ? { title: s.title, state: '', detail: '' } : s));
 }
 
+/** Has an Even app opened the code here, whatever its glasses did with it? Then it has its Scan QR button: its owner signed in at Even's site. */
+export const evenAppCame = (setup) => Boolean(setup?.met || ['refused', 'lost'].includes(setup?.glasses));
+
 const START = { win32: ['double-click windows-start.bat in the CanUEven folder', 'double-click CanUEven on the desktop'], darwin: ['double-click mac-start.command in the CanUEven folder', 'open CanUEven from Applications in your home folder'], linux: ['run linux-start.sh in the CanUEven folder', 'open CanUEven from the app menu'] };
 /** How to start it again on this kind of computer. shortcut: there is one that starts this folder (panel/shortcut.js). */
 export const startAgain = (platform, shortcut = false) => `To start it again, ${(START[platform] ?? START.linux)[shortcut ? 1 : 0]} and leave its window open.`;

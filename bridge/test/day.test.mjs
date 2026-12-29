@@ -288,6 +288,6 @@ test('with no AI chosen it says so, in each language, and a tap still talks; wit
     assert.equal(whereWords(lang, 0, 'ai'), top); assert.equal(offWords(lang, 'ai'), words);
     const line = { notes: [{ text: 'x', opens: true }] };
     assert.match(homeKeys(lang, { ...line, off: 'ai' }), talk); assert.doesNotMatch(homeKeys(lang, { ...line, off: true }), talk);
-    assert.notEqual(offWords(lang), words); assert.doesNotMatch(homeKeys(lang, { off: 'ai' }), /apps|应用|應用/);
+    assert.notEqual(offWords(lang), words); assert.match(homeKeys(lang, { off: 'ai' }), /apps|应用|應用/, 'the apps need no AI'); assert.doesNotMatch(homeKeys(lang, { off: true }), /apps|应用|應用/);
   }
 });

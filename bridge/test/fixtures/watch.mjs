@@ -103,7 +103,7 @@ export async function watched(t, { marks = [], env = {}, answer, forms, heard = 
   let out = '', child;
   // two of them can share a folder (a restart): on Windows it cannot be cleared while the other one still runs in it
   const both = running.get(t) ?? []; running.set(t, both);
-  t.after(async () => { await Promise.all(both.map((c) => stopped(c))); model.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  t.after(async () => { await Promise.all(both.map((c) => stopped(c))); model.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
   await before?.(dir);
   child = spawn(process.execPath, [path.join(bridge, program)], { cwd: dir, env: cleanEnv({
     HOME: at('home'), USERPROFILE: at('home'), APPDATA: at('home'), LOCALAPPDATA: at('home'), XDG_CONFIG_HOME: undefined, XDG_DATA_HOME: undefined, TMPDIR: at('tmp'), TEMP: at('tmp'), TMP: at('tmp'),

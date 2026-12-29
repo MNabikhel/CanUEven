@@ -14,25 +14,16 @@ import {
   languageNote, isChinese, qrSvg, qrTerminal, sortWays, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
-  speechPartMessage, claudePartMessage, plainSaveError, savedKey,
+  speechPartMessage, claudePartMessage, plainSaveError, savedKey, AT_START,
 } from '../lib.mjs';
 import { readToolStream } from '../workiq.mjs';
 import { held, utf16 } from './helpers.mjs';
 
-// "npm test" names every check file by hand (a pattern would also run the stand-ins in
-// test/fixtures, and Node.js 20 does not expand one), so a new file left out never runs.
-test('every check file is run by npm test', () => {
+// test/all.mjs finds the check files itself (all.test.mjs tries it). Nothing else may stand in the "test" script: an "|| exit 0" at its
+// end would make every failed check count as passed.
+test('npm test is test/all.mjs and nothing else', () => {
   const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const script = JSON.parse(fs.readFileSync(path.join(bridge, 'package.json'), 'utf8')).scripts.test;
-  const listed = script.split(/\s+/).filter((w) => /^test\/[^\s]+\.test\.mjs$/.test(w)).sort();
-  const files = fs.readdirSync(path.join(bridge, 'test')).filter((n) => n.endsWith('.test.mjs')).map((n) => `test/${n}`).sort();
-  const missing = files.filter((f) => !listed.includes(f));
-  const gone = listed.filter((f) => !files.includes(f));
-  assert.deepEqual(listed, files,
-    `the "test" script in bridge/package.json must name every check file. Add: ${missing.join(' ') || 'nothing'}. Remove: ${gone.join(' ') || 'nothing'}.`);
-  // And nothing else stands in it: an "|| exit 0" at its end would make every failed check count as passed.
-  assert.match(script, /^node --test --test-timeout=\d+( test\/[\w.-]+\.test\.mjs)+$/,
-    'the "test" script is "node --test", the time allowed, and the check files: nothing before, between or after');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(bridge, 'package.json'), 'utf8')).scripts.test, 'node test/all.mjs');
 });
 
 test('parseCommand keeps quoted paths with spaces together', () => {
@@ -678,6 +669,7 @@ test('a file that holds no bridge key counts as none', () => {
 test('a bridge key that another program holds is waited for, and never taken for none', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-held-key-')), file = path.join(dir, 'key'), key = newToken(); fs.writeFileSync(file, `${key}\n`);
   try {
+    const atStart = held(t, file, { times: 20, code: 'EBUSY' }); assert.equal(savedKey(file, AT_START), key, 'held for two seconds at the start'); atStart();
     const free = held(t, file); assert.throws(() => savedKey(file), (e) => /cannot be opened: .*Close other programs that use it, then start CanUEven again\.$/.test(e.message) && !e.message.includes(key)); free();
     const soon = held(t, file, { times: 2, code: 'EBUSY' }); assert.equal(savedKey(file), key); soon();
     fs.writeFileSync(file, utf16(`${key}\r\n`)); assert.equal(savedKey(file), key);

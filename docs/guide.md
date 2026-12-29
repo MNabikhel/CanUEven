@@ -400,7 +400,8 @@ question is in. The answer comes back in the language of the question.
   downloads a second one (about 243 MB, once). In our test with recordings of people, 5 of 100
   Mandarin characters came out wrong instead of 16. It also shows your words while you speak: for
   that, your voice goes to your computer as you speak, not only when you send. Its licence
-  says "for reference and learning purposes only": read it before you use it for work.
+  says "for reference and learning purposes only"; on 24 December 2026 its maker added that "commercial use is
+  permitted". Read it before you use it for work.
 - Add names that are misheard under **Names** on the screen **My things**.
 - The glasses answer Mandarin in Chinese. Every screen on the computer and
   the page on the phone can be read in Chinese too. No native speaker has read the Chinese texts yet.
@@ -953,7 +954,7 @@ Run these in the `bridge` folder (Node.js 20.17 or newer).
 | `npm start` | What the start files run: the app in the web browser, or in its own window if that is switched on |
 | `npm run browser` | The same screens in the web browser, with the bridge in the terminal |
 | `npm run bridge` | Only the bridge |
-| `npm test` | The automated checks |
+| `npm test` | The automated checks: every `*.test.mjs` in `bridge/test`. `npm test -- lib tools` runs only `lib.test.mjs` and `tools.test.mjs` |
 | `npm run qr`, `npm run url`, `npm run sim` | The phone's code in the terminal, its address, Even's simulator |
 
 `test/run-simulator-test.sh` runs the full spoken-question test in the simulator (Linux),
