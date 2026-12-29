@@ -79,7 +79,7 @@ function asText(chunks) {
 
 export default {
   kind: 'app',
-  create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
+  create({ now, open, leave, redraw, tell, isOpen, takeOver, turn = () => true, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'visit' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
     let reminders = [], asked = 0, homed = false, under = null;   // under: the app that a reminder or a visit has covered
     let aside = null;                      // "Which one?" or "Delete it?", for after the reminder that came over it
@@ -275,7 +275,7 @@ export default {
       const busy = () => Boolean(session()?.hearing) || (isOpen() && (it?.mode === 'visit' || (['list', 'delete'].includes(it?.mode) && (it.busy || it.step === 'busy' || now() - it.shownAt < QUESTION_MS))));
       if (!due || it?.mode === 'remind' || busy()) return;                               // a visit is over in a moment
       const show = () => {
-        if (busy()) return;
+        if (busy() || !turn()) return;
         const shown = takeOver(() => { const question = isOpen() && ['list', 'delete'].includes(it?.mode) ? it : null; if (question) aside = question; under = question ? under : it?.mode === 'run' && !it.over && isOpen() ? it : passing ? under : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
         if (shown) reminders = reminders.filter((r) => r !== due);         // otherwise on the next second
       };
@@ -447,6 +447,7 @@ export default {
         under = null; passing = false; it = run && !run.over ? run : null;
         if (it) { it.asked = true; stopHearing(it, false, true); it.drawn = ''; }
       },
+      reminds: () => (it?.mode === 'remind' ? it.shownAt : 0),
       comesBack: () => Boolean(session() && !session().over),
       /** After a visit the display goes back to what the question was asked over (index.js). */
       passes: () => passing && now() - passingAt < PASS_MS,

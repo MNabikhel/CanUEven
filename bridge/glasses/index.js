@@ -54,6 +54,7 @@
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
 //                     this tool, which then says so with tell()
 //   holds()           true while nothing may take over from this tool (a timer that rings)
+//   reminds()         since when a reminder of it that nobody has tapped is on the display, or 0
 //   keepsClear()      true while nothing may draw over this tool (the notes of a talk that runs): takeOver
 //                     answers false, so what cannot wait is tried again later
 //   due()             what is waiting to take the display: [{ id, text }], text being one short line
@@ -73,6 +74,7 @@
 //   dues()            what the other tools are waiting to show (their due()), for a tool that keeps clear
 //   keptClear()       true while the tool on the display keeps it clear
 //   showing()         the kind of the tool on the display, or '': what comes by itself waits for some of them (along.js)
+//   turn()            false while a reminder of another tool has the display for its first minute: the next one waits for it
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
 //   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
@@ -137,6 +139,7 @@ export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
+const TURN_MS = 60000;                      // a reminder that nobody taps gives way to the next one after this long, and comes back after that one's turn
 const CAME_MS = 600, ASKS = new Set(['connect', 'builder', 'reminders', 'kept', 'plug', 'did', 'app']);
 const SET_BACK = 2000;                     // ms: a smaller step back is the clock being put right
 /** The tools of one page.
@@ -214,13 +217,15 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
     keeps: (forgetting) => Object.values(tools).map((t) => t.keeps?.(forgetting) ?? '').filter(Boolean),
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
+    turn: () => open === kind || !(now() - (tools[open]?.reminds?.() || -Infinity) < TURN_MS),
     keptClear: () => Boolean(tools[open]?.keepsClear?.()), showing: () => open,
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; card = ''; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text, true, null, null, null, true); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
-      if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
+      // two reminders that take turns stand in this chain once each, however long nobody taps
+      if (open !== kind) covered = open ? { which: open, then: tools[open].reminds?.() && covered?.which === kind ? covered.then : covered } : bringBack ? { text: current() } : null;
       before();
       if (bringBack) cameAt = now();                      // it came by itself; a picture (photo.js) was chosen by the person
       return openUp(kind);

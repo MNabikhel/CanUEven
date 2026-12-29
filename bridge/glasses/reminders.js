@@ -28,7 +28,7 @@ const WORDS = {
 
 export default {
   kind: 'reminders',
-  create({ now, open, leave, redraw, isOpen, takeOver, get, post, other }) {
+  create({ now, open, leave, redraw, isOpen, takeOver, turn = () => true, get, post, other }) {
     let view = null;                       // { mode: 'offer', ... } or { mode: 'ring', items }
     let waiting = null;                    // the question a reminder that rings has taken the place of: it comes back
     let due = [], asked = -Infinity, asking = false;
@@ -45,10 +45,10 @@ export default {
       }).catch(() => {}).then(() => { asking = false; });
     }
     function ring() {
-      if (!due.length) return;
+      if (!due.length || !turn()) return;
       if (isOpen() && view?.mode === 'ring') { const ids = new Set(view.items.map((i) => i.id)); if (due.slice(0, MOST_SHOWN).every((d) => ids.has(d.id))) return; }
       else if (isOpen() && view && (view.step === 'busy' || now() - view.at < OFFER_MS)) return;
-      takeOver(() => { if (isOpen() && ['ask', 'failed'].includes(view?.step)) waiting = view; view = { mode: 'ring', items: due.slice(0, MOST_SHOWN), lang: due[0].lang ?? 'en', at: now() }; });
+      takeOver(() => { if (['ask', 'failed'].includes(view?.step)) waiting = view; view = { mode: 'ring', items: due.slice(0, MOST_SHOWN), lang: due[0].lang ?? 'en', at: now() }; });
     }
     function seenAll() {
       const ids = view.items.map((i) => i.id);
@@ -111,6 +111,7 @@ export default {
       answered(id) { if (waiting?.id === id) waiting = null; if (view?.mode === 'offer' && view.id === id) { view = null; if (isOpen()) leave(); } },
       away() { view = waiting = null; },             // what was not tapped comes again (due), an offer does not
       empty: () => !view,
+      reminds: () => (view?.mode === 'ring' ? view.at : 0),
       tick() { look(); ring(); },
       forget() { view = waiting = null; due = []; },
     };

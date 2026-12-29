@@ -391,7 +391,7 @@ function alone(answers) {
   const got = { screen: '', sent: [] }; let at = 1e12;
   got.tools = makeTools({
     draw: (s) => { got.screen = s; }, home: () => { got.screen = ''; }, now: () => at,
-    get: (name, ms) => (name === 'reminders-due' ? answers.due(ms) : new Promise(() => {})),
+    get: (name, ms) => (name === 'reminders-due' ? answers.due(ms) : name === 'app-reminders' && answers.apps ? answers.apps() : new Promise(() => {})),
     post: async (name, body) => { got.sent.push([name, body]); return answers[name] ? answers[name](body) : { ok: true }; },
   });
   got.pass = async (seconds) => { for (let i = 0; i < seconds; i++) { at += 1000; got.tools.tick(); await new Promise((r) => setImmediate(r)); } };
@@ -407,6 +407,25 @@ test('a reminder that is due comes also while "Reminder set." is still on the di
   due = [DUE]; await p.pass(5); assert.match(p.screen, /^Reminder set\./, 'it can be read first');
   await p.pass(30); assert.match(p.screen, /^Reminder\n[\s\S]*Call Sam/);
   await p.tap(); assert.equal(p.screen, ''); assert.deepEqual(p.sent.at(-1), ['reminders-seen', { ids: ['due'], hidden: [] }]);
+});
+// one of an app and a saved one, due in the same minute (an app's reminder is asked for by its number, "app-due")
+const bothDue = () => { let told = false; const p = alone({ due: async () => ({ due: [DUE] }), apps: async () => ({ reminders: told ? [] : [{ id: 7, at: 1e12 + 5000 }] }), 'app-due': () => { told = true; return ({ text: 'Drink water', name: 'Water', lang: 'en' }); } }); p.which = () => (/Call Sam/.test(p.screen) ? 'saved' : /Drink water/.test(p.screen) ? 'app' : p.screen); return p; };
+test('two reminders at once, one of an app and a saved one: they do not take the display from each other every few seconds', async () => {
+  const p = bothDue(), seen = []; let most = 0;
+  for (let i = 0; i < 600; i++) { await p.pass(1); const is = p.which(); if (is && is !== seen.at(-1)?.[0]) seen.push([is, 0]); if (is) most = Math.max(most, ++seen.at(-1)[1]); }
+  assert.ok(seen.length >= 9 && seen.length <= 11, `each has its minute, and neither waits for ever: ${JSON.stringify(seen)}`); assert.ok(most <= 66, String(most));
+  assert.ok(seen.slice(0, -1).every(([, s]) => s >= 58), JSON.stringify(seen));
+  const first = p.which(); await p.tap(); await p.pass(8); const second = p.which(); assert.deepEqual([first, second].sort(), ['app', 'saved'], 'a tap on the one, and the other is there');
+  await p.tap(); assert.equal(p.screen, '', 'and after that nothing of either is left behind'); await p.pass(130); assert.equal(p.screen, '');
+  assert.deepEqual(p.sent.filter(([n]) => n === 'reminders-seen').length, 1);
+});
+test('a tap in the first minute: the reminder that waited comes at once', async () => {
+  const p = bothDue(); await p.pass(20); const first = p.which(); assert.ok(first); await p.tap(); await p.pass(3); assert.deepEqual([first, p.which()].sort(), ['app', 'saved']);
+});
+test('a question about a new reminder that an app\'s reminder covers is still there after both reminders', async () => {
+  const p = bothDue(); p.tools.take(OFFER); await p.pass(100);
+  for (let i = 0; i < 2; i++) { assert.match(p.which(), /^(?:app|saved)$/); await p.tap(); await p.pass(8); }
+  assert.match(p.screen, /^Set this reminder\?[\s\S]*Call the bank/);
 });
 test('an unanswered "Set this reminder?" gives way to a reminder that is due, and comes back after it', async () => {
   let due = []; const p = alone({ due: async () => ({ due }) });
