@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { reminderRequest, momentFor, FILE } from '../features/reminders.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { makeTools } from '../glasses/index.js';
+import app from '../glasses/app.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
@@ -421,6 +422,12 @@ test('two reminders at once, one of an app and a saved one: they do not take the
 });
 test('a tap in the first minute: the reminder that waited comes at once', async () => {
   const p = bothDue(); await p.pass(20); const first = p.which(); assert.ok(first); await p.tap(); await p.pass(3); assert.deepEqual([first, p.which()].sort(), ['app', 'saved']);
+});
+test('a reminder of an app that was covered still has its time where it is said in one line', async () => {
+  let at = 1e12, screen = '', dues, told = false; const line = { kind: 'line', create: (page) => { dues = page.dues; return {}; } };
+  const tools = makeTools({ kinds: [app, line], draw: (s) => { screen = s; }, now: () => at, get: async () => ({ reminders: told ? [] : [{ id: 7, at: 1e12 + 5000 }] }), post: async () => { told = true; return { text: 'Drink water', name: 'Water', lang: 'en' }; } });
+  for (let i = 0; i < 10; i++) { at += 1000; tools.tick(); await new Promise((r) => setImmediate(r)); }
+  assert.match(screen, /Drink water/); tools.away(); assert.match(dues()[0].text, /^\d\d?:\d\d(?: [AP]M)? Drink water$/);
 });
 test('a question about a new reminder that an app\'s reminder covers is still there after both reminders', async () => {
   const p = bothDue(); p.tools.take(OFFER); await p.pass(100);
