@@ -593,6 +593,9 @@ you have is shown under **Settings**, **Updates**.
    program is using its port (the start window then says so): close it, CanUEven's start
    window too, and start CanUEven again.
 
+If the count of files stands still for more than a minute, press **Home** and then **Settings**: the reason stands
+there, and you can download again. After the update, close a browser tab that is still open from the old version.
+
 [CHANGELOG.md](../CHANGELOG.md) lists what changed in each version.
 
 How an update is handled:

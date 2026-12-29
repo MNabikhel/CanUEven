@@ -139,3 +139,13 @@ test('"what are my reminders" names the one that runs today, also when there is 
   const got = await g.say('what are my reminders');
   assert.match(got.reply, /pills[\s\S]*dentist/i, got.reply); assert.match(got.reply, /show my timers/);
 });
+test('"stop the focus tree" says that its reminder still comes, and does not claim that it ended', async () => {
+  await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
+  assert.match((await g.say('stop the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
+});
+test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
+  for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
+    const first = await g.say('Remind me to water the plants'); assert.match(first.reply, /When/i, first.reply);
+    const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
+  }
+});
