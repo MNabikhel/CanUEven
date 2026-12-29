@@ -8,11 +8,13 @@ import path from 'node:path';
 import * as OpenCC from 'opencc-js';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { meaning } from '../features/talk.mjs';
+import { glassApps } from '../features/glassapps.mjs';
 import takeback, { noteOrder } from '../features/takeback.mjs';
 
 const tw = OpenCC.Converter({ from: 'cn', to: 'tw' }), cn = OpenCC.Converter({ from: 'tw', to: 'cn' });
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'first-day-'));
-after(() => fs.rmSync(folder, { recursive: true, force: true }));
+// the apps opened below run until they are ended: without that this file would stay open for two minutes after its last check
+after(() => { glassApps({ folder, appsFolder: path.join(folder, 'apps') }).runner.end(); fs.rmSync(folder, { recursive: true, force: true }); });
 fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true, items: [{ id: 'a', at: Date.now(), kind: 'said', text: '我的车停在三楼' }] }));
 
 async function say(text, { trad = false, has = ['list'], shown = false } = {}) {

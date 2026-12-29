@@ -84,3 +84,12 @@ export function lookAgain(read) {
     try { return read(); } catch (e) { if (e.code !== 'ENOENT' || !again) throw e; }
   }
 }
+
+/** The glasses' part sets some limits that it never takes back, such as the eight seconds a microphone may take to start.
+ *  On a phone they come and go unseen; here they would keep a file open long after its last check. So the long ones that
+ *  are still running then are ended. While the checks run, every timer runs as ever. after: the one of node:test. */
+export function endLongTimers(after) {
+  const real = globalThis.setTimeout, long = new Set();
+  globalThis.setTimeout = Object.defineProperties((f, ms, ...args) => { const t = real(f, ms, ...args); if (ms >= 5000) long.add(t); return t; }, Object.getOwnPropertyDescriptors(real));
+  after(() => { for (const t of long) clearTimeout(t); });
+}
