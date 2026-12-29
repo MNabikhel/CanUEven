@@ -421,6 +421,8 @@ async function move({ found, when }, ctx) {
   const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now();
   if (!found.length) return { reply: say.noMove };
   if (found.length > 1) return { reply: say.which };
+  // the words of a saved one are shown only where they may be
+  if (found[0].item && switches(ctx.folder).encryptedOnly && !ctx.encrypted) return { reply: say.hidden };
   const [{ timer, item }] = found, read = wallClock(ctx.zone);
   const was = read(item ? item.at : now + (timer.left ?? 0) * 1000), clock = timer?.at ? timer.clock : was.hour * 60 + was.minute;
   // a saved one moved to a day that was said: the hour is read as for a new reminder (momentFor)
