@@ -1168,7 +1168,8 @@ test('a computer that cannot be reached at all is still reported as that', async
       await page.until('an error', () => document.getElementById('st').textContent.startsWith("Can't reach"));
     },
   });
-  assert.equal(r.elements.lens.textContent, CANT_REACH);
+  assert.equal(r.elements.lens.textContent, 'No connection.\nTap to try again.', 'short on the glasses');
+  assert.equal(r.elements.st.textContent, CANT_REACH, 'and why that can be, on the phone');
   // a screen reader says the problem, in the same words, without "error:" in front
   assert.equal(r.elements.say.textContent, CANT_REACH);
   assert.equal(r.elements.lens.attributes['aria-busy'], undefined, 'the answer box is no longer busy');

@@ -49,7 +49,6 @@ const NOTHING_RECORDED = { en: 'Nothing was recorded.', zh: '没有录音。' };
 
 // What a question can end in (turn() of app.html puts "Tap to try again." under it when it was spoken).
 const ERRORS = {
-  'cant-reach': "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?",
   'code-old': "This code is old. Scan the one on CanUEven's Home screen.",
   'too-slow': 'The computer took too long to answer. It may still be loading the model.',
   'lost': 'The connection to the computer was lost. Try again.',
@@ -111,11 +110,10 @@ export default async function ({ add }) {
     // ---- errors after a question
     for (const [id, m] of Object.entries(ERRORS)) show(`error-${id}`, problemText(typeof m === 'string' ? m : m[lang]), { note: 'spoken question' });
     show('error-typed-lost', inOwn(ERRORS.lost), { note: 'typed question: no retry line' });
-    show('error-with-answer', problemText(ERRORS['cant-reach']), { last: true });
+    show('error-with-answer', problemText(ERRORS['too-slow']), { last: true });
     show('error-change-failed', inOwn(ERRORS['model-slow']), { bottom: w.problem, note: '"Shorter" and the like failed' });
     show('error-change-declined', inOwn('Claude declined to do that. The answer stays as it was.'), { bottom: w.problem });
     show('error-change-settings', inOwn(lang === 'zh' ? '设置刚刚改了，请再问一次。' : 'The settings were just changed. Ask again.'), { bottom: w.problem });
-    show('error-new-failed', ERRORS['cant-reach'], { note: 'New conversation failed: app.html:1303 shows e.message as it came' });
 
     // ---- stopped, the microphone, the glasses
     show('stopped', w.stoppedAll, { top: oneLine(LONG_Q[lang]) });
