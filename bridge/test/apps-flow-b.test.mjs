@@ -145,3 +145,9 @@ test('Paper Kites: 我把书借给小王了，周五还 is a kite for 小王', a
   for (const [said, name, what] of [['我把书借给小王了，周五还', '小王', '书'], ['我把書借給小王了，週五還', '小王', '書'], ['小王借走了雨伞，周五前还', '小王', '雨伞'], ['我借给小王一本书，周五还', '小王', '一本书']]) assert.deepEqual(await kitesOf(said), [[name, what, 1, 29]], said);
   const a = open('paper-kites', { lang: 'zh', at: day(9) }); await a.start(); await a.say('我把书借给小王了，周五还'); await a.tap(); await a.say('小王把书还给我了'); assert.doesNotMatch(a.text, /没有这只风筝/);
 });
+test('Next Meeting: one of several with the same name is moved or cancelled, and its line rings at no other', async () => {
+  const on = (d, h) => new Date(2026, 11, d, h), daily = (h) => calendar(meet('Stand-up', on(29, 10), on(29, 11)), meet('Stand-up', on(30, 10), on(30, 11)), ...(h ? [meet('Stand-up', on(31, h), on(31, h + 1))] : []));
+  const a = open('next-meeting', { at: day(9), use: daily(10) }); await a.start(); await a.down(); await a.down(); await a.tap(); await a.say('show the demo'); await a.tap();
+  const rings = (x) => x.reminders.map((r) => `${new Date(r.when).getDate()} ${clock(r.when)}`); assert.deepEqual(rings(a), ['31 9:58']);
+  for (const [h, want] of [[11, ['31 10:58']], [0, []]]) { const b = open('next-meeting', { at: day(9, 30), kept: structuredClone(a.kept), use: daily(h) }); await b.start(); assert.deepEqual(rings(b), want); }
+});

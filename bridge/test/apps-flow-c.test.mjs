@@ -120,3 +120,6 @@ test('Last Time: a question notes no dose, whether it is said with a rising voic
   }
   for (const said of ['did the dishes', 'did the laundry', 'I took the pill']) { const a = open('last-time', { at, says: [said] }); await a.start(); await a.tap(); assert.equal(a.kept.things?.length, 1, said); }
 });
+test('Last Time: two chores in one sentence are no question about somebody', async () => {
+  for (const said of ['did the dishes and fed the cat', 'did the laundry and fed the cat', 'did my yoga and had a shower']) { const a = open('last-time', { at, says: [said] }); await a.start(); await a.tap(); assert.doesNotMatch(a.text, /Nothing was noted/, said); }
+});

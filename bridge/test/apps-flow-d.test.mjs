@@ -132,3 +132,7 @@ test('Money Tank: a taxi back is a ride that was paid for', async () => {
 test('Far Windows: a long sentence without a city is answered on one line', async () => {
   for (const [said, lang] of [['鸡75分钟，土豆40分钟，六点半吃', 'zh'], ['chicken 75 minutes, potatoes 40', 'en']]) { const a = open('far-windows', { lang, says: [said] }); await a.start(); await a.tap(); assert.match(a.text, /没找到城市|No city in/, said); }
 });
+test('Fair Split: "everyone but me" is a limit too', async () => {
+  for (const said of ['Ben paid 40 for dinner for everyone but me', 'Ben paid 40 for dinner for all but Cat', 'Ben paid 40 for dinner, not me']) { const a = open('fair-split', { kept: table(['Ben', 'Cat']), says: [said] }); await a.start(); await a.tap(); assert.deepEqual(a.kept.table.costs, [], said); }
+  const all = open('fair-split', { kept: table(['Ben', 'Cat']), says: ['Ben paid 40 for all but the wine'] }); await all.start(); await all.tap(); assert.equal(all.kept.table.costs.length, 1);
+});
