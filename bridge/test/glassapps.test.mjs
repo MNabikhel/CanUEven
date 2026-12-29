@@ -965,6 +965,39 @@ test('on the phone: the computer goes away and comes back, and a forgotten app o
   const again = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', app: again.app, view: { ...again.view, id: 'unknown' } });
   p.tools.tap(); await p.shows(/fresh/);
 });
+/** A page with an app open, and a computer that answers a look as the real one does: at once when the page has not seen the screen, else with the next change. */
+function counting({ lang = 'en', picture } = {}) {
+  const g = { clock: 1e12, on: '', bottom: '', n: 1, away: false, noTouch: false, touches: 0 }, held = [];
+  const view = () => ({ id: 's', n: g.n, lines: ['Counter', '', `${g.n} today`, '', 'Tap: one more'], ...(picture ? { picture: { shapes: [], words: `${g.n} today`, bottom: 'Tap: one more' } } : {}) }), no = () => new Error("Can't reach the computer.");
+  g.cut = () => { g.away = true; for (const h of held.splice(0)) h.no(no()); };
+  g.tools = makeTools({ draw: (t, full, p) => { g.on = t; g.bottom = p?.bottom ?? t.split('\n').at(-1); }, home: () => { g.on = 'HOME'; }, now: () => g.clock, closing: { known: () => true, done() {} },
+    get: (name) => { if (!name.startsWith('app-look')) return Promise.resolve({}); if (g.away) return Promise.reject(no()); return Number(new URL(`http://x/${name}`).searchParams.get('n')) === g.n ? new Promise((ok, bad) => { held.push({ no: bad }); }) : Promise.resolve(view()); },
+    post: async (name) => { if (g.away || (g.noTouch && name === 'app-touch')) throw no(); if (name === 'app-touch') { g.touches++; g.n++; } return view(); } });
+  g.pass = async (s) => { for (let i = 0; i < s; i++) { g.clock += 1000; g.tools.tick(); await new Promise((r) => { setImmediate(r); }); } };
+  g.tap = async () => { g.tools.tap(); await g.pass(0); await new Promise((r) => { setImmediate(r); }); };
+  g.tools.take({ kind: 'app', do: 'run', app: { id: 'a', name: 'Counter' }, lang, view: view() });
+  return g;
+}
+test('on the phone: after a gap the open app is back within seconds, without a tap', async () => {
+  const g = counting(); await g.pass(1); await g.tap(); assert.match(g.on, /2 today/);
+  g.cut(); await g.pass(5); assert.match(g.on, /does not answer|reach the computer/); g.away = false; await g.pass(5); assert.match(g.on, /2 today/);
+});
+test('on the phone: a touch that did not arrive is said for a moment, and is not sent again by itself', async () => {
+  for (const [lang, says] of [['en', /^That touch did not arrive\.$/], ['zh', /^刚才的触碰没有传到电脑。$/], ['zh-Hant', /^剛才的觸碰沒有傳到電腦。$/]]) for (const picture of [false, true]) {
+    const g = counting({ lang, picture }); await g.pass(1);
+    g.noTouch = true; await g.tap(); assert.match(g.on, /1 today/, 'the screen stays'); assert.match(g.bottom, says); assert.ok(widthOf(g.bottom) <= LINE_WIDTH);
+    g.noTouch = false; await g.pass(5); assert.equal(g.bottom, 'Tap: one more'); assert.equal(g.touches, 0);
+    await g.tap(); assert.match(g.on, /2 today/); assert.equal(g.bottom, 'Tap: one more'); assert.equal(g.touches, 1);
+  }
+});
+test('on the phone: an app\'s reminder whose words got lost on the way is asked for again, and comes', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let clock = 1e12, on = '', asked = 0;
+  const tools = makeTools({ draw: (x) => { on = x; }, now: () => clock, get: async () => ({ reminders: [{ id: 'r', in: 3000 }] }),
+    post: (name, body, signal) => (name !== 'app-due' ? Promise.resolve({}) : asked++ ? Promise.resolve({ name: 'Water', text: 'Drink a glass', lang: 'en' }) : new Promise((_, no) => { signal?.addEventListener('abort', () => no(new Error('The computer took too long.'))); })) });
+  for (let i = 0; i < 30; i++) { clock += 1000; t.mock.timers.tick(1000); tools.tick(); await new Promise((r) => { setImmediate(r); }); }
+  assert.match(on, /Drink a glass/);
+});
 test('on the phone: the list, a reminder over an app, and deleting', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.show('hi'); } });`);
   const p = phone(runner, ctx);

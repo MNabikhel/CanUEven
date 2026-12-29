@@ -23,6 +23,7 @@ const FIRST_PIECE = 10, NEXT_PIECE = 24, APART = 10000;   // seconds of speech w
 const EARLY = 1500, TOO_SLOW = 5000;       // ms: how much new sound is worth an early look, and when the computer is too slow for any
 const NEW_LINE = 2000;                     // a pause of this many ms starts a new line
 const SHOWN = 2 * MINUTE;                  // what a tap brought up leaves the display by itself
+const DUE_SHOWN = 20000;                   // so long the top line says that a reminder is due: it comes as a whole after the captions
 const ASK_AGAIN = MINUTE;                  // off for longer than this: other people may be there, so the first screen comes again
 const TRIES = 3, TRY_AGAIN = 1500, SOUND_WAIT = 30000, WORDS_WAIT = 90000, PING_EVERY = 15000, PING_WAIT = 8000;
 const GONE = 12000;                        // ms: a connection that is away for less (another Wi-Fi point, a lift) ends nothing
@@ -97,7 +98,7 @@ const WORDS = {
 
 export default {
   kind: 'captions',
-  create({ now: phoneClock, open, redraw, get, post, hear, deaf }) {
+  create({ now: phoneClock, open, redraw, get, post, hear, deaf, dues = () => [] }) {
     // The phone's clock can be set back; no time limit here may grow longer by that.
     let seen = phoneClock(), added = 0;
     const now = () => { const t = phoneClock(); if (t < seen) added += seen - t; seen = t; return t + added; };
@@ -112,7 +113,7 @@ export default {
     const goOn = (all = false) => { const due = waits.filter((x) => all || now() >= x.at); waits = waits.filter((x) => !due.includes(x)); for (const x of due) x.go(); };
     const forget = () => { round++; s?.panel?.off?.abort(); s = null; goOn(true); };
     const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases({ apart: several }), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: -NEW_LINE,
-      sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '' });
+      sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '', dues: new Map() });
 
     async function start() {
       const mine = ++round, { lang, listen } = s;
@@ -220,9 +221,17 @@ export default {
     const count = ({ text }) => /^[\d.,]+(?: [a-z]+)?$/i.test(text) && !/[:]|\b[ap]m$/i.test(text);      // "25 copies" can wait for "room 214"
     const heldThatFit = (room) => [...s.held.filter((h) => !count(h)), ...s.held.filter(count)].reduce((line, { text: h }) => { const more = line ? `${line} | ${h}` : h; return widthOf(more) <= room ? more : line; }, '');
     const heldNow = (room) => { const some = heldThatFit(room - widthOf(w().heard)); return some && w().heard + some; };
+    /** A reminder that is due while the captions run, one after the other, each for a moment; else ''. */
+    function dueLine() {
+      for (const { id, text } of dues()) {
+        if (!s.dues.has(id)) s.dues.set(id, now());
+        if (now() - s.dues.get(id) < DUE_SHOWN) return text;
+      }
+      return '';
+    }
     function top() {
-      const t = w(), left = LONGEST_ON - (now() - s.began);
-      const more = s.tries ? t.reaching : now() - s.left < 10000 ? t.behind : left <= MINUTE ? t.ends.replace('{t}', clock(Math.ceil(left / 10000) * 10)) : heldNow(LINE_WIDTH - widthOf(t.on) - 3) || (s.listen ? t.along : t.captions);
+      const t = w(), left = LONGEST_ON - (now() - s.began), due = left > MINUTE && !s.tries ? dueLine() : '';
+      const more = s.tries ? t.reaching : due || (now() - s.left < 10000 ? t.behind : left <= MINUTE ? t.ends.replace('{t}', clock(Math.ceil(left / 10000) * 10)) : heldNow(LINE_WIDTH - widthOf(t.on) - 3) || (s.listen ? t.along : t.captions));
       return cut(`${t.on}   ${more}`);
     }
     const titled = (what) => cut(`${w().on}   ${what}`);

@@ -52,7 +52,7 @@ const ERRORS = {
   'cant-reach': "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?",
   'code-old': "This code is old. Scan the one on CanUEven's Home screen.",
   'too-slow': 'The computer took too long to answer. It may still be loading the model.',
-  'lost': 'The connection to the computer was lost. Try again.',
+  'lost': "Can't reach the computer. It may have been done: look before you say it again.",
   'http-500': 'Something went wrong on the computer (500). Try again.',
   'model-slow': 'The model took too long to answer.',
   'server-starting': 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.',
@@ -94,7 +94,7 @@ export default async function ({ add }) {
   for (const lang of ['en', 'zh']) {
     const inOwn = wordsIn(lang, ZH, FORMS), w = wordsFor(lang), voice = voiceWords(lang);
     const twoLines = (t) => t.replace(/\. |。/, (dot) => `${dot.trim()}\n`);
-    const problemText = (m) => `${inOwn(m).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${w.retry}`;
+    const problemText = (m) => `${inOwn(m).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${/It may have been done/.test(m) ? w.talk : w.retry}`;
     // show(): a message. last: there is an answer to go back to, which the bottom line says
     const show = (id, content, { top = '', bottom = '', last = false, note = '' } = {}) => add(id, lang, { card: { top, main: fit(content), tip: '', bottom: bottom || (last ? voice.answer : '') } }, note);
     const notReady = (why) => inOwn(`Not ready: ${why}`);

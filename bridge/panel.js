@@ -231,6 +231,7 @@ function drawStatus() {
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily', 'try first'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; if (h?.llm.ok) { aiOpen = null; needsAi = false; } shownState = state; $('home').dataset.state = state; changedState = true; }
   if (scanAgain && !now.scan) codeOpen = false;                 // the phone has scanned it
+  $('settings-held').hidden = !pc?.settingsShut;
   scanAgain = now.scan; $('scan-again').hidden = !scanAgain;
   const above = $(scanAgain ? 'scan-again' : 'works'); if ($('connect').previousElementSibling !== above) above.after($('connect'));
   for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (!$(id).hidden && using($(id))));

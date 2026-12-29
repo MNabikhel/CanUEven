@@ -1127,7 +1127,7 @@ const voiceQuestion = async (page) => {
   await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
   page.audio([1, 2, 3]);
   page.tap();
-  await page.until('an error', () => page.drawn().at(-1).endsWith('Tap to try again.'));
+  await page.until('an error', () => /Tap to (?:try again|talk)\.$/.test(page.drawn().at(-1)));
 };
 
 test('the page waits for an answer longer than the computer itself may take (speech 60 s, then Work IQ 240 s)', () => {
@@ -1152,10 +1152,10 @@ test('glasses: a plain reply that stops coming in time is reported as slow', asy
   assert.equal(drawn(r).at(-1), `${TOO_SLOW}\nTap to try again.`);
 });
 
-const LOST_TEXT = 'The connection to the computer was lost. Try again.';
-test('glasses: a connection that breaks while the answer comes in is still reported as lost', async () => {
+const LOST_TEXT = "Can't reach the computer. It may have been done: look before you say it again.";
+test('glasses: a connection that breaks while the answer comes in is reported as lost, and nobody is told to say it again unseen', async () => {
   const r = await runPage({ ask: 'drop', steps: voiceQuestion });
-  assert.equal(drawn(r).at(-1), 'The connection to the computer was lost.\nTap to try again.');
+  assert.equal(drawn(r).at(-1), `${LOST_TEXT}\nTap to talk.`);
 });
 
 test('a computer that cannot be reached at all is still reported as that', async () => {
@@ -1785,7 +1785,7 @@ test('glasses: when the connection breaks, the part of the answer that arrived c
   const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon is' }, 50], ['drop', 600]]],
     steps: steps(`${speak} await page.until('cut off', () => page.screen().bottom.startsWith('Cut off'));`) });
   assert.equal(drawn(r).at(-1), 'Q: what is the moon\n\nThe moon is');
-  assert.equal(r.elements.st.textContent, LOST_TEXT);
+  assert.equal(r.elements.st.textContent, 'The connection to the computer was lost. Try again.', 'words of an answer had come: nothing can have been done');
 });
 
 // ---- the first words of an answer do not wait for "Thinking" ----

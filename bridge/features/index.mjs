@@ -100,6 +100,7 @@ import steps, { aboutStep } from './steps.mjs';
 import walk from './walk.mjs';
 import stage from './stage.mjs';
 import along from './along.mjs';
+import carried from './carried.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
 import brief from './brief.mjs';
@@ -185,6 +186,7 @@ export const FEATURES = [
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
+  carried,                                 // no sentence: the copy of the timers and lists for the phone's next page
   day,                                     // the day on the first screen: only what the page asks for, no sentence
 ];
 

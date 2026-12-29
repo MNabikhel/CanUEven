@@ -32,14 +32,14 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, whisperFeatures, phonePage, phonePages } from './lib.mjs';
+  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { stopCopilot } from './copilot.mjs';
 import { firstOf, makerOf } from './copilot-models.mjs';
 import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
-import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
+import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
@@ -67,6 +67,7 @@ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { countingTakes } from './features/counting.mjs';
 import { alongHeld } from './features/along.mjs';
+import { carriedHeld, dropCarried } from './features/carried.mjs';
 import { deskBefore, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
@@ -198,9 +199,10 @@ try { cfg = readConfig(env); } catch (e) { console.error(`Refusing to start: ${e
 
 // ---- bridge key ---------------------------------------------------------------------
 let oldKey;
-try { oldKey = env.BRIDGE_TOKEN || savedKey(paths.token); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
+try { oldKey = env.BRIDGE_TOKEN || savedKey(paths.token, AT_START); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }
 const TOKEN = oldKey || newToken();
-const seal = makeSeal({ file: paths.seal, token: TOKEN, wasThere: Boolean(oldKey), given: Boolean(env.BRIDGE_TOKEN), log: (line) => log(line) });   // the code for the phone
+let seal;
+try { seal = makeSeal({ file: paths.seal, token: TOKEN, wasThere: Boolean(oldKey), given: Boolean(env.BRIDGE_TOKEN), log: (line) => log(line) }); } catch (e) { console.error(`Refusing to start: ${e.message}`); process.exit(1); }   // the code for the phone
 /** A folder that cannot be written (or a full disk) is said in plain words, with the
  *  "Refusing to start" the start windows look for, rather than as a program error. */
 function orRefuse(save) {
@@ -657,7 +659,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     talk: () => forModel(history),
     kept: () => kept,
     forget: forgetAll,
-    wiped: () => wiped,
+    wiped: () => wiped, workIqAt: () => workIqLeftAt,
     apps: () => appList().length + maker.names().filter((a) => !a.included).length,
     maker, builderView: () => builderView(env, now.builder), cameBuilder: cameWith.builder,   // a wish goes where it went when it was said
     model: async () => (await now.provider.model()).id,
@@ -1918,7 +1920,7 @@ async function applySettingsNow(input, overtaken) {
   }
   else if (cfg.sttMode === 'built-in') builtInAsr(MODEL.name).catch(() => {});   // chosen: the download starts now, not at the first question
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
-  if (otherWorkIq) forgetAll('settings');                                           // answers from Work IQ are not carried over, either way
+  if (otherWorkIq) { dropCarried(); forgetAll('settings'); }                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
     forgetAll('settings');                                                // a new model starts a new conversation
     loadModel().catch(() => {});                                          // get it into memory now, not at the first question
@@ -2109,7 +2111,7 @@ async function pcView() {
     addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
     phoneWay: phoneWayNow(), codeAt: seal.changedAt(),                       // codeAt: the code was used, so another one is shown now
     targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
-    encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
+    settingsShut: settingsUnseen(paths.settings), encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
     wishesTo: cfg.builder?.provider.cloud ? companyFor(cfg.builder) : '',      // wishes for apps leave this computer for this company
   };
@@ -2159,7 +2161,7 @@ async function pcOnly(req, res, route, query, version) {
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     // everything "forget everything" takes, counted, so that the line which offers it can name it all
-    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), along: alongHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), along: alongHeld(), carried: carriedHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'copilot') return json(res, 200, partView(paths.local));

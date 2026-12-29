@@ -14,7 +14,7 @@ import {
   languageNote, isChinese, qrSvg, qrTerminal, sortWays, defaultRouteAddress, lanAddresses, isVpnAddress,
   phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, openInBrowser, lanInterfaces, speechLanguages, likeliest, chatModels, forgetAfterMs, makeForgetting, cameOverVpn,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
-  speechPartMessage, claudePartMessage, plainSaveError, savedKey,
+  speechPartMessage, claudePartMessage, plainSaveError, savedKey, AT_START,
 } from '../lib.mjs';
 import { readToolStream } from '../workiq.mjs';
 import { held, utf16 } from './helpers.mjs';
@@ -669,6 +669,7 @@ test('a file that holds no bridge key counts as none', () => {
 test('a bridge key that another program holds is waited for, and never taken for none', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-held-key-')), file = path.join(dir, 'key'), key = newToken(); fs.writeFileSync(file, `${key}\n`);
   try {
+    const atStart = held(t, file, { times: 20, code: 'EBUSY' }); assert.equal(savedKey(file, AT_START), key, 'held for two seconds at the start'); atStart();
     const free = held(t, file); assert.throws(() => savedKey(file), (e) => /cannot be opened: .*Close other programs that use it, then start CanUEven again\.$/.test(e.message) && !e.message.includes(key)); free();
     const soon = held(t, file, { times: 2, code: 'EBUSY' }); assert.equal(savedKey(file), key); soon();
     fs.writeFileSync(file, utf16(`${key}\r\n`)); assert.equal(savedKey(file), key);

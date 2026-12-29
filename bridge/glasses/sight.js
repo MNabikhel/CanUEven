@@ -23,10 +23,10 @@ export function pressGuard(now = () => performance.now()) {
 
 export default {
   kind: 'sight',
-  create({ now, open, redraw, isOpen, post, sure }) {
+  create({ now, open, redraw, isOpen, post, sure, other }) {
     let it = null;                           // { ticket, lang, ask, step: 'ask' | 'busy' | 'said', pages, page, at }
     let back = null;                         // takes the tap back while it can still be the first half of Even's menu
-    const say = (was, text) => { if (it !== was) return; Object.assign(was, { step: 'said', pages: pagesOf(text ?? w().lost, ROWS), page: 0 }); if (isOpen()) redraw('words'); else open(); };
+    const say = (was, text) => { if (it !== was) return; Object.assign(was, { step: 'said', pages: pagesOf(text ?? w().lost, ROWS), page: 0 }); if (isOpen()) redraw('words'); else if (!other('timer')?.ringing()) open(); };   // under a timer that rings it waits
     const send = (ticket, yes) => Promise.resolve().then(() => post('sight-send', { ticket, send: yes }, undefined, WAIT_MS));
     const no = (ticket) => { send(ticket, false).catch(() => {}); };
     const drop = () => { if (it?.step === 'ask') no(it.ticket); it = null; back = null; };

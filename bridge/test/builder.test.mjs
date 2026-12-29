@@ -231,11 +231,24 @@ test('the glasses say how far it is, what could not be built, and "ready"; a tap
   const c = glasses([{ id: 'b', state: 'building', step: 'writing', request: 'weather' }, { id: 'b', state: 'failed', cannot: true, why: 'There is no weather here.' }]);
   c.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en' }); await c.pass(5); assert.match(c.on(), /cannot be built[^]*no weather/);
 });
+test('a double tap that was meant for "Building your app" does not put away "ready", which came in that moment', async () => {
+  const g = glasses([{ id: 'a', state: 'building', step: 'writing', request: 'count my water' }, { id: 'a', state: 'ready', name: 'Water Count' }]);
+  g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); while (!/is ready/.test(g.on())) await g.pass(1);
+  g.tools.close(); assert.equal(g.tools.open, 'builder'); await g.pass(1); g.tools.close(); assert.equal(g.tools.open, '', 'a second later it closes');
+});
+test('an answer about the app that got lost on the way does not keep "ready" from coming: it is asked for again', async () => {
+  let clock = 1e6, asked = 0, on = '';
+  const lost = [], get = (route, ms = 330000) => (!route.startsWith('builder-news') ? Promise.resolve({}) : asked++ ? Promise.resolve({ id: 'a', state: 'ready', name: 'Water Count' }) : new Promise((_, no) => { lost.push({ at: clock + ms, no }); }));
+  const tools = makeTools({ draw: (t) => { on = t; }, now: () => clock, get, post: async () => ({}), ask() {} });
+  tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' });
+  for (let i = 0; i < 25; i++) { clock += 1000; for (const l of lost) if (clock >= l.at) l.no(new Error('The computer took too long.')); tools.tick(); await new Promise((r) => { setImmediate(r); }); }
+  assert.match(on, /"Water Count" is ready/);
+});
 test('the question: a tap goes to the microphone, a double tap says "you decide"; in Mandarin everything fits too', async () => {
   const long = 'What should the quiz be about, and how many questions should it ask you each time you open it, and shall it keep the score?';
   const g = glasses([{ id: 'a', state: 'asking', question: long }]);
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1);
-  assert.match(g.on(), /Tap: answer {3}Double tap: you decide/); assert.deepEqual(g.posts, [['builder-asked', { id: 'a' }]]); assert.equal(g.tools.tap(), false);
+  assert.match(g.on(), /Tap: answer {3}Double tap: you decide/); assert.deepEqual(g.posts, [['builder-asked', { id: 'a' }]]); await g.pass(1); assert.equal(g.tools.tap(), false);
   g.tools.close(); assert.deepEqual(g.posts.at(-1), ['builder-decide', { id: 'a' }]);
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const n of [{ state: 'asking', question: long }, { state: 'asking', open: true, question: '这个应用要做什么？' }, { state: 'ready', name: 'A name that is really forty letters long' }, { state: 'failed', why: long.repeat(3) }, { state: 'failed', change: true, name: 'X', why: long.repeat(3) }, { state: 'building', step: 'fixing', request: long.repeat(3) }, { state: 'gone' }]) {
     const t = glasses([{ id: 'a', ...n }]); t.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang }); await t.pass(1);

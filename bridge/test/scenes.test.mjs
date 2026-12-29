@@ -120,6 +120,15 @@ function worn(more = {}) {
   it.all = () => it.scene.texts.map((t) => t.text).join('\n'); it.shapes = () => JSON.stringify(it.scene.pictures.map((p) => p.key)); it.bottom = () => it.scene.texts.at(-1).text; it.pass = (s) => { for (let i = 0; i < s; i++) { it.now += 1000; it.tools.tick(); } };
   return it;
 }
+test('the time of day at the top of an open step and an open list goes on: at most one more drawing a minute, and nothing is read out for it', () => {
+  worn(); const steps = { kind: 'steps', do: 'start', title: 'Pancakes', need: [], steps: [{ text: 'Mix it all.', seconds: 0 }, { text: 'Turn it over.', seconds: 0 }] }, list = { kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'] };
+  for (const [lang, two, ten] of [['en', /2:00 PM|14:00/, /2:10 PM|14:10/], ['zh', /下午2:00|14:00/, /下午2:10|14:10/], ['zh-Hant', /下午2:00|14:00/, /下午2:10|14:10/]]) for (const tool of [steps, list]) {
+    let clock = new Date(2026, 11, 22, 14, 0).getTime(), at = null, on = '', drawings = 0; const said = [], tools = makeTools({ draw: (t, full, p, drawn) => { on = t; at = drawn; drawings++; }, say: (t) => said.push(t), now: () => clock, confirms: true, get: async () => ({}), post: async () => ({}) });
+    tools.take({ ...tool, lang }); tools.shown(on); const top = () => at.texts.map((t) => t.text).join('\n'), read = said.length, from = drawings; assert.match(top(), two, tool.kind);
+    for (let i = 0; i < 600; i++) { clock += 1000; tools.tick(); }
+    assert.match(top(), ten, `${tool.kind}, ten minutes later`); assert.equal(drawings - from, 10); assert.equal(said.length, read);
+  }
+});
 test('focus: a ring that empties, the minutes large in it, and both touches on one line', () => {
   const g = worn(); g.tools.take({ kind: 'focus', do: 'start', work: 25, rest: 5, lang: 'en' }); fits(g.scene, 'focus');
   assert.match(g.shapes(), /circle[^]*"text\\":\\"25\\"[^]*Round 1/); assert.equal(g.bottom(), 'Tap: pause   Double tap: close, it runs on'); assert.match(g.shapes(), /until (14:25|2:25 PM)/); assert.match(g.all(), /^Focus\n/);
