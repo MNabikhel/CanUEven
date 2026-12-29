@@ -103,3 +103,17 @@ test('Paper Kites: on the first screen the word for an example does not run into
     assert.deepEqual(texts.filter((s) => s !== mark && Math.abs(s.at[1] - mark.at[1]) < 22 && across(s)[0] < to && across(s)[1] > from).map((s) => s.text), []);
   }
 });
+const kitesOf = async (said, lang = /\p{Script=Han}/u.test(said) ? 'zh' : 'en') => { const a = open('paper-kites', { lang, at: day(9) }); await a.start(); await a.say(said); const d = (t) => (t ? new Date(t).getDate() : 0); return (a.kept.kites ?? []).map((k) => [k.name, k.what, d(k.due), d(k.made)]); };
+test('Paper Kites and Promises: a day that is corrected while speaking is the day that counts', async () => {
+  for (const [said, name, what, due] of [['Leo owes me his essay by Friday, no, by Wednesday', 'Leo', 'essay', 30], ['Leo owes me his essay by Friday, sorry, I mean Thursday.', 'Leo', 'essay', 31], ['小王周五前要给我照片，不对，周四前', '小王', '照片', 31], ['小王週五前要給我照片，不對，週四前', '小王', '照片', 31],
+    ['Leo owes me his essay no later than Friday', 'Leo', 'essay', 1], ['小王周五要给我照片，不是周四', '小王', '照片，不是周四', 1]]) assert.deepEqual(await kitesOf(said), [[name, what, due, 29]], said);
+  assert.match((await hears('paper-kites', 'Leo owes me his essay by Friday, no, by Wednesday', { at: day(9) })).text, /Leo: essay, due tomorrow/);
+  const { inside } = open('promises', { inside: ['understand'] });
+  for (const [said, text, due] of [['mark the tests by Friday, no, by Wednesday', 'Mark the tests', '2026-12-30'], ['on Friday call Tom, no, on Monday', 'Call Tom', '2027-01-04'], ['周五前把预算发给小李，不对，周四前', '把预算发给小李', '2026-12-31'], ['send the report no later than Friday', 'Send the report', '2027-01-01'], ['tell Tom no by Friday', 'Tell Tom no', '2027-01-01']]) assert.deepEqual({ ...inside.understand(said, day(9)) }, { text, due }, said);
+  for (const [said, text] of [['I promised Priya the budget by Friday, no, Thursday', 'The budget (Priya)'], ['我答应了安娜周五交报告，不对，周四', '交报告（安娜）']]) assert.deepEqual((await hears('promises', said, { at: day(9) })).kept.items, [{ text, due: '2026-12-31' }], said);
+});
+test('Paper Kites: what you lent is something you wait for', async () => {
+  for (const [said, name, what, due = 0, made = 29] of [['I lent Anna my projector', 'Anna', 'projector'], ['I lent my projector to Anna', 'Anna', 'projector'], ['I lent my sister the car until Friday', 'Sister', 'car', 1], ['I lent Anna 20 euros yesterday', 'Anna', '20 euros', 0, 28], ['I lent Anna my projector today', 'Anna', 'projector'], ['Anna borrowed my projector', 'Anna', 'projector'], ['Anna still has my projector', 'Anna', 'projector'], ['Marco has to give me back my book', 'Marco', 'book'],
+    ['我借给安娜一台投影仪', '安娜', '一台投影仪'], ['我把投影仪借给安娜了', '安娜', '投影仪'], ['安娜借了我的投影仪', '安娜', '投影仪'], ['安娜借了我的投影仪，周五前还我', '安娜', '投影仪', 1], ['安娜借了我的投影儀', '安娜', '投影儀']]) assert.deepEqual(await kitesOf(said), [[name, what, due, made]], said);
+  for (const said of ['I lent my old projector', 'I lent out my projector', 'I lent him my bike', 'Tom has a dog', '安娜借给我一本书', '他借了我的书']) assert.deepEqual(await kitesOf(said), [], said);
+});

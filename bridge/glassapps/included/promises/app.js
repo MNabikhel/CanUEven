@@ -114,6 +114,13 @@ function zhDayIn(text, now) {
   }
   return [text, '', ''];
 }
+/** "by Friday, no, by Wednesday": the day that was taken back goes, with the word that took it back. Only when nothing but a day comes after it. */
+const MEND = /^(.+?)[\s,，.。]*(?:\b(?:no|sorry|wait|i mean(?:t)?)\b[\s,.]+(?:(?:sorry|wait|i mean(?:t)?)\b[\s,.]+)?|(?:不对|不對|说错了|說錯了|不,|不，|不是,|不是，)[\s,，。]*)(.+)$/i;
+function mended(text, now) {
+  const m = MEND.exec(text); if (!m) return text;
+  const next = mended(m[2], now).replace(/^(?:应该|應該)?是/, ''), look = /[\u4e00-\u9fff]/.test(text) ? zhDayIn : dayIn, [head, had] = look(m[1], now), [left, day] = look(next, now);
+  return had && day && !left.replace(/[\s,，.。!！]|please/gi, '') ? `${head.trim()} ${next}` : text;
+}
 const tidy = (s) => {
   let t = s.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim(), was;
   do {
@@ -138,8 +145,8 @@ function promisedTo(text) {
   return text;
 }
 function understand(text, now) {
-  text = figures(text);
   const chinese = /[\u4e00-\u9fff]/.test(text), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  text = mended(figures(text), today);
   const [rest, due, part] = (chinese ? zhDayIn : dayIn)(text.trim(), today), name = tidy(promisedTo(rest.replace(/\s+/g, ' ').trim()));
   return { text: name && part ? (chinese ? `${name}（${part}）` : `${name} (${part})`) : name, due };
 }
@@ -164,9 +171,9 @@ const ZH_DOES = new RegExp(`^我答应了(?:我?(?:会|會|要)?(?=${ZH_AT}?${ZH
 const NO_PROMISE = /\b(?:you|your|not|never|nothing|too much|yesterday|ago|last (?:week|month|year|night)|but|because|although|though|forgot|broke|already|regret|and now|and i|how (?:do|can|should|would)|what|why|should i|can i|help me)\b|n't\b|[你您咱]|不|没|沒|什么|什麼|怎么|怎麼|但|可是|忘|后悔|後悔|昨天|上周|上週|的(?:邀请|邀請|要求|请求|請求|求婚|条件|條件|建议|建議|提议|提議|申请|申請)/i;
 /** The promise in a whole sentence, { text, due } as the list keeps it, or null when it does not say what was promised. */
 function promiseIn(words, now) {
-  const text = words.replace(/’/g, "'").replace(/^I(?:'ve| have)?(?: just)? promised /i, 'I promised ').replace(/^我(?:刚刚|剛剛|刚才|剛才|刚|剛)?(?:答应|答應)[了过過]?/, '我答应了').replace(/(?<=[\u4e00-\u9fff])了$/, '');
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), text = mended(words, today).replace(/’/g, "'").replace(/^I(?:'ve| have)?(?: just)? promised /i, 'I promised ').replace(/^我(?:刚刚|剛剛|刚才|剛才|刚|剛)?(?:答应|答應)[了过過]?/, '我答应了').replace(/(?<=[\u4e00-\u9fff])了$/, '');
   if (NO_PROMISE.test(text)) return null;
-  const chinese = /[\u4e00-\u9fff]/.test(text), [left, due, part] = (chinese ? zhDayIn : dayIn)(figures(text), new Date(now.getFullYear(), now.getMonth(), now.getDate())), rest = left.replace(/\s+/g, ' ').replace(/[\s.!]+$/, '');
+  const chinese = /[\u4e00-\u9fff]/.test(text), [left, due, part] = (chinese ? zhDayIn : dayIn)(figures(text), today), rest = left.replace(/\s+/g, ' ').replace(/[\s.!]+$/, '');
   const does = (chinese ? ZH_DOES : DOES).exec(rest), [, who = '', what] = does ?? GIVES.exec(rest) ?? [];
   // a good intention without a day would only lie in the list
   if (!what || (/^(?:myself|自己|我自己)$/i.test(who) && !due)) return null;

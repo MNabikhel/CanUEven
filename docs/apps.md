@@ -124,7 +124,7 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | **Door Run** | Get out of the door on time: a path, your place on it and a ghost that is on schedule. |
 | **Big Climb** | A pile of essays, emails or boxes as a mountain, one step for each one you finish. |
 | **Money Tank** | What is left of the month's (or week's) money, as water in a tank. |
-| **Paper Kites** | Things you are waiting for from people. Late ones fly crooked. |
+| **Paper Kites** | Things you are waiting for from people. In the app you can also say "I lent Anna my projector". Late ones fly crooked. |
 | **Fridge Shelf** | What is in the fridge and what to eat first. Its days are a guess: it never says food is safe. |
 | **Fair Split** | Who paid what among friends, and the fewest payments that settle it. |
 | **Coffee Round** | Whose turn it is to make the drinks, and how each person takes theirs. |
