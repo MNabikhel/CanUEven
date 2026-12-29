@@ -16,7 +16,7 @@ const WORDS = {
     stop: 'Which one should stop?', pause: 'Which one should pause?', resume: 'Which one should go on?', restart: 'Which one from the start?', add: 'Which one gets {t} more?', less: 'Which one gets {t} less?', set: 'Which one should be {t}?', back: 'Back: {n}', asWas: 'Back as it was.', nothing: 'There is nothing to take back.', pickKeys: 'Tap: choose   Swipe: move   Double tap: close',
     noTimer: 'No timer is running.\nSay "set a timer for five minutes".', noneHere: 'No timer on this page.\nFor one on your glasses, ask there.', noSuch: 'There is no {n}. These are running:', timerOff: '{n}: stopped.', goneTimer: 'The timer is taken away.', goneTimers: 'The {n} timers are taken away.', goneReminder: 'The reminder is taken away.', goneAll: 'What it started is taken away.', allOff: 'All timers stopped.', allOffKept: 'Your reminders stay.', remindersOff: 'All reminders removed.', noReminders: 'There are no reminders. Nothing was stopped.', itStays: 'No timer is running. Your reminder stays. To remove it, say: cancel the reminder.', theyStay: 'No timer is running. Your reminders stay.', itWaits: 'No timer is running. Your reminder is paused. Say: resume the reminder.',
     tooMany: '{n} timers at once is the most. Stop one first.', tooLong: 'A timer can run for 24 hours at most.', minutes: '{m} min timer', until: '{n}: up at {t}', untilMany: '{k} timers, the next is up at {t}', pausedAt: '{n}: paused at {t}',
-    reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
+    backAll: 'Back: {n} reminders', reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
   },
   zh: {
     timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到点', timeUp: '时间到', mins: '{m}分钟', isUp: '时间到：{n}', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
@@ -26,7 +26,7 @@ const WORDS = {
     stop: '停止哪一个？', pause: '暂停哪一个？', resume: '继续哪一个？', restart: '哪一个重新开始？', add: '哪一个加 {t}？', less: '哪一个减 {t}？', set: '哪一个改成 {t}？', back: '已恢复：{n}', asWas: '已恢复。', nothing: '没有可以撤销的。', pickKeys: '轻点：选择   滑动：移动   点两下：关闭',
     noTimer: '现在没有计时。\n可以说“五分钟计时”。', noneHere: '这个页面上没有计时。\n眼镜上的计时，请在眼镜上问。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', goneTimer: '计时已取消。', goneTimers: '这 {n} 个计时已取消。', goneReminder: '提醒已取消。', goneAll: '刚才设的都已取消。', allOff: '所有计时都已停止。', allOffKept: '提醒还在。', remindersOff: '提醒都取消了。', noReminders: '没有提醒。什么都没有停止。', itStays: '现在没有计时。提醒还在。要取消它，请说：取消提醒。', theyStay: '现在没有计时。提醒都还在。', itWaits: '现在没有计时。提醒已暂停。请说：继续提醒。',
     tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', minutes: '{m}分钟计时', seconds: '{s}秒计时', both: '{m}分{s}秒计时', until: '{n}：{t} 到点', untilMany: '{k} 个计时，下一个 {t} 到点', pausedAt: '{n}：暂停在 {t}',
-    reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
+    backAll: '已恢复 {n} 个提醒', reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
   'zh-Hant': {
     timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到點', timeUp: '時間到', mins: '{m}分鐘', isUp: '時間到：{n}', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
@@ -36,7 +36,7 @@ const WORDS = {
     stop: '停止哪一個？', pause: '暫停哪一個？', resume: '繼續哪一個？', restart: '哪一個重新開始？', add: '哪一個加 {t}？', less: '哪一個減 {t}？', set: '哪一個改成 {t}？', back: '已恢復：{n}', asWas: '已恢復。', nothing: '沒有可以撤銷的。', pickKeys: '輕點：選擇   滑動：移動   點兩下：關閉',
     noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noneHere: '這個頁面上沒有計時。\n眼鏡上的計時，請在眼鏡上問。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', goneTimer: '計時已取消。', goneTimers: '這 {n} 個計時已取消。', goneReminder: '提醒已取消。', goneAll: '剛才設的都已取消。', allOff: '所有計時都已停止。', allOffKept: '提醒還在。', remindersOff: '提醒都取消了。', noReminders: '沒有提醒。什麼都沒有停止。', itStays: '現在沒有計時。提醒還在。要取消它，請說：取消提醒。', theyStay: '現在沒有計時。提醒都還在。', itWaits: '現在沒有計時。提醒已暫停。請說：繼續提醒。',
     tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', minutes: '{m}分鐘計時', seconds: '{s}秒計時', both: '{m}分{s}秒計時', until: '{n}：{t} 到點', untilMany: '{k} 個計時，下一個 {t} 到點', pausedAt: '{n}：暫停在 {t}',
-    reminder: '提醒', inMinutes: '還有{m}分鐘', inHours: '還有{h}小時', inBoth: '還有{h}小時{m}分', soon: '不到1分鐘', talk: '輕點：說話', whileOpen: '手機上開著 CanUEven 時才會提醒。',
+    backAll: '已恢復 {n} 個提醒', reminder: '提醒', inMinutes: '還有{m}分鐘', inHours: '還有{h}小時', inBoth: '還有{h}小時{m}分', soon: '不到1分鐘', talk: '輕點：說話', whileOpen: '手機上開著 CanUEven 時才會提醒。',
   },
 };
 const MOST = 8;                            // timers at once (features/timers.mjs)
@@ -158,7 +158,8 @@ export default {
       timers = [...stay, ...back.map((it) => { it.t = timers.find((t) => t.id === it.t.id) ?? it.t; return Object.assign(it.t, it.as, { rang: 0 }); })].sort((a, b) => a.id - b.id);     // the same objects: another tool may hold one
       return back.map((it) => it.t);
     }
-    function undo() {
+    /** saved: so many reminders for other days, kept on the computer, came back with these: they are counted too. */
+    function undo(saved = 0) {
       const it = lastDone();
       if (!it) return tell(w().nothing);
       const back = takeBack(it);
@@ -166,8 +167,9 @@ export default {
       const late = due();                                                  // its time has passed meanwhile: it rings now, and says how long ago
       if (late && !ringing()) ring(late);
       if (!timers.length || !back.length) return tell(it.did === 'start' && lang !== 'en' ? '已撤回。' : w().asWas);     // a new one is taken back, not restored
-      if (back.length > 1) return showAll({ head: w().asWas });
-      view = { at: back[0].id, one: true, said: fill(w().back, { n: lasts(back[0]) }), until: now() + SAID_MS };
+      const all = saved && fill(w().backAll, { n: back.length + saved });
+      if (back.length > 1) return showAll({ head: all || w().asWas });
+      view = { at: back[0].id, one: true, said: all || fill(w().back, { n: lasts(back[0]) }), until: now() + SAID_MS };
       return open();
     }
     /** "No, the other one": the last change is taken back and done to the other timer; with more of them the list asks which. */
@@ -291,7 +293,7 @@ export default {
           if (!timers.includes(hushed)) timers.push(hushed);
           return act(tool.do, hushed, tool.seconds);
         }
-        if (tool.do === 'undo') return undo();
+        if (tool.do === 'undo') return undo(Number(tool.saved) || 0);
         if (tool.do === 'other') return other();
         // "stop" said over the one that rang, which holding to talk has taken off the display: not for another that runs
         if (late && tool.do === 'stop' && !tool.all && (!tool.reminder || reminder(late)) && meant(tool, [late]).length) { over(late); return tell(fill(t.timerOff, { n: lasts(late) })); }

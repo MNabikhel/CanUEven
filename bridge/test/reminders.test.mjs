@@ -264,9 +264,23 @@ test('"undo" after "cancel all reminders" and its tap brings back every one of t
   // one of them
   let p = await start('cancel the rent reminder'); assert.deepEqual(labels(), ['Call Zebedee']);
   await on(p, 'undo'); assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']]);
-  // before the tap nothing went; "never mind" takes nothing back; and an order or a question since is what "undo" is about
+  // before the tap nothing went; "never mind" takes nothing back; and an order since is what "undo" is about
   p = await start(''); await on(p, 'cancel all reminders'); await on(p, 'undo'); assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']]);
   for (const said of [['never mind'], ['set a tea timer for five minutes', 'undo'], ['forget everything', 'undo']]) { p = await start(); for (const s of said) await on(p, s); assert.deepEqual(labels(), [], said.join()); }
+  // only asked something since, or opened something: they all come back, and it is said how many, not only the one that ran on the glasses
+  for (const [cancel, between, back, said] of [['cancel all reminders', ['what are my reminders'], 'undo', 'Back: 4 reminders'], ['cancel all reminders', ['what time is it', 'what are my reminders'], 'put it back', 'Back: 4 reminders'], ['取消所有提醒', ['我有什么提醒'], '撤销', '已恢复 4 个提醒'],
+    ['cancel all reminders', ['what can I say', 'what time is it'], 'undo', 'Back: 4 reminders'], ['cancel all reminders', [], 'undo', 'Back: 4 reminders'], ['cancel all reminders', [], 'can you put them back please', 'Back: 4 reminders'], ['cancel all reminders', ['what time is it'], 'could you undo that', 'Back: 4 reminders'], ['cancel the rent reminder', ['what time is it'], 'undo', '']]) {
+    p = await start(cancel); for (const s of between) { await on(p, s); p.tools.close(); }
+    const got = await on(p, back); assert.match(got.reply, /^(?:Back as it was\.|已恢复。)$/, `${between}: ${got.reply}`);
+    assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']], between.join()); assert.ok(p.screen.includes(said), p.screen);
+    await on(p, back); assert.deepEqual(labels(), ['Call Zebedee', 'Pay rent'], 'said twice');
+  }
+  // but an order, a touch, or "forget everything" between them is the end of it
+  p = await start(); await on(p, 'what time is it'); await on(p, 'set a tea timer for five minutes'); await on(p, 'what time is it'); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await on(p, 'what time is it'); await on(p, 'show my timers'); await p.tap(); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await on(p, 'what time is it'); await on(p, 'forget everything'); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await on(p, 'what time is it'); setClock(time + 4 * 60000); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await on(p, 'what time is it'); await request('POST', 'pc/kept-switch', { on: false }, false); assert.match((await on(p, 'undo')).reply, /notes are switched off/); assert.deepEqual([runs(p), labels()], [['pasta'], []]); await request('POST', 'pc/kept-switch', { on: true }, false);
   // four minutes later they are gone for good, and with notes switched off since it is said that none came back
   p = await start(); setClock(time + 4 * 60000); await on(p, 'undo'); assert.deepEqual(labels(), []);
   p = await start(); await request('POST', 'pc/kept-switch', { on: false }, false);
@@ -309,6 +323,8 @@ test('"cancel that" said on another phone takes nothing from the one that remove
   await yes('phoneone', await on('phoneone', 'remind me tomorrow at nine to call Sam')); await yes('phoneone', await on('phoneone', 'cancel all reminders'));
   assert.equal(items().length, 0);
   await on('phonetwo', 'cancel that'); assert.equal(items().length, 0);
+  await on('phonetwo', 'what time is it'); await on('phonetwo', 'undo'); assert.equal(items().length, 0, 'nor does "undo" on another phone bring it back');
+  await on('phoneone', 'what time is it');
   const r = await on('phoneone', 'undo'); assert.equal(r.reply, 'Back as it was.'); assert.equal(items().length, 1);
   fs.rmSync(file, { force: true });
 });
