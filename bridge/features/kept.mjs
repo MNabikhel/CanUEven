@@ -657,13 +657,13 @@ export default {
       return { ok: true };
     },
     /** A double tap on "Keep this?", also when the tap before it had just been sent. */
-    'POST kept-no': (ctx, { body }) => {
+    'POST kept-no': async (ctx, { body }) => {
       const id = String(body?.id ?? '');
       offers.delete(id);
       if (fixable?.id === id) fixable = null;
       const was = fresh(undo.get(id));                                    // only what was kept just now, not any id
       undo.delete(id);
-      if (!was && readKept(ctx.folder).items.some((i) => i.id === id)) return { ok: false, en: 'It is still kept: that was too long ago. Say "forget that", or delete it under My things.', zh: ctx.script('还留着：时间太久了。请说“忘掉这个”，或在“我的内容”里删除。') };
+      if (!was && readKept(ctx.folder).items.some((i) => i.id === id)) return { ok: false, en: 'It is still kept: that was too long ago. Say "forget that", or delete it under My things.', zh: await ctx.script('还留着：时间太久了。请说“忘掉这个”，或在“我的内容”里删除。') };
       if (was) change(ctx.folder, (kept) => { if (kept.items.some((i) => i.id === id)) kept.items = [...kept.items.filter((i) => i.id !== id), ...was.again]; });
       return { ok: true };
     },
