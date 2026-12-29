@@ -232,6 +232,7 @@ export function settingsChanges(input, env) {
     changes.STT_CHINESE = input.chinese === 'traditional' ? 'traditional' : '';
   }
   if (input.betterHearing !== undefined) changes.BETTER_HEARING = input.betterHearing === true ? '1' : '';
+  if (input.setUpHearing === true) changes.BETTER_HEARING = '1';          // the button "Set it up for me", or "Try again" (server.mjs)
   if (input.sendAfterPause !== undefined) changes.SEND_AFTER_PAUSE = input.sendAfterPause === true ? '1' : '';
   if (input.showThinking !== undefined) changes.SHOW_THINKING = input.showThinking === true ? '1' : '';
   if (input.think !== undefined) changes.THINK = input.think === true ? '1' : '';

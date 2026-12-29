@@ -298,12 +298,13 @@ export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b
 /** Did a network say no to a download? Then it is not asked again until the next start. */
 const NOT_ALLOWED = /Forbidden access|Unauthorized access|\b40[137]\b/;
 export const isRefusal = (message, proxyKind = '') => proxyKind === 'refused' || (!proxyKind && NOT_ALLOWED.test(String(message ?? '')));
-const ONCE_ALLOWED = 'Once it is allowed, start CanUEven again.';
+const onceAllowed = (button) => (button ? 'Once it is allowed, press Try again in Settings, under Hearing.' : 'Once it is allowed, start CanUEven again.');
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
- *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
-export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false, proxyKind = '' } = {}) {
-  if (proxyKind) return proxyWords(proxyKind, 'huggingface.co') + (proxyKind === 'refused' ? ` ${ONCE_ALLOWED}` : '');
+ *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder.
+ *  button: Settings has "Try again" for this model. */
+export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false, proxyKind = '', button = false } = {}) {
+  if (proxyKind) return proxyWords(proxyKind, 'huggingface.co') + (proxyKind === 'refused' ? ` ${onceAllowed(button)}` : '');
   const text = String(message ?? '');
   const full = /ENOSPC|EDQUOT/.test(text);
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
@@ -325,7 +326,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77,
     : refused ? 'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
       : page ? 'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. '
-    : no ? `On a company computer, ask IT whether huggingface.co is allowed. ${ONCE_ALLOWED} `
+    : no ? `On a company computer, ask IT whether huggingface.co is allowed. ${onceAllowed(button)} `
     : busy ? 'Leave CanUEven open: it tries again in a few minutes or when you ask a spoken question. '
     : noWay && proxy ? `${PROXY} On a company computer, ask IT whether this computer may reach huggingface.co without the proxy. CanUEven tries again in a few minutes or when you ask a spoken question. `
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '

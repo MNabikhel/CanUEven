@@ -1386,23 +1386,46 @@ function drawChinesePart() {
 // ticked, and what was chosen there comes back with it.
 let pauseWanted = false;
 const BETTER_HEARS = ['en', 'zh', 'yue', 'ja', 'ko'];                 // as in speech.mjs
+let betterDoing = false, betterTrouble = '';                       // the button was pressed; why that could not be saved
 function drawHearing() {
-  const own = settings.ownSpeech, language = $('language').value.split(','), box = $('better-hearing'), note = $('better-note');
-  const other = !language.every((code) => BETTER_HEARS.includes(code));
-  box.disabled = Boolean(own);
+  const own = settings.ownSpeech, box = $('better-hearing'), note = $('better-note'), stt = health?.stt;
+  const hears = (language) => language.split(',').every((code) => BETTER_HEARS.includes(code)), other = !hears($('language').value);
+  // not on this computer yet: one button does it all. The box is there for the rest: to switch it off, or on again
+  const offer = !own && !settings.betterHearing && settings.better?.here === false && !other && hears(settings.language);
+  if (offer) box.checked = false;
+  box.hidden = offer; box.disabled = Boolean(own) || offer;
   $('after-pause').disabled = Boolean(own) || other || !box.checked;
   $('after-pause').checked = pauseWanted && !$('after-pause').disabled;
-  const stt = health?.stt, saved = settings.betterHearing && box.checked;
-  $('better-part').hidden = Boolean(own);
+  $('better-part').hidden = $('pause-part').hidden = Boolean(own);        // else "Send by itself" asks for a box that is not there
+  $('better-own').hidden = !own;
   $('after-pause-note').hidden = !$('after-pause').disabled;
-  $('licence').hidden = !box.checked || settings.betterHearing;                // what to know before saying yes
-  const text = own ? 'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.'   // else "Send by itself" asks for a box that is not there
+  $('licence').hidden = !offer && (!box.checked || settings.betterHearing);    // what to know before saying yes
+  const button = $('better-set-up'); button.hidden = !offer;
+  button.textContent = betterDoing ? 'Setting it up...' : 'Set it up for me (243 MB)';
+  const saved = settings.betterHearing && box.checked, inUse = stt?.ok && stt.model === settings.better?.name;
+  const text = betterTrouble ? betterTrouble
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
-      : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
+      : !saved || !stt ? '' : betterDoing ? 'Setting it up...' : stt.note || (inUse ? 'In use.' : stt.error || 'Setting it up...');
+  $('better-again').hidden = !(saved && !other && stt?.failed) || betterDoing;
   const figures = (s) => s?.replace(/[\d.,]+/g, '0'), was = wrote.get(note);      // a download moves on: its percentage is not read out each time
   if (was !== undefined && was !== text) note.setAttribute('aria-live', figures(was) === figures(text) ? 'off' : 'polite');
   news(note, text);                                                       // a screen reader says it only when it changes
   note.hidden = !text;
+}
+/** "Set it up for me" and "Try again": switched on, saved and fetched with one press. What else was changed on this page stays, unsaved. */
+async function setUpHearing() {
+  if (betterDoing) return;
+  const had = [$('better-set-up'), $('better-again')].includes(document.activeElement);
+  betterDoing = true; betterTrouble = ''; drawHearing();
+  try {
+    settings = await post('settings', { setUpHearing: true });
+    $('better-hearing').checked = true;
+    if (dirty) { asSaved = JSON.stringify({ ...JSON.parse(asSaved), betterHearing: true }); changed(); } else drawSettings();
+    drawHearing();
+    if (had) $('better-hearing').focus({ preventScroll: true });          // the button that had the keyboard is gone
+    await refreshHealth();
+  } catch (e) { betterTrouble = e.message; }
+  betterDoing = false; drawHearing();
 }
 
 let windowSaved = '';                                          // said once, after the choice was changed and saved
@@ -1515,7 +1538,8 @@ $('workiq').addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
 for (const radio of form.elements.workiqVia) radio.addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
 for (const id of ['own-window', 'own-window-off']) $(id).addEventListener('change', () => { windowSaved = ''; drawWindow(); });
 $('language').addEventListener('change', () => { drawChinesePart(); drawHearing(); });
-$('better-hearing').addEventListener('change', drawHearing);
+$('better-hearing').addEventListener('change', () => { betterTrouble = ''; drawHearing(); });
+for (const id of ['better-set-up', 'better-again']) $(id).addEventListener('click', setUpHearing);
 $('after-pause').addEventListener('change', () => { pauseWanted = $('after-pause').checked; });
 
 form.addEventListener('submit', async (e) => {
