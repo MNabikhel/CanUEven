@@ -464,17 +464,18 @@ export function spelled(first, days, hours, zh, now = Date.now()) {
   if (part) return zh ? `${name.split('，')[0]}${part}` : today ? part.replace('in the', 'this') : /^Tomorrow/.test(name) ? part.replace('in the', 'tomorrow') : `on ${name} ${part}`;
   return days > 1 ? (zh ? '这段时间' : 'for those days') : today ? (zh ? '今天接下来' : 'for the rest of today') : name.replace(/^Tomorrow/, 'tomorrow').replace(/^(?=[A-Z])/, 'on ');
 }
-async function calendarAnswer(c, asked, ctx) {
+/** own: what stands above the next appointment, given its start. What this says can go to a model (assistant/services.mjs), which gives none. */
+async function calendarAnswer(c, asked, ctx, own = null) {
   const say = words(ctx), now = Date.now(), tail = ({ old, missing, sample }) => [...(zoneNote(ctx, say)), ...(sample ? [say.sample] : []), ...(old ? [say.old(old)] : []), ...(missing ? [missing] : [])];
   if (asked.do === 'free') return freeAnswer(c, asked, ctx, tail);
   if (asked.do === 'next' || asked.do === 'find') {
     const got = asked.found ?? await eventsFrom(c, { days: 62 }, ctx, asked), later = got.events.filter((e) => asked.do === 'find' || e.start > now);
     // the next appointment with a time; with none at all, the next whole day
-    const clocked = later.filter((e) => asked.do === 'find' || !e.allDay), timed = clocked.length ? clocked : later, e = timed[0];
+    const clocked = later.filter((e) => asked.do === 'find' || !e.allDay), timed = clocked.length ? clocked : later, e = timed[0], first = own?.(e?.start), top = first ? [first, ''] : [];
     // a search that found nothing where one calendar could not be read says nothing about the others' other entries
-    if (!e) return [asked.do === 'find' && got.missing ? say.noneRead(asked.about) : say.noNext, ...tail(got)].join('\n');
+    if (!e) return [...top, asked.do === 'find' && got.missing ? say.noneRead(asked.about) : say.noNext, ...tail(got)].join('\n');
     const mins = Math.round((e.start - now) / 60000), more = timed[1];
-    return [cut(e.title, 120), `${e.day === dayText(now) && mins > 0 && mins <= 90 && !e.allDay ? `${say.inMin(mins)}, ` : `${dayName(e.day, ctx.zh)}, `}${timeOf(e, say, ctx.zh)}`, ...(e.where ? [placeOf(e, say)] : []), ...(more && asked.do === 'next' ? ['', say.then, `${more.day === e.day ? '' : `${dayName(more.day, ctx.zh)}, `}${timeOf(more, say, ctx.zh)} ${cut(more.title, 70)}`] : []), ...tail(got)].join('\n');
+    return [...top, cut(e.title, 120), `${e.day === dayText(now) && mins > 0 && mins <= 90 && !e.allDay ? `${say.inMin(mins)}, ` : `${dayName(e.day, ctx.zh)}, `}${timeOf(e, say, ctx.zh)}`, ...(e.where ? [placeOf(e, say)] : []), ...(more && asked.do === 'next' ? ['', say.then, `${more.day === e.day ? '' : `${dayName(more.day, ctx.zh)}, `}${timeOf(more, say, ctx.zh)} ${cut(more.title, 70)}`] : []), ...tail(got)].join('\n');
   }
   const { from, days } = daysOf(asked.when, now), got = await eventsFrom(c, { ...(from ? { from } : {}), days }, ctx, asked), first = from || dayText(now), hours = days === 1 ? hoursOf(asked.when) : null;
   let all = got.events, others = [];
@@ -715,13 +716,13 @@ const connect = {
     if (asked.do === 'alter') return { reply: say.onlyLook };
     if (asked.do === 'which') return { reply: say.whichDay };
     if (asked.do === 'broken') return { reply: (asked.list ? say.brokenList : say.broken)(asked.code === 'stopped' ? say.slow : problem(ctx, asked.why)) };
-    // one's own reminders of that day stand under it. Here and not in calendarAnswer: what that says can go to a model (assistant/services.mjs)
-    const beside = (reply) => [reply, asked.do === 'day' && ofOwn(asked, ctx.text, ctx) ? besideCalendar(ctx, asked) : ''].filter(Boolean).join('\n\n');
+    // one's own reminders of that day stand under it, one that comes before the next appointment above that
+    const own = ofOwn(asked, ctx.text, ctx), beside = (reply) => [reply, own && asked.do === 'day' ? besideCalendar(ctx, asked) : ''].filter(Boolean).join('\n\n');
     try {
       if (asked.do === 'slots' && calendars(c).length) { c.mayShow({ encrypted: ctx.encrypted }); return await slotsAnswer(c, asked, ctx, { slow: say.broken(say.slow) }); }
       c.mayShow({ encrypted: ctx.encrypted });
       if (asked.do !== 'service' && calendars(all).length && !calendars(c).length) return { reply: say.off(calendars(all)[0].name) };
-      if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); shownDay = asked.when ?? ''; return { reply: beside(reply) }; }
+      if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx, own && asked.do === 'next' ? (start) => besideCalendar(ctx, asked, Date.now(), start) : null); followable = Date.now(); shownDay = asked.when ?? ''; return { reply: beside(reply) }; }
       const conn = c.list().find((x) => x.id === asked.id);
       if (!conn) return { reply: say.none };
       if (!may(conn)) return { reply: say.off(conn.name) };

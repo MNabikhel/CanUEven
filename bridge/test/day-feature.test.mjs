@@ -65,6 +65,12 @@ test('without a calendar the reminders of the glasses, the saved ones and the ti
   assert.match(ownAnswer(said(dir, { timers: [{ label: 'rice', seconds: 1200, left: 600, paused: true }] }), { do: 'day', when: 'today' }, NOW), /18:00 {2}Bins\npaused {2}Timer: rice\n/, 'one that is paused has no time');
 });
 
+test('beside a calendar, a phone in another time zone: its day can be another one, so the day is named', (t) => {
+  const ctx = said(folder(t, { items: [{ id: 'a', at: Date.UTC(2026, 11, 31, 1), label: 'Call Sam' }] })), now = Date.UTC(2026, 11, 29, 20), here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const got = besideCalendar({ ...ctx, zone: here === 'Asia/Tokyo' ? 'America/New_York' : 'Asia/Tokyo' }, { do: 'day', when: 'tomorrow' }, now);
+  assert.match(got, /^Your reminders, by your phone's clock:\nTomorrow, \w+ \d+ December\n\d+:00 {2}Call Sam$/);
+});
+
 test('with nothing there it is said plainly, and the computer does not claim to know what runs on the glasses', (t) => {
   const ctx = said(folder(t, { items: null })), desk = said(ctx.folder, { desk: true });
   assert.match(ownAnswer(ctx, { do: 'next', when: '' }, NOW), /^No reminder or timer is set\.\nSay "remind me at three to call Sam", or connect your calendar/);
@@ -99,6 +105,16 @@ test('with a calendar the reminders of the day stand under it, and a question th
   assert.match(await say('and tomorrow?'), /Your reminders:\n9:00 {2}Call Sam$/);
   assert.match(await say('我明天有什么安排？'), /你的提醒：\n9:00 {2}Call Sam$/);
   for (const text of ['What is on my calendar tomorrow?', 'do I have any meetings tomorrow', 'am I free tomorrow', 'What is next?', '我明天有什么会议']) assert.doesNotMatch(await say(text), /Call Sam|reminder|提醒/, text);
+});
+
+test('with a calendar "what is next?" names one\'s own reminder that comes before the next appointment, and only then', async (t) => {
+  const dir = folder(t, { items: [] }); await connectorsFor(dir).addExample();                 // its next one is never less than a minute away
+  const say = async (text, timers) => { const ctx = said(dir, { text, timers, zh: /[\u3400-\u9fff]/u.test(text), cfg: { provider: { cloud: false, name: 'LM Studio' } } }); return (await connect.run(await connect.match(text, ctx), ctx)).reply; };
+  const soon = { label: 'Bins', seconds: 60, left: 30, remind: true }, later = { ...soon, label: 'Late', left: 3 * 86400 }, rice = { label: 'rice', seconds: 60, left: 20 };
+  assert.match(await say('What is next?', [soon, later, rice]), /^Your reminders:\n(?:Tomorrow, .+\n)?\d+:\d\d {2}Bins\n\n(?:Coffee with Priya|Call the plumber)\n/);
+  assert.match(await say('What is next?', [soon, { ...soon, label: 'Pills', left: 40 }]), /Bins\nand 1 more\n\n/);
+  assert.match(await say('接下来有什么？', [soon]), /^你的提醒：\n[^]*Bins\n\n/);
+  for (const [text, timers] of [['What is next?', [later, rice]], ['When is my next meeting?', [soon]]]) assert.doesNotMatch(await say(text, timers), /reminder|Bins|Late|rice/, text);
 });
 
 test('in the chat on the computer "what\'s next?" after an answer of the AI is about that talk', async (t) => {

@@ -38,24 +38,26 @@ function mine(ctx, asked, timers, now = Date.now()) {
   const fits = (i) => !days || (i.paused ? first === today : i.day >= first && i.day <= dayText(last) && (!hours || (i.hour >= hours[0] && i.hour < hours[1])));
   const all = [...runsNow(ctx, now).filter((t) => timers || !t.timer), ...saved].map((i) => ({ at: i.at, paused: Boolean(i.paused), day: dayText(there(i.at)), hour: there(i.at).getHours(), time: timeIn(i.at, ctx), name: i.timer ? say.timer(i.label) : String(i.label || say.reminder) }))
     .filter(fits).sort((a, b) => a.paused - b.paused || a.at - b.at).filter((i) => { const k = `${i.name}|${i.day}|${i.time}`; return !seen.has(k) && seen.add(k); });       // the same one on the glasses and in the file
-  return { all, why, soon: first === today, what: days ? spelled(first, days, hours, ctx.zh, there(now).getTime()) : '' };
+  return { all, why, today, soon: first === today, what: days ? spelled(first, days, hours, ctx.zh, there(now).getTime()) : '' };
 }
 /** Is anything there for it? */
 export const hasOwn = (ctx, asked) => mine(ctx, asked, true).all.length > 0;
 const MOST = 8, cut = (t) => { const all = [...t]; return all.length > 70 ? `${all.slice(0, 67).join('').trimEnd()}...` : t; };
 /** The lines, under their day when there are several days, or when it is not said above. */
-function lines(all, ctx, days, now) {
+function lines(all, ctx, days, now, most = MOST) {
   const say = words(ctx), there = wallClock(ctx.zone)(now), here = new Date(there.year, there.month - 1, there.day, 12).getTime(), out = []; let day = '';
-  for (const i of all.slice(0, MOST)) {
+  for (const i of all.slice(0, most)) {
     if (days && !i.paused && i.day !== day) { if (day) out.push(''); day = i.day; out.push(dayName(day, ctx.zh, here)); }
     out.push(`${i.paused ? say.paused : i.time}  ${cut(i.name)}`);
   }
-  return [...out, ...(all.length > MOST ? [say.more(all.length - MOST)] : [])];
+  return [...out, ...(all.length > most ? [say.more(all.length - most)] : [])];
 }
-/** Under the calendar's answer about a day: the reminders of that day, or ''. One typed on the computer does not know what runs on the glasses. */
-export function besideCalendar(ctx, asked, now = Date.now()) {
-  const say = words(ctx), { all, why } = mine(ctx, asked, false, now), one = daysOf(asked.when, now)?.days === 1;
-  return [...(all.length ? [!knows(ctx) ? say.mineHere : zoneLine(ctx) ? say.minePhone : say.mine, ...lines(all, ctx, !one, now)] : []), ...(why ? [notShown(why, ctx)] : [])].join('\n');
+/** Beside the calendar's answer: the reminders of the day asked about, or for "what is next?" the first of those that come before the next
+ *  appointment (until); or ''. One typed on the computer does not know what runs on the glasses. */
+export function besideCalendar(ctx, asked, now = Date.now(), until = Infinity) {
+  const say = words(ctx), next = asked.do === 'next', got = mine(ctx, asked, false, now), all = next ? got.all.filter((i) => !i.paused && i.at <= until) : got.all, why = next ? '' : got.why, zone = zoneLine(ctx);
+  const days = zone || (next ? all[0]?.day !== got.today : daysOf(asked.when, now)?.days !== 1);        // in another time zone "tomorrow" can be another day
+  return [...(all.length ? [!knows(ctx) ? say.mineHere : zone ? say.minePhone : say.mine, ...lines(all, ctx, days, now, next ? 1 : MOST)] : []), ...(why ? [notShown(why, ctx)] : [])].join('\n');
 }
 const knows = (ctx) => Boolean(ctx.tools && !ctx.desk);
 /** The whole answer when no calendar is connected. */
