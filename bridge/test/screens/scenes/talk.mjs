@@ -92,6 +92,16 @@ async function captions(lang, zh, L, snap) {
   g = await on(0, { listen: true }); snap('along-on', g, 'listening along: almost empty');
   g.onSound(voice(2000)); g.t += 30 * 60000 - 45000; g.onSound(hush(100)); g.tools.tick(); snap('along-ends', g);
 
+  // a timer is up, and a second one: told beside "the microphone is on", until a swipe down
+  const timer = (x, seconds, label) => x.tools.behind({ kind: 'timer', do: 'start', seconds, label, lang });
+  for (const listen of [false, true]) {
+    const name = listen ? 'along' : 'cap', x = rig(lang, { free: () => !x.onSound, reply: (what) => (what.startsWith('captions-hear') ? { text: SAID[1], lang, held: HELD[1] } : { lines: [SAID[1]], here: true, words: '', after: '' }) });
+    timer(x, 5, L('pasta', '意大利面')); timer(x, 20, L('take the bread out of the oven', '把面包从烤箱里拿出来'));
+    x.tools.take(start(listen)); x.tools.tap(); await settle(); x.onSound(hush(2400)); x.onSound(voice(2000)); x.onSound(hush(1100)); x.t += 6000; await settle(); x.tools.tick(); snap(`${name}-due`, x, 'a timer is up');
+    if (!listen) { x.tools.tap(); await settle(); snap('cap-due-missed', x, 'what was missed, with a timer that is up'); x.tools.tap(); }
+    x.t += 15000; x.onSound(hush(100)); x.tools.tick(); snap(`${name}-due-two`, x, 'a second one is up');
+  }
+
   // what a tap brings up: what was missed
   g = await on(5, { reply: (name) => (name === 'captions-missed' ? never() : null) }); g.tools.tap(); await settle(); snap('cap-missed-busy', g);
   const missed = async (id, r, note) => { const x = await on(6, { reply: (name) => (name === 'captions-missed' ? r : null) }); x.tools.tap(); await settle(); snap(id, x, note); };
@@ -127,15 +137,18 @@ async function captions(lang, zh, L, snap) {
   await asked('along-asked-noanswer', GONE());
 
   // the microphone off, and why
-  for (const why of ['timer', 'left', 'worn', 'covered', 'display']) { g = await on(2); g.tools.rest(why); snap(`cap-off-${why}`, g); }
+  for (const why of ['left', 'worn', 'covered', 'display']) { g = await on(2); g.tools.rest(why); snap(`cap-off-${why}`, g); }
+  g = await on(8); g.tools.up(); g.tools.close(); snap('cap-off-tap', g, 'a double tap while reading back');
   g = await on(0); g.tools.rest('left'); snap('cap-off-empty', g, 'nothing had been said');
-  g = await on(8); g.tools.rest('timer'); snap('cap-off-long', g, 'off with much to read');
+  g = await on(8); g.tools.rest('left'); snap('cap-off-long', g, 'off with much to read');
   g = await on(2); g.t += 30 * 60000; g.tools.tick(); snap('cap-off-time', g);
   g = await on(2); g.onSound(hush(301000)); g.tools.tick(); snap('cap-off-quiet', g);
   g = await on(2); g.pass(7); snap('cap-off-sound', g);
   g = await on(2); g.reply = () => GONE(); await g.say(1); for (let i = 0; i < 4; i++) { g.onSound(hush(100)); g.t += 5000; await settle(); } snap('cap-off-lost', g);
   g = await on(2); g.reply = () => new Error(L('The speech model is still being fetched. Wait a minute, then start captions again.', '语音模型还在下载。请等一分钟，再重新打开字幕。'));
   for (let i = 0; i < 4; i++) { await g.say(1); g.t += 2000; } snap('cap-off-server-words', g, "the computer's own words as the reason");
+  g = await on(2); g.reply = () => GONE(); await g.say(1); for (let i = 0; i < 4; i++) { g.onSound(hush(100)); g.t += 5000; await settle(); }
+  g.reply = () => ({ text: SAID[4], lang, held: [] }); g.tools.tap(); await settle(); g.onSound(hush(2400)); g.onSound(voice(2000)); g.onSound(hush(1100)); await settle(); g.tools.tick(); snap('cap-again-gap', g, 'started again after a sentence was lost');
   g = await on(0, { mic: false }); snap('cap-off-mic', g);
   g = await on(0, { listen: true }); g.tools.rest('left'); snap('along-off', g);
 }

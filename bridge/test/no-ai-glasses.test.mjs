@@ -358,6 +358,26 @@ test('Home is not told of a failure when only an AI was missing, and is told whe
     { before: [[[{ heard: 'why', turn: 't0', lang: 'en' }], [{ error: 'Made up.' }]]], first: 'Made up' });
 });
 
+test('Home is not told of a failure when LM Studio was still starting or the hearing was still being fetched, and the glasses say what they said', async () => {
+  const told = async (last) => {
+    const r = await runPage({ ...quick, startingUntilAsked: true, asks: [[[last]]], steps: async (page) => {
+      await page.until('not ready', () => page.drawn().length === 1); page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2, 3]); page.tap();
+      await page.until('the message', () => page.drawn().some((t) => t.endsWith('Tap to try again.'))); await page.wait(150);
+    } });
+    assert.equal(r.failed, null); assert.ok(drawn(r).includes(`${last.error}\nTap to try again.`), JSON.stringify(drawn(r)));
+    return r.fetches.filter((f) => f.route === 'do/seen').map((f) => JSON.parse(f.body).asked).at(-1);
+  };
+  for (const error of ['LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.', 'Getting the speech model ready (a one-time download of about 243 MB, 40% done). Typed questions already work.']) assert.equal(await told({ error, soon: true }), '', error);
+  assert.equal(await told({ error: 'Made up.' }), 'failed', 'one that really failed');
+  // a sentence of Help that is finished by voice is heard by itself first
+  const HELP = { kind: 'touch', do: 'help', lang: 'en', groups: [{ id: 'apps', icon: 'spark', title: 'Your apps', about: 'a', items: [{ say: 'Make me an app that ...', start: 'Make me an app that ...', like: 'counts my push-ups', about: 'c' }] }] };
+  const help = async (last) => { const r = await runPage({ beatMs: 60000, recheckMs: 60000, tool: HELP, do: { 'touch-hear': last }, steps: async (page) => {
+    await page.until('ready', () => /ready/.test(page.last())); await window.askText('help'); await page.until('help', () => page.last().includes('> Your apps')); await page.wait(50); page.tap();
+    await page.until('the line', () => page.last().includes('> Make me an app')); await page.wait(50); page.tap(); await page.until('listening', () => /^Listening/.test(page.last())); page.audio([1, 2, 3]); page.tap(); await page.until('it was heard', () => page.sent('touch-hear')); await page.wait(200);
+  } }); assert.equal(r.failed, null); return r.fetches.filter((f) => f.route === 'do/seen').map((f) => JSON.parse(f.body).asked).at(-1); };
+  assert.equal(await help({ error: 'Made up.' }), 'failed'); assert.notEqual(await help({ error: 'Getting the speech model ready.', soon: true }), 'failed');
+});
+
 // ---- a wish for an app that a model has to build, with nobody there to build it ----
 const FIT = (text) => wrap(text, LINE_WIDTH, 99).length <= LINES - 4;
 test('with no AI chosen, a wish for an app is told at once that nothing is built, wherever it is made; it waits under Apps, once', async () => {
@@ -421,17 +441,4 @@ test('nobody there to build it: a server that is off, a model that is still comi
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const e of [off, none]) for (const change of [false, true]) assert.ok(FIT(notBuilt(e, lang, change)), notBuilt(e, lang, change));
   assert.match(notBuilt(off, 'en'), /the AI, and it is not ready\. Home in CanUEven on the computer says what to do\./);
   assert.match(notBuilt(none, 'zh-Hant', true), /^還沒有修改：這需要 AI，還沒有選好。/);
-});
-
-test('Home is not told of a failure when LM Studio was still starting or the hearing was still being fetched, and the glasses say what they said', async () => {
-  const told = async (last) => {
-    const r = await runPage({ ...quick, startingUntilAsked: true, asks: [[[last]]], steps: async (page) => {
-      await page.until('not ready', () => page.drawn().length === 1); page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2, 3]); page.tap();
-      await page.until('the message', () => page.drawn().some((t) => t.endsWith('Tap to try again.'))); await page.wait(150);
-    } });
-    assert.equal(r.failed, null); assert.ok(drawn(r).includes(`${last.error}\nTap to try again.`), JSON.stringify(drawn(r)));
-    return r.fetches.filter((f) => f.route === 'do/seen').map((f) => JSON.parse(f.body).asked).at(-1);
-  };
-  for (const error of ['LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.', 'Getting the speech model ready (a one-time download of about 243 MB, 40% done). Typed questions already work.']) assert.equal(await told({ error, soon: true }), '', error);
-  assert.equal(await told({ error: 'Made up.' }), 'failed', 'one that really failed');
 });

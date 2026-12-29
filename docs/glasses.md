@@ -184,7 +184,7 @@ from one card to the next. A long text or a list is swiped through first.
   goes into that field, as always.
 
 **Timers.** A timer runs on while you do other things, takes the display when time is up (while an
-answer is on its way, right after it; until then its name stands below), and its ring blinks. A swipe up puts a minute on; with one
+answer is on its way, right after it; until then its name stands below; while captions run, after them), and its ring blinks. A swipe up puts a minute on; with one
 timer a swipe down takes one off, with several it shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
 at most twelve hours ahead. If that would be on another day, or late at night, it sets nothing and
@@ -250,6 +250,11 @@ The bottom line says what a touch does: swipe up for all the words, down at thei
 again, tap to go back. After two minutes it goes away by itself. The top line says "MIC ON" while the
 microphone is on, for 30 minutes at most. It does not know who is speaking, and several voices at once
 come out badly. What others say is never sent to a cloud service.
+A timer or a reminder that comes due does not end them. The top line says it beside "MIC ON" ("Time is up: Pasta")
+until a swipe down says that you saw it, and the whole message comes when the captions end.
+A double tap ends captions and forgets the text. Made while you read what you missed, or read back, it switches
+the microphone off and leaves the text to read, for five minutes or until the next double tap. Swipe up there for what
+was said before, also when the microphone went off by itself.
 
 **Speak without notes.** Write points or a whole script on **My things**, under **Talks**.
 Points tick themselves off as you say them; a script moves along with your voice. A double

@@ -385,8 +385,8 @@ test('a key on Home: whose it is, the screen before the company, one request, an
   h.type('hello'); assert.equal(els['home-key-part'].hidden, true); assert.match(said(), /^CanUEven does not recognise this key\. Check that all of it was copied, or choose the service in Settings\.$/);
   assert.equal(els['use-cloud-line'].hidden, false, 'the sentence names Settings, so the way there stands under it'); h.type('sk-'); assert.equal(els['use-cloud-line'].hidden, true); h.type('hello');
   // refused by the company: its own sentence, and the key stays to be put right
-  answer = async () => { throw new Error('OpenAI did not accept the API key. Check it in the settings.'); };
-  h.type(' sk-wrong '); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Check it in the settings.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
+  answer = async () => { throw new Error('OpenAI did not accept the API key. Copy the whole key again and paste it.'); };
+  h.type(' sk-wrong '); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Copy the whole key again and paste it.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
   assert.match(read('panel.js'), /note\('home-key-note', e\.message, 'bad'\);\s+\$\('home-key-use'\)\.scrollIntoView/, 'what went wrong moved the button under the chat');
   answer = async () => ({ provider: 'openai' }); h.type('sk-right'); const going = els['home-key-use'].onclick(); assert.equal(els['home-key'].readOnly, true); await els['home-key-use'].onclick(); await going;
   assert.deepEqual(sent, [['settings', { provider: 'openai', model: '', apiKey: 'sk-wrong', cloudOk: true }], ['settings', { provider: 'openai', model: '', apiKey: 'sk-right', cloudOk: true }]]);
@@ -397,7 +397,7 @@ test('a key on Home: whose it is, the screen before the company, one request, an
   // with Work IQ on there is no field, only the way to Settings
   h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
   assert.ok(screen('home').indexOf('id="home-key-box"') < screen('home').indexOf('id="use-cloud">More choices in Settings')); assert.match(screen('home'), /<\/div>\s*<p[^>]*><button[^>]*id="use-cloud">More choices in Settings/, 'outside the part that goes away');
-  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
+  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', ...['OpenAI', 'Anthropic'].map((c) => `${c} did not accept the API key. Copy the whole key again and paste it.`), 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
     'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask your question again.`)]) assert.ok(chinese(t(x)), x);
 });
 
@@ -563,6 +563,7 @@ test('a wish from before an AI was chosen waits: first the button that chooses o
   assert.match(words($('app-part')), /Choose an AI/); pc.model = { ok: true }; await own.refresh();
   assert.match(words($('app-part')), /There is an AI now, so this can be changed\.[^]*Change it/);
 }));
+
 for (const [provider, key, model] of [['anthropic', 'ANTHROPIC_API_KEY', 'claude-opus-5-6'], ['openai', 'OPENAI_API_KEY', 'gpt-5'], ['copilot', 'COPILOT_REQUESTS_KEY', 'gpt-5']]) {
   test(`while "On this computer" is marked and not saved, nothing goes to the service from before: ${provider}`, () => ownScreen(async ({ own, pc, $, words, act }) => {
     pc.env = { BUILD_PROVIDER: provider, BUILD_MODEL: model, [key]: 'made-up' };
@@ -675,9 +676,9 @@ const table = [
   ['the hearing is missing', { health: { ...good, ok: false, stt: { ok: false, error: 'It is missing.' } }, pc: pc() }, 'fault', /^It is missing/],
   ['the phone is not asked yet', { health: good, pc: null }, 'starting', /./],
   ['the first day', { health: good, pc: pc() }, 'first', /This computer is ready/],
-  ['... and nothing comes', { health: good, pc: pc(), openFor: 100000 }, 'first', /firewall is the usual reason: open "It does not connect"/, true],
+  ['... and nothing comes', { health: good, pc: pc(), codeFor: 245000 }, 'first', /firewall is the usual reason: open "It does not connect"/, true],
   ['the phone was here', { health: good, pc: pc({ phoneSeenAt: now - 9e5 }) }, 'away', /Scan the code again/],
-  ['a new day', { health: good, pc: pc(), before: true, openFor: 100000 }, 'away', /Scan the code again/],
+  ['a new day', { health: good, pc: pc(), before: true, codeFor: 245000 }, 'away', /Scan the code again/],
   ['an old code', { health: good, pc: pc({ phoneSeenAt: now - 9e5, phoneOldCodeAt: now - 1000 }) }, 'away', /old code/, true],
   ['only this computer', { health: good, pc: pc({ targets: [], localOnly: true }) }, 'blocked', /no connections from other devices/],
   ['no network', { health: good, pc: pc({ targets: [] }) }, 'no network', /Connect this computer to Wi-Fi/],
@@ -890,8 +891,8 @@ test('while the AI is on its way Home already shows the code, or says what the p
     // a page that has just opened has not said yet whether it has the glasses: the code does not go away for that moment
     const opening = at(input, { pc: here, setup: { glasses: '' } }); assert.equal(opening.code, true, name); assert.doesNotMatch(opening.lead, /work already/, name);
     // nothing comes for a while: the usual reasons are said now, in the words that stand there when all is ready, so the code does not move then
-    const long = at(input, { pc: pc(), openFor: 91000 }); assert.deepEqual([long.code, long.stuck], [true, true], name); assert.match(long.lead, /^No phone has reached this computer yet\..*firewall/, name); assert.ok(chinese(inZh(long.lead)));
-    assert.equal(long.lead, at({ health: good }, { pc: pc(), openFor: 91000 }).lead, name);
+    const long = at(input, { pc: pc(), codeFor: 245000 }); assert.deepEqual([long.code, long.stuck], [true, true], name); assert.match(long.lead, /^No phone has reached this computer yet\..*firewall/, name); assert.ok(chinese(inZh(long.lead)));
+    assert.equal(long.lead, at({ health: good }, { pc: pc(), codeFor: 245000 }).lead, name);
     // the phone's camera opened it: what to do about that is said now, not after a download of an hour
     const camera = at(input, { pc: here, setup: { glasses: 'browser' } }); assert.deepEqual([camera.code, camera.stuck], [true, true], name); assert.match(camera.lead, /tap Scan QR there/, name);
   }
@@ -904,6 +905,16 @@ test('while the AI is on its way Home already shows the code, or says what the p
     const is = at(input, { pc: pc() }); assert.deepEqual([is.state, is.code], [state, true]); assert.match(is.lead, /^(LM Studio did not start|The disk is full)\.$/);
     assert.ok(!at(input, { pc: here, setup: { glasses: 'glasses' } }).code); assert.ok(!at(input, { pc: pc({ targets: [] }) }).code);
   }
+});
+
+test('the advice about Wi-Fi and firewall waits for minutes of the code in sight, not for the page being open', () => {
+  const stood = setup.codeStood(); let at = 0, sum = 0;
+  const look = (shown, seconds) => { for (let i = 0; i < seconds; i += 3) { at += 3000; sum = stood(shown, at); } return sum / 1000; };
+  assert.equal(look(false, 600), 0, 'no network, or another screen: there is no code to scan');
+  assert.equal(look(true, 3), 0); assert.equal(look(true, 99), 99);
+  look(false, 3); assert.equal(look(false, 600), 102, 'hidden: it waits'); look(true, 3); assert.equal(look(true, 60), 162, 'shown again: it counts on');
+  at += 8 * 3600000; sum = stood(true, at); assert.equal(sum / 1000, 172, 'a computer that slept: next to nothing');
+  assert.match(read('panel.js'), /\n  codeFor = stood\(!\$\('home'\)\.hidden && !\$\('connect'\)\.hidden\);/); assert.match(read('panel.js'), /homeState\(\{ [^\n]*, codeFor \}\)/);
 });
 
 test('while no AI is chosen Home notices the glasses, and says what they can do and what questions need', () => {

@@ -428,7 +428,7 @@ see [Apps](apps.md).)
 2. While nothing answers your questions yet, press **Choose an AI** on **Home** and paste the key under
    **Claude or ChatGPT**. CanUEven sees whose key it is. Press
    **Use Claude** or **Use ChatGPT**. A window then says what this means for your privacy. Press **Use Claude**
-   or **Use ChatGPT** there to go on, or **Stay with LM Studio** to change nothing.
+   or **Use ChatGPT** there to go on, or **Change nothing** (where LM Studio is in use: **Stay with LM Studio**).
    The key is tried, then saved, and you can go on with step 4. (With Work IQ on, or to choose
    the model yourself, use Settings as in step 3.)
 3. At any other time: in **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)** and paste

@@ -24,7 +24,6 @@ export const ZH = {
   'LM Studio is starting its server. This can take a minute; this screen notices by itself when it is on.': 'LM Studio 正在启动服务器。可能要一分钟，好了这个页面会自动更新。',
   'LM Studio is taking a long time to start its server, and may still be starting. Wait a minute. If it does not start, open LM Studio, go to the Developer tab and switch the server on.': 'LM Studio 启动服务器花了很久，可能还在启动。请等一分钟。如果没有启动，请打开 LM Studio，在 Developer 页里打开服务器。',
   'This computer did not let CanUEven open LM Studio. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on.': '这台电脑不允许 CanUEven 打开 LM Studio，可能是安全设置挡住了。请自己打开 LM Studio，在 Developer 页里打开服务器。',
-  "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on.": '这台电脑不允许 CanUEven 运行 LM Studio 的命令行工具，可能是安全设置挡住了。请自己打开 LM Studio，在 Developer 页里打开服务器。',
   "CanUEven could not run LM Studio's command-line tool. Open LM Studio yourself, go to the Developer tab and switch the server on.": 'CanUEven 无法运行 LM Studio 的命令行工具。请自己打开 LM Studio，在 Developer 页里打开服务器。',
   'LM Studio is not in use: a cloud service is chosen in Settings.': '现在没有使用 LM Studio：“设置”里选的是云端服务。', 'LM Studio could not start the download. Download a chat model in its Discover tab instead.': 'LM Studio 无法开始下载。请在它的 Discover 页里下载一个聊天模型。',
   'LM Studio could not finish the download. Check the internet connection and the free disk space, then try again.': 'LM Studio 没能下载完。请检查网络连接和磁盘空间，然后再试。',

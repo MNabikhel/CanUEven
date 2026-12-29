@@ -159,6 +159,10 @@ export function keyToTry(input, env) {
   return { which, service, key };
 }
 
+/** Why a key was refused, for the screen it was pasted on just now. The glasses and the phone say later on: check it in the settings.
+ *  Not when the service knows the key and does not allow this (e.known: a permission, a country): copying it again changes nothing. */
+export const refusedKey = (e, typed) => (String(typed ?? '').trim() && !e.known ? e.message.replace(/(did not accept the API key\.) Check it in the settings\.$/, '$1 Copy the whole key again and paste it.') : e.message);
+
 /** "Remove this key": the change for the settings file. Not while the key is in use: something else is chosen first,
  *  so that the glasses never end up without a model by this button. saved: what the settings file holds. builds: whose model builds the apps, or ''. */
 export function keyRemoval(which, env, saved, builds = '') {

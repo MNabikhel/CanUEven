@@ -386,6 +386,18 @@ test('the same while no AI is chosen: Home asks for the scan, with one button fo
   }
 });
 
+test('a computer that lets nobody run LM Studio\'s command-line tool: Home and the chat say what to do, without a button that can only fail', { skip: why || (process.platform === 'win32' && 'NOT CHECKED: Windows has no file that may not be run') }, async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' }, before: (dir) => { const bin = path.join(dir, '..', 'home', '.lmstudio', 'bin'); fs.mkdirSync(bin, { recursive: true }); fs.writeFileSync(path.join(bin, 'lms'), '#!/bin/sh\nexit 0\n', { mode: 0o644 }); } });
+  const page = await opened(t, w), start = page.locator('#start-lm'), other = page.locator('#fix-instead');
+  await start.click(); await until('it was refused', async () => /did not let CanUEven run LM Studio's command-line tool/.test(await page.locator('#lead').textContent()));
+  await until('the button is gone', async () => !(await start.isVisible())); assert.equal(await page.locator('#start-lm-help').isVisible(), false); assert.ok(await other.isVisible());
+  const chat = async (text, language) => (await w.post('chat/say', { text, language }, { from: 'pc', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}`, 'Sec-Fetch-Site': 'same-origin' } })).text;
+  for (const [text, language, says, button] of [['who built the Eiffel Tower?', 'en', /did not let CanUEven run/, /answers come from/i], ['how do i start the server', 'en', /Developer tab/, /answers come from/i], ['怎么启动服务器', 'zh', /Developer/, /回答/]]) {
+    const got = await chat(text, language); assert.match(got, says, text); for (const once of ['did not let CanUEven run', '不允许 CanUEven 运行']) assert.ok(got.trim().split('\n').every((l) => (JSON.parse(l).line?.text ?? '').split(once).length < 3), `${text}: said twice`); assert.doesNotMatch(got, /Start LM Studio's server|I can start it|启动 LM Studio (?:的)?服务器|我可以启动/, `${text}: ${got}`); assert.match(got, button, `${text}: ${got}`);
+  }
+  assert.deepEqual(page.faults, []);
+});
+
 test('LM Studio is off or cannot be started: Home also leads to where Claude or ChatGPT is chosen', { skip: why }, async (t) => {
   const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
   for (const [width, height, locale, words] of [[1200, 800, 'en-GB', 'Use Claude or ChatGPT instead'], [390, 800, 'zh-TW', '改用 Claude 或 ChatGPT']]) {
@@ -568,6 +580,31 @@ test('the first day: the code stands on Home before, during and after the downlo
   assert.equal(await page.locator('#qr').getAttribute('src'), src, 'nor drawn again');
   assert.ok(await page.locator('#no-connect').evaluate((e) => e.open), 'what was opened stays open');
   assert.deepEqual(page.faults, []);
+});
+
+test('no advice about a fault while somebody signs in at Even and looks for "Scan QR", nor after the computer slept; it comes when the code has stood for minutes', { skip: why }, async (t) => {
+  const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } }), page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: 'en-GB' });
+  t.after(() => page.close());
+  await page.clock.install(); await page.goto(`http://localhost:${w.port}/k/${KEY}/panel`);
+  const lead = () => page.locator('#lead').textContent(), pass = async (seconds) => { for (let s = 0; s < seconds; s += 3) { await page.clock.runFor(3000); await new Promise((r) => setTimeout(r, 20)); } };
+  await until('the code', async () => { await page.clock.runFor(1000); return page.locator('#qr').isVisible(); });
+  await pass(150); assert.equal(await lead(), 'This computer is ready.');
+  await page.clock.fastForward(3600000); await pass(6); assert.equal(await lead(), 'This computer is ready.', 'it slept for an hour');
+  await until('it is said now', async () => { await pass(15); return /^No phone has reached this computer yet\./.test(await lead()); });
+});
+
+test('a key that was refused is replaced by the next one that is pasted, on Home, in Settings and on Apps', { skip: why }, async (t) => {
+  const far = http.createServer((req, res) => { const right = req.headers.authorization === 'Bearer sk-right-one'; res.writeHead(right ? 200 : 401, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(right ? { object: 'list', data: [{ id: 'gpt-5', object: 'model' }] } : { error: { message: 'Incorrect API key' } })); });
+  await new Promise((r) => far.listen(0, '127.0.0.1', r)); t.after(() => { far.closeAllConnections(); far.close(); });
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', OPENAI_BASE_URL: `http://127.0.0.1:${far.address().port}/v1` } }), ctx = await browser.newContext({ locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage();
+  t.after(() => ctx.close()); page.setDefaultTimeout(9000);
+  const paste = async (field, key) => { await page.evaluate((x) => navigator.clipboard.writeText(x), key); await page.locator(field).click(); await page.keyboard.press('ControlOrMeta+V'); };
+  const twice = async (field) => { await paste(field, 'sk-wrong'); await paste(field, 'sk-right-one'); assert.equal(await page.locator(field).inputValue(), 'sk-right-one', field); };
+  await page.goto(`http://localhost:${w.port}/k/${KEY}/panel`); await page.locator('#home-ai').click(); await twice('#home-key');
+  await page.goto('about:blank'); await page.goto(`http://localhost:${w.port}/k/${KEY}/panel#settings`); await page.waitForFunction(() => document.querySelector('[name=provider][value=openai]')); await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('[name=provider][value=openai]').click()); await twice('#api-key');
+  // the field on Apps stands behind a choice; what is pasted there goes the same way
+  assert.equal(await page.evaluate(() => { const f = document.getElementById('build-key'); let all = false; f.select = () => { all = true; }; f.dispatchEvent(new Event('paste')); return all; }), true, 'Apps');
 });
 
 test('a question from the glasses while the AI is downloaded: how far it is, and what works now, which does', async (t) => {

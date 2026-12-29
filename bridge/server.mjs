@@ -39,8 +39,8 @@ import { makeProvider } from './providers.mjs';
 import { stopCopilot } from './copilot.mjs';
 import { firstOf, makerOf } from './copilot-models.mjs';
 import { fetchPart, partView, removePart, stopFetch, tidyPart } from './copilot-part.mjs';
-import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
-import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
+import { dataPaths, loadSettings, settingsUnseen, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, refusedKey, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
+import { startLmStudio, LMS_REFUSED, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
 import { say } from './app/say.mjs';
@@ -934,6 +934,7 @@ function chatNotNow(language, llm) {
   if (llm.ok || llm.none) return '';
   if (cfg.provider.cloud || !llm.code) return llm.error ?? '';
   if (llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) return LM_STARTING;
+  if (llm.code === 'unreachable' && lmsRefused()) return LMS_REFUSED;
   if (llm.code !== 'unreachable' && !(llm.code === 'no model' && lmComing())) return llm.error;
   const said = needsAi(llm, '', Math.max(0, ['en', 'zh', 'zh-Hant'].indexOf(language)));
   return llm.code === 'unreachable' && onThisComputer(cfg.llmUrl) ? said.split('\n')[0] : said;       // the chat has the button under it: with more lines the conversation would open over Home, where that button is
@@ -1172,6 +1173,8 @@ function lmOffer(seen) {
   // never one that cannot run here: on a very small computer nothing is offered (lib.mjs says what works instead)
   return seen.server && (seen.code === 'no model' || seen.model?.tooBig) && fitsMemory(usual.gb * 1e9, memoryHere()) ? { usual, smaller } : null;
 }
+/** This computer lets nobody start LM Studio's server from here: the person does it in LM Studio, or another AI answers. */
+const lmsRefused = () => lmStartWhy === LMS_REFUSED && !lmStudioStarting(cfg.llmUrl);
 async function lmStudioView() {
   const { provider } = cfg;
   if (provider.cloud) { lmAwaited = null; return { inUse: false }; }
@@ -1191,7 +1194,7 @@ async function lmStudioView() {
     low: offer && tooFull(free, offer.usual.gb) ? { freeGb: free < 1e9 ? Number((free / 1e9).toFixed(1)) : Math.round(free / 1e9), smaller: Boolean(offer.smaller) && tooFull(free, offer.smaller.gb) } : null,
     download: lmFetch ? { name, gb, state, got, total, perSecond, error } : null,
     // asked to start its server (when CanUEven started, or by the button) and not done yet
-    starting: !seen.server && lmStudioStarting(cfg.llmUrl),
+    starting: !seen.server && lmStudioStarting(cfg.llmUrl), refused: !seen.server && !unopened && !missing && lmsRefused(),
     startWhy: seen.server ? '' : lmStudioStarting(cfg.llmUrl)
       ? 'LM Studio is starting its server. This can take a minute; this screen notices by itself when it is on.' : unopened ? NOT_OPENED : lmStartWhy,
   };
@@ -1944,7 +1947,7 @@ async function applySettingsNow(input, overtaken) {
   const retire = (c) => { c?.provider.retire?.(); c?.builder.provider.retire?.(); };
   // the Work IQ program that was tried goes, and the one in use so far (if any) is the one in use again
   const programAsBefore = () => { if (cfg.workIq?.via === 'program') lookUpFor(cfg.workIq); else stopWorkIqProgram(); };
-  const bad = (e) => { retire(fresh); return overtaken.aborted ? tooLate() : Object.assign(new Error(e.message), { status: 400 }); };
+  const bad = (e) => { retire(fresh); return overtaken.aborted ? tooLate() : Object.assign(new Error(refusedKey(e, (input.build ?? input).apiKey)), { status: 400 }); };
   let fresh;
   try { fresh = readConfig(next); } catch (e) { throw bad(e); }
   // GitHub Copilot: the company behind the model is named everywhere, so a model is chosen and saved with the choice
@@ -2035,7 +2038,7 @@ async function cloudChoices(input) {
     provider = makeProvider({ ...env, PROVIDER: which, [service.keyName]: key, LLM_MODEL: '' });
     const models = await provider.choices();
     return { models, usual: service.usual, ...(which === 'copilot' ? { first: firstOf(models.map((m) => m.id)), left: { kept: models.kept, off: models.off, other: models.other } } : {}), best: bestOf(which, models.map((m) => m.id)) };
-  } catch (e) { throw Object.assign(new Error(e.message), { status: 400 }); } finally { provider?.retire?.(); }
+  } catch (e) { throw Object.assign(new Error(refusedKey(e, input.apiKey)), { status: 400 }); } finally { provider?.retire?.(); }
 }
 
 // Updates. Nothing here runs by itself: GitHub is contacted only when the owner presses a

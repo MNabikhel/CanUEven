@@ -1,7 +1,7 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
+import { homeState, homeFacts, codeStood, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
@@ -12,7 +12,6 @@ import { mirror } from './glasses/blocks.js';
 import { privacyOf } from './glasses/privacy.js';
 import { pageLanguage } from './glasses/language.js';
 
-const openedAt = Date.now();
 const $ = (id) => document.getElementById(id);
 $('late').hidden = true;                                       // the page came whole
 // The menu, Home and Try it in the language chosen in the menu (panel/screens.js). Their words are written here in
@@ -195,6 +194,7 @@ function speechGoes(h) {
     : at && at !== 'here' ? `Speech goes over the internet to ${at}, to be turned into text.` :'Speech is always turned into text on this computer: no audio is sent.';
 }
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
+const stood = codeStood(); let codeFor = 0;                    // how long the code has stood on Home
 let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, codeWaits = false;       // codeWaits: the code was opened before the glasses came
 // Home while no AI is chosen: the choice of one is a press away, or open where LM Studio waits to be opened. needsAi: something asked for one.
 let aiOpen = null, needsAi = false;
@@ -219,7 +219,7 @@ function drawStatus() {
   const getting = (noModel || tooBig) && fetching() ? `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}` : '';
   if (setup?.asked === 'answered' && !before) { before = true; try { localStorage.setItem('canueven-asked', '1'); } catch { /* it holds until the page is closed */ } }
   if (!came && evenAppCame(setup)) { came = true; try { localStorage.setItem('canueven-came', '1'); } catch { /* it holds until the page is closed */ } }
-  const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, openFor: Date.now() - openedAt }), { state } = now;
+  const now = homeState({ health: h, pc, setup, lm, getting, shortcut: hasShortcut(), platform: pc?.platform, before, codeFor }), { state } = now;
   if (!h) now.lead = howToStart();
   if (silent) { now.title = 'CanUEven is not answering'; now.lead = FROZEN; }
   // the title is a live region: it is written only when its words change
@@ -246,6 +246,7 @@ function drawStatus() {
   $('where-from').hidden = !aiShown() && (Boolean(h?.llm.ok) || !using($('where-from')));
   const shut = state === 'try first' && codeOpen ? noWayIn(pc) : null;      // no code to show: why, and what can be done
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }
+  codeFor = stood(!$('home').hidden && !$('connect').hidden);
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
   tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses, scan: scanAgain });
@@ -262,6 +263,7 @@ function drawStatus() {
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
+  $('start-lm').hidden = $('start-lm-help').hidden = Boolean(lm?.refused);      // pressing it again would be refused again: what to do stands above
   $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
   // LM Studio has no chat model: one that suits this computer is a button away
   const offer = (noModel || tooBig) && !fetching() ? lm.suggestion : null;
@@ -474,7 +476,9 @@ $('use-cloud').onclick = async () => {
 async function askToLeave(to, more = {}) {
   const { leaving } = await import('./panel/leaving.js');
   return leaving({ to, language: pageLanguage(), get: (route) => call(route), post: (route, data) => posted(route, data), forgotten: () => { wipeDisplay(); chat?.wipe?.(); },
-    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more });
+    local: !health?.llm?.cloud && (!settings?.provider || settings.provider === 'lmstudio'), ...(SERVICES[settings?.provider] ? { from: settings.provider } : {}), ...more,
+    ...(health?.llm?.none && !SERVICES[more.from] ? { from: '' } : {}),      // no LM Studio here, or never opened: there is none to stay with
+    ...(more.check ? { check: () => more.check().catch((e) => { throw new Error(inScreen(e.message)); }) } : {}) });      // that screen is not put into Chinese by itself
 }
 /** One that the settings file chose, so no button was pressed for it: said once, with the way back. */
 async function toldAlready() {
@@ -559,7 +563,7 @@ function drawLm() {
   check('lm-server', lm.server ? 'ok' : lmDoing === 'start' || lm.starting ? 'busy' : 'bad', lm.server ? 'Running.'
     : lm.get?.can === false ? CANNOT[lm.get.why] : lmDoing === 'start' ? 'Asking LM Studio to start it...' : lmError || lm.startWhy || (lm.missing ? 'LM Studio is not on this computer. Get it from lmstudio.ai and open it once, or choose ChatGPT or Claude above.' : 'Not running. Press the button, or open LM Studio.'));
   $('lm-server').hidden = lm.server;
-  $('lm-server-fix').hidden = lm.server || lm.missing || lm.unopened;
+  $('lm-server-fix').hidden = lm.server || lm.missing || lm.unopened || lm.refused;
   $('lm-start').disabled = busy;
   // the token: only when LM Studio asks for one, or Work IQ needs one
   $('lm-key').hidden = !lm.server || lm.token === 'accepted' || (lm.token === 'none' && !viaLm);
@@ -1508,6 +1512,7 @@ $('undo').addEventListener('click', (e) => {
 });
 $('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);
+for (const id of ['home-key', 'api-key', 'build-key']) $(id).addEventListener('paste', () => $(id).select());      // a pasted key takes the place of the one that was refused, which nobody can see behind the dots
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
 $('api-key').addEventListener('input', () => {                           // another key may see other models
   delete cloudLists[chosen()];

@@ -2315,13 +2315,14 @@ test('listening along: with the standard speech model no sound leaves the page b
   assert.deepEqual(r.fetches.filter((f) => /^(hear|ask-audio)/.test(f.route)).map((f) => f.body), [[]], 'asked once, without any sound');
 });
 
-test('tools: a timer that rings takes the display from captions, which are off and say why afterwards', async () => {
+test('tools: a timer that is up while captions run leaves the microphone and its sign on, and rings when they are closed', async () => {
   const r = await withCaptions(async (page) => {
     const says = (part) => page.until(part, () => document.getElementById('lens').textContent.includes(part));     // the timer is a picture on the glasses
     const captions = page.opts.tool; page.opts.tool = { kind: 'timer', do: 'start', seconds: 2, label: '', lang: 'en' }; window.askText('timer'); await says('Tap: pause');
     page.opts.tool = captions; window.askText('start captions'); await page.shows('Tap: start'); page.tap(); await page.shows('MIC ON');
-    await says("Time's up"); await new Promise((done) => setTimeout(done, 700));      // a person takes a moment to see the ring
-    page.tap(); await page.shows('A timer rang');
+    for (const end = Date.now() + 4000; Date.now() < end && !/Time is up/.test(page.drawn().at(-1));) { page.audio(new Array(3200).fill(0)); await page.wait(100); }
+    if (!/^● MIC ON {3}Time is up: /.test(page.drawn().at(-1))) throw new Error(page.drawn().at(-1));
+    page.doubleTap(); await says("Time's up");
   });
   assert.deepEqual(mic(r), [true, false]);
 });

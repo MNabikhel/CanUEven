@@ -259,7 +259,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       await r.body?.cancel().catch(() => {});
       throw Object.assign(new Error(NETWORK_PAGE(name)), { code: 'unreachable' });
     }
-    if (!plain && (r.status === 401 || r.status === 403)) throw Object.assign(new Error(says.denied), { code: 'token' });
+    if (!plain && (r.status === 401 || r.status === 403)) throw Object.assign(new Error(says.denied), { code: 'token', known: r.status === 403 });
     return r;
   }
 

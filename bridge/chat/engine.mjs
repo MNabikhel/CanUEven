@@ -232,11 +232,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // an AI was chosen and is not there now (its server is off, a refused key, a model that is still downloaded): its own reason, not "none is chosen"
   const reason = (state, language) => (!state.notNow || language === 'en' ? here(state.notNow).text : `${state.company ? `${pick(language, FIXED.noAnswer)}\n` : ''}${asScreens(language, state.notNow)}`);
   const words = (id, state, language) => {
-    const why = reason(state, language), instead = why && (id === 'no-ai' ? 'home.trouble' : (id === 'lm-model' && !state.mayFetch) || (id === 'lm-server' && (state.starting || state.answers === 'far')) ? 'home.model' : '');
-    return instead ? { en: why, zh: why, place: instead, ...(id === 'no-ai' ? { ways: ways(state, language, ['answers.from']) } : {}) } : help.words(help.book, id, state, language);
+    const why = reason(state, language), instead = why && (id === 'no-ai' ? 'home.trouble' : (id === 'lm-model' && !state.mayFetch) || (id === 'lm-server' && (state.starting || state.refused || state.answers === 'far')) ? 'home.model' : '');
+    return instead ? { en: why, zh: why, place: instead, ...(id === 'no-ai' || state.refused ? { ways: ways(state, language, ['answers.from']) } : {}) } : help.words(help.book, id, state, language);
   };
   /** The button there is already for an AI that is not there now: '' where there is nothing to press. */
-  const wayOut = (state) => (state.lm === 'off' && !state.starting && state.answers === 'here' ? 'home.start-lm' : state.mayFetch ? 'home.get-model' : ['token', 'model gone', 'no credit'].includes(state.code) ? 'answers.from' : '');
+  const wayOut = (state) => (state.lm === 'off' && !state.starting && state.answers === 'here' ? (state.refused ? 'answers.from' : 'home.start-lm') : state.mayFetch ? 'home.get-model' : ['token', 'model gone', 'no credit'].includes(state.code) ? 'answers.from' : '');
   /** Buttons that open these places, each place and each name once. */
   const buttonsTo = (places, language) => [...new Set(places.filter(Boolean).map(choice))].map((place) => placeButton(entryAt(place), language)).filter((b, i, all) => all.findIndex((x) => x.label === b.label) === i).slice(0, 3);
   /** Under the reason: what helps with it first (a refused key has its own help), then these places. */
@@ -469,7 +469,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const line = free ? null : helpLine(text, id, state, language);
       if (line) {
         const said = mine ? line : unsure(line, id, text, state, language), no = !mine && said !== line && state.ai === 'none' && !state.noCredit && asks(text);
-        // the reason first, then the steps that were asked for
+        // the reason first, then the steps that were asked for; once, where the reason says them itself
+        if (no && line.text === why) return keep(newLine(line));
         if (no && why) return keep(newLine({ ...said, text: `${why}\n${said.text}`, choose: [...ways(state, language), ...(said.choose ?? [])].slice(0, 3), offer: true }));
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
       }
