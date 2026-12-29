@@ -64,6 +64,7 @@ import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
 import { readReminders, switches } from './features/reminders.mjs';
 import { sightOn, waitsForTap, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
+import { convert as toTaiwan } from './features/taiwan.mjs';
 import { onStep } from './features/steps.mjs';
 import { shownApp } from './features/builder.mjs';
 import { countingTakes } from './features/counting.mjs';
@@ -1513,8 +1514,10 @@ let scripts = null;
 const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
+    // each is made when it is first needed: the one for Traditional takes a quarter of a second, and only who reads that needs it
+    let simple = null;
     scripts ??= await import('opencc-js').then((o) => ({
-      simplified: o.Converter({ from: 'tw', to: 'cn' }), traditional: o.Converter({ from: 'cn', to: 'tw' }),
+      simplified: (text) => (simple ??= o.Converter({ from: 'tw', to: 'cn' }))(text), traditional: toTaiwan,
     }));
   } catch {}                                                              // the converter is missing: text stays as it is
 }
@@ -1536,6 +1539,7 @@ async function inChosenScript(text, chinese) {
 async function warmUp() {
   await speechModels.get(cfg.sttModel)?.catch(() => {});
   await loadScripts();
+  scriptNow('汉', cfg.chinese);                                           // the characters this person reads
   for (const text of ['What is the capital of France?', '法国的首都是什么？']) {
     for (let twice = 0; twice < 2; twice++) for (const feature of FEATURES) {     // twice: a rule is made fast the second time it is used
       await new Promise(setImmediate);

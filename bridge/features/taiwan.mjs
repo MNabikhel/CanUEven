@@ -5,7 +5,8 @@ import * as OpenCC from 'opencc-js';
 import { TAIWAN } from '../glasses/traditional.js';
 
 let turn = null;
-const convert = (text) => (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(text);
+/** Only the characters. Making this converter takes a quarter of a second: there is one for all of CanUEven, made when it is first needed. */
+export const convert = (text) => (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(text);
 const HAN = /[\u3400-\u9fff]/;
 
 /** A sentence, or what a function makes of its values: a Chinese value is set aside first. */
