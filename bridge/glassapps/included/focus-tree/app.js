@@ -286,7 +286,7 @@ app({
     load(g); settle(g);
     if (found.ask && /today|今天/.test(found.say)) return today(g);
     if (found.ask && /this week|周|星期/.test(found.say)) return week(g);
-    if (/stop|停止/.test(found.say)) {                                      // as with a pause and a swipe down; with none that grows it is not mine
+    if (!found.ask && /stop|停止/.test(found.say)) {                                      // as with a pause and a swipe down; with none that grows it is not mine
       if (!run || run.done) return false;
       run.paused ??= now(g); view = 'run'; swipe(g, false); return remind(g);
     }

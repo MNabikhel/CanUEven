@@ -351,7 +351,7 @@ app({
   },
   said(g, words, found) {
     w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; drawn = ''; hop = gone = null;
-    if (/stop|停止/.test(found.say)) { if (!state.run) return false; stop(g); draw(g); return w.stopped; }
+    if (/stop|停止/.test(found.say)) { if (!state.run) return false; if (!found.ask) stop(g); draw(g); return found.ask ? undefined : w.stopped; }   // asked again after an undo: the run goes on
     if (!found.ask) {
       const t = readTime(found.text ?? ''), leave = t && moment(t, ms(g));
       if (!leave) return false; // not a time of day: not mine
