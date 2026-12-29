@@ -1394,8 +1394,8 @@ function finish(what) {
 }
 async function finishedBy(sound, id) {
   if (id) send(`hear/forget?id=${id}`, { method: 'POST', body: new Uint8Array(0) }, 10000, () => null).catch(() => {});   // the pieces the computer has already
-  const { heard = '', error } = await send('do/touch-hear', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: sound }, 90000, (r) => r.json(), asking?.signal);
-  if (error) throw new Error(error);
+  const { heard = '', error, soon } = await send('do/touch-hear', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: sound }, 90000, (r) => r.json(), asking?.signal);
+  if (error) throw Object.assign(new Error(error), { soon });
   const { start } = finishing ?? {};
   if (heard) finishing = null;
   return heard && finished(start, heard);
