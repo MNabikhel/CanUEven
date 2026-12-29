@@ -811,7 +811,9 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   kept and delete a thing they were shown, open your talks, ask about your papers and connected
   services, open and delete apps on the glasses, ask for new ones, read a reminder that has come
   due, set or remove one that was offered, take back what an order just did, and give the yes that
-  the glasses ask for. They cannot open the computer's screens or read keys. If a code got into the
+  the glasses ask for. The copy of your timers and lists they get only with the random mark of your phone, which
+  is in no code; but by leaving copies of their own, twelve or more, they can push yours out, and then a reload on
+  your phone starts empty. They cannot open the computer's screens or read keys. If a code got into the
   wrong hands, delete `bridge/.bridge-token` and start CanUEven again: every code handed out so far
   then stops working, on every way in.
 - **Deleted is not always gone.** The files are not encrypted by CanUEven. That is the job of the
