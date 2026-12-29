@@ -57,16 +57,13 @@ test('words can be read on every colour they stand on, light and dark (4.5 to 1)
 
 test('field borders, the focus ring, and the marks can be seen (3 to 1)', () => {
   enough('panel.html', 3, { edge: 'paper', ink: 'paper fill', paper: 'ink stop' });          // ink: the focus ring, the ring of a wait and a tick; paper: the sign in them
-  // the screens that are not rebuilt yet use their old names, each of them one of these colours
-  for (const [, name, is] of read('panel.html').match(/\.screen\[data-old\] \{([^}]*)\}/)[1].matchAll(/--([\w-]+): var\(--([\w-]+)\)/g)) assert.ok(['font', ...Object.keys(colours('panel.html')[0])].includes(is), `${name}: ${is}`);
+  // a colour whose name is given nowhere draws nothing: the notice that the glasses wait stood without its ground
+  const page = read('panel.html'), given = new Set([...(page + read('panel.js')).matchAll(/(--[\w-]+)['"]?\s*[:,]/g)].map((m) => m[1]));
+  assert.deepEqual([...new Set([...page.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))].filter((name) => !given.has(name)), []);
   enough('app.html', 3, { edge: 'paper', ink: 'paper fill' });
   enough('app/splash.html', 3, { ring: 'paper', go: 'line' });
-  // what the glasses wait for: its line has a ground, and its button looks like one. No live rule uses a colour that only the old screens have
-  const live = read('panel.html').match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\.screen\[data-old\][^{}]*\{[^{}]*\}/g, '');
-  const without = [...new Set([...live.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))].filter((name) => !live.includes(`${name}:`) && !read('panel.js').includes(name) && !read('panel/desk.js').includes(name));
-  assert.deepEqual(without, []);
-  const [, line] = read('panel.js').match(/wantLine\.className = '(\w+)'/), [, button] = read('panel.js').match(/wantGo\.className = '(\w+)'/);
-  assert.ok(live.includes(`.${line} .${button}:not(.next) { background: var(--paper)`), 'the button stands out from the ground of the line');
+  const [, line] = read('panel.js').match(/wantLine\.className = '(\w+)/), [, button] = read('panel.js').match(/wantGo\.className = '(\w+)'/);
+  assert.ok(page.includes(`.${line} .${button}:not(.next) { background: var(--paper)`), 'and its button stands out from that ground');
   // what is chosen in the menu has a line at the edge, not only another colour
   assert.match(read('panel.html'), /\.menu::before \{[^}]*background: var\(--ink\)/);
   // the camera of a phone needs the code on white, also on a dark screen

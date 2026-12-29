@@ -141,7 +141,7 @@ for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('clic
 // ---- the glasses wait for something to be connected (features/connect.mjs) ----------
 let wantSeen = '';
 const wantLine = document.createElement('p'), wantGo = document.createElement('button');
-wantLine.className = 'care'; wantLine.id = 'wanted-top'; wantLine.hidden = true; wantLine.setAttribute('role', 'status');
+wantLine.className = 'care small'; wantLine.id = 'wanted-top'; wantLine.hidden = true; wantLine.setAttribute('role', 'status');
 const wantText = document.createElement('span'); wantGo.type = 'button'; wantGo.className = 'btn';
 wantLine.append(wantText, ' ', wantGo); document.querySelector('main').prepend(wantLine);
 const goToWanted = async (wanted) => { wantLine.hidden = true; if ($('connectors').hidden) go('connectors'); await whenConnect.show(wanted); };

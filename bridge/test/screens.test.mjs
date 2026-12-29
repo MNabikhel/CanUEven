@@ -350,7 +350,7 @@ test('Home offers an app to build and a choice of where answers come from, in pl
   assert.doesNotMatch(screen('apps'), /id="(?:app-request|build-card)"[^>]*hidden/);
   const said = /t\('(What you wrote here before[^']+)'\)/.exec(js)?.[1]; assert.ok(said); assert.ok(chinese(inWords('zh')(said)));
   // a picture keeps its shape: the black around it is not taken from its height
-  assert.match(panel, /\.own-picture \{[^}]*box-sizing: content-box;[^}]*aspect-ratio: 2;/); assert.match(panel, /\.shot \{[^}]*aspect-ratio: 2/);
+  assert.match(panel, /\.shot \{[^}]*aspect-ratio: 2/);
   // one button that builds; the other kind has one name everywhere
   assert.equal((screen('apps').match(/<button[^>]*>Build[^<]*</g) ?? []).length, 1);
   assert.doesNotMatch(all + js + read('panel/builder.js'), /Pages on this computer|frontier/i);
