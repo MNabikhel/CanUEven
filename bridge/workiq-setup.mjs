@@ -47,9 +47,9 @@ export const WHY = {
 };
 /** What Save waits for, by the step that is next. */
 export const FIRST = {
-  terms: "To save, accept Microsoft's terms under Work IQ first, or check there that it answers.",
-  signin: 'To save, sign in to Microsoft under Work IQ, then check that it answers.',
-  check: 'To save, check under Work IQ that it answers.',
+  terms: "To save, accept Microsoft's terms or check Work IQ.",
+  signin: 'To save, sign in to Microsoft, then check Work IQ.',
+  check: 'To save, check Work IQ first.',
 };
 // In this order: a sentence about a missing consent also says "sign in", one about billing also says "Forbidden", and a
 // network that is gone is told as a failed sign-in too. 65004 is the person's own no to Microsoft's question.
@@ -68,6 +68,7 @@ export const kindOf = (words) => KINDS.find(([, form]) => form.test(String(words
  *  hold the year, or the day of the month (a day more or less: the computer that answers can be in another time zone). */
 export function holdsToday(text, now = Date.now()) {
   const days = [-1, 0, 1].map((d) => new Date(now + d * 24 * 60 * MINUTE));
+  if (/\b(?:error|failed|failure|exception|unable to|sorry)\b/i.test(String(text))) return false;      // a number in it is no date then
   return days.some((d) => new RegExp(`(?<!\\d)(?:${d.getFullYear()}|0?${d.getDate()})(?!\\d)`).test(String(text)));
 }
 
@@ -77,7 +78,7 @@ export function whyNotStarted(e) {
   if (/was not found on this computer/.test(e?.message ?? '')) return 'npx';
   if (code === 'ENOSPC' || code === 'EDQUOT') return 'full';
   if (/^E(?:401|403|407|451)$|CERT|SELF_SIGNED|UNABLE_TO/.test(code)) return 'blocked';
-  if (/^(?:ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|ERR_SOCKET)/.test(code)) return 'offline';
+  if (/^(?:ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|ERR_SOCKET|FETCH_ERROR)/.test(code)) return 'offline';
   if (/No compatible WorkIQ/i.test(words)) return 'unsupported';
   if (/Failed to start WorkIQ|blocked by (?:group policy|your)|EACCES|EPERM/i.test(words)) return 'held';
   return e?.slow || /did not start in time/.test(e?.message ?? '') ? 'slow' : 'silent';
@@ -96,11 +97,11 @@ export const signInLine = (command) => `start "Microsoft sign-in" /wait cmd /s /
 
 /** command(): the program's command as it is now. note(sentence): for the log. running(): started for a step, or not. */
 export function workIqSetup({ command, note = () => {}, make = toolProgram, platform = process.platform, start = spawn, wait = WAIT }) {
-  let step = 'terms', doing = null, why = '', signed = false, refused = false, passed = false;
+  let step = 'terms', doing = null, why = '', signed = false, refused = false, passed = false, went = '';      // went: the last step, if it ended well
   const byHand = () => !commandFor(command(), ['auth', 'login']);
   /** May Save start the program? A command of the owner's own is theirs: it has no steps here. */
   const ready = () => passed || byHand();
-  const view = () => ({ step, first: ready() ? '' : FIRST[step] ?? FIRST.check, doing: doing?.what ?? '', why: why && WHY[why], ...(byHand() ? { hand: true } : {}), ...(platform === 'win32' ? { windows: true } : {}) });
+  const view = () => ({ step, first: ready() ? '' : FIRST[step] ?? FIRST.check, doing: doing?.what ?? '', went, why: why && WHY[why], ...(byHand() ? { hand: true } : {}), ...(platform === 'win32' ? { windows: true } : {}) });
 
   /** The program for one step. It goes when the step is over: the one that answers questions is another. */
   async function withProgram(mine, use) {
@@ -159,18 +160,20 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
     go(what) {
       if (doing || byHand() || !steps[what] || (what === 'signin' && step === 'terms')) return view();      // no sign-in before the terms
       const mine = doing = { what, stopped: false, gone: new AbortController(), program: null, child: null };
-      why = '';
+      why = went = '';
       mine.done = Promise.resolve().then(() => steps[what](mine)).catch(() => 'silent').then((kind) => {
         if (mine.stopped) return;
-        why = kind; doing = null;
+        why = kind; went = kind ? '' : what; doing = null;
         note(kind ? `Work IQ, ${what}: ${WHY[kind]}` : { terms: "Microsoft's terms for Work IQ were accepted by a press in Settings", signin: 'The Microsoft sign-in window was closed', check: 'Work IQ answered the check' }[what]);
       });
       return view();
     },
     /** Called off by the person, or CanUEven is closing. What was reached before stays. */
-    stop() { const mine = doing; if (mine) { mine.stopped = true; doing = null; why = mine.sent && step === 'terms' ? 'unsure' : ''; end(mine); } return view(); },
+    stop() { const mine = doing; if (mine) { mine.stopped = true; doing = null; went = ''; why = mine.sent && step === 'terms' ? 'unsure' : ''; end(mine); } return view(); },
     /** Work IQ is in use through this program already: what is left is the check, unless that said the terms are missing. */
     inUse() { if (refused) return; passed = true; if (step === 'terms' && !doing) step = 'check'; },
+    /** A question or a save was told that the terms are missing: their button comes next. */
+    noTerms() { refused = true; passed = false; if (!doing) { step = 'terms'; why = 'licence'; } },
     ready,
     done: () => doing?.done ?? Promise.resolve(),
   };

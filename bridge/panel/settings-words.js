@@ -67,9 +67,9 @@ export const ZH = {
   'Nothing to set up in LM Studio.': '不用在 LM Studio 里设置。','Through LM Studio': '通过 LM Studio',
   "For when Work IQ is already set up there. Needs LM Studio's API token.": '适用于已经在那里设置好 Work IQ 的情况。需要 LM Studio 的 API 令牌。',
   // Work IQ, set up by presses (panel/workiq.js, workiq-setup.mjs)
-  "To save, accept Microsoft's terms under Work IQ first, or check there that it answers.": '要保存，请先在 Work IQ 下面接受 Microsoft 的条款，或者在那里检查它有没有回答。',
-  'To save, sign in to Microsoft under Work IQ, then check that it answers.': '要保存，请先在 Work IQ 下面登录 Microsoft，再检查它有没有回答。',
-  'To save, check under Work IQ that it answers.': '要保存，请先在 Work IQ 下面检查它有没有回答。',
+  "To save, accept Microsoft's terms or check Work IQ.": '要保存，请先接受 Microsoft 的条款，或检查 Work IQ。',
+  'To save, sign in to Microsoft, then check Work IQ.': '要保存，请先登录 Microsoft，再检查 Work IQ。',
+  'To save, check Work IQ first.': '要保存，请先检查 Work IQ。',
   "Getting Microsoft's program and passing on your yes. The first time this takes a few minutes.": '正在获取 Microsoft 的程序，并转达你的同意。第一次需要几分钟。',
   "Waiting for you in Microsoft's window. This page goes on when you are done.": '正在等你在 Microsoft 的窗口里完成登录。完成后，这个页面会继续。',
   "Asking Work IQ. This can take a few minutes. If Microsoft's window opens, sign in there.": '正在询问 Work IQ，可能需要几分钟。如果 Microsoft 的窗口打开了，请在那里登录。',

@@ -112,7 +112,7 @@ test('a yes whose reply is lost is not called refused, and a failure without its
   assert.equal((await c.press('signin')).json.doing, 'signin', 'another account can be tried after any failed check'); await c.settled();
   const now = Date.UTC(2026, 11, 29, 12);
   for (const yes of ['Today is December 29, 2026.', 'It is Tuesday the 29th.', '今天是2026年12月29日。', '29. Dezember', 'December 30']) assert.ok(holdsToday(yes, now), yes);
-  for (const no of ['', 'Something went wrong.', 'Error 5290', 'Task 82291 not found']) assert.ok(!holdsToday(no, now), no);
+  for (const no of ['', 'Something went wrong.', 'Error 5290', 'Task 82291 not found', 'Error at 2026-12-29T12:00:00Z', 'The request failed (29).']) assert.ok(!holdsToday(no, now), no);
 });
 
 test('the program says no to the yes: nothing is claimed', async () => {
@@ -193,7 +193,7 @@ test('Windows: signed in, and the program does not see it when CanUEven starts i
 
 test('why it did not start or answer, from the words of npm, of the starter and of Microsoft', () => {
   const npm = (code) => Object.assign(new Error('stopped'), { words: `npm error code ${code}\nnpm error something\n` });
-  for (const [code, kind] of [['E403', 'blocked'], ['E407', 'blocked'], ['SELF_SIGNED_CERT_IN_CHAIN', 'blocked'], ['UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'blocked'], ['ENOTFOUND', 'offline'], ['ECONNRESET', 'offline'], ['ENOSPC', 'full']]) assert.equal(whyNotStarted(npm(code)), kind, code);
+  for (const [code, kind] of [['E403', 'blocked'], ['E407', 'blocked'], ['SELF_SIGNED_CERT_IN_CHAIN', 'blocked'], ['UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'blocked'], ['ENOTFOUND', 'offline'], ['ECONNRESET', 'offline'], ['FETCH_ERROR', 'offline'], ['ENOSPC', 'full']]) assert.equal(whyNotStarted(npm(code)), kind, code);
   assert.equal(whyNotStarted(Object.assign(new Error('x'), { words: 'Failed to start WorkIQ: spawn UNKNOWN' })), 'held');
   assert.equal(whyNotStarted(Object.assign(new Error('x'), { words: 'No compatible WorkIQ binary found for your platform' })), 'unsupported');
   assert.equal(whyNotStarted(new Error('Could not start the Work IQ program: "npx" was not found on this computer.')), 'npx');
@@ -229,12 +229,12 @@ async function page(from = '../panel/workiq.js') {
 }
 
 test('the page: a tick taken back also stops the press that is still on its way, and a held Enter stops nothing', async () => {
-  const p = await page(); await p.part.look();
+  const p = await page(); await p.part.look(); await sleep(750);
   let letGo; p.held = new Promise((r) => { letGo = r; });
   p.button("I accept Microsoft's terms").onclick(); p.ticked = false; p.part.stop(); p.part.draw();
   p.held = null; letGo(); await sleep(20);
   assert.deepEqual(p.sent, ['workiq/terms', 'workiq/stop']);
-  p.ticked = true; p.part.draw(); p.button("I accept Microsoft's terms").onclick(); await sleep(20);
+  p.ticked = true; p.part.draw(); await sleep(750); p.button("I accept Microsoft's terms").onclick(); await sleep(20);
   p.button('Stop').onclick(); await sleep(20); assert.equal(p.sent.at(-1), 'workiq/terms', 'at once: the same Enter');
   await sleep(750); p.button('Stop').onclick(); await sleep(20); assert.equal(p.sent.at(-1), 'workiq/stop');
 });
@@ -242,9 +242,29 @@ test('the page: a tick taken back also stops the press that is still on its way,
 test('the page: "Work IQ answered" is said once it came, not after the tick was taken back and not from an earlier time', async () => {
   const p = await page(); p.now = { step: 'answered', doing: '', why: '' }; await p.part.look();
   assert.doesNotMatch(p.says(), /answered/); assert.match(p.says(), /Microsoft may bill it/); assert.ok(p.button('Sign in to Microsoft again'), 'another account can be chosen');
-  p.button('Check it').onclick(); await sleep(20); p.now = { step: 'answered', doing: '', why: '' }; await sleep(1100);
+  await sleep(750); p.button('Check it').onclick(); await sleep(20); p.now = { step: 'answered', doing: '', why: '', went: 'check' }; await sleep(1100);
   assert.match(p.says(), /Work IQ answered\. Press Save/);
-  p.part.stop(); p.part.draw(); assert.doesNotMatch(p.says(), /answered/);
+  assert.ok(p.button('Sign in to Microsoft again'), 'it may have been the wrong account');
+  p.part.stop(); p.part.draw(); assert.doesNotMatch(p.says(), /answered/); await sleep(750);
   p.button('Check it').onclick(); await sleep(20); p.down = true; await sleep(1100);
   assert.match(p.says(), /CanUEven is not running/, 'closed in the middle: said, not waited for'); await p.part.stop(); p.down = false; p.now = { step: 'check', doing: '' }; await sleep(1100);
+});
+
+test('the page: the keyboard is never brought onto the button that accepts, and a step is said to be done only when the computer says so', async () => {
+  const p = await page(); await p.part.look();
+  p.button('I set this up before: go to the check').onclick(); assert.notEqual(document.activeElement.tag, 'button', 'a held Enter asks nothing');
+  p.button('Back').onclick(); assert.notEqual(document.activeElement.tag, 'button', 'and accepts nothing');
+  // a click meant for Stop, as it turns into the button that accepts
+  const r = await page(); await r.part.look(); r.now = { step: 'check', doing: 'check', why: '' }; await r.part.look(); r.now = { step: 'terms', doing: '', why: 'x' }; await sleep(1050);
+  r.button("I accept Microsoft's terms").onclick(); await sleep(20); assert.deepEqual(r.sent, []); await sleep(750); r.button("I accept Microsoft's terms").onclick(); await sleep(20); assert.deepEqual(r.sent, ['workiq/terms'], 'a press of its own counts');
+  r.now = { step: 'terms', doing: '' }; r.part.stop();
+  const q = await page(); q.now = { step: 'check', doing: 'signin', why: '' }; await q.part.look(); q.now = { step: 'check', doing: '', why: '' }; await sleep(1100);
+  assert.doesNotMatch(q.says(), /sign-in is done/, 'stopped in another window, or CanUEven was opened again');
+});
+
+test('a save that finds the terms missing brings their button back', async () => {
+  const b = await bridge({ settings: 'WORK_IQ=1\nWORK_IQ_VIA=program\n' });
+  assert.equal((await b.ask('POST', 'settings', { provider: 'lmstudio', workIq: false })).status, 200);
+  assert.match((await b.ask('POST', 'settings', SAVE)).json.error, /press "I accept Microsoft's terms"/);
+  assert.equal((await b.ask('GET', 'workiq')).json.step, 'terms');
 });

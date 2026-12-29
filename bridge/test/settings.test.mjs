@@ -741,7 +741,7 @@ test('Save says what is still missing, and waits for the key and the Work IQ yes
   // Work IQ asks for its yes when it is switched on, and not again while it is on
   page.form.elements.provider.value = 'lmstudio'; $('workiq').checked = true; s.run('changed()'); assert.deepEqual(says(), ['To save, tick the box.', 'true']);
   // then for the steps with Microsoft's program, and for none of them where they do not apply
-  page.workIqNext = 'To save, check under Work IQ that it answers.'; $('workiq-ok').checked = true; s.run('changed()'); assert.deepEqual(says(), [page.workIqNext, 'true']); assert.equal(s.run('lacking()[0]'), 'workiq-setup-go');
+  page.workIqNext = 'To save, check Work IQ first.'; $('workiq-ok').checked = true; s.run('changed()'); assert.deepEqual(says(), [page.workIqNext, 'true']); assert.equal(s.run('lacking()[0]'), 'workiq-setup-next');
   page.form.elements.workiqVia.value = 'lmstudio'; s.run('changed()'); assert.deepEqual(says(), ['Not saved yet', 'false']); page.form.elements.workiqVia.value = 'program';
   page.settings.workIq.on = true; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false']);
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'); assert.match(js.slice(js.indexOf("form.addEventListener('submit'")), /const \[missing\] = lacking\(\);\s+if \(missing\) \{[^\n]*\$\(missing\)\.focus\(\); return; \}/, 'pressed all the same, it goes to what is missing');

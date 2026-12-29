@@ -33,7 +33,7 @@ import {
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
   openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
-import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION, WORK_IQ_PROGRAM } from './workiq.mjs';
+import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION, WORK_IQ_PROGRAM, LICENCE_FIRST } from './workiq.mjs';
 import { workIqSetup } from './workiq-setup.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
@@ -308,7 +308,8 @@ function lookUpFor(workIq) {
   if (workIq?.via !== 'program') return null;
   const shown = workIq.command.join(' ');
   if (workIqProgram?.shown !== shown) { workIqProgram?.stop(); workIqProgram = toolProgram(workIq.command); }
-  return programLookUp(workIqProgram, workIq);
+  const lookUp = programLookUp(workIqProgram, workIq), told = (f) => (...a) => f(...a).catch((e) => { if (e.message === LICENCE_FIRST) setUpWorkIq.noTerms(); throw e; });
+  return { ...lookUp, call: told(lookUp.call), check: told(lookUp.check) };      // the sentence names a button in Settings: it has to be there
 }
 function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
 /** The terms, the sign-in and the check in Settings, each on its own press (workiq-setup.mjs). */

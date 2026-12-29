@@ -67,7 +67,7 @@ sequenceDiagram
      an error, read it, then press a key.
    - **Check it.** One question, "What is today's date?", goes to Work IQ. Microsoft may bill it to
      your company. CanUEven shows only that an answer with a date came, or why not, and keeps no answer. If you signed in
-     with the wrong account, **Sign in to Microsoft again** stands beside it.
+     with the wrong account, **Sign in to Microsoft again** stands beside it, also after an answer: the date looks the same for every account.
 
    If you set the program up before, for GitHub Copilot for example, press **I set this up before:
    go to the check**. If the check says your company has not allowed it or has no billing set up,
