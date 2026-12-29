@@ -64,6 +64,7 @@
 //                     unless: an AbortSignal that calls it off, also while it waits for its turn
 //                     asIs: true leaves out the note "answer in Chinese" and keeps the characters as written
 //                     whole: true answers '' when the length limit cut the reply off, not half of it
+//                     free: a promise: once it is there, the next question no longer waits for the rest of this answer
 //   hear(pcm, languages)  a recording (16 kHz, 16-bit, mono) as text, in one of these languages
 //                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
