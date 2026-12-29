@@ -20,13 +20,15 @@
     "en": [
       { "say": "what (did I promise|have I promised|are my promises) [to do]", "ask": true },
       { "say": "what (did I promise|have I promised) {name}", "ask": true },
-      "I [just] promised {name} {text}"
+      "I [just] promised {name} {text}",
+      "(I|I've|I have) [just|already] (sent|brought|returned|finished) {text}"
     ],
     "zh": [
       { "say": "我[都]答应(了|过)[谁](什么|什么事|哪些事|做什么)", "ask": true },
       { "say": "我[都]有(什么|哪些)承诺", "ask": true },
       { "say": "我[都]答应(了|过){name}(什么|什么事|哪些事|做什么)", "ask": true },
-      "我[刚|刚刚]答应[了|过]{name}{text}"
+      "我[刚|刚刚]答应[了|过]{name}{text}",
+      "[我][已经|刚|刚刚|刚才]把{text}(发给|寄给|交给|还给){name}了"
     ]
   }
 }

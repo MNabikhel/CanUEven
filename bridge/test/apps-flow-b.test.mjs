@@ -9,7 +9,7 @@ const waiting = (a) => a.reminders.map((r) => clock(r.when)).sort();
 // ---- Promises
 test('Promises: what is promised for later today reminds you today, and the card says when', async () => {
   for (const [said, at, when, lang = 'en'] of [
-    ['call Anna at 4 today', day(14), '16:00'], ['call Anna today at 4', day(14), '16:00'], ['call Anna this afternoon', day(14), '15:00'], ['call Anna tonight', day(14), '19:00'], ['call Anna tonight at ten', day(9, 30), '22:00'], ['call Anna today', day(14), '17:00'], ['call Anna today', day(18), '20:00'], ['call Anna today', day(7), '9:00'],
+    ['call Anna at 4 today', day(14), '16:00'], ['call Anna today at 4', day(14), '16:00'], ['call Anna this afternoon', day(14), '15:00'], ['call Anna tonight', day(14), '19:00'], ['call Anna tonight at ten', day(9, 30), '22:00'], ['call Anna tonight at eleven fifty', day(14), '23:50'], ['call Anna today', day(14), '17:00'], ['call Anna today', day(18), '20:00'], ['call Anna today', day(7), '9:00'],
     ['send the budget by 5 today', day(14), '16:30'], ['send the budget today by 5', day(16, 45), '17:00'],
     ['今天下午四点给安娜打电话', day(14), '16:00', 'zh'], ['今晚给安娜打电话', day(14), '19:00', 'zh'], ['今晚十点给安娜打电话', day(9, 30), '22:00', 'zh'], ['今天五点前把预算发给小李', day(14), '16:30', 'zh'], ['今天下午四點給安娜打電話', day(14), '16:00', 'zh-Hant'],
   ]) {
@@ -38,6 +38,19 @@ test('Promises: the hour behind the day does not hide the day', async () => {
 });
 test('Promises: a promise just made says it is noted, kept is what you have done', async () => {
   const a = open('promises', { at: day(14) }); await a.start(); await a.say('call Anna'); await a.tap(); assert.match(a.text, /NOTED/); assert.doesNotMatch(a.text, /KEPT/);
+});
+test('Promises: saying that it is done ends the one promise with the same words, and nothing else', async () => {
+  const list = [['Send Priya the budget at 4', '2026-12-29'], ['The report (Anna)', '2026-12-31'], ['Send Tom the photos'], ['Finish the slides'], ['Call the school (morning)', '2026-12-30'], ['把预算发给小王（下午）', '2026-12-30']], kept = { items: list.map(([text, due = '']) => ({ text, due })) }, left = (k) => list.map(([t]) => t).filter((t) => !k.items.some((i) => i.text === t));
+  for (const [said, gone, only] of [['I sent Priya the budget', 0], ["I've just sent the budget to Priya.", 0], ['I sent Anna the report', 1], ['I finished the slides', 3], ['I called the school this morning', 4, 'open'], ['sent Tom the photos', 2, 'open'], ['我把预算发给小王了', 5], ['我刚把预算发给小王了。', 5]]) {
+    if (!only) { const r = await hears('promises', said, { at: day(9, 30), kept }); assert.ok(r?.mine, said); assert.deepEqual(left(r.kept), [list[gone][0]], said); assert.match(r.text, /Done\. Well kept!|做完了/); assert.ok(!r.reminders.some((x) => x.text.includes(list[gone][0]))); }
+    const a = open('promises', { at: day(9, 30), kept: structuredClone(kept) }); await a.start(); await a.say(said); assert.match(a.text, /Done\. Well kept![^]*Down: not done yet/, said); assert.deepEqual(left(a.kept), [list[gone][0]], said); await a.down(); assert.deepEqual(left(a.kept), [], 'and it comes back');
+  }
+  for (const said of ['I sent Priya the invoice', 'I sent the budget', 'I sent Priya', 'I sent Tom the budget', 'I sent Priya the budget but she lost it', 'I finished the slides for Anna', 'I finished school', 'I brought Anna flowers', '我把预算发给小李了', '我把照片发给小王了']) {
+    const r = await hears('promises', said, { at: day(9), kept }); assert.ok(!r || !r.mine, said);
+    const a = open('promises', { at: day(9), kept: structuredClone(kept) }); await a.start(); await a.say(said); assert.match(a.text, /Is this right\?/, said); assert.deepEqual(left(a.kept), [], said);
+  }
+  const twice = { items: [{ text: 'Send Priya the budget', due: '2026-12-29' }, { text: 'Send the budget to Priya', due: '' }] }; assert.ok(!(await hears('promises', 'I sent Priya the budget', { at: day(9), kept: twice })).mine, 'two that fit: neither');
+  assert.ok(!(await hears('promises', 'I sent Priya the budget', { at: day(9) })).mine, 'never used');
 });
 
 // ---- a calendar as a real one: it leaves out what is over

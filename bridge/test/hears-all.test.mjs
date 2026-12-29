@@ -65,7 +65,7 @@ const KEPT = {
   'last-time': () => ({ things: ['Watered the plants', 'Took my pill', 'Fed the cat', 'Changed the sheets', 'Called Grandma', '浇了花', '吃了药', '喂了猫', '换了床单'].map((name, i) => ({ name, times: [Date.now() - (i + 1) * DAY] })) }),
   'friend-sky': () => ({ people: ['Anna', 'Tom', 'Mary Ann', 'Mum', '小明', '妈妈', '志伟'].map(person) }),
   habits: () => ({ habits: [['Read ten pages', 'book'], ['Workout', 'weight'], ['Go for a walk', 'shoe'], ['Meditate', 'star'], ['冥想', 'star'], ['读十页书', 'book'], ['锻炼', 'weight']].map(([n, i]) => ({ n, i, d: [today - 1] })), away: [] }),
-  promises: () => ({ items: [{ text: 'Call the bank (Anna)', due: '' }, { text: '交报告（小明）', due: '' }] }),
+  promises: () => ({ items: [{ text: 'Call the bank (Anna)', due: '' }, { text: '交报告（小明）', due: '' }, { text: 'Send Priya the budget', due: '' }, { text: '把书还给小李', due: '' }] }),
   'work-bars': () => ({ work: { projects: ['Report', 'Mail', 'Website', '方案', '网站'].map((name, i) => ({ id: `p${i + 1}`, name })), sel: 'p1', since: Date.now() - 20 * 60000, seen: Date.now() - 60000, stopped: 0, days: {}, next: 5 } }),
   score: () => ({ sport: 'badminton', match: { sport: 'badminton', first: 0, points: '01', at: Date.now() - 60000 } }),
   // the assistant's apps
@@ -271,7 +271,10 @@ I promised Anna to call her tomorrow
 我都答应了什么
 我有哪些承诺
 我答应了小明什么
-我答应了小明周五交报告`,
+我答应了小明周五交报告
+I sent Priya the budget
+I've already sent the budget to Priya
+我把书还给小李了`,
   'work-bars': `Start working on the report
 Switch to working on Mail
 I started working on the website

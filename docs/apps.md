@@ -94,7 +94,7 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star, and the next open one comes by itself. A missed day takes nothing away. |
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
-| **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. It reminds you at nine on that day, and later the same day of what you promise for today: at the hour you said, if you said one. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
+| **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. It reminds you at nine on that day, and later the same day of what you promise for today: at the hour you said, if you said one. What is late or due today stands on its first screen. "I sent Priya the budget" ends that promise, if you say the same words. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
 | **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
 
 **For meetings**

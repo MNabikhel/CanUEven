@@ -70,8 +70,10 @@ function ofMonth(now, d, m, yearly, year) {
   if (between(now, x) < 0) x = new Date(now.getFullYear(), now.getMonth() + 1, d);
   return x.getDate() === d ? x : null;
 }
+/** An hour as it is said: "at 4", "by half past two", "before eleven fifty". */
+const AT = `(?:at|by|before) (?:(?:half|quarter|five|ten|twenty|twenty[ -]five) (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?|${UNITS.slice(1, 13).join('|')}|noon)(?:[ -](?:oh )?(?:five|ten|fifteen|twenty|thirty|forty|fifty)(?:[ -]five)?)?(?: ?[ap]\\.?m\\b\\.?| o'?clock)?`;
 /** "call Anna today at 4": the day before the hour at the end. */
-const LAST = new RegExp(`(?<!\\b(?:by|before|until|till|due|for) )\\b(today|tonight|this (?:morning|afternoon|evening)|(?:tomorrow|(?:(?:on|next|this) )?(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?: (?:morning|afternoon|evening|night))?),? ((?:at|by|before) (?:(?:half|quarter) past |quarter to )?(?:\\d{1,2}(?:[:.]\\d\\d)?|${UNITS.slice(1, 13).join('|')}|noon)(?: thirty)?(?: ?[ap]\\.?m\\b\\.?| o'?clock)?)(?=[\\s.!]*$)`, 'i');
+const LAST = new RegExp(`(?<!\\b(?:by|before|until|till|due|for) )\\b(today|tonight|this (?:morning|afternoon|evening)|(?:tomorrow|(?:(?:on|next|this) )?(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?: (?:morning|afternoon|evening|night))?),? (${AT})(?=[\\s.!]*$)`, 'i');
 /** Takes the day out of what was said: [the rest, the day or '', the part of the day]. A day with "by" or "on"
  *  before it is meant as the day; without, only at the beginning or the end ("send the March 15 report" is no day). */
 function dayIn(text, now) {
@@ -181,6 +183,18 @@ function withName(name) {
   const plain = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), there = /[\u4e00-\u9fff]/.test(name) ? new RegExp(plain) : new RegExp(`(?<!\\p{L})${plain}(?!\\p{L})`, 'iu');
   return items.filter((i) => there.test(i.text));
 }
+const DID = { sent: 'send', gave: 'give', brought: 'bring', returned: 'return', finished: 'finish', paid: 'pay', called: 'call', wrote: 'write', bought: 'buy', made: 'make', fixed: 'fix', booked: 'book' };
+const DONE = new RegExp(`^(?:I(?:'ve| have)? )?(?:(?:just|already) )?(${Object.keys(DID).join('|')}) (.+?)(?: (?:just now|today|yesterday|this (?:morning|afternoon|evening)))?[\\s.!]*$`, 'i'), ZH_DONE = /^我?(?:已经|已經|刚刚|剛剛|刚才|剛才|刚|剛)?把(.+)了[\s。！!.]*$/;
+/** The words of a promise that count, without its hour and in no order: "send the budget to Priya" is "send Priya the budget". */
+const bare = (text) => { const t = text.toLowerCase().replace(/’/g, "'").replace(/ ?[(（](?:morning|afternoon|evening|night|早上|上午|中午|下午|晚上?)[)）]$/, ''); return /[\u4e00-\u9fff]/.test(t) ? t.replace(new RegExp(`^${ZH_AT}`), '').replace(/^把|[\s，,。]/g, '') : (t.replace(new RegExp(` ${AT}$`), '').match(/[\p{L}\d'-]+/gu) ?? []).filter((x) => !/^(?:the|an?|to|my)$/.test(x)).sort().join(' '); };
+/** The open promise that "I sent Priya the budget" says is done: only the one with the very same words. A near miss, or two that fit, ends nothing. */
+function fulfilled(words) {
+  const said = words.trim().replace(/’/g, "'"), en = DONE.exec(said), cn = ZH_DONE.exec(said); if (!en && !cn) return undefined;
+  const verb = en && DID[en[1].toLowerCase()], ways = cn ? [bare(cn[1])] : [bare(`${verb} ${en[2]}`), ...(/^(?:send|give|bring)$/.test(verb) ? [bare(en[2])] : [])];      // "the report (Anna)" has no verb
+  const list = items.filter((i) => ways.includes(bare(i.text))); return list.length === 1 ? list[0] : undefined;
+}
+/** It is done: off the list, with the way back while the app is open. */
+const drawDone = (g, bottom) => put(g, { top: w.done, body: [cut(one.text, 160)], bottom }, [...paper(one, 162, 180, g.now()).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 38, 15, 0.85), ...[[532, 30, 26], [556, 62, 18], [310, 32, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
 /** One promise as its card, with the stamp when it was just kept. */
 const drawOne = (g, i, kept) => put(g, { top: kept ? HEARD[zh ? 'zh' : 'en'].kept : w.title, body: [cut(i.text, 160), '', kept ? dueSoon(g, i) : dueText(i.due, g.now())] }, kept ? [...paper(i, 162, 180, g.now(), '', dueSoon(g, i)), stamp(w.stampKept, 456, 38, 15, 0.85)] : paper(i, 128, 190, g.now()));
 const drawNote = (g, text) => put(g, { top: w.title, body: text }, [{ icon: 'speech', at: [288, 66], size: 84, light: 13 }, T(text, 288, 176, 28, { align: 'center', bold: true, room: 550, lines: 4 })]);
@@ -204,6 +218,11 @@ function heard(g, words, found) {
     // "what did I promise last week" names nobody
     if (!list.length && !/^(?!I\b)\p{Lu}|^\p{Script=Han}{1,4}$/u.test(name)) return false;
     return drawAnswer(g, list, say(t.noneFor, { n: name }));
+  }
+  if (!/promised|答应/.test(found.say)) {                                     // "I sent Priya the budget"
+    if (found.ask) return items.length ? drawAnswer(g, items, t.none) : false;
+    one = fulfilled(words); if (!one) return false;
+    items = items.filter((i) => i !== one); drawDone(g); return keep(g);
   }
   const made = promiseIn(words, g.now()), there = made && items.find((i) => i.text === made.text && i.due === made.due);
   if (!made) return false;
@@ -282,7 +301,7 @@ function draw(g) {
     return put(g, { top: cut(one.text), body: all.map((n, i) => `${i === pick ? '> ' : '   '}${w.menu[n]}`), bottom: w.keysMore }, [T(one.text, 288, 22, 20, { align: 'center', light: 4, room: 540 }), ...all.flatMap((n, i) => { const y = 62 + i * 43, on = i === pick; return [{ box: [60, y - 19, 456, 38], round: 13, line: on ? 15 : 4, width: 2, fill: on ? 1 : 0 }, { icon: icons[n], at: [92, y], size: 24, light: on ? 15 : 6 }, T(w.menu[n], 126, y, 24, { bold: on, light: on ? 15 : 4, room: 380 })]; })]);
   }
   if (view === 'gone') return put(g, { top: w.gone, body: [cut(one.text, 160)], bottom: w.keysGone }, [T(w.gone, 288, 36, 36, { align: 'center', bold: true }), ...paper(one, 154, 160, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s))]);
-  if (view === 'done') return put(g, { top: w.done, body: [cut(one.text, 160)], bottom: w.keysDone }, [...paper(one, 162, 180, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 38, 15, 0.85), ...[[532, 30, 26], [556, 62, 18], [310, 32, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
+  if (view === 'done') return drawDone(g, w.keysDone);
   if (view === 'message') return put(g, { top: w.title, body: message === w.deaf ? [message, '', w.hello[2]] : message, bottom: message === w.deaf ? w.keysDeaf : w.keysBack }, [{ icon: message === w.deaf ? 'mic' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, message === w.deaf ? 158 : 176, 24, { align: 'center', bold: true, room: 550, lines: 4 }), ...(message === w.deaf ? [T(w.hello[2], 288, 224, 20, { align: 'center', light: 4, room: 550 })] : [])]);
   if (!items.length) return put(g, { top: w.title, body: w.hello, bottom: w.keysHello }, [{ group: [{ box: [-128, -60, 256, 120], round: 16, line: 5, width: 2 }], at: [430, 96], turn: 5 }, { group: [{ box: [-128, -60, 256, 120], round: 16, line: 14, width: 2, fill: 0 }, ...[-24, 0].map((y, i) => ({ path: [-40, y, 100 - i * 30, y], line: 6, width: 4 })), { box: [-108, -34, 50, 60], round: 6, line: 10, width: 2 }], at: [420, 98], turn: -3 }, stamp(w.stampKept, 470, 148), T(w.hello[0], 20, 90, 36, { bold: true, room: 235, lines: 4 }), T(w.hello[2], 288, 226, 20, { align: 'center', light: 4, room: 540 })]);
   const due = at ? [] : pressing(now);
@@ -333,6 +352,8 @@ app({
     let text = '';
     try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
     if (!text) { message = w.deaf; view = 'message'; return draw(g); }
+    const did = fulfilled(text);
+    if (did) { one = did; items = items.filter((i) => i !== one); view = 'done'; ended = +g.now(); draw(g); return keep(g); }
     const made = understand(text, g.now());
     if (made.text) { one = made; view = 'check'; }
     return draw(g);
