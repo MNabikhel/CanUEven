@@ -116,6 +116,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 ## The apps that come along
 
+- When a connected calendar's address no longer works, **Home By** shows "a sample day" that is not yours, and
+  **Next Meeting** and **My Week** say that no calendar is connected. **Connectors** says what is wrong.
 - "What are my reminders" names only your own reminders, not those an app has set (Promises, Door Run, Paper Kites).
   They still come while CanUEven runs. After it was closed, open Promises or Door Run once so
   that it sets them again. Paper Kites does so only when you note or change something in it.
