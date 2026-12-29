@@ -1428,7 +1428,7 @@ async function setUpHearing() {
     settings = await post('settings', { setUpHearing: true });
     $('better-hearing').checked = true;
     if (dirty) { asSaved = JSON.stringify({ ...JSON.parse(asSaved), betterHearing: true }); changed(); } else drawSettings();
-    drawHearing();
+    drawHearing(); chat?.rest();                                          // the chat may still say to press it
     if (had) $('better-hearing').focus({ preventScroll: true });          // the button that had the keyboard is gone
     await refreshHealth();
   } catch (e) { betterTrouble = e.message; }
