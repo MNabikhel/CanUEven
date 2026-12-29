@@ -81,8 +81,7 @@ export default {
       loading = true;
       let was = null;
       try { was = JSON.parse(await carry.load()); } catch { /* nothing there yet */ }
-      // everything was forgotten while no page was open: a new mark then, too
-      own = /^[0-9a-f]{32}$/.test(was?.mark ?? '') && (was.wiped === undefined || !carry.ready() || was.wiped === carry.wiped()) ? was : { mark: newMark(), n: 0, has: 0 };
+      own = /^[0-9a-f]{32}$/.test(was?.mark ?? '') ? was : { mark: newMark(), n: 0, has: 0 };
       own.opened = (Number(own.opened) || 0) + 1; keep();                       // which page is the newest one: requests can overtake each other
       for (const kind of ['timer', 'list']) other(kind).numbers(own.opened * 1000);
       loading = false;
@@ -90,6 +89,8 @@ export default {
     async function takeBack() {
       const mine = turn;
       let r;
+      // everything was forgotten while no page was open: a new mark then, too
+      if (own.wiped !== undefined && own.wiped !== carry.wiped()) { own = { mark: newMark(), opened: own.opened, n: 0, has: 0, wiped: carry.wiped() }; keep(); }
       busy = true;
       try { r = await send('carried-take'); } catch { return later(RETRY_MS); } finally { busy = false; }
       if (r?.no) return later(REFUSED_MS);
@@ -127,7 +128,8 @@ export default {
     }
     const over = () => { if (note === 'gone' && own) { own.holds = Boolean(held()); keep(); } missed = []; note = ''; seen = false; };   // read: not said again
     const step = () => {
-      if (!own) { if (!loading) load().then(step); return; }
+      if (loading) return;
+      if (!own) { load().then(step); return; }
       if ((missed.length || note) && !isOpen()) takeOver(() => { seen = false; at = 0; });
       if (taken) {
         const kept = held(), text = JSON.stringify(kept);
@@ -164,10 +166,19 @@ export default {
       away() { if (seen) over(); },
       reminds: () => (missed.length || note ? at || now() : 0),
       empty: () => !missed.length && !note,
-      /** The mark goes too: nothing from now on is known by the one from before. */
+      /** The mark goes too: nothing from now on is known by the one from before. Another page of this phone may have forgotten
+       *  already and given it a new one: then that one is used here too, or what is set there would be lost with it. */
       forget() {
         turn++; missed = []; note = ''; seen = false;
-        if (own) { own = { mark: newMark(), opened: own.opened, n: 0, has: 0 }; there = noted = 'null'; sent = { timers: new Set(), lists: new Set() }; theirs = behind = false; keep(); }
+        if (own) { const was = own.mark, mine = turn; own = { mark: newMark(), opened: own.opened, n: 0, has: 0, wiped: carry.wiped() }; there = noted = 'null'; sent = { timers: new Set(), lists: new Set() }; theirs = behind = false; loading = true;
+          carry.load().then(JSON.parse).catch(() => null).then((stored) => {
+            if (mine !== turn) return;
+            loading = false;
+            if (!/^[0-9a-f]{32}$/.test(stored?.mark ?? '') || stored.mark === was || stored.wiped !== own.wiped) return keep();
+            // the newer page counts, and has what was set since; the older one takes nothing from it
+            const newer = own.opened >= (stored.opened ?? 0);
+            own = { ...stored, opened: Math.max(own.opened, stored.opened ?? 0) }; taken = theirs = !newer; if (newer) keep();
+          }); }
       },
       /** Work IQ went off: what was up is still said, and goes nowhere any more. */
       shelve() { turn++; for (const m of missed) m.held = true; },
