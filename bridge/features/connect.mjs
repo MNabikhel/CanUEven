@@ -108,7 +108,7 @@ const EN = [
   [new RegExp(`^(?:what(?:'s| is| do i have| have i got)|show|open|read|check|look at)(?: me)?(?: (?:on|in|at))? (?:my|the) (?:own )?${CAL}(?: (?:for|on|look like))?(?: (${WHEN}))?$`, 'i'), 'day', true],
   [new RegExp(`^(?:what|how)(?:'s| is| does) my (?:day|week|${CAL})(?: (?:for|look|looking|like))*(?: (${WHEN}))?$`, 'i'), 'day', true],
   [new RegExp(`^(?:(?:show|open|read|check) )?my day(?: (?:for )?(${WHEN}))?$`, 'i'), 'day', true],
-  [/^what(?:'s| is) on (?:for )?(today|tomorrow)$/i, 'day', 'connected'],
+  [/^what(?:'s| is) on (?:for )?(today|tomorrow|this week|next week)$/i, 'day', 'connected'],
   [new RegExp(`^(?:do i have|have i got|is there|are there)(?: (?:anything|something|any ${KIND}|a meeting|an appointment|${KIND}))(?: (?:on|in) my ${CAL})(?: (?:for )?(${WHEN}))?$`, 'i'), 'day', true],
   [new RegExp(`^(?:do i have|have i got)(?: (?:anything|any ${KIND}|a meeting|an appointment|${KIND}))(?: (?:on|planned|scheduled|going on))? (?:for )?(${WHEN})$`, 'i'), 'day'],
   [new RegExp(`^any (?:meetings|appointments) (?:for )?(${WHEN})$`, 'i'), 'day', true],
