@@ -167,12 +167,13 @@ const BY = /^(?:his|her|their|its)$/, LINK = /^(?:at|in|on|for|with|before|after
 const SWAP = { pill: 'medicin', tablet: 'medicin', capsule: 'medicin', med: 'medicin', medication: 'medicin', nappy: 'diaper' };
 const FOOD = /^(?:milk|bottl|formula|food|breakfast|lunch|dinner|porridg|kibbl)$/;      // as meaning() leaves them
 /** How near two names are that are not the same: 2, only his, her or the order differs ("give the baby her medicine"); 1, one of them says more ("take my vitamin D pill"); 0, two things. Never for noting: only a question looks for these. */
+const FOOD_ZH = /^(?:奶|牛奶|母乳|奶粉|食|饭|吃|东西|粮|狗粮|猫粮|辅食)$/;                        // the same: 吃的 is 吃
 function nearness(asked, other, anyone = false) {
   if (/[\u4e00-\u9fff]/.test(asked + other)) return nearnessZh(meaning(asked).replace(/^给[他她]([吃服])?/, (_, eats) => (eats ? '喂' : '')), meaning(other), anyone);
   const holds = (x, y) => y.every((z) => x.includes(z)), names = [asked, other].map((n) => { const x = meaning(n).split(' ').filter((y, i) => i < 2 || !BY.test(y)); return x[0] === 'giv' ? x.filter((y) => y !== 'to') : x; });
   // "did I feed the baby" after "gave the baby milk", either way round
   const feed = meaning('feed'), [fed, gave] = names[0][0] === feed ? names : [names[1], names[0]];
-  if (fed[0] === feed && gave[0] === 'giv' && fed.length > 1 && gave.length > 2 && FOOD.test(gave.at(-1)) && fed.slice(1).every((x) => gave.includes(x))) return 1;
+  if (fed[0] === feed && gave[0] === 'giv' && fed.length > 1 && FOOD.test(gave.at(-1)) && fed.slice(1).join(' ') === gave.slice(1, -1).join(' ')) return 1;
   if (names[0][0] !== names[1][0]) return 0;
   if (holds(...names) && holds(names[1], names[0])) return 2;
   const whom = names[0][0] === 'giv' && /^(?:him|her|them)$/.test(names[0][1]) && names[0][1];      // "did I give her the medicine" may mean the baby: its name says whose it was
@@ -184,11 +185,12 @@ function nearness(asked, other, anyone = false) {
   return short.at(-1) === long.at(-1) || (short.every((x, i) => x === long[i]) && (!long[short.length] || LINK.test(long[short.length]) || short[0] === 'giv')) ? 1 : 0;
 }
 function nearnessZh(one, other, anyone) {
-  const [a, b] = [one, other].map((s) => new RegExp(`^(?:给(.{1,8}?))?(${VERBS_ZH})(.+)$`).exec(s.replace(/药[片丸]$/, '药').replace(/尿片|尿不湿|纸尿裤/, '尿布'))), ends = (x, y) => x.endsWith(y) || y.endsWith(x), does = (m) => (/[吃服]/.test(m[2]) ? (m[1] || anyone ? '喂' : '吃') : m[2]);      // 吃了药 is mine, 给宝宝吃了药 is not
+  const [a, b] = [one, other].map((s) => new RegExp(`^(?:给(.{1,8}?))?(${VERBS_ZH})(.+)$`).exec(s.replace(/药[片丸]$/, '药').replace(/尿片|尿不湿|纸尿裤/, '尿布'))), ends = (x, y) => x.endsWith(y) || y.endsWith(x), does = (m) => (/[吃服]/.test(m[2]) ? (m[1] ? '喂' : '吃') : m[2]);      // 吃了药 is mine, 给宝宝吃了药 is not
   if (!a || !b || does(a) !== does(b)) return 0;
-  // 喂宝宝 after 给宝宝喂奶, either way round: whom it was done to is the same
-  if (/^[喂换洗遛]$/.test(a[2]) && ((!a[1] && b[1] === a[3]) || (!b[1] && a[1] === b[3]))) return 1;
+  // 喂宝宝 after 给宝宝喂奶, either way round: the same one was fed. Medicine, water and what is not known are no feeding
+  if (a[2] === '喂' && ((!a[1] && b[1] === a[3] && FOOD_ZH.test(b[3])) || (!b[1] && a[1] === b[3] && FOOD_ZH.test(a[3])))) return 1;
   const [who, whom] = [a[1] ?? '', b[1] ?? ''], all = who + a[3], whole = whom + b[3];
+  if (who && !whom && does(a) === '喂') return 0;                                                // 喂了药 does not say to whom: no answer about the baby
   return (who === whom && ends(a[3], b[3])) || (!who !== !whom && ends(all, whole)) ? (all === whole && a[2] === b[2] ? 2 : 1) : 0;
 }
 /** What a question means: { thing, near, also }. near: nothing has this name, and it is shown under its own. also: one that is close to it and newer. */

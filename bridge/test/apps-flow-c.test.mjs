@@ -17,7 +17,7 @@ test('Last Time: a medicine that was noted in slightly other words is not "Not n
 test('Last Time: what is only close is shown under its own name, and the screen says that it is not the same', async () => {
   for (const [name, question, not] of [['Took my vitamin D pill', 'did I take my pill', 'Take my pill'], ['Took the pill', 'did I take my tablet', 'Take my tablet'], ['Gave the baby her medicine', 'did I give the medicine', 'Give the medicine'], ['Gave the baby her medicine', 'did I give her the medicine', 'Give her the medicine'], ['Gave the medicine', 'did I give Tom the medicine', 'Give Tom the medicine'], ['Gave the medicine to Mum', 'did I give the medicine', 'Give the medicine'], ['Gave the baby her medicine', 'did I give the baby the medicine at eight', 'Give the baby the medicine at eight'], ['Changed the sheets', 'did I change the bed sheets', 'Change the bed sheets'],
     ['Fed the cat and the dog', 'did I feed the cat', 'Feed the cat'], ['Watered the plants in the kitchen', 'did I water the plants', 'Water the plants']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`Not noted: ${not}. Close to it:\n${name}\n2 h ago, today 15:00`), `${question} / ${name}`);
-  for (const [name, question, not] of [['换了尿布', '我上次给宝宝换尿布是什么时候', '给宝宝换尿布'], ['吃了降压药', '我吃药了吗', '吃药'], ['喂了药', '我上次给宝宝喂药是什么时候', '给宝宝喂药']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`没有记录：${not}。相近的有：\n${name}\n2小时前`), `${question} / ${name}`);
+  for (const [name, question, not] of [['换了尿布', '我上次给宝宝换尿布是什么时候', '给宝宝换尿布'], ['吃了降压药', '我吃药了吗', '吃药']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`没有记录：${not}。相近的有：\n${name}\n2小时前`), `${question} / ${name}`);
   const hant = await asks('我上次給寶寶換尿布是什麼時候', list(['換了尿布', 2]), { lang: 'zh-Hant' }); assert.match(hant, /換了尿布\n2小时前/);
 });
 test('Last Time: nobody else\'s medicine, and no other medicine, answers for the one that was asked about', async () => {
@@ -44,7 +44,7 @@ test('Last Time: "when did I feed the baby" and 花浇了吗 are heard, without 
   for (const q of ['when did I feed the baby', 'When did we feed the baby?']) await is(q, 'Fed the baby', 2);
   for (const q of ['花浇了吗', '花今天浇了没有', '花澆了嗎', '什么时候浇的花', '我们什么时候浇的花？']) await is(q, '浇了花', 3);
   for (const q of ['宝宝的药喂了吗', '宝宝药喂了没', '我什么时候给宝宝喂的药', '寶寶的藥餵了嗎']) await is(q, '给宝宝喂了药', 4);
-  assert.match(await asks('药吃了吗', kept), /^没有记录：吃药。相近的有：\n给宝宝喂了药/, 'nobody said whose'); assert.match(await asks('我药吃了吗', kept), /^吃药\n还没有记录/); assert.match(await asks('小明的药吃了吗', kept), /还没有记录/);
+  assert.match(await asks('药吃了吗', kept), /^吃药\n还没有记录/, 'the baby had it, not I'); assert.match(await asks('给宝宝喂药了吗', list(['喂了药', 2])), /还没有记录/, 'it does not say to whom'); assert.match(await asks('我药吃了吗', kept), /^吃药\n还没有记录/); assert.match(await asks('小明的药吃了吗', kept), /还没有记录/);
   assert.match(await asks('when did I feed the cat', kept), /^Feed the cat\nNot noted yet/); assert.match(await asks('垃圾倒了吗', kept), /^倒垃圾\n还没有记录/);
   for (const q of ['when did I start school', 'when did we land on the moon', '什么时候浇花', '我们什么时候浇花最好', '什么时候换的工作', '你吃了吗', '饭吃了吗']) assert.ok(!(await hears('last-time', q, { at, kept }))?.mine, `for the AI: ${q}`);
   for (const [said, name] of [['我两小时前给猫喂了药', '给猫喂了药'], ['我八点给奶奶量了血压', '给奶奶量了血压']]) assert.equal((await hears('last-time', said, { at })).kept.things[0].name, name);
@@ -132,12 +132,30 @@ test('Last Time: two chores in one sentence are no question about somebody', asy
 });
 test('Last Time: whoever was fed a moment ago is never simply "not noted yet"', async () => {
   for (const [noted, asked, name] of [['给宝宝喂了奶', '宝宝喂了吗', '给宝宝喂奶'], ['给宝宝喂了奶', '宝宝喂了没', '给宝宝喂奶'], ['给宝宝喂了奶', '喂宝宝了吗', '给宝宝喂奶'], ['给宝宝喂了奶', '上次喂宝宝是什么时候', '给宝宝喂奶'], ['给狗喂了食', '狗喂了吗', '给狗喂食'], ['给寶寶餵了奶', '寶寶餵了嗎', '奶'],
-    ['喂了宝宝', '给宝宝喂奶了吗', '喂宝宝'], ['给宝宝换了尿布', '宝宝换了吗', '尿布'], ['I gave the baby milk', 'did I feed the baby', 'Gave the baby milk'], ['I fed the baby', 'did I give the baby her bottle', 'Fed the baby'], ['I took vitamin D', 'did I take my vitamins', 'Took vitamin D']]) {
+    ['喂了宝宝', '给宝宝喂奶了吗', '喂宝宝'], ['I gave the baby milk', 'did I feed the baby', 'Gave the baby milk'], ['I fed the baby', 'did I give the baby her bottle', 'Fed the baby'], ['I took vitamin D', 'did I take my vitamins', 'Took vitamin D']]) {
     const zh = /\p{Script=Han}/u.test(noted), a = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [noted, asked] }); await a.start(); await a.tap(); assert.equal(a.kept.things?.length, 1, noted); const b = open('last-time', { at: new Date(+at + 600000), lang: zh ? 'zh' : 'en', says: [asked], kept: structuredClone(a.kept) });
     await b.start(); await b.down(); await b.tap(); assert.ok(b.text.replace(/了/g, '').includes(name), `${asked}: ${b.text}`); assert.equal(b.kept.things.length, 1);
     const h = await hears('last-time', asked, { at: new Date(+at + 600000), kept: a.kept }); if (h?.mine) assert.ok(h.text.replace(/了/g, '').includes(name), `closed, ${asked}: ${h.text}`);
   }
   for (const [noted, asked] of [['给宝宝喂了奶', '猫喂了吗'], ['给宝宝喂了奶', '宝宝洗了吗'], ['I gave the baby milk', 'did I feed the cat'], ['I gave the baby a bath', 'did I feed the baby'], ['I took vitamin D', 'did I take my pills']]) {
     const zh = /\p{Script=Han}/u.test(noted), a = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [noted] }); await a.start(); await a.tap(); const b = open('last-time', { at, lang: zh ? 'zh' : 'en', says: [asked], kept: structuredClone(a.kept) }); await b.start(); await b.down(); await b.tap(); assert.match(b.text, /Nothing noted for|没有记录：/, `${asked}: ${b.text}`); assert.doesNotMatch(b.text, /Close to|相近/);
+  }
+});
+/** The critics' tables. The rule: what is close never crosses between food and medicine or between two persons or animals, and one's own comes first. */
+test('Last Time: food never answers for medicine, nor one animal or person for another, and my own comes first', async () => {
+  const fed = '给宝宝喂了奶', table = [
+    // noted, one after the other | asked | what has to be there, or null: nothing is noted
+    [['喂了宝宝'], '给宝宝喂药了吗', null], [['给宝宝喂了药'], '宝宝喂了吗', null], [['給寶寶餵了藥'], '寶寶餵了嗎', null], [['给宝宝喂了水'], '宝宝喂了吗', null], [['给宝宝喂了奶'], '给宝宝喂药了吗', null],
+    [[fed, '给宝宝喂了药'], '喂宝宝了吗', /给宝宝喂了奶/, /药/], [[fed, '给宝宝喂了药'], '给宝宝喂药了吗', /给宝宝喂了药/, /奶/], [[fed], '宝宝喂了吗', /给宝宝喂了奶/],
+    [['给猫喂了药'], '药吃了吗', null], [['吃了药', '给猫喂了药'], '药吃了吗', /吃了药/, /猫/], [['给狗喂了猫粮'], '猫喂了吗', null], [['给猫喂了药'], '给狗喂药了吗', null],
+    [['fed the baby'], 'did I give the baby his medicine', null], [['gave the baby his medicine'], 'did I feed the baby', null], [['gave the baby water'], 'did I feed the baby', null],
+    [['fed the baby', 'gave the baby his medicine'], 'did I feed the baby', /Fed the baby/, /medicine/], [['gave the baby milk', 'gave the baby his medicine'], 'did I feed the baby', /Gave the baby milk/, /medicine/], [['gave the baby milk', 'gave the baby his medicine'], 'did I give the baby his medicine', /Gave the baby his medicine/, /milk/],
+    [['gave the dog cat food'], 'did I feed the cat', null], [['fed the dog'], 'did I feed the cat', null], [['gave the medicine to Mum'], 'did I give Dad the medicine', null], [['gave the cat its pill'], 'did I take the pill', null], [['took the pill', 'gave the cat its pill'], 'did I take the pill', /Took the pill/, /cat/],
+  ];
+  for (const [noted, asked, there, never] of table) {
+    let kept, n = 0; for (const said of noted) { const r = await hears('last-time', said, { at: new Date(+at - (60 - 10 * n++) * 60000), kept }); assert.ok(r?.mine, said); kept = r.kept; }
+    const { text } = await hears('last-time', asked, { at, kept }), all = `${noted.join(' + ')} | ${asked}: ${text}`;
+    if (there) assert.match(text, there, all); else { assert.match(text, /Not noted yet|还没有记录/, all); assert.doesNotMatch(text, /Close to|相近/, all); }
+    if (never) assert.doesNotMatch(text, never, all);
   }
 });
