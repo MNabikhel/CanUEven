@@ -253,7 +253,7 @@ test('the next question after "No connection" does not begin with "still working
 });
 
 test('the phone says the same as the glasses: out of reach when nothing comes back, "took too long" only of a computer that is there', async () => {
-  const GONE = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?", SLOW = 'The computer took too long to answer. It may still be loading the model.';
+  const GONE = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.", SLOW = 'The computer took too long to answer. It may still be loading the model.';
   for (const [gone, want] of [['silent', GONE], [undefined, SLOW]]) {
     const r = await run(`async (page) => {
       await page.until('the day', () => /Budget/.test(page.last())); page.opts.gone = ${JSON.stringify(gone)}; page.opts.health = [{ silent: true }];
