@@ -99,6 +99,9 @@ const heard = (word) => (word === 'english' ? 'en' : 'zh');
 const script = (word) => (word.startsWith('trad') ? 'traditional' : 'simplified');
 const SERVICE = '(?:todoist|ticktick|anydo|any do|notion|fastmail|home assistant)';
 const WHERE = { home: 'home', apps: 'apps', 'my things': 'things', things: 'things', connectors: 'connectors', connections: 'connectors', settings: 'settings', sayings: 'sayings', 'what to say': 'sayings' };
+/** Which calendar or service is named, by its id on Connectors (connectors/catalog.mjs); {} for none. */
+export const calendarOf = (said) => { const calendar = /google|谷歌/i.test(said) ? 'google' : /outlook/i.test(said) ? 'outlook' : /apple|icloud|苹果|蘋果/i.test(said) ? 'icloud' : ''; return calendar ? { calendar } : {}; };
+const serviceOf = (m) => { const service = ['todoist', 'ticktick', 'anydo', 'notion', 'fastmail', 'home'].find((id) => m[0].replace(/ /g, '').includes(id)); return service ? { service } : {}; };
 const NAMED = "([\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,58}?)";
 
 const EN = [
@@ -171,8 +174,8 @@ const EN = [
   // connections
   rule('connect.list', '(?:what is|what are you) connected(?: to)?|(?:show|list)(?: me)? (?:my |the )?connections'),
   rule('connect.example', '(?:try|add|connect|use|show)(?: me)? (?:the |a |with a )?(?:sample|made up|made-up|example|test) calendar|try it with a (?:sample|made up example)'),
-  rule('connect.calendar', '(?:connect(?: to)?|add|link|hook up) (?:my |a |the )?(?:(?:google|outlook|apple|icloud) )?calendar'),
-  rule('connect.service', `(?:connect|add|link|hook up)(?: to)? (?:my )?${SERVICE}(?: account)?`),
+  rule('connect.calendar', '(?:connect(?: to)?|add|link|hook up) (?:my |a |the )?(?:(?:google|outlook|apple|icloud) )?calendar', (m) => calendarOf(m[0])),
+  rule('connect.service', `(?:connect|add|link|hook up)(?: to)? (?:my )?${SERVICE}(?: account)?`, serviceOf),
   rule('connect.remove', `disconnect (?:my |the )?(?:(?:google|outlook|apple|icloud) )?(?:calendar|${SERVICE})`),
   rule('connect.again', `(?:sign|log) (?:me )?in (?:to |into )?(?:(?:my )?${SERVICE} )?again|reconnect (?:my |the )?(?:calendar|${SERVICE})`),
   rule('connect.program', '(?:connect|add) (?:a |my )?program(?: on (?:this|my) computer)?'),
@@ -261,8 +264,8 @@ const ZH = [
   rule('apps.builder', `(?:让|用)${ZCLOUD}(?:来)?(?:做|制作)(?:我的)?应用`),
   rule('connect.list', '(?:现在)?(?:连接了(?:什么|哪些(?:服务)?)|(?:显示|列出)(?:我的)?连接)'),
   rule('connect.example', '(?:用示例试(?:一)?试|试(?:一)?(?:试|下)示例日历|添加示例日历|连接示例日历)'),
-  rule('connect.calendar', '(?:连接|添加|绑定)(?:我的)?(?:google|谷歌|outlook|苹果|icloud)?(?:日历|行事历)'),
-  rule('connect.service', `(?:连接|添加|绑定)(?:我的)?${ZSERVICE}(?:账号)?`),
+  rule('connect.calendar', '(?:连接|添加|绑定)(?:我的)?(?:google|谷歌|outlook|苹果|icloud)?(?:日历|行事历)', (m) => calendarOf(m[0])),
+  rule('connect.service', `(?:连接|添加|绑定)(?:我的)?${ZSERVICE}(?:账号)?`, serviceOf),
   rule('connect.remove', `(?:断开|取消连接)(?:我的)?(?:(?:google|谷歌|outlook|苹果)?日历|${ZSERVICE})`),
   rule('connect.again', `(?:重新登录)(?:${ZSERVICE})?|${ZSERVICE}(?:要)?重新登录`),
   rule('connect.program', '连接(?:电脑上的)?(?:一个)?程序'),

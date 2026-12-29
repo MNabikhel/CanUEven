@@ -330,6 +330,16 @@ test('a late answer does not turn up in what was opened since', async () => {
   g.tools.take({ ...SCENE, opener: 'New one' }); const n = g.drawn.length;
   answer({ reply: 'Old one' }); await settle(); assert.equal(g.drawn.length, n); assert.match(g.screen, /New one/);
 });
+test('leaving a practice while the computer works on it stops that work; a timer that rings over it does not', async () => {
+  for (const leave of ['close', 'away', 'forgetAll']) for (const at of ['practice-reply', 'practice-end']) {
+    const stops = {}, hang = (name) => (b, signal) => (name === at ? new Promise(() => { stops[name] = signal; }) : { reply: 'Why?' });
+    const g = setUp({ 'practice-hear': { heard: 'hi' }, 'practice-reply': hang('practice-reply'), 'practice-end': hang('practice-end') });
+    g.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: '', lang: 'en' }); g.tools.take(SCENE); await g.say(); if (at === 'practice-end') { g.tools.down(); await settle(); }
+    assert.equal(stops[at]?.aborted, false, `${at} is on its way, and can be stopped`);
+    g.t += 61000; g.tools.tick(); assert.ok(g.tools.rings); g.t += 1000; g.tools.tap(); assert.equal(stops[at].aborted, false); g.t += 1000;
+    g.tools[leave](); assert.equal(stops[at].aborted, true, `${leave} during ${at}`);
+  }
+});
 test('what is typed on the phone goes to the open practice, and to nothing else', async () => {
   const g = setUp({ 'practice-reply': { reply: 'Why?' } });
   assert.equal(g.tools.typed('hello'), null);

@@ -329,6 +329,14 @@ cloud services, Microsoft's program and connected services.
   the latest. Whoever has the code for the phone can read what is held. On its way to the phone it is as safe as your
   answers are, and Home says how: see [The same Wi-Fi](#the-same-wi-fi). A text that looks like a password is sent only after your yes, but not
   every password looks like one. CanUEven never reads the clipboard by itself.
+- **A copy of your timers, today's reminders and your lists is held in memory only.** They live in the page on the phone.
+  So that a reload or a new scan does not lose them, the page leaves a copy with CanUEven on your computer, names and
+  lines included, and the next page of the same phone takes it back. The copy is in no file and no log, and no model reads
+  it. It goes with "forget everything", when Work IQ is switched on or off, when CanUEven closes, and at the latest about a day
+  after that phone was last heard. A phone is known by a random mark that it keeps; another phone does not get the copy. With two pages open on one
+  phone, the one opened last counts. "Forget everything" gives the phone a new mark; the mark goes to no model and into no log.
+  A page that comes with an old code on the same Wi-Fi, in the open, leaves no copy and gets none. While Work IQ is on, only an
+  encrypted connection carries it, like every answer.
 - **What you ask it to keep stays on your computer.** The table shows every file with something of
   yours in it. None of it is in the log. Git and the updater leave these files alone. On a Mac or Linux only your
   user account can read them; on Windows the rights of the folder apply.
@@ -352,7 +360,8 @@ cloud services, Microsoft's program and connected services.
 
 The phone page, and the screen in your computer's browser, also remember a few things in the browser's
 or the Even app's own storage: the language, the letter size on the glasses, which first steps and
-tips were shown and, if the Even app drops a part of the code, the secret this page was given, until the page is
+tips were shown, the phone's random mark with a few numbers (how often its page was opened, how many changes to timers and lists there were, whether there
+were any, which of them, by number, are gone or ticked, and when everything was last forgotten), and, if the Even app drops a part of the code, the secret this page was given, until the page is
 closed. Nothing you said is in them.
 
 Two more files are not in the table. With a speech program of your own (`STT_CMD`), one recording is
@@ -370,7 +379,7 @@ shortcut is, or that you did not want one; it holds nothing you said.
   everything"** clears the conversation, the picture, the timers, lists and steps, and the
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
-  Your reminders for another day are deleted too, and their file with them. What you took along goes as well. It deletes no other file
+  Your reminders for another day are deleted too, and their file with them. What you took along goes as well, and so does the copy of the timers and lists. It deletes no other file
   of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 
@@ -732,8 +741,9 @@ Work IQ, and what you allowed only over an encrypted connection, stay off it.
 
 **After an update, scan once.** A phone with a code from before goes on in the open, as before, until any phone
 has used the new code. From then on the old code opens nothing on any way in, "From anywhere" included,
-so each phone has to scan the new one, best before you leave the house. The phone's page and Settings say so while a phone still
-comes with an old code, on the same Wi-Fi and from anywhere, and so does Home once everything is ready. An older version of CanUEven sent the old code in the open: somebody who listened
+so each phone has to scan the new one, best before you leave the house. The phone's page (once it has been opened again after the update) and
+Settings say so while a phone still comes with an old code, on the same Wi-Fi and from anywhere.
+An older version of CanUEven sent the old code in the open: somebody who listened
 then could have kept it, and it ends here too.
 Home says it as well while such a phone is connected. On the same Wi-Fi that is a line under the title, with a button that
 shows the code; when something more urgent stands there, such as no AI answering, that comes first. From anywhere, where
@@ -806,7 +816,9 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   kept and delete a thing they were shown, open your talks, ask about your papers and connected
   services, open and delete apps on the glasses, ask for new ones, read a reminder that has come
   due, set or remove one that was offered, take back what an order just did, and give the yes that
-  the glasses ask for. They cannot open the computer's screens or read keys. If a code got into the
+  the glasses ask for. The copy of your timers and lists they get only with the random mark of your phone, which
+  is in no code; but by leaving copies of their own, twelve or more, they can push yours out, and then a reload on
+  your phone starts empty. They cannot open the computer's screens or read keys. If a code got into the
   wrong hands, delete `bridge/.bridge-token` and start CanUEven again: every code handed out so far
   then stops working, on every way in.
 - **Deleted is not always gone.** The files are not encrypted by CanUEven. That is the job of the

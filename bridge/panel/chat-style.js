@@ -49,6 +49,9 @@ export const STYLE = `
 .chat .chat-starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; align-items: end; padding-bottom: 12px; }
 .chat .chat-starts button { display: block; width: 100%; padding: 10px 0; font-size: 1.25rem; line-height: 1.75rem; }
 .chat .chat-starts button:hover { text-decoration: underline; text-decoration-color: var(--c-edge); text-underline-offset: 6px; }
+/* what rings or came while another screen is open: one line right above the field. Never cut: OK takes a reminder away */
+.chat-news { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; padding-bottom: 12px; }
+.chat-news > span { min-width: 0; overflow-wrap: anywhere; }
 /* one field: a frame with its button inside */
 .chat-field { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 6px 0 16px; border: 1px solid var(--c-edge); border-radius: 12px; background: var(--c-paper); }
 .chat-field:focus-within { border-color: var(--c-ink); box-shadow: inset 0 0 0 1px var(--c-ink); }

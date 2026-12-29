@@ -4,12 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { watched, KEY } from './fixtures/watch.mjs';
 import { phone } from './fixtures/listener.mjs';
 import { savedCode } from '../sealed.mjs';
+import { ZH, FORMS } from '../glasses/phone.js';
+import { wordsIn } from '../glasses/language.js';
 
 const NONE = { env: { LLM_URL: 'http://127.0.0.1:1/v1' } };
 let browser = null, why = false;
@@ -203,8 +206,10 @@ test('on Home: words for an open app reach it, thanks brings no choice, and a se
 
 test('pressed quickly, all three sentences are done; whoever goes to Settings meanwhile stays there', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
+  // each is shown when it is done; which of them comes last depends on how busy the computer is
+  await page.evaluate(() => { const lens = document.querySelector('#lens'), seen = (window.seenOnLens = []); new MutationObserver(() => seen.push(lens.textContent)).observe(lens, { childList: true, characterData: true, subtree: true }); });
   await page.evaluate(() => { for (const b of document.querySelectorAll('#home-sentences button')) b.click(); });
-  await until('the list, last', async () => /milk[\s\S]*eggs/.test(await words(page)));
+  for (const [what, want] of [['the timer', /^Timer\s+(?:10:00|9:5\d)/], ['the list', /milk[\s\S]*eggs/], ['the app', /Push-Ups\s+0 today/]]) await until(what, async () => (await page.evaluate(() => window.seenOnLens)).some((s) => want.test(s)));
   assert.deepEqual((await w.get('pc/own-apps', { from: 'computer' })).json.apps.filter((a) => !a.included).map((a) => a.name), ['Push-Ups']);
   let go; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { await held; await r.continue(); });
   await page.evaluate(() => { const all = document.querySelectorAll('#home-sentences button'); all[0].click(); all[2].click(); });
@@ -337,4 +342,199 @@ test('after an update a phone with its old code: Home says so in sight, opens th
     }
     assert.deepEqual(page.faults, []);
   }
+});
+
+test('what rings or arrives is seen on every screen, once: a timer and a text from the glasses', { skip: why }, async (t) => {
+  const w = await watched(t, {}), text = (words) => w.ask(`put on my computer: ${words}`);
+  await text('an old one');
+  const page = await opened(t, w), line = page.locator('.chat-news'), field = page.locator('#chat').getByRole('textbox'), go = (name) => page.locator(`#menu [data-go="${name}"]`).click();
+  const titles = await page.evaluate(() => { window.titles = [document.title]; new MutationObserver(() => window.titles.push(document.title)).observe(document.querySelector('title'), { childList: true }); return window.titles; });
+  await page.locator('#desk').getByText('an old one').waitFor();
+  await field.fill('set a pasta timer for 3 seconds'); await field.press('Enter'); await until('it runs', async () => /Pasta/i.test(await words(page)));
+  assert.equal(await page.title(), titles[0], 'what waited already is no news');
+  await go('settings'); await line.waitFor(); assert.match(await line.textContent(), /^Time's up: Pasta\s*OK$/); assert.notEqual(await page.title(), titles[0]);
+  for (const name of ['home', 'apps', 'things', 'connectors']) { await go(name); assert.equal(await line.isVisible(), true, name); }
+  await go('try'); await line.waitFor({ state: 'hidden' }); assert.match(await words(page), /Time's up/); assert.equal(await page.title(), titles[0]);
+  await go('settings'); await line.waitFor(); await line.getByRole('button').click(); await line.waitFor({ state: 'hidden' });
+  assert.doesNotMatch(await words(page), /Time's up/, 'stopped'); assert.equal(await page.title(), titles[0]);
+
+  await text('call the plumber'); await line.waitFor(); assert.match(await line.textContent(), /^A text came from your glasses\s*Show it$/);
+  await line.getByRole('button').click(); await line.waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.querySelector('.screen:not([hidden])').id), 'home'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'From your glasses');
+  await text('and the baker'); await page.locator('#desk').getByText('and the baker').waitFor(); assert.equal(await line.isVisible(), false, 'Home shows it itself');
+  assert.deepEqual([...new Set(await page.evaluate(() => window.titles))].sort(), ['CanUEven', '● CanUEven'].sort(), 'never the words');
+  assert.deepEqual(page.faults, []);
+});
+
+test("Home begins with the one-time sign-in at Even's site until an Even app has opened the code, also after a restart; the phone's camera does not end it", { skip: why }, async (t) => {
+  const env = { REMOTE_URL: 'https://pc.example.test' };                                                  // an address, so that there is a code to show
+  const w = await watched(t, { env }), page = await opened(t, w), steps = page.locator('#connect ol.numbers > li:visible');
+  const seen = async (glasses, name) => (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('do/seen', { page: name, glasses, asked: '' });      // it scans the code of that moment
+  const heard = () => page.locator('#connect ol.numbers').ariaSnapshot();                                      // what a screen reader is given
+  await page.locator('#connect').waitFor();
+  assert.deepEqual((await steps.allTextContents()).map((x) => x.split(' ').slice(0, 3).join(' ')), ['Once: sign in', 'Give the phone', 'In the Even']);
+  assert.equal(await steps.first().textContent(), 'Once: sign in at hub.evenrealities.com with your Even account, then close the Even app fully and open it again.');
+  assert.equal((await heard()).match(/- listitem/g).length, 3);
+  const link = steps.first().getByRole('link'); assert.equal(await link.getAttribute('href'), 'https://hub.evenrealities.com');
+  for (let i = 0; i < 25 && !await link.evaluate((e) => e === document.activeElement); i++) await page.keyboard.press('Tab');
+  assert.ok(await link.evaluate((e) => e === document.activeElement), 'the link is reached with Tab');
+
+  await seen('browser', 'camera12');
+  await until('the camera opened it', async () => /ordinary browser/.test(await page.locator('#lead').textContent())); assert.equal(await steps.count(), 3, 'a camera needs no sign-in');
+  await seen('glasses', 'evenapp1');
+  await page.locator('#glass-code button').click(); await page.locator('#connect').waitFor();
+  assert.equal(await steps.count(), 2); assert.equal((await heard()).match(/- listitem/g).length, 2); assert.doesNotMatch(await heard(), /sign in/i);
+
+  // the program starts again and knows of no phone; this page does. How far the phone got is said late: nothing is shown and then taken back
+  await w.stop(); await watched(t, { env, dir: w.dir, port: w.port });
+  await page.route('**/pc/setup', async (r) => { await new Promise((go) => { setTimeout(go, 1200); }); await r.continue().catch(() => {}); });
+  await page.reload(); await page.locator('#connect').waitFor(); assert.equal(await steps.count(), 2);
+  assert.equal((await (await page.request.get(`http://localhost:${w.port}/k/${KEY}/pc/setup`)).json()).met, false, 'the program itself has forgotten it');
+  const other = await browser.newPage(); t.after(() => other.close());                                         // where nothing is known: three from the first moment
+  await other.route('**/pc/setup', async (r) => { await new Promise((go) => { setTimeout(go, 1200); }); await r.continue().catch(() => {}); });
+  await other.goto(page.url()); await other.locator('#connect').waitFor(); assert.equal(await other.locator('#connect ol.numbers > li:visible').count(), 3);
+  assert.deepEqual(page.faults, []);
+});
+
+test('a double click on OK stops what rings and presses nothing that slides under the pointer; "Show it" shows the text also from the open conversation', { skip: why }, async (t) => {
+  const w = await watched(t, {}), text = (words) => w.ask(`put on my computer: ${words}`), page = await opened(t, w), chat = page.locator('#chat'), line = page.locator('.chat-news'), field = chat.getByRole('textbox');
+  const say = async (words) => { await field.fill(words); await field.press('Enter'); }, notes = async () => (await (await page.request.get(`http://localhost:${w.port}/k/${KEY}/pc/kept`)).json()).on;
+  await say('set a pasta timer for 3 seconds'); await until('it runs', async () => /Pasta/i.test(await words(page)));
+  await page.locator('#menu [data-go="settings"]').click(); await say('remember that the door code word is blue');
+  const keep = chat.getByRole('button', { name: 'Turn on and keep' }); await keep.waitFor(); await line.waitFor();
+  const ok = await line.getByRole('button').boundingBox(), x = ok.x + ok.width / 2, y = ok.y + ok.height / 2;
+  await new Promise((r) => { setTimeout(r, 900); });                                                          // a press in the first moment does nothing
+  await page.mouse.click(x, y); await line.waitFor({ state: 'hidden' });
+  const under = await keep.boundingBox(); assert.ok(y > under.y && y < under.y + under.height && x > under.x && x < under.x + under.width, 'the button did come down to the pointer');
+  await page.mouse.click(x, y, { clickCount: 2 }); await page.waitForTimeout(700); assert.equal(await notes(), false, 'nothing was switched on or kept');
+  await page.mouse.click(x, y); await until('a press of its own does count', notes);
+
+  for (const words of ['one', 'two', 'three']) await text(words);
+  await page.locator('#menu [data-go="home"]').click(); await page.locator('#desk').getByText('three').waitFor(); await page.locator('#menu [data-go="settings"]').click();
+  for (const words of ['tell me about bread', 'tell me about salt']) { await say(words); await chat.getByRole('button', { name: 'Stop' }).waitFor({ state: 'hidden' }); }
+  await chat.getByRole('button', { name: 'Earlier' }).click(); await page.locator('.chat-heading').waitFor();
+  await text('four'); await line.waitFor(); await line.getByRole('button').click();
+  await line.waitFor({ state: 'hidden' }); const head = await page.locator('#desk h2').boundingBox(); assert.ok(head.y >= 0 && head.y < 700, `the card is in sight: ${head.y}`);
+  assert.deepEqual(page.faults, []);
+});
+
+test('no AI yet, and the code is scanned: Home says that the glasses are connected and closes the code once, not the one opened for a second phone', { skip: why }, async (t) => {
+  for (const [width, height] of [[1200, 800], [390, 800]]) {
+    const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height });
+    const title = page.locator('#headline'), lead = page.locator('#lead'), code = page.locator('#connect'), button = page.locator('#home-code');
+    const even = await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY)), seen = (glasses) => even.json('do/seen', { page: 'evenapp1', glasses, asked: '' });
+    const inSight = (what) => what.evaluate((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; });
+    await page.locator('#home-sentences button').first().click();
+    await until('the timer', async () => /Timer/.test(await words(page))); assert.equal(await button.textContent(), 'I have the glasses: connect them');
+    await new Promise((r) => setTimeout(r, 400));                                                              // the page goes to the display by itself first: nobody presses faster
+    await button.click(); await code.waitFor(); await page.locator('#qr').scrollIntoViewIfNeeded();
+    // the phone's camera opened it: the code is still needed, and Home says where to scan it
+    await seen('browser'); await until('the camera', async () => /tap Scan QR there/.test(await lead.textContent())); assert.ok(await code.isVisible());
+
+    await seen('glasses'); await until('Home notices', async () => await title.textContent() === 'Your glasses are connected');
+    assert.equal(await lead.textContent(), 'Timers and lists work already. For questions, choose an AI.');
+    assert.equal(await code.isVisible(), false, 'it was scanned'); await until(`${width} wide: the title is in sight`, () => inSight(title));
+    assert.equal(await button.textContent(), 'Show the code for the phone', 'nobody has to connect them again'); assert.equal(await button.getAttribute('aria-expanded'), 'false');
+    assert.match(await words(page), /Timer/, 'the display to try stays'); assert.ok(await page.locator('#home-ai').isVisible());
+
+    // for a second phone: it stays, also when the first one reports again or loses its glasses for a moment
+    await button.click(); await code.waitFor();
+    const asked = () => page.waitForResponse((r) => r.url().endsWith('/pc/setup'));
+    for (const glasses of ['glasses', 'lost', 'glasses']) { await seen(glasses); await asked(); await asked(); assert.ok(await code.isVisible(), glasses); }
+    assert.deepEqual(page.faults, []);
+  }
+});
+
+test('the code closes by itself also after a choice in its list or its help, and stays while Home still asks for the scan', { skip: why }, async (t) => {
+  const focus = (page) => page.evaluate(() => document.activeElement.id);
+  for (const last of ['#way', '#no-connect summary']) {
+    const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w), code = page.locator('#connect'), title = page.locator('#headline');
+    await page.route('**/pc', async (r) => { const got = await r.fetch(), pc = await got.json(); if (pc.targets?.length === 1) pc.targets.push({ ...pc.targets[0], label: 'Another way: 192.0.2.2' }); await r.fulfill({ response: got, json: pc }); });      // two ways in, on every computer
+    await page.locator('#home-code').click(); await code.waitFor();
+    if (last === '#way') { await page.locator(last).waitFor(); await page.locator(last).focus(); await page.locator(last).selectOption({ index: 1 }); assert.equal(await focus(page), 'way'); } else await page.locator(last).click();
+    await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('do/seen', { page: 'evenapp1', glasses: 'glasses', asked: '' });
+    await until('Home notices', async () => await title.textContent() === 'Your glasses are connected');
+    assert.equal(await code.isVisible(), false, `${last}: it was scanned`); assert.equal(await page.locator('#home-code').textContent(), 'Show the code for the phone');
+    assert.equal(await focus(page), 'headline', `${last}: the keyboard goes on from the title`);
+    await until(`${last}: the title is in sight`, () => title.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+    assert.deepEqual(page.faults, []);
+  }
+  // a phone with its old code: its glasses come back, and it still has to scan
+  const w = await watched(t, { env: { REMOTE_URL: 'https://pc.example.test' } }), seen = (glasses) => w.post('do/seen', { page: 'abcd1234', glasses, asked: '' }, { headers: { 'Content-Type': 'application/json' } });
+  await seen('lost');
+  const page = await opened(t, w), code = page.locator('#connect');
+  await page.locator('#scan-code').click(); await code.waitFor();
+  await seen('glasses'); await page.locator('#home[data-state="question"]').waitFor();
+  assert.ok(await page.locator('#scan-again').isVisible()); assert.ok(await code.isVisible(), 'Home still asks for the scan');
+  await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('health');
+  await page.locator('#scan-again').waitFor({ state: 'hidden' }); assert.equal(await code.isVisible(), false, 'now it was scanned');
+});
+
+/** A made-up LM Studio with no model, which downloads one when it is asked to. */
+async function emptyLm(t) {
+  const lm = { models: [], job: null }, server = http.createServer(async (req, res) => {
+    let body = ''; for await (const c of req) body += c;
+    const out = (o, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.url === '/api/v1/models') return out({ models: lm.models });
+    if (req.url === '/api/v1/models/download') { lm.wants = JSON.parse(body).model; return out(lm.job = { job_id: 'j', status: 'downloading', total_size_bytes: 64457 }); }
+    if (req.url.includes('/download/status/')) return out(lm.job);
+    if (req.url === '/api/v1/chat') { await lm.held; lm.models[0].loaded_instances = [{ id: lm.models[0].key, config: { context_length: 16384 } }]; return out({ output: [], stats: {} }); }
+    return out({ error: 'not found' }, 404);
+  });
+  await new Promise((r) => { server.listen(0, '127.0.0.1', r); }); t.after(() => { server.closeAllConnections(); server.close(); });
+  lm.url = `http://127.0.0.1:${server.address().port}/v1`;
+  lm.here = () => { lm.models = [{ type: 'llm', key: lm.wants, display_name: 'Made up', size_bytes: 2e9, max_context_length: 131072, loaded_instances: [], capabilities: {} }]; lm.job.status = 'completed'; };
+  return lm;
+}
+
+test('the first day: the code stands on Home before, during and after the download of the AI, and what is open there stays', { skip: why }, async (t) => {
+  const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w);
+  const home = (state) => page.locator(`#home[data-state="${state}"]`).waitFor(), lead = page.locator('#lead'), code = page.locator('#connect');
+  await home('no model'); await code.waitFor();
+  assert.match(await lead.textContent(), /Meanwhile, connect your glasses\.$/);
+  assert.deepEqual((await blue(page)).map((x) => x.split(' ')[0]), ['Download'], 'one blue button');
+  await page.locator('#no-connect summary').click();
+  await page.evaluate(() => { window.gone = []; const see = () => { const c = document.getElementById('connect'); if (c.hidden || !c.offsetHeight) window.gone.push(document.getElementById('home').dataset.state); }; new MutationObserver(see).observe(document.getElementById('home'), { subtree: true, attributes: true, childList: true }); });
+  const src = await page.locator('#qr').getAttribute('src'), top = () => code.evaluate((e) => e.getBoundingClientRect().top + scrollY);
+
+  await page.locator('#get-model').click(); await home('loading');
+  Object.assign(lm.job, { downloaded_bytes: 2.1e9, total_size_bytes: 6.3e9, bytes_per_second: 5e7 });
+  await until('how far it is', async () => /2\.1 of 6\.3 GB/.test(await page.locator('#home-wait-text').textContent()));
+  assert.match(await lead.textContent(), /^It is used as soon as it is here\. Meanwhile, connect your glasses\.$/);
+  assert.deepEqual(await blue(page), []);
+
+  let go; lm.held = new Promise((r) => { go = r; }); lm.here();
+  await until('it loads', async () => /^The model is loading\./.test(await lead.textContent()));
+  const was = await top(); go(); await home('first');
+  assert.equal(await top(), was, 'the code stays where it is');
+  assert.deepEqual(await page.evaluate(() => window.gone), [], 'the code was never away');
+  assert.equal(await page.locator('#qr').getAttribute('src'), src, 'nor drawn again');
+  assert.ok(await page.locator('#no-connect').evaluate((e) => e.open), 'what was opened stays open');
+  assert.deepEqual(page.faults, []);
+});
+
+test('a question from the glasses while the AI is downloaded: how far it is, and what works now, which does', async (t) => {
+  const ears = http.createServer((req, res) => res.end()); await new Promise((r) => { ears.listen(0, '127.0.0.1', r); }); t.after(() => ears.close());
+  const lm = await emptyLm(t), w = await watched(t, { env: { LLM_URL: lm.url, LM_FETCH_EVERY_MS: '100', STT_URL: `http://127.0.0.1:${ears.address().port}/v1` } }), pc = { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } };
+  const ask = async (text) => { const r = await w.post('ask-text?stream=live&zone=UTC', { text }, { headers: { 'Content-Type': 'application/json', 'x-tools': Buffer.from(JSON.stringify({ about: null, has: ['app'], timers: [] })).toString('base64') } }); return JSON.parse(r.text.trim().split('\n').at(-1)); };
+  assert.match((await ask('why is the sky blue?')).error, /Home offers to download one/, 'nothing is downloaded yet: as before');
+  await w.post('lmstudio/download', {}, pc);
+  assert.match((await ask('why is the sky blue?')).error, /still downloading it\.\n/, 'how far is not known yet');
+  Object.assign(lm.job, { downloaded_bytes: 2.1e9, total_size_bytes: 6.3e9, bytes_per_second: 5e7 });
+  await until('how far it is', async () => (await w.get('lmstudio', pc)).json.download.got > 0);
+  const opens = (await w.get('health')).json.llm;                             // what stands on the glasses when the page opens
+  assert.deepEqual([opens.code, opens.error], ['no model', 'The computer is still downloading the AI. Timers, lists and counters work now.']);
+  for (const lang of ['zh', 'zh-Hant']) assert.match(wordsIn(lang, ZH, FORMS)(`Not ready: ${opens.error}`), lang === 'zh' ? /^还没有就绪：电脑还在下载 AI。计时/ : /^還沒有就緒：電腦還在下載 AI。計時/);
+  for (const [asked, says] of [['why is the sky blue?', /^That needs the AI, and the computer is still downloading it \(33% done\)\.\n.*[Tt]imers, lists and counters/], ['天空为什么是蓝色的？', /^这个问题要用 AI，电脑还在下载它（已完成 33%）。\n.*计时、清单和计数器/]]) {
+    const got = await ask(asked); assert.equal(got.noAi, true, asked); assert.match(got.error, says);
+  }
+  for (const works of ['set a timer for 5 minutes', 'add milk to my shopping list', 'make me a counter', '定一个5分钟的计时器', '把牛奶加到购物清单', '给我做一个计数器']) { const got = await ask(works); assert.ok(got.tool && !got.error, `${works}: ${JSON.stringify(got)}`); }
+  assert.match((await w.ask('why is the sky blue?')).error, /Home offers to download one/, 'typed and not from the glasses: as before');
+  await w.post('settings', { chinese: 'traditional' }, pc);
+  assert.match((await ask('天空為什麼是藍色的？')).error, /^這個問題要用 AI，電腦還在下載它（已完成 33%）。\n計時、清單和計數器/);
+  ears.closeAllConnections(); ears.close();
+  const deaf = (await w.get('health')).json; assert.equal(deaf.stt.ok, false); assert.equal(deaf.llm.error, 'The computer is still downloading the AI.', 'what cannot be heard is not promised');
+  for (const lang of ['zh', 'zh-Hant']) assert.match(wordsIn(lang, ZH, FORMS)(`Not ready: ${deaf.llm.error}`), lang === 'zh' ? /^还没有就绪：电脑还在下载 AI。$/ : /^還沒有就緒：電腦還在下載 AI。$/);
+  lm.job.status = 'failed'; await until('it failed', async () => (await w.get('lmstudio', pc)).json.download.state === 'failed');
+  assert.match((await ask('why is the sky blue?')).error, /Home offers to download one/, 'it is offered again');
 });

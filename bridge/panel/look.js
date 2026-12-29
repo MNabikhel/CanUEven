@@ -37,8 +37,9 @@ const make = (tag, cls = '', text = '') => Object.assign(document.createElement(
 /** $: an element by its id. draw(text): the words into the black box, where a screen reader finds them; what the glasses show
  *  is painted over them here. type(): the field one types in gets the keyboard. say(text): read out. busy(): is a
  *  question on its way. tryIt(text): ask it on Try it. build(text, examples): fill it in on Apps,
- *  unless something other than one of the examples is written there. */
-export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, go = () => {}, type = () => $('q').focus() }) {
+ *  unless something other than one of the examples is written there. rings(words, seen): every second, what rings on the
+ *  display, in one line, or '', and whether the display is on the screen that is open. */
+export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, settled = () => {}, go = () => {}, type = () => $('q').focus(), rings = () => {} }) {
   keepKeyboard();
   // The display is not read out by itself while a tool is on it (a timer would be, every second). What a tap or
   // typed words change there is said once: right away, or when it comes from the computer a moment later.
@@ -182,6 +183,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     $('q').value = '';                                          // the question before it is not what is said to the app
     if (inSight()) $('q').focus();
   };
+  let notes = [];                                              // the notes the display was given last, by their ids
   let playing = null;                                          // { left, words, asks }: an app that runs on its own screen
   let shownAt = 0;                                              // when the touch buttons came
   const buttons = () => {
@@ -202,14 +204,32 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     if (!row.hidden && !shownAt) shownAt = Date.now(); else if (row.hidden) shownAt = 0;
   };
   const tools = makeTools({
-    draw, say: (text) => { spoke = true; speak(text); }, free: () => !busy(),
+    draw, say: (text) => { spoke = true; if (tools.rings) rang = text.split('\n')[0]; speak(text); }, free: () => !busy(),
     current: () => (atHome() ? '' : $('lens').textContent),     // the empty box is drawn afresh, not put back: its time has moved on
     home(under) { if (emptied) { emptied = false; under = ''; } if (under && under === asked?.whole) { card = asked; showCard(); } else if (under) draw(under); else drawHome(); say($('lens').textContent); },
     get: (name) => call(`do/${name}`),
     // this page is no pair of glasses: what was sent may be shown here, but is not reported as shown
-    post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : post(`do/${name}`, body)),
+    post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : Promise.resolve(post(`do/${name}`, body)).then((r) => {
+      if (/^(?:kept|reminders)-(?:yes|no)$/.test(name) && r?.ok !== false) settled(body?.id);      // answered here: the chat does not ask it any more
+      return r;
+    })),
     ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen
   });
+  let rang = '', news = false;                                  // what the timer that rings says of itself; is the mark in the menu for something that rings
+  /** What rings on the display, in one line: a timer, or a reminder, whose only touch is "OK". Never a question that waits for a yes. */
+  const ringing = () => {
+    if (tools.rings) return rang;
+    const lines = ['reminders', 'app'].includes(tools.open) ? $('lens').textContent.split('\n').filter(Boolean) : [];
+    if (!/(?:reminder|提醒)$/i.test(lines[0] ?? '') || !/^(?:Tap: OK|轻点：知道了|輕點：知道了)$/.test(lines.at(-1))) return '';      // an app's own screen is none
+    const [first, ...rest] = lines.slice(0, -1).map((l) => l.trim().replace(/\s+/g, ' '));
+    return `${first}${mostlyChinese(first) ? '：' : ': '}${rest.join(' ')}`;
+  };
+  const tellRings = () => {
+    const now = ringing(), seen = inSight();
+    if (now && !seen) news = true;                              // also when its timer stood open on the display before
+    if (news) { $('try-news').hidden = !now || seen; news = Boolean(now) && !seen; }
+    rings(now, seen);
+  };
   const touch = (what) => {
     if (!tools.open && card) {
       if (what === 'tap') type(); else if (what === 'close') { drawHome(); buttons(); } else turnPage(what === 'down' ? 1 : -1);
@@ -240,6 +260,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     ticking = true; tools.tick(); ticking = false; buttons();
     if (tools.open !== was && !inSight() && !playing) $('try-news').hidden = false;   // it rang while another screen was open
     if (inSight()) $('try-news').hidden = true;
+    tellRings();
   }, 1000);
 
   if (!$('lens').textContent) drawHome();
@@ -257,10 +278,16 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
       if (STAYS.has(tools.open)) { emptied = true; buttons(); return; }      // no part of the conversation: a timer runs on, an app stays
       waiting = null; painted = ''; canvas.hidden = true; this.away(); drawHome(); buttons();
     },
+    /** What rings is stopped from another screen: the tap on the display, and nothing when it no longer rings. */
+    quiet() { if (!ringing()) return; touch('tap'); if (!ringing()) say(''); tellRings(); },      // the display is not in sight: what stands on it now is not read out
     /** A message in place of an answer. */
     tells(text) { draw(text); buttons(); },
     /** "Do this" was pressed in the chat and the computer did it (panel/chat-page.js). */
-    confirmed(entry) { tools.answeredElsewhere(entry); buttons(); },
+    confirmed(entry) {
+      // a note: its question leaves the display. As if it had been a "no" it would be taken out again, so something that asks nothing takes its place first
+      if (entry.kind === 'kept' && tools.open === 'kept' && notes.includes(entry.id)) { tools.take({ kind: 'kept', do: 'show', items: [] }); this.away(); drawHome(); }
+      tools.answeredElsewhere(entry); buttons();
+    },
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
     open(tool) {
       if (tool?.kind === 'page') { const no = noTo(); if (no) { owed = null; tools[no](); } buttons(); return true; }      // a typed "no" to the question on the display
@@ -271,6 +298,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
         $('lens').setAttribute('aria-live', 'off');              // as for the tools: say() reads it out, once
         draw(text); say(text); return true;
       }
+      if (tool?.kind === 'kept') notes = [tool.id, ...(tool.items ?? []).map((i) => i.id)];
       $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done;
     },
     /** What came with an answer, as on the glasses page (app.html): an order that runs on behind, the tool to open, and

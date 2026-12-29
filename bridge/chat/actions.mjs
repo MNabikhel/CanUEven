@@ -18,6 +18,7 @@ import { ZH as PHONE_ZH } from '../glasses/phone.js';
 import { privacyOf, ZH as PRIVACY_ZH } from '../glasses/privacy.js';
 import { wordsIn } from '../glasses/language.js';
 import { caught } from '../panel/caught.js';
+import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { CLOUD_AI, isCloud, look as lookNow } from './state.mjs';
 import { OFF } from '../features/off.mjs';
 import { papersMeant } from './papers.mjs';
@@ -166,6 +167,15 @@ const done = (en, zh) => () => say(en, zh);
 const connected = (words, nothing) => (state) => (state.names.services.length ? words : nothing);
 const DISCONNECT = connected(say('Press "Change" beside the one you mean, then "Disconnect".', '请按要断开的那一项旁边的“更改”，再按“断开”。'), say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
 const NOTHING_CONNECTED = connected(null, say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
+// these two stand on the screen only when there is something to press them for (panel/connect.js)
+const SIGN_IN = connected(say('"Sign in again" stands beside the one that needs it. No button there: nothing needs it.', '需要重新登录的那一项旁边有“重新登录”。没有这个按钮，就不用重新登录。'), say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
+const LET_READ = (state) => (!state.names.services.length ? NOTHING_CONNECTED(state) : onCloud(state) ? say('Tick it there if you want that.', '如果你想这样，请在那里打勾。')
+  : say('No cloud service answers your questions, so none reads them.', '现在没有用云端服务回答问题，所以没有云端会读取。', { none: true }));
+// one that is connected already: its own line in the list
+const HERE_ALREADY = (state, _, { service }) => {
+  const one = service && state.names.services.find((c) => c.service === service);
+  return one ? say(`${one.name} is connected already. "Change" beside it shows what it may do.`, `${one.name} 已经连接了。旁边的“更改”里有它可以做的事。`, { place: 'connect.list' }) : null;
+};
 const CALLED = { anthropic: 'Claude', openai: 'ChatGPT', copilot: 'GitHub Copilot' };
 const onCloud = (s) => isCloud(s.answers);
 
@@ -581,11 +591,11 @@ export const ACTIONS = {
     // how many notes there are is not the chat's to read (server.mjs), and "Delete all notes" is there from two on
     en: 'Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', zh: '按某条记事下面的“删除”，或最下面的“删除全部记事”。没有记事时，就没有可删的。',
   }),
-  'connect.calendar': press('connect.calendar', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
-  'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),
-  'connect.again': press('connect.list', 'N8', 'Sign in to a service again', say('Sign in again', '重新登录'), { tell: NOTHING_CONNECTED }),
+  'connect.calendar': press('connect.calendar', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { values: { calendar: { from: CALENDARS.map((c) => c.id), optional: true } }, holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
+  'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { values: { service: { from: SERVICES.map((s) => s.id), optional: true } }, tell: HERE_ALREADY, holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),
+  'connect.again': press('connect.list', 'N8', 'Sign in to a service again', say('Sign in again', '重新登录'), { tell: SIGN_IN }),
   'connect.remove': press('connect.list', 'N12', 'Disconnect a service', say('Disconnect', '断开连接'), { tell: DISCONNECT }),
-  'connect.cloud-reads': press('connect.list', 'N11', 'Let the cloud service read what connected services answer', say('Let the cloud read my services', '允许云端读取我的服务')),
+  'connect.cloud-reads': press('connect.seen', 'N11', 'Let the cloud service read what connected services answer', say('Let the cloud read my services', '允许云端读取我的服务'), { tell: LET_READ }),
   'connect.tool': press('connect.list', 'N10', 'Switch what a service may do on or off', say('Change a service tool', '更改服务能做的事'), { tell: NOTHING_CONNECTED }),
   'connect.encrypted-off': press('connect.list', '', 'Show the calendar over any connection', say('Allow any connection', '任何连接都可以')),
   'notes.encrypted-off': press('things.notes', '', 'Show notes over any connection', say('Allow any connection', '任何连接都可以')),
@@ -593,7 +603,7 @@ export const ACTIONS = {
   // ---- show: nothing to press from here ------------------------------------------------------
   'lm.open': show('home.choose', 'Open LM Studio', 'Open LM Studio once yourself, the way you open any program. CanUEven does the rest.', '请像打开别的程序一样打开一次 LM Studio，其余的由 CanUEven 完成。'),
   'connect.program': show('connect.add', 'Connect a program on this computer', 'A program is connected only on the Connectors screen, where you see its whole command. It can do everything you can.', '程序只能在“连接”页面接入，在那里能看到完整的命令。它能做你能做的一切。'),
-  'never.hand-settings': show('', 'Settings that are changed by hand in the settings file, such as logging questions', 'That cannot be changed from here. README.md says how to do it by hand.', '这个不能在这里改。README.md 里写了怎样手动修改。'),
+  'never.hand-settings': show('', 'Settings that are changed by hand in the settings file, such as logging questions', 'That cannot be changed from here. docs/guide.md says how to do it by hand, under "For developers".', '这个不能在这里改。docs/guide.md 的“For developers”一节写了怎样手动修改。'),
   'never.licence-signin': show('work.iq', 'Accept terms or sign in for the person', 'Accepting terms and signing in are yours to do. The commands are shown under Work IQ.', '接受条款和登录要你自己做。命令写在 Work IQ 下面。'),
   'never.lm-files': show('work.iq', "Change LM Studio's own files", "CanUEven does not write LM Studio's files. That file is yours to change.", 'CanUEven 不改 LM Studio 的文件。那个文件要你自己改。'),
   'never.around-block': show('home.trouble', 'Get around a block on a company computer', 'I do not get around a block. Ask your IT department, and say what was blocked.', '被拦住的地方我不会绕过去。请告诉你的 IT 部门是什么被拦住了。'),

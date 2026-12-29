@@ -56,6 +56,8 @@ seconds, then what was on the display before is back.
 | **Big Climb** | "I have to mark 30 essays by Friday", "I marked 5 essays" | 开始爬山改30篇作文周五 | A pile to climb, to count one off |
 | **Look Up** | "What planets are out tonight?" | 今晚天上能看到什么 | Your city |
 
+With **Home By** closed, "I need 30 minutes for the budget" first asks which you mean: a timer, or Home By.
+
 | While you see the picture | What it does |
 | --- | --- |
 | Swipe up | Takes back what was just noted |
@@ -224,8 +226,9 @@ A model on your computer can take some minutes for a change. The glasses show ho
 
 **While an app is still being made** you can already say how it should be: "90 seconds each", "call it Daily
 Stand-up", "also show the total". The glasses answer **Then: …** and offer the change when the app is ready: swipe
-down to make it. Several of these are kept together, as many as fit on that screen; one more than that is not kept,
-and the glasses say so. With "Stop building this app?" up, such a change is kept too, "yes" stops and "no" or "keep going"
+down to make it. A tap opens the app without the change. A name, a length or a number, and sentences with "also show"
+are kept together, as many as fit on that screen; one more than that is not kept, and the glasses say so. Any other
+wish ("make the number bigger") takes the place of what was kept before, so say it when the app is ready. With "Stop building this app?" up, such a change is kept too, "yes" stops and "no" or "keep going"
 goes on. A timer you ask for ("set a timer for 10 minutes") still starts.
 
 ## Which AI should build it?

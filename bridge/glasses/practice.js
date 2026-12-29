@@ -33,7 +33,7 @@ export default {
     let p = null;                          // the practice; a new one is a new object, so that a late answer to an old one is seen as such
     const w = () => inLanguage(WORDS, p.lang);
     const speaker = makeSpeaker(page, (text) => said(text));
-    const begin = (scene, hard = false) => { speaker.stop(); speaker.drop(); speaker.speak(scene.lang); p = { ...scene, hard, talk: [], them: hard ? inLanguage(WORDS, scene.lang).toughHello : scene.opener, last: scene.turns, at: 'talk', problem: '', menu: null, result: null }; };
+    const begin = (scene, hard = false) => { p?.off.abort(); speaker.stop(); speaker.drop(); speaker.speak(scene.lang); p = { ...scene, hard, talk: [], them: hard ? inLanguage(WORDS, scene.lang).toughHello : scene.opener, last: scene.turns, at: 'talk', problem: '', menu: null, result: null, off: new AbortController() }; };   // off: what was asked for a talk nobody is in any more stops, so that the next question does not wait behind it
 
     /** The wearer has answered: what does the other person say to that? */
     function said(text) {
@@ -48,7 +48,7 @@ export default {
       const mine = p, last = p.talk.length >= p.last;
       p.at = 'reply'; p.problem = ''; redraw();
       try {
-        const r = await post('practice-reply', { about: p.about, role: p.role, hard: p.hard, last, talk: p.talk, lang: p.lang, since: p.since }, AbortSignal.timeout?.(REPLY_MS));
+        const r = await post('practice-reply', { about: p.about, role: p.role, hard: p.hard, last, talk: p.talk, lang: p.lang, since: p.since }, mine.off.signal, REPLY_MS);
         if (p !== mine || p.at !== 'reply') return;
         if (r.over) return gone(r.over);
         p.them = r.reply; p.at = last ? 'bye' : 'talk';
@@ -60,7 +60,7 @@ export default {
       const mine = p;
       p.at = 'wait'; p.problem = ''; redraw();
       try {
-        const r = await post('practice-end', { about: p.about, lines: p.talk.map((t) => t.me), lang: p.lang, since: p.since });
+        const r = await post('practice-end', { about: p.about, lines: p.talk.map((t) => t.me), lang: p.lang, since: p.since }, mine.off.signal);
         if (p !== mine || p.at !== 'wait') return;
         if (r.over) return gone(r.over);
         p.result = { ...r }; p.at = 'result';
@@ -77,7 +77,7 @@ export default {
       ]);
     }
     const head = () => { const n = `   ${Math.min(p.talk.length + (p.at === 'reply' ? 0 : 1), p.last)}/${p.last}`; return cut(p.hard ? `${p.who} (${w().tough})` : p.who, LINE_WIDTH - n.length) + n; };
-    const drop = () => { speaker.stop(); p = null; };
+    const drop = () => { speaker.stop(); p?.off.abort(); p = null; };
     function screen() {
       const t = w(), s = inLanguage(SPEAK, p.lang), them = wrap(p.them, LINE_WIDTH, 5), me = p.talk.at(-1)?.me ?? '';
       if (p.problem) return [head(), '', ...wrap(failure(p.lang, p.problem), LINE_WIDTH, 5), '', touchWords(p.lang).again];

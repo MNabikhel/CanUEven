@@ -32,7 +32,11 @@ let texts = [];                            // [{ id, shown, at, text, kind: 'dra
 const copied = new Map();                  // shown -> { item, timer }: just copied, for "Put it back"
 let offed = [];                            // ids the glasses took off again: asked twice, both are answered the same
 const drafts = new Map();                  // id -> { words, form, to, in, tone, text, lang, until }: read on the glasses, or waiting for what it should say
-let seen = null;                           // the last answer that is not in the conversation: { text, from } or { draft: id }
+// What was answered last beside the conversation, where the glasses were answered and where this computer's page was:
+// { text, from } or { draft: id }. The conversation is one for both; whose question an answer was is in its turn's first letter.
+let seen = { glasses: null, pc: null };
+const sideOf = (turn) => (String(turn ?? '').startsWith('c') ? 'pc' : 'glasses');      // newTurn in server.mjs
+const past = new WeakSet();                // answers of the conversation that something else came after, for whoever asked: "that" is not them
 let era = 0;                               // counts what was forgotten: a text still being written then is thrown away
 let sweeping = null, latest = 0;
 const newId = () => crypto.randomBytes(8).toString('hex');
@@ -67,29 +71,34 @@ function dropCopied(id) { clearTimeout(copied.get(id)?.timer); copied.delete(id)
 
 // CanUEven saying that something did not work is not an answer: "that" stays what it was before.
 const NOT_DONE = /^(?:not (?:kept|done|changed|saved|started)\b|the model (?:did not|could not|cannot)\b|(?:that|it) did not work\b|sorry\b|没有(?:记|放|做|改|保存)|沒有(?:記|放|做|改|儲存)|模型[没沒]|抱歉)/i;
-/** The answer that is there: the last one of the conversation, or what a feature answered beside it. */
-const lastAnswer = (ctx) => (ctx.aside ? ctx.before : { text: ctx.talk().findLast?.((m) => m.role === 'assistant')?.content ?? '', from: '' });
 
 /** server.mjs tells what a feature has just answered, for "put that on my computer"; null when nothing can be meant by "that". */
-export function deskSaw(answered, ctx) {
-  seen = null;
-  const { feature, asked, reply, tool } = answered ?? {};
-  if (!feature) return;
-  if (feature === 'desk') { seen = tool?.do === 'draft' ? { draft: tool.id, desk: true } : { ...ctx.before, desk: true }; return; }                                 // "put that" again, after "5 texts wait already", is still about the same
-  if (tool?.kind === 'timer') { seen = lastAnswer(ctx); return; }          // set beside what was asked, which "that" still is
-  if (!reply || (tool && !['list', 'papers'].includes(tool.kind))) return;                    // "Do this?", a timer, an app: not an answer
-  if (!tool && NOT_DONE.test(reply)) { seen = lastAnswer(ctx); return; }
+export function deskSaw(answered, ctx) { seen[sideOf(ctx.turn)] = thatNow(answered ?? {}, ctx); }
+function thatNow({ feature, asked, reply, tool, still }, ctx) {
+  if (!feature) return null;
+  if (feature === 'desk') return tool?.do === 'draft' ? { draft: tool.id, desk: true } : { ...ctx.before, desk: true };                                 // "put that" again, after "5 texts wait already", is still about the same
+  if (still || tool?.kind === 'timer') return ctx.before;                      // set beside what was asked, which "that" still is
+  if (!reply || (tool && !['list', 'papers'].includes(tool.kind))) return null;                // "Do this?", a timer, an app: not an answer
+  if (!tool && NOT_DONE.test(reply)) return ctx.before;
   let from = '';
   if (feature === 'connect') {
     from = 'connected';
     try { from = connectorsFor(ctx.folder).list().find((c) => c.id === asked?.id)?.name || from; } catch { /* its file cannot be read: the mark stays */ }
   }
-  seen = { text: tool?.kind === 'list' && tool.items ? [tool.title, ...tool.items.map((i) => `- ${i}`)].filter(Boolean).join('\n') : reply, from };
+  return { text: tool?.kind === 'list' && tool.items ? [tool.title, ...tool.items.map((i) => `- ${i}`)].filter(Boolean).join('\n') : reply, from };
 }
 /** Words that are surely meant for here, whatever else is waiting for an answer. */
 export const forDesk = (text, about) => Boolean(deskRequest(text)) || (onDraft(about) && Boolean(draftChange(text) || sends(text)));
-/** What was there before this question, once: whatever is answered now takes its place. */
-export function deskBefore() { const was = seen; seen = null; return was; }
+/** What was there before this question, once: whatever is answered now takes its place. Only what the same side was given:
+ *  the glasses, or this computer's page. talk: the conversation, turn: of this question. */
+export function deskBefore(talk = [], turn = '') {
+  const side = sideOf(turn), last = talk.findLast((m) => m.role === 'assistant' && sideOf(m.turn) === side);
+  const was = last && !past.has(last) ? { text: last.content, from: '' } : seen[side];
+  seen[side] = null; if (last) past.add(last);
+  return was;
+}
+/** "Shorter" was said to this answer: it is the one on the display again. */
+export const deskAgain = (answer) => { past.delete(answer); };
 /** Is a draft on the display, which "shorter" is then about? */
 export const onDraft = (about) => about?.kind === 'desk' && about.step === 'draft' && Boolean(draftOf(about.id)?.text);
 
@@ -255,7 +264,7 @@ export default {
     if (asked.do === 'that') {
       const id = onDraft(ctx.about) ? ctx.about.id : ctx.before?.draft, d = draftOf(id);
       if (d?.text) return there({ id, kind: 'draft', text: d.text, to: d.to, draft: d }, ctx);
-      const last = lastAnswer(ctx);
+      const last = ctx.before;                                          // the answer that is there (deskBefore)
       return last?.text ? there({ id: newId(), kind: 'answer', text: last.text, from: last.from ?? '' }, ctx) : { reply: say.none, still: true };
     }
     if (asked.do === 'change') {
@@ -269,7 +278,7 @@ export default {
       return made.text ? showDraft(ctx, asked.id, true) : { reply: say.failed };
     }
     if (asked.say) return write(ctx, asked);
-    const id = hold(newId(), { form: asked.form, to: asked.to ?? '', tone: asked.tone ?? '', in: asked.in ?? '', send: Boolean(asked.send), words: '', text: '', lang: ctx.lang });
+    const id = hold(newId(), { form: asked.form, to: asked.to ?? '', tone: asked.tone ?? '', in: asked.in ?? '', send: Boolean(asked.send), words: '', text: '', lang: ctx.lang, turn: ctx.turn });
     return { reply: `${say.askWhat(asked.to)}\n${say.hint(asked.to)}`, tool: { kind: 'desk', do: 'ask', id, to: asked.to ?? '', lang: ctx.lang } };
   },
   phone: {
@@ -280,7 +289,7 @@ export default {
       if (!d || !words || ctx.cfg?.workIq) { const why = !d || !words ? 'late' : 'workIq'; return { why, reply: await ctx.script(say[why]) }; }
       const draft = { ...d, words }, made = await compose(ctx, String(body.id), draft, askDraft(draft), d.lang);
       if (!made.text) { const why = made.over ? 'late' : 'failed'; return { why, reply: await ctx.script(say[why]) }; }
-      seen = { draft: String(body.id), desk: true };
+      seen[sideOf(d.turn)] = { draft: String(body.id), desk: true };
       return { tool: await draftTool(ctx, String(body.id)) };
     },
     /** The tap on a draft. The page only names it: the words are the ones held here. */
@@ -340,7 +349,7 @@ export default {
   },
   /** The texts outlive the conversation: only "forget everything" takes them. A draft goes with another model or a new conversation. */
   forget(why) {
-    seen = null;
+    seen = { glasses: null, pc: null };
     if (why === 'idle') return;
     era++;
     drafts.clear(); sweep();

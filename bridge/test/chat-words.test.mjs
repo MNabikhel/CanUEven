@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { rulesFor, pickPrompt, pickFrom } from '../chat/understand.mjs';
 import { load, find, words } from '../chat/help.mjs';
+import { ACTIONS } from '../chat/actions.mjs';
+import { recipeFor } from '../builder/recipes.mjs';
+import { SERVICES } from '../connectors/catalog.mjs';
 import { caught } from '../panel/caught.js';
 import { traditional } from '../glasses/traditional.js';
 
@@ -65,8 +68,13 @@ const ORDERS = {
   'apps.put-away {"app":"Friend Sky"}': 'put away the Friend Sky app | put the Friend Sky app away',
   'connect.list': 'What is connected? | show my connections | 连接了什么？ | 現在連接了什麼',
   'connect.example': 'Try it with a sample | try the made-up calendar | 用示例试一试 | 添加示例日历',
-  'connect.calendar': 'link my apple calendar | hook up my icloud calendar | 添加苹果日历 | Connect my Google calendar | connect my calendar | conect my calender | add my outlook calendar | 连接我的 Google 日历 | 连接日历',
-  'connect.service': 'Connect Todoist | connect my notion account | add home assistant | 连接 Todoist',
+  'connect.calendar': 'connect my calendar | conect my calender | 连接日历',
+  'connect.calendar {"calendar":"icloud"}': 'link my apple calendar | hook up my icloud calendar | 添加苹果日历',
+  'connect.calendar {"calendar":"google"}': 'Connect my Google calendar | 连接我的 Google 日历 | 连接谷歌日历',
+  'connect.calendar {"calendar":"outlook"}': 'add my outlook calendar | 连接我的 Outlook 日历',
+  'connect.service {"service":"todoist"}': 'Connect Todoist | 连接 Todoist',
+  'connect.service {"service":"notion"}': 'connect my notion account',
+  'connect.service {"service":"home"}': 'add home assistant | 连接 Home Assistant',
   'connect.remove': 'Disconnect Notion | disconnect my calendar | 断开 Notion',
   'connect.again': 'sign in to Todoist again | reconnect my calendar | Todoist 要重新登录',
   'connect.program': 'Connect a program on this computer | 连接电脑上的程序',
@@ -433,4 +441,18 @@ test('a key is caught, whosever it is, and ordinary sentences are not', () => {
   for (const s of ['', null, 'my key is not working', 'the key to happiness', 'use a risk-assessment-tool for the task', 'sk-', 'what is a task-list', 'supercalifragilisticexpialidocious',
     'some-maker/A-Long-Model-Name-3.1-8B-Instruct-GGUF', 'acme2.5-coder-32b-instruct-q4_k_m', 'port 8787 is in use', 'https://lmstudio.ai/download', '我的密钥能用吗',
     'the-quick-brown-fox-jumps-over-the-lazy-dog-again', 'Learn the name Priya, you hear prayer']) assert.equal(caught(s), '', String(s));
+});
+
+test('where the chat sends a person, and what it says about apps, services and the language, is so', () => {
+  const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const help = load(read('chat/help.md')), said = (id) => JSON.stringify(words(help, id, state));
+  const byHand = JSON.stringify(ACTIONS['never.hand-settings']);
+  for (const [, page, part] of [...byHand.matchAll(/(docs\/\w+\.md)[^"]*?(For developers)/g)]) assert.ok(read(`../${page}`).split(`## ${part}\n`)[1].includes('`LOG_TEXT`'), 'the page has the settings');
+  assert.match(byHand, /docs\/guide\.md/);
+  for (const wish of ['Make me a push-up counter', '帮我做一个俯卧撑计数器']) assert.ok(recipeFor(wish) && said('make-app').includes(wish), wish);
+  assert.match(said('make-app'), /at once[^]*马上/, 'that one needs no AI and no wait');
+  assert.ok(SERVICES.filter((s) => !said('which-services').includes(s.name)).length && /and more[^]*等，/.test(said('which-services')), 'it names some of them, and says there are more');
+  const menu = read('panel.html').match(/<nav[^]*?<\/nav>/)[0];
+  assert.ok(menu.indexOf('id="menu-zh"') > menu.lastIndexOf('data-go='), 'the languages stand below the screens');
+  assert.match(said('chinese-screen'), /at the bottom of the menu[^]*下方/);
 });

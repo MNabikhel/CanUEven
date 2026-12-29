@@ -32,22 +32,23 @@ function entries(list) {
 
 const WORDS = {
   en: {
-    apps: 'Your apps', yours: 'Yours', work: 'Work', day: 'Your day', friends: 'Friends and fun', many: '{n} apps', oneApp: '1 app', opening: 'Opening...', gone: 'The computer does not answer.', again: 'Tap: try again   Double tap: close',
+    apps: 'Your apps', yours: 'Yours', work: 'Work', day: 'Your day', friends: 'Friends and fun', many: '{n} apps', oneApp: '1 app', opening: 'Opening...', gone: 'The computer does not answer.', lost: 'Did that arrive? Look first.', again: 'Tap: try again   Double tap: close',
     remove: 'Delete this app?', removeAll: 'Everything it kept goes too. This cannot be undone.', removeKeys: "Tap: delete   Double tap: don't", removed: '"{n}" is deleted.', putAway: 'Put this app away?', putAwayAll: 'What it kept is deleted. You can bring the app back on the computer.', putAwayKeys: "Tap: put away   Double tap: don't", isAway: '"{n}" is put away.', stays: '"{n}" stays.', late: 'That took too long. Say it again.',
     ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', notBack: 'Not taken back. Open the app to see.', holds: 'the app "{n}"', fun: 'With friends, and for fun', close: 'Double tap: close',
   },
   zh: {
-    apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', oneApp: '1 个应用', opening: '正在打开……', gone: '电脑没有回应。', again: '轻点：再试一次   点两下：关闭',
+    apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', oneApp: '1 个应用', opening: '正在打开……', gone: '电脑没有回应。', lost: '刚才那一下收到了吗？先看一下。', again: '轻点：再试一次   点两下：关闭',
     remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '轻点：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '轻点：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间太久了，请再说一次。',
     ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', notBack: '撤回失败。请打开应用查看。', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
   },
   'zh-Hant': {
-    apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', oneApp: '1 個應用', opening: '正在打開……', gone: '電腦沒有回應。', again: '輕點：再試一次   點兩下：關閉',
+    apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', oneApp: '1 個應用', opening: '正在打開……', gone: '電腦沒有回應。', lost: '剛才那一下收到了嗎？先看一下。', again: '輕點：再試一次   點兩下：關閉',
     remove: '要刪除這個應用嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '輕點：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用，可以在電腦上恢復。', putAwayKeys: '輕點：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間太久了，請再說一次。',
     ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '撤回失敗。請打開應用查看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
   },
 };
 const SAID_MS = 2000;                      // an app that was wished for a moment ago: so long the wish stands over its first picture
+const LOST_MS = 4000;                      // so long the lowest line asks whether a touch arrived
 const HINT_MS = 7000;                      // how an app of one's own is changed (builder/howto.mjs): long enough to read
 /** A line at the foot or the head of a drawn app, only where nothing of the app is drawn; else null. */
 function freeLine(shapes, text) {
@@ -78,7 +79,7 @@ function asText(chunks) {
 
 export default {
   kind: 'app',
-  create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
+  create({ now, open, leave, redraw, tell, isOpen, takeOver, turn = () => true, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'visit' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
     let reminders = [], asked = 0, homed = false, under = null;   // under: the app that a reminder or a visit has covered
     let aside = null;                      // "Which one?" or "Delete it?", for after the reminder that came over it
@@ -143,6 +144,7 @@ export default {
       if (view.closed && awaited(run)) { run.shut = now(); return; }
       if (view.closed) { run.over = true; stopHearing(run, false); if (it === run) { if (isOpen()) leave(); else it = null; } else if (under === run) under = null; return; }
       if (run.view && view.id === run.view.id && view.n < run.view.n) return;     // an older screen that took longer
+      if (view.n !== run.view?.n) run.lost = 0;                                       // something new: perhaps that touch, which was counted after all
       run.view = view;
       if (it === run && isOpen()) {
         if (view.hear && run.heard !== view.hear) startHearing(run, view.hear);
@@ -208,14 +210,16 @@ export default {
       }, (e) => { if (from === since) told(failure(list.lang, e.message)); });
     }
 
+    /** The answer to a touch did not come, and no new screen since: it may have been counted or not. Said in place of the lowest line, for a moment. */
+    const lost = (run) => run.lost > now();
     const ready = (run) => run.view && !run.over && !run.opening && it === run && isOpen();
-    /** Wait for the next screen. Asked again as long as the app is on the display. */
+    /** Wait for the next screen. Asked again as long as the app is on the display. After a failure (n: -1) the computer answers at once, not with the next change. */
     function look(run) {
       if (!ready(run) || now() < run.retryAt) return;
       if (run.unsent) { const body = run.unsent; run.unsent = null; sound(run, body); return; }
       if (run.looking) return;
       run.looking = true;
-      Promise.resolve().then(() => get(`app-look?s=${encodeURIComponent(run.view.id)}&n=${run.view.n}&lang=${encodeURIComponent(run.lang)}`, LOOK_WAIT))
+      Promise.resolve().then(() => get(`app-look?s=${encodeURIComponent(run.view.id)}&n=${run.fails ? -1 : run.view.n}&lang=${encodeURIComponent(run.lang)}`, LOOK_WAIT))
         .then((v) => { run.looking = false; arrived(run, v); }, () => { run.looking = false; failed(run); });
     }
     /** One touch after the other, in the order they were made. */
@@ -227,7 +231,7 @@ export default {
       if ((run.queued ?? 0) >= 6) return;
       if (!run.queued) run.waitsFrom = now();
       run.queued = (run.queued ?? 0) + 1;
-      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v, true); }, () => { run.queued--; failed(run); });
+      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v, true); }, () => { run.queued--; if (what !== 'no' && run.view?.n === body.n) run.lost = now() + LOST_MS; failed(run); });   // never sent again by itself: it may have been counted
     }
 
     // the microphone, for one answer: on only while the screen says "Listening"
@@ -259,7 +263,7 @@ export default {
     /** A reminder stays until its OK: one that something covers, or that is left, waits its turn and comes again. */
     function later() {
       if (it?.mode !== 'remind') return;
-      reminders.unshift({ id: `again ${now()}`, at: now() + AGAIN_MS, text: it.reminder });
+      reminders.unshift({ id: `again ${now()}`, at: now() + AGAIN_MS, when: it.when, text: it.reminder });
       it = aside ?? under; aside = under = null; passing = false;
       if (it) { it.shownAt = now(); if (it.mode === 'run') it.drawn = ''; }
     }
@@ -271,13 +275,13 @@ export default {
       const busy = () => Boolean(session()?.hearing) || (isOpen() && (it?.mode === 'visit' || (['list', 'delete'].includes(it?.mode) && (it.busy || it.step === 'busy' || now() - it.shownAt < QUESTION_MS))));
       if (!due || it?.mode === 'remind' || busy()) return;                               // a visit is over in a moment
       const show = () => {
-        if (busy()) return;
-        const shown = takeOver(() => { const question = isOpen() && ['list', 'delete'].includes(it?.mode) ? it : null; if (question) aside = question; under = question ? under : it?.mode === 'run' && !it.over && isOpen() ? it : passing ? under : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
+        if (busy() || !turn()) return;
+        const shown = takeOver(() => { const question = isOpen() && ['list', 'delete'].includes(it?.mode) ? it : null; if (question) aside = question; under = question ? under : it?.mode === 'run' && !it.over && isOpen() ? it : passing ? under : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, when: due.when, shownAt: now() }; });
         if (shown) reminders = reminders.filter((r) => r !== due);         // otherwise on the next second
       };
       if (due.text) { show(); return; }
       due.busy = true;
-      Promise.resolve().then(() => post('app-due', { id: due.id })).then((text) => {
+      Promise.resolve().then(() => post('app-due', { id: due.id }, soon(TOUCH_WAIT))).then((text) => {
         due.busy = false;
         if (!text.text) { reminders = reminders.filter((r) => r !== due); return; }     // called off meanwhile
         due.text = text; due.when = due.first ? due.was : due.at; show();
@@ -333,7 +337,9 @@ export default {
           if (it.fails >= 2 || (it.fails && !it.view)) return [cut(it.app.name), '', ...wrap((it.lang === 'en' && it.why) || t.gone, LINE_WIDTH, 5), '', t.again];
           if (it.view) seemsSeen(it);
           if (!it.view) return [cut(it.app.name), '', t.opening];
-          const { lines, picture } = it.view;      // a text app: the line goes above its key line, when there is a free one
+          const { lines, picture } = it.view;
+          if (lost(it)) return [...lines.slice(0, -1), t.lost];
+          // a text app: the line goes above its key line, when there is a free one
           return it.said?.hint && !picture && lines.length < LINES ? [...lines.slice(0, -1), it.said.text, lines.at(-1)] : lines;
         }
         if (it.mode === 'visit') {
@@ -350,6 +356,7 @@ export default {
         const p = it?.mode === 'run' && !(it.fails >= 2) ? it.view?.picture : null;
         // how to leave is said until the wearer has done it twice
         const q = !p ? null : closing.known() || /double tap|点两下|點兩下/i.test(p.bottom) ? p : { ...p, bottom: atTheEnd(p.bottom, w().close) };
+        if (q && lost(it)) return { ...q, bottom: w().lost };
         if (!q || !it.said) return q;
         const line = it.said.hint ? freeLine(q.shapes, it.said.text) : { text: it.said.text, at: [16, 20], size: 20, light: 4, room: 430 };
         return line ? { ...q, shapes: [...q.shapes, line] } : q;
@@ -440,6 +447,7 @@ export default {
         under = null; passing = false; it = run && !run.over ? run : null;
         if (it) { it.asked = true; stopHearing(it, false, true); it.drawn = ''; }
       },
+      reminds: () => (it?.mode === 'remind' ? it.shownAt : 0),
       comesBack: () => Boolean(session() && !session().over),
       /** After a visit the display goes back to what the question was asked over (index.js). */
       passes: () => passing && now() - passingAt < PASS_MS,

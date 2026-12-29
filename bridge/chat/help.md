@@ -334,8 +334,8 @@ place: hearing.pause
 ## chinese-screen
 ask: can this page be in chinese; change the screen language; how do i get the menu in english; why is this page in chinese; page language
 问: 界面能改成中文吗; 怎么改界面语言; 菜单怎么改成英文
-en: Yes: press English or 中文 at the top of the menu.
-zh: 可以：点菜单上方的 English 或“中文”。
+en: Yes: press English or 中文 at the bottom of the menu.
+zh: 可以：点菜单下方的 English 或“中文”。
 place: page.language
 
 ## cost
@@ -482,8 +482,8 @@ place: connect.list
 ## which-services
 ask: what can i connect; can i connect todoist; can i connect microsoft to do; can i connect spotify; can i connect gmail; which services work
 问: 能连接什么; 能连接待办吗; 可以连接哪些服务
-en: A calendar by its address, Todoist, TickTick, Any.do, Notion, Fastmail, Home Assistant, or a service by its own address. You sign in yourself. No real account was tried.
-zh: 可以用地址连接日历，还有 Todoist、TickTick、Any.do、Notion、Fastmail、Home Assistant，或按地址连接其他服务。由你自己登录。还没用真实账号试过。
+en: A calendar by its address, Todoist, TickTick, Any.do, Notion, Fastmail, Home Assistant and more under Connectors, or a service by its own address. You sign in yourself. No real account was tried.
+zh: 可以用地址连接日历，还有 Todoist、TickTick、Any.do、Notion、Fastmail、Home Assistant 等，或按地址连接其他服务。由你自己登录。还没用真实账号试过。
 place: connect.add
 
 ## sign-in-again
@@ -510,8 +510,8 @@ place: work.iq
 ## make-app
 ask: i want an app for shopping; i want an application; can you make apps; how do i make an app; how do i build my own app; can it write a game
 问: 帮我做个应用; 帮我做一个应用; 能做应用吗; 怎么做应用; 可以自己做小应用吗
-en: Yes. Say what it should do, for example "Make me a push-up counter". It takes a few minutes.
-zh: 可以。说出想要什么，例如“帮我做一个俯卧撑计数器”。需要几分钟。
+en: Yes. Say what it should do, for example "Make me a push-up counter". A simple one like that is there at once; others take a few minutes.
+zh: 可以。说出想要什么，例如“帮我做一个俯卧撑计数器”。这样简单的马上就有；其他的需要几分钟。
 place: apps.build
 
 ## build-failed

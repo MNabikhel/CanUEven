@@ -15,6 +15,8 @@ import { LIST, TALK, CAPTIONS, STARTING_LM, askLimits, dir, drawn, html, mic, pa
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+const START_IT = "Start LM Studio's server on the computer.";     // the first screen while it is off (no-ai-glasses.test.mjs)
+
 test('every name the page takes from the SDK is in the installed SDK', async () => {
   const names = html.match(/import \{([^}]*)\} from '\.\/sdk\.js'/)?.[1].split(',').map((s) => s.trim()).filter(Boolean);
   assert.ok(names?.length, 'app.html imports from ./sdk.js');
@@ -153,15 +155,15 @@ test('glasses: when LM Studio could not be started after all, the glasses say th
   const press = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen.";
   const r = await runPage({
     healthStartingFor: 2, recheckMs: 20,
-    healthAfterStarting: { ok: false, llm: { ok: false, code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
+    healthAfterStarting: { ok: false, llm: { ok: false, at: 'here', code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
     steps: async (page) => {
-      await page.until('the new reason', () => page.drawn().some((t) => t.includes('Press Start')));
+      await page.until('the new reason', () => page.drawn().some((t) => t.startsWith("Start LM Studio's server")));
       await page.wait(150);                                 // several more turns of the re-check
     },
   });
-  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, `Not ready: ${press}`], 'drawn once each, nothing drawn again');
-  assert.equal(r.elements.st.textContent, press);
-  assert.equal(r.elements.say.textContent, press);
+  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, START_IT], 'drawn once each, nothing drawn again');
+  assert.equal(r.elements.st.textContent, `Not ready: ${press}`, 'the phone names the button');
+  assert.equal(r.elements.say.textContent, START_IT);
 });
 
 test('phone without the glasses: a press of Talk while LM Studio is starting does not keep "Not ready" in the answer box once it is on', async () => {
@@ -228,12 +230,12 @@ test('glasses: a question asked while LM Studio is starting, and the start then 
   const press = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen.";
   const r = await runPage({
     startingUntilAsked: true, recheckMs: 20, askError: askedTooSoon, steps: askWhileStarting,
-    healthAfterStarting: { ok: false, llm: { ok: false, code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
+    healthAfterStarting: { ok: false, llm: { ok: false, at: 'here', code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
   });
   assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, 'Listening...\nTap to send.', 'Thinking...', `${askedTooSoon}\nTap to try again.`,
-    `Not ready: ${press}`], 'drawn once each, nothing drawn again');
-  assert.equal(r.elements.st.textContent, press);
-  assert.equal(r.elements.say.textContent, press);
+    START_IT], 'drawn once each, nothing drawn again');
+  assert.equal(r.elements.st.textContent, `Not ready: ${press}`, 'the phone names the button');
+  assert.equal(r.elements.say.textContent, START_IT);
 });
 
 test('glasses: tap, speak, tap sends what was heard once and shows the answer, with the microphone on and then off', async () => {
@@ -1127,7 +1129,7 @@ const voiceQuestion = async (page) => {
   await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
   page.audio([1, 2, 3]);
   page.tap();
-  await page.until('an error', () => page.drawn().at(-1).endsWith('Tap to try again.'));
+  await page.until('an error', () => /Tap to (?:try again|talk)\.$/.test(page.drawn().at(-1)));
 };
 
 test('the page waits for an answer longer than the computer itself may take (speech 60 s, then Work IQ 240 s)', () => {
@@ -1152,10 +1154,12 @@ test('glasses: a plain reply that stops coming in time is reported as slow', asy
   assert.equal(drawn(r).at(-1), `${TOO_SLOW}\nTap to try again.`);
 });
 
-const LOST_TEXT = 'The connection to the computer was lost. Try again.';
-test('glasses: a connection that breaks while the answer comes in is still reported as lost', async () => {
-  const r = await runPage({ ask: 'drop', steps: voiceQuestion });
-  assert.equal(drawn(r).at(-1), 'The connection to the computer was lost.\nTap to try again.');
+const LOST_TEXT = "Can't reach the computer. It may have been done: look before you say it again.";
+test('glasses: a connection that breaks while the answer comes in is reported as lost, and nobody is told to say it again unseen', async () => {
+  const r = await runPage({ ask: 'drop-order', steps: voiceQuestion });
+  assert.equal(drawn(r).at(-1), `${LOST_TEXT}\nTap to talk.`);
+  // nothing is done for a plain question, so that one may be asked again
+  assert.equal(drawn(await runPage({ ask: 'drop', steps: voiceQuestion })).at(-1), 'The connection to the computer was lost.\nTap to try again.');
 });
 
 test('a computer that cannot be reached at all is still reported as that', async () => {
@@ -1168,7 +1172,8 @@ test('a computer that cannot be reached at all is still reported as that', async
       await page.until('an error', () => document.getElementById('st').textContent.startsWith("Can't reach"));
     },
   });
-  assert.equal(r.elements.lens.textContent, CANT_REACH);
+  assert.equal(r.elements.lens.textContent, 'No connection.\nTap to try again.', 'short on the glasses');
+  assert.equal(r.elements.st.textContent, CANT_REACH, 'and why that can be, on the phone');
   // a screen reader says the problem, in the same words, without "error:" in front
   assert.equal(r.elements.say.textContent, CANT_REACH);
   assert.equal(r.elements.lens.attributes['aria-busy'], undefined, 'the answer box is no longer busy');
@@ -1380,7 +1385,7 @@ test('with an app in use, an answer that breaks off after it arrived says that i
   const r = await runPage({ tool: { kind: 'app', do: 'run', app: { id: 'a', name: 'Score' }, lang: 'en', view }, steps: async (page) => {
     window.askText('open score');
     await page.until('the board', () => page.drawn().at(-1).includes('Score 1 : 0'));
-    page.opts.ask = 'drop';
+    page.opts.ask = 'drop-order';
     window.askText('our point');
     await page.until('the doubt', () => document.getElementById('st').textContent.includes('It may have been done'));
   } });
@@ -1785,7 +1790,7 @@ test('glasses: when the connection breaks, the part of the answer that arrived c
   const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon is' }, 50], ['drop', 600]]],
     steps: steps(`${speak} await page.until('cut off', () => page.screen().bottom.startsWith('Cut off'));`) });
   assert.equal(drawn(r).at(-1), 'Q: what is the moon\n\nThe moon is');
-  assert.equal(r.elements.st.textContent, LOST_TEXT);
+  assert.equal(r.elements.st.textContent, 'The connection to the computer was lost. Try again.', 'words of an answer had come: nothing can have been done');
 });
 
 // ---- the first words of an answer do not wait for "Thinking" ----
@@ -1796,6 +1801,15 @@ test('glasses: the first words are drawn at once, and what stands at the end is 
   const all = drawn(r);
   assert.ok(all.includes('Q: what is the moon\n\nThe moon'), `the first words waited: ${JSON.stringify(all)}`);
   assert.equal(all.at(-1), 'Q: what is the moon\n\nThe moon is a rock.');
+  assert.deepEqual(r.overtook, [], 'one screen at a time, in order');
+});
+
+test('glasses: the first word of an answer does not stand there alone for long, and the changes after it keep their pause', async () => {
+  // as the computer sends them: the first word at once, then what has come since, every 300 ms
+  const r = await runPage({ drawDelayMs: 40, asks: [[[Q1, 0], [{ answer: 'The' }, 150], [{ answer: 'The moon is a rock.' }, 300], [{ answer: 'The moon is a rock. It is' }, 200], [done('The moon is a rock. It is far.'), 200]]],
+    steps: steps(`${speak} await page.until('the whole answer', () => page.screen().bottom.startsWith('Tap: talk')); await page.wait(100);`) });
+  const all = drawn(r).map((t) => t.split('\n\n').at(-1)).filter((t) => t.startsWith('The'));
+  assert.deepEqual([...new Set(all)], ['The', 'The moon is a rock.', 'The moon is a rock. It is far.'], 'the sentence is there before the end is; what comes straight behind it waits');
   assert.deepEqual(r.overtook, [], 'one screen at a time, in order');
 });
 

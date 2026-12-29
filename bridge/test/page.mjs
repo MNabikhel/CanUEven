@@ -38,6 +38,8 @@ export function pageScript() {
   // how often it then stops trying, and how often the page's sign of life goes out
   src = replaceOnce(src, 'DRAW_GIVE_UP = 40;', 'DRAW_GIVE_UP = globalThis.testGiveUp;');
   src = replaceOnce(src, 'const BEAT_MS = 30000', 'const BEAT_MS = globalThis.testBeatMs');
+  // how long "No connection" stays at least
+  src = replaceOnce(src, 'READ_MS = 4000;', 'READ_MS = globalThis.testReadMs;');
   // how long a tap counts as meant for the screen before: only the scenarios about such a tap (lateTaps)
   // run with the real times, in the others the person taps as soon as a screen is there
   src = replaceOnce(src, 'const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000', 'const [LATE_MS, LATE_LONG_MS, LATE_MOST_MS] = globalThis.testLateMs');
@@ -90,6 +92,7 @@ globalThis.testHearMs = opts.hearMs ?? 10000;
 globalThis.testDrawMs = opts.drawMs ?? 3000;
 globalThis.testGiveUp = opts.giveUp ?? 40;
 globalThis.testBeatMs = opts.beatMs ?? 30000;
+globalThis.testReadMs = opts.readMs ?? 4000;
 globalThis.testLateMs = opts.lateTaps ? [400, 1200, 10000] : [0, 0, 0];
 globalThis.location = { hostname: opts.host ?? '192.168.1.20' };
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
@@ -233,14 +236,15 @@ globalThis.fetch = async (route, init = {}) => {
     if (opts.ask === 'refuse') throw new TypeError('Failed to fetch');
     // the computer takes the question and does not answer in time: only the page's own limit ends it
     if (opts.ask === 'hang') return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(aborted())));
-    // "show thinking": a line arrives, then nothing more ('stall'), or the connection breaks ('drop');
+    // "show thinking": a line arrives, then nothing more ('stall'), or the connection breaks: after the line that says it was a
+    // plain question ('drop'), as the server sends it, or without that line ('drop-order'), as for anything it may have done;
     // without it, one plain reply starts and then stops coming ('stall-plain')
     const plain = opts.ask === 'stall-plain';
     const body = new ReadableStream({
       start(c) {
-        c.enqueue(new TextEncoder().encode(plain ? '{"heard":' : JSON.stringify({ heard: 'what is two plus two' }) + '\n'));
+        c.enqueue(new TextEncoder().encode(plain ? '{"heard":' : JSON.stringify({ heard: 'what is two plus two' }) + '\n' + (opts.ask === 'drop' ? '{"question":true}\n' : '')));
         init.signal.addEventListener('abort', () => c.error(aborted()));   // as a real fetch does
-        if (opts.ask === 'drop') nativeSetTimeout(() => c.error(new TypeError('network error')), 50);
+        if (['drop', 'drop-order'].includes(opts.ask)) nativeSetTimeout(() => c.error(new TypeError('network error')), 50);
       },
     });
     return new Response(body, { headers: { 'content-type': plain ? 'application/json' : 'application/x-ndjson' } });

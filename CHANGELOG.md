@@ -4,6 +4,90 @@ The version of your copy is shown at the bottom left of the app, and under
 **Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
 see [Updating CanUEven](README.md#updating-canueven).
 
+## 0.7.0
+
+This is a beta: nobody has used it on real glasses yet.
+
+**After the update, scan the code on Home again with every phone,** before you leave the house. The old code
+may still seem to work, but until a phone has scanned the new one, people on the same Wi-Fi can read along as
+before. Once one phone has, codes from before stop working.
+
+**Finish what runs on the phone first.** Its timers, its lists and its reminders for today end with this one scan.
+Reminders for another day stay, if you had saved them under **My things**.
+
+- **Your day at a glance.** With reminders today, the glasses' first screen shows what is next and how long
+  you have.
+- **Timers, lists and today's reminders come back** when the page on your phone is loaded again or you scan the
+  code again. Your computer remembers them while CanUEven runs, for about a day. They are in no file, and
+  "forget everything" takes them away.
+- **Quicker.** Your words appear about half a second sooner after you tap, on a slow computer a second or more. The
+  first sentence of an answer comes sooner too, and CanUEven and the AI are ready sooner after a start. It keeps
+  about 0.15 GB more memory in use.
+- **Calmer to look at.** The time looks the same on every screen, and a list no longer goes empty for a moment when you
+  tick a line or move through it.
+- **Take it along.** Copy a door code, an address or a list and press Ctrl+V on Home (Cmd+V on a Mac). It is
+  on your glasses, until midnight at the latest. Home offers this once an AI is chosen and your glasses are connected.
+- **Ordinary words do more.** For example "two more minutes on the stew", "move the call mum reminder to
+  ten" and "the milk's gone off, put it on the list". For other wordings the AI can offer an order, and you
+  tap. Read it first: it can be the wrong one.
+- **What you only tell it does less, on purpose.** "The ribs take 50 minutes" and "Can I add bread to my
+  list?" offer something to tap. "Can I cancel the tea timer?" stops nothing, and "give me a sec" starts nothing.
+- **Making an app by talking:** say a change while the app is being made, and it is offered when the app is ready:
+  swipe down to make it. [Which ones are kept together](docs/apps.md#build-it-with-me). A change keeps the
+  app's name, and you are told when a change hides what the app had saved.
+- **On the same Wi-Fi, people who only listen cannot read along,** once your phone has scanned the new code.
+  Only they are kept out: somebody who tampers with the network can still read everything.
+  [The difference](docs/security.md#the-same-wi-fi)
+- **GitHub Copilot can answer,** if you have a paid plan. It is off until you choose it, and nobody has tried
+  it with a real key. Your questions then go to GitHub and to the company that made the model; Claude models may
+  run at Amazon or Google. With a plan of your own, GitHub may use what you send and what comes back to train its
+  AI, unless you [switch that off at GitHub](docs/guide.md#use-github-copilot-instead-cloud).
+- **Try it first.** Until you choose an AI, Home shows what the glasses show, with three sentences to
+  press. They need no glasses, no account and no AI.
+- **The line at the bottom of the computer's page leads on.** Ask it to remember something and "Keep it" is right there.
+  Say "connect my Outlook calendar" and Outlook's steps open. Say "forget my locker" and My things opens, where you
+  delete it yourself. Typing "yes" never keeps or deletes anything: that takes a press.
+- **You see what rings on every screen of the computer's page.** A timer, a reminder or a text you sent from the glasses
+  stands in one line above that field, with a button. The browser tab gets a dot, never the words.
+- **"Put that on my computer" means the answer on your glasses,** also when you asked something else on the computer
+  meanwhile.
+- **"Undo" in the chat line** on the computer takes back the timer or list change you just made there.
+- **The first steps are clearer.** Home shows the one-time sign-in at Even as the first step, and the phone's code while
+  the AI is still being downloaded. Without an AI, the glasses show what works already, such as timers and lists, and
+  say so when an AI is ready; Home says when they are connected. With LM Studio's server off, they say what to start. With no
+  model in LM Studio, Home asks for one and uses it as soon as it is there.
+- **"No connection" goes away by itself** when the computer is back. When a line broke, the glasses say whether
+  something may have been done already, so that you look before you say it again.
+- **Repaired: "make the pasta timer two minutes shorter" started a second timer.** Now it changes the first one. "The
+  timer" is never a reminder: with only a reminder there, CanUEven says so and the reminder stays.
+- **Better answers from the apps that come along.** Next Meeting shows your note just before the meeting, Door Run says
+  when to begin, Fair Split shares a cost for some between those only, and Time Plan puts a call at half past nine at half
+  past nine. Last Time no longer notes a dose when you only ask "did Tom take the pill".
+- **"Hears better"** also answers sooner, and its licence is quoted with the note its maker added on 24 December.
+- **Repaired: reminders could wait or get lost.** One that was due could wait for hours behind an open message, and a double
+  tap meant for the screen before could put it away. Two in the same minute now take turns until you tap.
+- **Repaired: a reminder could lose its time.** With a reminder set for today, a sentence about something else ("I've
+  put the wash on, it's an hour and ten") could turn it into a timer. Now it changes nothing.
+- **Repaired: a timer or reminder could be missed.** After you removed a paused timer with a double tap, the
+  next one showed for a second and vanished. It now rings until you put it away.
+- **Repaired: the wrong timer could stop.** "Cancel the reminder" with no reminder stopped a kitchen timer, and
+  "cancel the potato timer" said twice stopped the potato salad too.
+- **Put right: what 0.6.0 said about ChatGPT and Claude.** It said that what your apps saved is sent only if you
+  allow it. That was not right: an app that asks the AI itself can send what it saved without asking you. Of the
+  apps that come with CanUEven only Three Cards asks, and it sends only the cards drawn and their texts; an app you had
+  built can send anything it saved. The screen before you switch now says so. The tick under **Connectors** now says that it
+  also covers the apps you let look at your services.
+- **Also repaired:** two first starts at once on Windows could say Node.js could not be unpacked, and some
+  warnings on the glasses were cut off or left out.
+
+**Not in this version:** the first screen does not read your calendar by itself, and there is no button to
+talk to CanUEven through the computer's microphone.
+
+**Good to know.** With ChatGPT, Claude, GitHub Copilot or another service on the internet, assume that nothing you say
+or type is private. What has not been tried is in [what was tested](docs/tested.md), and what is known to go
+wrong is in the [known faults](docs/known-faults.md). To go back, see
+[Going back to 0.6.0](docs/guide.md#going-back-to-060).
+
 ## 0.6.0
 
 This is a beta: nobody has used it on real glasses yet.
@@ -35,8 +119,8 @@ This is a beta: nobody has used it on real glasses yet.
   connection is tried again. (This helps from the update after this one.)
 - **With a proxy** set by its address, updates, the speech model and a cloud service now go
   through it. Automatic proxy scripts and SOCKS proxies are not used.
-- **Scan the code on Home again** with every phone. Once one has, codes from before stop working.
-- Your settings, keys, the speech model and the pages the AI built stay as they were. No connector and no cloud service is switched on by itself. If you use Work IQ
+- Your settings, keys, the phone's code, the speech model and the pages the AI built stay as
+  they were. No connector and no cloud service is switched on by itself. If you use Work IQ
   together with a speech server on the internet, read
   [this first](docs/guide.md#new-after-an-update-from-050-or-earlier).
 

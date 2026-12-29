@@ -56,7 +56,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
   if (cloud) { const r = await call('settings', { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: CLOUD_KEY, cloudOk: true } }); if (r.error) throw new Error(r.error); }
 
   const drawn = []; let clock = 1e6;
-  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`), true), post: (name, body) => late(() => call(`do/${name}`, body ?? {})), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
+  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`), true), post: (name, body) => late(async () => { const got = await call(`do/${name}`, body ?? {}); if (g.loses === name) { await nap(1500); throw new Error('the answer was lost'); } return got; }), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
   const asked = [];
   // slow: { up, down } milliseconds, as a poor connection between the glasses and the computer
   const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -72,6 +72,8 @@ export async function together({ cloud = false, nodeArgs = [], env = {}, slow = 
   // longer than that, and the check would look at a screen that is still the old one. A slow connection is not waited for.
   const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await nap(30); for (const end = Date.now() + 5000; waiting && Date.now() < end;) await nap(10); } };
   const g = {
+    /** The name of what the computer does while its answer gets lost, 1.5 s later. */
+    loses: '',
     tools, sent, answers, call, asked, log: () => out, base: `http://127.0.0.1:${port}`, key: KEY,
     screen: () => String(drawn.at(-1) ?? ''),
     /** The requests that would build or change an app. */

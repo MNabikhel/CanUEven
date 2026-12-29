@@ -94,6 +94,8 @@ function offered(ctx, wish, id, stays, ask) {
   offers.get(ticket).tool = tool;
   return { reply: [asks, wish, covers ? w.covers : ''].filter(Boolean).join('\n'), tool };
 }
+/** The app the page says is on its display, or ''. */
+export const shownApp = (about) => (about?.kind === 'app' ? String(about.id ?? '') : '');
 /** Is the session's app what the wearer has in front of them? Its own screen, or the app open under an answer. */
 function inHand(ctx, id = together.id()) {
   if (!id) return false;
@@ -102,7 +104,7 @@ function inHand(ctx, id = together.id()) {
   if (ctx.about && !['app', 'meant'].includes(ctx.about.kind)) return false;
   if (ctx.about?.kind === 'app' && ctx.about.id && String(ctx.about.id) !== id) return false;
   if (ctx.desk) return false;                                             // typed in the chat on the computer: not said to the glasses
-  try { return glassApps(ctx).runner.openNow().at(-1)?.app === id; } catch { return false; }
+  try { return (ctx.maker?.openHere?.() ?? glassApps(ctx).runner.openNow().map((o) => o.app)).at(-1) === id; } catch { return false; }
 }
 /** Is that app what the wearer looks at, with nothing over it? */
 const onTop = (ctx) => inHand(ctx) && (ctx.about?.kind === 'builder' || !together.isAway());
@@ -166,7 +168,7 @@ export default {
     return said;
   },
   async finds(text, ctx) {
-    const { maker } = ctx, asking = maker.answering();
+    const { maker } = ctx, asking = maker.answering(), onApp = shownApp(ctx.about);
     /** Would another feature take this sentence? */
     const others = async (names, but) => { for (const other of ctx.features ?? []) if (other.name !== 'builder' && other.name !== but && (!names || names.includes(other.name)) && await other.match?.(text, ctx)) return true; return false; };
     // "yes" and "no" said while an offer is on the display are its tap and its double tap
@@ -184,7 +186,7 @@ export default {
     // "Stop building the app" from anywhere; "stop" and "never mind" only while the screen that shows it is on the display
     const under = maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking'), seen = ctx.about?.kind === 'builder' ? String(ctx.about.id) : '';
     const shown = under.find((j) => j.id === seen), stop = stopFor(text);
-    if (stop && (shown || (stop.what === 'app' && (stop.building || !maker.current().open)))) {
+    if (stop && (shown || (stop.what === 'app' && (stop.building || !maker.current(onApp).open)))) {
       const job = shown ?? under.at(-1);
       if (job) return { do: 'stop', id: job.id, name: job.name === job.request ? '' : job.name };
       if (stop.building) return { do: 'idle' };
@@ -234,7 +236,7 @@ export default {
     if (seen && maker.news(seen).state === 'ready' && names.some((a) => a.id === seen)) maker.look(seen);   // "... is ready." is on the display
     // the app being shaped stays the one meant, also with an answer over it
     const kept = near && names.some((a) => a.id === mine);
-    const { id: current, open } = shown?.state === 'building' ? { id: '', open: false } : kept ? { id: mine, open: true } : maker.current(), gone = deletes(text);   // the app under the screen is not meant
+    const { id: current, open } = shown?.state === 'building' ? { id: '', open: false } : kept ? { id: mine, open: true } : maker.current(onApp), gone = deletes(text);   // the app under the screen is not meant
     if (gone === 'app') return current ? { do: 'delete', id: current } : { do: 'which' };
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
     // "just answer" on a card: that sentence is for the AI, not a change

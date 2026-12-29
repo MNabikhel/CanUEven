@@ -334,6 +334,7 @@ test('text sent while a talk waits leaves the talk waiting; one taken back on th
   g.tools.take(start()); g.tools.down(); g.tools.tap(); g.tools.tap(); g.tools.close(); for (let i = 0; i < 3; i++) g.tools.down(); g.tools.tap(); assert.equal(g.tools.open, '');
   item = note; await g.pass(2); assert.match(g.screen, /^Note[^\n]*\nOne\.\n\nTwo\./, 'with the empty line between the paragraphs');
   assert.deepEqual(g.posts[0].body, { id: 'x3', glasses: false }, 'a page without glasses says so');
+  g.tools.close(); assert.match(g.screen, /^Note/, 'a double tap in the moment it came was meant for the screen before'); await g.pass(1);
   g.tools.close(); assert.match(g.tools.note, /Talk paused/); g.tools.up(); g.tools.tap(); assert.match(g.screen, /1\/4/);
   const h = setUp({ free: () => free, answers: { 'stage-wait': () => item ?? {} } });
   free = false; await h.pass(3); item = null; free = true; await h.pass(10); assert.equal(h.drawn.length, 0);

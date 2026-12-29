@@ -919,6 +919,14 @@ test('adding a to-do is asked in one sentence, with the words and the day', asyn
   await page.shows(/here/); await page.touch('tap'); await page.shows(/wants to use/); await page.touch('tap');
   await page.shows(/add this to your to-do list \([^]*\)\?\n+Buy tea\n+Due: Friday,? 25 December 2099/); await page.touch('no'); await page.shows(/over/);
 });
+test('on the phone: a touch whose result is on the display is not said to be lost, though its own answer was', async () => {
+  let at = 1e12, n = 1, lose, held = []; let screen = ''; const view = () => ({ id: 's', n, lines: ['Counter', '', `${n} today`, '', 'Tap: one more'] }), soon = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+  const tools = makeTools({ draw: (t) => { screen = t; }, now: () => at, get: (name) => (!name.startsWith('app-look') ? Promise.resolve({}) : Number(new URL(`http://x/${name}`).searchParams.get('n')) === n ? new Promise((r) => held.push(r)) : Promise.resolve(view())),
+    post: (name) => { if (name !== 'app-touch') return Promise.resolve({}); n++; for (const r of held.splice(0)) r(view()); return new Promise((_, no) => { lose = () => no(new Error('lost')); }); } });
+  const pass = async (s) => { for (let i = 0; i < s; i++) { at += 1000; tools.tick(); await soon(); } };
+  tools.take({ kind: 'app', do: 'run', app: { id: 'c', name: 'Counter' }, lang: 'en', view: view() }); await pass(2);
+  tools.tap(); await soon(); assert.match(screen, /2 today/); lose(); await soon(); await pass(1); assert.match(screen, /2 today/); assert.match(screen, /Tap: one more$/, 'nor asked about');
+});
 test('how to leave a drawn app is said until the wearer has done it twice', () => {
   let known = false, picture; const done = [], view = { id: 's', n: 1, lines: ['x'], picture: { shapes: [], bottom: 'Tap: more', words: 'x' } };
   const tools = makeTools({ draw: (t, full, p) => { picture = p; }, get: async () => ({}), post: async () => ({}), closing: { known: () => known, done: () => { done.push(1); } } });
@@ -964,6 +972,39 @@ test('on the phone: the computer goes away and comes back, and a forgotten app o
   await p.shows(/HOME/);
   const again = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', app: again.app, view: { ...again.view, id: 'unknown' } });
   p.tools.tap(); await p.shows(/fresh/);
+});
+/** A page with an app open, and a computer that answers a look as the real one does: at once when the page has not seen the screen, else with the next change. */
+function counting({ lang = 'en', picture } = {}) {
+  const g = { clock: 1e12, on: '', bottom: '', n: 1, away: false, noTouch: false, touches: 0 }, held = [];
+  const view = () => ({ id: 's', n: g.n, lines: ['Counter', '', `${g.n} today`, '', 'Tap: one more'], ...(picture ? { picture: { shapes: [], words: `${g.n} today`, bottom: 'Tap: one more' } } : {}) }), no = () => new Error("Can't reach the computer.");
+  g.cut = () => { g.away = true; for (const h of held.splice(0)) h.no(no()); };
+  g.tools = makeTools({ draw: (t, full, p) => { g.on = t; g.bottom = p?.bottom ?? t.split('\n').at(-1); }, home: () => { g.on = 'HOME'; }, now: () => g.clock, closing: { known: () => true, done() {} },
+    get: (name) => { if (!name.startsWith('app-look')) return Promise.resolve({}); if (g.away) return Promise.reject(no()); return Number(new URL(`http://x/${name}`).searchParams.get('n')) === g.n ? new Promise((ok, bad) => { held.push({ no: bad }); }) : Promise.resolve(view()); },
+    post: async (name) => { if (g.away || (g.noTouch && name === 'app-touch')) throw no(); if (name === 'app-touch') { g.touches++; g.n++; } return view(); } });
+  g.pass = async (s) => { for (let i = 0; i < s; i++) { g.clock += 1000; g.tools.tick(); await new Promise((r) => { setImmediate(r); }); } };
+  g.tap = async () => { g.tools.tap(); await g.pass(0); await new Promise((r) => { setImmediate(r); }); };
+  g.tools.take({ kind: 'app', do: 'run', app: { id: 'a', name: 'Counter' }, lang, view: view() });
+  return g;
+}
+test('on the phone: after a gap the open app is back within seconds, without a tap', async () => {
+  const g = counting(); await g.pass(1); await g.tap(); assert.match(g.on, /2 today/);
+  g.cut(); await g.pass(5); assert.match(g.on, /does not answer|reach the computer/); g.away = false; await g.pass(5); assert.match(g.on, /2 today/);
+});
+test('on the phone: a touch whose answer did not come is asked about for a moment, and is not sent again by itself', async () => {
+  for (const [lang, says] of [['en', /^Did that arrive\? Look first\.$/], ['zh', /^刚才那一下收到了吗？先看一下。$/], ['zh-Hant', /^剛才那一下收到了嗎？先看一下。$/]]) for (const picture of [false, true]) {
+    const g = counting({ lang, picture }); await g.pass(1);
+    g.noTouch = true; await g.tap(); assert.match(g.on, /1 today/, 'the screen stays'); assert.match(g.bottom, says); assert.ok(widthOf(g.bottom) <= LINE_WIDTH);
+    g.noTouch = false; await g.pass(5); assert.equal(g.bottom, 'Tap: one more'); assert.equal(g.touches, 0);
+    await g.tap(); assert.match(g.on, /2 today/); assert.equal(g.bottom, 'Tap: one more'); assert.equal(g.touches, 1);
+  }
+});
+test('on the phone: an app\'s reminder whose words got lost on the way is asked for again, and comes', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let clock = 1e12, on = '', asked = 0;
+  const tools = makeTools({ draw: (x) => { on = x; }, now: () => clock, get: async () => ({ reminders: [{ id: 'r', in: 3000 }] }),
+    post: (name, body, signal) => (name !== 'app-due' ? Promise.resolve({}) : asked++ ? Promise.resolve({ name: 'Water', text: 'Drink a glass', lang: 'en' }) : new Promise((_, no) => { signal?.addEventListener('abort', () => no(new Error('The computer took too long.'))); })) });
+  for (let i = 0; i < 30; i++) { clock += 1000; t.mock.timers.tick(1000); tools.tick(); await new Promise((r) => { setImmediate(r); }); }
+  assert.match(on, /Drink a glass/);
 });
 test('on the phone: the list, a reminder over an app, and deleting', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.show('hi'); } });`);
@@ -1240,4 +1281,21 @@ test('changed while the question stood there: the app\'s question is asked once 
   await page.shows(/Tap: do it/); await page.touch('tap');
   await page.shows(/It changed meanwhile\. It is now: Buy oat milk/); assert.deepEqual(sent, []);
   await page.touch('tap'); await page.shows(/ticked/); assert.deepEqual(sent, ['finish_todo']);
+});
+
+test('a change that cannot be saved costs no earlier version, however often it is tried, and leaves none of its own', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-versions-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = makeGlassStore(dir), about = { name: 'Count', about: 'Counts.' }, code = (n) => `export default (app) => { app.show(['${n}']); };`;
+  const id = store.save('', about, code(1)); for (let n = 2; n <= 12; n++) store.save(id, about, code(n));
+  const before = path.join(dir, id, 'before'), all = () => fs.readdirSync(before).sort().map((n) => [n, ...['app.js', 'about.json'].map((f) => fs.readFileSync(path.join(before, n, f), 'utf8'))]), was = all(), now = store.code(id); assert.equal(was.length, 10);
+  for (const [error, which] of [['EBUSY', 'app.js'], ['ENOSPC', 'app.js'], ['EPERM', 'about.json'], ['ENOSPC', 'before']]) {
+    const rename = fs.renameSync, stop = t.mock.method(fs, 'renameSync', (from, to) => { const rel = path.relative(path.join(dir, id), String(to)); if (rel === which || (which === 'before' && /^before.*about\.json$/.test(rel))) throw Object.assign(new Error(error), { code: error }); return rename(from, to); });
+    for (let i = 0; i < 12; i++) assert.throws(() => store.save(id, about, code(99)));
+    stop.mock.restore(); assert.deepEqual(all(), was, `${error} at ${which}`); assert.equal(store.code(id), now);
+  }
+  // the new code is in, its other file is held, and the old code cannot be put back: the copy is all there is of it, and stays
+  { let n = 0; const rename = fs.renameSync, stop = t.mock.method(fs, 'renameSync', (from, to) => { const rel = path.relative(path.join(dir, id), String(to)); if (rel === 'about.json' || (rel === 'app.js' && n++)) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return rename(from, to); });
+    assert.throws(() => store.save(id, about, code(99))); stop.mock.restore(); assert.deepEqual(all().slice(0, -1), was); assert.equal(all().at(-1)[1], now); store.undo(id); assert.equal(store.code(id), now); assert.deepEqual(all(), was); }
+  store.save(id, about, code(13)); assert.deepEqual(all().slice(0, -1), was.slice(1), 'one change leaves one earlier version'); assert.equal(all().at(-1)[1], now);
+  store.undo(id); assert.equal(store.code(id), now);
 });

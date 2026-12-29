@@ -10,7 +10,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, settingsUnseen, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
 import { KEYS_AT } from '../panel/keys.js';
 import { cleanEnv, SETTING_NAMES, held, fullDisk, utf16 } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
@@ -568,6 +568,20 @@ test('the settings file: UTF-16 is read and written back clean, zero bytes are s
       assert.throws(() => saveSettings(half, { SHOW_THINKING: '1' }), (e) => e.status === 500 && /is damaged, so nothing was changed/.test(e.message)); assert.equal(fs.readFileSync(half, 'utf8'), cut);
     } finally { for (const x of [empty, half]) fs.rmSync(x, { force: true }); }
   } finally { log.mock.restore(); for (const n of [name]) delete process.env[n]; delete process.env.OPENAI_API_KEY; fs.rmSync(f, { force: true }); }
+});
+
+test('the settings file: held for some seconds at the start it is still read, and one that never opened is not written over', (t) => {
+  const f = path.join(os.tmpdir(), `g2-settings-held-${process.pid}.env`), name = `CANUEVEN_TEST_HELD_${process.pid}`, log = t.mock.method(console, 'log', () => {});
+  fs.writeFileSync(f, `${name}=from-file\nREMOTE_URL=https://example.test\n`); const before = fs.readFileSync(f, 'utf8');
+  try {
+    const long = held(t, f, { times: 20, code: 'EBUSY' }); loadSettings(f); long(); assert.equal(process.env[name], 'from-file', 'two seconds');
+    delete process.env[name];
+    const never = held(t, f); loadSettings(f); never(); assert.equal(process.env[name], undefined); assert.equal(settingsUnseen(f), true, 'for Home');
+    // it can be opened again now, but the screen shows the usual settings: saving them would put them over the real ones
+    assert.throws(() => saveSettings(f, { REMOTE_URL: '' }), (e) => e.status === 500 && /could not be opened when CanUEven started.*nothing was changed.*start it again/s.test(e.message));
+    assert.equal(fs.readFileSync(f, 'utf8'), before);
+    loadSettings(f); assert.equal(settingsUnseen(f), false); saveSettings(f, { REMOTE_URL: '' }); assert.equal(fs.readFileSync(f, 'utf8'), `${name}=from-file\n`, 'read after all');
+  } finally { log.mock.restore(); delete process.env[name]; delete process.env.REMOTE_URL; fs.rmSync(f, { force: true }); }
 });
 
 test('the settings file: a save that does not work leaves the key in no file, and one that is busy for a moment works', (t) => {
