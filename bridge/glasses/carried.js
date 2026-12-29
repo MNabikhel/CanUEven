@@ -14,18 +14,18 @@ const WORDS = {
   en: {
     up: 'Time was up while this page was closed:', more: 'and {n} more', keys: 'Tap: close',
     part: 'The last change before that did not reach the computer. Look over your timers and your list.',
-    gone: 'The timers and the list from before are gone. They end when CanUEven on the computer is started again.',
+    gone: 'The timers and the list from before are gone: CanUEven on the computer no longer has its copy of them.',
   },
   zh: {
     up: '页面关闭时，这些时间到了：', more: '还有 {n} 个', keys: '轻点：关闭',
-    part: '之前最后的改动没有传到电脑。请看一下你的计时和清单。', gone: '之前的计时和清单没有了。电脑上的 CanUEven 重新启动后，它们不会保留。',
+    part: '之前最后的改动没有传到电脑。请看一下你的计时和清单。', gone: '之前的计时和清单没有了：电脑上的 CanUEven 已经没有它们的副本。',
   },
   'zh-Hant': {
     up: '頁面關閉時，這些時間到了：', more: '還有 {n} 個', keys: '輕點：關閉',
-    part: '之前最後的改動沒有傳到電腦。請看一下你的計時和清單。', gone: '之前的計時和清單沒有了。電腦上的 CanUEven 重新啟動後，它們不會保留。',
+    part: '之前最後的改動沒有傳到電腦。請看一下你的計時和清單。', gone: '之前的計時和清單沒有了：電腦上的 CanUEven 已經沒有它們的副本。',
   },
 };
-const RETRY_MS = 5000, AGAIN_MS = 5 * 60000, REFUSED_MS = 60000, WAIT_MS = 15000;
+const RETRY_MS = 5000, AGAIN_MS = 60000, REFUSED_MS = 60000, WAIT_MS = 15000;
 const EMPTY = { timers: [], lists: [] };
 const newMark = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -52,8 +52,9 @@ export default {
   create({ now, post, other, takeOver, open, leave, isOpen, carry }) {
     if (!carry) return { take: () => false, screen: () => '' };
     let own = null, loading = false;       // { mark, n, has, gone, more, holds, wiped }: what this phone's storage holds
-    let taken = false, busy = false, notBefore = -Infinity, sentAt = -Infinity, turn = 0;   // turn: another one after "forget everything"
+    let taken = false, busy = false, notBefore = -Infinity, sentAt = -Infinity, sentWork = 0, turn = 0;   // turn: another one after "forget everything"
     let there = 'null', noted = 'null';    // what the computer has, and what was last noted in the storage
+    let theirs = false;                    // another page of this phone counts: the numbers in the storage are about that one
     let missed = [], note = '', seen = false, behind = false;               // behind: the computer has an older one, though nothing changes here any more
     const w = () => inLanguage(WORDS, carry.lang());
     const send = (name, body) => post(name, { mark: own.mark, wiped: carry.wiped(), work: carry.work(), ...body }, undefined, WAIT_MS);
@@ -90,18 +91,19 @@ export default {
         if (late && (own.more || r.n !== own.has)) note = 'part';
         behind = late;
       } else if (own.holds && own.wiped === carry.wiped()) note = 'gone';   // not after "forget everything": then it is meant so
-      own.has = r.n;
+      own.has = r.n; own.n = Math.max(own.n, r.n);                           // the storage can be of another address, and older
       return undefined;
     }
     async function leaveCopy(kept, text, again) {
       const mine = turn, n = own.n;
-      busy = true; sentAt = now();
+      busy = true; sentAt = now(); sentWork = carry.work();
       try {
         const r = await send('carried', { n, kept, ...(again ? { again } : {}) });
         if (r?.no) return later(REFUSED_MS);
+        if (r?.other) { theirs = true; return later(REFUSED_MS); }
         if (r?.later) { carry.look(); return later(RETRY_MS); }
         if (mine !== turn) return undefined;
-        there = text; behind = false;
+        there = text; behind = theirs = false;
         if (own.has !== n) { own.has = n; keep(); }
       } catch { later(RETRY_MS); } finally { busy = false; }
       return undefined;
@@ -118,11 +120,11 @@ export default {
           own.gone = goneSince(was, is);
           const left = withoutGone(was, own.gone), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
           own.more = !same(left.timers, is.timers) || !same(left.lists, is.lists);
-          keep();
+          if (!theirs) keep();
         }
         if (busy || now() < notBefore || !carry.ready()) return;
         if (text !== there || behind) leaveCopy(kept, text, false);
-        else if (kept && (now() - sentAt > AGAIN_MS || now() < sentAt)) leaveCopy(kept, text, true);
+        else if (own.n && (now() - sentAt > AGAIN_MS || now() < sentAt || (kept && carry.work() !== sentWork))) leaveCopy(kept, text, true);
       } else if (!busy && now() >= notBefore && carry.ready()) takeBack().then(step);     // at once: what was up is said as soon as the page is there
     };
     return {

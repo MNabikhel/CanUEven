@@ -814,10 +814,11 @@ let started = false;                       // the start-up text has been decided
 const CARRY_KEY = 'canueven-carried';
 const carry = {
   async load() {
-    let kept = '';
+    let kept = '', app = '';
     try { kept = localStorage.getItem(CARRY_KEY); } catch { /* the Even app's own, then */ }
-    try { kept ||= await Promise.race([bridge.getLocalStorage(CARRY_KEY), sleep(2000).then(() => '')]); } catch { /* not in the Even app */ }
-    return kept;
+    try { app = await Promise.race([bridge.getLocalStorage(CARRY_KEY), sleep(kept ? 700 : 2000).then(() => '')]); } catch { /* not in the Even app */ }
+    const n = (t) => { try { return JSON.parse(t).n; } catch { return -1; } };
+    return n(app) > n(kept) ? app : kept;                                // each address has a storage of its own (home, from anywhere), the Even app one for all
   },
   save(text) { try { localStorage.setItem(CARRY_KEY, text); } catch {} Promise.resolve().then(() => bridge.setLocalStorage(CARRY_KEY, text)).catch(() => {}); },
   // not in the open: with an old code anybody on the same Wi-Fi can read what is sent

@@ -333,7 +333,8 @@ cloud services, Microsoft's program and connected services.
   So that a reload or a new scan does not lose them, the page leaves a copy with CanUEven on your computer, names and
   lines included, and the next page of the same phone takes it back. The copy is in no file and no log, and no model reads
   it. It goes with "forget everything", when Work IQ is switched on or off, when CanUEven closes, and at the latest about a day
-  after that phone was last heard. A phone is known by a random mark that it keeps; another phone does not get the copy.
+  after that phone was last heard. A phone is known by a random mark that it keeps; another phone does not get the copy. With two pages open on one
+  phone, the one opened last counts.
   A page that comes with an old code on the same Wi-Fi, in the open, leaves no copy and gets none. While Work IQ is on, only an
   encrypted connection carries it, like every answer.
 - **What you ask it to keep stays on your computer.** The table shows every file with something of
@@ -359,8 +360,8 @@ cloud services, Microsoft's program and connected services.
 
 The phone page, and the screen in your computer's browser, also remember a few things in the browser's
 or the Even app's own storage: the language, the letter size on the glasses, which first steps and
-tips were shown, the phone's random mark with a few numbers (how many changes to timers and lists there were, and which
-of them, by number, are gone), and, if the Even app drops a part of the code, the secret this page was given, until the page is
+tips were shown, the phone's random mark with a few numbers (how many changes to timers and lists there were, whether there
+were any, which of them, by number, are gone or ticked, and when everything was last forgotten), and, if the Even app drops a part of the code, the secret this page was given, until the page is
 closed. Nothing you said is in them.
 
 Two more files are not in the table. With a speech program of your own (`STT_CMD`), one recording is

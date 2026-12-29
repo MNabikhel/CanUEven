@@ -17,13 +17,13 @@ import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 const settle = async () => { for (let i = 0; i < 30; i++) await null; await new Promise((r) => setImmediate(r)); };
-let wiped = '', work = 0, clock = 0;
+let wiped = '', work = 0, clock = 0, pages = 0;
 beforeEach(() => { dropCarried(); wiped = ''; work = 0; clock = new Date(2026, 11, 29, 14, 0).getTime(); });
 /** One phone: its storage outlasts its pages. */
 const aPhone = (way = { sealed: true }) => ({ store: '', cut: false, way, sent: [] });
 /** A page on it. Without `reload` it is simply opened. */
 async function open(phone, { seen = wiped, free = () => true } = {}) {
-  const drawn = [], page = { seen, work };
+  const drawn = [], page = { seen, work, id: `page${++pages}` };
   const tools = makeTools({
     draw: (t) => drawn.push(t), now: () => clock, free, home: () => drawn.push('HOME'), current: () => drawn.at(-1) ?? '',
     get: async () => ({}), hear: async () => false, deaf() {}, ask() {},
@@ -31,7 +31,7 @@ async function open(phone, { seen = wiped, free = () => true } = {}) {
       if (!/^carried/.test(name)) return {};
       phone.sent.push([name, body]);
       if (phone.cut) throw new Error("Can't reach the computer.");
-      return JSON.parse(JSON.stringify(await carried.phone[`POST ${name}`]({ ...phone.way, page: String(drawn.length), wiped: () => wiped, workIqAt: () => work }, { body: JSON.parse(JSON.stringify(body)) })));
+      return JSON.parse(JSON.stringify(await carried.phone[`POST ${name}`]({ ...phone.way, page: page.id, wiped: () => wiped, workIqAt: () => work }, { body: JSON.parse(JSON.stringify(body)) })));
     },
     carry: { load: async () => phone.store, save: (t) => { phone.store = t; }, ready: () => !phone.cut, wiped: () => page.seen, work: () => page.work, lang: () => 'en', look() {} },
   });
@@ -187,4 +187,44 @@ test('the real server over the network address: back after a new connection, for
   await pc('holding/forget', {});
   assert.equal((await pc('holding')).carried, 0);
   assert.deepEqual(await post(again, 'carried', { mark, n: 2, kept, wiped: '', work: 0 }), { later: true }, 'a page that has not heard of it yet leaves nothing');
+});
+
+test('two pages of one phone: the older one never puts its state over the newer one, and counts again once that is closed', async (t) => {
+  t.mock.method(Date, 'now', () => clock);                                          // the computer's clock is the same one here
+  const phone = aPhone(), one = await open(phone);
+  one.tools.take(minutes(1, 'egg')); one.tools.take({ kind: 'list', do: 'start', lang: 'en', title: 'Shopping', items: ['milk', 'bread'] }); await one.pass();
+  const two = await open(phone);
+  two.tools.take({ kind: 'list', do: 'add', lang: 'en', items: ['eggs'] }); two.tools.take(minutes(60, 'oven')); await two.pass();
+  const left = two.names(), list = two.list(); assert.ok(left.includes('oven') && list.includes('eggs'), JSON.stringify([left, list]));
+  for (let i = 0; i < 4; i++) { await one.pass(30); await two.pass(1); }           // the egg is up on the older page, and that changes how it stands there
+  one.tools.tap(); await one.pass(5);
+  const three = await open(phone); assert.ok(three.names().includes('oven')); assert.deepEqual(three.list(), list);
+  clock += 4 * 60_000; one.tools.take(minutes(30, 'rice')); await one.pass(70);     // the newer ones are closed, and this one is used
+  assert.ok((await open(phone)).names().includes('rice'), 'what is set on it counts again');
+});
+test('an older page that is only open does not take over, however long the newer one is closed', async (t) => {
+  t.mock.method(Date, 'now', () => clock);
+  const phone = aPhone(), one = await open(phone); one.tools.take(minutes(90, 'tea')); await one.pass();
+  const two = await open(phone); two.tools.take(minutes(80, 'oven')); await two.pass();
+  clock += 10 * 60_000; await one.pass(130); assert.deepEqual((await open(phone)).names().sort(), ['oven', 'tea']);
+});
+test('a page that emptied everything is not outdone by an older one that is only open', async (t) => {
+  t.mock.method(Date, 'now', () => clock);
+  const phone = aPhone(), one = await open(phone); one.tools.take(minutes(50, 'tea')); await one.pass();
+  const two = await open(phone); assert.deepEqual(two.names(), ['tea']); two.tools.take({ kind: 'timer', do: 'stop', lang: 'en', all: true }); await two.pass(); assert.deepEqual(two.names(), []);
+  assert.equal(carriedHeld(), 0, 'nothing is held then');
+  clock += 5 * 60_000; await one.pass(90); assert.deepEqual((await open(phone)).names(), []);
+});
+test('numbers of another copy never take a timer away: what the storage of one address remembers is older', async () => {
+  const phone = aPhone(), one = await open(phone); one.tools.take(minutes(50, 'pasta')); await one.pass();
+  for (let i = 0; i < 3; i++) { one.tools.take({ kind: 'timer', do: 'add', seconds: 60, lang: 'en' }); await one.pass(); }
+  one.tools.take({ kind: 'timer', do: 'stop', lang: 'en', all: true }); await one.pass();
+  const own = JSON.parse(phone.store), other = { ...phone, sent: [], store: JSON.stringify({ mark: own.mark, n: 0, has: 0 }) };      // the other address kept the mark only
+  const two = await open(other); two.tools.take(minutes(120, 'roast')); await two.pass();
+  const back = await open(phone); assert.deepEqual(back.names(), ['roast']); assert.doesNotMatch(back.screen(), /did not reach/);
+});
+test('after a restart of CanUEven, or a switch of Work IQ, an open page leaves its copy again within a minute or so', async () => {
+  const phone = aPhone(), one = await open(phone); one.tools.take(minutes(50, 'tea')); await one.pass();
+  dropCarried(); await one.pass(65); assert.deepEqual((await open(phone)).names(), ['tea']);
+  dropCarried(); work = 7; one.page.work = 7; await one.pass(3); assert.equal(carriedHeld(), 1, 'at once after the switch');
 });

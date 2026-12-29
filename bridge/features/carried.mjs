@@ -7,7 +7,8 @@
 // that comes in the open (an old code on the same Wi-Fi) neither leaves nor gets anything. While Work IQ is on, only an
 // encrypted connection gets this far (server.mjs).
 const DAY_MS = 24 * 3600_000, MOST_PHONES = 12, LONGEST = 200_000;
-const copies = new Map();                  // mark -> { page, n, text, at }. text: the page's own JSON, not looked into here
+const CLOSED_MS = 150_000;                 // an open page is heard every minute (glasses/carried.js): after this long it is closed
+const copies = new Map();                  // mark -> { page, n, text, at }. page: the one whose state this is. text: its own JSON, not looked into here
 let timer = null;
 
 function old() {
@@ -16,7 +17,7 @@ function old() {
   if (copies.size) { timer = setTimeout(old, 3600_000); timer.unref?.(); }
 }
 /** On how many phones there is something: said before a switch to a cloud service, which offers to forget everything. */
-export const carriedHeld = () => { old(); return copies.size; };
+export const carriedHeld = () => { old(); return [...copies.values()].filter((c) => c.text !== 'null').length; };
 /** Work IQ goes on or off: what was left here before does not outlast that. */
 export const dropCarried = () => { copies.clear(); };
 
@@ -39,19 +40,19 @@ export default {
       if (!upToDate(ctx, body)) return { later: true };
       old();
       const copy = copies.get(markOf(body));
-      if (copy) copy.at = Date.now();
+      if (copy) Object.assign(copy, { at: Date.now(), page: ctx.page });     // the page opened last is the one that counts
       return { n: copy?.n ?? 0, kept: copy ? JSON.parse(copy.text) : null };
     },
-    /** { mark, n, kept, wiped, work, again }: how it stands on this phone now; kept null: nothing there. again: nothing
-     *  changed since the last time, so it must not take the place of what another page of this phone left later. */
+    /** { mark, n, kept, wiped, work, again }: how it stands on this phone now; kept null: nothing there, which is held too,
+     *  so that an older page of this phone does not bring back what was stopped. again: nothing changed since the last time.
+     *  { other }: another page of this phone counts. It gives way when it is closed and something changes on this one. */
     'POST carried': async (ctx, { body }) => {
       if (!mayHold(ctx, body)) return { no: true };
       if (!upToDate(ctx, body)) return { later: true };
       old();
       const mark = markOf(body), there = copies.get(mark);
-      if (body.again === true && there && there.page !== ctx.page) return { ok: true };
-      if (!body.kept) { copies.delete(mark); return { ok: true }; }
-      const text = JSON.stringify(body.kept);
+      if (there && there.page !== ctx.page && (body.again === true || Date.now() - there.at < CLOSED_MS)) return { other: true };
+      const text = JSON.stringify(body.kept ?? null);
       if (text.length > LONGEST) { copies.delete(mark); return { no: true }; }
       copies.delete(mark);                                                 // the one heard last stands last
       while (copies.size >= MOST_PHONES) copies.delete(copies.keys().next().value);
