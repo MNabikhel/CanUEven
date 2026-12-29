@@ -102,7 +102,7 @@ shows 19 of the apps: **Home By** and the eight under **Eight that are pictures*
 | App | What it does |
 | --- | --- |
 | **Speaking Time** | Who has talked how long. You swipe to whoever speaks: it knows no voices. |
-| **Next Meeting** | The next meeting, in a ring that runs down with the minutes until it begins. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. Once opened, it leaves today's next meeting on the first screen of the glasses. |
+| **Next Meeting** | The next meeting, in a ring that runs down with the minutes until it begins. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. A note you say before a meeting is for that one, and comes up by itself just before it begins. Once opened, it leaves today's next meeting on the first screen of the glasses. |
 | **Meeting Pilot** | A ring shows the time left. Without a meeting in your calendar you set the time: up is longer, down is shorter. Tick off your points with a tap, and see how long each took. |
 
 **With other people**

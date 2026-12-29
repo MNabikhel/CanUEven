@@ -431,7 +431,7 @@ test('Next Meeting: of overlapping ones the last to end is asked about, and a lo
 });
 test('Next Meeting: a second note stays beside the first, a third lets the oldest go, "delete it" takes the newest after a yes, and a note of an earlier version still loads', async () => {
   const use = async () => ({ events: [event('Budget', T(17, 5), T(17, 30))] }), a = open('next-meeting', { use, says: ['one', 'two', 'three', 'Delete it.', 'delete it'] });
-  await a.start(); for (const n of ['one', 'two', 'three']) { await a.tap(); assert.match(a.text, new RegExp(`"${n}"`)); await a.tap(); } assert.deepEqual(said(a), [['three', 'two']]); assert.match(a.text, /FOR NEXT TIME: "three"\n"two"/);
+  await a.start(); for (const n of ['one', 'two', 'three']) { await a.tap(); assert.match(a.text, new RegExp(`"${n}"`)); await a.tap(); } assert.deepEqual(said(a), [['three', 'two']]); assert.match(a.text, /YOUR NOTE: "three"\n"two"/);
   await a.tap(); assert.match(a.hints.at(-1), /or "delete it"/); assert.match(a.text, /delete this note\?\n"three"\nTap: delete {3}Swipe: leave it/); await a.down(); assert.deepEqual(said(a), [['three', 'two']]); await a.tap(); await a.tap(); assert.deepEqual(said(a), [['two']]);
   const [key] = Object.keys(a.kept.notes), old = open('next-meeting', { use, kept: { notes: { [key]: { text: 'Tom waits', on: T(9), about: 'x' } } }, says: ['ask Tom'] }); await old.start(); assert.match(old.text, /LAST TIME: "Tom waits"/); await old.tap(); await old.tap(); assert.deepEqual(said(old), [['ask Tom', 'Tom waits']]);
   const none = open('next-meeting', { use, says: ['delete it'] }); await none.start(); await none.tap(); assert.match(none.text, /There is no note/); await none.down(); assert.match(none.text, /Budget/);

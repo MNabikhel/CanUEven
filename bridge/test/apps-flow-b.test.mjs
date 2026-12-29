@@ -51,3 +51,32 @@ test('Meeting Pilot: started a few minutes early, a meeting still ends when the 
     await a.wait(61); assert.doesNotMatch(a.text, /Time is up|时间到/, 'at 10:53 there are minutes left');
   }
 });
+
+// ---- Next Meeting
+test('Next Meeting: a note tapped in before the meeting is for this meeting, one said during it for next time', async () => {
+  const use = calendar(meet('Stand-up', day(9, 15), day(9, 30)));
+  for (const [lang, mine, next, hint] of [['en', /YOUR NOTE: "bring the list"/, /FOR NEXT TIME: "ask Tom"/, /^A note for this meeting/], ['zh', /【你记的】“bring the list”/, /【留给下次】“ask Tom”/, /^给这个会议记一句/]]) {
+    const a = open('next-meeting', { lang, at: day(8, 55), use }); await a.start(); await a.say('bring the list'); assert.match(a.hints[0], hint); assert.match(a.text, /^Stand-up\n/); await a.tap(); assert.match(a.text, mine);
+    await a.wait(21); assert.match(a.text, mine, 'and during it'); await a.say('ask Tom'); assert.doesNotMatch(a.text, /^Stand-up\n/); await a.tap(); assert.match(a.text, next);
+    const week = open('next-meeting', { lang, at: new Date(2027, 0, 5, 9), kept: a.kept, use: calendar(meet('Stand-up', new Date(2027, 0, 5, 9, 15), new Date(2027, 0, 5, 9, 30))) }); await week.start(); assert.match(week.text, lang === 'en' ? /LAST TIME: "ask Tom"/ : /【上次】“ask Tom”/); assert.deepEqual(week.reminders, [], 'what was said last time does not ring');
+  }
+});
+test('Next Meeting: a note for a meeting comes up by itself just before it, in your own words only', async () => {
+  const use = calendar(meet('Project Harbor', day(10), day(11)), meet('Budget', day(14), day(15))), a = open('next-meeting', { at: day(9), use });
+  await a.start(); assert.deepEqual(a.reminders, [], 'without a note it stays quiet'); await a.say('ask about dates'); await a.tap(); assert.deepEqual(a.reminders.map((r) => [clock(r.when), r.text]), [['9:58', 'ask about dates']]);
+  await a.down(); await a.say('bring the numbers'); await a.tap(); assert.deepEqual(a.reminders.map((r) => [clock(r.when), r.text]), [['9:58', 'ask about dates'], ['13:58', 'bring the numbers']]); assert.doesNotMatch(JSON.stringify(a.reminders), /Harbor|Budget/);
+  await a.down(); await a.say('delete it'); await a.tap(); assert.deepEqual(waiting(a), ['9:58'], 'a deleted note does not come');
+  const moved = open('next-meeting', { at: day(9, 30), kept: a.kept, use: calendar(meet('Budget', day(14), day(15))) }); await moved.start(); assert.deepEqual(moved.reminders, [], 'a meeting that is gone does not ring');
+});
+test('Next Meeting: a note said with the app closed comes up before the next meeting it knows of, and says when', async () => {
+  const use = calendar(meet('Stand-up', day(8), day(9, 10)), meet('Project Harbor', day(10), day(11))), a = open('next-meeting', { at: day(8, 30), use }); await a.start(); const kept = a.kept;
+  const r = await hears('next-meeting', 'make a note for my next meeting to ask about dates', { at: day(9), kept }); assert.match(r.text, /"ask about dates"\nYou see it just before 10:00\./); assert.deepEqual(r.reminders.map((x) => [clock(x.when), x.text]), [['9:57', 'ask about dates']]);
+  const more = await hears('next-meeting', '给下个会议记一下带上数字', { at: day(9, 5), kept: r.kept }); assert.match(more.text, /10:00开始前会显示给你/); assert.deepEqual(more.reminders.map((x) => x.text), ['ask about dates; 带上数字']);
+  const later = open('next-meeting', { at: day(9, 30), kept: more.kept, use }); await later.start(); assert.match(later.text, /YOUR NOTE: "ask about dates; 带上数字"/); assert.deepEqual(waiting(later), ['9:58'], 'once, not twice');
+  for (const [known, at] of [[{}, day(9)], [kept, day(9, 58)], [kept, day(12)]]) { const quiet = await hears('next-meeting', 'make a note for my next meeting to ask about dates', { at, kept: known }); assert.match(quiet.text, /It waits in Next Meeting\./); assert.deepEqual(quiet.reminders, []); }
+  const wed = await hears('next-meeting', 'make a note for my next meeting to ask about dates', { at: day(9), kept: { soon: [[+new Date(2026, 11, 30, 10), 'x']] } }); assert.match(wed.text, /just before Wed 10:00\./);
+});
+test('Next Meeting: "the next meeting" is heard like "my next meeting"', async () => {
+  for (const said of ['Make a note for the next meeting to ask about dates', 'For the next meeting note that the room changed', 'What did I note for the next meeting?', 'What are my notes for the next meeting', 'Read me my notes for the next meeting']) assert.ok((await hears('next-meeting', said, { at: day(9) }))?.mine, said);
+  for (const said of ['When is the next meeting?', 'What is the next meeting about?', 'Write an agenda for the next meeting', 'Make a note', 'Take notes for the next lecture', 'What should I say in the next meeting']) assert.equal(await hears('next-meeting', said, { at: day(9) }), null, said);
+});
