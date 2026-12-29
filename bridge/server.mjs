@@ -356,7 +356,8 @@ function cameInWith(req) {
   return cfg.provider.cloud && shown && shown !== cfg.provider.name ? { ...cfg, unseen: true } : cfg;
 }
 // Other settings are heard of at once by an open page, with the question it keeps open here: it looks what they are.
-bringBesides((ctx) => () => (ctx.cfg === cfg ? null : { settings: true }));
+// Also when it missed the change, and still names another AI than the company that answers.
+bringBesides((ctx) => () => (ctx.cfg === cfg && !ctx.unseen ? null : { settings: true }));
 
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
@@ -498,12 +499,12 @@ const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provi
 function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted = false, cameWith = cfg }) {
   return inTurn(async () => {
     if (cancel?.aborted) throw new Error('The question was cancelled.');
-    notElsewhere(cameWith, false);
     const { provider, system, chinese, forgetAfterMs, workIq, think } = cfg;
     if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', refused: true };
     if (Date.now() - lastUsed > forgetAfterMs) history = [];
     const talk = history, old = answerOf(turn), at = talk.indexOf(old), question = talk[at - 1]?.content ?? '';
     if (!old) return { gone: true, reply: '', model: '' };
+    notElsewhere(cameWith, isChinese(question));
     // an answer from a picture: more of it comes from the picture, and every version says that it can be misread
     const seen = old.seen, again = seen && how === 'more' && !provider.cloud && isLocalUrl(cfg.llmUrl) ? pictureAgain(seen) : null;
     const noMore = () => ({ nothing: true, reply: scriptNow(noMoreOf(isChinese(question)), chinese), model: '', question });
@@ -667,7 +668,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, card, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, card, has, timers, alarms, older, last, hour12, encrypted, sealed, oldCodes: !seal.plainOff(), here, cancel, zone, aside, before, cfg: now, unseen: Boolean(cameWith.unseen), since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
