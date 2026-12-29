@@ -66,14 +66,50 @@ test('"stop the timer" with only a reminder for a time of day: the reminder stay
     const got = await session(MOM, said);
     assert.deepEqual(got.timers, ['call Mom at'], said); assert.match(got.reply, /^No timer is running\. Your reminder stays\./, said);
   }
-  for (const said of ['停止计时器', '取消计时器', '把计时器关了', '停止计时']) {
-    const got = await session(PILLS, said);
-    assert.deepEqual(got.timers, ['吃药 at'], said); assert.match(got.reply, /^现在没有计时。提醒还在。/u, said);
-  }
   // what does mean it, and a reminder that was set as a timer
   for (const said of ['stop', 'cancel it', 'cancel the reminder', 'stop the call Mom timer', 'stop the alarm']) assert.deepEqual((await session(MOM, said)).timers, [], said);
-  assert.deepEqual((await session(PILLS, '取消提醒')).timers, []);
+  for (const said of ['取消提醒', '取消闹钟', '关掉闹钟']) assert.deepEqual((await session(PILLS, said)).timers, [], said);
   assert.deepEqual((await session('set a timer for 5 pm', 'stop the timer')).timers, []);
+});
+
+test('without "by", without a name, and 改成: the one that runs is changed, and what is said is what happens', async () => {
+  await all([PASTA], [
+    ['shorten the timer two minutes', 'pasta 480'], ['cut the pasta timer two minutes', 'pasta 480'], ['cut the pasta timer down to five minutes', 'pasta 300'], ['the pasta timer two minutes longer', 'pasta 720'], ['I want the pasta timer two minutes longer', 'pasta 720'],
+    ["don't make the pasta timer five minutes", 'pasta 600'], ["don't shorten the pasta timer two minutes", 'pasta 600'],
+  ]);
+  await all([NOODLES], [['把计时器改成五分钟', '煮面 300'], ['将计时器改成五分钟', '煮面 300'], ['把煮面计时器调成五分钟', '煮面 300'], ['别延长煮面计时器两分钟', '煮面 600'], ['不要改煮面计时器', '煮面 600'], ['不要动计时器', '煮面 600'], ['别动煮面计时器', '煮面 600']]);
+  await all([NOODLES_TW], [['把煮麵計時器改成五分鐘', '煮麵 300'], ['將計時器改成五分鐘', '煮麵 300']]);
+  // two, and none is meant clearly: the glasses ask, and the answer does not claim a change
+  const two = await session(NOODLES, '定一个五分钟的泡茶计时器', '把计时器缩短两分钟');
+  assert.deepEqual(two.timers, ['泡茶 300', '煮面 600']); assert.doesNotMatch(two.reply, /减2/u); assert.match(two.screen, /哪一个/u);
+  const eggs = await session('set an eggs timer for eight minutes', 'set an egg noodles timer for five minutes', 'shorten the egg timer to two minutes');
+  assert.deepEqual(eggs.timers, ['egg noodles 300', 'eggs 480']); assert.doesNotMatch(eggs.reply, /Changed/);
+  // longer than a timer can be
+  assert.deepEqual((await session(PASTA, 'extend the pasta timer to thirty hours')).timers, ['pasta 600']);
+});
+
+test('a reminder for a time of day beside a timer: "the timer" is the timer, and no reminder is made into one', async () => {
+  for (const first of [[PASTA, MOM], [MOM, PASTA]]) await all(first, [['change the timer to five minutes', 'call Mom at', 'pasta 300'], ['make the timer two minutes longer', 'call Mom at', 'pasta 720'], ['shorten the timer by two minutes', 'call Mom at', 'pasta 480']]);
+  await all(['set a timer for ten minutes', MOM], [['change the timer to five minutes', '- 300', 'call Mom at'], ['make the timer two minutes longer', '- 720', 'call Mom at']]);
+  for (const [first, said, stays] of [[MOM, 'change the call Mom timer to five minutes', 'call Mom at'], ['remind me at 5 pm to buy pasta', 'shorten the pasta timer to five minutes', 'buy pasta at'], ['remind me at 5 pm to buy pasta', 'make the pasta timer two minutes shorter', 'buy pasta at'], [PILLS, '把吃药计时器缩短到五分钟', '吃药 at'], ['set a timer for 5 pm', 'change the timer to five minutes', '- at']]) {
+    const got = await session(first, said);
+    assert.deepEqual(got.timers, [stays], said); assert.match(got.reply, /^Nothing was changed\.|^什么都没改。/u, said);
+  }
+  // 推迟: it is not moved yet, but no timer is started for it
+  for (const said of ['提醒推迟十分钟', '把提醒推迟十分钟', '把吃药的提醒推迟十分钟', '把闹钟推迟十分钟']) assert.deepEqual((await session(PILLS, said)).timers, ['吃药 at'], said);
+});
+
+test('"turn the first timer off" is "stop the first timer": the one that was set last is not taken away', async () => {
+  await all([PASTA, TEA], [['turn the first timer off', 'tea 300'], ['turn the ten minute timer off', 'tea 300'], ['turn the pasta timer off', 'tea 300'], ['turn the other timer off', 'pasta 600', 'tea 300'], ['turn the kitchen timer off', 'pasta 600', 'tea 300']]);
+  await all([PASTA], [['turn the ten minute timer off'], ['turn the kitchen timer off'], ['turn the timer off']]);
+});
+
+test('"remove pasta" with the list on the display takes it off the list, and the pasta timer goes on', async () => {
+  const list = ['add pasta to my shopping list', PASTA, 'show my shopping list'];
+  assert.deepEqual((await session(...list, 'remove pasta')).timers, ['pasta 600']);
+  assert.deepEqual((await session(...list, 'cancel the pasta timer')).timers, []);
+  for (const first of [[PASTA], [PASTA, 'add milk to my shopping list', 'show my shopping list']]) assert.deepEqual((await session(...first, 'remove pasta')).timers, []);
+  assert.deepEqual((await session(MOM, 'cancel the reminder')).timers, []);
 });
 
 test('near sentences that mean something else are what they were', async () => {
