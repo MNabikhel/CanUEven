@@ -831,6 +831,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       sourceGone((y) => !there.some((c) => c.id === y.connector && c.made === y.made));
     },
     reminders: () => reminders.filter((r) => !r.given).map(({ id, at }) => ({ id, at })),
+    /** Does something this app started still come, within half a day? Closing the app does not end that. */
+    runsOn: (app) => reminders.some((r) => r.app === app && !r.given && r.at - now() < 12 * 3600000),
     /** The reminder that is due, once: { name, text }, or {} when it was called off. */
     async due(id, ctx) {
       const r = reminders.find((x) => x.id === id);

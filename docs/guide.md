@@ -336,7 +336,8 @@ computer, keep the setting your company chose.
 
 The code uses Even's developer mode, so the app on the glasses stops when the phone
 locks or the Even app goes to the background. Scan the code again to bring it back. A
-question you were still speaking then is not answered. Timers, reminders and lists stop too.
+question you were still speaking then is not answered. Nothing rings while the app is stopped. After the scan, timers,
+today's reminders and lists come back if CanUEven kept running, and you are told what ran out meanwhile.
 
 ## When the phone is not on the same Wi-Fi
 
@@ -591,6 +592,9 @@ you have is shown under **Settings**, **Updates**.
    `Update: a new version is waiting` instead, CanUEven was still running, or another
    program is using its port (the start window then says so): close it, CanUEven's start
    window too, and start CanUEven again.
+
+If the count of files stands still for more than a minute, press **Home** and then **Settings**: the reason stands
+there, and you can download again. After the update, close a browser tab that is still open from the old version.
 
 [CHANGELOG.md](../CHANGELOG.md) lists what changed in each version.
 
@@ -872,7 +876,7 @@ Outside the folder, and not under CanUEven's control:
 | --- | --- |
 | Times or days are wrong after the computer changed its time zone, on a journey for example | Restart CanUEven: close its window and start it again. |
 | Home: the model is not ready | Open LM Studio, or press **Start LM Studio's server** on Home. Home notices by itself when it is back. |
-| Home: `Scan the code again with your phone. Until then, people on your Wi-Fi can read along.` | Your phone still uses a code from before an update. Press **Show the code for the phone** under that line and scan it. The line goes by itself. Timers and lists on the phone end with the scan. |
+| Home: `Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.` | Your phone still uses a code from before an update. Press **Show the code for the phone** under that line and scan it. The line goes by itself. |
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |

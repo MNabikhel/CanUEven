@@ -8,7 +8,7 @@
 // encrypted connection gets this far (server.mjs).
 const DAY_MS = 24 * 3600_000, MOST_PHONES = 12, LONGEST = 200_000;
 const CLOSED_MS = 150_000;                 // an open page is heard every minute (glasses/carried.js): after this long it is closed
-const copies = new Map();                  // mark -> { page, opened, n, text, at }. page: the one whose state this is. opened: how many pages of this phone there were by then. text: its own JSON, not looked into here
+const copies = new Map();                  // mark -> { page, opened, n, text, at }. page: the one whose state this is. opened: how many pages of this phone there were by then. since: since when it is that one's. text: its own JSON, not looked into here
 let timer = null;
 
 function old() {
@@ -47,23 +47,24 @@ export default {
       const copy = copies.get(markOf(body));
       // The page opened last is the one that counts, also where there is nothing yet: what the one before it sent can still be on its way
       const opened = Number(body.opened) || 0;
-      if (!copy) put(markOf(body), { page: ctx.page, opened, n: 0, text: 'null', at: Date.now() });
-      else if (opened >= (copy.opened ?? 0)) Object.assign(copy, { at: Date.now(), page: ctx.page, opened });      // else: the request of a page that is closed by now came late
-      return { n: copy?.n ?? 0, kept: copy ? JSON.parse(copy.text) : null };
+      if (!copy) put(markOf(body), { page: ctx.page, opened, since: Date.now(), n: 0, text: 'null', at: Date.now() });
+      else if (opened >= (copy.opened ?? 0)) Object.assign(copy, { at: Date.now(), page: ctx.page, opened, ...(copy.page === ctx.page ? {} : { since: Date.now() }) });      // else: the request of a page that is closed by now came late
+      return { opened: copy?.opened ?? opened, ago: Date.now() - (copy?.since ?? Date.now()), n: copy?.n ?? 0, kept: copy ? JSON.parse(copy.text) : null };
     },
     /** { mark, n, kept, wiped, work, again }: how it stands on this phone now; kept null: nothing there, which is held too,
      *  so that an older page of this phone does not bring back what was stopped. again: nothing changed since the last time.
-     *  { other }: another page of this phone counts. It gives way when it is closed and something changes on this one. */
+     *  { other }: another page of this phone counts. It gives way when it is closed and something changes on this one, and to a
+     *  page that was opened later: after a new start of CanUEven the older one can be heard first. */
     'POST carried': async (ctx, { body }) => {
       if (!mayHold(ctx, body)) return { no: true };
       if (!upToDate(ctx, body)) return { later: true };
       old();
       const mark = markOf(body), there = copies.get(mark);
-      if (there && there.page !== ctx.page && (body.again === true || Date.now() - there.at < CLOSED_MS)) return { other: true };
+      if (there && there.page !== ctx.page && !(Number(body.opened) > (there.opened ?? 0)) && (body.again === true || Date.now() - there.at < CLOSED_MS)) return { other: true };
       const text = JSON.stringify(body.kept ?? null);
       if (text.length > LONGEST) { copies.delete(mark); return { no: true }; }
       const opened = Math.max(Number(body.opened) || 0, there?.opened ?? 0);
-      put(mark, { page: ctx.page, opened, n: Number(body.n) || 0, text, at: Date.now() });
+      put(mark, { page: ctx.page, opened, since: there?.page === ctx.page ? there.since : Date.now(), n: Number(body.n) || 0, text, at: Date.now() });
       return { ok: true, opened };
     },
   },

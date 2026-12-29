@@ -375,6 +375,7 @@ async function bridge(env = {}, { model = true, whisper = false } = {}) {
   if (model) for (const f of FILES) fs.writeFileSync(path.join(dir, 'models', 'sensevoice-small', f.name), f.text);
   if (whisper) { const old = path.join(dir, 'models', 'Xenova', 'whisper-base', 'onnx'); fs.mkdirSync(old, { recursive: true }); fs.writeFileSync(path.join(old, 'decoder_model_merged_quantized.onnx'), 'x'); }
   if (env.FAKE_SPEECH_DAMAGED) fs.writeFileSync(path.join(dir, 'models', 'sensevoice-small', FILES[1].name), 'A'.repeat(FILES[1].bytes));
+  if (env.FAKE_SPEECH_MUTE) fs.writeFileSync(path.join(dir, 'models', 'sensevoice-small', FILES[1].name), 'a made-up mute!');
   const hook = (name) => ['--import', pathToFileURL(path.join(here, 'fixtures', name)).href];
   const child = spawn(process.execPath, [...hook('fake-speech-hook.mjs'), ...hook('fake-transformers-hook.mjs'), path.join(here, '..', 'server.mjs')], {
     env: cleanEnv({ SETTINGS_FILE: path.join(dir, '.env'), DATA_DIR: dir, HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`,
@@ -577,6 +578,34 @@ test('bridge: a damaged model is downloaded again by itself', async () => {
   for (let i = 0; i < 400 && !(await b.call('GET', 'health')).json.stt.ok; i++) await sleep(50);
   assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.match(b.log, /could not be opened[\s\S]*Downloading the speech model/);
+});
+
+test('bridge: a model that opens but hears nothing on this processor is fetched again, and the standard one hears meanwhile', async () => {
+  assert.equal('a made-up mute!'.length, FILES[1].bytes, 'as big as the right one, as in real life');
+  files.asked = []; files.way = 'held';
+  const b = await bridge({ FAKE_SPEECH_MUTE: '1' }, { whisper: true });
+  await ready(b, (stt) => /is being downloaded/.test(stt.note));
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  files.letGo();
+  await ready(b, (stt) => stt.ok && stt.model === 'SenseVoice Small' && !stt.note);
+  assert.deepEqual(files.asked, [`/${FILES[1].name}`], 'once, and only the file that is not the right one');
+  const looks = b.looks().length;
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.ok(b.looks().length > looks, 'the better one hears');
+});
+
+test('bridge: the model of the version before stays when it cannot be opened this once, and nothing is downloaded', async () => {
+  files.asked = []; files.way = 'refused';
+  const b = await bridge({ FAKE_SPEECH_MUTE: '1', FAKE_SPEECH_NO_ROOM: '1' }), file = path.join(b.dir, 'models', 'sensevoice-small', FILES[1].name);
+  for (let i = 0; i < 200 && !/could not be opened/.test(b.log); i++) await sleep(50);
+  assert.match(b.log, /could not be opened/);
+  await sleep(300); files.way = '';
+  assert.equal(fs.readFileSync(file, 'utf8'), 'a made-up mute!');
+  assert.deepEqual(files.asked, []);
+  // only when it was silent is it taken away; a damaged file always is
+  assert.equal(await removeDamaged(path.dirname(file), tiny), false);
+  assert.equal(await removeDamaged(path.dirname(file), tiny, { silent: true }), true);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), [FILES[0].name]);
 });
 
 test('bridge: the model is downloaded once; meanwhile the status says so, or the standard model does the work', async () => {

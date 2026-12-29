@@ -1618,7 +1618,7 @@ async function updateStep(what) {
     const r = await post(`update/${what}`);
     upd = r;
     if (what === 'check') found = { latest: r.latest, newer: r.newer };
-  } catch (e) { updError = e.message; }
+  } catch (e) { updError = e.message; if (upd) upd = { ...upd, busy: false, count: null }; }      // it is over: the last count is not
   clearInterval(look);
   updDoing = '';
   drawUpdate();

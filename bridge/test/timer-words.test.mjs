@@ -245,3 +245,34 @@ test('near sentences that mean something else are what they were', async () => {
   ]);
   await all([NOODLES], [['设一个两分钟的煮面计时器', '煮面 120', '煮面 600'], ['不要把煮面计时器延长两分钟', '煮面 600'], ['不要停煮面计时器', '煮面 600'], ['把这个计时器停了'], ['把刚才的计时器停了'], ['把计时器停了'], ['把煮面计时器停了'], ['把所有计时器停了']]);
 });
+
+test('"make the timer longer" without a number ends no timer; "no longer" still does', async () => {
+  for (const said of ['make the timer longer', 'make my timer longer', 'can you make the timer longer', 'make the timer a bit longer', 'make the timer shorter']) {
+    const got = await session(PASTA, said); assert.deepEqual(got.timers, ['pasta 600'], `${said}: ${got.reply} ${got.screen}`); assert.match(got.reply, /^By how much\?/, said);
+  }
+  for (const said of ['the timer is no longer needed', 'timer no longer needed', 'I no longer need the timer']) assert.deepEqual((await session(PASTA, said)).timers, [], said);
+});
+
+test('"By how much?" is answered by a bare length: for the timer that was asked about, and only by the next sentence', async () => {
+  const PLANTS = 'remind me in ten minutes to water the plants', RICE = 'set a rice timer for twenty minutes';
+  for (const [want, ...said] of [
+    [['pasta 900'], PASTA, 'make it longer', 'five minutes'], [['pasta 900'], PASTA, 'make the timer longer', 'by five minutes'], [['pasta 2400'], PASTA, 'make it longer', 'half an hour'],
+    [['pasta 480'], PASTA, 'make it shorter', 'two minutes'], [['pasta 480'], PASTA, 'make the timer shorter', 'two minutes'],
+    [['pasta 900'], PASTA, '长一点', '五分钟'], [['pasta 480'], PASTA, '短一点', '两分钟'], [['pasta 900'], PASTA, '長一點', '五分鐘'],
+    [['pasta 600', 'rice 1500'], PASTA, RICE, 'make it longer', 'five minutes'],
+    // only the next sentence, and only once
+    [['- 300', 'pasta 600'], PASTA, 'make it longer', 'what is the capital of France', 'five minutes'], [['- 300', 'pasta 900'], PASTA, 'make it longer', 'five minutes', 'five minutes'],
+    [['- 300'], PASTA, 'make it longer', 'stop the timer', 'five minutes'],
+    // more than a length is an order of its own
+    [['- 300', 'pasta 600'], PASTA, 'make it longer', 'set a timer for five minutes'], [['egg 300', 'pasta 600'], PASTA, 'make it longer', 'egg timer five minutes'], [['pasta 600'], PASTA, 'make it longer', 'five minutes ago'],
+    // "it" may be the reminder, "the timer" never is
+    [['water the plants 900'], PLANTS, 'make it longer', 'five minutes'], [['water the plants 600'], PLANTS, 'make the timer longer', 'five minutes'],
+    [['pasta 900', 'water the plants 600'], PLANTS, PASTA, 'make the timer longer', 'five minutes'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
+});
+
+test('"By how much?" with two timers that have no name: the answer is for the one last spoken of', async () => {
+  const two = ['set a timer for five minutes', 'set a timer for ten minutes'];
+  assert.deepEqual((await session(...two, 'make the timer longer', 'two minutes')).timers, ['- 300', '- 720']);
+  assert.deepEqual((await session(...two, 'make the timer shorter', 'two minutes')).timers, ['- 300', '- 480']);
+});
