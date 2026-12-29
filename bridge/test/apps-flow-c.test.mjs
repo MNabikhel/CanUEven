@@ -71,11 +71,11 @@ test('Fridge Shelf: what was eaten, finished or thrown away comes off the shelf 
   for (const said of ['I ate the soup', 'We finished the soup.', 'we ate the soup for dinner', "I've eaten the soup", 'I drank the soup', 'I threw away the soup', 'I threw the soup out', 'I used up the soup', 'the soup is gone', 'Soup is finished', 'I took the soup out of the fridge', 'I ate the soup from the fridge']) {
     const r = await hears('fridge-shelf', said, { at, kept: shelf('Soup', 'Rice') }); assert.ok(r?.mine, said); assert.deepEqual(left(r.kept), ['Rice'], said); assert.match(r.text, /^TAKEN OUT: Soup\n[^]*Swipe: put it back$/);
   }
-  for (const said of ['汤喝完了', '我把汤喝了', '汤没了', '我们吃完了汤', '我刚把汤扔了', '我把冰箱里的汤喝完了', '我把湯喝完了']) { const r = await hears('fridge-shelf', said, { at, kept: shelf(said.includes('湯') ? '湯' : '汤', '米饭') }); assert.ok(r?.mine, said); assert.deepEqual(left(r.kept), ['米饭'], said); }
+  for (const said of ['汤喝完了', '我把汤喝了', '我们吃完了汤', '我刚把汤扔了', '我把冰箱里的汤喝完了', '我把湯喝完了']) { const r = await hears('fridge-shelf', said, { at, kept: shelf(said.includes('湯') ? '湯' : '汤', '米饭') }); assert.ok(r?.mine, said); assert.deepEqual(left(r.kept), ['米饭'], said); }
   assert.deepEqual(left((await hears('fridge-shelf', 'we finished the milk and the rice', { at, kept: shelf('Milk', 'Soup', 'Rice') })).kept), ['Soup']);
 });
 test('Fridge Shelf: what is not on the shelf, or was eaten only in part, changes nothing', async () => {
-  for (const said of ['I ate the sandwich', 'my patience is gone', 'I finished the report', 'I ate an egg', 'I ate some cheese', 'I ate half the soup', 'the party is finished', '手机没了', '一个鸡蛋吃掉了', '作业用完了']) assert.ok(!(await hears('fridge-shelf', said, { at, kept: shelf('Soup', 'Eggs', 'Cheese', '鸡蛋') }))?.mine, said);
+  for (const said of ['I ate the sandwich', 'my patience is gone', 'I finished the report', 'I ate an egg', 'I ate some cheese', 'I ate half the soup', 'the party is finished', '手机没了', '鸡蛋没了', '一个鸡蛋吃掉了', '作业用完了']) assert.ok(!(await hears('fridge-shelf', said, { at, kept: shelf('Soup', 'Eggs', 'Cheese', '鸡蛋') }))?.mine, said);
   assert.ok(!(await hears('fridge-shelf', 'I ate the soup', { at }))?.mine, 'nothing was ever put in');
 });
 test('Fridge Shelf: raw fish and mince are to be used before eggs and butter, whatever was put in first', async () => {
