@@ -347,6 +347,10 @@ test('"put away Score", as its button says it: asked before it is done; the dish
     const zh = /\p{Script=Han}/u.test(said), asked = await feature.match(said, ctx(zh)); assert.deepEqual([asked?.do, asked?.app?.id], ['delete', 'score'], said);
     const got = await feature.run(asked, ctx(zh)); assert.equal(got.reply, zh ? '要把“记分板”收起来吗？请在眼镜上轻点。' : 'Put "Score" away? Tap on the glasses to do it.'); assert.ok(got.tool.ticket);
   }
+  // it is on the display: it is closed, as by "put this away", and nothing is asked that could delete what it kept. "Delete" still asks, and so does another app
+  const open = (zh) => ({ ...ctx(zh), about: { kind: 'app', id: 'score' } });
+  for (const said of ['put the score away', 'Put away Score.', '收起记分板', '把记分板收起来']) assert.equal((await feature.match(said, open(/\p{Script=Han}/u.test(said))))?.do, 'close', said);
+  for (const [said, id] of [['delete Score', 'score'], ['put away my habits', 'habits'], ['删除记分板', 'score']]) { const asked = await feature.match(said, open(/\p{Script=Han}/u.test(said))); assert.deepEqual([asked?.do, asked?.app?.id], ['delete', id], said); }
   for (const said of ['put away the dishes', 'put my phone away', 'don\'t put away Score', 'did I put away Score?', 'how do I put Score away?', '不要收起记分板', '把餐具收起来']) assert.equal(await feature.match(said, ctx(/\p{Script=Han}/u.test(said))), null, said);
 });
 

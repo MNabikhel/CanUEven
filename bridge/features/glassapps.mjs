@@ -175,14 +175,16 @@ const glassapps = {
   async match(text, ctx) {
     if (!/\b(?:open|launch|start|run|show|play|go to|bring up|delete|remove|uninstall|get rid|away|close|quit|exit|stop|apps?)\b|应用|應用|小程|打开|打開|启动|啟動|开启|開啟|运行|運行|删|刪|卸|收起|关|關|退出|显示|顯示/i.test(text)) return null;
     const { store: apps } = glassApps(ctx);
+    // "put the score away" with it on the display: it is closed, as by "put this away" (talk/apps.mjs), and what it kept stays
+    const shut = (wish) => (wish?.do === 'delete' && ctx.about?.kind === 'app' && ctx.about.id === wish.app.id && /\baway\b|收起/i.test(text) ? { do: 'close', app: wish.app } : wish);
     if (!/\p{Script=Han}/u.test(text)) {
-      const wish = appWish(text, apps.list(), { heard: !ctx.typed });
+      const wish = shut(appWish(text, apps.list(), { heard: !ctx.typed }));
       // "stop the focus tree": an app that listens for that ends what it runs, after a tap (hears.mjs). "Close" leaves it running
       return wish?.do === 'close' && /\bstop\b/i.test(text) && (await hears.match(text, ctx))?.waits ? null : wish;
     }
     // both in the same Chinese script: 喝水记录 is the app 喝水記錄
     const all = apps.list(), script = async (t) => (await ctx.script?.(t.replace(/計畫/g, '計劃'))) ?? t;
-    const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });
+    const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = shut(appWish(await script(text), same, { heard: !ctx.typed }));
     const own = (a) => all.find((x) => x.id === a.id);
     return wish && { ...wish, ...(wish.app ? { app: own(wish.app) } : {}), ...(wish.apps ? { apps: wish.apps.map(own) } : {}) };
   },
