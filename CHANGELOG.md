@@ -12,9 +12,8 @@ This is a beta: nobody has used it on real glasses yet.
 may still seem to work, but until a phone has scanned the new one, people on the same Wi-Fi can read along as
 before. Once one phone has, codes from before stop working.
 
-**Finish what runs on the phone first.** Its timers, lists and unsaved reminders end with the new scan.
-Reminders like "in two hours" are never saved. Those for a time of day are, if you had switched notes on
-under **My things**.
+**Finish what runs on the phone first.** Its timers, its lists and its reminders for today end with the new scan.
+Reminders for another day stay, if you had saved them under **My things**.
 
 - **Your day at a glance.** With reminders today, the glasses' first screen shows what is next and how long
   you have.

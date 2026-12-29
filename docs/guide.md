@@ -624,8 +624,8 @@ How an update is handled:
   work, but until a phone has scanned the new one, people on the same Wi-Fi can read along as before. Once one
   phone has, codes from before stop working. If Home does not show the code, press **Show the code for the
   phone**. **Settings**, under **Phone**, says whether a phone is still connected with an old code.
-- Timers, lists and unsaved reminders on a phone end with the new scan, so finish them first. Reminders like
-  "in two hours" are never saved. Those for a time of day are, if you had switched notes on under **My things**.
+- Timers, lists and reminders for today on a phone end with the new scan, so finish them first. Reminders for
+  another day stay, if you had saved them under **My things**.
 - If you had switched on **Let OpenAI see what is in your apps, when you tap Send** (Anthropic, for Claude), it
   is off now, as after every update. Switch it on again in **Settings** if you want it.
 
