@@ -165,6 +165,18 @@ notices such a model and downloads the repaired one. Tried on one Linux computer
 from the program: before, no word in 280 recordings; after, 22% of the words wrong in 120 English
 commands and 3% of the characters in 80 Mandarin sentences, about as many as with the feature. No real older laptop was tried.
 
+**One-word orders, measured:** people saying "stop", "yes", "no", "go", "on", "off", "up" or "down", one word in
+each recording. "Hears better" used to cut "off" to "O." or double "down", and its text is now put together in
+another way. The share written right:
+
+| Recordings | Standard speech model | Hears better, before | Hears better, now |
+| --- | --- | --- | --- |
+| 263 | 75% | 71% | 80% |
+| 80 others, kept apart until the end | 80% | 81% | 89% |
+
+In 801 other recordings kept apart (sentences, numbers and names, noise, Mandarin, silence) nothing got worse by
+more than chance.
+
 **Names, measured** with the standard model, which is told the names before it listens. In 31 English
 commands with one of the names in them, mistakes fell from 41% to 33%; in 28 without, they went from 39%
 to 40%. In 45 Mandarin sentences they rose from 15.6% to 17.1%. So it is told them for English only. Other

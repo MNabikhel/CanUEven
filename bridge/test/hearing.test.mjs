@@ -115,7 +115,7 @@ test('a long recording is cut where it is quietest and read in parts, and a look
   assert.deepEqual(read.map(Math.round), [8, 5, 12], 'the first part was read once');
 });
 
-const PIECES = ['<blk>', '<|en|>', '<|zh|>', '<|Speech|>', '<|nospeech|>', '<|withitn|>', '.', ',', '▁call', '▁pre', '▁pri', 'ya', 'a', '▁to', '▁day', '▁a', '乔', '桥', '布', '斯', '▁december', '4', '1982', '▁p', 'r', 'i', 'y', "'", 's'];
+const PIECES = ['<blk>', '<|en|>', '<|zh|>', '<|Speech|>', '<|nospeech|>', '<|withitn|>', '.', ',', '▁call', '▁pre', '▁pri', 'ya', 'a', '▁to', '▁day', '▁a', '乔', '桥', '布', '斯', '▁december', '4', '1982', 'O', 'ff', 'off', 'D', 'own', 'down', '▁off', '▁p', 'r', 'i', 'y', "'", 's'];
 const vocab = readVocab(PIECES.map((p, i) => `${p} ${i}`).join('\n'));
 /** What the model would answer: each moment is a piece, or { piece: score } for close calls. */
 function heard(...moments) {
@@ -136,6 +136,18 @@ test('the likeliest pieces become text: repeats once, pauses out, and the moment
   assert.deepEqual(readScores(heard(_, _, '.', _), vocab), { text: '.', until: 0 }, 'a full stop alone is not speech');
   const none = heard(_, _, '.'); none.best[2] = PIECES.indexOf('<|nospeech|>');
   assert.equal(readScores(none, vocab).text, '');
+});
+
+test('one word that can be written in several ways is not cut short or doubled: "off" is not "O.", "down" is not "downown"', () => {
+  const p = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.log(v)]));
+  // as the model answered people who said just this word: its belief is shared between "off" and "O" with "ff"
+  assert.equal(readScores(heard(_, p({ O: 0.55, off: 0.41 }), _, p({ [_]: 0.67, ff: 0.33 }), p({ [_]: 0.9, ff: 0.05 }), '.'), vocab).text, 'off.');
+  assert.equal(readScores(heard(_, p({ down: 0.54, D: 0.45 }), _, p({ own: 0.82, [_]: 0.18 }), _, '.'), vocab).text, 'Down.');
+  // a real word is put before one that is none, when both are nearly as likely; not when the other is clearly said
+  assert.equal(readScores(heard(_, 'off', _, p({ ff: 0.55, [_]: 0.45 }), _, '.'), vocab).text, 'off.');
+  assert.equal(readScores(heard(_, 'off', _, p({ ff: 0.8, [_]: 0.2 }), _, '.'), vocab).text, 'offff.');
+  // and what is clear stays as it was
+  assert.equal(readScores(heard(_, p({ O: 0.97, off: 0.02 }), _, p({ [_]: 0.97, ff: 0.02 }), '.'), vocab).text, 'O.');
 });
 
 test('My words: a name the model nearly heard is put in, one that was not said is not', () => {
