@@ -1799,6 +1799,15 @@ test('glasses: the first words are drawn at once, and what stands at the end is 
   assert.deepEqual(r.overtook, [], 'one screen at a time, in order');
 });
 
+test('glasses: the first word of an answer does not stand there alone for long, and the changes after it keep their pause', async () => {
+  // as the computer sends them: the first word at once, then what has come since, every 300 ms
+  const r = await runPage({ drawDelayMs: 40, asks: [[[Q1, 0], [{ answer: 'The' }, 150], [{ answer: 'The moon is a rock.' }, 300], [{ answer: 'The moon is a rock. It is' }, 200], [done('The moon is a rock. It is far.'), 200]]],
+    steps: steps(`${speak} await page.until('the whole answer', () => page.screen().bottom.startsWith('Tap: talk')); await page.wait(100);`) });
+  const all = drawn(r).map((t) => t.split('\n\n').at(-1)).filter((t) => t.startsWith('The'));
+  assert.deepEqual([...new Set(all)], ['The', 'The moon is a rock.', 'The moon is a rock. It is far.'], 'the sentence is there before the end is; what comes straight behind it waits');
+  assert.deepEqual(r.overtook, [], 'one screen at a time, in order');
+});
+
 test('glasses: a "Thinking" sign that is not yet sent when the first words arrive is not sent at all', async () => {
   const r = await runPage({ paints: true, asks: [[[Q1, 0], [{ answer: 'The moon' }, 200], [done('The moon is a rock.'), 800]]], steps: async (page) => {
     await page.until('ready', () => page.drawn().length > 0); await page.wait(200);

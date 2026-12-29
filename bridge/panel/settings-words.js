@@ -46,7 +46,7 @@ export const ZH = {
   // hearing
   'Questions are spoken in': '提问用的语言', 'English or Mandarin': '英语和普通话', 'English only': '只用英语', 'Mandarin only': '只用普通话', 'Any (settings file)': '任何语言（设置文件）',
   'Write Chinese in': '中文显示为', 'Simplified (简体)': '简体字', 'Traditional (繁體)': '繁体字', 'Hears better': '听得更准',
-  'Fewer mistakes, above all in Mandarin and noise.': '错误更少，尤其是普通话和嘈杂环境。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
+  'Fewer mistakes, above all in Mandarin and noise. It also answers sooner, most of all on a slower computer.': '错误更少，尤其是普通话和嘈杂环境。回答也来得更快，电脑越慢越明显。', 'It also shows your words while you speak: for that, the sound goes to this computer as you speak.': '说话时还会显示文字：为此，声音会边说边传到这台电脑。',
   'Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.': '只需下载一次，243 MB。许可写明“仅供参考和学习”：用于工作前请先阅读。',
   'Read the licence': '阅读许可', 'SenseVoice Small, made by FunAudioLLM (Alibaba Group)': 'SenseVoice Small，由 FunAudioLLM（阿里巴巴集团）制作',
   'Send by itself': '自动发送', 'After two seconds of quiet. It can cut you off if you pause to think.': '安静两秒后发送。停下来想的时候可能会被打断。', 'Needs "Hears better".': '需要先选“听得更准”。',
