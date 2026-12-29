@@ -708,6 +708,8 @@ test('the status names the services that get words from questions: not the calen
   assert.deepEqual(await services(), { outside: [], told: true });
   write([one('example', 'Sample', 'example'), one('cal', 'My calendar', 'calendar', 'https://calendar.example/secret-1'), one('own', 'Own tool', 'web', 'http://127.0.0.1:9/mcp'), one('todoist', 'Todoist', 'web', 'https://todo.example/secret-2')]);
   const got = await services(); assert.deepEqual(got, { outside: ['Todoist'], told: true }); assert.doesNotMatch(JSON.stringify(got), /secret|example/);
+  // with Work IQ on, a service that is named in a question still gets words from it (docs/security.md)
+  const iq = await startBridge({ DATA_DIR: dir, WORK_IQ: '1' }); assert.deepEqual((await request(iq.port, 'GET', 'health')).json.services.outside, ['Todoist']);
 });
 test('without LM Studio on this computer it says that no AI is chosen, not to press a button that is not there; a Chinese question gets it in Chinese', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-nohome-')); dataDirs.push(home);

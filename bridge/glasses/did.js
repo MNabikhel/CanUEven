@@ -139,9 +139,9 @@ export default {
         const back = other('focus').quietly(tool.do);
         return back ? { rows: [{ text: fill(t[tool.do], { n: t.focus }) }], undo: back } : { rows: [{ text: t.noFocus, no: true }] };
       }
-      if (tool.kind === 'list' && ['start', 'add'].includes(tool.do)) return { rows: [{ text: fill(tool.title ? t.named : t.list, { l: tool.title, x: tool.items.join(t.comma) }) }], undo: other('list').put(tool.title, tool.items, lang) };
+      if (tool.kind === 'list' && ['start', 'add'].includes(tool.do)) return { rows: [{ text: fill(tool.title ? t.named : t.list, { l: tool.title, x: tool.items.join(t.comma) }) }], undo: other('list').put(tool.title, tool.items, lang, tool.name) };
       if (tool.kind === 'list' && tool.do === 'change') {
-        const off = tool.off ?? [], { missing, undo } = other('list').strike(off), gone = off.filter((x) => !missing.includes(x));
+        const off = tool.off ?? [], { missing, undo } = other('list').strike(off, tool.name), gone = off.filter((x) => !missing.includes(x));
         return { rows: [...(gone.length ? [{ text: fill(t.off, { x: gone.join(t.comma) }) }] : []), ...(missing.length ? [{ text: fill(t.missing, { x: missing.join(t.comma) }), no: true }] : [])], undo };
       }
       return { rows: [{ text: t.cannot, no: true }] };
