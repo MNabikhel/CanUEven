@@ -92,7 +92,6 @@ export default {
     /** A page that can say when something is really on the display is waited for: pictures take their time. */
     const seemsSeen = (run) => { if (!confirms) seenNow(run); };
     const session = () => (it?.mode === 'run' ? it : under);
-    const shows = () => it?.mode === 'run' && !it.asked;      // the app itself is on the display: no answer, list or reminder over it
     /** This app is no longer wanted here: the microphone goes off, and the computer closes it. */
     function drop(run) {
       if (!run || run.over) return;
@@ -313,7 +312,7 @@ export default {
         if (tool.do === 'run') {
           // a touch that was said ("pause"): the app that is open shows what came of it, and goes on
           if (tool.view?.id && session()?.view?.id === tool.view.id && !session().over) {
-            it = session(); under = null; passing = false; it.asked = false; it.shut = 0;
+            it = session(); under = null; passing = false; it.asked = it.behind = false; it.shut = 0;
             arrived(it, tool.view, true); return open();
           }
           begin(tool.app, lang, tool.view); // the wearer's words first, then the one idea; without one, how it is changed
@@ -450,10 +449,14 @@ export default {
       /** After a visit the display goes back to what the question was asked over (index.js). */
       passes: () => passing && now() - passingAt < PASS_MS,
       empty: () => !it || passing,
-      /** The app a question is asked over. On a visit no app is open. */
-      about: () => (it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name, run: shows() ? session().view?.id : undefined } : null),
+      /** The app a question is asked over. On a visit no app is open. run: only while the app itself is what the wearer looks at,
+       *  not an answer, a list or a reminder over it. */
+      about(answered = true) {
+        if (it?.mode === 'run' && it.asked && answered) it.behind = true;
+        return it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name, run: it?.mode === 'run' && !it.behind ? session().view?.id : undefined } : null;
+      },
       comesUp() { if (it?.mode !== 'visit' && it?.mode !== 'list') passing = false; if (!it && lineNow()) begin({ id: line.app, name: line.name }, line.lang); else if (it?.mode === 'run') {
-        it.asked = false; it.retryAt = 0;
+        it.asked = it.behind = false; it.retryAt = 0;
         if (it.shut) it = anew(it);
         if (!it.view && !it.opening) openThere(it);
       } },

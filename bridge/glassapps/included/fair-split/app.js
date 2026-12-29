@@ -167,7 +167,7 @@ function whose(told, payer) {
   if (m) return { f: bare(m[1]) };
   m = cjk && payer !== ME && f.match(/^(.+?)[，,\s]*[给給]我$/); if (m) return { f: bare(m[1]), w: [ME] };
   // "everyone except me", "without Dan": somebody is left out, and that is not noted as a cost for everyone
-  const left = /\b(?:except|excluding|without|apart from|but not|not for|only|just)\b(.*)|(?:除了|不算|不包括|只有|只)(.*)|(.*)(?:除外|不算)$/i.exec(told);
+  const left = /\b(?:(?:everyone|everybody|all)(?: of us)? but|except|excluding|without|apart from|but not|not for|only|just)\b(.*)|, ?(?:but )?not (.*)|(?:除了|不算|不包括|只有|只)(.*)|(.*)(?:除外|不算)$/i.exec(told);
   if (left && (/\b(?:me|myself)\b|我/i.test(left[0]) || all.some((n) => n !== ME && left[0].toLowerCase().includes(n.toLowerCase())))) return null;
   return { f };
 }

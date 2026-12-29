@@ -201,3 +201,8 @@ test('Spin It: a polite word takes no name away and makes none', async () => {
   for (const [lang, names, text, want] of [['en', [], 'Leo, Priya and Jo please', ['Leo', 'Priya', 'Jo']], ['en', ['Leo', 'Ben'], 'add Ann please', ['Leo', 'Ben', 'Ann']], ['en', ['Leo', 'Ben', 'Ann'], 'take Ben off the wheel please', ['Leo', 'Ann']], ['en', ['Leo', 'Ben'], 'yes please', ['Leo', 'Ben']], ['en', ['Leo', 'Ben'], 'no thanks', ['Leo', 'Ben']],
     ['zh', ['小明', '小红'], '加上小美', ['小明', '小红', '小美']], ['zh', ['小明', '小红'], '再加小美和小丽，谢谢', ['小明', '小红', '小美', '小丽']], ['zh', ['小明', '小红'], '加文', ['小明', '小红', '加文']], ['zh', ['小明', '小红', '小美'], '把小明去掉吧', ['小红', '小美']], ['zh', ['小明', '小红', '小美'], '把小明删了', ['小红', '小美']]]) assert.deepEqual(await wheel(lang, names, text), want, text);
 });
+
+test('Fair Split: "everyone but me" is a limit too', async () => {
+  for (const said of ['Ben paid 40 for dinner for everyone but me', 'Ben paid 40 for dinner for all but Cat', 'Ben paid 40 for dinner, not me']) { const a = open('fair-split', { kept: table(['Ben', 'Cat']), says: [said] }); await a.start(); await a.tap(); assert.deepEqual(a.kept.table.costs, [], said); }
+  const all = open('fair-split', { kept: table(['Ben', 'Cat']), says: ['Ben paid 40 for all but the wine'] }); await all.start(); await all.tap(); assert.equal(all.kept.table.costs.length, 1);
+});

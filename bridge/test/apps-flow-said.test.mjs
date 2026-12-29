@@ -148,6 +148,8 @@ test('an answer that lies over the app is what "go on" and "pause" are said to, 
     const r = await g.say(said); await g.pass(1);
     assert.equal(r.tool?.kind === 'app' && r.tool.do === 'run', false, `${said}: the answer is on the display`); assert.equal(g.tools.about?.run, undefined);
   }
+  g.tools.away(false); assert.equal(g.tools.about.run, undefined, 'after "I heard nothing" it is still the answer that was read');
   assert.ok(g.tools.goBack()); await g.pass(2); assert.match(low(), /pause/i, 'the tree went on growing');
+  g.tools.away(); const { run } = g.tools.about; assert.ok(run); g.tools.away(false); assert.equal(g.tools.about.run, run, '"I heard nothing" over the app: said again, it is for the app'); g.tools.goBack(); await g.pass(1);
   await g.say('pause'); await g.pass(2); assert.match(low(), /go on|continue/i, 'back on the display it hears its own words again');
 });

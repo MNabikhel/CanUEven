@@ -64,8 +64,10 @@ function arrive(g) {
   const now = ms(g); past(g, now, events.filter((x) => x.end > now));
   const ahead = g.load('ahead', null), e = ahead && events.find((x) => x.start > ahead.on && x.end > now);
   if (e) { notes = { ...notes, [nameKey(e.title)]: [{ text: ahead.text, on: ahead.on, for: mark(id(e)), at: e.start }, ...notesOf(e)].slice(0, 2) }; g.save('notes', notes); g.save('ahead', null); }
-  // a meeting that was moved is still that one: its line goes along to where it lies now
-  const there = new Set(events.map((x) => mark(id(x)))), moved = (name, n) => { const to = n?.for && n.at > now && !there.has(n.for) && events.find((x) => x.start > now && nameKey(x.title) === name); return to ? { ...n, for: mark(id(to)), at: to.start } : n; };
+  // a meeting that was moved is still that one: its line goes along to where it lies now. Another of that name, which was there
+  // before the move, is not it: then the line stays with the name
+  const known = g.load('soon', []), stood = (x) => known.some(([start, name]) => start === x.start && name === nameKey(x.title));
+  const there = new Set(events.map((x) => mark(id(x)))), moved = (name, n) => { const to = n?.for && n.at > now && !there.has(n.for) && events.filter((x) => x.start > now && nameKey(x.title) === name && !stood(x)).sort((a, b) => Math.abs(a.start - n.at) - Math.abs(b.start - n.at))[0]; return to ? { ...n, for: mark(id(to)), at: to.start } : n; };
   const was = JSON.stringify(notes); notes = Object.fromEntries(Object.entries(notes).map(([name, list]) => [name, [list].flat().map((n) => moved(name, n))])); if (JSON.stringify(notes) !== was) g.save('notes', notes);
   g.save('soon', events.filter((x) => x.start > now).slice(0, 40).map((x) => [x.start, nameKey(x.title)])); remind(g);
 }
