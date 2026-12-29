@@ -349,6 +349,15 @@ test('a connection that is gone for some seconds ends nothing: the display says 
   // only an unfinished sentence was on its way: a quiet room is asked soon whether the computer is back
   const quiet = setUp(); await quiet.begin(); quiet.fail = 1; await quiet.hear(1700, VOICE); assert.match(quiet.screen, /not answering/); quiet.words = ''; await quiet.hear(5000, ROOM); assert.doesNotMatch(quiet.screen, /not answering/);
 });
+test('what was said while the computer was away for good is marked as missing when the captions are started again, and only then', async () => {
+  for (const [lang, mark] of [['en', '(some words left out)'], ['zh', '（漏了几句）'], ['zh-Hant', '（漏了幾句）']]) {
+    const g = setUp(), away = async (words) => { g.down = true; g.words = words; await g.hear(500, ROOM); await g.hear(2000, VOICE); await g.hear(16000, ROOM); assert.ok(!g.micOn); g.down = false; g.tools.tap(); await settle(); };
+    await g.begin(false, lang); await g.say('We meet at the office.'); await away('The train leaves at nine.'); await away('Or at ten.');
+    await g.hear(500, ROOM); await g.say('And bring cake.'); assert.equal(g.text, `We meet at the office. ${mark} And bring cake.`, 'once, however often it was away'); assert.ok(g.screen.includes(`office.\n${mark}\nAnd bring cake.`));
+    g.tools.tap(); await settle(); assert.equal(g.posts.at(-1).body.text, 'We meet at the office.\nAnd bring cake.', 'the model gets what was said, not our note');
+  }
+  const g = setUp(); await g.begin(); await g.say('We meet at the office.'); await g.hear(5000, ROOM); g.tools.rest(); g.tools.tap(); await settle(); await g.hear(500, ROOM); await g.say('And bring cake.'); assert.match(g.screen, /office\.\nAnd bring cake/, 'nothing was waiting: no mark');
+});
 test('a computer that stays away, or answers with a no, still ends captions soon', async () => {
   const away = setUp(); await away.begin(); await away.say('Hi.'); away.down = true; await away.hear(18000, VOICE); assert.ok(!away.micOn); assert.match(away.screen, /^Microphone off\nCan't reach/);
   const no = setUp(); await no.begin(); await no.say('Hi.'); no.down = 'Speech is set to be turned into text by a service on the internet.'; await no.hear(7000, VOICE); assert.ok(!no.micOn, 'no waiting for what will not change'); assert.match(no.screen, /^Microphone off\nSpeech is set/);

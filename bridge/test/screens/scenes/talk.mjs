@@ -142,6 +142,8 @@ async function captions(lang, zh, L, snap) {
   g = await on(2); g.reply = () => GONE(); await g.say(1); for (let i = 0; i < 4; i++) { g.onSound(hush(100)); g.t += 5000; await settle(); } snap('cap-off-lost', g);
   g = await on(2); g.reply = () => new Error(L('The speech model is still being fetched. Wait a minute, then start captions again.', '语音模型还在下载。请等一分钟，再重新打开字幕。'));
   for (let i = 0; i < 4; i++) { await g.say(1); g.t += 2000; } snap('cap-off-server-words', g, "the computer's own words as the reason");
+  g = await on(2); g.reply = () => GONE(); await g.say(1); for (let i = 0; i < 4; i++) { g.onSound(hush(100)); g.t += 5000; await settle(); }
+  g.reply = () => ({ text: SAID[4], lang, held: [] }); g.tools.tap(); await settle(); g.onSound(hush(2400)); g.onSound(voice(2000)); g.onSound(hush(1100)); await settle(); g.tools.tick(); snap('cap-again-gap', g, 'started again after a sentence was lost');
   g = await on(0, { mic: false }); snap('cap-off-mic', g);
   g = await on(0, { listen: true }); g.tools.rest('left'); snap('along-off', g);
 }
