@@ -858,13 +858,6 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     fault: (app) => faults.get(app) ?? null,
     /** Has it looked at something connected, that this connection may not show? */
     hidden,
-    /** The lowest line of an app that is on its own screen, as the app wrote it: { app, n, line, turns }, or null while something
-     *  else is there (a question, a fault, an old screen). turns: up and down turn a page now. For what is said to it (features/on-line.mjs). */
-    lowest(id) {
-      const s = there(id);
-      if (!s || s.closed || s.sealed || s.problem || s.dialogs.length || !s.screen?.bottom || !s.started || behind(s) || (s.waits.size && !s.startDone)) return null;
-      return { app: s.app, n: s.n, line: String(s.screen.bottom), turns: s.pages > 1 && !s.marked };
-    },
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
     flush,
     keptAll: (id) => structuredClone(Object.fromEntries(dataOf(id).map)),

@@ -20,12 +20,12 @@ async function session(...said) {
   const tools = makeTools({ draw(s) { screen = String(s); }, kinds, now: () => time, post: async () => ({}) });
   await w.post('reset', {});
   for (const text of said) {
-    if (text === '<rings>') { time += 5 * 60000 + 500; tools.tick(); continue; }          // the timer of five minutes is up
+    if (text === '<rings>') { time += 5 * 60000 + 500; tools.tick(); time += 1500; tools.tick(); continue; }          // the timer of five minutes is up, and was seen to be
     tools.away();
     got = await w.ask(text, { query: `zone=${ZONE}`, headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
     if (got.tool) tools.take(got.tool);
   }
-  return { reply: got.reply, screen, timers: tools.timers.map((t) => `${t.label || '-'} ${t.at ? 'at' : t.left}${t.paused ? ' paused' : ''}`).sort() };
+  return { whole: got, reply: got?.reply, screen, timers: tools.timers.map((t) => `${t.label || '-'} ${t.at ? 'at' : t.left}${t.paused ? ' paused' : ''}`).sort() };
 }
 const PASTA = 'set a pasta timer for ten minutes', TEA = 'set a tea timer for five minutes', NOODLES = '定一个十分钟的煮面计时器', NOODLES_TW = '定一個十分鐘的煮麵計時器', MOM = 'remind me at 5 pm to call Mom', PILLS = '下午五点提醒我吃药';
 const all = async (first, rows) => { for (const [said, ...want] of rows) { const got = await session(...first, said); assert.deepEqual(got.timers, want, `${said}: ${got.reply}`); } };
@@ -65,7 +65,7 @@ test('a name that no timer has: the glasses say so, none is started and the one 
 test('"stop the timer" with only a reminder for a time of day: the reminder stays, and it is said how to remove it', async () => {
   for (const said of ['stop the timer', 'cancel the timer', 'turn off the timer', 'pause the timer', 'restart the timer', 'add five minutes to the timer', 'take five minutes off the timer', 'make the timer five minutes longer']) {
     const got = await session(MOM, said);
-    assert.deepEqual(got.timers, ['call Mom at'], said); assert.match(got.reply, /^No timer is running\. Your reminder stays\./, said);
+    assert.deepEqual(got.timers, ['call Mom at'], said); assert.match(got.screen, /^No timer is running\. Your reminder stays\./, said);
   }
   // what does mean it, and a reminder that was set as a timer
   for (const said of ['stop', 'cancel it', 'cancel the reminder', 'stop the call Mom timer', 'stop the alarm']) assert.deepEqual((await session(MOM, said)).timers, [], said);
@@ -133,6 +133,64 @@ test('what was understood before stays so: words before an order are no name, an
   assert.deepEqual((await session('make the tea timer five minutes')).timers, ['tea 300']);
   assert.deepEqual((await session('set a timer for 5 pm for the pasta', 'cancel the timer')).timers, []);
   assert.deepEqual((await session('remind me at 5 pm to buy milk', 'add milk to my shopping list', 'show my shopping list', 'remove buy milk')).timers, []);
+});
+
+// The whole table: everything that is done to "the timer", with every mix of timers and reminders there is. A reminder changes in none of it.
+const RICE = 'set a rice timer for twenty minutes', IN_TEN = 'remind me in ten minutes to call Dad', TEA_ZH = '定一个五分钟的泡茶计时器', RICE_ZH = '定一个二十分钟的米饭计时器', IN_TEN_ZH = '十分钟后提醒我浇花', TEA_TW = '定一個五分鐘的泡茶計時器', PILLS_TW = '下午五點提醒我吃藥', IN_TEN_TW = '十分鐘後提醒我澆花';
+const DONE = {        // what is said: [what the tea of five minutes is then, what one is that has just rung]; null: it is gone
+  en: [['make the timer two minutes longer', 420, 120], ['make the timer two minutes shorter', 180, 0], ['add two minutes to the timer', 420, 120], ['change the timer to eight minutes', 480, 180], ['pause the timer', '300 paused', null], ['resume the timer', 300, null], ['stop the timer', null, null], ['turn off the timer', null, null], ['cancel the timer', null, null], ['restart the timer', 300, 300], ['how long is left on the timer', 300, null], ['rename the timer to soup', 300, null]],
+  zh: [['把计时器延长两分钟', 420, 120], ['把计时器缩短两分钟', 180, 0], ['给计时器加两分钟', 420, 120], ['把计时器改成八分钟', 480, 180], ['暂停计时器', '300 paused', null], ['继续计时器', 300, null], ['停止计时器', null, null], ['关掉计时器', null, null], ['取消计时器', null, null], ['重新开始计时器', 300, 300], ['计时器还剩多久', 300, null], ['把计时器改名叫汤', 300, null]],
+  tw: [['把計時器延長兩分鐘', 420, 120], ['把計時器縮短兩分鐘', 180, 0], ['把計時器改成八分鐘', 480, 180], ['暫停計時器', '300 paused', null], ['停止計時器', null, null], ['取消計時器', null, null], ['計時器還剩多久', 300, null]],
+};
+const THERE = { en: { tea: TEA, rice: RICE, at: MOM, in: IN_TEN }, zh: { tea: TEA_ZH, rice: RICE_ZH, at: PILLS, in: IN_TEN_ZH }, tw: { tea: TEA_TW, rice: RICE_ZH, at: PILLS_TW, in: IN_TEN_TW } };
+for (const [lang, rows] of Object.entries(DONE)) test(`the timer, whatever is done to it, is never a reminder: every verb with every mix (${lang})`, async () => {
+  const { tea, rice, at, in: soon } = THERE[lang], isTea = (t) => /^(?:tea|泡茶) /u.test(t), isRice = (t) => /^(?:rice|米饭) /u.test(t);
+  for (const [said, then, rung] of rows) {
+    const look = async (first, want) => {
+      const before = (await session(...first)).timers, got = await session(...first, said), what = `${first.join(' + ')} > ${said}: ${got.reply} ${got.screen}`;
+      const reminders = (timers) => timers.filter((t) => !isTea(t) && !isRice(t));
+      assert.deepEqual(reminders(got.timers), reminders(before), what);
+      const left = got.timers.find(isTea)?.replace(/^\S+ /, '');
+      if (want === null) assert.equal(left, undefined, what);
+      else if (typeof want === 'string') assert.equal(left, want, what);
+      else assert.ok(Math.abs(Number(left) - want) <= 2, what);
+      return got;
+    };
+    await look([tea], then);                                                       // the timer alone
+    for (const one of [at, soon]) {
+      const got = await look([one], null);                                          // a reminder alone: it is said that there is no timer
+      if (!/how long|rename|多久|改名/u.test(said)) assert.match(`${got.reply} ${got.screen}`, /No timer is running\. Your reminder stays|Nothing was changed|现在没有计时。提醒还在|現在沒有計時。提醒還在|什么都没改|什麼都沒改/u, `${one} > ${said}`);
+      await look([tea, one], then); await look([one, tea], then);                    // both, in either order
+      await look([one, tea, '<rings>'], rung);                                      // the timer has just rung
+    }
+    // two of each: it is asked which timer, and nothing changes before the answer
+    const asked = await look([tea, soon, rice, at], 300);
+    assert.ok(asked.timers.some(isRice), said);
+  }
+});
+
+test('"the timer" when something else was said since it rang, and a reminder that rings or is paused', async () => {
+  for (const [said, left] of [['add two minutes to the timer', 120], ['make the timer two minutes longer', 120], ['restart the timer', 300]]) {
+    const got = await session(MOM, TEA, '<rings>', 'what is the capital of France', said);
+    assert.deepEqual(got.timers, ['call Mom at', `tea ${left}`], said);
+  }
+  const soon = 'remind me in five minutes to call Dad';
+  assert.deepEqual((await session(MOM, soon, '<rings>', 'stop the timer')).timers, ['call Mom at']);
+  assert.deepEqual((await session(MOM, soon, '<rings>', 'add five minutes to the timer')).timers, ['call Dad 300', 'call Mom at']);
+  // "stop ringing" is for what rings, a reminder or not
+  assert.deepEqual((await session(PILLS, '五分钟后提醒我浇花', '<rings>', '别响了')).timers, ['吃药 at']); assert.deepEqual((await session(PILLS, TEA_ZH, '<rings>', '别响了')).timers, ['吃药 at']);
+  const paused = await session(MOM, 'pause the reminder', 'resume the timer');
+  assert.deepEqual(paused.timers, ['call Mom at paused']); assert.match(paused.screen, /Your reminder is paused\. Say: resume the reminder/);
+  assert.deepEqual((await session(MOM, 'pause the reminder', 'resume the reminder')).timers, ['call Mom at']);
+});
+
+test('the words as they were said are only looked at: they are in no request to the model, no answer, no file and nothing printed', async () => {
+  const said = '麻烦把计时器停掉吧', asked = w.model.asked.length, got = await session(PILLS, said);
+  assert.deepEqual(got.timers, ['吃药 at'], got.screen); assert.equal(w.model.asked.length, asked);
+  const { heard, ...rest } = got.whole; assert.equal(heard, said);                  // the phone shows what was heard, as always; nothing else has it
+  assert.doesNotMatch(JSON.stringify(rest), /麻烦|unplain/u); assert.doesNotMatch(w.printed(), /麻烦|unplain/u); assert.deepEqual(w.files('麻烦把'), []);
+  // also when the sentence goes to the model: once, as the question, and under no other name
+  await session(PILLS, '把计时器改名叫汤'); assert.ok(w.model.asked.length > asked); assert.doesNotMatch(JSON.stringify(w.model.asked), /unplain/);
 });
 
 test('"remove pasta" with the list on the display takes it off the list, and the pasta timer goes on', async () => {
