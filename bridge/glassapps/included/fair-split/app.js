@@ -4,7 +4,7 @@ const WORDS = {
   en: {
     me: 'Me', pays: (n) => `${n} pays`, youPay: 'You pay', to: (n) => `to ${n}`, toYou: 'to you', paidBy: (n) => `${n} paid`, youPaid: 'You paid',
     example: 'Example', iou: (n) => (n === 1 ? 'IOU' : 'IOUs'), payment: (n) => (n === 1 ? 'payment' : 'payments'), was: (a, b) => `${a} IOUs, now ${b}`,
-    square: 'All square', add: 'Say a cost', back: 'Take back', paid: 'Paid', fresh: 'New here', colon: ': ', shares: 'share new costs', alone: ['Add someone to share with first.', 'Say "add Priya", then the cost again.'], added: (n) => `Added ${n}`, gone: (n) => `${n} left`,
+    square: 'All square', add: 'Say a cost', back: 'Take back', paid: 'Paid', fresh: 'New here', colon: ': ', shares: 'share new costs', late: 'only new costs', alone: ['Add someone to share with first.', 'Say "add Priya", then the cost again.'], added: (n) => `Added ${n}`, gone: (n) => `${n} left`,
     hint: 'Who paid what? Like:\n"Sam paid 12 for milk"\nA new person: "add Priya"',
     sayWho: 'Say who paid what', first: 'Tap: talk', keysArrow: 'Tap: paid   Swipe: next', keysAdd: 'Tap: talk   Swipe: next', keysOpen: 'Tap: talk   Down: settle up', only: (list) => `only ${list.length > 1 ? `${list.slice(0, -1).join(', ')} and ` : ''}${list.at(-1)}`, some: (n, of) => `for ${n} of ${of}`, you: 'you', keysBack: 'Tap: undo   Swipe: next', keysSaid: 'Tap: OK   Down: take it back', keysPaid: 'Tap: OK   Down: not paid', keysNo: 'Tap: try again   Swipe: back', keysWait: 'Tap: skip',
     deaf: ['I did not hear anything.', 'Tap to try again.'], lost: 'Say who paid, how much, and for what:', like: '"Sam paid 12 for milk"', full: ['The table is full.', 'Eight people, or 100 costs, at most.'], tied: (n) => [`${n} paid for something.`, 'Take that cost back first.'], nobody: ['Nobody by that name', 'is on the table.'], mixed: (c) => [`This table counts in ${c}.`, 'Say the amount in that money.'],
@@ -12,7 +12,7 @@ const WORDS = {
   zh: {
     me: '我', pays: (n) => `${n}付`, youPay: '我付', to: (n) => `给${n}`, toYou: '给我', paidBy: (n) => `${n}付了`, youPaid: '我付了',
     example: '示例', iou: () => '笔欠账', payment: () => '笔付款', was: (a, b) => `${a}笔账变${b}笔`,
-    square: '两清了', add: '说一笔花销', back: '撤回', paid: '已付清', fresh: '新加入', colon: '：', shares: '平摊之后的花销', alone: ['先加上一起分账的人。', '说“加上小王”，再说这笔花销。'], added: (n) => `加上${n}`, gone: (n) => `${n}退出了`,
+    square: '两清了', add: '说一笔花销', back: '撤回', paid: '已付清', fresh: '新加入', colon: '：', shares: '平摊之后的花销', late: '只平摊之后的花销', alone: ['先加上一起分账的人。', '说“加上小王”，再说这笔花销。'], added: (n) => `加上${n}`, gone: (n) => `${n}退出了`,
     hint: '谁付了什么？比如：\n“小李花了12块买牛奶”\n加人：“加上小王”',
     sayWho: '说说谁付了什么', first: '轻点：说话', keysArrow: '轻点：付清了   滑动：下一笔', keysAdd: '轻点：说话   滑动：下一个', keysOpen: '轻点：说话   下滑：结清', only: (list) => `只有${list.length > 1 ? `${list.slice(0, -1).join('、')}和` : ''}${list.at(-1)}`, some: (n, of) => `${of}人中的${n}人分`, you: '我', keysBack: '轻点：撤回它   滑动：下一个', keysSaid: '轻点：好   下滑：撤回', keysPaid: '轻点：好   下滑：其实没付', keysNo: '轻点：再说一次   滑动：返回', keysWait: '轻点：跳过',
     deaf: ['什么也没听到。', '轻点再试一次。'], lost: '请说谁付了多少钱、买什么：', like: '“小李花了12块买牛奶”', full: ['桌子坐满了。', '最多8个人、100笔花销。'], tied: (n) => [`${n}付过一笔。`, '请先撤回那笔花销。'], nobody: ['桌上没有', '叫这个名字的人。'], mixed: (c) => [`这桌账用的是${c}。`, '请用同一种钱说金额。'],
@@ -370,9 +370,11 @@ function draw(g) {
     bottom = demo ? w.first : view === 'main' ? w.keysOpen : w.keysWait; words = `${demo ? `${w.example}: ` : ''}${n} ${w.iou(n)}`;
   } else if (view === 'said') {
     const n = fewest(data).length, fresh = note.fresh, names = fresh.map((x) => name(x)).join(zh ? '、' : ', ');
+    // somebody new, and costs from before: those are not theirs, and nothing else on the screen says so
+    const late = !note.add && fresh.length && data.costs.length > 1 ? w.late : '';
     const head = fresh.length ? `${w.fresh}${w.colon}${names}` : '';
-    shapes = [...picture(data, { fresh, sharers: note.w }), ...(note.add ? newcomers(fresh) : panel({ head, headLight: 15, top: note.p === ME ? w.youPaid : w.paidBy(name(note.p)), big: money(note.a), low: cut(note.f, 24), foot: note.w ? only(note.w) : n ? count(n) : w.square, footLight: note.w ? 15 : 7 }))];
-    bottom = w.keysSaid; words = note.add ? `${w.fresh}: ${names}` : [`${note.p === ME ? w.youPaid : w.paidBy(name(note.p))} ${money(note.a)} ${note.f}`, note.w && only(note.w), head].filter(Boolean).join('\n');
+    shapes = [...picture(data, { fresh, sharers: note.w }), ...(note.add ? newcomers(fresh) : panel({ head, headLight: 15, top: note.p === ME ? w.youPaid : w.paidBy(name(note.p)), big: money(note.a), low: cut(note.f, 24), foot: note.w ? only(note.w) : late || (n ? count(n) : w.square), footLight: note.w || late ? 15 : 7 }))];
+    bottom = w.keysSaid; words = note.add ? `${w.fresh}: ${names}` : [`${note.p === ME ? w.youPaid : w.paidBy(name(note.p))} ${money(note.a)} ${note.f}`, note.w && only(note.w), head && late ? `${head}${zh ? '，' : ', '}${late}` : head].filter(Boolean).join('\n');
   } else if (view === 'paid') {
     const n = fewest(data).length;
     shapes = [...picture(data, { ticked: note.x }), ...panel({ head: w.paid, headLight: 15, top: pays(note.x), icon: 'check', low: `${money(note.x.a)} ${gets(note.x)}`, foot: n ? count(n) : w.square })];
@@ -469,6 +471,6 @@ app({
     if (!said || said.drop || (said.p === ME && (!data.people.length || /\bspent\b|花了/i.test(words))) || !act(said)) return false;
     keep(g); draw(g);
     const fresh = note.fresh.map((x) => name(x)).join(zh ? '、' : ', ');
-    return `${said.add ? '' : `${said.p === ME ? w.youPaid : w.paidBy(name(said.p))} ${money(said.a)}${said.f ? (zh ? `（${said.f}）` : ` for ${said.f}`) : ''}${said.w ? `${zh ? '，' : ', '}${only(said.w)}` : ''}. `}${fresh ? `${w.fresh}: ${fresh}` : ''}`.trim().slice(0, 190);
+    return `${said.add ? '' : `${said.p === ME ? w.youPaid : w.paidBy(name(said.p))} ${money(said.a)}${said.f ? (zh ? `（${said.f}）` : ` for ${said.f}`) : ''}${said.w ? `${zh ? '，' : ', '}${only(said.w)}` : ''}. `}${fresh ? `${w.fresh}: ${fresh}${said.add || data.costs.length < 2 ? '' : `${zh ? '，' : ', '}${w.late}`}` : ''}`.trim().slice(0, 190);
   },
 });
