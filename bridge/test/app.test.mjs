@@ -771,9 +771,9 @@ test('glasses: a list that is closed while the model is not ready goes back to a
   const r = await runPage({ healthBroken: true, tool: { kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'], lang: 'en' }, steps: async (page) => {
     await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
     await askText('make a shopping list'); await page.until('the list', () => page.drawn().at(-1).includes('Milk')); await page.wait(450);
-    page.doubleTap(); await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
+    page.doubleTap(); await page.until('the first screen, with the list', () => page.drawn().at(-1) === 'Shopping: 2 left\n\nThe AI is not ready. CanUEven on the computer says why.');
   } });
-  assert.ok(!drawn(r).some((t) => /AI ready/.test(t))); assert.match(r.elements.st.textContent, /LM Studio is not running\./); assert.doesNotMatch(r.elements.lens.textContent, /ready\./);
+  assert.ok(!drawn(r).some((t) => /AI ready/.test(t))); assert.match(r.elements.st.textContent, /LM Studio is not running\./); assert.doesNotMatch(r.elements.lens.textContent, /AI ready/);
 });
 test('glasses: only a double tap on the first screen asks the system to close the app; over the microphone it cancels, straight back to the first screen', async () => {
   const r = await runPage({

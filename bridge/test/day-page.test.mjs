@@ -112,11 +112,19 @@ test('no AI is chosen: the day, the timer and the cards stay with a word about t
   assert.doesNotMatch(drawn(deaf).join('\n'), /Budget|No AI yet/);
 });
 
-test('with nothing worth keeping, and for every other reason, "Not ready" is what it was', async () => {
+test('with nothing worth keeping "Not ready" is what it was; the day stays when only the AI goes away, and a swipe down opens the apps', async () => {
   const gone = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); page.opts.health = [{ down: true }]; await page.until('not ready', () => /^Not ready: Can't reach the computer\./.test(page.last())); await page.wait(200); page.swipeDown(); await page.wait(200); if (!/^Not ready/.test(page.last())) throw new Error(page.last()); }, { do: {} });
   assert.doesNotMatch(drawn(gone).join('\n'), /No connection/);
-  const model = await run(async (page) => { await page.until('the day', () => /Budget/.test(page.last())); page.opts.health = [{ notRunning: true }]; await page.until('not ready', () => /^Not ready: LM Studio is not running\./.test(page.last())); await page.wait(1300); if (/Budget/.test(page.last())) throw new Error(page.last()); });
-  assert.match(drawn(model).at(-1), /^Not ready: LM Studio/);
+  const bare = await run(async (page) => { await page.until('ready', () => page.drawn().length > 0); page.opts.health = [{ notRunning: true }]; await page.until('not ready', () => /^Not ready: LM Studio is not running\./.test(page.last())); await page.wait(1300); }, { do: {} });
+  assert.match(drawn(bare).at(-1), /^Not ready: LM Studio/);
+  const silent = { ...HEALTH, ok: false, llm: { ok: false, cloud: true, code: 'unreachable', error: 'Made up.' } };
+  for (const [now, bottom] of [[{ notRunning: true }, 'Tap: talk   Down: apps'], [{ say: silent }, 'Down: apps']]) {
+    const r = await run(async (page) => {
+      await page.until('the day', () => /Budget/.test(page.last())); page.opts.health = [page.opts.now]; await page.until('the word about it', () => /Budget[^]*The AI is not ready\. CanUEven on the computer says why\.$/.test(page.last()));
+      if (page.screen().bottom !== page.opts.bottom) throw new Error(page.screen().bottom); await page.wait(1300); page.swipeDown(); await page.until('asked for the apps', () => page.fetched('ask-text'));
+    }, { now, bottom });
+    assert.doesNotMatch(drawn(r).join('\n'), /Not ready/); assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask')).map((f) => JSON.parse(f.body).text), ['show my apps']);
+  }
 });
 
 test('what is old is marked after a quarter of an hour and gone after an hour; a calendar that does not answer leaves what it said', async () => {

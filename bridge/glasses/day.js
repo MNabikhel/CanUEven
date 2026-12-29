@@ -16,24 +16,26 @@ import { pixelsOf, timeText } from './text.js';
 
 const MIN = 60000, HOUR = 60 * MIN, SOON = 60, JUST = 10, MOST = 8;
 export const OLD_MS = 15 * MIN, GONE_MS = HOUR;   // what was read longer ago than this is marked, and then not shown any more
-const Z = L.size, S = L.strip;
+const Z = L.size, S = L.strip, ROOM = 400;       // ROOM: for the small line at the top, beside the clock
 
 const WORDS = {
-  en: { next: 'Next {t}, {n}', in: 'in {d}', at: '{t}  {n}', until: 'Free until {t}, then {n}', done: 'No more meetings today', left: '{d} left', min: '{m} min', hours: '{h} h', both: '{h} h {m} min', meeting: 'Meeting', reminder: 'Reminder', off: ['No connection', 'No connection to the computer.'], noAi: ['No AI yet', 'No AI yet. Choose one in CanUEven on the computer.'], lmOff: ['Start LM Studio\'s server on the computer', 'Start LM Studio\'s server on the computer.'], asOf: 'as of {t}', part: 'A calendar did not answer', and: ', ', status: ['', 'Cloud AI', 'Work IQ'] },
-  zh: { next: '下一个 {t}，{n}', in: '{d}后', at: '{t}  {n}', until: '{t} 前有空，然后{n}', done: '今天没有会议了', left: '还剩 {d}', min: '{m} 分钟', hours: '{h} 小时', both: '{h} 小时 {m} 分', meeting: '会议', reminder: '提醒', off: ['没有连接', '现在连不上电脑。'], noAi: ['还没有 AI', '还没有 AI。请在电脑上的 CanUEven 里选择一个。'], lmOff: ['请在电脑上启动 LM Studio 的服务器', '请在电脑上启动 LM Studio 的服务器。'], asOf: '{t} 的日程', part: '有日历没有回应', and: '，', status: ['', '云端 AI', 'Work IQ'] },
-  'zh-Hant': { next: '下一個 {t}，{n}', in: '{d}後', at: '{t}  {n}', until: '{t} 前有空，然後{n}', done: '今天沒有會議了', left: '還剩 {d}', min: '{m} 分鐘', hours: '{h} 小時', both: '{h} 小時 {m} 分', meeting: '會議', reminder: '提醒', off: ['沒有連線', '現在連不上電腦。'], noAi: ['還沒有 AI', '還沒有 AI。請在電腦上的 CanUEven 裡選擇一個。'], lmOff: ['請在電腦上啟動 LM Studio 的伺服器', '請在電腦上啟動 LM Studio 的伺服器。'], asOf: '{t} 的行程', part: '有行事曆沒有回應', and: '，', status: ['', '雲端 AI', 'Work IQ'] },
+  en: { next: 'Next {t}, {n}', in: 'in {d}', at: '{t}  {n}', until: 'Free until {t}, then {n}', done: 'No more meetings today', left: '{d} left', min: '{m} min', hours: '{h} h', both: '{h} h {m} min', meeting: 'Meeting', reminder: 'Reminder', off: ['No connection', 'No connection to the computer.'], noAi: ['No AI yet', 'No AI yet. Choose one in CanUEven on the computer.'], lmOff: ['Start LM Studio\'s server on the computer', 'Start LM Studio\'s server on the computer.'], starts: ['The AI is starting', 'The AI is starting. This can take a minute.'], gone: ['The AI is not ready', 'The AI is not ready. CanUEven on the computer says why.'], asOf: 'as of {t}', part: 'A calendar did not answer', and: ', ', status: ['', 'Cloud AI', 'Work IQ'] },
+  zh: { next: '下一个 {t}，{n}', in: '{d}后', at: '{t}  {n}', until: '{t} 前有空，然后{n}', done: '今天没有会议了', left: '还剩 {d}', min: '{m} 分钟', hours: '{h} 小时', both: '{h} 小时 {m} 分', meeting: '会议', reminder: '提醒', off: ['没有连接', '现在连不上电脑。'], noAi: ['还没有 AI', '还没有 AI。请在电脑上的 CanUEven 里选择一个。'], lmOff: ['请在电脑上启动 LM Studio 的服务器', '请在电脑上启动 LM Studio 的服务器。'], starts: ['AI 正在启动', 'AI 正在启动，可能要等一分钟。'], gone: ['AI 还没有就绪', 'AI 还没有就绪。电脑上的 CanUEven 写着原因。'], asOf: '{t} 的日程', part: '有日历没有回应', and: '，', status: ['', '云端 AI', 'Work IQ'] },
+  'zh-Hant': { next: '下一個 {t}，{n}', in: '{d}後', at: '{t}  {n}', until: '{t} 前有空，然後{n}', done: '今天沒有會議了', left: '還剩 {d}', min: '{m} 分鐘', hours: '{h} 小時', both: '{h} 小時 {m} 分', meeting: '會議', reminder: '提醒', off: ['沒有連線', '現在連不上電腦。'], noAi: ['還沒有 AI', '還沒有 AI。請在電腦上的 CanUEven 裡選擇一個。'], lmOff: ['請在電腦上啟動 LM Studio 的伺服器', '請在電腦上啟動 LM Studio 的伺服器。'], starts: ['AI 正在啟動', 'AI 正在啟動，可能要等一分鐘。'], gone: ['AI 還沒有就緒', 'AI 還沒有就緒。電腦上的 CanUEven 寫著原因。'], asOf: '{t} 的行程', part: '有行事曆沒有回應', and: '，', status: ['', '雲端 AI', 'Work IQ'] },
 };
-const offIn = (w, off) => ({ ai: w.noAi, lm: w.lmOff })[off] ?? w.off;
+const offIn = (w, off) => ({ ai: w.noAi, lm: w.lmOff, starts: w.starts, gone: w.gone, deaf: w.gone })[off] ?? w.off;
 /** Where the AI is, as far as it is a warning: nothing for this computer's own. kind: 0 on this computer, 1 a cloud service, 2 with
- *  Work IQ. off: the computer cannot be reached, which counts for more; 'ai': it can, and only the AI is not chosen yet; 'lm': only LM Studio's server is off. */
-export const whereWords = (lang, kind = 0, off = false) => { const w = WORDS[lang] ?? WORDS.en; return off ? offIn(w, off)[0] : w.status[kind]; };
+ *  Work IQ. off: the computer cannot be reached, which counts for more; 'ai': it can, and only the AI is not chosen yet; 'lm': only LM Studio's server is off;
+ *  'starts': the AI is starting; 'gone' and 'deaf': it is missing for another reason, and with 'deaf' a tap records nothing.
+ *  With 'starts' and 'gone' a tap may still ask a cloud service, or Work IQ: that stays said beside it. */
+export const whereWords = (lang, kind = 0, off = false) => { const w = WORDS[lang] ?? WORDS.en; return off ? [['starts', 'gone'].includes(off) && w.status[kind], offIn(w, off)[0]].filter(Boolean).join('   ') : w.status[kind]; };
 /** What the first screen says in words when the computer cannot be reached and something is worth keeping there all the same. */
 export const offWords = (lang, off = true) => { const w = WORDS[lang] ?? WORDS.en; return offIn(w, off)[1]; };
 /** What the touches do on the first screen. notes: as in homeShapes (voice.js); answer: is there a last answer to go back to; off: the
- *  computer cannot be reached, so nobody listens and there are no apps; 'ai' or 'lm': it listens, for all that needs no AI, and the apps open. */
+ *  computer cannot be reached, so nobody listens and there are no apps; with a word: the apps open, and it listens, for all that needs no AI, but not when it is 'deaf'. */
 export function homeKeys(lang, { notes = [], answer = false, off = false } = {}) {
   // a picture in use says in its own line what a double tap does
-  return keys(lang, off !== true && 'talk', notes[0]?.opens ? 'first' : off !== true && 'apps', answer ? 'answer' : notes.some((n) => n.ends) ? '' : 'leave');
+  return keys(lang, off !== true && off !== 'deaf' && 'talk', notes[0]?.opens ? 'first' : off !== true && 'apps', answer ? 'answer' : notes.some((n) => n.ends) ? '' : 'leave');
 }
 const fill = (s, v) => s.replace(/\{(\w)\}/g, (all, k) => v[k] ?? all);
 /** How long, in whole minutes: "25 min", "1 h 5 min". */
@@ -146,9 +148,11 @@ export function dayPicture({ now, pieces, calendar, readAt, partly = false, note
   const day = readDay({ now, pieces, calendar, readAt, partly });
   if (!day) return null;
   const w = WORDS[lang] ?? WORDS.en, time = (t) => timeText(t, { hour12, lang }), { state, next, minutes } = day;
-  const news = partly && off !== true ? w.part : day.old ? fill(w.asOf, { t: time(day.old) }) : '', about = [off === 'lm' && news ? '' : whereWords(lang, kind, off), news].filter(Boolean).join('   ');   // no room for both: how old the day is stays
+  const news = partly && off !== true ? w.part : day.old ? fill(w.asOf, { t: time(day.old) }) : '', both = [whereWords(lang, kind, off), news].filter(Boolean).join('   ');
+  // no room for all: that the AI is missing counts for more than a calendar that did not answer, and less than how old the day is
+  const about = !news || typeof off !== 'string' || wide(both, Z.small) <= ROOM ? both : partly ? whereWords(lang, kind, off) : [off !== 'deaf' && whereWords(lang, kind), news].filter(Boolean).join('   ');
   const note = notes[0], bottom = homeKeys(lang, { notes, answer, off });
-  const shapes = about ? [quiet(about, L.left, L.top, Z.small, { room: 400 })] : [], clock = time(day.now), words = [news];
+  const shapes = about ? [quiet(about, L.left, L.top, Z.small, { room: ROOM })] : [], clock = time(day.now), words = [news];
   const corner = () => shapes.push(quiet(clock, L.right, L.top + 4, Z.text, { align: 'right' }));
   const under = () => { if (note) shapes.push(...(note.opens ? [{ icon: 'down', at: [MARK, S.under + 2], size: L.icon.mark, width: L.line, light: L.on }] : []), (note.opens ? T : quiet)(note.text, L.mark, S.under + 2, wide(note.text, Z.text) > L.right - L.mark ? Z.small : Z.text, { room: L.right - L.mark })); };
   const done = () => ({ shapes, bottom, state, notes, words: words.filter(Boolean).join('\n') });
