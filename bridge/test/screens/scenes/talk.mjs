@@ -8,7 +8,7 @@ const wait = () => new Promise((r) => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 4; i++) await wait(); };
 const never = () => new Promise(() => {});
 // the words app.html's own call() throws, in English also on a Chinese screen
-const GONE = () => new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?");
+const GONE = () => new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.");
 
 /** A sound of a voice (ms long), or of a quiet room. */
 function pcm(ms, level) {

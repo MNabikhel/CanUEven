@@ -161,7 +161,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   // "in" as well as "at": the computer's clock can be wrong, and the phone counts from its own
   const when = ({ id, at }) => ({ id, at, in: at - now() });
   const toCome = (s) => reminders.filter((r) => r.app === s.app && !r.given).map(when);
-  const view = (s) => (s.closed ? { id: s.id, closed: true, home: homeFor(s), reminders: toCome(s) } : {
+  const view = (s) => (s.closed ? { id: s.id, closed: true, ...(s.anew ? { anew: true } : {}), home: homeFor(s), reminders: toCome(s) } : {
     id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), ...(s.voice ? { voice: s.voice } : {}), home: homeFor(s), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
     reminders: toCome(s),
   });
@@ -650,10 +650,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   /** Not held in memory for longer than it is used. */
   function letGo(app) { if (!datas.get(app)?.fresh && ![...sessions.values()].some((x) => x.app === app)) datas.delete(app); }
   const news = (s) => ({ home: homeOf(s.app), reminders: reminders.filter((r) => r.app === s.app && !r.given).map(when) });
-  const endOpen = (app) => { for (const x of [...sessions.values()]) if (x.app === app) close(x.id); for (const x of [...leaving]) if (x.app === app) gone(x); };
+  const endOpen = (app, anew = false) => { for (const x of [...sessions.values()]) if (x.app === app) { x.anew = anew; close(x.id); } for (const x of [...leaving]) if (x.app === app) gone(x); };
 
-  function dropApp(app, { keep = false } = {}) {                             // keep: a new version takes its place, and what it kept and will remind of stays
-    endOpen(app);
+  function dropApp(app, { keep = false, anew = keep } = {}) {                // keep: a new version takes its place, and what it kept and will remind of stays. anew: a screen that shows it opens it again
+    endOpen(app, anew);
     if (keep) { faults.delete(app); return; }
     homes.delete(app);
     const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }

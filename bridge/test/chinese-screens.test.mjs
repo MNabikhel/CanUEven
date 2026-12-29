@@ -154,7 +154,7 @@ test('no space after a full-width colon, and one way to write "step 2"', () => {
 });
 
 test('that the computer cannot be reached is said in the language of the screen', async () => {
-  const lost = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
+  const lost = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.";
   for (const [lang, want] of [['zh', '连不上电脑'], ['zh-Hant', '連不上電腦'], ['en', "Can't reach the computer"]]) {
     assert.ok(failure(lang, lost).startsWith(want), failure(lang, lost));
     const g = shownBy(lost);

@@ -16,15 +16,15 @@ const WORDS = {
   en: {
     up: 'Time was up while this page was closed:', more: 'and {n} more',
     part: 'The last change before that did not reach the computer. Look over your timers and your list.',
-    gone: 'The timers and the list from before are gone: CanUEven on the computer no longer has its copy of them.',
+    gone: 'The timers and the list from before are gone. CanUEven on the computer keeps a copy for a day, and only until it is closed.',
   },
   zh: {
     up: '页面关闭时，这些时间到了：', more: '还有 {n} 个',
-    part: '之前最后的改动没有传到电脑。请看一下你的计时和清单。', gone: '之前的计时和清单没有了：电脑上的 CanUEven 已经没有它们的副本。',
+    part: '之前最后的改动没有传到电脑。请看一下你的计时和清单。', gone: '之前的计时和清单没有了。电脑上的 CanUEven 只把副本保留一天，关闭后就没有了。',
   },
   'zh-Hant': {
     up: '頁面關閉時，這些時間到了：', more: '還有 {n} 個',
-    part: '之前最後的改動沒有傳到電腦。請看一下你的計時和清單。', gone: '之前的計時和清單沒有了：電腦上的 CanUEven 已經沒有它們的副本。',
+    part: '之前最後的改動沒有傳到電腦。請看一下你的計時和清單。', gone: '之前的計時和清單沒有了。電腦上的 CanUEven 只把副本保留一天，關閉後就沒有了。',
   },
 };
 const RETRY_MS = 5000, AGAIN_MS = 60000, REFUSED_MS = 60000, WAIT_MS = 15000;

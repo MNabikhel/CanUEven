@@ -160,7 +160,7 @@ test('Work IQ: a switch takes the copy, and what was there while it was on is no
 test('the program was started again: the copy is gone and that is said; a page that stays open leaves it anew', async () => {
   const phone = aPhone(), one = await open(phone);
   one.tools.take(minutes(60, 'tea')); await one.pass(); dropCarried();
-  const two = await open(phone); assert.match(two.screen(), /timers and the list from before are gone/);
+  const two = await open(phone); assert.match(two.screen(), /timers and the list from before are gone\. CanUEven on the\s+computer keeps a copy for a day, and only until it is closed\./);
   two.tools.shown(two.screen()); two.tools.tap(); await two.pass(); assert.equal((await open(phone)).drawn.length, 0, 'said once');
   const late = aPhone(), three = await open(late); three.tools.take(minutes(60, 'tea')); await three.pass(); dropCarried();
   clock += 6 * 60_000; await three.pass(); assert.equal(carriedHeld(), 1);
