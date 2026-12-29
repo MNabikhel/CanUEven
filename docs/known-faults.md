@@ -105,8 +105,9 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 ## The first steps and the connection
 
-- After CanUEven was closed and opened again, timers and lists that are still on the glasses are lost if you scan the
-  code at once. Leave the page on the phone open and wait two minutes before you scan. The glasses say so if they are gone.
+- After CanUEven was closed and opened again, leave the page on the phone open for half a minute before you scan the code.
+  If you scan sooner, or if that page was closed or the phone was locked meanwhile, the timers and lists that were on
+  the glasses are lost. The glasses say so then.
 - After the phone locks or its page is closed, Home takes a bit more than a minute to show the code again.
 - When CanUEven is started again while the phone is connected, Home can say "Put your glasses on" for about 15 seconds.
 - At rest, a short gap in the Wi-Fi can show "Not ready: Can't reach the computer." It goes by itself.
@@ -155,8 +156,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - With a timer running, 不对，应该是四十分钟 or 说错了，应该是四十分钟 ("wrong, it should be forty minutes") starts a
   second timer and leaves the first one running. 改成四十分钟 ("change it to forty minutes") changes it.
 - 我在看牙，要半个小时 ("I'm at the dentist, it takes half an hour") starts a timer of its own.
-- Timers and lists come back after a reload as long as CanUEven on the computer keeps running. With two pages open at
-  once, or right after "forget everything", look once whether they are there.
+- Timers and lists come back after a reload. With two pages open at once, or right after "forget everything", look
+  once whether they are there.
 - English and Mandarin in one sentence, as 帮我 cancel 十分钟的 timer, can start a second timer instead of ending the first.
 - A timer cannot be renamed by voice.
 - A reminder without words ("remind me today at 11 pm", 十分钟后提醒我) can be stopped by "stop the timer".
