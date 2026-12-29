@@ -36,7 +36,8 @@ is next and how long you have: "Next 16:00, Call the plumber". In the last hour 
 large ("24 min"), and the time moves to the corner. Under it lies the rest of the day as one line: a full dot
 is a reminder, an open one is a timer that runs, and the upright mark is now. With two lines about what is still going
 on, those stand there instead. The line of the cards you took along does not count: it gives way to another line.
-A reminder that you set or remove on the computer is there, or gone, within about a quarter of a minute. No AI has a part in this.
+A reminder that you set or remove on the computer is there, or gone, within about a quarter of a minute. When a saved reminder rings on several screens, OK on one of them clears
+it on the others in the same time. No AI has a part in this.
 
 **When the computer cannot be reached,** the day, your running timers and your list stay on the first screen, with
 "No connection" above them, and a swipe down still opens the first line. A saved reminder for another day does not ring
