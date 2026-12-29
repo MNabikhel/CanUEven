@@ -38,6 +38,9 @@ const SAY = {
   phone: ['Only the glasses can show answers in bigger letters, and this screen is not connected to them.', '只有眼镜能用大字显示回答，这个画面没有连接眼镜。'],
 };
 
+// said when they are big already: only the page knows that (app.html, letterSize)
+const MOST = ['These are the biggest letters.', '这已经是最大的字了。'];
+
 export default {
   name: 'size',
   match(text, ctx) {
@@ -49,6 +52,6 @@ export default {
   async run({ big, unread }, ctx) {
     const [en, zh] = SAY[!ctx.tools ? 'phone' : big ? 'big' : 'normal'];
     const reply = ctx.zh ? await ctx.script(zh) : en;
-    return { reply, still: true, ...(ctx.tools ? { tool: { kind: 'letters', big, ...(unread ? { again: true } : {}) } } : {}) };
+    return { reply, still: true, ...(ctx.tools ? { tool: { kind: 'letters', big, ...(big ? { most: ctx.zh ? await ctx.script(MOST[1]) : MOST[0] } : {}), ...(unread ? { again: true } : {}) } } : {}) };
   },
 };
