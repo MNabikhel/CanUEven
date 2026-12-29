@@ -12,7 +12,7 @@ const WORDS = {
     ],
     hints: ['The birthday, with the year, like: 4 May 1990', 'Ten things, one by one, like: apple, river, chair', 'The long number, like: 148,877', 'A number from 35 to 99, like: 68'], deaf: 'I did not hear anything. Tap to try again.',
     days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
-    born: '*** {d} ***', old: '{n} days old today', turns: 'Turns {a} in {n} days', birthday: 'It is their birthday today!', pause: 'Look at them. Take your time.', noDate: 'No full date with a year in that.',
+    born: '*** {d} ***', old: '{n} days old today', turns: 'Turns {a} in {n} days', birthday: 'It is their birthday today!', pause: 'Look at them. Take your time.', noDate: 'No full date with a year in that.', which: '{d} {m}. Which year?', hintYear: 'Only the year, like: 1990',
     memory: 'Forwards, backwards, or "say a number"', few: 'I need at least two things.', root: '*** {n} ***', meant: 'Heard {a}, it must be {b}', rootTell: 'Close your eyes for three seconds first.', noRoot: 'That is not such a number. Let them read it digit by digit.',
     square: 'Write row by row. Each line makes {n}:', squareTell: 'So do the columns, corners and diagonals.', noSquare: 'I need a number from 35 to 99.',
   },
@@ -27,12 +27,12 @@ const WORDS = {
     ],
     hints: ['生日，带年份，比如：1990年5月4日', '十样东西，一样一样说，比如：苹果、河、椅子', '那个长长的数，比如：148877', '35到99的一个数，比如：68'], deaf: '什么也没听到。轻点再试一次。',
     days: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'], months: [],
-    born: '*** {d} ***', old: '到今天 {n} 天', turns: '再过 {n} 天满 {a} 岁', birthday: '今天就是生日！', pause: '看着对方，慢慢来。', noDate: '没有听到带年份的完整日期。',
+    born: '*** {d} ***', old: '到今天 {n} 天', turns: '再过 {n} 天满 {a} 岁', birthday: '今天就是生日！', pause: '看着对方，慢慢来。', noDate: '没有听到带年份的完整日期。', which: '{m}月{d}日，哪一年？', hintYear: '只说年份，比如：1990年',
     memory: '正着背、倒着背，或让对方“说个号码”', few: '至少需要两样东西。', root: '*** {n} ***', meant: '听到{a}，应该是{b}', rootTell: '先闭上眼睛三秒钟。', noRoot: '不是这样的数。请对方一位一位地念。',
     square: '一行一行写，每行加起来是 {n}：', squareTell: '竖行、四角和对角线也是。', noSquare: '需要35到99的一个数。',
   },
 };
-let w, zh, at = 0, view = 'menu', result = null, busy = false;
+let w, zh, at = 0, view = 'menu', result = null, busy = false, half = null;          // half: { m, d } of a birthday said without its year
 const wide = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0);
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 
@@ -81,6 +81,8 @@ function dateIn(text, now) {
   const date = new Date(y, m - 1, d);
   return date.getMonth() === m - 1 && date.getDate() === d && y >= 1850 && date <= now ? date : null;
 }
+/** The year in "nineteen ninety" or "I was born in 1990", said on its own. */
+const yearAlone = (text) => (/\p{Script=Han}/u.test(text) ? Number(/\d{4}|\d\d/.exec(cnNumbers(text))?.[0] ?? 0) : yearIn(/\d.*/.exec(plainNumbers(text))?.[0] ?? ''));
 /** What was called out, one by one: at the commas or their numbers, or word by word when there are none. */
 function thingsIn(text) {
   const tidy = (s) => s.replace(/^\s*(?:and|then|a|an|the|um|uh|还有|還有|然后|然後|和)(?=[\s\u4e00-\u9fff]|$)[\s:.]*/i, '').replace(/["“”.!?。！？]/g, '').trim();
@@ -111,8 +113,12 @@ function cubeRoot(n) {
 }
 const TRICKS = [
   (text, now) => {
-    const born = dateIn(text, now);
-    if (!born) return { bad: w.noDate };
+    const whole = dateIn(text, now), part = whole ? null : dateIn(/月/.test(text) ? `2000年${text}` : `${text} 2000`, now);          // a leap year, so that 29 February counts
+    if (part) half = { m: part.getMonth() + 1, d: part.getDate() };
+    // day and month were said before: then the year alone is enough
+    const year = !whole && !part && half ? yearAlone(text) : 0, born = whole ?? (year ? dateIn(`${`${year}`.padStart(4, '0')}-${half.m}-${half.d}`, now) : null);
+    if (!born) return { bad: half ? say(w.which, { d: half.d, m: zh ? half.m : w.months[half.m - 1] }) : w.noDate };
+    half = null;
     const day = (d) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
     let next = new Date(now.getFullYear(), born.getMonth(), born.getDate());
     if (day(next) < day(now)) next = new Date(now.getFullYear() + 1, born.getMonth(), born.getDate());
@@ -158,7 +164,7 @@ function picture() {
     return [...fan, T(w.names[at], 288, 226, 36, { align: 'center', bold: true })];
   }
   if (view === 'how') return [{ group: [card(15), ...FACES[at](15)], at: [70, 126], turn: -6, scale: 1.05 }, T(w.names[at], 148, 28, 24, { bold: true, room: 420 }), T(w.how[at].filter(Boolean).join(zh ? '' : ' '), 148, 146, 24, { light: 15, room: 412, lines: 7 })];
-  if (result.bad) return [{ icon: 'speech', at: [60, 74], size: 72, light: 8 }, T(result.bad, 116, 74, 24, { bold: true, room: 440, lines: 3 }), T(result.text ? say(w.heard, { t: result.text.slice(0, 80) }) : w.hints[at], 28, 188, 20, { light: 4, room: 520, lines: 2 })];
+  if (result.bad) return [{ icon: 'speech', at: [60, 74], size: 72, light: 8 }, T(result.bad, 116, 74, 24, { bold: true, room: 440, lines: 3 }), T(result.text ? say(w.heard, { t: result.text.slice(0, 80) }) : half ? w.hintYear : w.hints[at], 28, 188, 20, { light: 4, room: 520, lines: 2 })];
   if (result.things) {
     const n = result.things.length, single = n <= 5, left = single ? n : Math.ceil(n / 2), high = Math.min(40, 212 / left);
     return [T(result.top, 288, 18, 20, { align: 'center', light: 4, room: 560 }), ...result.things.flatMap((t, i) => { const x = i < left ? 16 : 296, y = 40 + ((i % left) + 0.5) * high; return [{ box: [x, y - high / 2 + 2, single ? 544 : 264, high - 4], round: 8, line: 3, width: 1 }, T(i + 1, x + 24, y, Math.min(24, high - 8), { align: 'center', light: 4 }), T(t, x + 48, y, !single && wide(t) > 15 ? 18 : Math.min(28, high - 6), { bold: single || wide(t) <= 20, room: single ? 484 : 212, lines: !single && wide(t) > 21 && high > 36 ? 2 : 1 })]; })];
@@ -174,21 +180,21 @@ function picture() {
 function draw(g) {
   if (view === 'menu') return put(g, { top: w.title, body: w.names.map((n, i) => `${i === at ? '> ' : '   '}${n}`), bottom: w.keysMenu }, picture());
   if (view === 'how') return put(g, { top: w.names[at], body: w.how[at], bottom: w.keysHow }, picture());
-  if (result.bad) return put(g, { top: w.names[at], body: [result.bad, '', result.text ? say(w.heard, { t: result.text.slice(0, 80) }) : w.hints[at]], bottom: w.keysBad }, picture());
+  if (result.bad) return put(g, { top: w.names[at], body: [result.bad, '', result.text ? say(w.heard, { t: result.text.slice(0, 80) }) : half ? w.hintYear : w.hints[at]], bottom: w.keysBad }, picture());
   return put(g, { top: result.top, body: result.body, bottom: w.keysDone }, picture());
 }
 
 app({
-  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; at = g.load('trick', 0); if (![0, 1, 2, 3].includes(at)) at = 0; draw(g); },
+  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; at = g.load('trick', 0); if (![0, 1, 2, 3].includes(at)) at = 0; half = null; draw(g); },
   async tap(g) {
     if (busy) return;
     if (view === 'menu') { view = 'how'; g.save('trick', at); return draw(g); }
     busy = true;
     let text = '';
-    try { text = String(await g.listen(w.hints[at]) ?? '').trim(); } finally { busy = false; }
+    try { text = String(await g.listen(half ? w.hintYear : w.hints[at]) ?? '').trim(); } finally { busy = false; }
     result = text ? { ...TRICKS[at](text, g.now()), text } : { bad: w.deaf, text: '' }; view = 'done';
     draw(g);
   },
   up(g) { if (busy) return; if (view === 'menu') at = Math.max(0, at - 1); else if (view === 'how') view = 'menu'; draw(g); },
-  down(g) { if (busy) return; if (view === 'menu') at = Math.min(TRICKS.length - 1, at + 1); else if (view === 'done') { view = 'menu'; result = null; } draw(g); },
+  down(g) { if (busy) return; if (view === 'menu') at = Math.min(TRICKS.length - 1, at + 1); else if (view === 'done') { view = 'menu'; result = null; half = null; } draw(g); },
 });

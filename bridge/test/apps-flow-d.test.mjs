@@ -158,3 +158,18 @@ test('Far Windows: 能打给伦敦吗 is answered with the app closed, and my mu
   for (const text of ['现在能打给伦敦吗', '能给伦敦打电话吗', '可以打电话给伦敦吗', '现在能给伦敦打电话吗']) { const h = await hears('far-windows', text, { at: OUTSIDE }); assert.equal(h?.mine, true, text); assert.match(h.text, /伦敦/); }
   for (const text of ['能打给我妈吗', '能给我打电话吗', '能打给客服吗']) assert.notEqual((await hears('far-windows', text, { at: OUTSIDE }))?.mine, true, text);
 });
+
+// ---- Mind Reader, Score and Spin It
+const PARTY = new Date(2026, 11, 22, 20, 0);
+
+test('Mind Reader: a birthday without its year asks for the year, and the year alone then does', async () => {
+  for (const [lang, first, asks, year, day] of [['en', 'the third of May', /3 May\. Which year\?/, 'nineteen ninety', /3 May 1990\n[^]*Thursday/], ['en', 'May 4th', /4 May\. Which year\?/, 'I was born in 1990', /4 May 1990\n[^]*Friday/], ['en', '29 February', /29 Feb\. Which year\?/, '1992', /29 Feb 1992/],
+    ['zh', '五月三号', /5月3日，哪一年？/, '一九九零年', /1990年5月3日\n[^]*星期四/], ['zh', '五月三号', /5月3日，哪一年？/, '九零年', /1990年5月3日/]]) {
+    const a = open('mind-reader', { lang, at: PARTY }); await a.start(); await a.tap(); await a.say(first); assert.match(a.text, asks, first);
+    await a.say(year); assert.match(a.hints.at(-1), /^(?:Only the year|只说年份)/); assert.match(a.text, day, `${first}, ${year}`);
+    await a.say(year); assert.match(a.text, /No full date|没有听到带年份/, 'the next person starts anew');
+  }
+  // another date instead of the year, a whole one or again a half
+  const a = open('mind-reader', { at: PARTY }); await a.start(); await a.tap(); await a.say('the third of May'); await a.say('15 March'); assert.match(a.text, /15 Mar\. Which year/); await a.say('fourth of June 1988'); assert.match(a.text, /^4 Jun 1988/);
+  await a.say('the third of May'); await a.down(); await a.tap(); await a.say('1990'); assert.match(a.text, /No full date/, 'left for the other tricks: forgotten');
+});
