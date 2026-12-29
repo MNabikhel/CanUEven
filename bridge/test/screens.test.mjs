@@ -60,7 +60,7 @@ test('everything on the screen Apps has its Chinese words', () => {
 });
 
 test('everything in the menu, on Home and on Try it has its Chinese words', () => {
-  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), menu = wordsIn('zh', { ...screens.ZH, ...screens.MENU }, screens.FORMS), js = read('panel.js'), setup = read('panel/setup.js');
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), menu = wordsIn('zh', { ...screens.ZH, ...screens.MENU }, screens.FORMS), js = read('panel.js'), setup = read('panel/setup.js');
   const SAME = ['CanUEven', 'English', 'lmstudio.ai', 'hub.evenrealities.com', 'platform.claude.com', 'platform.openai.com', 'Work IQ', 'Even Hub', 'Scan QR', 'Click', 'Double Click'];   // names, and the words on somebody else's button
   const has = (x, words = t) => chinese(words(x)) || Object.hasOwn(screens.ZH, x) || SAME.includes(x);
   const nav = panel.slice(panel.indexOf('<nav'), panel.indexOf('</nav>')); assert.deepEqual(seenIn(nav).filter((x) => !has(x, menu)), []);
@@ -83,7 +83,7 @@ test('why there is no hearing has its Chinese words where a person can put it ri
 });
 
 /** What of these a person would read in English on a Chinese screen. */
-const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
+const stillEnglish = (said) => { const t = wordsIn('zh', screens.ZH, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
 const EXAMPLE_TITLES = [...(read('connectors/example.mjs') + read('connectors/events.mjs')).matchAll(/name: '\w+', title: '([^']+)'/g)].map((m) => m[1]);
 const NAMES_ONLY = ['GitHub', 'GitHub Copilot', 'OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
 
@@ -112,7 +112,7 @@ test('a line that has nothing in it finds its Chinese words also among those tha
 });
 
 test('what is wrong with the speech model is said in Chinese under "Hears better" and on Home', () => {
-  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
   const said = ['', ', 40% done'].flatMap((done) => [`Getting the speech model ready (a one-time download of about 243 MB${done}). Typed questions already work.`, `The speech model that hears better is being downloaded (once, about 243 MB${done}). Until it is here, the standard one is used.`]);
   for (const why of ['ENOSPC', 'Forbidden access', 'Could not locate file', 'fetch failed', 'a web page arrived']) for (const isDefault of [true, false]) said.push(speechModelProblem(why, 'onnx/some-model', { isDefault, mb: 243 }));
   said.push('Getting the speech model ready (a one-time download). Typed questions already work.', `The standard speech model is used. ${said.at(-2)}`, speechPartMessage(new Error('x'), 'darwin', 'x64'), speechPartMessage(new SyntaxError('x'), 'win32', 'x64'), speechPartMessage(new Error('x'), 'win32', 'x64'));
@@ -597,7 +597,7 @@ test('out of an app\'s screen the keyboard stays on the card, also when the brow
 });
 
 // ---- Home: one state at a time ----
-const inZh = wordsIn('zh', { ...screens.ZH, ...screens.HEARD, ...privacy }, screens.FORMS);
+const inZh = wordsIn('zh', { ...screens.ZH, ...privacy }, screens.FORMS);
 const now = 1_800_000_000_000, wifi = [{ kind: 'wifi', label: 'Same Wi-Fi' }];
 const good = { ok: true, llm: { ok: true, at: 'here', loaded: true }, stt: { ok: true, at: 'here' } };
 const down = (code, more = {}) => ({ ok: false, llm: { ok: false, at: 'here', code, error: 'Why it does not answer.', ...more }, stt: good.stt });

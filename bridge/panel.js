@@ -181,9 +181,6 @@ function progress(d) {
 }
 const fetching = () => lm?.download?.state === 'downloading' || lm?.download?.state === 'paused';
 
-const LANGUAGES = { en: 'English', zh: 'Mandarin' };
-const spoken = (codes) => (!codes?.length ? 'any language' : codes.map((c) => LANGUAGES[c] || c).join(' or '));
-
 // The help under the download button; a problem written there is also read out, once.
 function modelHelp(text, bad) {
   const el = $('get-model-help');

@@ -121,7 +121,6 @@ export const FORMS = {
   'On. Questions about your work are looked up in Microsoft 365, through {p}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".': '已打开。关于工作的问题会通过 {p} 在 Microsoft 365 里查找。每个回答的结尾都会注明是否来自 Work IQ。',
   'Something went wrong (code {n}). Close this page and use the one the start file opens.': '出错了（代码 {n}）。请关闭这个页面，用启动文件打开的那个页面。',
 };
-export const HEARD = { English: '英语', Mandarin: '普通话', 'English or Mandarin': '英语和普通话', 'any language': '任何语言' };
 
 // The way from the phone's camera to the Even app, and the connections of this computer
 Object.assign(ZH, {
@@ -172,7 +171,7 @@ export function makeScreens({ $, win = globalThis }) {
   let lang = 'en', t = wordsIn('en', ZH, FORMS), menu = t;
   const put = (part, inMenu) => inPlace(part, inMenu ? menu : t, skip);
   function draw() {
-    lang = pageLanguage(); t = wordsIn(lang, { ...ZH, ...HEARD }, FORMS); menu = wordsIn(lang, { ...ZH, ...MENU }, FORMS);
+    lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS); menu = wordsIn(lang, { ...ZH, ...MENU }, FORMS);
     for (const [part, inMenu] of parts()) { part.lang = lang === 'zh' ? 'zh-Hans' : lang; put(part, inMenu); }
     $('menu-en').hidden = lang === 'en'; $('menu-zh').hidden = lang !== 'en';             // the other language, as one word
   }
