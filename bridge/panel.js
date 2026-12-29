@@ -7,6 +7,7 @@ import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
 import { KEYS_AT } from './panel/keys.js';
 import { copilotPart, leftOut } from './panel/copilot.js';
+import { workIqPart } from './panel/workiq.js';
 import { TRAINS } from './glasses/copilot-words.js';
 import { mirror } from './glasses/blocks.js';
 import { privacyOf } from './glasses/privacy.js';
@@ -1229,7 +1230,14 @@ function drawWorkIqPart() {
   const program = form.elements.workiqVia.value === 'program';
   $('workiq-program-part').hidden = !program;
   $('workiq-lmstudio-part').hidden = program;
+  const shown = on && program && (workIqOn() ? 'in use' : 'not yet');      // how it stands is asked when the box comes into sight, and after a save
+  if (shown && shown !== workIqShown) workIqSetUp.look(); else if (!shown) workIqSetUp.stop();      // switched off, or LM Studio's way chosen: nothing goes on
+  workIqShown = shown;
+  workIqSetUp.draw();
 }
+let workIqShown = '';
+const workIqOn = () => Boolean(settings?.workIq?.on && settings.workIq.via === 'program');
+const workIqSetUp = workIqPart({ box: $('workiq-setup'), call: (route, data) => (data ? post(route, data) : call(route)), allowed: () => workIqOn() || $('workiq-ok').checked, on: workIqOn });
 
 /** GitHub's program came or went: only then is a key of use. */
 const copilot = copilotPart({ box: $('copilot-part'), call: (route, data) => (data ? post(route, data) : call(route)), onChange: (here, had) => {
@@ -1512,6 +1520,7 @@ $('key-remove').addEventListener('click', async (e) => {
   $('key-remove').disabled = false;
 });
 $('workiq').addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
+$('workiq-ok').addEventListener('change', () => { if (!$('workiq-ok').checked) workIqSetUp.stop(); workIqSetUp.draw(); });
 for (const radio of form.elements.workiqVia) radio.addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
 for (const id of ['own-window', 'own-window-off']) $(id).addEventListener('change', () => { windowSaved = ''; drawWindow(); });
 $('language').addEventListener('change', () => { drawChinesePart(); drawHearing(); });
@@ -1537,7 +1546,7 @@ form.addEventListener('submit', async (e) => {
   if (had) title.focus({ preventScroll: true });
   const again = () => { $('save').disabled = $('undo').disabled = false; if (had && dirty && document.activeElement === title) $('save').focus(); };
   $('save').disabled = $('undo').disabled = true;           // Undo could not call this save back
-  note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
+  note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded (about 115 MB), which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
     const windowWas = Boolean(settings?.window?.on);

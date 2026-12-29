@@ -148,7 +148,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env, word
       // an answer or a note from an old one is not taken for the new one's, and what an old one
       // asks for gets no reply.
       let words = '';
-      proc.stderr.on('data', (c) => { words = (words + c).slice(-600); });
+      proc.stderr.on('data', (c) => { words = (words + c).slice(-4000); });
       proc.stdin.on('error', () => {});
       readline.createInterface({ input: proc.stdout }).on('line', (line) => { if (child === proc) incoming(line); });
       const missing = `Could not start ${say.the}: "${program}" was not found on this computer.${say.needs}`;
@@ -165,7 +165,7 @@ export function toolProgram(command, { startMs = 300000, env = process.env, word
       // Only the program in use takes the waiting questions down with it. One the app has stopped
       // already (a start that failed, Work IQ switched off) has none left, and it may end only after
       // the next start has begun: what is waiting then belongs to that start.
-      ended.catch((e) => { if (child === proc) { child = null; listed = null; failAll(e); } });
+      ended.catch((e) => { e.words = words; if (child === proc) { child = null; listed = null; failAll(e); } });
       child = proc;
       try {
         await Promise.race([ended, request('initialize', {

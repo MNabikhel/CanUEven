@@ -424,7 +424,7 @@ picture to your own model once more. With a cloud service chosen, no picture is 
 - It only reads. The model is offered only the tool that asks, unless you name other reading tools
   by hand (`WORK_IQ_TOOLS`). The tools that create, change,
   delete or send cannot be offered, and neither can the one that accepts Microsoft's licence
-  terms. With Microsoft's program, only the question is handed over, with at most two look-ups
+  terms. Those are accepted only by the button in Settings that says so, on this computer. With Microsoft's program, only the question is handed over, with at most two look-ups
   for one question.
 - **Answers travel only over an encrypted connection.** A device on the same Wi-Fi gets no answers
   at all while it is on, also with the new code: [hidden from listeners](#the-same-wi-fi) is not enough here. Home, `npm run qr` and `npm run url` offer only the encrypted ways in.
@@ -789,7 +789,7 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   has no Node.js, a copy from nodejs.org that is checked against Node.js's official checksum before it is used. All of it is kept
   inside the project folder. When parts or the standard speech model are found damaged at a later start, they are downloaded again from the same
   two places, the npm registry and huggingface.co; a program file that is gone is not, because a security tool may have removed it. Four more downloads happen only when their owner asks for
-  them in the app: the program that draws a window of its own (Electron, from GitHub), Microsoft's Work IQ program
+  them in the app: the program that draws a window of its own (Electron, from GitHub), Microsoft's Work IQ program (about 115 MB)
   and GitHub's program for Copilot (about 110 MB), both from the npm registry,
   and a first chat model, which LM Studio fetches from its own catalogue.
 - **What is written outside the project folder.** Everything CanUEven saves is inside the project folder,
@@ -852,7 +852,9 @@ quantum computer) could read recordings. The steps are in `bridge/sealed.mjs`,
   Microsoft's service, and keeps its own files in a `.work-iq-cli` folder in your user
   folder. What it stores and sends is covered by Microsoft's terms, not by this
   project. CanUEven hands it the question, reads back the answer, and stops it when
-  CanUEven itself quits.
+  CanUEven itself quits. **Sign in to Microsoft** in Settings starts Microsoft's own sign-in: CanUEven
+  does not read what it prints. **Check it** sends one fixed question, about today's date, and keeps only
+  whether an answer with a date came.
 - **What a model makes of Work IQ.** A model can answer a work question without looking
   it up, or misreport what came back. While Work IQ is on, every answer to a question ends with
   `(from Work IQ)` or `(not from Work IQ)`. The first says a look-up happened, not that

@@ -518,28 +518,21 @@ computer and CanUEven never holds a Microsoft password or token.
 **The quick way: Microsoft's Work IQ program.** This is the program Microsoft publishes
 for GitHub Copilot and other AI apps. If Work IQ already answers you in GitHub Copilot,
 your company has it switched on, and this will most likely work without anyone setting
-anything up. The second line below tells you within a minute:
+anything up.
 
-First get your company's yes: Microsoft bills your company for its use. If you have never typed a command, ask IT.
+First get your company's yes: Microsoft bills your company for its use.
 
-1. In Terminal (Mac) or Command Prompt (Windows), run these two lines. The first accepts Microsoft's
-   licence terms for the program: read them first at https://github.com/microsoft/work-iq;
-   accepting them is your decision, or your company's, and CanUEven never does it for
-   you. The second signs you in the first time and prints an answer.
+1. In CanUEven's **Settings**, tick **Let questions use Work IQ**, then **My company allows this**, and
+   leave **Microsoft's Work IQ program on this computer** chosen. Below it stands one button at a time:
 
-   ```
-   npx -y @microsoft/workiq accept-eula
-   npx -y @microsoft/workiq ask -q "When is my next meeting?"
-   ```
+   - **I accept Microsoft's terms.** Read them first, with the link beside it. Accepting them is your decision,
+     or your company's: only this button does it. It also downloads the program, about 115 MB.
+   - **Sign in to Microsoft.** Microsoft's own window opens. On Windows a black window opens as well: if it stays and names an error, read it, then press a key.
+   - **Check it.** One question goes to Work IQ, which Microsoft may bill to your company. You see that it
+     answered, or why not.
 
-   If it does
-   not know `npx`, the computer has no Node.js of its own (the copy CanUEven fetched
-   works only inside its start window): install the LTS version from nodejs.org. On a
-   company computer that may be IT's to do.
-
-2. In CanUEven's **Settings**, tick **Let questions use Work IQ**, confirm, leave
-   **Microsoft's Work IQ program on this computer** chosen, and save. CanUEven starts
-   the program and says what is missing if it cannot be used.
+   You would rather type? [The two lines for a terminal](work-iq.md#in-a-terminal-instead) do the same.
+2. Press **Save**.
 3. In the line at the foot of the screen, ask "When is my next meeting?". This check stays on the computer:
    no phone or glasses are needed.
 4. For the glasses, set up the encrypted connection ([From anywhere](#from-anywhere))
@@ -559,8 +552,8 @@ What CanUEven enforces while it is on:
   (`STT_URL`): CanUEven then does not start, and says why.
 - **Read-only.** The model gets one tool, for asking. The tools that send mail or change
   files cannot be offered. With Microsoft's program, only the question is passed on, at
-  most two look-ups are made for one question, and the program's licence terms are never
-  accepted for you.
+  most two look-ups are made for one question, and the program's licence terms are
+  accepted only by your own press on the button that says so.
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
   saying why. Home, `npm run qr` and `npm run url` offer only the encrypted ways in, and
   Home says so when a phone came in over plain Wi-Fi.
@@ -924,9 +917,9 @@ Outside the folder, and not under CanUEven's control:
 | The cloud model you want is not in the list | Choose **Another model: type its name** at the end of the list. |
 | Saving Work IQ: `LM Studio did not let CanUEven use Work IQ` | In LM Studio's Server Settings, switch on **Require Authentication** and **Allow calling servers from mcp.json**, and use a token that may use them. |
 | Saving Work IQ: `LM Studio asks for an API token` | Create a token in LM Studio (**Manage Tokens**) and paste it in Settings. |
-| Saving Work IQ: `Work IQ's licence terms have not been accepted on this computer` | Read Microsoft's terms at https://github.com/microsoft/work-iq. Only if you, or your company, accept them: run `npx -y @microsoft/workiq accept-eula` in Terminal, then save again. |
+| Saving Work IQ: `Work IQ's licence terms have not been accepted on this computer` | Read Microsoft's terms at https://github.com/microsoft/work-iq. Only if you, or your company, accept them: press **I accept Microsoft's terms** in Settings, under Work IQ, then save again. |
 | Saving Work IQ: `Could not start the Work IQ program` | It needs Node.js: install the LTS version from nodejs.org and start CanUEven again. The first start also needs the internet, to download the program. |
-| A work question gets `Work IQ could not answer. It said: ...` | The words after "It said" are Microsoft's. For a sign-in problem, run `npx -y @microsoft/workiq auth login` in a terminal. |
+| A work question gets `Work IQ could not answer. It said: ...` | The words after "It said" are Microsoft's. For a sign-in problem, open Settings, Work IQ, and press **Check it**: if you are not signed in, **Sign in to Microsoft** comes next. |
 | Glasses: `Work IQ is on, so this computer only answers over an encrypted connection` | Set up [From anywhere](#from-anywhere), then scan the code on Home again. |
 | A work question ends with `(not from Work IQ)` | The model did not look it up, so the answer is a guess. Ask again in other words, or choose a model that handles tools well (Qwen3 did in testing). |
 | Glasses: `The model tried to use Work IQ but wrote the request out as text` | Through LM Studio, that model does not handle tools well: choose another one in Settings, or use Microsoft's Work IQ program, where CanUEven reads such a request back. |
@@ -989,7 +982,7 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `bridge/apps.mjs` | Pages the AI builds for the computer: the instruction to the model, the saved pages, the locked frame's rules |
 | `bridge/providers.mjs` | LM Studio, OpenAI and Anthropic |
 | `bridge/copilot.mjs`, `bridge/copilot-part.mjs`, `bridge/copilot-models.mjs` | GitHub Copilot: asking it, fetching GitHub's program, and which models may be used. `bridge/app/copilot/` pins the program. `node test/real-copilot.mjs` fetches the real program and runs the checks with it |
-| `bridge/workiq.mjs`, `bridge/mcp.mjs` | Work IQ: its rules, and starting Microsoft's Work IQ program and talking to it |
+| `bridge/workiq.mjs`, `bridge/mcp.mjs`, `bridge/workiq-setup.mjs` | Work IQ: its rules, starting Microsoft's Work IQ program and talking to it, and the terms, sign-in and check in Settings |
 | `bridge/tools.mjs` | The terminal helpers behind `npm run qr`, `npm run url` and `npm run sim` |
 | `bridge/settings.mjs`, `bridge/lmstudio.mjs`, `bridge/lib.mjs` | Settings, starting LM Studio and the model offered for it, helpers |
 | `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |

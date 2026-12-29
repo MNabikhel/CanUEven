@@ -882,11 +882,11 @@ test('no words of the app send anybody to Documents or Desktop, which are often 
   for (const f of ['lib.mjs', 'panel/screens.js', 'panel/settings-words.js']) assert.match(read(f), /your own user folder \(not Documents or Desktop\)/, f);
 });
 
-test('the command that accepts Work IQ’s terms is named only after reading and deciding, and in Chinese too', async () => {
+test('the button that accepts Work IQ’s terms is named only after reading and deciding, and in Chinese too', async () => {
   const { LICENCE_FIRST } = await import('../workiq.mjs');
-  assert.match(LICENCE_FIRST, /^Work IQ's [^.]*\. Read Microsoft's terms for Work IQ at https:\/\/github\.com\/microsoft\/work-iq and decide whether you accept them \(on a company computer: ask IT\)\.[\s\S]*accepts them[\s\S]*npx -y @microsoft\/workiq accept-eula$/);
+  assert.match(LICENCE_FIRST, /^Work IQ's [^.]*\. Read Microsoft's terms for Work IQ at https:\/\/github\.com\/microsoft\/work-iq and decide whether you accept them \(on a company computer: ask IT\)\.[\s\S]*If you do, open Settings on the computer and press "I accept Microsoft's terms" under Work IQ\.$/);
   const zh = wordsIn('zh', { ...screens.ZH }, screens.FORMS)(LICENCE_FIRST);
-  assert.match(zh, /github\.com\/microsoft\/work-iq[\s\S]*决定[\s\S]*IT[\s\S]*接受[\s\S]*accept-eula$/);
+  assert.match(zh, /github\.com\/microsoft\/work-iq[\s\S]*决定[\s\S]*IT[\s\S]*接受[\s\S]*按“我接受 Microsoft 的条款”。$/);
 });
 
 test('an Escape that only shuts an input method\'s characters throws no typed words away', () => {

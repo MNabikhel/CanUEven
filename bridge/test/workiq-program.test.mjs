@@ -512,7 +512,7 @@ test('licence terms are never accepted for the person: they are told what to run
   const lookUp = programLookUp(program, onlyAsk);
   await assert.rejects(lookUp.call('ask', { question: 'When is my next meeting?' }), (e) => e.message === LICENCE_FIRST && e.stopped === true);
   await assert.rejects(lookUp.check(), (e) => e.message === LICENCE_FIRST);
-  assert.match(LICENCE_FIRST, /npx -y @microsoft\/workiq accept-eula/);
+  assert.match(LICENCE_FIRST, /press "I accept Microsoft's terms" under Work IQ/);
   assert.ok(calls().every((line) => !line.includes('accept_eula')), 'accept_eula was never called');
 });
 

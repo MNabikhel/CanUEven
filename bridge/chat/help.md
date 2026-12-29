@@ -503,8 +503,8 @@ place: work.iq
 ## work-iq-fails
 ask: work iq not working; work iq does not work; work iq error; eula; workiq sign in failed
 问: work iq 用不了; work iq 报错; work iq 登录失败
-en: Settings, Work IQ, says what is missing. Accepting Microsoft's terms and signing in are yours to do, with the steps in docs/work-iq.md.
-zh: 设置的 Work IQ 部分会写明缺什么。接受微软条款和登录要你自己做，步骤见 docs/work-iq.md。
+en: Open Settings, Work IQ, on the computer. It has a button for Microsoft's terms, one to sign in, and one to check it, and says what is missing.
+zh: 在电脑上打开设置里的 Work IQ。那里有接受微软条款、登录和检查的按钮，也会写明缺什么。
 place: work.iq
 
 ## make-app
