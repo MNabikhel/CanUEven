@@ -119,6 +119,9 @@ const MEND = /^(.+?)[\s,，.。]*(?:\b(?:no|sorry|wait(?! (?:for|until|till))|i 
 function mended(text, now) {
   const m = MEND.exec(text); if (!m) return text;
   const next = mended(m[2], now).replace(/^(?:应该|應該)?是/, ''), look = /[\u4e00-\u9fff]/.test(text) ? zhDayIn : dayIn, [head, had] = look(m[1], now), [left, day] = look(next, now);
+  // the hour that was taken back goes in the same way
+  const at = /[\u4e00-\u9fff]/.test(text) ? ZH_AT : AT, hour = new RegExp(`^(${at})([\\s\\S]*)$`, 'i').exec(next), was = new RegExp(`^(.*?)(?<![a-z])${at}([^\\d]*)$`, 'i').exec(m[1]);
+  if (hour && was) { const [, , more] = hour, [, before, after] = was; if (!more.replace(/[\s,，.。!！]|please/gi, '')) return `${before}${hour[1]}${after}`; if (!after.trim() && /[\u4e00-\u9fff]/.test(text)) return `${before}${next}`; }
   return had && day && !left.replace(/[\s,，.。!！]|please/gi, '') ? `${head.trim()} ${next}` : text;
 }
 const tidy = (s) => {
@@ -242,7 +245,7 @@ function heard(g, words, found) {
   if (found.ask) return drawAnswer(g, there ? [there] : items, t.none);     // after an undo
   if (there) return drawOne(g, there, true);
   if (items.length >= 40) return drawNote(g, t.full);
-  items.push(made); drawOne(g, made, true);
+  setHour(g, made); items.push(made); drawOne(g, made, true);
   return keep(g);
 }
 
@@ -257,18 +260,32 @@ function dueText(due, now) {
 }
 /** What was kept, as far as it can be read: a promise without words is left out, and a day that is none is no day. */
 const isDay = (k) => typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && key(dayOf(k)) === k;
-const sound = (list) => (Array.isArray(list) ? list : []).filter((i) => typeof i?.text === 'string' && i.text.trim()).map((i) => ({ ...i, due: isDay(i.due) ? i.due : '' }));
+const sound = (list) => (Array.isArray(list) ? list : []).filter((i) => typeof i?.text === 'string' && i.text.trim()).map(({ hour, ...i }) => ({ ...i, due: isDay(i.due) ? i.due : '', ...(/^([01]\d|2[0-3]):[0-5]\d$/.test(hour) ? { hour } : {}) }));
 const order = () => items.sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
 const cut = (s, n = 38) => { let out = '', wide = 0; for (const c of s) { wide += c > '\u2e7f' ? 2 : 1; if (wide > n) return `${out.slice(0, -2).trim()}...`; out += c; } return out; };
 let line = Promise.resolve(), asked = 0;
 /** One change after the other; of several that wait, only the newest is made. */
 function remind(g) { const mine = asked += 1; line = line.then(() => (mine === asked ? setReminders(g) : undefined)); return line; }
+const SAYS_WHEN = /\b[ap]\.?m\b|\b(?:morning|afternoon|evening|tonight|night|noon)\b|\b(?:0\d|1[3-9]|2[0-3])[:.]\d\d|早|上午|中午|下午|晚|凌晨|(?:1[3-9]|2[0-3]|十[三四五六七八九]|二十[一二三]?)[点點]/i;
+/** The hour in the words, today. "At 8", said at half past seven in the morning, is not eight in the evening an hour later: the
+ *  hour that was meant is kept with the promise. One without it: the first such hour from seven in the morning on. */
+function hourOf(g, i) {
+  const now = g.now(), at = (h, m) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+  if (i.hour) return at(...i.hour.split(':').map(Number));
+  const [next] = g.parts(i.text.replace('（晚）', '（晚上）')).times; if (!next) return null;
+  const h = next.getHours() % 12; return SAYS_WHEN.test(i.text) ? next : at(h < 7 ? h + 12 : h, next.getMinutes());
+}
+/** Said or moved just now: the next such hour is meant, if that is still today. */
+function setHour(g, i) {
+  delete i.hour; const [next] = i.due === key(g.now()) ? g.parts(i.text.replace('（晚）', '（晚上）')).times : [];
+  if (next && !between(g.now(), next)) i.hour = `${String(next.getHours()).padStart(2, '0')}:${String(next.getMinutes()).padStart(2, '0')}`;
+}
 /** When to remind of what is due today: at the hour that was said ("by 5" half an hour before), else in the part of the day
  *  that was said, else late in the afternoon. Fixed times only: this is worked out again whenever the app opens. */
 function laterToday(g, i) {
   const now = g.now(), ahead = (t) => t > now && !between(now, t);
   if (i.due !== key(now)) return null;
-  const [hour] = g.parts(i.text.replace('（晚）', '（晚上）')).times, part = /[(（](?:(morning|早上|上午)|(afternoon|下午)|(?:evening|night|晚上?))[)）]$/.exec(i.text);
+  const hour = hourOf(g, i), part = /[(（](?:(morning|早上|上午)|(afternoon|下午)|(?:evening|night|晚上?))[)）]$/.exec(i.text);
   if (hour) return [...(/\b(?:by|before|until|till)\b|[点點半刻分钟鐘](?:之|以)?前/i.test(i.text) ? [new Date(hour - 1800000)] : []), hour].find(ahead) ?? null;
   return (!part ? [9, 17, 20] : part[1] ? [9, 11] : part[2] ? [15, 17] : [19, 21]).map((h) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h)).find(ahead) ?? null;
 }
@@ -368,21 +385,21 @@ app({
     const did = fulfilled(text);
     if (did) { one = did; items = items.filter((i) => i !== one); view = 'done'; ended = +g.now(); draw(g); return keep(g); }
     const made = understand(text, g.now());
-    if (made.text) { one = made; view = 'check'; }
+    if (made.text) { one = made; setHour(g, one); view = 'check'; }
     return draw(g);
   },
   said(g, words, found) { return heard(g, words, found); },
   up(g) {
     if (busy) return undefined;
     if (view === 'more') { pick = (pick || choices().length) - 1; return draw(g); }
-    if (view === 'check') one.due = one.due ? key(plus(dayOf(one.due), 1)) : key(g.now());
+    if (view === 'check') { one.due = one.due ? key(plus(dayOf(one.due), 1)) : key(g.now()); setHour(g, one); }
     else if (view === 'list') at = Math.max(0, at - 1);
     return draw(g);
   },
   down(g) {
     if (busy) return undefined;
     if (view === 'more') { pick = (pick + 1) % choices().length; return draw(g); }
-    if (view === 'check') one.due = !one.due ? key(g.now()) : between(g.now(), dayOf(one.due)) > 0 ? key(plus(dayOf(one.due), -1)) : '';
+    if (view === 'check') { one.due = !one.due ? key(g.now()) : between(g.now(), dayOf(one.due)) > 0 ? key(plus(dayOf(one.due), -1)) : ''; setHour(g, one); }
     else if (view === 'done' || view === 'gone') { items.push(one); order(); toRows(); draw(g); return keep(g); } else if (view === 'list') at = Math.min(items.length, at + 1); else toRows();
     return draw(g);
   },

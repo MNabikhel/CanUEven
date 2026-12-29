@@ -117,3 +117,31 @@ test('Paper Kites: what you lent is something you wait for', async () => {
     ['我借给安娜一台投影仪', '安娜', '一台投影仪'], ['我把投影仪借给安娜了', '安娜', '投影仪'], ['安娜借了我的投影仪', '安娜', '投影仪'], ['安娜借了我的投影仪，周五前还我', '安娜', '投影仪', 1], ['安娜借了我的投影儀', '安娜', '投影儀']]) assert.deepEqual(await kitesOf(said), [[name, what, due, made]], said);
   for (const said of ['I lent my old projector', 'I lent out my projector', 'I lent him my bike', 'Tom has a dog', '安娜借给我一本书', '他借了我的书']) assert.deepEqual(await kitesOf(said), [], said);
 });
+
+// ---- found when the whole change was read once more
+test('Next Meeting: a line said ahead is for the meeting it was promised for, and for no later one', async () => {
+  const use = calendar(meet('Harbor', day(10), day(11)), meet('Budget', day(14), day(15))), first = open('next-meeting', { at: day(8, 30), use }); await first.start();
+  const said = await hears('next-meeting', 'make a note for my next meeting to ask about dates', { at: day(9), kept: first.kept }); assert.match(said.text, /10:00/);
+  const later = open('next-meeting', { at: day(11, 5), kept: structuredClone(said.kept), use }); await later.start(); assert.match(later.text, /Budget/); assert.doesNotMatch(later.text, /ask about dates/); assert.deepEqual(later.reminders, []);
+  const next = await hears('next-meeting', 'make a note for my next meeting to bring the numbers', { at: day(12), kept: structuredClone(said.kept) }); assert.doesNotMatch(next.text, /ask about dates/); assert.match(next.text, /bring the numbers/);
+  const during = open('next-meeting', { at: day(10, 5), kept: structuredClone(said.kept), use }); await during.start(); assert.match(during.text, /ask about dates/, 'while it goes on, the line stands beside it');
+});
+test('Next Meeting: a meeting that is moved takes its line and its reminder along', async () => {
+  const a = open('next-meeting', { at: day(12), use: calendar(meet('Budget', day(14), day(15))) }); await a.start(); await a.tap(); await a.say('bring the numbers'); await a.tap(); assert.deepEqual(waiting(a), ['13:58']);
+  const b = open('next-meeting', { at: day(12, 30), kept: a.kept, use: calendar(meet('Budget', day(15), day(16))) }); await b.start(); assert.deepEqual(waiting(b), ['14:58']); assert.match(b.text, /YOUR NOTE: "bring the numbers"/i);
+});
+test('Promises: eight in the morning does not become eight in the evening once it is over', async () => {
+  for (const [said, at] of [['call the school today at 8', day(7, 30)], ['call Anna today at 10', day(8)], ['be at the school by 8 today', day(7)], ['今天八点给学校打电话', day(7, 30)]]) {
+    const a = open('promises', { at, lang: /\p{Script=Han}/u.test(said) ? 'zh' : 'en' }); await a.start(); await a.say(said); await a.tap();
+    const later = open('promises', { at: day(12, 30), kept: structuredClone(a.kept) }); await later.start(); assert.deepEqual(waiting(later), [], said);
+  }
+  const old = open('promises', { at: day(8, 30), kept: { items: [{ text: 'Call the school at 8', due: '2026-12-29' }] } }); await old.start(); assert.ok(!waiting(old).includes('20:00'), 'one that was kept before has no hour of its own');
+  const evening = open('promises', { at: day(17) }); await evening.start(); await evening.say('call Anna today at 8'); assert.match(evening.text, /20:00/); await evening.tap(); assert.deepEqual(waiting(evening), ['20:00']);
+});
+test('Promises: an hour that is corrected while speaking is the hour that counts', async () => {
+  for (const said of ['call Anna today at 4, no, at 5', '今天四点,不对,五点给安娜打电话', '今天四点给安娜打电话，不对，五点']) { const a = open('promises', { at: day(14), lang: /\p{Script=Han}/u.test(said) ? 'zh' : 'en' }); await a.start(); await a.say(said); await a.tap(); assert.deepEqual(waiting(a), ['17:00'], said); assert.doesNotMatch(a.kept.items[0].text, /\b4\b|四点|no,|不对/); }
+});
+test('Paper Kites: 我把书借给小王了，周五还 is a kite for 小王', async () => {
+  for (const [said, name, what] of [['我把书借给小王了，周五还', '小王', '书'], ['我把書借給小王了，週五還', '小王', '書'], ['小王借走了雨伞，周五前还', '小王', '雨伞'], ['我借给小王一本书，周五还', '小王', '一本书']]) assert.deepEqual(await kitesOf(said), [[name, what, 1, 29]], said);
+  const a = open('paper-kites', { lang: 'zh', at: day(9) }); await a.start(); await a.say('我把书借给小王了，周五还'); await a.tap(); await a.say('小王把书还给我了'); assert.doesNotMatch(a.text, /没有这只风筝/);
+});

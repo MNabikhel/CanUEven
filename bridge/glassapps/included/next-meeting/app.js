@@ -53,10 +53,20 @@ function leave(g) {
   const [first, ...then] = lines; if (first) g.home(first.text, first.until, then); else g.home(null);
 }
 const since = (from, now) => { const d = new Date(from), two = (n) => String(n).padStart(2, '0'); return { from: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`, days: d.getDate() === new Date(now).getDate() ? 7 : 8, most: 40 }; };
+/** The meeting a line was said ahead for has begun, and is not among those that go on: the line stays with that name, and is for no other. */
+function past(g, now, live = []) {
+  const ahead = g.load('ahead', null), [start, name] = (ahead && g.load('soon', []).find(([t]) => t > ahead.on)) || [];
+  if (!start || start > now || live.some((x) => x.start === start)) return;
+  notes = { ...notes, [name]: [{ text: ahead.text, on: ahead.on }, ...(Object.hasOwn(notes, name) ? [notes[name]].flat() : [])].slice(0, 2) }; g.save('notes', notes); g.save('ahead', null);
+}
 /** A line said ahead, with the app closed, belongs to the first meeting after that moment. Of what is to come only the starts and the numbers of the names are kept. */
 function arrive(g) {
-  const now = ms(g), ahead = g.load('ahead', null), e = ahead && events.find((x) => x.start > ahead.on && x.end > now);
-  if (e) { notes = { ...notes, [nameKey(e.title)]: [{ text: ahead.text, on: ahead.on, for: mark(id(e)) }, ...notesOf(e)].slice(0, 2) }; g.save('notes', notes); g.save('ahead', null); }
+  const now = ms(g); past(g, now, events.filter((x) => x.end > now));
+  const ahead = g.load('ahead', null), e = ahead && events.find((x) => x.start > ahead.on && x.end > now);
+  if (e) { notes = { ...notes, [nameKey(e.title)]: [{ text: ahead.text, on: ahead.on, for: mark(id(e)), at: e.start }, ...notesOf(e)].slice(0, 2) }; g.save('notes', notes); g.save('ahead', null); }
+  // a meeting that was moved is still that one: its line goes along to where it lies now
+  const there = new Set(events.map((x) => mark(id(x)))), moved = (name, n) => { const to = n?.for && n.at > now && !there.has(n.for) && events.find((x) => x.start > now && nameKey(x.title) === name); return to ? { ...n, for: mark(id(to)), at: to.start } : n; };
+  const was = JSON.stringify(notes); notes = Object.fromEntries(Object.entries(notes).map(([name, list]) => [name, [list].flat().map((n) => moved(name, n))])); if (JSON.stringify(notes) !== was) g.save('notes', notes);
   g.save('soon', events.filter((x) => x.start > now).slice(0, 40).map((x) => [x.start, nameKey(x.title)])); remind(g);
 }
 /** What was said for a meeting comes up by itself just before it: only the wearer's own words, never the name of the meeting. */
@@ -211,7 +221,7 @@ async function hear(g, e) {
 function again(g) { if (!pending.gone) return hear(g, pending.e); pending = null; return draw(g); }
 /** The tap on what was heard: at most two for each name, and the sixty newest names. */
 function settle(g) {
-  const { e, text, gone } = pending, now = ms(g), had = notesOf(e), list = gone ? had.slice(1) : [{ text, on: now, [e.start > now ? 'for' : 'about']: mark(id(e)) }, ...had].slice(0, 2);
+  const { e, text, gone } = pending, now = ms(g), had = notesOf(e), list = gone ? had.slice(1) : [{ text, on: now, [e.start > now ? 'for' : 'about']: mark(id(e)), ...(e.start > now ? { at: e.start } : {}) }, ...had].slice(0, 2);
   pending = null; notes = { ...notes, [nameKey(e.title)]: list };
   notes = Object.fromEntries(Object.entries(notes).filter(([, n]) => [n].flat().length).sort((a, b) => [b[1]].flat()[0].on - [a[1]].flat()[0].on).slice(0, 60)); g.save('notes', notes); remind(g);
   if (events.some((x) => id(x) === id(e)) && id(e) !== id(current(now))) { chosen = id(e); back = now + SHOWN; }      // where it lies now is seen for a moment
@@ -220,7 +230,8 @@ function settle(g) {
 
 /** Said while the app is closed: the calendar cannot be asked then. */
 function answer(g, found) {
-  const now = ms(g), ahead = g.load('ahead', null), zh = w.comma === '，', end = zh ? '' : '.', q = (s) => (zh ? `“${s}”` : `"${s}"`);
+  const now = ms(g); past(g, now);
+  const ahead = g.load('ahead', null), zh = w.comma === '，', end = zh ? '' : '.', q = (s) => (zh ? `“${s}”` : `"${s}"`);
   const tell = (head, text, small = '') => {
     const said = D.fit(text, 544, [[36, 3], [24, 5], [20, 6]]);
     g.draw({ shapes: [...D.top(head), D.T(text, 16, Math.round(56 + (said.rows * said.size * 1.22) / 2), said.size, { bold: true, room: 544, lines: said.lines }), ...(small ? [D.quiet(small, 16, 236, 20, { room: 544 })] : [])], words: [head, text, small].filter(Boolean).join('\n') });
