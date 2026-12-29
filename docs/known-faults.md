@@ -1,11 +1,11 @@
-# Known faults of version 0.7.1
+# Known faults of version 0.7.2
 
 These are things we know go wrong. They were found by trying sentences on the app's own code and on the
 screens of the glasses as the code draws them (a few on the computer's page in a web browser), with a
 stand-in for the AI and made-up data. A "stand-in" is a small program that answers in place of the real
 thing. No real glasses were used. Only what is said below about sentences in your own words comes from a
 real AI, one small model; what others do is not known. The list was made for version 0.6.0 and gone through
-again for 0.7.0. For 0.7.1 only what that version changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
+again for 0.7.0. For 0.7.1 and 0.7.2 only what those versions changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
 
 **What helps most:** look at the screen after you ask for a change. Where "undo" does not bring something
 back, say or type the change again.
@@ -42,6 +42,8 @@ back, say or type the change again.
 
 ## Dead ends
 
+- A network that takes the connection for the speech model and then sends nothing: it can take five minutes until the
+  start window and Home say that it did not work. Until then they say it is being downloaded.
 - "Set two timers ten minutes rice twenty minutes pasta", heard without a comma: both run, but without their
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
@@ -184,6 +186,9 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 
 - Whether the app **Money Tank**, asked to send "only the newest", sends the oldest entries (it would take
   about 50 entries to see).
+- The standard speech model's two large files are checked by their size, the small ones for being readable, and neither against a
+  fingerprint. A network that changed one on the way and kept its size would not be noticed. The files of "Hears better" are
+  checked against a fingerprint each.
 - "Add one glass of water" with a water counter app open (no real water counter app was at hand).
 
 For developers: the checks in `bridge/test/together-bytes.test.mjs` can fail on a very busy computer and

@@ -203,15 +203,24 @@ is allowed.
   parts from the npm registry, and the speech model. No other program is fetched or
   started unless you ask for it in the app.
 - **Where the downloads come from**, for IT: the npm registry (the app's parts),
-  huggingface.co (the speech model) and nodejs.org (only if the computer has no
+  huggingface.co (the speech model; it hands the large files on to another server, on December 29, 2026 to
+  `us.aws.cdn.hf.co`, and both have to be allowed) and nodejs.org (only if the computer has no
   Node.js). Only when you ask for them in the app: GitHub (the window of its own, and
   updates), LM Studio's own catalogue (a first model) and the npm registry again
   (Microsoft's Work IQ program, if you switch Work IQ on, and GitHub's program for Copilot, about 110 MB, if you
   choose GitHub Copilot), and huggingface.co again
-  (**Hears better**, about 243 MB). The services you connect, or a cloud service you
+  (**Hears better**, about 243 MB, handed on in the same way). The services you connect, or a cloud service you
   choose, are contacted too. These sites can hand a
   download on to their own download servers, so this list is a starting point for IT,
-  not a complete firewall list.
+  not a complete firewall list. Hugging Face can change its server at any time: when the speech model does
+  not arrive, Home and the start window name the one that was asked for.
+- **If your network checks encrypted connections.** Many companies do, and sign them with a certificate of
+  their own. Browsers know it from the computer; Node.js, the program that runs CanUEven, does not. For the
+  speech model, and only for that, CanUEven also accepts what the computer's own list of certificates
+  accepts (the keychain on a Mac, the certificate store on Windows). That needs Node.js 22.15 or
+  newer (of version 23: 23.10); the one the start file fetches is new enough. A certificate that is on neither
+  list is refused, and CanUEven says so. It never goes on without the check. Tried with a made-up certificate on
+  Linux, never on a Mac, on Windows or in a company network.
 - **If your network uses a proxy.** Three things go through the proxy set on the computer:
   updates (GitHub), the speech model (huggingface.co) and a cloud service you choose. Nothing
   else does: not LM Studio, your home network, the phone, Work IQ or the services you connect.
@@ -882,7 +891,7 @@ Outside the folder, and not under CanUEven's control:
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
-| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched, a full disk for example, and what to do. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. If the network refused the download, CanUEven does not ask again by itself: on a company computer, ask IT whether huggingface.co is allowed, then start CanUEven again. Typed questions work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home and the start window say why it could not be fetched and what to do. The start window has one more line, `For IT or a helper:`, with the name of the server and a code: copy that line when you ask somebody, and only that one: an address further up in the window holds the key to CanUEven. `ENOTFOUND` means the name of the server was not found, `ECONNRESET` or `ETIMEDOUT` that something on the way ended the connection or let it wait, a code with `CERT` in it that the certificate was not accepted, `HTTP 403` that it was refused. If it names `us.aws.cdn.hf.co` or another server than huggingface.co, the network lets huggingface.co through but not the server that sends the file: IT has to allow that one too. CanUEven tries again in a few minutes or when you ask a spoken question. If the network refused the download, CanUEven does not ask again by itself: once IT has allowed it, start CanUEven again. Typed questions work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
 | The start window says files `are damaged or gone` | Nothing to do: CanUEven fetches its parts again, once, and then opens. It needs the internet and about 1 GB of free room for that. If it did not work, connect to the internet and start CanUEven again. |
 | The start window says files `that were just repaired are damaged or gone again` | A security tool, or a program that synchronises the folder, may be changing them, so CanUEven does not fetch them at every start. On a company computer, ask IT. On your own computer, keep the folder out of the synchronised ones; then close CanUEven, delete the folder `bridge/node_modules` and start again. |
 | The start window says `A program file of CanUEven is gone` | A security tool may have removed it, so CanUEven does not fetch it again by itself. On a company computer, ask IT. On your own computer, once you know why it went: close CanUEven, delete the folder `bridge/node_modules` and start again. |

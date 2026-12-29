@@ -112,10 +112,17 @@ test('a line that has nothing in it finds its Chinese words also among those tha
 });
 
 test('what is wrong with the speech model is said in Chinese under "Hears better" and on Home', () => {
-  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
+  const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), plain = (text) => t(text).replace(/huggingface\.co|cdn\.example|https:\/\/nodejs\.org|Node\.js|LTS|CanUEven|STT_MODEL|bridge\/\.env|node_modules|bridge|Intel|Apple|Mac|MB|IT|HTTP|onnx\/some-model/g, '');
   const said = ['', ', 40% done'].flatMap((done) => [`Getting the speech model ready (a one-time download of about 243 MB${done}). Typed questions already work.`, `The speech model that hears better is being downloaded (once, about 243 MB${done}). Until it is here, the standard one is used.`]);
   for (const why of ['ENOSPC', 'Forbidden access', 'Could not locate file', 'fetch failed', 'a web page arrived']) for (const isDefault of [true, false]) said.push(speechModelProblem(why, 'onnx/some-model', { isDefault, mb: 243 }));
   said.push(speechModelProblem('', 'm', { proxyKind: 'refused' }));
+  // what stopped the connection (speech-get.mjs), at huggingface.co and at the server it hands the file on to
+  for (const handed of [false, true]) for (const button of [false, true]) {
+    const met = (kind, code = 'ECONNRESET') => ({ server: handed ? 'cdn.example' : 'huggingface.co', handed, kind, code, lookUp: button }), more = { isDefault: true, button };
+    for (const kind of ['refused', 'page', 'busy', 'cut', 'invalid', 'unknown', 'gone']) said.push(speechModelProblem('', 'm', { ...more, met: met(kind) }));
+    said.push(speechModelProblem('', 'm', { ...more, met: met('gone', 'ENOTFOUND') }), speechModelProblem('', 'm', { ...more, met: met('gone'), proxy: true }), speechModelProblem('', 'm', { ...more, met: met('gone'), offline: true }));
+    for (const proxyKind of ['refused', 'dead', 'unread']) said.push(speechModelProblem('', 'm', { ...more, met: met('proxy'), proxyKind }));
+  }
   const glasses = wordsIn('zh', phone.ZH, phone.FORMS);
   for (const x of said) assert.ok(chinese(glasses(x)) || !/^(?:The speech model \(|The proxy)/.test(x), `on the glasses: ${x}`);
   said.push('Getting the speech model ready (a one-time download). Typed questions already work.', `The standard speech model is used. ${said.at(-2)}`, speechPartMessage(new Error('x'), 'darwin', 'x64'), speechPartMessage(new SyntaxError('x'), 'win32', 'x64'), speechPartMessage(new Error('x'), 'win32', 'x64'));

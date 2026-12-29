@@ -10,7 +10,8 @@
 //                      disk, and the download fails as it does with no connection ("fetch failed");
 //                      "missing": the library cannot be loaded at all, as when it was not installed;
 //                      "files": it opens the files in the models folder, and only a download brings
-//                      the ones that are not there; "memory": its files are right, but there is no room for them
+//                      the ones that are not there; "fetch": as "files", and they are really asked of
+//                      huggingface.co with the bridge's own fetch (fixtures/network.mjs says where that leads); "memory": its files are right, but there is no room for them
 //   FAKE_ASR_REFUSE    a file that no download brings, as when huggingface.co refuses that one. As the library
 //                      does, the stand-in goes on without generation_config.json
 //   FAKE_ASR_DELAY_MS  loading the model takes this long
@@ -35,6 +36,17 @@ function bring(folder, names) {
     }
   }
 }
+/** As the library does it: each file with env.fetch, and an error for one that does not come. */
+async function fetchFiles(folder, name) {
+  await Promise.all([...JSONS, ...Object.keys(BYTES)].filter((file) => !fs.existsSync(path.join(folder, file))).map(async (file) => {
+    const url = `https://huggingface.co/${name}/resolve/main/${file}`, r = await env.fetch(url, { headers: new Headers() });
+    if (r.status !== 200) throw new Error(`${r.status === 403 ? 'Forbidden access to file' : `Error (${r.status}) occurred while trying to load file`}: "${url}".`);
+    const body = Buffer.from(await r.arrayBuffer());
+    fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
+    fs.writeFileSync(path.join(folder, file), body);
+    if (BYTES[file]) fs.truncateSync(path.join(folder, file), BYTES[file]);
+  }));
+}
 function openFiles(folder, download) {
   const all = [...Object.keys(BYTES), ...JSONS];
   if (download) bring(folder, all);
@@ -58,7 +70,7 @@ export const env = {
   get cacheDir() { return cache; },
   set cacheDir(dir) {
     cache = dir;
-    if (!['files', 'offline', 'no-internet'].includes(process.env.FAKE_ASR_FAIL)) bring(path.join(dir, 'Xenova/whisper-base'), JSONS);
+    if (!['files', 'fetch', 'offline', 'no-internet'].includes(process.env.FAKE_ASR_FAIL)) bring(path.join(dir, 'Xenova/whisper-base'), JSONS);
   },
 };
 
@@ -74,10 +86,11 @@ export async function pipeline(task, name, opts) {
   if (fetching && env.allowRemoteModels) await new Promise((r) => setTimeout(r, fetching));
   const fail = process.env.FAKE_ASR_FAIL;
   if (fail === 'always' || ((fail === 'offline' || fail === 'no-internet') && !env.allowRemoteModels)) throw new Error(`could not load ${name}`);
-  if (fail === 'files') openFiles(path.join(env.cacheDir, name), env.allowRemoteModels);
+  if (fail === 'fetch' && env.allowRemoteModels) await fetchFiles(path.join(env.cacheDir, name), name);
+  if (fail === 'files' || fail === 'fetch') openFiles(path.join(env.cacheDir, name), fail === 'files' && env.allowRemoteModels);
   if (fail === 'memory') throw new Error(`Load model from ${path.join(env.cacheDir, name, 'onnx')} failed:bad allocation`);
   if (fail === 'no-internet') throw new TypeError('fetch failed');
-  if (fail !== 'files' && env.allowRemoteModels) bring(path.join(env.cacheDir, name), JSONS);
+  if (!['files', 'fetch'].includes(fail) && env.allowRemoteModels) bring(path.join(env.cacheDir, name), JSONS);
 
   // the library's own way: it reads the sound itself (the bridge takes it for more than Whisper takes at once)
   const asr = async (audio, options) => {

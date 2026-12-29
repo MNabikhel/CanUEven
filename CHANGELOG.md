@@ -4,6 +4,24 @@ The version of your copy is shown at the bottom left of the app, and under
 **Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
 see [Updating CanUEven](README.md#updating-canueven).
 
+## 0.7.2
+
+A small version for one fault: where the speech model did not arrive, in a company network for example, nobody could
+tell why. If you have 0.7.0 or 0.7.1, you need not scan the code again.
+
+- **The start window says exactly why the speech model did not arrive,** and Home says it too. Before, both said that
+  huggingface.co could not be reached, whatever the reason was. Now they tell apart: no network at all, huggingface.co not
+  reached, the server it hands the file on to not reached (with its name, so that IT can allow it), a certificate
+  that is not known, a refusal, and a web page in place of the file. Under it, the start window has one short line for IT or
+  for somebody who helps you, with the name of the server and a code. The same reason is not said twice.
+- **The speech model can arrive in networks that check encrypted connections.** Such a company signs them with a
+  certificate of its own, which your browser knows and CanUEven did not. For the two speech models, and nothing else,
+  CanUEven now also trusts the certificates your computer trusts. They are always checked, and a network that says no
+  is still not gone around. This needs Node.js 22.15 or newer; with an older one it says so.
+
+This was tried with stand-ins on Linux, not on a Mac, on Windows or in a company network. Whether the speech
+model arrives in yours we cannot promise. If it does not, the start window now says why.
+
 ## 0.7.1
 
 A small version with repairs. It is still a beta: nobody has used it on real glasses yet. If you have 0.7.0, you need

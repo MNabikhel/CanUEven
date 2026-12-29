@@ -620,7 +620,8 @@ test('speechModelProblem: a busy huggingface.co is said as that, without its lon
 
 test('speechModelProblem says in plain words why the speech model could not be downloaded, and what to do', () => {
   const say = (message, model = 'Xenova/whisper-base') => speechModelProblem(message, model, { isDefault: model === 'Xenova/whisper-base' });
-  assert.match(say('fetch failed'), /that did not work: huggingface\.co could not be reached from this computer\. Connect to the internet/);
+  assert.match(say('fetch failed'), /that did not work: huggingface\.co could not be reached from this computer\. Open any website in your browser\. If none opens, connect to the internet\./);
+  assert.match(speechModelProblem('fetch failed', 'm', { offline: true }), /this computer is not connected to any network\. Connect to the internet/);
   assert.match(say('getaddrinfo ENOTFOUND huggingface.co'), /could not be reached/);
   assert.match(say('Forbidden access to file: "http://x/Xenova/whisper-base/resolve/main/config.json".'), /the download was refused \(a company network may block it\)/);
   assert.match(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /the speech model named in STT_MODEL \(Xenova\/whisper-tiny\) was not found there\. Check the name in STT_MODEL/);

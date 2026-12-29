@@ -58,8 +58,8 @@ test('when a proxy stands in the way: one that is set and cannot be used', async
 test('the speech model: the proxy is named only when the network is what failed', () => {
   const say = (why, proxy) => speechModelProblem(why, 'Xenova/whisper-base', { isDefault: true, proxy });
   assert.match(say('fetch failed', true), /could not be reached from this computer\. This network uses a proxy\. CanUEven cannot use it for this yet\. .*Typed questions on Try it still work\.$/);
-  assert.doesNotMatch(say('fetch failed', true), /Connect to the internet/);
-  assert.match(say('fetch failed', false), /Connect to the internet/);
+  assert.doesNotMatch(say('fetch failed', true), /onnect to the internet/);
+  assert.match(say('fetch failed', false), /If none opens, connect to the internet/);
   assert.equal(say('ENOSPC', true), say('ENOSPC', false));
 });
 

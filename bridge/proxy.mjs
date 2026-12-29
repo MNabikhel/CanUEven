@@ -101,15 +101,15 @@ const use = (address) => readAddress(address) ?? (/^socks/i.test(address) ? { un
 
 /** The proxy this address goes through: { host, port, tls, auth }, { unsupported } where one is set that cannot be
  *  used (the request then goes as it always did), { broken } where it cannot be read (nothing is sent), or null. */
-export async function proxyFor(url, { env = process.env, platform = process.platform, ask = run } = {}) {
+export async function proxyFor(url, { env = process.env, platform = process.platform, ask = run, ca } = {}) {
   let u;
   try { u = new URL(url); } catch { return null; }
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, ''), port = u.port || '443';
   if (u.protocol !== 'https:' || isNear(host)) return null;
   const value = (name) => String(env[name.toLowerCase()] || env[name] || '').trim();
   const named = value('HTTPS_PROXY') || value('ALL_PROXY') || value('HTTP_PROXY');
-  // Node.js told to use the variables itself: then fetch does it, as before
-  if (named && env.NODE_USE_ENV_PROXY === '1' && (value('HTTPS_PROXY') || value('HTTP_PROXY'))) return null;
+  // Node.js told to use the variables itself: then fetch does it, as before (with certificates of our own it is not fetch that asks)
+  if (named && !ca && env.NODE_USE_ENV_PROXY === '1' && (value('HTTPS_PROXY') || value('HTTP_PROXY'))) return null;
   if (listed(host, port, list(value('NO_PROXY')))) return null;
   if (named) return use(named);
   const set = await systemProxy(platform, ask);
@@ -129,6 +129,26 @@ export function replied(seen, status, type) {
 }
 
 // ---- through it ---------------------------------------------------------------------------------
+/** A connection to host:port without a proxy, encrypted with that computer, its certificate checked against ca. */
+function straight(host, port, signal, ca) {
+  return new Promise((done, fail) => {
+    const socket = tls.connect({ host, port, servername: net.isIP(host) ? '' : host, ca, rejectUnauthorized: true });
+    let over = false;
+    const end = (error) => {
+      if (over) return;
+      over = true;
+      clearTimeout(quiet); signal?.removeEventListener('abort', stop);
+      if (error) { socket.destroy(); fail(error); } else done(socket);
+    };
+    const stop = () => end(signal.reason);
+    const quiet = setTimeout(() => end(failed('ETIMEDOUT')), CONNECT_MS);
+    socket.on('error', (e) => end(failed(e.code || 'ERR_TLS'))); socket.on('secureConnect', () => end());
+    if (signal?.aborted) return stop();
+    signal?.addEventListener('abort', stop);
+    return undefined;
+  });
+}
+
 /** A connection to host:port through the proxy, encrypted with that computer and checked as ever. */
 function tunnel(proxy, host, port, signal, ca) {
   return new Promise((done, fail) => {
@@ -187,10 +207,10 @@ function bodyOf(stream) {
   }, new ByteLengthQueuingStrategy({ highWaterMark: 65536 }));
 }
 
-/** One request over that connection, answered as fetch answers it. */
+/** One request over that connection (proxy null: without one), answered as fetch answers it. */
 async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, idle = IDLE_MS) {
   const u = new URL(url), host = u.hostname.replace(/^\[|\]$/g, ''), port = Number(u.port || 443);
-  const socket = await tunnel(proxy, host, port, signal, ca);
+  const socket = await (proxy ? tunnel(proxy, host, port, signal, ca) : straight(host, port, signal, ca));
   const sent = Object.fromEntries(new Headers(headers));
   sent['accept-encoding'] ??= 'gzip, deflate';
   sent.accept ??= '*/*';
@@ -229,12 +249,13 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, i
 }
 
 /** fetch, through the computer's proxy where one is set for this address. init.redirect as for fetch.
- *  seams: env, platform and ask for proxyFor, ca and idle for a check's own certificate and waiting time. */
+ *  seams.ca: the certificates to check against instead of Node.js's own list. Only the speech models have one
+ *  (speech-get.mjs), which follows an answer that points elsewhere itself. env, platform and ask (for proxyFor) and idle (a waiting time) are for the checks. */
 export async function netFetch(input, init, seams = {}) {
   const url = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
   let proxy = await proxyFor(url, seams);
   if (proxy?.broken) throw failed('PROXY_ADDRESS', 'unread');
-  if (!proxy || proxy.unsupported) return init === undefined ? fetch(input) : fetch(input, init);
+  if (!proxy || proxy.unsupported) return seams.ca && url.startsWith('https:') ? once(url, init ?? {}, null, seams.ca, seams.idle) : init === undefined ? fetch(input) : fetch(input, init);
   const how = init?.redirect ?? 'follow', body = init?.body;
   if (body != null && typeof body !== 'string' && !(body instanceof Uint8Array)) throw failed('PROXY_BODY', 'dead');
   let now = url, headers = init?.headers, method = init?.method ?? 'GET', sent = body;

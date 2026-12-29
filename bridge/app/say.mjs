@@ -13,6 +13,8 @@ export const ZH = {
   'Starting CanUEven...': '正在启动 CanUEven……',
   'CanUEven is running. Its screen opens in your web browser.': 'CanUEven 已启动，页面会在浏览器里打开。',
   'One part is still coming: the speech model (about {0} MB). You can already set up the rest.': '还有一部分正在下载：语音模型（约 {0} MB）。别的现在就可以先设置。',
+  'Speech-to-text: NOT READY. {0}': '语音识别：还不能用。{0}',
+  'For IT or a helper: server {0}, code {1}, Node.js {2}': '给 IT 或帮忙的人看：服务器 {0}，代码 {1}，Node.js {2}',
   'The speech model is here. CanUEven is ready.': '语音模型下载好了，CanUEven 可以用了。',
   'Leave this window open: closing it stops CanUEven.': '请不要关闭这个窗口，关闭后 CanUEven 就会停止。',
   'No screen? Copy this address into a browser on this computer:': '没有看到页面？把这个地址复制到这台电脑的浏览器里：',
