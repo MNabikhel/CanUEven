@@ -76,3 +76,14 @@ test('Fridge Shelf: what is not on the shelf, or was eaten only in part, changes
   for (const said of ['I ate the sandwich', 'my patience is gone', 'I finished the report', 'I ate an egg', 'I ate some cheese', 'I ate half the soup', 'the party is finished', '手机没了', '一个鸡蛋吃掉了', '作业用完了']) assert.ok(!(await hears('fridge-shelf', said, { at, kept: shelf('Soup', 'Eggs', 'Cheese', '鸡蛋') }))?.mine, said);
   assert.ok(!(await hears('fridge-shelf', 'I ate the soup', { at }))?.mine, 'nothing was ever put in');
 });
+test('Fridge Shelf: raw fish and mince are to be used before eggs and butter, whatever was put in first', async () => {
+  const days = (a) => a.kept.items.map((x) => [x.n, x.by - day]);
+  const a = open('fridge-shelf', { at, says: ['eggs, soup, raw fish, butter'] }); await a.start(); await a.tap(); assert.deepEqual(days(a), [['Raw fish', 1], ['Soup', 3], ['Eggs', 10], ['Butter', 10]]);
+  assert.match((await hears('fridge-shelf', 'what should we use up first', { at, kept: a.kept })).text, /^Raw fish: 1 day left\ncheck it first/);
+  const zh = open('fridge-shelf', { at, lang: 'zh', says: ['鸡蛋，剩菜，肉末'] }); await zh.start(); await zh.tap(); assert.deepEqual(days(zh), [['肉末', 1], ['剩菜', 3], ['鸡蛋', 10]]);
+  assert.deepEqual(days(await hears('fridge-shelf', '把雞蛋放進冰箱', { at, lang: 'zh-Hant' })), [['雞蛋', 10]]);
+  // cooked, or only named after it: three days as before. Days that were said always count
+  for (const said of ['boiled eggs', 'fish sauce', 'fish and chips', 'mac and cheese', 'bread and butter', 'cream cheese', 'smoked salmon', 'egg salad', '炒鸡蛋', '西红柿鸡蛋', '鱼香肉丝', '牛油果']) { const b = open('fridge-shelf', { at, says: [said] }); await b.start(); await b.tap(); assert.equal(days(b)[0][1], 3, said); }
+  const c = open('fridge-shelf', { at, says: ['eggs for two days, fish four days'] }); await c.start(); await c.tap(); assert.deepEqual(days(c), [['Eggs', 2], ['Fish', 4]]);
+  const old = open('fridge-shelf', { at, kept: { items: [{ n: 'Eggs', by: day + 3 }, { n: 'Raw fish', by: day + 3 }] } }); await old.start(); assert.match(old.text, /^Eggs: 3 days left/, 'what stood there before is left alone');
+});

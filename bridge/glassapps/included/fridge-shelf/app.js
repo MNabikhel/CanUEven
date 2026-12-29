@@ -16,6 +16,10 @@ const ZH = {
   home: '先吃：{x}', inside: '{x}：已放进冰箱，{n}天。', insideOne: '{x}：已放进冰箱，1天。', insideMixed: '{x}：已放进冰箱。', careful: '先检查一下。', ate: '{x}：已从冰箱拿出。',
   food: ['剩汤', '米饭', '牛奶', '番茄酱', '咖喱', '酸奶', '青酱'],
 };
+/** The first guess for the days, by the end of the name: raw fish and mince go first, a few things keep long. All else gets NEW_DAYS, a cooked egg too. The wearer can change every one. */
+const SOON = /(?:^|\s)(?:raw (?:fish|chicken|meat|beef|pork|turkey)|fish|salmon|cod|prawns?|shrimps?|mince|(?:minced|ground) (?:meat|beef|pork|turkey|chicken))$|(?:鱼|魚|虾|蝦|虾仁|蝦仁|肉末|肉馅|肉餡|绞肉|絞肉|生鸡肉|生雞肉)$/i, TREATED = /\b(?:smoked|tinned|canned|pickled|dried|frozen)\b|熏|燻|罐头|罐頭|咸|鹹/i;
+const LONG = /^(?:(?:an?|half a|dozen|\d+|two|three|four|five|six|ten|twelve|fresh|large|brown|organic|free[- ]range) )*eggs?$|^(?:(?:salted|unsalted|peanut|almond) )?butter$|^(?:cheddar|parmesan|gouda|hard cheese)(?: cheese)?$|^(?:\w+ )?(?:jam|marmalade|ketchup)$|^(?:honey|mustard)$|^(?:[\d一二两兩三四五六七八九十]+[个個]|一[盒打])?(?:鸡蛋|雞蛋)$|^(?:花生)?[黄黃]油$|^花生[酱醬]$|^.{0,2}果[酱醬]$|^草莓[酱醬]$|^蜂蜜$/i;
+const guess = (name) => (SOON.test(name) && !TREATED.test(name) ? 1 : LONG.test(name) ? 10 : NEW_DAYS);
 const NEW_DAYS = 3, FULL = 5, MOST = 24, PAGE = 9, DAY = 86400000;
 const fill = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const wide = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0);
@@ -196,7 +200,7 @@ app({
     const now = today(g), items = this.items ?? [], fresh = [];
     for (const f of list) {
       if (items.length >= MOST) break;
-      const item = { n: f.name, by: now + (f.days ?? NEW_DAYS), days: f.days ?? NEW_DAYS };
+      const days = f.days ?? guess(f.name), item = { n: f.name, by: now + days, days };
       items.push(item); fresh.push(item);
     }
     this.items = items; this.store(g); this.at = 0;
