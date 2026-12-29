@@ -102,3 +102,14 @@ test('"is my app ready yet?" is answered from what is so: being made, ready, not
   // about something else it stays a question for the AI
   for (const other of ['is dinner ready yet?', 'is my app ready for the app store?']) assert.equal((await g.say(other)).reply, 'An ordinary answer.', other);
 });
+
+test('"how do I close this app?" with an app open says how that app is closed, and it is so; with none open it is about CanUEven', async (t) => {
+  const g = await together(); t.after(() => g.close());
+  const first = /^Double tap on the first screen\. The glasses ask first\.$/;
+  assert.match((await g.say('how do I close this app?')).reply, first); await g.doubleTap();
+  for (const [said, want] of [['How do I close this app?', /^Double tap to put these words away\. Double tap once more, and the app closes\.$/], ['怎么关闭这个应用', /^点两下触控板，先关掉这段话。再点两下，就关闭应用。$/]]) {
+    await g.say('make me an app that counts my push-ups'); assert.equal(g.tools.open, 'app');
+    assert.match((await g.say(said)).reply, want); await g.doubleTap(); assert.equal(g.tools.open, 'app', 'the words are gone, the app is there'); await g.doubleTap(); assert.equal(g.tools.open, '', 'closed');
+  }
+  await g.say('open Push-Ups'); assert.match((await g.say('how do I leave CanUEven?')).reply, first);
+});

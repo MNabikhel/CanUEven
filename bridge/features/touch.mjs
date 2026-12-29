@@ -267,7 +267,9 @@ export default {
       return done(text, { do: 'tell', text });
     }
     if (asked.do === 'leave') {
-      const text = pictureHeld() ? (zh ? '点两下触控板，会先忘掉图片。在首页再点两下，眼镜会先问你是否退出。' : 'A double tap forgets the picture first. After that, a double tap on the first screen leaves, and the glasses ask first.')
+      // with an app open, "this app" is that one: how to leave CanUEven would not close it. The glasses themselves are another question
+      const app = ctx.about?.kind === 'app' && !/glasses|even|眼镜|眼鏡/i.test(String(ctx.text ?? ''));
+      const text = app ? (zh ? '点两下触控板，先关掉这段话。再点两下，就关闭应用。' : 'Double tap to put these words away. Double tap once more, and the app closes.') : pictureHeld() ? (zh ? '点两下触控板，会先忘掉图片。在首页再点两下，眼镜会先问你是否退出。' : 'A double tap forgets the picture first. After that, a double tap on the first screen leaves, and the glasses ask first.')
         : zh ? '在首页点两下触控板，眼镜会先问你是否退出。' : 'Double tap on the first screen. The glasses ask first.';
       return done(text, { do: 'tell', text });
     }
