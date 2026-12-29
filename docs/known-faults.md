@@ -40,6 +40,8 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
+- When no speech model is on the computer yet and the network refuses the download, the glasses go on saying "Getting the
+  speech model ready". **Settings** says the real reason.
 - After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
   again on the glasses first.
 - "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
