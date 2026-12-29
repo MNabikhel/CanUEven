@@ -274,7 +274,7 @@ const KEY_WRONG = "This code is old. Scan the one on CanUEven's Home screen.";
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
 const LOST = 'The connection to the computer was lost. Try again.';
-// an app is in use and the answer never came: the computer may have counted what was said all the same
+// what was asked arrived and the answer did not, or an app is in use: the computer may have set or counted something all the same
 const MAY_BE_DONE = "Can't reach the computer. It may have been done: look before you say it again.";
 const STOPPED = 'Stopped.';                // the person stopped it with a tap
 let asking = null;                         // stops the question that is on its way: an AbortController
@@ -292,7 +292,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
     let r;
     // which AI this page says is answering: compared before words go to a company (server.mjs)
     const headers = { ...init?.headers, 'X-Page': PAGE, ...(health?.llm ? { 'X-CanUEven-Shown': health.llm.cloud ? health.llm.provider : 'here' } : {}) };
-    try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
+    try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch (e) { throw ctl.signal.aborted ? over() : new Error(e.arrived ? LOST : CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
@@ -532,8 +532,8 @@ const errorNote = (message) => {
 };
 /** What the page itself says, for the glasses in their language. What the computer says stays as it came. */
 const inOwn = (text) => wordsIn(menuLang, ZH, FORMS)(text), twoLines = (text) => text.replace(/\. |。/, (dot) => `${dot.trim()}\n`);
-/** What went wrong, and that a tap tries again: said once. */
-const problemText = (message) => `${inOwn(message).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${wordsFor(menuLang).retry}`;
+/** What went wrong, and that a tap tries again: said once. Not where it may have been done: there a tap only talks. */
+const problemText = (message) => `${inOwn(message).replace(/ Try again\.$|(?:请|請)再(?:试|試)一次。$/, '')}\n${wordsFor(menuLang)[message === MAY_BE_DONE ? 'talk' : 'retry']}`;
 let leaving = false;                       // the glasses ask "exit?": nothing is drawn again until a touch shows that the person stays
 let draws = 0;                             // counts what was put on the display, so that a repeat never covers something newer
 let neverTaken = null;                     // draws the screen the glasses did not take at all, once they are back
@@ -1034,7 +1034,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     }
     if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
-    if (inApp && [CANT_REACH, LOST].includes(e.message)) e.message = MAY_BE_DONE;      // LOST: it had arrived, and the answer broke off
+    if (inApp ? [CANT_REACH, LOST].includes(e.message) : e.message === LOST && !again && !e.shown) e.message = MAY_BE_DONE;   // LOST: it had arrived, and the answer broke off. "Shorter" does nothing twice, and where words had come it was a question
     next = ''; mayBeWrong = Boolean(card || lastAsked.turn);
     const stopped = e.message === STOPPED;
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;

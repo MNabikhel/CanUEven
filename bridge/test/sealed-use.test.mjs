@@ -59,6 +59,17 @@ test('a phone that goes away in the middle: the model stops, and CanUEven goes o
   assert.equal((await p.ask('health')).status, 200);
 });
 
+test('a phone that sends a request again by itself after the connection broke: it is done once, and the page hears that it had arrived', async (t) => {
+  const w = await watched(t), plain = fetchAs(w.port); let twice = false;
+  const p = await phone(w.port, codeOf(w), { fetch: async (...a) => { if (twice) await plain(...a); return plain(...a); } });
+  assert.equal((await p.ask('health')).status, 200);
+  const asked = () => w.model.asked.filter((a) => JSON.stringify(a).includes('a hill')).length;
+  twice = true;
+  await assert.rejects(p.ask('ask-text', { method: 'POST', headers: JSONS, body: '{"text":"tell me about a hill"}' }), (e) => e.arrived === true);
+  assert.equal(asked(), 1); twice = false;
+  assert.equal((await p.ask('health')).status, 200, 'the connection goes on');
+});
+
 test('a request that is cut off or full of rubbish does nothing, and tells nobody anything', async (t) => {
   const w = await watched(t), p = await phone(w.port, codeOf(w)), plain = fetchAs(w.port);
   let sent; const tap = await phone(w.port, codeOf(w), { fetch: (at, init = {}) => { if (at === '/s') sent = Buffer.from(init.body); return plain(at, init); } });

@@ -50,3 +50,32 @@ test('glasses: a timer that is up during a slow answer is named at once, before 
       if (/Pasta/.test(low())) throw new Error('it stays under the finished answer: ' + low());
     } })));
 });
+
+// ---- the connection breaks once: what was asked may have arrived ----
+/** glasses/line.js with a connection that can break. window.way: 'arrived', it had it already; 'away', nobody is there. */
+const LINE = `import { ask as whole, CANNOT } from ${JSON.stringify(new URL('../glasses/line.js', import.meta.url).href)}; export { CANNOT };
+export const ask = async (route, init) => {
+  if (window.way === 'arrived' && route.startsWith('ask')) { globalThis.fetch(route, init); throw Object.assign(new Error('it had arrived'), { arrived: true }); }
+  if (window.way === 'away') throw new TypeError('Failed to fetch');
+  return whole(route, init);
+};`;
+const pageOnLine = (name, ...changes) => {
+  const file = path.join(dir, `${name}-line.mjs`); fs.writeFileSync(file, LINE);
+  return pageWith(name, [JSON.stringify(new URL('../glasses/line.js', import.meta.url).href), JSON.stringify(pathToFileURL(file).href)], ...changes);
+};
+const MAY = "Can't reach the computer. It may have been done: look before you say it again.";
+const speaks = `const lens = () => document.getElementById('lens').textContent, st = () => document.getElementById('st').textContent;
+  await page.until('ready', () => lens().includes('Tap to talk'));
+  const say = async () => { page.tap(); await page.until('listening', () => lens().startsWith('Listening')); page.audio([1, 2, 3]); page.tap(); };`;
+
+test('an order that had arrived when the connection broke: nobody is told to try again, or that the computer has a fault', async () => {
+  const pageUrl = pageOnLine('arrived');
+  const spoken = await runPage({ pageUrl, steps: `async (page) => { ${speaks} window.way = 'arrived'; await say(); await page.until('the problem', () => !/^(?:Listening|Thinking|Q: )/.test(lens())); await page.wait(100); }` });
+  assert.equal(spoken.elements.lens.textContent, `${MAY}\nTap to talk.`); assert.equal(spoken.elements.st.textContent, MAY);
+  const typed = await runPage({ pageUrl, steps: `async (page) => { ${speaks} window.way = 'arrived'; await askText('I did ten push-ups'); await page.wait(100); }` });
+  assert.equal(typed.elements.lens.textContent, MAY);
+  assert.ok(typed.logs.some((l) => l[1] === `error: ${MAY}`), 'the page\'s own message holds no question');
+  // "shorter" changes an answer and does nothing twice
+  const change = await runPage({ pageUrl, asks: [[[{ done: true, heard: 'why', reply: 'Because of the air.', lang: 'en', turn: 't1' }, 0]]], steps: `async (page) => { ${speaks} await askText('why'); window.way = 'arrived'; page.menu(1); await page.until('the problem', () => /lost/.test(st())); }` });
+  assert.equal(change.elements.st.textContent, 'The connection to the computer was lost. Try again.');
+});
