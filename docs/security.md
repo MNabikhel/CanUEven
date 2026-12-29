@@ -66,6 +66,8 @@ go now; with a speech program of your own it says "Heard by a program you set up
 Anthropic over an encrypted connection, with your API key. They get:
 
 - the question, the last few questions and answers, and the instruction to answer briefly;
+- a question typed into the chat on the computer, often twice: once to see whether it is an order to CanUEven,
+  once for the answer;
 - with a sentence about a timer, a reminder or a list that CanUEven did not understand, also one
   that only tells of something, a few fixed words under it, asking for it to be said again in a
   plain form. A time or a length of time in the sentence can be enough for that. Which words are

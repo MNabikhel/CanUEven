@@ -20,6 +20,7 @@ import { meantLine, above, lineAbove } from '../assistant/meant.mjs';
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
+import { ZH as PHONE_ZH, FORMS as PHONE_FORMS } from '../glasses/phone.js';
 import { inTaiwan } from '../features/taiwan.mjs';
 import { saysNo } from '../features/closes-card.mjs';
 import { sizeRequest } from '../features/size.mjs';
@@ -167,7 +168,11 @@ const NO_APP_HERE = ['home', 'things', 'connectors', 'settings'];
 
 const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
 
-const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);        // the reasons the computer's screens have in Chinese
+/** The parts of the choice of an AI on Home, and where the same is done once one was chosen. */
+const CHOICE = { 'home.choose': 'answers.from', 'home.lm-get': 'answers.from', 'home.use-cloud': 'answers.from', 'home.key': 'answers.key', 'home.key-use': 'answers.key' };
+
+const [inSimplified, inTraditional] = ['zh', 'zh-Hant'].map((lang) => wordsIn(lang, { ...PHONE_ZH, ...CHINESE }, { ...PHONE_FORMS, ...CHINESE_FORMS }));
+const asScreens = (lang, text) => (lang === 'en' ? text : (lang === 'zh-Hant' ? inTraditional : inSimplified)(text));        // the reasons in the words the screens have for them
 
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
@@ -185,11 +190,18 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (e?.none) return lang === 'en' ? e.none.en : e.none[lang] ?? own(lang, e.none.zh);
     const made = e?.status || e?.said || e?.code === 'unreachable' || e?.code === 'slow';
     if (!made || !e.message) return pick(lang, FIXED.failed);
-    return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`).text;
+    return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${asScreens(lang, e.message)}`).text;
   }
 
   // ---- lines ----------------------------------------------------------------------------
-  const newLine = (fields) => ({ id: `l${++last}`, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) });
+  // Home has the choice of an AI only until one was chosen (chosen): after that the choice is in Settings, and what else pointed there shows Home
+  let chosen = false;
+  const see = async (language) => { const state = await look(hands, { language, now: now() }); chosen = state.modelReady || Boolean(state.notNow); return state; };
+  const choice = (place) => (chosen && CHOICE[place]) || place;
+  const newLine = (fields) => {
+    const line = { id: `l${++last}`, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) };
+    return chosen && line.show?.place === 'home.choose' ? { ...line, show: { ...line.show, place: 'home.trouble' } } : line;
+  };
   const onScreenToo = (line) => line?.tool?.kind === 'did' && Boolean(line.tool.also?.length);
   function keep(line) {
     // a timer's or a list's line, or a card that started some on the page: the page that carries it out names it again for "undo" (never the same twice, also after a restart)
@@ -217,7 +229,18 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   // ---- the written help -------------------------------------------------------------------
-  const words = (id, state, language) => help.words(help.book, id, state, language);
+  // an AI was chosen and is not there now (its server is off, a refused key, a model that is still downloaded): its own reason, not "none is chosen"
+  const reason = (state, language) => (!state.notNow || language === 'en' ? here(state.notNow).text : `${state.company ? `${pick(language, FIXED.noAnswer)}\n` : ''}${asScreens(language, state.notNow)}`);
+  const words = (id, state, language) => {
+    const why = reason(state, language), instead = why && (id === 'no-ai' ? 'home.trouble' : (id === 'lm-model' && !state.mayFetch) || (id === 'lm-server' && (state.starting || state.answers === 'far')) ? 'home.model' : '');
+    return instead ? { en: why, zh: why, place: instead, ...(id === 'no-ai' ? { ways: ways(state, language, ['answers.from']) } : {}) } : help.words(help.book, id, state, language);
+  };
+  /** The button there is already for an AI that is not there now: '' where there is nothing to press. */
+  const wayOut = (state) => (state.lm === 'off' && !state.starting && state.answers === 'here' ? 'home.start-lm' : state.mayFetch ? 'home.get-model' : ['token', 'model gone', 'no credit'].includes(state.code) ? 'answers.from' : '');
+  /** Buttons that open these places, each place and each name once. */
+  const buttonsTo = (places, language) => [...new Set(places.filter(Boolean).map(choice))].map((place) => placeButton(entryAt(place), language)).filter((b, i, all) => all.findIndex((x) => x.label === b.label) === i).slice(0, 3);
+  /** Under the reason: what helps with it first (a refused key has its own help), then these places. */
+  const ways = (state, language, places = []) => [...(state.company && state.code === 'token' ? [helpButton('key-refused', language)] : []), ...buttonsTo([wayOut(state), ...places], language)].slice(0, 3);
   const found = (text, state, n) => help.find(help.book, text, state, n) ?? [];
   /** A button under an answer that shows one passage of the help. */
   function helpButton(id, language) {
@@ -246,6 +269,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const may = offer && kindOf(offer.id, state) === 'chat';
     return {
       said, text: pick(language, w), ...(w.long ? { long: true } : {}), ...(w.place ? { show: { place: w.place } } : {}),
+      ...(w.ways?.length ? { choose: w.ways } : {}),
       ...(may ? { choose: [{ label: labelled(offer.id, offer.values, language), do: { action: offer.id, values: offer.values } }] } : {}),
     };
   }
@@ -304,7 +328,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
-    const state = await look(hands, { language, now: now() });
+    const state = await see(language);
     const context = { said: text, state, language, at };
     // a timer or a list "on my glasses": they keep their own, and nothing is sent to them from here
     const there = !at.app && onGlasses(text);
@@ -410,7 +434,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (to && (strict || (to.place && ours(text) && !OTHERS.test(text.trim()) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim())))) {
       // an order nobody took is said first to be one: opening a screen is not doing it
       const note = script(language, nothingDone(text)), words = pick(language, to.place ? FIXED.there : FIXED.cannot);
-      return keep(newLine({ said: text, text: note ? `${note}\n\n${words}` : words, ...(to.place ? { show: { place: to.place } } : {}) }));
+      return keep(newLine({ said: text, text: note ? `${note}\n\n${words}` : words, ...(to.place ? { show: { place: choice(to.place) } } : {}) }));
     }
 
     // set-up help is written down: it needs no model, and no model words it
@@ -427,13 +451,18 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       && !OF_THE_PAGE.test(text.trim()) && !found(text, state, 3).some((f) => f.sure);
     const small = free ? smallTalk(text) : '';
     if (small) return keep(newLine({ said: text, text: pick(language, FIXED[small]) }));
+    // why the AI that was chosen is not there. Of a sentence about this program, the nearest controls too
+    const why = state.ai === 'none' ? reason(state, language) : '';
+    const because = () => { const near = ways(state, language, mine ? nearest(text).filter(Boolean).map((e) => e.place) : []); const not = script(language, nothingDone(text)); return keep(newLine({ said: text, text: not ? `${not}\n\n${why}` : why, ...(near.length ? { choose: near, offer: true, also: true } : {}) })); };
     // an account with no credit: only a question shows that it has some again, so a question is still sent
     const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim()) && !topic && !found(text, state, 3).some((f) => f.sure && f.id !== 'no-ai');   // no credit is not "no AI yet"
     if (topic && (mine || (state.ai === 'none' && !retry))) {
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
       const line = free ? null : helpLine(text, id, state, language);
       if (line) {
-        const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && !state.noCredit && asks(text);
+        const said = mine ? line : unsure(line, id, text, state, language), no = !mine && said !== line && state.ai === 'none' && !state.noCredit && asks(text);
+        // the reason first, then the steps that were asked for
+        if (no && why) return keep(newLine({ ...said, text: `${why}\n${said.text}`, choose: [...ways(state, language), ...(said.choose ?? [])].slice(0, 3), offer: true }));
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
       }
     }
@@ -441,26 +470,25 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (state.ai === 'none' && !retry) {
       if (OFF_A_LIST_RE.test(text.trim())) return keep(newLine({ said: text, text: pick(language, FIXED.listThere) }));
       const sure = found(text, state, 3).find((f) => f.sure);
-      if (free) return keep(needAi(text, language));
-      // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
-      const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
+      if (free && !why) return keep(needAi(text, language));
       if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(mine || why ? line : unsure(line, sure.id, text, state, language))); }
+      if (why) return because();
       // the controls whose everyday words are nearest, each a button that opens it
-      const close = why ? [] : [...new Set([entryAt(to?.place), ...nearest(text)].filter(Boolean))].slice(0, 3);
+      const close = [...new Set([entryAt(to?.place), ...nearest(text)].filter(Boolean))].slice(0, 3);
       if (close.length) {
         const help1 = setupNear(text);
-        const choose = [...close.map((e) => placeButton(e, language)), ...(help1 && words(help1, state, language) ? [helpButton(help1, language)] : [])];
+        const choose = [...buttonsTo(close.map((e) => e.place), language), ...(help1 && words(help1, state, language) ? [helpButton(help1, language)] : [])];
         const not = script(language, nothingDone(text)), asked = `${pick(language, FIXED.noAi)}\n${pick(language, FIXED.oneOfThese)}`;
         return keep(newLine({ said: text, text: not ? `${not}\n\n${asked}` : asked, choose, offer: true }));
       }
       // never a bare "set one up first": the nearest help there is, and two more to press
       const ids = [...new Set([setupNear(text), ...found(text, state, 3).map((f) => f.id), 'first-step', 'connect-phone', 'what-can-you-do'].filter(Boolean))].filter((x) => words(x, state, language));
       const near = ids.map((x) => helpLine(text, x, state, language)).find(Boolean);
-      if (!near) return keep(newLine({ said: text, text: why || pick(language, FIXED.setUp) }));
+      if (!near) return keep(newLine({ said: text, text: pick(language, FIXED.setUp) }));
       const others = ids.slice(1, 3).map((x) => helpButton(x, language));
       // a question about something else: first that there is no AI to answer it, and the button that chooses one
-      const first = !why && asks(text) && !ours(text);
-      return keep(newLine({ ...near, said: text, text: why || `${first ? `${pick(language, FIXED.noAi)}\n` : ''}${near.text}\n${pick(language, FIXED.didYouMean)}`, choose: first ? chooseAi(others, language) : others, offer: true }));
+      const first = asks(text) && !ours(text);
+      return keep(newLine({ ...near, said: text, text: `${first ? `${pick(language, FIXED.noAi)}\n` : ''}${near.text}\n${pick(language, FIXED.didYouMean)}`, choose: first ? chooseAi(others, language) : others, offer: true }));
     }
 
     // a small AI on this computer is asked to pick nothing: it picked wrongly. A cloud service may name an action
@@ -496,7 +524,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const closest = (least) => (written || OTHERS.test(text.trim()) ? [] : [...new Set([entryAt(to?.place), ...nearest(text, 3, to?.place ? 4 : least)].filter((e) => e && mayOffer(e.place, text)))].slice(0, 3));
     // the ones the chat without an AI would show, for a sentence about this program; else only very near ones
     const close_ = closest(ours(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim()) ? 4 : UNDER);
-    const under_ = [...close_.map((e) => placeButton(e, language)), ...(!written && near && helps && words(near, state, language) ? [helpButton(near, language)] : [])].slice(0, 3);
+    const under_ = [...buttonsTo(close_.map((e) => e.place), language), ...(!written && near && helps && words(near, state, language) ? [helpButton(near, language)] : [])].slice(0, 3);
     const also = under_.length ? { choose: under_, offer: true, also: true } : {};
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
 
@@ -505,9 +533,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     let got;
     try { got = await hands.ask(text, { signal, onWords: nothingDone(text) ? undefined : onWords, language, came: came.mark }); }
     catch (e) {
-      // no credit, the first time or still: why, and one press to try again
-      if (!retry && !e.noCredit && !/out of credit/.test(e.message)) throw e;
-      return add({ said: text, text: script(language, language === 'en' ? e.message : inChinese(e.message)), choose: [{ label: pick(language, say('Ask again', '再问一次')), say: text }] });
+      // no credit, the first time or still, or an answer that broke off: why, and one press to try again
+      if (!retry && !e.noCredit && !/out of credit|stopped in the middle of its reply/.test(e.message)) throw e;
+      return add({ said: text, text: asScreens(language, e.message), choose: [{ label: pick(language, say('Ask again', '再问一次')), say: text }] });
     }
     // "Send what your app holds?": nothing has gone anywhere, and only the buttons under the line send it
     if (got.unsent) return add({ said: text, text: got.text, ...(got.send ? { send: got.send } : {}) });
@@ -521,7 +549,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const words_ = kind && !lined ? `${script(language, lineAbove(text))}\n\n${got.text}` : got.text;
       // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
       const doubts = UNSURE.test(answered) && aboutUs(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim());
-      const some = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
+      const some = doubts && !under_.length ? buttonsTo(closest(4).map((e) => e.place), language) : under_;
       // how something is done on the glasses: the nearest one is enough
       const buttons = /^how do i\b.*\bglasses\b/i.test(text.trim()) ? some.slice(0, 1) : some;
       line = newLine({ said: text, text: words_, ...(taps.length ? { choose: taps } : buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
@@ -594,7 +622,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const quiet = async (ask, instead) => { try { return (await ask()) ?? instead; } catch { return instead; } };
   let refreshing = Promise.resolve();
   async function refreshNow(language) {
-    const state = await look(hands, { language, now: now() });
+    const state = await see(language);
     seen = { ai: state.ai, company: state.company, step: state.step };
     const [own, pages, view, update] = await Promise.all([
       quiet(() => hands.feature('GET', 'own-apps'), {}), quiet(() => hands.pages.list(), []), quiet(() => hands.lm.view(), {}), quiet(() => hands.updateView(), {}),
@@ -642,7 +670,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     say: sayIt,
     /** A button of the chat, or a control in Settings. Only what the chat may run. */
     async act({ action, values, language = 'en' }) {
-      const state = await look(hands, { language, now: now() });
+      const state = await see(language);
       if (action === 'note.keep') {                                        // the press on the card: the person's own
         if ((await hands.feature('GET', 'kept'))?.on !== true) await hands.feature('POST', 'kept-switch', { on: true });
         await hands.feature('POST', 'kept-save', { text: String(values?.text ?? ''), talk: true });
@@ -650,7 +678,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         line.did = true;
         return keep(line);
       }
-      if (action === 'map.show' && entryAt(values?.id)) return keep(newLine({ said: '', text: pick(language, FIXED.there), show: { place: values.id } }));
+      if (action === 'map.show' && entryAt(values?.id)) return keep(newLine({ said: '', text: pick(language, FIXED.there), show: { place: choice(values.id) } }));
       if (action === 'help.show') {                                        // one passage of the written help: nothing is done
         const line = help.book.passages?.has(values?.id) && helpLine('', values.id, state, language);
         if (line) return keep(newLine(line));
@@ -661,7 +689,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     },
     /** After a screen's own button did it: the line, if it is so now. Changes nothing. */
     async done({ action, language = 'en' }) {
-      const state = await look(hands, { language, now: now() });
+      const state = await see(language);
       const a = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : null;
       if (!a || kindOf(action, state) !== 'press' || !a.holds?.(state)) throw Object.assign(new Error(pick(language, FIXED.failed)), { status: 409, code: 'not-so' });
       hands.log(`chat: ${action}`);
