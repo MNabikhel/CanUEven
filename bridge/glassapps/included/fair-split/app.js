@@ -136,12 +136,14 @@ const NOBODY = /^(never|not|also|already|yesterday|today|still|only|then|no|just
 function person(s) {
   const t = String(s ?? '').trim().replace(/\s+/g, ' ');
   if (/^(i|me|myself|我)$/i.test(t)) return ME;
-  if (/[\u3400-\u9fff]/.test(t)) return /^[\u3400-\u9fff]{1,5}$/.test(t) && !/[他她它你我们們的了谁誰买買]|大家|有人|.[和跟]./.test(t) ? t : null;
+  if (/[\u3400-\u9fff]/.test(t)) return /^[\u3400-\u9fff]{1,5}$/.test(t) && !/[他她它你我们們的了谁誰买買没沒替帮幫请請]|大家|有人|.[和跟]./.test(t) ? t : null;
   const words = t.split(' ');
   if (!t || t.length > 12 || words.length > 2 || words.some((x) => NOBODY.test(x) || !/^\p{L}[\p{L}'-]*$/u.test(x))) return null;
   return data.people.find((n) => n.toLowerCase() === t.toLowerCase()) ?? words.map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
 }
 const thing = (s) => String(s ?? '').trim().replace(/[.。!！]+$/, '').replace(/^(the|a|an|some) /i, '').slice(0, 24);
+/** What friends often pay for. Chinese has no spaces: in 小王晚饭 this is where the name ends. */
+const BUYS = /(?:[早午中晚吃][饭飯]|[早午晚]餐|夜宵|宵夜|外[卖賣]|火[锅鍋]|奶茶|咖啡|[买買]菜|超市|打[车車]|停[车車]|加油|油[费費]|房租|水[电電]|[电電水][费費]|[网網][费費]|[电電]影|[门門车車机機]票|酒店|住宿)[钱錢票费費]?/;
 const OF_US = { two: 2, both: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
 /** Who shares it, when that stands at the end of what it was for: { f, w } with w only when it is not everyone,
  * { nobody } for a name that is not at the table, { more } for more people than sit there, null when it is not sure. */
@@ -185,8 +187,16 @@ function understand(text) {
     m = t.match(new RegExp(`^(.+?)(?:买了|買了|买|買)(.+?)(?:花了|付了|用了)\\s*${N}\\s*${C}(?:钱|錢)?$`));
     if (m) { [, p, f, n, c] = m; n = chinese(n); } else {
       m = t.match(new RegExp(`^(.+?)(?:付了|花了|垫了|墊了|出了|付|花)\\s*${N}\\s*${C}(?:([一二三四五六七八九\\d])(?![\\u3400-\\u9fff]{0,1}个)[毛角]?)?\\s*(?:钱|錢)?(?:(?:买了|買了|买|買|的)(.*)|$)`));
+      // "小王付了晚饭一百二": the thing before the amount, with no number and nobody in it
+      if (!m) { m = t.match(new RegExp(`^(.+?)(?:付了|花了|垫了|墊了|出了)([^\\d零〇一二两兩三四五六七八九十百千万萬点點块塊元钱錢，,的我你他她和跟给給]+?)\\s*${N}\\s*${C}(?:([一二三四五六七八九\\d])[毛角]?)?(?:钱|錢)?$`)); if (m) m = [m[0], m[1], m[3], m[4], m[5], m[2]]; }
       if (!m) return null;
       [, p, n, c] = m; f = m[5]; n = chinese(n) + (m[4] ? (ZN[m[4]] ?? Number(m[4])) / 10 : 0);
+    }
+    p = p.replace(/今天|昨天|刚才|剛才|刚刚|剛剛|一共|总共|總共/g, '');
+    if (!f && !data.people.includes(p)) {
+      const b = BUYS.exec(p);                                               // "小王晚饭", "晚饭小王"
+      if (b) [p, f] = (b.index ? [p.slice(0, b.index), p.slice(b.index)] : [p.slice(b[0].length), b[0]]).map((x) => x.replace(/^[，,\s]+|[，,\s]+$/g, ''));
+      else if (data.people.some((x) => p.startsWith(x))) return null;       // somebody at the table and more: a thing, or somebody new. Not guessed
     }
   } else {
     m = t.match(/^(.+?) (?:just )?(?:paid|pays|spent) ([$£€])? ?(.+?)(?: (dollars?|bucks?|pounds?|quid|euros?))?(?: (?:for|on) (.+))?$/i);
