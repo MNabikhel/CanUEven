@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isChinese } from '../lib.mjs';
 import { saidItems } from './basics.mjs';
+import { simplified } from './sure.mjs';
 import { zoneName } from './sure/times.mjs';
 
 const HAN = /[\u3400-\u9fff]/u;
@@ -421,10 +422,6 @@ async function chineseWord(asked, ctx) {
   const reply = `${meaning ? `${about}: ` : ''}${word}\n${say.join(' ').trim()}${mark ? `\n${mark}` : ''}`;
   if (shown.length > MOST_CHARS) return { reply };
   return { reply, tool: { kind: 'write', meaning: about, byAi, mark, chars: shown.map((ch, i) => ({ ch, say: say[i] ?? '', strokes: characters().get(ch)?.strokes ?? '' })) } };
-}
-/** Traditional characters as Simplified ones, for looking up how they are said. */
-async function simplified(text) {
-  try { return (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' })(text); } catch { return text; }
 }
 
 async function otherWord(asked, ctx) {
