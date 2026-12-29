@@ -46,7 +46,7 @@ const WAYS = { ai: 'Choose an AI', stronger: 'Use a stronger model', local: 'Loa
 /** get, post: the addresses for this computer ("pc/name"). call: any other. say: read out. buildPage(text): build a
  *  page for this computer. typedEnter(e): an Enter that sends. go(name): open that screen. show(id): open an app's own
  *  screen, back(): leave it. play(app, lang, left): run an app on the display that stands there, left() when it was
- *  closed on it; stop(): end it. model(): { ok, canStart } of the model that answers questions. startModel(): starts LM Studio's
+ *  closed on it; stop(): end it. model(): { ok, canStart, why: what is wrong with a company's } of the model that answers questions. startModel(): starts LM Studio's
  *  server, and answers what is wrong, or ''. chooseAi(): opens the choice of an AI. spoken(t): called with the language's words when it is chosen. */
 /** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
 const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
@@ -469,6 +469,8 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     const lead = t(none && now.none ? 'Say what you want, and it is made for your glasses.' : 'Say what you want. The AI builds it for your glasses.');
     if ($('apps-lead').dataset.says !== lead) { $('apps-lead').dataset.says = lead; $('apps-lead').textContent = lead; }
     $('build-none').hidden = !none || Boolean(now.none); $('build-by').hidden = none; $('build-simple').hidden = !(none && now.none);
+    // a company was chosen, and it does not answer (no credit, say): why, and not that there is none
+    $('build-none-yet').hidden = Boolean(now.why); $('build-none-why').hidden = !now.why; $('build-none-why').textContent = now.why ? t(now.why) : '';
     $('build-start').hidden = !now.canStart; $('build-get').hidden = now.canStart || !now.missing;
   }
   $('build-start').onclick = async () => {

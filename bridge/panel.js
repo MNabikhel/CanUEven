@@ -1048,7 +1048,7 @@ import('./panel/builder.js').then((m) => {
   ownApps = m.makeOwnApps({ $, call: post, look: (route) => call(route), leave: askToLeave, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
     say(text) { $('say').textContent = text; }, go: (name) => go(name, true),
     show: (id) => go(`app-${id}`, true), back: leaveApp, play: playOnScreen, stop: stopPlaying,
-    model: () => ({ ok: !health || health.llm.ok, none: Boolean(health?.llm.none), missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
+    model: () => ({ ok: !health || health.llm.ok, none: Boolean(health?.llm.none), why: (health?.llm.cloud && health.llm.error) || '', missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
     known: async () => { if (!health) await refreshHealth(); },      // is there an AI: asked first, when somebody is faster than that answer
     chooseAi() { aiOpen = true; codeOpen = false; needsAi = false; go('home', true); drawStatus(); chat?.screen(); $('where-from').scrollIntoView({ block: 'nearest' }); },
     async startModel() { const r = await post('start-lm-studio').catch((e) => ({ why: e.message })); await refreshHealth(); return r.running ? '' : r.why; },

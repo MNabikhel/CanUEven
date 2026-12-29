@@ -561,6 +561,14 @@ test('a wish from before an AI was chosen waits: first the button that chooses o
   assert.match(words($('app-part')), /There is an AI now, so this can be changed\.[^]*Change it/);
 }));
 
+test('a company that does not answer, for want of credit: Apps says why, and not that there is no model yet', () => ownScreen(async ({ own, pc, $ }) => {
+  const why = 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask your question again.';
+  pc.model = { ok: false, none: false, why }; await own.refresh();
+  assert.deepEqual([$('build-none').hidden, $('build-none-yet').hidden, $('build-none-why').hidden, $('build-none-why').textContent], [false, true, false, why]);
+  pc.model = { ok: false, none: false, why: '' }; await own.refresh(); assert.deepEqual([$('build-none-yet').hidden, $('build-none-why').hidden], [false, true], 'LM Studio is not there: as before');
+  assert.match(read('panel.js'), /why: \(health\?\.llm\.cloud && health\.llm\.error\) \|\| ''/); assert.match(inWords('zh')(why), /^OpenAI 账户的余额用完了/);
+}));
+
 for (const [provider, key, model] of [['anthropic', 'ANTHROPIC_API_KEY', 'claude-opus-5-6'], ['openai', 'OPENAI_API_KEY', 'gpt-5'], ['copilot', 'COPILOT_REQUESTS_KEY', 'gpt-5']]) {
   test(`while "On this computer" is marked and not saved, nothing goes to the service from before: ${provider}`, () => ownScreen(async ({ own, pc, $, words, act }) => {
     pc.env = { BUILD_PROVIDER: provider, BUILD_MODEL: model, [key]: 'made-up' };
