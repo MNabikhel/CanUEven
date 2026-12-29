@@ -221,6 +221,16 @@ test('a list stays one page while its lines are ticked and chosen: a new page is
     for (const does of [...Array(n).fill('down'), ...Array(n).fill('up'), ...Array(n).fill('tap')]) { g.tools[does](); fits(g.scene, `${n} ${does}`); assert.equal(page(), was, `${n} lines, after ${does}`); }
   }
 });
+test('steps: the question about a timer stands where the step stood, as large', () => {
+  for (const lang of LANGS) for (const seconds of [600, 4530]) {
+    const g = worn(); g.tools.take({ kind: 'steps', do: 'start', lang, title: 'Pancakes', steps: [{ text: 'Mix it' }, { text: 'Let it rest', seconds }, { text: 'Bake it' }] });
+    for (let i = 0; i < 4 && !(g.scene && /Let it rest/.test(g.shapes())); i++) g.tools.down();
+    const texts = () => g.scene.pictures.flatMap((p) => JSON.parse(p.key)).flatMap((s) => s.group ?? [s]).filter((s) => s.text), step = texts(), page = g.scene.page; assert.equal(step[0].text, '2/3');
+    g.tools.down(); assert.ok(g.scene, `${lang}: drawn`); fits(g.scene, `${lang} ${seconds}`); const ask = texts();
+    assert.deepEqual(ask[0], step[0], 'the ring and its count stay'); assert.match(ask[1].text, /[?？]$/); assert.equal(ask[1].at[0], step[1].at[0]); assert.ok(ask[1].size >= L.size.text && ask[1].light === L.on); assert.notEqual(g.scene.page, page, 'its words are there before its picture');
+    assert.equal(g.scene.texts[0].text, 'Pancakes'); g.tools.up(); assert.match(g.shapes(), /Let it rest/);
+  }
+});
 test('cards: a letter, a sentence and Chinese are drawn whole; a very long answer is shown in words', () => {
   const g = worn(), deck = (cards, lang = 'en') => g.tools.take({ kind: 'cards', lang, title: 'Words', cards, keep: true });
   for (const [front, back] of [['a', 'b'], ['gatto', 'cat'], ['谢谢', 'xièxie'], ['Why does the sky look blue during the day?', 'Because the air scatters the blue part of the light more than the red part']]) for (const lang of LANGS) {
