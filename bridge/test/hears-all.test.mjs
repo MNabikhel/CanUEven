@@ -720,8 +720,9 @@ test('a sentence that two apps know is asked about, never guessed', async () => 
   fill();
   store.keep('last-time', { things: [{ name: 'Put milk in the fridge', times: [Date.now() - DAY] }] });
   store.keep('habits', { habits: [{ n: 'Grade essays', i: 'book', d: [today - 1] }], away: [] });
-  for (const [said, two] of [['I put milk in the fridge', ['fridge-shelf', 'last-time']], ['I spent $12.50 on lunch', ['money-tank', 'fair-split']]]) {
+  for (const [said, two] of [['I put milk in the fridge', ['fridge-shelf', 'last-time']]]) {
     const { who, apps } = await goes(said);
     assert.equal(who, 'hears', said); for (const id of two) assert.ok(apps.includes(id), `${said}: ${apps}`);
   }
+  for (const said of ['I spent $12.50 on lunch', '我花了12块钱午饭']) assert.deepEqual((await goes(said)).apps, ['money-tank'], `${said}: one's own money is not shared`);
 });

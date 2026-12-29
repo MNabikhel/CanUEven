@@ -72,8 +72,10 @@ test('said with no app open: does a cost, only looks for a question, and leaves 
   shown.length = 0;
   assert.equal(app.said(g, 'I paid 40 for dinner', { ask: false }), false);
   assert.match(app.said(g, 'Sam paid 12 for milk', { ask: false }), /Sam paid 12 for milk\. New here: Sam/);
+  for (const mine of ['I spent 8 on lunch', 'I just spent 8 on lunch', '我花了8块钱买午饭', '我买午饭花了8块']) assert.equal(app.said(g, mine, { ask: false }), false, mine);      // one's own money, not Sam's too
   assert.match(app.said(g, 'who owes who', { ask: true }), /You pay 6 to Sam/);
   assert.equal(shown.length, 2);
+  assert.match(app.said(g, 'I paid 8 for lunch', { ask: false }), /You paid 8 for lunch/); assert.match(app.said(g, 'Sam spent 5 on bread', { ask: false }), /Sam paid 5 for bread/);
 });
 
 test('words that are not part of a name, and two costs in one sentence, are asked again', async () => {
