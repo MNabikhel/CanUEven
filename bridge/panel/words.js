@@ -126,7 +126,7 @@ export const ZH = {
   'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
   'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.': 'LM Studio 不接受保存的 API 令牌。请在 LM Studio 里新建一个（Developer 页，Server Settings，Manage Tokens），粘贴到“设置”里；或者在那里关闭 Require Authentication。',
   'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.': 'LM Studio 要求 API 令牌，因为里面打开了 Require Authentication。请在 LM Studio 里关闭它（Developer 页，Server Settings），或者在那里创建一个令牌（Manage Tokens），粘贴到“设置”里。',
-  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 加载不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
+  'LM Studio could not load the model. Ask again to try once more. If it fails again, choose another model in CanUEven on the computer.': 'LM Studio 没能加载这个模型。再问一次就会重试。如果还是不行，请在电脑上的 CanUEven 里换一个模型。',
   'The computer is still downloading the AI.': '电脑还在下载 AI。', 'The computer is still downloading the AI. Timers, lists and counters work now.': '电脑还在下载 AI。计时、清单和计数器现在就能用。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   // the rebuilt screen and an app's own screen
