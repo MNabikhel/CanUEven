@@ -1,10 +1,12 @@
 // An app that comes with CanUEven is on the display, and its lowest line says "Tap: pause   Up: 5 min more". Whoever says
 // "pause" or "five more minutes" means just that: it is that touch, carried out in the app that is open. Nothing else is
-// read into the words, so an ordinary question stays one, and the app gets nothing that a finger could not give it.
+// read into the words, so an ordinary question stays one, and the app gets nothing that a finger could not give it. The touch
+// stays as it was: this comes beside it, for whoever has no hand free.
 import { openRunner, glassApps, lasting } from './glassapps.mjs';
 import { simplifier } from './chinese.mjs';
 import { appOff } from './off.mjs';
 
+const ASKS_THE_AI = 'three-cards';          // a touch there can send the cards to the chosen service: it stays a touch
 const LONGEST = 60;                        // a longer sentence says more than a line does
 const NUMBER = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30 };
 const ZH_NUMBER = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十五: 15, 二十: 20, 三十: 30 };
@@ -18,7 +20,7 @@ const SAME = Object.entries({
   done: ['done', 'finished', 'all done', 'finish', 'done one', 'finished one', '完成', '做完', '做好', '搞定'],
   on: ['go on', 'continue', 'resume', 'carry on', 'keep going', '继续', '繼續', '接着来', '接著來'],
   pause: ['pause', '暂停', '暫停', '停一停'],
-  stop: ['stop', 'end', '停', '停止', '结束', '結束'],
+  stop: ['stop', 'stop here', '停', '停下', '到此为止', '到此為止'],
   again: ['again', 'once more', 'spin once more', '再转一次', '再轉一次', '再转', '再轉', 'one more time', 'do again', '再来一次', '再來一次', '再来', '再來'],
   back: ['back', 'go back', '返回', '回去', '退回'],
   more: ['more', 'show more', '更多'],
@@ -30,7 +32,7 @@ const SAME = Object.entries({
   start: ['start', 'begin', 'go', 'start now', '开始', '開始'],
   skip: ['skip', 'skip one', '跳过', '跳過'],
   spin: ['spin', 'spin wheel', '转', '轉', '转一次', '轉一次'],
-  yes: ['yes', 'yeah', 'yep', 'sure', '对', '對', '是', '是的', '好', '好的'],
+  ok: ['good', '好', '好的'],
   no: ['no', 'nope', '不', '不是', '不要', '不用'],
 }).reduce((all, [one, words]) => { for (const w of words) all.set(w, `=${one}`); return all; }, new Map());
 
@@ -57,12 +59,14 @@ function plain(words) {
 
 const TOUCH = { tap: ['tap'], up: ['up'], down: ['down'], swipe: ['down'], 轻点: ['tap'], 輕點: ['tap'], 上滑: ['up'], 下滑: ['down'], 滑动: ['down'], 滑動: ['down'] };
 const TALKS = /^(?:talk|say|speak|double)\b|^[请請]?[说說]|^(?:重新?|再)[说說]/iu;        // that opens the microphone: who speaks already has it
+// Words heard wrongly must cost nothing: what deletes, ends, pays, begins anew or says yes to a question stays a touch
+const TOUCH_ONLY = /^(?:yes|delete|remove|take (?:out|it off)|let it go|all|only that time|stop|end|finish|paid|spend|sort|do it|start over|again|a?\s?new)\b(?! here)|^(?:undo or)|^(?:是|对|對)(?![方])|^(?:删|刪|只删|只刪|全删|全刪|移除|放下|停止|结束|結束|付清|记支出|記支出|确定|確定|整理|重来|重來|再来|再來|新|撤回或)/iu;
 /** What each touch is called on an app's lowest line: [{ what, words }]. */
 export function touchesOf(line) {
   const found = [];
   for (const part of String(line ?? '').split(/ {2,}/)) {
     const [, by, words] = /^(tap|up|down|swipe|轻点|輕點|上滑|下滑|滑动|滑動) ?[:：] ?(.+)$/iu.exec(part.trim()) ?? [];
-    if (by && !TALKS.test(words)) found.push({ what: TOUCH[by.toLowerCase()][0], words });
+    if (by && !TALKS.test(words) && !TOUCH_ONLY.test(words)) found.push({ what: TOUCH[by.toLowerCase()][0], words });
   }
   return found;
 }
@@ -87,7 +91,7 @@ export function touchSaid(text, line) {
 function wanted(text, about) {
   const runner = about?.kind === 'app' && about.last?.did !== 'rang' && typeof about.run === 'string' ? openRunner() : null;
   const now = runner?.lowest(about.run);
-  if (!now || now.app !== String(about.id)) return null;
+  if (!now || now.app !== String(about.id) || now.app === ASKS_THE_AI) return null;
   const what = touchSaid(text, now.line);
   return what && (what === 'tap' || !now.turns) ? { session: about.run, what, n: now.n, app: now.app } : null;
 }

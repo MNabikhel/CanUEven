@@ -16,7 +16,6 @@ test('the words of the lowest line, and the ways people say them', () => {
   for (const s of ["don't pause", 'did I pause it?', 'how do I pause', '不要暂停', '别暂停']) assert.equal(touchSaid(s, `${pause}   Up: 暂停`), null, s);
   assert.equal(touchSaid('next', 'Tap: pause   Swipe: next point'), 'down');
   assert.equal(touchSaid('again', 'Tap: spin again   Swipe: other wheels'), 'tap');
-  assert.equal(touchSaid('yes', 'Tap: yes, started   Down: no'), 'tap');
   assert.equal(touchSaid('no', 'Tap: yes, started   Down: no'), 'down');
   const zh = '轻点：完成   上滑：加5分钟   下滑：跳过';
   for (const s of ['完成', '做完了', '完成了']) assert.equal(touchSaid(s, zh), 'tap', s);
@@ -52,12 +51,20 @@ test('with the app on the display it is that touch, and the app goes on; elsewhe
   const { run, ...older } = g.tools.about;
   assert.ok(run, 'the page says which of the open apps it shows');
   for (const about of [older, { ...older, run: 'not-this-one' }, { ...older, id: 'score', run }]) {
-    const other = await g.call('ask-text', { text: 'stop here' }, { 'X-Tools': from(about) });
+    const other = await g.call('ask-text', { text: 'go on' }, { 'X-Tools': from(about) });
     assert.notEqual(other.tool?.do, 'run', 'a page from before the update, or another app: nothing is touched');
   }
   await g.pass(1);
+  await new Promise((r) => setTimeout(r, 1000));                          // the app takes no second touch in the same second
+  r = await g.say('stop here'); await g.pass(2);
+  assert.match(low(), /go on after all/i, 'it stopped, and can still go on');
   r = await g.say('what is a good name for a cat'); await g.pass(1);
   assert.match(r.reply, /An ordinary answer/);
+  await g.say('open Three Cards'); await g.pass(4);
+  const cards = g.screen(), label = touchesOf(low())[0]?.words;
+  assert.ok(label, cards);
+  r = await g.say(label); await g.pass(1);
+  assert.notEqual(r.tool?.do, 'run', 'the app whose touch can send something is left to the finger');
 });
 
 test('every word on the lowest lines of the 28 apps can be said as it stands there', () => {
@@ -69,6 +76,14 @@ test('every word on the lowest lines of the 28 apps can be said as it stands the
       for (const t of touchesOf(line)) { count++; if (touchSaid(t.words, line) !== t.what) missed.push(`${id}: ${t.words} in ${line}`); }
     }
   }
-  assert.ok(count > 500, String(count));
+  assert.ok(count > 450, String(count));
   assert.deepEqual(missed, []);
+});
+
+test('what deletes, ends, pays, begins anew or says yes stays a touch', () => {
+  for (const [said, line] of [['delete', 'Tap: delete   Swipe: leave it'], ['yes', 'Tap: yes   Swipe: no'], ['yes', 'Tap: yes, a new one   Up: play on'], ['let it go', 'Tap: let it go   Up: keep'],
+    ['stop', 'Tap: stop   Swipe: more'], ['end the meeting', 'Tap: end the meeting   Up: back'], ['paid', 'Tap: paid   Swipe: next'], ['new plan', 'Tap: new plan   Up: back'], ['start over', 'Tap: start over'],
+    ['删掉', '轻点：删掉   滑动：留着'], ['是', '轻点：是   滑动：不是'], ['对', '轻点：对   滑动：不对'], ['付清了', '轻点：付清了   滑动：下一笔'], ['全删', '轻点：全删   滑动：不删'], ['新计划', '轻点：新计划   上滑：返回']]) assert.equal(touchSaid(said, line), null, said);
+  assert.equal(touchSaid('leave it', 'Tap: delete   Swipe: leave it'), 'down', 'the way out can be said');
+  assert.equal(touchSaid('对方', '上滑：我们   下滑：对方'), 'down');
 });
