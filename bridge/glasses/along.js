@@ -95,7 +95,8 @@ export default {
         if (card.kind !== 'list') return;
         const done = ticked.includes(screen);
         now_().ticked = done ? ticked.filter((i) => i !== screen) : [...ticked, screen];
-        if (!done && screen < card.screens - 1) screen++;
+        const next = done ? -1 : card.parts.items.findIndex((_, i) => i > screen && !ticked.includes(i));
+        if (next !== -1) screen = next;                                  // on to the next one that is open, as in a list (list.js)
       },
       close: () => (early() ? STAY : undefined),
       /** The tap was the first half of Even's own menu. */
