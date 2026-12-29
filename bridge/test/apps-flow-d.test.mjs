@@ -115,3 +115,17 @@ test('Friend Sky: 把李雷删掉 takes 李雷 out, and no sentence about a name
   // a star that got such a name before can still be taken out
   const a = open('friend-sky', { lang: 'zh', at: NIGHT, kept: friends('李雷', '把李雷删掉') }); await a.start(); await a.say('删掉把李雷删掉'); assert.deepEqual(a.kept.people.map((p) => p.name), ['李雷']);
 });
+
+// ---- found when the whole change was read once more
+test('Fair Split: a cost nobody at the table shares any more goes with the last of them, and is no debt of somebody else', async () => {
+  const a = open('fair-split', { kept: table(['Ben', 'Cat', 'Dan']), says: ['I paid 20 for tickets for Ben and Cat', 'remove Ben', 'remove Cat'] }); await a.start(); for (let i = 0; i < 3; i++) { await a.wait(0.1); await a.tap(); await a.wait(0.1); await a.tap(); }
+  assert.deepEqual(a.kept.table.people, ['Dan']); const again = open('fair-split', { kept: a.kept }); await again.start(); assert.doesNotMatch(again.text, /1 payment|pays/);
+});
+test('Fair Split: a limit it cannot follow is asked again, not split between everybody', async () => {
+  for (const said of ['Ben paid 40 for dinner for everyone except me', 'Ben paid 40 for dinner without Dan', 'Ben paid 40 for dinner for Cat, Dan and Zoe', 'Ben花了16块买奶茶，除了我', 'Ben花了16块买奶茶，我们俩平分']) { const a = open('fair-split', { kept: table(['Ben', 'Cat', 'Dan']), says: [said], lang: /\p{Script=Han}/u.test(said) ? 'zh' : 'en' }); await a.start(); await a.tap(); assert.deepEqual(a.kept.table.costs, [], said); }
+  for (const [said, n, w] of [['Ben paid 40 for dinner for me and Ben only', 1, 2], ['Ben花了16块买奶茶给我', 1, 1], ['Ben paid 4 for coffee without milk', 1, 4], ['Ben paid 40 for dinner for everyone', 1, 4]]) { const a = open('fair-split', { kept: table(['Ben', 'Cat', 'Dan']), says: [said] }); await a.start(); await a.tap(); assert.deepEqual([a.kept.table.costs.length, a.kept.table.costs[0]?.w.length], [n, w], said); }
+});
+test('Money Tank: a taxi back is a ride that was paid for', async () => {
+  const b = open('money-tank', { says: ['400 a month'] }); await b.start(); await b.tap();
+  for (const [said, left] of [['got a taxi back for fifteen', 385], ['got a train back to London 30', 370], ['paid 20 for a refundable ticket', 380], ['I got 50 back', 0], ['got fifty euros back from Tom', 0], ['got my deposit back', 0], ['I got refunded 30', 0]]) { const a = open('money-tank', { kept: structuredClone(b.kept), says: [said] }); await a.start(); await a.tap(); if (left) assert.match(a.text, new RegExp(`${left} left`), said); else assert.match(a.text, /only count what you spend/, said); }
+});

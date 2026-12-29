@@ -145,7 +145,8 @@ const thing = (s) => String(s ?? '').trim().replace(/[.。!！]+$/, '').replace(
 const OF_US = { two: 2, both: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
 /** Who shares it, when that stands at the end of what it was for: { f, w } with w only when it is not everyone,
  * { nobody } for a name that is not at the table, { more } for more people than sit there, null when it is not sure. */
-function whose(f, payer) {
+function whose(told, payer) {
+  const f = told.replace(/,? only$/i, '');
   const all = [...new Set([...members(data), payer])], cjk = /[\u3400-\u9fff]/.test(f);
   const who = (s) => (/^(me|i|myself|我)$/i.test(s) ? ME : all.find((n) => n.toLowerCase() === s.toLowerCase()) ?? null);
   const bare = (s) => String(s ?? '').replace(cjk ? /[\s，,、]*(?:只|就)?(?:给|給|是|算)?$/ : /,?(?: (?:just|only|split|shared))*[ ,]*$/i, '');
@@ -158,12 +159,17 @@ function whose(f, payer) {
     const list = names.map(who), me = list.includes(ME);
     // one name alone is only sure for me: "a gift for Ben" can be from everyone
     if (list.every(Boolean) && (list.length > 1 || (me && what && payer !== ME))) return { f: bare(what), ...(all.every((n) => list.includes(n)) ? {} : { w: all.filter((n) => list.includes(n)) }) };
-    if (me && names.length === 2 && names.every((n) => who(n) || person(n))) return { nobody: true };
+    if (((me && names.length === 2) || list.filter(Boolean).length > 1) && names.every((n) => who(n) || person(n))) return { nobody: true };
   }
-  m = f.match(cjk ? /^(.*?)(?:给|給)?(?:我们|我們|咱们|咱們)?([两兩三四五六七八2-8])个人(?:一起|平分|平摊|平攤|分|的)*$/ : /^(?:(?:(.*) )?for )?(?:(?:all|the) (?:of )?)?(two|three|four|five|six|seven|eight|[2-8]|both) of us$/i);
-  if (m) { const n = Number(m[2]) || ZN[m[2]] || OF_US[m[2].toLowerCase()]; return n === all.length ? { f: bare(m[1]) } : n > all.length ? { more: true } : null; }
+  m = f.match(cjk ? /^(.*?)(?:给|給)?(?:我们|我們|咱们|咱們)?(?:([两兩三四五六七八2-8])个人|[俩倆])(?:一起|平分|平摊|平攤|分|的)*$/ : /^(?:(?:(.*) )?for )?(?:(?:all|the) (?:of )?)?(two|three|four|five|six|seven|eight|[2-8]|both) of us$/i);
+  if (m) { const n = Number(m[2] ?? 2) || ZN[m[2]] || OF_US[m[2].toLowerCase()]; return n === all.length ? { f: bare(m[1]) } : n > all.length ? { more: true } : null; }
   m = f.match(cjk ? /^(.*?)(?:给|給)?(?:大家|所有人)(?:一起|平分|平摊|平攤|分|的)*$/ : /^(?:(?:(.*) )?for )?(?:everyone|everybody|all of us|us all|all)$/i);
-  return { f: m ? bare(m[1]) : f };
+  if (m) return { f: bare(m[1]) };
+  m = cjk && payer !== ME && f.match(/^(.+?)[，,\s]*[给給]我$/); if (m) return { f: bare(m[1]), w: [ME] };
+  // "everyone except me", "without Dan": somebody is left out, and that is not noted as a cost for everyone
+  const left = /\b(?:except|excluding|without|apart from|but not|not for|only|just)\b(.*)|(?:除了|不算|不包括|只有|只)(.*)|(.*)(?:除外|不算)$/i.exec(told);
+  if (left && (/\b(?:me|myself)\b|我/i.test(left[0]) || all.some((n) => n !== ME && left[0].toLowerCase().includes(n.toLowerCase())))) return null;
+  return { f };
 }
 /** { add: [names] }, { drop: name }, { p, a, f, cur, w }, or null. */
 function understand(text) {
@@ -214,6 +220,7 @@ function act(said) {
     if (data.costs.some((c) => c.p === said.drop)) return no(w.tied(said.drop));
     data.people = data.people.filter((n) => n !== said.drop);
     for (const c of data.costs) c.w = c.w.filter((n) => n !== said.drop);
+    data.costs = data.costs.filter((c) => c.w.length);      // nobody is left to share it: kept, it would be read as a cost for everyone
     data.paid = data.paid.filter((x) => x.from !== said.drop && x.to !== said.drop);
     last = { what: w.gone(said.drop), before }; view = 'main'; at = 0;
     return true;

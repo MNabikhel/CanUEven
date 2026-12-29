@@ -93,7 +93,8 @@ const ZN = '[零〇一二两兩三四五六七八九十百千万萬\\d]+(?:[点�
 const tidy = (s) => { const out = [...String(s ?? '').replace(/[{}"“”]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 24).join('').replace(/^[\s,.!?，。！？、]+|[\s,.!?，。！？、]+$/g, ''); return out; };
 /** Money that comes back or in, "I got 50 back" or 退了50块: taken for a spend, the water would go the wrong way. */
 const SUM = `(?:about |another )?(?:[$€£¥]|\\d|a hundred|(?:${[...ONES, ...TENS].join('|')})\\b)`;
-const IN = new RegExp(`\\brefund|\\bgot (?:(?!way\\b)\\S+ ){1,6}back\\b(?! (?:rub|massage))|\\b(?:gave|sent|paid|gives|sends|pays) (?:me|us) (?:back\\b|${SUM})|(?:退了|退款|退回|退还|退還|还了我|還了我|还给我|還給我|转给我|轉給我|转了我|轉了我|给了我|給了我)|(?<!我|刚|剛|要)[还還]我(?![妈媽爸哥姐弟妹])|收到\\s*[零一二两兩三四五六七八九十百千\\d]`, 'i');
+const ALL = [...ONES, ...TENS].join('|'), BACK = `(?:(?:some|part|half|all|most) of )?(?:my |the |our |some )?(?:money|deposit|cash|change|(?:about |another |a )?[$€£¥]? ?(?:\\d[\\d.,:]*|hundred|(?:${ALL})\\b)(?:[ -](?:and|hundred|thousand|${ALL})\\b)*(?: (?:euros?|dollars?|pounds?|bucks?|quid|cents?))?)`;      // "got a taxi back" is a ride, and paid for
+const IN = new RegExp(`\\brefund(?:ed|s)?\\b|\\bgot ${BACK} back\\b|\\b(?:gave|sent|paid|gives|sends|pays) (?:me|us) (?:back\\b|${SUM})|(?:退了|退款|退回|退还|退還|还了我|還了我|还给我|還給我|转给我|轉給我|转了我|轉了我|给了我|給了我)|(?<!我|刚|剛|要)[还還]我(?![妈媽爸哥姐弟妹])|收到\\s*[零一二两兩三四五六七八九十百千\\d]`, 'i');
 const comesIn = (t) => IN.test(t) && !/\b(?:spent|spend|cost)\b|花了|用了/i.test(t);
 /** What was said: { n, cur, per } for a budget, { n, cur, what } for a spend, or null. No amount is ever made up.
  * hasBudget: the budget itself where it is known, to tell 12.50 from 1250. */
