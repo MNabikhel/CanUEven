@@ -17,7 +17,7 @@ import { sketchReader } from './sketch.mjs';
 import { recipeFor, changedRecipe, appOf } from './recipes.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
 import { MAX_REQUEST } from '../apps.mjs';
-import { plainSaveError } from '../lib.mjs';
+import { phonePage, plainSaveError } from '../lib.mjs';
 
 const CORRECTIONS = 3;                     // times the model may correct an app that does not work
 const MOST_JOBS = 3;                       // apps being made at the same time; they are made one after the other
@@ -70,31 +70,49 @@ function mayWish(wish, lang, looksUp) {
  *  looksUp(): is anything among that more than a calendar, so that it may know the weather or a price?
  *  runner: runs them (glassapps/runner.mjs); an open app is closed before it is changed.
  *  builder(): { provider, service } (model.mjs). inTurn(fn): one build at a time. before(): run first, such as
- *  giving a local model more room. told(e): an error in plain words.
- *  writable(id): throws while the files of an app cannot be written. again, most: ms between two tries to save, and for all. */
-export function makeMaker({ store, runner, connected = async () => [], looksUp = () => false, builder, inTurn, before = async () => {}, told = (e) => e.message, log = () => {}, check = checkApp, now = Date.now, writable = () => {}, again: againMs = 5000, most: mostMs = 60000 }) {
+ *  giving a local model more room. told(e): an error in plain words. here(page): is that phone page still open?
+ *  writable(id): throws while the files of an app cannot be written. again, most: ms between two tries to save, and for all.
+ *  Two pages can be open (a phone and the computer): each has the app it looks at, and the question it was asked. */
+export function makeMaker({ store, runner, connected = async () => [], looksUp = () => false, builder, inTurn, before = async () => {}, told = (e) => e.message, log = () => {}, check = checkApp, now = Date.now, here = () => true, writable = () => {}, again: againMs = 5000, most: mostMs = 60000 }) {
   const jobs = new Map();                  // id -> what is being made, waits for an answer, or did not work
   const done = new Map();                  // id -> { name, change, note, at }: finished a moment ago, for the glasses
   const offered = new Map();               // app id -> ideas already offered, none of them twice
   const stopped = new Set(), undone = new Map();                             // ids; id -> [[{ about, code }]]: what each undo took away, the last one at the end
-  let current = { id: '', at: 0 }, waiting = { id: '', until: 0 };
+  // By page ('' for the computer's own screens), the newest at the end. looks: { id, at, under }: the app it looked at last; under: one
+  // that is still open, with an answer over it on the display. waits: { id, until }: the question it shows. opened: session -> its page
+  const looks = new Map(), waits = new Map(), opened = new Map();
+  const others = (page) => Boolean(page && phonePage() && page !== phonePage() && here(page));      // what a page left behind is anybody's
+  const put = (map, what) => { map.delete(phonePage()); map.set(phonePage(), what); if (map.size > 20) map.delete(map.keys().next().value); };
+  const noWait = (id) => { for (const [page, w] of waits) if (w.id === id) waits.delete(page); };
 
   // "Make the text shorter" is about the app that was open last
   for (const [what, appOf] of [['open', (id) => id], ['close', (s) => runner.openNow().find((o) => o.session === s)?.app]]) {
     const does = runner[what];
-    runner[what] = (first, ...more) => { const app = appOf(first); if (app) look(app); return does(first, ...more); };
+    runner[what] = (first, ...more) => {
+      const app = appOf(first), page = phonePage(), got = (app && look(app), does(first, ...more));
+      if (what === 'open') got?.then?.((it) => { if (it?.view?.id) opened.set(it.view.id, page); }, () => {});
+      return got;
+    };
   }
 
   const busy = (job) => job && (job.state === 'building' || job.state === 'asking');
   // a question of its own would never be "done": say what it waits for
   const inHand = (id, building) => (jobs.get(id)?.state === 'asking' ? 'It is waiting for your answer to a question. Answer that first, under Apps on the computer.' : building);
-  let under = '';                          // an app that is still open, with an answer over it on the display
-  function look(id) { current = { id, at: now() }; under = ''; }
-  /** The app a sentence can be about without naming it: { id, open }. open: on the display, or a moment ago. */
-  const currentApp = () => {
-    const shown = runner.openNow().filter((o) => o.app !== under).at(-1)?.app, id = shown ?? (now() - current.at <= RECENT_FOR ? current.id : '');
+  function look(id) { put(looks, { id, at: now(), under: '' }); }
+  /** The apps open on this page, the newest last: its own come after those of the computer's screens and of pages that are gone. */
+  function openHere() {
+    const all = runner.openNow(), own = (o) => Boolean(phonePage()) && opened.get(o.session) === phonePage();
+    for (const s of opened.keys()) if (!all.some((o) => o.session === s)) opened.delete(s);
+    return [...all.filter((o) => !own(o) && !others(opened.get(o.session))), ...all.filter(own)].map((o) => o.app);
+  }
+  /** The app a sentence can be about without naming it: { id, open }. open: on the display, or a moment ago.
+   *  seen: the one the page says it shows. That one is meant, whatever was opened elsewhere since. */
+  const currentApp = (seen = '') => {
+    const own = phonePage() ? looks.get(phonePage()) : null;
+    const last = own && (!own.id || now() - own.at <= RECENT_FOR) ? own : [...looks].filter(([page]) => !others(page)).at(-1)?.[1] ?? { id: '', at: 0, under: '' };
+    const shown = (seen || openHere().filter((app) => app !== last.under).at(-1)) || undefined, id = shown ?? (now() - last.at <= RECENT_FOR ? last.id : '');
     try { if (id) store.get(id); } catch { return { id: '', open: false }; }
-    return { id, open: Boolean(id) && (Boolean(shown) || now() - current.at <= JUST_NOW) };
+    return { id, open: Boolean(id) && (Boolean(shown) || now() - last.at <= JUST_NOW) };
   };
 
   function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, looked = false, then = builder(), earlier = [] } = {}) {
@@ -171,11 +189,15 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
   }
 
-  /** The glasses show this app's question: the next thing said is its answer. */
+  /** The glasses show this app's question: the next thing said on that page is its answer. */
   function expect(id, there = true) {
-    if (!there) { if (waiting.id === id) waiting = { id: '', until: 0 }; } else if (jobs.get(id)?.state === 'asking') waiting = { id, until: now() + ANSWER_WITHIN };
+    if (!there) { if (waits.get(phonePage())?.id === id) waits.delete(phonePage()); } else if (jobs.get(id)?.state === 'asking') put(waits, { id, until: now() + ANSWER_WITHIN });
   }
-  const answering = () => (waiting.id && now() < waiting.until && jobs.get(waiting.id)?.state === 'asking' ? waiting.id : '');
+  /** The question what is said now can be the answer to: this page's own, or one whose page is gone. */
+  const answering = () => {
+    const open = [...waits].filter(([page, w]) => !others(page) && now() < w.until && jobs.get(w.id)?.state === 'asking');
+    return (open.find(([page]) => page && page === phonePage()) ?? open.at(-1))?.[1].id ?? '';
+  };
 
   /** The answer to the one question; '' means "you decide". */
   function answer(id, text, looked = false) {
@@ -184,7 +206,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     const said = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST);
     if (job.open) mayWish(said, job.lang, looksUp);                                 // the question stays: something else can be wished for
     if (said || !job.open) whoBuilds(job, builder());                      // said while Work IQ is on: marked now, not when its turn comes
-    waiting = { id: '', until: 0 };
+    noWait(id);
     if (job.open) {                                                        // nothing was said yet about what it should do
       if (!said) { drop(id); return null; }
       job.wish = said; job.open = false;
@@ -197,7 +219,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
 
   /** Stop making it, or take a failed one off the list. An app that is there stays. */
   function drop(id) {
-    if (waiting.id === id) waiting = { id: '', until: 0 };
+    noWait(id);
     jobs.get(id)?.stop.abort(); jobs.delete(id); done.delete(id);
     stopped.add(id); if (stopped.size > 50) stopped.delete([...stopped][0]);
   }
@@ -215,7 +237,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     for (const job of jobs.values()) {
       if (!['building', 'asking'].includes(job.state) || job.saved || !which(job)) continue;
       job.stop.abort();
-      if (waiting.id === job.id) waiting = { id: '', until: 0 };
+      noWait(job.id);
       const said = why(job);
       Object.assign(job, { state: 'failed', error: said[job.lang] ?? said.en, kind: 'stopped', question: '', then: null, noModel: false });
     }
@@ -225,7 +247,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   function forget(why) {
     if (why === 'everything') { for (const id of [...jobs.keys()]) drop(id); done.clear(); undone.clear(); offered.clear(); }
     else if (why !== 'idle') for (const d of done.values()) d.then = null;
-    if (why === 'everything' || why === 'new') waiting = { id: '', until: 0 };
+    if (why === 'everything' || why === 'new') for (const page of [...waits.keys()]) if (why === 'everything' || !others(page)) waits.delete(page);
   }
   const modelFor = (job) => goesTo(job, sameBuilder(job.chosen, whoBuilds(job, builder())));
   /** What is printed only when questions are printed too: never of an app that stays here. */
@@ -434,7 +456,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   return {
     begin, atOnce, recipeChange, answer, expect, answering, look, drop, stop, halt, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
-    passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
+    passed() { put(looks, { id: '', at: 0, under: openHere().at(-1) ?? '' }); },
+    openHere,
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
     jobs: () => [...jobs.values()].map(view),
     /** Its words stay out of the log and away from cloud services. */
