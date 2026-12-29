@@ -5,7 +5,8 @@ import { make } from './rows.js';
 const EVERY_MS = 1000, TERMS = 'https://github.com/microsoft/work-iq';
 const NOW = { terms: "Getting Microsoft's program and passing on your yes. The first time this takes a few minutes.", signin: "Waiting for you in Microsoft's window. This page goes on when you are done.",
   check: "Asking Work IQ. This can take a few minutes. If Microsoft's window opens, sign in there." };
-const DONE = { signin: "Microsoft's terms are accepted.", check: 'The sign-in is done.' }, HELD_MS = 700;      // a press this soon after a button came belongs to the one that stood there
+const DONE = { signin: "Microsoft's terms are accepted.", check: 'The sign-in is done.' }, NEAR = 30, HELD_MS = 700;      // a press this soon after a button came belongs to the one that stood there
+const ONCE = "That press did not count, because the button had only just come here. If you accept Microsoft's terms, press it again.";
 const PRESS = { terms: "I accept Microsoft's terms", signin: 'Sign in to Microsoft', check: 'Check it', answered: 'Check again' };
 const ABOUT = {
   terms: "Microsoft's program has terms of its own. Read them first. On a company computer, ask IT whether you may accept them.",
@@ -18,7 +19,7 @@ const ABOUT = {
  *  or Work IQ is on. on(): it is in use through this program. onChange(): how it stands was asked.
  *  -> { look(), draw(), stop(), first(): what Save waits for, or '' } */
 export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
-  let now = null, before = false, toTerms = false, failed = '', timer = 0, sending = false, ended = '', called = false, came = 0;      // ended: the step this page saw end well
+  let now = null, before = false, toTerms = false, failed = '', timer = 0, sending = false, ended = '', called = false, came = 0, pressed = null, spot = null, twice = false;      // ended: the step this page saw end well
   const first = make('p', { className: 'small', textContent: 'To set it up, first tick \u201cMy company allows this\u201d above.' });
   const hand = make('p', { className: 'small', textContent: 'The settings file names a command of its own for this program (WORK_IQ_CMD). Set it up in a terminal, as the guide says.' });
   const about = make('p', { className: 'small' }), more = make('p', { className: 'small soft' }), said = make('p', { className: 'small' });
@@ -32,12 +33,15 @@ export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
   // an answer counts for the page that saw it come: later, somebody may have signed out
   const step = () => (toTerms ? 'terms' : (before && ['terms', 'signin'].includes(now?.step)) || (now?.step === 'answered' && ended !== 'check') ? 'check' : now?.step ?? 'terms');
 
+  // where the mouse pressed last: a button that then comes to that very place was not what the next press there is for
+  document.addEventListener('pointerdown', (e) => { pressed = { x: e.clientX, y: e.clientY }; }, true);
+
   function draw() {
     const stood = `${buttons.hidden} ${go.hidden} ${go.textContent}`;
     const ok = allowed(), v = now ?? { step: 'terms', doing: '' }, busy = Boolean(v.doing), at = step(), open = ok && !v.hand;
     first.hidden = ok; hand.hidden = !ok || !v.hand;
     const why = failed || v.why;
-    write(said, !open ? '' : busy ? failed || NOW[v.doing] : why || (at === 'answered' ? (on() ? 'Work IQ answered.' : 'Work IQ answered. Press Save to use it.') : ended === 'terms' && at === 'signin' ? DONE.signin : ended === 'signin' && at === 'check' ? DONE.check : ''));
+    write(said, !open ? '' : busy ? failed || NOW[v.doing] : (twice && at === 'terms' ? ONCE : '') || why || (at === 'answered' ? (on() ? 'Work IQ answered.' : 'Work IQ answered. Press Save to use it.') : ended === 'terms' && at === 'signin' ? DONE.signin : ended === 'signin' && at === 'check' ? DONE.check : ''));
     said.className = failed || (!busy && why) ? 'small bad' : 'small';
     write(about, !open || busy || at === 'answered' ? '' : ABOUT[at]);
     terms.hidden = !open || busy || at !== 'terms';
@@ -47,7 +51,7 @@ export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
     buttons.hidden = !open; go.hidden = busy; stop.hidden = !busy; go.textContent = PRESS[at]; go.disabled = sending;
     skip.hidden = busy || !['terms', 'signin'].includes(at); again.hidden = busy || !['check', 'answered'].includes(at) || !['check', 'answered'].includes(v.step); back.hidden = busy || at !== 'check' || !(before || (v.step === 'check' && v.first));      // the terms can still be accepted when the check does not pass
     if (stood === `${buttons.hidden} ${go.hidden} ${go.textContent}`) return;
-    came = Date.now();
+    came = Date.now(); spot = pressed; twice = false;
     if (document.activeElement === go && !go.hidden) words();             // it says something else now: Enter was meant for what it said
   }
   const early = () => Date.now() - came < HELD_MS, words = () => (about.hidden ? said : about).focus();
@@ -63,7 +67,9 @@ export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
     // a button that is hidden takes the keyboard with it: it goes to Stop, or to the words of what comes next
     if (had && Boolean(now?.doing) !== was) { if (now?.doing) stop.focus(); else words(); }
   }
-  go.onclick = () => { if (early() || sending || now?.doing) return; const at = step(), what = at === 'answered' ? 'check' : at; ask(`workiq/${what}`, { company: allowed(), ...(what === 'terms' ? { accept: true } : {}) }); };
+  /** The yes to the terms is never a second click for something else, however slow: that one is said not to count. The next one does. */
+  const meant = (e) => { if (!e?.detail || !spot || Math.hypot(e.clientX - spot.x, e.clientY - spot.y) > NEAR) return true; spot = null; twice = true; came = Date.now(); draw(); return false; };
+  go.onclick = (e) => { if (early() || sending || now?.doing) return; const at = step(); if (at === 'terms' && !meant(e)) return; const what = at === 'answered' ? 'check' : at; ask(`workiq/${what}`, { company: allowed(), ...(what === 'terms' ? { accept: true } : {}) }); };
   again.onclick = () => { if (!early() && !sending && !now?.doing) ask('workiq/signin', { company: allowed() }); };
   stop.onclick = () => { if (!early()) ask('workiq/stop', {}); };      // Enter held down, or pressed twice, is no Stop
   skip.onclick = () => { before = true; toTerms = false; draw(); words(); };

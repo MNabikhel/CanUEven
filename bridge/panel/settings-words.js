@@ -84,6 +84,7 @@ export const ZH = {
   "See whether it works. One question goes to Work IQ: “What is today's date?” Microsoft may bill it to your company. You see only whether an answer came. The answer is not shown or kept.": "看看能不能用。会向 Work IQ 提一个问题：“What is today's date?”（今天是几号？）Microsoft 可能会向你的公司收费。你只会看到有没有回答，回答内容不显示，也不保存。",
   'To set it up, first tick “My company allows this” above.': '要开始设置，请先勾选上面的“我的公司允许”。',
   'The settings file names a command of its own for this program (WORK_IQ_CMD). Set it up in a terminal, as the guide says.': '设置文件里为这个程序写了单独的命令（WORK_IQ_CMD）。请按说明在终端里设置。',
+  "That press did not count, because the button had only just come here. If you accept Microsoft's terms, press it again.": '刚才那一下不算，因为按钮刚刚出现在这里。如果你接受 Microsoft 的条款，请再按一次。',
   "Read Microsoft's terms": '阅读 Microsoft 的条款',
   'I set this up before: go to the check': '我以前设置过：直接检查',
   'Back': '返回',

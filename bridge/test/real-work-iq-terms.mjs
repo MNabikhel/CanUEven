@@ -16,7 +16,7 @@ const here = (f) => fileURLToPath(new URL(f, import.meta.url)), sleep = (ms) => 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-terms-')), KEY = 'try-key-0123456789abcdefgh', browser = await chromium.launch(), running = [];
 let n = 0;
 /** CanUEven as somebody has it who never accepted anything, with both boxes ticked in Settings. */
-async function fresh() {
+async function fresh(width = 1100) {
   const dir = path.join(tmp, String(++n)), log = path.join(dir, 'calls.log'), port = await freePort();
   fs.mkdirSync(path.join(dir, 'state'), { recursive: true });
   const child = spawn(process.execPath, [here('../server.mjs')], { stdio: 'ignore', env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '0', STT_CMD: 'x', PROVIDER: 'lmstudio', LLM_URL: 'http://127.0.0.1:9/v1',
@@ -24,7 +24,7 @@ async function fresh() {
   running.push(child);
   const at = `http://localhost:${port}/k/${KEY}/`;
   for (let i = 0; !(await fetch(`${at}health`).then((r) => r.ok, () => false)); i++) { assert.ok(i < 300, 'it did not start'); await sleep(100); }
-  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
   await page.goto(`${at}panel#settings`); await page.locator('#line-workiq').waitFor(); await sleep(500);
   await page.evaluate(() => { document.getElementById('line-workiq').open = true; });
   await page.locator('#workiq').check(); await page.locator('#workiq-ok').check();
@@ -41,6 +41,12 @@ try {
   for (const [name, press] of PRESSES) {
     const a = await fresh(); await a.page.locator('#save').focus(); await press(a.page, a.page.locator('#save')); await none(`${name} on Save`, a);
     const b = await fresh(); await b.button('I set this up before').click(); await sleep(800); await b.button('Back').focus(); await press(b.page, b.button('Back')); await none(`${name} on Back`, b);
+  }
+  // a slow second click: what was pressed is gone, and the button that accepts lies under the pointer
+  for (const width of [1100, 820, 390]) for (const [what, first] of [['Back', async (x) => x.button('Back')], ['Check it', async (x) => x.button('Check it')]]) for (const after of [1000, 2500]) {
+    const e = await fresh(width); await e.button('I set this up before').click(); await sleep(800); const on = await first(e); await on.scrollIntoViewIfNeeded(); const s = await on.boundingBox(), x = s.x + s.width / 2, y = s.y + s.height / 2;
+    await e.page.mouse.click(x, y); await e.button('I accept').waitFor(); await sleep(after); await e.page.mouse.click(x, y); await sleep(1300);
+    const got = e.calls().filter((l) => /accept_eula/.test(l)).length; if (got) bad++; console.log(got ? 'WRONG' : 'ok   ', `${what}, and ${after} ms after the terms came a click on the same place, ${width} wide`); await e.page.close();
   }
   // the terms turn out to be missing in a second window, and this one still offers the sign-in
   const d = await fresh(); await d.button('I accept').click(); await d.button('Sign in to Microsoft').waitFor(); await sleep(800);

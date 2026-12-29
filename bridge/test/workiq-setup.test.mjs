@@ -215,7 +215,7 @@ test('every sentence of the box, and every reason, is there in Chinese', async (
 /** The box of the page (panel/workiq.js) with elements that only remember, and a computer that answers when it is let. */
 async function page(from = '../panel/workiq.js') {
   const el = (tag) => ({ tag, hidden: false, textContent: '', className: '', kids: [], append(...k) { this.kids.push(...k); }, replaceChildren(...k) { this.kids = k; }, setAttribute() {}, addEventListener() {}, contains() { return true; }, focus() { document.activeElement = this; } });
-  globalThis.document = { createElement: el, activeElement: null };
+  globalThis.document = { createElement: el, activeElement: null, addEventListener: (name, f) => { if (name === 'pointerdown') document.down = f; } };
   const { workIqPart } = await import(from), box = Object.assign(el('div'), { id: 'box' }), sent = [], it = { ticked: true, now: { step: 'terms', doing: '', why: '' }, held: null, down: false };
   const part = workIqPart({ box, allowed: () => it.ticked, on: () => false, call: async (route, data) => {
     if (it.down) throw new Error('CanUEven is not running.');
@@ -268,6 +268,16 @@ test('the page: a button whose words change under the keyboard loses it: the nex
   p.refuse = { step: 'terms', doing: '', why: 'x' };                      // a check in a second window was told meanwhile that the terms are missing
   document.activeElement.onclick(); await sleep(750); assert.equal(go.textContent, "I accept Microsoft's terms");
   document.activeElement.onclick?.(); await sleep(20); assert.deepEqual(p.sent, ['workiq/signin']); assert.equal(document.activeElement.tag, 'p');
+});
+
+test('the page: a slow second click where the accepting button has come is said not to count; the next one, or one elsewhere on it, does', async () => {
+  const click = (b, x, y) => { document.down({ clientX: x, clientY: y }); b.onclick({ detail: 1, clientX: x, clientY: y }); };
+  const p = await page(); await p.part.look(); p.button('I set this up before: go to the check').onclick(); await sleep(750);
+  click(p.button('Back'), 300, 400); await sleep(1000); const yes = p.button("I accept Microsoft's terms");
+  click(yes, 304, 398); assert.deepEqual(p.sent, []); assert.match(p.says(), /That press did not count/);
+  await sleep(750); click(yes, 304, 398); await sleep(20); assert.deepEqual(p.sent, ['workiq/terms']); p.now = { step: 'signin', doing: '' }; p.part.stop();
+  const q = await page(); await q.part.look(); q.button('I set this up before: go to the check').onclick(); await sleep(750); click(q.button('Back'), 300, 400); await sleep(750);
+  click(q.button("I accept Microsoft's terms"), 200, 400); await sleep(20); assert.deepEqual(q.sent, ['workiq/terms'], 'moved there on purpose'); q.now = { step: 'signin', doing: '' }; q.part.stop();
 });
 
 test('a save that finds the terms missing brings their button back', async () => {

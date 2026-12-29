@@ -360,7 +360,7 @@ window are in Chinese on a Chinese computer; no native speaker has read them.
 - **A conversation too long for the model, or an answer a service declines:** stand-ins only. How a real
   LM Studio words its refusal was written from memory.
 - **Work IQ, the buttons in Settings** (terms, sign-in, check): with a stand-in only, on Linux, and the screen in
-  Chromium. There, Enter or Space pressed twice or held, a double click, and a click meant for Stop accepted
+  Chromium. There, Enter or Space pressed twice or held, a double click, a slow second click on the same place, and a click meant for Stop accepted
   nothing (`bridge/test/real-work-iq-terms.mjs`, by hand). Nobody has accepted the terms, signed in or asked with them in the real program, nor seen the extra
   window on Windows. What only a company computer can show is listed in
   [work-iq.md](work-iq.md#what-was-tested).
