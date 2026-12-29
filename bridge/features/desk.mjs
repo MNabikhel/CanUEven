@@ -12,7 +12,7 @@
 // server.mjs). No text that waits here is ever given to a model or a service: "shorter" and
 // "friendlier" work on a draft, and a draft is made of the person's own words alone.
 import crypto from 'node:crypto';
-import { isChinese } from '../lib.mjs';
+import { isChinese, phonePage } from '../lib.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { deskRequest, draftChange } from './desk-said.mjs';
 import { invented } from './desk-facts.mjs';
@@ -93,10 +93,19 @@ export const forDesk = (text, about) => Boolean(deskRequest(text)) || (onDraft(a
  *  the glasses, or this computer's page. talk: the conversation, turn: of this question. */
 export function deskBefore(talk = [], turn = '') {
   const side = sideOf(turn), last = talk.findLast((m) => m.role === 'assistant' && sideOf(m.turn) === side);
-  const was = last && !past.has(last) ? { text: last.content, from: '' } : seen[side];
+  const held = seen[side]?.left && seen[side].page !== phonePage() ? null : seen[side];      // of another phone: not this one's
+  const was = last && !past.has(last) ? { text: last.content, from: '' } : held;
   seen[side] = null; if (last) past.add(last);
   return was;
 }
+/** An answer leaves the conversation because newer ones came (server.mjs): it stays "that" for its side while nothing else took its
+ *  place there, only for the phone that asked, and goes with the conversation (forget, below). talk: what is left. */
+export function deskLeaves(m, talk) {
+  const side = sideOf(m.turn);
+  if (m.role === 'assistant' && !past.has(m) && !talk.some((x) => x.role === 'assistant' && sideOf(x.turn) === side)) seen[side] = { text: m.content, from: '', left: true, page: m.page ?? '' };
+}
+/** How many answers are held here that the conversation no longer has: they count with it. */
+export const answersHeld = () => Object.values(seen).filter((s) => s?.left).length;
 /** "Shorter" was said to this answer: it is the one on the display again. */
 export const deskAgain = (answer) => { past.delete(answer); };
 /** Is a draft on the display, which "shorter" is then about? */
@@ -151,7 +160,8 @@ const SAY = {
     draft: (to) => `Draft${to ? ` for ${to}` : ''}. Not sent.`, unsent: (to) => `Not sent. Draft${to ? ` for ${to}` : ''}.`, how: '(Say "put that on my computer", and you can copy it there.)', askWhat: (to) => `What should it say${to ? ` to ${to}` : ''}?`,
     hint: (to) => `Say it in one sentence, for example: "Write a reply${to ? ` to ${to}` : ' to Priya'}: yes, but only from March."`,
     there: 'It waits on your computer, on Home in CanUEven, until you copy it there or close CanUEven. Nothing was sent.',
-    none: 'There is no answer to put on the computer. Ask a question first, or say "Put on my computer:" and then your own words.', own: 'Say "Put on my computer:" and then your own words.',
+    none: 'There is no answer to put on the computer. Ask a question first, or say "Put on my computer:" and then your own words.', noneHere: 'There is no answer here to put on the computer. To put an answer from the glasses here, say "Put that on my computer" to the glasses.',
+    own: 'Say "Put on my computer:" and then your own words.',
     workIq: 'Not done: Work IQ is on, so no drafts or answers go to the computer. Switch Work IQ off in Settings to have them back. Your own words still go: say "Put on my computer:" and the words.',
     full: `Not done: ${MOST} texts wait on the computer already. Copy or remove one there first.`, long: `Not done: that is too long. ${LONGEST} characters is the most.`,
     late: 'Not done: CanUEven no longer has it. Say it once more.', gone: 'It is not on your computer any more.', failed: 'The model did not write the whole message. Ask for something short and try again.', same: 'Not changed. Say what to change, like "leave out the first sentence".',
@@ -162,7 +172,8 @@ const SAY = {
     draft: (to) => `${to ? `给${to}的` : ''}草稿，没有发送。`, unsent: (to) => `没有发送。${to ? `给${to}的` : ''}草稿。`, how: '（说“放到我的电脑上”，就可以在电脑上复制。）', askWhat: (to) => `想${to ? `对${to}` : ''}说什么？`,
     hint: (to) => `请用一句话说，例如：“给${to || '小李'}写个回复：可以，但要从三月开始。”`,
     there: '文字在你的电脑上等着：打开 CanUEven 的“主页”就能复制。关闭 CanUEven 后就没有了。没有发送给任何人。',
-    none: '还没有可以放到电脑上的回答。先问一个问题，或者说“放到我的电脑上：”，再说你自己的话。', own: '请说“放到我的电脑上：”，再说你自己的话。',
+    none: '还没有可以放到电脑上的回答。先问一个问题，或者说“放到我的电脑上：”，再说你自己的话。', noneHere: '这里还没有可以放到电脑上的回答。要把眼镜上的回答放到这里，请对眼镜说“放到我的电脑上”。',
+    own: '请说“放到我的电脑上：”，再说你自己的话。',
     workIq: '没有放上去：Work IQ 已打开，不写草稿，也不把回答放到电脑上。在设置里关闭 Work IQ 就可以了。你自己的话仍然能放：请说“放到我的电脑上：”，再说内容。',
     full: `没有放上去：电脑上已经有 ${MOST} 段文字。请先在电脑上复制或移除一段。`, long: `没有放上去：太长了，最多 ${LONGEST} 个字。`,
     late: '没有放上去：CanUEven 已经没有这段内容了，请再说一次。', gone: '电脑上已经没有这段文字了。', failed: '模型没有写出完整的信息。请让它写短一点，再试一次。', same: '没有改动。请说出要改什么，例如“去掉第一句”。',
@@ -265,7 +276,7 @@ export default {
       const id = onDraft(ctx.about) ? ctx.about.id : ctx.before?.draft, d = draftOf(id);
       if (d?.text) return there({ id, kind: 'draft', text: d.text, to: d.to, draft: d }, ctx);
       const last = ctx.before;                                          // the answer that is there (deskBefore)
-      return last?.text ? there({ id: newId(), kind: 'answer', text: last.text, from: last.from ?? '' }, ctx) : { reply: say.none, still: true };
+      return last?.text ? there({ id: newId(), kind: 'answer', text: last.text, from: last.from ?? '' }, ctx) : { reply: sideOf(ctx.turn) === 'pc' ? say.noneHere : say.none, still: true };      // the same words whether the glasses have one or not: who sits here is not told
     }
     if (asked.do === 'change') {
       const d = draftOf(asked.id);

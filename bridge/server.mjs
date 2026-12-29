@@ -69,7 +69,7 @@ import { shownApp } from './features/builder.mjs';
 import { countingTakes } from './features/counting.mjs';
 import { alongHeld } from './features/along.mjs';
 import { carriedHeld, dropCarried } from './features/carried.mjs';
-import { deskBefore, deskAgain, deskSaw, onDraft, forDesk, textsHeld } from './features/desk.mjs';
+import { deskBefore, deskAgain, deskSaw, deskLeaves, answersHeld, onDraft, forDesk, textsHeld } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote, passUsed } from './features/kept.mjs';
@@ -238,6 +238,8 @@ const answerOf = (turn) => (turn ? history.find((m) => m.turn === turn && m.role
 const forModel = (talk) => talk.map(({ role, content }) => ({ role, content }));
 /** Takes a question that was misheard, and its answer, out of the conversation. */
 const dropTurn = (turn) => inTurn(() => { for (let i = history.length - 1; i >= 0; i--) if (history[i].turn === turn) history.splice(i, 1); });
+/** Out of the conversation, to keep it short. With Work IQ on no answer goes to the computer, so none is held for that. */
+const dropOldest = (talk) => { const m = talk.shift(); if (!cfg.workIq) deskLeaves(m, talk); };
 const inTurn = oneAtATime();
 let workIqError = '';                      // why the last question could not use Work IQ, for the status
 // the conversation leaves memory when the idle time after the last answer runs out
@@ -372,7 +374,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   talk.push(mine);
   let sofar = '';                                                         // the answer as far as it has come
   const until = untilWorkIqChanges(workIq, cancel);
-  while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
+  while (talk.length > 10 || talk[0].role !== 'user') dropOldest(talk);       // keep it short; always start with a question
   try {
     const asBefore = forModel(talk);
     const note = nowNote(text, Date.now(), zone, chinese) + (nameLanguage ? languageNote(text, chinese) : '');     // for the model only: not shown, not kept
@@ -442,7 +444,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const kind = sort && !refused && !tools?.used?.length && !noAnswer(message) ? above(text, reply, verdict) : '';
     const order = kind === 'all';
     if (order || refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
-    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; unkept = false; }
+    else { talk.push({ role: 'assistant', content: reply, turn, page: phonePage(), workIq: Boolean(tools?.used?.length) }); aside = false; unkept = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offersBut(text, mayUse(paths.kept), Boolean(form)))].filter(Boolean).join('\n\n') : reply;
@@ -457,7 +459,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
     const cut = !cancel?.aborted && sofar && (e.tooLong || e.slow);       // no room or no time left in the middle of its answer
-    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
+    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, page: phonePage(), workIq: Boolean(workIq) }); aside = false; }
     else if (talk.includes(mine)) talk.splice(talk.indexOf(mine), 1);
     // The wearer goes on reading it, marked as unfinished. With Work IQ on, nobody can say whether it was looked up: then the error is shown.
     if (e.tooLong && cut) talk.splice(0, talk.indexOf(mine));             // the next answer needs that room
@@ -670,11 +672,11 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       kept = true;
       aside = false;
       unkept = false;
-      const answered = { role: 'assistant', content: a, turn, seen };
+      const answered = { role: 'assistant', content: a, turn, page: phonePage(), seen };
       inTurn(async () => {
         if (cameIn !== forgotten) return;
         history.push({ role: 'user', content: q, turn }, answered);
-        while (history.length > 10) history.shift();
+        while (history.length > 10) dropOldest(history);
         usedNow(); idleFrom(now.forgetAfterMs);
       });
       return (a2) => { answered.content = a2; };                            // the rest of an answer that is still being written
@@ -2192,7 +2194,7 @@ async function pcOnly(req, res, route, query, version) {
     }
     if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     // everything "forget everything" takes, counted, so that the line which offers it can name it all
-    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length, texts: textsHeld(), along: alongHeld(), carried: carriedHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
+    if (route === 'holding') return json(res, 200, { questions: history.filter((m) => m.role === 'user').length + answersHeld(), texts: textsHeld(), along: alongHeld(), carried: carriedHeld(), appReminders: appReminderCount(), building: maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking').length, picture: pictureHeld(), untold: untold() });
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'copilot') return json(res, 200, partView(paths.local));

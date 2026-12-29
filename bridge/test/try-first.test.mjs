@@ -228,7 +228,7 @@ test('three sentences pressed quickly are done in that order, also when the firs
 
 test('forgetting the conversation: a late answer is thrown away, and a timer or an app that is open stays', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
-  const forget = async () => { for (const sum of ['12 times 12', '12 times 13']) { await type(page, sum); await page.waitForTimeout(400); } await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
+  const forget = async () => { for (const [sum, is] of [['12 times 12', /144/], ['12 times 13', /156/]]) { await type(page, sum); await until(sum, async () => is.test(await words(page))); } await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
   await forget(); let go; const held = new Promise((r) => { go = r; }); await page.route('**/ask-text*', async (r) => { await held; await r.continue(); });
   await page.evaluate(() => document.querySelectorAll('#home-sentences button')[2].click());                       // on its way
   await page.locator('#chat').getByText('Forget it now', { exact: true }).click(); await until('empty', async () => !/156/.test(await words(page)));

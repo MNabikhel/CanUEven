@@ -58,6 +58,16 @@ test('a reminder set or removed on the computer is there, or gone, at the next l
   }, { do: { day: SAM(from), 'reminders-due': { due: [], mark: from } }, then: { day: SAM(to), 'reminders-due': { due: [], mark: to } }, there: to !== 'none' })));
 });
 
+test('CanUEven was started again: the page hears it at the next look for what is due, and leaves its copy of the timers again, once', async () => {
+  await run(async (page) => {
+    await page.until('a first look', () => page.sent('do/reminders-due') === 1); await page.until('the page is known', () => page.sent('do/carried-take') === 1);
+    page.tap(); await page.until('listening', () => /Listening/.test(page.last())); page.audio([1]); page.tap(); await page.until('the timer', () => /^Tea/.test(page.last()));
+    await page.wait(2500); const before = page.sent('do/carried'); if (!before) throw new Error('no copy was left');
+    page.opts.do['reminders-due'] = { due: [], run: 'b' }; await page.wait(7500); await page.until('a second look', () => page.sent('do/reminders-due') === 2);
+    await page.wait(2500); if (page.sent('do/carried') !== before + 1) throw new Error(`${page.sent('do/carried') - before} times`);
+  }, { tool: TIMER, do: { day: day(40), 'reminders-due': { due: [], run: 'a' }, 'carried-take': { opened: 1, ago: 0, n: 0, kept: null }, carried: { ok: true, opened: 1 } } });
+});
+
 test('with a card taken along, a list leaves the next reminder on the first screen, and a swipe down opens the list', async () => {
   const cards = { mark: 'm1', lang: 'en', left: 3600000, cards: [{ id: 'c1', text: 'B2.14', asText: false, shown: true }] };
   await run(async (page) => {
