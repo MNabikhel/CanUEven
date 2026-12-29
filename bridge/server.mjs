@@ -2798,11 +2798,13 @@ server.on('error', async (e) => {
       console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
       process.exit(1);
     }
-    // A new version was installed at this start, but the copy that answered may be the old one. It
-    // took the note, so it is CanUEven and may be asked. Opened twice at once, it is the new one.
+    // A new version was installed, at this start or by unpacking the ZIP over this folder, but the copy that
+    // answered may be the old one. It took the note, so it is CanUEven and may be asked. Opened twice at once,
+    // it is the new one. Without an answer it counts as the old one only right after an update.
     const itsVersion = () => fetch(new URL('update', startPage.replace('localhost', '127.0.0.1')), { signal: AbortSignal.timeout(3000) }).then((r) => r.json()).then((v) => v.version, () => '');
-    if (env.CANUEVEN_UPDATED === '1' && await itsVersion() !== VERSION) {
-      console.error('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.');
+    const runs = await itsVersion();
+    if (runs !== VERSION && (runs || env.CANUEVEN_UPDATED === '1')) {
+      console.error(say('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.'));
       process.exit(1);
     }
     let key;                                                               // the running copy's: it may have saved it after this start looked

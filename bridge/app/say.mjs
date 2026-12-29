@@ -43,6 +43,7 @@ export const ZH = {
   'AI model: not chosen yet. Choose on the Home screen where the answers come from.': 'AI 模型：还没有选择。请在“主页”上选择由谁来回答。',
   'CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:': 'CanUEven 已经在运行。如果页面没有自己打开，请把这个地址复制到这台电脑的浏览器里：',
   'CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:': 'CanUEven 已经在另一个窗口里运行。要打开它的页面，请把这个地址复制到这台电脑的浏览器里：',
+  'The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.': '新版本已经装好，但正在运行的还是旧版本。请关闭 CanUEven（启动窗口也要关闭），然后重新启动。',
   '  App parts:   ': '  应用组件：',
   'not here yet, downloading them into this folder (one time, can take a few minutes)...': '还没有，正在下载到这个文件夹里（只需一次，可能要几分钟）……',
   'another start is fetching them. Waiting for it...': '另一个启动窗口正在下载，请稍等……',
