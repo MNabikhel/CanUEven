@@ -126,8 +126,6 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
   pressure numbers") is sent without asking again. [security.md](security.md) says so (not tried again).
 - "Can you add a reminder line" is taken for a reminder: it asks "When?". "Get rid of it" closes the app and
   does not delete it.
-- After you tap in an app that was just changed, "undo that" says a tap cannot be taken back, but not what does
-  work: "undo the last change to", and the name of the app.
 - On a very slow connection: if you tap an app twice quickly and then, within a fraction of a second, say a
   change to it, one of the two taps can seem to be missed. The screen then shows the number that is really
   kept (not tried again).
