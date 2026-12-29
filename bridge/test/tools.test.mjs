@@ -338,6 +338,22 @@ test('a double tap that was meant for the screen before does not put away what c
   while (!/The rest is over/.test(focus.screen)) await focus.go(1); focus.ms(200); focus.tools.close(); assert.equal(focus.tools.open, 'focus'); focus.tools.away(); assert.match(focus.tools.note, /The rest is over/, 'the session is still there');
 });
 
+test('a timer that rang only for a blink before a hold or a question covered it rings again; what is said right then is about it', () => {
+  const say = (more) => ({ kind: 'timer', lang: 'en', ...more });
+  /** The egg timer is up and covered 0.12 s later; the roast runs on. */
+  const blink = (wait = 120) => { const g = setUp({ free: () => g.free }); g.free = true; g.tools.take({ ...five, seconds: 2400, label: 'roast' }); g.tools.close(); g.tools.take({ ...five, seconds: 3, label: 'egg' }); while (!g.tools.rings) g.pass(1); g.t += wait; g.tools.away(); g.free = false; g.pass(5); assert.ok(!g.tools.rings); return g; };
+  let g = blink(); g.free = true; g.pass(1); assert.ok(g.tools.rings, 'free again: it rings'); assert.match(g.screen, /Egg/); g.pass(1); g.tools.tap(); g.pass(5); assert.ok(!g.tools.rings);
+  g.tools.take(say({ do: 'stop' })); assert.match(g.screen, /Roast: stopped/, 'stopped by hand, it is not meant any more');
+  g = blink(700); g.free = true; g.pass(5); assert.ok(!g.tools.rings, 'one that could be seen does not come back');
+  for (const which of [{}, { name: 'egg' }]) {
+    g = blink(); g.tools.take(say({ do: 'stop', ...which })); assert.match(g.screen, /Egg: stopped/); g.free = true; g.pass(5); assert.ok(!g.tools.rings, 'stopped is stopped'); assert.match(g.tools.note, /^Roast/);
+    g = blink(); g.tools.take(say({ do: 'add', seconds: 120, ...which })); assert.match(g.screen, /Egg/); assert.equal(g.time, '2:00'); assert.equal(g.tools.timers.length, 2, 'there once'); g.free = true; g.pass(119); assert.ok(!g.tools.rings); g.pass(2); assert.ok(g.tools.rings);
+    g = blink(); g.tools.take(say({ do: 'restart', ...which })); assert.match(g.screen, /Egg/); assert.equal(g.time, '0:03'); assert.equal(g.tools.timers.length, 2);
+  }
+  g = blink(); g.tools.take(say({ do: 'set', seconds: 60 })); assert.match(g.screen, /Egg/); assert.equal(g.tools.timers.length, 2);
+  g = blink(); g.tools.take(say({ do: 'add', seconds: 60, name: 'roast' })); assert.match(g.screen, /Roast/); g.free = true; g.pass(1); assert.match(g.screen, /Time's up[^]*Egg/, 'the other one was meant, and this one still rings');
+});
+
 test('a picture the person has just chosen closes at once', async () => {
   const g = setUp({ get: () => new Promise(() => {}), post: async () => ({}) });
   g.tools.take({ kind: 'photo', do: 'send', file: {} }); assert.equal(g.tools.open, 'photo'); g.t += 100; g.tools.close(); assert.equal(g.tools.open, '');

@@ -45,6 +45,7 @@ const BLINKS = 30, SOON = 15;              // seconds the ring of a timer that i
 const RANG_MS = 2 * 60000;                 // so long one that rang can still get more time
 const TAKEN_BACK_MS = 3 * 60000;           // so long the last change can be taken back
 const STAY = 'stay';                       // as in index.js, which imports this file
+const SEEN_MS = 600;                       // a ring that was covered sooner than this was not seen: it comes back (index.js ignores a tap for as long)
 const GONE_MS = 5000;                      // so long a removed timer can be brought back with a tap
 const SAID_MS = 4000;                      // so long "Back: Pasta" stands over the time
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
@@ -70,7 +71,7 @@ export default {
     // the last change, for "undo" and "no, the other one": { did, how, label, at, was }. was: the timers it touched, by id: { t,
     // as: how it was before; null: it was not there }. The end is a time of day, so what comes back is right
     let done = null;
-    let rangOut = null;                    // { t, at }: a question took this one off the display while it rang
+    let rangOut = null;                    // { t, at }: a question took this one off the display while it rang. It is over, or still there when nobody can have seen it
     const w = () => inLanguage(WORDS, lang);
     const left = (t) => (t.end - (t.pausedAt || now())) / 1000;
     /** While something else waits for this screen to be left: only step by step is called the steps. */
@@ -99,6 +100,8 @@ export default {
     const show = (t) => { view = { at: t.id, one: true }; return open(); };
     // among: the ones a list asks about. The cursor stands on one of those, so that a tap never takes another
     const showAll = ({ among, ...more } = {}) => { view = { at: (sorted().find((t) => among?.includes(t)) ?? sorted()[0]).id, one: timers.length === 1 && !more.pick && !more.head, ...more, ...(among ? { among: among.map((t) => t.id) } : {}) }; return open(); };
+    /** This one is up on the display. What was said over its first ring, which a question covered at once, is no longer about it. */
+    const ring = (t) => { t.rang = now(); if (rangOut?.t === t) rangOut = null; if (silenced?.t === t) silenced = null; };
     /** None of those that were asked about is there any more: the list asks nothing, and a tap stops nothing. */
     const moot = () => { if (view.pick && view.among && !timers.some((t) => view.among.includes(t.id))) view = { at: sorted()[0]?.id ?? 0, one: false }; };
 
@@ -159,7 +162,7 @@ export default {
       const back = takeBack(it);
       if (!back) return tell(fill(w().tooMany, { n: MOST }));
       const late = due();                                                  // its time has passed meanwhile: it rings now, and says how long ago
-      if (late && !ringing()) late.rang = now();
+      if (late && !ringing()) ring(late);
       if (!timers.length || !back.length) return tell(it.did === 'start' && lang !== 'en' ? '已撤回。' : w().asWas);     // a new one is taken back, not restored
       if (back.length > 1) return showAll({ head: w().asWas });
       view = { at: back[0].id, one: true, said: fill(w().back, { n: nameOf(back[0]) }), until: now() + SAID_MS };
@@ -245,8 +248,8 @@ export default {
         const reminder = (x) => x.at || x.remind;
         if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.clock && !tool.instead) {
           const up = tool.reminder && ringing() && !reminder(ringing()) ? null : ringing();
-          if (up) over(up);
-          if (up ?? (late && (!tool.reminder || reminder(late)) ? late : null)) { silenced = null; return tell(fill(t.timerOff, { n: nameOf(up ?? late) })); }      // stopped: nothing brings it back
+          const it = up ?? (late && (!tool.reminder || reminder(late)) ? late : null);
+          if (it) { over(it); silenced = null; return tell(fill(t.timerOff, { n: nameOf(it) })); }      // stopped: nothing brings it back
         }
         // too much was taken off and it rang at once: "undo" brings the time back
         if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
@@ -274,19 +277,20 @@ export default {
         const hushed = silenced && now() - silenced.when < 60000 && !tool.all && ['stop', 'add', 'restart'].includes(tool.do) ? silenced.t : null;
         silenced = null;
         if (hushed && (!tool.reminder || reminder(hushed)) && meant(tool, [hushed]).length) {
-          if (tool.do === 'stop') return tell(fill(t.timerOff, { n: nameOf(hushed) }));
+          if (tool.do === 'stop') { over(hushed); return tell(fill(t.timerOff, { n: nameOf(hushed) })); }
           if (tool.do === 'add') hushed.end = now();
           hushed.rang = 0;
-          timers.push(hushed);
+          if (!timers.includes(hushed)) timers.push(hushed);
           return act(tool.do, hushed, tool.seconds);
         }
         if (tool.do === 'undo') return undo();
         if (tool.do === 'other') return other();
         // "stop" said over the one that rang, which holding to talk has taken off the display: not for another that runs
-        if (late && tool.do === 'stop' && !tool.all && (!tool.reminder || reminder(late)) && meant(tool, [late]).length) return tell(fill(t.timerOff, { n: nameOf(late) }));
+        if (late && tool.do === 'stop' && !tool.all && (!tool.reminder || reminder(late)) && meant(tool, [late]).length) { over(late); return tell(fill(t.timerOff, { n: nameOf(late) })); }
         if (late && ['add', 'restart', 'set'].includes(tool.do)) {         // "two more minutes" to the one that has just rung
-          timers.push(late);
-          if (!meant(tool).includes(late)) remove(late);
+          const there = timers.includes(late);
+          if (!there) timers.push(late);
+          if (!meant(tool).includes(late)) { if (!there) remove(late); }
           else { late.rang = 0; if (tool.do === 'add') late.end = now(); if (!tool.all && !tool.name && !tool.length && !tool.order) return act(tool.do, late, tool.seconds); }
         }
         if (!timers.length) return no(tool.stays ?? t.noTimer);
@@ -442,7 +446,7 @@ export default {
         if (up) {
           over(up);
           const next = due();
-          if (next) { next.rang = now(); return undefined; }
+          if (next) { ring(next); return undefined; }
           if (!view.back || !timers.length) return leave();
           view = view.back;                                                // the timers were on the display when it went off
           return undefined;
@@ -463,7 +467,7 @@ export default {
       /** A minute more, also on a timer that has just run out; in the list, one up. */
       up() {
         const up = ringing();
-        if (up) { changes('add', [up], 60); up.end = now() + 60000; up.rang = 0; view = { at: up.id, one: true }; const next = due(); if (next) next.rang = now(); return; }
+        if (up) { changes('add', [up], 60); up.end = now() + 60000; up.rang = 0; view = { at: up.id, one: true }; const next = due(); if (next) ring(next); return; }
         if (view.gone) return;
         if (view.one) { changes('add', [at()], 60); at().end += 60000; return; }
         const all = sorted(); view.at = all[Math.max(0, all.indexOf(at()) - 1)].id;
@@ -483,7 +487,8 @@ export default {
         view = { gone: nameOf(it), until: now() + GONE_MS };          // the taking back that "undo" does, a tap away
         return STAY;
       },
-      away() { const up = ringing(); if (up) { const was = done; over(up); rangOut = { t: up, at: now(), was }; silenced = { t: up, when: now() }; } },
+      /** A question or a hold took the display. Who has seen it ring knows; one that stood there for a moment only rings again when the display is free. */
+      away() { const up = ringing(); if (up) { const was = done; if (now() - up.rang < SEEN_MS) up.rang = 0; else over(up); rangOut = { t: up, at: now(), was }; silenced = { t: up, when: now() }; } },
       holds: () => (ringing() ? `${ringing().id} ${ringing().rang}` : ''),
       keeps() {
         if (!timers.length) return '';
@@ -508,7 +513,7 @@ export default {
       tick() {
         for (const t of timers) if (!t.pausedAt && left(t) <= 0) ranOut.add(t.id);
         const next = ringing() ? null : due(), back = isOpen() ? view : null;
-        if (next) takeOver(() => { next.rang = now(); view = { ...view, gone: undefined, until: 0, back }; });   // the words "Removed" are over: they would close what rings
+        if (next) takeOver(() => { ring(next); view = { ...view, gone: undefined, until: 0, back }; });   // the words "Removed" are over: they would close what rings
         else if (view.gone && isOpen() && now() >= view.until) leave();
       },
     };
