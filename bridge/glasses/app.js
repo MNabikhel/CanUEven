@@ -26,8 +26,8 @@ function entries(list) {
   const groups = GROUPS.map(([group, icon, has]) => ({ group, icon, apps: list.apps.filter(has) })).filter((g) => g.apps.length);
   if (list.group) return groups.find((g) => g.group === list.group).apps.map((app) => ({ app }));
   if (groups.length < 2) return list.apps.map((app) => ({ app }));
-  const front = used.slice(0, LAST_USED).map((app) => ({ app }));
-  return [...front, ...groups.map((g, i) => ({ ...(g.apps.length > 1 ? g : { app: g.apps[0] }), ...(!i && front.length ? { gap: true } : {}) }))];
+  const front = used.slice(0, LAST_USED).map((app) => ({ app })), rest = groups.filter((g) => g.apps.length > 1 || !front.some((f) => f.app === g.apps[0]));   // its only app stands in front: not twice
+  return [...front, ...rest.map((g, i) => ({ ...(g.apps.length > 1 ? g : { app: g.apps[0] }), ...(!i && front.length ? { gap: true } : {}) }))];
 }
 
 const WORDS = {

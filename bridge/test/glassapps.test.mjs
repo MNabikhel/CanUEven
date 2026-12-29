@@ -1125,6 +1125,10 @@ test('the list on the glasses: nineteen apps in two steps, at most six touches t
   list({}, mine); assert.match(p.shown, /^Your apps {3}1\/6\n> App 13\n {4}App 2\n {4}Yours\n {4}Work\n {4}Your day\n {4}Friends and fun\n/);
   p.tools.down(); p.tools.down(); p.tools.tap(); assert.match(p.shown, /> Mine\n {4}Mine too/);
   for (const [lang, says] of [['zh', /> 工作[^]*日常[^]*朋友和娱乐[^]*点两下：关闭/], ['zh-Hant', /> 工作[^]*日常[^]*朋友和娛樂[^]*點兩下：關閉/]]) { list({ lang }); assert.match(p.shown, says); }
+  // a group whose only app stands in front already is left out: a second "Mine" looks like a copy. Not used lately, or not alone in it, it is there
+  list({}, [{ ...mine[0], used: 1 }, ...apps]); assert.match(p.shown, /^Your apps {3}1\/4\n> Mine\n {4}Work\n {4}Your day\n {4}Friends and fun\n/); p.tools.up(); p.tools.up(); p.tools.up(); assert.equal(chosen(), 'Work'); p.tools.tap(); assert.match(p.shown, /^Your apps: Work/);
+  list({}, [mine[0], ...apps]); assert.match(p.shown, /^Your apps\n> Mine\n {4}Work\n {4}Your day/); list({}, [{ ...mine[0], used: 1 }, ...mine.slice(1, 2), ...apps]); assert.match(p.shown, /> Mine\n {4}Yours\n/);
+  list({}, [{ ...mine[0], used: 1 }, ...apps.slice(6, 14).map((a) => ({ ...a, fun: false }))]); assert.match(p.shown, /^Your apps {3}1\/2\n> Mine\n {4}Your day\n/, 'also with one group left');
   // one app, two, and sixty of which most are the person's own: the chosen one is always in sight, and nine lines are the most
   list({}, apps.slice(0, 1)); assert.equal(p.shown, 'Your apps\n> App 1\nabout 1\nTap: open   Double tap: close');
   list({}, apps.slice(0, 2)); assert.match(p.shown, /> App 1\n {4}App 2\nabout 1\nTap: open {3}Swipe: move/);
