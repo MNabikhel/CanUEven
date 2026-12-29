@@ -119,7 +119,7 @@ function dayIn(said, now) {
   return [text, 0, since];
 }
 /** "by Friday, no, by Wednesday": the day that was taken back goes, with the word that took it back. Only when nothing but a day comes after it. */
-const MEND = /^(.+?)[\s,，.。]*(?:\b(?:no|sorry|wait|i mean(?:t)?)\b[\s,.]+(?:(?:sorry|wait|i mean(?:t)?)\b[\s,.]+)?|(?:不对|不對|说错了|說錯了|不,|不，|不是,|不是，)[\s,，。]*)(.+)$/i;
+const MEND = /^(.+?)[\s,，.。]*(?:\b(?:no|sorry|wait(?! (?:for|until|till))|i mean(?:t)?)\b[\s,.]+(?:(?:sorry|wait|i mean(?:t)?)\b[\s,.]+)?|(?:不对|不對|说错了|說錯了|不,|不，|不是,|不是，)[\s,，。]*)(.+)$/i;
 function mended(text, now) {
   const m = MEND.exec(text); if (!m) return text;
   const next = mended(m[2], now).replace(/^(?:应该|應該)?是/, ''), [head, had] = dayIn(m[1], now), [left, day] = dayIn(next, now);

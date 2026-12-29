@@ -115,7 +115,7 @@ function zhDayIn(text, now) {
   return [text, '', ''];
 }
 /** "by Friday, no, by Wednesday": the day that was taken back goes, with the word that took it back. Only when nothing but a day comes after it. */
-const MEND = /^(.+?)[\s,，.。]*(?:\b(?:no|sorry|wait|i mean(?:t)?)\b[\s,.]+(?:(?:sorry|wait|i mean(?:t)?)\b[\s,.]+)?|(?:不对|不對|说错了|說錯了|不,|不，|不是,|不是，)[\s,，。]*)(.+)$/i;
+const MEND = /^(.+?)[\s,，.。]*(?:\b(?:no|sorry|wait(?! (?:for|until|till))|i mean(?:t)?)\b[\s,.]+(?:(?:sorry|wait|i mean(?:t)?)\b[\s,.]+)?|(?:不对|不對|说错了|說錯了|不,|不，|不是,|不是，)[\s,，。]*)(.+)$/i;
 function mended(text, now) {
   const m = MEND.exec(text); if (!m) return text;
   const next = mended(m[2], now).replace(/^(?:应该|應該)?是/, ''), look = /[\u4e00-\u9fff]/.test(text) ? zhDayIn : dayIn, [head, had] = look(m[1], now), [left, day] = look(next, now);
@@ -192,8 +192,14 @@ function withName(name) {
 }
 const DID = { sent: 'send', gave: 'give', brought: 'bring', returned: 'return', finished: 'finish', paid: 'pay', called: 'call', wrote: 'write', bought: 'buy', made: 'make', fixed: 'fix', booked: 'book' };
 const DONE = new RegExp(`^(?:I(?:'ve| have)? )?(?:(?:just|already) )?(${Object.keys(DID).join('|')}) (.+?)(?: (?:just now|today|yesterday|this (?:morning|afternoon|evening)))?[\\s.!]*$`, 'i'), ZH_DONE = /^我?(?:已经|已經|刚刚|剛剛|刚才|剛才|刚|剛)?把(.+)了[\s。！!.]*$/;
-/** The words of a promise that count, without its hour and in no order: "send the budget to Priya" is "send Priya the budget". */
-const bare = (text) => { const t = text.toLowerCase().replace(/’/g, "'").replace(/ ?[(（](?:morning|afternoon|evening|night|早上|上午|中午|下午|晚上?)[)）]$/, ''); return /[\u4e00-\u9fff]/.test(t) ? t.replace(new RegExp(`^${ZH_AT}`), '').replace(/^把|[\s，,。]/g, '') : (t.replace(new RegExp(` ${AT}$`), '').match(/[\p{L}\d'-]+/gu) ?? []).filter((x) => !/^(?:the|an?|to|my)$/.test(x)).sort().join(' '); };
+/** The words of a promise that count, in one order and without its hour: "send the budget to Priya" and "send the budget (Priya)" are "send Priya the budget". */
+function bare(text) {
+  const t = text.toLowerCase().replace(/’/g, "'").replace(/ ?[(（](?:morning|afternoon|evening|night|早上|上午|中午|下午|晚上?)[)）]$/, '');
+  if (/[\u4e00-\u9fff]/.test(t)) return t.replace(new RegExp(`^${ZH_AT}`), '').replace(/^把|[\s，,。]/g, '');
+  const [, who = '', name] = /^(.*) \(([^()]+)\)$/.exec(t) ?? [], s = (name ? who : t).replace(new RegExp(` ${AT}$`), ''), [, verb = '', rest] = new RegExp(`^(?:(${Object.values(DID).join('|')}) )?(.+)$`).exec(s) ?? [];
+  const to = /^(.+) to (.+)$/.exec(rest ?? ''), all = name ? [verb, name, rest] : verb && to ? [verb, to[2], to[1]] : [s];
+  return (all.join(' ').match(/[\p{L}\d'-]+/gu) ?? []).filter((x) => !/^(?:the|an?|to|my)$/.test(x)).join(' ');
+}
 /** The open promise that "I sent Priya the budget" says is done: only the one with the very same words. A near miss, or two that fit, ends nothing. */
 function fulfilled(words) {
   const said = words.trim().replace(/’/g, "'"), en = DONE.exec(said), cn = ZH_DONE.exec(said); if (!en && !cn) return undefined;
