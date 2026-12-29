@@ -8,20 +8,21 @@
 // gone since. So a timer that was stopped without a connection stays stopped.
 //
 // It works only on a page that gives it `carry`: { load(), save(text), ready(), wiped(), work(), lang(), look() }.
+import { keys } from './menu.js';
 import { cut, wrap, page as paged, inLanguage, timeText, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
-    up: 'Time was up while this page was closed:', more: 'and {n} more', keys: 'Tap: close',
+    up: 'Time was up while this page was closed:', more: 'and {n} more',
     part: 'The last change before that did not reach the computer. Look over your timers and your list.',
     gone: 'The timers and the list from before are gone: CanUEven on the computer no longer has its copy of them.',
   },
   zh: {
-    up: '页面关闭时，这些时间到了：', more: '还有 {n} 个', keys: '轻点：关闭',
+    up: '页面关闭时，这些时间到了：', more: '还有 {n} 个',
     part: '之前最后的改动没有传到电脑。请看一下你的计时和清单。', gone: '之前的计时和清单没有了：电脑上的 CanUEven 已经没有它们的副本。',
   },
   'zh-Hant': {
-    up: '頁面關閉時，這些時間到了：', more: '還有 {n} 個', keys: '輕點：關閉',
+    up: '頁面關閉時，這些時間到了：', more: '還有 {n} 個',
     part: '之前最後的改動沒有傳到電腦。請看一下你的計時和清單。', gone: '之前的計時和清單沒有了：電腦上的 CanUEven 已經沒有它們的副本。',
   },
 };
@@ -135,7 +136,7 @@ export default {
         const t = w(), room = LINES - 2 - (note ? 3 : 0), many = missed.length > room - 1 ? room - 2 : missed.length;
         const line = (m) => cut(`${timeText(m.end, { lang: carry.lang() })}   ${m.name}`);
         return paged([...(missed.length ? [cut(t.up), ...missed.slice(0, many).map(line), ...(many < missed.length ? [t.more.replace('{n}', missed.length - many)] : [])] : []),
-          ...(note ? wrap(t[note], LINE_WIDTH, 4) : [])], [t.keys]);
+          ...(note ? wrap(t[note], LINE_WIDTH, 4) : [])], [keys(carry.lang(), 'close')]);
       },
       words() { return [...(missed.length ? [w().up, ...missed.map((m) => `${timeText(m.end, { lang: carry.lang() })} ${m.name}`)] : []), ...(note ? [w()[note]] : [])].join('\n'); },
       shown() { seen = true; },
