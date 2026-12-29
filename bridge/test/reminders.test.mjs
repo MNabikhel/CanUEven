@@ -464,3 +464,15 @@ test('the notes file held for a moment: the reminder waits for its words, and is
     await request('POST', 'do/reminders-seen', { ids: [d.id], hidden: [] }); assert.deepEqual(await due(), []);
   } finally { if (fs.existsSync(aside)) { fs.rmSync(notes, { recursive: true, force: true }); fs.renameSync(aside, notes); } setClock(NOW); fs.rmSync(file, { force: true }); }
 });
+
+test('a saved reminder that is to be moved: its words are not shown where none may be, and it stays', async () => {
+  fs.rmSync(file, { force: true });
+  const p = page(); await set(p, 'remind me friday at nine to call Sam');
+  assert.match((await say('move the Sam reminder to ten')).tool?.text ?? '', /10:00\nCall Sam/);
+  await request('POST', 'pc/kept-switch', { encryptedOnly: true }, false);
+  const got = []; for (const said of ['move my reminder to ten', 'move the Sam reminder to ten']) got.push(await say(said));
+  await request('POST', 'pc/kept-switch', { encryptedOnly: false }, false);
+  for (const r of got) { assert.equal(r.tool, undefined); assert.match(r.reply, /only over an encrypted connection/); assert.doesNotMatch(r.reply, /Sam/); }
+  assert.equal(items().length, 1);
+  fs.rmSync(file, { force: true });
+});
