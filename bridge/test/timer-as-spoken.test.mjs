@@ -217,3 +217,9 @@ test('a long number or a word said over and over is read at once', () => {
     assert.ok(performance.now() - from < 2000, s.slice(0, 20));
   }
 });
+
+test('"and timer for six minutes", said after another order: the "and" is no name, and a name after it stays one', async () => {
+  for (const s of ['and timer for six minutes', 'And timer, six minutes.', 'and then timer for six minutes', 'also timer for six minutes', 'and another timer for six minutes']) assert.deepEqual((await say(POTATO, s)).timers, ['- 6', 'potato 20'], s);
+  assert.deepEqual((await say(POTATO, 'and pasta timer for six minutes')).timers, ['pasta 6', 'potato 20']);
+  assert.deepEqual((await say('pasta timer for six minutes')).timers, ['pasta 6']);
+});

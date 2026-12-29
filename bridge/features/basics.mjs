@@ -292,7 +292,7 @@ export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
 }
 
 // "cancel all timers" and nothing else: these words leave the reminders
-export const ALL_TIMERS = /^(?:(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: (?:of )?(?:my|the))? timers(?:[,.]? (?:please|now|for me|thanks|thank you|too))*|(?:请|帮我)?(?:取消|停止|删掉|关掉)所有(?:的)?(?:计时器|计时)(?:[，,]?(?:谢谢|謝謝))?)[.!?。！？]*$/i;
+export const ALL_TIMERS = /^(?:(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: (?:of )?(?:my|the))? timers(?:[,.]? (?:please|now|for me|thanks|thank you|too))*|(?:[请請]|[帮幫]我)?(?:取消|停止|[删刪]掉|[关關]掉)所有(?:的)?[计計][时時]器?(?:[，,]?(?:谢谢|謝謝))?)[.!?。！？]*$/i;
 
 /** What a change does to the list: "Added: butter. Taken off: milk." */
 export function changeText({ add, off, tick, untick, swap }, zh = false) {
@@ -417,8 +417,10 @@ export default {
     // "stop all timers" leaves the reminders that run, and says so
     const only = asked.kind === 'timer' && asked.do === 'stop' && asked.all && !asked.both && ALL_TIMERS.test(String(ctx.text ?? '').trim());
     if (only) asked = { ...asked, only: true };
-    if (only && (ctx.about?.timers ?? ctx.timers ?? []).some((t) => t.at || t.remind)) {
-      return { reply: `${ctx.zh ? '提醒还在。要一起取消，请说“取消所有计时器和提醒”。' : 'Your reminders stay. To stop them too, say: stop all timers and reminders.'}\n${toolText(asked, ctx.zh)}`, tool: asked };
+    const running = only ? ctx.about?.timers ?? ctx.timers ?? [] : [], kept = (t) => t.at || t.remind;
+    if (running.some(kept)) {
+      const none = running.every(kept);                                    // first what became of the timers, then what is still there
+      return { reply: `${ctx.zh ? `${none ? '现在没有计时。' : '所有计时都已停止。'}提醒还在。要一起取消，请说“取消所有计时器和提醒”。` : `${none ? 'No timer is running.' : 'All timers stopped.'} Your reminders stay. To stop them too, say: stop all timers and reminders.`}\n${toolText(asked, ctx.zh)}`, tool: asked };
     }
     const stays = await savedStay(asked, ctx);                                    // "stop all timers and reminders", with one saved
     if (stays) return { reply: `${stays}\n${toolText(asked, ctx.zh)}`, tool: { ...asked, stays } };
