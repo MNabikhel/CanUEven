@@ -15,7 +15,7 @@ test('Last Time: a medicine that was noted in slightly other words is not "Not n
   }
 });
 test('Last Time: what is only close is shown under its own name, and the screen says that it is not the same', async () => {
-  for (const [name, question, not] of [['Took my vitamin D pill', 'did I take my pill', 'Take my pill'], ['Took the pill', 'did I take my tablet', 'Take my tablet'], ['Gave the baby her medicine', 'did I give the medicine', 'Give the medicine'], ['Gave the baby her medicine', 'did I give her the medicine', 'Give her the medicine'], ['Gave the medicine', 'did I give Tom the medicine', 'Give Tom the medicine'], ['Changed the sheets', 'did I change the bed sheets', 'Change the bed sheets'],
+  for (const [name, question, not] of [['Took my vitamin D pill', 'did I take my pill', 'Take my pill'], ['Took the pill', 'did I take my tablet', 'Take my tablet'], ['Gave the baby her medicine', 'did I give the medicine', 'Give the medicine'], ['Gave the baby her medicine', 'did I give her the medicine', 'Give her the medicine'], ['Gave the medicine', 'did I give Tom the medicine', 'Give Tom the medicine'], ['Gave the medicine to Mum', 'did I give the medicine', 'Give the medicine'], ['Gave the baby her medicine', 'did I give the baby the medicine at eight', 'Give the baby the medicine at eight'], ['Changed the sheets', 'did I change the bed sheets', 'Change the bed sheets'],
     ['Fed the cat and the dog', 'did I feed the cat', 'Feed the cat'], ['Watered the plants in the kitchen', 'did I water the plants', 'Water the plants']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`Not noted: ${not}. Close to it:\n${name}\n2 h ago, today 15:00`), `${question} / ${name}`);
   for (const [name, question, not] of [['换了尿布', '我上次给宝宝换尿布是什么时候', '给宝宝换尿布'], ['吃了降压药', '我吃药了吗', '吃药'], ['喂了药', '我上次给宝宝喂药是什么时候', '给宝宝喂药']]) assert.ok((await asks(question, list([name, 2]))).startsWith(`没有记录：${not}。相近的有：\n${name}\n2小时前`), `${question} / ${name}`);
   const hant = await asks('我上次給寶寶換尿布是什麼時候', list(['換了尿布', 2]), { lang: 'zh-Hant' }); assert.match(hant, /換了尿布\n2小时前/);
@@ -30,6 +30,8 @@ test('Last Time: the newest one counts when the same thing is noted twice in oth
   assert.match(await asks('did I give the baby the medicine', list(['Gave the baby the medicine', 26], ['Gave the baby her medicine', 1])), /^Gave the baby her medicine\n1 h ago/);
   assert.match(await asks('did I take the pill', list(['Took the pill', 26, 50], ['Took my vitamin D pill', 1])), /^Took the pill\n.*yesterday 15:00\nAlso: Took my vitamin D pill, 1 h ago$/m);
   assert.doesNotMatch(await asks('did I take the pill', list(['Took the pill', 1], ['Took my vitamin D pill', 26])), /Also/);
+  const a = open('last-time', { at, kept: list(['Took the pill', 26], ['Took my vitamin D pill', 1]), says: ['did I take the pill'] }); await a.start(); await a.down(); await a.tap();
+  assert.match(a.text, /^Took the pill\n[^]*Also: Took my vitamin D pill, 1 h ago\nDid you do it now\?/); await a.tap(); assert.match(a.text, /Noted: today 17:00/); assert.doesNotMatch(a.text, /Also/);
 });
 test('Last Time: the same question inside the app finds it too, and noting never puts two things into one', async () => {
   const kept = list(['Gave the baby her medicine', 2]), a = open('last-time', { at, kept, says: ['did I give the baby the medicine', 'did I give the medicine'] });

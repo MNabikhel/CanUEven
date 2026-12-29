@@ -176,7 +176,7 @@ function nearness(asked, other, anyone = false) {
   if (whom && names[1][1] !== whom) names[0].splice(1, 1);
   const [short, long] = names.map((n) => n.map((x) => SWAP[x] ?? x)).sort((a, b) => a.length - b.length);
   if (short.length < 2 || !holds(long, short) || (short[0] === 'tak' && long.some((x) => /^(?:him|them)$/.test(x) || BY.test(x)))) return 0;      // "took his pill" is not mine
-  return short.at(-1) === long.at(-1) || (short.every((x, i) => x === long[i]) && (!long[short.length] || LINK.test(long[short.length]))) ? 1 : 0;      // "vitamin" is not "vitamin D"
+  return short.at(-1) === long.at(-1) || (short.every((x, i) => x === long[i]) && (!long[short.length] || LINK.test(long[short.length]) || short[0] === 'giv')) ? 1 : 0;      // "vitamin" is not "vitamin D"
 }
 function nearnessZh(one, other, anyone) {
   const [a, b] = [one, other].map((s) => new RegExp(`^(?:给(.{1,8}?))?(${VERBS_ZH})(.+)$`).exec(s.replace(/药[片丸]$/, '药').replace(/尿片|尿不湿|纸尿裤/, '尿布'))), ends = (x, y) => x.endsWith(y) || y.endsWith(x), does = (m) => (/[吃服]/.test(m[2]) ? (m[1] || anyone ? '喂' : '吃') : m[2]);      // 吃了药 is mine, 给宝宝吃了药 is not
@@ -317,7 +317,7 @@ const look = (said, keys) => { const m = meant(said), { name } = said; open = m.
 const back = () => { at = Math.max(0, things.indexOf(open)); view = 'list'; open = null; when = 0; asked = null; };
 /** Writes down that the open thing was done, now or at the time that was said. A new thing joins the list. */
 function noteIt(g) {
-  before = open.times; note = when || ms(g);
+  before = open.times; note = when || ms(g); asked = null;
   open.times = [note, ...open.times.slice(0, 29)].sort((a, b) => b - a);
   if (!things.includes(open)) things.push(open);
   view = 'noted'; keep(g);
