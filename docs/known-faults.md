@@ -109,7 +109,8 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 ## The apps that come along
 
 - "What are my reminders" names only your own reminders, not those an app has set (Promises, Door Run, Paper Kites).
-  They still come while CanUEven runs. After it was closed, open the app once so that it sets them again.
+  They still come while CanUEven runs. After it was closed, open Promises or Door Run once so
+  that it sets them again. Paper Kites does so only when you note or change something in it.
 - Promises: "today at midnight" and "today at 8 in the evening" get no time and no reminder. 今天三点接孩子，不对，四点半接
   ("pick up the child at three today, no, half past four") reminds you at three.
 - Time Plan: "report from ten to eleven, emails" can put things in the wrong order.

@@ -19,7 +19,8 @@ Reminders for another day stay, if you had saved them under **My things**.
   you have.
 - **Timers, lists and today's reminders come back** when the page on your phone is loaded again or you scan the
   code again. Your computer remembers them while CanUEven runs, for about a day. They are in no file, and
-  "forget everything" takes them away.
+  "forget everything" takes them away. While the page is closed nothing rings: what ran out meanwhile is told to you
+  afterwards.
 - **Quicker.** Your words appear about half a second sooner after you tap, on a slow computer a second or more. The
   first sentence of an answer comes sooner too, and CanUEven and the AI are ready sooner after a start. It keeps
   about 0.15 GB more memory in use.
@@ -53,7 +54,7 @@ Reminders for another day stay, if you had saved them under **My things**.
   meanwhile.
 - **"Undo" in the chat line** on the computer takes back the timer or list change you just made there.
 - **The first steps are clearer.** Home shows the one-time sign-in at Even as the first step, and the phone's code while
-  the AI is still being downloaded. Without an AI, the glasses show what works already, such as timers and lists, and
+  the AI is still being downloaded. Before an AI is chosen, the glasses show what works already, such as timers and lists, and
   say so when an AI is ready; Home says when they are connected. With LM Studio's server off, they say what to start. With no
   model in LM Studio, Home asks for one and uses it as soon as it is there.
 - **"No connection" goes away by itself** when the computer is back. When a line broke, the glasses say whether
