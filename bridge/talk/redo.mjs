@@ -12,8 +12,8 @@ const LEAD = `(?:${NO}[,.]? )*`;
 const MOVE = "(?:(?:make|change|move|set|switch|put) (?:it|that|this|the reminder)(?: to| for| at)? |(?:it|that)(?:'s| is| should be) )";
 const DAY = '(?:today|tomorrow|(?:on |next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))';
 const plain = (s) => s.replace(/\?<\w+>/g, '?:');
-// a time of day, and the word that says it is meant instead: one of the two
-export const TIME = new RegExp(`^(${LEAD})(${MOVE})?(?:not (?:at )?(?:${plain(T)}),? (?:but )?)?(?:at )?(${plain(T)})( instead| rather| please| actually| then)*$`, 'i');
+// a time of day, and the word that says it is meant instead: one of the two. "Not that one" is a no, and not one o'clock
+export const TIME = new RegExp(`^(?!.*\\bnot that one$)(${LEAD})(${MOVE})?(?:not (?:at )?(?:${plain(T)}),? (?:but )?)?(?:at )?(${plain(T)})( instead| rather| please| actually| then)*$`, 'i');
 export const OTHER_DAY = new RegExp(`^(?:${LEAD}${MOVE}?(?:on )?|${LEAD}not ${DAY},? (?:but )?)(${DAY})(?: instead)?$`, 'i');
 const NAME = new RegExp(`^(?:${NO}[,.]? )+(?:(?:make|change) (?:it|that) |it(?:'s| is) |that(?:'s| is) )?(?:(to|for) |(call it|name it) )?(.{2,40})$`, 'i');
 const NOT_A_NAME = new RegExp(`^(?:how|what|why|when|where|who|which|is|are|do|does|can|the other|another|stop|cancel|me|it|that|now|later|good|sure|real|be|you|your|my mind)\\b|\\b(?:how|what|why|honest|fair|clear|exact|precise)\\b|\\b(?:${HOUR}|noon|midnight|tomorrow|today|tonight|\\d+)\\b`, 'i');

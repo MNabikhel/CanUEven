@@ -108,7 +108,7 @@ import brief from './brief.mjs';
 import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
-import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
+import connect, { connectedTodos, waitingQuestion, ownDay } from './connect.mjs';
 import kept, { keptWords } from './kept.mjs';
 import older from './older.mjs';
 import hears from './hears.mjs';
@@ -176,6 +176,7 @@ export const FEATURES = [
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   talk,                                    // what no feature knows word for word, said the way people talk
+  ownDay,                                  // "what is next?" with no calendar: after every app and feature that knows these words
   keptWords,                               // near the end: with a cloud service, what asks to be kept is not sent
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   calledByName,                            // "forget the bins", when nothing else wants it

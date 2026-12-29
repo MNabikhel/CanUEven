@@ -24,6 +24,7 @@ import { toolOff, offSaid } from './off.mjs';
 
 export const FILE = 'reminders.json';
 const MOST = 200, LONGEST_LABEL = 120;
+const RUN = crypto.randomBytes(8).toString('hex');   // another one at each start, in memory only: by it an open page hears that this program's memory is empty (glasses/carried.js)
 const WAITS_MS = 10 * 60000;               // how long "Set this reminder?" stays good
 const HELD_MS = 60000;                     // so long a reminder waits for its words when the notes file cannot be opened
 const LATE_MS = 90000;                     // due longer ago than this when the page first asks: missed
@@ -505,6 +506,12 @@ export function whenText(at, ctx, now = Date.now()) {
   return `${cap(WEEKDAYS[weekday])} ${c.day} ${cap(MONTHS[c.month - 1])}${year ? ` ${c.year}` : ''}, ${time}`;
 }
 
+/** What runs on the glasses, as { label, at, timer, paused }. A time of day is a whole minute: what is left of it comes in seconds, and one
+ *  too few would say 9:59 for 10:00. timer: a length of time, not a reminder. */
+export const runsNow = (ctx, now = Date.now()) => (ctx.about?.timers ?? ctx.timers ?? []).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at, timer: !(t.at || t.remind), paused: Boolean(t.paused) }; }).sort((a, b) => a.at - b.at);
+/** Why saved ones are not shown: 'offList', 'hidden' or 'unreadable', in the words of the list. */
+export const notShown = (why, ctx) => { const said = (ctx.zh ? SAY.zh : SAY.en)[why]; return typeof said === 'function' ? said(path.join(ctx.folder, FILE)) : said; };
+
 // ---- typed on this computer, for today -----------------------------------------------------------
 const PAGE = {
   en: { runs: 'Runs while this page is open.', keep: 'To keep it when the page closes, open My things, then Notes, and switch notes on.' },
@@ -562,6 +569,8 @@ export async function putBackRemoved(id, ctx) {
 }
 /** All that waits goes, and what was removed with it: the clock that ends its three minutes still knows it. */
 function dropOffers() { for (const o of offers.values()) delete o.gone; offers.clear(); }
+/** Does its question still wait for a tap (closes-card.mjs)? */
+export const reminderWaits = (id) => { const o = offers.get(id); return Boolean(o && !o.done && o.until > Date.now()); };
 export function withdrawReminder(id) {
   if (offers.get(id)?.done) return 'done';
   offers.delete(id);
@@ -787,9 +796,8 @@ const reminders = {
     const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
-    // today's run on the glasses: they are named first, or one of them would seem to be gone. A time of day is a whole
-    // minute: what is left of it comes in seconds, and one too few would say 9:59 for 10:00
-    const todays = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => t.at || t.remind).map((t) => { const at = now + (t.left ?? t.seconds) * 1000; return { label: t.label, at: t.at ? Math.round(at / 60000) * 60000 : at }; }).sort((a, b) => a.at - b.at);
+    // today's run on the glasses: they are named first, or one of them would seem to be gone
+    const todays = runsNow(ctx, now).filter((t) => !t.timer);
     if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some([...todays, ...items]), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };
@@ -835,11 +843,11 @@ const reminders = {
     /** What is due now. The page asks every few seconds while it is open, and by the mark it hears that its first screen is out of date. */
     'GET reminders-due': (ctx) => {
       const kept = switches(ctx.folder), now = Date.now();
-      if (!kept.on) return { due: [], mark: markOf(ctx) };
+      if (!kept.on) return { due: [], mark: markOf(ctx), run: RUN };
       const hidden = kept.encryptedOnly && !ctx.encrypted;
       // another program holds the notes file: a moment later it can be read, and the reminder rings with its words
       const wait = hidden && kept.unread === 'shut' ? HELD_MS : 0;
-      return { due: readReminders(ctx.folder).filter((i) => i.at <= now - wait).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx) };
+      return { due: readReminders(ctx.folder).filter((i) => i.at <= now - wait).map(({ id, at, label, lang }) => ({ id, at, label: hidden ? '' : label, lang, hidden, missed: now - at > LATE_MS })), mark: markOf(ctx), run: RUN };
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();

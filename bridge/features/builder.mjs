@@ -151,6 +151,14 @@ async function opened(made, ctx, said) {
   return { reply: words(ctx)[made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: heard(said), ...(made.same ? { same: true } : {}), ...(idea ? { idea } : {}) } };
 }
 
+/** For the computer's screen, and the chat there: { unbuilt: { none, text } } when nobody is there to build it. */
+const not = async (ctx, id) => { const unbuilt = await ctx.maker.unbuilt?.(id); return unbuilt ? { unbuilt } : {}; };
+/** What a wish gets that nobody can build now: said at once, and the glasses go on knowing which one it was ("try again"). null: it is being built. */
+async function unbuilt(ctx, id, lang = ctx.lang) {
+  const not = await ctx.maker.unbuilt?.(id);
+  return not ? { reply: not.text, tool: { kind: 'builder', do: 'unbuilt', id, text: not.text, none: not.none, lang } } : null;
+}
+
 export default {
   name: 'builder',
   /** While an app is being shaped, a sentence that is surely about its screen is for the builder before anyone. */
@@ -223,7 +231,8 @@ export default {
     const failed = seen ? maker.jobs().find((j) => j.id === seen && j.state === 'failed') : null;
     // "try again" is the same wish again, never these words: through the same card as the first time
     if (failed?.request && !sentOn(text, ctx) && TRY_AGAIN.test(text.trim())) return names.some((a) => a.id === failed.id) ? { do: 'might', id: failed.id, change: failed.request } : { do: 'offer', wish: failed.request };
-    if (failed && !sentOn(text, ctx) && !stop && !SHRUG.test(text.trim()) && !notForBuilder(text) && !looksAsked(text) && !SAID_YES.test(text.trim()) && !SAID_NO.test(text.trim()) && !await others()) {
+    // (where only the AI was missing, nothing was wrong with the words)
+    if (failed && !failed.noModel && !sentOn(text, ctx) && !stop && !SHRUG.test(text.trim()) && !notForBuilder(text) && !looksAsked(text) && !SAID_YES.test(text.trim()) && !SAID_NO.test(text.trim()) && !await others()) {
       return names.some((a) => a.id === failed.id) ? { do: 'might', id: failed.id, change: text } : { do: 'offer', wish: text };
     }
     if (near && !sentOn(text, ctx) && names.some((a) => a.id === mine) && DISLIKES.test(text.trim()) && canUndo(ctx, mine)) return { do: 'dislike', id: mine };
@@ -325,6 +334,7 @@ export default {
       if (asked.do === 'yes') {
         const o = offers.get(asked.ticket), got = await this.phone['POST builder-start']({ ...ctx }, { body: { ticket: asked.ticket } });
         if (got.again) return { reply: got.again.wish, tool: got.again };
+        if (got.unbuilt) return { reply: got.unbuilt.text, tool: got.unbuilt };
         if (got.late || got.why) return { reply: got.why ?? (ctx.zh ? '已经过时了。请再说一次。' : 'That was too long ago. Say it again.') };
         if (got.made) return await opened({ id: got.id, name: got.name, change: Boolean(o.id) }, ctx, o.wish);
         return { reply: o.id ? w.changing(maker.names().find((a) => a.id === o.id)?.name ?? '') : w.building(Boolean(o.to)), tool: { ...watch(got.id), request: o.wish, change: Boolean(o.id) } };
@@ -351,6 +361,8 @@ export default {
         // the question to a bare wish: nothing was pressed for yet, so the answer is offered like a wish, and that tap sends it
         if (companyOf(ctx) && job?.open) { maker.drop(asked.id); return offered(ctx, what, '', job.stays || ctx.cfg?.builder?.workIq === true, asked.text); }
         maker.answer(asked.id, what);
+        const not = await unbuilt(ctx, asked.id);
+        if (not) return not;
         return { reply: w.going, tool: watch(asked.id) };
       }
       if (asked.do === 'then') {
@@ -365,7 +377,8 @@ export default {
         const made = asked.unclear ? null : await maker.atOnce(asked.wish, { lang: ctx.lang });
         if (made) return await opened(made, ctx, asked.wish);
         if (to && !asked.unclear) return offer(asked.wish);
-        const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses', then: ctx.cameBuilder });
+        const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses', then: ctx.cameBuilder }), not = await unbuilt(ctx, job.id);
+        if (not) return not;
         if (job.state === 'asking') maker.expect(job.id);
         else if (ctx.tools !== false) { together.start(job.id); together.remember(job.id, asked.wish); }
         return { reply: job.question || w.building(ctx.cfg.builder?.provider.cloud), tool: watch(job.id) };
@@ -384,7 +397,8 @@ export default {
       const marked = maker.marked(asked.id), cloud = Boolean(to) && !marked;
       const covered = cloud && ctx.tools !== false && !notForBuilder(asked.change) && [asked.change, ctx.text || asked.change].some((s) => clearly(s, maker.names().find((a) => a.id === asked.id)?.name)) && together.allowed(asked.id, to, chosenIn(ctx)?.provider);
       if (cloud && !covered) return offer(asked.change, asked.id);
-      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses', then: ctx.cameBuilder, tapped: covered, earlier: together.earlier(asked.id, { cloud }) });
+      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses', then: ctx.cameBuilder, tapped: covered, earlier: together.earlier(asked.id, { cloud }) }), not = await unbuilt(ctx, job.id);
+      if (not) return not;
       if (ctx.tools !== false) {
         if (job.id === asked.id) { together.start(job.id); together.remember(job.id, asked.change, { shared: covered }); }
         else { together.start(job.id); if (covered) together.allow(job.id, to, chosenIn(ctx).provider); together.remember(job.id, asked.change, { shared: covered }); }      // a copy of one that came with CanUEven
@@ -411,13 +425,16 @@ export default {
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
       const made = asked?.unclear ? null : await ctx.maker.atOnce(body?.request, { lang: languageOf(body?.request, ctx), stays: body?.stays === true });
       if (made) return { id: made.id, made: true };
-      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true, looked: lookFirst(body, body?.request) }).id };      // pressed on the screen
+      const id = ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true, looked: lookFirst(body, body?.request) }).id;      // pressed on the screen
+      return { id, ...await not(ctx, id) };
     },
     'POST own-apps-change': async (ctx, { body }) => {
       // stays: the words are ones that were asked with Work IQ on, filled in again by the screen after they failed
       const how = { id: String(body?.id), lang: languageOf(body?.request, ctx), stays: body?.stays === true }, made = await ctx.maker.atOnce(body?.request, how);
       if (made?.same) return { id: made.id, name: made.name, same: true };      // "goal 20" when it is 20: nothing was built
-      return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, { ...how, tapped: true, looked: lookFirst(body, body?.request) }).id };      // pressed on the screen
+      if (made) return { id: made.id, made: true };
+      const id = ctx.maker.begin(body?.request, { ...how, tapped: true, looked: lookFirst(body, body?.request) }).id;      // pressed on the screen
+      return { id, ...await not(ctx, id) };
     },
     'POST own-apps-answer': async (ctx, { body }) => {
       const id = String(body?.id), job = ctx.maker.job(id), made = job?.open ? await ctx.maker.atOnce(body?.text, { lang: languageOf(body?.text, ctx), stays: job.stays }) : null;
@@ -425,7 +442,7 @@ export default {
       const said = String(body?.text ?? '').trim();
       ctx.maker.answer(id, body?.text, Boolean(job && !job.stays && said) && lookFirst(body, body?.text)); return {};
     },
-    'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id), undefined, (words) => lookFirst(body, words)).id }),
+    'POST own-apps-repair': async (ctx, { body }) => { const { id } = ctx.maker.repair(String(body?.id), undefined, (words) => lookFirst(body, words)); return { id, ...await not(ctx, id) }; },
     'POST own-apps-redo': (ctx, { body }) => { ctx.maker.redo(String(body?.id)); },
     'POST own-apps-undo': (ctx, { body }) => { ctx.maker.undo(String(body?.id)); },
     'POST own-apps-drop': (ctx, { body }) => ctx.maker.stop(String(body?.id)),
@@ -462,7 +479,7 @@ export default {
       const mine = (id) => { if (to) together.allow(id, to, key); else together.start(id); together.remember(id, o.wish, { shared: cloud }); };
       const made = await ctx.maker.atOnce(o.wish, how);
       if (made) { mine(made.id); return { id: made.id, name: made.name, made: true }; }
-      try { const { id } = ctx.maker.begin(o.wish, { ...how, from: 'glasses', tapped: true, then: chosenIn(ctx), ...(earlier.length ? { earlier } : {}) }); mine(id); return { id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
+      try { const { id } = ctx.maker.begin(o.wish, { ...how, from: 'glasses', tapped: true, then: chosenIn(ctx), ...(earlier.length ? { earlier } : {}) }), none = await unbuilt(ctx, id, o.lang); if (none) return { unbuilt: none.tool }; mine(id); return { id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
     },
     /** Two taps on the building screen: the same as "stop", for somebody who does not speak. */
     'POST builder-stop': (ctx, { body }) => {

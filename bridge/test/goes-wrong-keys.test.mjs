@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { makeProvider } from '../providers.mjs';
+import { makeProvider, openAiCompatible } from '../providers.mjs';
 import feature from '../features/connect.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
@@ -256,13 +256,24 @@ test('a question too large for the account is not to be "tried again in a moment
   assert.doesNotMatch(message, TECHNICAL);
 });
 
+test('an error of a company or of LM Studio that says nothing a person can use: what to do instead; one that says something is kept', async (t) => {
+  const fails = async (status, message, cloud = true) => { const url = await standIn(t, (req) => (req.method === 'GET' ? [200, 'application/json', { id: 'x', data: [{ id: 'x' }] }] : [status, 'application/json', { error: { message } }])); return said(cloud ? makeProvider(both(url)[0]).ask(question) : openAiCompatible({ name: 'LM Studio', cloud: false, url, wanted: 'x', maxTokens: 100, retryMs: 30 }).ask(question)); };
+  for (const [status, message] of [[503, 'Overloaded'], [500, 'The server had an error while processing your request.']]) assert.equal(await fails(status, message), `OpenAI had a problem answering (error ${status}). Try again in a minute.`);
+  for (const message of ['Internal error', 'Internal Server Error']) assert.equal(await fails(500, message, false), 'The model server had a problem answering (error 500). Try again. If it goes on, restart the model server.', message);
+  assert.match(await fails(500, 'This model does not support the operation', false), /answered 500: This model does not support/);
+  assert.match(await fails(404, 'The model x does not exist'), /does not exist/);
+});
+
 test('the new sentences about a company account are in Chinese too', async () => {
   const { inWords } = await import('../panel/words.js');
   const chinese = inWords('zh');
   for (const said of ['OpenAI sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.',
     'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.', 'Anthropic stopped in the middle of its reply.',
     'OpenAI says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at OpenAI.',
-    'OpenAI had a problem answering (error 503). Try again in a minute.', 'That is too much for this OpenAI account to take at once. Ask something shorter.']) {
+    'OpenAI had a problem answering (error 503). Try again in a minute.', 'That is too much for this OpenAI account to take at once. Ask something shorter.',
+    'The model server had a problem answering (error 500). Try again. If it goes on, restart the model server.', 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.',
+    // what stands under the headline of Home
+    'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.', "Can't reach the model server at http://192.168.1.20:1234/v1. Check that it is running on that computer."]) {
     assert.match(chinese(said), /[\u4e00-\u9fff]/, said);
     assert.doesNotMatch(chinese(said), /something|too much|middle/, said);
   }

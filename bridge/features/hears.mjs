@@ -6,7 +6,7 @@
 // the tap on one of them. A sentence that takes something away (less, runner.say) is written only after a tap,
 // as it is inside a longer order. What waits for a tap, and what can still be taken back, is in memory only.
 import crypto from 'node:crypto';
-import { glassApps, lasting } from './glassapps.mjs';
+import { appWish, glassApps, lasting } from './glassapps.mjs';
 import { mayHear, whatFits } from '../glassapps/hears.mjs';
 import { namedIn } from '../assistant/apps.mjs';
 import { appOff, offSaid, OFF } from './off.mjs';
@@ -93,6 +93,9 @@ export default {
     if (!text || text.length > 200) return null;
     const { store, runner } = glassApps(ctx), fits = [];
     const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
+    // "could you stop the focus tree app" is "stop Focus Tree"
+    const ends = /\bstop\b/i.test(text) ? appWish(text, all, { heard: !ctx.typed }) : null;
+    if (ends?.do === 'close') text = `stop ${ends.app.name}`;
     const told = forHome(text), heard = all.filter((a) => !off.includes(a)).filter(mayHear);
     if (told) {                                                        // the tap on "Add to Home By", or the same said
       if (off.some((a) => a.id === HOME)) return { off: off.find((a) => a.id === HOME) };

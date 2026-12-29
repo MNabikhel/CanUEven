@@ -9,7 +9,7 @@
 import { phonePage } from '../lib.mjs';
 import { glassApps } from './glassapps.mjs';
 import kept, { noteKept, withdrawNote } from './kept.mjs';
-import { putBackRemoved, reminderDone, removedJustNow, withdrawReminder } from './reminders.mjs';
+import { putBackRemoved, reminderDone, removedJustNow, reminderWaits, switches, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { noteThing } from './thread.mjs';
@@ -84,6 +84,14 @@ export function noteOrder(done, ctx) {
 
 // the orders that only a tap makes real: every word that calls something off drops these
 const offer = (t) => t.kind === 'reminders' || t.kind === 'kept';
+const ASKED_MS = 10 * 60000;               // a question for a tap is good for ten minutes, as in kept.mjs and reminders.mjs
+/** The card of the sentence just before, "Keep this?" or "Set this reminder?", to be shown once more (closes-card.mjs), or null. Only when that
+ *  sentence brought one card alone. What is on the disk ("Forget this?") comes only where it may be shown. */
+export function cardAgain(ctx) {
+  const { just } = mine(), t = just?.tools.length === 1 && Date.now() - just.at <= ASKED_MS ? just.tools[0] : null, { on, encryptedOnly } = switches(ctx.folder);
+  if (!t || (['forget', 'cancel'].includes(t.do) && encryptedOnly && !ctx.encrypted)) return null;
+  return (t.kind === 'reminders' ? reminderWaits(t.id) : t.kind === 'kept' && on && ['keep', 'forget'].includes(t.do)) ? t : null;
+}
 const reversible = (t) => MINE.includes(t.kind) || t.kind === 'reminders' || (t.kind === 'kept' && t.do === 'keep');
 
 const SAY = {
