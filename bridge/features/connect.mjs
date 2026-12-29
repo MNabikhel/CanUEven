@@ -125,6 +125,8 @@ const EN = [
   [/^what(?:'s| is) (?:up )?next(?: for me| today)?$|^what(?:'s| is) coming up$/i, 'next', 'connected'], [/^what (?:do i have|have i got) (?:next|coming up)$/i, 'next', true],
   [new RegExp(`^(?:what(?:'s| is| do i have)|show|check|look at)(?: (?:on|in|at))? my ${CAL} (?:for|on) .{2,40}$`, 'i'), 'which', true],       // a day that is not understood is not today
   [/^(?:when|what time|where)(?:'s| is| are) my ((?:next )?[\p{L}\p{N}' -]{2,50}?)( (?:appointment|meeting|lesson|class|call))?$/iu, 'find'],
+  // "the call with Meridian", "the team meeting"; not "the station", nor "the class": "Station cleanup" would be no answer to that
+  [/^(?:when|what time|where)(?:'s| is) the ((?:next )?(?:call|meeting|appointment|lesson) with [\p{L}\p{N}' -]{2,40})$/iu, 'find'], [/^(?:when|what time|where)(?:'s| is) the ([\p{L}\p{N}' -]{2,50}?) (?:appointment|meeting|lesson|class|call)$/iu, 'find'],
 ];
 const ZH = [
   [new RegExp(`^(?:查看|看看?|看一下|显示|打开|查一?下?)?(?:我)?(${ZH_WHEN})?(?:我)?(?:的)?(?:日历|日程|行程|安排)(?:安排)?(?:上|里)?(?:还)?(?:有(?:什么|哪些)(?:安排|事情?|活动)?|是什么|怎么样)?$`, 'u'), 'day', true],
