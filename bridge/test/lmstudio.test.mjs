@@ -903,12 +903,12 @@ test('LM Studio is installed, then opened, while Home is open: its server starts
     fs.mkdirSync(path.join(b.home, '.lmstudio'));                            // installed, not opened
     v = await b.view(); assert.equal(v.missing, false); assert.equal(v.unopened, true); assert.equal(v.startWhy, NOT_OPENED);
     assert.deepEqual((await b.ask('POST', 'start-lm-studio')).json, { running: false, why: NOT_OPENED, missing: true }, 'nobody is sent back to install it');
-    const starts = openLmStudio(b.home);
+    const starts = openLmStudio(b.home); assert.equal(v.startedByUs, false);
     v = await b.view(); assert.equal(v.unopened, false); assert.equal(v.get, null);
     await until('lms being asked, without a press', () => starts().length);
     await l.on(closed);
     await until('the model being loaded', async () => { await b.view(); return l.models[0].loaded_instances.length; }, 15000);
-    assert.equal((await b.view()).server, true);
+    v = await b.view(); assert.equal(v.server, true); assert.equal(v.startedByUs, true, 'then Settings says how to see its window');
     await l.off();                                                           // the person switches it off
     for (let i = 0; i < 4; i++) { v = await b.view(); assert.equal(v.server, false); assert.equal(v.starting, false); await sleep(50); }
     assert.deepEqual(starts(), [`server start --port ${closed}`], 'once, and never after it was switched off');
