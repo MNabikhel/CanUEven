@@ -930,7 +930,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   const known = () => { if (card === before) begin(question); };
   if (!again) lastAsked = { q: question, turn: '' };
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
-  let r, problem = null, how = again;
+  let r, problem = null, how = again, asks = false;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
   init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, card: tools.card, offered: tools.offered, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
   try {
@@ -942,7 +942,8 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
         else if (!again) begin(ev.heard);
         Object.assign(card, { lang: ev.lang ?? card.lang, turn: ev.turn ?? card.turn }); if (ev.lang) spokenIn(ev.lang);
         if (ev.source === 'open' && !(how === 'more' && card.mark)) card.mark = wordsFor(card.lang).source;
-      } else if (ev.thinking) { known(); if (!card.fresh) card.thinking = newest(ev.thinking); }
+      } else if (ev.question) { asks = true; return; }
+      else if (ev.thinking) { known(); if (!card.fresh) card.thinking = newest(ev.thinking); }
       else if (ev.answer) {
         known();
         // the thinking is wiped as soon as the answer starts
@@ -955,7 +956,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     };
     r = await callAsk(route, init, onEvent);
     if (r.resend) r = await callAsk(whole.route, { ...whole.init, headers: init.headers }, onEvent);
-  } catch (e) { problem = e; }
+  } catch (e) { problem = Object.assign(e, { asks }); }
   const wrote = card !== before && card?.fresh;
   await endLive();
   if (problem) {
@@ -1034,7 +1035,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     }
     if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
-    if (inApp ? [CANT_REACH, LOST].includes(e.message) : e.message === LOST && !again && !e.shown) e.message = MAY_BE_DONE;   // LOST: it had arrived, and the answer broke off. "Shorter" does nothing twice, and where words had come it was a question
+    if (inApp ? [CANT_REACH, LOST].includes(e.message) : e.message === LOST && !again && !e.shown && !e.asks) e.message = MAY_BE_DONE;   // LOST: it had arrived, and the answer broke off. "Shorter" does nothing twice, and where words had come it was a question
     next = ''; mayBeWrong = Boolean(card || lastAsked.turn);
     const stopped = e.message === STOPPED;
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;

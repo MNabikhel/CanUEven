@@ -79,3 +79,9 @@ test('an order that had arrived when the connection broke: nobody is told to try
   const change = await runPage({ pageUrl, asks: [[[{ done: true, heard: 'why', reply: 'Because of the air.', lang: 'en', turn: 't1' }, 0]]], steps: `async (page) => { ${speaks} await askText('why'); window.way = 'arrived'; page.menu(1); await page.until('the problem', () => /lost/.test(st())); }` });
   assert.equal(change.elements.st.textContent, 'The connection to the computer was lost. Try again.');
 });
+
+test('the answer to a plain question is lost before its first word: it can be asked again, and nothing is said to have been done', async () => {
+  const Q = { heard: 'why is the sky blue', lang: 'en', turn: 't1' }, lost = (events) => runPage({ asks: [[...events, ['drop', 300]]], steps: `async (page) => { ${speaks} await say(); await page.until('the problem', () => /computer/.test(lens())); await page.wait(100); }` });
+  assert.equal((await lost([[Q, 50], [{ question: true }, 30]])).elements.lens.textContent, 'The connection to the computer was lost.\nTap to try again.');
+  assert.equal((await lost([[{ ...Q, heard: 'add ten push-ups' }, 50]])).elements.lens.textContent, `${MAY}\nTap to talk.`, 'an order: the computer has not said that it is a question');
+});
