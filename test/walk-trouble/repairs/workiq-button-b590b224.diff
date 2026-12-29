@@ -1,0 +1,210 @@
+diff --git a/bridge/panel.js b/bridge/panel.js
+index 072e3b3..e53a750 100644
+--- a/bridge/panel.js
++++ b/bridge/panel.js
+@@ -1241,7 +1241,7 @@ function drawWorkIqPart() {
+ }
+ let workIqShown = '';
+ const workIqOn = () => Boolean(settings?.workIq?.on && settings.workIq.via === 'program');
+-const workIqSetUp = workIqPart({ box: $('workiq-setup'), call: (route, data) => (data ? post(route, data) : call(route)), allowed: () => workIqOn() || $('workiq-ok').checked, on: workIqOn, onChange: () => drawUnsaved() });
++const workIqSetUp = workIqPart({ box: $('workiq-setup'), call: (route, data) => (data ? post(route, data) : call(route)), allowed: () => Boolean(settings?.workIq?.on) || $('workiq-ok').checked, on: workIqOn, onChange: () => drawUnsaved() });
+ 
+ /** GitHub's program came or went: only then is a key of use. */
+ const copilot = copilotPart({ box: $('copilot-part'), call: (route, data) => (data ? post(route, data) : call(route)), onChange: (here, had) => {
+@@ -1309,7 +1309,7 @@ function drawSettings() {
+   $('workiq').checked = Boolean(settings.workIq?.on);
+   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
+   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
+-  $('api-key').value = ''; $('workiq-ok').checked = false;
++  $('api-key').value = ''; $('workiq-ok').checked = false; workIqShown = '';
+   $('lm-window').checked = settings.lmWindow;
+   drawProviderPart();
+   drawLanguage();
+@@ -1365,13 +1365,13 @@ const workIqWaits = () => ($('workiq').checked && form.elements.workiqVia.value
+ /** What Save still waits for: the fields and ticks that are missing, in the order they stand. */
+ function lacking() {
+   const p = chosen(), cloud = Boolean(SERVICES[p]);
+-  return [p === 'copilot' && !copilot.here() && 'copilot-part-get', cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok', !cloud && workIqWaits() && 'workiq-setup-go'].filter(Boolean);
++  return [p === 'copilot' && !copilot.here() && 'copilot-part-get', cloud && !$('api-key').value.trim() && !settings?.keys?.[p] && 'api-key', !cloud && $('workiq').checked && !settings?.workIq?.on && !$('workiq-ok').checked && 'workiq-ok', !cloud && workIqWaits() && 'workiq-setup-next'].filter(Boolean);
+ }
+ /** The bar under Settings is there while something is not saved, or was just answered (panel.html); the menu says it on every screen. */
+ function drawUnsaved() {
+   if (!dirty && $('save-bar').contains(document.activeElement)) $('settings').querySelector('h1').focus({ preventScroll: true });
+   $('unsaved').hidden = $('undo').hidden = $('save').hidden = !dirty;
+-  const no = dirty ? lacking() : [], part = no.includes('copilot-part-get'), key = no.includes('api-key'), tick = no.includes('workiq-ok'), steps = no.includes('workiq-setup-go');
++  const no = dirty ? lacking() : [], part = no.includes('copilot-part-get'), key = no.includes('api-key'), tick = no.includes('workiq-ok'), steps = no.includes('workiq-setup-next');
+   news($('unsaved'), part ? "To save, get GitHub's program first." : key && tick ? 'To save, add your key and tick the box.' : key ? 'To save, add your key.' : tick ? 'To save, tick the box.' : steps ? workIqWaits() : 'Not saved yet');
+   $('save').classList.toggle('next', !no.length); $('save').setAttribute('aria-disabled', String(no.length > 0));
+   news(document.querySelector('.rail [data-go=settings]'), dirty ? 'Settings: not saved' : 'Settings');
+@@ -1602,7 +1602,7 @@ form.addEventListener('submit', async (e) => {
+     whenMay();                                                 // its switch names the service that answers
+   } catch (err) {
+     if (err.status === 409) { again(); await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
+-    note('saved', err.message, 'bad');
++    note('saved', err.message, 'bad'); if (viaProgram) workIqSetUp.look();      // the save may have found that the terms are missing
+   }
+   drawUnsaved();
+   again();
+diff --git a/bridge/panel/workiq.js b/bridge/panel/workiq.js
+index 559bc78..0b60591 100644
+--- a/bridge/panel/workiq.js
++++ b/bridge/panel/workiq.js
+@@ -26,7 +26,7 @@ export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
+   const go = make('button', { type: 'button', className: 'btn' }), stop = make('button', { type: 'button', className: 'btn', textContent: 'Stop' });
+   const skip = make('button', { type: 'button', className: 'text', textContent: 'I set this up before: go to the check' }), again = make('button', { type: 'button', className: 'text', textContent: 'Sign in to Microsoft again' }), back = make('button', { type: 'button', className: 'text', textContent: 'Back' });
+   const buttons = make('p', { className: 'buttons' }, go, stop, skip, again, back);
+-  said.setAttribute('role', 'status'); go.id = `${box.id}-go`;
++  said.setAttribute('role', 'status'); about.id = `${box.id}-next`; about.tabIndex = -1;      // the keyboard is brought to the words, never onto a button by itself: a second Enter would accept or ask
+   box.replaceChildren(said, about, terms, more, buttons, first, hand);
+   const write = (e, words) => { if (e.textContent !== words) e.textContent = words; e.hidden = !words; };
+   // an answer counts for the page that saw it come: later, somebody may have signed out
+@@ -44,26 +44,26 @@ export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
+       : at === 'signin' ? (v.windows ? ABOUT.windows : '') : at === 'answered' ? 'Checking again asks one more question, which Microsoft may bill to your company.'
+         : before ? 'If the program is not on this computer yet, it is downloaded first, about 115 MB.' : '');
+     buttons.hidden = !open; go.hidden = busy; stop.hidden = !busy; go.textContent = PRESS[at]; go.disabled = sending;
+-    skip.hidden = busy || !['terms', 'signin'].includes(at); again.hidden = busy || at !== 'check' || !['check', 'answered'].includes(v.step); back.hidden = busy || at !== 'check' || !(before || (v.step === 'check' && v.first));      // the terms can still be accepted when the check does not pass
++    skip.hidden = busy || !['terms', 'signin'].includes(at); again.hidden = busy || !['check', 'answered'].includes(at) || !['check', 'answered'].includes(v.step); back.hidden = busy || at !== 'check' || !(before || (v.step === 'check' && v.first));      // the terms can still be accepted when the check does not pass
+   }
+   const later = () => { clearTimeout(timer); if (now?.doing) timer = setTimeout(() => ask('workiq'), EVERY_MS); };
+   async function ask(route, data) {
+-    const was = Boolean(now?.doing), what = now?.doing, had = box.contains(document.activeElement);
++    const was = Boolean(now?.doing), had = box.contains(document.activeElement);
+     sending = Boolean(data); failed = '';
+     try { now = await call(route, data); } catch (e) { failed = e.message; }
+     sending = false;
+-    if (was && !now?.doing) { before = toTerms = false; ended = now.why || route === 'workiq/stop' ? '' : what; }      // the step is over: what comes next is what the computer says
++    if (was && !now?.doing) { before = toTerms = false; ended = route === 'workiq/stop' ? '' : now.went ?? ''; }      // the step is over: what comes next is what the computer says
+     if (!was && now?.doing) began = Date.now();
+     draw(); later(); onChange();
+     if (called) { called = false; if (now?.doing) return ask('workiq/stop', {}); }
+     // a button that is hidden takes the keyboard with it: it goes to the one that took its place
+-    if (had && Boolean(now?.doing) !== was) (now?.doing ? stop : go).focus();
++    if (had && Boolean(now?.doing) !== was) (now?.doing ? stop : about.hidden ? go : about).focus();
+   }
+   go.onclick = () => { if (sending || now?.doing) return; const at = step(), what = at === 'answered' ? 'check' : at; ask(`workiq/${what}`, { company: allowed(), ...(what === 'terms' ? { accept: true } : {}) }); };
+   again.onclick = () => { if (!sending && !now?.doing) ask('workiq/signin', { company: allowed() }); };
+   stop.onclick = () => { if (Date.now() - began > HELD_MS) ask('workiq/stop', {}); };      // Enter held down, or pressed twice, is no Stop
+-  skip.onclick = () => { before = true; toTerms = false; draw(); go.focus(); };
+-  back.onclick = () => { toTerms = !before; before = false; draw(); go.focus(); };
++  skip.onclick = () => { before = true; toTerms = false; draw(); about.focus(); };
++  back.onclick = () => { toTerms = !before; before = false; draw(); about.focus(); };
+   draw();
+   return { draw, first: () => now?.first ?? '', look: () => ask('workiq'), /** Nothing goes on that the person can no longer see, also not a press that is still on its way. */
+     stop: () => { before = toTerms = false; ended = ''; if (sending) called = true; else if (now?.doing) ask('workiq/stop', {}); } };
+diff --git a/bridge/server.mjs b/bridge/server.mjs
+index 249fe70..8cf2c7e 100644
+--- a/bridge/server.mjs
++++ b/bridge/server.mjs
+@@ -33,7 +33,7 @@ import {
+   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
+   speechModelProblem, isWebPage, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
+   openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
+-import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION, WORK_IQ_PROGRAM } from './workiq.mjs';
++import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION, WORK_IQ_PROGRAM, LICENCE_FIRST } from './workiq.mjs';
+ import { workIqSetup } from './workiq-setup.mjs';
+ import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
+ import { makeProvider } from './providers.mjs';
+@@ -312,7 +312,8 @@ function lookUpFor(workIq) {
+   if (workIq?.via !== 'program') return null;
+   const shown = workIq.command.join(' ');
+   if (workIqProgram?.shown !== shown) { workIqProgram?.stop(); workIqProgram = toolProgram(workIq.command); }
+-  return programLookUp(workIqProgram, workIq);
++  const lookUp = programLookUp(workIqProgram, workIq), told = (f) => (...a) => f(...a).catch((e) => { if (e.message === LICENCE_FIRST) setUpWorkIq.noTerms(); throw e; });
++  return { ...lookUp, call: told(lookUp.call), check: told(lookUp.check) };      // the sentence names a button in Settings: it has to be there
+ }
+ function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
+ /** The terms, the sign-in and the check in Settings, each on its own press (workiq-setup.mjs). */
+diff --git a/bridge/test/settings.test.mjs b/bridge/test/settings.test.mjs
+index e3d7c66..b1e45b6 100644
+--- a/bridge/test/settings.test.mjs
++++ b/bridge/test/settings.test.mjs
+@@ -744,7 +744,7 @@ test('Save says what is still missing, and waits for the key and the Work IQ yes
+   // Work IQ asks for its yes when it is switched on, and not again while it is on
+   page.form.elements.provider.value = 'lmstudio'; $('workiq').checked = true; s.run('changed()'); assert.deepEqual(says(), ['To save, tick the box.', 'true']);
+   // then for the steps with Microsoft's program, and for none of them where they do not apply
+-  page.workIqNext = 'To save, check under Work IQ that it answers.'; $('workiq-ok').checked = true; s.run('changed()'); assert.deepEqual(says(), [page.workIqNext, 'true']); assert.equal(s.run('lacking()[0]'), 'workiq-setup-go');
++  page.workIqNext = 'To save, check under Work IQ that it answers.'; $('workiq-ok').checked = true; s.run('changed()'); assert.deepEqual(says(), [page.workIqNext, 'true']); assert.equal(s.run('lacking()[0]'), 'workiq-setup-next');
+   page.form.elements.workiqVia.value = 'lmstudio'; s.run('changed()'); assert.deepEqual(says(), ['Not saved yet', 'false']); page.form.elements.workiqVia.value = 'program';
+   page.settings.workIq.on = true; s.run('drawUnsaved()'); assert.deepEqual(says(), ['Not saved yet', 'false']);
+   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'); assert.match(js.slice(js.indexOf("form.addEventListener('submit'")), /const \[missing\] = lacking\(\);\s+if \(missing\) \{[^\n]*\$\(missing\)\.focus\(\); return; \}/, 'pressed all the same, it goes to what is missing');
+diff --git a/bridge/test/workiq-setup.test.mjs b/bridge/test/workiq-setup.test.mjs
+index 3dbe620..d47a115 100644
+--- a/bridge/test/workiq-setup.test.mjs
++++ b/bridge/test/workiq-setup.test.mjs
+@@ -242,9 +242,24 @@ test('the page: a tick taken back also stops the press that is still on its way,
+ test('the page: "Work IQ answered" is said once it came, not after the tick was taken back and not from an earlier time', async () => {
+   const p = await page(); p.now = { step: 'answered', doing: '', why: '' }; await p.part.look();
+   assert.doesNotMatch(p.says(), /answered/); assert.match(p.says(), /Microsoft may bill it/); assert.ok(p.button('Sign in to Microsoft again'), 'another account can be chosen');
+-  p.button('Check it').onclick(); await sleep(20); p.now = { step: 'answered', doing: '', why: '' }; await sleep(1100);
++  p.button('Check it').onclick(); await sleep(20); p.now = { step: 'answered', doing: '', why: '', went: 'check' }; await sleep(1100);
+   assert.match(p.says(), /Work IQ answered\. Press Save/);
+   p.part.stop(); p.part.draw(); assert.doesNotMatch(p.says(), /answered/);
+   p.button('Check it').onclick(); await sleep(20); p.down = true; await sleep(1100);
+   assert.match(p.says(), /CanUEven is not running/, 'closed in the middle: said, not waited for'); await p.part.stop(); p.down = false; p.now = { step: 'check', doing: '' }; await sleep(1100);
+ });
++
++test('the page: the keyboard is never brought onto the button that accepts, and a step is said to be done only when the computer says so', async () => {
++  const p = await page(); await p.part.look();
++  p.button('I set this up before: go to the check').onclick(); assert.notEqual(document.activeElement.tag, 'button', 'a held Enter asks nothing');
++  p.button('Back').onclick(); assert.notEqual(document.activeElement.tag, 'button', 'and accepts nothing');
++  const q = await page(); q.now = { step: 'check', doing: 'signin', why: '' }; await q.part.look(); q.now = { step: 'check', doing: '', why: '' }; await sleep(1100);
++  assert.doesNotMatch(q.says(), /sign-in is done/, 'stopped in another window, or CanUEven was opened again');
++});
++
++test('a save that finds the terms missing brings their button back', async () => {
++  const b = await bridge({ settings: 'WORK_IQ=1\nWORK_IQ_VIA=program\n' });
++  assert.equal((await b.ask('POST', 'settings', { provider: 'lmstudio', workIq: false })).status, 200);
++  assert.match((await b.ask('POST', 'settings', SAVE)).json.error, /press "I accept Microsoft's terms"/);
++  assert.equal((await b.ask('GET', 'workiq')).json.step, 'terms');
++});
+diff --git a/bridge/workiq-setup.mjs b/bridge/workiq-setup.mjs
+index 34cd614..e8352ee 100644
+--- a/bridge/workiq-setup.mjs
++++ b/bridge/workiq-setup.mjs
+@@ -77,7 +77,7 @@ export function whyNotStarted(e) {
+   if (/was not found on this computer/.test(e?.message ?? '')) return 'npx';
+   if (code === 'ENOSPC' || code === 'EDQUOT') return 'full';
+   if (/^E(?:401|403|407|451)$|CERT|SELF_SIGNED|UNABLE_TO/.test(code)) return 'blocked';
+-  if (/^(?:ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|ERR_SOCKET)/.test(code)) return 'offline';
++  if (/^(?:ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|ERR_SOCKET|FETCH_ERROR)/.test(code)) return 'offline';
+   if (/No compatible WorkIQ/i.test(words)) return 'unsupported';
+   if (/Failed to start WorkIQ|blocked by (?:group policy|your)|EACCES|EPERM/i.test(words)) return 'held';
+   return e?.slow || /did not start in time/.test(e?.message ?? '') ? 'slow' : 'silent';
+@@ -96,11 +96,11 @@ export const signInLine = (command) => `start "Microsoft sign-in" /wait cmd /s /
+ 
+ /** command(): the program's command as it is now. note(sentence): for the log. running(): started for a step, or not. */
+ export function workIqSetup({ command, note = () => {}, make = toolProgram, platform = process.platform, start = spawn, wait = WAIT }) {
+-  let step = 'terms', doing = null, why = '', signed = false, refused = false, passed = false;
++  let step = 'terms', doing = null, why = '', signed = false, refused = false, passed = false, went = '';      // went: the last step, if it ended well
+   const byHand = () => !commandFor(command(), ['auth', 'login']);
+   /** May Save start the program? A command of the owner's own is theirs: it has no steps here. */
+   const ready = () => passed || byHand();
+-  const view = () => ({ step, first: ready() ? '' : FIRST[step] ?? FIRST.check, doing: doing?.what ?? '', why: why && WHY[why], ...(byHand() ? { hand: true } : {}), ...(platform === 'win32' ? { windows: true } : {}) });
++  const view = () => ({ step, first: ready() ? '' : FIRST[step] ?? FIRST.check, doing: doing?.what ?? '', went, why: why && WHY[why], ...(byHand() ? { hand: true } : {}), ...(platform === 'win32' ? { windows: true } : {}) });
+ 
+   /** The program for one step. It goes when the step is over: the one that answers questions is another. */
+   async function withProgram(mine, use) {
+@@ -159,18 +159,20 @@ export function workIqSetup({ command, note = () => {}, make = toolProgram, plat
+     go(what) {
+       if (doing || byHand() || !steps[what] || (what === 'signin' && step === 'terms')) return view();      // no sign-in before the terms
+       const mine = doing = { what, stopped: false, gone: new AbortController(), program: null, child: null };
+-      why = '';
++      why = went = '';
+       mine.done = Promise.resolve().then(() => steps[what](mine)).catch(() => 'silent').then((kind) => {
+         if (mine.stopped) return;
+-        why = kind; doing = null;
++        why = kind; went = kind ? '' : what; doing = null;
+         note(kind ? `Work IQ, ${what}: ${WHY[kind]}` : { terms: "Microsoft's terms for Work IQ were accepted by a press in Settings", signin: 'The Microsoft sign-in window was closed', check: 'Work IQ answered the check' }[what]);
+       });
+       return view();
+     },
+     /** Called off by the person, or CanUEven is closing. What was reached before stays. */
+-    stop() { const mine = doing; if (mine) { mine.stopped = true; doing = null; why = mine.sent && step === 'terms' ? 'unsure' : ''; end(mine); } return view(); },
++    stop() { const mine = doing; if (mine) { mine.stopped = true; doing = null; went = ''; why = mine.sent && step === 'terms' ? 'unsure' : ''; end(mine); } return view(); },
+     /** Work IQ is in use through this program already: what is left is the check, unless that said the terms are missing. */
+     inUse() { if (refused) return; passed = true; if (step === 'terms' && !doing) step = 'check'; },
++    /** A question or a save was told that the terms are missing: their button comes next. */
++    noTerms() { refused = true; passed = false; if (!doing) { step = 'terms'; why = 'licence'; } },
+     ready,
+     done: () => doing?.done ?? Promise.resolve(),
+   };
