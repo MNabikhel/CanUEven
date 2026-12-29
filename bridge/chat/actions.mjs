@@ -176,6 +176,14 @@ const HERE_ALREADY = (state, _, { service }) => {
   const one = service && state.names.services.find((c) => c.service === service);
   return one ? say(`${one.name} is connected already. "Change" beside it shows what it may do.`, `${one.name} 已经连接了。旁边的“更改”里有它可以做的事。`, { place: 'connect.list' }) : null;
 };
+// "Hears better": one button while it is not on this computer, and the box when it is
+const BETTER = async (state, hands) => {
+  const { better, ownSpeech } = await hands.settings();
+  return ownSpeech ? say('Another speech model is set in the settings file, so "Hears better" cannot be chosen here.', '设置文件里设定了别的语音识别模型，所以这里不能选“听得更准”。', { none: true })
+    : state.better ? say('"Hears better" is on already. Settings, under Hearing, says whether it is in use yet.', '“听得更准”已经打开了。“设置”的“语音识别”里写着它是否已在使用。', { none: true })
+      : better?.here ? say('It is on this computer already: tick "Hears better", then press Save.', '它已经在这台电脑上了：请勾选“听得更准”，再按“保存”。')
+        : say('Read what stands there, then press "Set it up for me".', '请先阅读那里的说明，再按“帮我设置好”。');
+};
 const CALLED = { anthropic: 'Claude', openai: 'ChatGPT', copilot: 'GitHub Copilot' };
 const onCloud = (s) => isCloud(s.answers);
 
@@ -578,7 +586,7 @@ export const ACTIONS = {
   'work.on': press('work.iq', 'N3', 'Turn Work IQ on', say('Turn on Work IQ', '打开 Work IQ'), { holds: (s) => s.workIq, done: done('Work IQ is on.', 'Work IQ 已打开。') }),
   'work.way': press('work.iq', 'N3', 'Change how Work IQ is reached', say('Change the way to Work IQ', '更换 Work IQ 的方式'), { holds: (s) => s.workIq, done: done('Work IQ is reached the new way.', 'Work IQ 已换了方式。') }),
   'work.server': press('work.iq', 'N3', "Give Work IQ's name in LM Studio", say('Set the name', '填写名称'), { holds: (s) => s.workIq, done: done('Work IQ answers under that name.', 'Work IQ 用这个名称可以连上。') }),
-  'hearing.better': press('hearing.better', 'N4', 'Switch "Hears better" on; downloads 243 MB', say('Hear me better', '听得更准'), { holds: (s) => s.better, done: done('"Hears better" is on.', '“听得更准”已打开。') }),
+  'hearing.better': press('hearing.better', 'N4', 'Switch "Hears better" on; downloads 243 MB', say('Hear me better', '听得更准'), { holds: (s) => s.better, tell: BETTER, done: done('"Hears better" is on, and in use as soon as it is downloaded.', '“听得更准”已打开，下载好就开始使用。') }),
   'hearing.word-remove': press('hearing.words', '', 'Remove a word from My words', say('Remove a word', '删除词语')),
   'window.own': press('window.own', 'N5', 'Open in a window of its own; downloads about 100 MB', say('A window of its own', '单独的窗口'), { holds: (s) => s.window === 'own', done: done('From the next start, CanUEven has a window of its own.', '下次启动起，CanUEven 用单独的窗口。') }),
   'away.address': press('away.address', 'N17', 'Set an address for using it away from home', say('Use it away from home', '在外面使用'), { holds: (s) => s.away, done: done('The address is saved.', '地址已保存。') }),
@@ -601,7 +609,7 @@ export const ACTIONS = {
   'notes.encrypted-off': press('things.notes', '', 'Show notes over any connection', say('Allow any connection', '任何连接都可以')),
 
   // ---- show: nothing to press from here ------------------------------------------------------
-  'lm.open': show('home.choose', 'Open LM Studio', 'Open LM Studio once yourself, the way you open any program. CanUEven does the rest.', '请像打开别的程序一样打开一次 LM Studio，其余的由 CanUEven 完成。'),
+  'lm.open': show('home.choose', 'Open LM Studio', 'Open LM Studio yourself, the way you open any program. No window? Restart the computer and open LM Studio before CanUEven.', '请像打开别的程序一样打开 LM Studio。没有出现窗口？请重新启动电脑，先打开 LM Studio，再打开 CanUEven。'),
   'connect.program': show('connect.add', 'Connect a program on this computer', 'A program is connected only on the Connectors screen, where you see its whole command. It can do everything you can.', '程序只能在“连接”页面接入，在那里能看到完整的命令。它能做你能做的一切。'),
   'never.hand-settings': show('', 'Settings that are changed by hand in the settings file, such as logging questions', 'That cannot be changed from here. docs/guide.md says how to do it by hand, under "For developers".', '这个不能在这里改。docs/guide.md 的“For developers”一节写了怎样手动修改。'),
   'never.licence-signin': show('work.iq', 'Accept terms or sign in for the person', 'Accepting terms and signing in are yours to do. The commands are shown under Work IQ.', '接受条款和登录要你自己做。命令写在 Work IQ 下面。'),

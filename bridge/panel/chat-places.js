@@ -19,7 +19,7 @@ export const PLACES = {
   ...on('apps', 'go.apps apps.player-close apps.change apps.undo apps.fix apps.ideas apps.build-start apps.build-get apps.build-cloud apps.build-choose apps.for-computer apps.show-all apps.bring-back apps.computer-games apps.back'),
   ...on('things', 'go.things'),
   ...on('connectors', 'go.connectors connect.calendar connect.seen connect.other connect.program'),
-  ...on('settings', 'go.settings answers.key-check answers.key-remove answers.cloud-model answers.lm-start answers.lm-do answers.token answers.build-goes update.check update.get update.forget work.ok work.via work.server settings.save settings.undo'),
+  ...on('settings', 'go.settings answers.key-check answers.key-remove answers.cloud-model answers.lm-start answers.lm-do answers.lm-window answers.token answers.build-goes update.check update.get update.forget work.ok work.via work.server settings.save settings.undo'),
   // a button on a screen: it is marked where it stands, on the screen that holds it
   'home.show-code': { screen: 'home' },
 };

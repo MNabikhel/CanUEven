@@ -793,7 +793,16 @@ const homeDrawn = () => {
 };
 let homeKey = '';                          // what the first screen shows: drawn again when the minute, a line or the language changes it
 const homeKeyOf = (picture) => (picture ? JSON.stringify(picture) : homeText());
-const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = homeKeyOf(picture); return show(homeText(), { talks: Boolean(health), ...(picture ? { picture } : {}), ...options }); };
+const showHome = (options = {}) => {
+  const picture = homeDrawn(), news = started && otherAi(); homeKey = homeKeyOf(picture);
+  const taken = show(homeText(), { talks: Boolean(health), ...(picture ? { picture } : {}), ...options, ...(news ? { stays: true } : {}) });
+  if (news) { newAiTo = performance.now() + LATE_MOST_MS; taken.then((ok) => { if (ok) newAiTo = performance.now() + LATE_LONG_MS; }); }
+  return taken;
+};
+/** Does the first screen on the glasses still say that another AI is ready than the one that answers now? They are redrawn a little later than
+ *  the page hears of a change, or not at all while they ask "leave?". A tap was then meant for the AI they name, and starts nothing: they say first who it is now. */
+let newAiTo = 0;                           // until then a tap can still be meant for the one that stood there before
+const otherAi = () => { const text = $('lens').textContent, there = ['en', 'zh', 'zh-Hant'].map((lang) => voiceWords(lang).ready.findIndex((words) => text.includes(words))).find((kind) => kind >= 0); return Boolean(health) && there !== undefined && there !== readyKind(); };
 // ("Nothing was recorded" is a message over it: a double tap there goes to the first screen, as from any message)
 const isHome = () => !cardShown && !tools.open && !Object.values(NOTHING_RECORDED).some((t) => $('lens').textContent.endsWith(t)) && (/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, |Work IQ 开着|Work IQ 開著|The model is loading|模型正在载入|模型正在載入)/.test($('lens').textContent) || saysReady($('lens').textContent));
 setInterval(() => {
@@ -1298,6 +1307,7 @@ async function toggle() {
       checkHealth().then(upToDate);                                        // it may be back: then "ready" takes its place
       return;
     }
+    if (started && isHome() && (otherAi() || performance.now() < newAiTo)) { if (otherAi()) goHome(); return; }      // see otherAi
     endTool();
     bytes = 0; words = '';
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();

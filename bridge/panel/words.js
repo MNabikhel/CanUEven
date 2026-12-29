@@ -168,6 +168,7 @@ export const ZH = {
   'Use {n} instead: a key is saved': '改用 {n}：已保存密钥',
   'Use {n}': '使用 {n}',
   'Done': '完成',
+  'Nothing was sent, because your choice of who builds your apps is not saved yet. On Apps, press "{b}" first. Or press Esc in that choice to leave it as it was.': '什么都没有发送，因为由谁制作应用的选择还没有保存。请先在“应用”里按“{b}”。想保持原样，就在那里按 Esc 键。',
   'The key works.': '密钥可用。',
   'The key works. Tick the box to go on.': '密钥可用。勾选方框后继续。',
   'Say what you want. The AI builds it for your glasses.': '说出你想要什么，AI 就为你的眼镜做出来。', 'Say what you want, and it is made for your glasses.': '说出你想要什么，就会为你的眼镜做出来。', 'This app needs an AI, so nothing was built.': '这个应用需要 AI，所以没有做成。', 'Hide this': '收起',

@@ -2454,6 +2454,19 @@ test('glasses: the name changes in the middle of a question: it goes out under t
   assert.deepEqual(r.fetches.filter((f) => /^ask-/.test(f.route)).map((f) => f.shown), ['here', 'OpenAI']);
 });
 
+test('glasses: a first screen that still names the AI from before: a tap shows the right one first, and only the next tap listens', async () => {
+  await runPage({ beatMs: 400, recheckMs: 400, health: [{}], steps: async (page) => {
+    const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+    await page.until('ready', () => page.last().startsWith('Local AI ready.'));
+    page.doubleTap(); await page.wait(200);                       // "leave?", and the person stays: nothing is drawn until they touch
+    page.opts.health = [cloud]; await page.until('the cloud is named on the phone', () => document.title === 'CanUEven (cloud AI)');
+    if (!page.last().startsWith('Local AI ready.')) throw new Error('drawn over the question: ' + page.last());
+    page.tap(); await page.until('the cloud is named on the glasses', () => page.last().startsWith('Cloud AI ready.'));
+    await page.wait(1400); if (page.drawn().some((t) => t.startsWith('Listening'))) throw new Error('the first tap listened');
+    page.tap(); await page.until('listening', () => page.last().startsWith('Listening'));
+  } });
+});
+
 test('another AI chosen in the middle of a turn: what was begun goes out under the name it was begun with, also in a second request; the next one under the new', async () => {
   const say = (more, name) => ({ say: { ok: true, llm: { ok: true, model: 'far', ...(name ? { cloud: true, provider: name } : {}) }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false }, ...more } });
   const HELP = { kind: 'touch', do: 'help', lang: 'en', groups: [{ id: 'apps', icon: 'spark', title: 'Your apps', about: 'a', items: [{ say: 'Show my apps', about: 'b' }, { say: 'Make me an app that ...', start: 'Make me an app that ...', like: 'counts my push-ups', about: 'c' }] }] };
@@ -2471,6 +2484,21 @@ test('another AI chosen in the middle of a turn: what was begun goes out under t
     const near = more.near ?? say({}), r = await runPage({ beatMs: way === 'typed' ? 60000 : 150, recheckMs: 60000, health: [near], far: say(near.say.workIqAt ? { workIqAt: 1 } : {}, 'OpenAI'), ...more, steps: `async (page) => { await page.until('ready', () => /ready/.test(page.last())); ${steps} }` });
     assert.equal(r.failed, null, way);
     assert.deepEqual(r.fetches.filter((f) => /^(?:ask-|do\/touch-hear)/.test(f.route)).map((f) => f.shown), want, way);
+  }
+});
+
+test('glasses that still say "Local AI ready.": a tap or a hold sends nothing to the company chosen since; they name it first', async () => {
+  const far = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+  const chosen = `page.opts.health = [page.opts.far]; await page.until('the cloud is named on the phone', () => document.title === 'CanUEven (cloud AI)');`;
+  for (const [way, before, meant] of [
+    ['the glasses asked "leave?", and draw nothing meanwhile', 'page.doubleTap(); await page.wait(50);', 'await page.wait(1500);'],
+    ['a tap before the first screen is drawn again', '', ''],
+    ['the new screen is still on its way to the glasses', `const slow = Promise.withResolvers?.() ?? (() => { const o = {}; o.promise = new Promise((r) => { o.resolve = r; }); return o; })(); page.draw = async (text) => { if (/Cloud AI/.test(text)) await slow.promise; return true; };`, `await page.until('being drawn', () => document.getElementById('lens').textContent.includes('Cloud AI ready.')); await page.wait(1500); page.after9 = slow.resolve;`],
+  ]) for (const touch of ['tap', 'hold']) {
+    const r = await runPage({ beatMs: 150, recheckMs: 60000, lateTaps: true, health: [{}], far, steps: `async (page) => { const lens = () => document.getElementById('lens').textContent; await page.until('ready', () => /Local AI ready/.test(lens())); await page.wait(50);
+      ${before} ${chosen} ${meant} page.${touch}(); await page.wait(300); if (page.calls('audioControl').some((c) => c.data.isOpen)) throw new Error('the microphone went on: ${way.replaceAll('"', '')}, ${touch}'); ${touch === 'hold' ? 'page.letGo();' : ''} page.after9?.();
+      await page.until('the glasses name it', () => lens().includes('Cloud AI ready.')); await page.wait(1400); page.tap(); await page.until('listening', () => /^Listening/.test(lens())); page.audio([1, 2, 3]); page.tap(); await page.until('sent', () => page.asked().length); }` });
+    assert.equal(r.failed, null, `${way}, ${touch}`); assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.shown), ['OpenAI'], way);
   }
 });
 

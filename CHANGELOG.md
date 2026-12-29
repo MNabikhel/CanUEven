@@ -4,6 +4,34 @@ The version of your copy is shown at the bottom left of the app, and under
 **Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
 see [Updating CanUEven](README.md#updating-canueven).
 
+## 0.7.1
+
+A small version with repairs. It is still a beta: nobody has used it on real glasses yet. If you have 0.7.0, you need
+not scan the code again. Coming from an older one, read first what stands under 0.7.0.
+
+- **"Hears better" is set up with one press.** In **Settings**, under **Hearing**, read the lines about its licence and press
+  **Set it up for me (243 MB)**. CanUEven switches it on, saves that and downloads it. How far it is stands in the same
+  place, and "In use." at the end. The links there are only for reading.
+- **A network that refuses the speech model is asked once.** Before, CanUEven asked again every few minutes and with every
+  spoken question, which a company may record each time. Now it asks again only after the next start, or when you
+  choose "Hears better" anew or press **Try again** there. Your glasses say the real reason, no longer "Getting the speech
+  model ready".
+- **The phone says sooner which AI answers.** After a change from the AI on your computer to ChatGPT or Claude, the phone's
+  page could say "local AI" for up to half a minute, and what you asked in that time went to the company. Now the page
+  changes within about a second, or when you have finished speaking. A question from a page that still names another AI
+  is held back, and you read, for example, "Your AI is OpenAI now. Ask again to send this there." A timer needs no AI and is set.
+  If the glasses still show the name from before, the first tap shows the right one, and only the next tap listens.
+- **"Build it" waits until your choice is saved.** If you had marked another choice of who builds your apps, but not saved it,
+  your wish still went to the one from before, which could be a company. Now nothing is sent. Your words stay in the field,
+  and the screen says which button to press first. The same goes for changing an app.
+- **Last Time: a tap after a question no longer notes a time.** When you asked "When did I last take my pill?" in the open app, the
+  next tap noted the pill as taken now. Now the answer is only shown, and a tap leads to the list. If you asked it such
+  questions before, look through its list for times that are not true.
+- **LM Studio opens with its window.** When CanUEven starts it, you now see it, and it stays open when CanUEven closes. Before, it
+  ran hidden and could not always be opened. Minimise its window rather than close it: closing it can stop the answers.
+  A tick in **Settings** brings back the start without a window. If LM Studio still runs hidden from before, restart the
+  computer once. This was tried with the real LM Studio on Linux only.
+
 ## 0.7.0
 
 This is a beta: nobody has used it on real glasses yet.

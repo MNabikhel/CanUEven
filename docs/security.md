@@ -939,4 +939,4 @@ made-up data only, and say only that you found a way around a guarantee, not how
 
 These rules were checked with automated tests and stand-ins, and by reading the code. Nobody has
 tried them by hand with real glasses, a paid AI service, LM Studio's own window, a real Microsoft
-sign-in, a real connected account, or on Windows or a Mac.
+sign-in, a real connected account, or on a Mac. One person has used CanUEven on Windows, but did not go through these rules.

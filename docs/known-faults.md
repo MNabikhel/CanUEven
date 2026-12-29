@@ -1,11 +1,11 @@
-# Known faults of version 0.7.0
+# Known faults of version 0.7.1
 
 These are things we know go wrong. They were found by trying sentences on the app's own code and on the
 screens of the glasses as the code draws them (a few on the computer's page in a web browser), with a
 stand-in for the AI and made-up data. A "stand-in" is a small program that answers in place of the real
 thing. No real glasses were used. Only what is said below about sentences in your own words comes from a
 real AI, one small model; what others do is not known. The list was made for version 0.6.0 and gone through
-again for this one. Entries marked "not tried again" are carried over. There can be faults that are not on it.
+again for 0.7.0. For 0.7.1 only what that version changed was looked at again. Entries marked "not tried again" are carried over. There can be faults that are not on it.
 
 **What helps most:** look at the screen after you ask for a change. Where "undo" does not bring something
 back, say or type the change again.
@@ -44,8 +44,6 @@ back, say or type the change again.
   names. Say each name before its time: "set two timers rice ten minutes and pasta twenty minutes".
 - "Delete the push-up app" or "open my push-up app" when the app is called "Push-Up Counter": it says there
   is no app "push-up". Use the app's full name.
-- When no speech model is on the computer yet and the network refuses the download, the glasses go on saying "Getting the
-  speech model ready". **Settings** says the real reason.
 - After five questions typed on the computer, "put that on my computer" on the glasses says there is no answer. Ask
   again on the glasses first.
 - "Keep it" typed under "Keep this?" says there is no answer to keep. Press the button. With a long note, scroll inside
@@ -165,7 +163,14 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - After you choose to delete on the warning screen before ChatGPT or Claude, timers and lists can stay on the
   glasses for up to 30 seconds (not tried again).
 
+- **Last Time:** its screen "Did you do it now?" is open, you ask it a question, and the answer goes away after about 4
+  seconds. A tap in that moment notes the entry on the screen as done now.
+- **Last Time,** asked while it is closed: the answer is right, but a tap then opens the list on the newest entry.
+
 ## Privacy and smaller things (not tried again)
+
+- The chat on the computer, open in a second window, can say "Answered on this computer." for 3 to 4 seconds after you
+  chose ChatGPT or Claude. What you ask in that time goes to that company.
 
 - A wish for an app with something private in it is noticed only by a list of words. "I have diabetes", said
   in answer to the app maker's question, goes to the company you chose.

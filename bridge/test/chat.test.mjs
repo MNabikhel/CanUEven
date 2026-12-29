@@ -651,6 +651,16 @@ test('with no AI the nearest help is shown, its buttons show the others, and not
   assert.deepEqual(s.did.saved, []);
 });
 
+test('"hear me better" names what there is to press: the button, the box when the model is here already, or nothing', async () => {
+  const s = standIn({ rules: () => ({ action: 'hearing.better', values: {} }) }), said = async (settings) => { Object.assign(s.world.settings, settings); return s.engine.say({ text: 'hear me better', language: 'en' }, {}); };
+  const set = await said({ betterHearing: false, better: { here: false } });
+  assert.match(set.text, /press "Set it up for me"/); assert.equal(set.press.place, 'hearing.better');
+  assert.match((await said({ better: { here: true } })).text, /tick "Hears better".*press Save/);
+  for (const [settings, words] of [[{ betterHearing: true }, /is on already/], [{ betterHearing: false, ownSpeech: 'STT_URL' }, /Another speech model is set in the settings file/]]) {
+    const line = await said(settings); assert.match(line.text, words); assert.equal(line.press, undefined);
+  }
+  assert.deepEqual(s.did.saved, []);
+});
 test('a wish about something on a screen opens it, and changes nothing', async () => {
   const WISHES = [['go back to the free one on my computer', 'answers.from'], ['make it think harder before answering', 'answers.think'], ['我主要说中文', 'hearing.language'],
     ['it keeps mishearing me, make it hear better', 'hearing.better'], ['stop it sending before i am done', 'hearing.pause'], ['让它自己开一个窗口', 'window.own'],

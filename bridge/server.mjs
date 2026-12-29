@@ -31,7 +31,7 @@ import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
-  speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
+  speechModelProblem, isWebPage, isRefusal, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
   openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, AT_START, whisperFeatures, phonePage, phonePages } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
@@ -1141,7 +1141,7 @@ function lmStudioNow(serverOn) {
   lmAwaited = !serverOn && is !== 'ready' && lmAwaited !== false;
   if (!came || env.START_LM_STUDIO === '0') return is;
   log('LM Studio is here now: asking it to start its server');
-  startLmStudio(cfg.llmUrl).then((r) => { noteLmStart(r.running ? '' : r.why); if (r.running && !cfg.provider.cloud) return loadModel(); }).catch(() => {});
+  startLmStudio(cfg.llmUrl, { settleMs: 20000 }).then((r) => { noteLmStart(r.running ? '' : r.why); if (r.running && !cfg.provider.cloud) return loadModel(); }).catch(() => {});
   return is;
 }
 /** The models offered for a download: when LM Studio has none, or only ones too big for this computer and nothing was
@@ -1217,12 +1217,15 @@ async function startLmFetch(which = 'usual') {
 const speechModels = new Map();            // model name -> promise of { hear, live }
 // A failed download is not tried again for a while: the screens check the status every few
 // seconds, and a blocked download on a company network can be recorded each time. Memory only.
+// A network that said no is not asked again at all, not for a spoken question either: only after the
+// next start, or when "Hears better" is chosen anew or "Try again" is pressed.
 const speechRetry = retryLater({ waitMs: 5 * 60 * 1000 });
+const heldBack = (name, force) => { const e = speechRetry.blocked(name); return e && (!force || e.refused) ? e : null; };
 const downloadStarts = new Map();          // model name -> promise that resolves if its download begins
 const downloading = new Map();             // models being downloaded right now -> how much is here, 0 to 1 (null: not known)
 /** The built-in speech-to-text, ready to use: hear(audio, { languages, words }) answers
  *  { text, until }, and live says whether it is quick enough to listen along.
- *  force: a spoken question tries the download at once, even within the wait. */
+ *  force: a spoken question tries the download at once, even within the wait (not one that was refused). */
 function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   if (speechModels.has(name)) return speechModels.get(name);
   let started;
@@ -1243,10 +1246,16 @@ function letStandardGo() {
 }
 let proxyMet = '';                                        // what the proxy did to the last download: the library drops it
 /** The download of a speech model goes through the computer's proxy, where one is set (proxy.mjs). */
-const speechGet = (input, init) => netFetch(input, init).catch((e) => { proxyMet = e.proxyKind ?? proxyMet; throw e; });
+const speechGet = (name) => async (input, init) => {
+  try {
+    const r = await netFetch(input, init);
+    if (r.ok && downloading.get(name) === null) downloading.set(name, 0);  // it is really on its way
+    return r;
+  } catch (e) { proxyMet = e.proxyKind ?? proxyMet; throw e; }
+};
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {
-  const before = force ? null : speechRetry.blocked(name);
+  const before = heldBack(name, force);
   if (before) throw before;                                               // it failed a moment ago: not again on every status check
   const mb = megabytes(name);
   console.log(`Downloading the speech model ${name} from huggingface.co (one time${mb ? `, about ${mb} MB` : ''})...`);
@@ -1258,7 +1267,8 @@ async function fetchSpeech(name, force, started, get) {
     if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
     // the library's own words ("fetch failed") say nothing to a person: they go to this window only
     if (!e?.notOpened) console.log(`The speech model download failed: ${withoutPaths(e?.message ?? e)}`);
-    const plain = e?.notOpened ? e : new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind: e?.proxyKind ?? e?.cause?.proxyKind ?? proxyMet }));
+    const why = [e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), proxyKind = e?.proxyKind ?? e?.cause?.proxyKind ?? proxyMet;
+    const plain = e?.notOpened ? e : Object.assign(new Error(speechModelProblem(why, name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind, button: name === MODEL.name })), { refused: isRefusal(why, proxyKind) });
     speechRetry.failed(name, plain);
     console.log(`Speech-to-text: NOT READY. ${plain.message}`);
     throw plain;
@@ -1285,7 +1295,7 @@ async function betterSpeech(name, force, started) {
   const folder = path.join(paths.models, MODEL.folder);
   const choice = betterChoice = new AbortController(), wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
   const fetched = !modelHere(folder, MODEL);
-  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, get: speechGet, signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
+  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, get: speechGet(name), signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
   let speech, silent = false;
   try {
     speech = await openModel(folder, ort);
@@ -1376,14 +1386,14 @@ function removeWebPages(folder) {
 let whisperRepaired = false;                                              // the large files: once per start
 const THEIRS_WAIT_MS = 10000;                                             // for the file a model in STT_MODEL lacks
 async function whisper(name, force, started) {
-  const before = force ? null : speechRetry.blocked(name);
+  const before = heldBack(name, force);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
   const cannot = (e) => { const plain = notOpened(e); speechRetry.failed(name, plain); return plain; };
   let tf;
   try { tf = await import('@huggingface/transformers'); } catch (e) { throw await noSpeechPart(e); }
   hearFileErrors();
   tf.env.cacheDir = paths.models;
-  tf.env.fetch = speechGet;
+  tf.env.fetch = speechGet(name);
   const load = () => (name === WHISPER ? openQuick(tf, name) : tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' }));   // any other model is theirs: opened as it always was
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
@@ -1487,10 +1497,15 @@ function gettingReady(name) {
   const part = downloading.get(name), mb = megabytes(name);
   return `Getting the speech model ready (a one-time download${mb ? ` of about ${mb} MB${part ? `, ${Math.floor(part * 100)}% done` : ''}` : ''}). Typed questions already work.`;
 }
-/** The model, or an error that says it is being downloaded: nobody waits minutes in front of "Thinking...". */
+/** The model, or an error that says it is being downloaded: nobody waits minutes in front of "Thinking...".
+ *  After a download that failed, "on its way" is said only if something arrives; else why it failed. */
+const ARRIVES_MS = 3000;
 async function readyAtOnce(name) {
+  const failed = speechRetry.last(name);
   const ready = builtInAsr(name, { force: true });                        // a question may try a failed download again at once
   await Promise.race([ready.catch(() => {}), downloadStarts.get(name)]);
+  for (let i = 0; failed && i < ARRIVES_MS / 50 && downloading.has(name) && downloading.get(name) === null; i++) await Promise.race([ready.catch(() => {}), new Promise((r) => { setTimeout(r, 50); })]);
+  if (failed && downloading.has(name) && downloading.get(name) === null) { ready.catch(() => {}); throw failed; }
   if (downloading.has(name)) { ready.catch(() => {}); throw Object.assign(new Error(gettingReady(name)), { soon: true }); }
   return ready;
 }
@@ -1810,6 +1825,7 @@ async function health(quick = false) {
     out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
   finally { clearTimeout(timer); }
+  if (sttMode === 'built-in' && sttModel === MODEL.name && speechRetry.last(sttModel) && !downloading.has(sttModel)) out.stt.failed = true;   // Settings has "Try again"
   out.ok = out.llm.ok && out.stt.ok;
   return out;
 }
@@ -1953,7 +1969,10 @@ async function applySettingsNow(input, overtaken) {
     if (!downloading.has(MODEL.name)) speechModels.delete(MODEL.name);    // a download stops by itself (betterSpeech); there is never a second one next to it
     speechRetry.clear(MODEL.name);
   }
-  else if (cfg.sttMode === 'built-in') builtInAsr(MODEL.name).catch(() => {});   // chosen: the download starts now, not at the first question
+  else if (cfg.sttMode === 'built-in') {
+    if (input.setUpHearing === true) speechRetry.clear(MODEL.name);       // pressed for: also a network that said no is asked once more
+    builtInAsr(MODEL.name).catch(() => {});                               // chosen: the download starts now, not at the first question
+  }
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
   if (otherWorkIq) { dropCarried(); forgetAll('settings'); }                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
@@ -1976,7 +1995,7 @@ const settingsNow = async (quick = false) => {
     clearTimeout(soon);
   } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), better: { name: MODEL.name, here: modelHere(path.join(paths.models, MODEL.folder), MODEL) }, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)]).concat(view.copilotModel ? [[view.copilotModel, `${nameOf(view.copilotModel)} (${makerOf(view.copilotModel)})`]] : [])), builds: { cloud, name, company }, copilot: partView(paths.local), window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
