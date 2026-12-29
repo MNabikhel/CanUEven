@@ -170,7 +170,7 @@ test("steps: a step's timer that was taken away is offered again, and only one t
   }
   // misheard: only what that request started goes, the timer of the step runs on
   const misheard = started(); misheard.tools.take(T('start', { seconds: 300, label: '' })); misheard.tools.take(T('stop', { instead: [{ seconds: 300, label: '' }] })); assert.match(back(misheard), /Timer: 8:00 left/);
-  for (const [how, end] of [['a tap', (g) => g.tools.tap()], ['a double tap', (g) => g.tools.close()], ['the glasses taken off', (g) => g.tools.away()], ['a minute more, then stopped', (g) => { g.tools.up(); g.tools.take(T('stop')); }]]) {
+  for (const [how, end] of [['a tap', (g) => g.tools.tap()], ['a double tap', (g) => g.tools.close()], ['the glasses taken off', (g) => { g.pass(1); g.tools.away(); }], ['a minute more, then stopped', (g) => { g.tools.up(); g.tools.take(T('stop')); }]]) {
     const g = started(); g.pass(480); assert.match(g.screen, /Time's up/); end(g);
     assert.match(back(g), /Timer: done\nTap: ask {3}Down: next$/, how);
   }
