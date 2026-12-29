@@ -112,3 +112,19 @@ test('Meeting Pilot uses points that were said beforehand for 12 hours, as docs/
     assert.equal(a.kept.meeting.points.length, points, `${hours} hours later`);
   }
 });
+
+test('an answer that lies over the app is what "go on" and "pause" are said to, until the app is back on the display', async (t) => {
+  const g = await together();
+  t.after(() => g.close());
+  const low = () => g.screen().split('\n').at(-1);
+  await g.say('open Focus Tree'); await g.pass(4); await g.tap(); await g.pass(2);
+  await new Promise((r) => setTimeout(r, 1100));                          // the app takes no second touch in the same second
+  assert.match(low(), /pause/i);
+  await g.say('what is a good name for a cat'); assert.equal(g.tools.open, '');
+  for (const said of ['pause', 'go on', '暂停']) {
+    const r = await g.say(said); await g.pass(1);
+    assert.equal(r.tool?.kind === 'app' && r.tool.do === 'run', false, `${said}: the answer is on the display`); assert.equal(g.tools.about?.run, undefined);
+  }
+  assert.ok(g.tools.goBack()); await g.pass(2); assert.match(low(), /pause/i, 'the tree went on growing');
+  await g.say('pause'); await g.pass(2); assert.match(low(), /go on|continue/i, 'back on the display it hears its own words again');
+});

@@ -92,6 +92,7 @@ export default {
     /** A page that can say when something is really on the display is waited for: pictures take their time. */
     const seemsSeen = (run) => { if (!confirms) seenNow(run); };
     const session = () => (it?.mode === 'run' ? it : under);
+    const shows = () => it?.mode === 'run' && !it.asked;      // the app itself is on the display: no answer, list or reminder over it
     /** This app is no longer wanted here: the microphone goes off, and the computer closes it. */
     function drop(run) {
       if (!run || run.over) return;
@@ -450,7 +451,7 @@ export default {
       passes: () => passing && now() - passingAt < PASS_MS,
       empty: () => !it || passing,
       /** The app a question is asked over. On a visit no app is open. */
-      about: () => (it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name, run: session().view?.id } : null),
+      about: () => (it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name, run: shows() ? session().view?.id : undefined } : null),
       comesUp() { if (it?.mode !== 'visit' && it?.mode !== 'list') passing = false; if (!it && lineNow()) begin({ id: line.app, name: line.name }, line.lang); else if (it?.mode === 'run') {
         it.asked = false; it.retryAt = 0;
         if (it.shut) it = anew(it);
