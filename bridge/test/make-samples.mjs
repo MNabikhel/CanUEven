@@ -16,7 +16,7 @@ const HOW = {
   'focus-tree': { steps: [], pick: 0 },
   'friend-sky': { steps: [], pick: 0 },
   habits: { steps: ['down', 'tap', 'tap'] },
-  'last-time': { steps: [(lang) => say('fed the baby 40 minutes ago', '40分钟前喂了宝宝')(lang).slice(0, 1), { wait: 3000 }, 'tap'] },
+  'last-time': { steps: [say('fed the baby 40 minutes ago', '40分钟前喂了宝宝'), { wait: 3000 }, 'tap'] },
   'look-up': { steps: [say('London', '伦敦')] },
   'meeting-pilot': { steps: [], pick: -1 },
   'mind-reader': { steps: [], pick: 0 },
