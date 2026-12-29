@@ -167,6 +167,13 @@ function openProgram(file) {
     } catch (e) { failed(e); }
   });
 }
+/** One that runs already is left alone, and nobody can see from here whether it is hidden (one that an older CanUEven started is): said, with the way out. */
+const sayAlreadyOpen = () => console.log(say(process.platform === 'win32' ? 'LM Studio was already running, so CanUEven did not open it. If you do not see its window: press Ctrl+Shift+Esc, choose LM Studio, press "End task", then open LM Studio again.'
+  : 'LM Studio was already running, so CanUEven did not open it. If you do not see its window: quit LM Studio, then open it again.'));
+/** For a start at which the server answers already: the same words, if it is LM Studio and its window is wanted. */
+export async function lookForWindow() {
+  if (process.env.LM_STUDIO_WINDOW !== '0' && process.env.START_LM_STUDIO !== '0' && lmStudioState() === 'ready' && await lmStudioRuns() === 'open') sayAlreadyOpen();
+}
 /** Is LM Studio running, with or without its server? 'open', 'closed', 'blocked' (this computer refuses lms), or 'unknown'
  *  (no lms, or an older one). The one question lms answers without starting LM Studio itself. */
 async function lmStudioRuns() {
@@ -183,6 +190,7 @@ async function openFirst(llmUrl, until, settleMs) {
   let is = await lmStudioRuns();
   while (is === 'closed' && Date.now() - from < settleMs) { await sleep(700); is = await lmStudioRuns(); }
   if (is === 'blocked') return REFUSED;                                   // said, and not tried again
+  if (is === 'open' && !settleMs) sayAlreadyOpen();
   if (is === 'open' || (is === 'unknown' && settleMs)) return null;
   if (!stillThere()) {
     if (lmStudioState() !== 'ready') return null;                         // never opened yet: the first time is the person's, as Home says

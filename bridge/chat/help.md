@@ -57,8 +57,8 @@ place: home.model
 when: lm!=none, lm!=unopened
 ask: i cant open lm studio; lm studio does not open; lm studio wont open; lm studio has no window; where is the lm studio window; lm studio is in task manager but there is no window
 问: lm studio 打不开; 打不开 lm studio; lm studio 没有窗口; lm studio 的窗口在哪里
-en: It may be running without its window. Restart the computer, and open LM Studio before CanUEven.
-zh: 它可能在没有窗口的情况下运行。请重新启动电脑，先打开 LM Studio，再打开 CanUEven。
+en: It may be running without its window. On Windows press Ctrl+Shift+Esc, choose LM Studio, press End task, and open it again. On a Mac or Linux quit it first.
+zh: 它可能在没有窗口的情况下运行。在 Windows 上按 Ctrl+Shift+Esc，选择 LM Studio，按“结束任务”，再重新打开。在 Mac 或 Linux 上请先退出它。
 place: answers.model
 
 ## lm-model

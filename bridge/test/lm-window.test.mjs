@@ -114,7 +114,8 @@ test('an LM Studio that is open already is not opened again; one the person open
   const [a, b] = await Promise.all([start(t, open, ports[0]), start(t, soon, ports[1], { options: { settleMs: 20000 } })]);
   assert.equal(a.running, true, a.why); assert.deepEqual(open.noStatus(), ['opened', `lms server start --port ${ports[0]}`]);
   assert.equal(b.running, true, b.why); assert.deepEqual(soon.noStatus(), ['opened', `lms server start --port ${ports[1]}`]);
-  assert.equal(a.said.trim() + b.said.trim(), '', 'nothing was opened, so nothing is said');
+  assert.match(a.said.trim(), /^LM Studio was already running, so CanUEven did not open it\. If you do not see its window: [^\n]*open (?:it|LM Studio) again\.$/, 'it could be hidden: the way out is said, once');
+  assert.equal(b.said.trim(), '', 'Home looks by itself every now and then, and says nothing');
 });
 
 test('a program that is not there or fails: lms is asked as before', scripts, async (t) => {
@@ -176,6 +177,21 @@ test('the whole start: LM Studio opens and stays; nothing opens for a cloud serv
   await until('lms being asked', () => old.pc.log().length); await sleep(1500);
   for (const [i, r] of quiet.entries()) assert.deepEqual(r.pc.log(), [], `nothing, ${i}`);
   assert.deepEqual(old.pc.log(), [`lms server start --port ${old.port}`, 'HIDDEN'], 'exactly what it did before'); assert.doesNotMatch(old.said, /Opening LM Studio/);
+});
+
+test('LM Studio answers already when CanUEven starts: the way to its window is said, but not when it is not wanted, or when another program answers', scripts, async (t) => {
+  const server = http.createServer((q, a) => { a.setHeader('Content-Type', 'application/json'); a.end('{"data":[]}'); }); await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}/v1`, runs = computer(t), other = computer(t); fs.writeFileSync(path.join(runs.dir, 'up'), '1');
+  const run = async (pc, name, extra) => {
+    const home = path.join(pc.home, name); fs.mkdirSync(home); let said = '';
+    const child = spawn(process.execPath, [path.join(bridge, 'start.mjs')], { detached: true, env: pc.env({ DATA_DIR: home, SETTINGS_FILE: path.join(home, 'settings.env'), PORT: String(await freePort()), HOST: '127.0.0.1',
+      BRIDGE_TOKEN: 'test-key-0123456789abcdefghijklmn', OPEN_BROWSER: '0', STT_CMD: 'x', LLM_URL: url, ...extra }) });
+    for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { said += d; }); t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* it has ended */ } });
+    await until('the bridge', () => /App screen|Leave this window open/.test(said), 30000).catch((e) => { throw new Error(`${e.message}\n${said}`); }); await sleep(1500); return said;
+  };
+  const [on, off, none] = await Promise.all([run(runs, 'a', {}), run(runs, 'b', { LM_STUDIO_WINDOW: '0' }), run(other, 'c', {})]), words = /LM Studio was already running/g;
+  assert.equal(on.match(words)?.length, 1, on); assert.doesNotMatch(off, words); assert.doesNotMatch(none, words);
+  assert.ok(![...runs.log(), ...other.log()].some((l) => /^opened|server start/.test(l)), 'and nothing is started');
 });
 
 test('the setting: on unless it was switched off, and left alone while a cloud service is chosen', () => {
