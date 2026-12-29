@@ -82,6 +82,7 @@ export const NAMES = {
   "answers.model": ["The model that answers", "回答问题的模型"],
   "answers.lm-start": ["Start LM Studio's server", "启动 LM Studio 的服务器"],
   "answers.lm-do": ["Where the answers come from", "回答来自哪里"],
+  "answers.lm-window": ["Open LM Studio's window", "打开 LM Studio 的窗口"],
   "answers.token": ["Where the answers come from", "回答来自哪里"],
   "answers.build-goes": ["Choose the model that builds apps", "选择制作应用的模型"],
   "answers.think": ["Thinking", "思考"],

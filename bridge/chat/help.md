@@ -53,6 +53,13 @@ en: Open LM Studio, go to the Developer tab and switch the server on. If a secur
 zh: 请打开 LM Studio，进入 Developer 页，把服务器打开。公司电脑上如果被安全设置拦下，请咨询 IT 部门。
 place: home.model
 
+## lm-no-window
+ask: i cant open lm studio; lm studio does not open; lm studio wont open; lm studio has no window; where is the lm studio window; lm studio is in task manager but there is no window
+问: lm studio 打不开; 打不开 lm studio; lm studio 没有窗口; lm studio 的窗口在哪里
+en: It may be running without its window. Restart the computer, and open LM Studio before CanUEven.
+zh: 它可能在没有窗口的情况下运行。请重新启动电脑，先打开 LM Studio，再打开 CanUEven。
+place: answers.model
+
 ## lm-model
 when: lm=no-model
 ask: no chat model; there is no model; which model do i download; model list is empty; no model in lm studio; how do i get a model

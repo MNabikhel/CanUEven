@@ -1239,9 +1239,9 @@ test('says so plainly when LM Studio is not running', async () => {
 
 test("why LM Studio's server could not be started is kept for this PC's screen, not for the phone", async () => {
   const deadPort = await freePort(), p2 = await freePort();
-  // an empty home and PATH: no LM Studio here, and a developer's own lms is never run
+  // an empty home and PATH: no LM Studio here, and a developer's own lms is never run, nor LM Studio opened
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-no-lms-'));
-  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PATH: empty, HOME: empty, USERPROFILE: empty, PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
+  const b2 = spawn(process.execPath, [serverFile], { env: { ...cleanEnv, PATH: empty, HOME: empty, USERPROFILE: empty, LM_STUDIO_WINDOW: '0', PORT: String(p2), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${deadPort}/v1`, STT_URL: '', STT_CMD: 'x', LLM_MODEL: '' } });
   try {
     for (let i = 0; i < 100; i++) {
       try { if ((await request(p2, 'GET', k('health'), { headers: onPc(p2) })).status === 200) break; } catch { /* not up yet */ }

@@ -1298,6 +1298,7 @@ function drawSettings() {
   form.elements.workiqVia.value = settings.workIq?.on ? settings.workIq.via : 'program';   // the easier way is offered first
   $('workiq-server').value = settings.workIq?.server && settings.workIq.server !== 'workiq' ? settings.workIq.server : '';
   $('api-key').value = ''; $('workiq-ok').checked = false;
+  $('lm-window').checked = settings.lmWindow;
   drawProviderPart();
   drawLanguage();
   $('chinese').value = settings.chinese;
@@ -1336,7 +1337,7 @@ function filledIn() {
     language: $('language').value, chinese: $('chinese').value, betterHearing: $('better-hearing').checked, sendAfterPause: pauseWanted,
     showThinking: thinks === 'shown', think: thinks !== 'off', ownWindow: $('own-window').checked, remoteUrl: $('remote').value.trim(),
     ...(cloud ? { apiKey: $('api-key').value.trim(), workIq: false }
-      : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
+      : { lmToken: $('lm-token').value.trim(), lmWindow: $('lm-window').checked, workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,
           ...($('workiq').checked ? { workIqVia: form.elements.workiqVia.value, workIqServer: $('workiq-server').value.trim() || 'workiq' } : {}) }),
   };
 }

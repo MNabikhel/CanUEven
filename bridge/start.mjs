@@ -1,7 +1,7 @@
 // Gets everything running. The app's window runs this; "npm run browser" runs it in a
 // terminal and shows the same screen in the web browser.
 //
-//   1. If LM Studio's server isn't running, ask LM Studio to start it. That can take a minute
+//   1. If LM Studio's server isn't running, open LM Studio and have it start that. That can take a minute
 //      or more, so the bridge and the screen do not wait for it.
 //   2. Start the bridge.
 //   3. If no model is loaded yet, get LM Studio to load one, so the first question isn't slow: as soon as
@@ -9,7 +9,8 @@
 //   4. Show the app's screen (and, where no browser opens, the QR code for the phone in the terminal).
 // With a cloud service chosen in the settings, steps 1 and 3 are skipped.
 //
-// Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, OPEN_BROWSER=0 skips the browser.
+// Settings (in ".env", all optional): START_LM_STUDIO=0 skips step 1, LM_STUDIO_WINDOW=0
+// starts LM Studio without its window, OPEN_BROWSER=0 skips the browser.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
