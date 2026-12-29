@@ -34,3 +34,40 @@ test('Door Run is asked and told in ordinary words with the app closed', async (
   for (const said of ['when do I have to leave', 'when do I leave', '我们几点走']) assert.match((await hears('door-run', said, { at: at(7), kept }))?.text ?? '', /8:15/, said);
   for (const said of ['我们一步一步走', '我们明天一起走', '我们几点能走', 'when do I have to leave the EU']) assert.ok(!(await hears('door-run', said, { at: at(7), kept }))?.mine, said);
 });
+
+// ---- Time Plan
+const hour = (t) => new Date(t).toTimeString().slice(0, 5).replace(/^0/, ''), laid = (a) => (a.kept.plan?.blocks ?? []).map((b) => `${hour(b.from)} ${b.title} ${b.min}`).join(' | ');
+async function plan(said, more = {}) { const a = open('two-hour-plan', { says: [said], at: at(9), lang: /\p{Script=Han}/u.test(said) ? 'zh' : 'en', ...more }); await a.start(); await a.tap(); return a; }
+test('Time Plan: a call at half past nine is at half past nine, and what comes before it fits in front', async () => {
+  for (const [said, want] of [
+    ['finish the slides and call Tom at half past nine', '9:00 Finish the slides 30 | 9:30 Call Tom at half past nine 90'],
+    ['mail 20 minutes, then the call with Tom at ten, then the report', '9:00 Mail 20 | 9:20 Free 40 | 10:00 The call with Tom at ten 30 | 10:30 The report 30'],
+    ['the report until ten, then mail', '9:00 The report until ten 60 | 10:00 Mail 60'], ['mail, call Tom at nine thirty for 20 minutes, slides', '9:00 Mail 30 | 9:30 Call Tom at 9:30 20 | 9:50 Slides 70'],
+    ['slides, interview from 9:30 to 10, notes', '9:00 Slides 30 | 9:30 Interview from 9:30 to 10 30 | 10:00 Notes 60'], ['slides, then at ten, call Tom', '9:00 Slides 60 | 10:00 At ten call Tom 60'],
+    ['写报告，十点给汤姆打电话，然后回邮件', '9:00 写报告 60 | 10:00 十点给汤姆打电话 30 | 10:30 回邮件 30'], ['写报告十点给汤姆打电话', '9:00 写报告 60 | 10:00 十点给汤姆打电话 60'], ['寫報告到十點，然後回郵件', '9:00 寫報告到十點 60 | 10:00 回郵件 60'],
+    ['回邮件，九点四十分开会', '9:00 回邮件 40 | 9:40 9:40开会 80'], ['十点前写完报告，回邮件', '9:00 十点前写完报告 60 | 10:00 回邮件 60'],
+    // these name no time of day
+    ['look at two reports, email', '9:00 Look at two reports 60 | 10:00 Email 60'], ['review the past two weeks, email', '9:00 Review the past two weeks 60 | 10:00 Email 60'], ['做一点家务，写报告', '9:00 做一点家务 60 | 10:00 写报告 60'],
+  ]) assert.equal(laid(await plan(said)), want, said);
+});
+test('Time Plan: the call stays at ten, begun late or done early, and free time can be ended', async () => {
+  const a = await plan('mail, then the call with Tom at ten, then the report'); await a.wait(10); await a.tap();
+  assert.equal(laid(a), '9:10 Mail 50 | 10:00 The call with Tom at ten 35 | 10:35 The report 35'); await a.wait(20); await a.tap();
+  assert.equal(laid(a), '9:10 Mail 20 | 9:30 Free 30 | 10:00 The call with Tom at ten 35 | 10:35 The report 35'); assert.match(a.text, /NOW: Free/); assert.equal(times(a)[0][0], '10:00');
+  const b = open('two-hour-plan', { at: at(9, 40), kept: structuredClone(a.kept) }); await b.start(); await b.tap(); assert.match(b.text, /NOW: The call with Tom/, 'a touch ends the free time');
+  await a.wait(31); await a.tap(); await a.wait(1); await a.tap(); assert.match(a.text, /All done/); await a.wait(60); assert.deepEqual(a.kept.plan.last.items.map((x) => x.title), ['Mail', 'The call with Tom at ten', 'The report'], 'free time is nothing to do again');
+});
+test('Time Plan says so when something cannot be at its time', async () => {
+  for (const [said, want] of [['mail 90 minutes, call Tom at ten', /Not at its time: Call Tom at ten/], ['slides, lunch at noon', /Not at its time: Lunch at noon/], ['写报告九十分钟，十点开会', /时间对不上：十点开会/], ['slides, call Tom at ten', /Your next two hours/]]) assert.match((await plan(said)).text, want, said);
+});
+test('Time Plan hears the usual Chinese order: 写一个小时报告 is one thing', async () => {
+  const { understand } = open('two-hour-plan', { inside: ['understand'] }).inside, heard = (s) => understand(s).map((x) => x.title + (x.said || '')).join(' | ');
+  for (const [said, want] of [['写一个小时报告，然后回邮件', '写报告60 | 回邮件'], ['先开半个小时的会，然后写一小时方案', '开会30 | 写方案60'], ['看二十分钟邮件，然后写一个半小时的报告', '看邮件20 | 写报告90'], ['寫一個小時報告，然後開半小時會', '寫報告60 | 開會30'], ['学习一小时英语，睡二十分钟', '学习英语60 | 睡20'],
+    ['跑三十分钟写报告', '跑30 | 写报告'], ['学习一小时看书', '学习60 | 看书'], ['写报告一个半小时回邮件20分钟', '写报告90 | 回邮件20']]) assert.equal(heard(said), want, said);
+});
+test('Time Plan: minutes corrected while speaking are corrected, and "no sorry" is nothing to do', async () => {
+  const { understand } = open('two-hour-plan', { inside: ['understand'] }).inside, heard = (s) => understand(s).map((x) => x.title + (x.said ? ` ${x.said}` : '')).join(' | ');
+  for (const [said, want] of [['Mail for twenty minutes, no sorry, thirty minutes, and then the report', 'Mail 30 | The report'], ['mail 20 minutes, no, 30 minutes, then the report', 'Mail 30 | The report'], ['mail 20 minutes, I mean 30, then the report', 'Mail 30 | The report'], ['mail 20 minutes. Sorry, 30 minutes. Then the report.', 'Mail 30 | The report'],
+    ['回邮件20分钟，不对，30分钟，然后写报告', '回邮件 30 | 写报告'], ['回郵件20分鐘，不對，30分鐘，然後寫報告', '回郵件 30 | 寫報告'],
+    ['mail 20 minutes, no meetings, 30 minutes report', 'Mail 20 | No meetings | Report 30'], ['mail 20 minutes, wait 10 minutes, report 30 minutes', 'Mail 20 | Wait 10 | Report 30']]) assert.equal(heard(said), want, said);
+});
