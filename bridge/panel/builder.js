@@ -104,6 +104,7 @@ export function makeOwnApps({ $, get, post: ask, call, look = async () => ({}), 
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
       if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim() || none()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
+      if (r.had) { const said = t('You have this app already: {n}. For a second one, begin your wish with "another app that".', { n: r.name }); note(said); say(said); find('own-list', r.id, 'open')?.focus(); return; }      // the words stay, to be changed
       watching = r.id; seen = { id: r.id, request: text, stays: here }; turn++; fresh = '';
       if (!given) putWish(''); shut(); note(''); if (!r.made && !r.unbuilt) say(t('Building: {n}', { n: text }));
     } catch (e) { note(t(e.message), 'bad'); return; } finally { $('app-build-glasses').disabled = false; }

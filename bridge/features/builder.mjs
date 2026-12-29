@@ -19,7 +19,7 @@ const THEN_ROWS = 3;                       // lines of the kept changes on the s
 const WORDS = {
   en: {
     building: (cloud) => `Building your app. It takes ${cloud ? 'a minute or two' : 'a few minutes'}, and the glasses say when it is ready.`, changing: (n) => `Changing "${n}". The glasses say when it is ready.`,
-    atOnce: (n) => `"${n}" is ready.`, changedAtOnce: (n) => `"${n}" is changed.`,
+    atOnce: (n) => `"${n}" is ready.`, changedAtOnce: (n) => `"${n}" is changed.`, had: (n) => `You have it already: "${n}". For a second one, say: make me another app that ...`, hadShort: 'You have this app already.',
     going: 'Building it now.', finished: (n) => `It was already finished: ${n}`, already: () => 'It is already like that.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'Stopped. No app is built.', kept: (n) => `Stopped. ${n} is as it was.`, nothing: 'No app is being built right now.',
     offer: 'Build this as an app?', offerTo: (c) => `Send this to ${c} and build it?`, forApp: (n) => `For your app ${n}?`, sendFor: (c, n) => `Send to ${c} for ${n}?`, covers: 'Your words about it go there until you close it. It can take several paid requests.',
     kept1: 'Kept.', closed: (n) => `${n} is closed.`, keptAs: (n) => `Kept. Say "open ${n}" any time.`, noSend: 'All right, nothing was sent.', soFar: (t) => `Still being built, ${t} so far. I cannot say how long it takes.`, still: 'Your app is still being built. To stop it, say "stop building the app".', back: 'Put it back as it was', which: (n) => `Which app? Say its name, like: delete ${n}.`, then: (c) => `Then: ${c}. It is offered when the app is ready.`, thenShown: (c) => `Then: ${c}`, full: (c) => (c ? `That does not fit with the rest. Waiting: ${c}. Say it when the app is ready.` : 'That is too long to keep. Say it when the app is ready.'), goesOn: 'All right, it goes on.', first: 'Not taken back: there is no earlier version of this app.', underWay: 'Not taken back. To stop it, say: stop building the app.',
@@ -27,7 +27,7 @@ const WORDS = {
   },
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
-    atOnce: (n) => `“${n}”做好了。`, changedAtOnce: (n) => `“${n}”改好了。`,
+    atOnce: (n) => `“${n}”做好了。`, changedAtOnce: (n) => `“${n}”改好了。`, had: (n) => `你已经有“${n}”了。想再要一个，请给它起个名字，例如：做一个叫早晨的应用……`, hadShort: '这个应用你已经有了。',
     going: '现在开始制作。', finished: (n) => `已经做好了：${n}`, already: () => '已经是这样了。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '已停止，没有制作应用。', kept: (n) => `已停止，“${n}”没有改动。`, nothing: '现在没有正在制作的应用。',
     offer: '要做成应用吗？', offerTo: (c) => `发给 ${c} 制作？`, forApp: (n) => `给你的应用“${n}”？`, sendFor: (c, n) => `为“${n}”发给 ${c}？`, covers: '关闭应用前，你说的相关内容也会发去。可能要发几次，每次都可能收费。',
     kept1: '已保留。', closed: (n) => `“${n}”已关闭。`, keptAs: (n) => `已保留。随时说“打开${n}”。`, noSend: '好的，什么都没有发送。', soFar: (t) => `还在制作，已经 ${t}。说不好还要多久。`, still: '应用还在制作中。要停止，请说“停止制作应用”。', back: '改回原来的样子', which: (n) => `哪个应用？请说出名字，例如：删掉${n}。`, then: (c) => `然后：${c}。应用做好后会问你。`, thenShown: (c) => `然后：${c}`, full: (c) => (c ? `这一句放不下了。已记下：${c}。应用做好后再说。` : '这一句太长，记不下。应用做好后再说。'), goesOn: '好的，继续制作。', first: '没有撤回：这个应用没有更早的版本。', underWay: '没有撤回。要停止，请说：停止制作应用。',
@@ -35,7 +35,7 @@ const WORDS = {
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
-    atOnce: (n) => `「${n}」做好了。`, changedAtOnce: (n) => `「${n}」改好了。`,
+    atOnce: (n) => `「${n}」做好了。`, changedAtOnce: (n) => `「${n}」改好了。`, had: (n) => `你已經有「${n}」了。想再要一個，請給它取個名字，例如：做一個叫早晨的應用……`, hadShort: '這個應用你已經有了。',
     going: '現在開始製作。', finished: (n) => `已經做好了：${n}`, already: () => '已經是這樣了。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '已停止，沒有製作應用。', kept: (n) => `已停止，「${n}」沒有改動。`, nothing: '現在沒有正在製作的應用。',
     offer: '要做成應用嗎？', offerTo: (c) => `發給 ${c} 製作？`, forApp: (n) => `給你的應用「${n}」？`, sendFor: (c, n) => `為「${n}」發給 ${c}？`, covers: '關閉應用前，你說的相關內容也會發去。可能要發幾次，每次都可能收費。',
     kept1: '已保留。', closed: (n) => `「${n}」已關閉。`, keptAs: (n) => `已保留。隨時說「打開${n}」。`, noSend: '好的，什麼都沒有發送。', soFar: (t) => `還在製作，已經 ${t}。說不好還要多久。`, still: '應用還在製作中。要停止，請說「停止製作應用」。', back: '改回原來的樣子', which: (n) => `哪個應用？請說出名字，例如：刪掉${n}。`, then: (c) => `然後：${c}。應用做好後會問你。`, thenShown: (c) => `然後：${c}`, full: (c) => (c ? `這一句放不下了。已記下：${c}。應用做好後再說。` : '這一句太長，記不下。應用做好後再說。'), goesOn: '好的，繼續製作。', first: '沒有撤回：這個應用沒有更早的版本。', underWay: '沒有撤回。要停止，請說：停止製作應用。',
@@ -145,10 +145,13 @@ const ASKING = /^(?:please )?(?:(?:make|build|create)(?: me)? )?(?:an? )?(?:(?:s
 const heard = (said) => (String(said).replace(ASKING, '').trim() || String(said)).slice(0, 120);
 /** An app that needed no model opens at once. said: the wearer's words, for a moment on its first picture. */
 async function opened(made, ctx, said) {
+  const w = words(ctx), off = made.had && appOff(ctx, made);              // one that was there can have been switched off since
+  if (off) return offSaid(ctx, off);
   const { tool } = await glassapps.run({ do: 'open', app: { id: made.id, name: made.name } }, ctx);
   let idea = '';
-  if (ctx.tools !== false) { together.start(made.id); together.remember(made.id, said); idea = await ideaFor(ctx, made.id); }
-  return { reply: words(ctx)[made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: heard(said), ...(made.same ? { same: true } : {}), ...(idea ? { idea } : {}) } };
+  if (ctx.tools !== false) { together.start(made.id); if (!made.had) together.remember(made.id, said); idea = await ideaFor(ctx, made.id); }
+  // same: nothing was made or changed, so "undo" has nothing to take back (backFor)
+  return { reply: w[made.had ? 'had' : made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: made.had ? w.hadShort : heard(said), ...(made.same || made.had ? { same: true } : {}), ...(idea ? { idea } : {}) } };
 }
 
 /** For the computer's screen, and the chat there: { unbuilt: { none, text } } when nobody is there to build it. */
@@ -336,7 +339,7 @@ export default {
         if (got.again) return { reply: got.again.wish, tool: got.again };
         if (got.unbuilt) return { reply: got.unbuilt.text, tool: got.unbuilt };
         if (got.late || got.why) return { reply: got.why ?? (ctx.zh ? '已经过时了。请再说一次。' : 'That was too long ago. Say it again.') };
-        if (got.made) return await opened({ id: got.id, name: got.name, change: Boolean(o.id) }, ctx, o.wish);
+        if (got.made) return await opened({ id: got.id, name: got.name, change: Boolean(o.id), had: got.had }, ctx, o.wish);
         return { reply: o.id ? w.changing(maker.names().find((a) => a.id === o.id)?.name ?? '') : w.building(Boolean(o.to)), tool: { ...watch(got.id), request: o.wish, change: Boolean(o.id) } };
       }
       if (asked.do === 'which') { const all = glassApps(ctx).store.list(), app = all.find((a) => !a.broken && !a.included) ?? all.find((a) => !a.broken); return { reply: w.which((ctx.zh && app?.zh?.name) || app?.name || 'Next Up') }; }
@@ -424,7 +427,7 @@ export default {
       const asked = wishFor(String(body?.request ?? ''));
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
       const made = asked?.unclear ? null : await ctx.maker.atOnce(body?.request, { lang: languageOf(body?.request, ctx), stays: body?.stays === true });
-      if (made) return { id: made.id, made: true };
+      if (made) return { id: made.id, name: made.name, made: true, ...(made.had ? { had: true } : {}) };
       const id = ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true, looked: lookFirst(body, body?.request) }).id;      // pressed on the screen
       return { id, ...await not(ctx, id) };
     },
@@ -438,7 +441,7 @@ export default {
     },
     'POST own-apps-answer': async (ctx, { body }) => {
       const id = String(body?.id), job = ctx.maker.job(id), made = job?.open ? await ctx.maker.atOnce(body?.text, { lang: languageOf(body?.text, ctx), stays: job.stays }) : null;
-      if (made) { ctx.maker.drop(id); return { id: made.id, made: true }; }
+      if (made) { ctx.maker.drop(id); return { id: made.id, name: made.name, made: true, ...(made.had ? { had: true } : {}) }; }
       const said = String(body?.text ?? '').trim();
       ctx.maker.answer(id, body?.text, Boolean(job && !job.stays && said) && lookFirst(body, body?.text)); return {};
     },
@@ -476,9 +479,11 @@ export default {
       const cloud = Boolean(to), earlier = o.id && (!cloud || together.allowed(o.id, to, key)) ? together.earlier(o.id, { cloud }) : [];
       const how = { id: o.id, lang: o.lang, stays: o.stays };      // said while Work IQ was on: it stays, also if that is off by now
       /** The session is about this app now; with a company's name on the card, the tap covers what comes. */
-      const mine = (id) => { if (to) together.allow(id, to, key); else together.start(id); together.remember(id, o.wish, { shared: cloud }); };
+      const mine = (id, had = false) => { if (to) together.allow(id, to, key); else together.start(id); if (!had) together.remember(id, o.wish, { shared: cloud }); };
       const made = await ctx.maker.atOnce(o.wish, how);
-      if (made) { mine(made.id); return { id: made.id, name: made.name, made: true }; }
+      // the app that is there already can have been switched off for the assistant
+      if (made?.had && appOff(ctx, made)) return { why: (await offSaid(ctx, appOff(ctx, made))).reply };
+      if (made) { mine(made.id, made.had); return { id: made.id, name: made.name, made: true, ...(made.had ? { had: true, said: words({ lang: o.lang }).hadShort } : {}) }; }
       try { const { id } = ctx.maker.begin(o.wish, { ...how, from: 'glasses', tapped: true, then: chosenIn(ctx), ...(earlier.length ? { earlier } : {}) }), none = await unbuilt(ctx, id, o.lang); if (none) return { unbuilt: none.tool }; mine(id); return { id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
     },
     /** Two taps on the building screen: the same as "stop", for somebody who does not speak. */

@@ -214,7 +214,7 @@ export default {
       try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: failure(was.lang, e.message) }; }
       if (got.again) { if (shown === was) { shown = { ...got.again, state: 'offer', step: 'ask', at: now() }; redraw(); } return; }      // another company now: asked again
       if (got.unbuilt) { if (shown === was) { shown = unbuilt(got.unbuilt); redraw(); } return; }
-      if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: was.wish }); return; }   // it needed no model
+      if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: got.said ?? was.wish }); return; }   // it needed no model
       if (got.id) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
       if (got.made) { heard(got.id, { state: 'ready', name: got.name, change: false }); return; }
       if (got.id) { askedAt = 0; look(); }
