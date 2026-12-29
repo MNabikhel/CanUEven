@@ -182,6 +182,21 @@ test("steps: a step's timer that was taken away is offered again, and only one t
   const g = started(); g.tools.take({ kind: 'touch', do: 'forget', lines: ['Gone.'], lang: 'en' }); assert.match(back(g), /There are no steps yet/); g.tools.take(EGGS); assert.match(g.screen, /Down: 8 min timer$/); assert.doesNotMatch(g.screen, /Timer: /);
 });
 
+test('steps: the timer of a step is found by what its step says, and stops only after a tap', () => {
+  const DINNER = { kind: 'steps', do: 'start', title: 'Making dinner', need: [], steps: [{ text: 'Bake the bread for 8 minutes.', seconds: 480 }, { text: 'Cook the eggs for 3 minutes.', seconds: 180 }, { text: 'Eat.' }], lang: 'en' };
+  const cooking = () => { const g = setUp(); g.tools.take(DINNER); for (const n of [1, 2]) { g.tools.down(); g.tools.tap(); if (n === 1) g.tools.down(); } return g; };
+  const names = (g) => g.tools.timers.map((x) => x.label).sort(), BOTH = ['Making dinner, step 1', 'Making dinner, step 2'];
+  const g = cooking(); assert.deepEqual(names(g), BOTH);
+  g.tools.away(); g.tools.take(T('stop', { name: 'bread' })); assert.match(g.screen, /^Which one should stop\?\n.*step 2\n> .*step 1/); assert.deepEqual(names(g), BOTH, 'nothing stops before the tap');
+  g.tools.tap(); assert.match(g.screen, /Making dinner, step 1: stopped/); assert.deepEqual(names(g), BOTH.slice(1));
+  g.tools.away(); g.tools.take(T('show', { name: 'egg' })); assert.match(g.screen, /^Making dinner, step 2/);
+  g.tools.away(); g.tools.take(T('stop', { name: 'bread' })); assert.match(g.screen, /There is no "bread timer"/); assert.deepEqual(names(g), BOTH.slice(1), 'the step of the other one says nothing of bread');
+  // a timer of that name comes first
+  const own = cooking(); own.tools.away(); own.tools.take(T('start', { seconds: 600, label: 'bread' })); own.tools.away(); own.tools.take(T('stop', { name: 'bread' })); assert.match(own.screen, /Bread: stopped/); assert.deepEqual(names(own), BOTH);
+  const zh = setUp(); zh.tools.take({ ...DINNER, title: '做晚饭', steps: [{ text: '烤面包8分钟。', seconds: 480 }], lang: 'zh' }); zh.tools.down(); zh.tools.tap(); zh.tools.away();
+  zh.tools.take(T('stop', { name: '面包', lang: 'zh' })); assert.match(zh.screen, /停止哪一个？/); zh.tools.tap(); assert.deepEqual(names(zh), []);
+});
+
 test('steps: with nothing to get ready, the first step is there at once', () => {
   const g = setUp();
   g.tools.take({ ...PANCAKES, need: [] }); assert.match(g.screen, /^1\/3[\s\S]*Mix it all[\s\S]*can be wrong/);

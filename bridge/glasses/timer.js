@@ -219,7 +219,8 @@ export default {
       const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=..)s$/, '')).join(' ')} `;
       const inside = (a, b) => (/\p{Script=Han}/u.test(a + b) ? plain(a).includes(plain(b)) : words(a).includes(words(b)));
       const near = among.filter((t) => t.label && (inside(t.label, name) || (!/\p{Script=Han}/u.test(t.label + name) && inside(name, t.label))));
-      return near;
+      // one started from a step is called "Making dinner, step 2": "the bread timer" is the one whose step speaks of bread
+      return near.length ? near : among.filter((t) => t.detail && inside(t.detail, name));
     }
 
     /** A name as it is compared: without 's, the, 要 and a plural. */
