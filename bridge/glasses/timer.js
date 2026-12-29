@@ -442,8 +442,8 @@ export default {
         const more = hidden > 0 ? [`     ${fill(t.andMore, { n: hidden })}`] : [], above = from > 0 && from === hidden;
         const words = page([cut(head), ...(above ? more : []), ...all.slice(from, from + ROWS).map(line), ...(above ? [] : more)], [keys]);
         if (!paint || /\n/.test(head)) return words;
-        const row = (each) => each && { lead: lead(each), text: called(each, lasts, L.right - L.sign) };
-        return listScene({ title: head, count: `${here + 1}/${all.length}`, before: row(all[here - 1]), chosen: row(all[here]), after: all.slice(here + 1).map(row), more: (n) => fill(t.andMore, { n }), keys, words });
+        const row = (each) => ({ lead: lead(each), text: called(each, lasts, L.right - L.sign) });
+        return listScene({ title: head, count: `${here + 1}/${all.length}`, before: all.slice(0, here).map(row), chosen: row(all[here]), after: all.slice(here + 1).map(row), more: (n) => fill(t.andMore, { n }), keys, words });
       },
       /** The large digits are a picture: this is what they say. */
       words() {

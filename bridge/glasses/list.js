@@ -200,7 +200,7 @@ export default {
         if (!canPaint()) return words;
         const note = [done === all && !(line && list.mark) ? t.allDone : '', list.mark].filter(Boolean).join('   '), clock = timeText(now(), { lang: list.lang });
         if (line && !titleFits(line.text, [`${done}/${all}`, note].filter(Boolean).join('   '), clock)) return words;      // "There is no ... on this list" is read whole
-        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note, clock, before: list.items[list.at - 1], chosen: list.items[list.at],
+        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note, clock, before: list.items.slice(0, list.at), chosen: list.items[list.at],
           after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: t.listKeys, words });
       },
       /** Read out in place of the screen's signs: the line the wearer is on; after a tap on another line, what was ticked too. */

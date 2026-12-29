@@ -47,7 +47,7 @@ function fits(s, note) {
 test('every drawn screen fits, with short words and with the longest ones', () => {
   for (const w of ['Milk', LONG, ZH]) {
     const item = (done) => ({ text: w, done }), keys = 'Swipe: move   Tap: tick', note = w.slice(0, 9);
-    for (const n of [0, 1, 3, 6]) for (const mark of ['', '(not from Work IQ)']) fits(listScene({ title: w, count: '3/12', before: n ? item(true) : undefined, chosen: item(false), after: Array(n).fill(item(true)), more: (n) => `and ${n} more`, note: mark, clock: '10:59 PM', keys, words: [] }), note);
+    for (const n of [0, 1, 3, 6]) for (const of of [0, 1, 2, 4, 7]) for (const mark of ['', '(not from Work IQ)']) fits(listScene({ title: w, count: '3/12', before: Array(of).fill(item(true)), chosen: item(false), after: Array(n).fill(item(true)), more: (n) => `and ${n} more`, note: mark, clock: '10:59 PM', keys, words: [] }), note);
     for (const foot of [[keys], [w === LONG ? 'Timer: 1:59 left' : keys, 'The AI wrote these steps and can be wrong.', keys]]) { const s = stepScene({ at: 12, of: 20, title: w, clock: '10:59 PM', step: w, foot, words: [] }); assert.ok(s); fits(s, note); }
     for (const n of [2, 3, 4]) fits(questionScene({ title: w, count: '1/5', ask: w, choices: Array(n).fill(w), at: 1, keys, page: 0, words: [] }), `${note} ${n}`);
     fits(answerScene({ title: w, count: '1/5', ask: w, right: false, said: 'Not quite. It is:', answer: w, yours: `You said: ${w}`, keys, page: 'a', words: [] }), note);
@@ -226,6 +226,24 @@ test('the time of day is written one way: large digits, and AM/PM or 上午/下�
       }
     }
   } finally { Intl.DateTimeFormat = real; }
+});
+test('timers and lists: the rows that nothing follows show the lines before, so that the timer that is up first is in sight', () => {
+  /** What the picture says from top to bottom, and how high the chosen one stands. */
+  const rows = (g) => g.scene.pictures.flatMap((p) => JSON.parse(p.key).flatMap((s) => (s.group ? s.group.map((x) => ({ ...x, at: [x.at?.[0], (x.at?.[1] ?? 0) + (s.move?.[1] ?? 0)] })) : [s]))).filter((s) => s.text && s.at[0] !== L.left).sort((a, b) => a.at[1] - b.at[1]);
+  const said = (g) => rows(g).map((s) => s.text), NAMES = ['Eggs', 'Pasta', 'Rice', 'Cake', 'Bread', 'Stew', 'Wash', 'Nap'];
+  const timers = (n) => { const g = worn(); g.tools.take({ ...TIMER, timers: NAMES.slice(0, n).map((label, i) => ({ seconds: 300 * (i + 1), label })) }); return g; };
+  for (let n = 2; n <= 5; n++) {
+    const g = timers(n); assert.deepEqual(said(g), n < 5 ? NAMES.slice(0, n) : ['Eggs', 'Pasta', 'Rice', 'and 2 more'], 'the first one chosen');
+    for (let i = 1; i < n; i++) { g.tools.down(); assert.deepEqual(said(g), NAMES.slice(0, n), `${n} timers, number ${i + 1} chosen`); fits(g.scene, 'timers'); assert.match(g.all(), new RegExp(NAMES.slice(0, n).join('\\n')), 'the words under the picture are the same'); }
+  }
+  // eggs and pasta run, and the cake is set
+  const g = timers(2); g.tools.take({ ...TIMER, seconds: 1800, label: 'cake' }); assert.deepEqual(said(g), ['Eggs', 'Pasta', 'Cake']);
+  // more than there is room for: how many stand above, in place of the furthest ones
+  const six = timers(6); for (let i = 0; i < 5; i++) six.tools.down(); assert.deepEqual(said(six), ['and 2 more', 'Rice', 'Cake', 'Bread', 'Stew']); fits(six.scene, 'six'); six.tools.up(); assert.deepEqual(said(six), ['and 2 more', 'Rice', 'Cake', 'Bread', 'Stew']);
+  const eight = timers(8); eight.tools.down(); eight.tools.down(); assert.deepEqual(said(eight), ['Pasta', 'Rice', 'Cake', 'Bread', 'and 3 more'], 'in the middle it is as it was');
+  // a list after adding at the end; a line that needs many rows leaves the others where they were
+  const list = worn(); list.tools.take({ kind: 'list', do: 'start', lang: 'en', title: 'Shopping', items: ['milk', 'eggs', 'bread'] }); list.tools.take({ kind: 'list', do: 'add', lang: 'en', items: ['tea'] }); assert.deepEqual(said(list), ['milk', 'eggs', 'bread', 'tea']); fits(list.scene, 'list');
+  list.tools.take({ kind: 'list', do: 'add', lang: 'en', items: ['a very long line about something that has to be bought '.repeat(4).trim()] }); assert.equal(said(list).length, 2); fits(list.scene, 'long');
 });
 test('a list stays one page while its lines are ticked and chosen: a new page is an empty display first', () => {
   for (const words of [['milk', 'eggs', 'bread', 'rice', 'tea', 'oats', 'salt'], ['milk', LONG.slice(0, 90), 'bread', ZH, 'tea', 'oats', 'salt']]) for (let n = 2; n <= words.length; n++) {
