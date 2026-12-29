@@ -186,7 +186,7 @@ function match(text, ctx) {
   if (last && ctx.about?.kind === 'did') return null;
   // reminders a tap has just removed come back, and today's, which that tap stopped on the glasses, with them: also when something
   // was only asked since, and when it is asked politely ("can you put them back"). An order, or a touch that changed a timer or a list since, is what "undo" is about instead
-  const { removed } = mine(), gone = (last || (wantsBack(bare(said)) && !ctx.maker?.answering?.())) && !['app', 'builder'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang' && removed && !removed.past && !('after' in removed && AWAY.test(said)) && removedJustNow(removed.id) ? removed : null;
+  const { removed } = mine(), gone = (last || (wantsBack(bare(said)) && !ctx.maker?.answering?.())) && ctx.about?.kind !== 'builder' && ctx.about?.last?.did !== 'rang' && removed && !removed.past && !('after' in removed && AWAY.test(said)) && removedJustNow(removed.id) ? removed : null;
   if (gone) {
     const did = ctx.about?.last, touched = did && did.at !== gone.before, since = 'after' in gone && did?.at !== gone.after, today = Boolean(gone.today && touched && did.kind === 'timer' && did.did === 'stop');
     if (!since && (!touched || today)) return { phrase: said, undo: true, restore: gone.id, today };
