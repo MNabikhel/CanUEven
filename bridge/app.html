@@ -833,11 +833,12 @@ const tools = makeTools({
   }, confirms: true, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => {
     notice = null;
-    if (under && card && under === cardText(card)) { toolText = null; showCard(); return; }   // a timer had covered the answer
+    if (under && card && under === cardText(card)) { toolText = null; showCard(); arrived(LATE_BACK_MS); return; }   // a timer had covered the answer
     // the first screen is drawn anew: what it said about a timer is old by now, and it never says "ready" when it is not
     const why = (under && !saysReady(under)) || lost() ? '' : notReady(menuLang), text = why || (under && !saysReady(under) ? under : homeText()),
       home = text === homeText(), picture = home ? homeDrawn() : null;
     drawTool(text, false, picture, null, home ? Boolean(health) : text === promised); say(text);
+    if (under) arrived(LATE_BACK_MS, Boolean(toolLoop));                    // a second tap to stop the ring must not switch the microphone on
     if (home) homeKey = homeKeyOf(picture);
     if ((why || lost()) && !under) st(notReady(), `not ready: ${notReady()}`);
   },
@@ -995,6 +996,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
 // ("Tap: stop", "Tap to send"): it does nothing. Longer after a question that was sent by itself, and
 // where a tap would switch the microphone on: that screen says first who is to be asked.
 const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000;
+const LATE_BACK_MS = LATE_LONG_MS / 2;     // what a timer that rang had covered is back: as long as on a tool that is back (glasses/index.js)
 let newAt = -Infinity, newFor = 0, coming = false;   // coming: it is on its way to the glasses, which show the screen before it
 const arrived = (ms, onItsWay = false) => { newAt = performance.now(); newFor = ms; coming = onItsWay; };
 const toolArrived = () => arrived(tools.listens ? LATE_LONG_MS : LATE_MS, Boolean(toolLoop));
