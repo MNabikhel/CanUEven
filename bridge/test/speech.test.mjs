@@ -220,7 +220,7 @@ test('a damaged speech model with no internet: one try, and the usual words for 
 
 test('a speech model whose files are right but that does not open: nothing is deleted or downloaded, and it says what to do', async () => {
   const m = withModel(), b = await startBridge({ DATA_DIR: m.dir, FAKE_ASR_FAIL: 'memory' });
-  for (let i = 0; i < 3; i++) assert.equal((await sttOf(b)).error, 'The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.');
+  for (let i = 0; i < 3; i++) assert.equal((await sttOf(b)).error, 'The speech model could not be opened on this computer. Close CanUEven (its start window too) and start it again; if that does not help, restart the computer.');
   assert.equal(downloads(b).length, 0);
   assert.equal(b.calls().filter((c) => c.call === 'pipeline').length, 1, 'and it is not read again at every status check');
   assert.equal(m.read('config.json'), '{ "ours": 1 }'); assert.equal(m.sizeOf(DECODER), BYTES[DECODER]);

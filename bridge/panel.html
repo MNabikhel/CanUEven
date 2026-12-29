@@ -85,7 +85,7 @@
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 8px; background: var(--fill); font-weight: 600; white-space: nowrap; transition: background var(--quick), color var(--quick); }
   .btn:hover { background: var(--fill-over); }
   .btn.next { background: var(--next); color: var(--on-next); }
-  .btn.next:hover { background: var(--next-over); }
+  .btn.next:not(:disabled, [aria-disabled="true"]):hover { background: var(--next-over); }
   .btn:active { transform: translateY(1px); }
   .btn:focus-visible { outline-offset: 2px; border-radius: 8px; }
   .btn:is([aria-disabled="true"], :disabled) { color: var(--soft); background: var(--fill); cursor: default; transform: none; }
@@ -393,9 +393,9 @@
     <h1 id="headline" tabindex="-1" aria-live="polite">Starting...</h1>
     <p class="lead" id="lead">Checking the model and the hearing.</p>
     <!-- the settings file was held when CanUEven started (settings.mjs): what stands below are the usual settings -->
-    <div class="near" id="settings-held" role="status" hidden><p>CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.</p></div>
+    <div class="near" id="settings-held" role="status" hidden><p>CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven (its start window too, not only this page) and start it again.</p></div>
     <!-- a phone still uses a code from before 0.7.0: the code opens right under this, and it goes once the new one was scanned -->
-    <div class="near" id="scan-again" hidden><p>Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.</p><p style="margin-top:16px"><button type="button" class="btn next show-code" id="scan-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div>
+    <div class="near" id="scan-again" hidden><p>Scan the code again with every phone you use. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.</p><p style="margin-top:16px"><button type="button" class="btn next show-code" id="scan-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div>
     <div class="gap buttons soft" id="home-wait" hidden><span class="spin"></span><span id="home-wait-text"></span></div>
     <!-- no AI is chosen yet: the display of Try it (#glasses) stands here meanwhile, with three sentences to press (panel/try-first.js) -->
     <div class="near" id="home-try" hidden>
@@ -413,12 +413,12 @@
           <p id="lm-cannot" hidden></p>
           <p id="lm-about">Free and private: what you ask is answered on this computer. It needs LM Studio.</p>
           <p id="lm-unopened" hidden>LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.</p>
-          <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Opened it already? In LM Studio, go to the Developer tab and switch the server on.</p>
+          <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Still here a few minutes after opening it? In LM Studio, go to the Developer tab and switch the server on.</p>
           <div id="lm-direct" hidden>
             <p style="margin-top:16px"><a class="btn next" id="lm-get" target="_blank" rel="noopener">Download LM Studio</a></p>
-            <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it and open it once.</p>
+            <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it and open it once. CanUEven does the rest.</p>
           </div>
-          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li></ol>
+          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once. CanUEven does the rest.</span></li></ol>
         </div>
       </div>
       <div class="gap pair" id="way-key">
@@ -435,8 +435,8 @@
               </div>
               <p style="margin-top:16px"><button type="button" class="btn" id="home-key-use" aria-disabled="true"></button></p>
             </div>
-            <p class="small soft" id="home-key-help" style="margin-top:12px">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
-            <p class="small soft buttons" id="home-key-make" style="margin-top:8px"><span>Make one:</span><a class="text" id="keys-anthropic" target="_blank" rel="noopener">platform.claude.com</a><a class="text" id="keys-openai" target="_blank" rel="noopener">platform.openai.com</a></p>
+            <p class="small soft" id="home-key-help" style="margin-top:12px">A key is a long password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.</p>
+            <p class="small soft buttons" id="home-key-make" style="margin-top:8px"><span>Make one:</span><a class="text" id="keys-anthropic" target="_blank" rel="noopener" translate="no">Claude (platform.claude.com)</a><a class="text" id="keys-openai" target="_blank" rel="noopener" translate="no">ChatGPT (platform.openai.com)</a></p>
           </div>
           <p class="small soft" id="use-cloud-line" style="margin-top:12px" hidden><button type="button" class="text" id="use-cloud">More choices in Settings</button></p>
         </div>
@@ -446,7 +446,7 @@
     <div class="gap" id="fix" hidden>
       <div id="fix-llm" hidden><button type="button" class="btn next" id="start-lm">Start LM Studio's server</button><p class="small soft" id="start-lm-help" style="margin-top:16px">Or open LM Studio and switch the server on in its Developer tab.</p><p style="margin-top:16px"><button type="button" class="text" id="fix-instead" data-go="settings">Use Claude or ChatGPT instead</button></p></div>
       <div id="fix-model" hidden><button type="button" class="btn next" id="get-model"></button><p id="get-smaller-row" style="margin-top:16px"><button type="button" class="text" id="get-smaller"></button></p><p class="small soft" id="get-model-help" style="margin-top:16px; max-width:34em"></p></div>
-      <div id="fix-settings" hidden><button type="button" class="btn next" data-go="settings">Open Settings</button></div>
+      <div id="fix-settings" hidden><p id="fix-first" style="margin-bottom:16px" hidden><a class="btn next" id="add-credit" target="_blank" rel="noopener" hidden></a><button type="button" class="btn next" id="load-again" hidden>Try again</button></p><p class="small bad" id="load-again-note" role="status" style="margin-bottom:16px" hidden></p><button type="button" class="btn next" id="fix-open" data-go="settings">Open Settings</button></div>
     </div>
     <!-- no way in for the phone: why, and what can be done -->
     <div class="gap" id="cannot" style="max-width:34em" hidden>
@@ -561,7 +561,7 @@
         </div>
         <p class="note" id="app-note" hidden></p>
         <div class="care" id="build-none" style="margin-top:16px" hidden>
-          <p>There is no model to build apps with yet. Choose one:</p>
+          <p id="build-none-why">There is no model to build apps with yet. Choose one:</p>
           <p class="buttons" style="margin:12px 0 4px"><button class="btn" type="button" id="build-start">Start LM Studio's server</button><button class="btn" type="button" id="build-get" hidden>Get LM Studio</button><button class="btn" type="button" id="build-use-cloud">Use Claude or ChatGPT</button></p>
           <p class="small bad" id="build-start-note" hidden></p>
         </div>
@@ -679,7 +679,7 @@
           <div id="key-field">
           <label class="small soft over" for="api-key" id="key-label"></label>
           <div class="field plain"><input type="password" id="api-key" autocomplete="new-password" spellcheck="false" aria-describedby="key-help"></div>
-          <p class="small soft" id="key-help">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
+          <p class="small soft" id="key-help">A key is a long password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.</p>
           <p class="small soft" id="key-stays">It is saved on this computer only and is never shown again. <a class="text" id="key-at" target="_blank" rel="noopener">Create a key</a></p>
           </div>
           <p class="small" id="key-note" role="status" hidden></p>
@@ -793,7 +793,8 @@
         <details id="line-remote"><summary><span>Away from this Wi-Fi&#8203;</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
           <div class="in">
             <label for="remote">An https:// address for this computer, for example from Tailscale.</label>
-            <div class="field plain"><input type="text" id="remote" placeholder="https://" spellcheck="false"></div>
+            <p class="small soft" id="remote-help" style="margin:4px 0 10px">With Tailscale switched on, on this computer and on the phone, nothing is needed here: Home offers “From anywhere” by itself.</p>
+            <div class="field plain"><input type="text" id="remote" placeholder="https://" spellcheck="false" aria-describedby="remote-help"></div>
             <p class="small"><a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">How to get one</a></p>
           </div>
         </details>

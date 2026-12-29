@@ -271,7 +271,7 @@ test('the new sentences about a company account are in Chinese too', async () =>
     'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.', 'Anthropic stopped in the middle of its reply.',
     'OpenAI says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at OpenAI.',
     'OpenAI had a problem answering (error 503). Try again in a minute.', 'That is too much for this OpenAI account to take at once. Ask something shorter.',
-    'The model server had a problem answering (error 500). Try again. If it goes on, restart the model server.', 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.',
+    'The model server had a problem answering (error 500). Try again. If it goes on, restart the model server.', 'LM Studio could not load the model. Ask again to try once more. If it fails again, choose another model in CanUEven on the computer.',
     // what stands under the headline of Home
     'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.', "Can't reach the model server at http://192.168.1.20:1234/v1. Check that it is running on that computer."]) {
     assert.match(chinese(said), /[\u4e00-\u9fff]/, said);

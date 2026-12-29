@@ -18,7 +18,7 @@ function noteLine(page) {
 
 /** Sends something and says how far it has got, until the glasses show it. */
 let sending = 0;
-async function sendAndWatch(page, body, note) {
+async function sendAndWatch(page, body, note, shown = () => {}) {
   const mine = ++sending;
   try {
     const { id } = await page.post('stage-send', body);
@@ -27,7 +27,7 @@ async function sendAndWatch(page, body, note) {
       await new Promise((r) => { setTimeout(r, i < 20 ? 500 : 2000); });
       const { state } = await page.get(`stage-sent?id=${id}`);
       if (mine !== sending) break;
-      if (state === 'shown') return note.say('It is on the glasses now.', 'good');
+      if (state === 'shown') { shown(); return note.say('It is on the glasses now.', 'good'); }
       if (state === 'page') return note.say('It is open on the phone page, but no glasses are connected there. It opens on the glasses if they connect within ten minutes.', 'bad');
       if (state === 'gone') return note.say('The glasses did not show it within ten minutes, so it was forgotten. Open CanUEven in the Even app on the phone, then send it again.', 'bad');
       if (i === 12) note.say('Still waiting. Open CanUEven in the Even app on the phone, with the phone unlocked. If a talk or a recording is under way on the glasses, this comes after it, if that ends within ten minutes.');
@@ -143,7 +143,10 @@ export const send = {
     const text = el('textarea', { rows: 1, id: 'things-send-text', placeholder: 'A text to read on the glasses' }), note = noteLine(page), about = el('p', { className: 'small soft', id: 'things-send-about', textContent: 'Opens on the glasses at once. It is not saved.' });
     text.setAttribute('aria-describedby', about.id);
     // one line until more is pasted or written; then as tall as the words, up to a few
-    text.addEventListener('input', () => { if (!text.style) return; text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 200)}px`; });
-    box.append(el('h2', {}, el('label', { htmlFor: text.id, textContent: 'Send to glasses' })), el('div', { className: 'field tall' }, text, button('Send', () => sendAndWatch(page, { text: text.value }, note))), about, note.p);
+    const fit = () => { if (!text.style) return; text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 200)}px`; };
+    text.addEventListener('input', fit);
+    // once it was shown it does not stay in the box; what was written meanwhile does
+    const go = () => { const sent = text.value; return sendAndWatch(page, { text: sent }, note, () => { if (text.value === sent) { text.value = ''; fit(); } }); };
+    box.append(el('h2', {}, el('label', { htmlFor: text.id, textContent: 'Send to glasses' })), el('div', { className: 'field tall' }, text, button('Send', go)), about, note.p);
   },
 };

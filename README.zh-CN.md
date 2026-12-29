@@ -106,7 +106,7 @@
 
 ## 更新 CanUEven
 
-打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven 再启动。你的东西都保留。从 0.6.0 或更早的版本更新后，请在出门前用每部手机重新扫描主页上的二维码；手机上的计时器和清单会随之结束（[先做什么（英文）](docs/guide.md#new-after-an-update-from-060-or-earlier)）。[更多（英文）](docs/guide.md#updating-canueven)。
+打开“设置”里的“更新”，点“检查更新”，再点“下载版本 …”。然后关闭 CanUEven（启动窗口也要关，不只是页面），再启动。你的东西都保留。从 0.6.0 或更早的版本更新后，请在出门前用每部手机重新扫描主页上的二维码；手机上的计时器和清单会随之结束（[先做什么（英文）](docs/guide.md#new-after-an-update-from-060-or-earlier)）。[更多（英文）](docs/guide.md#updating-canueven)。
 
 ## 帮助与更多（英文）
 

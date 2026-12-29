@@ -695,7 +695,7 @@ test('a missing speech or Claude part is told with a step a person can take, and
   const at = '/x/bridge/node_modules/y/';
   for (const e of [new SyntaxError('Unexpected end of input'), new Error(`Cannot find module '${at}dist/a.js' imported from ${at}b.js`), new Error("Cannot find module 'C:\\\\x\\\\a.js'"), new Error("Cannot find module './a.js'")]) {
     for (const out of [speechPartMessage(e, 'win32', 'x64'), claudePartMessage(e)]) {
-      assert.match(out, /is damaged\..*close CanUEven and start it again while connected to the internet/);
+      assert.match(out, /is damaged\..*close CanUEven \(its start window too\) and start it again while connected to the internet/);
       assert.doesNotMatch(out, /node_modules/);
     }
   }

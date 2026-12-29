@@ -107,7 +107,7 @@ Automated checks with stand-ins were run on Linux. GitHub is set up to run them 
 
 ## Updating CanUEven
 
-**Settings**, **Updates**, **Look for an update**, **Download version**, then close CanUEven and start it again. Your things stay. Coming from 0.6.0 or earlier, scan the code on Home again with every phone, before you leave the house; timers and lists on the phone end with that ([what to do first](docs/guide.md#new-after-an-update-from-060-or-earlier)). [More](docs/guide.md#updating-canueven).
+**Settings**, **Updates**, **Look for an update**, **Download version**, then close CanUEven (its start window too, not only the page) and start it again. Your things stay. Coming from 0.6.0 or earlier, scan the code on Home again with every phone, before you leave the house; timers and lists on the phone end with that ([what to do first](docs/guide.md#new-after-an-update-from-060-or-earlier)). [More](docs/guide.md#updating-canueven).
 
 ## Help and more
 

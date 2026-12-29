@@ -48,21 +48,24 @@ export const ZH = {
   'That needs an AI, and none is chosen yet. Choose one here. The sentences above work without.': '这需要 AI，但还没有选择。请在这里选一个。上面的几句话不需要 AI。',
   // Home: which AI answers
   'This computer': '这台电脑', 'Free and private: what you ask is answered on this computer. It needs LM Studio.': '免费、私密：你问的内容在这台电脑上回答。需要 LM Studio。',
-  'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it and open it once.': '约 700 MB，来自 lmstudio.ai。安装后打开一次。',
-  'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。',
+  'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it and open it once. CanUEven does the rest.': '约 700 MB，来自 lmstudio.ai。安装后打开一次，其余的由 CanUEven 完成。',
+  'LM Studio could not load the model. If it fails again, choose another model in Settings.': 'LM Studio 没能加载这个模型。如果再次失败，请在“设置”里换一个模型。',
+  'It did not load this time either. Choose another model in Settings.': '这次还是没能加载。请在“设置”里换一个模型。', 'Loading the model...': '正在加载模型……',
+  'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once. CanUEven does the rest.': '打开一次，其余的由 CanUEven 完成。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
-  'Paste your key': '粘贴你的密钥', 'A key is a long password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。', 'Make one:': '在这里创建：',
+  'Paste your key': '粘贴你的密钥', 'A key is a long password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。新账户可能要先充一点钱。', 'Make one:': '在这里创建：',
   'Copy the answer': '复制回答', 'Copied.': '已复制。', 'Could not copy': '没有复制成功',
   'Use Claude': '使用 Claude', 'Use ChatGPT': '使用 ChatGPT', 'More choices in Settings': '在“设置”里有更多选择', 'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
-  'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。', 'Opened it already? In LM Studio, go to the Developer tab and switch the server on.': '已经打开过了？请在 LM Studio 的 Developer 页里打开服务器。',
+  'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。', 'Still here a few minutes after opening it? In LM Studio, go to the Developer tab and switch the server on.': '打开几分钟后还显示这一步？请在 LM Studio 的 Developer 页里打开服务器。',
   'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.': 'LM Studio 不能在 Intel 芯片的 Mac 上运行。请用你自己的密钥使用 Claude 或 ChatGPT。', 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.': 'LM Studio 需要 macOS 14 或更新的版本。请用你自己的密钥使用 Claude 或 ChatGPT。',
   'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.': 'CanUEven 认不出这个密钥。请检查是否复制完整，或者在“设置”里选择服务。',
   "Start LM Studio's server": '启动 LM Studio 的服务器', 'Use Claude or ChatGPT instead': '改用 Claude 或 ChatGPT', 'Or open LM Studio and switch the server on in its Developer tab.': '也可以打开 LM Studio，在 Developer 页里打开服务器。', 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   // Home: all is well
   'What app do you want on your glasses?': '想在眼镜上用什么应用？', 'Count my push-ups': '数俯卧撑', Example: '示例', 'Show the code for the phone': '显示手机用的二维码', 'Hide the code': '收起二维码',
   'Everything works': '一切正常', 'Everything else works': '其他一切正常', 'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', Glasses: '眼镜', Connected: '已连接', 'Connected, with an old code': '已连接，用的是旧二维码',
-  'CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven and start it again.': 'CanUEven 启动时无法打开设置文件，可能有别的程序正在使用它。现在先用默认设置，你的文件没有改动。请关闭 CanUEven 再重新启动。',
-  'Scan the code again with your phone. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.': '请用手机再扫一次二维码。在那之前，同一个 Wi-Fi 上的人能看到你的问题和回答。手机上现有的计时器和清单会在扫码后结束。',
+  'CanUEven could not open your settings file when it started. Another program may be using it. The usual settings apply for now, and your file was not changed. Close CanUEven (its start window too, not only this page) and start it again.': 'CanUEven 启动时无法打开设置文件，可能有别的程序正在使用它。现在先用默认设置，你的文件没有改动。请关闭 CanUEven（启动窗口也要关，不只是这个页面），再重新启动。',
+  'Only on this page, while it is open. For the glasses, say it there.': '只在这个页面上，关掉就没了。要在眼镜上用，请对眼镜说。',
+  'Scan the code again with every phone you use. Until then, people on your Wi-Fi can read along. Timers and lists that are on the phone now end with the scan.': '请用你的每部手机再扫一次二维码。在那之前，同一个 Wi-Fi 上的人能看到你的问题和回答。手机上现有的计时器和清单会在扫码后结束。',
   'Connected on the same Wi-Fi, with an old code. Not encrypted: others on this network may be able to read along. Scan the code on Home again.': '已通过同一个 Wi-Fi 连接，用的是旧二维码。没有加密：这个网络上的其他人可能看得到内容。请重新扫描主页上的二维码。',
   'Connected on the same Wi-Fi. Hidden from people who only listen, not from someone who tampers with the network.': '已通过同一个 Wi-Fi 连接。只是监听的人看不到内容，但篡改网络的人仍然可以。',
   'Connected over an encrypted connection, with an old code that will stop working. Scan the code on Home again.': '已通过加密连接连上，但用的是旧二维码，它以后会失效。请再扫一次“主页”上的码。',
@@ -95,6 +98,7 @@ export const FORMS = {
   // Home while the AI is on its way: what is going on, then what the phone can do
   '{a} Meanwhile, connect your glasses.': '{a}你可以先连接眼镜。', '{a} Your phone is connected: timers and lists work already.': '{a}手机已连接，计时和清单已经可以用。', '{a} Your phone is connected.': '{a}手机已连接。',
   // first: a form further down ("..., on {y}-{m}-{d}") takes "Ready, on ... speech-to-text ..." for a date
+  'Add credit at {c}': '到 {c} 充值',
   'Ready, {w}. The last recording was not turned into text. {r}': '就绪，{w}。上一段录音没有转成文字。{r}', 'The last recording was not turned into text. {r}': '上一段录音没有转成文字。{r}',
   ...MORE_FORMS, ...SHARED_FORMS,
   // Home: a model that works. 'Download anyway' stands before 'Download {m}', which would take it for a model's name
@@ -143,7 +147,7 @@ Object.assign(FORMS, {
 
 // Home: a shortcut to CanUEven (panel/shortcut.js)
 Object.assign(ZH, {
-  'Start it more easily': '更方便地启动', 'No thanks': '不用了', 'Put it there': '放过去', 'Start CanUEven from the desktop': '从桌面启动 CanUEven', 'Start CanUEven from Applications': '从“应用程序”启动 CanUEven', 'Start CanUEven from the app menu': '从应用菜单启动 CanUEven', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',
+  'Start it more easily': '更方便地启动', 'No thanks': '不用了', 'Put it there': '创建快捷方式', 'Start CanUEven from the desktop': '从桌面启动 CanUEven', 'Start CanUEven from Applications': '从“应用程序”启动 CanUEven', 'Start CanUEven from the app menu': '从应用菜单启动 CanUEven', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',
   'Put CanUEven on this desktop': '把 CanUEven 放到桌面上', 'Put CanUEven in Applications': '把 CanUEven 放进“应用程序”', 'Put CanUEven in the app menu': '把 CanUEven 放进应用菜单',
   'This saves one small file outside the CanUEven folder: the shortcut CanUEven on your desktop. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：桌面上的快捷方式 CanUEven。你随时可以在这里移除它。',
   'This saves one small file outside the CanUEven folder: CanUEven in Applications in your home folder. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：个人文件夹里“应用程序”中的 CanUEven。你随时可以在这里移除它。',

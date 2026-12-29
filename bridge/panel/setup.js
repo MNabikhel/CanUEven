@@ -74,6 +74,8 @@ export const HOME_PARTS = {
   starting: [], 'try first': ['home-try'], loading: ['home-wait'], first: ['connect'], away: ['connect'], glasses: ['home-glass'], question: ['home-glass'], daily: ['home-build', 'works'],
   blocked: ['cannot'], 'no network': ['cannot'], 'no safe way': ['cannot'], fault: ['fix', 'works'], 'no model': ['fix', 'works'], stopped: ['home-wait'],
 };
+/** What is wrong with the model that answers, in this page's words. */
+export const faultSaid = (llm) => (llm.code === 'not loaded' ? 'LM Studio could not load the model. If it fails again, choose another model in Settings.' : llm.error);
 /** What Home shows now: { state, title, lead, stuck, scan }. stuck: the lead says what needs putting right. Answers in English.
  *  scan: a phone that is connected can be read along until it has scanned the code again (#scan-again). Not where the code stands anyway, nor over what stops everything.
  *  code: the code for the phone stands there too, because the phone can come before the AI does.
@@ -109,7 +111,7 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   if (none) return meanwhile(is('no model', 'One thing is missing: a model', 'Download one here.'));
   if (!llm.ok && own && (lm?.starting || llm.starting)) return meanwhile(is('loading', 'Almost ready', 'LM Studio is starting.'));
   if (!llm.ok && own && llm.code === 'unreachable') return meanwhile(is('fault', 'LM Studio is not answering', lm?.startWhy || (llm.at && llm.at !== 'here' ? llm.error : 'Its server is off. The glasses wait until it is back.')), true);
-  if (!llm.ok) return is('fault', llm.code === 'token' && own ? 'LM Studio asks for a token' : 'The AI is not answering', llm.error);
+  if (!llm.ok) return is('fault', llm.code === 'token' && own ? 'LM Studio asks for a token' : 'The AI is not answering', faultSaid(llm));
   if (!stt.ok) return stt.loading ? meanwhile(is('loading', 'Almost ready', stt.error))
     : { ...is('fault', 'The hearing is not ready', stt.error), code: Boolean(pc?.targets?.length && !pc.phoneSeenAt && !before) };   // typed questions work: the phone can still come
   if (!pc) return is('starting', 'Starting...', 'Checking the phone and the glasses.');

@@ -7,7 +7,7 @@ import { pageLanguage, keepLanguage } from '../glasses/language.js';
 export const MARKS = {
   'home.choose': ['#where-from'], 'home.model': ['#fix'], 'home.connect': ['#connect'], 'home.connect-help': ['#no-connect'], 'home.trouble': ['#lead'], 'home.sayings': ['#said-first'],
   'apps.list': ['#came-list'], 'apps.build': ['#wish'], 'apps.building': ['#app-now'], 'apps.open': ['#app-one'], 'apps.better': ['#app-place'],
-  'things.notes': ['#things-kept', 1], 'things.cards': ['#things-cards', 1], 'things.talks': ['#things-talks', 1], 'things.papers': ['#things-papers', 1], 'hearing.words': ['#things-words', 1],
+  'things.send': ['#things-send'], 'things.notes': ['#things-kept', 1], 'things.cards': ['#things-cards', 1], 'things.talks': ['#things-talks', 1], 'things.papers': ['#things-papers', 1], 'hearing.words': ['#things-words', 1],
   'connect.list': ['#connect-list'], 'connect.add': ['#connect-services'],
   'answers.from': ['#form [aria-labelledby="from-title"]'], 'answers.cloud': ['#cloud-part'], 'answers.key': ['#api-key', 1], 'answers.model': ['#local-part'], 'answers.think': ['#line-thinking'],
   'hearing.language': ['#language', 1], 'hearing.chinese': ['#chinese-part'], 'hearing.better': ['#better-part'], 'hearing.pause': ['#after-pause', 1],
@@ -28,7 +28,7 @@ export const MARKS = {
   'home.start-lm': ['#start-lm'],
   'home.get-model': ['#get-model'],
   'home.get-smaller': ['#get-smaller'],
-  'home.open-settings': ['#fix-settings'],
+  'home.open-settings': ['#fix-open'],
   'home.cannot': ['#cannot [data-go="try"]'],
   'home.cannot-settings': ['#cannot-settings'],
   'home.way': ['#way', 1],
@@ -128,20 +128,20 @@ export function mountChat({ $, go, openTool, inSight = () => false, trying = () 
   });
   // What rings, or a text that came, while its place is not in sight: one line above the field, what rings first. The tab's
   // title gets a dot meanwhile, and never the words: titles are kept in the browser's history.
-  const title = document.title, came = { rings: '', seen: true, texts: 0 };
+  const title = document.title, came = { rings: '', seen: true, starts: false, texts: 0 };     // starts: its tap would start something, so it is only shown
   let said = '';
   // the page is scrolled past the chat's height: measured first, or the height of the open conversation still counts
   const fit = () => document.documentElement.style.setProperty('--chat-h', `${host.offsetHeight}px`);
   const showText = () => { go('home'); fit(); const card = $('desk').querySelector('h2'); card?.focus(); };
   const news = (more) => {
     Object.assign(came, more);
-    const { rings, seen, texts } = came, line = rings && !seen ? rings : texts ? `${texts}` : '';
+    const { rings, seen, starts, texts } = came, line = rings && !seen ? rings : texts ? `${texts}` : '';
     const dot = line || (rings && document.hidden) ? `● ${title}` : title;
     if (document.title !== dot) document.title = dot;
     if (line === said) return;
     said = line;
     chat.news(!line ? null : line === rings
-      ? { words: (t) => [rings, t('ok')], press: quiet }
+      ? starts ? { words: (t) => [rings, t('showIt')], press: () => go('try'), leaves: true } : { words: (t) => [rings, t('ok')], press: quiet }
       : { words: (t) => [texts > 1 ? t('textsCame').replace('{n}', texts) : t('textCame'), t('showIt')], press: showText, leaves: true });
   };
   document.body.classList.add('has-chat');

@@ -25,7 +25,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { dataPaths, loadSettings, serviceOf, withoutSecrets } = await import('./settings.mjs');
 loadSettings(dataPaths(here).settings);
 const { isLocalUrl, qrTerminal, openInBrowser, isLocalOnlyHost } = await import('./lib.mjs');
-const { serverAnswers, startLmStudio, lmStudioState, onThisComputer, lookForWindow } = await import('./lmstudio.mjs');
+const { serverAnswers, startLmStudio, lmStudioState, onThisComputer, lookForWindow, notLoaded } = await import('./lmstudio.mjs');
 const { printApart, firstStartNote } = await import('./app/print.mjs');
 const { say } = await import('./app/say.mjs');
 
@@ -99,10 +99,10 @@ if (lmStarting) {
     if (serviceOf(env) !== 'lmstudio') return;                            // a cloud service was chosen meanwhile
     console.log(say('Getting LM Studio to load the model. This can take a minute...'));
     try { await loadModel(); console.log(`${say('The model is loaded.')}\n`); }
-    catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }
+    catch (e) { console.log(`${notLoaded(e)}\n`); }
   }).catch(() => {});
 } else if (usesLmStudio && health.llm.ok && health.llm.loaded !== true) {
   console.log(`Getting LM Studio to load "${health.llm.model}". This can take a minute...`);
   try { await (firstLoad ?? loadModel()); console.log(`${say('The model is loaded.')}\n`); }
-  catch (e) { console.log(`That didn't work: ${e.message}\nLoad a model in LM Studio yourself; the bridge will use it.\n`); }
+  catch (e) { console.log(`${notLoaded(e)}\n`); }
 }

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
-import { SUGGESTIONS, suggestModel, smallerModel, freeSpace, tooFull, lmStudioHere, lmStudioState, lmStudioFor, isTranslated, NOT_OPENED, wantedContext, CONTEXT } from '../lmstudio.mjs';
+import { SUGGESTIONS, suggestModel, smallerModel, freeSpace, tooFull, lmStudioHere, lmStudioState, lmStudioFor, isTranslated, NOT_OPENED, notLoaded, wantedContext, CONTEXT } from '../lmstudio.mjs';
 import { fitsMemory, modelFacts, contextsToTry, pickModel } from '../lib.mjs';
 import { NOTE_NAME, rememberNoWindow, programOnDisk, windowNodeProblem } from '../app/window.mjs';
 import { readSettings } from '../settings.mjs';
@@ -385,7 +385,7 @@ test('a model this computer has no room for is not tried again at every sign of 
     assert.ok(loads() > before, 'Reload tried at once');
     const h = await health();
     assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
-    assert.match(h.llm.error, /could not load the model\. Choose a smaller one/);
+    assert.match(h.llm.error, /could not load the model\. Ask again to try once more/);
   } finally {
     lm.noRoom = false;
   }
@@ -400,7 +400,7 @@ test('a question that finds the model put away and cannot load it is told so in 
   lm.noRoom = true;
   try {
     const got = await ask('what is the capital of France');
-    assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
+    assert.match(got.json.error, /^LM Studio could not load the model\. Ask again to try once more/);
     assert.doesNotMatch(got.json.error, /insufficient memory/);
     assert.match(log, /LM Studio could not load the model \(.*insufficient memory.*\)/, 'the reason is in the window');
     const h = await health();
@@ -712,6 +712,13 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
     stopGroup(child);
     fs.rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('the start window: with no model only what to do on Home, after a load that failed the reason too', () => {
+  const none = Object.assign(new Error('LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.'), { code: 'no model' });
+  assert.equal(notLoaded(none), none.message);
+  assert.equal(notLoaded(new Error('insufficient memory')), "That didn't work: insufficient memory\nLoad a model in LM Studio yourself; CanUEven will use it.");
+  assert.equal(fs.readFileSync(path.join(here, '..', 'start.mjs'), 'utf8').match(/notLoaded\(e\)/g).length, 2);
 });
 
 test('without LM Studio the start window says so at once, and never to wait for it', async (t) => {

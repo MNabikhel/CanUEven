@@ -1,11 +1,11 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
-import { homeState, homeFacts, codeStood, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
+import { homeState, faultSaid, homeFacts, codeStood, inFewWords, phoneWay, startAgain, noWayIn, evenAppCame, glassesHere, HOME_PARTS } from './panel/setup.js';
 import { makeTryFirst, WORDS as FIRST_WORDS } from './panel/try-first.js';
 import { paintOn } from './panel/picture.js';
 import { firstPicture } from './glasses/voice.js';
-import { KEYS_AT } from './panel/keys.js';
+import { KEYS_AT, CREDIT_AT } from './panel/keys.js';
 import { copilotPart, leftOut } from './panel/copilot.js';
 import { workIqPart } from './panel/workiq.js';
 import { TRAINS } from './glasses/copilot-words.js';
@@ -201,6 +201,7 @@ let shownState = '', codeOpen = false, runningBad = false, scanAgain = false, co
 let aiOpen = null, needsAi = false;
 const trying = () => !$('home').hidden && shownState === 'try first', aiShown = () => shownState === 'try first' && (aiOpen ?? Boolean(lm?.unopened));
 // A question on the glasses was answered once: kept in this browser, so a new day does not begin with "Ask your first question".
+let loadingAgain = false;                                       // "Try again" on Home was pressed: LM Studio loads the model
 let before = false; try { before = localStorage.getItem('canueven-asked') === '1'; } catch { /* then it is asked for once more */ }
 // An Even app has opened the code: kept in this browser too, because the program knows it only until it is closed. Then nobody has to sign in at Even's site.
 let came = before; try { came ||= localStorage.getItem('canueven-came') === '1'; } catch { /* then that step stands until the phone is back */ }
@@ -264,8 +265,13 @@ function drawStatus() {
   news($('home-wait-text'), getting || (state === 'stopped' ? 'This screen comes back by itself.' : ''));
   if (aiShown()) { if (lm) drawWaysToAnswer(); } else if (h && lm) forgetHomeKey();
   $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
-  $('start-lm').hidden = $('start-lm-help').hidden = Boolean(lm?.refused);      // pressing it again would be refused again: what to do stands above
+  $('start-lm').hidden = Boolean(lm?.refused);                    // pressing it again would be refused again: what to do stands above
+  $('start-lm-help').hidden = Boolean(lm?.refused) || (/Developer/.test(now.lead) && /Developer/.test($('start-lm-help').textContent));      // the reason above has said it already
   $('fix-settings').hidden = state !== 'fault' || !h || h.llm.ok || !$('fix-llm').hidden;
+  const creditAt = h && !h.llm.ok && h.llm.code === 'no credit' ? CREDIT_AT[h.llm.provider] : '', notLoaded = Boolean(h && !h.llm.ok && h.llm.code === 'not loaded'), first = Boolean(creditAt || notLoaded || loadingAgain);      // the blue button is what helps; Settings steps back
+  $('add-credit').hidden = !creditAt; if (creditAt) { $('add-credit').href = creditAt; news($('add-credit'), `Add credit at ${h.llm.provider}`); }
+  $('load-again').hidden = !(notLoaded || loadingAgain); if (!notLoaded && !loadingAgain) note('load-again-note', '');
+  $('fix-first').hidden = !first; $('fix-open').className = first ? 'text' : 'btn next';
   // LM Studio has no chat model: one that suits this computer is a button away
   const offer = (noModel || tooBig) && !fetching() ? lm.suggestion : null;
   $('fix-model').hidden = !offer;
@@ -686,6 +692,16 @@ $('start-lm').onclick = async () => {
   b.setAttribute('aria-disabled', 'false'); b.textContent = "Start LM Studio's server";
   if (b.closest('[hidden]') && document.activeElement === document.body) $('headline').focus({ preventScroll: true });   // it worked, and the button is gone
 };
+$('load-again').onclick = async () => {
+  const b = $('load-again');
+  if (loadingAgain || lmDoing) return;
+  loadingAgain = true; note('load-again-note', '');
+  b.setAttribute('aria-disabled', 'true'); b.replaceChildren(el('span', 'spin'), 'Loading the model...'); $('say').textContent = 'Loading the model...';
+  await lmStep('load', 'lmstudio/reload', 'model');
+  loadingAgain = false; b.setAttribute('aria-disabled', 'false'); b.textContent = 'Try again';
+  drawStatus();
+  if (health?.llm.code === 'not loaded') { note('load-again-note', 'It did not load this time either. Choose another model in Settings.', 'bad'); if (document.activeElement === document.body && !$('home').hidden) b.focus(); }
+};
 
 // ---- Try it -------------------------------------------------------------------------
 // A note is also read out by a screen reader, once, when it changes: notes polled again with
@@ -725,7 +741,7 @@ async function tryThis(wish) {
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
   tryIt: tryThis, go: (name) => go(name, true), settled: (id) => chat?.settled?.(id),
-  rings: (rings, seen) => chat?.news({ rings, seen }),
+  rings: (rings, seen, starts) => chat?.news({ rings, seen, starts }),
   type: () => { const line = $('chat')?.querySelector('textarea, input'); if (line && !$('q').getClientRects().length) line.focus({ preventScroll: true }); else $('q').focus(); },
   build(text, examples) {                                       // what the person was writing there is not overwritten
     const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
@@ -826,7 +842,8 @@ async function askTyped() {
     if (health?.llm.none && r.tool?.kind === 'builder' && r.tool.do === 'unbuilt') askForAi();      // an app that a model has to build
     else worked();
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile
-    if (document.activeElement === $('q')) $('q').select();
+    if (document.activeElement === $('q')) $('q').select(); else if ($('q').value.trim() === text) $('q').value = '';      // answered: the field is free for the next one
+    if (!trying() && r.tool?.kind === 'list' && ['start', 'add'].includes(r.tool.do)) note('try-note', 'Only on this page, while it is open. For the glasses, say it there.');
   } catch (e) {
     const none = Boolean(health?.llm.none) && (e.noAi || [health.llm.error, ...Object.values(health.llm.none)].includes(e.message));
     if (mine === wipes) shows.tells(inScreen(e.message));
@@ -1052,7 +1069,7 @@ import('./panel/builder.js').then((m) => {
   ownApps = m.makeOwnApps({ $, call: post, look: (route) => call(route), leave: askToLeave, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
     say(text) { $('say').textContent = text; }, go: (name) => go(name, true),
     show: (id) => go(`app-${id}`, true), back: leaveApp, play: playOnScreen, stop: stopPlaying,
-    model: () => ({ ok: !health || health.llm.ok, none: Boolean(health?.llm.none), missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
+    model: () => ({ ok: !health || health.llm.ok, none: Boolean(health?.llm.none), missing: Boolean(lm?.missing || lm?.unopened), why: !health || health.llm.ok || health.llm.code === 'no model' || lm?.missing || lm?.unopened ? '' : faultSaid(health.llm), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
     known: async () => { if (!health) await refreshHealth(); },      // is there an AI: asked first, when somebody is faster than that answer
     chooseAi() { aiOpen = true; codeOpen = false; needsAi = false; go('home', true); drawStatus(); chat?.screen(); $('where-from').scrollIntoView({ block: 'nearest' }); },
     async startModel() { const r = await post('start-lm-studio').catch((e) => ({ why: e.message })); await refreshHealth(); return r.running ? '' : r.why; },
@@ -1585,18 +1602,19 @@ form.addEventListener('submit', async (e) => {
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. If it is not on this computer yet, it is downloaded (about 115 MB), which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
-    const windowWas = Boolean(settings?.window?.on);
+    const windowWas = Boolean(settings?.window?.on), remoteWas = settings?.remoteUrl ?? '';
     settings = await post('settings', { ...data, ...(switching ? { cloudOk: true } : {}), mark: settings?.mark });
     if (switching) chat?.screen();
     windowSaved = Boolean(settings.window?.on) === windowWas ? '' : settings.window.on
       ? settings.window.problem
         ? `Saved, but the window cannot be fetched yet: ${settings.window.problem}. Until then CanUEven opens in the web browser.`
-        : settings.window.here ? 'Saved. It opens in its own window from the next start: close CanUEven, then start it again.' : 'Saved. It opens in its own window from the next start: close CanUEven, then start it again. The first time, the window is downloaded.'
+        : settings.window.here ? 'Saved. It opens in its own window from the next start: close CanUEven (its start window too, not only this page), then start it again.' : 'Saved. It opens in its own window from the next start: close CanUEven (its start window too, not only this page), then start it again. The first time, the window is downloaded.'
       : 'Saved. It opens in the web browser from the next start.';
     if (edits === sent) {
       drawSettings();
-      note('saved', windowSaved ? 'Saved.' : 'Saved. In use from the next question.', 'good');   // the window says its own "next start"
-      setTimeout(() => { if (edits === sent && !dirty) { note('saved', ''); } }, 6000);
+      const newCode = Boolean(settings.remoteUrl) && settings.remoteUrl !== remoteWas;      // the phone still has the old one: this stays until something else is changed
+      note('saved', newCode ? 'Saved. Scan the new code on Home with the phone.' : windowSaved ? 'Saved.' : 'Saved. In use from the next question.', 'good');   // the window says its own "next start"
+      if (!newCode) setTimeout(() => { if (edits === sent && !dirty) { note('saved', ''); } }, 6000);
     } else {                                                   // more was changed while this was being checked: it stays, unsaved
       asSaved = JSON.stringify(data);
       drawWindow(); drawLines();
@@ -1632,7 +1650,7 @@ function drawUpdate() {
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
   else if (newer) text = upd.checkout ? `Version ${newer} is available. This copy is a Git checkout, so the app leaves its files alone: update it with "git pull".` : `Version ${newer} is available.`;
-  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. Close CanUEven and start it again to install it.`; kind = 'good'; }
+  else if (upd.ready) { text = `Version ${upd.ready} is downloaded and checked. Close CanUEven (its start window too, not only this page) and start it again to install it.`; kind = 'good'; }
   else if (upd.failed) { text = `Version ${upd.failed.version} was not installed at the last start: ${upd.failed.why}. Nothing was changed. You can download it again.`; kind = 'bad'; }
   else if (found) { text = 'This is the newest version.'; kind = 'good'; }
   note('update-note', text, kind);
@@ -1683,7 +1701,9 @@ await import('./panel/along.js').then(({ mountAlong }) => mountAlong($('along'),
 // The parts of My things, a file each in panel/. One that fails leaves the others standing.
 async function drawThings() {
   const { mountThings } = await import('./panel/index.js');
-  mountThings($('things-parts'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) });
+  // notes were switched on: "Not set: ... notes are switched off" no longer stands in the chat's line
+  const turnedOn = (name, body, got) => { if (name === 'kept-switch' && body.on) chat?.rest?.(true); return got; };
+  mountThings($('things-parts'), { get: (name) => call(`pc/${name}`), post: async (name, body) => turnedOn(name, body, await post(`pc/${name}`, body)), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) });
   // the days in the lists are written in the page's language
   addEventListener('page-language', () => { if (!$('things').hidden) for (const fn of whenThings) fn(); });
 }

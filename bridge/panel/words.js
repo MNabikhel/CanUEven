@@ -112,7 +112,7 @@ export const ZH = {
   'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
   'LM Studio did not accept the saved API token. Create a new one in LM Studio (Developer tab, Server Settings, Manage Tokens) and paste it in Settings, or switch Require Authentication off there.': 'LM Studio 不接受保存的 API 令牌。请在 LM Studio 里新建一个（Developer 页，Server Settings，Manage Tokens），粘贴到“设置”里；或者在那里关闭 Require Authentication。',
   'LM Studio asks for an API token, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), or create a token there (Manage Tokens) and paste it in Settings.': 'LM Studio 要求 API 令牌，因为里面打开了 Require Authentication。请在 LM Studio 里关闭它（Developer 页，Server Settings），或者在那里创建一个令牌（Manage Tokens），粘贴到“设置”里。',
-  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 加载不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
+  'LM Studio could not load the model. Ask again to try once more. If it fails again, choose another model in CanUEven on the computer.': 'LM Studio 没能加载这个模型。再问一次就会重试。如果还是不行，请在电脑上的 CanUEven 里换一个模型。',
   'The computer is still downloading the AI.': '电脑还在下载 AI。', 'The computer is still downloading the AI. Timers, lists and counters work now.': '电脑还在下载 AI。计时、清单和计数器现在就能用。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   // the rebuilt screen and an app's own screen
@@ -130,7 +130,7 @@ export const ZH = {
   '{n} is ready': '“{n}”做好了',
   'Try {n} on this computer': '在这台电脑上试试“{n}”',
   'Details': '详情',
-  'Example': '示例',
+  'Example': '示例', 'Preview': '示意图',
   'It stopped with a mistake.': '它出错停下了。',
   'Show all {n}': '显示全部 {n} 个',
   '{n} is as it was before the last change.': '“{n}”已恢复到上次修改之前。',
@@ -150,7 +150,7 @@ export const ZH = {
   'Built by the model that answers your questions.': '由回答你提问的模型制作。',
  
   'Your key from {c}': '你的 {c} 密钥',
-  'A key is a password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的密码。ChatGPT 或 Claude 的订阅不是密钥。',
+  'A key is a password for programs. A ChatGPT or Claude subscription is not a key. A new account may need a little credit first.': '密钥是给程序用的密码。ChatGPT 或 Claude 的订阅不是密钥。新账户可能要先充一点钱。',
   'It is saved on this computer only and never shown again. Make one:': '它只保存在这台电脑上，以后不会再显示。在这里创建：',
   'Sent to {c}:': '发送给 {c}：',
   'Use {n} instead: a key is saved': '改用 {n}：已保存密钥',

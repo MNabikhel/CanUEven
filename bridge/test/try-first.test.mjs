@@ -435,6 +435,24 @@ test('what rings or arrives is seen on every screen, once: a timer and a text fr
   assert.deepEqual(page.faults, []);
 });
 
+test('the end of a focus round and of its rest is told on every screen, and the next round begins only on Try it', { skip: why }, async (t) => {
+  const w = await watched(t, {});
+  for (const [locale, start, rested, ready] of [['en-GB', 'start a focus session', /^Round 1 is done\. Time to rest\.\s*OK$/, /^The rest is over\.\s*Show it$/], ['zh-CN', '开始专注', /^第 1 轮完成，休息一下。\s*知道了$/, /^休息结束。/]]) {
+    const page = await opened(t, w, { locale }), line = page.locator('.chat-news'), field = page.locator('#chat').getByRole('textbox'), go = (name) => page.locator(`#menu [data-go="${name}"]`).click(), title = await page.title();
+    await page.evaluate(() => { const real = Date.now.bind(Date); window.later = 0; Date.now = () => real() + window.later; });
+    const later = (minutes) => page.evaluate((m) => { window.later += m * 60000; }, minutes);
+    await field.fill(start); await field.press('Enter'); await until('it runs', async () => /25/.test(await words(page)));
+    await go('settings'); await page.waitForTimeout(1200); assert.equal(await line.isVisible(), false, 'a round that runs is no news');
+    await later(25); await line.waitFor(); assert.match(await line.textContent(), rested); assert.equal(await page.title(), `● ${title}`);
+    await page.waitForTimeout(1500);                                                   // a touch in the first moment is meant for the screen before
+    await line.getByRole('button').click(); await line.waitFor({ state: 'hidden' }); assert.equal(await page.title(), title);
+    await page.waitForTimeout(600); await later(5); await line.waitFor(); assert.match(await line.textContent(), ready);      // not the second half of a double click
+    await line.getByRole('button').click(); await line.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.querySelector('.screen:not([hidden])').id), 'try'); assert.match(await words(page), /start round 2|开始第 2 轮/, 'it has not begun by itself');
+    assert.deepEqual(page.faults, []);
+  }
+});
+
 test("Home begins with the one-time sign-in at Even's site until an Even app has opened the code, also after a restart; the phone's camera does not end it", { skip: why }, async (t) => {
   const env = { REMOTE_URL: 'https://pc.example.test' };                                                  // an address, so that there is a code to show
   const w = await watched(t, { env }), page = await opened(t, w), steps = page.locator('#connect ol.numbers > li:visible');
@@ -657,5 +675,95 @@ test('a second or a held Enter on OK or Close does not send the half-written sen
   await field.fill('tell me about bread'); await field.press('Enter'); await chat.getByRole('button', { name: 'Close' }).waitFor(); await chat.getByRole('button', { name: 'Stop' }).waitFor({ state: 'hidden' }); await field.fill('tell my doctor that '); sent.length = 0;
   await chat.getByRole('button', { name: 'Close' }).focus(); await page.keyboard.press('Enter'); await page.keyboard.type('I'); await page.keyboard.press('Enter');
   await until('it was sent at once', () => sent.length === 1); assert.deepEqual(sent, [half]); assert.deepEqual(page.faults, []);
+});
+
+test('a long note is read by scrolling, and its button stays in sight at every width', { skip: why }, async (t) => {
+  const w = await watched(t, {}), long = `remember that ${Array.from({ length: 70 }, (_, i) => `bed ${i + 1} gets water`).join(', ')}`.slice(0, 700);
+  assert.equal((await w.post('pc/kept-switch', { on: true }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } })).status, 200);
+  for (const [width, height] of [[1200, 800], [770, 800], [390, 800]]) {
+    const page = await opened(t, w, { width, height }), field = page.locator('#chat').getByRole('textbox'), keep = page.locator('#chat').getByRole('button', { name: /^Keep it/ });
+    await field.fill(long); await field.press('Enter'); await keep.waitFor();
+    // the chat may draw the line anew just after the answer: what is measured then is gone already, so it is measured again
+    const at = (end) => page.locator('#chat .chat-short').evaluate((box, down) => { if (down) box.scrollTop = box.scrollHeight; const e = [...box.querySelectorAll('button')].find((b) => /^Keep it/.test(b.textContent)), r = e.getBoundingClientRect(); return box.scrollHeight - box.clientHeight > 50 && (!down || box.scrollTop > 50) && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }, end);
+    await until(`${width}: it scrolls, and the button is in sight`, () => at(false)); await until(`${width}: also at the end`, () => at(true)); assert.deepEqual(page.faults, []);
+  }
+});
+
+test('Notes shows what was kept elsewhere while it is open, leaves what is being typed alone, and once on takes "notes are switched off" away', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), chat = page.locator('#chat'), field = chat.getByRole('textbox'), keep = (text) => w.post('pc/kept-save', { text }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });
+  await field.fill('remind me on Friday at 6:30 pm to call Sam'); await field.press('Enter'); await chat.getByText(/^Not set: /).first().waitFor();
+  await page.locator('#things-kept').getByText('What you ask it to remember, and reminders for another day, are kept in a file on this computer.').waitFor();
+  await page.locator('#kept-on').check(); await chat.locator('.chat-came').waitFor({ state: 'hidden' });
+  assert.equal((await keep('The bike is in the shed')).status, 200); await page.locator('#kept-list').getByText('The bike is in the shed').waitFor();
+  await page.locator('#kept-new').fill('half a sente'); await keep('The key is under the mat'); await page.locator('#kept-list').getByText('The key is under the mat').waitFor();
+  assert.deepEqual([await page.locator('#kept-new').inputValue(), await page.evaluate(() => document.activeElement.id)], ['half a sente', 'kept-new']);
+  await page.locator('#kept-list').getByRole('button', { name: 'Change: The bike is in the shed' }).click(); await page.keyboard.type(' now'); await keep('One more'); await page.waitForTimeout(6000);
+  assert.equal(await page.locator('#kept-list textarea').inputValue(), 'The bike is in the shed now', 'not under the hands of the person'); assert.equal(await page.locator('#kept-list').getByText('One more').count(), 0);
+  await page.locator('#kept-list').getByRole('button', { name: 'Cancel' }).click();
+  await field.fill('remind me on Friday at 6:30 pm to call Sam'); await field.press('Enter'); await chat.getByText('It rings only while CanUEven is open, here or on the phone.').first().waitFor();
+  assert.deepEqual(page.faults, []);
+});
+
+test('a list made on the computer says where it is, typed or pressed, and the field on Try it is free after the answer', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), chat = page.locator('#chat'), field = chat.getByRole('textbox'), says = 'Only on this page, while it is open. For the glasses, say it there.';
+  await field.fill('make a shopping list with milk and eggs'); await field.press('Enter'); await chat.getByText(says).first().waitFor();
+  assert.deepEqual((await chat.locator('.chat-came .chat-words > span').allInnerTexts()).slice(0, 3), ['Shopping list', says, '• milk']);
+  await page.locator('#said-first').getByRole('button', { name: /Shopping list with milk/ }).click(); await page.locator('#try-note').getByText(says).waitFor(); assert.equal(await page.locator('#q').inputValue(), '');
+  await page.locator('#said-first').getByRole('button', { name: /What time is it in Tokyo/ }).click(); await page.locator('#try-note').waitFor({ state: 'hidden' });
+  assert.deepEqual(page.faults, []);
+});
+
+/** The page as it is while the model in use has this fault. */
+const faulty = async (page, llm) => {
+  await page.route('**/health*', async (r) => { const got = await r.fetch(), said = await got.json(); await r.fulfill({ response: got, json: { ...said, ok: false, llm: { ...said.llm, none: undefined, ...llm() } } }); });
+  await page.reload(); await until('the fault', async () => (await page.locator('#home').getAttribute('data-state')) === 'fault');
+};
+const spent = (company) => () => ({ ok: false, cloud: true, provider: company, code: 'no credit', error: `The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask your question again.` });
+
+test('out of credit: the blue button leads to where that company takes it, Settings steps back, and Apps says the real fault', { skip: why }, async (t) => {
+  const w = await watched(t, {});
+  for (const [company, at, zh] of [['OpenAI', 'https://platform.openai.com/account/billing'], ['Anthropic', 'https://platform.claude.com/spending/billing', '到 Anthropic 充值']]) {
+    const page = await opened(t, w, zh ? { locale: 'zh-CN' } : {}); await faulty(page, spent(company));
+    const add = page.locator('#add-credit'); await add.waitFor();
+    const says = zh ?? `Add credit at ${company}`; await until(says, async () => await add.textContent() === says);
+    assert.deepEqual([await add.getAttribute('href'), await add.getAttribute('class'), await page.locator('#fix-open').getAttribute('class')], [at, 'btn next', 'text']);
+    await page.locator('#menu [data-go="apps"]').click(); await page.locator('#build-none').waitFor();
+    await until('the real fault', async () => (zh ? /^Anthropic 账户的余额用完了/ : /^The OpenAI account is out of credit\./).test(await page.locator('#build-none-why').textContent()));
+    await page.context().close();
+  }
+  const page = await opened(t, w); await faulty(page, spent('GitHub'));
+  assert.equal(await page.locator('#add-credit').isVisible(), false, 'no address is guessed'); assert.equal(await page.locator('#fix-open').getAttribute('class'), 'btn next');
+});
+
+test('a model that did not load: "Try again" loads it, shows that it works, and says so if it failed again', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), again = page.locator('#load-again'), note = page.locator('#load-again-note');
+  let llm = { ok: false, code: 'not loaded', error: 'LM Studio could not load the model.' }, asked = 0, go;
+  await page.route('**/lmstudio/reload*', async (r) => { asked++; await new Promise((ok) => { go = ok; }); await r.fulfill({ status: 400, json: { error: 'insufficient memory' } }); });
+  await faulty(page, () => llm); await again.waitFor();
+  assert.match(await page.locator('#lead').textContent(), /^LM Studio could not load the model\. If it fails again, choose another model in Settings\.$/);
+  assert.deepEqual([await again.getAttribute('class'), await page.locator('#fix-open').getAttribute('class')], ['btn next', 'text']);
+  await again.click(); await until('it works', async () => /Loading the model/.test(await again.textContent())); await again.click({ force: true }); assert.equal(asked, 1, 'once');
+  await until('its words can be read while the mouse is on it', () => again.evaluate((b) => { const soft = document.createElement('i'); soft.style.color = 'var(--fill)'; b.after(soft); const fill = getComputedStyle(soft).color; soft.remove(); return getComputedStyle(b).backgroundColor === fill; }));
+  assert.equal(await note.isVisible(), false); go();
+  await until('it failed again', async () => /did not load this time either/.test(await note.textContent())); assert.equal(await again.textContent(), 'Try again'); assert.doesNotMatch(await page.locator('#home').innerText(), /insufficient/);
+  await again.click(); await until('the second press', () => asked === 2); llm = { ok: true }; go();
+  await until('it is well again', async () => !await page.locator('#fix').isVisible()); assert.equal(await note.isVisible(), false); assert.deepEqual(page.faults, []);
+});
+
+test('an address for away from this Wi-Fi: with Tailscale none is needed, and once saved the new code is asked for', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w, { at: '#settings' });
+  await page.locator('#line-remote summary').click(); assert.match(await page.locator('#remote-help').textContent(), /nothing is needed here/);
+  await page.locator('#remote').fill('https://made-up.example'); await page.locator('#save').click();
+  await until('what comes next', async () => (await page.locator('#saved').textContent()) === 'Saved. Scan the new code on Home with the phone.');
+  await page.locator('#menu [data-go="home"]').click(); await until('the new way', async () => /From anywhere: made-up\.example/.test(await page.locator('#way').textContent()));
+});
+
+test('LM Studio off: the Developer tab is named once, not above the button and below it too', { skip: why }, async (t) => {
+  const w = await watched(t, {}), page = await opened(t, w), named = async () => (await page.locator('#home').innerText()).match(/Developer tab/g)?.length ?? 0;
+  let startWhy = "LM Studio didn't start its server. Open LM Studio, go to the Developer tab and switch the server on.";
+  await page.route(/\/lmstudio(\?|$)/, async (r) => { const got = await r.fetch(); await r.fulfill({ response: got, json: { ...await got.json(), server: false, missing: false, unopened: false, startWhy } }); });
+  await faulty(page, () => ({ ok: false, code: 'unreachable', at: 'here', error: 'Its server is off.' }));
+  await until('the reason', async () => /didn't start/.test(await page.locator('#lead').textContent())); assert.equal(await named(), 1);
+  startWhy = ''; await page.reload(); await until('no reason', async () => /Its server is off/.test(await page.locator('#lead').textContent())); assert.equal(await named(), 1);
 });
 });

@@ -408,6 +408,8 @@ test('an ordinary sentence is not taken for a change, whatever was open; what is
   for (const said of ['Show the time', 'Sort the numbers 3 1 2', 'Make the list of planets', 'Make this text more polite', '不要显示时间', 'Make it shorter', 'Remove red wine from a carpet', 'Add a pinch of salt']) assert.equal(changeFor(said, { names, current: 'a1' }), null, said);
   for (const said of ['Make it shorter', 'Make the text shorter', 'Add a second timer', 'Show only the first meeting', 'The title should be in French', 'Let it count down', 'Leave out the time', '不要显示时间', '让它短一点', '把文字改短一点', '加一个倒计时']) assert.equal(changeFor(said, { names, current: 'a1', open: true })?.change !== undefined, true, said);
   for (const said of ['Make the text shorter', 'The app should also show the place', '把文字改短一点']) assert.equal(changeFor(said, { names, current: 'a1' })?.id, 'a1', said);
+  assert.deepEqual(changeFor('change Promises: show the days in red', { names }), { id: 'b2', change: 'show the days in red' });
+  for (const said of ['change score to three', 'update score: 3 to 2', 'the promises: change them']) assert.equal(changeFor(said, { names }), null, said);
   assert.equal(changeFor('change the Score app so that it counts by two', { names })?.id, 'c3'); assert.equal(changeFor('change Promises so that the newest is first', { names })?.id, 'b2'); assert.equal(changeFor('把Promises改成只显示一条', { names })?.id, 'b2');
   for (const [said, what] of [['undo that', 'undo'], ['go back to the version before', 'undo'], ['redo that', 'redo'], ['put the change back', 'redo'], ['恢复修改', 'redo']]) assert.equal(changeFor(said, { names, current: 'a1' })?.[what], true, said);
 });

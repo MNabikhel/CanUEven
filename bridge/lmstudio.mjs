@@ -107,6 +107,8 @@ export function lmStudioState({ home = os.homedir(), system = process.env, platf
   if ([...lmsPlaces(home, join, exe), ...onPath].some((p) => there(p))) return 'ready';
   return lmStudioHere({ home, system, platform, there }) ? 'unopened' : 'none';
 }
+/** For the start window: a model could not be loaded. An error with a code (no model there, LM Studio quit) already says what to do. */
+export const notLoaded = (e) => (e.code ? e.message : `That didn't work: ${e.message}\nLoad a model in LM Studio yourself; CanUEven will use it.`);
 export const NOT_OPENED = 'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.';
 
 /** The LM Studio for this computer: { can: true, url }, url '' where its own page has to say which one and how; or

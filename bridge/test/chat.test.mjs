@@ -522,6 +522,25 @@ test('with an app open, a screen without it changes that app only by its name; T
   }
 });
 
+test('an app of one word is changed by its name from Settings too, and a wish that names none says so, with the change one press away', async (t) => {
+  const id = 'abcdefabcdee', put = (dir) => {
+    const at = path.join(dir, 'apps', id); fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, 'about.json'), JSON.stringify({ kind: 'glasses', name: 'Bottles', about: 'Made up for a check', uses: [] }));
+    fs.copyFileSync(new URL('../glassapps/included/fridge-shelf/app.js', import.meta.url), path.join(at, 'app.js'));
+  };
+  const w = await watched(t, { before: put }), page = { from: 'computer', headers: { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' } };
+  const type = async (text, at, language = 'en') => JSON.parse((await w.post('chat/say', { text, language, at }, page)).text.trim().split('\n').at(-1)).line;
+  const jobs = async () => (await w.get('pc/own-apps', { from: 'computer' })).json.jobs, over = async () => { for (let i = 0; i < 200 && (await jobs()).some((j) => j.state === 'building'); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const open = async () => assert.equal((await type('open Bottles', { screen: 'try' })).tool?.do, 'run');
+  for (const [text, language, says, press] of [['make it red', 'en', /^Bottles was not changed\. This is only an answer:\n\n/, 'Change Bottles'], ['add a clock', 'en', /^Bottles was not changed/, 'Change Bottles'], ['把它变大', 'zh', /^“Bottles”没有改动/, '修改“Bottles”']]) {
+    await open(); const line = await type(text, { screen: 'settings' }, language); assert.match(line.text, says, JSON.stringify(line)); assert.equal(line.work, undefined); assert.deepEqual(line.choose.map((c) => c.label), [press]); assert.deepEqual((await jobs()).length, 0, text);
+  }
+  for (const text of ['how do I make a bigger loaf?', 'why is the sky blue?', 'what is the capital of France', 'undo that']) { await open(); const line = await type(text, { screen: 'settings' }); assert.doesNotMatch(line.text, /Bottles/, text); assert.ok(!line.choose?.some((c) => /Bottles/.test(c.label)), text); }
+  const pressed = async () => { await open(); const line = await type('make it red', { screen: 'home' }); return type(line.choose[0].say, { screen: 'home' }); };
+  for (const go of [pressed, async () => { await open(); return type('change Bottles: show the days in red', { screen: 'settings' }); }]) { const line = await go(); assert.equal(line.work?.id, id, line.text); await over(); }
+  assert.deepEqual((await jobs()).map((j) => j.request).at(-1), 'show the days in red');
+});
+
 test('an English screen is answered in English, also when speech is set to Mandarin only', async (t) => {
   const w = await watched(t, { env: { STT_LANGUAGE: 'zh' } });
   const got = await w.post('chat/say', { text: 'what do you hold?', language: 'en' }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });
@@ -642,7 +661,7 @@ test('a press says which button to press, or that nothing is connected', async (
     assert.deepEqual([line.text, line.press, line.show], [text, undefined, undefined], action);
   }
   let line = await say('notes.delete');
-  assert.deepEqual([line.text, line.press.place], ['Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', 'things.notes']);
+  assert.deepEqual([line.text, line.press.place], ['Press "Delete" under a note, or "Delete all notes" below them.', 'things.notes']);
   assert.match((await say('notes.delete', 'zh')).text, /“删除”.*“删除全部记事”/);
   world.services = [{ id: 's1', name: 'Sample', kind: 'example' }];
   line = await say('connect.remove');
@@ -675,7 +694,7 @@ test('"hear me better" names what there is to press: the button, the box when th
 test('a wish about something on a screen opens it, and changes nothing', async () => {
   const WISHES = [['go back to the free one on my computer', 'answers.from'], ['make it think harder before answering', 'answers.think'], ['我主要说中文', 'hearing.language'],
     ['it keeps mishearing me, make it hear better', 'hearing.better'], ['stop it sending before i am done', 'hearing.pause'], ['让它自己开一个窗口', 'window.own'],
-    ['dont let the assistant touch my notes', 'assistant.may'], ['teach it the word Kubernetes', 'hearing.words'], ['show my saved notes', 'things.notes'], ['add the gym calendar', 'connect.calendar'], ['turn notes on', 'things.notes'], ['delete the locker note', 'things.notes'], ['把我的笔记全删了', 'things.notes'], ['rename the Lease paper to Flat lease', 'things.papers'],
+    ['dont let the assistant touch my notes', 'assistant.may'], ['teach it the word Kubernetes', 'hearing.words'], ['show my saved notes', 'things.notes'], ['open send to glasses', 'things.send'], ['打开“发到眼镜”', 'things.send'], ['add the gym calendar', 'connect.calendar'], ['turn notes on', 'things.notes'], ['delete the locker note', 'things.notes'], ['把我的笔记全删了', 'things.notes'], ['rename the Lease paper to Flat lease', 'things.papers'],
     ['show my saved talks', 'things.talks'], ['删除所有卡片', 'things.cards'], ['连一下 Notion', 'connect.add'], ['rename my calendar to Work', 'connect.list'], ['who gets to see my calendar stuff?', 'connect.list'], ['dark mode please', '']];
   for (const [said, place] of WISHES) assert.equal(walkTo(said)?.place, place, said);
   for (const said of ['what is a calendar', 'how do glasses work', 'tell me about claude monet']) assert.equal(walkTo(said), null, said);

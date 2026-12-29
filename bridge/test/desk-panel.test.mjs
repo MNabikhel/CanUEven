@@ -42,7 +42,7 @@ const ctx = (more) => ({ text: '', zh: false, lang: 'en', folder: os.tmpdir(), c
 const put = async (text) => (await desk.run({ do: 'own', text }, ctx())).tool.id;
 const waiting = () => desk.pc['POST desk']().texts;
 const post = async (name, body) => { asked.push(name); if (slow) await slow; await wait(); if (!up) throw new Error('CanUEven has stopped.'); return desk.pc[`POST ${name}`](ctx(), { body }); };
-const open = () => mountDesk(place, { post, say: (text) => { if (text) said.push(text); }, every: 15 });
+const open = () => mountDesk(place, { post, say: (text) => { if (text) said.push(text); }, every: 15, hiddenEvery: 0 });
 const button = (name, at = 0) => { const b = place.all((e) => e.tag === 'button' && !e.hidden && e.textContent === name)[at]; assert.ok(b, `no button ${name}`); return b; };
 const press = (name, at) => { const b = button(name, at); b.focus(); b.onclick(); };
 const shows = (text) => !place.hidden && place.textContent.includes(text);
@@ -89,7 +89,7 @@ test('a text that came while its card is not in sight is told to the page as a n
   doc.elementFromPoint = () => (on ? place.kids[0] : h1);                             // another screen, or the chat, lies there
   const last = (n) => until(`news: ${n}`, () => told.at(-1) === n);
   await put('It waited already.');
-  mountDesk(place, { post, every: 15, news: (...now) => { assert.equal(now.length, 1); told.push(now[0]); } });
+  mountDesk(place, { post, every: 15, hiddenEvery: 0, news: (...now) => { assert.equal(now.length, 1); told.push(now[0]); } });
   await until('the text', () => shows('It waited already.')); await wait(40); assert.ok(told.every((n) => n === 0), 'what waited is no news');
   await put('Call the hall.'); await last(1); await put('Bread'); await last(2);
   await post('desk-copied', { id: waiting()[0].id }); await last(1);                   // copied in another window
@@ -130,6 +130,14 @@ test('CanUEven does not answer after copying: the card says what is true; after 
   up = true; await until('here again', () => shows('Milk'));
 });
 
+test('a text that comes while another tab is in front is told there, also when Home is open, and is no news once the page is seen', async () => {
+  const told = [], seen = (hidden) => { doc.hidden = hidden; for (const f of doc.on.visibilitychange) f(); };
+  mountDesk(place, { post, every: 15, hiddenEvery: 60, news: (n) => told.push(n) }); await until('a look', () => told.length); seen(true);
+  const n = asked.length; await put('Eggs'); await wait(30); assert.equal(asked.length, n, 'seldom'); await until('told', () => told.at(-1) === 1);
+  seen(false); await until('a look', () => asked.length > n + 1); await wait(30); desk.forget('everything'); await until('gone', () => told.at(-1) === 0 && place.hidden);
+  slow = new Promise(() => {}); await wait(40);                                       // this page asks no more
+});
+
 test('it asks one at a time, not while nobody sees the page, and at once when it is seen again', async () => {
   const seen = (hidden) => { doc.hidden = hidden; for (const f of doc.on.visibilitychange) f(); };
   let go; slow = new Promise((r) => { go = r; });
@@ -152,7 +160,7 @@ test('an answer from before the press does not bring a copied text back', async 
 test('the time for Put it back runs out, and the card goes', async () => {
   await put('Eggs');
   const quick = async (name, body) => { const r = await post(name, body); return name === 'desk' ? { ...r, backMs: 60 } : r; };
-  mountDesk(place, { post: quick, every: 15 }); await until('the text', () => shows('Eggs'));
+  mountDesk(place, { post: quick, every: 15, hiddenEvery: 0 }); await until('the text', () => shows('Eggs'));
   press('Copy'); await until('copied', () => shows('Copied.')); await until('gone', () => place.hidden); assert.equal(doc.activeElement, h1);
 });
 
@@ -234,7 +242,7 @@ test('the keyboard is brought into view where it goes, and stays beside a line t
   El.prototype.scrollIntoView = function (how) { seen.push([this, how.block]); };
   try {
     const quick = async (name, body) => { const r = await post(name, body); return name === 'desk' ? { ...r, backMs: 60 } : r; };
-    mountDesk(place, { post: quick, every: 15 }); await until('the texts', () => shows('Eggs'));
+    mountDesk(place, { post: quick, every: 15, hiddenEvery: 0 }); await until('the texts', () => shows('Eggs'));
     press('Copy'); await until('copied', () => shows('Copied.'));                          // Milk, the newer one
     assert.deepEqual(seen.at(-1), [button('Put it back'), 'nearest']);
     await until('the line goes', () => !shows('Copied.'));

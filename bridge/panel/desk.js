@@ -17,6 +17,7 @@
 import { wordsIn, pageLanguage } from '../glasses/language.js';
 
 export const EVERY_MS = 3000;              // how often an open page that can be seen looks for news
+export const HIDDEN_MS = 30000;            // and behind another tab or window, where the tab's title says that a text came
 const LINES = 6;                           // of a long text, until "Show all"
 export const ZH = {
   'From your glasses': '来自你的眼镜', 'Copy it to where you need it. CanUEven does not send it. It stays here only until CanUEven is closed.': '复制到你需要的地方。CanUEven 不会发送。它只在关闭 CanUEven 之前留在这里。',
@@ -63,7 +64,7 @@ export async function copyText(text, el) {
   return ok;
 }
 
-export function mountDesk(place, { post, say = () => {}, every = EVERY_MS, news = () => {} }) {
+export function mountDesk(place, { post, say = () => {}, every = EVERY_MS, hiddenEvery = HIDDEN_MS, news = () => {} }) {
   let t, backMs = 20000, asking = false, acting = 0, turn = 0, missed = 0, timer = null;
   const items = new Map(), told = new Set(), mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 
@@ -81,7 +82,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS, news 
 
   // ---- what came and was not seen: another screen is open, or the card is further down or behind the chat ----
   let unseen = null;                                                       // ids; null: not looked yet. What waited already is no news
-  const inSight = () => { const r = title.getClientRects()[0]; return Boolean(r) && place.contains(document.elementFromPoint?.(r.left + 1, r.top + r.height / 2) ?? null); };
+  const inSight = () => { if (document.hidden) return false; const r = title.getClientRects()[0]; return Boolean(r) && place.contains(document.elementFromPoint?.(r.left + 1, r.top + r.height / 2) ?? null); };
   function tellNews() {
     if (unseen?.size && inSight()) unseen.clear();
     news([...unseen ?? []].filter((id) => items.has(id) && !items.get(id).gone).length);
@@ -200,10 +201,11 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS, news 
     if (had) goTo(item.copy);
   }
 
-  // ---- looking for news: one question at a time, and none while nobody sees the page ----
+  // ---- looking for news: one question at a time, and seldom while nobody sees the page ----
+  const later = () => { if (hiddenEvery) timer = setTimeout(look, hiddenEvery); };       // 0: not at all
   async function look() {
     clearTimeout(timer);
-    if (asking || acting || document.hidden) return;
+    if (asking || acting) return;
     asking = true;
     const then = turn;
     try {
@@ -214,8 +216,8 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS, news 
     } catch { if (++missed >= 2) { drop([...items.values()]); tellNews(); } }                 // CanUEven has stopped, and the texts went with it
     asking = false;
     clearTimeout(timer);
-    if (!document.hidden) timer = setTimeout(look, then === turn ? every : 0);
+    if (document.hidden) later(); else timer = setTimeout(look, then === turn ? every : 0);
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else look(); });
+  document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (document.hidden) later(); else look(); });
   look();
 }
