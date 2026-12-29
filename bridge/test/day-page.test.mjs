@@ -4,6 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn, mic, runPage } from './page.mjs';
 
+// Early afternoon at every hour: what is two hours ahead late in the evening is tomorrow's, and the first screen shows today.
+const off = 13 - new Date().getUTCHours();
+process.env.TZ = `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}`;
+
 const MIN = 60000, HEALTH = { ok: true, llm: { ok: true, model: 'x', cloud: false }, stt: { ok: true }, workIq: { on: false } };
 const TIMER = { kind: 'timer', do: 'start', seconds: 1500, label: 'tea', lang: 'en' };
 /** What the computer answers: a meeting that begins so many minutes from now, and what else is given. */
