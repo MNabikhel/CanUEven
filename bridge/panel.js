@@ -687,14 +687,18 @@ let look = null, looking = null;
 let wipes = 0;
 function wipeDisplay() { wipes += 1; after = []; if (look) look.wipe(); else lens(''); }
 let after = [];                                                // the sentences pressed on Home while the one before is being answered
+let looks = false;                                             // it is being looked up which app a pressed sentence made: the next press waits its turn
 async function tryThis(wish) {
   chat?.rest?.();
+  if ((busy || looks) && trying()) { if (after.at(-1) !== wish) after.push(wish); return; }      // in the order they were pressed
   // without an AI a wish is made at once: the same wish again opens the app it made, and builds no second one
+  looks = true;
   const text = (health?.llm.none && await ownApps?.madeFrom(wish).catch(() => '')) || wish;
+  looks = false;
   if (!inSight()) go('try', true);                         // a sentence on Try it itself is answered in place: nothing moves
   if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
-  if (busy && trying()) { if (after.at(-1) !== wish) after.push(wish); }
+  if (busy && trying()) after.unshift(wish);                    // something was typed during that look: this one is next
   else if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({

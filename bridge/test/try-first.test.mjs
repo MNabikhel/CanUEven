@@ -211,6 +211,16 @@ test('pressed quickly, all three sentences are done; whoever goes to Settings me
   await page.locator('#menu [data-go="settings"]').click(); go(); await page.waitForTimeout(1500); assert.equal(await open_(page), 'settings');
 });
 
+test('three sentences pressed quickly are done in that order, also when the first look at the apps comes back late', { skip: why }, async (t) => {
+  const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
+  let looks = 0; await page.route('**/pc/own-apps*', async (r) => { const wait = [900, 450, 0][looks++] ?? 0; await new Promise((ok) => setTimeout(ok, wait)); await r.continue(); });
+  const asked = []; page.on('request', (r) => { if (/ask-text/.test(r.url())) asked.push(JSON.parse(r.postData()).text); });
+  const pressed = await page.evaluate(() => { const all = [...document.querySelectorAll('#home-sentences button')]; for (const b of all) b.click(); return all.length; });
+  await until('all are asked', () => asked.length === pressed);
+  assert.match(asked[0], /timer/i); assert.match(asked[1], /push-ups/i); assert.match(asked[2], /milk/i);
+  await until('the list, last', async () => /milk[\s\S]*eggs/.test(await words(page)));
+});
+
 test('forgetting the conversation: a late answer is thrown away, and a timer or an app that is open stays', { skip: why }, async (t) => {
   const w = await watched(t, NONE), page = await opened(t, w); await page.locator('#home-sentences button').first().waitFor();
   const forget = async () => { for (const sum of ['12 times 12', '12 times 13']) { await type(page, sum); await page.waitForTimeout(400); } await page.locator('#chat').getByText('Earlier', { exact: true }).click(); };
