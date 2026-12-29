@@ -287,7 +287,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
   if (stop?.aborted) throw new Error(STOPPED);
   stop?.addEventListener('abort', halt, { once: true });
   init?.signal?.addEventListener('abort', halt);
-  const over = () => new Error(stop?.aborted ? STOPPED : TOO_SLOW);
+  const over = (gone = CANT_REACH) => new Error(stop?.aborted ? STOPPED : stop && silent ? gone : TOO_SLOW);   // stop: it is a question
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let r;
@@ -299,8 +299,8 @@ async function send(route, init, timeoutMs, read, stop = null) {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
     // The time limit can also run out while the answer is coming in: then the reply was cut off.
     let out;
-    try { out = await read(r); } catch (e) { throw ctl.signal.aborted ? over() : e; }
-    if (ctl.signal.aborted) throw over();
+    try { out = await read(r); } catch (e) { throw ctl.signal.aborted ? over(LOST) : e; }
+    if (ctl.signal.aborted) throw over(LOST);
     return out;
   } finally { clearTimeout(timer); stop?.removeEventListener('abort', halt); }
 }
@@ -680,11 +680,19 @@ const report = (news, signal) => {
 /** Is the computer there at all? The program answers a report itself and at once, whatever the AI is busy with. Only while it
  *  turns speech into text, or opens the model for that, it answers nothing: a slow computer gets this long. */
 const THERE_MS = 15000, LOOK_MS = 3000;
-const isThere = () => report({}, AbortSignal.timeout(THERE_MS));
+const isThere = () => report({}, AbortSignal.timeout?.(THERE_MS));
 let silent = false;                        // a question is on its way, and nothing comes from the computer: it sleeps, or the phone left the Wi-Fi
 /** Asked again and again while an answer is waited for, one at a time. The question itself is left alone: it is answered once the computer is back. */
 async function lookForIt(mine) {
-  for (silent = false; await sleep(LOOK_MS), asking === mine;) { const there = await isThere(); if (asking === mine) silent = !there; }
+  let told = false;                        // silent stays what the last look found, also for the next question. told: the phone says why, in "What is running"; a check puts that right again
+  while (await sleep(LOOK_MS), asking === mine) {
+    const there = await isThere();
+    if (asking !== mine) break;
+    silent = !there;
+    if (silent && !told) check('c-llm', false, CANT_REACH); else if (told && !silent) checkHealth();
+    told = silent;
+  }
+  if (told) checkHealth();
 }
 
 // ---- tools: a timer, a checklist, a quiz ------------------------------------------------
@@ -1682,7 +1690,12 @@ async function checkHealth() {
     if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
     else $('c-clock').className = 'ok';       // not shown; "Everything works" asks every line of the list
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
-  } catch (e) { health = null; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : AWAY; check('c-llm', false, e.message); check('c-stt', true, ''); }
+  } catch (e) { health = null; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : AWAY; check('c-stt', true, '');
+    // this look waits for the AI, so slow is not gone: which of the two it was is said a little later, and nothing waits for that
+    const slow = e.message === TOO_SLOW, say = (gone) => check('c-llm', false, gone ? CANT_REACH : e.message);
+    say(slow && $('c-llm').textContent === CANT_REACH);
+    if (slow) isThere().then((there) => { if (!health && noAnswer === AWAY) say(!there); });
+  }
   wayOn();
   return health;
 }
