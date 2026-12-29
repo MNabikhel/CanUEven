@@ -121,7 +121,7 @@ test('a program that is not there or fails: lms is asked as before', scripts, as
   const gone = computer(t), fails = computer(t, { body: 'exit 3' }); fs.rmSync(gone.program);
   const got = await Promise.all([gone, fails].map(async (pc) => start(t, pc, await freePort())));
   got.forEach((r, i) => { const pc = [gone, fails][i]; assert.equal(pc.noStatus().filter((l) => l.startsWith('lms server start')).length, 1, pc.log().join('\n')); assert.match(r.why, /it said: Error: started hidden/); });
-  assert.equal(got[0].said.trim(), '');
+  assert.equal(got[0].said.trim(), 'LM Studio is not in its usual folder, so it starts without its window. To see its window, open LM Studio yourself before CanUEven.'); assert.equal(got[1].said.includes('usual folder'), false);
 });
 
 test('a program this computer refuses is said, and LM Studio is not started another way, hidden', scripts, async (t) => {

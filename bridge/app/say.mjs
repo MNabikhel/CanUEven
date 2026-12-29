@@ -4,6 +4,7 @@ import { traditional } from '../glasses/traditional.js';
 
 export const ZH = {
   "LM Studio's server isn't running. Asking LM Studio to start it...": 'LM Studio 的服务器还没有运行，正在请 LM Studio 启动它……',
+  'LM Studio is not in its usual folder, so it starts without its window. To see its window, open LM Studio yourself before CanUEven.': 'LM Studio 不在它通常的文件夹里，所以启动时没有窗口。想看到窗口，请在打开 CanUEven 之前自己先打开 LM Studio。',
   'Opening LM Studio. You can minimise its window. If you close it, the answers can stop.': '正在打开 LM Studio。它的窗口可以最小化；如果关闭，可能就没有回答了。',
   'LM Studio is installed but has not been opened yet. The app screen says what to do.': 'LM Studio 已经安装，但还没有打开过。页面上写着该怎么做。',
   'LM Studio was not found on this computer. The app screen shows the ways to get answers.': '这台电脑上没有找到 LM Studio。请在打开的页面里选择由谁来回答。',
