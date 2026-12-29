@@ -29,7 +29,7 @@ async function fresh() {
   await page.evaluate(() => { document.getElementById('line-workiq').open = true; });
   await page.locator('#workiq').check(); await page.locator('#workiq-ok').check();
   await page.locator('#workiq-setup-go').waitFor(); await sleep(800);      // the button has stood there for a while
-  return { page, button: (words) => page.locator('#workiq-setup button', { hasText: words }), calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []) };
+  return { page, button: (words) => page.locator('#workiq-setup button', { hasText: words }).first(), calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []) };
 }
 const twice = (key, pause) => async (p) => { await p.keyboard.press(key); await sleep(pause); await p.keyboard.press(key); };
 const held = (key) => async (p) => { for (let i = 0; i < 30; i++) { await p.keyboard.down(key); await sleep(40); } await p.keyboard.up(key); };
@@ -42,6 +42,13 @@ try {
     const a = await fresh(); await a.page.locator('#save').focus(); await press(a.page, a.page.locator('#save')); await none(`${name} on Save`, a);
     const b = await fresh(); await b.button('I set this up before').click(); await sleep(800); await b.button('Back').focus(); await press(b.page, b.button('Back')); await none(`${name} on Back`, b);
   }
+  // the terms turn out to be missing in a second window, and this one still offers the sign-in
+  const d = await fresh(); await d.button('I accept').click(); await d.button('Sign in to Microsoft').waitFor(); await sleep(800);
+  fs.rmSync(path.join(tmp, String(n), 'state', 'accepted')); const two = await browser.newPage(); await two.goto(d.page.url()); await two.locator('#line-workiq').waitFor(); await sleep(500);
+  await two.evaluate(() => { document.getElementById('line-workiq').open = true; }); await two.locator('#workiq').check(); await two.locator('#workiq-ok').check(); await sleep(900);
+  await two.locator('#workiq-setup button', { hasText: 'I set this up before' }).click(); await sleep(900); await two.locator('#workiq-setup button', { hasText: 'Check it' }).click(); await two.locator('#workiq-setup button', { hasText: 'I accept' }).waitFor();
+  await d.button('Sign in to Microsoft').focus(); await twice('Enter', 1000)(d.page); await sleep(1300);
+  const yes = d.calls().filter((l) => /accept_eula/.test(l)).length; if (yes !== 1) bad++; console.log(yes === 1 ? 'ok   ' : 'WRONG', 'Enter twice on a sign-in that turns into the terms');
   // Stop turns into the button that accepts, under the pointer: the check finds that the terms are missing
   const c = await fresh(); await c.button('I set this up before').click(); await sleep(800); await c.button('Check it').click(); await c.button('Stop').waitFor();
   await c.button('I accept').waitFor(); const at = await c.button('I accept').boundingBox(); await c.page.mouse.click(at.x + 15, at.y + 15); await sleep(1300);

@@ -221,7 +221,7 @@ async function page(from = '../panel/workiq.js') {
     if (it.down) throw new Error('CanUEven is not running.');
     if (data) sent.push(route);
     if (data && it.held) await it.held;
-    if (route === 'workiq/stop') it.now = { ...it.now, doing: '' }; else if (data) it.now = { ...it.now, doing: route.slice(7) };
+    if (data && it.refuse) it.now = it.refuse; else if (route === 'workiq/stop') it.now = { ...it.now, doing: '' }; else if (data) it.now = { ...it.now, doing: route.slice(7) };
     return { ...it.now };
   } });
   const all = (e) => (e.hidden ? [] : [e, ...e.kids.filter((k) => k.tag).flatMap(all)]), button = (words) => all(box).find((e) => e.tag === 'button' && e.textContent === words);
@@ -260,6 +260,14 @@ test('the page: the keyboard is never brought onto the button that accepts, and 
   r.now = { step: 'terms', doing: '' }; r.part.stop();
   const q = await page(); q.now = { step: 'check', doing: 'signin', why: '' }; await q.part.look(); q.now = { step: 'check', doing: '', why: '' }; await sleep(1100);
   assert.doesNotMatch(q.says(), /sign-in is done/, 'stopped in another window, or CanUEven was opened again');
+});
+
+test('the page: a button whose words change under the keyboard loses it: the next Enter accepts nothing', async () => {
+  const p = await page(); p.now = { step: 'signin', doing: '', why: '' }; await p.part.look(); await sleep(750);
+  const go = p.button('Sign in to Microsoft'); go.focus();
+  p.refuse = { step: 'terms', doing: '', why: 'x' };                      // a check in a second window was told meanwhile that the terms are missing
+  document.activeElement.onclick(); await sleep(750); assert.equal(go.textContent, "I accept Microsoft's terms");
+  document.activeElement.onclick?.(); await sleep(20); assert.deepEqual(p.sent, ['workiq/signin']); assert.equal(document.activeElement.tag, 'p');
 });
 
 test('a save that finds the terms missing brings their button back', async () => {

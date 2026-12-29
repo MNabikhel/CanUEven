@@ -46,7 +46,9 @@ export function workIqPart({ box, call, allowed, on, onChange = () => {} }) {
         : before ? 'If the program is not on this computer yet, it is downloaded first, about 115 MB.' : '');
     buttons.hidden = !open; go.hidden = busy; stop.hidden = !busy; go.textContent = PRESS[at]; go.disabled = sending;
     skip.hidden = busy || !['terms', 'signin'].includes(at); again.hidden = busy || !['check', 'answered'].includes(at) || !['check', 'answered'].includes(v.step); back.hidden = busy || at !== 'check' || !(before || (v.step === 'check' && v.first));      // the terms can still be accepted when the check does not pass
-    if (stood !== `${buttons.hidden} ${go.hidden} ${go.textContent}`) came = Date.now();
+    if (stood === `${buttons.hidden} ${go.hidden} ${go.textContent}`) return;
+    came = Date.now();
+    if (document.activeElement === go && !go.hidden) words();             // it says something else now: Enter was meant for what it said
   }
   const early = () => Date.now() - came < HELD_MS, words = () => (about.hidden ? said : about).focus();
   const later = () => { clearTimeout(timer); if (now?.doing) timer = setTimeout(() => ask('workiq'), EVERY_MS); };
