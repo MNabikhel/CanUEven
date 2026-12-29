@@ -53,9 +53,9 @@ Reminders for another day stay, if you had saved them under **My things**.
   something may have been done already, so that you look before you say it again.
 - **Repaired: "make the pasta timer two minutes shorter" started a second timer.** Now it changes the first one. "The
   timer" is never a reminder: with only a reminder there, CanUEven says so and the reminder stays.
-- **Better answers from the apps that come along.** Last Time finds what you noted in slightly other words, such as a
-  medicine or a feeding. Next Meeting shows your note just before the meeting, Door Run says when to begin, Fair Split
-  shares a cost for some between those only, and Time Plan puts a call at half past nine at half past nine.
+- **Better answers from the apps that come along.** Next Meeting shows your note just before the meeting, Door Run says
+  when to begin, Fair Split shares a cost for some between those only, and Time Plan puts a call at half past nine at half
+  past nine. Last Time no longer notes a dose when you only ask "did Tom take the pill".
 - **"Hears better"** also answers sooner, and its licence is quoted with the note its maker added on 24 December.
 - **Repaired: reminders could wait or get lost.** One that was due could wait for hours behind an open message, and a double
   tap meant for the screen before could put it away. Two in the same minute now take turns until you tap.

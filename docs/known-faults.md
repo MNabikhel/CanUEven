@@ -100,7 +100,6 @@ got nothing useful ([the test](tested.md#the-assistant-with-a-real-model)). For 
 - Promises: "today at midnight" and "today at 8 in the evening" get no time and no reminder. 今天三点接孩子，不对，四点半接
   ("pick up the child at three today, no, half past four") reminds you at three.
 - Time Plan: "report from ten to eleven, emails" can put things in the wrong order.
-- Last Time: "gave the dog the cat's pill" can be found under the wrong animal.
 - Money Tank: "got my 50 deposit back" still counts as spent. A swipe down ("take back") undoes it.
 
 ## Making an app by talking
