@@ -300,3 +300,19 @@ test('what is crossed off or taken off "my to-do list" goes from the one on the 
   assert.match((await g.say('tick call the dentist off my to-do list')).screen, /^To-do list {2}2\/2[^]*\[x\] call the dentist/);
   assert.match((await g.say('make a to-do list for a move')).reply, /ordinary answer/, 'a list to be made up is still the AI\'s');
 });
+
+test('"show my to-dos" opens the to-do list on the glasses, and "I can\'t read that" makes the letters bigger', async (t) => {
+  const g = await together(); t.after(() => g.close());
+  await g.say('why is the sky blue');
+  assert.match((await g.say("I can't read all that")).reply, /already short/);
+  assert.match((await g.say('show my to-dos')).reply, /No to-do list is connected yet/, 'there is none anywhere');
+  await g.say('to-do list: call the dentist, pay rent');
+  await g.say('shopping list with milk');
+  for (const said of ['show my to-dos', 'What are my to-dos?', 'what are my tasks']) {
+    const got = await g.say(said);
+    assert.equal(got.reply, '(Opens on the glasses.)', said); assert.match(got.screen, /^To-do list {2}0\/2/, said);
+  }
+  assert.match((await g.say('what do I have to do today?')).reply, /ordinary answer/, 'names no list');
+  await g.say('why is the sky blue');
+  assert.match((await g.say("I can't read that")).reply, /now in bigger letters/);
+});

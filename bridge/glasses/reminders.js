@@ -45,7 +45,18 @@ export default {
       Promise.resolve().then(() => get('reminders-due', ANSWER_MS)).then((r) => {
         due = (r?.due ?? []).filter((d) => !seen.has(d.id));
         for (const d of due) if (!missed.has(d.id)) missed.set(d.id, d.missed);
+        if (Array.isArray(r?.due) && !r.waits) elsewhere();
       }).catch(() => {}).then(() => { asking = false; });
+    }
+    /** Its OK was given on another screen (the computer's page, another phone), or it was removed: it is not due any more, and
+     *  leaves this display too. Nothing is reported: nobody read it here. */
+    function elsewhere() {
+      if (view?.mode !== 'ring') return;
+      const still = due.filter((d) => view.items.some((i) => i.id === d.id));
+      if (still.length === view.items.length) return;
+      if (still.length) { view.items = still; redraw(); return; }
+      view = waiting; waiting = null;
+      if (view) { view.at = now(); redraw(); } else if (isOpen()) leave();
     }
     function ring() {
       if (!due.length || !turn()) return;

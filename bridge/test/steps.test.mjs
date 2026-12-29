@@ -303,6 +303,21 @@ test('timers: several run at once, in a list with the next one first, and are fo
   for (let i = 0; i < 8; i++) g.tools.take(timer(300)); g.tools.take(timer(300)); assert.match(g.screen, /8 timers at once is the most/);
 });
 
+test('"cancel all timers", with or without the reminders: the glasses name what stopped and what is still there', () => {
+  for (const [lang, off, stay, none, gone, todays] of [['en', 'All timers stopped.', 'Your reminders stay.', 'No timer is running.', 'All reminders removed.', "Today's reminders are removed."], ['zh', '所有计时都已停止。', '提醒还在。', '现在没有计时。', '提醒都取消了。', '今天的提醒都取消了。'], ['zh-Hant', '所有計時都已停止。', '提醒還在。', '現在沒有計時。', '提醒都取消了。', '今天的提醒都取消了。']]) {
+    const after = (what, more) => {
+      const g = setUp();
+      if (what.includes('t')) g.tools.take({ ...timer(600, 'tea'), lang }); if (what.includes('r')) g.tools.take({ ...timer(1200, 'call Sam'), remind: true, lang });
+      g.tools.take({ kind: 'timer', do: 'stop', all: true, lang, ...more }); return g.screen;
+    };
+    const has = (screen, yes, no) => { for (const x of yes) assert.ok(screen.includes(x), `${x} is not in: ${screen}`); for (const x of no) assert.ok(!screen.includes(x), `${x} is in: ${screen}`); };
+    has(after('tr', { only: true }), [off, stay], [gone]); has(after('r', { only: true }), [none], [off, gone]); has(after('t', { only: true }), [off], [stay, gone]);
+    has(after('tr', { both: true }), [off, gone], [stay]); has(after('r', { both: true }), [gone], [off]); has(after('t', { both: true }), [off], [gone]);
+    // with one saved for another day: those of today went, and no timer is named that was not there
+    has(after('tr', { both: true, stays: 'One is saved.' }), [off, todays, 'One is saved.'], [`\n${gone}`]); has(after('r', { both: true, stays: 'One is saved.' }), [todays, 'One is saved.'], [off]); has(after('t', { both: true, stays: 'One is saved.' }), [off, 'One is saved.'], [todays]);
+  }
+});
+
 test('timers: a name is found as whole words, never as letters inside another', () => {
   const g = setUp(), say = (does, name) => g.tools.take({ kind: 'timer', do: does, name, lang: 'en' });
   g.tools.take(timer(300, 'tea')); g.tools.take(timer(600, 'Joanne')); g.tools.take(timer(900, 'Toner for Jade')); g.tools.take(timer(400, 'eggs'));

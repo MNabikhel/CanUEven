@@ -125,7 +125,7 @@ export function sameBuilder(then, who) {
 }
 
 /** Nothing is wrong with the wish: no model is there to build it. */
-export const NO_MODEL = new Set(['unreachable', 'token', 'no model', 'model gone']);
+export const NO_MODEL = new Set(['unreachable', 'token', 'no model', 'model gone', 'no credit']);
 /** Why nobody is there to build, known before anything is asked: the error of a model of one's own (none: no AI is chosen), or null.
  *  A company is not asked beforehand, and a server that takes its time counts as there. */
 export function nobodyFor(provider, ms = 2000) {

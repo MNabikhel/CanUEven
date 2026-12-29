@@ -181,7 +181,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
-    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
+    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.noCredit ? 'no credit' : e.code); job.unchosen = Boolean(e.none); job.kind = job.noModel ? 'noModel' : e.kind ?? 'broken';
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
   }
 

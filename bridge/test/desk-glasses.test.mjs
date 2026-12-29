@@ -58,8 +58,8 @@ test('not written: the sentence is shown, and there is a way on', async () => {
   assert.match(g.screen, /to Priya\?\n\nThe model did not write[^]*CanUEven sent nothing to anyone\.\n+Tap: talk/);
   await g.do('tap'); assert.equal(g.mic, true, 'other words'); await g.do('close');
   // no connection: the same words again, or others
-  const h = setUp({ 'desk-write': new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?") }).take(ASK);
-  h.tools.typed('yes'); await settle(); h.t += 1000; assert.match(h.screen, /same Wi-Fi\?\n[^]*Tap: try again {3}Up: say it again/);
+  const h = setUp({ 'desk-write': new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi? If so, scan the code again.") }).take(ASK);
+  h.tools.typed('yes'); await settle(); h.t += 1000; assert.match(h.screen, /same Wi-Fi\? If so, scan the code\s+again\.\n[^]*Tap: try again {3}Up: say it again/);
   await h.do('tap'); assert.deepEqual(h.posts.map(([, b]) => b.text), ['yes', 'yes']);
   await h.do('up'); assert.match(h.screen, /For example/); await h.do('tap'); assert.equal(h.mic, true);
   // too long ago: the computer has forgotten who it was for, so the next words are a whole sentence

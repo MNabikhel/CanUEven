@@ -79,18 +79,18 @@ async function start() {
   throw new Error(`bridge did not start:\n${log}`);
 }
 /** The page, as it is when CanUEven is opened on the phone, with the real tools. */
-function page() {
-  const got = { screen: '', home: 0 };
+function page(phone = true) {              // phone: false is the computer's own page, where nothing is held back
+  const got = { screen: '', home: 0, posts: [] };
   // what the glasses have asked the computer and not had back: the check waits for that, never for a time
   const under = new Set();
   const asked = (work) => { const p = work(); under.add(p); p.catch(() => {}).then(() => under.delete(p)); return p; };
   got.tools = makeTools({
     draw: (s) => { got.screen = s; }, home: () => { got.screen = ''; got.home++; }, now: () => time,
     get: (name) => {
-      const work = async () => { const r = await request('GET', `do/${name}?zone=UTC`); assert.equal(r.status, 200); return r.json; };
+      const work = async () => { if (got.lost) throw new Error("Can't reach the computer."); const r = await request('GET', `do/${name}?zone=UTC`, undefined, phone); assert.equal(r.status, 200); return r.json; };
       return name.startsWith('stage-wait') ? work() : asked(work);      // that one the computer holds until there is news
     },
-    post: (name, body) => asked(async () => (await request('POST', `do/${name}`, body)).json),
+    post: (name, body) => asked(async () => { got.posts.push(name); if (got.lost) throw new Error("Can't reach the computer."); return (await request('POST', `do/${name}`, body, phone)).json; }),
   });
   got.wait = async () => {
     // a turn of the loop lets the tools start asking, and afterwards take the answer
@@ -283,9 +283,27 @@ test('"undo" after "cancel all reminders" and its tap brings back every one of t
   // one of them
   let p = await start('cancel the rent reminder'); assert.deepEqual(labels(), ['Call Zebedee']);
   await on(p, 'undo'); assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']]);
-  // before the tap nothing went; "never mind" takes nothing back; and an order or a question since is what "undo" is about
+  // before the tap nothing went; "never mind" takes nothing back; and an order since is what "undo" is about
   p = await start(''); await on(p, 'cancel all reminders'); await on(p, 'undo'); assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']]);
   for (const said of [['never mind'], ['set a tea timer for five minutes', 'undo'], ['forget everything', 'undo']]) { p = await start(); for (const s of said) await on(p, s); assert.deepEqual(labels(), [], said.join()); }
+  // only asked something since, or opened something: they all come back, and it is said how many, not only the one that ran on the glasses
+  for (const [cancel, between, back, said] of [['cancel all reminders', ['what are my reminders'], 'undo', 'Back: 4 reminders'], ['cancel all reminders', ['what time is it', 'what are my reminders'], 'put it back', 'Back: 4 reminders'], ['取消所有提醒', ['我有什么提醒'], '撤销', '已恢复 4 个提醒'],
+    ['cancel all reminders', ['what can I say', 'what time is it'], 'undo', 'Back: 4 reminders'], ['cancel all reminders', [], 'undo', 'Back: 4 reminders'], ['cancel all reminders', [], 'can you put them back please', 'Back: 4 reminders'], ['cancel all reminders', ['what time is it'], 'could you undo that', 'Back: 4 reminders'], ['cancel the rent reminder', ['what time is it'], 'undo', '']]) {
+    p = await start(cancel); for (const s of between) { await on(p, s); p.tools.close(); }
+    const got = await on(p, back); assert.match(got.reply, /^(?:Back as it was\.|已恢复。)$/, `${between}: ${got.reply}`);
+    assert.deepEqual([runs(p), labels()], [['eat', 'pasta', 'run'], ['Call Zebedee', 'Pay rent']], between.join()); assert.ok(p.screen.includes(said), p.screen);
+    await on(p, back); assert.deepEqual(labels(), ['Call Zebedee', 'Pay rent'], 'said twice');
+  }
+  // but an order, a touch, or "forget everything" between them is the end of it
+  p = await start(); await on(p, 'what time is it'); await on(p, 'set a tea timer for five minutes'); await on(p, 'what time is it'); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await on(p, 'what time is it'); await on(p, 'show my timers'); await p.tap(); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await on(p, 'what time is it'); await on(p, 'forget everything'); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await on(p, 'what time is it'); setClock(time + 4 * 60000); await on(p, 'undo'); assert.deepEqual(labels(), []);
+  p = await start(); await on(p, 'what time is it'); await request('POST', 'pc/kept-switch', { on: false }, false); assert.match((await on(p, 'undo')).reply, /notes are switched off/); assert.deepEqual([runs(p), labels()], [['pasta'], []]); await request('POST', 'pc/kept-switch', { on: true }, false);
+  // "delete it" after a question is about what that showed: what was removed stays away, today's too
+  for (const [between, away] of [['what are my reminders', 'delete it'], ['what time is it', 'please remove that'], ['show my notes', 'delete that'], ['what time is it', 'scrap that']]) {
+    p = await start(); await on(p, between); p.tools.close(); const got = await on(p, away); assert.doesNotMatch(got.reply, /Back/, away); assert.deepEqual([runs(p), labels()], [['pasta'], []], `${between}: ${away}`);
+  }
   // four minutes later they are gone for good, and with notes switched off since it is said that none came back
   p = await start(); setClock(time + 4 * 60000); await on(p, 'undo'); assert.deepEqual(labels(), []);
   p = await start(); await request('POST', 'pc/kept-switch', { on: false }, false);
@@ -339,7 +357,12 @@ test('"cancel that" said on another phone takes nothing from the one that remove
   await yes('phoneone', await on('phoneone', 'remind me tomorrow at nine to call Sam')); await yes('phoneone', await on('phoneone', 'cancel all reminders'));
   assert.equal(items().length, 0);
   await on('phonetwo', 'cancel that'); assert.equal(items().length, 0);
+  await on('phonetwo', 'what time is it'); await on('phonetwo', 'undo'); assert.equal(items().length, 0, 'nor does "undo" on another phone bring it back');
+  await on('phoneone', 'what time is it');
   const r = await on('phoneone', 'undo'); assert.equal(r.reply, 'Back as it was.'); assert.equal(items().length, 1);
+  // set again meanwhile on the other phone: it is there once, not twice
+  await yes('phoneone', await on('phoneone', 'cancel all reminders')); await yes('phonetwo', await on('phonetwo', 'remind me tomorrow at nine to call Sam'));
+  await on('phoneone', 'undo'); assert.equal(items().length, 1, 'not twice');
   fs.rmSync(file, { force: true });
 });
 
@@ -601,6 +624,38 @@ test('while a reminder is being set, nothing takes its place', async () => {
 test('one question about what is due that is never answered does not keep the next ones back', async () => {
   const waits = []; const p = alone({ due: (ms) => { waits.push(ms); return new Promise(() => {}); } });
   await p.pass(2); assert.ok(waits[0] <= 30000, `it waits ${waits[0]} ms`);
+});
+/** The next look at what is due, on each of these pages. */
+const looks = async (...pages) => { setClock(time + 11000); for (const p of pages) await p.tick(); };
+test('a saved reminder on two phones and the computer: one OK clears it everywhere, and nobody reports it a second time', async () => {
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true, encryptedOnly: false }, false)).status, 200);
+  fs.rmSync(file, { force: true }); setClock(NOW); const a = page(), b = page(), home = page(false), all = [a, b, home];
+  for (const said of ['Remind me on Friday at nine to call Sam', 'Remind me on Friday at nine to water the plants', 'Remind me on Friday at nine to post the letter']) await set(a, said);
+  setClock(Date.parse('2026-12-25T09:00:05Z')); a.tools.forgetAll(); for (const p of all) await looks(p);
+  for (const p of all) { assert.match(p.screen, /^Reminder\n[\s\S]*1 more after this[\s\S]*Tap: OK$/); p.posts.length = 0; }
+  // a look that fails clears nothing
+  b.lost = true; await a.tap(); await a.tick(); assert.match(a.screen, /^Reminder\n[\s\S]*letter/i, 'the third one'); await looks(b, home);
+  assert.match(b.screen, /^Reminder\n[\s\S]*1 more after this/, 'no answer: it stays'); assert.match(home.screen, /^Reminder\n[\s\S]*letter/i); assert.doesNotMatch(home.screen, /Sam|plants|more after/);
+  b.lost = false; await looks(b); assert.match(b.screen, /letter/i); assert.doesNotMatch(b.screen, /Sam|plants/);
+  // and the other way round: the OK on the computer
+  await home.tap(); await home.tick(); assert.equal(items().length, 0); await looks(a, b); assert.deepEqual([a.screen, b.screen], ['', '']);
+  assert.deepEqual([a, b, home].map((p) => p.posts.filter((n) => n === 'reminders-seen').length), [1, 0, 1]);
+});
+test('a phone whose connection is not encrypted, with "only encrypted": its OK leaves the reminder on the computer, and the one that read it clears the phone', async () => {
+  fs.rmSync(file, { force: true }); setClock(NOW); await set(page(false), 'Remind me on Friday at nine to call Sam');
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true, encryptedOnly: true }, false)).status, 200);
+  try {
+    setClock(Date.parse('2026-12-25T09:00:05Z')); const a = page(), b = page(), home = page(false); await looks(a, b, home);
+    assert.match(a.screen, /From anywhere/); assert.match(home.screen, /Call Sam/);
+    await a.tap(); await looks(a, b, home); assert.equal(a.screen, ''); assert.match(home.screen, /Call Sam/, 'nobody has read it yet'); assert.match(b.screen, /From anywhere/);
+    await home.tap(); await looks(b); assert.equal(b.screen, ''); assert.equal(items().length, 0);
+  } finally { await request('POST', 'pc/kept-switch', { on: true, encryptedOnly: false }, false); setClock(NOW); fs.rmSync(file, { force: true }); }
+});
+test('an OK given elsewhere brings back what the reminder had covered, and leaves one that may only be held back for a moment', async () => {
+  let r = { due: [DUE] }; const p = alone({ due: async () => r }); p.tools.take(OFFER); await p.pass(40); assert.match(p.screen, /^Reminder\n[\s\S]*Call Sam/);
+  r = { due: [], waits: true }; await p.pass(12); assert.match(p.screen, /Call Sam/); r = {}; await p.pass(12); assert.match(p.screen, /Call Sam/, 'an answer that says nothing of it');
+  r = { due: [] }; await p.pass(12); assert.match(p.screen, /^Set this reminder\?[\s\S]*Call the bank/); assert.deepEqual(p.sent, []);
+  await p.tap(); r = { due: [DUE] }; await p.pass(40); assert.match(p.screen, /Call Sam/, 'due again: it rings again');
 });
 test('the notes file held for a moment: the reminder waits for its words, and is never deleted unread', async () => {
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);

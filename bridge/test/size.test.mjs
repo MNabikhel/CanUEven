@@ -23,7 +23,7 @@ test('the computer answers in one true sentence, and the AI is not asked', async
   const found = await featureFor('bigger letters', ctx);
   assert.equal(found.feature.name, 'size');
   const out = await found.feature.run(found.asked, ctx);
-  assert.deepEqual(out.tool, { kind: 'letters', big: true });
+  assert.deepEqual(out.tool, { kind: 'letters', big: true, most: 'These are the biggest letters.' });
   assert.match(out.reply, /There is no button for this: say "normal letters"/);
   const writing = await featureFor('make the writing bigger', ctx), told = await writing.feature.run(writing.asked, ctx);
   assert.equal(told.tool.again, undefined);                                 // the sentence is shown, not an earlier answer
@@ -89,4 +89,24 @@ test('glasses: "bigger letters" after an answer draws that answer large and keep
   assert.equal(page.imageObject.length, 4);
   assert.match(page.textObject.find((t) => t.containerName === 'text2').content, /^Water boils/);
   assert.match(page.textObject.find((t) => t.containerName === 'text3').content, /^1\/\d/);
+});
+
+test('glasses: "I can\'t read that" once more, with the big letters on, leaves the answer there and says so in a few words', async () => {
+  const tool = { kind: 'letters', big: true, again: true, most: 'These are the biggest letters.' }, reply = 'Answers on the glasses are now in bigger letters. There is no button for this.';
+  const again = async (page) => {                                           // runs in the page: nothing from out here is known there
+    const ask = async (n) => {
+      await page.until('start', () => page.fetched('health'));
+      await page.wait(300); page.tap();
+      await page.until('mic', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === n);
+      await page.wait(30); page.audio(Array(3200).fill(1)); page.tap();
+    };
+    const big = () => page.calls('rebuildPageContainer').filter((c) => c.data.textObject.some((t) => t.containerName === 'text2'));
+    await ask(1); await page.until('the answer', () => page.drawn().some((s) => s.includes('Water boils')));
+    await ask(2); await page.until('big letters', () => big().length);
+    await ask(3); await page.until('the remark', () => page.calls('rebuildPageContainer').some((c) => JSON.stringify(c.data).includes('These are the biggest letters.')));
+  };
+  const r = await runPage({ paints: true, steps: again, asks: [said('why', { reply: LONG, turn: 't1' }), said("I can't read that", { reply, tool }), said("I can't read that", { reply, tool })] });
+  assert.ok(!JSON.stringify(r.calls).includes('There is no button for this'), 'never the long sentence in small letters');
+  const page = r.calls.filter((c) => c.method === 'rebuildPageContainer').at(-1).data, text = JSON.stringify(page.textObject);
+  assert.match(text, /These are the biggest letters\./); assert.match(page.textObject.find((t) => t.containerName === 'text2').content, /^Water boils/);
 });

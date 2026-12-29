@@ -53,6 +53,7 @@ const WORDS = {
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
     sealed: 'This app has looked at what you connected. That is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', sealedNote: 'What it says is shown only over an encrypted connection. Use the code for "From anywhere" on Home.',
     visit: 'Tap: open   Up: undo', visitAsk: "Tap: do it   Double tap: don't", visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
+    doThis: 'Do this?', saying: '"{words}"', after: 'After a tap: {what}',
   },
   zh: {
     off: OFF.zh('{name}'),
@@ -67,6 +68,7 @@ const WORDS = {
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云端服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用“主页”里“在任何地方”的二维码。',
     visit: '轻点：打开   上滑：撤回', visitAsk: '轻点：执行   点两下：不要', visitLook: '轻点：打开', takenBack: '已撤回', notDone: '什么也没有记下。',
+    doThis: '要这样做吗？', saying: '“{words}”', after: '轻点之后：{what}',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -159,7 +161,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   // "in" as well as "at": the computer's clock can be wrong, and the phone counts from its own
   const when = ({ id, at }) => ({ id, at, in: at - now() });
   const toCome = (s) => reminders.filter((r) => r.app === s.app && !r.given).map(when);
-  const view = (s) => (s.closed ? { id: s.id, closed: true, home: homeFor(s), reminders: toCome(s) } : {
+  const view = (s) => (s.closed ? { id: s.id, closed: true, ...(s.anew ? { anew: true } : {}), home: homeFor(s), reminders: toCome(s) } : {
     id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), ...(s.voice ? { voice: s.voice } : {}), home: homeFor(s), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
     reminders: toCome(s),
   });
@@ -615,6 +617,23 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       picture: { shapes: [...screen.shapes, ...(s.zoneLine ? [{ box: [0, 222, 576, 34], fill: 0 }, { text: oneLine(s.zoneLine), at: [288, 239], size: 20, align: 'center', light: 10, room: 560 }] : [])], bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words, ...(s.zoneLine ? [s.zoneLine] : [])].join('. ') },
     };
   }
+  /** Before the tap on what takes something away. The app has drawn how it is afterwards ("Run stopped."), and who reads that looks away: so the
+   *  question is the large thing, then the wearer's own words, and what the app would show stands under them as what a tap does. */
+  async function askView(s, screen, sentence) {
+    const w = s.words, en = s.lang === 'en', said = fill(w.saying, { words: oneLine(en ? sentence : await s.ctx.script(sentence), 60) });
+    const all = (screen.shapes ? String(screen.words || s.about.name).split('\n') : [screen.top ?? '', ...linesOf(screen.body)]).map((l) => l.trim()).filter(Boolean);
+    // a line that is nearly full goes on in the next one; a short one is a fact of its own
+    const full = (l) => [...l].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0) > 30, gap = (l) => (/[\x21-\x7e]$/.test(l) ? ' ' : '');
+    const what = all.map((l, i) => l + (i === all.length - 1 ? '' : /\p{P}$/u.test(l) || full(l) ? gap(l) : en ? ', ' : '，')).join('').replace(/(?<=\p{Script=Han})\. */gu, '。');
+    let text, shapes = null;
+    for (const most of s.zoneLine ? [60, 30] : [120, 80, 40]) {
+      const after = fill(w.after, { what: oneLine(what, most) });
+      text = [w.doThis, said, after].join('\n');
+      shapes = questionShapes({ icon: 'speech', head: w.doThis, body: [`${s.about.name}${en ? ': ' : '：'}${said}`, after], last: s.zoneLine ? 220 : undefined });
+      if (shapes) break;
+    }
+    return visitView(s, shapes ? { shapes, words: text } : { top: null, body: text }, w.visitAsk);
+  }
   /** Would there be less than before: something kept is empty now, or a list in it is shorter or a part of it gone? Looked at here, for an app can be wrong about it. */
   function isLess(was, now, counts) {
     const empty = (v) => v === null || v === undefined || v === '' || (typeof v === 'object' && !Object.keys(v).length);
@@ -631,10 +650,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   /** Not held in memory for longer than it is used. */
   function letGo(app) { if (!datas.get(app)?.fresh && ![...sessions.values()].some((x) => x.app === app)) datas.delete(app); }
   const news = (s) => ({ home: homeOf(s.app), reminders: reminders.filter((r) => r.app === s.app && !r.given).map(when) });
-  const endOpen = (app) => { for (const x of [...sessions.values()]) if (x.app === app) close(x.id); for (const x of [...leaving]) if (x.app === app) gone(x); };
+  const endOpen = (app, anew = false) => { for (const x of [...sessions.values()]) if (x.app === app) { x.anew = anew; close(x.id); } for (const x of [...leaving]) if (x.app === app) gone(x); };
 
-  function dropApp(app, { keep = false } = {}) {                             // keep: a new version takes its place, and what it kept and will remind of stays
-    endOpen(app);
+  function dropApp(app, { keep = false, anew = keep } = {}) {                // keep: a new version takes its place, and what it kept and will remind of stays. anew: a screen that shows it opens it again
+    endOpen(app, anew);
     if (keep) { faults.delete(app); return; }
     homes.delete(app);
     const d = datas.get(app); if (d) { clearTimeout(d.timer); datas.delete(app); }
@@ -694,8 +713,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
 
   return {
     tappedAt,
-    /** A sentence for an app that is not open: null, or what waits for commit() (api.md, "hears"). Nothing lasts before that. */
-    async say(app, words, found, { lang = 'en', hour12, ctx, named = false, slow = () => {} }) {
+    /** A sentence for an app that is not open: null, or what waits for commit() (api.md, "hears"). Nothing lasts before that.
+     *  sentence: as it was said, for the question before a tap; words can be a tidied form of it. */
+    async say(app, words, found, { lang = 'en', hour12, ctx, named = false, sentence = words, slow = () => {} }) {
       let info;
       try { info = store.get(app); } catch { return null; }
       if (!mayHear(info, { named }) || !may(`app:${app}`)) return null;      // switched off for the assistant: no sentence reaches it
@@ -717,7 +737,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const newDay = (was, is) => Boolean(info.recipe && typeof was?.day === 'string' && typeof is?.day === 'string' && is.day > was.day);
       const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && ([...out.saves].some(([k, v]) => !newDay(before.data[k], JSON.parse(v)) && isLess(before.data[k], JSON.parse(v), !store.get(app).included))
         // an app a model wrote takes back what it was going to remind of: that waits for a tap too
-        || (!store.get(app).included && out.asked.some(([what, x]) => what === 'remind' && x.none) && before.reminders.some((r) => !r.given))), view = visitView(s, out.screen, less ? w.visitAsk : changes ? w.visit : w.visitLook);
+        || (!store.get(app).included && out.asked.some(([what, x]) => what === 'remind' && x.none) && before.reminders.some((r) => !r.given))), view = less ? await askView(s, out.screen, sentence) : visitView(s, out.screen, changes ? w.visit : w.visitLook);
       const noted = less ? visitView(s, out.screen, w.visit) : view;   // after the tap the question is gone
       const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
       let done = null, undone = null, after = '', until = 0;
@@ -833,7 +853,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     reminders: () => reminders.filter((r) => !r.given).map(({ id, at }) => ({ id, at })),
     /** Does something this app started still come, within half a day? Closing the app does not end that. */
     runsOn: (app) => reminders.some((r) => r.app === app && !r.given && r.at - now() < 12 * 3600000),
-    /** The reminder that is due, once: { name, text }, or {} when it was called off. */
+    /** The reminder that is due, once: { app, name, text }, or {} when it was called off. */
     async due(id, ctx) {
       const r = reminders.find((x) => x.id === id);
       // It stays for a while, in case the answer gets lost on the way and the page asks again.
@@ -841,11 +861,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       if (!r) return {};
       const own = r.lang === 'en' ? WORDS.en : WORDS.zh, text = !await hidden(r.app, ctx?.encrypted) ? r.text : r.lang === 'zh-Hant' && ctx?.script ? await ctx.script(own.sealedNote) : own.sealedNote;
       // The computer or the phone was asleep or away when it was due: it comes now, and says when it was meant.
-      if (now() - r.at < 2 * 60000) return { name: r.name, text, lang: r.lang };
+      if (now() - r.at < 2 * 60000) return { app: r.app, name: r.name, text, lang: r.lang };
       const was = new Date(r.at), locale = r.lang === 'en' ? 'en-GB' : r.lang === 'zh' ? 'zh-CN' : 'zh-TW';
       const day = was.toDateString() === new Date(now()).toDateString() ? '' : `${was.toLocaleDateString(locale, { weekday: 'short' })} `;
       const at = `${day}${String(was.getHours()).padStart(2, '0')}:${String(was.getMinutes()).padStart(2, '0')}`;
-      return { name: r.name, text: r.lang === 'en' ? `(Due ${at}) ${text}` : `（原定 ${at}）${text}`, lang: r.lang };
+      return { app: r.app, name: r.name, text: r.lang === 'en' ? `(Due ${at}) ${text}` : `（原定 ${at}）${text}`, lang: r.lang };
     },
     /** The newest line an app left for the first screen, or null. Not one of an app that looked at something connected, over a connection that may not show it. */
     async home(ctx) {

@@ -134,6 +134,7 @@ export default {
     function arrived(run, view, asked) {
       remindersOf(view ?? {});                                                       // also of one that is closed by now
       if (run.over) { if (run.over !== 'there' && view?.id && !view.closed && !view.gone) quietly('app-close', { s: view.id }); return; }
+      if (run.opening && (view?.gone || view?.closed)) return;                       // said of the one before, and it is being opened already
       run.fails = 0;
       if (view?.hint && !run.hinted) { run.hinted = true; run.said = { text: view.hint, until: now() + HINT_MS, hint: true }; }
       if (!view || view.gone) {
@@ -144,6 +145,8 @@ export default {
       }
       homeOf(run.app.id, view);
       if (view.closed && awaited(run)) { run.shut = now(); return; }
+      // a new version took its place (or what it kept was deleted): it stays on the display, and is that one now
+      if (view.closed && view.anew) { stopHearing(run, false); openThere(run); if (it === run && isOpen()) redraw(); return; }
       if (view.closed) { run.over = true; stopHearing(run, false); if (it === run) { if (isOpen()) leave(); else it = null; } else if (under === run) under = null; return; }
       if (run.view && view.id === run.view.id && view.n < run.view.n) return;     // an older screen that took longer
       if (view.n !== run.view?.n) run.lost = 0;                                       // something new: perhaps that touch, which was counted after all
@@ -169,7 +172,8 @@ export default {
     }
     /** Closed on the computer: a new one takes its place, which is opened when it is on the display again. */
     function anew(run) { run.over = 'there'; return newRun(run.app, run.lang); }
-    function visit({ app, view, ticket = '', lang = 'en', asks = false, changed = false, asked: question = '' }) {
+    function visit({ app, view, ticket = '', lang = 'en', asks = false, changed = false, asked: question = '', due = '' }) {
+      if (due && !asks) reminders = reminders.filter((r) => r.text?.text !== due);      // what it reminds of is done: it does not come again
       const run = behind([app.id]);
       under = run && run.app.id === app.id && ((ticket && !asks) || changed || run.shut) ? anew(run) : run;
       if (under) under.drawn = '';
@@ -450,6 +454,8 @@ export default {
         if (it) { it.asked = true; stopHearing(it, false, true); it.drawn = ''; }
       },
       reminds: () => (it?.mode === 'remind' ? it.shownAt : 0),
+      /** The reminder on the display, for "done": { app, text }. */
+      reminded: () => (it?.mode === 'remind' && it.reminder.app ? { app: it.reminder.app, text: it.reminder.text } : undefined),
       comesBack: () => Boolean(session() && !session().over),
       /** After a visit the display goes back to what the question was asked over (index.js). */
       passes: () => passing && now() - passingAt < PASS_MS,
