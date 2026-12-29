@@ -281,25 +281,26 @@ let asking = null;                         // stops the question that is on its 
 
 // a name for this page, made once: what waits for a tap and "take that back" are this phone's alone (phonePage in lib.mjs)
 const PAGE = Math.random().toString(36).slice(2, 12).padEnd(4, '0');
+let shownAi = '', newsLook = null;         // which AI this page says is answering: 'here', or a company's name; the look at news about it
 async function send(route, init, timeoutMs, read, stop = null) {
   const ctl = new AbortController(), halt = () => ctl.abort();
   if (stop?.aborted) throw new Error(STOPPED);
   stop?.addEventListener('abort', halt, { once: true });
   init?.signal?.addEventListener('abort', halt);
-  const over = () => new Error(stop?.aborted ? STOPPED : TOO_SLOW);
+  const over = (gone = CANT_REACH) => new Error(stop?.aborted ? STOPPED : stop && silent ? gone : TOO_SLOW);   // stop: it is a question
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let r;
-    // which AI this page says is answering: compared before words go to a company (server.mjs)
-    const headers = { ...init?.headers, 'X-Page': PAGE, ...(health?.llm ? { 'X-CanUEven-Shown': health.llm.cloud ? health.llm.provider : 'here' } : {}) };
+    // compared before words go to a company (server.mjs), also when the last look at the computer failed
+    const headers = { ...init?.headers, 'X-Page': PAGE, ...(shownAi ? { 'X-CanUEven-Shown': shownAi } : {}) };
     try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch (e) { throw ctl.signal.aborted ? over() : new Error(e.arrived ? LOST : CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
     // The time limit can also run out while the answer is coming in: then the reply was cut off.
     let out;
-    try { out = await read(r); } catch (e) { throw ctl.signal.aborted ? over() : e; }
-    if (ctl.signal.aborted) throw over();
+    try { out = await read(r); } catch (e) { throw ctl.signal.aborted ? over(LOST) : e; }
+    if (ctl.signal.aborted) throw over(LOST);
     return out;
   } finally { clearTimeout(timer); stop?.removeEventListener('abort', halt); }
 }
@@ -594,7 +595,7 @@ function show(content, { full = false, bottom = '', rest = false, top = '', limi
   if (talks) promised = content;
   const answer = Boolean(card && idle), home = !full && idle && content === homeText() && !first.guides;
   // the first screen in words says itself that a tap talks: below stands what the swipes do
-  const back = bottom || (home ? keys(menuLang, lost() && health && 'talk', runsOn()[0]?.opens ? 'first' : (!lost() || onlyAi()) && 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
+  const back = bottom || (home ? keys(menuLang, lost() && !cannotAnswer() && 'talk', runsOn()[0]?.opens ? 'first' : (!lost() || onlyAi()) && 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
   upIsAnswer = Boolean(card && back) && !full && (!picture || picture.home);
   // a screen of one text takes its lowest line off the end of that text (draw), the others have a place for it
   const low = back ? '' : touchLine(content, told), one = full === true && low;
@@ -672,10 +673,27 @@ const first = makeFirst({
 // How far this phone got, for the steps on Home on the computer. Never what was asked.
 // page: a random name for this page, so that two open pages do not overwrite each other's steps.
 const got = { page: Math.random().toString(36).slice(2, 12).padEnd(4, '0'), glasses: '', asked: '' };
-const report = (news) => {
+const report = (news, signal) => {
   Object.assign(got, news);
-  if (got.glasses) fetchFrom('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got) }).catch(() => {});
+  return got.glasses ? fetchFrom('do/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(got), signal }).then(() => true, () => false) : Promise.resolve(true);
 };
+/** Is the computer there at all? The program answers a report itself and at once, whatever the AI is busy with. Only while it
+ *  turns speech into text, or opens the model for that, it answers nothing: a slow computer gets this long. */
+const THERE_MS = 15000, LOOK_MS = 3000;
+const isThere = () => report({}, AbortSignal.timeout?.(THERE_MS));
+let silent = false;                        // a question is on its way, and nothing comes from the computer: it sleeps, or the phone left the Wi-Fi
+/** Asked again and again while an answer is waited for, one at a time. The question itself is left alone: it is answered once the computer is back. */
+async function lookForIt(mine) {
+  let told = false;                        // silent stays what the last look found, also for the next question. told: the phone says why, in "What is running"; a check puts that right again
+  while (await sleep(LOOK_MS), asking === mine) {
+    const there = await isThere();
+    if (asking !== mine) break;
+    silent = !there;
+    if (silent && !told) check('c-llm', false, CANT_REACH); else if (told && !silent) checkHealth();
+    told = silent;
+  }
+  if (told) checkHealth();
+}
 
 // ---- tools: a timer, a checklist, a quiz ------------------------------------------------
 // The computer recognises what was asked for and sends the tool's contents; the files in
@@ -747,16 +765,19 @@ async function askDay() {
 const dayIsOver = () => Math.abs(Date.now() - dayAsked) >= dayWait || new Date(dayAsked).getDate() !== new Date().getDate();
 /** The picture of the day with its words, or null when nothing is known of it, or more runs on than it has room for. */
 const theDay = () => (first.guides ? null : dayPicture({ now: Date.now(), ...known, pieces: [...known.pieces, ...tools.ends], notes: tools.notes, lang: menuLang, hour12: twelve(), kind: readyKind(), off: offNow(), answer: Boolean(card) }));
-let aiWasHere = false;                     // has this page seen the AI working? Then its going away is news, and is said in full
-/** What the first screen can do without: the computer (true), or only an AI: nobody has chosen one yet ('ai'), or LM Studio's server on
- *  the computer was not on since this page was opened ('lm'; not while it is starting, when there is nothing to press). Else false. */
-const offNow = () => !health || (!health.ok && health.stt.ok && !health.workIq?.needsEncryption && (health.llm.none ? 'ai' : !aiWasHere && lmIsOff(health.llm) && 'lm'));
-const lmIsOff = (llm) => llm.code === 'unreachable' && !llm.cloud && llm.at === 'here' && !llm.starting;
-const onlyAi = () => typeof offNow() === 'string';
-/** The first screen is the ordinary one all the same, with a word about what is missing: always when only an AI is, for a tap listens, and timers,
- *  lists and apps work; without the computer when there is something of its own on this page that is worth more than the news of that: the
- *  day as it was last heard, a timer that runs, a list. Every other reason not to be ready is shown as it is. */
-const lost = () => onlyAi() || (started && Boolean(offNow()) && !first.guides && Boolean(tools.note || theDay()));
+let aiWasHere = false;                     // has this page seen the AI working? Then its going away is news, and is said in full where nothing of its own stands there
+/** What the first screen can do without: the computer (true), or only an AI: nobody has chosen one yet ('ai'), LM Studio's server on the
+ *  computer is off ('lm'), that server or the model is starting ('starts'), or any other reason: 'gone', or 'deaf' where a tap records nothing
+ *  because of it. Else false: nothing is missing, or it is the hearing, or Work IQ over an open line. */
+const offNow = () => !health || (health.stt.ok && !health.workIq?.needsEncryption && (health.llm.none ? 'ai' : health.llm.starting || health.llm.loading ? 'starts' : !health.ok && (lmIsOff(health.llm) ? 'lm' : cannotAnswer() ? 'deaf' : 'gone')));
+const lmIsOff = (llm) => llm.code === 'unreachable' && !llm.cloud && llm.at === 'here';
+/** Is there something of its own on this page that is worth more than the news of what is missing: the day as it was last heard, a timer that runs, a list? */
+const ownThings = () => started && !first.guides && Boolean(tools.note || theDay());
+/** Only an AI is missing, and the first screen is the ordinary one all the same, with a word about that: timers, lists and apps work. Always while none is
+ *  chosen, and while LM Studio's server was not on since this page was opened; for every other reason when there is something of its own to keep. */
+const onlyAi = () => { const off = offNow(); return off === 'ai' || (off === 'lm' && !aiWasHere) || (typeof off === 'string' && ownThings()); };
+/** The same without the computer, when there is something to keep. Everything else is shown as it is, in full. */
+const lost = () => onlyAi() || (!health && ownThings());
 /** What runs on, as the first screen shows it: with the day there is room for one line. */
 const runsOn = (day = theDay()) => day?.notes ?? tools.notes;
 const homeText = () => { const day = theDay(); return [day?.words, runsOn(day).map((n) => n.text).join('\n'), lost() ? (first.guides ? first.ready(offWords(menuLang, offNow()), menuLang, false) : offWords(menuLang, offNow())) : readyScreen()].filter(Boolean).join('\n\n'); };
@@ -854,8 +875,9 @@ const tools = makeTools({
   talks: () => promised !== null && $('lens').textContent === promised,
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
-  // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here
-  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
+  // a reminder that was set or removed elsewhere, on the computer or on another page, is heard of here; so are other settings (another AI).
+  // Not while the microphone is on: what is being said was meant for the AI this page names, and the computer refuses to send it elsewhere
+  get: (name, limit) => call(`do/${name}`, {}, limit).then((r) => { if (name === 'reminders-due' && r?.mark && known.mark && r.mark !== known.mark) askDay(); if (r?.settings && !micWanted()) newsLook ??= checkHealth().then(upToDate).finally(() => { newsLook = null; }); return r; }), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); if (/^(?:reminders|day|did)-/.test(name)) askDay(); return r; }),
   ask: (text) => askText(text), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,
@@ -1101,7 +1123,7 @@ const seconds = () => (busy ? Math.floor((performance.now() - busySince) / 1000)
 // a timer that is up rings only after the answer: until then its name stands there, instead of how long the answer takes
 const UP_WIDTH = 26, upNow = () => (busy && tools.dueNow ? cut(tools.dueNow, UP_WIDTH) : '');
 const stopKey = () => voiceWords(menuLang)[upNow() ? 'stopAnswer' : 'stop'];   // beside "Pasta is up" a bare "Tap: stop" would be about the timer
-const waited = () => upNow() || (seconds() < LONG_S ? '' : health ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
+const waited = () => upNow() || (seconds() < LONG_S ? '' : health && !silent ? voiceWords(menuLang).still.replace('{s}', seconds() - (seconds() % SAID_S)) : offWords(menuLang));   // a computer that sleeps works on nothing
 let thinkKey = '', thinkNow = null;        // thinkNow: "Thinking" before the computer has said what it heard
 setInterval(() => {
   if (!busy || closed || leaving || tools.open) { thinkKey = ''; return; }
@@ -1139,7 +1161,7 @@ let auto = null;
 // While the touchpad is held, letting go sends, never a pause.
 const sends = () => auto ?? health?.stt?.sendAfterPause;
 const hearing = (line) => `${voiceWords(menuLang).hear}\n${line}`;
-const listenText = () => (finishing && !held && !sends() ? hearing(voiceWords(menuLang).tapSend) : held ? first.listening(held, menuLang) : replacing && !sends() ? hearing(wordsFor(menuLang).again) : sends() ? hearing(voiceWords(menuLang).pauseSend) : words ? hearing(voiceWords(menuLang).tapSend) : first.listening(0, menuLang, !offNow()));
+const listenText = () => (finishing && !held && !sends() ? hearing(voiceWords(menuLang).tapSend) : held ? first.listening(held, menuLang) : replacing && !sends() ? hearing(wordsFor(menuLang).again) : sends() ? hearing(voiceWords(menuLang).pauseSend) : words ? hearing(voiceWords(menuLang).tapSend) : first.listening(0, menuLang, Boolean(health?.ok) || !offNow()));
 /** The same with the sign: the words heard so far under it, or what to say. */
 const listenVoice = () => {
   if (!paints()) return null;
@@ -1183,6 +1205,7 @@ let touched = false;                       // the person has tapped or asked sin
 const askState = () => { $('s').disabled = busy || micWanted(); };
 const working = (on) => {
   busy = on; busySince = performance.now(); thinkNow = null; asking = on ? new AbortController() : null;
+  if (on) lookForIt(asking);
   lensBusy(on); askState(); talkButton(listening); answerButtons();
   if (!on && next) { const does = next; next = ''; setTimeout(() => change(does)); }
   if (state === 'browser' || state === 'refused') $('talk-row').hidden = !on;   // no microphone here, but there is an answer to stop
@@ -1598,7 +1621,7 @@ window.addEventListener('pageshow', () => setTimeout(() => { $('q').value = ''; 
 const readyKind = () => (health?.llm.cloud || ![undefined, 'here', 'network'].includes(health?.llm.at) ? 1 : health?.workIq?.on ? 2 : 0);
 const readyText = () => voiceWords(menuLang).ready[readyKind()];
 /** Is this the first screen, in whatever language and with whichever AI it was drawn? */
-const OFF = ['en', 'zh', 'zh-Hant'].flatMap((lang) => [offWords(lang), offWords(lang, 'ai'), offWords(lang, 'lm')]), READY = ['en', 'zh', 'zh-Hant'].flatMap((lang) => voiceWords(lang).ready).concat(OFF), saysReady = (text) => READY.some((ready) => text.includes(ready));
+const OFF = ['en', 'zh', 'zh-Hant'].flatMap((lang) => [offWords(lang), offWords(lang, 'ai'), offWords(lang, 'lm'), offWords(lang, 'starts'), offWords(lang, 'gone')]), READY = ['en', 'zh', 'zh-Hant'].flatMap((lang) => voiceWords(lang).ready).concat(OFF), saysReady = (text) => READY.some((ready) => text.includes(ready));
 const readyScreen = () => (glasses ? first.ready(readyText(), menuLang) : readyText());
 /** The language of the glasses' own words: that of the last question. Before the first one it is the only one that is
  *  spoken, or with both the one this page is in. */
@@ -1658,6 +1681,7 @@ async function checkHealth() {
     $('cloud').hidden = !goes.length;
     $('cloud').className = far || work ? '' : 'calm';
     $('photo-take').hidden = Boolean(far); $('photo-off').hidden = !far;     // a picture is looked at only by a model of one's own
+    if (!micWanted() || !shownAi) shownAi = cloud || 'here';               // what is being said now was begun under the name before
     $('title').textContent = document.title = cloud ? 'CanUEven (cloud AI)' : work ? 'CanUEven (local AI with Work IQ)' : 'CanUEven (local AI)';
     if (goes.join() !== goesTo) $('cloud').replaceChildren(...goes.map((s) => `${s} `));   // a sentence each: that is how phone.js finds their Chinese
     goesTo = goes.join();
@@ -1669,7 +1693,12 @@ async function checkHealth() {
     if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
     else $('c-clock').className = 'ok';       // not shown; "Everything works" asks every line of the list
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
-  } catch (e) { health = null; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : AWAY; check('c-llm', false, e.message); check('c-stt', true, ''); }
+  } catch (e) { health = null; noAnswer = [KEY_WRONG, CANNOT].includes(e.message) ? e.message : AWAY; check('c-stt', true, '');
+    // this look waits for the AI, so slow is not gone: which of the two it was is said a little later, and nothing waits for that
+    const slow = e.message === TOO_SLOW, say = (gone) => check('c-llm', false, gone ? CANT_REACH : e.message);
+    say(slow && $('c-llm').textContent === CANT_REACH);
+    if (slow) isThere().then((there) => { if (!health && noAnswer === AWAY) say(!there); });
+  }
   wayOn();
   return health;
 }
@@ -1698,7 +1727,10 @@ async function upToDate() {
   if (!started || listening || starting || busy || closed || leaving || tools.open) return;
   const was = $('lens').textContent;
   // the first screen without the computer stays as long as it has something to show; the clock on it goes on by itself. (An answer can say the same words: it stays.)
-  if (!cardShown && OFF.some((words) => was.includes(words))) { if (!lost() && !micWanted()) goHome(); return; }
+  if (!cardShown && OFF.some((words) => was.includes(words))) {
+    if (!lost()) { if (!micWanted()) goHome(); } else if (notReady() && $('st').textContent !== notReady()) st(notReady(), `not ready: ${notReady()}`);   // the glasses keep their short word; the phone's line says the reason of now
+    return;
+  }
   // "No connection" goes once a check that was asked after it got through ("none is chosen yet": once one finds an AI), and "Connected again" when a tap cannot ask any more:
   // with something else in the way that is said, as below
   const wasAway = was === away.words, told = wasAway || was === away.back;
@@ -1708,7 +1740,7 @@ async function upToDate() {
     if (left > 0) { setTimeout(upToDate, left); return; }
   }
   // "The AI is ready" is not said of one that is still loading, and does not stay when there is none any more
-  if (told && !(away.noAi ? notReady() && (wasAway || notReady() !== LOADING) : inTheWay())) {
+  if (told && !(away.noAi ? notReady() && (wasAway || notReady() !== LOADING) : inTheWay() || cannotAnswer())) {
     if (wasAway) { const why = notReady().replace(/^Not ready: /, ''); st(why || 'Ready.', why ? `not ready: ${why}` : 'ready'); await showBack(); }
     return;
   }
@@ -1720,14 +1752,15 @@ async function upToDate() {
     if (notReady() && isHome() && !micWanted()) goHome();
     return;
   }
+  // the reason that a tap brought ("Nothing was recorded") stays to be read as long as it is the same
+  if (was === `${notReady(menuLang)}\n${NOTHING_RECORDED[menuLang] ?? NOTHING_RECORDED.en}`) return;
   if (onlyAi()) { if (!micWanted()) goHome(); return; }      // it was another reason, and now only an AI is missing
   const ready = !notReady(), loadingOnly = health?.ok && !health.workIq?.needsEncryption && health.llm.loading;
   const why = ready ? '' : !health ? noAnswer : loadingOnly ? LOADING : health.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
     : !health.llm.ok ? health.llm.error : health.stt.error;
   const text = ready ? readyScreen() : notReady(menuLang);
   if (ready) st('Ready.', 'ready');
-  // nothing has changed: the glasses are not drawn again, and "Nothing was recorded" stays to be read
-  if (text === was || (!ready && was === `${text}\n${NOTHING_RECORDED[menuLang] ?? NOTHING_RECORDED.en}`)) return;
+  if (text === was) return;                 // nothing has changed: the glasses are not drawn again
   if (!ready) st(why, 'not ready: ' + why);
   await (ready ? showHome() : show(text));
   // a download's percentage goes up all the time: it is read out when the words change, not the numbers

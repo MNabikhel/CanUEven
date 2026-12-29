@@ -194,6 +194,35 @@ test("glasses: every other reason is said as before: starting, no model, a token
   }
 });
 
+// ---- the AI was there and goes away while something of the wearer's own is on the first screen ----
+const TEA = { kind: 'timer', do: 'start', seconds: 1500, label: 'tea', lang: 'en' };
+/** Ready, a timer is started aloud, and the first screen shows it; then the steps, with gone(...) for what the computer says from now on. */
+const withTea = (steps, more = {}) => runPage({ ...quick, tool: TEA, has: JSON.parse(HAS).say, health: [JSON.parse(HAS)], ...more, steps: `async (page) => {
+  const { has } = page.opts, lens = () => document.getElementById('lens').textContent, gone = (say) => { page.opts.health = [{ say }]; };
+  await page.until('ready', () => /Local AI ready/.test(lens())); page.tap(); await page.until('listening', () => /^Listening/.test(lens())); page.audio([1, 2, 3]); page.tap();
+  await page.until('the timer', () => /^Tea/.test(lens())); page.doubleTap(); await page.until('the first screen', () => /Tea: up at/.test(lens()) && /Local AI ready/.test(lens())); page.opts.tool = null;
+  await (${steps})({ page, lens, gone, has }); }` });
+
+test('glasses: when the AI goes away, a timer stays on the first screen with one line about it, a swipe down opens it, and a tap still brings the reason', async () => {
+  const START = `${START_IT[0]}.`, STARTING = 'The AI is starting. This can take a minute.', NOT = 'The AI is not ready. CanUEven on the computer says why.', why = { error: 'Made up.' };
+  for (const [name, h, line, listens] of [['LM Studio was quit', lmOff(), START, true], ['its server is starting', lmOff({ starting: true, error: STARTS }), STARTING, true], ['the model is loading', { say: { ...JSON.parse(HAS).say, llm: { ok: true, model: 'x', loading: true } } }, STARTING, true],
+    ['no model any more', lmOff({ code: 'model gone', ...why }), NOT, true], ['a refused token', lmOff({ code: 'token', ...why }), NOT, true], ['no credit', lmOff({ code: 'no credit', cloud: true, at: undefined, ...why }), NOT, true],
+    ['a cloud service is silent', lmOff({ cloud: true, at: undefined, ...why }), NOT, false], ['a refused key', lmOff({ code: 'token', cloud: true, at: undefined, ...why }), NOT, false], ['another computer', lmOff({ at: 'network', ...why }), NOT, false]]) {
+    await withTea(async ({ page, lens, gone, has }) => {
+      const { h, line, listens } = page.opts, home = () => /^Tea: up at [^\n]*\n\n/.test(lens()) && lens().endsWith(`\n\n${line}`), bottom = listens ? 'Tap: talk   Down: open' : 'Down: open';
+      gone(h.say); await page.until(`the timer and ${line}`, home); if (page.screen().bottom !== bottom) throw new Error(page.screen().bottom);
+      const count = page.drawn().length; await page.wait(1300); if (!home() || page.drawn().length > count + 1) throw new Error('drawn again: ' + lens());
+      page.swipeDown(); await page.until('the timer is open', () => /^Tea\n/.test(lens())); page.doubleTap(); await page.until('back', home);
+      page.tap(); await page.until('answered the tap', () => (listens ? /^Listening/ : /^Not ready: Made up\.\nNothing was recorded\.$/).test(lens()));
+      if (!listens) { await page.wait(1300); if (!/Nothing was recorded\.$/.test(lens())) throw new Error('the reason could not be read: ' + lens()); }
+      page.doubleTap(); await page.until('back again', home); gone(has); await page.until('ready', () => /Tea: up at/.test(lens()) && /Local AI ready/.test(lens()));
+    }, { h, line, listens }).catch((e) => { throw new Error(`${name}: ${e.message}`); });
+  }
+  // hearing, and Work IQ over an open line, are still said in full
+  for (const [more, said] of [[{ ok: false, stt: { ok: false, error: 'Made up.' } }, 'Not ready: Made up.'], [{ workIq: { on: true, needsEncryption: true } }, 'Work IQ is on, and this connection is not encrypted.']])
+    await withTea(async ({ page, lens, gone, has }) => { gone({ ...has, ...page.opts.more }); await page.until('in full', () => lens().startsWith(page.opts.said)); await page.wait(1300); if (/Tea/.test(lens())) throw new Error(lens()); }, { more, said });
+});
+
 test('glasses: an answer that says the same words as the first screen without an AI, or without the computer, stays to be read', async () => {
   const SAME = ["Start LM Studio's server on the computer.", 'No AI yet. Choose one in CanUEven on the computer.', 'No connection to the computer.', '请在电脑上启动 LM Studio 的服务器。', '還沒有 AI。請在電腦上的 CanUEven 裡選擇一個。', '現在連不上電腦。'];
   for (const paints of [false, true]) for (const words of SAME) {
@@ -207,14 +236,36 @@ test('glasses: an answer that says the same words as the first screen without an
   }
 });
 
+test('while a timer keeps its place, the line on the phone says the reason of now, not the first one', async () => {
+  const say = (llm, ok = false) => ({ say: { ok, llm: { ok, model: 'x', cloud: false, at: 'here', ...llm }, stt: { ok: true }, workIq: { on: false } } }), far = { cloud: true, at: undefined };
+  for (const [one, two, want] of [[say({ ...far, code: 'token', error: 'The key was refused.' }), say({ ...far, code: 'no credit', error: 'Out of credit.' }), 'Out of credit.'],
+    [say({ code: 'no model', error: 'Downloading, 10% done.' }), say({ code: 'no model', error: 'Downloading, 80% done.' }), '80% done.'],
+    [say({ code: 'unreachable', starting: true, error: 'LM Studio is starting its server.' }), say({ loading: true }, true), 'The model is loading.']]) {
+    const r = await runPage({ recheckMs: 100, beatMs: 100, health: [say({}, true)], one, two, want, tool: { kind: 'timer', do: 'start', seconds: 1500, label: 'tea', lang: 'en' }, steps: async (page) => {
+      const lens = () => document.getElementById('lens').textContent, line = () => document.getElementById('st').textContent;
+      await page.until('ready', () => /ready/.test(lens())); page.tap(); await page.until('listening', () => /^Listening/.test(lens())); page.audio([1]); page.tap(); await page.until('tea', () => /^Tea/.test(lens())); page.doubleTap(); await page.wait(300);
+      page.opts.health = [page.opts.one]; await page.until('the timer and a word about the AI', () => /^Tea[^]*The AI is /.test(lens()));
+      page.opts.health = [page.opts.two]; await page.until('the reason of now', () => line().includes(page.opts.want)); if (!/^Tea/.test(lens())) throw new Error(lens());
+    } });
+    assert.equal(r.failed, null, want);
+  }
+});
+
 test("the line about LM Studio's server fits, on the first picture and over the clock", () => {
   for (const [i, lang] of ['en', 'zh', 'zh-Hant'].entries()) for (const picture of [firstPicture({ lang, off: 'lm', words: '' }), homePicture({ lang, time: '10:59', off: 'lm', words: '' })]) {
     const line = picture.shapes.find((s) => s.text === START_IT[i]); assert.ok(line, lang);
     assert.ok((pixelsOf(line.text) * line.size) / 18 <= 400, `${lang}: ${(pixelsOf(line.text) * line.size) / 18}`);     // 400: the room it has over the day (day.js)
   }
-  // over the day it stands alone, or gives way to the word that a calendar did not answer: there is no room for both
+  // over the day it stands alone: where there is no room for both, the word that a calendar did not answer gives way, never the one about the AI
   const now = new Date(2026, 11, 29, 10, 0).getTime(), top = (more) => dayPicture({ now, pieces: [{ kind: 'reminder', title: 'Call', start: now + 9e6 }], calendar: true, readAt: now, off: 'lm', ...more }).shapes[0].text;
-  assert.equal(top({}), START_IT[0]); assert.equal(top({ partly: true }), 'A calendar did not answer');
+  assert.equal(top({}), START_IT[0]); assert.equal(top({ partly: true }), START_IT[0]);
+  // where a tap may still go to a cloud service (no credit left) or to Work IQ, that stays said
+  assert.equal(top({ off: 'gone', kind: 1 }), 'Cloud AI   The AI is not ready'); assert.equal(top({ off: 'starts', kind: 2 }), 'Work IQ   The AI is starting'); assert.equal(top({ off: 'gone', kind: 1, partly: true }), 'Cloud AI   The AI is not ready');
+  // and "Cloud AI" does not stand there alone, as if it were ready, where a tap records nothing
+  assert.equal(top({ off: 'deaf', kind: 1, partly: true }), 'The AI is not ready'); assert.doesNotMatch(top({ off: 'deaf', kind: 1, readAt: now - 20 * 60000 }), /Cloud AI/);
+  // the shorter ones stand beside it where both fit, and never run into the clock
+  assert.equal(top({ off: 'gone' }), 'The AI is not ready'); assert.equal(top({ off: 'gone', partly: true }), 'The AI is not ready'); assert.equal(top({ off: 'gone', partly: true, lang: 'zh' }), 'AI 还没有就绪   有日历没有回应');
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (const off of ['ai', 'lm', 'starts', 'gone', 'deaf']) for (const more of [{}, { partly: true }, { readAt: now - 20 * 60000 }]) { const text = top({ lang, off, ...more }); assert.ok((pixelsOf(text) * 20) / 18 <= 400, text); }
 });
 
 test('every sentence the first screen names while no AI is chosen is done without one, and fits', async (t) => {

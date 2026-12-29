@@ -21,6 +21,8 @@ export default async function ({ add }) {
       day('soon-pasta', 10, 6, { pieces: [...pieces, { kind: 'timer', start: at(10, 12) }], notes: [{ text: pasta, opens: true }] });
       day('meeting-list', 11, 5, { notes: [{ text: list, opens: true }] });
       day('off', 9, 32, { off: true, readAt: at(9, 10) }); day('cloud', 9, 12, { kind: 1 });
+      day('ai-gone', 9, 12, { off: 'deaf', notes: [{ text: pasta, opens: true }] }); day('ai-starts', 10, 6, { off: 'starts' });
+      for (const off of ['gone', 'starts', 'lm']) add(`home-${off}-${tag}`, lang, { picture: homePicture({ lang, off, time: hour12 ? '9:12 AM' : '9:12', notes: [{ text: pasta, opens: true }, { text: list, opens: false }], words: '' }) }, 'the AI is missing, and something runs on');
       day('reminders-only', 9, 12, { calendar: false }); day('reminder-soon', 15, 40, { calendar: false }); day('hour-away', 9, 30);
       day('silent', 9, 12, { partly: true }); day('silent-all', 9, 12, { pieces: [], calendar: false, partly: true }); day('silent-old', 9, 32, { partly: true, kind: 1, readAt: at(9, 10) });
       day('one-reminder', 9, 12, { calendar: false, pieces: [{ kind: 'reminder', title: call, start: at(16), line: up }], notes: [{ text: up, opens: true }] });

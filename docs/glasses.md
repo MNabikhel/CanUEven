@@ -44,7 +44,10 @@ then; a timer does. **While no AI is chosen,** the first screen is the ordinary 
 listens, and a swipe down opens the first line there, or your apps: timers, lists, apps and the other things that need no
 AI work as always. What it suggests to say needs none either. Once an AI is chosen on the computer, the screen changes by itself.
 **While LM Studio's server is off** on the computer, it is the same, with "Start LM Studio's server on the computer" at the
-top, until this page has seen the AI working once. If the AI goes away after that, the screen says "Not ready" and why.
+top, until this page has seen the AI working once. **If the AI goes away after that,** or is missing for another reason, your
+day, your running timers and your list stay, with one line above them: that LM Studio's server has to be started, "The AI is
+starting" or "The AI is not ready". A swipe down still opens the first line, or your apps. A tap listens, or says why the AI is not
+ready where nothing can be recorded; so does a question that needs the AI. With nothing of yours on it, the screen says "Not ready" and why.
 
 **While the microphone is on, the display shows a microphone and "Listening"**, the same in a
 question, a practice, a decision and the interpreter.
