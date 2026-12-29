@@ -218,6 +218,25 @@ test('steps: after a question that something else answered, a tap goes back to t
   g.tools.away(); assert.equal(g.tools.about?.kind, undefined);       // only what was done last goes along
 });
 
+test('steps: closed with "stop", "back to the steps" opens them where they were, until they are forgotten or new ones come', () => {
+  const say = (g, tool) => { g.tools.away(); g.tools.take({ kind: 'steps', lang: 'en', ...tool }); return g.screen; };
+  const g = setUp(); g.tools.take(PANCAKES); g.tools.down(); g.tools.down();
+  assert.match(say(g, { do: 'stop' }), /The steps are closed\.\nSay "back to the steps" to open them again\./);
+  g.tools.away();
+  assert.deepEqual([g.tools.about?.kind, g.tools.has.includes('steps'), g.tools.note], [undefined, false, ''], 'nothing of closed steps goes along with a question, and "next" is not theirs');
+  assert.match(say(g, { do: 'show' }), /^2\/3/);
+  for (const [lang, words] of [['zh', /步骤已关闭。\n想再打开，请说“回到步骤”。/], ['zh-Hant', /步驟已關閉。\n想再打開，請說「回到步驟」。/]]) { assert.match(say(g, { do: 'stop', lang }), words); assert.match(say(g, { do: 'show' }), /^2\/3/); }
+  const gone = (g, how) => assert.match(say(g, { do: 'show' }), /There are no steps yet/, how);
+  // closed with words of their own (another model, a paper that is gone), or forgotten: gone
+  assert.match(say(g, { do: 'stop', text: 'They are gone.' }), /They are gone\./); gone(g, 'closed with a text');
+  g.tools.take(PANCAKES); assert.doesNotMatch(say(g, stepsRequest('forget the steps')), /open them again/); gone(g, 'forget the steps');
+  g.tools.take(PANCAKES); say(g, { do: 'stop' }); say(g, stepsRequest('忘掉步骤')); gone(g, 'closed, then forgotten');
+  g.tools.take(PANCAKES); say(g, { do: 'stop' }); g.tools.take({ kind: 'touch', do: 'forget', lines: ['Gone.'], lang: 'en' }); assert.match(g.screen, /Pancakes/, 'forget everything says what went'); gone(g, 'forget everything');
+  // new steps take their place
+  g.tools.take(PANCAKES); g.tools.down(); say(g, { do: 'stop' }); g.tools.take({ ...PANCAKES, title: 'Tea' }); assert.match(say(g, { do: 'show' }), /^Tea/);
+  say(g, { do: 'stop', text: 'They are gone.' }); gone(g, 'the older ones do not come back');
+});
+
 test('steps: left halfway they are mentioned, asked for again, and gone to by number', () => {
   const g = setUp();
   g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /There are no steps yet/);

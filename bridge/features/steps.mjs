@@ -49,7 +49,7 @@ function enRequest(whole) {
   // moving through steps
   if (/^(?:(?:show|open|bring up)(?: me)? my|(?:(?:continue|resume)(?: with)?|(?:go )?(?:back|on) (?:to|with)|carry on with)(?: the| my)?) (?:steps?|walk-?through|instructions)$/i.test(s)
     || /^(?:go )?back to the (?:stamps|stairs|stand|staff|steppes|stabs)$/i.test(s)) return { kind: 'steps', do: 'show' };
-  if (/^(?:stop|close|end|quit|forget|cancel) (?:the |my )?(?:steps|walk-?through|instructions)$/i.test(s)) return { kind: 'steps', do: 'stop' };
+  if (/^(?:stop|close|end|quit|forget|cancel) (?:the |my )?(?:steps|walk-?through|instructions)$/i.test(s)) return { kind: 'steps', do: 'stop', ...(/^forget/i.test(s) ? { forget: true } : {}) };
   if (/^(?:(?:go to |show me )?(?:the )?)?next step$/i.test(s)) return { kind: 'steps', do: 'go', by: 1 };
   // "the last step" by itself is for duringSteps; "go back to the last step" is the one before
   if (/^(?:(?:go (?:back )?to |back to |show me )?(?:the )?previous|(?:go )?back to (?:the )?last) step$/i.test(s)) return { kind: 'steps', do: 'go', by: -1 };
@@ -115,7 +115,7 @@ function zhRequest(whole) {
   const { s, said } = bareZh(whole);
   const STEPS = '(?:步骤|教程)';
   if (new RegExp(`^(?:回到|继续|看看?|显示|打开|查看)(?:我的)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'show' };
-  if (new RegExp(`^(?:停止|关闭|关掉|结束|取消|忘掉)(?:我的|这些|这个)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'stop' };
+  if (new RegExp(`^(?:停止|关闭|关掉|结束|取消|忘掉)(?:我的|这些|这个)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'stop', ...(/^忘/u.test(s) ? { forget: true } : {}) };
   if (/^(?:到)?下一步$/u.test(s)) return { kind: 'steps', do: 'go', by: 1 };
   if (/^(?:回到)?上一步$/u.test(s)) return { kind: 'steps', do: 'go', by: -1 };
   const to = s.match(/^(?:回到|去|到|看|跳到)?第\s*([\d一二两三四五六七八九十]+)\s*步$/u), at = to && lengthOfTime(`${to[1]}秒`)?.seconds;
