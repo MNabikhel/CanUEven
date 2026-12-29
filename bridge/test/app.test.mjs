@@ -2517,6 +2517,31 @@ test('glasses that still say "Local AI ready.": a tap or a hold sends nothing to
   }
 });
 
+test('glasses that lost the screen with the new name once: soon after they have it, a tap listens', async () => {
+  const far = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+  await runPage({ beatMs: 150, recheckMs: 60000, lateTaps: true, health: [{}], far, steps: async (page) => {
+    const lens = () => document.getElementById('lens').textContent; let lost = 0, there = 0;
+    await page.until('ready', () => /Local AI ready/.test(lens())); await page.wait(50);
+    page.draw = async (text) => { if (!/Cloud AI/.test(text)) return true; if (!lost++) return false; there ||= performance.now(); return true; };
+    page.opts.health = [page.opts.far];
+    await page.until('the glasses have it', () => there); page.tap(); await page.wait(200);
+    if (/^Listening/.test(lens())) throw new Error('that tap was meant for the screen before');
+    await page.wait(1300); page.tap(); await page.until('listening', () => /^Listening/.test(lens()));
+    if (performance.now() - there > 3000) throw new Error('the glasses did nothing for ' + (performance.now() - there) + ' ms');
+  } });
+});
+
+test('glasses: a company, then this computer, then that company again while somebody speaks: what the page calls local goes to no company', async () => {
+  const say = (name) => ({ say: { ok: true, llm: { ok: true, model: 'any', ...(name ? { cloud: true, provider: name } : {}) }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } });
+  const r = await runPage({ beatMs: 150, recheckMs: 60000, health: [say('OpenAI')], near: say(), steps: async (page) => {
+    await page.until('ready', () => /Cloud AI ready/.test(page.last())); page.tap(); await page.until('listening', () => /^Listening/.test(page.last()));
+    page.opts.health = [page.opts.near]; await page.until('the page says local', () => document.title === 'CanUEven (local AI)');
+    page.audio([1, 2, 3]); page.tap(); await page.until('sent', () => page.asked().length);
+  } });
+  // the computer sends what comes with "here" to no company (server.mjs, cameInWith)
+  assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.shown), ['here']);
+});
+
 test('glasses: another AI chosen while somebody speaks: the words go out as said to the one the page named', async () => {
   const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
   const r = await runPage({ beatMs: 60000, recheckMs: 60000, health: [{}, cloud], sent: {}, steps: async (page) => {

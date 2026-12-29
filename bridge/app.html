@@ -282,7 +282,9 @@ let asking = null;                         // stops the question that is on its 
 // a name for this page, made once: what waits for a tap and "take that back" are this phone's alone (phonePage in lib.mjs)
 const PAGE = Math.random().toString(36).slice(2, 12).padEnd(4, '0');
 let shownAi = '', newsLook = null;         // which AI this page says is answering: 'here', or a company's name; the look at news about it
-let begunFor = '';                         // the one it named when the recording or the question under way began: all that is sent until its answer goes out under that name
+// The one it named when the recording or the question under way began. All that is sent until its answer is meant for that one: if the page names another
+// by now, it goes out as meant for this computer, and so to no company, also not to one that was chosen, left and chosen again meanwhile.
+let begunFor = '';
 async function send(route, init, timeoutMs, read, stop = null) {
   const ctl = new AbortController(), halt = () => ctl.abort();
   if (stop?.aborted) throw new Error(STOPPED);
@@ -293,7 +295,7 @@ async function send(route, init, timeoutMs, read, stop = null) {
   try {
     let r;
     // compared before words go to a company (server.mjs), also when the last look at the computer failed
-    const named = (init?.method === 'POST' && begunFor) || shownAi, headers = { ...init?.headers, 'X-Page': PAGE, ...(named ? { 'X-CanUEven-Shown': named } : {}) };
+    const named = init?.method === 'POST' && begunFor && begunFor !== shownAi ? 'here' : shownAi, headers = { ...init?.headers, 'X-Page': PAGE, ...(named ? { 'X-CanUEven-Shown': named } : {}) };
     try { r = await fetchFrom(route, { ...init, headers, signal: ctl.signal }); } catch (e) { throw ctl.signal.aborted ? over() : new Error(e.arrived ? LOST : CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
     if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
@@ -550,6 +552,7 @@ function put(content, screen, { stays = false, ...options } = {}) {
       if (draws !== mine) return;
       if (leaving) { lost--; continue; }
       ok = await draw(screen, options);
+      if (ok) newAiTo = Math.min(newAiTo, performance.now() + LATE_LONG_MS);      // they have it now: no longer than after any new screen (showHome)
     }
     if (!ok && draws === mine) neverTaken = () => { if (draws === mine && !tools.open) { onLens = null; put(content, screen, { stays, ...options }); } };
   })();
