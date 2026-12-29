@@ -40,6 +40,8 @@ test('numbers, times and dates are held; small talk is not', () => {
     ['Call 020 7946 0958 before the 5th of May.', '020 7946 0958', 'the 5th of May'], ['Next Tuesday morning, then.', 'Next Tuesday morning'], ['It grew 4.5% to $3.2 million.', '4.5%', '$3.2 million'], ['See you at 10 a.m.', '10 a.m.'],
     ['one of them said 2'], ['We need 2 copies', '2 copies'], ['I have one minute'], ['May I go? You may.'], ['Bring the 25 copies.', '25 copies'], ['There were 25 and the rest left.', '25'], ['We march on.'], [''],
     ['我们星期四下午三点半在214房间见', '星期四', '下午三点半', '214'], ['三月五号，一共二十五块', '三月五号', '二十五块'], ['大家都很好'],
+    ['See you on Tuesday 14th at noon.', 'Tuesday 14th', 'noon'], ['Friday the 3rd works', 'Friday the 3rd'], ['It is Tuesday, 14th.', 'Tuesday, 14th'],      // the day of the month stays with its weekday
+    ['On Tuesday the second speaker came', 'Tuesday'], ['Monday 9:30', 'Monday', '9:30'],
   ]) assert.deepEqual(worthHolding(said), want, said);
   assert.equal(worthHolding('10:01 10:02 10:03 10:04 10:05 10:06 10:07').length, 5, 'the newest five');
 });

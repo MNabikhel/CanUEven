@@ -73,7 +73,7 @@ export const HOME_PARTS = {
  *  health: null when CanUEven no longer answers. lm: what LM Studio is doing. getting: how far a download is, in words.
  *  before: a question on the glasses was answered on an earlier day, so a morning does not begin with the first one again. */
 export function homeState({ health: h, pc, setup, lm = null, getting = '', platform = pc?.platform, shortcut = false, before = false, openFor = 0, now = Date.now() }) {
-  const is = (state, title, lead = '', stuck = false) => ({ state, title, lead, stuck, scan: pc?.phoneWay === 'open' && ['glasses', 'question', 'daily'].includes(state) });
+  const is = (state, title, lead = '', stuck = false) => ({ state, title, lead, stuck, scan: pc?.phoneWay === 'open' && ['glasses', 'question', 'daily', 'try first'].includes(state) });
   if (!h) return is('stopped', 'CanUEven has stopped', startAgain(platform, shortcut));
   const { llm, stt } = h, own = !llm.cloud, tooBig = Boolean(llm.ok && own && llm.loaded === false && !llm.loading && lm?.model?.tooBig && lm.suggestion), none = !llm.ok && llm.code === 'no model' && Boolean(lm?.inUse);
   // what the phone needs, or can do, while the AI or the hearing is not there. fault: what is wrong is said alone

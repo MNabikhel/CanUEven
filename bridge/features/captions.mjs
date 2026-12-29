@@ -66,7 +66,7 @@ const HOLD = [
   `(?:${DAY},? )?(?:the )?(?:\\d{1,2}(?:st|nd|rd|th)?|${NTH}) of ${MONTH}`, `(?:${DAY},? )?${MONTH} (?:the )?(?:\\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?\\b|${NTH})`,
   '\\d{1,2}[:.]\\d{2} ?(?:a\\.m\\.|p\\.m\\.|[ap]m\\b)', '\\d{1,2}:\\d{2}', '\\d{1,2} ?(?:a\\.m\\.|p\\.m\\.|[ap]m\\b)', `${N} o'?clock`, `(?:half past|(?:a )?quarter past|(?:a )?quarter to|(?:five|ten|twenty|twenty[ -]five) (?:past|to)) ${N}`,
   `at (?:${UNITS}|ten|eleven|twelve) (?:fifteen|thirty|forty[ -]five)`, `at (?:\\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=[.,!?]|$| (?:tomorrow|today|tonight|on|sharp|then)\\b)`, 'noon', 'midnight',
-  `(?:next |this |on )?${DAY}(?: (?:morning|afternoon|evening|night))?`, 'the \\d{1,2}(?:st|nd|rd|th)',
+  `(?:next |this |on )?${DAY}(?: (?:morning|afternoon|evening|night)|,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?`, 'the \\d{1,2}(?:st|nd|rd|th)',
   `[$£€¥]\\s?${DIGITS}(?: ?(?:thousand|million|billion|k|m|bn)\\b)?`, `${N}(?: (?:thousand|million|billion))? (?:dollars|euros?|pounds|cents|yuan|yen|percent|per cent)`, `${DIGITS} ?%`,
   '(?:room|gate|platform|flight|page|floor|level|extension|terminal|seat|row|bus|exit|unit|apartment|suite|chapter|track|line|number|code)(?: number)? (?:(?!(?:is|to|at|in|on|no|of|or|it|up|by|as|we|so) )[A-Z]{1,2}[ -]?)?\\d+[A-Z]?\\b',
   `(?:room|gate|platform|terminal|seat|row|exit) ${NUM}`,

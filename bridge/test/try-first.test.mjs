@@ -354,6 +354,49 @@ test('after an update a phone with its old code: Home says so in sight, opens th
   }
 });
 
+test('the same while no AI is chosen: Home asks for the scan, with one button for the code and one blue button', { skip: why }, async (t) => {
+  for (const [width, height] of [[1200, 850], [390, 800]]) {
+    const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1', REMOTE_URL: 'https://pc.example.test' } }), page = await opened(t, w, { width, height }), line = page.locator('#scan-again'), code = page.locator('#connect');
+    const button = page.locator('#home-code, .show-code').locator('visible=true'), blue = page.locator('#home .btn.next').locator('visible=true');
+    await page.locator('#home-code').waitFor(); assert.equal(await line.isVisible(), false); assert.equal(await button.count(), 1);
+    await w.post('do/seen', { page: 'abcd1234', glasses: 'glasses', asked: '' }, { headers: { 'Content-Type': 'application/json' } });      // an old phone, in the open
+    await line.waitFor(); assert.equal(await page.locator('#home').getAttribute('data-state'), 'try first');
+    assert.equal(await button.count(), 1); assert.equal(await blue.count(), 1); assert.equal(await blue.getAttribute('id'), 'scan-code');
+    await page.locator('#scan-code').click(); await code.waitFor(); assert.equal(await line.evaluate((e) => e.nextElementSibling.id), 'connect', 'right under the line');
+    await (await phone(w.port, savedCode(path.join(w.dir, '.bridge-seal'), KEY))).json('health');
+    await line.waitFor({ state: 'hidden' }); assert.equal(await code.isVisible(), false, 'it was scanned'); await page.locator('#home-code').waitFor(); assert.equal(await button.count(), 1);
+    assert.deepEqual(page.faults, []);
+  }
+});
+
+test('LM Studio is off or cannot be started: Home also leads to where Claude or ChatGPT is chosen', { skip: why }, async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
+  for (const [width, height, locale, words] of [[1200, 800, 'en-GB', 'Use Claude or ChatGPT instead'], [390, 800, 'zh-TW', '改用 Claude 或 ChatGPT']]) {
+    const page = await opened(t, w, { width, height, locale }), link = page.locator('#fix-instead'); let startWhy = '';
+    await page.route(/\/health(\?|$)/, async (r) => { const got = await r.fetch(), h = await got.json(); delete h.llm.none; await r.fulfill({ response: got, json: h }); });
+    await page.route(/\/lmstudio$/, async (r) => r.fulfill({ json: { inUse: true, server: false, missing: false, unopened: false, starting: false, startWhy } }));
+    for (startWhy of ['', "LM Studio didn't start its server. This computer did not let CanUEven run it."]) {
+      await page.reload(); await page.locator('#home[data-state="fault"]').waitFor(); await page.locator('#start-lm').waitFor(); assert.ok(await link.isVisible(), startWhy || 'it is only off');
+    }
+    assert.equal((await link.textContent()).trim(), words);
+    await link.click(); await page.locator('#settings input[value="anthropic"]').waitFor(); assert.ok(await page.locator('#from-title').isVisible());
+    assert.deepEqual(page.faults, []);
+  }
+});
+
+test("LM Studio that CanUEven started has no window: Settings says how to see it, for this kind of computer, and else nothing", { skip: why }, async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
+  for (const [platform, width, locale, words] of [['win32', 1200, 'en-GB', /without its window\. .*Task Manager.*llmster/], ['darwin', 390, 'en-GB', /Activity Monitor/], ['win32', 390, 'zh-CN', /任务管理器.*请打开主页，按\s*启动 LM Studio 的服务器/s]]) {
+    let startedByUs = false; const page = await opened(t, w, { width, height: 800, locale }), line = page.locator('#lm-window');
+    await page.route(/\/lmstudio$/, async (r) => r.fulfill({ json: { inUse: true, server: true, token: 'none', startedByUs, model: { id: 'a', name: 'A', loaded: true } } }));
+    await page.route(/\/pc$/, async (r) => { const got = await r.fetch(); await r.fulfill({ response: got, json: { ...await got.json(), platform } }); });
+    const settings = async () => { await page.reload(); await page.evaluate(() => document.querySelector('[data-go="settings"]').click()); await page.locator('#settings #lm-fine').waitFor(); };
+    await settings(); assert.equal(await line.isVisible(), false, 'the person opened it');
+    startedByUs = true; await settings(); await line.waitFor(); await line.locator('summary').click(); await line.locator('.in').waitFor();
+    await until(String(words), async () => words.test(await line.locator('.in').innerText())); assert.deepEqual(page.faults, []);
+  }
+});
+
 test('what rings or arrives is seen on every screen, once: a timer and a text from the glasses', { skip: why }, async (t) => {
   const w = await watched(t, {}), text = (words) => w.ask(`put on my computer: ${words}`);
   await text('an old one');

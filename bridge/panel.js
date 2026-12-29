@@ -214,6 +214,7 @@ function drawStopped() {
 }
 const using = (part) => part.contains(document.activeElement) && document.activeElement.matches('input, select, textarea');
 function drawStatus() {
+  sayNoWindow();
   if (!askedHealth) return;
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
@@ -251,7 +252,7 @@ function drawStatus() {
   if (shut) { $('connect').hidden = true; $('cannot').hidden = shut[0] === 'no network'; }
   news($('home-no-code'), shut?.[2] ?? ''); $('home-no-code').hidden = !shut;
   news($('home-why'), needsAi && aiShown() ? FIRST_WORDS.why : ''); $('home-why').hidden = !(needsAi && aiShown());
-  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses });
+  tryFirst.draw({ ai: aiShown(), code: codeOpen, noCode: Boolean(shut), glasses, scan: scanAgain });
   placeDisplay();
   if (changedState) { chat?.screen(); if (!$('apps').hidden) ownApps?.refresh(); }       // the chat's line, and what Apps offers, go with the state
   // the texts from the glasses stand above what Home is about; while the phone is not there yet, below its code
@@ -553,6 +554,7 @@ function drawLm() {
   if (!settings) return;
   const viaLm = $('workiq').checked && form.elements.workiqVia.value === 'lmstudio' && !SERVICES[chosen()];
   $('lm-token-part').hidden = !(settings.keys?.lmstudio || viaLm || ['needed', 'refused', 'accepted'].includes(lm?.token));
+  $('lm-window').hidden = !(lm?.inUse && lm.startedByUs);
   if (!lm?.inUse) {                                            // a cloud service is in use: nothing is known about LM Studio until it is chosen and saved
     $('lm-checks').hidden = $('lm-fine').hidden = true;
     return;
@@ -597,6 +599,12 @@ function drawLm() {
   if (rows) $('model-help').hidden = true;                     // the row says why the list is empty, and what to do
 }
 
+const NO_WINDOW = {                                             // lms, which CanUEven starts it with, opens none
+  win32: 'CanUEven starts LM Studio without its window. To see it, end LM Studio in Task Manager (it can also be called llmster), then open LM Studio the usual way.',
+  darwin: 'CanUEven starts LM Studio without its window. To see it, end LM Studio in Activity Monitor (it can also be called llmster), then open LM Studio the usual way.',
+  linux: 'CanUEven starts LM Studio without its window. To see it, end LM Studio (it can also be called llmster), then open it the usual way.',
+};
+function sayNoWindow() { news($('lm-window-how'), NO_WINDOW[pc?.platform] ?? NO_WINDOW.linux); }      // the kind of computer can be known later than LM Studio
 let lmErrorFor = '';
 async function lmStep(what, route, forRow, data) {
   if (lmDoing) return;

@@ -557,7 +557,7 @@
     </div>
     <!-- something is wrong: the one button that puts it right -->
     <div class="gap" id="fix" hidden>
-      <div id="fix-llm" hidden><button type="button" class="btn next" id="start-lm">Start LM Studio's server</button><p class="small soft" id="start-lm-help" style="margin-top:16px">Or open LM Studio and switch the server on in its Developer tab.</p></div>
+      <div id="fix-llm" hidden><button type="button" class="btn next" id="start-lm">Start LM Studio's server</button><p class="small soft" id="start-lm-help" style="margin-top:16px">Or open LM Studio and switch the server on in its Developer tab.</p><p style="margin-top:16px"><button type="button" class="text" id="fix-instead" data-go="settings">Use Claude or ChatGPT instead</button></p></div>
       <div id="fix-model" hidden><button type="button" class="btn next" id="get-model"></button><p id="get-smaller-row" style="margin-top:16px"><button type="button" class="text" id="get-smaller"></button></p><p class="small soft" id="get-model-help" style="margin-top:16px; max-width:34em"></p></div>
       <div id="fix-settings" hidden><button type="button" class="btn next" data-go="settings">Open Settings</button></div>
     </div>
@@ -777,6 +777,10 @@
             <li id="lm-model"><b>The model</b><span class="detail small"></span>
               <span id="lm-model-fix" hidden><button class="btn" type="button" id="lm-do"></button></span></li>
           </ul>
+          <details class="short near" id="lm-window" hidden>
+            <summary><span>LM Studio's window does not open?</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
+            <div class="in arrive"><p id="lm-window-how"></p><p>If the glasses then get no answers, open Home and press <b>Start LM Studio's server</b>.</p></div>
+          </details>
           <div id="lm-token-part" hidden>
             <label class="small soft over" for="lm-token">LM Studio API token</label>
             <div class="field plain"><input type="password" id="lm-token" autocomplete="new-password" spellcheck="false"></div>
