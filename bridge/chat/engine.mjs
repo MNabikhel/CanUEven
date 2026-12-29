@@ -22,7 +22,7 @@ import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 import { ZH as PHONE_ZH, FORMS as PHONE_FORMS } from '../glasses/phone.js';
 import { inTaiwan } from '../features/taiwan.mjs';
-import { saysNo } from '../features/closes-card.mjs';
+import { saysNo, saysKeep } from '../features/closes-card.mjs';
 import { sizeRequest } from '../features/size.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
@@ -157,6 +157,8 @@ const LOOKUPS = [
 
 /** A bare yes: nothing is ever done by it. */
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;
+/** A line that asks "Keep this?": "keep it" there is a yes, and a yes says where the button is. */
+const toKeep = (line) => Boolean(line?.next?.some((t) => t.kind === 'kept' && t.do === 'keep') || line?.choose?.some((c) => c.do?.action === 'note.keep'));
 /** The value a button would set, in words: "Do you mean this?" has to say it. */
 const VALUE = { yes: say('on', '开'), no: say('off', '关'), 'en,zh': say('English and Chinese', '中文和英文'), en: say('English', '英文'), zh: say('Chinese', '中文'), simplified: say('simplified', '简体'), traditional: say('traditional', '繁体') };
 
@@ -303,7 +305,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const own = out.help ? words(out.help, state, language) : null;
     const place = own?.place ?? out.place ?? action.place;
     const line = newLine({
-      said, text: pick(language, own ?? out), tool: out.tool, work: out.work, choose: out.choose,
+      said, text: out.needsAi === undefined ? pick(language, own ?? out) : here(pick(language, out)).text, tool: out.tool, work: out.work, choose: out.needsAi ? chooseAi([], language) : out.choose, needsAi: out.needsAi || undefined,
       show: out.tool || !place ? undefined : { place, ...(out.values ? { values: out.values } : {}) }, ran: true,
     });
     if (out.change || out.tool || action.ask) line.did = true;
@@ -327,7 +329,17 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
   }
 
+  /** A yes to the last line does nothing itself. The buttons move to this line, so that the words are true where they stand and nothing has its button twice. */
+  function pressThere(text, language, at) {
+    const last = lines.at(-1), next = last?.next, choose = last?.offer ? undefined : last?.choose, asked = choose && (last.asked ?? last.text);
+    if (!choose && !last?.press && !next?.length) return add({ said: text, text: pick(language, at.around?.asks === true ? FIXED.tapIt : FIXED.noYes) });
+    delete last.next; if (choose) delete last.choose;
+    const words = pick(language, next?.some((t) => t.kind === 'kept' && t.do === 'keep') ? FIXED.pressKeep : FIXED.pressIt);
+    return add({ said: text, text: choose ? `${words}${language === 'en' ? ' ' : ''}${asked}` : words, asked, choose, next, press: last.press, show: last.press ? last.show : undefined });
+  }
+
   async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
+    if (saysKeep(text) && toKeep(lines.at(-1))) return pressThere(text, language, at);
     const state = await see(language);
     const context = { said: text, state, language, at };
     // a timer or a list "on my glasses": they keep their own, and nothing is sent to them from here
@@ -372,6 +384,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return perform(part.app ? { id: 'apps.change', values: { app: part.app, change: wish } } : { id: 'apps.build', values: { wish } }, context);
     }
     if (part) {
+      // nobody is there to build it: said so, with the button that chooses an AI when none is chosen. The wish waits under Apps
+      if (part.tool?.kind === 'builder' && part.tool.do === 'unbuilt') {
+        jobs.delete(part.tool.id);                                           // it had asked what the app should do: it is told here, once
+        return keep(newLine({ said: text, text: script(language, here(part.text).text), ...(part.tool.none ? { choose: chooseAi([], language), needsAi: true } : {}) }));
+      }
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
       // what the rules wrote for the phone or the glasses is read here, at the computer: the screen it names opens
@@ -408,14 +425,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (!at.app && LETTERS.test(text)) return add({ said: text, text: pick(language, FIXED.letters) });
     // "undo" or "yes" with nothing waiting for it: said here, and no model claims to have done something
     if (BACK.test(text)) return add({ said: text, text: pick(language, lines.some((l) => l.did) ? FIXED.notBack : FIXED.noBack) });
-    if (YES.test(text)) {
-      // the buttons move to this line, so that the words are true where they stand and nothing has its button twice
-      const last = lines.at(-1), next = last?.next, choose = last?.offer ? undefined : last?.choose, asked = choose && (last.asked ?? last.text);
-      if (!choose && !last?.press && !next?.length) return add({ said: text, text: pick(language, at.around?.asks === true ? FIXED.tapIt : FIXED.noYes) });
-      delete last.next; if (choose) delete last.choose;
-      const words = pick(language, next?.some((t) => t.kind === 'kept' && t.do === 'keep') ? FIXED.pressKeep : FIXED.pressIt);
-      return add({ said: text, text: choose ? `${words}${language === 'en' ? ' ' : ''}${asked}` : words, asked, choose, next, press: last.press, show: last.press ? last.show : undefined });
-    }
+    if (YES.test(text)) return pressThere(text, language, at);
     // a game, or anything else that needs a screen: the glasses' rules leave it, and it is built for this computer
     const wished = hands.wish?.(text);
     if (wished) {

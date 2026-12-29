@@ -22,7 +22,7 @@ test('every sentence offered while no AI is chosen is done, and every one left o
     const no = says(SAYINGS.filter((s) => !later.includes(s.id) && !/^(workiq|picture)$/.test(s.needs ?? '')), lang).filter((s) => !known.has(s.text));
     for (const { id, text } of [...yes, ...TRY_FIRST[lang].map((one) => ({ id: 'home', text: one })), ...no.map((s) => ({ ...s, out: true }))].map((s) => ({ out: false, ...s }))) {
       const out = no.some((s) => s.text === text), r = await w.post('ask-text', { text }, { from: 'computer', headers: { 'Content-Type': 'application/json' } }), { reply = '', tool, error = '' } = r.json ?? {};
-      const needs = Boolean(error) || r.status !== 200 || (tool?.kind === 'builder' && tool.do === 'watch') || /No model is ready|没有可用的模型|沒有可用的模型/.test(reply) || (NEXT[id] && tool?.kind === NEXT[id]) || (['cards', 'desk'].includes(id) && !tool);
+      const needs = Boolean(error) || r.status !== 200 || (tool?.kind === 'builder' && ['watch', 'unbuilt'].includes(tool.do)) || /No model is ready|没有可用的模型|沒有可用的模型/.test(reply) || (NEXT[id] && tool?.kind === NEXT[id]) || (['cards', 'desk'].includes(id) && !tool);
       assert.equal(needs, out, `${lang} ${id} "${text}" ${out ? 'is left out, and works without an AI' : 'is offered, and does not work without an AI'}: ${r.status} ${error || reply}`);
     }
   }
