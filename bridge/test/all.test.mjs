@@ -61,6 +61,27 @@ test('a file that passes ends with 0; one that fails, crashes, hangs or has no c
   assert.match(fs.readFileSync(new URL('all.mjs', import.meta.url), 'utf8'), /: 420_000;/, 'seven minutes for each');
 });
 
+test('in parts, as GitHub shares them out: together every check file, each once; a wrong part is an error, never fewer files without a word', async () => {
+  const real = path.join(import.meta.dirname, 'all.mjs'), every = fs.readdirSync(import.meta.dirname).filter((f) => f.endsWith('.test.mjs')).map((f) => f.replace('.test.mjs', '')).sort();
+  const listed = (part) => execFileSync(process.execPath, [real, '--list'], { encoding: 'utf8', env: { ...process.env, CHECKS_PART: part } }).split('\n')[0].split(' ');
+  for (const of of [1, 2, 3]) {
+    const parts = Array.from({ length: of }, (_, i) => listed(`${i + 1}/${of}`));
+    assert.deepEqual(parts.flat().sort(), every, `${of} parts: these very check files, none left out and none twice`);
+    assert.ok(Math.max(...parts.map((p) => p.length)) - Math.min(...parts.map((p) => p.length)) <= 1, `${of} parts of one size`);
+  }
+  // and run, not only listed. A check that starts this program again gets all its files: the part is not handed on
+  const alone = `${HEAD}test('the part is not handed on', () => { if ('CHECKS_PART' in process.env) throw new Error('it was'); });`;
+  const { run } = folder({ 'bridge/test/a.test.mjs': alone, 'bridge/test/b.test.mjs': alone, 'bridge/test/c.test.mjs': alone });
+  const [first, second, whole] = await Promise.all(['1/2', '2/2', '1/1'].map((CHECKS_PART) => run([], { CHECKS_PART, CI: 'true' }))), ran = (r) => [...r.out.matchAll(/\/\d+ (\w)\.test\.mjs/g)].map((m) => m[1]).sort().join('');
+  for (const r of [first, second, whole]) assert.equal(r.code, 0, r.out);
+  assert.deepEqual([first, second, whole].map(ran), ['ac', 'b', 'abc']);
+  assert.match(first.out, /\n2 files: 2 checks passed, .*\nThis was part 1 of 2: 2 of 3 check files\. The others are in the other part\.\n$/);
+  assert.doesNotMatch(whole.out, /This was part/);
+  for (const wrong of ['', '0/2', '3/2', '2', '1/2/3', 'x']) { const r = await run([], { CHECKS_PART: wrong }); assert.equal(r.code, 1, wrong); assert.match(r.out, /^CHECKS_PART is ".*"\. It has to be a part such as 1\/2/); }
+  assert.equal((await run([], { CHECKS_PART: '4/4' })).code, 1, 'a part with no file in it is no pass');
+  assert.equal((await run(['a'], { CHECKS_PART: '1/2' })).code, 1, 'a part of files that were named');
+});
+
 test('--near: what changed comes first, then the rarest shared word, committed or not', async () => {
   const { top, run, write, commit } = repository({
     'bridge/lamp.mjs': 'export const lamp = 1;\n', 'bridge/test/fixtures/stand.mjs': 'export const stand = 1;\n',
