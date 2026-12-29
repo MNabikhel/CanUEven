@@ -2865,7 +2865,7 @@ export const ready = new Promise((resolve) => {
     const coming = cfg.sttMode === 'built-in' && [WHISPER, MODEL.name].includes(cfg.sttModel) && !standardHere()
       && !(cfg.sttModel === MODEL.name && modelHere(path.join(paths.models, MODEL.folder), MODEL)) ? megabytes(cfg.sttModel) : 0;
     stillComing = coming > 0;
-    console.log(runningText({ opened, screen: startPage, ways, localOnly: LOCAL_ONLY, workIq, coming }));
+    console.log(runningText({ opened, screen: startPage, ways, localOnly: LOCAL_ONLY, workIq, coming, folder: path.join(here, '..') }));
     atOnce?.();
     const h = await health();
     // LM Studio being asked to start its server just now (by start.mjs) is not something to press a button for

@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv, stillRunning } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
-import { runningText, stateText, firstStartNote, LEFT_OUT } from '../app/print.mjs';
+import { runningText, nextTime, stateText, firstStartNote, LEFT_OUT } from '../app/print.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const KEY = 'made-up-bridge-key-0123456789abcdef';
@@ -194,6 +194,7 @@ test('the start window has a helper that prints, which gets no keys and ends wit
     const { names } = w.helper();
     assert.ok(names.includes('LLM_URL')); for (const name of Object.keys(SECRETS)) assert.ok(!names.includes(name), name);
     assert.match(w.out, /App screen: [^]*To open the app screen, copy the address/, 'without a browser everything is said');
+    assert.ok(w.out.includes(nextTime(path.join(here, '..', '..'), { home: w.dir })), `the folder it runs from:\n${w.out}`);
     assert.equal((await w.ask()).status, 200);
     await until(() => `the line of the question:\n${w.out}`, () => w.lines() > 0);
     w.child.kill('SIGKILL');                                              // its end cannot be tidied up after
@@ -267,4 +268,21 @@ test('the window says in the same breath that the speech model is still on its w
   assert.match(runningText({ opened: true, screen: 'x', coming: 77, lang: 'zh' }), /语音模型（约 77 MB）/);
   assert.match(runningText({ opened: true, screen: 'x', coming: 77, lang: 'zh-Hant' }), /語音模型（約 77 MB）/);
   assert.doesNotMatch(runningText({ opened: true, screen: 'x', lang: 'en' }), /still coming/);
+});
+
+test('the window says how to start CanUEven the next time: the real folder, and the start file of this system', () => {
+  const said = (platform, folder, home, lang = 'en') => nextTime(folder, { platform, home, lang });
+  assert.equal(said('darwin', '/Users/sam/CanUEven-main', '/Users/sam'), 'Next time: open the folder ~/CanUEven-main and double-click mac-start.command.');
+  assert.equal(said('linux', '/home/sam/My $& apps/CanUEven-main', '/home/sam/'), 'Next time: open the folder ~/My $& apps/CanUEven-main and start linux-start.sh.');
+  assert.equal(said('win32', 'C:\\Users\\Sam\\CanUEven-main', 'C:\\Users\\Sam'), 'Next time: open the folder C:\\Users\\Sam\\CanUEven-main and double-click windows-start.bat.');
+  assert.match(said('darwin', '/Users/samantha/CanUEven-main', '/Users/sam'), / \/Users\/samantha\/CanUEven-main /, 'the home folder of somebody else');
+  assert.match(said('linux', '/opt/CanUEven-main', '/'), / \/opt\/CanUEven-main /);
+  assert.equal(said('darwin', '/Users/sam/CanUEven-main', '/Users/sam', 'zh'), '下次启动：打开文件夹 ~/CanUEven-main，双击 mac-start.command。');
+  assert.equal(said('linux', '/home/sam/CanUEven-main', '/home/sam', 'zh-Hant'), '下次啟動：打開資料夾 ~/CanUEven-main，啟動 linux-start.sh。');
+  const root = path.join(here, '..', '..');
+  for (const platform of ['darwin', 'win32', 'linux']) assert.ok(fs.existsSync(path.join(root, said(platform, '/x', '/y').match(/(\S+)\.$/)[1])), `${platform}: that file is in the folder`);
+  // right after the line that says what closing the window does; and where everything is said, before what is not ready
+  const lines = runningText({ opened: true, screen: 'x', folder: '/srv/CanUEven-main', lang: 'en' }).split('\n');
+  assert.match(lines[lines.indexOf('Leave this window open: closing it stops CanUEven.') + 1], /^Next time: open the folder \/srv\/CanUEven-main and /);
+  assert.match(runningText({ opened: false, screen: 'x', ways: [], folder: '/srv/CanUEven-main', lang: 'en' }), /\n\nNext time: open the folder \/srv\/CanUEven-main and [^\n]+$/);
 });
