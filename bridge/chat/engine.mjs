@@ -460,7 +460,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
       const line = free ? null : helpLine(text, id, state, language);
       if (line) {
-        const said = mine || (why && id === state.trouble) ? line : unsure(line, id, text, state, language), no = !mine && said !== line && state.ai === 'none' && !state.noCredit && asks(text);
+        const said = mine ? line : unsure(line, id, text, state, language), no = !mine && said !== line && state.ai === 'none' && !state.noCredit && asks(text);
         // the reason first, then the steps that were asked for
         if (no && why) return keep(newLine({ ...said, text: `${why}\n${said.text}`, choose: [...ways(state, language), ...(said.choose ?? [])].slice(0, 3), offer: true }));
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
