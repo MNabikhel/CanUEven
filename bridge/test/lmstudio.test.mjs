@@ -915,6 +915,30 @@ test('LM Studio is installed, then opened, while Home is open: its server starts
   } finally { await l.off().catch(() => {}); await b.stop(); }
 });
 
+test('LM Studio is opened for the first time, with no model in it: Home asks for one, and one that is put there later is used', noLms, async () => {
+  const closed = await freePort(), l = smallLm(), b = await ownBridge({ LLM_URL: `http://127.0.0.1:${closed}/v1` });
+  const llm = async () => { await b.view(); return (await b.ask('GET', 'health')).json.llm; };
+  try {
+    await b.view(); const starts = openLmStudio(b.home);
+    await until('lms being asked, without a press', async () => { await b.view(); return starts().length; });
+    await l.on(closed);
+    await until('LM Studio being seen with no model', async () => (await llm()).code === 'no model', 15000);
+    await sleep(1500);                                                       // the start is over, and with it the first look for a model to load
+    assert.equal((await llm()).code, 'no model'); assert.equal(l.loads ?? 0, 0);
+    l.models.push({ type: 'llm', key: 'small', size_bytes: 1e6, loaded_instances: [] });
+    const now = await llm();
+    assert.equal(now.ok, true, `nobody tried to load it: ${now.error}`);
+    // chosen in Settings, deleted in LM Studio, and there again: no load was tried either
+    assert.equal((await b.ask('POST', 'settings', { model: 'small' })).status, 200);
+    await until('the chosen model being loaded', async () => l.models[0]?.loaded_instances.length);
+    const [kept] = l.models.splice(0, 1);
+    assert.equal((await llm()).code, 'model gone');
+    assert.equal((await b.ask('POST', 'lmstudio/reload')).status, 400);
+    l.models.push({ ...kept, loaded_instances: [] });
+    const back = await llm(); assert.equal(back.ok, true, back.error);
+  } finally { await l.off().catch(() => {}); await b.stop(); }
+});
+
 test('lms that cannot be run yet, because LM Studio is still putting it in place, is tried once more; one this computer refuses is not', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-half-')), dir = path.join(home, '.lmstudio', 'bin'), url = `http://127.0.0.1:${await freePort()}/v1`;
   // a child whose spawn answers as Windows does for a file that is still being written, then as lms that has a reason of its own

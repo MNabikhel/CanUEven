@@ -15,6 +15,8 @@ import { LIST, TALK, CAPTIONS, STARTING_LM, askLimits, dir, drawn, html, mic, pa
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+const START_IT = "Start LM Studio's server on the computer.";     // the first screen while it is off (no-ai-glasses.test.mjs)
+
 test('every name the page takes from the SDK is in the installed SDK', async () => {
   const names = html.match(/import \{([^}]*)\} from '\.\/sdk\.js'/)?.[1].split(',').map((s) => s.trim()).filter(Boolean);
   assert.ok(names?.length, 'app.html imports from ./sdk.js');
@@ -153,15 +155,15 @@ test('glasses: when LM Studio could not be started after all, the glasses say th
   const press = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen.";
   const r = await runPage({
     healthStartingFor: 2, recheckMs: 20,
-    healthAfterStarting: { ok: false, llm: { ok: false, code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
+    healthAfterStarting: { ok: false, llm: { ok: false, at: 'here', code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
     steps: async (page) => {
-      await page.until('the new reason', () => page.drawn().some((t) => t.includes('Press Start')));
+      await page.until('the new reason', () => page.drawn().some((t) => t.startsWith("Start LM Studio's server")));
       await page.wait(150);                                 // several more turns of the re-check
     },
   });
-  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, `Not ready: ${press}`], 'drawn once each, nothing drawn again');
-  assert.equal(r.elements.st.textContent, press);
-  assert.equal(r.elements.say.textContent, press);
+  assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, START_IT], 'drawn once each, nothing drawn again');
+  assert.equal(r.elements.st.textContent, `Not ready: ${press}`, 'the phone names the button');
+  assert.equal(r.elements.say.textContent, START_IT);
 });
 
 test('phone without the glasses: a press of Talk while LM Studio is starting does not keep "Not ready" in the answer box once it is on', async () => {
@@ -228,12 +230,12 @@ test('glasses: a question asked while LM Studio is starting, and the start then 
   const press = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen.";
   const r = await runPage({
     startingUntilAsked: true, recheckMs: 20, askError: askedTooSoon, steps: askWhileStarting,
-    healthAfterStarting: { ok: false, llm: { ok: false, code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
+    healthAfterStarting: { ok: false, llm: { ok: false, at: 'here', code: 'unreachable', error: press }, stt: { ok: true }, workIq: { on: false } },
   });
   assert.deepEqual(drawn(r), [`Not ready: ${STARTING_LM}`, 'Listening...\nTap to send.', 'Thinking...', `${askedTooSoon}\nTap to try again.`,
-    `Not ready: ${press}`], 'drawn once each, nothing drawn again');
-  assert.equal(r.elements.st.textContent, press);
-  assert.equal(r.elements.say.textContent, press);
+    START_IT], 'drawn once each, nothing drawn again');
+  assert.equal(r.elements.st.textContent, `Not ready: ${press}`, 'the phone names the button');
+  assert.equal(r.elements.say.textContent, START_IT);
 });
 
 test('glasses: tap, speak, tap sends what was heard once and shows the answer, with the microphone on and then off', async () => {
@@ -1154,8 +1156,10 @@ test('glasses: a plain reply that stops coming in time is reported as slow', asy
 
 const LOST_TEXT = "Can't reach the computer. It may have been done: look before you say it again.";
 test('glasses: a connection that breaks while the answer comes in is reported as lost, and nobody is told to say it again unseen', async () => {
-  const r = await runPage({ ask: 'drop', steps: voiceQuestion });
+  const r = await runPage({ ask: 'drop-order', steps: voiceQuestion });
   assert.equal(drawn(r).at(-1), `${LOST_TEXT}\nTap to talk.`);
+  // nothing is done for a plain question, so that one may be asked again
+  assert.equal(drawn(await runPage({ ask: 'drop', steps: voiceQuestion })).at(-1), 'The connection to the computer was lost.\nTap to try again.');
 });
 
 test('a computer that cannot be reached at all is still reported as that', async () => {
@@ -1381,7 +1385,7 @@ test('with an app in use, an answer that breaks off after it arrived says that i
   const r = await runPage({ tool: { kind: 'app', do: 'run', app: { id: 'a', name: 'Score' }, lang: 'en', view }, steps: async (page) => {
     window.askText('open score');
     await page.until('the board', () => page.drawn().at(-1).includes('Score 1 : 0'));
-    page.opts.ask = 'drop';
+    page.opts.ask = 'drop-order';
     window.askText('our point');
     await page.until('the doubt', () => document.getElementById('st').textContent.includes('It may have been done'));
   } });

@@ -309,7 +309,7 @@ test('Anthropic: the question goes out through the official SDK with the key, an
   claude.blocks = [{ type: 'thinking', thinking: 'They want another city. Lyon is the third largest, a fair pick for this.', signature: 'sig' }, { type: 'text', text: 'Lyon is another French city.' }];
   const live = lines((await ask(b.port, 'name another city', true)).text);
   const kinds = live.map((l) => Object.keys(l)[0]).filter((x, i, a) => x !== a[i - 1]);
-  assert.deepEqual(kinds, ['heard', 'thinking', 'answer', 'done'], JSON.stringify(live));
+  assert.deepEqual(kinds, ['heard', 'question', 'thinking', 'answer', 'done'], JSON.stringify(live));
   assert.deepEqual(live.at(-1), { done: true, heard: 'name another city', reply: 'Lyon is another French city.' });
   const streamed = fakeClaude.seen.findLast((x) => x.method === 'POST');
   assert.equal(streamed.body.stream, true);

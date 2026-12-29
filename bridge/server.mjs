@@ -1083,7 +1083,7 @@ export async function loadModel({ again = false } = {}) {
   const m = await provider.model().catch(() => null);
   if (m && (again || m.loaded !== true)) loading = m.id;
   try { const got = await pending; loadFailed = false; return got; }
-  catch (e) { if (e.code !== 'unreachable') loadFailed = true; throw e; }   // LM Studio quit meanwhile: the load did not fail
+  catch (e) { if (!e.code) loadFailed = true; throw e; }   // with a code nothing was loaded at all: no model there yet, or LM Studio quit meanwhile
   finally { if (m && loading === m.id) loading = ''; }
 }
 

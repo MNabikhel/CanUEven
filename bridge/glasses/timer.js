@@ -366,6 +366,8 @@ export default {
       misheard, requested(ids) { asked = timers.filter((t) => ids.includes(t.id)); },
       /** For the copy that the next page takes back (carried.js). One that rings and was not stopped is still in it. */
       carries: () => timers.filter((t) => !t.held).map(({ id, label, detail, remind, seconds, from, at, end, pausedAt }) => ({ id, label, detail, remind, seconds, from, at, end, pausedAt })),
+      /** From where the numbers go on: no page of this phone gives one that the page before it gave (carried.js). */
+      numbers(from) { nextId = Math.max(nextId, from); },
       /** They are back, and run on. Answers those that were up meanwhile, with their names: they are said, and do not ring. */
       carried(back) {
         const up = [];

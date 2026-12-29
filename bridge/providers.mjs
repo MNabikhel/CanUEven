@@ -610,7 +610,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     loadingNow = run;
     const clear = () => { if (loadingNow === run) loadingNow = null; };
     run.then(clear, clear);
-    run.then(() => { couldNotLoad = false; }, (e) => { if (e.code !== 'unreachable') couldNotLoad = true; });   // LM Studio quit meanwhile: the load did not fail
+    run.then(() => { couldNotLoad = false; }, (e) => { if (!e.code) couldNotLoad = true; });   // with a code nothing was loaded at all: no model there yet, or LM Studio quit meanwhile
     return run;
   }
 

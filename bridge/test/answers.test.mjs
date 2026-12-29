@@ -184,7 +184,7 @@ test('the page gets the question at once and the answer as it is written; the th
   lm.stream = [[{ reasoning_content: 'Secret thoughts.' }, 350], ['Great question! Par', 350], ['is.', 0]];
   const all = await events('ask-text?stream=live', { text: 'capital of France?' });
   assert.equal(all[0].heard, 'capital of France?'); assert.match(all[0].turn, /^[0-9a-f]{12}$/); assert.equal(all[0].lang, 'en');
-  assert.deepEqual(all[1], { answer: 'Par' });
+  assert.deepEqual(all.slice(1, 3), [{ question: true }, { answer: 'Par' }]);
   assert.equal(all.at(-1).reply, 'Paris.'); assert.equal(all.at(-1).turn, all[0].turn);
   assert.doesNotMatch(JSON.stringify(all), /Secret/);
 });
@@ -248,7 +248,7 @@ test('a model that writes nothing is not taken for "that is all", and "Great que
   for (const how of ['more', 'shorter']) { lm.reply = ''; const r = await again(how, turn); assert.match(r.error, /wrote no answer/); assert.ok(!r.nothing); }
   lm.stream = [['Great', 350], [' question', 350], ['! Paris is', 350], [' it.', 0]];
   const all = await events('ask-text?stream=live', { text: 'capital of France?' });
-  assert.deepEqual(all.slice(1, 2), [{ answer: 'Paris is' }]); assert.equal(all.at(-1).reply, 'Paris is it.');
+  assert.deepEqual(all.slice(1, 3), [{ question: true }, { answer: 'Paris is' }]); assert.equal(all.at(-1).reply, 'Paris is it.');
 });
 
 test('a stopped answer: the model stops, and what was read stays in the conversation', async () => {

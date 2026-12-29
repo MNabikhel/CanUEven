@@ -10,6 +10,9 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import carried, { carriedHeld, dropCarried } from '../features/carried.mjs';
 import { makeTools } from '../glasses/index.js';
+import timer from '../glasses/timer.js';
+import list from '../glasses/list.js';
+import carriedTool from '../glasses/carried.js';
 import { goneSince, withoutGone } from '../glasses/carried.js';
 import { savedCode } from '../sealed.mjs';
 import { phone as sealedPhone, fetchAs } from './fixtures/listener.mjs';
@@ -176,7 +179,7 @@ test('the real server over the network address: back after a new connection, for
   const mark = 'ab'.repeat(16), kept = { timers: [{ id: 1, label: 'zumbrella', seconds: 600, from: 1, end: 9e15, pausedAt: 0 }], lists: [] };
   const first = await come();
   assert.equal((await (await first('health')).json()).open, undefined);
-  assert.deepEqual(await post(first, 'carried', { mark, n: 1, kept, wiped: '', work: 0 }), { ok: true });
+  assert.deepEqual(await post(first, 'carried', { mark, n: 1, kept, wiped: '', work: 0 }), { ok: true, opened: 0 });
   const again = await come();
   assert.deepEqual(await post(again, 'carried-take', { mark, wiped: '', work: 0 }), { n: 1, kept });
   assert.deepEqual(await post(again, 'carried-take', { mark: 'cd'.repeat(16), wiped: '', work: 0 }), { n: 0, kept: null });
@@ -207,6 +210,14 @@ test('two pages of one phone: the older one never puts its state over the newer 
   const three = await open(phone); assert.ok(three.names().includes('oven')); assert.deepEqual(three.list(), list);
   clock += 4 * 60_000; one.tools.take(minutes(30, 'rice')); await one.pass(70);     // the newer ones are closed, and this one is used
   assert.ok((await open(phone)).names().includes('rice'), 'what is set on it counts again');
+});
+test('an older page that counts again hands on how many pages there were: the next one is still the newest', async (t) => {
+  t.mock.method(Date, 'now', () => clock);
+  const phone = aPhone(), one = await open(phone); one.tools.take(minutes(60, 'tea')); await one.pass();
+  await open(phone); await open(phone); await open(phone);
+  clock += 4 * 60_000; one.tools.take(minutes(90, 'rice')); await one.pass(70);     // the newer ones are closed, and this one is used
+  const last = await open(phone); last.tools.take(minutes(30, 'pasta')); await last.pass();
+  assert.ok((await open(phone)).names().includes('pasta'), 'what was set on the newest page is there');
 });
 test('an older page that is only open does not take over, however long the newer one is closed', async (t) => {
   t.mock.method(Date, 'now', () => clock);
@@ -240,4 +251,53 @@ test('a missed reminder does not wipe away what is said about the time the page 
   const two = await open(phone); await two.pass(); clock += 600_000;
   const three = await open(phone, { due }); await three.pass(20); assert.match(three.screen(), /pasta/i, three.drawn.join(' | '));
   three.tools.tap(); await three.pass(2); assert.match(three.screen(), /Call Ann/); three.tools.tap(); await three.pass(5); assert.equal(three.screen(), 'HOME');
+});
+
+/** One course of changes, slow, late and lost requests and pages loaded again at any moment. Answers what was wrong. */
+async function course(seed) {
+  let x = seed * 7919 + 1; const rnd = () => { x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff; return x / 0x7fffffff; }, some = (l) => l[Math.floor(rnd() * l.length)], log = [], wrong = [];
+  dropCarried(); let store = '', net = [], pages = 0, made = 0, reloads = 0; const slow = some([200, 1500, 4000]), lossy = some([0, 0.15, 0.4]);
+  const stopped = new Set(), states = new Map();                            // the names of timers that were stopped; every state a line was ever in
+  const openPage = async () => {
+    const box = {}, id = `page${++pages}`, spy = (t) => ({ ...t, create: (page) => (box[t.kind] = t.create(page)) });
+    const post = (name, body) => new Promise((yes, no) => {
+      const there = clock + rnd() * slow, lost = rnd() < lossy, sent = JSON.stringify(body); let got;
+      if (lost && rnd() < 0.5) { net.push([there, () => no(new Error('never arrived'))]); return; }
+      net.push([there, async () => { got = JSON.stringify(await carried.phone[`POST ${name}`]({ sealed: true, page: id, wiped: () => '', workIqAt: () => 0 }, { body: JSON.parse(sent) })); }]);
+      net.push([there + rnd() * slow, () => (lost ? no(new Error('the answer was lost')) : yes(JSON.parse(got)))]);
+    });
+    const tools = makeTools({ kinds: [timer, list, carriedTool].map(spy), draw() {}, now: () => clock, post, get: async () => ({}), carry: { load: async () => store, save: (t) => { if (box.live) store = t; }, ready: () => true, wiped: () => '', work: () => 0, lang: () => 'en', look() {} } });
+    box.live = true; return { tools, box };
+  };
+  const pass = async (ms) => { for (const end = clock + ms; clock < end;) { clock += 100; const due = net.filter(([at]) => at <= clock).sort((a, b) => a[0] - b[0]); net = net.filter(([at]) => at > clock); for (const [, go] of due) await go(); if (due.length) await settle(); if (clock % 1000 === 0) { page.tools.tick(); await settle(); } } };
+  const now = () => ({ timers: page.box.timer.carries().map((t) => t.label).sort(), lists: page.box.list.carries().map((l) => ({ title: l.title, items: l.items })) });
+  const note = () => { for (const l of now().lists) for (const i of l.items) { const k = `${l.title}/${i.text}`; if (!states.has(k)) states.set(k, new Set()); states.get(k).add(i.done); } for (const l of now().lists) for (const k of states.keys()) if (k.startsWith(`${l.title}/`) && !l.items.some((i) => `${l.title}/${i.text}` === k)) states.get(k).add('off'); };
+  let page = await openPage(); await pass(3000);
+  while (reloads < 4) {
+    const before = now(), items = before.lists[0]?.items ?? [], what = some(['timer', 'timer', 'stop', 'stop', 'list', 'add', 'tick', 'tick', 'untick', 'off', 'wait', 'wait', 'reload']);
+    const change = (more) => page.tools.take({ kind: 'list', do: 'change', lang: 'en', ...more });
+    if (what === 'timer' && before.timers.length < 6) page.tools.take(minutes(50 + made, `t${++made}x`));
+    else if (what === 'stop' && before.timers.length) { const label = some(before.timers); page.tools.take({ kind: 'timer', do: 'stop', lang: 'en', label }); if (!now().timers.includes(label)) stopped.add(label); }
+    else if (what === 'list' && rnd() < 0.4) page.tools.take({ kind: 'list', do: 'start', lang: 'en', title: `list ${++made}`, items: [`a${++made}`, `b${++made}`, `c${++made}`] });
+    else if (what === 'add' && items.length) change({ add: [`d${++made}`] });
+    else if (what === 'off' && items.length > 1) change({ off: [some(items).text] });
+    else if (['tick', 'untick'].includes(what) && items.some((i) => i.done === (what === 'untick'))) change({ [what]: [some(items.filter((i) => i.done === (what === 'untick'))).text] });
+    note(); log.push(what); page.tools.tick(); await settle();
+    if (what !== 'reload') { await pass(some([0, 300, 1200, 5000, 20000])); continue; }
+    reloads++; page.box.live = false; const was = now(); page = await openPage(); page.tools.tick(); await settle();
+    for (let i = 0; i < 100 && !page.took; i++) { const said = page.tools.open === 'carried'; await pass(1000); page.took = said || JSON.stringify(now()) === JSON.stringify(was) || now().timers.length + now().lists.length > 0; }
+    const is = now(), told = page.tools.open === 'carried', why = `course ${seed}, ${log.join(' ')}: ${JSON.stringify(was)} became ${JSON.stringify(is)}`;
+    if (is.timers.some((l) => stopped.has(l))) wrong.push(`a stopped timer runs again: ${why}`);
+    for (const l of is.lists) for (const i of l.items) if (!states.get(`${l.title}/${i.text}`)?.has(i.done)) wrong.push(`${i.text} was never ${i.done ? 'ticked' : 'open'}: ${why}`);
+    for (const l of is.lists) for (const k of states.keys()) if (k.startsWith(`${l.title}/`) && states.get(k).size && !states.get(k).has('off') && !l.items.some((i) => `${l.title}/${i.text}` === k) && !told) wrong.push(`${k} is gone and was never taken off: ${why}`);
+    if (!told && JSON.stringify(is) !== JSON.stringify(was)) wrong.push(`something is missing or older, and nobody says so: ${why}`);
+    if (told) page.tools.tap();
+    stopped.forEach((l) => { if (now().timers.includes(l)) stopped.delete(l); });
+  }
+  return wrong;
+}
+test('hundreds of courses of changes, slow and lost requests, and pages loaded at any moment: no stopped timer runs again, and no tick lands on another line', async (t) => {
+  t.mock.method(Date, 'now', () => clock); const from = Number(process.env.COURSES_FROM ?? 1), wrong = [];
+  for (let i = from; i < from + Number(process.env.COURSES ?? 250); i++) wrong.push(...await course(i));
+  assert.deepEqual(wrong.slice(0, 3), [], `${wrong.length} faults`);
 });

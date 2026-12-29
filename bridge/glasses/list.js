@@ -240,6 +240,8 @@ export default {
       shelve() { for (const l of [list, ...older, before?.list]) if (l) l.held = true; asking = left = null; done = null; },
       /** For the copy that the next page takes back (carried.js): the list, then those that made room for it, newest first. */
       carries: () => [list, ...older.filter((o) => o.id !== list?.id).reverse()].filter((l) => l && !l.held).map(({ id, title, mark, lang, items }) => ({ id, title, mark, lang, items: items.map(({ text, done }) => ({ text, done })) })),
+      /** From where the numbers go on: no page of this phone gives one that the page before it gave (carried.js). */
+      numbers(from) { lists = Math.max(lists, from); },
       /** They are back. A list that was made on this page meanwhile stays the one in use. */
       carried(back) {
         const were = back.filter((l) => l && Array.isArray(l.items)).map((l) => {
