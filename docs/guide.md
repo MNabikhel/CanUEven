@@ -926,9 +926,6 @@ connection cut (a minute; add a folder and `zh` for Chinese).
 | `bridge/panel.html`, `bridge/panel.js` | The app's screens |
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
-| `bridge/talk/` | The same wishes the way people talk: "and butter", "no, make that twenty". `features/talk.mjs` asks them |
-| `bridge/assistant/` | One sentence with several wishes, apps and connected services asked together, and what the assistant may use (`api.md`) |
-| `bridge/chat/` | The chat on the computer: understanding what is typed, and the help it answers from (`help.md`) |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
 | `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **Try it** and the set-up steps on Home (`try-first.js` for what can be tried there without an AI, `lens-paint.js` for the display as the glasses paint it), and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
 | `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 28 included ones (`included/`) |

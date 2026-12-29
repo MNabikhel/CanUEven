@@ -6,10 +6,10 @@ import http from 'node:http';
 import path from 'node:path';
 import { shared, watched } from './fixtures/watch.mjs';
 
-// one bridge without an AI for all of them, each with a new conversation
-const noAi = shared({ env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
-const says = async () => {
-  const w = await noAi();
+// one bridge without an AI for all that need nothing else, each with a new conversation
+const NONE = { env: { LLM_URL: 'http://127.0.0.1:1/v1' } }, noAi = shared(NONE);
+const says = async (t, options) => {
+  const w = await (t ? watched(t, options) : noAi());
   const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
   return async (text, at = {}) => JSON.parse((await w.post('chat/say', { text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en', at }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line;
 };
