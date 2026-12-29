@@ -298,7 +298,7 @@ function draw(g) {
   if (!kites.length) {
     const demo = w.demo.map(([name, what], i) => ({ name, what, look: i, made: plus(now, [-3, -1, -5, 0][i]), due: i ? 0 : plus(now, -1) }));
     const { shapes } = sky(demo, null, now);
-    return put(g, { words: `${w.title}\n${w.sayLike}\n${w.eg}`, bottom: w.keysEmpty }, [...shapes, T(w.example, 82, 236, 20, { light: 9, bold: true }), T(w.sayLike, 560, 206, 24, { align: 'right', bold: true }), T(w.eg, 560, 236, 20, { align: 'right', light: 11, room: 470 })]);
+    return put(g, { words: `${w.title}\n${w.sayLike}\n${w.eg}`, bottom: w.keysEmpty }, [...shapes, T(w.example, 560, 20, 20, { align: 'right', light: 9, bold: true }), T(w.sayLike, 560, 206, 24, { align: 'right', bold: true }), T(w.eg, 560, 236, 20, { align: 'right', light: 11, room: 470 })]);
   }
   const chosen = at >= 0 ? list[at] : null, lead = chosen ?? list[0], { shapes } = sky(list, chosen, now), hidden = kites.length - Math.min(kites.length, SHOWN);
   const head = chosen ? chosen.name : say(w.chase, { n: list[0].name }), told = `${cut(lead.what, 22)}, ${when(lead, now)}`;

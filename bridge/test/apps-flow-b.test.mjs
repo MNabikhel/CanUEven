@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, hears } from './fixtures/glassapp.mjs';
+import { pixelsOf } from '../glasses/text.js';
 
 const day = (h, m = 0) => new Date(2026, 11, 29, h, m), clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };      // a Tuesday
 const waiting = (a) => a.reminders.map((r) => clock(r.when)).sort();
@@ -92,4 +93,13 @@ test('Next Meeting: a note said with the app closed comes up before the next mee
 test('Next Meeting: "the next meeting" is heard like "my next meeting"', async () => {
   for (const said of ['Make a note for the next meeting to ask about dates', 'For the next meeting note that the room changed', 'What did I note for the next meeting?', 'What are my notes for the next meeting', 'Read me my notes for the next meeting']) assert.ok((await hears('next-meeting', said, { at: day(9) }))?.mine, said);
   for (const said of ['When is the next meeting?', 'What is the next meeting about?', 'Write an agenda for the next meeting', 'Make a note', 'Take notes for the next lecture', 'What should I say in the next meeting']) assert.equal(await hears('next-meeting', said, { at: day(9) }), null, said);
+});
+
+// ---- Paper Kites
+test('Paper Kites: on the first screen the word for an example does not run into the sentence to say', async () => {
+  for (const lang of ['en', 'zh']) {
+    const a = open('paper-kites', { lang, at: day(9) }); await a.start(); const texts = a.screen.shapes.filter((s) => s.text), mark = texts.find((s) => /EXAMPLE|示例/.test(s.text)); assert.ok(mark);
+    const across = (s) => { const wide = pixelsOf(s.text) * s.size / 20, from = s.at[0] - (s.align === 'right' ? wide : s.align === 'center' ? wide / 2 : 0); return [from - 8, from + wide + 8]; }, [from, to] = across(mark);
+    assert.deepEqual(texts.filter((s) => s !== mark && Math.abs(s.at[1] - mark.at[1]) < 22 && across(s)[0] < to && across(s)[1] > from).map((s) => s.text), []);
+  }
 });
