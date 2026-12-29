@@ -2442,6 +2442,17 @@ test('the page says who answers as soon as the computer has news', async () => {
   assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-text')).map((f) => f.shown), ['OpenAI']);
 });
 
+test('glasses: the name changes in the middle of a question: it goes out under the name it was begun with, the next one under the new', async () => {
+  const r = await runPage({ beatMs: 400, recheckMs: 400, health: [{}], steps: async (page) => {
+    const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
+    await page.until('ready', () => /ready/.test(page.last())); page.tap(); await page.until('listening', () => /Listening/.test(page.last()));
+    page.opts.health = [cloud]; await page.until('the cloud is named', () => document.title === 'CanUEven (cloud AI)');
+    page.audio([1, 2, 3]); page.tap(); await page.until('sent', () => page.asked().length);
+    const looks = page.sent('health'); await page.until('a look after it', () => page.sent('health') > looks + 1); await window.askText('hello');
+  } });
+  assert.deepEqual(r.fetches.filter((f) => /^ask-/.test(f.route)).map((f) => f.shown), ['here', 'OpenAI']);
+});
+
 test('glasses: another AI chosen while somebody speaks: the words go out as said to the one the page named', async () => {
   const cloud = { say: { ok: true, llm: { ok: true, model: 'far', cloud: true, provider: 'OpenAI' }, stt: { ok: true, mode: 'built-in', at: 'here' }, workIq: { on: false } } };
   const r = await runPage({ beatMs: 60000, recheckMs: 60000, health: [{}, cloud], sent: {}, steps: async (page) => {
