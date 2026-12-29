@@ -71,6 +71,17 @@ test('a page that is open hears at once that another AI was chosen, with the que
   }
 });
 
+test('a page that missed the change hears of it when it asks next, and reads the true reason whatever it wants', async (t) => {
+  const far = await service(t), w = await watched(t, { env: { OPENAI_BASE_URL: far.url } }), page = (shown) => ({ headers: { 'Content-Type': 'application/json', 'X-CanUEven-Shown': shown } });
+  const before = await w.post('ask-text?turn=turn00001', { text: 'Who built Quastelhof?' }, page('here')); assert.match(before.text, /Four/);
+  await choose(w, { provider: 'openai', apiKey: KEY });
+  assert.deepEqual((await w.get('do/stage-wait', page('here'))).json, { settings: true });
+  let more = null; const open = w.get('do/stage-wait', page('OpenAI')).then((r) => { more = r.json; }); await wait(300); assert.equal(more, null, 'a page that knows is told nothing');
+  for (const [say, reads] of [['Write a message to Anna that I am late', /Your AI is OpenAI now\. Ask again to send this there\./], ['给安娜写一条信息，说我会晚到', /现在回答的是 OpenAI。请再问一次，才会发过去。/]]) assert.match((await w.post('ask-text', { text: say }, page('here'))).text, reads);
+  assert.match((await w.post('ask-again', { how: 'shorter', turn: 'turn00001' }, page('here'))).text, /forgotten/, 'an answer that is gone cannot be sent by asking again');
+  assert.equal(far.asked.length, 0); w.close?.(); await Promise.race([open, wait(10)]);
+});
+
 test('a wish for an app that waits for another one is not sent to a company chosen meanwhile', async (t) => {
   const far = await service(t), h = held();
   const w = await watched(t, { marks: ['Quastelhof'], env: { OPENAI_BASE_URL: far.url }, answer: h.answer });
