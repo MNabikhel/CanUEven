@@ -325,7 +325,7 @@ function callAsk(route, init, onEvent, timeoutMs = 330000) {
   return send(`${route}${route.includes('?') ? '&' : '?'}stream=live&zone=${encodeURIComponent(phoneZone())}`, init, timeoutMs, async (r) => {
     if (!(r.headers.get('content-type') || '').includes('ndjson')) {
       const body = await r.json().catch(() => null);
-      if (body?.error) throw Object.assign(new Error(body.error), { noAi: body.noAi === true });
+      if (body?.error) throw Object.assign(new Error(body.error), { noAi: body.noAi === true, soon: body.soon === true });
       if (!body || !['reply', 'heard', 'resend'].some((k) => k in body)) throw new Error(CANT_REACH);
       return body;
     }
@@ -336,7 +336,7 @@ function callAsk(route, init, onEvent, timeoutMs = 330000) {
       for (const line of lines) {
         if (!line.trim()) continue;
         let ev; try { ev = JSON.parse(line); } catch { continue; }
-        if (ev.error) throw Object.assign(new Error(ev.error), { noAi: ev.noAi === true });
+        if (ev.error) throw Object.assign(new Error(ev.error), { noAi: ev.noAi === true, soon: ev.soon === true });
         if (ev.done) done = ev; else onEvent(ev);
       }
     };
@@ -1076,7 +1076,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
       else await passes(show(stopped ? wordsFor(menuLang).stoppedAll : retry && !e.noAi ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped || e.noAi ? oneLine(e.asked ?? '') : '', told: e.noAi }));
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
-    if (spoken && !stopped && ![CANT_REACH, MAY_BE_DONE, KEY_WRONG].includes(e.message)) report({ asked: e.noAi ? '' : 'failed' });   // only an AI is missing: Home says that itself
+    if (spoken && !stopped && ![CANT_REACH, MAY_BE_DONE, KEY_WRONG].includes(e.message)) report({ asked: e.noAi || e.soon ? '' : 'failed' });   // an AI is missing, or something is still on its way: Home says that itself
     if (!stopped) checkHealth().then(upToDate);    // what went wrong may last (no credit, no model): a double tap must not say "ready"
     if (!closed) say(e.message);
     st(e.message, stopped ? 'stopped' : errorNote(e.message));

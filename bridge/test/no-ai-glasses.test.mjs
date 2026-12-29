@@ -355,3 +355,16 @@ test('Home is not told of a failure when only an AI was missing, and is told whe
   await noAnswerYet(async ({ page, reports }) => { await page.wait(250); if (!reports().includes('failed')) throw new Error('not told'); if (reports().at(-1) !== '') throw new Error(JSON.stringify(reports())); },
     { before: [[[{ heard: 'why', turn: 't0', lang: 'en' }], [{ error: 'Made up.' }]]], first: 'Made up' });
 });
+
+test('Home is not told of a failure when LM Studio was still starting or the hearing was still being fetched, and the glasses say what they said', async () => {
+  const told = async (last) => {
+    const r = await runPage({ ...quick, startingUntilAsked: true, asks: [[[last]]], steps: async (page) => {
+      await page.until('not ready', () => page.drawn().length === 1); page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2, 3]); page.tap();
+      await page.until('the message', () => page.drawn().some((t) => t.endsWith('Tap to try again.'))); await page.wait(150);
+    } });
+    assert.equal(r.failed, null); assert.ok(drawn(r).includes(`${last.error}\nTap to try again.`), JSON.stringify(drawn(r)));
+    return r.fetches.filter((f) => f.route === 'do/seen').map((f) => JSON.parse(f.body).asked).at(-1);
+  };
+  for (const error of ['LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.', 'Getting the speech model ready (a one-time download of about 243 MB, 40% done). Typed questions already work.']) assert.equal(await told({ error, soon: true }), '', error);
+  assert.equal(await told({ error: 'Made up.' }), 'failed', 'one that really failed');
+});

@@ -703,6 +703,7 @@ test('the bridge starts at once while lms is still starting LM Studio', { skip: 
       r.end(JSON.stringify({ text: 'hello' }));
     });
     assert.match(asked.error, /LM Studio is starting its server.*Ask again in a moment\./);
+    assert.deepEqual([asked.soon, asked.noAi], [true, undefined], 'marked as on its way, so that Home is not told of a failure');
     assert.doesNotMatch(asked.error, /Press Start/);
     assert.doesNotMatch(asked.error, /nothing to press/, 'the glasses put "Tap to try again." under this answer');
   } finally {
