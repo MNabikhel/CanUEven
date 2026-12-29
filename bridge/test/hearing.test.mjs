@@ -614,7 +614,8 @@ test('bridge: the model is downloaded once; meanwhile the status says so, or the
   const h = (await fresh.call('GET', 'health')).json.stt;
   assert.deepEqual([h.ok, h.loading], [false, true]);
   assert.match(h.error, /Getting the speech model ready \(a one-time download of about 243 MB/);
-  assert.match((await fresh.call('POST', 'ask-audio', sound(1))).json.error, /^Getting the speech model ready/, 'told at once');
+  const told = (await fresh.call('POST', 'ask-audio', sound(1))).json;
+  assert.match(told.error, /^Getting the speech model ready/, 'told at once'); assert.equal(told.soon, true, 'marked as on its way, so that Home is not told of a failure');
   assert.deepEqual((await fresh.call('POST', `hear?id=${ID}&from=0`, sound(1))).json, { off: true }, 'nobody waits for a download while speaking');
   const o = (await older.call('GET', 'health')).json.stt;
   assert.equal(o.ok, true, JSON.stringify(o));
