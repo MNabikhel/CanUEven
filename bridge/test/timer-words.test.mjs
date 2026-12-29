@@ -294,3 +294,12 @@ test('"By how much?": "cancel" calls the question off, "five" and "a couple of m
     [['pasta 600'], PASTA, 'make the egg timer longer'], [['pasta 600'], PASTA, 'extend the deadline'], [['water the plants 600'], PLANTS, 'extend the timer'], [['pasta 900', 'water the plants 600'], PLANTS, PASTA, 'extend the timer', 'five minutes'],
   ]) { const got = await session(...said); assert.deepEqual(got.timers, want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
 });
+
+test('"When?" is answered with "at half past eight tonight", and also when the reminder began "before the call with"', async () => {
+  for (const [label, ...said] of [
+    ['water the plants', 'remind me to water the plants', 'At half past eight tonight'], ['water the plants', 'remind me to water the plants', 'at eight this evening'], ['water the plants', 'remind me to water the plants', 'At quarter to nine'],
+    ['before the call with', 'Remind me before the call with Meridian to print the numbers', 'At three'],
+  ]) { const got = await session(...said); assert.equal(got.timers.length, 1, `${said.join(' > ')}: ${got.reply}`); assert.ok(got.timers[0].startsWith(label) && got.timers[0].endsWith(' at'), got.timers[0]); }
+  // a question is no reminder that waits for its time
+  for (const asked of ['remind me what a haiku is', 'remind me why the sky is blue', 'remind me how many people came']) assert.deepEqual((await session(asked, 'at three')).timers, [], asked);
+});
