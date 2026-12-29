@@ -15,6 +15,7 @@ import { stepsRequest, duringSteps, readSteps, timeIn, aboutStep, STEPS_RULES } 
 import { lengthOfTime } from '../features/said.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { DEFAULT_SYSTEM } from '../settings.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits, hill, mirror } from '../glasses/blocks.js';
 import { clock, LINES, LINE_WIDTH, pixelsOf } from '../glasses/text.js';
@@ -182,6 +183,32 @@ test("steps: a step's timer that was taken away is offered again, and only one t
   const g = started(); g.tools.take({ kind: 'touch', do: 'forget', lines: ['Gone.'], lang: 'en' }); assert.match(back(g), /There are no steps yet/); g.tools.take(EGGS); assert.match(g.screen, /Down: 8 min timer$/); assert.doesNotMatch(g.screen, /Timer: /);
 });
 
+test('steps: the timer of a step is found by what its step says, and stops only after a tap', () => {
+  const DINNER = { kind: 'steps', do: 'start', title: 'Making dinner', need: [], steps: [{ text: 'Bake the bread for 8 minutes.', seconds: 480 }, { text: 'Cook the eggs for 3 minutes.', seconds: 180 }, { text: 'Eat.' }], lang: 'en' };
+  const cooking = () => { const g = setUp(); g.tools.take(DINNER); for (const n of [1, 2]) { g.tools.down(); g.tools.tap(); if (n === 1) g.tools.down(); } return g; };
+  const names = (g) => g.tools.timers.map((x) => x.label).sort(), BOTH = ['Making dinner, step 1', 'Making dinner, step 2'];
+  const g = cooking(); assert.deepEqual(names(g), BOTH);
+  g.tools.away(); g.tools.take(T('stop', { name: 'bread' })); assert.match(g.screen, /^Which one should stop\?\n.*step 2\n> .*step 1/); assert.deepEqual(names(g), BOTH, 'nothing stops before the tap');
+  g.tools.tap(); assert.match(g.screen, /Making dinner, step 1: stopped/); assert.deepEqual(names(g), BOTH.slice(1));
+  g.tools.away(); g.tools.take(T('show', { name: 'egg' })); assert.match(g.screen, /^Making dinner, step 2/);
+  g.tools.away(); g.tools.take(T('stop', { name: 'bread' })); assert.match(g.screen, /There is no "bread timer"/); assert.deepEqual(names(g), BOTH.slice(1), 'the step of the other one says nothing of bread');
+  // a timer of that name comes first
+  const own = cooking(); own.tools.away(); own.tools.take(T('start', { seconds: 600, label: 'bread' })); own.tools.away(); own.tools.take(T('stop', { name: 'bread' })); assert.match(own.screen, /Bread: stopped/); assert.deepEqual(names(own), BOTH);
+  // also when the step's timer is the one that rings: "bread" is the name of the other
+  const both = setUp(); both.tools.take(DINNER); both.tools.down(); both.tools.tap(); both.tools.away(); both.tools.take(T('start', { seconds: 600, label: 'bread' })); both.pass(481); assert.match(both.screen, /Making dinner, step 1/);
+  both.tools.away(); both.tools.take(T('stop', { name: 'bread' })); assert.match(both.screen, /Bread: stopped/); assert.ok(!names(both).includes('bread'));
+  const zh = setUp(); zh.tools.take({ ...DINNER, title: '做晚饭', steps: [{ text: '烤面包8分钟。', seconds: 480 }], lang: 'zh' }); zh.tools.down(); zh.tools.tap(); zh.tools.away();
+  zh.tools.take(T('stop', { name: '面包', lang: 'zh' })); assert.match(zh.screen, /停止哪一个？/); zh.tools.tap(); assert.deepEqual(names(zh), []);
+});
+
+test('"how do I make that step by step": what "that" is stands in the answer before, so no steps are made up for it', () => {
+  for (const said of ['how do I make that step by step', 'How do I do it, step by step?', 'how do I set it up step by step', 'how do I turn that off, step by step', 'how do I make that please, step by step', 'step by step, how do I make it?', 'give me step by step instructions for that', 'show me how to do this step by step', 'can you walk me through making that', 'walk me through it',
+    '一步一步教我做这个', '这个怎么做，一步一步教我', '怎么做，一步一步教我', '這個怎麼做，一步一步教我', '一步一步教我做这道菜']) assert.equal(stepsRequest(said), null, said);
+  // what it is was said
+  for (const [said, topic] of [['how do I make that cake step by step', 'Make that cake'], ['the tap drips, how do I fix it step by step', 'Fix it'], ['walk me through changing it to winter time', 'Changing it to winter time'], ['how do I make pancakes step by step', 'Make pancakes'], ['how do I make them crispy step by step', 'Make them crispy'],
+    ['这个蛋糕怎么做，一步一步教我', '这个蛋糕怎么做'], ['一步一步教我做饭', '做饭']]) assert.equal(stepsRequest(said)?.topic, topic, said);
+});
+
 test('steps: with nothing to get ready, the first step is there at once', () => {
   const g = setUp();
   g.tools.take({ ...PANCAKES, need: [] }); assert.match(g.screen, /^1\/3[\s\S]*Mix it all[\s\S]*can be wrong/);
@@ -216,6 +243,32 @@ test('steps: after a question that something else answered, a tap goes back to t
   g.tools.away(); g.tools.take({ kind: 'steps', do: 'stop', lang: 'en' }); assert.match(g.screen, /The steps are closed/);
   assert.equal(g.tools.tap(), false, 'steps that were closed do not come back');
   g.tools.away(); assert.equal(g.tools.about?.kind, undefined);       // only what was done last goes along
+});
+
+test('steps: closed with "stop", "back to the steps" opens them where they were, until they are forgotten or new ones come', () => {
+  const say = (g, tool) => { g.tools.away(); g.tools.take({ kind: 'steps', lang: 'en', ...tool }); return g.screen; };
+  const g = setUp(); g.tools.take(PANCAKES); g.tools.down(); g.tools.down();
+  assert.match(say(g, { do: 'stop' }), /The steps are closed\.\nSay "back to the steps" to open them again\./);
+  g.tools.away();
+  assert.deepEqual([g.tools.about?.kind, g.tools.has.includes('steps'), g.tools.note], [undefined, false, ''], 'nothing of closed steps goes along with a question, and "next" is not theirs');
+  assert.match(say(g, { do: 'show' }), /^2\/3/);
+  for (const [lang, words] of [['zh', /步骤已关闭。\n想再打开，请说“回到步骤”。/], ['zh-Hant', /步驟已關閉。\n想再打開，請說「回到步驟」。/]]) { assert.match(say(g, { do: 'stop', lang }), words); assert.match(say(g, { do: 'show' }), /^2\/3/); }
+  // while they are closed, "next" and a second "stop" say so: it is not true that there are none
+  say(g, { do: 'stop' }); for (const tool of [{ do: 'go', by: 1 }, { do: 'stop' }]) assert.match(say(g, tool), /^The steps are closed\.\nSay "back to the steps"/);
+  assert.match(say(g, { do: 'show' }), /^2\/3/);
+  // a timer of a step goes on, and that is said
+  g.tools.take({ kind: 'steps', do: 'timer', lang: 'en' }); assert.equal(g.tools.timers.length, 1);
+  assert.match(say(g, { do: 'stop' }), /open them again\.\nTimers you started here stay\./); assert.equal(g.tools.timers.length, 1); assert.match(say(g, { do: 'show' }), /^2\/3[\s\S]*Timer: /);
+  say(g, T('stop')); g.tools.take(T('stop')); assert.equal(g.tools.timers.length, 0); assert.doesNotMatch(say(g, { do: 'stop' }), /stay/); say(g, { do: 'show' });
+  const gone = (g, how) => assert.match(say(g, { do: 'show' }), /There are no steps yet/, how);
+  // closed with words of their own (another model, a paper that is gone), or forgotten: gone
+  assert.match(say(g, { do: 'stop', text: 'They are gone.' }), /They are gone\./); gone(g, 'closed with a text');
+  g.tools.take(PANCAKES); assert.doesNotMatch(say(g, stepsRequest('forget the steps')), /open them again/); gone(g, 'forget the steps');
+  g.tools.take(PANCAKES); say(g, { do: 'stop' }); say(g, stepsRequest('忘掉步骤')); gone(g, 'closed, then forgotten');
+  g.tools.take(PANCAKES); say(g, { do: 'stop' }); g.tools.take({ kind: 'touch', do: 'forget', lines: ['Gone.'], lang: 'en' }); assert.match(g.screen, /Pancakes/, 'forget everything says what went'); gone(g, 'forget everything');
+  // new steps take their place
+  g.tools.take(PANCAKES); g.tools.down(); say(g, { do: 'stop' }); g.tools.take({ ...PANCAKES, title: 'Tea' }); assert.match(say(g, { do: 'show' }), /^Tea/);
+  say(g, { do: 'stop', text: 'They are gone.' }); gone(g, 'the older ones do not come back');
 });
 
 test('steps: left halfway they are mentioned, asked for again, and gone to by number', () => {
@@ -524,6 +577,8 @@ test('a question about a step goes to the model with that step, and nothing of i
   const got = await ask('How hot should the pan be?', about);
   assert.deepEqual(got.tool, { kind: 'steps', do: 'answer', ask: 'How hot should the pan be?', answer: 'Medium heat.', mark: '', lang: 'en', since: about.since });
   const sent = lm.requests.at(-1).messages;
+  const only = DEFAULT_SYSTEM.match(/You can only answer: never say that you set[^.]*\./)[0];
+  assert.ok(sent[0].content.includes(only), 'at a step, too, the model is told not to say that it set a timer: it cannot');
   assert.match(sent[0].content, /The task: Pancakes[\s\S]*2\. Cook it\. {3}<- they are on this step/); assert.deepEqual(sent.slice(1, 3).map((m) => m.content), ['why', 'because']);
   assert.deepEqual((await ask('next', about)).tool, { kind: 'steps', do: 'go', by: 1, lang: 'en', since: about.since });
   await ask('why is the sky blue'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /Pancakes|pan be/);

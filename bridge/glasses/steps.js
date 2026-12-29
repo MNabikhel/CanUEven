@@ -16,7 +16,7 @@ const WORDS = {
     writing: 'Step {n} is still being written...', broken: 'The rest of the steps did not arrive.\nAsk for them again.',
     offer: 'Start a timer for {t}?', offerKeys: 'Tap: yes   Down: no, next step', runs: 'Timer: {t} left', others: 'Step {n} timer: {t} left', named: '{n}, step {k}', h: 'h', m: 'min', s: 'sec', over: 'Timer: done', full: 'Too many timers are running.',
     done: 'That was the last step.', doneKeys: 'Tap: close   Up: back', back: 'Tap: back to step {n}', backStart: 'Tap: back to the steps', pages: '   Swipe: page {n} of {k}',
-    none: 'There are no steps yet.\nSay "walk me through changing a tyre".', off: 'The steps are closed.', noStep: 'There is no step {n}.', noTime: 'There is no time in this step.\nSay "set a timer for five minutes".', note: '{n}: step {k}',
+    none: 'There are no steps yet.\nSay "walk me through changing a tyre".', off: 'The steps are closed.\nSay "back to the steps" to open them again.', gone: 'The steps are closed.', timersStay: 'Timers you started here stay.', noStep: 'There is no step {n}.', noTime: 'There is no time in this step.\nSay "set a timer for five minutes".', note: '{n}: step {k}',
     before: 'Before step 1', after: 'After the last step', rest: 'Down: rest of it',
   },
   zh: {
@@ -25,7 +25,7 @@ const WORDS = {
     writing: '第 {n} 步还在写……', broken: '后面的步骤没有收到。\n请再说一次。',
     offer: '开始{t}计时吗？', offerKeys: '轻点：开始   下滑：不用，下一步', runs: '计时：还剩 {t}', others: '第 {n} 步计时：还剩 {t}', named: '{n}，第 {k} 步', h: '小时', m: '分钟', s: '秒', over: '计时：时间到', full: '计时太多了。',
     done: '这是最后一步，完成了。', doneKeys: '轻点：关闭   上滑：返回', back: '轻点：回到第 {n} 步', backStart: '轻点：回到步骤', pages: '   滑动：第 {n}/{k} 页',
-    none: '还没有步骤。\n可以说“一步一步教我换轮胎”。', off: '步骤已关闭。', noStep: '没有第 {n} 步。', noTime: '这一步没有写时间。\n可以说“五分钟计时”。', note: '{n}：第 {k} 步',
+    none: '还没有步骤。\n可以说“一步一步教我换轮胎”。', off: '步骤已关闭。\n想再打开，请说“回到步骤”。', gone: '步骤已关闭。', timersStay: '在这里开始的计时还在。', noStep: '没有第 {n} 步。', noTime: '这一步没有写时间。\n可以说“五分钟计时”。', note: '{n}：第 {k} 步',
     before: '第 1 步之前', after: '最后一步之后', rest: '下滑：这一步还有',
   },
   'zh-Hant': {
@@ -34,7 +34,7 @@ const WORDS = {
     writing: '第 {n} 步還在寫……', broken: '後面的步驟沒有收到。\n請再說一次。',
     offer: '開始{t}計時嗎？', offerKeys: '輕點：開始   下滑：不用，下一步', runs: '計時：還剩 {t}', others: '第 {n} 步計時：還剩 {t}', named: '{n}，第 {k} 步', h: '小時', m: '分鐘', s: '秒', over: '計時：時間到', full: '計時太多了。',
     done: '這是最後一步，完成了。', doneKeys: '輕點：關閉   上滑：返回', back: '輕點：回到第 {n} 步', backStart: '輕點：回到步驟', pages: '   滑動：第 {n}/{k} 頁',
-    none: '還沒有步驟。\n可以說「一步一步教我換輪胎」。', off: '步驟已關閉。', noStep: '沒有第 {n} 步。', noTime: '這一步沒有寫時間。\n可以說「五分鐘計時」。', note: '{n}：第 {k} 步',
+    none: '還沒有步驟。\n可以說「一步一步教我換輪胎」。', off: '步驟已關閉。\n想再打開，請說「回到步驟」。', gone: '步驟已關閉。', timersStay: '在這裡開始的計時還在。', noStep: '沒有第 {n} 步。', noTime: '這一步沒有寫時間。\n可以說「五分鐘計時」。', note: '{n}：第 {k} 步',
     before: '第 1 步之前', after: '最後一步之後', rest: '下滑：這一步還有',
   },
 };
@@ -46,6 +46,7 @@ export default {
   create({ now, open, leave, tell, get, post, other, redraw }) {
     // at: 0 is the first screen (what is needed), 1 the first step, one past the last the end
     let it = null, asking = false, back = null;   // back: takes the last tap back
+    let aside = null;                             // closed with "stop": "back to the steps" opens them where they were. Never sent, never saved
     const w = () => inLanguage(WORDS, it?.lang);
     const step = () => it.steps[it.at - 1];
     const last = () => it.steps.length + 1;
@@ -104,16 +105,23 @@ export default {
         // "where was I?" with steps of the AI's still here and not at their end: they are newer than the paper's
         if (tool.where && it && !it.walk && (it.writing || it.at <= it.steps.length)) return open();
         // the paper these were cut from is gone or was changed: they go, and no other steps with them
-        if (tool.do === 'stop' && tool.walk) { if (it?.walk === tool.walk) it = null; return tell(tool.text); }
+        if (tool.do === 'stop' && tool.walk) { if (it?.walk === tool.walk) it = null; if (aside?.walk === tool.walk) aside = null; return tell(tool.text); }
         if (tool.do === 'start' || tool.do === 'again') {
+          aside = null;
           it = { walk: tool.walk, of: tool.of, lang: tool.lang, since: tool.since, mark: tool.mark || '', title: tool.title, urgent: tool.urgent, need: tool.need ?? [], steps: tool.steps, id: tool.id, writing: Boolean(tool.id), broken: Boolean(tool.broken), misses: 0,
             at: 0, offer: false, answer: null, timers: {}, asked: null, used: now() };
           if (tool.at) go(tool.at); else it.at = first();
           return open();
         }
-        if (!it) return tell(words.none);
+        if (tool.do === 'stop' && tool.forget) aside = null;
+        if (!it && aside && tool.do === 'show') { it = aside; aside = null; }
+        if (!it) return tell(aside ? words.off : words.none);
         it.used = now();
-        if (tool.do === 'stop') { it = null; return tell(tool.text || words.off); }
+        if (tool.do === 'stop') {
+          const stay = Object.values(it.timers).some((id) => other('timer').leftOf(id) !== null) ? `\n${words.timersStay}` : '';
+          aside = tool.text || tool.forget ? null : it; it = null;
+          return tell(tool.text || (aside ? words.off : words.gone) + stay);
+        }
         if (tool.do === 'answer') { it.answer = { ask: tool.ask, pages: pagesOf(tool.answer), at: 0, mark: tool.mark || '' }; it.asked = { q: String(tool.ask).slice(0, 100), a: String(tool.answer).slice(0, 150) }; return open(); }
         it.lang = tool.lang ?? it.lang;
         it.answer = null;
@@ -185,8 +193,9 @@ export default {
       about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', since: it.since, title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), ...(it.walk ? { walk: it.walk } : {}), steps: it.walk ? [] : it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),
       note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 26), k: Math.max(1, it.walk ? noOf(it.at) : it.writing ? it.at : Math.min(it.at, it.steps.length)) }), LINE_WIDTH + 4) : ''),
       swipes: () => Boolean(it),
-      keeps: () => (it ? `${it.title} (${it.of ?? it.steps.length})` : ''),
-      forget() { it = null; },
+      // what is kept aside is told and forgotten with the rest; for "which tools hold something?" (has) it is closed
+      keeps: (forgetting) => { const held = it ?? (forgetting === undefined ? null : aside); return held ? `${held.title} (${held.of ?? held.steps.length})` : ''; },
+      forget() { it = aside = null; },
       tick() { more(); },
     };
   },

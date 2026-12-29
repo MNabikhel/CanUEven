@@ -217,7 +217,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
     sure: () => true, ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return which && which !== kind ? which : ''; }, isOpen: () => open === kind, others: () => notes(kind)[0]?.text ?? '',
     redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
-    keeps: (forgetting) => Object.values(tools).map((t) => t.keeps?.(forgetting) ?? '').filter(Boolean),
+    keeps: (forgetting = false) => Object.values(tools).map((t) => t.keeps?.(forgetting) ?? '').filter(Boolean),
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
     turn: () => open === kind || !(now() - (tools[open]?.reminds?.() || -Infinity) < TURN_MS),
     keptClear: () => Boolean(tools[open]?.keepsClear?.()), showing: () => open,

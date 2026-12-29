@@ -135,6 +135,17 @@ test('with two timers, the time goes to the one that is named, and the answer sa
   assert.deepEqual((await say(TWO[0], "the pasta isn't done, five more minutes")).timers, ['pasta 15']);
 });
 
+test('"再来一个蒸蛋的计时器" is one more timer, with its name and without the words before it', async () => {
+  for (const [s, timer] of [['再来一个蒸蛋的计时器，十二分钟', '蒸蛋 12'], ['再加一个烤箱的计时器，十分钟', '烤箱 10'], ['再来一个十二分钟的蒸蛋计时器', '蒸蛋 12'], ['再定一个烤箱计时器二十分钟', '烤箱 20'], ['再開一個烤箱的計時器，二十分鐘', '烤箱 20'], ['再给我来一个面包计时器，五分钟', '面包 5']]) {
+    const got = await say(ZH_TWO[0], s), first = (await say(ZH_TWO[0])).timers;
+    assert.deepEqual(got.timers, [...first, timer].sort(), s);
+  }
+  // more time for the one that runs, and more time for one by its name, stay what they were
+  assert.deepEqual((await say(...ZH_TWO, '再加五分钟')).timers, ['煎鱼 25', '煮面 10']);
+  assert.deepEqual((await say(...ZH_TWO, '给煮面计时器再加五分钟')).timers, ['煎鱼 20', '煮面 15']);
+  assert.deepEqual((await say(...ZH_TWO, '再加五分钟煮面计时器')).timers, ['煎鱼 20', '煮面 15']);
+});
+
 test('"not for the bath", or two names: nothing is changed, and the sentence it offers works', async () => {
   for (const [s, offered] of [['five more minutes, not for the fish', 'add 5 minutes to the pasta timer'], ["the pasta is done but the fish isn't, five more minutes", 'add 5 minutes to the pasta timer']]) {
     const got = await say(...TWO, s);

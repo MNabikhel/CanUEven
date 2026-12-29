@@ -33,8 +33,8 @@ export const isUrgent = (text) => URGENT.test(text);
 export function stepsRequest(text) {
   const whole = String(text ?? '').trim();
   if (!whole || whole.length > 400) return null;
-  const asked = isChinese(whole) ? zhRequest(whole) : enRequest(whole), topic = asked ? '' : leadThrough(whole);
-  return topic.length > 1 ? make(topic, whole) : asked;
+  const asked = isChinese(whole) ? zhRequest(whole) : enRequest(whole), topic = asked || asked === false ? '' : leadThrough(whole);
+  return topic.length > 1 ? make(topic, whole) : asked || null;
 }
 /** The title is without what was said around it: "bleeding a radiator, I've not got long". The model gets all of it. */
 const make = (topic, whole) => {
@@ -44,12 +44,16 @@ const make = (topic, whole) => {
 const numbered = (word) => { const t = lengthOfTime(`${word} seconds`); return t && !/^(?:an?|a few|a couple of)$/i.test(word) ? t.seconds : 0; };
 const ORDER = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, last: 'last' };
 
+/** "How do I make that", 这个怎么做: what it is stands in the answer before, which only the ordinary way sends along: false, no steps. */
+const POINTS = /^(?:[a-z]+ (?:(?:up|out|off|on) )?)?(?:it|this|that|them|these|those)(?: (?:up|out|off|on|again|please))*$/i;
+const ZH_POINTS = /^(?:[这那這](?:个|個|道菜)?|它|牠)?[，,\s]*(?:怎么|怎麼|怎样|怎樣|如何)?[做弄修用]?[，,\s]*(?:[这那這](?:个|個|道菜)?|它|牠)?$/u;
+
 function enRequest(whole) {
   const s = bare(whole);
   // moving through steps
   if (/^(?:(?:show|open|bring up)(?: me)? my|(?:(?:continue|resume)(?: with)?|(?:go )?(?:back|on) (?:to|with)|carry on with)(?: the| my)?) (?:steps?|walk-?through|instructions)$/i.test(s)
     || /^(?:go )?back to the (?:stamps|stairs|stand|staff|steppes|stabs)$/i.test(s)) return { kind: 'steps', do: 'show' };
-  if (/^(?:stop|close|end|quit|forget|cancel) (?:the |my )?(?:steps|walk-?through|instructions)$/i.test(s)) return { kind: 'steps', do: 'stop' };
+  if (/^(?:stop|close|end|quit|forget|cancel) (?:the |my )?(?:steps|walk-?through|instructions)$/i.test(s)) return { kind: 'steps', do: 'stop', ...(/^forget/i.test(s) ? { forget: true } : {}) };
   if (/^(?:(?:go to |show me )?(?:the )?)?next step$/i.test(s)) return { kind: 'steps', do: 'go', by: 1 };
   // "the last step" by itself is for duringSteps; "go back to the last step" is the one before
   if (/^(?:(?:go (?:back )?to |back to |show me )?(?:the )?previous|(?:go )?back to (?:the )?last) step$/i.test(s)) return { kind: 'steps', do: 'go', by: -1 };
@@ -63,16 +67,16 @@ function enRequest(whole) {
   const through = plain.match(/^(?:walk|talk|guide|take|lead|coach) (?:me|us) (?:through|thru)\s+(?:the (?:process|steps) (?:of|for|to)\s+)?(.+)$/i);
   if (through) {
     const what = through[1].replace(/^how (?:to|i can|do i|i)\s+/i, '');
-    if (/^(?:it|this|that|them|these|those)$/i.test(what)) return null;
+    if (POINTS.test(what)) return false;
     if (stepwise || what !== through[1] || /\bthe (?:process|steps) (?:of|for|to)\b/i.test(plain) || doing(what) || /\brecipe\b/i.test(what) || URGENT.test(what)) return make(what, whole);
     return null;
   }
   const guide = s.match(/^(?:(?:give|show|write|get|tell)(?: me| us)?\s+)?(?:the |a |an |some )?(?:easy |simple |clear )?step[\s-]*by[\s-]*step (?:instructions?|guide|directions|recipe|steps)\s+(?:for|to|on|of)\s+(?:how to\s+)?(.+)$/i);
-  if (guide) return make(guide[1], whole);
+  if (guide) return POINTS.test(guide[1]) ? false : make(guide[1], whole);
   if (!stepwise) return null;
   const how = plain.match(/^(?:(?:show|tell|teach|give|explain)(?: to)?(?: me| us)?\s+)?how (?:do i|do you|do we|can i|can you|should i|would i|to|i can|i)\s+(.+)$/i)
     ?? plain.match(/^(?:teach|help) me (?:to\s+)?(.+)$/i) ?? plain.match(/^to\s+(.+)$/i);        // "I want" is gone already
-  return how ? make(how[1], whole) : null;
+  return !how ? null : POINTS.test(how[1]) ? false : make(how[1], whole);
 }
 
 /** Minutes of a length of time: at least one. */
@@ -115,7 +119,7 @@ function zhRequest(whole) {
   const { s, said } = bareZh(whole);
   const STEPS = '(?:步骤|教程)';
   if (new RegExp(`^(?:回到|继续|看看?|显示|打开|查看)(?:我的)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'show' };
-  if (new RegExp(`^(?:停止|关闭|关掉|结束|取消|忘掉)(?:我的|这些|这个)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'stop' };
+  if (new RegExp(`^(?:停止|关闭|关掉|结束|取消|忘掉)(?:我的|这些|这个)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'stop', ...(/^忘/u.test(s) ? { forget: true } : {}) };
   if (/^(?:到)?下一步$/u.test(s)) return { kind: 'steps', do: 'go', by: 1 };
   if (/^(?:回到)?上一步$/u.test(s)) return { kind: 'steps', do: 'go', by: -1 };
   const to = s.match(/^(?:回到|去|到|看|跳到)?第\s*([\d一二两三四五六七八九十]+)\s*步$/u), at = to && lengthOfTime(`${to[1]}秒`)?.seconds;
@@ -136,6 +140,7 @@ function zhRequest(whole) {
   const rest = `${said.slice(0, mark.index)} ${said.slice(mark.index + mark[0].length)}`.replace(/\s+/g, ' ');
   const what = tidy(rest).replace(/^(?:请|請)?(?:教我|告诉我|告訴我|带我|帶我|带着我|帶著我|教教我|教|说说|說說)/u, '').replace(/^\s*(?:怎么样|怎麼樣|怎么|怎麼|如何|怎样|怎樣)/u, '').replace(/^(?:教我|做一下)|[\s，,]*(?:教我|教教我|来|來|告诉我|告訴我)$/gu, '');
   if (!/(?:教|带|怎么|如何|怎样|手把手)/u.test(s) || !tidy(what)) return null;
+  if (ZH_POINTS.test(tidy(what))) return false;
   if (/^我[在想要]?教(?!教)/u.test(s) || /是(?:怎么|如何|怎样)/u.test(s) || (/逐步/u.test(s) && !/教/u.test(s))) return null;   // how something came about, or "gradually"
   return make(tidy(what), whole);
 }
@@ -332,7 +337,7 @@ export default {
 
 // ---- a question about the step on the display ---------------------------------------------
 export const ABOUT_RULES = 'A person is in the middle of a task and asks a question. Their hands are busy and the display is very small. Answer in one to three short, plain sentences, the answer first. '
-  + 'The question is about the step they are on unless it clearly is not. No lists, no headings. If something could hurt them, say so. If you are not sure, say so. Use the language of the question.';
+  + 'The question is about the step they are on unless it clearly is not. No lists, no headings. You can only answer: never say that you set, sent, saved, ordered or changed anything. If something could hurt them, say so. If you are not sure, say so. Use the language of the question.';
 
 /** What a sentence means while a step is on the display: a move, the timer, or a question ('ask'). */
 export function duringSteps(text) {

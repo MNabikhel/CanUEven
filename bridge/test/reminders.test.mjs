@@ -342,6 +342,18 @@ test('the card says before the tap which reminder goes: its words when they are 
   await say('remind me friday at nine to call Sam'); assert.equal((await say('no monday')).tool.text, 'Monday 28 December, 9:00\nCall Sam');
 });
 
+test('a saved reminder that is to be moved: its words are not shown where none may be, and it stays', async () => {
+  fs.rmSync(file, { force: true });
+  const p = page(); await set(p, 'remind me friday at nine to call Sam');
+  assert.match((await say("move my nine o'clock reminder to ten")).tool?.text ?? '', /10:00\nCall Sam/);
+  await request('POST', 'pc/kept-switch', { encryptedOnly: true }, false);
+  const got = []; for (const said of ["move my nine o'clock reminder to ten", 'move my reminder to ten', 'move the Sam reminder to ten']) got.push(await say(said));
+  await request('POST', 'pc/kept-switch', { encryptedOnly: false }, false);
+  for (const r of got) { assert.equal(r.tool, undefined); assert.match(r.reply, /only over an encrypted connection/); assert.doesNotMatch(r.reply, /Sam/); }
+  assert.equal(items().length, 1);
+  fs.rmSync(file, { force: true });
+});
+
 test('"cancel that" said on another phone takes nothing from the one that removed the reminder', async () => {
   fs.rmSync(file, { force: true }); await request('POST', 'reset', {});
   const on = async (who, text, about) => (await request('POST', 'ask-text?zone=UTC', { text }, true, { 'X-Page': who, 'X-Tools': Buffer.from(JSON.stringify({ hour12: false, ...about })).toString('base64') })).json;
@@ -663,16 +675,4 @@ test('the notes file held for a moment: the reminder waits for its words, and is
     assert.deepEqual((await due()).map((i) => i.label), ['Call Zebedee'], 'shown without its words: it was not read');
     await request('POST', 'do/reminders-seen', { ids: [d.id], hidden: [] }); assert.deepEqual(await due(), []);
   } finally { if (fs.existsSync(aside)) { fs.rmSync(notes, { recursive: true, force: true }); fs.renameSync(aside, notes); } setClock(NOW); fs.rmSync(file, { force: true }); }
-});
-
-test('a saved reminder that is to be moved: its words are not shown where none may be, and it stays', async () => {
-  fs.rmSync(file, { force: true });
-  const p = page(); await set(p, 'remind me friday at nine to call Sam');
-  assert.match((await say('move the Sam reminder to ten')).tool?.text ?? '', /10:00\nCall Sam/);
-  await request('POST', 'pc/kept-switch', { encryptedOnly: true }, false);
-  const got = []; for (const said of ['move my reminder to ten', 'move the Sam reminder to ten']) got.push(await say(said));
-  await request('POST', 'pc/kept-switch', { encryptedOnly: false }, false);
-  for (const r of got) { assert.equal(r.tool, undefined); assert.match(r.reply, /only over an encrypted connection/); assert.doesNotMatch(r.reply, /Sam/); }
-  assert.equal(items().length, 1);
-  fs.rmSync(file, { force: true });
 });
