@@ -1,0 +1,1304 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CanUEven</title>
+<style>
+  /* Two edges carry every screen: the left one, and one a third (or two thirds) of the way in.
+     One colour, --next, means "do this next" and nothing else. When all is well there is none. Black is the glasses' display.
+     Every colour is a name from here, once for a light and once for a dark computer; look.test.mjs measures the pairs that carry words. */
+  :root {
+    color-scheme: light dark;
+    --paper: #ffffff; --ink: #16181a; --soft: #5a6065; --edge: #80878c;
+    --fill: #eceeef; --fill-over: #dfe2e4;
+    --next: #1d3fd0; --next-over: #1631ab; --on-next: #ffffff; --stop: #b3261e;
+    --lens: #4df08c;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --display: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --quick: 120ms; --move: 220ms; --ease: cubic-bezier(.2, 0, 0, 1);
+    --third: calc((100% - 48px) / 3);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #191b1d; --ink: #eceeef; --soft: #a3aaaf; --edge: #737b81; --fill: #2a2e31; --fill-over: #363b3f; --next: #4164f5; --next-over: #3556e0; --stop: #ff9e92; }
+  }
+  *, ::before { box-sizing: border-box; margin: 0; }
+  html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+  body { font: 400 1rem/1.5rem var(--font); color: var(--ink); background: var(--paper); }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* read out by a screen reader, not shown */
+  button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
+  button { border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+  ul, ol { list-style: none; padding: 0; }
+  svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+  h1:focus { outline: none; }
+
+  /* ---- four sizes, two weights ---- */
+  h1 { font: 400 3rem/3.5rem var(--display); letter-spacing: -.03em; margin-left: -.05em; text-wrap: balance; }
+  h2, .big { font: 400 1.25rem/1.75rem var(--display); letter-spacing: -.01em; }
+  h3, b, strong { font-weight: 600; font-size: 1rem; }
+  .lead { font: 400 1.25rem/1.75rem var(--display); letter-spacing: -.01em; color: var(--soft); max-width: 34em; margin-top: 8px; text-wrap: pretty; overflow-wrap: anywhere; }
+  .soft { color: var(--soft); }
+  .small { font-size: .875rem; line-height: 1.25rem; }
+  :lang(zh) :is(h1, h2, .lead, .big) { letter-spacing: 0; }
+
+  /* ---- the frame ---- */
+  body { display: grid; grid-template-columns: clamp(200px, 21vw, 420px) minmax(0, 960px); column-gap: 40px; padding: 0 40px; min-height: 100vh; }
+  .rail { position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: none; margin-left: -40px; padding: 56px 0 40px 40px; display: flex; flex-direction: column; }
+  .name { display: flex; align-items: center; gap: 10px; font: 600 1rem/1.5rem var(--display); min-height: 3.5rem; margin-bottom: 40px; }
+  .name svg { width: 18px; height: 18px; stroke-width: 2; stroke-linecap: butt; }
+  .menu { position: relative; --row: 2.5rem; }
+  .menu button { display: block; height: var(--row); padding: 0 12px; margin-left: -12px; color: var(--soft); transition: color var(--quick); }
+  .menu button:focus-visible { outline-offset: -2px; border-radius: 8px; }
+  .menu button:hover, .menu [aria-current] { color: var(--ink); }
+  .menu [aria-current] { font-weight: 600; }
+  /* a short line at the window's edge slides to the screen one is on */
+  .menu::before { content: ""; position: absolute; left: -40px; top: calc(var(--row) / 2 - 1px); width: 24px; height: 2px; background: var(--ink); transform: translateY(calc(var(--at, 0) * var(--row))); transition: transform var(--move) var(--ease); }
+  .rail footer { margin-top: auto; }
+  .rail footer .where { max-width: 15em; margin-bottom: 4px; } .rail footer .away { color: var(--ink); }
+  .where > summary { display: inline; } .where > summary:hover { text-decoration: underline; text-underline-offset: 5px; } .where > .in { margin: 0; padding: 4px 0 8px; }
+  .menu .news { display: inline-block; color: var(--ink); font-weight: 400; margin-left: 4px; }
+  .lang { min-height: 2rem; }
+  /* position: the line a screen reader hears from (#say) is taken out of the flow, and this part of the page has to hold it */
+  main { position: relative; padding: 56px 0 64px; min-width: 0; }
+  /* the address ends in a screen's name, and a browser scrolls to what is named there: with this much room asked for above it, it ends at the very top */
+  .screen { scroll-margin-top: 100vh; }
+  #stopped { margin: -32px 0 8px; }
+  .gap { margin-top: 56px; }
+  .near { margin-top: 32px; }
+  #home-wait { flex-wrap: nowrap; }                                          /* a long line beside the ring wraps itself */
+  .card.wait { visibility: hidden; } .card.wait b::before { content: "\a0"; }                                         /* room for the pictures that are being painted */
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
+  .pair { display: grid; grid-template-columns: var(--third) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .pair > :first-child { padding-right: 16px; }
+  /* the glasses on two thirds, words on the last third: Try it and an open app */
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) var(--third); column-gap: 24px; align-items: start; margin-top: 32px; }
+
+  /* ---- to press ---- */
+  a { color: inherit; } a.btn { text-decoration: none; }
+  dialog.leaving { margin: auto; width: min(32rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 24px; border: 1px solid var(--fill-over); border-radius: 12px; background: var(--paper); color: inherit; }
+  dialog.leaving::backdrop { background: rgb(11 101 64 / .55); }
+  dialog.leaving h3 { margin: 0 0 12px; } dialog.leaving h4 { margin: 20px 0 4px; } dialog.leaving p { margin: 8px 0; }
+  dialog.leaving .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; } dialog.leaving .btn { white-space: normal; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 8px; background: var(--fill); font-weight: 600; white-space: nowrap; transition: background var(--quick), color var(--quick); }
+  .btn:hover { background: var(--fill-over); }
+  .btn.next { background: var(--next); color: var(--on-next); }
+  .btn.next:hover { background: var(--next-over); }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline-offset: 2px; border-radius: 8px; }
+  .btn:is([aria-disabled="true"], :disabled) { color: var(--soft); background: var(--fill); cursor: default; transform: none; }
+  .text { text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 5px; transition: text-decoration-color var(--quick); }
+  .text:hover { text-decoration-color: currentColor; }
+  .back { display: inline-flex; align-items: center; gap: 4px; margin-left: -6px; color: var(--soft); min-height: 2rem; }
+  .back:hover { color: var(--ink); }
+  .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .ends { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 24px; }
+  #shortcut-home { align-items: center; margin-bottom: 16px; } #shortcut-home > :first-child { flex: 1 1 280px; }
+
+  /* one field: a frame with its button inside */
+  .field { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 6px 0 16px; border: 1px solid var(--edge); border-radius: 12px; transition: border-color var(--quick), box-shadow var(--quick); }
+  .field:hover { border-color: var(--ink); }
+  .field:focus-within { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .field.wrong { border-color: var(--stop); }
+  .field input { flex: 1; width: 100%; min-width: 0; height: 3.375rem; padding: 0; border: 0; border-radius: 0; background: none; outline: none; font: 400 1.25rem/1.75rem var(--display); letter-spacing: -.01em; }
+  .field.plain { padding-right: 16px; }
+  #home-key-use { scroll-margin-bottom: 220px; }                    /* brought into view above the chat's box, which stands over the foot */
+  label.above { display: block; margin-bottom: 12px; }
+  ::placeholder { color: var(--soft); opacity: 1; text-overflow: ellipsis; }
+  .pick { position: relative; display: block; }
+  .pick select { appearance: none; width: 100%; height: 3rem; border: 1px solid var(--edge); border-radius: 12px; background: var(--paper); padding: 0 48px 0 16px; cursor: pointer; }
+  .pick select:hover { border-color: var(--ink); }
+  .pick select:focus-visible { border-radius: 12px; outline-offset: -1px; }
+  .pick svg { position: absolute; right: 14px; top: calc(50% - 10px); pointer-events: none; }
+
+  /* one of several, or yes and no */
+  .option { display: grid; grid-template-columns: 20px 1fr; gap: 0 12px; padding: 8px 0; cursor: pointer; }
+  .option:first-child { padding-top: 2px; }
+  .option input { appearance: none; width: 20px; height: 20px; margin: calc(.75rem - 10px) 0 0; border: 1.5px solid var(--edge); border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+  .option input[type="radio"]:checked { border: 6px solid var(--ink); }
+  .option input[type="checkbox"] { border-radius: 6px; }
+  .option input[type="checkbox"]:checked { background: var(--ink); border-color: var(--ink); }
+  .option input[type="checkbox"]:checked::before { content: ""; width: 5px; height: 10px; margin-top: -3px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .option:hover input { border-color: var(--ink); }
+  .option input:focus-visible { outline-offset: 2px; border-radius: 50%; }
+  .option input[type="checkbox"]:focus-visible { border-radius: 6px; }
+  .option small { display: block; font-size: .875rem; line-height: 1.25rem; color: var(--soft); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: -8px; }
+  .tabs button { min-height: 2.5rem; color: var(--soft); border-bottom: 2px solid transparent; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs [aria-pressed="true"] { color: var(--ink); font-weight: 600; border-color: var(--ink); }
+
+  /* a closed line: its name on the left edge, how it stands on the second one */
+  summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: var(--third) minmax(0, 1fr); column-gap: 24px; align-items: center; min-height: 3rem; }
+  summary::-webkit-details-marker { display: none; }
+  summary > span:last-child { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--soft); }
+  summary svg { transition: transform var(--move) var(--ease); }
+  summary:hover > span:last-child { color: var(--ink); }
+  details[open] > summary svg.turn { transform: rotate(180deg); }
+  details > .in { margin-left: calc((100% + 24px) / 3); padding: 4px 0 28px; }
+  details.short > summary { display: inline-flex; gap: 8px; min-height: 2rem; }
+  details.short > .in { margin-left: 0; padding: 8px 0 0; }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 32px; }
+  .facts dt { color: var(--soft); } .facts dd { margin: 0; }
+
+  .numbers { counter-reset: n; display: grid; gap: 16px; }
+  .numbers li { counter-increment: n; display: grid; grid-template-columns: 1.75rem 1fr; }
+  .numbers li::before { content: counter(n); color: var(--soft); }
+  .numbers b { font-size: inherit; }
+  .numbers.tight { gap: 8px; }
+  /* a phone's camera needs a white edge: on a light screen the page is that edge */
+  .setup { scroll-margin-bottom: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 288px; column-gap: 64px; align-items: start; }
+  .code { background: #fff; aspect-ratio: 1; min-height: 0; display: flow-root; }
+  /* the picture brings the white border that scanners need: it lies outside the column, so the code itself stands on its edge.
+     How much that is hangs on how many squares the code has: codeFits in panel.js; until then, for one of 45 */
+  #qr { display: block; width: 117.78%; max-width: none; margin: -8.89%; background: #fff; } .bad, .note.bad { color: var(--stop); }
+  #shortcut-home .note { font-size: .875rem; }
+  #wanted-top, .wanted-line.now { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; font-size: .875rem; }
+  @media (prefers-color-scheme: dark) { .code { padding: 24px; border-radius: 12px; overflow: hidden; } }
+  /* a thing to know before saying yes */
+  .care { background: var(--fill); border-radius: 12px; padding: 16px 20px 12px; }
+  .care .btn:not(.next) { background: var(--paper); } .care .btn:not(.next, :disabled, [aria-disabled="true"]):hover { background: var(--fill-over); }
+  .care p + p { margin-top: 8px; }
+
+  /* ---- the glasses ---- */
+  .shot { display: block; width: 100%; aspect-ratio: 2; border-radius: 8px; background: #000; color: var(--lens); padding: 2.5%; object-fit: contain; }
+  .card > button { display: block; width: 100%; }
+  .card > button:focus-visible { border-radius: 8px; }
+  .card > button:hover .shot { filter: brightness(1.15); }
+  .card .title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 12px; }
+  .card .title b { min-width: 0; overflow-wrap: anywhere; } .card .title small { flex: none; }
+  .card p { font-size: .875rem; line-height: 1.25rem; color: var(--soft); margin-top: 2px; }
+  .lens { position: relative; aspect-ratio: 2; background: #000; color: var(--lens); border-radius: 12px; overflow: hidden; }
+  .lens canvas { position: absolute; inset: 0; width: 100%; height: 100%; padding: 4%; object-fit: contain; }
+  /* what the glasses say, in words; while an app draws, they stay for a screen reader */
+  #lens { position: absolute; inset: 0; font: 400 1.25rem/1.875rem var(--display); padding: 24px 28px; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; }
+  #lens:focus-visible { outline: 2px solid var(--lens); outline-offset: -6px; border-radius: 8px; }
+  .lens.drawn:has(#lens:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px; }   /* the words are one point then: the display shows the keyboard */
+  .lens.empty #lens { opacity: .72; } .lens.drawn #lens { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .touches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .touches .btn { padding: 8px 12px; }
+
+  /* sentences to say: the quotation marks say what they are, distance keeps them apart */
+  .said button { display: block; width: 100%; padding: 10px 0; text-indent: -.45em; padding-left: .45em; }
+  :lang(zh) .said button { text-indent: -.45em; }
+  .said button:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+  .said + .soft { margin-top: 2px; } .short .in p:not([hidden]) ~ p, #sayings-list > .soft + p { margin-top: 8px; }
+  #sayings-list h2 { font: 600 1rem/1.5rem var(--font); letter-spacing: normal; }
+  #sayings-list > * + h2 { margin-top: 24px; } #sayings-list > :not(.said) + p, #sayings-list > h2 + p { margin-top: 8px; } #lens.long { font-size: 1rem; line-height: 1.375rem; padding-block: 18px; }
+  .rows summary { grid-template-columns: minmax(0, 1fr) auto; min-height: 3.75rem; }
+  .rows summary small { display: block; font-size: .875rem; line-height: 1.25rem; color: var(--soft); }
+  .rows details > .in { margin-left: 0; }
+  .save { position: sticky; bottom: 0; background: var(--paper); padding: 16px 0; margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .save span { margin-right: auto; }
+  .spin { flex: none; width: 18px; height: 18px; border: 2px solid var(--edge); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  .arrive { animation: arrive var(--move) var(--ease); }
+  @keyframes arrive { from { opacity: 0; } }
+  /* seen only when the script of the page never began: a file of it did not arrive. It needs no script for that */
+  #late { margin: 0; padding: 0 0 24px; overflow: hidden; animation: late-line .01s 15s backwards; }
+  @keyframes late-line { from, to { visibility: hidden; max-height: 0; padding-top: 0; padding-bottom: 0; } }
+  .job { display: flex; align-items: center; gap: 16px; min-height: 56px; }
+  .job > div { flex: 1; min-width: 0; }
+
+  /* ---- Settings, Connectors, My things ---- */
+  .over { display: block; margin-bottom: 6px; }
+  #settings .more { margin-top: 16px; } #chinese-part { margin-top: 12px; }
+  #settings .more .field + .small, #model-help { margin-top: 8px; } #settings .more p + p, #lm-token-part, #cloud-model-part, #better-note, #speech-goes { margin-top: 8px; }
+  #lm-token-part, #cloud-model-part, #model-name-part { margin-top: 12px; } #copilot-part > * + *, #build-copilot > * + * { margin-top: 8px; } #copilot-part ol, #build-copilot ol { padding-left: 20px; list-style: decimal; } #copilot-part li + li, #build-copilot li + li { margin-top: 4px; } #copilot-part:not([hidden]) + #key-part:not([hidden]) { margin-top: 16px; } #build-copilot { margin-bottom: 16px; } #cloud-warn { margin-top: 16px; }
+  #build-goes, #update-note, #update-asks { margin-top: 12px; } #update-does { margin-top: 16px; }
+  #better-part { margin-top: 12px; } #better-part .option:first-child { padding-top: 8px; }
+  #licence p + p { padding-bottom: 4px; } #licence .small a + a, .links button:not([hidden]) ~ button { margin-left: 16px; }
+  #settings .note { font-size: .875rem; line-height: 1.25rem; } #settings .note:not(.bad), #saved.note { color: var(--soft); } #saved.note { color: inherit; font-size: 1rem; line-height: 1.5rem; } #saved.note.bad { color: var(--stop); }
+  #lm-checks { display: grid; gap: 16px; margin-top: 16px; } #lm-checks li > * { display: block; } #lm-checks .detail { color: var(--soft); overflow-wrap: anywhere; } #lm-checks .btn { margin-top: 8px; }
+  #lm-checks .bad { color: inherit; } #lm-checks .bad .detail { color: var(--stop); }
+  #lines .in > * + *, #workiq-part > * + *, #workiq-part > div > * + * { margin-top: 12px; } #lines .in [role=radiogroup] { margin-top: 0; }
+  #workiq-warn ul { margin-top: 8px; display: grid; gap: 4px; } #workiq-warn li { list-style: disc; margin-left: 20px; }
+  #workiq-part pre { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; background: var(--fill); border-radius: 12px; padding: 12px 16px; overflow-x: auto; }
+  .care > .option:last-child { margin-top: 8px; }
+  .save:not(:has(> :not([hidden]))), #unsaved:has(~ #saved:not([hidden])) { display: none; }
+  #save-bar span { overflow-wrap: anywhere; min-width: 0; } #saved { flex: 1 1 280px; } #saved.busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--edge); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { #saved.busy::before { animation: none; border: 2px dotted var(--ink); } }
+  /* what is reached with Tab stays clear of the chat's line at the foot (--chat-h: panel/chat-page.js), in Settings also of the Save bar.
+     On the things themselves, not as the page's scroll padding: with that, the page jumps when the chat's own field is used. */
+  .screen :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 16px); }
+  #settings :is(a, button, input, select, textarea, summary):not(.save *) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 120px); }
+  @media (max-height: 560px) { .save { position: static; } #settings :is(a, button, input, select, textarea, summary):not(.save *) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 16px); } }
+
+  /* closed lines of My things and Connectors: on the first, what a line is about stands on the second edge; on the other, under its name */
+  .closed .about { margin-right: auto; }
+  #connect-services { margin-top: -12px; }
+  #connect-services summary { grid-template-columns: minmax(0, 1fr) auto; min-height: 3.75rem; }
+  #connect-services summary .about { display: block; margin: 0; font-size: .875rem; line-height: 1.25rem; color: var(--soft); }
+  #connect-services details > .in { margin-left: 0; }
+  #connect-services + p { margin-top: 12px; }
+  #things .in > * + *, #connectors .in > * + *, #things .in > div > * + *, #things .in > div > form > * + *, #connect-services .in > * + * { margin-top: 12px; }
+  #connectors .in > * + .btn, #connectors .in > .buttons { margin-top: 16px; }
+  #connectors .in > .btn:only-child { margin-top: 0; }
+  :is(#things, #connectors) :is(.title, .kept-text, p, b, small, span) { overflow-wrap: anywhere; }
+  :is(#things, #connectors) .note { font-size: .875rem; line-height: 1.25rem; color: var(--soft); } :is(#things, #connectors) .note.bad { color: var(--stop); }
+  :is(#things, #connectors) .note:empty { display: none; }
+  #things-send .field textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #things-send .field { margin-top: 12px; } #things-send > p { margin-top: 12px; }
+  .field textarea { flex: 1; width: 100%; min-width: 0; min-height: 3.375rem; padding: 13px 0; border: 0; background: none; color: inherit; outline: none; resize: none; font: 400 1.25rem/1.75rem var(--display); letter-spacing: -.01em; }
+  .field.tall { align-items: flex-end; } .field.tall > .btn { margin-bottom: 6px; }
+  .field.plain.tall textarea { resize: vertical; font-size: 1rem; line-height: 1.5rem; }
+  /* a button beside a field turns blue once there are words in it */
+  :is(#things, #connectors) .field :is(input, textarea):not(:placeholder-shown) + .btn { background: var(--next); color: var(--on-next); }
+  .things { margin-top: 8px; } .things > li { padding: 8px 0; } .things > li > * { display: block; } .things .buttons { display: flex; margin-top: 8px; }
+  .things > li.one { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .things > li.one > * { display: inline; } .things > li.one .line { display: block; }
+  .ask-first > * + * { margin-top: 12px; }
+  #things .in .field + .over { margin-top: 20px; }
+  #things .in .field + p { margin-top: 12px; }
+  #line-may p + :is(.option, div) { margin-top: 12px; }
+  .may-cloud { display: grid; grid-template-columns: var(--third) minmax(0, 1fr); column-gap: 24px; padding: 12px 0 16px; }
+  .may-cloud[hidden] { display: none; }
+  @media (max-width: 700px) { .may-cloud { grid-template-columns: minmax(0, 1fr); row-gap: 4px; } }
+  .kept-text { white-space: pre-wrap; }
+  .drop.over { outline: 2px dashed var(--ink); outline-offset: 8px; }
+  blockquote { margin-top: 12px; padding-left: 16px; } blockquote p { white-space: pre-wrap; }
+  .whole-text { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font); max-height: 320px; overflow: auto; background: var(--fill); border-radius: 12px; padding: 12px 16px; margin-top: 12px; }
+  .mine > li { display: grid; grid-template-columns: var(--third) minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 8px 0; }
+  .mine .about { color: var(--soft); font-size: .875rem; line-height: 1.25rem; } .mine li.bad .about { color: var(--stop); }
+  .mine .buttons { justify-content: flex-end; }
+  .mine .under { grid-column: 2 / -1; padding: 4px 0 20px; } .mine .under > * + * { margin-top: 12px; } .mine .under h3 { margin-top: 20px; }
+  #connect-done h2 + p { margin-top: 4px; } #connect-done .buttons { margin-top: 20px; }
+  .pair > div > h2 + .small { margin-top: 4px; }
+  .calendar .numbers { margin: 20px 0; } .calendar > * + .field ~ * { margin-top: 12px; }
+  #connect-seen .in > p { max-width: 34em; } #connect-seen .care { margin-top: 16px; } #connect-seen .care .option { margin-top: 8px; }
+  #connectors .care[role=status] { margin-top: 12px; } #connectors .care[role=status] > * + * { margin-top: 8px; }
+
+  /* ---- narrow ---- */
+  .menu-open { display: none; }
+  @media (max-width: 800px) {
+    h1 { font-size: min(2.25rem, 15vw); line-height: 1.2222; overflow-wrap: break-word; }
+    body { display: block; padding: 0 24px; }
+    .rail { position: relative; height: auto; overflow: visible; margin: 0; padding: 12px 0 0; }
+    .name { margin: 0; min-height: 3rem; }
+    .menu-open { display: grid; place-items: center; position: absolute; right: -12px; top: calc(1.5rem - 10px); width: 44px; height: 44px; }
+    .rail:not(.open) :is(.menu, footer) { display: none; }
+    .rail.open { padding-bottom: 16px; }
+    .rail:not(.open):has(.where.away) footer { display: block; margin: 0; } .rail:not(.open) footer > .lang { display: none; }
+    .menu { --row: 3rem; } .menu button { width: 100%; } .menu::before { left: -24px; width: 12px; }
+    .rail footer { margin-top: 16px; }
+    main { padding-top: 24px; }
+    .gap { margin-top: 40px; } #stopped { margin-top: 0; }
+    .near, .stage { margin-top: 24px; }
+    .setup, .pair, .stage { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
+    /* Try it: the sentences stand before the display (panel.js puts them there), which stands above the typing line */
+    #try #said-first { margin-top: 0 !important; }
+    #try #glasses { scroll-margin-bottom: var(--chat-h, 0px); }
+    .setup { row-gap: 32px; }                                                 /* the white border of the code lies outside its column */
+    .pair { row-gap: 16px; } .pair > :first-child { padding: 0; }
+    .setup .code { width: min(240px, calc(100vh - 48px)); }
+    .three { gap: 24px 16px; }
+    .home-shots .title { flex-wrap: wrap; } .home-shots .title b { font-size: .875rem; line-height: 1.25rem; } .home-shots .title small { display: none; }
+    .home-shots { gap: 12px; }
+    .cards { grid-template-columns: 1fr 1fr; }
+    .cards .title { display: block; } .cards .title small { display: block; } .cards p { display: none; }
+    summary { grid-template-columns: fit-content(60%) minmax(0, 1fr); min-height: 3.25rem; } details > .in { margin-left: 0; }
+    summary > span:last-child { justify-content: flex-end; text-align: right; }
+    .touches { display: grid; } .touches { grid-template-columns: repeat(2, minmax(0, 1fr)); } .touches .btn { white-space: normal; }
+    #things-send textarea { font-size: 1rem; }
+    #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
+    .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
+  }
+
+  @media (max-width: 18em) { summary { grid-template-columns: minmax(0, 1fr); } summary > span:last-child { justify-content: flex-start; text-align: left; } }   /* large text in a narrow window */
+  @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation-duration: 0s !important; } .spin { animation: none; border: 2px dotted var(--ink); } }
+  @media (forced-colors: active) { .btn, .care, .lens { border: 1px solid; } .menu::before { background: CanvasText; } .option input:checked { background: Highlight; } canvas { forced-color-adjust: none; } .field:focus-within { outline: 2px solid CanvasText; outline-offset: 2px; } .tabs [aria-pressed="false"] { border-color: Canvas; } .btn[aria-disabled="true"] { color: GrayText; border-color: GrayText; } }
+
+  /* ---- Apps, and an app's own screen ---- */
+  #apps .note { font-size: .875rem; line-height: 1.25rem; margin-top: 12px; }
+  #app-now { display: grid; gap: 24px; } #app-now:empty { display: none; } #app-now + #wish:not([hidden]) { margin-top: 0; } #app-now:not(:empty) + #wish { margin-top: 24px; }
+  #app-now .stage { margin: 0; } #app-ideas { margin: 8px 0 -4px; } :is(#app-now, #app-one) h2, :is(#app-now, #app-one) h3, .card .title b, #app-name, #player-name { overflow-wrap: anywhere; }
+  .job h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .shot.words { margin: 0; font: 400 clamp(9px, 1.1vw, 14px)/1.45 var(--font); white-space: pre-wrap; overflow: hidden; padding: 6% 7%; overflow-wrap: anywhere; }
+  .lens .words { margin: 0; height: 100%; padding: 24px 28px; font: 400 1.25rem/1.875rem var(--display); white-space: pre-wrap; overflow: hidden; overflow-wrap: anywhere; }
+  .lens .words.few { font-size: 1.75rem; line-height: 2.5rem; }      /* a few lines stand as large as in the design */
+  @media (max-width: 800px) { .lens .words.few { font-size: 1.25rem; line-height: 1.875rem; } .lens .words { padding: 16px 20px; } }
+  #app-back-row { margin: -32px 0 0; }
+  #app-end { margin-top: 20px; display: grid; gap: 12px; justify-items: start; } #app-end .facts { display: block; } #app-end .in > * + * { margin-top: 8px; }
+  /* on a low window the display gives way, so that the sentences under it are in view */
+  #home-try { max-width: 640px; } @media (min-width: 801px) { #home-stage { max-width: max(320px, calc(200vh - 880px)); } } #home-sentences { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; list-style: none; padding: 0; } #home-sentences .btn { width: 100%; height: 100%; white-space: normal; text-align: center; padding: 10px 12px; }
+  #home-ways { margin-top: 20px; } #home-why, #home-no-code { margin-top: 16px; max-width: 34em; } #home-stage #try-home, #home[data-state="try first"] #cannot [data-go="try"] { display: none; } body.has-chat #home-stage #glasses:not(.words) > .field { display: none; }
+  @media (max-width: 800px) { #home-sentences { grid-template-columns: minmax(0, 1fr); } }
+  #app-display .field, #app-display #try-home { display: none; } #app-display.words #glasses .field, #app-part .field { display: flex; }
+  #app-part > * { margin-top: 24px; } #app-part > .job { margin-top: 12px; }
+  .job.many { flex-wrap: wrap; }
+  #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--edge); border-radius: 12px; background: #fff; margin: 12px 0; }
+  #app-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 12px 0; } #app-list .title { font-weight: 600; overflow-wrap: anywhere; } #app-list .detail { grid-column: 1; font-size: .875rem; line-height: 1.25rem; color: var(--soft); } #app-list .detail.bad { color: var(--stop); } #app-list .row-buttons { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 8px; }
+  #build-same[hidden] + .option { padding-top: 2px; }
+  #build-points { margin-top: 16px; } #build-points dt { font-weight: 600; font-size: .875rem; } #build-points dd { margin: 0 0 12px; font-size: .875rem; line-height: 1.25rem; color: var(--soft); }
+  @media (max-width: 800px) {
+    #app-list li { grid-template-columns: minmax(0, 1fr); } #app-list .row-buttons { grid-column: 1; grid-row: auto; margin-top: 8px; }
+  }
+
+  @media (max-width: 480px) {
+    .field :is(input, textarea) { font-size: 1rem; line-height: 1.5rem; }        /* the example in a field is read whole */
+    #lens { font-size: 1rem; line-height: 1.375rem; padding: 12px 16px; }      /* a short answer stands whole in the small display */
+    #lens.long { padding-block: 12px; }
+    /* large text in a narrow window: what does not fit beside goes under */
+    .buttons .btn, p > .btn, .in > .btn { white-space: normal; text-align: center; }
+    a.text, summary span { min-width: 0; overflow-wrap: anywhere; }
+    .facts { grid-template-columns: fit-content(45%) minmax(0, 1fr); column-gap: 16px; }
+    .field { flex-wrap: wrap; justify-content: flex-end; } .field :is(input, textarea) { flex: 1 1 7rem; }
+    .pick select { font-size: min(1rem, 6vw); }
+    #things-send .field textarea { flex-basis: 100%; }                        /* its example is read whole, Send under it */
+  }
+  @media (max-width: 14em) {      /* an em here is the browser's text size: large text in a narrow window, where a name and its button do not fit beside each other */
+    .mine > li { grid-template-columns: minmax(0, 1fr); } .mine .buttons { justify-content: flex-start; }
+  }
+  /* a finger needs 44 high and wide; a mouse sees no change. A link inside a sentence stays as it is. */
+  @media (pointer: coarse) {
+    .menu button, .lang, .where > summary, .tabs button, .back, details.short > summary, button.text, .buttons > a.text, #line-workiq p.small > a.text, #line-remote p.small > a.text, #licence a.text, .option { min-height: 44px; min-width: 44px; }
+    .where > summary, .buttons > a.text, #line-workiq p.small > a.text, #line-remote p.small > a.text, #licence a.text { display: inline-flex; align-items: center; }
+    .option { align-content: center; }
+    .calendar .numbers a.text { padding: 12px 0; }                          /* a step that is a link: more to hit, and no line moves */
+    .menu { --row: max(2.5rem, 44px); }
+  }
+  @media (pointer: coarse) and (max-width: 800px) { .menu { --row: max(3rem, 44px); } }
+
+  /* ---- until they are rebuilt: My things, Connectors and Settings (data-old) keep their rules, in the colours above.
+     Nothing of the rules above reaches into them. A screen that is rebuilt loses data-old, and the last one this part. ---- */
+  .screen[data-old] {
+    --surface: var(--paper); --line: var(--fill-over); --press: var(--ink); --press-over: var(--ink); --on-press: var(--paper); --calm: var(--fill); --calm-over: var(--fill-over);
+    --go: var(--ink); --go-tint: var(--fill); --care-ink: var(--ink); --care-tint: var(--fill); --care-line: var(--edge); --on-mark: var(--paper); --ring: var(--ink);
+    --ui: var(--font); --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+    font-size: .9375rem; line-height: 1.5;
+  }
+  .screen[data-old] :where(:not(h1, .lead)) { all: revert; } .screen[data-old] :where(:not(h1, .lead)), .screen[data-old] ::before { box-sizing: border-box; }
+  .screen[data-old] .lead { margin-bottom: 40px; }
+  .screen[data-old] a { color: var(--go); }
+  .screen[data-old] :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .screen[data-old] :is(a, button.link, summary):focus-visible { border-radius: 4px; }
+  .screen[data-old] h2 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; margin: 0 0 12px; }
+  .screen[data-old] .box { padding: 0; }
+  .screen[data-old] .box + .box { margin-top: 48px; }
+  .screen[data-old] button.act, .screen[data-old] a.act, .screen[data-old] button.plain { font: inherit; cursor: pointer; min-height: 42px; border-radius: 8px; padding: 8px 18px; border: 0; font-weight: 600; }
+  .screen[data-old] a.act { display: inline-flex; align-items: center; text-decoration: none; }
+  .screen[data-old] button.act, .screen[data-old] a.act { background: var(--press); color: var(--on-press); }
+  .screen[data-old] :is(button, a).act:hover { background: var(--press-over); }
+  .screen[data-old] button.plain { background: var(--calm); color: var(--ink); }
+  .screen[data-old] button.plain:hover { background: var(--calm-over); }
+  .screen[data-old] button:active { transform: translateY(1px); }
+  .screen[data-old] button:disabled { opacity: .5; cursor: default; transform: none; }
+  .screen[data-old] button.link { font: inherit; cursor: pointer; padding: 0; border: 0; background: none; color: var(--go); text-decoration: underline; }
+  .screen[data-old] .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .screen[data-old] .now { margin: 0; }
+  .screen[data-old] .now + .note { margin-top: 6px; font-size: .875rem; }
+  .screen[data-old] .note { font-size: .875rem; color: var(--soft); margin: 12px 0 0; }
+  .screen[data-old] .note.bad { color: var(--stop); }
+  .screen[data-old] .note.good { color: var(--go); }
+  .screen[data-old] details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .screen[data-old] summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+  .screen[data-old] details .note { margin-top: 4px; }
+  .screen[data-old] details .note + .note { margin-top: 10px; }
+  .screen[data-old] h3 { font-size: .9375rem; font-weight: 600; margin: 24px 0 12px; }
+  .screen[data-old] label.field { display: block; font-weight: 600; margin: 20px 0 6px; }
+  .screen[data-old] h2 + label.field { margin-top: 0; }
+  .screen[data-old] .help { font-size: .875rem; color: var(--soft); margin: 6px 0 0; max-width: 64ch; }
+  .screen[data-old] select, .screen[data-old] textarea, .screen[data-old] input:where(:not([type=checkbox], [type=radio], [type=file], [type=range])) { font: inherit; color: var(--ink); width: 100%; max-width: 480px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); }
+  .screen[data-old] textarea { max-width: none; resize: vertical; }
+  .screen[data-old] ::placeholder { color: var(--soft); opacity: 1; }
+  .screen[data-old] input[type=checkbox], .screen[data-old] input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--go); flex: none; }
+  .screen[data-old] input[type=file] { font: inherit; color: var(--soft); max-width: 100%; }
+  .screen[data-old] ::file-selector-button { font: inherit; font-weight: 600; cursor: pointer; min-height: 42px; margin-right: 12px; padding: 8px 18px; border: 0; border-radius: 8px; background: var(--calm); color: var(--ink); }
+  .screen[data-old] .ask input[type=text] { max-width: none; }
+  .screen[data-old] .choices { display: grid; gap: 8px; }
+  .screen[data-old] .choice { display: grid; grid-template-columns: 22px 1fr; gap: 2px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+  .screen[data-old] .choice:hover { border-color: var(--edge); }
+  .screen[data-old] .choice:has(input:checked) { border-color: var(--go); background: var(--go-tint); }
+  .screen[data-old] .choice.cloud:has(input:checked) { border-color: var(--care-line); background: var(--care-tint); }
+  .screen[data-old] .choice input { margin: 2px 0 0; }
+  .screen[data-old] .choice b { font-weight: 600; }
+  .screen[data-old] .choice span { grid-column: 2; font-size: .875rem; color: var(--soft); }
+  .screen[data-old] .choice:has(input:checked) span { color: var(--ink); }
+  .screen[data-old] .warn { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; margin: 14px 0 0; font-size: .875rem; }
+  .screen[data-old] .warn label { display: flex; gap: 10px; margin-top: 10px; font-weight: 600; cursor: pointer; }
+  .screen[data-old] .warn ul { margin: 6px 0 2px; padding-left: 20px; }
+  .screen[data-old] details.small { margin: 6px 0 0; padding: 0; border: 0; font-size: .875rem; }
+  .screen[data-old] .ask { display: flex; gap: 10px; margin: 16px 0 0; max-width: 624px; }
+  .screen[data-old] .apps { list-style: none; margin: 0; padding: 0; }
+  .screen[data-old] .apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+  .screen[data-old] .apps li:first-child { border-top: 0; padding-top: 0; }
+  .screen[data-old] .apps li:last-child { padding-bottom: 0; }
+  .screen[data-old] .apps .title { font-weight: 600; overflow-wrap: anywhere; }
+  .screen[data-old] .apps .detail { grid-column: 1; color: var(--soft); font-size: .875rem; overflow-wrap: anywhere; }
+  .screen[data-old] .apps .failed .detail, .screen[data-old] .apps .detail.bad { color: var(--stop); }
+  .screen[data-old] .apps .row-buttons { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+  .screen[data-old] button.small { min-height: 36px; padding: 5px 14px; font-size: .875rem; }
+  .screen[data-old] .own-field { grid-column: 1 / -1; margin: 10px 0 0; }
+  .screen[data-old] .own-field label.field { margin-top: 0; }
+  .screen[data-old] .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 28px 20px; }
+  .screen[data-old] .cards:empty { display: none; }
+  .screen[data-old] h3.part { font-size: 1.0625rem; margin: 34px 0 14px; }
+  .screen[data-old] .cards li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+  .screen[data-old] .cards .title { font-weight: 600; overflow-wrap: anywhere; margin-top: 6px; }
+  .screen[data-old] .cards .detail { color: var(--soft); font-size: .875rem; overflow-wrap: anywhere; }
+  .screen[data-old] .cards .detail.bad { color: var(--stop); }
+  .screen[data-old] .cards .need, .screen[data-old] .ideas .need { font-size: .875rem; color: var(--soft); }
+  .screen[data-old] .cards .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+  .screen[data-old] .cards .quiet { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .875rem; padding-top: 2px; }
+  .screen[data-old] .cards .quiet button { min-height: 28px; }
+  .screen[data-old] .cards li.wide { grid-column: 1 / -1; }
+  .screen[data-old] .cards .own-field { width: 100%; }
+  .screen[data-old] .now-list { margin-top: 18px; grid-template-columns: minmax(0, 1fr); padding: 18px; border-radius: 14px; background: var(--paper); }
+  .screen[data-old] .own-shots { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+  .screen[data-old] .own-picture { --rim: 12px; box-sizing: content-box; width: calc(100% - 2 * var(--rim)); height: auto; aspect-ratio: 2; padding: var(--rim); border-radius: 16px; background: #000; color: var(--lens); }
+  .screen[data-old] .own-shots .own-lens { width: min(100%, 344px); }
+  .screen[data-old] .own-shots .own-picture { width: min(100% - 2 * var(--rim), 320px); }
+  .screen[data-old] .own-lens { margin: 0; width: 100%; padding: 12px 18px; border-radius: 16px; background: #000; color: var(--lens); font: .9375rem/1.4 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .screen[data-old] .ideas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+  .screen[data-old] .ideas button { text-align: left; }
+  .screen[data-old] #build-line { max-width: none; }
+  .screen[data-old] .facts { margin: 14px 0 0; }
+  .screen[data-old] .facts dt { font-weight: 600; }
+  .screen[data-old] .facts dd { margin: 0 0 10px; color: var(--soft); font-size: .875rem; max-width: 64ch; }
+  .screen[data-old] .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .screen[data-old] .player-head h2 { margin: 0; overflow-wrap: anywhere; }
+  .screen[data-old] #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .screen[data-old] .ask.wide { max-width: none; }
+  .screen[data-old] .ask button { flex: none; white-space: nowrap; }
+  .screen[data-old] .busy::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 2px solid var(--go); border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: turn .9s linear infinite; }
+  @media (prefers-reduced-motion: reduce) {
+  }
+  @media (forced-colors: active) {
+    .screen[data-old] button.act, .screen[data-old] a.act, .screen[data-old] button.plain, .screen[data-old] .box, .screen[data-old] .warn { border: 1px solid; }
+  }
+  @media (max-width: 760px) and (max-height: 560px) {
+  }
+  @media (max-width: 480px) {
+    .screen[data-old] .ask.wide { flex-wrap: wrap; }
+    .screen[data-old] .ask.wide input { flex: 1 1 100%; }
+    .screen[data-old] .apps li { grid-template-columns: minmax(0, 1fr); }
+    .screen[data-old] .apps .row-buttons { grid-column: 1; grid-row: auto; order: 1; margin-top: 8px; }
+  }
+  /* digits drawn as blocks stand in letters of one width: the line under them is made to fit the display */
+  .lens { container-type: inline-size; } .lens #lens[style*="monospace"] { font-size: max(.55rem, min(1.25rem, 2.6cqw)); line-height: 1.5; padding-inline: 14px; }
+</style><script>
+(() => {
+  // ../../../../../../home/user/CanUEven/bridge/glasses/copilot-words.js
+  var TRAINS = `With a plan of your own, GitHub may use what you send and what comes back to train its AI, unless you switch that off at GitHub: Copilot settings, "Allow GitHub to use my data for AI model training", Disabled. With a company's plan it does not.`;
+  var COPILOT_ZH = {
+    [TRAINS]: "如果是你个人的订阅，GitHub 可能会用你发送的内容和收到的回答训练它的 AI，除非你在 GitHub 的 Copilot 设置里把“Allow GitHub to use my data for AI model training”设为 Disabled。公司的订阅不会这样。",
+    "While you are signed in there, with a plan of your own: open": "趁你还在那里登录着，如果是你个人的订阅：打开",
+    "GitHub's Copilot settings": "GitHub 的 Copilot 设置",
+    'and set "Allow GitHub to use my data for AI model training" to Disabled, unless you want that.': "，把“Allow GitHub to use my data for AI model training”设为 Disabled，除非你愿意。",
+    "Press Check the key to choose the model.": "按“检查密钥”来选择模型。",
+    "Claude models may run at Amazon or Google.": "Claude 模型可能在 Amazon 或 Google 上运行。",
+    "GitHub and the company that made the model": "GitHub 和制作模型的公司",
+    "Copilot needs a program made by GitHub: about 110 MB to download, and up to 300 MB on this computer. It runs only while Copilot is in use.": "Copilot 需要 GitHub 制作的一个程序：下载约 110 MB，在这台电脑上最多占 300 MB。只在使用 Copilot 时运行。",
+    "This version of CanUEven needs a newer copy of GitHub's program: about 110 MB to download.": "这个版本的 CanUEven 需要更新 GitHub 的程序：下载约 110 MB。",
+    "Get GitHub's program": "下载 GitHub 的程序",
+    "Stop the download": "停止下载",
+    "Remove GitHub's program again": "移除 GitHub 的程序",
+    "Use {n} instead": "改用 {n}",
+    "Open GitHub's page for a new key": "打开 GitHub 创建密钥的页面",
+    "and sign in. Name, 30 days and the permission should be filled in.": "并登录。名称、30 天期限和权限应该已经填好。",
+    'Look before you go on: the owner is you, it ends in 30 days, and the only permission is "Copilot Requests". If it is missing, add it under the account permissions. Then press Generate token.': "继续之前请核对：所有者是你自己，30 天后到期，权限只有“Copilot Requests”。如果没有，请在账户权限里添加它。然后按 Generate token。",
+    "A key is saved.": "已保存一个密钥。",
+    "GitHub Copilot sent an empty answer. Ask again.": "GitHub Copilot 的回答是空的。请再问一次。",
+    "Your Copilot limit for this week is reached. Choose something else in Settings until then.": "你本周的 Copilot 限额已用完。在此之前，请在“设置”里选择别的。",
+    "Copy the key and paste it here. It begins with github_pat_.": "复制密钥，粘贴到这里。它以 github_pat_ 开头。",
+    "Sent to GitHub, and from there to the company that made the model:": "发送给 GitHub，再转给制作模型的公司：",
+    // the download
+    "GitHub's program for Copilot is not on this computer yet. Open Settings on the computer and choose GitHub Copilot to get it.": "这台电脑上还没有 GitHub 的 Copilot 程序。请在电脑上打开“设置”，选择 GitHub Copilot 来下载。",
+    "This version of CanUEven needs a newer copy of GitHub's program for Copilot. Open Settings on the computer and choose GitHub Copilot to get it.": "这个版本的 CanUEven 需要更新 GitHub 的 Copilot 程序。请在电脑上打开“设置”，选择 GitHub Copilot 来下载。",
+    "GitHub's program for Copilot is damaged. Open Settings on the computer and choose GitHub Copilot to get it again.": "GitHub 的 Copilot 程序已损坏。请在电脑上打开“设置”，选择 GitHub Copilot 重新下载。",
+    "GitHub's program for Copilot was stopped or taken away, which a security tool can do. CanUEven does not try to get around that. On a company computer, ask IT, or choose something else in Settings.": "GitHub 的 Copilot 程序被阻止或移走了，可能是安全软件所为。CanUEven 不会绕过它。在公司电脑上，请咨询 IT 部门，或者在“设置”里选择别的。",
+    "The disk is full. Free about 1 GB, then try again.": "磁盘已满。请腾出约 1 GB 空间，然后再试。",
+    "This computer could not find the internet. Connect to Wi-Fi, then try again. On a company computer, ask IT to allow registry.npmjs.org.": "这台电脑没有连上互联网。请连接 Wi-Fi 后再试。在公司电脑上，请让 IT 部门允许 registry.npmjs.org。",
+    "The download was cut off. Try again. On a company computer, ask IT to allow registry.npmjs.org.": "下载中断了。请再试一次。在公司电脑上，请让 IT 部门允许 registry.npmjs.org。",
+    "The network refused the download, and CanUEven does not try to get around that. On a company computer, ask IT to allow registry.npmjs.org.": "网络拒绝了下载，CanUEven 不会绕过它。在公司电脑上，请让 IT 部门允许 registry.npmjs.org。",
+    "What arrived was not GitHub's program, so it was not used. A hotel or company network can do this. Open any website in your browser and sign in if it asks, then try again.": "收到的不是 GitHub 的程序，所以没有使用。酒店或公司的网络可能会这样。请用浏览器打开任意网站，如果要求登录就先登录，然后再试。",
+    "CanUEven may not save in its folder, or another program holds a file there. Wait a minute, then try again.": "CanUEven 无法在它的文件夹里保存，或者别的程序占用了那里的文件。请等一分钟再试。",
+    "A security check on this network stands in between, so the download was not used. CanUEven does not try to get around that. On a company computer, ask IT to let registry.npmjs.org through unchanged.": "这个网络的安全检查介入了下载，所以没有使用。CanUEven 不会绕过它。在公司电脑上，请让 IT 部门原样放行 registry.npmjs.org。",
+    "The download did not finish. Check the internet connection, then try again.": "下载没有完成。请检查网络连接，然后再试。",
+    "The program that downloads parts (npm, which comes with Node.js) was not found. Get Node.js again at nodejs.org, then start CanUEven again.": "找不到用来下载的程序（npm，随 Node.js 提供）。请到 nodejs.org 重新下载 Node.js，然后重新启动 CanUEven。",
+    "A key for GitHub Copilot is saved. Remove the key, and the program goes with it.": "已保存 GitHub Copilot 的密钥。移除密钥时，程序会一起移除。",
+    // the key
+    'This is a classic GitHub key. Copilot does not take it, and it opens much more than Copilot. Make a fine-grained key with the one permission "Copilot Requests".': "这是 GitHub 的旧式密钥（classic）。Copilot 不接受它，而且它能打开的远不止 Copilot。请创建一个 fine-grained 密钥，只给“Copilot Requests”这一项权限。",
+    'This is the sign-in of another program, not a key. Make a fine-grained key at GitHub with the one permission "Copilot Requests".': "这是别的程序的登录凭证，不是密钥。请在 GitHub 创建一个 fine-grained 密钥，只给“Copilot Requests”这一项权限。",
+    "This is not a key for GitHub Copilot, or not all of it was copied. A fine-grained key from GitHub begins with github_pat_.": "这不是 GitHub Copilot 的密钥，或者没有复制完整。GitHub 的 fine-grained 密钥以 github_pat_ 开头。",
+    // the service
+    "GitHub did not accept the key. It may have expired, or been removed at GitHub. Make a new one and save it in Settings.": "GitHub 没有接受这个密钥。它可能已过期，或在 GitHub 被删除。请创建新的，在“设置”里保存。",
+    "Your Copilot allowance is used up. See GitHub, or ask who looks after Copilot at work. Or choose something else in Settings.": "你的 Copilot 额度用完了。请到 GitHub 查看，或询问公司里负责 Copilot 的人。也可以在“设置”里选择别的。",
+    'GitHub refused this. The key may lack the permission "Copilot Requests", the account may have no Copilot, or your company does not allow it. CanUEven does not try to get around that: ask who looks after Copilot at work.': "GitHub 拒绝了。可能是密钥缺少“Copilot Requests”权限、账户没有 Copilot，或者公司不允许。CanUEven 不会绕过它：请询问公司里负责 Copilot 的人。",
+    "GitHub Copilot was not found for this account. Copilot of a company with an address of its own at ghe.com does not work with CanUEven yet.": "这个账户没有找到 GitHub Copilot。公司在 ghe.com 上有自己地址的 Copilot，CanUEven 还不支持。",
+    "GitHub Copilot says: too many requests right now. Try again in a few minutes.": "GitHub Copilot 说：现在请求太多。请过几分钟再试。",
+    "GitHub Copilot had a problem answering. Try again in a minute.": "GitHub Copilot 回答时出了问题。请过一分钟再试。",
+    "That is too much for GitHub Copilot to read at once. Ask something shorter.": "内容太多，GitHub Copilot 一次读不完。请问短一点。",
+    "GitHub could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.": "GitHub 无法证明自己的身份，所以什么都没有发送。在酒店 Wi-Fi 上，请用浏览器打开任意网站并登录。在公司网络上，请咨询 IT 部门。",
+    "What came back was not an answer from GitHub Copilot. A guest Wi-Fi may want you to sign in first. On a company network, ask IT whether it is allowed.": "返回的不是 GitHub Copilot 的回答。访客 Wi-Fi 可能要求先登录。在公司网络上，请问 IT 部门是否允许。",
+    "Can't reach GitHub Copilot. Check this computer's internet connection. On a company network, ask IT to allow api.github.com and githubcopilot.com.": "连不上 GitHub Copilot。请检查这台电脑的网络。在公司网络上，请让 IT 部门允许 api.github.com 和 githubcopilot.com。",
+    "GitHub Copilot could not answer.": "GitHub Copilot 无法回答。",
+    "GitHub's program for Copilot stopped before the answer was there. Try again.": "GitHub 的 Copilot 程序在回答之前停止了。请再试一次。",
+    "GitHub's program for Copilot had a problem of its own. Try again, or choose something else in Settings.": "GitHub 的 Copilot 程序自己出了问题。请再试一次，或者在“设置”里选择别的。",
+    "No model is switched on for this account. That is done at GitHub, under Copilot in your settings, or by who looks after Copilot at work.": "这个账户没有开启任何模型。请在 GitHub 设置的 Copilot 里开启，或请公司里负责 Copilot 的人开启。",
+    "GitHub Copilot offers this account no model that CanUEven uses. With Copilot Free, GitHub picks the model itself, and then nobody can say which company gets your words.": "GitHub Copilot 没有给这个账户提供 CanUEven 能用的模型。使用 Copilot Free 时由 GitHub 自己选择模型，那样就无法说明哪家公司会收到你的话。",
+    "GitHub Copilot took too long to answer.": "GitHub Copilot 太久没有回答。",
+    "GitHub Copilot stopped in the middle of its reply.": "GitHub Copilot 回答到一半停止了。",
+    "The model wanted to use a tool instead of answering. CanUEven gives it none. Ask again in other words, or choose another model in Settings.": "模型想使用工具而不是回答。CanUEven 不给它任何工具。请换个说法再问，或在“设置”里选择别的模型。",
+    "GitHub Copilot declined to answer that.": "GitHub Copilot 不愿意回答这个。",
+    "GitHub Copilot declined to do that. The answer stays as it was.": "GitHub Copilot 不愿意这样做。原来的回答没有变。"
+  };
+
+  // ../../../../../../home/user/CanUEven/bridge/glasses/traditional.js
+  var FROM = "个订阅会发内训练设里为这样还录着开愿检钥来选择运制载约台电脑占时创页并称权应该经继续请对后没账户问周额别复贴头给转损坏软绕过咨询门盘满腾间试连联网让许断络绝浏览无夹钟随启动旧远项凭证删负责说现几题读点么访话换变谁镜帮数卧撑语简单计马种务从历办两带游戏适画图键写诉队虚构据处错决吗记输费暂杀备丢须关闭离击锁机码编邮笔钱与确认强显价荐结钮装双云边刚误调长详难识标拦余书传准于声号轻扫维触张松况绪状态注听麦风拟弃隐系统儿档词劳够挡们体杂环仅参学习团静独终讲议志较压当条链实布将执惯灯气划销线欧亚骤频规则层属护纯报际类储银车楼柜顺预稳猫坚进组测验寻蓝墙监总东废纸篓顶辑员专败响铃轮冲赛摊乱桥树圆场喂宝药浇谈术忆筝飞诺顿饭战横块医买鹅纽觉伦汤酱乐陈见馆阵闲妈鸡税";
+  var TO = "個訂閱會發內訓練設裡為這樣還錄著開願檢鑰來選擇運製載約臺電腦佔時創頁並稱權應該經繼續請對後沒賬戶問週額別複貼頭給轉損壞軟繞過諮詢門盤滿騰間試連聯網讓許斷絡絕瀏覽無夾鐘隨啟動舊遠項憑證刪負責說現幾題讀點麼訪話換變誰鏡幫數臥撐語簡單計馬種務從曆辦兩帶遊戲適畫圖鍵寫訴隊虛構據處錯決嗎記輸費暫殺備丟須關閉離擊鎖機碼編郵筆錢與確認強顯價薦結鈕裝雙雲邊剛誤調長詳難識標攔餘書傳準於聲號輕掃維觸張鬆況緒狀態註聽麥風擬棄隱繫統兒檔詞勞夠擋們體雜環僅參學習團靜獨終講議誌較壓當條鏈實佈將執慣燈氣劃銷線歐亞驟頻規則層屬護純報際類儲銀車樓櫃順預穩貓堅進組測驗尋藍牆監總東廢紙簍頂輯員專敗響鈴輪衝賽攤亂橋樹圓場餵寶藥澆談術憶箏飛諾頓飯戰橫塊醫買鵝紐覺倫湯醬樂陳見館陣閒媽雞稅";
+  var WORDS = [["天後到", "天后到"], ["恢複。", "恢復。"], ["恢複之", "恢復之"], ["恢複到", "恢復到"], ["恢複撤", "恢復撤"], ["恢複", "恢復"], ["批準，", "批准，"], ["機繫統", "機系統"], [" 裡加", " 里加"], ["阿裡巴", "阿里巴"], ["本裡有", "本里有"], ["修複它", "修復它"], ["我了解", "我瞭解"], ["批準的", "批准的"], ["加裡面", "加里面"], ["本裡沒", "本里沒"], ["“繫統", "“系統"], ["專註樹", "專注樹"], ["專註計", "專注計"], ["次餵寶", "次喂寶"], ["一只風", "一隻風"], ["一只", "一隻"], ["臺", "台"], ["賬", "帳"], ["版本里", "版本裡"], ["加里面", "加裡面"], ["喂寶", "餵寶"], ["“", "「"], ["”", "」"], ["它的文件", "它的檔案"], ["某個文件", "某個檔案"], ["事的文件", "事的檔案"], ["卡片的文件", "卡片的檔案"], ["詞語的文件", "詞語的檔案"], ["演講的文件", "演講的檔案"], ["小文件", "小檔案"], ["普通文件", "普通檔案"], ["兩個文件", "兩個檔案"], ["版本的文件", "版本的檔案"], ["文件夾", "資料夾"], ["文件名", "檔名"], ["設置文件", "設定檔"], ["啟動文件", "啟動檔"], ["日誌文件", "記錄檔"], ["下載的文件", "下載的檔案"], ["下載裡的文件", "下載裡的檔案"], ["保存連接的文件", "儲存連接的檔案"], ["程序", "程式"], ["殺毒軟件", "防毒軟體"], ["軟件", "軟體"], ["寫代碼", "寫程式"], ["的代碼、", "的程式碼、"], ["和代碼", "和程式碼"], ["有代碼", "有程式碼"], ["移動數據", "行動網路"], ["互聯網", "網際網路"], ["局域網絡", "區域網路"], ["局域網", "區域網路"], ["本地網絡", "區域網路"], ["專用網絡", "私人網路"], ["防火牆和網絡保護", "防火牆與網路保護"], ["網絡訪問", "網路存取"], ["訪問 hugg", "存取 hugg"], ["網絡連接", "網路連線"], ["加密連接", "加密連線"], ["未連接", "未連線"], ["網絡", "網路"], ["數據", "資料"], ["服務器", "伺服器"], ["屏幕", "螢幕"], ["內存", "記憶體"], ["磁盤", "磁碟"], ["硬盤", "硬碟"], ["解壓縮包", "解壓縮檔"], ["壓縮包", "壓縮檔"], ["卸載", "解除安裝"], ["日曆", "行事曆"], ["俯臥撐", "伏地挺身"], ["命令行", "命令列"], ["當前", "目前"], ["獲取", "取得"], ["芯片", "晶片"], ["端口", "連接埠"], ["傳感器", "感測器"], ["設備", "裝置"], ["窗口", "視窗"], ["菜單", "選單"], ["字符", "字元"], ["鏈接", "連結"], ["信息", "資訊"], ["消息", "訊息"], ["密鑰", "金鑰"], ["令牌", "權杖"], ["登錄", "登入"], ["用戶名", "使用者名稱"], ["用戶", "使用者"], ["保存", "儲存"], ["設置", "設定"], ["加載", "載入"], ["粘貼", "貼上"], ["發送", "傳送"], ["添加", "新增"], ["創建", "建立"], ["查找", "搜尋"], ["搜索", "搜尋"], ["純文本", "純文字"], ["單詞", "單字"], ["語音識別", "語音辨識"], ["文檔", "文件"], ["聯繫", "聯絡"], ["撤銷", "復原"], ["重置", "重設"], ["共享", "共用"], ["通過", "透過"], ["透過防火牆", "通過防火牆"], ["運行", "執行"], ["合同", "合約"], ["許可條款", "授權條款"], ["許可寫明", "授權寫明"], ["鎖屏", "鎖定"], ["雲服務", "雲端服務"], ["重啟", "重新啟動"], ["攝像頭", "相機"], ["充值", "儲值"], ["套餐", "方案"], ["幻燈片", "投影片"], ["乒乓球", "桌球"], ["土豆", "馬鈴薯"], ["快捷方式", "捷徑"], ["個二維碼", "個 QR 碼"], ["描二維碼", "描 QR 碼"], ["次二維碼", "次 QR 碼"], ["的二維碼", "的 QR 碼"], ["把二維碼", "把 QR 碼"], ["起二維碼", "起 QR 碼"], ["有二維碼", "有 QR 碼"], ["示二維碼", "示 QR 碼"], ["到二維碼", "到 QR 碼"], ["二維碼", "QR 碼"], ["示例", "範例"], ["後台", "背景"], ["記事功能", "筆記功能"], ["你的記事", "你的筆記"], ["開啟記事", "開啟筆記"], ["全部記事", "全部筆記"], ["儲存記事", "儲存筆記"], ["條記事", "條筆記"], ["（記事", "（筆記"], ["地址", "網址"], ["銀行卡", "金融卡"], ["每屏", "每個畫面"], ["普通話", "國語"], ["計劃", "計畫"], ["你的文件", "你的檔案"], ["應用的文件", "應用的檔案"], ["應用的一個文件", "應用的一個檔案"], ["應用的某個文件", "應用的某個檔案"], ["開關的文件", "開關的檔案"], ["隱私與安全性", "隱私權與安全性"], ["安全中心", "安全性"], ["聚焦", "Spotlight"], ["廢紙簍", "垃圾桶"], ["終端機", "終端"], ["終端", "終端機"], ["實用工具", "工具程式"]];
+  var MAP = new Map([...FROM].map((c, i) => [c, [...TO][i]]));
+  var traditional = (text) => WORDS.reduce((t, [a, b]) => t.split(a).join(b), [...String(text)].map((c) => MAP.get(c) ?? c).join(""));
+
+  // ../../../../../../home/user/CanUEven/bridge/glasses/language.js
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var DAY = new RegExp(`^(${MONTHS.join("|")}) (\\d+), (\\d{4})$`);
+
+  // ../../../../../../home/user/CanUEven/bridge/panel/rows.js
+  var make = (tag, props = {}, ...inside) => {
+    const el = Object.assign(document.createElement(tag), props);
+    el.append(...inside);
+    return el;
+  };
+
+  // ../../../../../../home/user/CanUEven/bridge/panel/leaving.js
+  var PRODUCT = { openai: ["ChatGPT", "OpenAI"], anthropic: ["Claude", "Anthropic"], copilot: ["GitHub Copilot", "GitHub"] };
+  var WORDS2 = {
+    en: {
+      title: (p) => `With ${p}, assume nothing is private`,
+      goes: (p, c) => `LM Studio keeps your questions on this computer. ${p} does not: what you ask or say to it goes to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
+      builds: (p, c) => `LM Studio builds your apps on this computer. ${p} does not: what you say an app should do, and its code, go to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
+      other: (p, c) => `What you ask or say now goes to ${c} over the internet, and ${c}'s terms decide what it keeps.`,
+      // only the model that builds apps goes from one company to another: the questions stay where they are
+      moves: (p, c) => `What you say an app should do, and its code, now go to ${c} over the internet, and ${c}'s terms decide what it keeps. Your questions go where they went before.`,
+      never: "Papers and pictures are never sent. What an app saved can go along when that app asks the AI, or when you tap Send.",
+      unsent: "Papers and pictures are never sent.",
+      // GitHub Copilot: two companies get the words, and what an app saved goes along only with that app's own question
+      copilot: {
+        goes: "LM Studio keeps your questions on this computer. GitHub Copilot does not: what you ask or say to it goes to GitHub over the internet, and from there to the company that made the model. Their terms decide what they keep, and GitHub does not say clearly for how long.",
+        builds: "LM Studio builds your apps on this computer. GitHub Copilot does not: what you say an app should do, and its code, go to GitHub over the internet, and from there to the company that made the model. Their terms decide what they keep, and GitHub does not say clearly for how long.",
+        other: "What you ask or say now goes to GitHub over the internet, and from there to the company that made the model. Their terms decide what they keep, and GitHub does not say clearly for how long.",
+        moves: "What you say an app should do, and its code, now go to GitHub over the internet, and from there to the company that made the model. Their terms decide what they keep, and GitHub does not say clearly for how long. Your questions go where they went before.",
+        costs: "It uses your Copilot allowance, or your company's, and extra use may cost money. At work, ask IT first.",
+        trains: TRAINS,
+        never: "Papers and pictures are never sent. What an app saved can go along when that app asks the AI."
+      },
+      first: "Delete personal info first?",
+      already: "Delete personal info?",
+      all: "All of it",
+      gone: "Deleted from this computer. This cannot be undone.",
+      stay: (p) => `Stay with ${p}`,
+      same: "Change nothing",
+      use: (p) => `Use ${p}`,
+      both: (p) => `Delete what I ticked and use ${p}`,
+      nothing: (words2) => `${words2}, delete nothing`,
+      del: "Delete what I ticked",
+      keep: "Keep it as it is",
+      back: "Back to LM Studio",
+      also: {
+        talk: () => "This conversation",
+        texts: (n) => `${n} ${n === 1 ? "text" : "texts"} waiting on Home`,
+        along: (n) => `${n} ${n === 1 ? "text" : "texts"} you took along`,
+        appReminders: (n) => `${n} ${n === 1 ? "reminder" : "reminders"} set by an app`,
+        building: (n) => `${n} ${n === 1 ? "app" : "apps"} being built`,
+        picture: () => "the picture in use"
+      },
+      withGlasses: (names) => names.length > 1 ? `${names.join(", ")}, and any timers, lists and steps on the glasses` : `${names[0]}, and any timers and lists on the glasses`,
+      wait: "One moment...",
+      failed: (names) => `Not switched. Still on this computer: ${names}.`,
+      left: (names) => `Still on this computer: ${names}.`,
+      unread: "cannot be read",
+      and: ", ",
+      talk: "This conversation, and any timers and lists on the glasses",
+      notes: "Notes and remembered lines",
+      reminders: "Reminders for other days",
+      talks: "Your talks",
+      apps: "What your apps saved",
+      words: "My words",
+      papers: "Your papers",
+      cards: "Your cards",
+      count: { talk: ["question", "questions"], notes: ["note", "notes"], reminders: ["reminder", "reminders"], talks: ["talk", "talks"], apps: ["app", "apps"], words: ["word", "words"], papers: ["paper", "papers"], cards: ["set", "sets"] }
+    },
+    zh: {
+      title: (p) => `使用 ${p}，请当作没有任何隐私`,
+      goes: (p, c) => `LM Studio 把你的问题留在这台电脑上。${p} 不是这样：你问的、说的内容会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
+      builds: (p, c) => `LM Studio 在这台电脑上制作应用。${p} 不是这样：你对应用的要求和应用的代码会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
+      other: (p, c) => `今后你问的、说的内容会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。`,
+      moves: (p, c) => `今后你对应用的要求和应用的代码会经互联网发送给 ${c}，保留什么由 ${c} 的条款决定。你的提问去哪里不变。`,
+      never: "文件和图片绝不会发送。应用向 AI 提问时，或你点“发送”时，应用里保存的内容可能一起发送。",
+      unsent: "文件和图片绝不会发送。",
+      copilot: {
+        goes: "LM Studio 把你的问题留在这台电脑上。GitHub Copilot 不是这样：你问的、说的内容会经互联网发送给 GitHub，再转给制作模型的公司。保留什么由它们的条款决定，GitHub 没有说清楚会保留多久。",
+        builds: "LM Studio 在这台电脑上制作应用。GitHub Copilot 不是这样：你对应用的要求和应用的代码会经互联网发送给 GitHub，再转给制作模型的公司。保留什么由它们的条款决定，GitHub 没有说清楚会保留多久。",
+        other: "今后你问的、说的内容会经互联网发送给 GitHub，再转给制作模型的公司。保留什么由它们的条款决定，GitHub 没有说清楚会保留多久。",
+        moves: "今后你对应用的要求和应用的代码会经互联网发送给 GitHub，再转给制作模型的公司。保留什么由它们的条款决定，GitHub 没有说清楚会保留多久。你的提问去哪里不变。",
+        costs: "它会用掉你或你公司的 Copilot 额度，超出后可能要付费。在公司使用前，请先问 IT 部门。",
+        trains: COPILOT_ZH[TRAINS],
+        never: "文件和图片绝不会发送。应用向 AI 提问时，应用里保存的内容可能一起发送。"
+      },
+      first: "要先删除个人信息吗？",
+      already: "要删除个人信息吗？",
+      all: "全部",
+      gone: "从这台电脑上删除，无法恢复。",
+      stay: (p) => `继续用 ${p}`,
+      same: "什么都不改",
+      use: (p) => `使用 ${p}`,
+      both: (p) => `删除勾选的并使用 ${p}`,
+      nothing: (words2) => `${words2}，什么都不删`,
+      del: "删除勾选的",
+      keep: "保持原样",
+      back: "改回 LM Studio",
+      also: { talk: () => "本次对话", texts: (n) => `${n} 段在主页等着的文字`, along: (n) => `${n} 段随身带着的内容`, appReminders: (n) => `${n} 个应用设的提醒`, building: (n) => `${n} 个正在制作的应用`, picture: () => "正在使用的图片" },
+      withGlasses: (names) => names.length > 1 ? `${names.join("、")}，以及眼镜上的计时、清单和步骤` : `${names[0]}，以及眼镜上的计时和清单`,
+      wait: "请稍候……",
+      failed: (names) => `没有切换。这些还在电脑上：${names}。`,
+      left: (names) => `这些还在电脑上：${names}。`,
+      unread: "无法读取",
+      and: "、",
+      talk: "本次对话，以及眼镜上的计时和清单",
+      notes: "笔记和记住的话",
+      reminders: "其他日子的提醒",
+      talks: "你的讲稿",
+      apps: "应用里保存的内容",
+      words: "我的词语",
+      papers: "你的文件",
+      cards: "你的卡片",
+      count: { talk: "个问题", notes: "条", reminders: "个提醒", talks: "篇", apps: "个应用", words: "个词语", papers: "份", cards: "组" }
+    }
+  };
+  function holdings({ get, post }) {
+    const gone = async (name, body) => {
+      const got = await post(name, body);
+      if (got?.left) throw new Error("left");
+    };
+    const each = (name, ids) => async () => {
+      for (const id of ids) await post(name, { id });
+    };
+    return Promise.all([
+      // forget everything: the timers and lists live on the glasses, which this computer cannot count, so this row is always there
+      // forget everything: the timers and lists live on the phone, which this computer cannot count, so this line is always there
+      get("holding").then((h) => ({ id: "talk", n: h.questions, more: ["texts", "along", "appReminders", "building", "picture"].filter((k) => h[k]).map((k) => [k, Number(h[k])]), wipe: () => post("holding/forget", {}) })),
+      ...[
+        ["notes", "pc/kept", (d) => d.items.map((i) => i.id), (ids) => () => gone("pc/kept-delete-all", { ids })],
+        ["reminders", "pc/reminders", (d) => d.ids, (ids) => () => gone("pc/reminders-clear", { ids })],
+        ["talks", "pc/stage-talks", (d) => d.talks.map((t) => t.id), (ids) => each("pc/stage-delete", ids)],
+        ["apps", "pc/glassapps", (d) => d.apps.filter((a) => a.kept > 0).map((a) => a.id), (ids) => each("pc/glassapp-forget", ids)],
+        ["words", "pc/words", (d) => d.words.map((w) => w.word), (words2) => async () => {
+          await post("pc/words", { removeAll: true, words: words2 });
+        }],
+        ["papers", "pc/papers", (d) => d.papers.map((p) => p.id), (ids) => () => gone("pc/papers-clear", { ids })],
+        ["cards", "pc/cards", (d) => d.sets.map((s) => s.id), (ids) => () => post("pc/cards-delete", { ids })]
+      ].map(([id, route, ids, wipe]) => get(route).then((d) => {
+        const list = ids(d);
+        return list.length ? { id, n: list.length, wipe: wipe(list) } : null;
+      }, () => ({ id, n: 0, unread: true })))
+    ]).then((rows) => rows.filter(Boolean));
+  }
+  var showing = /* @__PURE__ */ new WeakSet();
+  function leaving(asked) {
+    const page = globalThis.document;
+    if (showing.has(page)) return Promise.resolve(null);
+    showing.add(page);
+    return screen(asked).finally(() => showing.delete(page));
+  }
+  function screen({ to, local = true, from = local ? "lmstudio" : "", builds = false, info = false, language = "en", get, post, check, forgotten }) {
+    const zh = language !== "en", W = WORDS2[zh ? "zh" : "en"], text = (s) => language === "zh-Hant" ? traditional(s) : s;
+    const [product, company] = PRODUCT[to], now = from === "lmstudio" ? "LM Studio" : PRODUCT[from]?.[0], staying = now ? W.stay(now) : W.same;
+    return new Promise((done) => {
+      const box = make("dialog", { className: "leaving" }), title = make("h3", { id: "leaving-title", textContent: text(W.title(product)) });
+      box.setAttribute("aria-labelledby", "leaving-title");
+      box.translate = false;
+      const button = (words2, className = "btn") => make("button", { type: "button", className, textContent: text(words2) });
+      const stay = button(info ? W.keep : staying, "btn next"), use = info ? button(W.back) : button(W.use(product)), both = button("");
+      stay.autofocus = true;
+      both.hidden = true;
+      const part = make("div", {}), note = make("p", { className: "small" });
+      note.setAttribute("role", "status");
+      note.hidden = true;
+      let rows = [], ticks = [], all, busy = false, ended = false;
+      const picked = () => rows.filter((r, i) => ticks[i]?.checked);
+      const drawButtons = () => {
+        const some = picked();
+        both.hidden = !some.length;
+        both.textContent = text(info ? W.del : W.both(product));
+        for (const [b, words2] of info ? [[stay, W.keep], [use, W.back]] : [[use, W.use(product)]]) b.textContent = text(some.length ? W.nothing(words2) : words2);
+        if (all) all.checked = ticks.every((t) => t.checked || t.disabled) && some.length > 0;
+      };
+      const line = (words2, more2) => {
+        const tick = make("input", { type: "checkbox" });
+        return [tick, make("label", { className: "option" }, tick, make("span", { textContent: text(more2 ? `${words2} · ${more2}` : words2) }))];
+      };
+      const counted = (r) => r.unread ? W.unread : !r.n ? "" : zh ? `${r.n} ${W.count[r.id]}` : `${r.n} ${W.count[r.id][r.n === 1 ? 0 : 1]}`;
+      const name = (r) => r.id === "talk" ? W.withGlasses(["talk", ...(r.more ?? []).map(([k]) => k)].map((k) => W.also[k](r.more?.find(([x]) => x === k)?.[1]))) : W[r.id];
+      async function draw() {
+        try {
+          rows = await holdings({ get, post });
+        } catch {
+          rows = [];
+        }
+        ticks = [];
+        all = null;
+        if (!rows.length) return part.replaceChildren();
+        const lines = rows.map((r) => {
+          const [tick, label2] = line(name(r), counted(r));
+          tick.disabled = Boolean(r.unread);
+          tick.dataset.id = r.id;
+          tick.onchange = drawButtons;
+          ticks.push(tick);
+          return label2;
+        });
+        const [every, label] = line(W.all);
+        all = every;
+        all.dataset.id = "all";
+        all.onchange = () => {
+          for (const t of ticks) if (!t.disabled) t.checked = all.checked;
+          drawButtons();
+        };
+        part.replaceChildren(make("h4", { textContent: text(info ? W.already : W.first) }), ...lines, label, make("p", { className: "small soft", textContent: text(W.gone) }));
+        drawButtons();
+      }
+      const end = (answer) => {
+        if (ended) return;
+        ended = true;
+        box.onclose = null;
+        box.close?.();
+        box.remove();
+        done(answer);
+      };
+      async function wipe() {
+        const failed = [];
+        let talk = false;
+        for (const r of picked()) {
+          try {
+            await r.wipe();
+            if (r.id === "talk") talk = true;
+          } catch {
+            failed.push(name(r));
+          }
+        }
+        if (talk) forgotten?.();
+        return failed;
+      }
+      async function go(answer, deleting) {
+        if (busy) return;
+        busy = true;
+        for (const b of [stay, use, both]) b.setAttribute("aria-disabled", "true");
+        let failed = [];
+        if (deleting) {
+          note.hidden = false;
+          note.textContent = text(W.wait);
+          try {
+            await check?.();
+            failed = await wipe();
+          } catch (e) {
+            note.textContent = e.message;
+            busy = false;
+            for (const b of [stay, use, both]) b.removeAttribute("aria-disabled");
+            return;
+          }
+        }
+        busy = false;
+        for (const b of [stay, use, both]) b.removeAttribute("aria-disabled");
+        if (!failed.length) return end(answer);
+        note.hidden = false;
+        note.textContent = text((info ? W.left : W.failed)(failed.join(W.and)));
+        await draw();
+      }
+      stay.onclick = () => go(info ? "keep" : false);
+      use.onclick = (e) => {
+        if (!(e?.detail > 1)) go(info ? "back" : true);
+      };
+      both.onclick = (e) => {
+        if (!(e?.detail > 1)) go(info ? "keep" : true, true);
+      };
+      box.oncancel = (e) => {
+        e?.preventDefault?.();
+        if (!busy) end(info ? null : false);
+      };
+      box.onclose = () => end(info ? null : false);
+      const way = !local ? builds ? "moves" : "other" : builds ? "builds" : "goes", more = to === "copilot" ? W.copilot : null;
+      const said = make("p", { textContent: text(more ? more[way] : W[way](product, company)) });
+      box.append(title, said, ...more ? [make("p", { textContent: text(more.costs) }), make("p", { textContent: text(more.trains) })] : [], make("p", { className: "small soft", textContent: text(builds ? W.unsent : (more ?? W).never) }), part, note, make("div", { className: "buttons" }, stay, use, both));
+      const open = () => {
+        document.body.append(box);
+        box.showModal();
+        stay.focus();
+      };
+      if (local) draw().then(open);
+      else open();
+    });
+  }
+
+  // entry.mjs
+  var lang = () => document.documentElement.lang.startsWith("zh") ? "zh" : "en";
+  window.kit = {
+    lang,
+    // the real screen, as a fresh copy shows it. to: 'openai' | 'anthropic' | 'copilot'. Answers true ("Use ...") or false (stay, Esc)
+    warn: (to) => leaving({ to, local: true, language: lang(), get: async (r) => r === "holding" ? { questions: 0 } : r === "pc/kept" ? { items: [] } : r === "pc/reminders" ? { ids: [] } : r === "pc/stage-talks" ? { talks: [] } : r === "pc/glassapps" ? { apps: [] } : r === "pc/words" ? { words: [] } : r === "pc/papers" ? { papers: [] } : { sets: [] }, post: async () => ({}), check: async () => {
+    } }),
+    // both languages: every element with data-en and data-zh is written again
+    speak(l) {
+      document.documentElement.lang = l === "zh" ? "zh-Hans" : "en";
+      for (const e of document.querySelectorAll("[data-en]")) {
+        const t = e.dataset[l === "zh" ? "zh" : "en"];
+        if (e.placeholder !== void 0 && e.tagName === "INPUT") e.placeholder = t;
+        else e.innerHTML = t;
+      }
+      dispatchEvent(new CustomEvent("spoke", { detail: l }));
+    }
+  };
+  var seen = /* @__PURE__ */ new Set();
+  var words = 0;
+  var steps = [];
+  var count = (t) => (t.match(/[A-Za-z0-9][\w'’.-]*/g)?.length ?? 0) + Math.round((t.match(/[\u4e00-\u9fff]/g)?.length ?? 0) / 1.7);
+  function look() {
+    for (const line of (document.querySelector("dialog[open]") ?? document.querySelector("main")).innerText.split("\n")) {
+      const t = line.trim();
+      if (t && !seen.has(t)) {
+        seen.add(t);
+        words += count(t);
+      }
+    }
+  }
+  var last = 0;
+  addEventListener("click", (e) => {
+    if (!e.isTrusted || e.timeStamp - last < 40) return;
+    last = e.timeStamp;
+    const at = e.target.closest("button,a,label,summary,select");
+    if (at) steps.push(at.innerText?.trim().split("\n")[0] || at.tagName);
+    setTimeout(look, 250);
+  }, true);
+  addEventListener("change", (e) => {
+    if (e.isTrusted && e.target.matches("input:not([type=radio]):not([type=checkbox]),select")) steps.push(`typed or picked: ${e.target.placeholder || e.target.id}`);
+  }, true);
+  setTimeout(look, 400);
+  window.kit.counted = () => {
+    look();
+    return { presses: steps.length, words, steps: [...steps] };
+  };
+  window.kit.ask = Object.fromEntries(new URLSearchParams(location.search));
+  addEventListener("DOMContentLoaded", () => {
+    const q = new URLSearchParams(location.search);
+    kit.speak(q.get("lang") === "zh" ? "zh" : "en");
+  });
+})();
+</script>
+<style>
+  /* the one question: three choices beside each other */
+  .who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; margin-top: 32px; }
+  .who.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+  .who .option { padding: 8px 0; align-content: start; } .who small { text-wrap: pretty; }
+
+  /* the picture: places on one line, the AI as a circle that stands where the answer is made */
+  .way { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 24px; margin-top: 64px; --ai: 40px; }
+  .way li { position: relative; }
+  .way .draw { position: relative; height: 84px; width: var(--w); display: flex; align-items: center; }
+  .way svg { display: block; width: 100%; height: auto; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .glasses { --w: 104px; } .phone { --w: 44px; } .computer { --w: 124px; } .company { --w: 74px; }
+  .way b { display: block; margin-top: 12px; }
+  .way .fact { display: block; font-size: .875rem; line-height: 1.25rem; color: var(--soft); text-wrap: pretty; }
+  .ai { position: absolute; left: 50%; top: var(--y); width: var(--ai); height: var(--ai); margin: calc(var(--ai) / -2); border-radius: 50%; display: grid; place-items: center;
+    font: 600 14px/1 var(--font); color: var(--ink); background: var(--paper); border: 2px dashed var(--edge); }
+  .ai.on { color: var(--paper); background: var(--ink); border: 2px solid var(--ink); }
+  .ai.filling { border: 0; background: conic-gradient(var(--ink) calc(var(--full, 0) * 1%), var(--fill-over) 0); } .ai.filling::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--paper); } .ai span { position: relative; }
+  .computer .ai { --y: 41%; } .company .ai { --y: 35%; }
+  /* two lines between two places: there, and back */
+  .link { position: absolute; top: 42px; left: calc(var(--w) + 12px); right: -12px; font-size: .875rem; line-height: 1.25rem; }
+  .link i { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--edge); }
+  .link i::after { content: ""; position: absolute; width: 7px; height: 7px; border: solid var(--edge); border-width: 2px 2px 0 0; top: -5px; }
+  .link .go { top: -7px; } .link .come { top: 5px; }
+  .link .go::after { right: 0; transform: rotate(45deg); } .link .come::after { left: 0; transform: rotate(-135deg); }
+  .link span { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; bottom: 12px; } .link .down { bottom: auto; top: 12px; color: var(--soft); }
+  .link.maybe i { border-top-style: dashed; }
+  .link i::before { content: ""; position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); top: -5px; left: 0; opacity: 0; }
+  .play .link i::before { animation: along .42s linear calc(var(--n) * .4s + .3s); } .play .link .come::before { animation-name: back; }
+  @keyframes along { from { left: 0; opacity: 1; } to { left: calc(100% - 8px); opacity: 1; } }
+  @keyframes back { from { left: calc(100% - 8px); opacity: 1; } to { left: 0; opacity: 1; } }
+  /* what Even sends on is not known: a broken line that ends in its name and a question mark */
+  .unknown { position: absolute; left: calc(var(--w) / 2 - 1px); bottom: 100%; height: 14px; border-left: 2px dashed var(--edge); }
+  .unknown::before { content: "Even?"; position: absolute; bottom: 100%; left: -1px; transform: translateX(-50%); font: 600 .875rem/1.25rem var(--font); }
+  .legend { display: none; font-size: .875rem; line-height: 1.25rem; color: var(--soft); max-width: 44em; } .legend.always { display: block; margin-top: 24px; }
+
+  .more { margin-top: 32px; max-width: 38em; } .more > p + p { margin-top: 8px; } .more .buttons, .row { gap: 4px 20px; } .more > .buttons { margin-top: 20px; }
+  #help, #key-note { margin-top: 8px; } #key-note { color: var(--stop); } #key-note:empty { display: none; } #key-part + p { margin-top: 16px; }
+  #note:not([hidden]) + #key-part:not([hidden]) { margin-top: 12px; }
+  button.text { min-height: 44px; }
+
+  .show { max-width: 640px; margin-top: 32px; }
+  .show .words { white-space: normal; text-wrap: pretty; display: flex; flex-direction: column; justify-content: center; }
+  .show .dim { opacity: .72; font-size: 1.25rem; line-height: 1.875rem; margin-bottom: 8px; }
+  .show .clock { font: 600 5rem/1.2 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .says { max-width: 640px; margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .ask { max-width: 640px; margin-top: 16px; } .ask .field { margin: 0; }
+  .ask input:not(:placeholder-shown) + .btn { background: var(--next); color: var(--on-next); }
+  .screen:has(.ask input:not(:placeholder-shown)) .row .next { background: var(--fill); color: var(--ink); }        /* one blue button in view */
+  .under { margin-top: 12px; }
+  .nowhere { max-width: 640px; margin-top: 16px; } .nowhere .btn { margin-top: 12px; }
+
+  .bar { height: 4px; border-radius: 2px; background: var(--fill-over); overflow: hidden; } .bar i { display: block; height: 100%; width: calc(var(--full) * 1%); background: var(--ink); transition: width var(--move) linear; }
+  .going { max-width: 34em; margin-top: 40px; min-height: 76px; } .going > p { margin-top: 12px; } .going .job { min-height: 0; align-items: flex-start; } .going .spin { margin-top: 3px; }
+  .setup ~ .ask, .setup ~ .did { margin-top: 48px; } .setup ~ .show:not([hidden]) ~ .ask { margin-top: 16px; }
+  .phone-code { grid-template-rows: auto 1fr; } .phone-code .scan { grid-column: 2; grid-row: 1 / span 2; } .phone-code .even { max-width: 36em; margin-top: 16px; }
+  .setup > div > p { margin-top: 16px; } .phone-code .even p { margin-top: 0; } .phone-code .even p + p { margin-top: 4px; } .setup h2 + p { margin-top: 12px; } .code + p { margin-top: 16px; }
+  #hear-more { margin-left: 32px; } #hear-more .btn { margin: 0; } #hear-more .buttons { margin-top: 8px; }
+  .parts { display: grid; gap: 48px; margin-top: 48px; } .parts .pair > div > p { margin-top: 4px; } .parts .btn { margin-top: 16px; } .parts .pair > div > p.under, #looked { margin-top: 8px; } .parts .in-pair { max-width: 34em; }
+  .ink { color: var(--ink); }
+
+  /* the first screen has no menu: the language stands in its place */
+  .first .menu, .first .menu-open { display: none; } .first .rail footer { margin-top: 0; font-size: 1rem; } .first .lang { color: var(--ink); min-height: 44px; min-width: 44px; margin-top: -8px; }
+
+  /* where four places do not fit beside their words, the picture is small and the words stand under it */
+  @media (max-width: 1140px) {
+    .way { display: flex; column-gap: 0; margin: 32px 0 0; padding-bottom: 24px; --ai: 26px; }
+    .way li { flex: 1 1 var(--w); } .way li:last-child { flex: none; }
+    .glasses { --w: 60px; } .phone { --w: 25px; } .computer { --w: 64px; } .company { --w: 40px; }
+    .way .draw { height: 48px; } .way .fact { display: none; } .link .down { top: 9px; bottom: auto; } .ai { font-size: 11px; }
+    .way b { position: absolute; top: 100%; left: calc(var(--w) / 2); transform: translateX(-50%); margin-top: 4px; font-size: min(.875rem, 4.4vw); line-height: 1.25rem; font-weight: 400; white-space: nowrap; }
+    .way .glasses b { left: 0; transform: none; } .way li:last-child b { left: auto; right: 0; transform: none; }
+    .link { top: 24px; left: calc(var(--w) + 8px); right: 8px; } .link span { bottom: 9px; font-size: min(.875rem, 4.4vw); }
+    .unknown { height: 8px; }
+    .legend, .legend.always { display: block; margin-top: 8px; } .legend + .legend { margin-top: 4px; }
+  }
+  @media (max-width: 370px) { .link span { display: none; } }
+  @media (max-width: 800px) {
+    .rail footer { display: block !important; position: absolute; right: 40px; top: 12px; margin: 0; } .first .rail footer { right: 0; }
+    .lang { display: block !important; min-height: 3rem; min-width: 44px; margin: 0 !important; text-align: right; font-size: 1rem; }
+    .first main { padding-top: 12px; }
+    .who, .who.four { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 12px; }
+    .more { margin-top: 12px; } .more > .buttons { margin-top: 12px; } .who .option { padding: 6px 0; }
+    .show { margin-top: 24px; } .show .clock { font-size: 3.5rem; } .show .dim { font-size: 1rem; line-height: 1.5rem; margin-bottom: 4px; }
+    .menu::before { left: -18px !important; } .first main { padding-bottom: 24px; } .phone-code ~ .row { margin-bottom: -24px; } .way:has(.company) .down { display: none; }
+    .wait .picture { padding-top: 16px; } .going .row { margin-left: 0 !important; }
+    .phone-code { row-gap: 16px; margin-top: 16px; } .phone-code .scan { grid-column: auto; grid-row: auto; } .phone-code .numbers { display: grid; gap: 8px; } .phone-code .numbers li { margin: 0; padding-block: 0; } .phone-code + .row { margin-top: 16px; }
+    .scan { display: grid; grid-template-columns: 188px 1fr; gap: 16px; align-items: center; } .scan .code { width: 188px; } .scan p { margin: 0 !important; } .phone-code .even { margin: 0; }
+    .going { margin-top: 32px; } .parts { gap: 40px; margin-top: 32px; } .parts .pair { row-gap: 8px; }
+  }
+  @media (forced-colors: active) { .ai.on, .bar i { background: Highlight; color: HighlightText; forced-color-adjust: none; } }
+</style></head>
+<body class="first">
+<nav class="rail" aria-label="CanUEven"><span class="name"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v6a6 6 0 0 0 12 0V2M5 7h6"/></svg>CanUEven</span>
+  <button type="button" class="menu-open" aria-expanded="false" data-label-en="Menu" data-label-zh="菜单"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h14M3 13h14"/></svg></button>
+  <div class="menu"><button type="button" data-do="home" data-en="Home" data-zh="首页"></button><button type="button" data-do="settings" data-en="Settings" data-zh="设置"></button></div>
+  <footer class="small"><button type="button" class="soft lang" onclick="kit.speak(kit.lang()==='zh'?'en':'zh')" data-en="中文" data-zh="English"></button></footer></nav>
+<main></main>
+<p id="say" class="sr-only" role="status"></p>
+<script>
+const $ = (s, at = document) => at.querySelector(s), main = $('main');
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+// words in both languages: kit.speak writes every [data-en] again. A number and its unit stay on one line
+const tidy = (s) => s.replace(/Wi-Fi/g, 'Wi-\u2060Fi').replace(/(\d) (MB|GB)/g, '$1\u00a0$2').replace(/(LM|Scan|Even) (Studio|QR|Hub)/g, '$1\u00a0$2');
+const now = (en, zh) => tidy(kit.lang() === 'zh' ? zh : en);
+const T = (en, zh, tag = 'span', more = '') => `<${tag} ${more} data-en="${esc(tidy(en))}" data-zh="${esc(tidy(zh))}">${now(en, zh)}</${tag}>`;
+const P = (en, zh, c = '') => T(en, zh, 'p', `class="${c}"`);
+const btn = (act, en, zh, next) => T(en, zh, 'button', `type="button" class="btn${next ? ' next' : ''}" data-do="${act}"`);
+const link = (act, en, zh) => T(en, zh, 'button', `type="button" class="text" data-do="${act}"`);
+const h1 = (en, zh) => T(en, zh, 'h1', 'tabindex="-1"');
+const put = (el, w) => { if (!el) return; el.hidden = !w; if (w) { el.dataset.en = tidy(w[0]); el.dataset.zh = tidy(w[1]); const t = now(...w); if (el.innerHTML !== t) el.innerHTML = t; } };
+const say = (en, zh) => { $('#say').textContent = now(en, zh); };
+
+const AI = {
+  lmstudio: { name: 'LM Studio' },
+  openai: { name: 'ChatGPT', firm: 'OpenAI', key: /^sk-(?!ant-)/, starts: 'sk-', at: 'platform.openai.com' },
+  anthropic: { name: 'Claude', firm: 'Anthropic', key: /^sk-ant-/, starts: 'sk-ant-', at: 'platform.claude.com' },
+  copilot: { name: 'GitHub Copilot', firm: 'GitHub', key: /^github_pat_/, starts: 'github_pat_', at: 'github.com' },
+};
+// who: what answers now ('' is nobody). want: LM Studio was pressed for and is not ready. pick: what is looked at on the first screen
+const old = kit.ask.from === '060';
+const S = { who: '', want: false, pick: 'lmstudio', lm: old || kit.ask.lm === 'running' ? 'ready' : 'none', full: 0, keys: {}, newKey: false, asked: old, scan: old, better: 'no', notes: false, had: false, note: null, said: null, typed: {}, items: [] };
+if (old) { S.who = AI[kit.ask.who] ? kit.ask.who : 'lmstudio'; if (S.who !== 'lmstudio') { S.keys[S.who] = true; S.lm = kit.ask.lm === 'running' ? 'ready' : 'none'; } }
+const goesTo = (id, zh) => (id === 'copilot' ? (zh ? 'GitHub 和制作模型的公司' : 'GitHub and the company that made the model') : AI[id].firm);
+
+/* ---- sentences that stand in more than one place ---- */
+const EVEN = ['Your voice and the answers pass through the Even app on your phone. Even does not say what it sends on.', '你的语音和回答都会经过手机上的 Even 应用。Even 没有说明会把哪些内容再发给别人。'];
+const WITHOUT = ['Timers, lists and the clock work without an AI. Questions are not answered.', '计时、清单和时钟不需要 AI，但还不能回答问题。'];
+const TYPE = ['Or type: what time is it?', '或者输入：现在几点？'];
+const SKY = ['Why is the sky blue?', '天空为什么是蓝色的？'];
+const gets = (id) => [`${goesTo(id).replace(/^./, (c) => c.toUpperCase())} ${id === 'copilot' ? 'get' : 'gets'} text, not your voice, with the last few questions and answers. What was sent stays sent.`, `${goesTo(id, 1)}${id === 'copilot' ? '' : ' '}收到的是文字，不是你的声音，还有最近几次问答。已发送的内容无法收回。`];
+const LOGS = ['LM Studio keeps log files with your questions here.', 'LM Studio 会把你的问题记在这里的日志文件中。'];
+const costs = (id) => (id === 'copilot' ? ['It uses up your Copilot plan.', '它会用掉你的 Copilot 额度。'] : [`${AI[id].firm} charges you for each question.`, `每问一次，${AI[id].firm} 都会收费。`]);
+const pays = (id) => (id === 'copilot' ? ['What you ask or say goes to GitHub and the company that made the model. It uses up your Copilot plan.', '你问的、说的都会发送给 GitHub 和制作模型的公司，并会用掉你的 Copilot 额度。'] : [`What you ask or say goes to ${AI[id].firm}. It charges you for each question.`, `你问的、说的都会发送给 ${AI[id].firm}，每问一次都会收费。`]);
+
+/* ---- the picture ---- */
+const DRAW = {
+  glasses: '<svg viewBox="0 0 104 44"><rect x="2" y="4" width="44" height="36" rx="13"/><rect x="58" y="4" width="44" height="36" rx="13"/><path d="M46 17q6-5 12 0"/><g fill="#000" stroke="none"><rect x="10" y="12" width="28" height="19" rx="3"/><rect x="66" y="12" width="28" height="19" rx="3"/></g><path stroke="var(--lens)" d="M15 18.5h18M15 24.5h11M71 18.5h18M71 24.5h11"/></svg>',
+  phone: '<svg viewBox="0 0 44 84"><rect x="2" y="2" width="40" height="80" rx="8"/><path d="M18 74h8"/></svg>',
+  computer: '<svg viewBox="0 0 124 84"><rect x="13" y="3" width="98" height="64" rx="6"/><path d="M2 78h120"/></svg>',
+  company: '<svg viewBox="0 0 74 84"><path d="M8 82V6a4 4 0 0 1 4-4h50a4 4 0 0 1 4 4v76M2 82h70M30 82V70h14v12"/><path d="M20 58h4M35 58h4M50 58h4"/></svg>',
+};
+function picture(el, who, sure, names) {
+  const firm = AI[who].firm, at = firm ? 'company' : 'computer', before = $('.ai', el)?.getBoundingClientRect();
+  const list = [['glasses', ['Glasses', '眼镜']], ['phone', ['Phone', '手机'], EVEN],
+    ['computer', ['This computer', '这台电脑'], firm ? ['Your voice becomes text here.', '语音在这里转成文字。'] : sure ? [`Your voice becomes text here, and the AI runs here. ${LOGS[0]}`, `语音在这里转成文字，AI 也在这里运行。${LOGS[1]}`] : [`Your voice becomes text here, and the AI will run here. ${LOGS[0]}`, `语音在这里转成文字，AI 也会在这里运行。${LOGS[1]}`]]];
+  if (firm) list.push(['company', [firm, firm], gets(who)]);
+  const n = list.length - 1;
+  el.innerHTML = `<ol class="way play" data-label-en="Where your words go" data-label-zh="你的话会去哪里">${list.map(([id, name, fact], i) => `<li class="${id}"><div class="draw" aria-hidden="true">${DRAW[id]}${id === 'phone' ? '<span class="unknown"></span>' : ''}${id === at ? `<span class="ai${sure ? ' on' : ''}"><span>AI</span></span>` : ''}</div>${
+    i < n ? `<div class="link${i === 2 && !sure ? ' maybe' : ''}" aria-hidden="true"><i class="go" style="--n:${i}"></i><i class="come" style="--n:${2 * n - i}"></i>${i === 2 ? T('text', '文字') : T('voice', '语音')}${T('answer', '回答', 'span', 'class="down"')}</div>` : ''}${T(...name, 'b')}${fact && !names ? T(...fact, 'span', 'class="fact"') : ''}</li>`).join('')}</ol>
+    ${P(...EVEN, `legend${names ? ' always' : ''}`)}${names ? '' : P(...(firm ? gets(who) : [`Your voice becomes text on this computer. ${LOGS[0]}`, `语音在这台电脑上转成文字。${LOGS[1]}`]), 'legend')}`;
+  labels(el);
+  const after = $('.ai', el).getBoundingClientRect();
+  if (before && !matchMedia('(prefers-reduced-motion: reduce)').matches && Math.abs(before.x - after.x) > 4)
+    $('.ai', el).animate([{ transform: `translate(${before.x - after.x}px, ${before.y - after.y}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+}
+
+/* ---- the one question ---- */
+let escaped = false; document.addEventListener('cancel', () => { escaped = true; }, true);
+let byHand = false;                 // chosen with the mouse: the key field is next
+addEventListener('pointerdown', () => { byHand = true; }); addEventListener('keydown', () => { byHand = false; });
+function choose() {
+  const again = S.four, one = (id, name, line) => `<label class="option"><input type="radio" name="who" value="${id}"${S.pick === id ? ' checked' : ''}><span>${T(...name)}${T(...line, 'small')}</span></label>`;
+  const cloud = (id) => one(id, [AI[id].name, AI[id].name], [`What you ask or say goes to ${AI[id].firm} as text. You need a key and pay for each question.`, `你问的、说的都会以文字发送给 ${AI[id].firm}。需要密钥，每问一次都要付费。`]);
+  main.innerHTML = `<section class="screen">${h1('Who answers you?', '谁来回答你？')}
+    <div class="who${again ? ' four' : ''}" role="radiogroup" data-label-en="Who answers you?" data-label-zh="谁来回答你？">
+    ${one('lmstudio', ['This computer', '这台电脑'], ['Free. No AI company gets your questions.', '免费。没有 AI 公司会收到你的问题。'])}${cloud('openai')}${cloud('anthropic')}${again ? one('copilot', ['GitHub Copilot', 'GitHub Copilot'], ['What you ask or say goes to GitHub and the company that made the model. You need a key and a program of about 110 MB.', '你问的、说的都会发送给 GitHub 和制作模型的公司。需要密钥和一个约 110 MB 的程序。']) : ''}</div>
+    <div class="picture"></div>
+    <form class="more" novalidate><p id="note" role="status" hidden></p>
+      <div id="key-part"><label class="sr-only" for="key" id="key-label"></label><div class="field plain"><input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="help key-note" data-en="" data-zh="" placeholder=""></div><p class="small soft" id="help"></p><p class="small" id="key-note" role="alert"></p></div>
+      <p id="need"></p><p id="work"></p>
+      <p class="buttons"><button type="submit" class="btn" id="go"></button><button type="button" class="text" id="other"></button></p></form></section>`;
+  main.querySelectorAll('[name=who]').forEach((r) => { r.onchange = () => { S.pick = r.value; S.newKey = false; S.note = null; $('#key').value = S.typed[S.pick] ?? ''; draw(); told(); if (byHand && !$('#key-part').hidden) setTimeout(() => $('#key')?.focus()); }; });
+  $('#key').oninput = () => {        // the key itself shows the company it belongs to
+    const v = $('#key').value.trim(), other = Object.keys(AI).find((id) => AI[id].key?.test(v)); wrong(null);
+    if (other && other !== S.pick && !'sk-ant-'.startsWith(v) && $(`[name=who][value=${other}]`)) { delete S.typed[S.pick]; S.pick = other; $(`[name=who][value=${other}]`).checked = true; draw(); S.note = [`This key is from ${AI[other].firm}, so ${AI[other].name} is chosen now.`, `这是 ${AI[other].firm} 的密钥，所以现在选择的是 ${AI[other].name}。`]; }
+    S.typed[S.pick] = $('#key').value; draw(true);
+  };
+  $('form.more').onsubmit = (e) => { e.preventDefault(); go(); };
+  $('#other').onclick = () => { if ($('#other').dataset.is === 'newkey') { S.newKey = true; draw(); $('#key').focus(); } else if (S.who) keep(); else DO.home(); };
+  draw();
+}
+const known = () => S.who === S.pick && !S.newKey;
+function draw(words) {
+  const p = S.pick, a = AI[p], keep = known(), key = a.firm && (S.newKey || !S.keys[p]), get = p === 'lmstudio' && !keep && S.lm !== 'ready', busy = get && S.want;
+  if (!words) picture($('.picture'), p, p === 'lmstudio' ? S.lm === 'ready' : keep);
+  put($('#note'), S.note); $('#key-part').hidden = !key;
+  if (key) {
+    const paste = [`Paste your key from ${a.firm}`, `粘贴 ${a.firm} 的密钥`]; put($('#key-label'), paste); $('#key').dataset.en = paste[0]; $('#key').dataset.zh = paste[1]; $('#key').placeholder = now(...paste);
+    put($('#help'), p === 'copilot' ? ['A key is a long password for programs, made at github.com.', '密钥是给程序用的长密码，在 github.com 创建。'] : [`A key is a long password for programs, made at ${a.at}. A subscription is not a key.`, `密钥是给程序用的长密码，在 ${a.at} 创建。订阅不是密钥。`]);
+    if (S.note) $('#help').hidden = true;
+  }
+  put($('#need'), keep ? [`${a.name} answers now.`, `现在由 ${a.name} 回答。`] : busy ? null
+    : get ? ['First you install LM Studio, about 700 MB. Then the AI downloads by itself, 6.3 GB. ' + (S.who ? `Until it is here, ${AI[S.who].name} still answers.` : 'Only then are questions answered.'), '先安装 LM Studio，约 700 MB。然后 AI 会自动下载，6.3 GB。' + (S.who ? `在这之前，仍由 ${AI[S.who].name} 回答。` : '在这之前还不能回答问题。')]
+      : a.firm ? null : ['LM Studio is here, with an AI. Nothing to download.', 'LM Studio 和 AI 都已经在这台电脑上，不用下载。']);
+  put($('#work'), keep || busy ? null : get ? ['On a work computer, ask IT first: may you install it? Timers and lists work without it.', '如果是公司的电脑，请先问 IT 部门能不能安装 LM Studio。计时和清单不需要它。']
+    : a.firm ? [`On a work computer, ask IT first: may your words go to ${a.firm}?`, `如果是公司的电脑，请先问 IT 部门，你的话能不能发送给 ${a.firm}。`] : null);
+  put($('#go'), keep ? ['Keep it this way', '保持这样'] : busy ? ['See how far it is', '看看进度'] : get ? ['Get LM Studio', '获取 LM Studio'] : a.firm ? [`Go on with ${a.name}`, `用 ${a.name} 继续`] : ['Use this computer', '使用这台电脑']);
+  $('#go').classList.toggle('next', !key || Boolean($('#key').value));
+  const other = keep && a.firm ? 'newkey' : keep ? '' : S.who ? 'keep' : S.want || a.firm ? '' : 'try';
+  $('#other').dataset.is = other; put($('#other'), { newkey: ['Use another key', '换一个密钥'], keep: ['Back, change nothing', '返回，什么都不改'], try: ['Only timers and lists', '只用计时和清单'] }[other]);
+}
+const told = () => { const f = AI[S.pick].firm; f ? say(...pays(S.pick)) : say('This computer. No AI company gets your questions.', '这台电脑。没有 AI 公司会收到你的问题。'); };
+const wrong = (w) => { put($('#key-note'), w ?? ['', '']); $('.field').classList.toggle('wrong', Boolean(w)); w ? $('#key').setAttribute('aria-invalid', 'true') : $('#key').removeAttribute('aria-invalid'); if (w) $('#key').focus(); };
+const keep = () => { S.said = ['Nothing was changed.', '没有做任何更改。']; show('settings'); };
+async function go() {
+  const p = S.pick, a = AI[p], again = Boolean(S.who);
+  if (known()) return keep();
+  if (!a.firm) {
+    if (S.lm !== 'ready') return S.want ? show('wait') : DO.site();
+    S.who = p; if (!again) return show('first'); S.said = ['LM Studio answers from now on. What was sent stays sent.', '从现在起由 LM Studio 回答。已发送的内容无法收回。']; return show('settings');
+  }
+  const field = $('#key'), v = field.value.trim();
+  if (!$('#key-part').hidden) {
+    const other = Object.values(AI).find((x) => x.key?.test(v));
+    if (!v) return wrong(['Paste your key first.', '请先粘贴你的密钥。']);
+    if (!a.key.test(v) || v.length < 12) return wrong(other && other !== a ? [`This is a key from ${other.firm}. Paste one from ${a.firm}.`, `这是 ${other.firm} 的密钥。请粘贴 ${a.firm} 的密钥。`] : [`This does not look like a whole key. One from ${a.firm} begins with ${a.starts}`, `这看起来不是完整的密钥。${a.firm} 的密钥以 ${a.starts} 开头。`]);
+  }
+  escaped = false; const yes = await kit.warn(p);
+  if (yes === null) return;
+  // Esc, or nobody else is there who could answer: everything as it was, the typed key too. "Stay with ..." goes to the one there is
+  if (!yes) { const back = S.who || (S.lm === 'ready' ? 'lmstudio' : ''); if (back && !escaped) { S.pick = back; S.newKey = false; $(`[name=who][value=${back}]`).checked = true; } S.note = ['Nothing was sent.', '没有发送任何内容。']; draw(S.pick === p); say(...S.note); $('#go').focus({ preventScroll: true }); $('#note').scrollIntoView({ block: 'nearest' }); return; }
+  S.typed = {}; field.value = ''; show('check'); $('#checking').dataset.bad = /wrong/.test(v) ? 1 : '';
+  setTimeout(() => {
+    if (at !== 'check') return;
+    if (/wrong/.test(v)) { show('choose', { push: false }); return wrong([`${a.firm} did not accept this key. Copy it again, or make a new one at ${a.at}.`, `${a.firm} 没有接受这个密钥。请重新复制，或在 ${a.at} 创建一个新的。`]); }
+    S.who = p; S.keys[p] = true; S.want = false; S.newKey = false;
+    if (again) { S.said = [`${a.name} answers from now on.`, `从现在起由 ${a.name} 回答。`]; return show('settings', { push: false }); }
+    S.asked = false; show('ready', { push: false });
+  }, 1600);
+}
+
+/* ---- the display, and a line to type in ---- */
+const field = (label, more = '') => `<form class="ask" novalidate>${more}<div class="field"><input id="own" type="text" autocomplete="off" ${more ? '' : `data-label-en="${label[0]}" data-label-zh="${label[1]}"`} data-en="${label[0]}" data-zh="${label[1]}" placeholder="${now(...label)}"><button type="submit" class="btn" data-en="Ask" data-zh="提问">${now('Ask', '提问')}</button></div></form>`;
+const display = (hidden) => `<div class="show"${hidden ? ' hidden' : ''}><div class="lens"><div class="words few" id="glass"></div></div></div>`;
+const lens = (...parts) => { $('.show').hidden = false; $('#glass').innerHTML = parts.join(''); };
+const clock = () => new Date().toLocaleTimeString(now('en-US', 'zh-CN'), { hour: 'numeric', minute: '2-digit' });
+let ends = 0;
+const left = () => { const s = Math.max(0, Math.ceil((ends - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+setInterval(() => { const t = $('#glass .timer'); if (t) t.textContent = left(); }, 250);
+const timer = (min) => { ends = Date.now() + min * 6e4; lens(T(min === 10 ? 'Set a timer for ten minutes' : `Timer, ${min} minutes`, min === 10 ? '设一个十分钟的计时' : `计时 ${min} 分钟`, 'span', 'class="dim"'), `<span class="clock timer">${left()}</span>`); };
+const list = (items) => { S.items = items; lens(T('Shopping list', '购物清单', 'span', 'class="dim"'), ...items.map((i) => T(`○ ${esc(i[0])}`, `○ ${esc(i[1])}`))); };
+const rest = () => lens(`<span class="clock time">${clock()}</span>`);
+const NUM = { one: 1, two: 2, three: 3, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 一: 1, 两: 2, 三: 3, 五: 5, 十: 10, 十五: 15, 二十: 20, 三十: 30 };
+// a plain timer, the shopping list and the clock need no AI (the app does each of these without one). Everything else is a question
+function local(v) {
+  const n = '(\\d+|' + Object.keys(NUM).sort((a, b) => b.length - a.length).join('|') + ')', is = (re) => v.replace(/[.!?。！？\s]+$/, '').match(new RegExp(`^(?:please |请)?${re}$`, 'i'));
+  const t = is(`(?:set |start )?(?:a |an )?timer (?:for |of )?${n} min(?:ute)?s?`) || is(`(?:set |start )?(?:a |an )?${n}[- ]min(?:ute)?s?(?: long)? timer`) || is(`(?:设|定|开始)?(?:一个|个)?${n}分钟的?(?:计时|计时器)`) || is(`(?:计时|倒计时)${n}分钟`);
+  if (t) { timer(Number(t[1]) || NUM[t[1].toLowerCase()]); return true; }
+  if (is("what time is it(?: now)?|what(?:'s|’s| is) the time|现在?几点(?:钟)?了?|现在是?几点(?:钟)?了?")) { lens(T(esc(v), esc(v), 'span', 'class="dim"'), `<span class="clock time">${clock()}</span>`); return true; }
+  const l = is('(?:my |the )?shopping list(?: with|:) *(.+)') || is('购物清单[：:，,](.+)'), more = is('(?:add|put) (.+?) (?:to|on) (?:the |my )?shopping list') || is('把(.+?)(?:加|放|记)(?:到|在|进)(?:我的)?购物清单(?:里|上|中)?') || is('(?:在)?购物清单(?:里|上)?加(?:上)?(.+)');
+  if (l || more) { const said = (l || more)[1].split(/,? and |, ?|和|、|，/).filter(Boolean).map((x) => [x, x]); list([...(more ? S.items : []), ...said].slice(-4)); return true; }
+  return false;
+}
+const happened = () => (AI[S.who].firm ? [`${AI[S.who].name} answered. Your question went to ${goesTo(S.who)}, and so will the next ones.`, `${AI[S.who].name} 回答了。你的问题发送给了 ${goesTo(S.who, 1)}，之后的问题也会。`] : ['Answered on this computer. No AI company got your question.', '这个回答来自这台电脑，没有 AI 公司收到你的问题。']);
+function question(q, then) {
+  lens(T(esc(q[0]), esc(q[1]), 'span', 'class="dim"'), T('Thinking', '正在思考')); say('Thinking', '正在思考');
+  const g = $('#glass');
+  setTimeout(() => {
+    if (!g.isConnected) return;
+    const a = q === SKY ? ['Air scatters blue light more than red. So blue reaches you from every side.', '空气散射的蓝光比红光多，所以蓝光从四面八方照到你眼里。'] : ['(Draft: the answer stands here.)', '（草稿：回答会显示在这里。）'];
+    lens(T(esc(q[0]), esc(q[1]), 'span', 'class="dim"'), T(...a)); S.asked = true; then(); say(`${happened()[0]} ${a[0]}`, `${happened()[1]}${a[1]}`);
+  }, 1500);
+}
+const plain = () => { $('.nowhere')?.remove(); const b = $('.row [data-do=choose]'); if (b) b.hidden = false; };
+function own() {                    // the typed line, on every screen that has one
+  $('form.ask').onsubmit = (e) => {
+    e.preventDefault(); const i = $('#own'), v = i.value.trim(); if (!v) return i.focus();
+    i.value = ''; plain();
+    if (local(v)) return put($('.did'), null);
+    if (S.who) return at === 'ready' ? answered([v, v]) : question([v, v], () => put($('.did'), happened()));
+    lens(T(esc(v), esc(v), 'span', 'class="dim"'), T('No AI yet', '还没有 AI'));
+    const again = $('.row [data-do=choose]'); if (again) again.hidden = true;
+    $('form.ask').insertAdjacentHTML('afterend', `<div class="nowhere" role="status">${P('This is a question for an AI. It was sent nowhere.', '这是给 AI 的问题，没有发送到任何地方。')}${S.want ? '' : btn('choose', 'Choose who answers', '选择由谁回答')}</div>`);
+  };
+}
+function answered(q) {              // the first answer: what just happened stands above it, the next step under it
+  main.querySelectorAll('form.ask, .row').forEach((e) => e.remove());
+  question(q, () => { put($('h1'), ['Your first answer', '你的第一个回答']); put($('.lead'), happened()); document.title = $('h1').textContent; $('.screen').insertAdjacentHTML('beforeend', `${P('This is what your glasses show.', '眼镜上显示的就是这样。', 'small soft under')}<p class="buttons near row">${S.code ? btn('home', 'Go to Home', '去首页', true) + link('connect', 'Show the code again', '再次显示二维码') : btn('connect', 'Connect your glasses', '连接你的眼镜', true)}</p>`); $('.row .btn').focus({ preventScroll: true }); });
+}
+
+/* ---- the screens ---- */
+const code = () => {                // a stand-in: three corners and made-up squares, no address in it
+  const n = 29, corner = [[0, 0], [n - 7, 0], [0, n - 7]]; let d = '', r = 7;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { r = (r * 1103515245 + 12345) % 2147483648; if (!corner.some(([a, b]) => x >= a - 1 && x <= a + 7 && y >= b - 1 && y <= b + 7) && r / 2147483648 > .52) d += `M${x} ${y}h1v1h-1z`; }
+  for (const [a, b] of corner) d += `M${a} ${b}h7v7h-7zM${a + 1} ${b + 1}v5h5v-5zM${a + 2} ${b + 2}h3v3h-3z`;
+  return `<div class="code"><svg viewBox="0 0 ${n} ${n}" role="img" data-label-en="The code for the phone. In this draft it is only drawn." data-label-zh="手机用的二维码。在这份草稿里只是画出来的。" style="display:block" shape-rendering="crispEdges"><path fill="#000" d="${d}"/></svg></div>`;
+};
+const KEEP = ['Whoever scans this code can ask questions here. Keep it to yourself.', '扫描这个二维码的人都可以在这里提问。请不要给别人看。'];
+const SCREENS = {
+  choose,
+  wait() {
+    main.innerHTML = `<section class="screen wait">${h1('', '')}${P('', '', 'lead')}<div class="picture"></div><div class="going" role="status"></div>
+      <p class="buttons near row">${link('connect', 'Connect your glasses meanwhile', '先连接你的眼镜')}${link('try', 'Try a timer', '试试计时')}</p></section>`;
+    picture($('.picture'), 'lmstudio', false, true); waiting();
+  },
+  first() {
+    main.innerHTML = `<section class="screen">${h1('Your AI is here', 'AI 准备好了')}${P('CanUEven asks a first question for you.', 'CanUEven 替你问第一个问题。', 'lead')}${display()}</section>`;
+    answered(SKY);
+  },
+  check() { main.innerHTML = `<section class="screen">${h1('Checking the key', '正在检查密钥')}${P('Nothing you asked is sent for this.', '检查时不会发送你问的内容。', 'lead')}<div class="job near" id="checking"><span class="spin"></span></div></section>`; },
+  ready() {
+    const n = AI[S.who].name;
+    main.innerHTML = `<section class="screen">${h1(`${n} is ready`, `${n} 准备好了`)}${P(...costs(S.who), 'lead')}${display()}<p class="buttons row" style="margin-top:16px">${btn('sky', `Ask: ${SKY[0]}`, `问：${SKY[1]}`, true)}</p>
+      ${field(['Or ask something of your own', '或者问你自己的问题'])}</section>`;
+    rest(); own();
+  },
+  connect() {
+    main.innerHTML = `<section class="screen">${h1('Connect your glasses', '连接你的眼镜')}${P('', '', 'lead')}
+      <div class="setup near phone-code"><div><ol class="numbers">
+      <li>${T('Once, in any browser: sign in at <b>hub.evenrealities.com</b> with your Even account. This adds <b>Scan QR</b> to the Even app. Close the app fully and reopen it.', '只需一次，用任何浏览器：用 Even 账号登录 <b>hub.evenrealities.com</b>，Even 应用里就会多出 <b>Scan QR</b>（扫描二维码）。然后完全关闭 Even 应用，再重新打开。')}</li>
+      <li>${T('Put the phone on this computer’s Wi-Fi.', '让手机和这台电脑连接同一个 Wi-Fi。')}</li>
+      <li>${T('In the Even app, open <b>Even Hub</b>, tap <b>Scan QR</b> and scan this code.', '在 Even 应用里打开 <b>Even Hub</b>，点 <b>Scan QR</b>，扫描这个二维码。')}</li></ol>
+      </div><div class="scan">${code()}${P(...KEEP, 'small')}</div><div class="even">${P(...EVEN, 'small soft')}${P('At work, ask IT before you connect.', '如果是公司的电脑，连接前请先问 IT 部门。', 'small')}</div></div><p class="buttons near row"></p></section>`;
+    S.code = true; waiting();
+  },
+  home() {
+    const n = S.who && AI[S.who].name, firm = S.who && AI[S.who].firm;
+    if (S.scan) {
+      main.innerHTML = `<section class="screen">${h1(`${n} still answers`, `仍由 ${n} 回答`)}
+        <div class="setup near"><div>${T('Scan the code again with your phone', '请用手机重新扫描二维码', 'h2')}
+        ${P('Once, because of the update. In the Even app: <b>Even Hub</b>, then <b>Scan QR</b>.', '因为这次更新，需要扫一次。在 Even 应用里：<b>Even Hub</b>，然后 <b>Scan QR</b>（扫描二维码）。')}
+        ${P('Until then, the phone works as before, and people on your Wi-Fi can still read along. The new code hides your words from people who only listen in on the Wi-Fi.', '在这之前，手机照常可用，同一 Wi-Fi 上的人也仍然能看到你的内容。换成新的二维码后，只在 Wi-Fi 上偷听的人就看不到你的话了。')}
+        ${P('Timers and lists on the phone end with the new scan. Finish them first.', '重新扫码后，手机上的计时和清单会结束，请先用完再扫。')}</div><div>${code()}<p class="small soft">${link('came', '(draft: the phone came)', '（草稿：手机已扫码）')}</p></div></div>
+        <p class="lead did" hidden></p>${display(true)}${field(['Ask here, without scanning', '不扫码，在这里提问'])}</section>`;
+      return own();
+    }
+    if (!S.who && S.want) return SCREENS.wait();
+    main.innerHTML = `<section class="screen">${S.who ? h1(`${n} answers`, `由 ${n} 回答`) + P(...(firm ? pays(S.who) : ['On this computer. No AI company gets your questions.', '在这台电脑上，没有 AI 公司会收到你的问题。']), 'lead did') : h1('This works without an AI', '这些不用 AI') + P('This is what your glasses show. Questions are not answered yet.', '眼镜上显示的就是这样。现在还不能回答问题。', 'lead')}
+      ${S.said ? P(...S.said, 'near') : ''}${display()}<div class="says">${btn('timer', 'Set a timer for ten minutes', '设一个十分钟的计时')}${btn('list', 'Shopping list with milk and eggs', '购物清单：牛奶和鸡蛋')}</div>${field(S.who ? ['Or ask a question', '或者提一个问题'] : TYPE)}
+      <p class="buttons near row">${old || S.code ? btn('connect', 'Show the code for the phone', '显示手机用的二维码') : btn('connect', 'Connect your glasses', '连接你的眼镜')}${S.who ? '' : link('choose', 'Choose who answers', '选择由谁回答')}</p></section>`;
+    S.said = null; S.who ? rest() : timer(10); own();
+  },
+  try() {                           // while the AI is on its way
+    main.innerHTML = `<section class="screen">${h1('This works without an AI', '这些不用 AI')}${P('This is what your glasses show. Questions are not answered yet.', '眼镜上显示的就是这样。现在还不能回答问题。', 'lead')}${display()}<div class="says">${btn('timer', 'Set a timer for ten minutes', '设一个十分钟的计时')}${btn('list', 'Shopping list with milk and eggs', '购物清单：牛奶和鸡蛋')}</div>${field(TYPE)}<p class="buttons near row"></p></section>`;
+    timer(10); own(); waiting();
+  },
+  settings() {
+    const part = (name, inside) => `<div class="pair">${T(...name, 'h2')}<div class="in-pair">${inside}</div></div>`, a = AI[S.who];
+    const opt = (group, value, on, name, line) => `<label class="option"><input type="radio" name="${group}" value="${value}"${on ? ' checked' : ''}><span>${T(...name)}${line ? T(...line, 'small', `id="${group}-${value}"`) : ''}</span></label>`;
+    const who = !a ? P(...(S.want ? ['LM Studio, once it is here', 'LM Studio，准备好之后'] : ['Nobody yet', '还没有'])) + P(...WITHOUT, 'small soft')
+      : a.firm ? P(a.name, a.name) + P(...pays(S.who), 'small soft') + P('The last few questions and answers go along. What was sent stays sent.', '最近几次问答会一起发送。已发送的内容无法收回。', 'small soft') + (S.want ? P(`LM Studio is on its way. Until it is here, ${a.name} still answers.`, `LM Studio 正在准备。在这之前，仍由 ${a.name} 回答。`, 'small') : '')
+        : P('LM Studio, on this computer', 'LM Studio，在这台电脑上') + P('No AI company gets your questions. LM Studio keeps them in its own log files until you delete those, in the folder .lmstudio, server-logs.', '没有 AI 公司会收到你的问题。LM Studio 会把问题记在自己的日志文件里，直到你删除它们：在 .lmstudio 文件夹的 server-logs 里。', 'small soft');
+    main.innerHTML = `<section class="screen">${h1('Settings', '设置')}${S.said ? `<p class="lead ink" role="status" data-en="${esc(S.said[0])}" data-zh="${esc(S.said[1])}">${now(...S.said)}</p>` : ''}<div class="parts">
+      ${part(['Who answers', '谁来回答'], who + btn('again', 'Run the set-up again', '重新设置一遍') + P('It asks only who answers, and starts from what you have now.', '只问由谁回答，从你现在的选择开始。', 'small soft under'))}
+      ${part(['Hearing', '语音识别'], `<div role="radiogroup" data-label-en="Hearing" data-label-zh="语音识别">${opt('hear', 'std', S.better === 'no', ['Standard', '标准'], ['Your voice becomes text on this computer.', '语音在这台电脑上转成文字。'])}
+        ${opt('hear', 'better', S.better !== 'no', ['Hears better', '听得更准'], ['Fewer mistakes, above all in Mandarin and noise. Downloads 243 MB once, then runs on this computer. Its licence says “for reference and learning purposes only”: read it before using it for work.', '错误更少，尤其是普通话和嘈杂的地方。只下载一次，243 MB，之后在这台电脑上运行。它的许可写明“仅供参考和学习”：用于工作之前请先阅读。'])}</div><div id="hear-more" role="status"></div>`)}
+      ${part(['Notes and reminders', '笔记和提醒'], `<div role="radiogroup" data-label-en="Notes, and reminders for other days" data-label-zh="笔记和其他日子的提醒">${opt('notes', 'off', !S.notes, ['Do not keep', '不保存'], ['New notes, and reminders for other days, are not kept.', '不保存新的笔记和其他日子的提醒。'])}${opt('notes', 'on', S.notes, ['Keep', '保存'], ['Kept in a file on this computer until you delete them.', '保存在这台电脑的一个文件里，直到你删除。'])}</div>`)}
+      ${part(['Phone', '手机'], P(...(S.scan ? ['Needs the new code. Scan it once.', '需要新的二维码，扫描一次即可。'] : old ? ['Your phone came with the new code.', '手机已经用上新的二维码。'] : ['Connect a phone with the code.', '用二维码连接手机。'])) + btn('connect', 'Show the code', '显示二维码'))}
+      ${part(['Updates', '更新'], P('CanUEven looks for updates only when you ask.', '只有你要求时，CanUEven 才会检查更新。') + btn('look', 'Look for an update', '检查更新') + '<p id="looked" class="small soft" role="status" hidden></p>')}</div></section>`;
+    S.said = null;
+    main.querySelectorAll('[name=notes]').forEach((r) => { r.onchange = () => { S.notes = r.value === 'on'; S.had ||= S.notes; if (S.had) put($('#notes-off'), ['New notes, and reminders for other days, are not kept. What was kept stays until you delete it.', '不保存新的笔记和其他日子的提醒。之前保存的会留着，直到你删除。']); }; });
+    main.querySelectorAll('[name=hear]').forEach((r) => { r.onchange = () => { if (r.value === 'std') S.better = 'no'; hear(r.value === 'better'); }; });
+    hear(S.better !== 'no');
+  },
+};
+function hear(want) { const el = $('#hear-more'); if (!el) return; el.innerHTML = !want ? '' : S.better === 'no' ? `<p class="buttons" style="gap:4px 20px">${btn('better', 'Download it, 243 MB', '下载，243 MB')}${T('Read the licence', '阅读许可', 'a', 'class="text" target="_blank" rel="noopener" href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE"')}</p>` : S.better === 'coming' ? P('Downloading, 243 MB. Until it is here, the standard hearing works.', '正在下载，243 MB。在这之前使用标准识别。', 'small') : P('In use now.', '已在使用。', 'small'); }
+// how the AI stands, written where a person is while it comes. Nobody is taken away from the code or a timer
+function waiting() {
+  const wait = $('.going'), row = $('.row'), still = S.who ? AI[S.who].name : '';
+  if (wait) {
+    const loading = S.lm === 'loading';
+    put($('h1'), loading ? ['Your AI is on its way', 'AI 正在下载'] : ['Now install LM Studio', '现在安装 LM Studio']);
+    put($('.lead'), !loading ? ['At lmstudio.ai, press Download and open the file. Then open LM Studio once.', '请在 lmstudio.ai 点 Download（下载），打开下载的文件安装，然后打开一次 LM Studio。']
+      : still ? [`Until it is here, ${still} still answers.`, `在这之前，仍由 ${still} 回答。`] : ['Until it is here, questions are not answered. Then you see its first answer.', '下载完成之前还不能回答问题。完成后，你会看到它的第一个回答。']);
+    if (wait.dataset.is !== S.lm) {
+      wait.dataset.is = S.lm; document.title = $('h1').textContent;
+      wait.innerHTML = loading ? `<div class="bar"><i></i></div><p id="full" aria-live="off"></p>${P('You can leave this page. It goes on by itself.', '可以离开这个页面，下载会自动继续。', 'soft')}`
+        : `<div class="job"><span class="spin"></span>${P('Waiting for LM Studio. Once it is open, the rest goes on by itself.', '正在等待 LM Studio。打开后，剩下的会自动完成。')}</div><p class="buttons row" style="margin-left:34px">${btn('site', 'Open lmstudio.ai again', '再次打开 lmstudio.ai')}${link('choose', 'Choose again', '重新选择')}</p>`;
+    }
+    if (loading) { const min = Math.max(1, Math.round((100 - S.full) * .17)); put($('#full'), [`${S.full}% of 6.3 GB, about ${min === 1 ? 'a minute' : `${min} minutes`} left`, `已下载 ${S.full}%，共 6.3 GB，大约还要 ${min} 分钟`]); $('.bar i').style.setProperty('--full', S.full); $('.ai').classList.add('filling'); $('.ai').style.setProperty('--full', S.full); }
+    return;
+  }
+  if (at !== 'connect' && at !== 'try') return;
+  const here = S.who && !S.asked, coming = S.want;
+  if (at === 'connect') put($('.lead'), here ? ['Your AI is ready.', 'AI 准备好了。'] : still || S.asked ? null : S.lm === 'loading' ? [`Timers and lists work already. Your AI is on its way: ${S.full}%.`, `计时和清单已经可以用。AI 正在下载：${S.full}%。`] : coming ? ['Timers and lists work already. Questions still need LM Studio.', '计时和清单已经可以用。提问还需要 LM Studio。'] : WITHOUT);
+  const is = here ? 'first' : coming ? 'home' : at === 'connect' ? 'home2' : ''; if (row.dataset.is === is) return; row.dataset.is = is;
+  row.innerHTML = here ? btn('first', 'See the first answer', '看第一个回答', true) : coming ? btn('wait', 'See how far your AI is', '看看 AI 的进度') : is ? btn('home', 'Go to Home', '去首页') : '';
+}
+
+/* ---- going from one to the next ---- */
+let at = '';
+function show(name, { push = true, focus = true } = {}) {
+  if (name === 'wait' && !S.want) name = S.who ? 'home' : 'choose';
+  if (name === 'first' && S.asked || name === 'ready' && !S.who || name === 'check' && !push) name = S.who ? 'home' : 'choose';
+  if (name === 'try' && !S.want || name === 'connect' && S.scan) name = 'home';
+  if (name === 'home' && S.who && !S.asked) name = AI[S.who].firm ? 'ready' : 'first';
+  if (name !== 'choose') { S.note = null; S.typed = {}; } at = name;
+  if (push) history.pushState({ name }, '');
+  document.body.classList.toggle('first', name === 'choose' && !S.who && !S.want && !S.seen); if (name !== 'choose') S.seen = true;
+  $('.rail').classList.remove('open'); $('.menu-open').setAttribute('aria-expanded', 'false');
+  const set = name === 'settings' || name === 'choose';
+  document.querySelectorAll('.menu button').forEach((b, i) => (i === Number(set) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))); $('.menu').style.setProperty('--at', Number(set));
+  SCREENS[name](); labels(); document.title = $('h1').textContent;
+  if (focus) { scrollTo(0, 0); $('h1').focus({ preventScroll: true }); }
+}
+function labels(at = document) { for (const e of at.querySelectorAll('[data-label-en]')) e.setAttribute('aria-label', now(e.dataset.labelEn, e.dataset.labelZh)); }
+let soon, loading;
+const DO = {
+  site() {                          // the real one opens lmstudio.ai in a new window; here LM Studio is simply there after a while
+    S.want = true; if (S.lm !== 'waiting') { S.lm = 'waiting'; } if (at !== 'wait') show('wait'); clearTimeout(soon);
+    soon = setTimeout(() => { if (!S.want) { S.lm = 'none'; return; } S.lm = 'loading'; S.full = 0; waiting(); loading = setInterval(() => {
+      S.full = Math.min(100, S.full + 3); if (S.full < 100) return waiting();
+      clearInterval(loading); S.lm = 'ready'; if (!S.want) return; S.want = false; const from = AI[S.who]?.name; S.who = 'lmstudio';
+      if (from) { S.said = ['LM Studio answers from now on. What was sent stays sent.', '从现在起由 LM Studio 回答。已发送的内容无法收回。']; if (at === 'wait' || at === 'settings' || at === 'home') show(at === 'home' ? 'home' : 'settings', { push: false }); return; }
+      if (at === 'wait' || at === 'home') show('first', { push: false }); else { waiting(); say('Your AI is ready.', 'AI 准备好了。'); if (at === 'settings') show(at, { push: false, focus: false }); }
+    }, 110); }, 3200);
+  },
+  home: () => show('home'), settings: () => show('settings'), wait: () => show('wait'), connect: () => show('connect'), first: () => show('first'), try: () => show('try'),
+  choose() { S.pick = S.who || 'lmstudio'; S.four = false; show('choose'); }, again() { S.four = true; S.pick = S.who || 'lmstudio'; S.newKey = false; show('choose'); },
+  sky: () => answered(SKY), timer() { plain(); timer(10); }, list() { plain(); list([['Milk', '牛奶'], ['Eggs', '鸡蛋']]); },
+  came() { const kept = $('.show:not([hidden]) #glass')?.innerHTML, what = $('.did:not([hidden])'), did = what && [what.dataset.en, what.dataset.zh]; S.scan = false; S.said = ['Your phone came with the new code.', '手机已经用上新的二维码。']; show('home'); if (kept) { $('#glass').innerHTML = kept; if (did) put($('.did'), did); } },   // an answer that stands there stays
+  look() { put($('#looked'), ['(Draft: it says here whether there is a new version.)', '（草稿：这里会显示有没有新版本。）']); },
+  better() { S.better = 'coming'; hear(true); setTimeout(() => { if (S.better === 'coming') { S.better = 'here'; hear(true); } }, 2000); },
+};
+addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b) DO[b.dataset.do](); });
+$('.menu-open').onclick = () => { const open = $('.rail').classList.toggle('open'); $('.menu-open').setAttribute('aria-expanded', open); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.rail').classList.contains('open')) $('.menu-open').click(); });
+addEventListener('popstate', (e) => show(e.state?.name ?? 'choose', { push: false }));
+addEventListener('spoke', () => { labels(); const c = $('#glass .time'); if (c) c.textContent = clock(); if ($('h1')) document.title = $('h1').textContent; });
+const start = old ? 'home' : 'choose';
+history.replaceState({ name: start }, ''); show(start, { push: false, focus: false });
+</script></body></html>
