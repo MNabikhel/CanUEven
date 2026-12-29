@@ -1,8 +1,7 @@
 # What changed in each version
 
-The version of your copy is shown at the bottom left of the app, and under
-**Settings > Updates**. From 0.4.0 on, a newer version can be installed from there:
-see [Updating CanUEven](README.md#updating-canueven).
+From 0.4.0 on, the version of your copy is shown under **Settings**, **Updates**, and a
+newer one can be installed from there: see [Updating CanUEven](README.md#updating-canueven).
 
 ## 0.7.0
 
