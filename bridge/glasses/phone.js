@@ -105,6 +105,10 @@ export const FORMS = {
   'Getting the speech model ready (a one-time download of about {n} MB). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB）。现在已经可以打字提问。',
   "Can't reach the speech-to-text server at {u}.": '连不上语音转文字服务器：{u}。', "Can't reach the model server at {u}. Check that it is running on that computer.": '连不上模型服务器：{u}。请确认它在那台电脑上开着。',
   'This network uses a proxy. CanUEven cannot use it for this yet. To use {c}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.': '这个网络使用代理服务器。CanUEven 目前还不能通过它完成这件事。要使用 {c}，请问 IT 部门这台电脑能否不经过代理直接连接它，或者在“设置”里选择 LM Studio。',
+  // the speech model did not come: the whole reason stands on Home
+  'The speech model (about {n} MB) is downloaded once from huggingface.co, and that did not work: {w}. {r}': '语音识别模型没有下载成功。原因和解决办法写在电脑的“主页”上。现在仍然可以打字提问。',
+  'The proxy on this network did not let CanUEven reach {c}, so nothing was sent. CanUEven does not go around it: IT decides. Once it is allowed, start CanUEven again.': '这个网络的代理服务器不让 CanUEven 连接 {c}，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。得到允许后，请重新启动 CanUEven。',
+  'The proxy on this network did not let CanUEven reach {c}, so nothing was sent. CanUEven does not go around it: IT decides. Once it is allowed, press Try again in Settings, under Hearing.': '这个网络的代理服务器不让 CanUEven 连接 {c}，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。得到允许后，请在电脑上“设置”的“语音识别”里点“再试一次”。',
   'The proxy on this network did not let CanUEven reach {c}, so nothing was sent. CanUEven does not go around it: IT decides.': '这个网络的代理服务器不让 CanUEven 连接 {c}，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。',
   'The proxy set on this computer did not answer, so {c} was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器没有回应，所以没有连上 {c}。请检查代理设置，或请问 IT 部门。',
   'The proxy address set on this computer cannot be read, so {c} was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器地址无法读取，所以没有连上 {c}。请检查代理设置，或请问 IT 部门。',

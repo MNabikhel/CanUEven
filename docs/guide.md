@@ -398,7 +398,7 @@ question is in. The answer comes back in the language of the question.
 - If only one language is ever spoken, choose it in Settings; recognition is a little
   more reliable.
 - **Mandarin is often misheard with the standard speech model.** **Hears better** in Settings
-  downloads a second one (about 243 MB, once). In our test with recordings of people, 5 of 100
+  is a second one: press **Set it up for me** there, and CanUEven downloads it (about 243 MB, once). In our test with recordings of people, 5 of 100
   Mandarin characters came out wrong instead of 16. It also shows your words while you speak: for
   that, your voice goes to your computer as you speak, not only when you send. Its licence
   says "for reference and learning purposes only"; on 24 December 2026 its maker added that "commercial use is
@@ -880,7 +880,7 @@ Outside the folder, and not under CanUEven's control:
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
-| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched, a full disk for example, and what to do. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched, a full disk for example, and what to do. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. If the network refused the download, CanUEven does not ask again by itself: on a company computer, ask IT whether huggingface.co is allowed, then start CanUEven again. Typed questions work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
 | The start window says files `are damaged or gone` | Nothing to do: CanUEven fetches its parts again, once, and then opens. It needs the internet and about 1 GB of free room for that. If it did not work, connect to the internet and start CanUEven again. |
 | The start window says files `that were just repaired are damaged or gone again` | A security tool, or a program that synchronises the folder, may be changing them, so CanUEven does not fetch them at every start. On a company computer, ask IT. On your own computer, keep the folder out of the synchronised ones; then close CanUEven, delete the folder `bridge/node_modules` and start again. |
 | The start window says `A program file of CanUEven is gone` | A security tool may have removed it, so CanUEven does not fetch it again by itself. On a company computer, ask IT. On your own computer, once you know why it went: close CanUEven, delete the folder `bridge/node_modules` and start again. |
@@ -910,7 +910,7 @@ Outside the folder, and not under CanUEven's control:
 | Phone: `Can't reach the computer...` | Start CanUEven on the computer and keep it awake. Put the phone on the same Wi-Fi. Scan the code again. |
 | Glasses: `The microphone didn't start` | Allow the microphone for the Even app in the phone's settings, then tap to try again. It also shows when the microphone did not come on within 30 seconds. |
 | Glasses: `I heard nothing` | Speak after `Listening` appears, then tap. The microphone stops by itself after 30 seconds. |
-| Names or Mandarin are misheard | Tick **Hears better** in Settings, and add names under **Names** on My things. |
+| Names or Mandarin are misheard | In Settings, under **Hears better**, press **Set it up for me**, and add names under **Names** on My things. |
 | Glasses: `The computer took too long to answer` | It may still be loading the model, or the model is slow on this computer. Ask again in a moment. If it keeps happening, see **Answers are slow** below. |
 | Glasses: an answer ends with `...` | It was longer than the model may write. Swipe down on the last page for more, or ask for a shorter answer. |
 | The answer says the model used all its room for thinking | Do what it says: it names **Thinking** in Settings only when switching it off would help. Otherwise choose a model that doesn't think before answering, or raise `MAX_TOKENS` in `bridge/.env`. |
