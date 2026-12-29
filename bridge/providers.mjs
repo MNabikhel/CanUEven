@@ -56,6 +56,12 @@ const CRASHED = 'The model in LM Studio stopped working. Try again. If it happen
 const inPlainWords = (said) => (/model (?:was |has been )?unloaded/i.test(said) ? PUT_AWAY : /model has crashed/i.test(said) ? CRASHED : '');
 /** Marks an error that says so. said: the server's own words. */
 const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) && !NOT_LOADED.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
+/** Waits for a load, but no longer than the question is wanted: one that hangs would hold up every question after it. The load goes on. */
+const orStopped = (load, cancel) => (!cancel ? load : new Promise((done, no) => {
+  const stop = () => no(new Error('The question was cancelled.'));
+  if (cancel.aborted) stop(); else cancel.addEventListener('abort', stop, { once: true });
+  load.then(done, no).finally(() => cancel.removeEventListener('abort', stop));
+}));
 
 // How long one answer may take, the time to load a model included. ANSWER_MS: a model that has gone quiet is stopped then. One that is still writing
 // goes on, while no pause is longer than a sixth of that, and never past MOST_MS: the phone waits 330 seconds, up
@@ -359,7 +365,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0, leaving = null, schema = null, exact = false }) {
     if (cloud) sent.toCompany = true;
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
-    if (loadingNow) await loadingNow.catch(() => {});
+    if (loadingNow) await orStopped(loadingNow.catch(() => {}), cancel);
     let id, effort = '', canThinkLess = false;
     if (cloud) ({ id } = await model({ retry: true }));
     else {
@@ -367,7 +373,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       id = picked.id;
       // Not in memory (never loaded, or LM Studio put it away after an idle hour): load it the
       // way load() does, so that it gets its room again. Asking would load it with less.
-      if (picked.loaded === false) await load().catch((e) => { throw Object.assign(new Error(e.message), { code: e.code, slow: e.slow, noLoad: true }); });
+      if (picked.loaded === false) await orStopped(load().catch((e) => { throw Object.assign(new Error(e.message), { code: e.code, slow: e.slow, noLoad: true }); }), cancel);
       const quick = modelFacts(native, id)?.quickEffort || '';
       effort = think ? '' : quick;
       canThinkLess = Boolean(quick);                                     // so a note can say whether switching the thinking off would help
