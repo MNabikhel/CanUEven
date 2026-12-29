@@ -199,6 +199,7 @@ const glassapps = {
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
       if (together.of(asked.app.id)) together.end();           // said, not a new version: it ends at once
+      if (run.runsOn(asked.app.id)) return { reply: zh ? `“${asked.app.name}”已关闭，但它的提醒还会来。要停止，请打开这个应用。` : `${asked.app.name} is closed, but its reminder still comes. To stop that, open the app.` };
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {

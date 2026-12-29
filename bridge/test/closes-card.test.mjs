@@ -177,3 +177,22 @@ test('"what are my reminders" names the one that runs today, also when there is 
   const got = await g.say('what are my reminders');
   assert.match(got.reply, /pills[\s\S]*dentist/i, got.reply); assert.match(got.reply, /show my timers/);
 });
+test('"stop the focus tree" says that its reminder still comes, and does not claim that it ended', async () => {
+  await g.say('start a focus tree for 25 minutes'); await g.pass(1); g.tools.close();
+  assert.match((await g.say('stop the focus tree')).reply, /^Focus Tree is closed, but its reminder still comes\. To stop that, open the app\.$/);
+});
+test('the answer to "When?" may begin with "at": the reminder is set and nothing goes to the AI', async () => {
+  for (const when of ['At half past eight', 'at a quarter past nine', 'at quarter to ten', 'half past eight']) {
+    const first = await g.say('Remind me to water the plants'); assert.match(first.reply, /When/i, first.reply);
+    const got = await g.say(when); assert.match(`${got.reply} ${JSON.stringify(got.tool ?? {})}`, /plants/i, `${when}: ${got.reply}`);
+  }
+});
+test('today\'s reminder is listed with the minute it was set for, a second more or less', async () => {
+  await g.say('remind me on December 24 at nine to call the dentist'); assert.equal(g.tools.open, 'reminders'); await g.tap(); await g.pass(1);
+  const due = Math.ceil(Date.now() / 60000 + 90) * 60000, want = new Date(due).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).replace(/\s/g, ' ');
+  for (const off of [-2000, -900, 0, 900]) {
+    const tools = { has: ['timer'], hour12: true, about: { kind: 'timer', timers: [{ label: 'pills', seconds: 5400, left: (due + off - Date.now()) / 1000, at: true }] } };
+    const got = await g.call('ask-text?zone=UTC', { text: 'what are my reminders' }, { 'X-Tools': Buffer.from(JSON.stringify(tools)).toString('base64') });
+    assert.ok(got.reply.replace(/\s/g, ' ').includes(`${want} pills`), `${off}: ${want} in ${got.reply}`);
+  }
+});
