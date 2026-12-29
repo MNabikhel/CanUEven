@@ -232,7 +232,7 @@ function heard(g, words, found) {
     if (!list.length && !/^(?!I\b)\p{Lu}|^\p{Script=Han}{1,4}$/u.test(name)) return false;
     return drawAnswer(g, list, say(t.noneFor, { n: name }));
   }
-  if (!/promised|答应/.test(found.say)) {                                     // "I sent Priya the budget"
+  if (/sent|把/.test(found.say)) {                                     // "I sent Priya the budget"
     if (found.ask) return items.length ? drawAnswer(g, items, t.none) : false;
     one = fulfilled(words); if (!one) return false;
     items = items.filter((i) => i !== one); drawDone(g); return keep(g);
