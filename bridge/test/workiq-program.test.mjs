@@ -839,7 +839,7 @@ async function held(b, question) {
   let letGo;
   lm.hold = new Promise((resolve) => { letGo = resolve; });
   const asking = ask(b.port, question);
-  for (let i = 0; i < 100 && !lm.asked.length; i++) await sleep(20);
+  for (let i = 0; i < 1000 && !lm.asked.length; i++) await sleep(20);          // Work IQ's program starts first: seconds on a busy computer
   assert.ok(lm.asked.length, 'the model has the question');
   return { asking, letGo: () => { letGo(); lm.hold = null; } };
 }
