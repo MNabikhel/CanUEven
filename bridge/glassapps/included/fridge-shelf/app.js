@@ -47,15 +47,18 @@ function keep(g, w, items) {
 // ---- what was said
 const WORDS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen'.split(' ');
 const zhNum = (s) => { if (/^\d/.test(s)) return Number(s); const d = (c) => '一二三四五六七八九'.indexOf(c === '两' || c === '兩' ? '二' : c) + 1, at = s.indexOf('十'); return at < 0 ? d(s) : (at ? d(s[0]) : 1) * 10 + (s[at + 1] ? d(s[at + 1]) : 0); };
-const DAYS_EN = new RegExp(`(?:\\b(?:(?:it )?(?:keeps?|is good|good) )?(?:for |about )*)\\b(\\d+|an?|${WORDS.slice(1).join('|')}) (?:more )?(day|week)s?\\b(?: left)?`, 'i');
-const DAYS_ZH = /(?:大概|大约)?(?:还?能放|可以放|放)?\s*(\d+|[二两兩三]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])\s*[个個]?(天|周|週|星期|礼拜)/;
+/** "Expires", "goes off", 过期: they go with the days, and are no food. */
+const ENDS = "(?:(?:that|which|it|they)(?:'ll)? )?(?:will )?(?:expir(?:es?|ing|y)|go(?:es)? (?:off|bad)|off|best before|use(?: up| by)?|lasts?)", ZH_ENDS = '(?:过期|過期|到期|坏掉?|壞掉?|吃完|喝完|用完)';
+const DAYS_EN = new RegExp(`(?:\\b(?:(?:(?:it )?(?:keeps?|is good|good)|${ENDS}) )?(?:for |about |in |within |only )*)\\b(\\d+|an?|${WORDS.slice(1).join('|')}) (?:more )?(day|week)s?\\b(?: left)?`, 'i');
+const DAYS_ZH = new RegExp(`(?:大概|大约)?(?:[还還]?能放|可以放|放|(?:保[质質]期|有效期)(?:[还還]有|是)?)?\\s*(\\d+|[二两兩三]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])\\s*[个個]?(天|周|週|星期|礼拜)(?:(?:[之以]?[后後内內])?(?:就|要|会|會|快)*${ZH_ENDS}了?)?`);
+const TOMORROW_EN = new RegExp(`\\b(${ENDS}) tomorrow\\b`, 'i'), TOMORROW_ZH = new RegExp(`(?:明天|[后後]天)(?=(?:就|要|会|會|快)*${ZH_ENDS})`);
 /** How old a thing is, which is not how long it still has: "two day old", "three days ago", "放了三天了". */
 const AGE = new RegExp(`\\b(?:\\d+|an?|${WORDS.slice(1).join('|')})[ -](?:day|week)s?[ -](?:old|ago)\\b|(?:放了|已经)\\s*[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)了?|[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)(?:之)?前的?`, 'gi');
 /** Words that answer the question but name no food. */
 const NO_FOOD = /^(?:nothing|it|that|this|these|those|them|one|something|stuff|things?|东西|什么|它们?|这个?|那个?|这些|那些)(?: (?:back|all|away|there))?$|^that(?:'s| is) (?:it|all)$|^(?:never ?mind|cancel|stop|no|yes|okay|ok|thanks|thank you|no thanks|forget it|算|算了|取消|好|好的|谢谢)?$/i;
 /** One part of a sentence: the food's name (maybe none) and the days that were said (maybe none). */
 function part(text) {
-  let t = ` ${String(text).replace(AGE, ' ').replace(/\byesterday\b|昨天/gi, ' ')} `, days = null;
+  let t = ` ${String(text).replace(AGE, ' ').replace(/\byesterday\b|昨天/gi, ' ').replace(TOMORROW_EN, '$1 1 day').replace(TOMORROW_ZH, (d) => (d === '明天' ? '1天' : '2天'))} `, days = null;
   const en = DAYS_EN.exec(t), zh = DAYS_ZH.exec(t), m = en ?? zh;
   if (m) {
     const n = en ? (/^an?$/i.test(m[1]) ? 1 : /^\d/.test(m[1]) ? Number(m[1]) : WORDS.indexOf(m[1].toLowerCase())) : zhNum(m[1]);
