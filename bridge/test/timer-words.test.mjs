@@ -323,3 +323,22 @@ test('"By how much?" with two timers that have no name: the answer is for the on
   assert.deepEqual((await session(...two, 'make the timer longer', 'two minutes')).timers, ['- 300', '- 720']);
   assert.deepEqual((await session(...two, 'make the timer shorter', 'two minutes')).timers, ['- 300', '- 480']);
 });
+
+test('"Which one should stop?" is answered by a row, a length or "both"; a length said to it starts no other timer', async () => {
+  const TWO = ['set a ten minute timer', 'set a twenty minute timer', 'what is the capital of France'], STOP = 'stop the timer', PAUSE = 'pause the timer';
+  const ZH = ['定一个十分钟的计时器', '定一个二十分钟的计时器', '法国的首都是哪里'], ZH_STOP = '停止计时器', both = ['- 1200', '- 600'], ten = ['- 600'], twenty = ['- 1200'], DAD = 'remind me in fifteen minutes to call Dad';
+  assert.match((await session(...TWO, STOP)).screen, /^Which one should stop\?/); assert.match((await session(...ZH, ZH_STOP)).screen, /^停止哪一个/);
+  for (const [want, ...said] of [
+    ...['the first one', 'first', 'the ten minute one', 'ten minutes', 'the 10-minute timer'].map((it) => [twenty, ...TWO, STOP, it]),
+    ...['the second one', 'the last one please', 'the twenty minute timer', 'Twenty minutes.', '20 minutes'].map((it) => [ten, ...TWO, STOP, it]),
+    [[], ...TWO, STOP, 'both'], [[], ...TWO, STOP, 'all of them'], [['- 1200 paused', '- 600'], ...TWO, PAUSE, 'the twenty minute timer'], [['- 1200 paused', '- 600 paused'], ...TWO, PAUSE, 'both'],
+    ...['第一个', '十分钟的', '十分钟', '十分钟的计时器', '十分鐘那個', '第一個'].map((it) => [twenty, ...ZH, ZH_STOP, it]), ...['第二个', '最后一个', '二十分钟那个'].map((it) => [ten, ...ZH, ZH_STOP, it]), [[], ...ZH, ZH_STOP, '两个都要'], [[], ...ZH, ZH_STOP, '兩個都要'],
+    // one that is not there: the list asks on, and the next answer counts
+    [both, ...TWO, STOP, 'the third one'], [both, ...TWO, STOP, 'five minutes'], [twenty, ...TWO, STOP, 'five minutes', 'ten minutes'], [both, ...TWO, STOP, 'cancel'],
+    [['- 600', '- 600'], TWO[0], TWO[0], TWO[2], STOP, 'ten minutes'],
+    // a whole order is one, and without a list that asks these words are read as before
+    [['- 1200', '- 300', '- 600'], ...TWO, STOP, 'set a timer for five minutes'], [['- 1200', '- 600', '- 600'], ...TWO, 'ten minutes'], [both, ...TWO, 'both'],
+    // a reminder in the list: "both" leaves it, and "the second one" may be it
+    [['call Dad 900'], DAD, ...TWO, STOP, 'both'], [['- 1200', '- 600', 'call Dad 900'], DAD, ...TWO, STOP, 'the second one'], [['- 1200', 'call Dad 900'], DAD, ...TWO, STOP, 'the first one'], [['- 1200', '- 600', 'call Dad 900'], DAD, ...TWO, STOP, 'fifteen minutes'],
+  ]) { const got = await session(...said); assert.deepEqual(got.timers.map((x) => x.replace(/\d+/, (n) => Math.ceil(n / 60) * 60)).sort(), want, `${said.join(' > ')}: ${got.reply} ${got.screen}`); }
+});

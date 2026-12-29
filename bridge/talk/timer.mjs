@@ -135,6 +135,22 @@ function calledOff(said, timers, last) {
 // that runs. 关掉 alone is said to a machine ("把烤箱关掉"): for a timer it takes 那个. "Stop the pasta" is calledOff's.
 const ORDER_NAMED = /^(?:(?:can|could|would|will) you )?(pause|resume|unpause|continue|restart) (?:the |my |that )?(.+?)(?: one)?$/;
 const ZH_VERB = '(关掉|关了|停掉|停止|取消|删掉|删除|暂停|继续|恢复)', ZH_DOES = { 暂停: 'pause', 继续: 'resume', 恢复: 'resume' };
+/** The answer to "Which one should stop?" by its row or its length: "the first one", "ten minutes", "both". It never starts another. */
+const ROW = { first: 1, '1st': 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, last: -1, 一: 1, 二: 2, 三: 3, 四: 4 };
+const ONE_ROW = /^(?:the )?(first|1st|second|2nd|third|3rd|fourth|last)(?: (?:one|timer|reminder))?$|^(?:第([一二三四])|最后一?)个?(?:计时器|定时器|提醒)?$/u;
+const EVERY_ROW = /^(?:(?:them )?both|all|all of them|both of them|(?:两个|全部|所有)(?:都)?(?:要)?|都要?)$/u;
+const ITS_LENGTH = /^(?:(?:the|my) )?((?:[\w-]+[ -]){1,4}?(?:minute|min|hour|second)s?)(?: (?:one|timer|reminder))?$/, ZH_ITS_LENGTH = /^(?:那个|这个)?([\d一二两三四五六七八九十半个]+(?:分钟|小时|秒钟?))(?:的|那个|这个)*\s*(?:计时器|定时器|提醒|timer|那个)?$/u;
+function ofTheList(said, now) {
+  if (!now.about?.choosing) return null;
+  for (const words of [said.raw, now.unplain]) {                            // unplain: before 十分钟的计时器 was put into plain words
+    const s = [...String(words ?? '').trim().toLowerCase()].map((c) => ({ 鐘: '钟', 個: '个', 兩: '两', 這: '这' })[c] ?? HAN.get(c) ?? c).join('').replace(/[.!。！\s]+$/u, '').replace(/[, ]+please$/, '');
+    const row = ONE_ROW.exec(s), long = ITS_LENGTH.exec(s)?.[1].replace(/-/g, ' '), zhLong = ZH_ITS_LENGTH.exec(s)?.[1];
+    const length = long || zhLong ? timerRequest(long ? `set a timer for ${long}` : `定一个${zhLong}的计时器`)?.seconds : 0;
+    const which = row ? { order: ROW[row[1] ?? row[2]] ?? -1 } : EVERY_ROW.test(s) ? { all: true } : length ? { length } : null;
+    if (which) return { sure: true, tool: { kind: 'timer', do: 'chosen', ...which }, reply: said.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+  }
+  return null;
+}
 function byItsName(said, now) {
   const timers = now.about?.timers ?? now.timers ?? [];
   if (!timers.some((t) => t.label)) return null;
@@ -764,5 +780,5 @@ function read(heard, now) {
   if (nth?.order) return { sure: true, tool: { kind: 'timer', ...nth, reminder: true }, reply: '(Opens on the glasses.)' };
   // "remove pasta" with the list on the display and pasta on it is about the list, also while a pasta timer runs
   const taken = now.about?.kind === 'list' && !TIMER_WORD.test(said.s) && said.s.match(/^(?:(?:remove|delete) (?:the |my )?|删掉|删除|去掉)(.+?)[.。!！]*$/u), line = taken && now.about.items?.some((it) => loosen(it.text).s === taken[1]);
-  return (line ? null : byItsName(said, now) ?? calledOff(said, those, now.about?.last)) ?? byName(said, those) ?? otherLength(said, those, Boolean(here), now.about?.last?.did === 'rang') ?? (runs ? still(said, those.length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && those.every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
+  return (line ? null : ofTheList(said, now) ?? byItsName(said, now) ?? calledOff(said, those, now.about?.last)) ?? byName(said, those) ?? otherLength(said, those, Boolean(here), now.about?.last?.did === 'rang') ?? (runs ? still(said, those.length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && those.every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
 }
