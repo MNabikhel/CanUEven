@@ -4,7 +4,7 @@
 const EN = {
   sets: ['Work morning', 'School run', 'Airport'],
   steps: [['Wash', 'Get dressed', 'Breakfast', 'Pack your bag', 'Shoes on'], ['Wake the kids', 'Dress the kids', 'Breakfast', 'Teeth', 'Bags and lunch', 'Shoes and coats'], ['Shower', 'Get dressed', 'Last packing', 'Passport, tickets', 'Windows, lights', 'Lock up']],
-  hint: 'When do you leave? Like:\n"quarter past eight"', nothing: 'I did not hear anything.', what: 'I heard no time.', retry: 'Tap to try again.', stopped: 'Run stopped.',
+  hint: 'When do you leave? Like:\n"quarter past eight"', nothing: 'I did not hear anything.', what: 'I heard no time to leave.', retry: 'Tap to try again.', stopped: 'Run stopped.',
   example: 'EXAMPLE', ask: 'Say when you leave', like: '"Quarter past eight"', again: 'Leave at {t} again?', summary: '{s}: {n} steps, {m} min', you: 'you', ghost: 'ghost', starts: 'starts {t}',
   leave: 'Leave {t}', first: 'First: {a}, {m} min', now: '{m} min, leave {t}', spare: 'min to spare', late: 'min late', level: 'right on time', longSpare: 'to spare', longLate: 'late', longEarly: 'early',
   span: '{h} h {m} min', hoursOnly: '{h} h', minute: '1 minute', minutes: '{m} minutes',
@@ -16,7 +16,7 @@ const EN = {
 const ZH = {
   sets: ['上班早晨', '送孩子上学', '去机场'],
   steps: [['洗漱', '穿衣服', '吃早饭', '收拾包', '穿鞋'], ['叫孩子起床', '给孩子穿衣', '吃早饭', '刷牙', '书包和午饭', '穿鞋穿外套'], ['洗澡', '穿衣服', '最后装箱', '护照和机票', '关窗关灯', '锁门']],
-  hint: '几点出门？比如：\n“八点一刻”', nothing: '没有听到。', what: '没听出时间。', retry: '轻点再试。', stopped: '已经停下了。',
+  hint: '几点出门？比如：\n“八点一刻”', nothing: '没有听到。', what: '没听出几点出门。', retry: '轻点再试。', stopped: '已经停下了。',
   example: '示例', ask: '说出几点出门', like: '“八点一刻”', again: '还是{t}出门？', summary: '{s}：{n}步，{m}分钟', you: '你', ghost: '影子', starts: '{t}出发',
   leave: '{t}出门', first: '先{a}，{m}分钟', now: '{m}分钟，{t}出门', spare: '分钟富余', late: '分钟，晚了', level: '刚刚好', longSpare: '富余', longLate: '晚了', longEarly: '提早',
   span: '{h}小时{m}分', hoursOnly: '{h}小时', minute: '1分钟', minutes: '{m}分钟',
@@ -293,12 +293,12 @@ async function listen(g) {
   busy = false;
   if (!said) { note = w.nothing; return draw(g); }
   if (state.run && /^(?:stop|cancel|停|停止|取消|不走了)[.。!！]?$/i.test(said)) return stop(g) ?? draw(g);
-  const set = named(said), t = readTime(said.replace(/^(?:(?:we|i)(?: have to| need to| must)? leave|we're leaving|leaving|leave)?\s*(?:at\s+)?|[.!。！]+$/gi, '').replace(/(?:出门|出門|出发|出發)/g, '')), leave = t && moment(t, ms(g));
+  const set = named(said), t = readTime(said.replace(/^(?:(?:we|i)(?: have to| need to| must)? leave|we're leaving|leaving|leave)?(?: for (?:the )?(?:work|office|school|airport))?\s*(?:at\s+)?|[.!。！]+$/gi, '').replace(/(?:出门|出門|出发|出發)/g, '')), leave = t && moment(t, ms(g));
   if (set >= 0) state.set = set;
   else if (state.run) state.set = view === 'change' ? pick : state.run.set;
   if (leave) { begin(g, leave); return draw(g); }
-  // a set named alone changes the steps
-  if (set >= 0) { if (state.run && state.run.set !== set) { state.run.set = set; state.run.taps = []; } pick = set; note = ''; g.save('state', state); if (state.run) tell(g); return draw(g); }
+  // a set named alone changes the steps; with a time beside it that was not understood, that is said
+  if (set >= 0) { if (state.run && state.run.set !== set) { state.run.set = set; state.run.taps = []; } pick = set; note = /\d|half|quarter|noon|[点點]/.test(digits(said.toLowerCase())) ? w.what : ''; g.save('state', state); if (state.run) tell(g); return draw(g); }
   note = w.what; draw(g);
 }
 function choose(g, by) {

@@ -50,6 +50,13 @@ test('the time of the day before is offered with a tap; a swipe asks for another
   }
 });
 
+test('a time beside the name of the steps is not dropped without a word', async () => {
+  for (const [said, want, lang = 'en'] of [['we leave for school at quarter past nine', /Leave 9:15\n/], ["we're leaving for work at quarter past nine", /Leave 9:15\n/],
+    ['work at quarter past nine', /I heard no time to leave\.[^]*Work morning/], ['my flight is at nine', /I heard no time to leave\.[^]*Airport/], ['飞机九点起飞', /没听出几点出门。[^]*去机场/, 'zh'], ['school run', /^Say when you leave\n[^]*School run/], ['去机场', /^说出几点出门\n[^]*去机场/, 'zh']]) {
+    const a = open('door-run', { at, says: [said], lang }); await a.start(); await a.tap(); assert.match(a.text, want, said);
+  }
+});
+
 test('nothing heard or no time says so, and damaged data still opens', async () => {
   const a = open('door-run', { says: ['', 'banana'] });
   await a.start(); await a.tap(); assert.match(a.text, /did not hear/); await a.tap(); assert.match(a.text, /no time/);
