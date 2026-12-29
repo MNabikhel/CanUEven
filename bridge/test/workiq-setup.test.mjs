@@ -225,7 +225,7 @@ async function page(from = '../panel/workiq.js') {
     return { ...it.now };
   } });
   const all = (e) => (e.hidden ? [] : [e, ...e.kids.filter((k) => k.tag).flatMap(all)]), button = (words) => all(box).find((e) => e.tag === 'button' && e.textContent === words);
-  return Object.assign(it, { part, sent, button, says: () => all(box).map((e) => e.textContent).join(' ') });
+  return Object.assign(it, { part, sent, button, all: () => all(box), says: () => all(box).map((e) => e.textContent).join(' ') });
 }
 
 test('the page: a tick taken back also stops the press that is still on its way, and a held Enter stops nothing', async () => {
@@ -267,4 +267,19 @@ test('a save that finds the terms missing brings their button back', async () =>
   assert.equal((await b.ask('POST', 'settings', { provider: 'lmstudio', workIq: false })).status, 200);
   assert.match((await b.ask('POST', 'settings', SAVE)).json.error, /press "I accept Microsoft's terms"/);
   assert.equal((await b.ask('GET', 'workiq')).json.step, 'terms');
+});
+
+// The same with real keys and a real mouse: test/real-work-iq-terms.mjs, by hand.
+test('the page: Enter or Space twice, a held key and a double click, on Save or on Back, never accept the terms', async () => {
+  const p = await page(); await p.part.look(); await sleep(750);
+  // Save takes the keyboard to the place its list of what is missing names (panel.js, lacking)
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), goes = [...js.matchAll(/'workiq-setup(-\w+)'\]?\.?/g)].map((m) => `box${m[1]}`);
+  assert.ok(goes.length); for (const id of goes) assert.equal(p.all().find((e) => e.id === id)?.tag, 'p', `${id} is words, not a button`);
+  const key = () => document.activeElement.onclick?.();                   // Enter and Space press what has the keyboard, and nothing else
+  p.button('I set this up before: go to the check').onclick(); await sleep(750);
+  const back = p.button('Back'); back.focus(); for (let i = 0; i < 30; i++) key(); await sleep(750); key();
+  assert.deepEqual(p.sent, [], 'pressed twice, held, and once more after reading');
+  p.button('I set this up before: go to the check').onclick(); await sleep(750); p.button('Back').onclick(); p.button("I accept Microsoft's terms").onclick();
+  assert.deepEqual(p.sent, [], 'the second click of two lands on the button that just came');
+  await sleep(750); p.button("I accept Microsoft's terms").onclick(); await sleep(20); assert.deepEqual(p.sent, ['workiq/terms']); p.now = { step: 'signin', doing: '' }; p.part.stop();
 });
