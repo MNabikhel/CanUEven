@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import kept, { keptRequest, find, readKept, FILE, LONGEST } from '../features/kept.mjs';
+import kept, { keptRequest, leftFor, noteWaits, find, readKept, FILE, LONGEST } from '../features/kept.mjs';
 import { featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { dayOf, pagesOf } from '../glasses/kept.js';
@@ -137,7 +137,7 @@ test('keep: a double tap or another question keeps nothing, and a tap that came 
   for (const leave of ['close', 'away']) {
     const g = setUp();
     g.tools.take(offer); g.tools.tap(); await g.later(0); assert.deepEqual(g.sent, [], 'the tap was for the screen before');
-    g.tools[leave](); await g.later(); assert.deepEqual(g.sent, [['kept-no', { id: 'a1' }]], leave);
+    g.tools[leave](); await g.later(); assert.deepEqual(g.sent, [['kept-no', leave === 'close' ? { id: 'a1' } : { id: 'a1', left: true }]], leave);
     if (leave === 'close') { assert.match(g.screen, /^Not kept\./); assert.match(g.said.at(-1), /^Not kept/); assert.equal(g.tools.tap(), false); g.tools.close(); }
     assert.equal(g.tools.open, ''); assert.equal(g.sent.length, 1);
   }
@@ -340,18 +340,21 @@ test('what someone wrote in the file by hand is not lost', async () => {
   assert.equal((await say('What do I know about hand')).tool.items.length, 1);
 });
 
-test('"keep it" said to "Keep this?" shows the same note again: the tap keeps it, not the sentence', async () => {
-  for (const [first, again] of [['Remember that the shed is green', 'Keep it'], ['Remember that the shed is blue', 'yes, save that please'], ['记住棚子是绿色的', '记下来']]) {
-    const items = () => JSON.parse(onDisk()).items, before = items().length, a = await say(first), b = await say(again);
-    assert.deepEqual([b.tool?.do, b.tool?.id, b.tool?.text], ['keep', a.tool.id, a.tool.text], again); assert.equal(items().length, before, 'not kept yet');
-    assert.equal((await say(again)).tool?.id, a.tool.id, 'said twice'); assert.deepEqual(await press('kept-yes', { id: a.tool.id }), { ok: true });
-    assert.match((await say(again)).reply, /kept already|已经/);
-  }
-  const no = await say('Remember that the shed is red'); await press('kept-no', { id: no.tool.id }); assert.notEqual((await say('Keep it')).tool?.text, no.tool.text, 'after a no it is not offered again');
-  // what one phone was asked is shown on no other phone, and not on the computer's own page
-  const on = async (page, text) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(page ? { 'X-Page': page } : {}) }, body: JSON.stringify({ text }) })).json();
-  for (const other of ['bbbb2222', '']) { await on('aaaa1111', 'Remember that the shed is pink'); assert.doesNotMatch(JSON.stringify(await on(other, 'Keep it')), /pink/, `page "${other}"`); }
-  await on('aaaa1111', 'Remember that the shed is pink'); assert.match((await on('aaaa1111', 'Keep it')).tool.text, /pink/);
+test('a yes was said to "Forget this?": the first line says that a tap forgets it, but not while a tap still turns the page', async () => {
+  const card = (text) => { const g = setUp(); g.tools.take({ kind: 'kept', do: 'forget', again: true, items: [{ id: 'x', at: 1, kind: 'said', text }] }); return g.screen; };
+  assert.match(card('My locker is 112'), /^Still kept\. Tap to forget it\./); assert.match(card('The plumber comes on Friday at nine. '.repeat(20)), /^Forget this\?/);
+});
+
+test('a note whose card left the display is held for one sentence: two minutes, and never past its ten', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kept-left-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const ctx = { folder: dir, cfg: {}, script: (s) => s }, minutes = (n) => t.mock.timers.tick(n * 60000), left = (id) => kept.phone['POST kept-no'](ctx, { body: { id, left: true } });
+  const offered = async () => (await kept.run({ do: 'keep', text: 'the ladder is red', on: true }, ctx)).tool.id;
+  const a = await offered(); minutes(9); assert.equal(noteWaits(a), true, 'its card is still there'); minutes(1.1); assert.equal(noteWaits(a), false);
+  const b = await offered(); await left(b); minutes(1.9); assert.equal(noteWaits(b), true, 'a sentence may still be on its way'); minutes(0.2); assert.equal(noteWaits(b), false, 'nothing was said');
+  const c = await offered(); await left(c); leftFor(c, true); minutes(5); assert.equal(noteWaits(c), true, 'its card is there again'); await left(c); leftFor(c, true); minutes(5.1); assert.equal(noteWaits(c), false, 'a yes makes its ten minutes no longer');
+  const d = await offered(); await left(d); leftFor(d, false); assert.equal(noteWaits(d), false, 'another sentence');
+  assert.deepEqual(fs.readdirSync(dir), [], 'nothing was written');
 });
 
 test('an offer is gone when the conversation is forgotten, and "forget that" when a tool came between', async () => {

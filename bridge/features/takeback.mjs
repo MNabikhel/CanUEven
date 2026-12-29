@@ -8,8 +8,8 @@
 // "Up: undo" does, and the others drop only what still waits for its tap. After only a question nothing is removed.
 import { phonePage } from '../lib.mjs';
 import { glassApps } from './glassapps.mjs';
-import kept, { noteKept, withdrawNote } from './kept.mjs';
-import { reminderDone, withdrawReminder } from './reminders.mjs';
+import kept, { leftFor, noteKept, noteWaits, withdrawNote } from './kept.mjs';
+import { reminderDone, reminderWaits, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { noteThing } from './thread.mjs';
@@ -78,12 +78,15 @@ export function noteOrder(done, ctx) {
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
   // since: when the sentences to this feature began, with nothing else said between them ("what else could it do?" after a change)
   const { just: was } = mine(), at = Date.now(), since = was && was.feature === done?.feature ? was.since ?? was.at : at;
+  for (const t of was?.tools ?? []) if (t.kind === 'kept' && t.do === 'keep') leftFor(t.id, done?.tools.some((d) => d.id === t.id));
   keep({ lastAsked: done ? undefined : ctx?.about?.last?.at,
     just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at, since, before: ctx.about?.last?.at, has: ctx.has ?? [] } : null });
 }
 
 // the orders that only a tap makes real: every word that calls something off drops these
 const offer = (t) => t.kind === 'reminders' || t.kind === 'kept';
+/** The card of the sentence just before, "Keep this?" or "Set this reminder?", when it still waits for its tap: the page shows it again (closes-card.mjs). */
+export const cardAgain = () => mine().just?.tools.find((t) => (t.kind === 'reminders' ? reminderWaits(t.id) : t.kind === 'kept' && (t.do === 'forget' || (t.do === 'keep' && noteWaits(t.id)))));
 const reversible = (t) => MINE.includes(t.kind) || t.kind === 'reminders' || (t.kind === 'kept' && t.do === 'keep');
 
 const SAY = {

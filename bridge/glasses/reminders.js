@@ -11,16 +11,19 @@ const OFFER_MS = 20000;                    // a question or its answer has the d
 const WORDS = {
   en: {
     set: 'Set this reminder?', cancel: 'Remove this reminder?', setKeys: "Tap: set   Double tap: don't", cancelKeys: "Tap: remove   Double tap: don't",
+    setNow: 'Not set yet. Tap to set it.', cancelNow: 'Not removed yet. Tap to remove it.',
     busy: 'One moment...', done: 'Reminder set.', removed: 'Removed.', not: 'Not done.', open: 'It rings only while CanUEven is open.',
     due: 'Reminder', missed: 'Missed reminder', more: '{n} more after this', hidden: 'Open "From anywhere" to read it.', ok: 'Tap: OK', close: 'Double tap: close', retry: 'Tap: try again   Double tap: close', noWords: '(no words)',
   },
   zh: {
     set: '要设置这个提醒吗？', cancel: '要取消这个提醒吗？', setKeys: '轻点：设置   点两下：不设', cancelKeys: '轻点：取消提醒   点两下：保留',
+    setNow: '还没有设置。轻点才会设置。', cancelNow: '还没有取消。轻点才会取消。',
     busy: '请稍等……', done: '提醒已设置。', removed: '已取消。', not: '没有改动。', open: '只有打开着 CanUEven 时才会提醒。',
     due: '提醒', missed: '错过的提醒', more: '后面还有 {n} 个', hidden: '请用“在任何地方”打开后查看。', ok: '轻点：知道了', close: '点两下：关闭', retry: '轻点：再试一次   点两下：关闭', noWords: '（没有内容）',
   },
   'zh-Hant': {
     set: '要設定這個提醒嗎？', cancel: '要取消這個提醒嗎？', setKeys: '輕點：設定   點兩下：不設', cancelKeys: '輕點：取消提醒   點兩下：保留',
+    setNow: '還沒有設定。輕點才會設定。', cancelNow: '還沒有取消。輕點才會取消。',
     busy: '請稍等……', done: '提醒已設定。', removed: '已取消。', not: '沒有改動。', open: '只有打開著 CanUEven 時才會提醒。',
     due: '提醒', missed: '錯過的提醒', more: '後面還有 {n} 個', hidden: '請用「在任何地方」打開後查看。', ok: '輕點：知道了', close: '點兩下：關閉', retry: '輕點：再試一次   點兩下：關閉', noWords: '（沒有內容）',
   },
@@ -70,7 +73,7 @@ export default {
     }
     return {
       take(tool) {
-        view = { mode: 'offer', what: tool.do, id: tool.id, today: Boolean(tool.today), text: tool.text, lang: tool.lang ?? 'en', step: 'ask', at: now(), why: '' };
+        view = { mode: 'offer', what: tool.do, id: tool.id, today: Boolean(tool.today), again: Boolean(tool.again), text: tool.text, lang: tool.lang ?? 'en', step: 'ask', at: now(), why: '' };
         return open();
       },
       screen() {
@@ -83,7 +86,7 @@ export default {
             ...(left > 0 ? [t.more.replace('{n}', left)] : []), '', t.ok];
         }
         const words = view.text.split('\n').flatMap((l) => lines(l, 2)).slice(0, 5), set = view.what === 'set';
-        if (view.step === 'ask' || view.step === 'busy') return [set ? t.set : t.cancel, '', ...words, ...(set ? [t.open] : []), '', view.step === 'busy' ? t.busy : set ? t.setKeys : t.cancelKeys];
+        if (view.step === 'ask' || view.step === 'busy') return [view.again && view.step === 'ask' ? (set ? t.setNow : t.cancelNow) : set ? t.set : t.cancel, '', ...words, ...(set ? [t.open] : []), '', view.step === 'busy' ? t.busy : set ? t.setKeys : t.cancelKeys];
         if (view.step === 'done') return [set ? t.done : t.removed, '', ...words, ...(set ? ['', t.open] : []), '', t.close];
         if (view.step === 'not') return [t.not, '', ...words, '', t.close];
         return [...lines(view.why, 6), '', view.step === 'failed' ? t.retry : t.close];

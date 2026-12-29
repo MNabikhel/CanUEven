@@ -547,6 +547,8 @@ function offer(o) {
 
 /** For "never mind" (takeback.mjs): what waits for its tap is dropped. 'done' when the tap came first. */
 export const reminderDone = (id) => Boolean(offers.get(id)?.done);   // already tapped: "cancel that" is then for this file, which asks first
+/** Does its question still wait for a tap (closes-card.mjs)? */
+export const reminderWaits = (id) => { const o = offers.get(id); return Boolean(o && !o.done && o.until > Date.now()); };
 export function withdrawReminder(id) {
   if (offers.get(id)?.done) return 'done';
   offers.delete(id);

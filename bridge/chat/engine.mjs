@@ -21,7 +21,7 @@ import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 import { inTaiwan } from '../features/taiwan.mjs';
-import { saysNo } from '../features/closes-card.mjs';
+import { saysNo, saysKeep } from '../features/closes-card.mjs';
 import { sizeRequest } from '../features/size.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
@@ -156,8 +156,7 @@ const LOOKUPS = [
 
 /** A bare yes: nothing is ever done by it. */
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;
-/** "Keep it", typed under "Keep this?": as a yes there, it says where the button is. */
-const KEEP_IT = /^(?:(?:yes|yeah|yep|ok|okay|sure|please)[\s,.]+)*(?:keep|save|(?:keep|save|remember|note) (?:it|that|this))(?:,? please)?[\s.!]*$|^(?:(?:好的?|好啊|是的?|对|對|请|請|帮我|幫我)[\s，,。]*)*(?:保存|储存|儲存|记下|記下|记住|記住)(?:下来|下來|来|來|它|这个|這個)?(?:吧)?[\s。！!]*$/i;
+/** A line that asks "Keep this?": "keep it" there is a yes, and a yes says where the button is. */
 const toKeep = (line) => Boolean(line?.next?.some((t) => t.kind === 'kept' && t.do === 'keep') || line?.choose?.some((c) => c.do?.action === 'note.keep'));
 /** The value a button would set, in words: "Do you mean this?" has to say it. */
 const VALUE = { yes: say('on', '开'), no: say('off', '关'), 'en,zh': say('English and Chinese', '中文和英文'), en: say('English', '英文'), zh: say('Chinese', '中文'), simplified: say('simplified', '简体'), traditional: say('traditional', '繁体') };
@@ -316,7 +315,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
-    if (KEEP_IT.test(text) && toKeep(lines.at(-1))) return pressThere(text, language, at);
+    if (saysKeep(text) && toKeep(lines.at(-1))) return pressThere(text, language, at);
     const state = await look(hands, { language, now: now() });
     const context = { said: text, state, language, at };
     // a timer or a list "on my glasses": they keep their own, and nothing is sent to them from here
